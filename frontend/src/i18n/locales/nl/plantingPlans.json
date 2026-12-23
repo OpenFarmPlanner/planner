@@ -135,7 +135,8 @@
   },
   "growingMethod": {
     "none": "Geen teeltmethode",
-    "noneOffered": "Het gewas heeft geen teeltmethoden."
+    "noneOffered": "Het gewas heeft geen teeltmethoden.",
+    "cropRequired": "Kies eerst een gewas."
   },
   "confirmDelete": "Wil je deze teelt echt verwijderen?",
   "addButton": "Teelt toevoegen",

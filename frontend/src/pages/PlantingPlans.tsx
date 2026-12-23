@@ -930,6 +930,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
   const generateIndividualPositions = (
     parent: PlacementParent, crop: Crop, date: string, countValue: unknown,
+    growingMethod: PlanGrowingMethodValue,
   ) => {
     const bed = parent.kind === 'bed' ? bedById.get(parent.id) : undefined;
     const field = parent.kind === 'location' ? undefined : fieldById.get(parent.kind === 'bed' ? bed?.field ?? -1 : parent.id);
@@ -943,7 +944,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     const count = text && (text.toLowerCase() === 'max' || isAutoAreaRequest(text, t('plantingPlans:placeholders.maxKeyword')))
       ? 'max' : toAreaNumericValue(countValue, numberLocale);
     return confirmGeneration({ parent, location: { ...location, id: location.id }, fields: fields.filter(field => field.location === location.id),
-      beds, crop, date, dimensions, count });
+      beds, crop, growingMethod, date, dimensions, count });
   };
 
   const saveRotationAcceptance = useCallback(async (id: number, accepted: boolean): Promise<void> => {
@@ -2101,10 +2102,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     setLinkedPartnerHighlight({ rowId: params.id, field: "area_m2" });
   };
 
-  const getGrowingMethodReadOnlyReason = (row: PlantingPlanRow): string | null => (
-    planGrowingMethodOptions(cropById.get(Number(row.crop))).length === 0
-      ? t("plantingPlans:growingMethod.noneOffered") : null
-  );
+  const getGrowingMethodReadOnlyReason = (row: PlantingPlanRow): string | null => {
+    const crop = cropById.get(Number(row.crop));
+    if (!crop) return t("plantingPlans:growingMethod.cropRequired");
+    return planGrowingMethodOptions(crop).length === 0 ? t("plantingPlans:growingMethod.noneOffered") : null;
+  };
 
   const getBedMetresReadOnlyReason = (row: PlantingPlanRow): string | null => {
     const width = getBedMetresWidth(row);
@@ -2963,7 +2965,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       try {
         const wantsGeneration = isAutoAreaRequest(mobileCreateForm.plants_count, t('plantingPlans:placeholders.maxKeyword'));
         const count = exactIndividualCount(mobileCreateForm.plants_count);
-        const positions = wantsGeneration ? await generateIndividualPositions(parent, crop, date, mobileCreateForm.plants_count) : [];
+        const positions = wantsGeneration ? await generateIndividualPositions(
+          parent, crop, date, mobileCreateForm.plants_count, mobileCreateForm.growing_method,
+        ) : [];
         if (positions === null) return;
         if (!wantsGeneration && count === null) {
           setMobileFieldErrors({ plants_count: t('fields:individualPlants.exactCountRequired') });
@@ -3851,7 +3855,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 return false;
               }
               if (isAutoAreaRequest(row.plants_count, t('plantingPlans:placeholders.maxKeyword'))) {
-                const generatedPositions = await generateIndividualPositions(parent, crop, date, row.plants_count);
+                const generatedPositions = await generateIndividualPositions(
+                  parent, crop, date, row.plants_count, row.growing_method,
+                );
                 return generatedPositions ? { generatedPositions, planting_date: date } : false;
               }
               if (exactIndividualCount(row.plants_count) !== null) return { planting_date: date };

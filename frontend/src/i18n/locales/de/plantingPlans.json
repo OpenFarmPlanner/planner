@@ -135,7 +135,8 @@
   },
   "growingMethod": {
     "none": "Kein Anbauverfahren",
-    "noneOffered": "Die Kultur hat keine Anbauverfahren."
+    "noneOffered": "Die Kultur hat keine Anbauverfahren.",
+    "cropRequired": "Wähle zuerst eine Kultur."
   },
   "confirmDelete": "Möchtest du diesen Anbauplan löschen?",
   "addButton": "Anbauplan hinzufügen",

@@ -136,7 +136,8 @@
   },
   "growingMethod": {
     "none": "Sem método de cultivo",
-    "noneOffered": "A cultura não tem métodos de cultivo."
+    "noneOffered": "A cultura não tem métodos de cultivo.",
+    "cropRequired": "Escolha primeiro uma cultura."
   },
   "confirmDelete": "Pretende eliminar esta série?",
   "addButton": "Adicionar série",

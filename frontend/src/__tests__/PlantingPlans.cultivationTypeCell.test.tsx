@@ -15,6 +15,7 @@ const apiMocks = vi.hoisted(() => ({
 const captured = vi.hoisted(() => ({
   columns: [] as GridColDef[],
   columnVisibilityModel: {} as Record<string, boolean>,
+  resolveReadOnlyReason: undefined as ((row: unknown, field: string) => string | null) | undefined,
 }));
 
 vi.mock("../hooks/useProjectRequirement", () => ({
@@ -60,8 +61,10 @@ vi.mock("@mui/x-data-grid", async () => {
       rows: Array<{ id: number; [key: string]: unknown }>;
       columns: GridColDef[];
       columnVisibilityModel?: Record<string, boolean>;
+      slotProps?: { cell?: { resolveReadOnlyReason?: (row: unknown, field: string) => string | null } };
     }) => {
       captured.columns = props.columns;
+      captured.resolveReadOnlyReason = props.slotProps?.cell?.resolveReadOnlyReason;
       captured.columnVisibilityModel = props.columnVisibilityModel ?? {};
       const col = props.columns.find((c) => c.field === "cultivation_type");
       return (
@@ -315,5 +318,10 @@ describe("PlantingPlans growing_method column (#2912)", () => {
     const cropSetter = column("crop").valueSetter as unknown as Setter;
     expect(cropSetter(6, saved, undefined, undefined)).toMatchObject({ growing_method: null });
     expect(cropSetter(5, saved, undefined, undefined)).toMatchObject({ growing_method: 51 });
+
+    const reason = (row: Record<string, unknown>) => captured.resolveReadOnlyReason?.(row, "growing_method");
+    expect(reason(saved)).toBeNull();
+    expect(reason({ id: 11, crop: 6 })).toBe("Die Kultur hat keine Anbauverfahren.");
+    expect(reason({ id: -1, isNew: true })).toBe("Wähle zuerst eine Kultur.");
   });
 });

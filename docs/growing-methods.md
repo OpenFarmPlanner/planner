@@ -53,7 +53,9 @@ method choice in planting plans and the plan spreadsheet exchange (part 3).
 - The planting-plan table has a **Growing method** column after the
   cultivation type. It is visible by default only when a crop of the project
   offers methods, otherwise it stays hidden until the user shows it; the
-  column menu keeps it either way. A row whose crop offers no method shows the
+  column menu keeps it either way. Changing other columns does not save that
+  default, so the column appears once the project gains methods unless the
+  user hid it themselves (`useColumnVisibility`). A row whose crop offers no method shows the
   cell read-only with the usual read-only reason.
 - Both follow the backend rule of [Cultivation type of a
   plan](#cultivation-type-of-a-plan): choosing a method takes its cultivation

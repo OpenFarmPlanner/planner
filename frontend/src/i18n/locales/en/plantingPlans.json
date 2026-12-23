@@ -135,7 +135,8 @@
   },
   "growingMethod": {
     "none": "No growing method",
-    "noneOffered": "The crop has no growing methods."
+    "noneOffered": "The crop has no growing methods.",
+    "cropRequired": "Choose a crop first."
   },
   "confirmDelete": "Do you really want to delete this planting plan?",
   "addButton": "Add planting plan",
