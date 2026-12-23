@@ -67,9 +67,14 @@ method choice in planting plans and the plan spreadsheet exchange (part 3).
   values. Harvest dates are calculated by the backend on save.
 - The live checks carry the method as `growing_method_id`: timing windows,
   rotation and companion check, bed suggestions, harvest overlap and the
-  remaining-area check. Omitted, an edited plan of the same crop keeps its
-  stored method; blank means none; a method the crop does not offer is
-  ignored.
+  remaining-area check. For `remaining-area`, `rotation-check` and
+  `bed-suggestions`, an omitted parameter keeps the stored method of an edited
+  plan of the same crop, blank means none and a method the crop does not offer
+  is ignored. `timing-window-check` answers a method the crop does not offer
+  with 404 `growing_method_not_found`, and omitted means none.
+- API tokens and MCP connections set, change or clear a plan's method with
+  `growing_method` on `PATCH /planting-plans/{id}/` (`update_planting_plan`),
+  under the same rules as the app.
 - The plan detail shows the method's name under the crop context; the plan
   API returns it as `growing_method_name`.
 - The plan spreadsheet and JSON exchange has a **Growing method** column after
