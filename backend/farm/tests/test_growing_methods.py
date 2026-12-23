@@ -164,6 +164,18 @@ class GrowingMethodCropApiTest(GrowingMethodTestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_a_method_id_can_be_listed_only_once(self):
+        response = self.client.patch(
+            f'{CROPS_URL}{self.onion.pk}/',
+            {'growing_methods': [
+                {**method_item('One'), 'id': self.seed_onion.pk},
+                {**method_item('Two'), 'id': self.seed_onion.pk},
+            ]},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['growing_methods'][0].code, 'growing_method_id_duplicate')
+
     def test_a_variety_offers_the_methods_of_its_general_crop_and_has_none_of_its_own(self):
         sorte = Crop.objects.create(
             project=self.project, name='Onion', variety='Stuttgarter', crop_species=self.species,
