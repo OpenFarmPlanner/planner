@@ -1564,7 +1564,8 @@
         "bulkConfirmMessage_many": "Estas {{count}} espécies cultivadas são publicadas com os nomes e sinónimos guardados:",
         "bulkApproveSuccess_many": "Foram aprovadas {{count}} espécies cultivadas.",
         "bulkApprovePartial_many": "{{count}} espécies cultivadas aprovadas; {{failed}} falharam: {{names}}",
-        "eppoCheckLink": "Verificar na base de dados da EPPO"
+        "eppoCheckLink": "Verificar na base de dados da EPPO",
+        "commonNameRequired": "Introduza o nome neste idioma."
       },
       "contributions": {
         "title": "Contribuições para a biblioteca de culturas",
@@ -2529,7 +2530,8 @@
       "approvalFailedError": "Não foi possível aprovar a espécie cultivada. A seleção é mantida. Tente novamente.",
       "varietyAdminOnly": "Apenas os administradores podem mudar o nome da variedade.",
       "unchangedTooltip": "Escolha outra espécie cultivada ou variedade.",
-      "retiredError": "Esta espécie cultivada foi juntada ou substituída e já não pode ser selecionada."
+      "retiredError": "Esta espécie cultivada foi juntada ou substituída e já não pode ser selecionada.",
+      "speciesRequired": "Escolha uma espécie cultivada."
     },
     "sync": {
       "dialogTitle": "Sincronizar com a biblioteca de culturas",
@@ -2835,7 +2837,8 @@
       "importVarieties_many": "Importar {{count}} variedades",
       "success_many": "{{count}} entradas importadas.",
       "continue": "Continuar",
-      "selectionLimit": "Selecione até {{limit}} variedades por importação. Pode adicionar as restantes mais tarde com «Importar variedades»."
+      "selectionLimit": "Selecione até {{limit}} variedades por importação. Pode adicionar as restantes mais tarde com «Importar variedades».",
+      "selectionRequired": "Selecione pelo menos uma variedade."
     },
     "bulkUpdate": {
       "action": "Obter da biblioteca ({{count}})",
@@ -3392,7 +3395,6 @@
     }
   },
   "disabledReasons": {
-    "requiredSpeciesNames": "Introduza primeiro um nome em cada idioma obrigatório.",
     "selectEntry": "Selecione primeiro um registo.",
     "alreadyRejected": "Esta atualização já foi recusada."
   },

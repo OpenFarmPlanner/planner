@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { focusFirstInvalidField } from '../utils/formValidation';
 
 /**
@@ -10,6 +11,8 @@ export function useSubmitFieldErrors<Field extends string>(problems: Record<Fiel
   const [submitted, setSubmitted] = useState(false);
   const inputs = useRef<Partial<Record<Field, HTMLElement | null>>>({});
   const messageFor = (field: Field): string => (submitted ? problems[field] : '');
+  // Stable, so effects can depend on it.
+  const reset = useCallback((): void => setSubmitted(false), []);
   return {
     messageFor,
     inputRefFor: (field: Field) => (element: HTMLElement | null): void => {
@@ -17,7 +20,8 @@ export function useSubmitFieldErrors<Field extends string>(problems: Record<Fiel
     },
     /** Returns whether the form may be sent. */
     validate: (): boolean => {
-      setSubmitted(true);
+      // Rendered before scrolling, so the error text under the field is scrolled into view too.
+      flushSync(() => setSubmitted(true));
       const invalid = (Object.keys(problems) as Field[]).filter((field) => problems[field] !== '');
       // The whole field is scrolled into view, so its scroll margin clears a sticky top bar.
       focusFirstInvalidField(invalid.map((field) => {
@@ -26,6 +30,6 @@ export function useSubmitFieldErrors<Field extends string>(problems: Record<Fiel
       }));
       return invalid.length === 0;
     },
-    reset: (): void => setSubmitted(false),
+    reset,
   };
 }
