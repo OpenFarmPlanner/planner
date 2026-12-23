@@ -15,6 +15,11 @@ const authUser = vi.hoisted(() => ({
 }));
 
 const apiMocks = vi.hoisted(() => ({
+  moderatorOverview: vi.fn(),
+  moderatorInvite: vi.fn(),
+  moderatorRemove: vi.fn(),
+  moderatorWithdraw: vi.fn(),
+  moderatorRoleEvents: vi.fn(),
   cropSpeciesList: vi.fn(),
   cropSpeciesApprove: vi.fn(),
   cropSpeciesReject: vi.fn(),
@@ -163,6 +168,13 @@ vi.mock('../api/api', () => ({
     approve: apiMocks.moderatorRequestApprove,
     reject: apiMocks.moderatorRequestReject,
   },
+  publicLibraryModeratorAPI: {
+    overview: apiMocks.moderatorOverview,
+    invite: apiMocks.moderatorInvite,
+    remove: apiMocks.moderatorRemove,
+    withdrawInvitation: apiMocks.moderatorWithdraw,
+    roleEvents: apiMocks.moderatorRoleEvents,
+  },
   publicCropAPI: {
     list: apiMocks.publicCropList,
     listAll: async (params?: unknown) => (await apiMocks.publicCropList(params)).data,
@@ -206,6 +218,8 @@ const queueLoadCount = (): number => (
 describe('PublicLibraryModerationPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    apiMocks.moderatorOverview.mockResolvedValue({ data: { moderators: [], invitations: [] } });
+    apiMocks.moderatorRoleEvents.mockResolvedValue({ data: { results: [], next: null } });
     apiMocks.plantHealthList.mockResolvedValue({ data: { count: 0, results: [] } });
     authUser.is_public_library_moderator = true;
     authUser.is_staff = true;

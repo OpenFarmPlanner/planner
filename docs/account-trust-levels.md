@@ -983,6 +983,7 @@ recovery window of the final deletion ([account-deletion.md](./account-deletion.
 | `automatic_trust_revoked_at` | `AccountTrustProfile` | Audit marker of the revoked automatic promotion (#2413) | Cleared six calendar months after the revocation |
 | `write_limit_lifted_at` | `AccountTrustProfile` | None since #2376 | Cleared by the next cleanup run |
 | Emergency switch: state, reason, moderator, time | `CropLibraryPublicationSwitchEvent` | The newest row is the current switch state and its reason | Current row kept; superseded rows deleted six calendar months after `superseded_at` at the latest |
+| Moderator role record: action, affected account, acting account, time | `PublicLibraryModeratorRoleEvent` | Lets library admins see who invited, accepted, removed or gave up (#2923) | The newest row per account is kept while the account exists; superseded rows deleted six calendar months after `superseded_at` at the latest |
 | Moderation markers on contributions (seen/reverted by and at) | `PublicCropChangeProposal` | Part of the contribution record | Follow the contribution ([account-deletion.md](./account-deletion.md) clears the account references) |
 | Moderator summary notification | `Notification` | Counts for the moderator | Follows notification retention |
 

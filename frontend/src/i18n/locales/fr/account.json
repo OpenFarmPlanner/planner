@@ -37,7 +37,22 @@
     "motivationLabel": "Pourquoi souhaitez-vous modérer ?",
     "submit": "Envoyer la demande",
     "sending": "Envoi…",
-    "success": "Votre demande a été envoyée."
+    "success": "Votre demande a été envoyée.",
+    "invitation": {
+      "invited": "Vous avez été invité à modérer la bibliothèque de cultures.",
+      "role": "En tant que modérateur, vous examinez les contributions des autres utilisateurs, voyez ce qu’ils proposent et êtes averti des nouvelles tâches. Le rôle ne prend effet que si vous acceptez.",
+      "accept": "Accepter l’invitation",
+      "decline": "Refuser",
+      "accepted": "Vous modérez maintenant la bibliothèque de cultures.",
+      "declined": "Vous avez refusé l’invitation.",
+      "notOpen": "Cette invitation n’est plus en attente."
+    },
+    "giveUp": {
+      "action": "Renoncer au rôle de modérateur",
+      "title": "Renoncer au rôle de modérateur ?",
+      "message": "Vous perdez immédiatement les droits de modérateur. Vos contributions et décisions sont conservées.",
+      "done": "Vous avez renoncé au rôle de modérateur."
+    }
   },
   "actions": {
     "saveProfile": "Enregistrer le profil",

@@ -487,3 +487,20 @@ describe('notification targets on the moderation page (#2935)', () => {
     expect(getNotificationLink(moderation(type))).toBe(link);
   });
 });
+
+describe('moderator role notifications (#2923)', () => {
+  const notification = (type: string) => ({
+    notification_type: type, context: {}, target_type: '', target_id: null,
+  }) as unknown as Parameters<typeof getNotificationLink>[0];
+
+  it.each([
+    ['moderator_invitation', '/app/account-settings#moderator-role'],
+    ['moderator_request_rejected', '/app/account-settings#moderator-role'],
+    ['moderator_role_removed', '/app/account-settings#moderator-role'],
+    ['moderator_request_approved', '/app/public-library-moderation'],
+    ['moderator_invitation_accepted', '/app/public-library-moderation?tab=contributors'],
+    ['moderator_invitation_declined', '/app/public-library-moderation?tab=contributors'],
+  ])('%s opens %s', (type, path) => {
+    expect(getNotificationLink(notification(type))).toBe(path);
+  });
+});

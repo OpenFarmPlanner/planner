@@ -2155,6 +2155,57 @@
         "removed": "Removidas",
         "contributors": "Colaboradores",
         "withCount": "{{label}} ({{total}})"
+      },
+      "moderators": {
+        "title": "Moderadores",
+        "admin": "Admin",
+        "invitationsTitle": "Convites pendentes",
+        "invitedOn": "Convite de {{date}} enviado por {{actor}}",
+        "withdraw": "Anular convite",
+        "withdrawFor": "Anular o convite a {{user}}",
+        "withdrawSuccess": "O convite foi anulado.",
+        "remove": "Retirar função",
+        "removeFor": "Retirar a função a {{user}}",
+        "removeTitle": "Retirar a função de moderação?",
+        "removeMessage": "{{user}} perde de imediato as permissões de moderação, também através dos seus tokens e assistentes de IA ligados. As contribuições e decisões anteriores mantêm-se.",
+        "removeSuccess": "A função de moderação foi retirada.",
+        "loadError": "Não foi possível carregar os moderadores.",
+        "invite": {
+          "action": "Convidar moderador",
+          "title": "Convidar moderador",
+          "email": "Endereço de e-mail",
+          "hint": "Endereço de uma conta existente. A função só se aplica após aceitação.",
+          "submit": "Convidar",
+          "success": "O convite foi criado.",
+          "errors": {
+            "emailRequired": "Introduza um endereço de e-mail.",
+            "invalidEmail": "Introduza um endereço de e-mail válido.",
+            "unknownEmail": "Nenhuma conta usa este endereço de e-mail.",
+            "inactiveAccount": "Esta conta não está ativa.",
+            "demoAccount": "Não é possível convidar contas de demonstração.",
+            "alreadyModerator": "Esta conta já tem permissões de moderação.",
+            "alreadyInvited": "Esta conta já foi convidada.",
+            "requestPending": "Esta conta tem um pedido pendente. Decida em Pedidos de moderação.",
+            "failed": "Não foi possível criar o convite."
+          }
+        },
+        "record": {
+          "show": "Mostrar histórico",
+          "hide": "Ocultar histórico",
+          "title": "Histórico da função de moderação",
+          "more": "Mostrar mais",
+          "empty": "Ainda não há registos.",
+          "deletedAccount": "Conta eliminada",
+          "actions": {
+            "invited": "{{actor}} convidou {{user}}.",
+            "accepted": "{{user}} aceitou o convite.",
+            "declined": "{{user}} recusou o convite.",
+            "withdrawn": "{{actor}} anulou o convite a {{user}}.",
+            "approved": "{{actor}} aprovou o pedido de {{user}}.",
+            "removed": "{{actor}} retirou a função a {{user}}.",
+            "given_up": "{{user}} deixou a função."
+          }
+        }
       }
     },
     "publishConfirm": {

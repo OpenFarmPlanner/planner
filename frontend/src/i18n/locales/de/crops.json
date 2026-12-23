@@ -2095,6 +2095,57 @@
         "removed": "Entfernt",
         "contributors": "Mitwirkende",
         "withCount": "{{label}} ({{total}})"
+      },
+      "moderators": {
+        "title": "Moderatoren",
+        "admin": "Admin",
+        "invitationsTitle": "Offene Einladungen",
+        "invitedOn": "Eingeladen am {{date}} von {{actor}}",
+        "withdraw": "Einladung zurückziehen",
+        "withdrawFor": "Einladung an {{user}} zurückziehen",
+        "withdrawSuccess": "Die Einladung wurde zurückgezogen.",
+        "remove": "Rolle entziehen",
+        "removeFor": "{{user}} die Rolle entziehen",
+        "removeTitle": "Moderatorrolle entziehen?",
+        "removeMessage": "{{user}} verliert sofort die Moderationsrechte, auch über eigene Tokens und verbundene KI-Assistenten. Frühere Beiträge und Entscheidungen bleiben erhalten.",
+        "removeSuccess": "Die Moderatorrolle wurde entzogen.",
+        "loadError": "Die Moderatoren konnten nicht geladen werden.",
+        "invite": {
+          "action": "Moderator einladen",
+          "title": "Moderator einladen",
+          "email": "E-Mail-Adresse",
+          "hint": "Adresse eines bestehenden Kontos. Die Rolle gilt erst nach Annahme.",
+          "submit": "Einladen",
+          "success": "Die Einladung wurde erstellt.",
+          "errors": {
+            "emailRequired": "Bitte gib eine E-Mail-Adresse ein.",
+            "invalidEmail": "Bitte gib eine gültige E-Mail-Adresse ein.",
+            "unknownEmail": "Zu dieser E-Mail-Adresse gibt es kein Konto.",
+            "inactiveAccount": "Dieses Konto ist nicht aktiv.",
+            "demoAccount": "Demo-Konten können nicht eingeladen werden.",
+            "alreadyModerator": "Dieses Konto hat bereits Moderationsrechte.",
+            "alreadyInvited": "Dieses Konto ist bereits eingeladen.",
+            "requestPending": "Für dieses Konto liegt eine Anfrage vor. Entscheide unter Moderator-Anfragen darüber.",
+            "failed": "Die Einladung konnte nicht erstellt werden."
+          }
+        },
+        "record": {
+          "show": "Verlauf anzeigen",
+          "hide": "Verlauf ausblenden",
+          "title": "Verlauf der Moderatorrolle",
+          "more": "Mehr anzeigen",
+          "empty": "Noch keine Einträge.",
+          "deletedAccount": "Gelöschtes Konto",
+          "actions": {
+            "invited": "{{actor}} hat {{user}} eingeladen.",
+            "accepted": "{{user}} hat die Einladung angenommen.",
+            "declined": "{{user}} hat die Einladung abgelehnt.",
+            "withdrawn": "{{actor}} hat die Einladung an {{user}} zurückgezogen.",
+            "approved": "{{actor}} hat die Anfrage von {{user}} angenommen.",
+            "removed": "{{actor}} hat {{user}} die Rolle entzogen.",
+            "given_up": "{{user}} hat die Rolle abgegeben."
+          }
+        }
       }
     },
     "publishConfirm": {

@@ -231,6 +231,9 @@ class E2EInvitationFixtureView(APIView):
                 _grant_fixture_user_trust(fixture_user)
         if request.data.get('library_moderator') is True:
             grant_public_library_moderator_access(admin)
+        if request.data.get('library_admin') is True:
+            admin.is_staff = True
+            admin.save(update_fields=['is_staff'])
         ProjectMembership.objects.create(user=admin, project=project, role=ProjectMembership.ROLE_ADMIN)
         if demo_project:
             populate_demo_project(

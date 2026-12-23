@@ -51,6 +51,8 @@ never by matching a name or label (#1891).
 | `ProjectApiToken`, `AgentLoginToken`, `CropLibraryApiToken`, MCP grants and tokens, `CropImportDraft` | Deleted (cascade). |
 | `Notification` (recipient) | Deleted (cascade). |
 | Admins' *moderator access requested* notifications naming the account | Deleted, by the request ids. |
+| Admins' *moderator invitation accepted/declined* notifications naming the account | Deleted, by the account id in `target_id`. |
+| `PublicLibraryModeratorInvitation` and `PublicLibraryModeratorRoleEvent` about the account | Deleted (cascade); `invited_by` and `actor` on records about others are cleared. |
 | `PublicLibraryModeratorRequest` (own) | Deleted (cascade); `reviewed_by` on others' requests is cleared. |
 | `ProjectMembership` | Deleted. A remaining project without an admin gets its oldest member promoted (remaining-admin safeguard). |
 | Projects left without members | Deleted with all project data. Django admin `LogEntry` rows about the project and every row deleted with it go first (their `object_repr` copies e.g. the project name), from the same deletion collection. |

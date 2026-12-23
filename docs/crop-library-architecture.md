@@ -3553,7 +3553,7 @@ The page is split into tabs (MUI `Tabs`, `crop-library/moderationTabs.ts`):
 | `species` | Crop species | species proposals, species list, species changes | open proposals |
 | `plant-health` | Diseases & pests | pest and disease catalogue | open proposals |
 | `published` | Published & removed (*Removed* while contributor trust is off) | direct publications, removed crops | none |
-| `contributors` | Contributors | moderator requests, contribution rules | open requests |
+| `contributors` | Contributors | moderator requests, moderators (#2923), contribution rules | open requests |
 
 An unknown or unavailable value shows the default tab; `contributors` exists
 only for platform admins or with contributor trust on. The deep links
@@ -3586,6 +3586,31 @@ contributions, contribution rules). Three rules keep this safe:
 
 The "new replies" view keeps a decided contribution with its new status, as
 it still waits for the reply to be handled.
+
+### Moderator role: invitations, removal and record (#2923)
+
+The role is the `Public Library Moderators` group (or the permission
+`crops.moderate_crop_species` granted directly; `moderator_role_query`). It is
+given by an approved application or an accepted invitation, never by the
+invitation alone, and it never changes the contributor trust level.
+`crops/moderator_services.py` holds every transition; each locks the affected
+user row, so double submits and concurrent admins cannot act twice.
+
+| Endpoint under `/api/public-library/` | Who |
+| --- | --- |
+| `GET moderators/`, `POST moderators/<user_id>/remove/` | library admins |
+| `POST moderator-invitations/`, `POST …/<id>/withdraw/` | library admins |
+| `GET moderator-role-events/` | library admins |
+| `POST moderator-invitations/<id>/accept/` and `…/decline/` | the invited user |
+| `POST moderators/give-up/` | a moderator |
+
+All are session-only: API tokens and MCP have no access. Invitations go to
+existing, active, non-demo accounts; nobody is emailed. Staff and superusers
+are listed as admins and can neither be removed nor give up the role, so no
+one can lock the library out. Removal drops the group and any direct
+permission; tokens and AI connections check the role on every request, so they
+lose moderator access at once. Contributions and past decisions stay. After
+removal the account can apply or be invited again.
 
 ## Plant-health catalogue and crop selections (#1011)
 

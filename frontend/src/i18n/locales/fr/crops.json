@@ -2157,6 +2157,57 @@
         "removed": "Supprimées",
         "contributors": "Personnes contributrices",
         "withCount": "{{label}} ({{total}})"
+      },
+      "moderators": {
+        "title": "Modérateurs",
+        "admin": "Admin",
+        "invitationsTitle": "Invitations en attente",
+        "invitedOn": "Invitation du {{date}} envoyée par {{actor}}",
+        "withdraw": "Retirer l’invitation",
+        "withdrawFor": "Retirer l’invitation envoyée à {{user}}",
+        "withdrawSuccess": "L’invitation a été retirée.",
+        "remove": "Retirer le rôle",
+        "removeFor": "Retirer le rôle à {{user}}",
+        "removeTitle": "Retirer le rôle de modérateur ?",
+        "removeMessage": "{{user}} perd immédiatement les droits de modérateur, y compris via ses jetons et les assistants IA connectés. Les contributions et décisions passées sont conservées.",
+        "removeSuccess": "Le rôle de modérateur a été retiré.",
+        "loadError": "Impossible de charger les modérateurs.",
+        "invite": {
+          "action": "Inviter un modérateur",
+          "title": "Inviter un modérateur",
+          "email": "Adresse e-mail",
+          "hint": "Adresse d’un compte existant. Le rôle ne prend effet qu’après acceptation.",
+          "submit": "Inviter",
+          "success": "L’invitation a été créée.",
+          "errors": {
+            "emailRequired": "Saisissez une adresse e-mail.",
+            "invalidEmail": "Saisissez une adresse e-mail valide.",
+            "unknownEmail": "Aucun compte n’utilise cette adresse e-mail.",
+            "inactiveAccount": "Ce compte n’est pas actif.",
+            "demoAccount": "Les comptes de démonstration ne peuvent pas être invités.",
+            "alreadyModerator": "Ce compte dispose déjà des droits de modérateur.",
+            "alreadyInvited": "Ce compte est déjà invité.",
+            "requestPending": "Une demande de ce compte est en attente. Traitez-la sous Demandes de modérateur.",
+            "failed": "Impossible de créer l’invitation."
+          }
+        },
+        "record": {
+          "show": "Afficher l’historique",
+          "hide": "Masquer l’historique",
+          "title": "Historique du rôle de modérateur",
+          "more": "Afficher plus",
+          "empty": "Aucune entrée pour l’instant.",
+          "deletedAccount": "Compte supprimé",
+          "actions": {
+            "invited": "{{actor}} a invité {{user}}.",
+            "accepted": "{{user}} a accepté l’invitation.",
+            "declined": "{{user}} a refusé l’invitation.",
+            "withdrawn": "{{actor}} a retiré l’invitation envoyée à {{user}}.",
+            "approved": "{{actor}} a accepté la demande de {{user}}.",
+            "removed": "{{actor}} a retiré le rôle à {{user}}.",
+            "given_up": "{{user}} a renoncé au rôle."
+          }
+        }
       }
     },
     "publishConfirm": {

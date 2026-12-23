@@ -264,6 +264,15 @@ def _erase_account_references(user: User) -> None:
             target_type=Notification.TARGET_PUBLIC_LIBRARY_MODERATION,
             target_id__in=request_ids,
         ).delete()
+    # Admins' notifications about the account's answer to an invitation name it (#2923).
+    Notification.objects.filter(
+        notification_type__in=[
+            Notification.TYPE_MODERATOR_INVITATION_ACCEPTED,
+            Notification.TYPE_MODERATOR_INVITATION_DECLINED,
+        ],
+        target_type=Notification.TARGET_PUBLIC_LIBRARY_MODERATION,
+        target_id=user.pk,
+    ).delete()
     addresses = _known_email_addresses(user)
     # Invitations store the address they were sent to. Ones the account accepted,
     # and never-accepted ones (pending, expired, revoked) to one of its addresses,
