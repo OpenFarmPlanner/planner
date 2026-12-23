@@ -1,0 +1,24 @@
+id = "2909-translated-demo-buttons"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Die Demo lässt sich auch dann starten, wenn dein Browser die Startseite übersetzt."
+
+[text.en]
+summary = "You can now start the demo even when your browser is translating the home page."
+
+[text.fr]
+summary = "La démo peut désormais être lancée même quand le navigateur traduit la page d'accueil."
+
+[text.es]
+summary = "La demo ya se puede iniciar aunque el navegador traduzca la página de inicio."
+
+[text.it]
+summary = "Ora puoi avviare la demo anche quando il browser traduce la pagina iniziale."
+
+[text.pt]
+summary = "Já é possível iniciar a demonstração mesmo quando o navegador traduz a página inicial."
+
+[text.nl]
+summary = "Je kunt de demo nu ook starten als je browser de startpagina vertaalt."

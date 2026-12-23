@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { translatePage } from '../src/test-utils/translatePage';
 import { apiRequest, waitForPageStable } from './utils';
 
 for (const locale of [
@@ -181,6 +182,55 @@ for (const language of [
         await expect(page.getByText('Creekside Field', { exact: true }).first()).toBeVisible();
         await page.screenshot({ path: testInfo.outputPath(`locale-${language.code}-guest-demo-${width}.png`), animations: 'disabled' });
       });
+    }
+  });
+}
+
+// A translating browser replaces the text nodes React still holds (#2909).
+for (const width of [390, 1440]) {
+  test.describe(`translated English landing page at ${width}px`, () => {
+    test.use({ locale: 'en-US', viewport: { width, height: width === 390 ? 844 : 900 } });
+    for (const section of ['hero', 'closing'] as const) {
+      const name = section === 'hero' ? 'View demo without registration' : 'Start demo';
+
+      test(`starts the demo from the ${section} button`, async ({ page }) => {
+        await page.goto('/en');
+        const button = page.getByRole('button', { name, exact: true });
+        await expect(button).toBeVisible();
+        await page.evaluate(translatePage, { observe: true });
+        let release = () => {};
+        const held = new Promise<void>((resolve) => { release = resolve; });
+        await page.route('**/api/auth/guest-demo/start/', async (route) => {
+          await held;
+          await route.continue();
+        });
+        const pressed = page.locator('main button:disabled');
+        await button.click();
+        await expect(pressed.filter({ hasText: 'Starting demo' })).toHaveCount(2);
+        release();
+        await expect(page).toHaveURL(/\/app\/fields-beds/);
+      });
+
+      for (const failure of [
+        { state: 'blocked', status: 429, body: { retry_after: 125 }, message: 'was started recently' },
+        { state: 'failed', status: 500, body: {}, message: 'server error' },
+      ]) {
+        test(`explains a ${failure.state} start from the ${section} button`, async ({ page }, testInfo) => {
+          await page.route('**/api/auth/guest-demo/start/', (route) => route.fulfill({
+            status: failure.status, contentType: 'application/json', body: JSON.stringify(failure.body),
+          }));
+          await page.goto('/en');
+          const button = page.getByRole('button', { name, exact: true });
+          await expect(button).toBeVisible();
+          await page.evaluate(translatePage, { observe: true });
+          await button.click();
+          await expect(page.getByRole('alert')).toContainText(failure.message);
+          const countdown = page.locator('main button').filter({ hasText: 'Demo available again in 3 min' });
+          await expect(countdown).toHaveCount(failure.state === 'blocked' ? 2 : 0);
+          await expect(page.getByText('could not be displayed')).toHaveCount(0);
+          await page.screenshot({ path: testInfo.outputPath(`translated-${section}-${failure.state}.png`) });
+        });
+      }
     }
   });
 }

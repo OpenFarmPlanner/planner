@@ -476,10 +476,13 @@ export default function HomePage() {
                       <CircularProgress color="inherit" size={14} />
                       <span>{t('landing.actions.startingDemo')}</span>
                     </Stack>
-                  ) : isDemoRetryBlocked ? (
-                    t('landing.actions.demoAvailableIn', { time: compactRetryTime })
                   ) : (
-                    t('landing.actions.demoShort')
+                    // An own element: a bare text node breaks on translated pages (docs/i18n.md).
+                    <span>
+                      {isDemoRetryBlocked
+                        ? t('landing.actions.demoAvailableIn', { time: compactRetryTime })
+                        : t('landing.actions.demoShort')}
+                    </span>
                   )}
                 </Button>
               </Stack>
@@ -777,10 +780,12 @@ export default function HomePage() {
                   <CircularProgress color="inherit" size={16} />
                   <span>{t('landing.actions.startingDemo')}</span>
                 </Stack>
-              ) : isDemoRetryBlocked ? (
-                t('landing.actions.demoAvailableIn', { time: compactRetryTime })
               ) : (
-                t('closing.startDemo')
+                <span>
+                  {isDemoRetryBlocked
+                    ? t('landing.actions.demoAvailableIn', { time: compactRetryTime })
+                    : t('closing.startDemo')}
+                </span>
               )}
             </Button>
             <Link component={RouterLink} to={aboutPath} underline="hover" color="text.secondary">
