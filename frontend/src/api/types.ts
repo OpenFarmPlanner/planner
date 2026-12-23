@@ -985,6 +985,8 @@ export interface PublicCropProposalMergeCandidate {
   updated_at: string | null;
   match_reason: ProposalMergeCandidateReason;
   can_merge: boolean;
+  /** False for an edit of the same entry that shares no field group (#2936). */
+  blocks_bulk_approval?: boolean;
 }
 
 export interface CropLibraryContribution {

@@ -168,7 +168,7 @@ BULK_BLOCKER_UNKNOWN_BASE = REVIEW_UNKNOWN_BASE
 BULK_BLOCKER_DEPENDENCY_PENDING = REVIEW_DEPENDENCY_PENDING
 # A protected value only changes through an explicit field decision (#2418).
 BULK_BLOCKER_PROTECTED = 'protected'
-# Another pending proposal for the same entry or identity (#2416).
+# Another pending proposal for the same field groups or identity (#2416, #2936).
 BULK_BLOCKER_POSSIBLE_DUPLICATE = 'possible_duplicate'
 # A prepared crop species correction that also renames the variety (#2931).
 BULK_BLOCKER_IDENTITY_CHANGE = 'identity_change'
@@ -306,7 +306,10 @@ class ProposalReview:
             return BULK_BLOCKER_PROTECTED
         if self.species_correction is not None and self.species_correction['variety_changed']:
             return BULK_BLOCKER_IDENTITY_CHANGE
-        if self.merge_candidates or self.name_suggestions or self.type_name_match:
+        if (
+            any(candidate['blocks_bulk_approval'] for candidate in self.merge_candidates)
+            or self.name_suggestions or self.type_name_match
+        ):
             return BULK_BLOCKER_POSSIBLE_DUPLICATE
         if self.status != REVIEW_APPROVABLE:
             return self.status

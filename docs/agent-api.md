@@ -480,7 +480,8 @@ gains **read-only** access to the crop-library moderation queue:
   `review.type_name_match` (advisory name hints of a new variety within its
   species, #2421), `merge_candidates` (same-contributor duplicates with
   `can_merge: true` and cross-contributor/identity overlaps with
-  `can_merge: false`), `curation_status`, `field_provenance`, and
+  `can_merge: false`; `blocks_bulk_approval: false` marks an edit of the same
+  entry that shares no field group, #2936), `curation_status`, `field_provenance`, and
   `available_actions` (the actions the caller could perform in the web UI, e.g.
   `approve`, `approve_fields`, `reject`; `approve_fields` without `approve` can
   mean the moderator has to choose between a current and a proposed value,

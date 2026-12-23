@@ -135,6 +135,26 @@ export function inBulkBatches<T>(values: T[], size: number = BULK_APPROVAL_LIMIT
   return batches;
 }
 
+/**
+ * Approval requests that keep the items of one entry together: only within a
+ * request can a second change of an entry follow the first (#2936).
+ */
+export function bulkApprovalBatches<T>(
+  items: T[],
+  entryOf: (item: T) => number,
+  size: number = BULK_APPROVAL_LIMIT,
+): T[][] {
+  const byEntry = new Map<number, T[]>();
+  for (const item of items) byEntry.set(entryOf(item), [...(byEntry.get(entryOf(item)) ?? []), item]);
+  const batches: T[][] = [];
+  for (const group of byEntry.values()) {
+    const last = batches[batches.length - 1];
+    if (last && last.length + group.length <= size) last.push(...group);
+    else batches.push(...inBulkBatches(group, size));
+  }
+  return batches;
+}
+
 /** One bulk result for several requests, in request order. */
 export function mergeBulkResults(results: PublicCropBulkApprovalResult[]): PublicCropBulkApprovalResult {
   return {

@@ -542,6 +542,7 @@ def _serialize_merge_candidate(
     *,
     match_reason: str,
     can_merge: bool,
+    blocks_bulk_approval: bool = True,
     language_code: str | None = None,
 ) -> dict[str, Any]:
     """Return strictly privacy-safe candidate metadata (no project, crop, email, or username)."""
@@ -556,6 +557,7 @@ def _serialize_merge_candidate(
         'fields': public_crop_proposals.proposed_fields(other.proposed_data or {}),
         'match_reason': match_reason,
         'can_merge': can_merge,
+        'blocks_bulk_approval': blocks_bulk_approval,
         'created_at': other.created_at.isoformat(),
         'updated_at': other.updated_at.isoformat(),
     }
@@ -599,6 +601,11 @@ def _species_correction_candidates(
     ]
 
 
+def _proposed_group_keys(proposal: PublicCropChangeProposal) -> set[str]:
+    fields = public_crop_proposals.proposed_fields(proposal.proposed_data or {})
+    return {key for key, _ in public_crop_proposals.proposal_field_groups(fields)}
+
+
 def merge_candidates_for_proposal(
     proposal: PublicCropChangeProposal,
     *,
@@ -610,6 +617,8 @@ def merge_candidates_for_proposal(
     - Other-contributor pending edits on the same entry or pending exact-identity drafts
       are surfaced with ``can_merge=False`` so moderators never miss overlapping work
       and never merge across contributors.
+    - ``blocks_bulk_approval`` is false only for another edit of the same entry
+      that touches none of this edit's field groups (#2936).
     """
     if proposal.status != PublicCropChangeProposal.STATUS_PENDING:
         return []
@@ -636,8 +645,10 @@ def merge_candidates_for_proposal(
                 'proposed_by__trust_profile',
             )
             .prefetch_related('public_crop__crop_species__translations')
-            .order_by('created_at', 'id')[:10]
+            # All of them: an overlap left out would not block a bulk approval.
+            .order_by('created_at', 'id')
         )
+        own_groups = _proposed_group_keys(proposal)
         for other in others:
             same_contributor = (
                 proposal.proposed_by_id is not None
@@ -655,6 +666,7 @@ def merge_candidates_for_proposal(
                     and proposal.package_id is None
                     and other.package_id is None
                 ),
+                blocks_bulk_approval=bool(own_groups & _proposed_group_keys(other)),
                 language_code=language_code,
             ))
         return candidates

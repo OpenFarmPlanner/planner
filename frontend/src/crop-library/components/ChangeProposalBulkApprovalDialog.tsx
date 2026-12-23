@@ -31,7 +31,13 @@ import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import LoadRetryButton from '../../components/LoadRetryButton';
 import { ModerationSuggestionChip } from './ModerationSuggestionPanel';
 import { useTranslation } from '../../i18n';
-import { bulkApprovalItems, bulkReasonKey, inBulkBatches, mergeBulkResults } from '../changeProposalBulk';
+import {
+  bulkApprovalBatches,
+  bulkApprovalItems,
+  bulkReasonKey,
+  inBulkBatches,
+  mergeBulkResults,
+} from '../changeProposalBulk';
 import ChangeProposalGroupReview from './ChangeProposalGroupReview';
 import SpeciesCorrectionSummary from './SpeciesCorrectionSummary';
 
@@ -190,7 +196,9 @@ export default function ChangeProposalBulkApprovalDialog({
     setPhase('approving');
     setApproveError(false);
     try {
-      const batches = inBulkBatches(items);
+      const batches = bulkApprovalBatches(
+        items, (item) => byId.get(item.proposal)?.public_crop ?? -item.proposal,
+      );
       const results: PublicCropBulkApprovalResult[] = [];
       for (const [index, batch] of batches.entries()) {
         results.push(await onApprove(batch, index === batches.length - 1));

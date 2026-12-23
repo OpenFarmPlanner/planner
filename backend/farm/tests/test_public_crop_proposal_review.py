@@ -1246,8 +1246,8 @@ class PublicCropBulkApprovalTest(ProposalReviewCase):
         second = PublicCropChangeProposal.objects.create(
             public_crop=shared, proposed_by=other, summary='Other',
             kind=PublicCropChangeProposal.KIND_EDIT,
-            proposed_data={'row_spacing_m': 0.3},
-            **edit_proposal_base(shared, {'row_spacing_m': 0.3}),
+            proposed_data={'notes': 'Water late.'},
+            **edit_proposal_base(shared, {'notes': 'Water late.'}),
         )
         items = [self._item(raced_proposal), self._item(first), self._item(second)]
         reviews = self._bulk_review(raced_proposal, first, second)
@@ -1264,6 +1264,66 @@ class PublicCropBulkApprovalTest(ProposalReviewCase):
         })
         raced.refresh_from_db()
         self.assertEqual(raced.notes, 'Researched note.')
+
+    def _other_edit(self, entry: PublicCrop, data: dict[str, Any]) -> PublicCropChangeProposal:
+        other, _created = User.objects.get_or_create(username='second-contributor')
+        entry.refresh_from_db()
+        return PublicCropChangeProposal.objects.create(
+            public_crop=entry, proposed_by=other, summary='Other',
+            kind=PublicCropChangeProposal.KIND_EDIT, proposed_data=data,
+            **edit_proposal_base(entry, data),
+        )
+
+    def test_edits_of_different_field_groups_of_one_entry_are_approved_together(self):
+        entry = self._entry('Matador')
+        first = self._submit(entry, {'notes': 'Water early.'})
+        second = self._other_edit(entry, {'row_spacing_m': 0.3})
+        third = self._other_edit(entry, {'germination_days_min': 5, 'germination_days_max': 9})
+        items = [self._item(first), self._item(second), self._item(third)]
+        reviews = self._bulk_review(first, second, third)
+        version = items[0]['expected_version']
+
+        response = self._bulk_approve(items)
+        single = self._review(self._other_edit(entry, {'notes': 'Water late.'}))
+
+        self.assertEqual({row['blocker'] for row in reviews.values()}, {None})
+        self.assertEqual(
+            {outcome for outcome, _reason in self._outcomes(response).values()}, {'approved'},
+        )
+        entry.refresh_from_db()
+        self.assertEqual(
+            (entry.notes, entry.row_spacing_m, entry.germination_days_max, entry.version),
+            ('Water early.', 0.3, 9, version + 3),
+        )
+        self.assertEqual(single['merge_candidates'], [])
+
+    def test_one_end_of_a_range_overlaps_with_the_other(self):
+        entry = self._entry('Matador')
+        first = self._submit(entry, {'germination_days_min': 5})
+        second = self._other_edit(entry, {'germination_days_max': 9})
+
+        reviews = self._bulk_review(first, second)
+        single = self._review(first)
+
+        self.assertEqual({row['blocker'] for row in reviews.values()}, {'possible_duplicate'})
+        self.assertEqual(
+            [(item['proposal_id'], item['blocks_bulk_approval']) for item in single['merge_candidates']],
+            [(second.pk, True)],
+        )
+
+    def test_a_change_by_someone_else_between_two_items_of_one_entry_is_not_overwritten(self):
+        entry = self._entry('Matador')
+        first = self._submit(entry, {'notes': 'Water early.'})
+        second = self._other_edit(entry, {'row_spacing_m': 0.3})
+        items = [self._item(first), self._item(second)]
+        items[1]['expected_version'] -= 1
+
+        response = self._bulk_approve(items)
+
+        self.assertEqual(self._outcomes(response), {
+            first.pk: ('approved', None),
+            second.pk: ('skipped', 'stale'),
+        })
 
     def test_a_retried_or_concurrent_batch_decides_nothing_twice(self):
         entry = self._entry('Butterflay')

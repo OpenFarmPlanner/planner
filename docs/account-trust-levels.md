@@ -701,9 +701,10 @@ notifications are those of a single approval
   has a conflicting group (`conflict`), gives an invalid entry (`invalid`),
   has no recorded base (`unknown_base`), duplicates a published identity
   (`identity_conflict`), changes a protected group (`protected`, #2418), has
-  another pending proposal for the same entry or identity, a similar name
-  within its species or the crop type's own name (`possible_duplicate`,
-  #2416, #2421) or waits for an unpublished general entry
+  another pending edit of the same entry that shares a field group (#2936),
+  another pending proposal for the same new identity, a similar name within
+  its species or the crop type's own name (`possible_duplicate`, #2416,
+  #2421) or waits for an unpublished general entry
   (`dependency_pending`). An open question (`question_open`) or an unhandled
   reply (`reply_unread`, #2753) keeps it in single review too; that check
   lives in `contribution_messages.thread_bulk_blocker`, outside
@@ -711,7 +712,10 @@ notifications are those of a single approval
   A waiting variety is eligible when its general
   entry's proposal is selected and eligible too. Nothing is ever approved in
   part: a bulk approval sends no `group_decisions`, so proposals needing a
-  group decision stay in single review.
+  group decision stay in single review. Edits of one entry that share no
+  field group (`proposal_field_groups`, so both ends of a range are one
+  group) do not block each other; the single review still lists all of them
+  as merge candidates, marked `blocks_bulk_approval: false`.
 - **Approval.** `POST /public-crops/pending-change-proposals/bulk-approve/`
   takes `items` of `{proposal, expected_version,
   expected_proposal_updated_at, expected_proposal_revision}`, all required,
@@ -720,7 +724,10 @@ notifications are those of a single approval
   for them. Each item is its own transaction (a savepoint of the request):
   under the row locks, `require_bulk_eligible` reviews the proposal again
   against everything written so far, earlier items of the same batch
-  included, and refuses it unless it is still eligible. A refused item is
+  included, and refuses it unless it is still eligible. When an earlier item
+  of the batch changed the same entry, the next one is checked against the
+  version that item wrote instead of the previewed one, so a change by anyone
+  else is still refused. The app keeps the items of one entry in one request. A refused item is
   `skipped` with its blocker or `stale` (the entry or proposal changed after
   the preview); an unexpected error is `failed` and logged. Neither undoes
   another item. A retried or concurrent batch finds decided proposals
