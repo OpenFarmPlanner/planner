@@ -122,6 +122,16 @@ class GrowingMethodCropApiTest(GrowingMethodTestCase):
         # The sowing months cover the crop's and every method's windows.
         self.assertEqual(data['sowing_months'], [3, 4, 5, 6])
 
+    def test_a_stale_window_of_another_kind_does_not_move_the_sowing_months(self):
+        # Written past the serializer, as an older version could have left it.
+        CropTimingWindow.objects.create(
+            crop=self.onion, method=self.pickling_onion, kind='pre_cultivation', unit='decade',
+            start_month=9, start_decade=1, end_month=10, end_decade=3,
+        )
+        data = self.client.get(f'{CROPS_URL}{self.onion.pk}/').data
+        self.assertEqual(data['sowing_months'], [3, 4, 5, 6])
+        self.assertEqual(data['sowing_months_by_environment']['open_field'], [3, 4, 5, 6])
+
     def test_a_crop_without_methods_reads_empty_lists(self):
         data = self.client.get(f'{CROPS_URL}{self.crop.pk}/').data
         self.assertEqual((data['growing_methods'], data['effective_growing_methods']), ([], []))
@@ -889,6 +899,25 @@ class GrowingMethodCropImportTest(GrowingMethodTestCase):
         )
         leek = self.apply([{'name': 'Leek', 'cultivation_types': ['direct_sowing'],
                             'growing_methods': [{'name': 'Summer leek'}]}])
+        self.assertEqual(leek.data['created_count'], 1, leek.data)
+        self.assertEqual(
+            CropGrowingMethod.objects.get(crop__name='Leek').cultivation_type, 'direct_sowing',
+        )
+
+    def test_a_new_method_gets_the_crops_default_even_when_it_is_not_listed_first(self):
+        self.onion.cultivation_types = ['pre_cultivation', 'direct_sowing']
+        self.onion.cultivation_type = 'direct_sowing'
+        self.onion.save()
+        response = self.apply([{'name': 'Onion', 'growing_methods': [{'name': 'Sets'}]}])
+        self.assertEqual(response.data['updated_count'], 1, response.data)
+        self.assertEqual(
+            CropGrowingMethod.objects.get(crop=self.onion, name='Sets').cultivation_type,
+            'direct_sowing',
+        )
+        leek = self.apply([{
+            'name': 'Leek', 'cultivation_types': ['pre_cultivation', 'direct_sowing'],
+            'cultivation_type': 'direct_sowing', 'growing_methods': [{'name': 'Summer leek'}],
+        }])
         self.assertEqual(leek.data['created_count'], 1, leek.data)
         self.assertEqual(
             CropGrowingMethod.objects.get(crop__name='Leek').cultivation_type, 'direct_sowing',
