@@ -4549,7 +4549,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             [{
                 'field': 'variety', 'local_value': 'Nantes', 'public_value': 'Nantes II',
                 'locally_changed': False, 'can_keep_local': False,
-                'pinnable': False, 'pin_blocked_reason': 'identity',
+                'pinnable': False, 'pin_blocked_reason': 'identity', 'pull_blocked_reason': None,
             }],
         )
         imported.refresh_from_db()
@@ -4694,7 +4694,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             [{
                 'field': 'variety', 'local_value': 'Nantes', 'public_value': 'Nantes II',
                 'locally_changed': False, 'can_keep_local': False,
-                'pinnable': False, 'pin_blocked_reason': 'identity',
+                'pinnable': False, 'pin_blocked_reason': 'identity', 'pull_blocked_reason': None,
             }],
         )
 
@@ -5456,32 +5456,81 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         entry.refresh_from_db()
         self.assertEqual((entry.notes, entry.growth_duration_days), ('Kept duration', 4000))
 
-    def test_importing_or_pulling_an_out_of_range_entry_is_refused(self):
-        """A library value outside the crop ranges is not copied into a project (#1252, O4)."""
+    def test_importing_an_out_of_range_entry_is_refused(self):
+        """A new crop is not created from a library value the crop ranges refuse (#1252, O4)."""
         entry = PublicCrop.objects.create(
             name='Ranged import', status='published', created_by=self.user,
             growth_duration_days=80,
         )
         PublicCrop.objects.filter(pk=entry.pk).update(growth_duration_days=4000)
-        url = f'/openfarmplanner/api/public-crops/{entry.pk}/import/'
 
         created = self.client.post(
-            url, {'link_to_library': False, 'base_version': 1}, format='json',
+            f'/openfarmplanner/api/public-crops/{entry.pk}/import/',
+            {'link_to_library': False, 'base_version': 1}, format='json',
         )
 
         self.assertEqual(created.status_code, status.HTTP_400_BAD_REQUEST, created.data)
         self.assertFalse(Crop.objects.filter(project=self.project, name='Ranged import').exists())
 
-        linked = Crop.objects.create(
-            project=self.project, name='Ranged import', growth_duration_days=80,
-            source_public_crop=entry, source_public_version=1,
+    def test_pulling_an_out_of_range_value_keeps_the_project_value_and_pulls_the_rest(self):
+        """Such a field is not pullable; the previews name it (coordinator decision 2026-12-24)."""
+        entry = PublicCrop.objects.create(
+            name='Ranged pull', status='published', created_by=self.user,
+            growth_duration_days=80, harvest_duration_days=20,
         )
-        PublicCrop.objects.filter(pk=entry.pk).update(version=2)
-        pulled = self.client.post(url, {'mode': 'update', 'base_version': 2}, format='json')
+        linked = Crop.objects.create(
+            project=self.project, name='Ranged pull', growth_duration_days=80,
+            harvest_duration_days=20, source_public_crop=entry, source_public_version=1,
+        )
+        PublicCrop.objects.filter(pk=entry.pk).update(
+            version=2, growth_duration_days=4000, harvest_duration_days=30,
+        )
+        crop_url = f'/openfarmplanner/api/crops/{linked.pk}'
 
-        self.assertEqual(pulled.status_code, status.HTTP_400_BAD_REQUEST, pulled.data)
+        update_preview = self.client.get(f'{crop_url}/public-update/')
+        sync_preview = self.client.get(f'{crop_url}/public-sync/?public_crop_id={entry.pk}')
+
+        self.assertEqual(update_preview.status_code, status.HTTP_200_OK, update_preview.data)
+        reasons = {c['field']: c['pull_blocked_reason'] for c in update_preview.data['changes']}
+        self.assertEqual(reasons['growth_duration_days'], 'library_value_out_of_range')
+        self.assertIsNone(reasons['harvest_duration_days'])
+        self.assertEqual(sync_preview.status_code, status.HTTP_200_OK, sync_preview.data)
+        sync_reasons = {c['field']: c['pull_blocked_reason'] for c in sync_preview.data['changes']}
+        self.assertEqual(sync_reasons['growth_duration_days'], 'library_value_out_of_range')
+
+        pulled = self.client.post(
+            f'/openfarmplanner/api/public-crops/{entry.pk}/import/',
+            {'mode': 'update', 'base_version': 2}, format='json',
+        )
+
+        self.assertEqual(pulled.status_code, status.HTTP_200_OK, pulled.data)
         linked.refresh_from_db()
-        self.assertEqual(linked.growth_duration_days, 80)
+        self.assertEqual((linked.growth_duration_days, linked.harvest_duration_days), (80, 30))
+        self.assertEqual(linked.source_public_version, 2)
+        self.assertTrue(linked.is_modified_from_source)
+
+    def test_a_field_by_field_pull_skips_an_out_of_range_value(self):
+        entry = PublicCrop.objects.create(
+            name='Ranged sync', status='published', created_by=self.user,
+            growth_duration_days=80, harvest_duration_days=20,
+        )
+        linked = Crop.objects.create(
+            project=self.project, name='Ranged sync', growth_duration_days=80,
+            harvest_duration_days=20, source_public_crop=entry, source_public_version=1,
+        )
+        PublicCrop.objects.filter(pk=entry.pk).update(
+            version=2, growth_duration_days=4000, harvest_duration_days=30,
+        )
+
+        response = self.client.post(f'/openfarmplanner/api/crops/{linked.pk}/public-sync/', {
+            'public_crop_id': entry.pk, 'base_version': 2,
+            'pull_fields': ['growth_duration_days', 'harvest_duration_days'], 'push_fields': [],
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        linked.refresh_from_db()
+        self.assertEqual((linked.growth_duration_days, linked.harvest_duration_days), (80, 30))
+        self.assertTrue(linked.is_modified_from_source)
 
     def test_public_crop_direct_edit_rejects_name_changes(self):
         """`name` (the crop) stays fixed after publication; only `variety` may be corrected."""
@@ -10602,6 +10651,7 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
             'can_keep_local': True,
             'pinnable': True,
             'pin_blocked_reason': None,
+            'pull_blocked_reason': None,
         }])
 
     def test_pull_keep_local_pins_the_field_and_does_not_overwrite_it(self):

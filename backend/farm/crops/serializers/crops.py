@@ -117,7 +117,6 @@ from farm.services.planning_type import (
 from farm.services.public_crops import (
     LibraryPinnedFieldsError,
     can_republish_withdrawn_entry,
-    derive_created_link_markers,
     derive_written_link_markers,
     get_library_pinned_fields,
     has_open_public_crop_update,
@@ -1551,7 +1550,9 @@ class CropSerializer(serializers.ModelSerializer):
             if crop._auto_general_crop is not None:
                 clear_species_invariant_overrides(crop, fields=promote_fields)
             if derives_link_markers:
-                derive_created_link_markers(crop, record_history=record_history)
+                derive_written_link_markers(
+                    crop, previous_link_id=None, before=None, record_history=record_history,
+                )
             elif link_public_crop is not None:
                 # An empty decision: the form already holds the values the
                 # user chose, so nothing is pulled and the entry's version
@@ -1585,11 +1586,7 @@ class CropSerializer(serializers.ModelSerializer):
                     ):
                         validate_crop_identity(prospective)
                 self._save_implicit_supplier(validated_data)
-                previous_link_id = instance.source_public_crop_id
-                for field, value in validated_data.items():
-                    setattr(instance, field, value)
-                derive_written_link_markers(instance, previous_link_id)
-                instance.save(record_history=record_history)
+                self._save_updated_crop(instance, validated_data, record_history=record_history)
                 crop = instance
                 self._promoted_species_changes = promote_species_invariant_values(
                     crop,
@@ -1605,6 +1602,24 @@ class CropSerializer(serializers.ModelSerializer):
         if (crop.name_normalized, crop.variety_normalized) != previous_identity:
             self._link_free_text_companions(crop)
         return crop
+
+    @staticmethod
+    def _save_updated_crop(
+        instance: Crop, validated_data: dict[str, Any], *, record_history: bool,
+    ) -> None:
+        """Save the written values; a changed library link derives its markers afterwards."""
+        previous_link_id = instance.source_public_crop_id
+        changes_link = 'source_public_crop' in validated_data and getattr(
+            validated_data['source_public_crop'], 'pk', None,
+        ) != previous_link_id
+        before_link = _serialize_instance(instance) if changes_link else None
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        instance.save(record_history=record_history and not changes_link)
+        if changes_link:
+            derive_written_link_markers(
+                instance, previous_link_id, before=before_link, record_history=record_history,
+            )
 
     def _link_free_text_companions(self, *crops: Crop | None) -> None:
         """Link free-text neighbours named like a Kultur this write created or renamed.

@@ -694,6 +694,9 @@ def library_pinnable_fields(crop: Crop) -> list[str]:
 PIN_BLOCKED_IDENTITY = 'identity'
 PIN_BLOCKED_SPECIES_INVARIANT = 'species_invariant'
 PIN_BLOCKED_EMPTY = 'empty'
+# Why a library value is not pulled into a project crop (#1252): the entry
+# holds a number the crop ranges refuse, so the project keeps its own value.
+PULL_BLOCKED_OUT_OF_RANGE = 'library_value_out_of_range'
 
 
 def library_pin_blocked_reason(crop: Crop, field: str, local_value: Any) -> str | None:
@@ -2422,8 +2425,14 @@ _UNLINK_BLOCK_MESSAGES = {
 }
 
 
-def derive_written_link_markers(crop: Crop, previous_link_id: int | None) -> None:
-    """Set the server-owned link markers of a crop write that names its library entry (#1252).
+def derive_written_link_markers(
+    crop: Crop,
+    previous_link_id: int | None,
+    *,
+    before: dict[str, Any] | None,
+    record_history: bool,
+) -> None:
+    """Write the server-owned link markers of a crop write that changed its library link (#1252).
 
     ``origin_type``, ``source_public_version``, ``is_modified_from_source`` and
     ``rejected_public_version`` are never taken from the client. A crop saved
@@ -2433,8 +2442,12 @@ def derive_written_link_markers(crop: Crop, previous_link_id: int | None) -> Non
     created with a new Kultur. A removed link clears what the update model
     reads, like :func:`unlink_crop_from_public_entry`; provenance stays.
 
-    Only sets the attributes: the caller's save writes them with the rest of
-    the row, so the project history records them.
+    Runs after the caller saved the row without a revision, as
+    :func:`link_project_crop_to_public_reference` does: the comparison reads
+    the saved crop and its relations, and a queryset write keeps
+    ``Crop._flag_source_divergence`` from reading a relink as a local edit.
+    The revision is recorded once the markers are set (``before`` is ``None``
+    for a new crop).
     """
     if crop.source_public_crop_id == previous_link_id:
         return
@@ -2448,20 +2461,11 @@ def derive_written_link_markers(crop: Crop, previous_link_id: int | None) -> Non
             'is_modified_from_source': bool(_public_crop_sync_changes(crop, public_crop)),
             'rejected_public_version': None,
         }
+    Crop.all_objects.filter(pk=crop.pk).update(**markers)
     for field, value in markers.items():
         setattr(crop, field, value)
-
-
-def derive_created_link_markers(crop: Crop, *, record_history: bool) -> None:
-    """:func:`derive_written_link_markers` for a crop just inserted without a revision.
-
-    The comparison reads the crop's relations, so it needs the saved row; the
-    creation revision is recorded once the markers are set.
-    """
-    derive_written_link_markers(crop, previous_link_id=None)
-    crop.save(record_history=False)
     if record_history:
-        _record_library_crop_revision(crop, None)
+        _record_library_crop_revision(crop, before, force=True)
 
 
 def unlink_crop_from_public_entry(*, crop: Crop, user: User | None) -> Crop:
@@ -2543,6 +2547,8 @@ class PublicCropSyncField:
     push_blocked_reason: str | None = None
     # Why it may not (``PIN_BLOCKED_*``); ``None`` exactly when ``pinnable``.
     pin_blocked_reason: str | None = None
+    # Why taking the library value leaves the project's (``PULL_BLOCKED_*``, #1252).
+    pull_blocked_reason: str | None = None
     # The local value is inherited from the project's general Kultur, not set on
     # the Sorte: sharing it is an explicit choice, never a default (#2417).
     local_inherited: bool = False
@@ -2778,6 +2784,7 @@ def build_public_crop_sync_preview(
             pinned=field in pinned and (field != 'germination_types' or field in explicit_pins),
             pinnable=pin_blocked_reason is None,
             pin_blocked_reason=pin_blocked_reason,
+            pull_blocked_reason=library_pull_blocked_reason(crop, field, public_value),
             local_inherited=field in inherited,
             protected=is_protected,
             protected_inherited=protected_inherited,
@@ -2858,20 +2865,33 @@ def _set_project_library_value(
             value = merge_official_plant_health(effective, value)
         except ModelValidationError as error:
             raise ApiValidationError({'plant_health': error.messages}) from error
-    _refuse_out_of_range_library_value(crop, field, value)
+    if library_pull_blocked_reason(crop, field, value) is not None:
+        return
     set_crop_field_value(crop, field, value)
 
 
-def _refuse_out_of_range_library_value(crop: Crop, field: str, value: Any) -> None:
-    """Copy no library number a project crop would refuse (#1252).
+def library_pull_blocked_reason(crop: Crop, field: str, value: Any) -> str | None:
+    """Why ``value`` from the library is not pulled into ``crop`` (``PULL_BLOCKED_*``).
 
-    Library edits are range-checked, but an older entry may still hold such a
-    value; the crop's own stored value still passes.
+    Library edits are range-checked, but an older entry may still hold a number
+    a project crop would refuse (#1252). Such a field is not pullable: the pull
+    skips it, keeps the project's value and the previews report it, while every
+    other field still pulls. The crop's own stored value is never blocked.
     """
-    if get_crop_field_value(crop, field) == value:
-        return
-    if (message := crop_number_range_error(field, value)) is not None:
-        raise ApiValidationError({field: [message]})
+    if crop_number_range_error(field, value) is None or get_crop_field_value(crop, field) == value:
+        return None
+    return PULL_BLOCKED_OUT_OF_RANGE
+
+
+def library_pull_blocked_fields(
+    crop: Crop, public_crop: PublicCrop, fields: Iterable[str],
+) -> list[str]:
+    """The ``fields`` whose value in ``public_crop`` :func:`library_pull_blocked_reason` blocks."""
+    remote = _copy_fields(public_crop)
+    return [
+        field for field in fields
+        if field in remote and library_pull_blocked_reason(crop, field, remote[field]) is not None
+    ]
 
 
 def _pull_public_crop_fields(
@@ -2895,6 +2915,7 @@ def _pull_public_crop_fields(
         field for field in fields
         if field != COMPANIONS_FIELD and field not in pinned
         and not _same_public_field_value(field, effective[field], remote[field])
+        and library_pull_blocked_reason(crop, field, remote[field]) is None
     ]
     for field in written:
         _set_project_library_value(crop, field, remote[field], index=index)
@@ -7037,6 +7058,11 @@ def _apply_public_crop_update(
         if library_species_differs(crop, public_crop):
             payload.pop('crop_species', None)
             payload.pop('name', None)
+        # A value the crop ranges refuse is not pulled; the project keeps its own.
+        blocked = [
+            field for field, value in payload.items()
+            if library_pull_blocked_reason(crop, field, value) is not None
+        ]
         for field, value in payload.items():
             _set_project_library_value(crop, field, value)
         crop.library_pinned_fields = sorted(_align_cultivation_type(crop, remaining_pins))
@@ -7054,8 +7080,10 @@ def _apply_public_crop_update(
         # fields differ from the pre-update row, may have just flipped this back to True —
         # wrong here, since syncing to a newer library version isn't a local edit. A
         # queryset update avoids triggering the divergence pass again.
-        Crop.objects.filter(pk=crop.pk).update(is_modified_from_source=False)
-        crop.is_modified_from_source = False
+        # A blocked field still differs from the entry, so the copy stays modified.
+        is_modified = bool(blocked)
+        Crop.objects.filter(pk=crop.pk).update(is_modified_from_source=is_modified)
+        crop.is_modified_from_source = is_modified
         changed = _record_library_crop_revision(crop, before, force=True)
         fields_applied = _library_copied_fields(payload).intersection(changed)
         if user and (fields_applied or companions_changed):
@@ -7079,6 +7107,8 @@ class PublicCropFieldChange:
     pinnable: bool = False
     # Why it may not (``PIN_BLOCKED_*``); ``None`` exactly when ``pinnable``.
     pin_blocked_reason: str | None = None
+    # Why applying the update leaves this field alone (``PULL_BLOCKED_*``, #1252).
+    pull_blocked_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -7383,6 +7413,7 @@ def build_public_crop_update_status(crop: Crop) -> PublicCropUpdateStatus | None
                 None if field in keepable
                 else library_pin_blocked_reason(crop, field, local_value) or PIN_BLOCKED_EMPTY
             ),
+            pull_blocked_reason=library_pull_blocked_reason(crop, field, public_value),
         )
         for field, local_value, public_value in public_crop_update_changes(crop)
     ]

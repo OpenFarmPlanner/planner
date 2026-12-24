@@ -2144,6 +2144,28 @@ class CropLibraryMarkerDerivationTest(ProjectApiTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(self._markers(self.crop.id), (Crop.ORIGIN_MANUAL, None, False, None))
 
+    def test_relinking_to_an_equal_entry_is_not_modified(self):
+        """A relink is not a local edit, even when values change with it (#1252, L1)."""
+        other = PublicCrop.objects.create(
+            name='Tomato', variety='Other', status=PublicCrop.STATUS_PUBLISHED,
+            growth_duration_days=75, cultivation_types=['pre_cultivation'],
+            cultivation_type='pre_cultivation',
+        )
+        linked = Crop.objects.create(
+            project=self.project, name='Tomato', variety='Other', growth_duration_days=60,
+            source_public_crop=self.entry, source_public_version=4,
+            cultivation_types=['pre_cultivation'], cultivation_type='pre_cultivation',
+        )
+
+        response = self.client.patch(f'/api/crops/{linked.id}/', {
+            'source_public_crop': other.id, 'growth_duration_days': 75,
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(
+            self._markers(linked.id), (Crop.ORIGIN_IMPORTED, other.version, False, None),
+        )
+
     def test_linking_on_update_derives_and_unlinking_clears_the_baseline(self):
         url = f'/api/crops/{self.crop.id}/'
 
