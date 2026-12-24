@@ -10,7 +10,7 @@ import {
   type YieldCropMeta,
 } from "./yieldOverviewUtils";
 import { getCropDisplayName } from "../crops/cropDisplay";
-import { formatDateToAPI } from '../utils/isoDate';
+import { addUtcDays, formatIsoDate } from '../utils/isoDate';
 
 export interface YieldChartCrop extends YieldCropMeta {
   totalYield: number;
@@ -31,7 +31,8 @@ export interface YieldChartColumn {
  * its inputs so the chart only recomputes when the data, filter, period, or
  * locale changes. A week belongs to the month of its Monday, or of
  * `rangeStart` when a filtered period starts within that week: the week then
- * holds only the days from `rangeStart` on.
+ * holds only the days from `rangeStart` on. Week dates are calendar dates, so
+ * all arithmetic and labels stay in UTC.
  */
 export function useYieldChartData(
   weeklyYield: YieldCalendarWeek[],
@@ -89,27 +90,27 @@ export function useYieldChartData(
     );
     const weekMap = new Map(weeklyYield.map((week) => [week.week_start, week]));
     const weeklyColumns: YieldChartColumn[] = [];
-    const currentDate = new Date(startDate);
+    let currentDate = startDate;
 
     while (currentDate <= endDate) {
-      const weekStart = formatDateToAPI(currentDate);
+      const weekStart = formatIsoDate(currentDate);
       const week = weekMap.get(weekStart);
       const crops = filterCrops(week?.crops ?? []);
-      const weekStartDate = parseDateString(weekStart);
-      const isoWeek = week?.iso_week ?? formatIsoWeek(weekStartDate);
+      const isoWeek = week?.iso_week ?? formatIsoWeek(currentDate);
       weeklyColumns.push({
         id: isoWeek,
         startDate: weekStart,
         primaryLabel: isoWeek.split("-W")[1]
           ? `W${isoWeek.split("-W")[1]}`
           : isoWeek,
-        secondaryLabel: weekStartDate.toLocaleDateString(locale, {
+        secondaryLabel: currentDate.toLocaleDateString(locale, {
           month: "short",
+          timeZone: "UTC",
         }),
         crops,
         totalYield: crops.reduce((sum, crop) => sum + crop.yield, 0),
       });
-      currentDate.setDate(currentDate.getDate() + 7);
+      currentDate = addUtcDays(currentDate, 7);
     }
 
     const chartData =
@@ -119,7 +120,7 @@ export function useYieldChartData(
             const sourceDate = parseDateString(
               rangeStart && column.startDate < rangeStart ? rangeStart : column.startDate,
             );
-            const monthId = `${sourceDate.getFullYear()}-${String(sourceDate.getMonth() + 1).padStart(2, "0")}`;
+            const monthId = formatIsoDate(sourceDate).slice(0, 7);
             const existing = months.get(monthId);
             const crops = mergeCropYields([
               ...(existing?.crops ?? []),
@@ -130,8 +131,9 @@ export function useYieldChartData(
               startDate: `${monthId}-01`,
               primaryLabel: sourceDate.toLocaleDateString(locale, {
                 month: "short",
+                timeZone: "UTC",
               }),
-              secondaryLabel: String(sourceDate.getFullYear()),
+              secondaryLabel: String(sourceDate.getUTCFullYear()),
               crops,
               totalYield: crops.reduce(
                 (sum, crop) => sum + crop.yield,
@@ -170,7 +172,7 @@ export function useYieldChartData(
     // its leading edge.
     const columnYear = (column: YieldChartColumn): number =>
       period === "week"
-        ? parseDateString(column.startDate).getFullYear()
+        ? parseDateString(column.startDate).getUTCFullYear()
         : Number(column.id.split("-")[0]);
     let yearBoundary: { columnId: string; year1: number; year2: number } | null =
       null;
