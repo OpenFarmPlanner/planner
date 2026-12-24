@@ -33,6 +33,8 @@ from farm.services.crop_import.timing_windows import (
 )
 from farm.services.growing_methods import METHOD_WINDOW_KINDS
 from farm.services.timing_windows import (
+    DECADES,
+    MAX_ISO_WEEK,
     TimingWindow,
     applicable_windows,
     format_window,
@@ -41,6 +43,7 @@ from farm.services.timing_windows import (
     months_covered,
     resolve_window,
     window_contains,
+    window_overlaps_month,
 )
 from farm.services.yield_calendar import build_yield_forecast
 from farm.tests.api_base import ProjectApiTestCase
@@ -128,6 +131,44 @@ class SharedFixtureTest(SimpleTestCase):
                     method_timing_windows(sources['crop'], sources['method']),
                     [sources[source][index] for source, index in case['expected']],
                 )
+
+
+class MonthsCoveredTest(SimpleTestCase):
+    """``months_covered`` resolves each window once (#3012) and must still find exactly
+    the months the per-month overlap check finds, for every window there is."""
+
+    # The first year, a leap year with 53 ISO weeks and the year after it, an
+    # ordinary year with 53 ISO weeks and a leap year with 52.
+    YEARS = (1, 2020, 2021, 2026, 2028)
+
+    def assert_months_match_the_overlap_check(self, windows: list[TimingWindow]) -> None:
+        for window in windows:
+            for year in self.YEARS:
+                expected = [
+                    month for month in range(1, 13) if window_overlaps_month(window, year, month)
+                ]
+                self.assertEqual(months_covered([window], year), expected, (window, year))
+
+    def test_every_decade_window(self):
+        bounds = [(month, third) for month in range(1, 13) for third in DECADES]
+        self.assert_months_match_the_overlap_check([
+            decade(start_month, start_third, end_month, end_third)
+            for start_month, start_third in bounds
+            for end_month, end_third in bounds
+        ])
+
+    def test_every_week_window(self):
+        self.assert_months_match_the_overlap_check([
+            weeks(start, end)
+            for start in range(1, MAX_ISO_WEEK + 1)
+            for end in range(1, MAX_ISO_WEEK + 1)
+        ])
+
+    def test_several_windows_cover_the_union_of_their_months(self):
+        windows = [decade(3, 'early', 3, 'late'), weeks(50, 6), decade(11, 'late', 1, 'early')]
+        self.assertEqual(months_covered(windows, 2026), [1, 2, 3, 11, 12])
+        self.assertEqual(months_covered(iter(windows), 2026), [1, 2, 3, 11, 12])
+        self.assertEqual(months_covered([], 2026), [])
 
 
 class ResolutionTest(SimpleTestCase):
