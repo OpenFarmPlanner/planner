@@ -185,8 +185,6 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   // Save stays enabled for entries to correct; only what the form cannot solve disables it.
   const saveBlocked = saving || Boolean(recovery?.draft) || (!placing && !hasInvalidMetric && !cropLayoutChanged(edit));
   const embedded = Boolean(edit.direct && onCommit);
-  // After a rejected save the field names its problem; the summary would only take its room.
-  const shownAtFields = submitted && hasInvalidMetric;
   // A direct edit and a drawing (#2670) save a confirmed value at once and keep the focus in the field meanwhile.
   const direct = Boolean((edit.direct || edit.drawing) && onCommit);
   const inputsDisabled = saving && !direct;
@@ -252,6 +250,10 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   </Box>;
   const summaryNode = <GraphicalCropLayoutValues current={plantingValues} saved={savedValues}
     partCount={summaries?.parts.length} compact={!stickySummary} />;
+  // After a rejected save the field names its problem; the summary would only take its room.
+  const rowCountMisfit = optionalRows && Boolean(rows?.rowCount && values.requestedRows && values.requestedRows > rows.rowCount);
+  const misfitText = t('fields:graphical.cropLayout.rowCountDoesNotFit');
+  const shownAtFields = submitted && (hasInvalidMetric || (rowCountMisfit && problem === misfitText));
   return <>
     <GraphicalPlantingEditor ref={ref} expandRequest={rejected.count} stableActions={!drawing && (optionalRows || hasPlacementOptions)} initiallyExpanded={rowSettingsOnly || placing || Boolean(edit.proposed)} disclosureRef={disclosure}
       summary={summaryNode} stickySummary={stickySummary} afterFields={afterFields}
@@ -373,7 +375,8 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
                 commit();
               }} />
             {optionalRows && <GraphicalRowCountField disabled={inputsDisabled}
-              errorText={submitted ? t('fields:individualPlants.generation.count') : undefined}
+              errorText={!submitted ? undefined : values.requestedRows === null
+                ? t('fields:individualPlants.generation.count') : rowCountMisfit ? misfitText : undefined}
               value={values.requestedRows === undefined ? rows?.rowCount : values.requestedRows}
               calculated={values.requestedRows === undefined}
               error={values.requestedRows === null || Boolean(values.requestedRows && rows && values.requestedRows > rows.rowCount)}

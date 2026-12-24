@@ -358,4 +358,37 @@ describe('saving a crop layout with entries to correct (#2711)', () => {
     fireEvent.click(save);
     expect(onSave).toHaveBeenCalled();
   });
+
+  it('names at the row-count field why a rejected save refused it, without repeating it above', () => {
+    function Editor() {
+      const hook = useCropLayoutEdit();
+      if (!hook.edit) {
+        hook.start(carrot, { widthM: 3, lengthM: 6 }, 1);
+        return null;
+      }
+      return <ThemeProvider theme={theme}>
+        <GraphicalCropLayoutToolbar edit={hook.edit} saving={false} error={null} problem={hook.problem} onChange={hook.change}
+          onChangeDirection={hook.changeDirection} onSave={vi.fn()} onCancel={vi.fn()} onEscape={hook.escape}
+          confirmation={null} onConfirm={vi.fn()} onDismissConfirmation={vi.fn()} />
+      </ThemeProvider>;
+    }
+    render(<Editor />);
+    const count = screen.getByLabelText(/^Reihenanzahl/);
+    const misfit = 'Diese Reihenanzahl passt nicht in die Größe des Pflanzmusters.';
+    const missing = 'Gib eine positive ganze Anzahl ein.';
+    const save = screen.getByRole('button', { name: 'Speichern' });
+
+    fireEvent.change(count, { target: { value: '3000' } });
+    expect(screen.getAllByText(misfit)).toHaveLength(1);
+    fireEvent.click(save);
+    expect(count).toHaveFocus();
+    expect(count).toHaveAccessibleDescription(misfit);
+    expect(screen.getAllByText(misfit)).toHaveLength(1);
+    expect(screen.queryByText(missing)).not.toBeInTheDocument();
+
+    // Zero is no row count at all (an emptied field means "automatic" again).
+    fireEvent.change(count, { target: { value: '0' } });
+    expect(count).toHaveAccessibleDescription(missing);
+    expect(screen.queryByText(misfit)).not.toBeInTheDocument();
+  });
 });
