@@ -190,6 +190,8 @@ test('covered parcel in Edit areas: select and drag by outside name, selected-pa
     page, request, 'covered-parcel-desktop',
   );
   await toggleGraphicEdit(page, 'mouse');
+  const history = page.getByTestId('graphical-history-tools');
+  const undoButton = history.getByRole('button', { name: 'Rückgängig' });
 
   const label = await nodeBox(page, `field-label-${coveredParcel.id}`);
   expect(label).not.toBeNull();
@@ -234,12 +236,14 @@ test('covered parcel in Edit areas: select and drag by outside name, selected-pa
   expect(Math.abs((bedAfter.x - parcelAfter.x) - (bedBefore.x - parcelBefore.x))).toBeLessThan(2);
   expect(Math.abs((bedAfter.y - parcelAfter.y) - (bedBefore.y - parcelBefore.y))).toBeLessThan(2);
 
-  // Undo restores the parcel position in one step.
+  // Undo restores the parcel position in one step. Ctrl+Z is ignored until the save has finished,
+  // which is when Undo is enabled.
+  await expect(undoButton).toBeEnabled();
   await page.keyboard.press('Control+z');
   await expect.poll(async () => Math.abs(((await nodeBox(page, `field-rect-${coveredParcel.id}`))!).x - parcelBefore.x)).toBeLessThan(2);
   // The checked undo keeps the workspace busy until its refreshes finish; Redo is enabled again only then,
   // and a click on the next parcel name before that is ignored (#2873).
-  await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
+  await expect(history.getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
 
   // Partly filled parcel: select parcel -> drag starting on its bed moves parcel; plain click selects bed, next drag moves bed.
   const partialLabel = (await nodeBox(page, `field-label-${partialParcel.id}`))!;
@@ -256,6 +260,8 @@ test('covered parcel in Edit areas: select and drag by outside name, selected-pa
   expect((await parcelMoveByBed).ok()).toBe(true);
   const partialParcelAfter = (await nodeBox(page, `field-rect-${partialParcel.id}`))!;
   expect(partialParcelAfter.y - partialParcelBefore.y).toBeGreaterThan(15);
+  // The area is in place before the save has finished, and until then a click on an area is ignored.
+  await expect(undoButton).toBeEnabled();
 
   // Plain click on bed inside selected parcel selects the bed and shows the parent parcel link.
   const partialBedNow = await canvasInteractionPoint(page, `bed-rect-${partialBed.id}`);
@@ -276,6 +282,7 @@ test('parcel + bed selected together dragged by bed moves 1:1 without double-mov
     page, request, 'parcel-bed-double-move-desktop',
   );
   await toggleGraphicEdit(page, 'mouse');
+  const history = page.getByTestId('graphical-history-tools');
 
   const checkJointDrag = async (dx: number, dy: number) => {
     const label = (await nodeBox(page, `field-label-${partialParcel.id}`))!;
@@ -329,8 +336,13 @@ test('parcel + bed selected together dragged by bed moves 1:1 without double-mov
     expect(Math.abs((parcelDropped.x - parcelStart.x) - dx)).toBeLessThan(6);
     expect(Math.abs((bedDropped.x - parcelDropped.x) - (bedStart.x - parcelStart.x))).toBeLessThan(2);
 
+    // Ctrl+Z is ignored until the save has finished, which is when Undo is enabled.
+    await expect(history.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
     await page.keyboard.press('Control+z');
     await expect.poll(async () => Math.abs(((await nodeBox(page, `field-rect-${partialParcel.id}`))!).x - parcelStart.x)).toBeLessThan(3);
+    // The area is back before the undo has finished, and until then clicks and drags on areas are
+    // ignored. Redo is enabled only afterwards (#2995).
+    await expect(history.getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
   };
 
   await checkJointDrag(0, 42);
@@ -457,6 +469,9 @@ test.describe('touch phone covered areas (#2742)', () => {
     const bedAfter = (await nodeBox(page, `bed-rect-${fullBed.id}`))!;
     expect(parcelAfter.x - parcelBefore.x).toBeGreaterThan(15);
     expect(Math.abs((bedAfter.x - parcelAfter.x) - (bedBefore.x - parcelBefore.x))).toBeLessThan(2);
+    // A drag is refused until the save has finished. The phone layout has no history buttons in the
+    // toolbar, so wait for the save status.
+    await expect(page.getByTestId('graphical-save-status')).toHaveAttribute('data-status', 'saved');
 
     // With the parcel selected, dragging starting on its covering bed moves the parcel 1:1 (no double move).
     const bedPt = await canvasInteractionPoint(page, `bed-rect-${fullBed.id}`);
