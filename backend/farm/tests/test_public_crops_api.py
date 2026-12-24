@@ -12458,7 +12458,7 @@ class PublicCropStatusActionVisibilityApiTest(DRFAPITestCase):
         )
 
     def _request(
-        self, user: User, method: str, pk: int, suffix: str, data: dict | None = None,
+        self, user: User, method: str, pk: int | str, suffix: str, data: dict | None = None,
     ):
         self.client.force_authenticate(user=user)
         return getattr(self.client, method)(
@@ -12560,3 +12560,11 @@ class PublicCropStatusActionVisibilityApiTest(DRFAPITestCase):
         self.assertEqual(relink.status_code, status.HTTP_409_CONFLICT)
         self.assertEqual(relink.json()['current_version'], entry.version)
         self.assertEqual(restore.status_code, status.HTTP_200_OK)
+
+    def test_non_numeric_id_returns_404(self) -> None:
+        missing = self._request(self.outsider, 'post', 99999999, 'remove/')
+        for method, suffix in self.ACTIONS:
+            with self.subTest(method=method, suffix=suffix):
+                response = self._request(self.outsider, method, 'abc', suffix)
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+                self.assertEqual(response.json(), missing.json())

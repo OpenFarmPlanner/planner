@@ -19,6 +19,7 @@ from drf_spectacular.utils import (
 )
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.generics import get_object_or_404 as drf_get_object_or_404
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -532,9 +533,12 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 | Q(status=PublicCrop.STATUS_PUBLISHED)
                 & crop_services.visible_public_crop_species_query(),
             )
-        return get_object_or_404(
-            queryset, pk=self.kwargs.get(self.lookup_url_kwarg or self.lookup_field),
-        )
+        try:
+            return drf_get_object_or_404(
+                queryset, pk=self.kwargs.get(self.lookup_url_kwarg or self.lookup_field),
+            )
+        except Http404 as exc:
+            raise Http404 from exc
 
     def _public_crop_response(self, public_crop: PublicCrop) -> Response:
         """The standard write-result response: the entry and nothing else."""
