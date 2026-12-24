@@ -2,6 +2,9 @@
 // process (not in the worker threads used for local runs), so this file runs its
 // cases in a child Vitest run with the forks pool.
 import { execFile } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,21 +25,52 @@ const week = (isoWeek: string, weekStart: string): YieldCalendarWeek => ({
 const shape = (data: YieldCalendarWeek[], period: ChartPeriod = "week") =>
   renderHook(() => useYieldChartData(data, ALL_CROPS, period, "en-US")).result.current;
 
+// Offsets in minutes on 2026-01-01, proving that the zone is in effect.
+const ZONES: [string, number][] = [
+  ["Europe/Vienna", -60],
+  ["America/New_York", 300],
+];
+
+// [clock change, first Monday, last Monday, number of weeks]
+const RANGES: [string, string, string, number][] = [
+  ["March", "2026-03-02", "2026-04-06", 6],
+  ["October", "2026-10-19", "2026-11-09", 4],
+  ["both", "2026-03-02", "2026-11-09", 37],
+];
+
+// Per zone: one case per range, plus the label and the year boundary case.
+const EXPECTED_CHILD_CASES = ZONES.length * (RANGES.length + 2);
+
 describe.runIf(!isChild)("useYieldChartData time zones", () => {
   it("passes in Europe/Vienna and America/New_York", async () => {
-    await promisify(execFile)(
-      process.execPath,
-      ["node_modules/vitest/vitest.mjs", "run", "useYieldChartData.timeZones", "--pool=forks"],
-      { env: { ...process.env, [CHILD_FLAG]: "1" } },
-    );
+    const directory = await mkdtemp(join(tmpdir(), "yield-time-zones-"));
+    const reportFile = join(directory, "report.json");
+    try {
+      // Rejects on a non-zero exit code.
+      await promisify(execFile)(
+        process.execPath,
+        [
+          "node_modules/vitest/vitest.mjs",
+          "run",
+          "useYieldChartData.timeZones",
+          "--pool=forks",
+          "--reporter=json",
+          `--outputFile=${reportFile}`,
+        ],
+        { env: { ...process.env, [CHILD_FLAG]: "1" } },
+      );
+      // A run that skips every case also exits with zero.
+      expect(JSON.parse(await readFile(reportFile, "utf8"))).toMatchObject({
+        numPassedTests: EXPECTED_CHILD_CASES,
+        numFailedTests: 0,
+      });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   }, 90_000);
 });
 
-describe.runIf(isChild).each([
-  // Offsets in minutes on 2026-01-01, proving that the zone is in effect.
-  ["Europe/Vienna", -60],
-  ["America/New_York", 300],
-])("useYieldChartData in %s", (timeZone, januaryOffset) => {
+describe.runIf(isChild).each(ZONES)("useYieldChartData in %s", (timeZone, januaryOffset) => {
   beforeEach(() => {
     vi.stubEnv("TZ", timeZone);
     expect(new Date(2026, 0, 1).getTimezoneOffset()).toBe(januaryOffset);
@@ -45,12 +79,7 @@ describe.runIf(isChild).each([
     vi.unstubAllEnvs();
   });
 
-  it.each([
-    // [clock change, first Monday, last Monday, number of weeks]
-    ["March", "2026-03-02", "2026-04-06", 6],
-    ["October", "2026-10-19", "2026-11-09", 4],
-    ["both", "2026-03-02", "2026-11-09", 37],
-  ])("keeps every delivered week across the %s clock change", (_, first, last, count) => {
+  it.each(RANGES)("keeps every delivered week across the %s clock change", (_, first, last, count) => {
     const result = shape([week("first", first), week("last", last)]);
 
     expect(result.chartData).toHaveLength(count);
