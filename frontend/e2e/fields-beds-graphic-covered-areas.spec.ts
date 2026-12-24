@@ -276,6 +276,7 @@ test('parcel + bed selected together dragged by bed moves 1:1 without double-mov
     page, request, 'parcel-bed-double-move-desktop',
   );
   await toggleGraphicEdit(page, 'mouse');
+  const history = page.getByTestId('graphical-history-tools');
 
   const checkJointDrag = async (dx: number, dy: number) => {
     const label = (await nodeBox(page, `field-label-${partialParcel.id}`))!;
@@ -329,8 +330,13 @@ test('parcel + bed selected together dragged by bed moves 1:1 without double-mov
     expect(Math.abs((parcelDropped.x - parcelStart.x) - dx)).toBeLessThan(6);
     expect(Math.abs((bedDropped.x - parcelDropped.x) - (bedStart.x - parcelStart.x))).toBeLessThan(2);
 
+    // Ctrl+Z is ignored until the save has finished, which is when Undo is enabled.
+    await expect(history.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
     await page.keyboard.press('Control+z');
     await expect.poll(async () => Math.abs(((await nodeBox(page, `field-rect-${partialParcel.id}`))!).x - parcelStart.x)).toBeLessThan(3);
+    // The area is back before the undo has finished, and until then clicks and drags on areas are
+    // ignored. Redo is enabled only afterwards (#2995).
+    await expect(history.getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
   };
 
   await checkJointDrag(0, 42);
