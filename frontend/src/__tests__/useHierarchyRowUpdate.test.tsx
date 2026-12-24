@@ -915,4 +915,10 @@ describe('a name only the server knows is taken (#3011)', () => {
     expect(message).toBe(t(key));
     expect(classifyHierarchyValidationError(message, t)).toBe('name');
   });
+
+  it('reports an unexplained mobile bed rejection as a failed save, like the grid', async () => {
+    const { saveMobile } = setup({ saveBed: vi.fn().mockRejectedValue(validationError({ name: ['Unbekannt.'] })) });
+
+    await expect(saveMobile(bedRow({ name: 'Neu' }))).rejects.toThrow(t('common:errors.unresolvedSave'));
+  });
 });

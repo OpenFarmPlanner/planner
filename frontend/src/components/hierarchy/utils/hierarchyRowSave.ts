@@ -122,7 +122,7 @@ async function saveBedRow(
       notes: row.notes,
     });
   } catch (err) {
-    throw new Error(extractApiErrorMessage(err, t, t("errors.saveBed")), { cause: err });
+    throw new Error(extractApiErrorMessage(err, t, t("errors.saveBed"), "area_save"), { cause: err });
   }
 
   return {
