@@ -6,8 +6,6 @@ import {
   apiRequest, canvasInteractionPoint, graphicZoom, individualPlantsPanel, loginWithDeterministicProject, pausePlacement, placementTool, selectGraphicDisplay,
 } from './utils';
 
-test.use({ serviceWorkers: 'block' });
-
 const overdueTitle = 'Einzelpflanzen vereinzeln';
 const upcomingTitle = 'Einzelpflanzen mulchen';
 const unlinkedTitle = 'Parzellenweg pflegen';

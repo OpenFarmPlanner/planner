@@ -2,8 +2,6 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
-test.use({ serviceWorkers: 'block' });
-
 type Language = 'de' | 'fr';
 type Format = 'ods' | 'csv';
 

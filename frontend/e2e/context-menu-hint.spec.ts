@@ -12,12 +12,10 @@ const hintKey = (user: number, context: string) => `ofp.contextMenuHintDismissed
 const readState = (page: Page) => apiRequest<AccountHintsState>(page, 'GET', hintsPath);
 const currentAccount = async (page: Page) => (await apiRequest<{ id: number }>(page, 'GET', '/auth/me/')).id;
 
-test.use({ serviceWorkers: 'block' });
-
 async function anotherBrowser(browser: Browser, page: Page) {
   const { cookies } = await page.context().storageState();
   return browser.newContext({
-    storageState: { cookies, origins: [] }, locale: 'de-DE', serviceWorkers: 'block',
+    storageState: { cookies, origins: [] }, locale: 'de-DE',
     viewport: { width: 1440, height: 900 }, baseURL: new URL(page.url()).origin,
   });
 }

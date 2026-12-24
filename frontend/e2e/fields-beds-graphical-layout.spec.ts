@@ -5,9 +5,6 @@ import {
   activateCanvasTool, apiRequest, canvasInteractionPoint, expectGraphicDisplayMode, graphicDisplayButton, graphicLegendButton, graphicWorkspaceToolbar, individualPlantsPanel, loginWithDeterministicProject, openGraphicLegend, placementTool, selectGraphicDisplay, toggleGraphicEdit,
 } from './utils';
 
-// Layout failure/delay fixtures must intercept the browser's requests directly.
-test.use({ serviceWorkers: 'block' });
-
 async function dismissOptionalPlanningHint(card: Locator) {
   const note = card.getByRole('note').filter({ hasText: 'Die grafische Planung ist optional.' });
   await expect(note).toContainText('Du kannst deinen gesamten Anbau auch ohne grafische Ansicht planen.');

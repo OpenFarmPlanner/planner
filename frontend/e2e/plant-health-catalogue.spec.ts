@@ -9,9 +9,6 @@ import it from '../src/i18n/locales/it/crops.json' with { type: 'json' };
 import pt from '../src/i18n/locales/pt/crops.json' with { type: 'json' };
 import nl from '../src/i18n/locales/nl/crops.json' with { type: 'json' };
 
-// The service worker would answer API requests itself, past the route gates and mocks below.
-test.use({ serviceWorkers: 'block' });
-
 const source = { url: 'https://example.org/synthetic-plant-health', title: 'Synthetic evidence, not production data' };
 const bundles = { de, en, fr, es, it, pt, nl };
 type Entry = { id: number; status: string; identity_key: string; translations: { language_code: string; synonyms: string[] }[] };

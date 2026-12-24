@@ -1,8 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
-test.use({ serviceWorkers: 'block' });
-
 const cell = (page: Page, field: string) => page.locator(`[role="gridcell"][data-field="${field}"]`).first();
 const picker = (page: Page) => page.getByRole('combobox', { name: 'Standort, Parzelle, Beet suchen' });
 const beds = (page: Page) => page.getByRole('listbox', { name: 'Anbauflächen' });

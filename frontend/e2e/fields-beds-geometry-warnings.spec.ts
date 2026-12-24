@@ -3,8 +3,6 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import { activateCanvasTool, apiRequest, expandCompactCanvasTools, canvasInteractionPoint, expectGraphicDisplayMode, graphicDisplayButton, graphicLegendButton, loginWithDeterministicProject, openGraphicLegend, selectGraphicDisplay, toggleGraphicEdit } from './utils';
 
-test.use({ serviceWorkers: 'block' });
-
 async function expectExplanatoryLegend(legend: Locator) {
   await expect(legend.getByRole('combobox')).toHaveCount(0);
   await expect(legend.getByRole('button')).toHaveCount(0);

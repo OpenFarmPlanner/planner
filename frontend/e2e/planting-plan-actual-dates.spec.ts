@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
-test.use({ serviceWorkers: 'block', timezoneId: 'America/Los_Angeles' });
+test.use({ timezoneId: 'America/Los_Angeles' });
 
 const table = '/app/planting-plans';
 

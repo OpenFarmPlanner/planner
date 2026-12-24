@@ -4,7 +4,7 @@ import common from '../src/i18n/locales/de/common.json' with { type: 'json' };
 import crops from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject, resetE2EScenario } from './utils';
 
-test.use({ hasTouch: true, serviceWorkers: 'block' });
+test.use({ hasTouch: true });
 
 for (const { width, height } of [
   { width: 375, height: 800 }, { width: 800, height: 375 }, { width: 1440, height: 900 },

@@ -673,8 +673,6 @@ test('an unambiguous existing culture is preselected in the library comparison a
 });
 
 test.describe('direct linked library imports', () => {
-  // Service workers bypass page routes; these cases control refresh failures.
-  test.use({ serviceWorkers: 'block' });
   for (const { width, surface } of [{ width: 375, surface: 'dialog' }, { width: 1440, surface: 'page' }] as const) {
     test(`new library varieties import and link directly in the ${surface} at ${width}px`, async ({ page, request }, testInfo) => {
       const sourceScenario = `library-new-source-${width}-${Date.now()}`;
@@ -988,7 +986,7 @@ async function expectSearchToolbar(input: Locator, filter: Locator, selection: L
 }
 
 test.describe('bulk library import', () => {
-  test.use({ serviceWorkers: 'block', hasTouch: true });
+  test.use({ hasTouch: true });
 
   const batch = germanCrops.library.batchImport;
   const entryRow = (dialog: Locator, name: string) => dialog.locator(`[data-batch-name="${name}"]`);
@@ -1003,7 +1001,7 @@ test.describe('bulk library import', () => {
   test('keeps scope and private values through a partial import and safe retry', async ({ page, request, browser, baseURL }, testInfo) => {
     test.setTimeout(120_000);
     const scenario = `batch-library-${Date.now()}`;
-    const source = await browser.newPage({ baseURL, locale: 'de-DE', serviceWorkers: 'block' });
+    const source = await browser.newPage({ baseURL, locale: 'de-DE' });
     const text = germanCrops.library.batchImport;
     try {
       await loginWithDeterministicProject(source, request, `${scenario}-source`, { loginAsAdmin: true, libraryModerator: true });
@@ -1390,7 +1388,7 @@ test.describe('bulk library import', () => {
   test('imports exact official-name matches without review and explains synonym and multiple matches (#2841)', async ({ page, request, browser, baseURL }, testInfo) => {
     test.setTimeout(120_000);
     const scenario = `batch-exact-name-${Date.now()}`;
-    const source = await browser.newPage({ baseURL, locale: 'de-DE', serviceWorkers: 'block' });
+    const source = await browser.newPage({ baseURL, locale: 'de-DE' });
     const text = germanCrops.library.batchImport;
     try {
       await loginWithDeterministicProject(source, request, `${scenario}-source`, { loginAsAdmin: true, libraryModerator: true });
@@ -1497,7 +1495,6 @@ test.describe('bulk library import', () => {
 });
 
 test.describe('selected library varieties', () => {
-  test.use({ serviceWorkers: 'block' });
   for (const { width, surface } of [{ width: 375, surface: 'dialog' }, { width: 1440, surface: 'page' }] as const) {
     test(`selected varieties import atomically and complete existing links in the ${surface} at ${width}px`, async ({ page, request }, testInfo) => {
       test.setTimeout(120_000);
@@ -1654,7 +1651,6 @@ test('the variety selector supports French labels, keyboard selection and cancel
 });
 
 test.describe('bounded variety selection', () => {
-  test.use({ serviceWorkers: 'block' });
 test('a variety selection over the import limit is explained before any preview request', async ({ page, request }, testInfo) => {
   const scenario = `selected-varieties-limit-${Date.now()}`;
   await loginWithDeterministicProject(page, request, `${scenario}-source`, { loginAsAdmin: true, libraryModerator: true });

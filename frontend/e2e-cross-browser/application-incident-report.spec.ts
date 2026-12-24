@@ -6,8 +6,8 @@ import { expect, findCrop, loginToFixtureProject, openCropEditDialog, test } fro
 
 // The app's service worker passes API requests to the network (NetworkOnly).
 // WebKit cannot page.route() requests that go through a service worker, so the
-// rejected save would reach the backend there; Chromium and Firefox keep the
-// worker and cover the report's path through it.
+// rejected save would reach the backend there; Chromium and Firefox opt back in
+// to the worker and cover the report's path through it.
 test.use({ serviceWorkers: async ({ browserName }, provide) => provide(browserName === 'webkit' ? 'block' : 'allow') });
 
 test('a logged-in API incident report is delivered with the site origin only', async ({ page }, testInfo) => {

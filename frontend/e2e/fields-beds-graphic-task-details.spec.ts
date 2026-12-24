@@ -6,8 +6,6 @@ import {
   loginWithDeterministicProject, selectGraphicDisplay,
 } from './utils';
 
-test.use({ serviceWorkers: 'block' });
-
 const layoutTask = 'Alle äußeren Blätter der Jungpflanzen auf Veränderungen kontrollieren';
 const stemTask = 'Stammposition prüfen';
 const undatedTask = 'Mulch nachlegen';

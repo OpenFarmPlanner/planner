@@ -7,7 +7,7 @@ import common from '../src/i18n/locales/de/common.json' with { type: 'json' };
 import de from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 import { apiRequest, loginWithDeterministicProject, resetE2EScenario } from './utils';
 
-test.use({ hasTouch: true, serviceWorkers: 'block' });
+test.use({ hasTouch: true });
 
 const selectedLabel = (name: string) => de.library.batchImport.selectNamed.replace('{{name}}', name);
 const scopeHeading = (dialog: Locator, name: string) => dialog.getByRole('heading', { name, exact: true });

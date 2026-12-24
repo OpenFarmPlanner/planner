@@ -6,8 +6,6 @@ import { apiRequest, loginWithDeterministicProject, toggleGraphicEdit } from './
 // preview and one explicit save; a used area goes through the season
 // preview/confirm dialog like the List (#1636).
 
-test.use({ serviceWorkers: 'block' });
-
 const LOCATION = 'Maßhof';
 
 async function openGraphic(page: Page, locationId: number) {

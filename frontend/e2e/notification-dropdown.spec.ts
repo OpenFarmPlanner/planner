@@ -109,9 +109,6 @@ async function openBell(page: Page): Promise<Locator> {
 /** The scrolling element of the dropdown (the menu's paper). */
 const scroller = (menu: Locator): Locator => menu.locator('xpath=..');
 
-// A registered service worker would answer the API calls before Playwright can mock them.
-test.use({ serviceWorkers: 'block' });
-
 test.describe('notification dropdown', () => {
   test.beforeEach(async ({ page, request }) => {
     test.setTimeout(90_000);

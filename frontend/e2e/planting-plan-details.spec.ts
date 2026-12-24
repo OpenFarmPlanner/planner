@@ -1,8 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject, resetE2EScenario } from './utils';
 
-test.use({ serviceWorkers: 'block' });
-
 const cropName = 'Details-Kohl (Sorte Grün)';
 const table = '/app/planting-plans';
 

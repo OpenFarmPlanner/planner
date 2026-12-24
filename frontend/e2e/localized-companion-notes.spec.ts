@@ -323,9 +323,6 @@ test('JSON keeps every companion note version when the UI language has no note',
 });
 
 test.describe('export failure recovery', () => {
-  // Browser routing cannot intercept requests handled by a service worker.
-  test.use({ serviceWorkers: 'block' });
-
   test('failed exports and cancellation preserve the successful format across reloads', async ({ page, request }, testInfo) => {
     await loginWithDeterministicProject(page, request, 'export-format-preference', { loginAsAdmin: true });
     const { crop } = await createSource(page);

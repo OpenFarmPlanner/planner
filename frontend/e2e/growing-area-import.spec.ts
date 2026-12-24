@@ -4,8 +4,6 @@ import { apiRequest, loginWithDeterministicProject, resetE2EScenario } from './u
 import crops from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 import hierarchy from '../src/i18n/locales/de/hierarchy.json' with { type: 'json' };
 
-test.use({ serviceWorkers: 'block' });
-
 const FORMAT_RADIO_LABELS = {
   ods: crops.export.formatOds,
   xlsx: crops.export.formatXlsx,

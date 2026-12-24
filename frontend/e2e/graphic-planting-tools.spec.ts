@@ -11,7 +11,6 @@ import {
 } from './graphic-planting-helpers';
 
 // The direct Single, Row and Area tools of the Graphic planting editor (#2117).
-test.use({ serviceWorkers: 'block' });
 
 
 

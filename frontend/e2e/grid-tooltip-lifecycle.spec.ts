@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
-test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+test.use({ viewport: { width: 1440, height: 900 } });
 
 test('releases the demo bed preview on picker cancel, pointer movement, scroll and menus', async ({ page, request }) => {
   await loginWithDeterministicProject(page, request, 'grid-tooltip-demo', {
