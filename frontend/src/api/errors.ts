@@ -326,7 +326,11 @@ const standaloneCodes: Record<string, string> = {
   bed_larger_than_parcel: 'hierarchy:validation.bedLargerThanParcel',
   parcel_larger_than_location: 'hierarchy:validation.parcelLargerThanLocation',
   area_too_large: 'hierarchy:validation.areaTooLarge',
+  // A name already used at the location or in the parcel (`farm/structure/serializers.py`, #3011).
+  field_name_taken: 'hierarchy:validation.duplicateFieldName',
+  bed_name_taken: 'hierarchy:validation.duplicateBedName',
 };
+const areaNameTakenCodes = new Set(['field_name_taken', 'bed_name_taken']);
 const areaContainmentCodes = new Set(['bed_larger_than_parcel', 'parcel_larger_than_location']);
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 /** Notes and free texts with a server length limit (#1252). */
@@ -466,14 +470,24 @@ export function isRequiredFieldError(error: unknown, field: string): boolean {
   });
 }
 
-/** Whether a growing-area save was rejected because a bed or parcel would be larger than its parent. */
-export function isAreaContainmentError(error: unknown): boolean {
+function hasFieldErrorCode(error: unknown, field: string, codes: ReadonlySet<string>): boolean {
   if (!axios.isAxiosError(error) || error.response?.status !== 400) return false;
-  const entries: unknown = error.response.data?.field_errors?.area_sqm;
+  const entries: unknown = error.response.data?.field_errors?.[field];
   return (Array.isArray(entries) ? entries : [entries]).some(entry => (
     !!entry && typeof entry === 'object' && 'code' in entry
-    && typeof entry.code === 'string' && areaContainmentCodes.has(entry.code)
+    && typeof entry.code === 'string' && codes.has(entry.code)
   ));
+}
+
+/** Whether a growing-area save was rejected because a bed or parcel would be larger than its parent. */
+export function isAreaContainmentError(error: unknown): boolean {
+  return hasFieldErrorCode(error, 'area_sqm', areaContainmentCodes);
+}
+
+/** Whether a growing-area save was rejected because the parcel or bed name is already taken. */
+export function isAreaNameTakenError(error: unknown): boolean {
+  // A bulk bed creation reports it under `beds`.
+  return ['name', 'beds'].some(field => hasFieldErrorCode(error, field, areaNameTakenCodes));
 }
 
 /** Whether a planting-plan save was rejected because the planned planting date lies outside its season. */
@@ -555,6 +569,10 @@ export function extractApiErrorMessage(
     return unresolved ? unresolvedFallback() : fallbackMessage;
   }
   if (status === 409) return fallbackMessage;
+  // A bulk bed creation adds `taken_names` as data; the one message explains the whole rejection.
+  if (hasFieldErrorCode(error, 'beds', areaNameTakenCodes)) {
+    return localized('hierarchy:validation.duplicateBedName', 'beds', 'bed_name_taken') ?? unresolvedFallback();
+  }
 
   const messages: string[] = [];
   const fieldMessages: Record<string, string> = {};

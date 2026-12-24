@@ -286,6 +286,32 @@ describe('GrowingAreaDetailPage', () => {
     expect(await screen.findByTestId('detail-light_condition')).toHaveTextContent('Übernommen vom Standort „Hofgarten“');
   });
 
+  it('explains a name the server finds taken at the name field until it changes (#3011)', async () => {
+    apiMocks.bedUpdate.mockRejectedValue(Object.assign(new Error('Request failed'), {
+      isAxiosError: true,
+      response: {
+        status: 400, headers: {},
+        data: { code: 'validation_error', field_errors: { name: [{ code: 'bed_name_taken' }] } },
+      },
+    }));
+    renderDetail('/app/fields-beds/beds/100');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+    const name = screen.getByRole('textbox', { name: 'Name' });
+    fireEvent.change(name, { target: { value: 'Tomate 2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(name).toHaveAccessibleDescription(
+      'Ein Beet mit diesem Namen existiert in dieser Parzelle bereits.',
+    ));
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    fireEvent.change(name, { target: { value: 'Tomate 3' } });
+
+    expect(name).toHaveAttribute('aria-invalid', 'false');
+  });
+
   it('returns to the growing-area list after removing an unused area', async () => {
     const unregister = registerAreaRemovalHandler(async () => ({
       kind: 'bed', name: 'Tomate 1', count: 1, season_label: '', batch_id: 44,
