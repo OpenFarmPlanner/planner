@@ -55,7 +55,7 @@ token or API token can send any body, header or id the UI would never send.
 | Tenant isolation: project header, season header, querysets | Holds. Foreign project header: `403`; foreign season header: empty list; every foreign detail object and detail action: `404`. `ProjectScopedMixin` filters every model viewset; API views resolve `get_active_project_or_400` and filter by it; token and MCP projects come from the credential. |
 | Tenant isolation: foreign keys in bodies | Holds for all 45 probes (fields, beds, bulk beds, plans with crop/bed/parcel/site/season/growing method, tasks with plan/field/assignee, seed packages, supplier offers, task templates, companions, harvests and allocations, crop losses, rotation groups, crop media and suppliers, season copy sources, bulk and id-list actions). Refused as `project_mismatch` or `does_not_exist`; no foreign content comes back. `project_mismatch` tells a foreign id from a missing one, an accepted existence signal (see below). |
 | Field-level trust, mass assignment | `project`, `created_by`, `status` of library objects and timestamps are read-only everywhere. **Fixed:** crop `deleted_at` and `source_public_crop`, discussion comment `parent` (F1, F2, F6). **Open:** crop link-state markers (O1). |
-| Value validation and business rules | Season dates and overlap, plan date within season, harvest before planting, spacing, choices, URL schemes, crop numbers: hold. **Fixed:** negative plan area and quantity, non-positive seed package size, negative offer price, unbounded crop durations (F3–F5). **Open:** plan date order, zero areas, text length limits, library value ranges (O2–O4). |
+| Value validation and business rules | Season dates and overlap, plan date within season, harvest before planting, spacing, choices, URL schemes, crop numbers: hold. **Fixed:** negative plan area and quantity, non-positive seed package size, negative offer price, unbounded crop durations (F3–F5). **Open:** recorded harvest start before planting, zero areas, text length limits, library value ranges (O2–O4). |
 | Crop library object permissions | Holds. All 40 moderator-only actions refuse an ordinary user (`403`/`404`); entry edits by such a user queue as change proposals. Trust levels, moderator tokens and packages were reviewed per PR (decisions #2751, #2761, #2762, #2931) and not re-derived here. |
 | No reliance on the frontend | Holds apart from the fixed findings; F1, F2 and F6 were reachable only by sending values the UI never sends. |
 
@@ -146,10 +146,13 @@ proposal). Whether the server should derive them is a design decision.
 
 ### O2 — `OPEN` — Planting-plan date order and zero amounts (unclear rules)
 
-The browser path accepts a clearing date or a recorded harvest start before
-the planting date, and an area or quantity of `0`. Recorded actual dates may
-legitimately deviate from the plan; the rules are not documented, so they
-were not guessed.
+The browser path stores a recorded harvest start (`actual_harvest_start_date`)
+before the planting date, and an area or quantity of `0`. Recorded actual
+dates may legitimately deviate from the plan; the rules are not documented,
+so they were not guessed. A clearing date is already checked: perennial plans
+and plans with a stored clearing date refuse one before planting
+(`clearing_before_planting`), and a single-cycle plan without one drops the
+value (`200`, nothing stored).
 
 ### O3 — `OPEN` — Long free texts have no length limit (low)
 
