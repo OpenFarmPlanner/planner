@@ -407,6 +407,9 @@ test('undoes and redoes checked removals in order and independently of the Graph
   await page.keyboard.press('ControlOrMeta+Z');
   await expect(target(north.id)).toHaveCount(1);
   expect(reverts).toHaveLength(2);
+  // The area reappears before the write has finished, and until then a click on an area is ignored.
+  // History stays disabled for the same time (#2997).
+  await expect(redoButton).toBeEnabled();
 
   // Removing the last bed and then the last parcel still undoes, newest first.
   await clickEmptyCanvas();
@@ -439,6 +442,7 @@ test('undoes and redoes checked removals in order and independently of the Graph
   await page.keyboard.press('ControlOrMeta+Y');
   await expect(target(north.id)).toHaveCount(0);
   await expect(target(south.id)).toHaveCount(1);
+  await expect(redoButton).toBeEnabled();
   await pick(`bed-rect-${south.id}`);
   await page.keyboard.press('ControlOrMeta+Shift+Z');
   await expect(target(south.id)).toHaveCount(0);
