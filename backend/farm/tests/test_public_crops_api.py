@@ -5415,6 +5415,74 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             revisions[1].changed_fields,
         )
 
+    def test_library_edit_refuses_out_of_range_values_and_keeps_the_entry(self):
+        """Library edits use the crop value ranges (#1252, O4)."""
+        grant_public_library_moderator_access(self.user)
+        entry = PublicCrop.objects.create(
+            name='Tomato', variety='Ranged', status='published', growth_duration_days=60,
+            version=1,
+        )
+        url = f'/openfarmplanner/api/public-crops/{entry.id}/'
+
+        for field, value, code in (
+            ('growth_duration_days', -1, 'min_value'),
+            ('harvest_duration_days', 3651, 'max_value'),
+            ('row_spacing_m', '-0.1', 'min_value'),
+            ('pests_diseases', 'x' * 10_001, 'max_length'),
+        ):
+            with self.subTest(field=field):
+                response = self.client.patch(
+                    url, {'base_version': 1, field: value}, format='json',
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+                self.assertEqual(response.data[field][0].code, code)
+                entry.refresh_from_db()
+                self.assertEqual((entry.version, entry.growth_duration_days), (1, 60))
+
+    def test_library_edit_may_repeat_a_stored_out_of_range_value(self):
+        grant_public_library_moderator_access(self.user)
+        entry = PublicCrop.objects.create(
+            name='Tomato', variety='Legacy', status='published', version=1,
+        )
+        PublicCrop.objects.filter(pk=entry.pk).update(growth_duration_days=4000)
+        url = f'/openfarmplanner/api/public-crops/{entry.id}/'
+
+        response = self.client.patch(url, {
+            'base_version': 1, 'growth_duration_days': 4000, 'notes': 'Kept duration',
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        entry.refresh_from_db()
+        self.assertEqual((entry.notes, entry.growth_duration_days), ('Kept duration', 4000))
+
+    def test_importing_or_pulling_an_out_of_range_entry_is_refused(self):
+        """A library value outside the crop ranges is not copied into a project (#1252, O4)."""
+        entry = PublicCrop.objects.create(
+            name='Ranged import', status='published', created_by=self.user,
+            growth_duration_days=80,
+        )
+        PublicCrop.objects.filter(pk=entry.pk).update(growth_duration_days=4000)
+        url = f'/openfarmplanner/api/public-crops/{entry.pk}/import/'
+
+        created = self.client.post(
+            url, {'link_to_library': False, 'base_version': 1}, format='json',
+        )
+
+        self.assertEqual(created.status_code, status.HTTP_400_BAD_REQUEST, created.data)
+        self.assertFalse(Crop.objects.filter(project=self.project, name='Ranged import').exists())
+
+        linked = Crop.objects.create(
+            project=self.project, name='Ranged import', growth_duration_days=80,
+            source_public_crop=entry, source_public_version=1,
+        )
+        PublicCrop.objects.filter(pk=entry.pk).update(version=2)
+        pulled = self.client.post(url, {'mode': 'update', 'base_version': 2}, format='json')
+
+        self.assertEqual(pulled.status_code, status.HTTP_400_BAD_REQUEST, pulled.data)
+        linked.refresh_from_db()
+        self.assertEqual(linked.growth_duration_days, 80)
+
     def test_public_crop_direct_edit_rejects_name_changes(self):
         """`name` (the crop) stays fixed after publication; only `variety` may be corrected."""
         grant_public_library_moderator_access(self.user)

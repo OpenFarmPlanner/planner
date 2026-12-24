@@ -2086,6 +2086,77 @@ class CropWriteBoundaryTest(ProjectApiTestCase):
         )
 
 
+class CropLibraryMarkerDerivationTest(ProjectApiTestCase):
+    """The server derives the library link markers of a crop write (#1252, O1).
+
+    Coordinator decision 2026-12-24: the markers are read-only for clients and
+    follow the sync-link comparison whenever ``source_public_crop`` is set or
+    changed.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.entry = PublicCrop.objects.create(
+            name='Tomato', status=PublicCrop.STATUS_PUBLISHED, growth_duration_days=60,
+            cultivation_types=['pre_cultivation'], cultivation_type='pre_cultivation',
+        )
+        PublicCrop.objects.filter(pk=self.entry.pk).update(version=4)
+        self.entry.refresh_from_db()
+        self.client_markers = {
+            'origin_type': 'manual', 'source_public_version': 99,
+            'rejected_public_version': 98, 'is_modified_from_source': False,
+        }
+
+    def _markers(self, crop_id):
+        crop = Crop.objects.get(pk=crop_id)
+        return (
+            crop.origin_type, crop.source_public_version,
+            crop.is_modified_from_source, crop.rejected_public_version,
+        )
+
+    def test_an_edited_library_draft_is_created_as_modified_with_the_entry_baseline(self):
+        response = self.client.post('/api/crops/', {
+            'name': 'Tomato', 'source_public_crop': self.entry.id,
+            'growth_duration_days': 75, **self.client_markers,
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(self._markers(response.data['id']), (Crop.ORIGIN_IMPORTED, 4, True, None))
+
+    def test_an_unchanged_library_draft_is_created_unmodified(self):
+        response = self.client.post('/api/crops/', {
+            'name': 'Tomato', 'source_public_crop': self.entry.id,
+            'growth_duration_days': 60, **self.client_markers,
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(
+            self._markers(response.data['id']), (Crop.ORIGIN_IMPORTED, 4, False, None),
+        )
+
+    def test_client_markers_are_ignored_without_a_link_change(self):
+        url = f'/api/crops/{self.crop.id}/'
+
+        response = self.client.patch(
+            url, self.client_markers | {'origin_type': 'imported'}, format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(self._markers(self.crop.id), (Crop.ORIGIN_MANUAL, None, False, None))
+
+    def test_linking_on_update_derives_and_unlinking_clears_the_baseline(self):
+        url = f'/api/crops/{self.crop.id}/'
+
+        linked = self.client.patch(url, {'source_public_crop': self.entry.id}, format='json')
+
+        self.assertEqual(linked.status_code, status.HTTP_200_OK, linked.data)
+        self.assertEqual(self._markers(self.crop.id), (Crop.ORIGIN_IMPORTED, 4, True, None))
+        Crop.objects.filter(pk=self.crop.pk).update(rejected_public_version=5)
+        unlinked = self.client.patch(url, {'source_public_crop': None}, format='json')
+        self.assertEqual(unlinked.status_code, status.HTTP_200_OK, unlinked.data)
+        self.assertEqual(self._markers(self.crop.id), (Crop.ORIGIN_IMPORTED, None, True, None))
+
+
 class CropInheritanceApiTest(ProjectApiTestCase):
     """A Sorte's API row exposes its own values and the resolved effective ones."""
 

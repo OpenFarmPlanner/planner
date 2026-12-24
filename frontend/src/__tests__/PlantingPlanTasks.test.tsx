@@ -78,3 +78,19 @@ it('retries loading assignees inside the form and preserves the draft', async ()
   expect(api.listMembers).toHaveBeenCalledTimes(2);
   expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ assigned_to: 6 }));
 });
+
+it('keeps a description over the limit and names the limit at the field (#1252)', async () => {
+  render(<PlantingPlanTasks plan={plan} projectId={1} editableSeasonLabel="Frühjahr" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Aufgabe hinzufügen' }));
+  const form = within(screen.getByRole('dialog', { name: 'Aufgabe hinzufügen' }));
+  fireEvent.change(form.getByRole('textbox', { name: 'Titel' }), { target: { value: created.title } });
+  const description = form.getByRole('textbox', { name: 'Beschreibung' });
+  const tooLong = 'x'.repeat(10_001);
+  fireEvent.change(description, { target: { value: tooLong } });
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+
+  expect(await form.findByText('Bitte gib höchstens 10000 Zeichen ein.')).toBeInTheDocument();
+  expect(description).toHaveValue(tooLong);
+  await waitFor(() => expect(description).toHaveFocus());
+  expect(api.create).not.toHaveBeenCalled();
+});

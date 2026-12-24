@@ -7,6 +7,7 @@ import { cropTaskTemplateAPI } from '../api/api';
 import type { CropTaskTemplate, CropTaskTemplateWrite, TaskReferenceEvent } from '../api/types';
 import { useTranslation } from '../i18n';
 import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
+import { exceedsFreeTextLimit, MAX_FREE_TEXT_LENGTH } from '../utils/formValidation';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { formGridSx, formGridFieldSx, formGridFullRowSx } from '../components/forms/formLayout';
@@ -128,6 +129,8 @@ function TemplateEditor({ template, cropId, onClose, onSaved }: {
     offset: offsetError,
     interval: validInterval ? '' : t('crops:taskTemplates.intervalInvalid'),
     count: validCount ? '' : t('crops:taskTemplates.countInvalid'),
+    description: exceedsFreeTextLimit(draft.description)
+      ? t('auth:error.messages.maxLength', { count: MAX_FREE_TEXT_LENGTH }) : '',
   });
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -156,6 +159,8 @@ function TemplateEditor({ template, cropId, onClose, onSaved }: {
           inputRef={fields.inputRefFor('title')} error={Boolean(fields.messageFor('title'))} helperText={fields.messageFor('title') || undefined}
           slotProps={{ htmlInput: { maxLength: 200 } }} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
         <TextField multiline minRows={2} label={t('dashboard:form.description')} value={draft.description} disabled={busy} sx={formGridFullRowSx}
+          inputRef={fields.inputRefFor('description')} error={Boolean(fields.messageFor('description'))}
+          helperText={fields.messageFor('description') || undefined}
           onChange={(event) => setDraft({ ...draft, description: event.target.value })} />
         <TextField select label={t('crops:taskTemplates.reference')} value={draft.reference_event} disabled={busy} sx={formGridFieldSx}
           onChange={(event) => setDraft({ ...draft, reference_event: event.target.value as TaskReferenceEvent })}>
