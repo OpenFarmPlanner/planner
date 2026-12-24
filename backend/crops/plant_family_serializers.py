@@ -25,6 +25,7 @@ PLANT_FAMILY_FIELD_HELP_TEXT = (
 )
 
 _PLANT_FAMILY_CONTEXT_CACHE_KEY = '_plant_families_by_key'
+_DEFAULT_BREAKS_CONTEXT_CACHE_KEY = '_plant_family_default_breaks'
 
 
 class PlantFamilyTranslationsUpdateSerializer(serializers.Serializer):
@@ -79,11 +80,19 @@ def plant_family_display_name(context: dict[str, Any], family_key: str | None) -
 
 
 def plant_family_default_breaks(context: dict[str, Any]) -> dict[str, int | None]:
-    """Botanical name → default rotation break, from the per-context family cache."""
-    return {
-        key: family.default_rotation_break_years
-        for key, family in get_plant_families_by_key(context).items()
-    }
+    """Botanical name → default rotation break, built once per serializer context.
+
+    A list reads it for every row, so rebuilding it from the family cache each
+    time would cost a pass over the whole family list per row (#3012).
+    """
+    cached = context.get(_DEFAULT_BREAKS_CONTEXT_CACHE_KEY)
+    if cached is None:
+        cached = {
+            key: family.default_rotation_break_years
+            for key, family in get_plant_families_by_key(context).items()
+        }
+        context[_DEFAULT_BREAKS_CONTEXT_CACHE_KEY] = cached
+    return cached
 
 
 class PlantFamilyField(serializers.PrimaryKeyRelatedField):

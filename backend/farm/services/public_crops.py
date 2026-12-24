@@ -7347,8 +7347,11 @@ def resolve_public_publish_block(
         return None
 
     if crop.source_public_crop_id == owned_public_crop.id:
-        if has_pending_public_crop_update(crop):
-            return 'update_rejected' if is_public_crop_update_rejected(crop) else 'update_pending'
+        if has_pending_public_crop_update(crop, index):
+            return (
+                'update_rejected' if is_public_crop_update_rejected(crop, index)
+                else 'update_pending'
+            )
         # `is_modified_from_source` is a sticky flag (an edit sets it, only an
         # apply clears it) — a copy edited then edited back, or overtaken by a
         # matching public edit, still carries it. Compare the actual fields so

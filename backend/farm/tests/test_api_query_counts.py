@@ -979,6 +979,93 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         for crop in imported:
             self.assertTrue(rows_by_id[crop.pk]['public_update_available'])
 
+    def test_crops_list_query_count_is_flat_with_methods_windows_and_neighbours(self) -> None:
+        """The full crop list's timing fields (#3012): Kulturen with growing methods, a
+        window limited to one environment across the year end and neighbours cost the
+        same queries for twice the rows. Each row's sowing months are its own."""
+        url = '/openfarmplanner/api/crops/'
+
+        def add_kulturen(offset: int) -> None:
+            for index in range(ROW_COUNT):
+                kultur = Crop.objects.create(
+                    project=self.project, name=f'Method Kultur {offset + index}',
+                )
+                self._add_growing_methods([kultur])
+                CropTimingWindow.objects.create(
+                    crop=kultur, kind='pre_cultivation', unit='iso_week',
+                    start_week=50, end_week=6, environment='greenhouse',
+                )
+                CropCompanion.objects.create(
+                    project=self.project, crop=kultur, kind='good',
+                    companion_text=f'Neighbour {offset + index}',
+                )
+                CropCompanion.objects.create(
+                    project=self.project, crop=kultur, kind='bad',
+                    companion_family_id=PLANT_FAMILY_KEYS[index],
+                )
+
+        for size in (ROW_COUNT, 2 * ROW_COUNT):
+            add_kulturen(size - ROW_COUNT)
+            # One query on top of the list for the growing methods' windows.
+            with self.assertNumQueries(19):
+                response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            rows = response.data['results']
+            method_rows = [row for row in rows if row['name'].startswith('Method Kultur')]
+            self.assertEqual(len(method_rows), size)
+            for row in method_rows:
+                self.assertEqual(len(row['effective_growing_methods']), 2)
+                self.assertEqual(row['sowing_months'], [1, 2, 4, 12])
+                self.assertEqual(row['sowing_months_by_environment'], {
+                    'open_field': [4], 'polytunnel': [4], 'greenhouse': [1, 2, 4, 12],
+                })
+            fixture_rows = [row for row in rows if row['id'] in {crop.pk for crop in self.crops}]
+            self.assertEqual(len(fixture_rows), ROW_COUNT)
+            for row in fixture_rows:
+                self.assertEqual(row['sowing_months'], [2, 3, 4, 5])
+                self.assertEqual(row['effective_growing_methods'], [])
+
+    def test_crops_list_query_count_is_flat_for_pending_updates_of_own_varieties(self) -> None:
+        """A Sorte linked to the user's own library entry, which moved past the version the
+        Sorte took, resolves its publish block through the page's Kultur index instead of
+        looking up its Kultur once per row (#3012). Linked crops with a species add the
+        page's crop species review lookup (one query)."""
+        url = '/openfarmplanner/api/crops/'
+        species = [crop.crop_species for crop in self.crops]
+        for index, crop_species in enumerate(species):
+            Crop.objects.create(
+                project=self.project, name=f'Own Kultur {index}', crop_species=crop_species,
+            )
+
+        def add_varieties(offset: int) -> None:
+            for index, crop_species in enumerate(species):
+                variety = f'Own variety {offset + index}'
+                public_crop = PublicCrop.objects.create(
+                    name=f'Own Kultur {index}', variety=variety, version=2,
+                    status=PublicCrop.STATUS_PUBLISHED, crop_species=crop_species,
+                    created_by=self.user, original_language_code='en', growth_duration_days=40,
+                )
+                Crop.objects.create(
+                    project=self.project, name=f'Own Kultur {index}', variety=variety,
+                    crop_species=crop_species, source_public_crop=public_crop,
+                    source_public_version=1,
+                )
+
+        for size in (ROW_COUNT, 2 * ROW_COUNT):
+            add_varieties(size - ROW_COUNT)
+            with self.assertNumQueries(19):
+                response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            rows = [
+                row for row in response.data['results']
+                if (row['variety'] or '').startswith('Own variety')
+            ]
+            self.assertEqual(len(rows), size)
+            for row in rows:
+                self.assertTrue(row['general_crop'])
+                self.assertEqual(row['public_publish_blocked_reason'], 'update_pending')
+                self.assertTrue(row['public_update_available'])
+
     def test_crop_supplier_data_list_query_count(self) -> None:
         """Rows embed a full nested `SupplierSerializer`."""
         CropSupplierData.objects.filter(project=self.project).update(
