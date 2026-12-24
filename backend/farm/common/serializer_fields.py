@@ -131,6 +131,32 @@ class _UnlessStoredValue:
             self.validator(value)
 
 
+# Markdown notes (plans, crops, growing areas) are rich text; comparable tools
+# allow 32,767 (Jira) to 65,536 (GitHub issues) characters (#1252).
+MAX_RICH_NOTES_LENGTH = 50_000
+# Descriptions and other short free texts, like harvest notes.
+MAX_FREE_TEXT_LENGTH = 10_000
+
+
+def text_length_kwargs(
+    notes: Iterable[str] = (), texts: Iterable[str] = (),
+) -> dict[str, dict[str, int]]:
+    """``extra_kwargs`` that cap rich ``notes`` and short free ``texts``."""
+    return {
+        **{name: {'max_length': MAX_RICH_NOTES_LENGTH} for name in notes},
+        **{name: {'max_length': MAX_FREE_TEXT_LENGTH} for name in texts},
+    }
+
+
+def merge_field_kwargs(*parts: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Combine ``extra_kwargs`` mappings, merging the options of a field named in several."""
+    merged: dict[str, dict[str, Any]] = {}
+    for part in parts:
+        for name, options in part.items():
+            merged[name] = {**merged.get(name, {}), **options}
+    return merged
+
+
 def keep_stored_values(fields: Mapping[str, serializers.Field], names: Iterable[str]) -> None:
     """Let the range and length limits of ``names`` pass a stored value (#1252).
 
@@ -145,6 +171,17 @@ def keep_stored_values(fields: Mapping[str, serializers.Field], names: Iterable[
             _UnlessStoredValue(validator) if isinstance(validator, _LIMIT_VALIDATORS) else validator
             for validator in field.validators
         ]
+
+
+class KeepStoredValuesMixin:
+    """Apply ``keep_stored_values`` to the serializer's ``stored_value_fields``."""
+
+    stored_value_fields: tuple[str, ...] = ()
+
+    def get_fields(self) -> dict[str, serializers.Field]:
+        fields = super().get_fields()  # type: ignore[misc]
+        keep_stored_values(fields, self.stored_value_fields)
+        return fields
 
 
 def member_full_name(user) -> str:

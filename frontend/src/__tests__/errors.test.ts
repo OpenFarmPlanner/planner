@@ -20,6 +20,7 @@ import deHierarchy from '../i18n/locales/de/hierarchy.json';
 import dePlantingPlans from '../i18n/locales/de/plantingPlans.json';
 import { formatSeasonDate } from '../seasons/formatSeasonDate';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
+import type { SaveOperation } from '../api/operatorAlerts';
 
 const fallbackMessage = 'Ein Fehler ist aufgetreten';
 
@@ -293,6 +294,13 @@ describe('extractApiErrorMessage', () => {
       expect(extractApiErrorMessage(minWithoutLimit, t, fallbackMessage, 'crop_save'))
         .toBe(`${expectedLabel}: ${t('auth:error.messages.tooShort')}`);
 
+      expect(send).not.toHaveBeenCalled();
+
+      const notesLimit = ['Ensure this field has no more than 50000 characters.'];
+      for (const operation of ['plan_save', 'area_save', 'grid_save'] as const) {
+        expect(extractApiErrorMessage(createAxiosError(400, { notes: notesLimit }), t, fallbackMessage, operation))
+          .toContain(t('auth:error.messages.maxLength', { count: 50000 }));
+      }
       expect(send).not.toHaveBeenCalled();
 
       const unknown = createAxiosError(400, { private_field: limit });
@@ -641,6 +649,41 @@ describe('extractApiErrorMessage', () => {
   });
 
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'names the field and the limit of a too-long note or text in %s (#1252)', async (language) => {
+      await loadLanguages([language]);
+      const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+      const cases: [string[], SaveOperation, string, number][] = [
+        [['hierarchy', 'locations', 'common', 'fields'], 'area_save', 'notes', 50000],
+        [['hierarchy', 'locations', 'common', 'fields'], 'area_save', 'address', 10000],
+        [['hierarchy', 'locations', 'common', 'fields'], 'area_save', 'description', 10000],
+        [['hierarchy', 'locations', 'common', 'fields'], 'area_save', 'soil_description', 10000],
+        [['hierarchy', 'locations', 'common', 'fields'], 'area_save', 'wind_exposure', 10000],
+        [['hierarchy', 'locations', 'common', 'fields'], 'area_save', 'water_supply', 10000],
+        [['crops', 'common'], 'crop_save', 'notes', 50000],
+        [['crops', 'common'], 'crop_save', 'pests_diseases', 10000],
+        [['crops', 'common'], 'crop_save', 'germination_pretreatment', 10000],
+        [['plantingPlans', 'common'], 'plan_save', 'notes', 50000],
+      ];
+      for (const [namespaces, operation, field, limit] of cases) {
+        const t = i18n.getFixedT(language, namespaces);
+        const fields: Record<string, string>[] = [];
+        const rejected = createAxiosError(400, {
+          [field]: [`Ensure this field has no more than ${limit} characters.`],
+          code: 'validation_error',
+          field_errors: { [field]: [{ code: 'max_length', limit }] },
+        });
+        const expected = t('auth:error.messages.maxLength', { count: limit });
+
+        const message = extractApiErrorMessage(rejected, t, fallbackMessage, operation, (m) => { fields.push(m); });
+
+        expect(message, `${operation} ${field}`).toMatch(new RegExp(`: ${expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
+        expect(fields.at(-1)).toEqual({ [field]: expected });
+      }
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
     'localizes the reasons a planting-plan save is rejected in %s', async (language) => {
       await loadLanguages([language]);
       const t = i18n.getFixedT(language, 'plantingPlans');
@@ -666,6 +709,12 @@ describe('extractApiErrorMessage', () => {
           `${t('common:errorFieldLabels.season')}: ${t('common:validation.notInProject')}`],
         [{ code: 'min_value', limit: 1 }, 'row_count',
           `${t('common:errorFieldLabels.row_count')}: ${t('common:validation.minValue', { limit: 1 })}`],
+        [{ code: 'actual_harvest_before_planting' }, 'actual_harvest_start_date',
+          t('actualDates.harvestErrors.occupancy')],
+        [{ code: 'occupancy_after_recorded_harvest' }, 'actual_sowing_date',
+          t('actualDates.harvestErrors.afterRecordedHarvest')],
+        [{ code: 'occupancy_after_recorded_harvest' }, 'planting_date',
+          t('actualDates.harvestErrors.afterRecordedHarvest')],
       ];
       for (const [entry, field, expected] of cases) {
         expect(expected).not.toMatch(/validation\.|perennial\.|errorFieldLabels|\{\{/);

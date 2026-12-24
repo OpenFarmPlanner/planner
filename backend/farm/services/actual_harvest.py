@@ -164,6 +164,18 @@ def update_harvest_actuals(
     return ('harvest_occurrence_actuals',)
 
 
+def harvest_occupancy_start(
+    planting_date: date | None, actual_sowing_date: date | None,
+    actual_transplanting_date: date | None,
+) -> date | None:
+    """The earliest date a one-off harvest may be recorded: the crop's first day on site."""
+    return min(
+        (value for value in (planting_date, actual_sowing_date, actual_transplanting_date)
+         if value is not None),
+        default=None,
+    )
+
+
 def _update_one_off_actuals(
     plan: PlantingPlan, changes: dict[str, date | None],
 ) -> tuple[str, ...]:
@@ -172,10 +184,8 @@ def _update_one_off_actuals(
     updated = replace(previous, **changes)
     if updated == previous:
         return ()
-    planting = min(
-        (value for value in (
-            plan.planting_date, plan.actual_sowing_date, plan.actual_transplanting_date,
-        ) if value is not None), default=None,
+    planting = harvest_occupancy_start(
+        plan.planting_date, plan.actual_sowing_date, plan.actual_transplanting_date,
     )
     _validate_dates(updated, changes, planting)
     fields = ['harvest_occurrence_actuals'] if detach_stored_legacy_dates(plan) else []

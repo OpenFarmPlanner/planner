@@ -5,6 +5,7 @@ from typing import Any
 from rest_framework import serializers
 
 from farm.common.serializer_fields import CentimetersField
+from farm.crop_number_ranges import MAX_CROP_DURATION_DAYS
 from farm.models import Crop, CropGrowingMethod
 from farm.services.growing_methods import (
     MAX_GROWING_METHODS_PER_CROP,
@@ -14,8 +15,7 @@ from farm.services.timing_windows import TimingWindow
 
 from .timing_windows import MAX_TIMING_WINDOWS_PER_CROP, TimingWindowSerializer
 
-# Ten years: longer durations are typing errors, and plan dates must stay in range.
-MAX_GROWING_METHOD_DAYS = 3650
+MAX_GROWING_METHOD_DAYS = MAX_CROP_DURATION_DAYS
 
 
 def _days_field(help_text: str) -> serializers.IntegerField:

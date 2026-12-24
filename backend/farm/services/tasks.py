@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Iterable
+from contextlib import suppress
 from datetime import date, timedelta
 from typing import Any
 
@@ -87,7 +88,10 @@ def plan_event_dates(
             cultivation_type == 'pre_cultivation' and 'propagation_start' not in events
             and propagation is not None and propagation > 0
         ):
-            events['propagation_start'] = plan.planting_date - timedelta(days=propagation)
+            # A date outside the supported range is unknown, as in
+            # PlantingPlan.harvest_dates_from: never a server error (#1252).
+            with suppress(OverflowError):
+                events['propagation_start'] = plan.planting_date - timedelta(days=propagation)
     computed_start, computed_end = plan.calculate_effective_harvest_dates(crop_index)
     start = plan.harvest_date or computed_start
     end = plan.harvest_end_date or computed_end

@@ -22,6 +22,7 @@ from farm.services.timing_window_check import TimingWindowChecker
 
 from .credential_rules import add_timing_window_warnings, apply_credential_row_rules
 from .limits import (
+    MIN_AREA_USAGE_SQM,
     ImportIssue,
     ParsedPlanRow,
     ReferenceOption,
@@ -272,10 +273,19 @@ def _estimate_harvest_dates(
     growth = _method_or_crop_days(crop, method, 'growth_duration_days', target)
     if growth is None:
         return None, None
-    h_start = start + timedelta(days=int(growth))
+    # A date outside the supported range is unknown, as in
+    # PlantingPlan.harvest_dates_from: never a server error (#1252).
+    try:
+        h_start = start + timedelta(days=int(growth))
+    except OverflowError:
+        return None, None
     h_dur = _method_or_crop_days(crop, method, 'harvest_duration_days', target)
-    h_end = h_start + timedelta(days=int(h_dur)) if h_dur is not None else None
-    return h_start, h_end
+    if h_dur is None:
+        return h_start, None
+    try:
+        return h_start, h_start + timedelta(days=int(h_dur))
+    except OverflowError:
+        return h_start, None
 
 
 def _resolve_actual_start(parsed: ParsedPlanRow, cultivation: str) -> date | None:
@@ -415,7 +425,10 @@ def _resolve_area(
             detail='The selected bed has no area configured for calculating bed share.',
         ))
         return None
-    from_share = (bed_area * parsed.bed_share).quantize(Decimal('0.01'))
+    from_share = (bed_area * parsed.bed_share).quantize(MIN_AREA_USAGE_SQM)
+    if parsed.area_usage_sqm is None and from_share < MIN_AREA_USAGE_SQM:
+        errors.append(ImportIssue.area_below_minimum('bed_share'))
+        return None
     if parsed.area_usage_sqm is not None:
         if abs(parsed.area_usage_sqm - from_share) > _AREA_MATCH_TOLERANCE:
             errors.append(ImportIssue(

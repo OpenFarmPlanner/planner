@@ -1030,8 +1030,9 @@ export function CropForm({
   /**
    * Copies a public-library entry into the private draft using the very same
    * shape the "Import from library" button produces (`source_public_crop` /
-   * `source_public_version` / `origin_type: 'imported'`), so the backend's
-   * existing re-import/update model applies to these crops unchanged.
+   * `source_public_version` / `origin_type: 'imported'`). The markers only
+   * drive the draft's display: the backend derives them from
+   * `source_public_crop` when the crop is saved (#1252).
    *
    * `preserveVariety` keeps the variety the user already typed — species-level
    * ("general crop") entries carry an empty variety and must never clear it.

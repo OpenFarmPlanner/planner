@@ -575,6 +575,7 @@
     "harvestErrors": {
       "order": "O fim da colheita deve coincidir com o início ou ser posterior.",
       "occupancy": "Introduza uma data em que a cultura ocupe o canteiro.",
+      "afterRecordedHarvest": "Introduza uma data igual ou anterior à colheita registada.",
       "occurrence": "Introduza uma data para a colheita selecionada.",
       "overlap": "As colheitas registadas têm de estar em ordem e não podem sobrepor-se.",
       "season": "Selecione uma colheita desta época."
@@ -951,6 +952,7 @@
       "invalid_id": "ID inválido em «{{field}}».",
       "invalid_date": "Data inválida em «{{field}}».",
       "invalid_area": "A área tem de ser superior a 0.",
+      "min_value": "A área tem de ser de, pelo menos, 0,01 m².",
       "area_too_large": "A área é demasiado grande.",
       "invalid_bed_share": "A fração do canteiro deve estar entre 0 e 1 (ou 0% e 100%).",
       "invalid_cultivation_type": "Tipo de cultivo desconhecido «{{value}}».",

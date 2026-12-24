@@ -562,6 +562,7 @@
     "harvestErrors": {
       "order": "De oogst moet op of na de begindatum eindigen.",
       "occupancy": "Voer een datum in waarop het gewas op het bed staat.",
+      "afterRecordedHarvest": "Voer een datum in op of vóór de geregistreerde oogst.",
       "occurrence": "Voer een datum in voor de gekozen oogst.",
       "overlap": "De geregistreerde oogsten moeten op volgorde staan en mogen elkaar niet overlappen.",
       "season": "Kies een oogst in dit seizoen."
@@ -916,6 +917,7 @@
       "invalid_id": "Ongeldige ID in ‘{{field}}’.",
       "invalid_date": "Ongeldige datum in ‘{{field}}’.",
       "invalid_area": "Oppervlakte moet groter dan 0 zijn.",
+      "min_value": "Oppervlakte moet minstens 0,01 m² zijn.",
       "area_too_large": "Oppervlakte is te groot.",
       "invalid_bed_share": "Bedaandeel moet tussen 0 en 1 (of 0% en 100%) liggen.",
       "invalid_cultivation_type": "Onbekende teeltwijze ‘{{value}}’.",

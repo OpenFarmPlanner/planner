@@ -575,6 +575,7 @@
     "harvestErrors": {
       "order": "El fin de la cosecha debe coincidir con su inicio o ser posterior.",
       "occupancy": "Introduce una fecha en la que el cultivo ocupe el bancal.",
+      "afterRecordedHarvest": "Introduce una fecha igual o anterior a la cosecha registrada.",
       "occurrence": "Introduce una fecha para la cosecha seleccionada.",
       "overlap": "Las cosechas registradas deben estar en orden y no pueden solaparse.",
       "season": "Selecciona una cosecha de esta temporada."
@@ -951,6 +952,7 @@
       "invalid_id": "ID no válido en «{{field}}».",
       "invalid_date": "Fecha no válida en «{{field}}».",
       "invalid_area": "La superficie debe ser mayor que 0.",
+      "min_value": "La superficie debe ser de al menos 0,01 m².",
       "area_too_large": "La superficie es demasiado grande.",
       "invalid_bed_share": "La parte del bancal debe estar entre 0 y 1 (o 0 % y 100 %).",
       "invalid_cultivation_type": "Tipo de cultivo desconocido «{{value}}».",

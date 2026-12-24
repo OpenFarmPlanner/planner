@@ -34,6 +34,19 @@ describe('CropTaskTemplatesSection', () => {
     expect(await screen.findByText('Abdecken')).toBeInTheDocument();
     expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ crop: 2, day_offset: -5 }));
   });
+  it('keeps a description over the limit and names the limit at the field (#1252)', async () => {
+    render(<CropTaskTemplatesSection cropId={2} />);
+    await openTemplateAction('Vorlage bearbeiten: Beet vorbereiten');
+    const dialog = screen.getByRole('dialog', { name: 'Vorlage bearbeiten' });
+    const description = within(dialog).getByRole('textbox', { name: 'Beschreibung' });
+    const tooLong = 'x'.repeat(10_001);
+    fireEvent.change(description, { target: { value: tooLong } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(await within(dialog).findByText('Bitte gib höchstens 10000 Zeichen ein.')).toBeInTheDocument();
+    expect(description).toHaveValue(tooLong);
+    expect(description).toHaveFocus();
+    expect(api.update).not.toHaveBeenCalled();
+  });
   it('retains edits on failure and requires explicit confirmation for deletion', async () => {
     api.update.mockRejectedValue(new Error('offline'));
     render(<CropTaskTemplatesSection cropId={2} />);

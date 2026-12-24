@@ -16,6 +16,8 @@ IssueSeverity = Literal['error', 'warning', 'info']
 
 # Not a size limit: the largest value the column stores. The bed's capacity check bounds a plan.
 AREA_USAGE_COLUMN_MAX = decimal_column_max(PlantingPlan._meta.get_field('area_usage_sqm'))
+# The smallest stored area, as the planting-plan serializer refuses below it (#1252).
+MIN_AREA_USAGE_SQM = Decimal('0.01')
 MAX_IMPORT_PLANS = 5000
 MAX_NAME_LENGTH = 200
 MAX_TEXT_LENGTH = 10_000
@@ -35,6 +37,15 @@ class ImportIssue:
     field: str | None = None
     detail: str = ''
     params: dict[str, Any] = dataclass_field(default_factory=dict)
+
+    @classmethod
+    def area_below_minimum(cls, field: str) -> ImportIssue:
+        """An area that rounds below the smallest stored one, coded as the serializer's refusal."""
+        return cls(
+            code='min_value', severity='error', field=field,
+            detail=f'Ensure this value is greater than or equal to {MIN_AREA_USAGE_SQM}.',
+            params={'limit': str(MIN_AREA_USAGE_SQM)},
+        )
 
     def as_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {

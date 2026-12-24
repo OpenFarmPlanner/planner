@@ -42,7 +42,7 @@
     "planned_propagation_start_date", "planned_sowing_date", "planned_harvest_start_date",
     "planned_harvest_end_date", "harvest_date", "harvest_end_date", "clearing_date",
     "actual_propagation_start_date", "actual_sowing_date", "actual_transplanting_date",
-    "notes", "non_field_errors", "location", "field", "area_sqm", "length_m", "width_m",
+    "actual_harvest_start_date", "recorded_harvest_end_date", "notes", "non_field_errors", "location", "field", "area_sqm", "length_m", "width_m",
     "location_boundary", "cultivation_environment", "expected_geometry", "graphic_position_edit",
     "address", "description", "latitude", "longitude", "exposure", "light_condition",
     "soil_moisture", "soil_type", "soil_description", "irrigation", "water_supply",
@@ -63,7 +63,8 @@
     "seed_rate_whole_number_required", "seed_rate_below_unit_minimum", "crop_species_retired",
     "growing_methods_on_variety", "growing_method_unknown", "growing_method_name_duplicate",
     "growing_method_cultivation_type_not_offered", "growing_method_id_duplicate",
-    "growing_method_not_offered", "growing_method_cultivation_type_mismatch"
+    "growing_method_not_offered", "growing_method_cultivation_type_mismatch",
+    "actual_harvest_before_planting", "occupancy_after_recorded_harvest"
   ],
   "localized_messages": [
     "the harvest end must be on or after the harvest start.",

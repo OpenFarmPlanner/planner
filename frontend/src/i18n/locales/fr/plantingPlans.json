@@ -575,6 +575,7 @@
     "harvestErrors": {
       "order": "La fin de la récolte doit coïncider avec son début ou lui être postérieure.",
       "occupancy": "Saisissez une date pendant laquelle la culture occupe la planche.",
+      "afterRecordedHarvest": "Saisissez une date antérieure ou égale à la récolte enregistrée.",
       "occurrence": "Saisissez une date pour la récolte sélectionnée.",
       "overlap": "Les récoltes enregistrées doivent se suivre sans se chevaucher.",
       "season": "Sélectionnez une récolte de cette saison."
@@ -951,6 +952,7 @@
       "invalid_id": "Identifiant invalide dans « {{field}} ».",
       "invalid_date": "Date invalide dans « {{field}} ».",
       "invalid_area": "La surface doit être supérieure à 0.",
+      "min_value": "La surface doit être d’au moins 0,01 m².",
       "area_too_large": "La surface est trop grande.",
       "invalid_bed_share": "La part de planche doit être comprise entre 0 et 1 (ou 0 % et 100 %).",
       "invalid_cultivation_type": "Mode de culture inconnu « {{value}} ».",

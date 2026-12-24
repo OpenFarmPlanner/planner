@@ -12,6 +12,7 @@ from .limits import (
     CULTIVATION_TYPES,
     MAX_NAME_LENGTH,
     MAX_TEXT_LENGTH,
+    MIN_AREA_USAGE_SQM,
     PLANNING_TYPES,
     ImportIssue,
     ParsedPlanRow,
@@ -168,12 +169,15 @@ def _parse_area(raw: Any, errors: list[ImportIssue]) -> Decimal | None:
         ))
         return None
     # There is no fixed upper size (#2593); only what the column stores is refused here.
-    area = val.quantize(Decimal('0.01')) if val <= AREA_USAGE_COLUMN_MAX else None
+    area = val.quantize(MIN_AREA_USAGE_SQM) if val <= AREA_USAGE_COLUMN_MAX else None
     if area is None or area > AREA_USAGE_COLUMN_MAX:
         errors.append(ImportIssue(
             code='area_too_large', severity='error', field='area_usage_sqm',
             detail='Area is too large to be stored.',
         ))
+        return None
+    if area < MIN_AREA_USAGE_SQM:
+        errors.append(ImportIssue.area_below_minimum('area_usage_sqm'))
         return None
     return area
 

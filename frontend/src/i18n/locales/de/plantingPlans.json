@@ -562,6 +562,7 @@
     "harvestErrors": {
       "order": "Das Ernteende muss am oder nach dem Erntebeginn liegen.",
       "occupancy": "Gib ein Datum ein, an dem die Kultur auf dem Beet steht.",
+      "afterRecordedHarvest": "Gib ein Datum am oder vor der tatsächlichen Ernte ein.",
       "occurrence": "Gib ein Datum für diese Jahresernte ein.",
       "overlap": "Die tatsächlichen Ernten müssen zeitlich aufeinanderfolgen und dürfen sich nicht überschneiden.",
       "season": "Wähle eine Ernte in dieser Saison."
@@ -916,6 +917,7 @@
       "invalid_id": "Ungültige ID in „{{field}}“.",
       "invalid_date": "Ungültiges Datum in „{{field}}“.",
       "invalid_area": "Fläche muss größer als 0 sein.",
+      "min_value": "Fläche muss mindestens 0,01 m² betragen.",
       "area_too_large": "Fläche ist zu groß.",
       "invalid_bed_share": "Beetanteil muss zwischen 0 und 1 (bzw. 0 % bis 100 %) liegen.",
       "invalid_cultivation_type": "Unbekannte Anbauart „{{value}}“.",

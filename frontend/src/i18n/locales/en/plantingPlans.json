@@ -562,6 +562,7 @@
     "harvestErrors": {
       "order": "Harvest must end on or after it starts.",
       "occupancy": "Enter a date while the crop occupies the bed.",
+      "afterRecordedHarvest": "Enter a date on or before the recorded harvest.",
       "occurrence": "Enter a date for the selected harvest occurrence.",
       "overlap": "Recorded harvests must be in order and cannot overlap.",
       "season": "Select a harvest occurrence in this season."
@@ -916,6 +917,7 @@
       "invalid_id": "Invalid ID in “{{field}}”.",
       "invalid_date": "Invalid date in “{{field}}”.",
       "invalid_area": "Area must be greater than 0.",
+      "min_value": "Area must be at least 0.01 m².",
       "area_too_large": "Area is too large.",
       "invalid_bed_share": "Bed share must be between 0 and 1 (or 0% to 100%).",
       "invalid_cultivation_type": "Unknown cultivation type “{{value}}”.",

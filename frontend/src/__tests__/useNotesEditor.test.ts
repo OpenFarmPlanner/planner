@@ -15,7 +15,7 @@ const rows: TestRow[] = [
 
 function setup(overrides: {
   onSave?: (options: { row: TestRow; field: string; value: string }) => Promise<void>;
-  onError?: (message: string) => void;
+  onError?: (message: string) => string | void;
 } = {}) {
   const onSave = overrides.onSave ?? vi.fn().mockResolvedValue(undefined);
   const onError = overrides.onError ?? vi.fn();
@@ -95,6 +95,28 @@ describe('useNotesEditor', () => {
     expect(result.current.isOpen).toBe(true);
     expect(result.current.draft).toBe('unsaved edit');
     expect(result.current.isSaving).toBe(false);
+  });
+
+  it('shows the localized save error in the drawer until it closes', async () => {
+    const onSave = vi.fn().mockRejectedValue(new Error('Request failed with status code 400'));
+    const { result } = setup({ onSave, onError: () => 'Please enter at most 50000 characters.' });
+
+    act(() => { result.current.handleOpen(1, 'notes'); });
+    await act(async () => { await result.current.handleSave(); });
+
+    expect(result.current.saveError).toBe('Please enter at most 50000 characters.');
+    act(() => { result.current.handleClose(); });
+    expect(result.current.saveError).toBe('');
+  });
+
+  it("falls back to the error's own message when the handler returns none", async () => {
+    const onSave = vi.fn().mockRejectedValue(new Error('Speichern fehlgeschlagen'));
+    const { result } = setup({ onSave });
+
+    act(() => { result.current.handleOpen(1, 'notes'); });
+    await act(async () => { await result.current.handleSave(); });
+
+    expect(result.current.saveError).toBe('Speichern fehlgeschlagen');
   });
 
   it('discards the draft on close without saving', () => {

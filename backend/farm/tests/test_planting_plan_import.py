@@ -200,6 +200,44 @@ class PlantingPlanImportTests(APITestCase):
                 item = self._preview_area(self.bed_a1, raw)
                 self.assertIn('invalid_area', [i['code'] for i in item['errors']])
 
+    def test_area_that_rounds_below_the_smallest_stored_area_is_refused(self) -> None:
+        """Rounding never stores a zero area: the serializer's rule and code (#1252, L2)."""
+        for raw in ('0.004', 0.001):
+            with self.subTest(raw=raw):
+                item = self._preview_area(self.bed_a1, raw)
+                issue = next(i for i in item['errors'] if i['code'] == 'min_value')
+                self.assertEqual(
+                    (issue['field'], issue['params']), ('area_usage_sqm', {'limit': '0.01'}),
+                )
+        rounded_up = self._preview_area(self.bed_a1, '0.006')
+        self.assertNotIn('min_value', [i['code'] for i in rounded_up['errors']])
+
+    def test_bed_share_that_rounds_below_the_smallest_stored_area_is_refused(self) -> None:
+        plan = {
+            'location': 'Main Site', 'parcel': 'Parcel A', 'bed': 'Bed 1', 'crop': 'Karotte',
+            'variety': 'Nantaise', 'cultivation_type': 'direct_sowing',
+            'planned_planting_date': '2026-12-16', 'bed_share': '0.0001',
+        }
+        headers = self._headers(season=self.season_2026)
+
+        preview = self.client.post(PREVIEW_URL, {'plans': [plan]}, format='json', **headers)
+        applied = self.client.post(APPLY_URL, {'plans': [plan]}, format='json', **headers)
+
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        self.assertIn(
+            ('min_value', 'bed_share'),
+            [(i['code'], i.get('field')) for i in preview.data['items'][0]['errors']],
+        )
+        self.assertFalse(PlantingPlan.objects.filter(project=self.project).exists(), applied.data)
+
+    def test_a_harvest_estimate_beyond_the_calendar_is_unknown_not_a_server_error(self) -> None:
+        """An oversized stored duration leaves the estimate unset (#1252, L4)."""
+        Crop.all_objects.filter(pk=self.carrot.pk).update(growth_duration_days=3_000_000)
+
+        item = self._preview_area(self.bed_a1, 5)
+
+        self.assertEqual(item['crop_id'], self.carrot.pk)
+
     def test_area_beyond_the_stored_column_is_a_row_error_not_a_server_error(self) -> None:
         for raw in (10 ** 9, '1e40'):
             with self.subTest(raw=raw):
