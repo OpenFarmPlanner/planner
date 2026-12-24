@@ -1157,6 +1157,31 @@ A measured partition also includes the speed of its runner, which varied from
 0.85 to 1.24 times the average in these runs. So the actual spread of one run can
 be several minutes with any profile, and compare several runs before judging it.
 
+Measured after the refresh
+([#2981](https://github.com/OpenFarmPlanner/planner/issues/2981)), as minutes of
+the "Run and verify full Playwright partition" step:
+
+| Profile | Run | Shards 1 / 2 / 3 / 4 | Spread |
+| --- | --- | --- | ---: |
+| Replaced | [51438789933](https://github.com/OpenFarmPlanner/planner/actions/runs/51438789933) | 29.9 / 33.9 / 25.6 / 30.7 | 8.3 |
+| Replaced | [51443966306](https://github.com/OpenFarmPlanner/planner/actions/runs/51443966306) | 34.9 / 34.7 / 27.2 / 28.7 | 7.6 |
+| Replaced | [51450613367](https://github.com/OpenFarmPlanner/planner/actions/runs/51450613367) | 28.1 / 29.0 / 24.9 / 36.0 | 11.1 |
+| Refreshed | [51458660123](https://github.com/OpenFarmPlanner/planner/actions/runs/51458660123) | 26.1 / 27.1 / 34.0 / 29.2 | 7.8 |
+| Refreshed | [51465747345](https://github.com/OpenFarmPlanner/planner/actions/runs/51465747345) | 27.3 / 29.3 / 29.2 / 28.2 | 2.1 |
+| Refreshed | [51505235341](https://github.com/OpenFarmPlanner/planner/actions/runs/51505235341) | 27.8 / 27.2 / 33.8 / 27.2 | 6.7 |
+| Refreshed | [51510907486](https://github.com/OpenFarmPlanner/planner/actions/runs/51510907486) | 32.7 / 28.1 / 34.5 / 27.2 | 7.3 |
+| Refreshed | [51518720283](https://github.com/OpenFarmPlanner/planner/actions/runs/51518720283) | 33.6 / 28.8 / 27.4 / 28.9 | 6.2 |
+| Refreshed | [51527845402](https://github.com/OpenFarmPlanner/planner/actions/runs/51527845402) | 36.0 / 25.9 / 33.6 / 34.9 | 10.1 |
+
+The median spread went from 8.3 to 7.0 minutes and the median slowest shard from
+34.9 to 33.9 minutes (three runs before, six after). #2981 aimed for a spread
+under about 150 seconds; only one of the six runs reached it. Which shard is
+slowest changes from run to run (with the refreshed profile: shard 3 three
+times, shard 1 twice, shard 2 once), so what remains is mostly runner speed, not
+the partition. A large spread in one run is therefore no reason to refresh; the
+[weekly check](#refreshing-the-timing-profile) judges the predicted spread
+instead.
+
 The three-shard baseline below predates the four-shard workflow.
 
 | Three-shard baseline, seconds | Job | npm ci | Chrome install | Production build | Partition step | Playwright reporter | After partition |
@@ -1199,7 +1224,8 @@ would have balanced other runs no better than the old profile did.
 The **Check E2E timing profile** workflow (`refresh-e2e-timings.yml`,
 Wednesdays, or manually with an optional run ID) compares the committed profile
 with the newest green run. The profile is stale when the predicted spread between
-its partitions, at the measured costs, is above 120 seconds. The workflow then
+its partitions, at the measured costs, is above 120 seconds and a refreshed
+profile would lower it. The workflow then
 opens one issue labelled `ci` and `P3` under epic #1049, or comments on the open
 one with the same title, with the spread, the source run and the refresh command. It only checks: it uses
 `GITHUB_TOKEN` with `contents: read`, `actions: read` and `issues: write`,
