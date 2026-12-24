@@ -41,6 +41,8 @@ export interface PendingCropDeletion {
   cropsBeforeDelete: Crop[];
   message: string;
   selectedCropIdBeforeDelete?: number;
+  /** The kept varieties inherit from another general crop afterwards; delete and undo refetch them. */
+  inheritanceSourceMoved: boolean;
   visible: boolean;
 }
 
@@ -54,6 +56,8 @@ interface UseCropDeleteConfig {
   selectedCropId: number | undefined;
   updateSelectedCropId: (id: number | undefined, source: 'internal' | 'query') => void;
   showSnackbar: (message: string, severity: 'success' | 'error' | 'info') => void;
+  /** Refetches the crop list; kept varieties resolve their inherited values on the server. */
+  reloadCrops?: () => Promise<unknown>;
 }
 
 export function useCropDelete({
@@ -62,6 +66,7 @@ export function useCropDelete({
   selectedCropId,
   updateSelectedCropId,
   showSnackbar,
+  reloadCrops,
 }: UseCropDeleteConfig) {
   const { t } = useTranslation(['crops', 'common']);
 
@@ -191,8 +196,12 @@ export function useCropDelete({
     } catch (error) {
       console.error('Error restoring crop:', error);
       showSnackbar(extractApiErrorMessage(error, t, t('messages.restoreDeleteError')), 'error');
+      return;
     }
-  }, [pendingCropDeletions, removePendingCropDeletion, restorePendingCropDeletion, showSnackbar, t]);
+    if (deletion.inheritanceSourceMoved) {
+      void reloadCrops?.();
+    }
+  }, [pendingCropDeletions, reloadCrops, removePendingCropDeletion, restorePendingCropDeletion, showSnackbar, t]);
 
   const closePendingCropDeletionSnackbar = useCallback((deletionId: string): void => {
     setPendingCropDeletions((currentDeletions) =>
@@ -246,6 +255,8 @@ export function useCropDelete({
       cropsBeforeDelete: currentCrops,
       message: deletionMessage,
       selectedCropIdBeforeDelete: selectedCropId,
+      // Varieties that stay inherit from another general crop afterwards (#3013).
+      inheritanceSourceMoved: Boolean(deleteDialogImpact?.inheritance_source),
       visible: true,
     };
 
@@ -275,6 +286,9 @@ export function useCropDelete({
       updateSelectedCropId(nextSelectedCrop?.id, 'internal');
     }
     setPendingCropDeletions((currentDeletions) => [...currentDeletions, pendingDeletion]);
+    if (pendingDeletion.inheritanceSourceMoved) {
+      void reloadCrops?.();
+    }
 
     const timerId = window.setTimeout(() => {
       expirePendingCropDeletion(pendingDeletion);

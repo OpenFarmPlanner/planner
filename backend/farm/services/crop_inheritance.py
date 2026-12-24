@@ -318,20 +318,23 @@ def validate_general_crop_identity(
 def _was_active_general_at(row: Crop, crop_species_id: int, moment: datetime) -> bool:
     """Whether ``row`` was an active general crop of the species at ``moment``.
 
-    Reads the row's latest history revision up to ``moment``; a row without
-    one counts from its creation time.
+    Reads the row's latest history revision before ``moment``. Without one the
+    answer is no: history cleanup may have pruned the revision that would tell,
+    so an undo then fails closed instead of creating a new duplicate. Retention
+    keeps each row's latest revision before the cutoff, so an undo within the
+    retention window always finds one.
     """
     revision = (
         EntityRevision.objects
         .filter(
             project_id=row.project_id, entity_type='crop', object_id=row.pk,
-            created_at__lte=moment,
+            created_at__lt=moment,
         )
         .order_by('-created_at', '-id')
         .first()
     )
     if revision is None:
-        return row.created_at <= moment
+        return False
     snapshot = revision.snapshot
     return (
         snapshot.get('deleted_at') is None

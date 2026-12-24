@@ -154,74 +154,6 @@ function Crops() {
     setSnackbar({ open: true, message, severity });
   }, []);
 
-  const {
-    deleteDialogCrop,
-    deleteDialogImpact,
-    setDeleteDialogCrop,
-    setDeleteDialogImpact,
-    pendingCropDeletions,
-    handleDelete,
-    handleDeleteConfirm,
-    undoPendingCropDeletion,
-    closePendingCropDeletionSnackbar,
-  } = useCropDelete({
-    crops,
-    setCrops,
-    selectedCropId,
-    updateSelectedCropId,
-    showSnackbar,
-  });
-
-  const deleteDialogMessage = useMemo(() => {
-    if (!deleteDialogCrop) {
-      return '';
-    }
-    const cropName = getDeleteDialogCropName(deleteDialogCrop, crops);
-    if (!deleteDialogImpact) {
-      return t('deleteDialog.confirmation', { name: cropName });
-    }
-
-    const keptVarietyCount = deleteDialogImpact.kept_variety_count ?? 0;
-    const varietyCount = deleteDialogImpact.variety_count;
-    if (keptVarietyCount === 0 && varietyCount === 0) {
-      return t('deleteDialog.confirmation', { name: cropName });
-    }
-
-    const varietyNames = deleteDialogImpact.varieties.map((variety) => variety.name).join(', ');
-    let baseMessage: string;
-    if (keptVarietyCount > 0) {
-      baseMessage = t('deleteDialog.surplusGeneralConfirmation', { name: cropName, count: keptVarietyCount });
-    } else if (deleteDialogImpact.group_without_general) {
-      baseMessage = t('deleteDialog.groupOnlyConfirmation', { count: varietyCount, varieties: varietyNames });
-    } else {
-      baseMessage = t('deleteDialog.cascadeConfirmation', {
-        name: cropName,
-        count: varietyCount,
-        varieties: varietyNames,
-      });
-    }
-    const notes = [
-      deleteDialogImpact.inheritance_source && deleteDialogImpact.inherited_values_change
-        ? t('deleteDialog.inheritedValuesChange', {
-          name: deleteDialogImpact.inheritance_source.name,
-          count: keptVarietyCount,
-        })
-        : null,
-      deleteDialogImpact.planning_data_count > 0
-        ? t('deleteDialog.planningDataWarning', { count: deleteDialogImpact.planning_data_count })
-        : null,
-    ].filter((note): note is string => Boolean(note));
-
-    return (
-      <>
-        <Box component="span" sx={{ display: 'block' }}>{baseMessage}</Box>
-        {notes.map((note) => (
-          <Box key={note} component="span" sx={{ display: 'block', mt: 1 }}>{note}</Box>
-        ))}
-      </>
-    );
-  }, [crops, deleteDialogCrop, deleteDialogImpact, t]);
-
   const replaceSavedCrop = useCallback((savedCrop: Crop): void => {
     setCrops((currentCrops) => {
       const savedCropId = savedCrop.id;
@@ -293,6 +225,75 @@ function Crops() {
   const fetchCrops = useCallback(async (preservedCrop?: Crop) => {
     await loadCrops(preservedCrop);
   }, [loadCrops]);
+
+  const {
+    deleteDialogCrop,
+    deleteDialogImpact,
+    setDeleteDialogCrop,
+    setDeleteDialogImpact,
+    pendingCropDeletions,
+    handleDelete,
+    handleDeleteConfirm,
+    undoPendingCropDeletion,
+    closePendingCropDeletionSnackbar,
+  } = useCropDelete({
+    crops,
+    setCrops,
+    selectedCropId,
+    updateSelectedCropId,
+    showSnackbar,
+    reloadCrops: loadCrops,
+  });
+
+  const deleteDialogMessage = useMemo(() => {
+    if (!deleteDialogCrop) {
+      return '';
+    }
+    const cropName = getDeleteDialogCropName(deleteDialogCrop, crops);
+    if (!deleteDialogImpact) {
+      return t('deleteDialog.confirmation', { name: cropName });
+    }
+
+    const keptVarietyCount = deleteDialogImpact.kept_variety_count ?? 0;
+    const varietyCount = deleteDialogImpact.variety_count;
+    if (keptVarietyCount === 0 && varietyCount === 0) {
+      return t('deleteDialog.confirmation', { name: cropName });
+    }
+
+    const varietyNames = deleteDialogImpact.varieties.map((variety) => variety.name).join(', ');
+    let baseMessage: string;
+    if (keptVarietyCount > 0) {
+      baseMessage = t('deleteDialog.surplusGeneralConfirmation', { name: cropName, count: keptVarietyCount });
+    } else if (deleteDialogImpact.group_without_general) {
+      baseMessage = t('deleteDialog.groupOnlyConfirmation', { count: varietyCount, varieties: varietyNames });
+    } else {
+      baseMessage = t('deleteDialog.cascadeConfirmation', {
+        name: cropName,
+        count: varietyCount,
+        varieties: varietyNames,
+      });
+    }
+    const notes = [
+      deleteDialogImpact.inheritance_source && deleteDialogImpact.inherited_values_change
+        ? t('deleteDialog.inheritedValuesChange', {
+          name: deleteDialogImpact.inheritance_source.name,
+          count: keptVarietyCount,
+        })
+        : null,
+      deleteDialogImpact.planning_data_count > 0
+        ? t('deleteDialog.planningDataWarning', { count: deleteDialogImpact.planning_data_count })
+        : null,
+    ].filter((note): note is string => Boolean(note));
+
+    return (
+      <>
+        <Box component="span" sx={{ display: 'block' }}>{baseMessage}</Box>
+        {notes.map((note) => (
+          <Box key={note} component="span" sx={{ display: 'block', mt: 1 }}>{note}</Box>
+        ))}
+      </>
+    );
+  }, [crops, deleteDialogCrop, deleteDialogImpact, t]);
 
   const completeBulkDeletion = (projectId: number, result: CropBulkDeleteResult) => {
     if (Number(window.localStorage.getItem('activeProjectId')) !== projectId) return;

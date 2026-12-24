@@ -29,18 +29,21 @@ function setup(selectedCropId: number | undefined = undefined, initialCrops: Cro
   });
   const updateSelectedCropId = vi.fn();
   const showSnackbar = vi.fn();
+  const reloadCrops = vi.fn().mockResolvedValue(true);
   const view = renderHook(() => useCropDelete({
     crops: initialCrops,
     setCrops: setCrops as never,
     selectedCropId,
     updateSelectedCropId,
     showSnackbar,
+    reloadCrops,
   }));
   return {
     ...view,
     setCrops,
     updateSelectedCropId,
     showSnackbar,
+    reloadCrops,
     currentCrops: () => crops,
     addCrop: (added: Crop) => { crops = [...crops, added]; },
   };
@@ -213,6 +216,61 @@ describe('useCropDelete', () => {
       await act(async () => { await view.result.current.undoPendingCropDeletion(pending.id); });
       expect(api.undelete).toHaveBeenCalledWith(2);
       expect(view.currentCrops().map((c) => c.id)).toEqual([1, 2, 3]);
+    });
+
+    it('refetches the kept varieties when their inheritance source is deleted, and after undo', async () => {
+      api.deletePreview.mockResolvedValue({
+        data: {
+          crop_ids: [1],
+          varieties: [],
+          variety_count: 0,
+          kept_variety_count: 1,
+          inheritance_source: { id: 2, name: 'Porree' },
+          inherited_values_change: true,
+          planning_data_count: 0,
+          deletes_general_crop: true,
+          group_without_general: false,
+          ambiguous_general_group: true,
+        },
+      });
+      const view = setup(undefined, group);
+
+      await act(async () => { view.result.current.handleDelete(lauch); });
+      expect(view.result.current.deleteDialogImpact?.inheritance_source).toEqual({ id: 2, name: 'Porree' });
+      await act(async () => { await view.result.current.handleDeleteConfirm(); });
+      expect(api.del).toHaveBeenCalledWith(1);
+      expect(view.reloadCrops).toHaveBeenCalledTimes(1);
+
+      const [pending] = view.result.current.pendingCropDeletions;
+      await act(async () => { await view.result.current.undoPendingCropDeletion(pending.id); });
+      expect(api.undelete).toHaveBeenCalledWith(1);
+      expect(view.reloadCrops).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not refetch when the inheritance source stays', async () => {
+      api.deletePreview.mockResolvedValue({
+        data: {
+          crop_ids: [2],
+          varieties: [],
+          variety_count: 0,
+          kept_variety_count: 1,
+          inheritance_source: null,
+          inherited_values_change: false,
+          planning_data_count: 0,
+          deletes_general_crop: true,
+          group_without_general: false,
+          ambiguous_general_group: true,
+        },
+      });
+      const view = setup(undefined, group);
+
+      await act(async () => { view.result.current.handleDelete(porree); });
+      await act(async () => { await view.result.current.handleDeleteConfirm(); });
+      const [pending] = view.result.current.pendingCropDeletions;
+      await act(async () => { await view.result.current.undoPendingCropDeletion(pending.id); });
+
+      expect(api.undelete).toHaveBeenCalledWith(2);
+      expect(view.reloadCrops).not.toHaveBeenCalled();
     });
 
     it('still deletes the whole group with its only general crop', () => {

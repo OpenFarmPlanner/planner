@@ -1,8 +1,11 @@
 """API tests for crops, supplier data, and seed demand."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
+from io import StringIO
+from unittest.mock import patch
 
+from django.core.management import call_command
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
@@ -421,6 +424,60 @@ class CropApiTest(ProjectApiTestCase):
         self.assertEqual(response.data['code'], 'crop_name_conflict')
         successor.refresh_from_db()
         self.assertIsNotNone(successor.deleted_at)
+
+    def _age_crop_history(self, *crops: Crop, days: int = 60) -> datetime:
+        """Move the crops and their revisions before the history retention cutoff."""
+        long_ago = timezone.now() - timedelta(days=days)
+        ids = [crop.pk for crop in crops]
+        EntityRevision.objects.filter(entity_type='crop', object_id__in=ids).update(
+            created_at=long_ago,
+        )
+        Crop.all_objects.filter(pk__in=ids).update(created_at=long_ago)
+        return long_ago
+
+    def test_undo_fails_closed_once_history_cleanup_pruned_the_coexistence_evidence(self):
+        leek = CropSpecies.objects.create(name='Pruned history leek')
+        onion = CropSpecies.objects.create(name='Pruned history onion')
+        deleted = Crop.objects.create(project=self.project, name='Lauch', crop_species=leek)
+        moved = Crop.objects.create(project=self.project, name='Zwiebel', crop_species=onion)
+        long_ago = self._age_crop_history(deleted, moved)
+        deleted_at = long_ago + timedelta(days=1)
+        with patch('django.utils.timezone.now', return_value=deleted_at):
+            self.assertEqual(self.client.delete(self._crop_url(deleted)).status_code, 204)
+        EntityRevision.objects.filter(
+            entity_type='crop', object_id=deleted.pk, action=EntityRevision.ACTION_DELETED,
+        ).update(created_at=deleted_at + timedelta(seconds=1))
+        # Only after the deletion does the other crop become a general crop of the species.
+        moved_at = long_ago + timedelta(days=2)
+        with patch('django.utils.timezone.now', return_value=moved_at):
+            response = self.client.patch(self._crop_url(moved), {'crop_species': leek.pk},
+                                         format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        EntityRevision.objects.filter(
+            entity_type='crop', object_id=moved.pk, created_at__gt=long_ago,
+        ).update(created_at=moved_at)
+        self.assertEqual(self.client.post(self._crop_url(deleted, 'undelete/')).status_code, 409)
+
+        call_command('cleanup_history', stdout=StringIO())
+        self.assertFalse(EntityRevision.objects.filter(
+            entity_type='crop', object_id=moved.pk, created_at__lt=deleted_at,
+        ).exists())
+        response = self.client.post(self._crop_url(deleted, 'undelete/'))
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(
+            Crop.objects.filter(crop_species=leek, variety_normalized__isnull=True).count(), 1,
+        )
+
+    def test_undo_of_a_surplus_general_crop_survives_history_cleanup_of_old_rows(self):
+        first, second, _varieties = self._legacy_duplicate_group()
+        self._age_crop_history(first, second)
+        call_command('cleanup_history', stdout=StringIO())
+        self.assertTrue(EntityRevision.objects.filter(
+            entity_type='crop', object_id=first.pk,
+        ).exists())
+        self.assertEqual(self.client.delete(self._crop_url(second)).status_code, 204)
+        response = self.client.post(self._crop_url(second, 'undelete/'))
+        self.assertEqual(response.status_code, 200, response.data)
 
     def test_undo_of_a_surplus_general_crop_rejects_a_name_taken_since(self):
         first, second, _varieties = self._legacy_duplicate_group()
