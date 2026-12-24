@@ -2,7 +2,7 @@ import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import {
-  activateCanvasTool, apiRequest, canvasInteractionPoint, expectGraphicDisplayMode, graphicDisplayButton, graphicLegendButton, graphicWorkspaceToolbar, individualPlantsPanel, loginWithDeterministicProject, openGraphicLegend, placementTool, selectGraphicDisplay, toggleGraphicEdit,
+  activateCanvasTool, apiRequest, canvasInteractionPoint, expectGraphicDisplayMode, graphicDisplayButton, graphicLegendButton, graphicWorkspaceToolbar, individualPlantsPanel, loginWithDeterministicProject, openGraphicLegend, placementTool, selectGraphicDisplay, toggleGraphicEdit, waitForGraphicWriteIdle,
 } from './utils';
 
 async function dismissOptionalPlanningHint(card: Locator) {
@@ -1074,6 +1074,7 @@ test('snaps real bed and parcel edges and permits closer placement with Shift or
     const saved = page.waitForResponse(response => response.url().endsWith(layouts) && response.request().method() === 'PATCH');
     await page.mouse.up();
     expect((await saved).ok()).toBe(true);
+    await waitForGraphicWriteIdle(page);
   };
   const guideLabels = () => page.evaluate(() => {
     const { stages } = (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva;
@@ -1790,6 +1791,7 @@ test('keeps a dragged plot inside the location boundary at any zoom and viewport
       previous = current;
       return settled;
     }).toBe(true);
+    await waitForGraphicWriteIdle(page);
   };
 
   for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 800 }]) {

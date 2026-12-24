@@ -298,6 +298,34 @@ export async function activateCanvasTool(page: Page, name: string, input: 'mouse
   await menu.getByRole('menuitem', { name, exact: true })[tapOrClick]();
 }
 
+const COMPACT_GRAPHIC_TOOLBAR_BREAKPOINT_PX = 1200; // MUI default `lg` breakpoint (FieldsBedsPage.tsx).
+
+/**
+ * Waits until no Graphic move, undo, or redo write is still pending.
+ *
+ * `savedHistoryBlocked` disables both Undo and Redo while `moveSaving` runs and
+ * clears them together in `finally`, so wide layouts wait for history buttons;
+ * compact layouts (< 1200 px) do not render those buttons and wait for the save
+ * status indicator instead (#3020).
+ */
+export async function waitForGraphicWriteIdle(page: Page, direction?: 'undo' | 'redo'): Promise<void> {
+  const width = page.viewportSize()?.width ?? 1440;
+  if (width >= COMPACT_GRAPHIC_TOOLBAR_BREAKPOINT_PX) {
+    const history = page.getByTestId('graphical-history-tools');
+    if (direction === 'undo') {
+      await expect(history.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+    } else if (direction === 'redo') {
+      await expect(history.getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
+    } else {
+      await expect(history.locator(
+        '[data-canvas-tool="undo"]:not([aria-disabled="true"]), [data-canvas-tool="redo"]:not([aria-disabled="true"])',
+      ).first()).toBeVisible();
+    }
+    return;
+  }
+  await expect(page.getByTestId('graphical-save-status')).toHaveAttribute('data-status', 'saved');
+}
+
 export const VIEWPORTS = [
   { key: 'mobile', width: 375, height: 800 },
   { key: 'tablet', width: 768, height: 900 },
