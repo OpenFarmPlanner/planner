@@ -7,7 +7,9 @@ token or API token can send any body, header or id the UI would never send.
 
 - **Reviewed commit:** `aecb342e6cfdc4e46fc73edd0f9666e4632b38b1` (main, 2026-12-24). F1–F6 are fixed in
   #3002, which added this document; O1–O4 were decided by the coordinator on
-  2026-12-24 and fixed in the follow-up PR for #1252.
+  2026-12-24 and fixed in the follow-up PR for #1252 (#3006), including the
+  findings of its independent review at `c1fb3ad` (M1, L1–L5, recorded under
+  O1, O2 and O4 and in "Not covered").
 - **Tool:** Claude. The previous full reviews were Codex
   ([2026-09-07](security-review-2026-09-07-codex.md)) and the tenant-boundary
   cross-review in the frozen [log](security-review-log.md) (Claude,
@@ -147,17 +149,20 @@ library itself was not affected.
 Coordinator decision 2026-12-24: the server derives them. All four are
 read-only for clients. When a crop create or update sets or changes
 `source_public_crop`, `derive_written_link_markers`
-(`farm/services/public_crops.py:2425`) applies the baseline of a sync link:
+(`farm/services/public_crops.py:2428`) applies the baseline of a sync link:
 `origin_type` imported, `source_public_version` the entry's version,
 `is_modified_from_source` from the sync comparison
-(`_public_crop_sync_changes`) and no rejected version. A create compares
-after the row exists (`derive_created_link_markers`, `:2455`), because the
-comparison reads the crop's relations. Removing the link clears the version
-and the rejected version like the unlink service; provenance stays.
+(`_public_crop_sync_changes`) and no rejected version. It runs after the
+row is saved and writes the markers past `Crop._flag_source_divergence`,
+as the link service does, so a relink whose values equal the new entry is
+not "modified" (review finding L1), then records the revision. Removing the
+link clears the version and the rejected version like the unlink service;
+provenance stays.
 `rejected_public_version` is otherwise set only by the sync and link
 services. Accepted consequence: a library draft edited before saving now
 shows as "modified" (release note `1252-library-draft-local-changes`).
-Tests: `CropLibraryMarkerDerivationTest` (four cases).
+Tests: `CropLibraryMarkerDerivationTest` (five cases, including
+`test_relinking_to_an_equal_entry_is_not_modified`).
 
 ### O2 — `FIXED` — Planting-plan date order and zero amounts
 
@@ -171,23 +176,37 @@ Coordinator decision 2026-12-24:
 
 - A recorded harvest start or end before the crop is on its bed is refused
   as the field error `actual_harvest_before_planting`
-  (`farm/planning/serializers.py:1159`). "On its bed" is the occupancy start
+  (`farm/planning/serializers.py:1163`). "On its bed" is the occupancy start
   the harvest action already uses (`harvest_occupancy_start` in
   `farm/services/actual_harvest.py`): the earliest of planting, recorded
   sowing and recorded transplanting date, so the plain edit and the harvest
   action agree. The frontend shows it at the date as "Enter a date while the
   crop occupies the bed."
+- The rule holds on every write (review finding L3): a `PATCH` or `PUT` that
+  changes the planting, recorded sowing or recorded transplanting date so
+  that a stored recorded harvest falls before the occupancy start is refused
+  on each changed date as `occupancy_after_recorded_harvest` ("Enter a date
+  on or before the recorded harvest."). The recorded-dates edit is the same
+  serializer path; the harvest action uses the same `harvest_occupancy_start`.
 - Area and quantity of `0` are refused, as on the token path: area at least
   0.01 m², quantity at least 1; null stays allowed
-  (`farm/planning/serializers.py:1043`). The plan table already refuses a
+  (`farm/planning/serializers.py:1047`). The plan table already refuses a
   zero area input (`area_input_positive`), and individual-plant plans send
-  null.
-- A stored value the request repeats unchanged still passes.
+  null. The plan import and the token import refuse an area or bed share
+  that rounds below 0.01 m² with the same rule and code (`min_value`, limit
+  `0.01`, `MIN_AREA_USAGE_SQM` in `planting_plan_import/limits.py`) instead
+  of storing `0.00` (review finding L2).
+- A stored value the request repeats unchanged still passes, so a row that is
+  already inconsistent stays editable while its dates stay as they are.
 
 Tests: `PlantingPlanApiTest.test_negative_or_zero_area_and_quantity_are_rejected`,
 `…test_a_stored_zero_area_or_quantity_may_be_repeated`,
 `…test_a_recorded_harvest_before_planting_is_rejected`,
-`…test_a_stored_harvest_before_planting_may_be_repeated`.
+`…test_a_stored_harvest_before_planting_may_be_repeated`,
+`…test_a_date_moved_past_a_stored_recorded_harvest_is_rejected`,
+`…test_an_already_inconsistent_row_stays_editable_without_moving_its_dates`,
+`PlantingPlanImportTests.test_area_that_rounds_below_the_smallest_stored_area_is_refused`
+and `…test_bed_share_that_rounds_below_the_smallest_stored_area_is_refused`.
 
 ### O3 — `FIXED` — Long free texts had no length limit (low)
 
@@ -223,17 +242,35 @@ Coordinator decision 2026-12-24: the library uses the crop ranges
 (`farm/crop_number_ranges.py`): durations 0–3650 days, yield and spacings at
 least 0, and the O3 text limits. Library edits check them in
 `PublicCropUpdateSerializer` (`farm/crops/serializers/public.py:672`), with
-the repeat-unchanged rule; the import (`_create_crop_from_public`) and every
-pull or sync that copies a value (`_set_project_library_value`,
-`farm/services/public_crops.py:2865`) refuse an out-of-range library value
-with a field error and change nothing. As a defensive guard, a planned
-harvest date beyond the calendar now reads as unknown instead of raising
-`OverflowError` (`farm/models/planning.py:383`), like the timing-window
-check; nothing is clamped or stored. Tests:
+the repeat-unchanged rule. A new import (`_create_crop_from_public`) of an
+older entry that still holds such a value is refused with a field error.
+
+A field that holds an out-of-range library value is not pullable (review
+finding M1, coordinator decision 2026-12-24): every pull — the single
+update, the field-by-field sync and the bulk library update — skips that
+field and keeps the project's value, while all other fields and crops still
+pull (`library_pull_blocked_reason`, `farm/services/public_crops.py:2873`).
+The copy stays "modified", because the field still differs. The previews
+report it per field as `pull_blocked_reason: "library_value_out_of_range"`
+(single update and sync preview `changes`, bulk preview group `changes`),
+and the bulk result lists it per crop in `blocked_fields`. Before, one such
+entry made the whole bulk preview answer `400` without naming the crop.
+
+As a defensive guard, a date beyond the calendar reads as unknown instead of
+raising `OverflowError`: the planned harvest dates
+(`farm/models/planning.py:382`), the task event dates' propagation start
+(`plan_event_dates` in `farm/services/tasks.py`) and the plan import's
+harvest estimate (`_estimate_harvest_dates`), like the timing-window check
+(review finding L4); nothing is clamped or stored. Tests:
 `test_library_edit_refuses_out_of_range_values_and_keeps_the_entry`,
 `test_library_edit_may_repeat_a_stored_out_of_range_value`,
-`test_importing_or_pulling_an_out_of_range_entry_is_refused`,
-`PlantingPlanApiTest.test_an_unreachable_planned_harvest_date_is_unknown_not_an_error`.
+`test_importing_an_out_of_range_entry_is_refused`,
+`test_pulling_an_out_of_range_value_keeps_the_project_value_and_pulls_the_rest`,
+`test_a_field_by_field_pull_skips_an_out_of_range_value`,
+`BulkLibraryUpdateTests.test_one_out_of_range_entry_blocks_only_its_field`,
+`PlantingPlanApiTest.test_an_unreachable_planned_harvest_date_is_unknown_not_an_error`,
+`…test_a_propagation_start_before_the_calendar_is_unknown_not_an_error`,
+`PlantingPlanImportTests.test_a_harvest_estimate_beyond_the_calendar_is_unknown_not_a_server_error`.
 
 ### Accepted — existence signal through ids (pre-existing)
 
@@ -283,3 +320,9 @@ like a missing object.
   OAuth and project selection: covered by earlier reviews and #2748/#2752.
 - The deferred operational scope of the earlier reviews (penetration test on
   a deployed stack, `ops`, CSP rollout).
+- Two free texts outside the O3 limits, a follow-up candidate (review finding
+  L5): `CropSupplierData.notes` (supplier offers of a crop) and
+  `CropLoss.note` (recorded crop losses). Both are own-project texts.
+  `CropSupplierData.notes` is bounded only by the request size limit;
+  `CropLoss.note` already stops at 4,000 characters through its model
+  `max_length`, outside the O3 limits and their repeat-unchanged rule.

@@ -944,15 +944,20 @@ Recorded with the write-endpoint review
   clients. A crop write that sets or changes `source_public_crop` gets the
   baseline of a sync link from `derive_written_link_markers`
   (`farm/services/public_crops.py`): the entry's version, modified when the
-  sync comparison finds a difference. Removing the link clears the version
-  like the unlink service. Only the sync and link services set
+  sync comparison finds a difference, written after the save so a relink is
+  never read as a local edit. Removing the link clears the version like the
+  unlink service. Only the sync and link services set
   `rejected_public_version`.
 - **Plan rules on the plain edit** (coordinator decision 2026-12-24). A
   recorded harvest start or end before the crop's occupancy start (planting,
   or an earlier recorded sowing or transplanting date, as in the harvest
-  action) is refused as `actual_harvest_before_planting`. Plan area is at
-  least 0.01 m² and quantity at least 1, as on the token path; null stays
-  allowed.
+  action) is refused as `actual_harvest_before_planting`; the invariant
+  holds on every write, so a planting, sowing or transplanting date that
+  moves the start past a stored recorded harvest is refused on that date as
+  `occupancy_after_recorded_harvest`. Plan area is at least 0.01 m² and
+  quantity at least 1, as on the token path; null stays allowed. The plan
+  and token imports refuse an area or bed share that rounds below 0.01 m²
+  with the same code (`min_value`).
 - **Text limits** (coordinator decision 2026-12-24). Markdown `notes` stop
   at 50,000 characters, descriptions and short free texts at 10,000
   (`MAX_RICH_NOTES_LENGTH`, `MAX_FREE_TEXT_LENGTH` in
@@ -962,9 +967,13 @@ Recorded with the write-endpoint review
 - **Library values use the crop ranges** (coordinator decision 2026-12-24).
   `farm/crop_number_ranges.py` holds the ranges for library edits
   (`PublicCropUpdateSerializer`) and for every import, pull and sync that
-  copies a library value into a project crop; an out-of-range value is
-  refused, never clamped. A planned harvest date beyond the calendar reads
-  as unknown instead of failing the request (`PlantingPlan.harvest_dates_from`).
+  copies a library value into a project crop; an out-of-range value is never
+  clamped. A new import refuses it. A pull skips such a field and keeps the
+  project's value while every other field and crop still pulls; the previews
+  report it as `pull_blocked_reason` and the bulk result as `blocked_fields`
+  (`library_pull_blocked_reason`). A date beyond the calendar reads as
+  unknown instead of failing the request (`PlantingPlan.harvest_dates_from`,
+  the task event dates and the plan import's harvest estimate).
 
 ### 2026-12-24 — Browser agent login removed, its sessions retired (#1191)
 
