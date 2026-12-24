@@ -18,6 +18,7 @@ import type { Ref } from 'react';
 import { useMediaQuery, useTheme } from '@mui/material';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from '../i18n';
+import { measureAvailableViewportHeight } from '../utils/availableViewportHeight';
 import { AppTooltip } from '../components/AppTooltip';
 import { CropFiltersPopover } from './CropFiltersPopover';
 import { CropMobileSelectorDialog } from './CropMobileSelectorDialog';
@@ -205,7 +206,6 @@ export function CropDetail({
       return undefined;
     }
     const updateMaxHeight = () => {
-      const top = element.getBoundingClientRect().top + window.scrollY;
       // The page wrapper's margin and main's padding both follow the panes.
       // A fixed bottom allowance misses those spaces and overflows the document.
       let bottomSpacing = 0;
@@ -217,7 +217,9 @@ export function CropDetail({
       }
       // In very short windows keep the selector and a few rows usable; the
       // document may scroll there instead of crushing or clipping the controls.
-      setDetailAreaMaxHeight(Math.max(280, window.innerHeight - top - bottomSpacing));
+      setDetailAreaMaxHeight(
+        measureAvailableViewportHeight(element, { minHeight: 280, bottomMargin: bottomSpacing }),
+      );
     };
     updateMaxHeight();
     window.addEventListener('resize', updateMaxHeight);

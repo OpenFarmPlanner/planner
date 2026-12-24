@@ -1,7 +1,8 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { createRef } from 'react';
 import { useContinuousScrollSizing } from '../components/data-grid/useContinuousScrollSizing';
 import {
+  CONTINUOUS_SCROLL_BOTTOM_MARGIN_PX,
   CONTINUOUS_SCROLL_COMPACT_ROW_HEIGHT_PX,
   CONTINUOUS_SCROLL_FIT_EPSILON_PX,
   CONTINUOUS_SCROLL_PAGE_SIZE,
@@ -132,5 +133,36 @@ describe('useContinuousScrollSizing', () => {
     const { result } = setup();
 
     expect(result.current.scrollbarRightOffsetPx).toBe(0);
+  });
+
+  it('keeps the available grid height unchanged when re-measured on a scrolled page', () => {
+    const originalInnerHeight = window.innerHeight;
+    const originalScrollY = window.scrollY;
+    const setWindowProp = (key: 'innerHeight' | 'scrollY', value: number) => {
+      Object.defineProperty(window, key, { writable: true, configurable: true, value });
+    };
+    const surface = document.createElement('div');
+    const documentTop = 200;
+    surface.getBoundingClientRect = () => ({ top: documentTop - window.scrollY }) as DOMRect;
+    try {
+      setWindowProp('innerHeight', 500);
+      setWindowProp('scrollY', 0);
+      const { result } = setup({
+        gridSurfaceRef: { current: surface },
+        currentWindowRowCount: 40,
+        windowPageSize: 40,
+        totalRowCount: 100,
+      });
+      const expected = 500 - documentTop - CONTINUOUS_SCROLL_BOTTOM_MARGIN_PX;
+      expect(result.current.resolvedHeight).toBe(expected);
+
+      setWindowProp('scrollY', 120);
+      act(() => { window.dispatchEvent(new Event('resize')); });
+
+      expect(result.current.resolvedHeight).toBe(expected);
+    } finally {
+      setWindowProp('innerHeight', originalInnerHeight);
+      setWindowProp('scrollY', originalScrollY);
+    }
   });
 });
