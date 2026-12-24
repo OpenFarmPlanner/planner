@@ -541,9 +541,11 @@ and returns a response, whatever the status code. So:
 Deliberate exceptions, where an error response keeps writes: saving a
 location's layouts stores the entries before an invalid one; registration and
 activation resend keep the account or pending activation when the email fails;
-an OAuth code or refresh token replay revokes the grant; API tokens record
-their last use; a refused request may still store the project's history
-checkpoint of the unchanged state.
+an OAuth code or refresh token replay revokes the grant; a refused request
+may still store the project's history checkpoint of the unchanged state.
+Bookkeeping such as a token's `last_used_at` is part of the request
+transaction: it is discarded when the request rolls back and kept when the
+view returns its error response itself.
 
 A rollback test injects a failure *after* the first write (`mock.patch` on a
 later step, with `raise_request_exception = False` for a 500), asserts that
@@ -562,9 +564,12 @@ multi-write flows and where they are covered (#1274):
 | Library publish, sync and import | `test_public_crops_api.py` | two publications of one species; sync and import races |
 
 The concurrency tests are in `test_postgres_row_locks.py`. The #1274 ones
-meet at a barrier or hold the lock in the test itself, and set `lock_timeout`
-so that a missing lock fails the test instead of hanging the run. Query counts of list endpoints and bulk reads are pinned in
-`test_api_query_counts.py`; write paths have no query or timing budget.
+meet at a barrier or hold the lock in the test itself. Those that send API
+requests set `lock_timeout`, so a request waiting on the test's own lock fails
+instead of hanging the run; the publication test relies on its barrier
+timeout and PostgreSQL's deadlock detection. Query counts of list endpoints
+and bulk reads are pinned in `test_api_query_counts.py`; write paths have no
+query or timing budget.
 
 ### History-completeness guard
 
