@@ -2461,8 +2461,7 @@
       "speciesPendingTooltip": "Esta função fica disponível após um moderador analisar a proposta de espécie cultivada.",
       "speciesPendingChipTooltip": "A espécie cultivada foi proposta e ainda não foi analisada por um moderador.",
       "imported": "Importada",
-      "importedTooltip": "Esta cultura foi importada da biblioteca pública de culturas.",
-      "modified": "Alterada localmente"
+      "importedTooltip": "Esta cultura foi importada da biblioteca pública de culturas."
     },
     "translation": {
       "fallbackNotice": "Apenas disponível em {{language}}",

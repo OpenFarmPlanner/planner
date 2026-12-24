@@ -2463,8 +2463,7 @@
       "speciesPendingTooltip": "Cette fonction sera disponible dès qu'un modérateur aura examiné la proposition d'espèce cultivée.",
       "speciesPendingChipTooltip": "L'espèce cultivée a été proposée et n'a pas encore été examinée par un modérateur.",
       "imported": "Importée",
-      "importedTooltip": "Cette culture a été importée depuis la bibliothèque de cultures publique.",
-      "modified": "Modifiée localement"
+      "importedTooltip": "Cette culture a été importée depuis la bibliothèque de cultures publique."
     },
     "translation": {
       "fallbackNotice": "Disponible uniquement en {{language}}",
