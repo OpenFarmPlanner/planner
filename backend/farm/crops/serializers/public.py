@@ -1099,6 +1099,13 @@ class PublicCropDiscussionCommentSerializer(serializers.ModelSerializer):
             'can_moderate',
         ]
 
+    def get_fields(self) -> dict[str, serializers.Field]:
+        fields = super().get_fields()
+        if self.instance is not None:
+            # A reply keeps its place: an edit changes the body only (#1252).
+            fields['parent'] = serializers.PrimaryKeyRelatedField(read_only=True)
+        return fields
+
     def to_representation(self, instance: PublicCropDiscussionComment) -> dict[str, Any]:
         data = super().to_representation(instance)
         if instance.deleted_at:
