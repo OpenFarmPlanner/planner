@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db import connection
+from django.test import SimpleTestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework import status
@@ -26,6 +27,37 @@ from farm.models import (
 )
 from farm.services.tasks import generate_plan_tasks
 from farm.tests.api_base import ProjectApiTestCase
+
+
+class CropSerializerRowValueTest(SimpleTestCase):
+    """The per-row cache of the crop list (#3012) never mixes crops or breaks on re-entry."""
+
+    def test_each_crop_keeps_its_own_value_under_the_same_key(self) -> None:
+        serializer = CropSerializer()
+        serializer._row_cache = {}
+        first, second = Crop(pk=1, name='First'), Crop(pk=2, name='Second')
+        calls: list[str] = []
+
+        def compute(name: str):
+            return lambda: calls.append(name) or name
+
+        self.assertEqual(serializer._row_value('windows', first, compute('first')), 'first')
+        self.assertEqual(serializer._row_value('windows', second, compute('second')), 'second')
+        self.assertEqual(serializer._row_value('windows', first, compute('again')), 'first')
+        self.assertEqual(calls, ['first', 'second'])
+
+    def test_a_nested_representation_that_drops_the_cache_does_not_break_the_row(self) -> None:
+        serializer = CropSerializer()
+        serializer._row_cache = {}
+
+        def nested_row_finishes() -> str:
+            serializer._row_cache = None
+            return 'value'
+
+        self.assertEqual(
+            serializer._row_value('windows', Crop(pk=1), nested_row_finishes), 'value',
+        )
+        self.assertEqual(serializer._row_value('windows', Crop(pk=1), lambda: 'fresh'), 'fresh')
 
 
 class CropApiTest(ProjectApiTestCase):

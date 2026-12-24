@@ -628,7 +628,7 @@ class CropSerializer(serializers.ModelSerializer):
     unlink_public_crop_blocked_reason = serializers.SerializerMethodField()
 
     # Per-row values while `to_representation` serializes a row (see `_row_value`).
-    _row_cache: dict[str, Any] | None = None
+    _row_cache: dict[tuple[str, int | None], Any] | None = None
 
     @extend_schema_field(MediaFileReferenceSerializer(allow_null=True))
     def get_image_file(self, obj: Crop) -> dict[str, Any] | None:
@@ -749,20 +749,25 @@ class CropSerializer(serializers.ModelSerializer):
             return obj.crop_species
         return None
 
-    def _row_value(self, key: str, compute: Callable[[], Any]) -> Any:
-        """``compute()``, once per row while ``to_representation`` serializes it (#3012).
+    def _row_value(self, key: str, obj: Crop, compute: Callable[[], Any]) -> Any:
+        """``compute()`` for ``obj``, once per row while ``to_representation`` serializes it.
 
-        Several fields derive from the same per-row value. The cache is reset
-        for every row and dropped after it, so a value never outlives its row.
+        Several fields derive from the same per-row value (#3012). The cache is
+        reset for every row and dropped after it, so a value never outlives its
+        row; keyed by ``obj`` too, so a value computed for another crop during
+        the row is never mistaken for this one's.
         """
-        if self._row_cache is None:
+        row_cache = self._row_cache
+        if row_cache is None:
             return compute()
-        if key not in self._row_cache:
-            self._row_cache[key] = compute()
-        return self._row_cache[key]
+        cache_key = (key, obj.pk)
+        if cache_key not in row_cache:
+            # Written to the local dict: a nested representation may reset the attribute.
+            row_cache[cache_key] = compute()
+        return row_cache[cache_key]
 
     def _get_localized_crop_name(self, obj: Crop) -> tuple[str | None, str]:
-        return self._row_value('localized_crop_name', lambda: resolve_crop_display_name(
+        return self._row_value('localized_crop_name', obj, lambda: resolve_crop_display_name(
             obj, self._request_language(), self._request_region(),
         ))
 
@@ -881,7 +886,7 @@ class CropSerializer(serializers.ModelSerializer):
 
     def _offered_growing_methods(self, obj: Crop) -> list[tuple[CropGrowingMethod, bool]]:
         return self._row_value(
-            'offered_growing_methods', lambda: self._find_offered_growing_methods(obj),
+            'offered_growing_methods', obj, lambda: self._find_offered_growing_methods(obj),
         )
 
     def _find_offered_growing_methods(self, obj: Crop) -> list[tuple[CropGrowingMethod, bool]]:
@@ -910,9 +915,11 @@ class CropSerializer(serializers.ModelSerializer):
         ]
 
     def _effective_timing_windows(self, obj: Crop) -> list[tuple[TimingWindow, bool]]:
-        return self._row_value('effective_timing_windows', lambda: resolve_effective_timing_windows(
-            obj, self._timing_window_index(obj), self._general_crop_index(obj),
-        ))
+        return self._row_value(
+            'effective_timing_windows', obj, lambda: resolve_effective_timing_windows(
+                obj, self._timing_window_index(obj), self._general_crop_index(obj),
+            ),
+        )
 
     @extend_schema_field(EffectiveTimingWindowSerializer(many=True))
     def get_effective_timing_windows(self, obj: Crop) -> list[dict[str, Any]]:
@@ -952,7 +959,9 @@ class CropSerializer(serializers.ModelSerializer):
         sowing-month filter. Both sowing-month fields read it, so it is kept
         for the row being serialized (#3012).
         """
-        return self._row_value('sowing_window_sets', lambda: self._build_sowing_window_sets(obj))
+        return self._row_value(
+            'sowing_window_sets', obj, lambda: self._build_sowing_window_sets(obj),
+        )
 
     def _build_sowing_window_sets(self, obj: Crop) -> list[list[TimingWindow]]:
         crop_windows = [window for window, _inherited in self._effective_timing_windows(obj)]
