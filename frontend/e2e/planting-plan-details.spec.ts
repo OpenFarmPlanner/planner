@@ -217,7 +217,7 @@ async function seedPlans(page: Page, request: APIRequestContext, scenario: strin
   const secondCrop = await create('/crops/', { name: 'Andere Kultur' });
   const plan = await create('/planting-plans/', {
     crop: crop.id, bed: bed.id, season: season.id, planting_date: '2026-04-01',
-    cultivation_type: 'pre_cultivation', area_usage_sqm: 0,
+    cultivation_type: 'pre_cultivation', area_usage_sqm: 3,
   });
   const noBed = await create('/planting-plans/', { crop: secondCrop.id, season: season.id });
   const oldPlan = await create('/planting-plans/', { crop: crop.id, bed: bed.id, season: previous.id, notes: 'Historische Notiz' });
@@ -275,7 +275,7 @@ test('desktop details preserve the table, restoring row focus on Escape, Close a
   await expect(drawer.getByRole('link', { name: 'Zur Kultur' })).toHaveAttribute('href', `/app/crops?cropId=${crop.id}`);
   await expect(drawer.getByRole('link', { name: 'Zur Beetfläche' })).toHaveAttribute('href', `/app/fields-beds/beds/${bed.id}`);
   await expect(drawer.getByText('11.3.2026', { exact: true })).toBeVisible();
-  await expect(drawer.getByText('0', { exact: true })).toBeVisible();
+  await expect(drawer.getByText('3', { exact: true })).toBeVisible();
   await expect(drawer.getByRole('button', { name: 'Notiz oder Foto hinzufügen' })).toBeVisible();
 
   await drawer.getByRole('button', { name: 'Notiz oder Foto hinzufügen' }).click();
