@@ -19,6 +19,7 @@ from crops.models import CropSpecies
 from farm.common.serializer_fields import (
     AuditUserSerializer,
     _resolve_active_project_from_serializer,
+    keep_stored_values,
 )
 from farm.common.validation_codes import coded
 from farm.models import (
@@ -1028,10 +1029,16 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             'project', 'harvest_date', 'harvest_end_date', 'created_by', 'updated_by',
             'rotation_conflict_accepted_by', 'rotation_conflict_accepted_at',
         ]
+        # Negative amounts would free bed capacity a plan never used (#1252).
         extra_kwargs = {
             'area_usage_sqm': {'min_value': Decimal('0')},
             'quantity': {'min_value': 0},
         }
+
+    def get_fields(self) -> dict[str, serializers.Field]:
+        fields = super().get_fields()
+        keep_stored_values(fields, ('area_usage_sqm', 'quantity'))
+        return fields
 
     def get_plants_count(self, obj: PlantingPlan) -> int | None:
         """Compute plant count from area and the crop's effective spacing."""

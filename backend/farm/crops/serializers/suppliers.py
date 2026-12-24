@@ -12,6 +12,7 @@ from rest_framework import serializers
 from farm.common.offer_pricing import normalize_offer_packages
 from farm.common.serializer_fields import (
     _resolve_active_project_from_serializer,
+    repeats_stored_value,
 )
 from farm.history.records import (
     _entity_display_name,
@@ -221,9 +222,7 @@ class CropSupplierDataSerializer(serializers.ModelSerializer):
     def validate_price(self, value: Decimal | None) -> Decimal | None:
         # Like the package prices (farm/common/offer_pricing.py); a stored legacy
         # value the request repeats unchanged still passes (#1252).
-        if self.instance is not None and value == self.instance.price:
-            return value
-        if value is not None and value < 0:
+        if value is not None and value < 0 and not repeats_stored_value(self, 'price', value):
             raise serializers.ValidationError('Enter a non-negative package price.')
         return value
 

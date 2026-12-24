@@ -49,11 +49,37 @@ class PlantingPlanApiTest(ProjectApiTestCase):
                 response = self.client.patch(url, body, format='json')
 
                 self.assertEqual(response.status_code, 400)
-                self.assertEqual(
-                    response.data['field_errors'][next(iter(body))][0]['code'], 'min_value',
-                )
+                error = response.data['field_errors'][next(iter(body))][0]
+                self.assertEqual((error['code'], str(error['limit'])), ('min_value', '0'))
                 plan.refresh_from_db()
                 self.assertEqual((plan.area_usage_sqm, plan.quantity), (Decimal('5.00'), 10))
+
+    def test_a_stored_negative_area_or_quantity_may_be_repeated(self):
+        """Plans saved before the limit stay editable with the full-record PUT."""
+        plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=self.crop, bed=self.bed,
+            planting_date=date(2024, 4, 1), area_usage_sqm=Decimal('5'), quantity=10,
+        )
+        PlantingPlan.objects.filter(pk=plan.pk).update(
+            area_usage_sqm=Decimal('-2'), quantity=-3,
+        )
+        url = f'/openfarmplanner/api/planting-plans/{plan.pk}/'
+        body = {
+            'crop': self.crop.pk, 'bed': self.bed.pk, 'season': self.season.pk,
+            'planting_date': '2024-04-01', 'area_usage_sqm': '-2.00', 'quantity': -3,
+            'notes': 'legacy plan',
+        }
+
+        repeated = self.client.put(url, body, format='json')
+        changed = self.client.patch(url, {'area_usage_sqm': '-1'}, format='json')
+
+        self.assertEqual(repeated.status_code, 200, repeated.data)
+        self.assertEqual(changed.status_code, 400)
+        plan.refresh_from_db()
+        self.assertEqual(
+            (plan.notes, plan.area_usage_sqm, plan.quantity),
+            ('legacy plan', Decimal('-2.00'), -3),
+        )
 
     def test_detail_can_read_prior_season_without_changing_list_or_write_scope(self):
         prior = Season.objects.create(

@@ -2027,7 +2027,9 @@ class CropWriteBoundaryTest(ProjectApiTestCase):
                 )
 
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-                self.assertEqual(response.data['field_errors'][field][0]['code'], 'max_value')
+                self.assertEqual(
+                    response.data['field_errors'][field][0], {'code': 'max_value', 'limit': 3650},
+                )
                 self.crop.refresh_from_db()
                 self.assertEqual(getattr(self.crop, field), before)
 
@@ -2052,18 +2054,36 @@ class CropWriteBoundaryTest(ProjectApiTestCase):
                 self.assertEqual(package.size_value, Decimal('10'))
                 self.assertEqual(SeedPackage.objects.filter(crop=self.crop).count(), 1)
 
-    def test_a_stored_duration_beyond_the_limit_may_be_repeated(self):
-        Crop.objects.filter(pk=self.crop.pk).update(growth_duration_days=4000)
+    def test_a_stored_seed_package_size_may_be_repeated(self):
+        package = SeedPackage.objects.create(
+            crop=self.crop, project=self.project, size_value=Decimal('10'),
+        )
+        SeedPackage.objects.filter(pk=package.pk).update(size_value=Decimal('0'))
 
         response = self.client.patch(
-            f'/api/crops/{self.crop.id}/',
-            {'growth_duration_days': 4000, 'notes': 'unchanged duration'},
-            format='json',
+            f'/api/seed-packages/{package.id}/',
+            {'size_value': '0', 'evidence_text': 'legacy row'}, format='json',
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        package.refresh_from_db()
+        self.assertEqual(package.evidence_text, 'legacy row')
+
+    def test_a_stored_duration_beyond_the_limit_may_be_repeated(self):
+        Crop.objects.filter(pk=self.crop.pk).update(growth_duration_days=4000)
+        url = f'/api/crops/{self.crop.id}/'
+
+        response = self.client.patch(
+            url, {'growth_duration_days': 4000, 'notes': 'unchanged duration'}, format='json',
+        )
+        changed = self.client.patch(url, {'growth_duration_days': 4001}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(changed.status_code, status.HTTP_400_BAD_REQUEST)
         self.crop.refresh_from_db()
-        self.assertEqual(self.crop.notes, 'unchanged duration')
+        self.assertEqual(
+            (self.crop.notes, self.crop.growth_duration_days), ('unchanged duration', 4000),
+        )
 
 
 class CropInheritanceApiTest(ProjectApiTestCase):

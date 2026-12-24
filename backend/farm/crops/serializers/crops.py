@@ -27,6 +27,7 @@ from farm.common.serializer_fields import (
     CropLightField,
     LocalizedDecimalField,
     _resolve_active_project_from_serializer,
+    keep_stored_values,
 )
 from farm.common.validation_codes import coded, validate_nested_serializer
 from farm.enum_normalization import normalize_seed_rate_unit
@@ -206,6 +207,9 @@ _SEED_RATE_UNIT_FIELDS = (
     'seed_rate_unit',
     'seed_rate_direct_unit',
     'seed_rate_pre_cultivation_unit',
+)
+CROP_DURATION_FIELDS = (
+    'growth_duration_days', 'harvest_duration_days', 'propagation_duration_days',
 )
 
 
@@ -675,9 +679,15 @@ class CropSerializer(serializers.ModelSerializer):
         read_only_fields = [
             'project', 'derived_from_public_crop', 'library_species_kept', 'deleted_at',
         ]
+        # Longer durations overflow the plan date calculations; the growing
+        # methods' limit (#1252).
+        extra_kwargs = {
+            name: {'max_value': MAX_GROWING_METHOD_DAYS} for name in CROP_DURATION_FIELDS
+        }
 
     def get_fields(self) -> dict[str, serializers.Field]:
         fields = super().get_fields()
+        keep_stored_values(fields, CROP_DURATION_FIELDS)
         source_field = fields.get('source_public_crop')
         if source_field is not None and not source_field.read_only:
             source_field.queryset = self._linkable_public_crops()
@@ -1685,32 +1695,14 @@ class CropSerializer(serializers.ModelSerializer):
     def validate_growth_duration_days(self, value):
         if value is not None and value < 0:
             raise serializers.ValidationError('Growth duration must be non-negative.')
-        return self._within_duration_limit('growth_duration_days', value)
+        return value
 
     def validate_harvest_duration_days(self, value):
         if value is None:
             return value
         if value < 0:
             raise serializers.ValidationError('Harvest duration must be non-negative.')
-        return self._within_duration_limit('harvest_duration_days', value)
-
-    def validate_propagation_duration_days(self, value):
-        return self._within_duration_limit('propagation_duration_days', value)
-
-    def _within_duration_limit(self, field_name: str, value: int | None) -> int | None:
-        """Cap a crop duration like a growing method's (#1252).
-
-        Larger values overflow the plan date calculations. A stored value the
-        request repeats unchanged still passes.
-        """
-        if value is None or value <= MAX_GROWING_METHOD_DAYS:
-            return value
-        if self.instance is not None and value == getattr(self.instance, field_name):
-            return value
-        raise serializers.ValidationError(
-            f'Ensure this value is less than or equal to {MAX_GROWING_METHOD_DAYS}.',
-            code='max_value',
-        )
+        return value
     
     def validate_rotation_break_years(self, value):
         if value is not None and value < 0:
