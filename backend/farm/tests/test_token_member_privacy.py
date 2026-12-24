@@ -68,9 +68,6 @@ ADMIN_EMAIL = 'library.superuser@members-privacy.example'
 MEMBER_EMAILS = (QUIET_EMAIL, NAMED_EMAIL, OWNER_EMAIL, MODERATOR_EMAIL, ADMIN_EMAIL)
 # Usernames are derived from the address local part, so they count as leaks too.
 QUIET_USERNAME = 'quiet_member_a1b2c3d4'
-# The sync preview reads `public_crop_id` from the query string, which its MCP tool
-# schema does not declare, so over MCP it answers 400; REST passes it and is populated.
-TOOLS_NEEDING_UNDECLARED_QUERY_ARGUMENT = frozenset({'preview_crop_public_sync'})
 
 
 def _assert_no_member_identity(testcase: APITestCase, payload: str, where: str) -> None:
@@ -322,8 +319,7 @@ class TokenMemberPrivacyCase(APITestCase):
         )
         self.assertEqual(response.status_code, 200, spec.name)
         result = response.json()['result']
-        if spec.name not in TOOLS_NEEDING_UNDECLARED_QUERY_ARGUMENT:
-            self.assertFalse(result['isError'], f'{spec.name}: {result}')
+        self.assertFalse(result['isError'], f'{spec.name}: {result}')
         return response.content.decode()
 
     def _call_rest(self, client: APIClient, spec: McpToolSpec) -> str:

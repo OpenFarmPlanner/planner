@@ -23,7 +23,7 @@ from farm.agent_api.schema import _is_legacy_alias, _public_api_prefix
 from farm.models import McpOAuthAccessToken, ProjectApiToken
 from farm.services.mcp_connections import SCOPE_RANK, connected_projects, highest_scope
 
-MCP_INVENTORY_VERSION = '2026-12-21.4'
+MCP_INVENTORY_VERSION = '2026-12-24.1'
 HTTP_METHODS = frozenset({'get', 'post', 'put', 'patch', 'delete'})
 MAX_SCHEMA_DEPTH = 12
 SEASON_HEADER_ARG = 'season_id'
@@ -1053,7 +1053,8 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         title='Preview Crop Public Library Sync',
         description=(
             'Superuser library_direct_edit token only: preview field differences between a '
-            'project crop and its linked public library entry.'
+            'project crop and its linked public library entry. Pass that entry as public_crop_id '
+            '(source_public_crop from get_crop).'
         ),
         path='/api/crops/{id}/public-sync/',
         method='get',
@@ -1064,7 +1065,16 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         open_world=True,
         requires_library_direct_edit=True,
         path_params=('id',),
-        fallback_schema=_id_path_schema(),
+        query_params=('public_crop_id',),
+        fallback_schema=_id_path_schema(
+            extra_props={
+                'public_crop_id': {
+                    'type': 'integer',
+                    'description': 'Published public library entry to compare the crop with.',
+                },
+            },
+            required=('id', 'public_crop_id'),
+        ),
     ),
     McpToolSpec(
         name='sync_crop_with_public_library',
