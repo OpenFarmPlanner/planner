@@ -20,8 +20,10 @@ and requires a separate acknowledgment.
 
 The preview counts unique affected general crops and varieties, seed packages,
 supplier offers, and referencing planting plans. A selection that would leave
-varieties without their general crop, an ambiguous group, or a referenced crop
-blocks the entire batch until the conflict is resolved. Seed records follow
+varieties without their general crop, or a referenced crop, blocks the entire
+batch until the conflict is resolved. In a legacy group with several general
+crops, a selected general crop is deleted alone while another general crop of
+the group remains ([legacy duplicates](./crop-library-architecture.md#explicit-linking-from-publish-and-import)). Seed records follow
 their archived crop and shared library entries stay intact. The success message
 offers Undo. An administrator can also recover a batch from project version
 history. [Versioning and History](./versioning-and-history.md#bulk-crop-deletion)

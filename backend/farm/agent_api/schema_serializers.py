@@ -101,13 +101,36 @@ class CropDeletePreviewVarietySerializer(serializers.Serializer):
 class CropDeletePreviewSerializer(serializers.Serializer):
     """``CropViewSet._delete_preview_payload``."""
 
-    crop_ids = serializers.ListField(child=serializers.IntegerField())
+    crop_ids = serializers.ListField(
+        child=serializers.IntegerField(), help_text='Every crop row the deletion archives.',
+    )
     varieties = CropDeletePreviewVarietySerializer(many=True)
     variety_count = serializers.IntegerField()
+    kept_variety_count = serializers.IntegerField(
+        help_text=(
+            'Varieties of the group that stay because another general crop of the '
+            'same crop species remains. 0 unless a general crop is deleted.'
+        ),
+    )
+    inheritance_source = CropDeletePreviewVarietySerializer(
+        allow_null=True,
+        help_text=(
+            'The general crop (stored name) the kept varieties inherit from after '
+            'the deletion, when that changes; null otherwise.'
+        ),
+    )
+    inherited_values_change = serializers.BooleanField(
+        help_text='Whether effective inherited values of the kept varieties change.',
+    )
     planning_data_count = serializers.IntegerField()
     deletes_general_crop = serializers.BooleanField()
     group_without_general = serializers.BooleanField()
-    ambiguous_general_group = serializers.BooleanField()
+    ambiguous_general_group = serializers.BooleanField(
+        help_text=(
+            'The group holds several general crops (legacy data). Deleting one of '
+            'them archives only that row; deletion is not blocked.'
+        ),
+    )
 
 
 class VarietyParentPublicationSerializer(serializers.Serializer):

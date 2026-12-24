@@ -41,6 +41,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from functools import lru_cache
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -325,13 +326,35 @@ def window_overlaps_month(window: TimingWindow, year: int, month: int) -> bool:
     )
 
 
+def _months_overlapped(start: date, end: date, year: int) -> range:
+    """The months of ``year`` that share a day with the inclusive range ``start``-``end``."""
+    if start.year > year or end.year < year:
+        return range(0)
+    first = start.month if start.year == year else 1
+    last = end.month if end.year == year else 12
+    return range(first, last + 1)
+
+
+@lru_cache(maxsize=4096)
+def _window_months(window: TimingWindow, year: int) -> frozenset[int]:
+    """The months of ``year`` one window overlaps; a pure function of both, so cached."""
+    months: set[int] = set()
+    for start, end in resolve_window(window, year):
+        months.update(_months_overlapped(start, end, year))
+    return frozenset(months)
+
+
 def months_covered(windows: Iterable[TimingWindow], year: int) -> list[int]:
-    """The months (1-12) of ``year`` any of the windows overlaps, ascending."""
-    window_list = list(windows)
-    return [
-        month for month in range(1, 13)
-        if any(window_overlaps_month(window, year, month) for window in window_list)
-    ]
+    """The months (1-12) of ``year`` any of the windows overlaps, ascending.
+
+    The same months :func:`window_overlaps_month` finds, but each window is
+    resolved once instead of once per month, and a window seen before is not
+    resolved again: the crop list asks this for every crop and environment (#3012).
+    """
+    covered: set[int] = set()
+    for window in windows:
+        covered |= _window_months(window, year)
+    return sorted(covered)
 
 
 # --------------------------------------------------------------------------

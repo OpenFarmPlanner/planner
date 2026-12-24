@@ -2,6 +2,7 @@
 
 import json
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
 from hashlib import sha256
 from typing import Any
@@ -28,7 +29,15 @@ from farm.models import (
     format_crop_display_name,
 )
 from farm.services.crop_display import resolve_crop_display_name
-from farm.services.crop_inheritance import lock_crop_project, validate_crop_identity
+from farm.services.crop_inheritance import (
+    build_effective_crop_values,
+    inherits_from_general_crop,
+    lock_crop_project,
+    resolve_effective_timing_window_list,
+    validate_crop_identity,
+)
+from farm.services.growing_methods import load_growing_method_snapshots
+from farm.services.timing_windows import load_timing_window_index
 
 MAX_BULK_CROPS = 5_000
 _SAMPLE_SIZE = 8
@@ -68,9 +77,67 @@ def crop_group_query(crop: Crop) -> Q:
     )
 
 
+def _general_crops(group: list[Crop]) -> list[Crop]:
+    return [candidate for candidate in group if candidate.variety_normalized is None]
+
+
 def crops_affected_by_delete(crop: Crop, group: list[Crop]) -> list[Crop]:
-    has_general = any(candidate.variety_normalized is None for candidate in group)
-    return group if crop.variety_normalized is None or not has_general else [crop]
+    """The rows one crop deletion archives.
+
+    Deleting the group's only general crop, or any row of a group without one,
+    ends the group. A legacy group can still hold several general crops (#3013):
+    deleting one of them archives only that row, as does deleting a variety.
+    """
+    general_count = len(_general_crops(group))
+    if crop.variety_normalized is None:
+        return group if general_count <= 1 else [crop]
+    return [crop] if general_count else group
+
+
+def successor_general_crop(crop: Crop, group: list[Crop]) -> Crop | None:
+    """The general crop the group's varieties inherit from once ``crop`` is deleted alone.
+
+    Varieties inherit from the lowest-ID general crop (``find_general_crop``).
+    The source only changes when exactly that row is deleted while another
+    general crop remains. ``group`` is ordered by ID.
+    """
+    if crop.variety_normalized is not None or crop.crop_species_id is None:
+        return None
+    general = _general_crops(group)
+    if len(general) < 2 or general[0].pk != crop.pk:
+        return None
+    return general[1]
+
+
+def _comparable_methods(snapshots: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [{key: value for key, value in method.items() if key != "id"} for method in snapshots]
+
+
+def inherited_values_change(current: Crop, successor: Crop, varieties: list[Crop]) -> bool:
+    """Whether any variety's effective inherited values differ under ``successor``.
+
+    Compares every inheritable field, the timing windows and the offered growing
+    methods as they resolve with ``current`` versus ``successor`` as the general
+    crop. The automatically assigned display colour is left out: it differs
+    between almost any two general crops and is no planning value.
+    """
+    linked = [variety for variety in varieties if inherits_from_general_crop(variety)]
+    if not linked:
+        return False
+    methods = load_growing_method_snapshots([current.pk, successor.pk])
+    if _comparable_methods(methods.get(current.pk, [])) != _comparable_methods(
+        methods.get(successor.pk, []),
+    ):
+        return True
+    before = {current.crop_species_id: current}
+    after = {successor.crop_species_id: successor}
+    windows = load_timing_window_index([current.pk, successor.pk, *(row.pk for row in linked)])
+    return any(
+        build_effective_crop_values(variety, before) != build_effective_crop_values(variety, after)
+        or resolve_effective_timing_window_list(variety, windows, before)
+        != resolve_effective_timing_window_list(variety, windows, after)
+        for variety in linked
+    )
 
 
 def _group_key(crop: Crop) -> tuple[str, int | str]:
@@ -126,10 +193,9 @@ def _affected_crops(
         requested_groups[_group_key(crop)].append(crop)
     for key, requested in requested_groups.items():
         group = groups[key]
-        general_count = sum(entry.variety_normalized is None for entry in group)
-        ends_group = general_count == 0 or any(
-            crop.variety_normalized is None for crop in requested
-        )
+        general_ids = {entry.pk for entry in _general_crops(group)}
+        # The group ends only once none of its general crops remains (#3013).
+        ends_group = general_ids <= {crop.pk for crop in requested}
         descendants = group if ends_group else requested
         if delete_varieties:
             affected.update((entry.pk, entry) for entry in descendants)
@@ -137,13 +203,23 @@ def _affected_crops(
             excluded = [entry for entry in descendants if entry.pk not in selected_ids]
             if excluded:
                 blocked["varieties_required"].update(crop.pk for crop in requested)
-                if general_count <= 1:
-                    required_varieties.extend(excluded)
-        if general_count > 1:
-            blocked["ambiguous_group"].update(
-                crop.pk for crop in (descendants if delete_varieties else requested)
-            )
+                required_varieties.extend(excluded)
     return sorted(affected.values(), key=lambda crop: crop.pk), blocked, required_varieties
+
+
+def _distinct_general_names(
+    groups: Iterable[list[Crop]], names: dict[int, str],
+) -> dict[int, str]:
+    """Stored names for general crops of one group that would show the same name (#3013)."""
+    distinct = {}
+    for group in groups:
+        shown = defaultdict(list)
+        for crop in _general_crops(group):
+            shown[names[crop.pk]].append(crop)
+        for crops in shown.values():
+            if len(crops) > 1:
+                distinct.update((crop.pk, crop.name) for crop in crops)
+    return distinct
 
 
 def _crop_samples(crops: list[Crop], names: dict[int, str]) -> list[dict[str, Any]]:
@@ -232,6 +308,7 @@ def _build_plan(
             crop.pk: resolve_crop_display_name(crop, language_code, project.region)[0] or crop.name
             for crop in related
         }
+        names.update(_distinct_general_names(groups.values(), names))
     preview = {
         "scope": selection.scope,
         "selected_count": len(selected) + missing_count,
@@ -257,8 +334,8 @@ def _build_plan(
     if language_code is not None:
         parents = {}
         for key, group in groups.items():
-            general = [entry for entry in group if entry.variety_normalized is None]
-            if len(general) == 1:
+            general = _general_crops(group)
+            if general:
                 parents[key] = general[0]
         preview["affected_records"] = _preview_records(affected, parents, names)
         preview["required_varieties"] = _preview_records(
@@ -373,7 +450,7 @@ def recover_crop_deletion(project: Project, batch_id: int, *, user, actor_label:
     with revision_actor(user), revision_batch(recovery):
         for crop in crops:
             crop.deleted_at = None
-            validate_crop_identity(crop)
+            validate_crop_identity(crop, restored_from=deleted_at)
             crop._history_action = EntityRevision.ACTION_RESTORED
             crop.save(update_fields=["deleted_at", "updated_at"])
     batch.reverted_at = timezone.now()

@@ -2,7 +2,7 @@
 
 import copy
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
@@ -174,6 +174,7 @@ from .timing_windows import EffectiveTimingWindowSerializer, TimingWindowListFie
 
 # Sentinel so a resolved `None` is cached instead of re-queried per field.
 _UNRESOLVED = object()
+_REQUEST_LANGUAGE_CONTEXT_KEY = '_crop_request_language'
 
 
 class MediaFileReferenceSerializer(serializers.Serializer):
@@ -626,6 +627,9 @@ class CropSerializer(serializers.ModelSerializer):
     can_republish_public_crop = serializers.SerializerMethodField()
     unlink_public_crop_blocked_reason = serializers.SerializerMethodField()
 
+    # Per-row values while `to_representation` serializes a row (see `_row_value`).
+    _row_cache: dict[tuple[str, int | None], Any] | None = None
+
     @extend_schema_field(MediaFileReferenceSerializer(allow_null=True))
     def get_image_file(self, obj: Crop) -> dict[str, Any] | None:
         if not obj.image_file_id:
@@ -723,10 +727,15 @@ class CropSerializer(serializers.ModelSerializer):
         return PublicCrop.objects.filter(visible)
 
     def _request_language(self) -> str:
+        """The request's content language, resolved once per serializer context (#3012)."""
         request = self.context.get('request')
         if request is None:
             return DEFAULT_LANGUAGE_CODE
-        return resolve_request_language(request)
+        language = self.context.get(_REQUEST_LANGUAGE_CONTEXT_KEY)
+        if language is None:
+            language = resolve_request_language(request)
+            self.context[_REQUEST_LANGUAGE_CONTEXT_KEY] = language
+        return language
 
     def _request_region(self) -> str:
         request = self.context.get('request')
@@ -740,8 +749,27 @@ class CropSerializer(serializers.ModelSerializer):
             return obj.crop_species
         return None
 
+    def _row_value(self, key: str, obj: Crop, compute: Callable[[], Any]) -> Any:
+        """``compute()`` for ``obj``, once per row while ``to_representation`` serializes it.
+
+        Several fields derive from the same per-row value (#3012). The cache is
+        reset for every row and dropped after it, so a value never outlives its
+        row; keyed by ``obj`` too, so a value computed for another crop during
+        the row is never mistaken for this one's.
+        """
+        row_cache = self._row_cache
+        if row_cache is None:
+            return compute()
+        cache_key = (key, obj.pk)
+        if cache_key not in row_cache:
+            # Written to the local dict: a nested representation may reset the attribute.
+            row_cache[cache_key] = compute()
+        return row_cache[cache_key]
+
     def _get_localized_crop_name(self, obj: Crop) -> tuple[str | None, str]:
-        return resolve_crop_display_name(obj, self._request_language(), self._request_region())
+        return self._row_value('localized_crop_name', obj, lambda: resolve_crop_display_name(
+            obj, self._request_language(), self._request_region(),
+        ))
 
     def get_crop_display_name(self, obj: Crop) -> str | None:
         return self._get_localized_crop_name(obj)[0]
@@ -857,6 +885,11 @@ class CropSerializer(serializers.ModelSerializer):
         return cache[obj.project_id]
 
     def _offered_growing_methods(self, obj: Crop) -> list[tuple[CropGrowingMethod, bool]]:
+        return self._row_value(
+            'offered_growing_methods', obj, lambda: self._find_offered_growing_methods(obj),
+        )
+
+    def _find_offered_growing_methods(self, obj: Crop) -> list[tuple[CropGrowingMethod, bool]]:
         owner = offering_crop(obj, self._general_crop_index(obj))
         if owner is None:
             return []
@@ -881,9 +914,11 @@ class CropSerializer(serializers.ModelSerializer):
             for method, inherited in self._offered_growing_methods(obj)
         ]
 
-    def _effective_timing_windows(self, obj: Crop):
-        return resolve_effective_timing_windows(
-            obj, self._timing_window_index(obj), self._general_crop_index(obj),
+    def _effective_timing_windows(self, obj: Crop) -> list[tuple[TimingWindow, bool]]:
+        return self._row_value(
+            'effective_timing_windows', obj, lambda: resolve_effective_timing_windows(
+                obj, self._timing_window_index(obj), self._general_crop_index(obj),
+            ),
         )
 
     @extend_schema_field(EffectiveTimingWindowSerializer(many=True))
@@ -921,8 +956,14 @@ class CropSerializer(serializers.ModelSerializer):
         Each set resolves applicability on its own, as a plan with or without
         that method would. A method contributes only the window kinds of its
         cultivation type, so a stale window of another kind never moves the
-        sowing-month filter.
+        sowing-month filter. Both sowing-month fields read it, so it is kept
+        for the row being serialized (#3012).
         """
+        return self._row_value(
+            'sowing_window_sets', obj, lambda: self._build_sowing_window_sets(obj),
+        )
+
+    def _build_sowing_window_sets(self, obj: Crop) -> list[list[TimingWindow]]:
         crop_windows = [window for window, _inherited in self._effective_timing_windows(obj)]
         _methods, method_windows = self._growing_method_index(obj)
         window_sets = [crop_windows] + [
@@ -1352,7 +1393,11 @@ class CropSerializer(serializers.ModelSerializer):
         return cached
 
     def to_representation(self, instance):
-        data = super().to_representation(instance)
+        self._row_cache = {}
+        try:
+            data = super().to_representation(instance)
+        finally:
+            self._row_cache = None
         general_crops = self._general_crop_index(instance)
         data['display_color_override'] = (
             instance.display_color or None if is_variety_crop(instance) else None
