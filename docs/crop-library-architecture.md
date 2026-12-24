@@ -1267,9 +1267,16 @@ request is made.
   button was shown for those too and did nothing).
 
 Other forms (editing a crop, the Add-variety dialog) keep copying a picked
-entry into the draft — baseline values plus `source_public_crop`/
-`source_public_version` and `origin_type: 'imported'`, the shape the "Import
-from library" button produces. Species-level prefill never overwrites a
+entry into the draft — baseline values plus `source_public_crop`, the shape
+the "Import from library" button produces. The link markers
+(`origin_type`, `source_public_version`, `is_modified_from_source`,
+`rejected_public_version`) are read-only in the crop API since #1252: when a
+create or update sets or changes `source_public_crop`, the server derives
+them like a sync link (`derive_written_link_markers`): `imported`, the
+entry's current version as the baseline, and modified when the saved values
+differ from the entry's. So a draft the user edited before saving shows
+"Lokal geändert" right away. Removing the link through the crop API clears
+the version like the unlink action. Species-level prefill never overwrites a
 variety the user already typed (`preserveVariety`).
 
 Right after such a pick — and only then, never for a crop that was already
