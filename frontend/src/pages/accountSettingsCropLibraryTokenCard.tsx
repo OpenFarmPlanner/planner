@@ -39,6 +39,7 @@ import { actionButtonSx } from './accountSettingsForm';
 import MomentCell from './AccountSettingsMomentCell';
 import { settingsAccessTableSx, useWideSettingsTable } from './accountSettingsTable';
 import { InlineEditor, SectionAlerts } from './accountSettingsCards';
+import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { SettingsSubsection } from '../components/settings/SettingsSection';
 import { focusFirstInvalidField } from '../utils/formValidation';
 import {
@@ -205,6 +206,11 @@ export default function AccountSettingsCropLibraryTokenCard() {
   const [expiresAt, setExpiresAt] = useState('');
   const [expiryError, setExpiryError] = useState<string | null>(null);
   const expiresAtInputRef = useRef<HTMLInputElement | null>(null);
+  // The whole field is scrolled into view, so its scroll margin clears the sticky top bar.
+  const focusExpiryField = (): void => {
+    const input = expiresAtInputRef.current;
+    focusFirstInvalidField([input && { focusTarget: input, scrollTarget: input.closest<HTMLElement>('.MuiFormControl-root') }]);
+  };
 
   const isSuperuser = user?.is_superuser ?? false;
 
@@ -242,7 +248,12 @@ export default function AccountSettingsCropLibraryTokenCard() {
     return { activeTokens: nextActiveTokens, inactiveTokens: nextInactiveTokens };
   }, [tokens]);
 
+  const fields = useSubmitFieldErrors({
+    name: name.trim() ? '' : t('cropLibraryToken.form.nameRequired'),
+  });
+
   const resetForm = () => {
+    fields.reset();
     setName('');
     setScope('read');
     setExpiresAt('');
@@ -256,13 +267,12 @@ export default function AccountSettingsCropLibraryTokenCard() {
   };
 
   const handleCreate = async () => {
-    if (!name.trim()) {
-      return;
-    }
+    const complete = fields.validate();
     const rangeError = expiryRangeError(expiresAt, TOKEN_MAX_LIFETIME_DAYS, t);
     setExpiryError(rangeError);
+    if (!complete) return;
     if (rangeError) {
-      focusFirstInvalidField([expiresAtInputRef.current]);
+      focusExpiryField();
       return;
     }
     setSubmitting(true);
@@ -282,7 +292,7 @@ export default function AccountSettingsCropLibraryTokenCard() {
       setFormError(rejection.formError);
       setExpiryError(rejection.expiryError);
       if (rejection.expiryError) {
-        focusFirstInvalidField([expiresAtInputRef.current]);
+        focusExpiryField();
       }
     } finally {
       setSubmitting(false);
@@ -367,12 +377,13 @@ export default function AccountSettingsCropLibraryTokenCard() {
           onSave={() => void handleCreate()}
           onCancel={closeForm}
           submitting={submitting}
-          saveDisabled={!name.trim()}
-          noValidate
         >
           {formError ? <Alert severity="error">{formError}</Alert> : null}
           <TextField
             label={t('cropLibraryToken.form.name')}
+            inputRef={fields.inputRefFor('name')}
+            error={Boolean(fields.messageFor('name'))}
+            helperText={fields.messageFor('name') || undefined}
             value={name}
             onChange={(event) => setName(event.target.value)}
             sx={wideSingleColumnFieldSx}

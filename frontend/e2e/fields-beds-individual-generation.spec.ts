@@ -4,8 +4,6 @@ import {
   apiRequest, individualPlantsPanel, loginWithDeterministicProject, placementTool,
 } from './utils';
 
-test.use({ serviceWorkers: 'block' });
-
 // Filling an area replaced the separate automatic placement dialog (#2117).
 const fillTitle = 'Ganze Fläche füllen';
 const panel = (page: Page) => individualPlantsPanel(page);

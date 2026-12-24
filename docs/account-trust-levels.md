@@ -154,9 +154,12 @@ they cover every endpoint without a per-view opt-in.
   `ProjectApiToken` with `library_direct_edit` draws on
   `library_admin_token_write` per token instead of `library_write`, so a
   research batch does not exhaust the browser's contribution budget; the
-  per-user write budget still applies (#1650). A moderator's direct-edit
-  token (#2761) keeps drawing on `library_write`, like the moderator's
-  browser edits.
+  per-user write budget still applies (#1650). A token that prepares
+  changes (#2931, including a moderator's legacy #2761 direct-edit token)
+  keeps drawing on `library_write`, like the moderator's browser edits, and
+  holds at most `PUBLIC_CROP_MAX_PREPARED_CHANGES_PER_USER` (200) open
+  prepared changes per account, apart from the ordinary limit of 20 pending
+  contributions.
 - **The crop-library token is outside the user budget.** The platform
   admin's `CropLibraryApiToken` keeps its own `crop_library_token_read` /
   `crop_library_token_write` ceilings (#1650).
@@ -273,7 +276,8 @@ their own project crop instead: `publish-public` and the push part of
 permission, not a trust level: trust decides whether a contribution applies
 live or waits for review, never who may use the editor. Removing the
 moderator role takes effect on the next request. A moderator's own token or
-new-trust session still queues its editor writes, as before.
+new-trust session still queues its editor writes, as before; a moderator's
+token with the prepare option collects them in a package instead (#2931).
 
 Restoring an older version (`revert/`) stays open to everyone, but only a
 moderator restores live; anyone else's restore is queued for review whatever
@@ -291,12 +295,16 @@ decision point. It returns true for:
   is a token whose owner is an active superuser and opted it into
   `library_direct_edit` (`ProjectApiToken.edits_library_directly()`, #1650);
   it never comes from trust, and losing the superuser role ends it on the
-  next request. In the library entry editor (`PUT`/`PATCH` on an entry,
-  `entry_editor_requires_moderation_queue`), a moderator's opted-in token with
-  an expiry less than 8 days after its creation, i.e. by the end of the
-  seventh day (`edits_library_entries_directly()`, #2761)
-  applies live exactly when its owner's established browser session would;
-  losing the moderator role ends it on the next request.
+  next request. A token with `library_prepare_changes` (moderators and
+  superusers, #2931) or a moderator's legacy `library_direct_edit` token
+  (#2761) never writes live either: in the library entry editor
+  (`PUT`/`PATCH` on an entry and `relink-species`,
+  `farm.crops.moderation.prepared_change_token`), with an expiry less than 8
+  days after its creation, i.e. by the end of the seventh day
+  (`ProjectApiToken.prepares_library_changes()`), it **prepares** the change
+  in the token's package for a moderator to confirm in the app
+  ([Prepared changes from moderator tokens](./crop-library-architecture.md#prepared-changes-from-moderator-tokens-2931)).
+  Losing the moderator role ends it on the next request.
 - any session-authenticated user still at the `new` trust level, however
   old or active the account is.
 
@@ -309,7 +317,7 @@ behavior; trust alone never opens the editor (#2417).
 | Session, `new` (including revoked automatic promotions) | Queued as a `PublicCropChangeProposal` |
 | API token, any trust level | Queued as a `PublicCropChangeProposal` |
 | Superuser's token with `library_direct_edit` | Applies live; `base_version` required, origin recorded in the version |
-| Moderator's token with `library_direct_edit` (#2761), owner `established` | Entry edits apply live like the owner's browser edits, except protected, reviewed and curated groups, also inherited ones (`403`); `base_version` required, token prefix recorded in the version; restores are not reachable |
+| Moderator's or superuser's token with `library_prepare_changes`, or a moderator's legacy `library_direct_edit` token (#2761, #2931) | Entry edits and species corrections are prepared in the token's package and go live once a moderator confirms them in the app; protected, reviewed and curated values are prepared too and each needs its own decision; `base_version` required; restores are not reachable |
 | Anonymous | Rejected earlier by authentication, never reaches this check |
 
 Since #2419 this decision only covers the moderator-only editor and
@@ -431,7 +439,9 @@ and the bulk approval (#2394, see "Bulk approval") both use it.
   when the stored and effective values, the inheritance source, the species
   and the status still match the base; otherwise `conflict`. One conflicting
   group refuses the whole approval with `409 proposal_base_conflict` and the
-  group-level `review`; unrelated changes to other groups do not.
+  group-level `review`; unrelated changes to other groups do not. A moderator
+  who saw the values may still take the proposed one, group by group (see
+  "Resolving a conflict").
 - **Reviewed state.** An approval sends `expected_version` (the entry version,
   `public_crop_version` in the proposal listing) and
   `expected_proposal_updated_at`; a missing value is
@@ -476,8 +486,8 @@ its identity (`identity_conflict`, from the existing identity check).
   the meantime; `400 invalid_group_decisions` for a malformed list). A note
   follows the rules of the review note. Without `group_decisions` the
   proposal is approved as a whole, as before.
-- **Rules.** A `conflict` group can only be rejected (`409
-  proposal_base_conflict` when accepted); an `unknown_base` group needs
+- **Rules.** A `conflict` group is accepted only with its `conflict_token`
+  (see "Resolving a conflict"); an `unknown_base` group needs
   `review_against_current`; an edit needs at least one accepted group
   (`400 no_group_accepted`; reject the whole proposal instead). A new entry's
   identity (`variety`) and a version restore are never decided in parts
@@ -506,6 +516,28 @@ Notifications reuse the existing `Notification`/`create_notification`
 plumbing: `TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_SUBMITTED` to every moderator on
 submission, `TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED` back to the proposer
 on the decision.
+
+#### Resolving a conflict (#2936)
+
+The current value of a conflicting group stays unless the moderator explicitly
+takes the proposed one, as merge tools that show a conflict do.
+
+- **Which conflicts.** A conflicting group of an edit has a `conflict_token`
+  in the review. A version restore, and every group of an entry whose crop
+  species or status changed since submission, have none and can only be
+  rejected. Bulk approval and AI suggestions never accept a conflicting group.
+- **The statement.** `{group, decision: "accept", conflict_token}` says the
+  conflict was reviewed. Without a token, for a group without one, or for an
+  approval of the whole proposal the answer is `409 proposal_base_conflict`.
+  The token is a digest of the group's current stored and effective values and
+  their inheritance source; if they differ under the row locks, the answer is
+  `409 proposal_review_stale`. This catches a change of the species entry a
+  variety inherits from, which leaves the variety's version unchanged.
+  `expected_version`, `expected_proposal_updated_at` and the revision are
+  checked as before.
+- **Record.** The stored decision of such a group carries
+  `replaced_newer_value: true`. Validation, protection and provenance are
+  those of any accepted group.
 
 #### Feedback to the contributor
 
@@ -600,17 +632,20 @@ replies (*Antworten*).
 
 ### Where a moderator actually reviews them
 
-`/app/public-library-moderation` opens with the contributions queue
-(`crop-library/components/ChangeProposalQueue.tsx`), above the crop-species
-and moderator-request queues, because that is where the submission
-notification links. Each row names the entry, its kind and provenance, and
+`/app/public-library-moderation` opens on its contributions tab with the queue
+(`crop-library/components/ChangeProposalQueue.tsx`), because that is where the
+submission notification links (tabs:
+[Moderation page behaviour](crop-library-architecture.md#moderation-page-behaviour-2935)). Each row names the entry, its kind and provenance, and
 opens a review dialog. The dialog loads the field-group review and shows each
 open group with its current, submitted and proposed values, a conflict
 marker, an *Übernehmen / Nicht übernehmen* choice and an optional reason;
-no-op groups and a new entry's inherited values are folded away. A conflict
-starts as *Nicht übernehmen*. When any group is not taken over, *Annehmen*
-becomes *Teilweise annehmen* and sends `group_decisions`; the approval
-confirms the version and revision of the review the dialog showed.
+no-op groups and a new entry's inherited values are folded away. A resolvable
+conflict offers *Aktuellen Wert behalten* (preselected) and *Vorschlag
+übernehmen* instead. When any group is not taken over, *Annehmen* becomes
+*Teilweise annehmen*. `group_decisions` are sent when a group is not taken
+over or a conflict is; the approval confirms the version and revision of the
+review the dialog showed. If it is refused because that state changed, the
+dialog stays open and loads the review again.
 Approve/reject post to the per-entry actions above, with optional feedback
 that reaches the proposer through the reviewed notification (see "Feedback
 to the contributor"). The library page's moderation badge counts this queue too.
@@ -666,9 +701,10 @@ notifications are those of a single approval
   has a conflicting group (`conflict`), gives an invalid entry (`invalid`),
   has no recorded base (`unknown_base`), duplicates a published identity
   (`identity_conflict`), changes a protected group (`protected`, #2418), has
-  another pending proposal for the same entry or identity, a similar name
-  within its species or the crop type's own name (`possible_duplicate`,
-  #2416, #2421) or waits for an unpublished general entry
+  another pending edit of the same entry that shares a field group (#2936),
+  another pending proposal for the same new identity, a similar name within
+  its species or the crop type's own name (`possible_duplicate`, #2416,
+  #2421) or waits for an unpublished general entry
   (`dependency_pending`). An open question (`question_open`) or an unhandled
   reply (`reply_unread`, #2753) keeps it in single review too; that check
   lives in `contribution_messages.thread_bulk_blocker`, outside
@@ -676,7 +712,10 @@ notifications are those of a single approval
   A waiting variety is eligible when its general
   entry's proposal is selected and eligible too. Nothing is ever approved in
   part: a bulk approval sends no `group_decisions`, so proposals needing a
-  group decision stay in single review.
+  group decision stay in single review. Edits of one entry that share no
+  field group (`proposal_field_groups`, so both ends of a range are one
+  group) do not block each other; the single review still lists all of them
+  as merge candidates, marked `blocks_bulk_approval: false`.
 - **Approval.** `POST /public-crops/pending-change-proposals/bulk-approve/`
   takes `items` of `{proposal, expected_version,
   expected_proposal_updated_at, expected_proposal_revision}`, all required,
@@ -685,15 +724,30 @@ notifications are those of a single approval
   for them. Each item is its own transaction (a savepoint of the request):
   under the row locks, `require_bulk_eligible` reviews the proposal again
   against everything written so far, earlier items of the same batch
-  included, and refuses it unless it is still eligible. A refused item is
+  included, and refuses it unless it is still eligible. When an earlier item
+  of the batch changed the same entry, the next one is checked against the
+  version that item wrote instead of the previewed one, so a change by anyone
+  else is still refused. The app keeps the items of one entry in one request. A refused item is
   `skipped` with its blocker or `stale` (the entry or proposal changed after
   the preview); an unexpected error is `failed` and logged. Neither undoes
   another item. A retried or concurrent batch finds decided proposals
   `not_pending` and notifies nobody twice.
+- **Single review from the summary (#2936).** A blocked row has *Prüfen*,
+  which opens the single review above the summary. Once it closes, the preview
+  is loaded again: decided proposals leave the list, newly eligible ones are
+  approved with the rest, and the summary closes when none is left. Focus goes
+  to the same row, else the next one, else the title.
 - **Access.** Session moderators only. The action is in no token surface, so
   every API token is refused, a moderation-read token (#2503) included; the
   #1650 direct-edit token stays a separate path. Bulk rejection is not
   offered.
+- **Packages of prepared changes (#2931).** *Confirm all* on a package of a
+  moderator token's prepared changes uses the same endpoint, batch by batch;
+  the last batch sends `complete_package` so the token's next change starts a
+  new package. Packaged changes are also bulk-blocked as `protected` when a
+  group is reviewed or curated (not only protected), and a species
+  correction that also changes the variety as `identity_change`. Details:
+  [crop-library-architecture.md](./crop-library-architecture.md#prepared-changes-from-moderator-tokens-2931).
 
 ### Why `PublicCropViewSet` lists `ApiTokenAccessPermission` explicitly
 
@@ -775,7 +829,7 @@ request):
 | `ordinary` | Session, `new` | Live: missing values in the low-risk groups (`ORDINARY_LOW_RISK_GROUPS`), a value equal to the inherited one, new non-conflicting entries for official species (both general entries and varieties — including a variety published alongside its new general entry), and changes or removals of own values in low-risk groups on own unused entries (`own_unused_entry`). Reviewed: everything else |
 | `review_required` | Restricted account | Everything reviewed |
 | `contributions_disabled` | Restricted account | Refused (`403 library_contributions_disabled`) |
-| `api_token` | Any other project token, including a moderator's direct-edit token (#2761: it writes live only in the entry editor) | Everything reviewed |
+| `api_token` | Any other project token, including a token that prepares changes (#2931) | Everything reviewed |
 | `declared_agent` | `X-Client-Declared-Type: agent` on a session | Everything reviewed (a declaration only ever makes routing stricter) |
 
 **What is reviewed for an ordinary contributor:** a change to an existing
@@ -929,6 +983,7 @@ recovery window of the final deletion ([account-deletion.md](./account-deletion.
 | `automatic_trust_revoked_at` | `AccountTrustProfile` | Audit marker of the revoked automatic promotion (#2413) | Cleared six calendar months after the revocation |
 | `write_limit_lifted_at` | `AccountTrustProfile` | None since #2376 | Cleared by the next cleanup run |
 | Emergency switch: state, reason, moderator, time | `CropLibraryPublicationSwitchEvent` | The newest row is the current switch state and its reason | Current row kept; superseded rows deleted six calendar months after `superseded_at` at the latest |
+| Moderator role record: action, affected account, acting account, time | `PublicLibraryModeratorRoleEvent` | Lets library admins see who invited, accepted, removed or gave up (#2923) | The newest row per account is kept while the account exists; superseded rows deleted six calendar months after `superseded_at` at the latest |
 | Moderation markers on contributions (seen/reverted by and at) | `PublicCropChangeProposal` | Part of the contribution record | Follow the contribution ([account-deletion.md](./account-deletion.md) clears the account references) |
 | Moderator summary notification | `Notification` | Counts for the moderator | Follows notification retention |
 
@@ -1026,7 +1081,9 @@ describe only the manual process: no automatic promotion, no score.
 `legal.privacy.version` (all seven languages) and
 `CURRENT_VERSIONS[DOCUMENT_PRIVACY]` in `accounts/consent.py` carry the same
 date. Privacy stays out of `REQUIRED_DOCUMENTS`: bumping its stamp asks for no
-acceptance, and Terms are not asked again.
+acceptance, and Terms are not asked again. For the terms, a new stamp always
+comes with the same new consent version and a release note the consent page
+shows ([rules](./user-release-notes.md#changes-that-need-renewed-consent)).
 
 ### Informing existing accounts
 

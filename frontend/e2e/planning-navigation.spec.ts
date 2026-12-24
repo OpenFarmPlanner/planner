@@ -2,8 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { activateCanvasTool, apiRequest, loginWithDeterministicProject, resetE2EScenario } from './utils';
 import { openPlanningDestination } from './planning-navigation';
 
-test.use({ serviceWorkers: 'block' });
-
 async function expectToolbarOrder(page: Page) {
   const toolbar = page.getByTestId('graphical-workspace-controls');
   const mode = toolbar.getByTestId('graphical-mode-selector');

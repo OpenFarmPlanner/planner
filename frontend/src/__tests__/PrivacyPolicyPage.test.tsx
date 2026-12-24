@@ -185,7 +185,7 @@ describe('PrivacyPolicyPage', () => {
   it('uses a concrete revision date instead of a generic month/year stamp', () => {
     renderPrivacyPolicyPage();
 
-    expect(screen.getByText(/Stand: 18\. Dezember 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Stand: 23\. Dezember 2026/)).toBeInTheDocument();
   });
 
   it('describes final account deletion instead of anonymization (#2307)', () => {
@@ -284,5 +284,17 @@ describe('PrivacyPolicyPage', () => {
     expect(messages).toHaveTextContent(/Datenexport/);
     expect(messages).toHaveTextContent(/Art\. 6\(1\)\(b\) DSGVO/);
     expect(messages).toHaveTextContent(/Art\. 6\(1\)\(f\) DSGVO/);
+  });
+
+  it('describes the moderator role record as a public-library bullet (#2923)', () => {
+    renderPrivacyPolicyPage();
+
+    const role = screen.getByText(/^Moderatorrolle:/);
+    expect(role.tagName).toBe('LI');
+    expect(role).toHaveTextContent(/nur die Administration der Kulturbibliothek/);
+    expect(role).toHaveTextContent(/offene Einladung bleibt gespeichert/);
+    expect(role).toHaveTextContent(/spätestens sechs Monate/);
+    expect(role).toHaveTextContent(/Art\. 6\(1\)\(b\) DSGVO/);
+    expect(role).toHaveTextContent(/Art\. 6\(1\)\(f\) DSGVO/);
   });
 });

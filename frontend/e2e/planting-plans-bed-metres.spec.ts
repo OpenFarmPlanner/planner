@@ -5,8 +5,6 @@ import { apiRequest, loginWithDeterministicProject } from './utils';
 // ÷ the bed's width on the plan date. Typing it is an area edit, so the plant
 // count follows; without a bed the project default width is an assumption.
 
-test.use({ serviceWorkers: 'block' });
-
 type Plan = { id: number; area_usage_sqm: string | number | null; plants_count: number | null };
 
 async function seedPlans(page: Page) {

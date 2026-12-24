@@ -43,6 +43,12 @@ Terminology and forms of address: [`docs/i18n-glossary.md`](../../../docs/i18n-g
    no `replaces`). Only a pure wording fix that leaves the
    version stamp unchanged may use `Release note: none - <reason>`. Rules:
    "Legal notices" in the doc.
+   **New terms stamp?** A new date always asks everyone to accept again (a
+   minor clarification keeps the old one): change `CURRENT_VERSIONS` to the
+   same date in this PR and add `consent_version = "<date>"`. The consent page
+   shows the entry's text, so name every change in `details`, including those
+   listed next to `CURRENT_VERSIONS`. Rules: "Changes that need renewed
+   consent" in the doc.
 7. **Write German first**, then en, fr, es, it, pt (pt-PT), nl. Say what the
    grower can now do or what now works; no PR titles, code names, markup or
    URLs.

@@ -62,7 +62,16 @@
     "crop_library_species_changed_undone_other": "La biblioteca delle colture ha annullato la modifica della specie coltivata «{{from_names}}». {{undone_count}} di {{count}} colture collegate in «{{project_name}}» sono tornate automaticamente alla specie coltivata precedente.",
     "crop_library_species_changed_undone_partly_one": "La biblioteca delle colture ha annullato la modifica della specie coltivata «{{from_names}}». {{undone_count}} di {{count}} coltura collegata in «{{project_name}}» è tornata automaticamente alla specie coltivata precedente; le altre attendono il tuo controllo.",
     "crop_library_species_changed_undone_partly_many": "La biblioteca delle colture ha annullato la modifica della specie coltivata «{{from_names}}». {{undone_count}} di {{count}} colture collegate in «{{project_name}}» sono tornate automaticamente alla specie coltivata precedente; le altre attendono il tuo controllo.",
-    "crop_library_species_changed_undone_partly_other": "La biblioteca delle colture ha annullato la modifica della specie coltivata «{{from_names}}». {{undone_count}} di {{count}} colture collegate in «{{project_name}}» sono tornate automaticamente alla specie coltivata precedente; le altre attendono il tuo controllo."
+    "crop_library_species_changed_undone_partly_other": "La biblioteca delle colture ha annullato la modifica della specie coltivata «{{from_names}}». {{undone_count}} di {{count}} colture collegate in «{{project_name}}» sono tornate automaticamente alla specie coltivata precedente; le altre attendono il tuo controllo.",
+    "crop_library_change_package_one": "{{count}} modifica alla biblioteca delle colture preparata da {{prepared_by}} con il token «{{token_name}}» attende la conferma.",
+    "crop_library_change_package_many": "{{count}} modifiche alla biblioteca delle colture preparate da {{prepared_by}} con il token «{{token_name}}» attendono la conferma.",
+    "crop_library_change_package_other": "{{count}} modifiche alla biblioteca delle colture preparate da {{prepared_by}} con il token «{{token_name}}» attendono la conferma.",
+    "moderator_request_approved": "La tua richiesta di moderazione è stata approvata.",
+    "moderator_request_rejected": "La tua richiesta di moderazione è stata rifiutata.",
+    "moderator_invitation": "Hai ricevuto un invito a moderare la biblioteca delle colture.",
+    "moderator_invitation_accepted": "{{name}} ha accettato l’invito a moderare.",
+    "moderator_invitation_declined": "{{name}} ha rifiutato l’invito a moderare.",
+    "moderator_role_removed": "Il tuo ruolo di moderatore della biblioteca delle colture è stato rimosso."
   },
   "reviewFeedback": {
     "label": "Feedback della moderazione",

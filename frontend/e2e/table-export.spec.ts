@@ -5,9 +5,6 @@ import { apiRequest, loginWithDeterministicProject, resetE2EScenario } from './u
 import crops from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 import navigation from '../src/i18n/locales/de/navigation.json' with { type: 'json' };
 
-// Intercept the paginator request itself when forcing small API pages.
-test.use({ serviceWorkers: 'block' });
-
 const exportLabel = 'Tabelle exportieren';
 async function openExport(page: Page) {
   const button = page.getByRole('button', { name: exportLabel, exact: true });

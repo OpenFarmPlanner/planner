@@ -634,6 +634,10 @@
     "moveFirst": "Choisir d’abord une zone"
   },
   "import": {
+    "plantingPlanFile": {
+      "title": "Ce fichier contient des plans de culture, pas des surfaces de culture.",
+      "hint": "Importez-le sur la page « {{page}} »."
+    },
     "action": "Importer des surfaces de culture",
     "title": "Importer des surfaces de culture",
     "targetContextWithSeason": "Projet cible : {{project}} · Saison active : {{season}}",
@@ -645,13 +649,6 @@
     "chooseAnotherFile": "Choisir un autre fichier",
     "chooseAnotherFileShort": "Autre fichier",
     "submit": "Importer",
-    "templatesHint": "Télécharger un modèle avec des exemples :",
-    "templates": {
-      "ods": "Modèle (ODS)",
-      "xlsx": "XLSX",
-      "csv": "CSV",
-      "json": "JSON"
-    },
     "templateError": "Impossible de créer le modèle.",
     "formatHelpToggle": "Aide sur le format",
     "formatHelpBody": "Un même fichier peut contenir des sites, parcelles et planches dans n’importe quel ordre. Les conditions de site vides restent héritées. Les surfaces déjà présentes et identiques sont ignorées ; les écarts sont signalés comme conflits.",

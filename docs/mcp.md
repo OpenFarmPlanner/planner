@@ -89,7 +89,8 @@ return `413`.
    rotating refresh token (`ofp_mcp_rt_…`, 30-day TTL).
 
 OAuth 2.1 tokens are strictly audience-bound to `/api/mcp` and rejected on direct REST
-endpoints. OAuth grants **never** enable `library_direct_edit`. A crop-library moderator
+endpoints. OAuth grants **never** enable `library_direct_edit` or
+`library_prepare_changes`. A crop-library moderator
 may switch on **Read moderation queue** (`library_moderation_read`) for the whole
 connection ([moderation queue](#moderation-queue-for-moderators-2750)) and, with it,
 **Add suggested decisions** (`library_moderation_suggest`,
@@ -163,12 +164,14 @@ Existing project-bound API tokens created under **Account settings → API acces
 ([agent-api.md](./agent-api.md)) work directly on `/api/mcp` via
 `Authorization: Bearer ofp_pat_…` for MCP clients that support static bearer headers.
 They preserve their exact project binding, scope (`read`/`write`/`delete`),
-`library_direct_edit` opt-in of a superuser (#1650, #2404) or crop-library moderator
-(#2761), and moderator-only
+`library_direct_edit` opt-in of a superuser (#1650, #2404), the
+`library_prepare_changes` opt-in of a crop-library moderator or superuser (#2931; a
+moderator's legacy #2761 direct-edit token behaves the same), and moderator-only
 `library_moderation_read` opt-in (#2503) with its second opt-in
 `library_moderation_suggest` (#2751).
 
-The retired browser `agent-login` flow is not used and never exposed via MCP.
+The browser agent login (`/agent-login/<token>/`) was removed in #1191 and was
+never exposed via MCP.
 
 ## Client setup and verified compatibility
 
@@ -227,8 +230,7 @@ bound to its one project over REST and MCP.
   and `auto_add_new_projects` replaces the selection; it applies from the next request
   on, also for access tokens already issued, because the token carries no project.
   Session authentication only, so neither an API token nor an MCP connection can reach
-  it (a connection can never change itself or another connection); agent sessions are
-  refused (`agent_session_forbidden`), another user's connection is a 404, a revoked
+  it (a connection can never change itself or another connection), another user's connection is a 404, a revoked
   one a 409 (`connection_revoked`, checked again under a row lock), and an empty
   selection a 400. The edit dialog offers every permission; unlike the consent page it
   does not cap them at the scope the client once requested, because the owner decides
@@ -272,8 +274,9 @@ project.
   project permission, including `read`. The two tools read no project data
   (`project_scoped=False`), so they need no `project_id` even with several projects.
 - **Read only.** No tool approves, rejects or merges, and an OAuth token is refused
-  on the REST decision endpoints. `library_direct_edit` stays unavailable to
-  connections.
+  on the REST decision endpoints. `library_direct_edit` and
+  `library_prepare_changes` stay unavailable to connections, and no token or
+  connection confirms a package of prepared changes (#2931).
 - **No personal data.** Connections and API tokens get the minimized responses:
   contributors only as a per-response label such as `contributor_1`, no reviewer,
   trust level, user ID, email address or note (flags such as `has_review_note`
@@ -306,7 +309,8 @@ with `library_moderation_read`.
   `entry_version` from `get_moderation_queue_item` (`review.proposal_revision`,
   `review.current_version`), `recommendation` (`approve`, `reject`, `unclear`), a
   plain-text `reason` (at most 1000 characters), optional `group_decisions`
-  (`{group, decision, note}` per open field group, not with `reject`), at most 10 public
+  (`{group, decision, note}` per open field group, not with `reject`; a conflicting
+  group cannot be suggested as `accept`), at most 10 public
   http(s) `sources` (no credentials, loopback or private-network hosts) and an optional `review_note_draft` (at most 2000 characters). A stale
   revision or version answers 409 `proposal_review_stale` with the current values; a
   decided contribution answers 409 `proposal_not_pending`. A new suggestion replaces the
@@ -361,19 +365,26 @@ idempotency, or moderation code.
     linked crop (`mode: "update"`) takes `target_crop_id` (omitting it is deprecated and
     refused with 409 `multiple_linked_crops` when several project crops are linked). Agents
     should search the library and import a match before calling `create_crop`.
-  - **13 `library_direct_edit` tools** (`preview_crop_public_sync`,
+  - **13 library editor tools** (`preview_crop_public_sync`,
     `sync_crop_with_public_library`, `preview_crop_public_update`,
     `preview_crop_publish_public`, `preview_crop_publish_public_with_mappings`,
     `list_public_crop_versions`, `relink_public_crop_species`, and the crop species
     change drafts `list_crop_species_changes`, `get_crop_species_change`,
     `preview_crop_species_change`, `create_crop_species_change`,
     `update_crop_species_change`, `map_crop_species_change_entries`), visible and callable
-    **only** when authenticating with an opted-in
-    `ProjectApiToken(library_direct_edit=True)`. The first five need an active
-    superuser; the other eight
+    **only** when authenticating with an opted-in project API token. The first five
+    need an active superuser's `library_direct_edit` token (`preview_crop_public_sync`
+    takes the crop `id` and the required `public_crop_id` of the published entry to
+    compare with, for a linked crop its `source_public_crop`); the other eight
     (`includes_moderator_direct_edit`, view attribute `api_token_library_editor_actions`)
-    also work for an active crop-library moderator's token that expires by the end
-    of the seventh day after its creation (#2761). The crop species change tools
+    also work for a token that prepares changes (`library_prepare_changes`, or a
+    moderator's legacy `library_direct_edit`) of an active crop-library moderator or
+    superuser that expires by the end of the seventh day after its creation (#2761,
+    #2931). Through such a token `relink_public_crop_species` and `update_public_crop`
+    only **prepare** the change: the entry stays as it is, and the response's
+    `prepared_change` (`status: "awaiting_confirmation"`, `package`, `package_name`)
+    says it waits for a moderator's confirmation in the app
+    ([agent-api.md](./agent-api.md#library-changes-through-a-token-prepared-changes-and-direct-edits)). The crop species change tools
     (#2762) draft a split, merge or swap, map its entries and read its preview with the
     same rules as the moderation page; they change only drafts the token's owner
     created; for other projects'
@@ -383,8 +394,10 @@ idempotency, or moderation code.
     output of a new draft (`input_species_retired`/`output_species_retired`).
     Committing, reverting and cancelling a change have no tool and answer 403 to every
     token: they stay in the app. Such a token also makes `update_public_crop` and
-    `replace_public_crop` write live, with the owner's browser rights: the variety and
-    protected, reviewed or curated values stay in the app, and `base_version` is required.
+    `replace_public_crop` prepare the change in the token's package instead of queuing
+    an ordinary contribution; `base_version` is required, and protected, reviewed or
+    curated values are prepared too, each needing its own decision in the app. Only a
+    superuser's `library_direct_edit` token writes live.
   - **2 moderator `library_moderation_read` read-only tools** (`list_moderation_queue`,
     `get_moderation_queue_item`), visible and callable **only** for an active
     public-library moderator's opted-in `ProjectApiToken(library_moderation_read=True)`
@@ -496,8 +509,8 @@ a new field is needed to identify, filter or choose an entry.
   tokens.
 - **Live authorization re-checks:** every MCP request and refresh re-checks user
   `is_active`, audience (`resource`), active `is_superuser` or, for a moderator's
-  token, live moderator status and a bounded expiry (for `library_direct_edit` PATs,
-  #2761), and live public-library moderator permission (for `library_moderation_read`
+  token, live moderator status and a bounded expiry (for `library_prepare_changes`
+  PATs and a moderator's legacy `library_direct_edit` PATs, #2761, #2931), and live public-library moderator permission (for `library_moderation_read`
   PATs and connections, #2750, and `library_moderation_suggest`, #2751). Every tool call re-checks, for the project it acts on, project active/not-deleted
   status, live `ProjectMembership` and the permission granted for that project (#2752).
 - **Transport & origin protection:** incoming `Origin` headers are validated against the

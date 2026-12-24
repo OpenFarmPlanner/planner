@@ -1,27 +1,32 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   Alert, Box, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
-  FormControlLabel, MenuItem, Select, Stack, TextField, Typography,
+  FormControlLabel, MenuItem, Select, Stack, Typography,
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { publicCropAPI } from '../../api/api';
 import { extractApiErrorCode } from '../../api/errors';
 import type {
   PublicCrop, PublicCropBatchImportRequest, PublicCropBatchImportResult,
   PublicCropSelectionImportResult,
 } from '../../api/types';
+import { BatchImportCropGroup } from './BatchImportCropGroup';
+import { BatchImportEntryRow } from './BatchImportEntryRow';
 import { BatchImportUpdateAction } from './BatchImportUpdateAction';
+import { BATCH_ACTIONS, batchActionLabelKey } from './batchImportLabels';
 import { ExistingCropLinkDialog } from '../../crops/ExistingCropLinkDialog';
 import { useTranslation } from '../../i18n';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import {
-  BATCH_IMPORT_REVIEW_REASON_KEYS, BatchImportLimitError, buildBatchImportPlan, choiceForAction, isIdenticalBatchMatch, isNewBatchEntry,
-  loadBatchImportPreview, MAX_BATCH_ENTRIES, MAX_GROUP_VARIETIES, toBatchImportChangedFields,
-  type BatchImportAction, type BatchImportChoice, type BatchImportPreview, type BatchImportRow,
+  BatchImportLimitError, batchImportSection, buildBatchImportPlan, loadBatchImportPreview, MAX_BATCH_ENTRIES,
+  MAX_GROUP_VARIETIES, needsOwnReview, toBatchImportComparedFields, withoutValueSelection, withReview, withRowAction,
+  withValueSelection,
+  type BatchImportAction, type BatchImportChoice, type BatchImportPreview, type BatchImportRow, type BatchImportSection,
 } from '../batchImport';
 import { getPublicCropTitle } from '../publicCropDisplay';
 
-const BATCH_ACTIONS: readonly BatchImportAction[] = ['link', 'copy', 'skip'];
-const actionLabelKey = (action: BatchImportAction) => `library.batchImport.${action}` as const;
+const SECTIONS: readonly BatchImportSection[] = ['needsDecision', 'ready', 'alreadyLinked'];
+type FocusRequest = { id: number; prefer: 'link' | 'select'; from: HTMLElement | null };
 
 type EntryResult = PublicCropSelectionImportResult['entries'][number]['operation'] | 'skipped' | 'excluded';
 type ImportError = 'project' | 'preview' | 'limit' | 'request' | 'receipt' | 'cropLimit';
@@ -43,8 +48,10 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
   const [checkingCount, setCheckingCount] = useState(0);
   const [choices, setChoices] = useState<Map<number, BatchImportChoice>>(() => new Map());
   const [defaultAction, setDefaultAction] = useState<BatchImportAction>('link');
-  const [comparison, setComparison] = useState<BatchImportRow | null>(null);
-  const [returnFocusId, setReturnFocusId] = useState<number | null>(null);
+  const [comparison, setComparison] = useState<{ row: BatchImportRow; kind: 'review' | 'values' } | null>(null);
+  // Which crops show their varieties; absent means collapsed.
+  const [expanded, setExpanded] = useState<ReadonlyMap<number, boolean>>(() => new Map());
+  const focusRequest = useRef<FocusRequest | null>(null);
   const [error, setError] = useState<ImportError | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const updatedRowId = useRef<number | null>(null);
@@ -91,14 +98,6 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
   const skippedCount = [...results.values()].filter(value => value === 'unchanged' || value === 'skipped').length;
   const excludedCount = [...results.values()].filter(value => value === 'excluded').length;
 
-  const valueResultText = (row: BatchImportRow) => {
-    const { valueResult } = row;
-    if (!valueResult) return row.decision?.target_id ? t('library.batchImport.valueResult.none') : '';
-    const parts = (['filled', 'kept', 'replaced'] as const).flatMap(key => valueResult[key]
-      ? [t(`library.batchImport.valueResult.${key}`, { count: valueResult[key] })] : []);
-    return parts.length ? parts.join(', ') : t('library.batchImport.valueResult.none');
-  };
-
   const ensureActiveProject = () => {
     if (Number(localStorage.getItem('activeProjectId')) === projectId) return true;
     setError('project');
@@ -117,6 +116,34 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
     rowRefs.current.get(updatedRowId.current)?.focus();
     updatedRowId.current = null;
   }, [refreshing, preview]);
+
+  // A variety that needs its own decision is never hidden; once opened, the crop stays as the user leaves it.
+  const unseen = plan?.rows.filter(group => !expanded.has(group[0].crop.id) && group.slice(1).some(needsOwnReview)) ?? [];
+  if (unseen.length) setExpanded(new Map([...expanded, ...unseen.map(group => [group[0].crop.id, true] as const)]));
+
+  // A row that moved to another group, or returns from a dialog, is a new element: focus follows it.
+  const attachRow = (id: number) => (element: HTMLDivElement | null) => {
+    if (!element) {
+      rowRefs.current.delete(id);
+      return;
+    }
+    rowRefs.current.set(id, element);
+    const request = focusRequest.current;
+    if (request?.id !== id || element === request.from) return;
+    focusRequest.current = null;
+    const link = element.querySelector<HTMLElement>('[data-row-link]');
+    const select = element.querySelector<HTMLElement>('[role="combobox"]');
+    ((request.prefer === 'link' ? link ?? select : select ?? link) ?? element).focus();
+  };
+
+  useEffect(() => {
+    const request = focusRequest.current;
+    const row = request?.from && rowRefs.current.get(request.id);
+    if (!request || !row || row !== request.from) return;
+    focusRequest.current = null;
+    // Choosing an action can replace the selection with "Prüfen"; keep the focus in the row.
+    if (!row.querySelector('[role="combobox"]')) row.querySelector<HTMLElement>('[data-row-link]')?.focus();
+  });
 
   const resetPreview = () => {
     setPreview(null);
@@ -179,34 +206,104 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
 
   const retryFailed = () => {
     resetPreview();
-    setChoices(current => new Map([...current].map(([id, value]) => [id, value && { ...value, reviewAgain: true }])));
+    setChoices(current => new Map([...current].map(([id, value]) => [id, { ...value, reviewAgain: true }])));
     setParents(failedParents);
     setResultOpen(false);
   };
 
-  const rememberChoice = (id: number, choice: BatchImportChoice) => {
-    setChoices(current => new Map(current).set(id, choice));
+  const updateChoice = (id: number, update: (choice: BatchImportChoice | undefined) => BatchImportChoice | null) => {
+    setChoices(current => {
+      const next = new Map(current);
+      const choice = update(current.get(id));
+      if (choice) next.set(id, choice); else next.delete(id);
+      return next;
+    });
   };
 
-  if (comparison && preview) return <ExistingCropLinkDialog key={comparison.crop.id} publicCrop={comparison.crop}
-    candidates={comparison.candidates} allowSharing={false}
-    batchReview={{
-      decision: comparison.reviewDecision,
-      reviewReason: comparison.reviewReason,
-      onSkip: () => { rememberChoice(comparison.crop.id, null); setComparison(null); },
-    }}
-    onClose={() => setComparison(null)} onLinked={() => undefined}
-    onDecision={(decision, _acceptedTerms, changes) => {
-      const selectedCandidate = decision.target_id
-        ? comparison.candidates.find(candidate => candidate.id === decision.target_id)
-        : undefined;
-      rememberChoice(comparison.crop.id, {
-        decision,
-        previewId: preview.id,
-        ...(changes ? { changedFields: toBatchImportChangedFields(changes, selectedCandidate) } : {}),
-      });
-      setComparison(null);
-    }} />;
+  const openComparison = (row: BatchImportRow, kind: 'review' | 'values') => {
+    focusRequest.current = { id: row.crop.id, prefer: 'link', from: null };
+    const group = plan?.rows.find(rows => rows.slice(1).some(item => item.crop.id === row.crop.id));
+    if (group) setExpanded(current => new Map(current).set(group[0].crop.id, true));
+    setComparison({ row, kind });
+  };
+
+  if (comparison && preview) {
+    const { row, kind } = comparison;
+    const id = row.crop.id;
+    const candidateFor = (targetId: number | undefined) => row.candidates.find(candidate => candidate.id === targetId);
+    return <ExistingCropLinkDialog key={id} publicCrop={row.crop}
+      candidates={row.candidates} allowSharing={false}
+      batchReview={kind === 'values' ? {
+        decision: row.decision,
+        valuesOnly: {
+          onApply: ({ changes, target, publicVersion, libraryFields }) => {
+            const fields = toBatchImportComparedFields(changes, candidateFor(target.id));
+            updateChoice(id, choice => withValueSelection(
+              choice, { target, publicVersion, fields, libraryFields }, row.action === 'copy' ? 'copy' : 'link', preview.id,
+            ));
+            setComparison(null);
+          },
+          onReset: () => {
+            updateChoice(id, choice => (choice ? withoutValueSelection(choice) : null));
+            setComparison(null);
+          },
+        },
+      } : {
+        decision: row.reviewDecision,
+        reviewReason: row.reviewReason,
+        onSkip: () => {
+          updateChoice(id, choice => withRowAction(choice, row, 'skip', preview.id));
+          setComparison(null);
+        },
+      }}
+      onClose={() => setComparison(null)} onLinked={() => undefined}
+      onDecision={(decision, _acceptedTerms, changes) => {
+        const fields = toBatchImportComparedFields(changes ?? [], candidateFor(decision.target_id));
+        updateChoice(id, () => withReview(decision, fields, preview.id));
+        setComparison(null);
+      }} />;
+  }
+
+  const changeAction = (row: BatchImportRow, action: BatchImportAction) => {
+    if (!preview) return;
+    focusRequest.current = { id: row.crop.id, prefer: 'select', from: rowRefs.current.get(row.crop.id) ?? null };
+    updateChoice(row.crop.id, choice => withRowAction(choice, row, action, preview.id));
+  };
+
+  const renderRow = (row: BatchImportRow, isVariety: boolean) => {
+    const name = title(row.crop);
+    return <BatchImportEntryRow row={row} name={name} label={isVariety ? row.crop.variety ?? name : name}
+      isVariety={isVariety} disabled={refreshing} rowRef={attachRow(row.crop.id)}
+      onActionChange={action => changeAction(row, action)}
+      onReview={() => openComparison(row, 'review')} onSelectValues={() => openComparison(row, 'values')}
+      updateAction={row.status === 'linkedUpdate' && !row.parentBlocked && row.crop.project_import_status
+        ? <BatchImportUpdateAction
+          cropId={row.crop.project_import_status.crop_id} cropName={row.crop.project_import_status.crop_name}
+          displayName={name} ensureActiveProject={ensureActiveProject} disabled={refreshing}
+          onUpdated={() => refreshAfterUpdate(row.crop.id)} />
+        : undefined} />;
+  };
+
+  const showPlan = Boolean(preview && plan && !applying && !requestStarted);
+  const leftOutNote = () => {
+    const open = plan?.rows.filter(group => batchImportSection(group) === 'needsDecision') ?? [];
+    const crops = open.filter(group => group[0].status === 'needsReview').map(group => group[0]);
+    const varieties = open.reduce((total, group) => total + group.slice(1).filter(row => row.status === 'needsReview').length, 0);
+    if (!crops.length) return varieties ? t('library.batchImport.leftOut.varieties', { count: varieties }) : '';
+    if (crops.length === 1) {
+      const name = title(crops[0].crop);
+      return varieties
+        ? t('library.batchImport.leftOut.nameAndVarieties', { name, count: varieties })
+        : t('library.batchImport.leftOut.name', { name });
+    }
+    return varieties
+      ? t('library.batchImport.leftOut.cropsAndVarieties', {
+        crops: t('library.batchImport.cropCount', { count: crops.length }),
+        varieties: t('hierarchy.varietyCount', { count: varieties }),
+      })
+      : t('library.batchImport.leftOut.crops', { count: crops.length });
+  };
+  const note = showPlan && !resultOpen ? leftOutNote() : '';
 
   const close = () => onClose(requestStarted && error === 'request' ? 'pending'
     : resultOpen || results.size > 0 || requestStarted ? 'finished' : 'cancelled');
@@ -231,14 +328,26 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
             {t('library.importSpeciesRetired', { name: title(parent) })}
           </Alert>)}
         </> : <>
-          <Stack direction="row" useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 1 }}>
-            <FormControlLabel label={t('library.batchImport.includeVarieties')} control={<Checkbox checked={includeVarieties}
-              disabled={applying || requestStarted} onChange={(_, checked) => {
+          <Stack direction="row" useFlexGap sx={{
+            alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 2, rowGap: 1,
+            pb: 1, borderBottom: '1px solid', borderColor: 'divider',
+          }}>
+            <FormControlLabel
+              label={includeVarieties && preview && !requestStarted
+                ? t('library.batchImport.includeVarietiesCount', { count: totalVarieties })
+                : t('library.batchImport.includeVarieties')}
+              control={<Checkbox checked={includeVarieties} disabled={applying || requestStarted} onChange={(_, checked) => {
                 resetPreview(); setIncludeVarieties(checked);
               }} />} />
-            {includeVarieties && preview && !requestStarted && (
-              <Typography variant="body2" color="text.secondary">{t('library.batchImport.varieties', { count: totalVarieties })}</Typography>
-            )}
+            {showPlan && <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0, maxWidth: '100%' }}>
+              <Typography variant="body2">{t('library.batchImport.forAll')}</Typography>
+              <Select size="small" value={defaultAction}
+                SelectDisplayProps={{ 'aria-label': t('library.batchImport.forAllNamed') }}
+                onChange={event => setDefaultAction(event.target.value as BatchImportAction)}
+                sx={{ minWidth: 0 }}>
+                {BATCH_ACTIONS.map(action => <MenuItem key={action} value={action}>{t(batchActionLabelKey(action))}</MenuItem>)}
+              </Select>
+            </Stack>}
           </Stack>
           {!preview && !error && <Stack role="status" direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             <CircularProgress size={20} /><Typography>{t('library.batchImport.checking', { count: checkingCount })}</Typography>
@@ -246,82 +355,33 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
           {applying && <Stack role="status" direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             <CircularProgress size={20} /><Typography>{t('library.importing')}</Typography>
           </Stack>}
-          {preview && plan && !applying && !requestStarted && <>
+          {showPlan && preview && plan && <>
             {preview.unavailable.length > 0 && <Alert severity="warning">
               {t('library.batchImport.unavailable', { names: preview.unavailable.map(title).join(', ') })}
             </Alert>}
-            <Stack direction="row" useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
-              <TextField select size="small" label={t('library.batchImport.batchDefault')}
-                value={defaultAction} onChange={event => setDefaultAction(event.target.value as BatchImportAction)}
-                sx={{ minWidth: 180, maxWidth: '100%' }}>
-                {BATCH_ACTIONS.map(action => <MenuItem key={action} value={action}>{t(actionLabelKey(action))}</MenuItem>)}
-              </TextField>
-              <Typography role="status" variant="body2" color="text.secondary">
-                {t('library.batchImport.readyCount', { count: plan.ready })}{' · '}
-                {t('library.batchImport.needsReviewCount', { count: plan.needsReview })}{' · '}
-                {t('library.batchImport.skippedCount', { count: plan.skipped.length })}
-              </Typography>
-            </Stack>
-            {plan.needsReview > 0 && <Typography variant="body2" color="text.secondary">
-              {t('library.batchImport.unresolvedExcluded')}
-            </Typography>}
-            <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none' }} role="list">
-              {plan.rows.flat().map(row => {
-                const name = title(row.crop);
-                const linked = row.status === 'alreadyLinked' || row.status === 'linkedUpdate';
-                const isNew = !row.parentBlocked && isNewBatchEntry(row);
-                const isIdenticalMatch = !row.parentBlocked && isIdenticalBatchMatch(row);
-                const inlineAction = isNew || isIdenticalMatch;
-                const matched = !linked && !row.parentBlocked && !inlineAction;
-                const resultText = row.status === 'ready' && matched ? valueResultText(row) : '';
-                const status = row.parentBlocked
-                  ? t(row.status === 'needsReview' ? 'library.batchImport.parentNeedsReview' : 'library.batchImport.parentSkipped')
-                  : row.status === 'ready'
-                    ? [t(actionLabelKey(row.action ?? 'link')), resultText].filter(Boolean).join(' · ')
-                    : row.reviewReason
-                      ? t(BATCH_IMPORT_REVIEW_REASON_KEYS[row.reviewReason])
-                      : t(`library.batchImport.rowStatus.${row.status}`);
-                const subtitle = isIdenticalMatch
-                  ? (row.action ? t('library.batchImport.valueResult.none') : status)
-                  : (!isNew || !row.action) ? status : '';
-                return <Stack key={row.crop.id} component="li" direction="row" useFlexGap tabIndex={-1}
-                  ref={(element: HTMLElement | null) => {
-                    if (element) rowRefs.current.set(row.crop.id, element); else rowRefs.current.delete(row.crop.id);
-                  }} sx={{
-                  outline: 'none',
-                  alignItems: 'center', flexWrap: 'wrap', gap: 0.5, py: 0.5, pl: row.crop.variety ? 2 : 0,
-                  borderTop: '1px solid', borderColor: 'divider',
-                }}>
-                  <Box sx={{ flex: '1 1 9rem', minWidth: 0, overflowWrap: 'anywhere' }}>
-                    <Typography variant="body2">{name}</Typography>
-                    {subtitle && <Typography variant="body2" color="text.secondary">
-                      {subtitle}
-                      {Boolean(row.differences) && row.status !== 'ready' && <> {' · '}{t('library.batchImport.differenceCount', { count: row.differences })}</>}
-                    </Typography>}
-                  </Box>
-                  {inlineAction && <Select size="small" value={row.action ?? ''} disabled={refreshing}
-                    SelectDisplayProps={{ 'aria-label': t('library.batchImport.actionNamed', { name }) }}
-                    onChange={event => {
-                      const choice = choiceForAction(row, event.target.value as BatchImportAction, preview.id);
-                      if (choice !== undefined) rememberChoice(row.crop.id, choice);
-                    }}
-                    sx={{ flex: '0 1 17rem', minWidth: 0, maxWidth: '100%' }}>
-                    {BATCH_ACTIONS.map(action => <MenuItem key={action} value={action}>{t(actionLabelKey(action))}</MenuItem>)}
-                  </Select>}
-                  {matched && <Button size="small"
-                    aria-label={t(row.status === 'needsReview' ? 'library.batchImport.reviewNamed' : 'library.batchImport.selectValuesNamed', { name })}
-                    autoFocus={returnFocusId === row.crop.id}
-                    disabled={refreshing}
-                    onClick={() => { setReturnFocusId(row.crop.id); setComparison(row); }}>
-                    {t(row.status === 'needsReview' ? 'library.batchImport.review' : 'library.batchImport.selectValues')}
-                  </Button>}
-                  {row.status === 'linkedUpdate' && !row.parentBlocked && row.crop.project_import_status && <BatchImportUpdateAction
-                    cropId={row.crop.project_import_status.crop_id} cropName={row.crop.project_import_status.crop_name}
-                    displayName={name} ensureActiveProject={ensureActiveProject} disabled={refreshing}
-                    onUpdated={() => refreshAfterUpdate(row.crop.id)} />}
-                </Stack>;
-              })}
-            </Box>
+            {SECTIONS.map(section => {
+              const groups = plan.rows.filter(group => batchImportSection(group) === section);
+              if (!groups.length) return null;
+              const count = section === 'ready'
+                ? groups.filter(group => group.some(row => row.status === 'ready')).length
+                : groups.length;
+              return <Box key={section} component="section" aria-labelledby={`${titleId}-${section}`} sx={section === 'needsDecision' ? {
+                bgcolor: theme => alpha(theme.palette.warning.main, 0.12), borderRadius: 1, px: 1, pt: 0.5,
+              } : undefined}>
+                <Typography id={`${titleId}-${section}`} component="h3" variant="subtitle2">
+                  {t(`library.batchImport.section.${section}`, { count })}
+                </Typography>
+                <Box component="ul" role="list" sx={{ m: 0, p: 0, listStyle: 'none' }}>
+                  {groups.map(group => {
+                    const parentId = group[0].crop.id;
+                    const open = expanded.get(parentId) ?? false;
+                    return <BatchImportCropGroup key={parentId} rows={group} expanded={open} defaultAction={defaultAction}
+                      onToggle={() => setExpanded(current => new Map(current).set(parentId, !open))}
+                      renderRow={renderRow} />;
+                  })}
+                </Box>
+              </Box>;
+            })}
           </>}
           {error && <Alert severity="error">{t(error === 'project' ? 'library.importProjectChanged'
             : error === 'cropLimit' ? 'common:errors.cropLimitReached' : `library.batchImport.errors.${error}`, error === 'limit' ? {
@@ -339,14 +399,19 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
         </>}
       </Stack>
     </DialogContent>
-    <DialogActions sx={{ flexWrap: 'wrap' }}>
+    <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+      {note && <Typography variant="body2" color="text.secondary" sx={{
+        flex: { xs: '1 1 100%', sm: '1 1 auto' }, minWidth: 0, mr: { sm: 1 }, overflowWrap: 'anywhere',
+      }}>{note}</Typography>}
       <Button disabled={applying} onClick={close}>{t(resultOpen || requestStarted ? 'common:actions.close' : 'common:actions.cancel')}</Button>
       {resultOpen ? (failedParents.length > 0 && <Button variant="contained" onClick={retryFailed}>{t('library.batchImport.retryFailed')}</Button>)
         : error === 'preview' ? <Button variant="contained" onClick={() => { resetPreview(); setAttempt(value => value + 1); }}>
           {t('common:runtime.retryAction')}
         </Button> : error === 'request' ? <Button variant="contained" onClick={() => void apply()}>{t('common:runtime.retryAction')}</Button>
           : <Button variant="contained" disabled={applying || refreshing || !plan?.ready || Boolean(error)} onClick={() => void apply()}>
-            {t('library.batchImport.import')}
+            <span>{plan?.ready
+              ? t('library.batchImport.importEntries', { count: plan.ready })
+              : t('library.batchImport.import')}</span>
           </Button>}
     </DialogActions>
   </Dialog>;

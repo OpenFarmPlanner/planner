@@ -260,6 +260,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
     { label: t('columns.areaM2'), value: area == null ? '' : formatLocalizedNumber(Number(area), locale) },
     { label: t('details.bedArea'), value: loadedPlan.bed_area_sqm == null ? '' : formatLocalizedNumber(loadedPlan.bed_area_sqm, locale) },
     { label: t('columns.cultivationType'), value: cultivationLabel },
+    { label: t('columns.growingMethod'), value: loadedPlan.growing_method_name },
     { label: t('columns.planningType'), value: t(`planningTypes.${planPlanningType(loadedPlan)}`) },
   ].filter(row => row.value) : [];
 

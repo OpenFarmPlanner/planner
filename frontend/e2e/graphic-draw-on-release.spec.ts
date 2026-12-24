@@ -6,7 +6,6 @@ import {
 } from './graphic-planting-helpers';
 
 // Rows and areas are saved on release (#2670) and single plants as they are placed (#2716).
-test.use({ serviceWorkers: 'block' });
 
 const status = (page: Page) => page.getByTestId('graphical-drawing-status');
 const done = (page: Page) => page.getByRole('button', { name: 'Fertig', exact: true });

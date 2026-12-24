@@ -328,3 +328,7 @@ See [`../frontend/README.md`](../frontend/README.md#testing-the-pwa-locally)
 for the Chrome DevTools and real-device walkthrough. Automated coverage lives
 in `frontend/e2e/pwa.spec.ts` (manifest, icons, and an assertion that no API
 or HTML response reaches a cache) and `frontend/src/pwa/__tests__/`.
+
+The E2E suites block the service worker by default; a spec that needs it, such
+as `pwa.spec.ts`, opts back in with `test.use({ serviceWorkers: 'allow' })`
+(see [testing and CI](testing-and-ci.md#service-workers-are-blocked-by-default-2980)).

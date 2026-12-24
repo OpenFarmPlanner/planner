@@ -5,8 +5,6 @@ import { activateCanvasTool, apiRequest, graphicModeButton, loginWithDeterminist
 // A parcel or bed is created in Graphic with exact dimensions, placed as a
 // measured rectangle before an explicit save, and saved with its position (#1635).
 
-test.use({ serviceWorkers: 'block' });
-
 const LOCATION = 'Planungshof';
 
 const chooseLocation = async (page: Page, name: string) => {

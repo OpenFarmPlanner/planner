@@ -215,9 +215,7 @@
     "zoomToArea": "Ampliar seleção",
     "planBed": "Planear o canteiro",
     "scaleBar": {
-      "label": "Escala métrica",
-      "measuredOnly": "Só áreas com medidas",
-      "approximate": "Esquema aproximado"
+      "label": "Escala métrica"
     },
     "rotateLeft": "Rodar a vista 90° para a esquerda",
     "rotateRight": "Rodar a vista 90° para a direita",
@@ -802,6 +800,14 @@
       "previewOutside": "Fora da área de destino",
       "previewChildArea": "Sobrepõe uma área interna"
     },
-    "positionLimit": "São permitidas no máximo 1.000 posições por plano de plantas individuais. Crie um plano de cultivo adicional para mais plantas."
+    "positionLimit": "São permitidas no máximo 1.000 posições por plano de plantas individuais. Crie um plano de cultivo adicional para mais plantas.",
+    "cropRequired": "Escolha uma cultura.",
+    "dateOutOfSeason": "Introduza uma data entre {{start}} e {{end}}.",
+    "cultivationRequired": "Escolha um tipo de cultivo.",
+    "countOrPlantRequired": "Introduza um número de plantas ou coloque pelo menos uma.",
+    "planChoiceRequired": "Escolha uma série.",
+    "coordinateError": "Introduza um valor de 0 a {{max}} m.",
+    "positiveMetres": "Introduza um valor superior a 0 m.",
+    "nonNegativeMetres": "Introduza um valor de pelo menos 0 m."
   }
 }

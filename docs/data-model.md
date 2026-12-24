@@ -27,8 +27,6 @@ erDiagram
     Project ||--o{ UserProjectSettings : "default_project / last_project"
     User ||--o| PendingActivation : "1:1 (email activation)"
     User ||--o| AccountDeletionRequest : "1:1 (deletion grace period)"
-    User ||--o{ AgentLoginToken : "created_by (superuser tooling)"
-    Project ||--o{ AgentLoginToken : "scoped to"
     User ||--o{ ProjectApiToken : "owns (external tool tokens)"
     Project ||--o{ ProjectApiToken : "bound to exactly one"
     User ||--o{ CropImportDraft : "created_by"
@@ -343,6 +341,8 @@ erDiagram
     Supplier ||--o{ CropSupplierData : supplies
     Crop ||--o{ SeedPackage : "package sizes (supplier-agnostic)"
     Crop ||--o{ CropTimingWindow : "Anzucht/Direktsaat/Pflanzung/Ernte windows"
+    Crop ||--o{ CropGrowingMethod : "named growing methods"
+    CropGrowingMethod ||--o{ CropTimingWindow : "method windows"
     Supplier ||--o{ Crop : "selected supplier of (nullable)"
     Supplier ||--o{ Crop : "retired legacy reference of (nullable)"
     PublicCrop ||--o{ Crop : "import lineage (optional, nullable)"
@@ -440,6 +440,11 @@ erDiagram
   stored or calculated per planting plan.
   Project data only (not in the crop library); a Sorte inherits them per kind
   from its Kultur. See [timing-windows.md](./timing-windows.md).
+- **`CropGrowingMethod`** is a named growing method of a crop (#2912) with a
+  cultivation type, optional durations and spacing (SI) and its own windows
+  (`CropTimingWindow.method`; crop windows have none). A linked Sorte offers its
+  Kultur's methods; `PlantingPlan.growing_method` (nullable, `SET_NULL`) picks
+  one. Project data only. See [growing-methods.md](./growing-methods.md).
 
 ## 4. Planning and operations
 
@@ -822,6 +827,8 @@ erDiagram
     CropSpeciesChangeEntry }o--|| PublicCrop : "moves, keeps or removes"
     CropSpeciesChange ||--o{ PublicCropRevision : "revisions it wrote (nullable)"
     User ||--o{ PublicLibraryModeratorRequest : "requests moderator access"
+    User ||--o| PublicLibraryModeratorInvitation : "open moderator invitation"
+    User ||--o{ PublicLibraryModeratorRoleEvent : "moderator role record"
 ```
 
 - **`CropSpecies`** is the language-independent identity ("tomato" is one
@@ -962,6 +969,16 @@ erDiagram
   flow. Approval only adds the user to the `Public Library Moderators` group
   (permission `crops.moderate_crop_species`) — it never grants staff or Django
   admin rights.
+- **`PublicLibraryModeratorInvitation`** (#2923) is an *open* invitation of an
+  existing account: at most one per user (`user` one-to-one, `CASCADE`),
+  `invited_by` (`SET_NULL`), `created_at`. It is deleted when accepted,
+  declined or withdrawn, or when the user's application is approved, so a
+  stale id can never grant anything.
+- **`PublicLibraryModeratorRoleEvent`** records `invited`, `accepted`,
+  `declined`, `withdrawn`, `approved`, `removed` and `given_up` with the
+  affected account (`CASCADE`), the acting account (`SET_NULL`) and the time.
+  Library admins only. A newer event sets `superseded_at` on the previous one;
+  superseded rows expire like contributor trust history.
 - **`CropLibraryUsageDay`** stores a count of successful selection imports or
   applied linked updates for each project, UTC date and outcome. The unique key
   is `(project, day, kind)` and the day is indexed for the dashboard and expiry.
@@ -1038,9 +1055,6 @@ aggregate in SQL without loading snapshots into the dashboard.
 
 ## Unclear / needs check
 
-- The exact session lifecycle of `AgentLoginToken` (how `agent_mode` /
-  `agent_project_id` get set in the session on token consumption) wasn't
-  traced end-to-end while writing this doc.
 - Whether any code path other than `require_project_admin()` gates
   behavior by role — a full audit of every view wasn't performed.
 

@@ -164,6 +164,27 @@ describe('shared placement geometry and occupancy', () => {
       start: '2026-05-20', end: '2026-06-29',
     });
   });
+
+  it('takes durations and spacing from the plan\'s growing method before the crop\'s (#2912)', () => {
+    const method = {
+      id: 9, name: 'Busch', cultivation_type: 'direct_sowing' as const, growth_duration_days: 60,
+      harvest_duration_days: null, propagation_duration_days: null, row_spacing_cm: 50,
+      distance_within_row_cm: null, timing_windows: [], inherited: true,
+    };
+    const crop = {
+      name: 'Bean', distance_within_row_cm: 25,
+      effective_values: { row_spacing_cm: 80, growth_duration_days: 30, harvest_duration_days: 10 },
+      effective_growing_methods: [method],
+    } as Crop;
+    // 60 days of the method plus the crop's 10 days of harvest.
+    expect(individualPlacementPeriod('2026-05-20', crop, undefined, 9)).toEqual({
+      start: '2026-05-20', end: '2026-07-29',
+    });
+    expect(individualCropSpacings(crop, '9')).toEqual({ plantSpacing: 0.25, rowSpacing: 0.5 });
+    // No method, or one the crop does not offer, keeps the crop's values.
+    expect(individualPlacementPeriod('2026-05-20', crop, undefined, 77)?.end).toBe('2026-06-29');
+    expect(individualCropSpacings(crop, null)).toEqual({ plantSpacing: 0.25, rowSpacing: 0.8 });
+  });
 });
 
 describe('plant diameter default for new individual plants (#2116)', () => {

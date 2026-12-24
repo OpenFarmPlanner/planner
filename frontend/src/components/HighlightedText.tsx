@@ -31,7 +31,8 @@ const matchSx = {
 export function HighlightedText({ text, query }: HighlightedTextProps): ReactElement {
   const lowerText = text.toLowerCase();
   if (!query || lowerText.length !== text.length || !lowerText.includes(query)) {
-    return <>{text}</>;
+    // An own element: a bare text node breaks on translated pages (docs/i18n.md).
+    return <span>{text}</span>;
   }
 
   const segments: ReactNode[] = [];
@@ -39,7 +40,7 @@ export function HighlightedText({ text, query }: HighlightedTextProps): ReactEle
   let matchStart = lowerText.indexOf(query);
   while (matchStart !== -1) {
     if (matchStart > cursor) {
-      segments.push(text.slice(cursor, matchStart));
+      segments.push(<span key={`text-${cursor}`}>{text.slice(cursor, matchStart)}</span>);
     }
     segments.push(
       <Box component="mark" key={matchStart} sx={matchSx}>
@@ -50,8 +51,8 @@ export function HighlightedText({ text, query }: HighlightedTextProps): ReactEle
     matchStart = lowerText.indexOf(query, cursor);
   }
   if (cursor < text.length) {
-    segments.push(text.slice(cursor));
+    segments.push(<span key={`text-${cursor}`}>{text.slice(cursor)}</span>);
   }
 
-  return <>{segments}</>;
+  return <span>{segments}</span>;
 }

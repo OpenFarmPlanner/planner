@@ -37,7 +37,23 @@
     "motivationLabel": "Perché vorresti fare da moderatore?",
     "submit": "Invia richiesta",
     "sending": "Invio…",
-    "success": "La tua richiesta è stata inviata."
+    "success": "La tua richiesta è stata inviata.",
+    "invitation": {
+      "invited": "Hai ricevuto un invito a moderare la biblioteca delle colture.",
+      "role": "Come moderatore esamini i contributi di altri utenti, vedi le loro proposte e ricevi notifiche sulle nuove attività. Il ruolo vale solo se accetti.",
+      "accept": "Accetta invito",
+      "decline": "Rifiuta",
+      "accepted": "Ora moderi la biblioteca delle colture.",
+      "declined": "Hai rifiutato l’invito.",
+      "notOpen": "Questo invito non è più in sospeso."
+    },
+    "giveUp": {
+      "action": "Lascia il ruolo di moderatore",
+      "title": "Lasciare il ruolo di moderatore?",
+      "message": "Perdi subito i diritti di moderazione. I tuoi contributi e le tue decisioni restano.",
+      "done": "Hai lasciato il ruolo di moderatore."
+    },
+    "motivationRequired": "Scrivi perché vuoi moderare."
   },
   "actions": {
     "saveProfile": "Salva profilo",
@@ -57,7 +73,13 @@
     "repeatNewPassword": "Ripeti nuova password",
     "noPasswordHint": "Questo account accede con Google o Microsoft e non ha una password. Puoi impostarne una con «Password dimenticata» nella pagina di accesso.",
     "emailConfirmationSent": "Abbiamo inviato un link di conferma al tuo nuovo indirizzo e-mail. Continua a usare l’indirizzo attuale per accedere finché non confermi la modifica.",
-    "passwordChanged": "La tua password è stata modificata."
+    "passwordChanged": "La tua password è stata modificata.",
+    "errors": {
+      "newEmailRequired": "Inserisci il nuovo indirizzo e-mail.",
+      "currentPasswordRequired": "Inserisci la password attuale.",
+      "newPasswordRequired": "Inserisci una nuova password.",
+      "repeatPasswordRequired": "Ripeti la nuova password."
+    }
   },
   "loginMethods": {
     "title": "Metodi di accesso",
@@ -166,7 +188,12 @@
       "libraryModerationRead": "Leggere la coda di moderazione",
       "libraryModerationReadHelper": "Questo token può consultare la coda di moderazione della biblioteca delle colture in sola lettura (senza decisioni).",
       "libraryModerationSuggest": "Aggiungere suggerimenti di decisione",
-      "libraryModerationSuggestHelper": "Questo token può aggiungere un suggerimento ai contributi in sospeso. Solo tu puoi approvarli o rifiutarli nell'app."
+      "libraryModerationSuggestHelper": "Questo token può aggiungere un suggerimento ai contributi in sospeso. Solo tu puoi approvarli o rifiutarli nell'app.",
+      "libraryPrepareChanges": "Preparare modifiche alla biblioteca delle colture",
+      "libraryPrepareChangesHelper": "Le modifiche fatte con questo token vengono raccolte nella moderazione. Vengono pubblicate solo dopo la conferma.",
+      "expiresAtPrepareHelper": "Obbligatoria per le modifiche preparate: entro il {{date}}.",
+      "expiresAtPrepareRequired": "Le modifiche preparate richiedono una data di scadenza entro il {{date}}.",
+      "nameRequired": "Inserisci un nome."
     },
     "created": {
       "title": "Il tuo nuovo token API",
@@ -178,7 +205,8 @@
     },
     "libraryDirectEdit": "Biblioteca diretta",
     "libraryModerationRead": "Moderazione (lettura)",
-    "libraryModerationSuggest": "Moderazione (suggerimenti)"
+    "libraryModerationSuggest": "Moderazione (suggerimenti)",
+    "libraryPrepareChanges": "Biblioteca preparata"
   },
   "cropLibraryToken": {
     "title": "Token API della biblioteca delle colture",
@@ -217,7 +245,8 @@
       "name": "Nome",
       "scope": "Diritti",
       "expiresAt": "Data di scadenza (facoltativa)",
-      "expiresAtHelper": "Lascia vuoto per un token senza data di scadenza. Al massimo un anno nel futuro."
+      "expiresAtHelper": "Lascia vuoto per un token senza data di scadenza. Al massimo un anno nel futuro.",
+      "nameRequired": "Inserisci un nome."
     },
     "created": {
       "title": "Il tuo nuovo token della biblioteca delle colture",
@@ -247,7 +276,8 @@
       "dataTransferNotice": "Se approvi, i dati dei progetti selezionati verranno trasferiti a questo client IA esterno secondo i permessi scelti. Puoi revocare l’accesso in qualsiasi momento nelle impostazioni dell’account.",
       "noProjects": "Al momento non fai parte di alcun progetto attivo.",
       "deny": "Rifiuta",
-      "approve": "Consenti accesso"
+      "approve": "Consenti accesso",
+      "selectionRequired": "Seleziona almeno un progetto."
     },
     "selection": {
       "title": "Seleziona i progetti",

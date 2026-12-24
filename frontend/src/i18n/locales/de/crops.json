@@ -622,7 +622,9 @@
       "supplier": "Lieferant",
       "image": "Bild",
       "selectedSeedDemandSupplier": "Lieferant für Saatgutbedarf",
-      "timingWindows": "Saisonale Zeiträume"
+      "timingWindows": "Saisonale Zeiträume",
+      "growingMethod": "Anbauverfahren",
+      "growingMethods": "Anbauverfahren"
     },
     "objectTypes": {
       "crop": "Kultur",
@@ -773,7 +775,8 @@
       "offerLink": "Zu Lieferantendaten",
       "plantHealthName": "Eintrag",
       "catalogueIdentity": "Katalogverweis",
-      "plantHealthLinks": "Zu den Katalogverweisen"
+      "plantHealthLinks": "Zu den Katalogverweisen",
+      "growingMethod": "Anbauverfahren"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
@@ -781,7 +784,8 @@
       "packageSizes": "Packungsgrößen",
       "info": "Dateiinfo",
       "guide": "Bearbeitungshilfe",
-      "plantHealth": "Schädlinge und Krankheiten"
+      "plantHealth": "Schädlinge und Krankheiten",
+      "growingMethods": "Anbauverfahren"
     },
     "links": {
       "offers": "Lieferanten ({{number}}) →",
@@ -833,6 +837,20 @@
     "createPlantingPlanMissingSeasonTooltip": "Lege zuerst eine Saison an."
   },
   "import": {
+    "projectExport": {
+      "title": "Diese Datei ist ein Projektexport und kann nicht importiert werden.",
+      "hint": "Exportiere stattdessen Anbauflächen, Kulturen oder Anbaupläne einzeln."
+    },
+    "templateDownloads": {
+      "heading": "Vorlage mit Beispielen herunterladen:",
+      "buttonLabel": "{{format}}: Vorlage mit Beispielen herunterladen",
+      "formats": {
+        "ods": "ODS",
+        "xlsx": "Excel",
+        "csv": "CSV",
+        "json": "JSON"
+      }
+    },
     "duplicateRows": "Doppelte Zeilen ({{count}})",
     "duplicateRow": "Zeile {{row}} ist doppelt (wie Zeile {{firstRow}}).",
     "duplicatePolicy": "Nur die erste Zeile pro Name und Sorte wird berücksichtigt. Spätere Zeilen werden auch bei abweichenden Lieferanten oder anderen Werten übersprungen.",
@@ -938,8 +956,6 @@
     },
     "help": {
       "templateHint": "Die Vorlage enthält Beispiele für Kulturen und die optionalen Datenblätter.",
-      "templateButton": "Vorlage herunterladen (.ods)",
-      "templateButtonXlsx": "oder als Excel (.xlsx)",
       "toggle": "Welche Werte sind erlaubt?",
       "valuesTitle": "Erlaubte Werte",
       "exportTip": "Nutze die Importvorlage für neue Daten oder exportiere bestehende Kulturen zum Bearbeiten.",
@@ -1044,7 +1060,8 @@
       "cropAmbiguous": "{{table}}, Zeile {{row}}: „{{value}}“ steht mehrfach in „{{sheet}}“ (Zeilen {{rows}}). Gib den Kulturen unterschiedliche Sorten oder lösche die doppelte Zeile.",
       "supplierDataNotFound": "{{table}}, Zeile {{row}}: In „{{sheet}}“ fehlen Lieferantendaten von {{supplier}} für „{{value}}“. Lege dort eine Zeile an oder prüfe die Schreibweise.",
       "duplicatePackage": "{{table}}, Zeile {{row}}: Die Packungsgröße {{value}} dieser Lieferantendaten steht schon in Zeile {{rows}}.",
-      "currencyMismatch": "{{table}}, Zeile {{row}}: Die Währung {{value}} weicht von {{expected}} ab. Alle Packungspreise derselben Lieferantendaten brauchen dieselbe Währung."
+      "currencyMismatch": "{{table}}, Zeile {{row}}: Die Währung {{value}} weicht von {{expected}} ab. Alle Packungspreise derselben Lieferantendaten brauchen dieselbe Währung.",
+      "duplicateGrowingMethod": "{{table}}, Zeile {{row}}: Für diese Kultur steht das Anbauverfahren „{{value}}“ schon in Zeile {{rows}}. Fasse die Zeilen zusammen."
     },
     "offers": {
       "summary": "Lieferantendaten: {{offers}} · Packungsgrößen: {{packages}}",
@@ -1056,7 +1073,8 @@
       "packageAdded": "Lieferantendaten von {{supplier}}: neue Packungsgröße {{package}} zu {{price}}",
       "packageRepriced": "Lieferantendaten von {{supplier}}, Packungsgröße {{package}}: {{current}} → {{new}}",
       "exemptionRecheck": "Der Status zur Saatgut-Ausnahme bei {{suppliers}} ist ein manueller Vermerk. Gültigkeit für Betrieb, Verwendung und Zeitraum separat prüfen."
-    }
+    },
+    "growingMethodColumn": "Anbauverfahren „{{method}}“, {{column}}"
   },
   "library": {
     "openButton": "Aus Bibliothek importieren",
@@ -1238,7 +1256,8 @@
           "created": "Erstellt",
           "updated": "Bearbeitet",
           "restored": "Wiederhergestellt"
-        }
+        },
+        "preparedBy": "Vorbereitet von {{name}} über ein API-Token"
       },
       "proposals": {
         "intro": "Öffentliche Kulturen werden nicht direkt überschrieben. Schlage Änderungen vor, damit sie geprüft und nachvollziehbar übernommen werden können.",
@@ -1499,7 +1518,8 @@
         "showAllLanguages": "Alle Sprachen anzeigen",
         "previewSynonyms": "Synonyme: {{synonyms}}",
         "previewMissing": "fehlt",
-        "eppoCheckLink": "In der EPPO-Datenbank prüfen"
+        "eppoCheckLink": "In der EPPO-Datenbank prüfen",
+        "commonNameRequired": "Gib den Namen in dieser Sprache ein."
       },
       "contributions": {
         "title": "Beiträge zur Kulturbibliothek",
@@ -1508,7 +1528,8 @@
         "review": "Prüfen",
         "kind": {
           "edit": "Änderung",
-          "new_publish": "Neuer Eintrag"
+          "new_publish": "Neuer Eintrag",
+          "species_correction": "Kulturart-Korrektur"
         },
         "origin": {
           "api": "API-Zugang",
@@ -1518,7 +1539,7 @@
         },
         "dialogTitle": "Beitrag prüfen",
         "restoreStale": "Der Bibliothekseintrag wurde geändert. Lehne diese Wiederherstellung ab und lass sie erneut anfragen.",
-        "baseConflict": "Der Bibliothekseintrag wurde während der Prüfung geändert. Prüfe den Beitrag erneut: Geänderte Gruppen können nur abgelehnt werden.",
+        "baseConflict": "Der Bibliothekseintrag wurde während der Prüfung geändert. Prüfe den Beitrag erneut.",
         "reviewStale": "Der Beitrag oder der Bibliothekseintrag hat sich während der Prüfung geändert. Prüfe ihn erneut.",
         "unknownBase": "Dieser Vorschlag ist älter als die Konfliktprüfung. Vergleiche ihn mit dem aktuellen Eintrag: Die Freigabe übernimmt die vorgeschlagenen Werte.",
         "varietyParentChanged": "Die übergeordnete Kultur der Sorte oder ihr allgemeiner Eintrag hat sich geändert oder ist nicht mehr verfügbar. Prüfe den Beitrag erneut.",
@@ -1565,7 +1586,10 @@
             "unchanged": "unverändert",
             "already_applied": "bereits übernommen"
           },
-          "conflictHint": "Seit dem Vorschlag geändert – kann nur abgelehnt werden.",
+          "keepCurrent": "Aktuellen Wert behalten",
+          "takeProposed": "Vorschlag übernehmen",
+          "conflictHint": "Seit dem Vorschlag geändert. Wähle, welcher Wert gelten soll.",
+          "conflictRejectOnlyHint": "Seit dem Vorschlag geändert – kann nur abgelehnt werden.",
           "identityHint": "Identität des neuen Eintrags – wird immer übernommen.",
           "wholeHint": "Wird nur mit dem ganzen Beitrag entschieden.",
           "accept": "Übernehmen",
@@ -1583,7 +1607,8 @@
           "hideNoOps": "Unveränderte Gruppen ausblenden",
           "showInherited": "Geerbte Werte anzeigen ({{number}})",
           "hideInherited": "Geerbte Werte ausblenden",
-          "conflictIntro": "Einige Werte wurden seit dem Vorschlag geändert. Diese Gruppen sind zum Ablehnen vorgemerkt.",
+          "conflictIntro": "Einige Werte wurden seit dem Vorschlag geändert. Vorausgewählt ist jeweils der aktuelle Wert.",
+          "conflictIntroRejectOnly": "Einige Werte wurden seit dem Vorschlag geändert. Diese Gruppen sind zum Ablehnen vorgemerkt.",
           "invalid": "Der Vorschlag ergibt mit dem aktuellen Eintrag ungültige Werte und kann nur abgelehnt werden.",
           "dependencyPending": "Prüfe zuerst die Veröffentlichung des allgemeinen Eintrags.",
           "parentChanged": "Die übergeordnete Kultur oder ihr allgemeiner Eintrag hat sich seit der Einreichung geändert. Die Freigabe verknüpft die aktuelle Kultur.",
@@ -1634,7 +1659,7 @@
           "loadError": "Die Zusammenfassung konnte nicht geladen werden.",
           "willApprove": "Wird angenommen",
           "afterParent": "Nach „{{name}}“",
-          "singleReview": "Einzeln prüfen",
+          "reviewEntry": "Prüfen: {{name}}",
           "summary": {
             "eligible": "Wird angenommen: {{number}}",
             "blocked": "Einzeln prüfen: {{number}}"
@@ -1662,8 +1687,12 @@
             "stale": "Hat sich seit der Zusammenfassung geändert. Prüfe ihn erneut.",
             "failed": "Konnte nicht angenommen werden. Prüfe ihn einzeln.",
             "question_open": "Rückfrage offen. Warte auf die Antwort oder prüfe ihn einzeln.",
-            "reply_unread": "Neue Antwort der einreichenden Person. Prüfe ihn einzeln."
-          }
+            "reply_unread": "Neue Antwort der einreichenden Person. Prüfe ihn einzeln.",
+            "identity_change": "Ändert auch die Sorte. Entscheide einzeln darüber.",
+            "deselected": "Von dir abgewählt."
+          },
+          "include": "„{{name}}“ übernehmen",
+          "excluded": "Nicht übernommen"
         },
         "reviewReasons": "Zur Prüfung, weil: {{reasons}}",
         "pairedLive": "Der unkritische Teil dieses Beitrags ist bereits direkt veröffentlicht (#{{id}}).",
@@ -1716,7 +1745,7 @@
           },
           "markerOutdated": "{{label}} (veraltet)",
           "meta": "Eingetragen über {{name}} am {{date}}",
-          "use": "Vorschlag übernehmen",
+          "use": "KI-Vorschlag übernehmen",
           "outdated": "Veraltet, der Beitrag wurde seither geändert",
           "groups": "Vorschlag je Feldgruppe",
           "groupDecision": {
@@ -1728,6 +1757,38 @@
           "applied": "Vorschlag übernommen. Gespeichert wird erst mit „Annehmen“ oder „Ablehnen“.",
           "checkError": "Der Vorschlag konnte nicht geprüft werden. Versuche es erneut.",
           "evaluation": "KI-Vorschläge der letzten {{days}} Tage: {{matched}} wie vorgeschlagen entschieden, {{changed}} geändert, {{opposite}} gegenteilig entschieden, {{unclear}} ohne Empfehlung"
+        },
+        "speciesCorrection": {
+          "title": "Kulturart-Korrektur",
+          "species": "Kulturart",
+          "variety": "Sorte",
+          "entryName": "Name des Eintrags",
+          "before": "Vorher",
+          "after": "Nachher",
+          "none": "—",
+          "note": "Notiz: {{note}}"
+        },
+        "packages": {
+          "ariaLabel": "Paket „{{name}}“",
+          "chip": "Vorbereitet über API-Token",
+          "meta_one": "Von {{name}} am {{date}} · {{count}} Änderung",
+          "meta_other": "Von {{name}} am {{date}} · {{count}} Änderungen",
+          "showChanges": "Änderungen anzeigen",
+          "hideChanges": "Änderungen ausblenden",
+          "discard": "Verwerfen",
+          "reviewAll": "Alle prüfen",
+          "correctionTo": "→ {{name}}",
+          "discardTitle": "Vorbereitete Änderungen verwerfen?",
+          "discardMessage_one": "Die {{count}} offene Änderung dieses Pakets wird zurückgezogen. Bereits bestätigte Änderungen bleiben erhalten.",
+          "discardMessage_other": "Die {{count}} offenen Änderungen dieses Pakets werden zurückgezogen. Bereits bestätigte Änderungen bleiben erhalten.",
+          "discardConfirm": "Verwerfen",
+          "discardSuccess_one": "{{count}} Änderung verworfen.",
+          "discardSuccess_other": "{{count}} Änderungen verworfen.",
+          "discardError": "Die Änderungen konnten nicht verworfen werden.",
+          "reviewTitle": "Paket „{{name}}“ prüfen",
+          "reviewIntro": "Bestätigt werden alle angehakten Änderungen ohne eigene Entscheidung, jeweils im hier gezeigten Stand. Die übrigen bleiben mit Grund im Paket.",
+          "confirmAll_one": "Alle bestätigen ({{count}})",
+          "confirmAll_other": "Alle bestätigen ({{count}})"
         }
       },
       "speciesList": {
@@ -2041,6 +2102,67 @@
             }
           }
         }
+      },
+      "tabs": {
+        "ariaLabel": "Moderationsbereiche",
+        "contributions": "Beiträge",
+        "species": "Kulturarten",
+        "plantHealth": "Krankheiten & Schädlinge",
+        "published": "Veröffentlicht & entfernt",
+        "removed": "Entfernt",
+        "contributors": "Mitwirkende",
+        "withCount": "{{label}} ({{total}})"
+      },
+      "moderators": {
+        "title": "Moderatoren",
+        "admin": "Admin",
+        "invitationsTitle": "Offene Einladungen",
+        "invitedOn": "Eingeladen am {{date}} von {{actor}}",
+        "withdraw": "Einladung zurückziehen",
+        "withdrawFor": "Einladung an {{user}} zurückziehen",
+        "withdrawSuccess": "Die Einladung wurde zurückgezogen.",
+        "remove": "Rolle entziehen",
+        "removeFor": "{{user}} die Rolle entziehen",
+        "removeTitle": "Moderatorrolle entziehen?",
+        "removeMessage": "{{user}} verliert sofort die Moderationsrechte, auch über eigene Tokens und verbundene KI-Assistenten. Frühere Beiträge und Entscheidungen bleiben erhalten.",
+        "removeSuccess": "Die Moderatorrolle wurde entzogen.",
+        "loadError": "Die Moderatoren konnten nicht geladen werden.",
+        "invite": {
+          "action": "Moderator einladen",
+          "title": "Moderator einladen",
+          "email": "E-Mail-Adresse",
+          "hint": "Adresse eines bestehenden Kontos. Die Rolle gilt erst nach Annahme.",
+          "submit": "Einladen",
+          "success": "Die Einladung wurde erstellt.",
+          "errors": {
+            "emailRequired": "Bitte gib eine E-Mail-Adresse ein.",
+            "invalidEmail": "Bitte gib eine gültige E-Mail-Adresse ein.",
+            "unknownEmail": "Zu dieser E-Mail-Adresse gibt es kein Konto.",
+            "inactiveAccount": "Dieses Konto ist nicht aktiv.",
+            "demoAccount": "Demo-Konten können nicht eingeladen werden.",
+            "alreadyModerator": "Dieses Konto hat bereits Moderationsrechte.",
+            "alreadyInvited": "Dieses Konto ist bereits eingeladen.",
+            "requestPending": "Für dieses Konto liegt eine Anfrage vor. Entscheide unter Moderator-Anfragen darüber.",
+            "failed": "Die Einladung konnte nicht erstellt werden."
+          }
+        },
+        "record": {
+          "show": "Verlauf anzeigen",
+          "hide": "Verlauf ausblenden",
+          "title": "Verlauf der Moderatorrolle",
+          "more": "Mehr anzeigen",
+          "empty": "Noch keine Einträge.",
+          "deletedAccount": "Gelöschtes Konto",
+          "actions": {
+            "invited": "{{actor}} hat {{user}} eingeladen.",
+            "accepted": "{{user}} hat die Einladung angenommen.",
+            "declined": "{{user}} hat die Einladung abgelehnt.",
+            "withdrawn": "{{actor}} hat die Einladung an {{user}} zurückgezogen.",
+            "approved": "{{actor}} hat die Anfrage von {{user}} angenommen.",
+            "removed": "{{actor}} hat {{user}} die Rolle entzogen.",
+            "given_up": "{{user}} hat die Rolle abgegeben."
+          }
+        }
       }
     },
     "publishConfirm": {
@@ -2347,7 +2469,8 @@
       "approvalFailedError": "Die Kulturart konnte nicht freigegeben werden. Deine Auswahl bleibt erhalten — bitte versuche es erneut.",
       "varietyAdminOnly": "Nur Administratoren können die Sorte umbenennen.",
       "unchangedTooltip": "Wähle eine andere Kulturart oder Sorte aus.",
-      "retiredError": "Diese Kulturart wurde zusammengeführt oder ersetzt und ist nicht mehr wählbar."
+      "retiredError": "Diese Kulturart wurde zusammengeführt oder ersetzt und ist nicht mehr wählbar.",
+      "speciesRequired": "Wähle eine Kulturart aus."
     },
     "sync": {
       "dialogTitle": "Mit Kulturbibliothek abgleichen",
@@ -2504,14 +2627,9 @@
       "confirmTitle_other": "{{count}} Kulturen importieren",
       "includeVarieties": "Sorten einbeziehen",
       "checking": "Einträge werden geprüft ({{count}} geprüft)",
-      "varieties": "Sorten ({{count}})",
       "unavailable": "Nicht verfügbare Kulturen werden übersprungen ({{names}}).",
-      "batchDefault": "Standardaktion",
       "link": "Importieren und verknüpfen",
-      "readyCount": "Bereit ({{count}})",
-      "needsReviewCount": "Prüfung nötig ({{count}})",
       "differenceCount": "Unterschiede ({{count}})",
-      "unresolvedExcluded": "Offene Entscheidungen werden ausgelassen.",
       "parentNeedsReview": "Zuerst die allgemeine Kultur prüfen",
       "parentSkipped": "Allgemeine Kultur übersprungen",
       "chooseConflicts": "Für die abweichenden Werte bitte eine Auswahl treffen.",
@@ -2523,9 +2641,9 @@
         "linkedUpdate": "Verknüpft · Aktualisierung verfügbar"
       },
       "reviewReason": {
-        "synonym": "Nur über ein Synonym gefunden. Ist das dieselbe Kultur?",
-        "ambiguousName": "Der Name ist nicht eindeutig. Ist das dieselbe Kultur?",
-        "multipleMatches": "Mehrere passende Kulturen im Projekt. Welche ist gemeint?"
+        "synonym": "Ist das deine Kultur „{{name}}“? Nur über ein Synonym gefunden.",
+        "ambiguousName": "Ist das deine Kultur „{{name}}“? Der Name ist nicht eindeutig.",
+        "multipleMatches": "Mehrere passende Kulturen im Projekt ({{names}}). Welche ist gemeint?"
       },
       "review": "Prüfen",
       "reviewNamed": "{{name}} prüfen",
@@ -2539,8 +2657,8 @@
       "linkHelpNew": "Verknüpft die neue Kultur mit der Bibliothek. Spätere Änderungen werden zur Prüfung angeboten.",
       "valueResult": {
         "none": "Keine abweichenden Werte",
-        "filled_one": "{{count}} leeres Feld wird ergänzt",
-        "filled_other": "{{count}} leere Felder werden ergänzt",
+        "filled_one": "{{count}} Feld neu",
+        "filled_other": "{{count}} Felder neu",
         "kept_one": "{{count}} eigener Wert bleibt",
         "kept_other": "{{count}} eigene Werte bleiben",
         "replaced_one": "{{count}} eigener Wert wird ersetzt",
@@ -2562,7 +2680,48 @@
         "request": "Das Ergebnis konnte nicht bestätigt werden. Versuche es erneut, um denselben Import zu prüfen.",
         "receipt": "Das Ergebnis ist nicht verfügbar. Prüfe deine Projektkulturen vor einem weiteren Import."
       },
-      "chooseValueRequired": "Wähle eine Option aus."
+      "chooseValueRequired": "Wähle eine Option aus.",
+      "linkShort": "Verknüpfen",
+      "forAll": "Für alle",
+      "forAllNamed": "Standardaktion für alle Kulturen",
+      "includeVarietiesCount": "Sorten einbeziehen ({{count}})",
+      "newInProject": "Neu in deinem Projekt",
+      "fillsCrop": "Ergänzt deine Kultur: {{result}}",
+      "ownValues": "Eigene Auswahl: {{result}}",
+      "changeValues": "Werte ändern",
+      "changeValuesNamed": "Werte für {{name}} ändern",
+      "resetSelection": "Auf Vorauswahl zurücksetzen",
+      "varietySummary_one": "{{count}} Sorte: {{names}}",
+      "varietySummary_other": "{{count}} Sorten: {{names}}",
+      "moreVarieties_one": "{{names}} und {{count}} weitere",
+      "moreVarieties_other": "{{names}} und {{count}} weitere",
+      "deviating_one": "{{count}} abweichend",
+      "deviating_other": "{{count}} abweichend",
+      "updatesAvailable_one": "{{count}} Aktualisierung verfügbar",
+      "updatesAvailable_other": "{{count}} Aktualisierungen verfügbar",
+      "varietiesWaiting_one": "{{count}} Sorte wartet auf diese Entscheidung",
+      "varietiesWaiting_other": "{{count}} Sorten warten auf diese Entscheidung",
+      "varietiesSkippedToo_one": "{{count}} Sorte wird ebenfalls übersprungen",
+      "varietiesSkippedToo_other": "{{count}} Sorten werden ebenfalls übersprungen",
+      "importEntries_one": "{{count}} Eintrag importieren",
+      "importEntries_other": "{{count}} Einträge importieren",
+      "cropCount_one": "{{count}} Kultur",
+      "cropCount_other": "{{count}} Kulturen",
+      "section": {
+        "needsDecision": "Entscheidung nötig ({{count}})",
+        "ready": "Bereit ({{count}})",
+        "alreadyLinked": "Bereits verknüpft ({{count}})"
+      },
+      "leftOut": {
+        "name": "{{name}} wird ohne Entscheidung ausgelassen.",
+        "cropsAndVarieties": "{{crops}} und {{varieties}} werden ohne Entscheidung ausgelassen.",
+        "nameAndVarieties_one": "{{name}} und {{count}} Sorte werden ohne Entscheidung ausgelassen.",
+        "nameAndVarieties_other": "{{name}} und {{count}} Sorten werden ohne Entscheidung ausgelassen.",
+        "crops_one": "{{count}} Kultur wird ohne Entscheidung ausgelassen.",
+        "crops_other": "{{count}} Kulturen werden ohne Entscheidung ausgelassen.",
+        "varieties_one": "{{count}} Sorte wird ohne Entscheidung ausgelassen.",
+        "varieties_other": "{{count}} Sorten werden ohne Entscheidung ausgelassen."
+      }
     },
     "varietyImport": {
       "availableCount_one": "{{count}} Sorte verfügbar",
@@ -2586,7 +2745,8 @@
       "selectAll_one": "Alle auswählbaren Sorten ({{count}})",
       "selectAll_other": "Alle auswählbaren Sorten ({{count}})",
       "continue": "Weiter",
-      "selectionLimit": "Wähle höchstens {{limit}} Sorten pro Import aus. Weitere Sorten kannst du später über „Sorten importieren“ ergänzen."
+      "selectionLimit": "Wähle höchstens {{limit}} Sorten pro Import aus. Weitere Sorten kannst du später über „Sorten importieren“ ergänzen.",
+      "selectionRequired": "Wähle mindestens eine Sorte aus."
     },
     "bulkUpdate": {
       "action": "Aus Bibliothek übernehmen ({{count}})",
@@ -2721,7 +2881,8 @@
         "new_publish": "Neuer Eintrag",
         "edit": "Änderungsvorschlag",
         "sync_push": "Abgleich",
-        "restore": "Wiederherstellung"
+        "restore": "Wiederherstellung",
+        "species_correction": "Kulturart-Korrektur"
       },
       "cropFilterPlaceholder": "Nach Kultur oder Sorte filtern…",
       "cropFilterLabel": "Beiträge nach Kultur oder Sorte filtern",
@@ -3110,7 +3271,6 @@
     }
   },
   "disabledReasons": {
-    "requiredSpeciesNames": "Bitte zuerst in jeder erforderlichen Sprache einen Namen eingeben.",
     "selectEntry": "Wähle zuerst einen Eintrag aus.",
     "alreadyRejected": "Dieses Update wurde bereits abgelehnt."
   },
@@ -3137,6 +3297,7 @@
       "noFamily": "Ohne Pflanzenfamilie",
       "reason": "Grund",
       "note": "Notiz",
+      "covers": "Umfasst: {{names}}",
       "neighborRequired": "Bitte wähle einen Nachbarn.",
       "description": "Nachbarn können Kulturen, Pflanzenfamilien oder freier Text sein und gelten für alle Sorten.",
       "sharedPair": "Gilt auch für {{name}}.",
@@ -3404,7 +3565,10 @@
     "repeatEvery_other": "Intervall: {{count}} Tage",
     "occurrences_one": "{{count}} Aufgabe",
     "occurrences_other": "{{count}} Aufgaben",
-    "repeatUntilEvent": "Bis {{event}}"
+    "repeatUntilEvent": "Bis {{event}}",
+    "offsetInvalid": "Gib eine ganze Zahl von −3650 bis 3650 ein.",
+    "intervalInvalid": "Gib eine ganze Zahl von 1 bis 3650 ein.",
+    "countInvalid": "Gib eine ganze Zahl von 1 bis 1000 ein."
   },
   "supplierData": {
     "germination": "Keimfähigkeit {{rate}} %",
@@ -3644,5 +3808,29 @@
     "leftBehind": "Diese Sorten bleiben bei {{species}} und erben dann nicht mehr von dieser Kultur: {{names}}",
     "leftBehindValues": "{{name}}: {{changes}}",
     "decideLeftBehind": "Entscheide auch über diese Sorten: beibehalten, wechseln oder eine andere Kulturart wählen."
+  },
+  "growingMethods": {
+    "sectionTitle": "Anbauverfahren",
+    "add": "Anbauverfahren hinzufügen",
+    "namePlaceholder": "z. B. Saatzwiebel",
+    "unnamed": "Anbauverfahren {{number}}",
+    "cropValue": "Kultur: {{value}}",
+    "moveUp": "{{name}} nach oben verschieben",
+    "moveDown": "{{name}} nach unten verschieben",
+    "remove": "{{name}} entfernen",
+    "inheritedHint": "Die Anbauverfahren der Kultur gelten auch für diese Sorte. Bearbeiten kannst du sie in der Kultur.",
+    "errors": {
+      "nameRequired": "Gib dem Anbauverfahren einen Namen.",
+      "nameDuplicate": "Diese Kultur hat schon ein Anbauverfahren mit diesem Namen.",
+      "nameTooLong": "Höchstens {{limit}} Zeichen.",
+      "cultivationTypeNotOffered": "Wähle eine Anbauart, die bei der Kultur ausgewählt ist.",
+      "daysRange": "Gib ganze Tage von 0 bis {{max}} an.",
+      "notNegative": "Der Wert darf nicht negativ sein.",
+      "invalid": "Prüfe die Angaben dieses Anbauverfahrens.",
+      "onVariety": "Eine Sorte übernimmt die Anbauverfahren ihrer Kultur und hat keine eigenen.",
+      "unknown": "Dieses Anbauverfahren gibt es nicht mehr. Lade die Kultur neu.",
+      "idDuplicate": "Ein Anbauverfahren ist doppelt aufgeführt. Lade die Kultur neu.",
+      "tooMany": "Eine Kultur kann höchstens {{limit}} Anbauverfahren haben."
+    }
   }
 }

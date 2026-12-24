@@ -159,8 +159,9 @@ class CropApiTest(ProjectApiTestCase):
         # the plant-family list with its translations once for the page
         # (crop_family_display_name, effective_rotation_break_years); one
         # loads the project's timing windows (timing_windows,
-        # effective_timing_windows, sowing_months).
-        with self.assertNumQueries(12):
+        # effective_timing_windows, sowing_months) and one its growing methods
+        # (growing_methods, effective_growing_methods; #2912).
+        with self.assertNumQueries(13):
             response = self.client.get('/openfarmplanner/api/crops/')
             self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data['results']), 6)
@@ -1935,6 +1936,249 @@ class CropApiTest(ProjectApiTestCase):
         self.assertIn('supplier_product_url', response.data)
 
 
+class CropWriteBoundaryTest(ProjectApiTestCase):
+    """Direct API writes cannot set what the crop form never could (#1252)."""
+
+    def test_unpublished_library_entries_read_as_nonexistent_source_links(self):
+        for entry_status in (
+            PublicCrop.STATUS_DRAFT, PublicCrop.STATUS_WITHDRAWN, PublicCrop.STATUS_REMOVED,
+        ):
+            with self.subTest(entry_status=entry_status):
+                hidden = PublicCrop.objects.create(name='Hidden entry', status=entry_status)
+
+                patched = self.client.patch(
+                    f'/api/crops/{self.crop.id}/', {'source_public_crop': hidden.id},
+                    format='json',
+                )
+                created = self.client.post(
+                    '/api/crops/', {'name': 'Probe', 'source_public_crop': hidden.id},
+                    format='json',
+                )
+
+                for response in (patched, created):
+                    self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                    self.assertEqual(
+                        response.data['field_errors']['source_public_crop'][0]['code'],
+                        'does_not_exist',
+                    )
+                    self.assertNotIn('Hidden entry', str(response.data))
+                self.crop.refresh_from_db()
+                self.assertIsNone(self.crop.source_public_crop_id)
+                self.assertFalse(Crop.all_objects.filter(name='Probe').exists())
+
+    def test_published_entries_and_links_the_project_holds_stay_selectable(self):
+        published = PublicCrop.objects.create(name='Tomato', status=PublicCrop.STATUS_PUBLISHED)
+        withdrawn = PublicCrop.objects.create(name='Pepper', status=PublicCrop.STATUS_WITHDRAWN)
+        Crop.objects.create(
+            name='Pepper', variety='Linked', project=self.project, source_public_crop=withdrawn,
+        )
+        linked = Crop.objects.create(
+            name='Chili', project=self.project, source_public_crop=withdrawn,
+        )
+
+        from_library = self.client.post(
+            '/api/crops/', {'name': 'Tomato', 'source_public_crop': published.id}, format='json',
+        )
+        copied_link = self.client.post(
+            '/api/crops/', {'name': 'Pepper', 'source_public_crop': withdrawn.id}, format='json',
+        )
+        kept_link = self.client.patch(
+            f'/api/crops/{linked.id}/',
+            {'source_public_crop': withdrawn.id, 'notes': 'kept'},
+            format='json',
+        )
+
+        self.assertEqual(from_library.status_code, status.HTTP_201_CREATED, from_library.data)
+        self.assertEqual(from_library.data['source_public_crop'], published.id)
+        self.assertEqual(copied_link.status_code, status.HTTP_201_CREATED, copied_link.data)
+        self.assertEqual(kept_link.status_code, status.HTTP_200_OK, kept_link.data)
+        linked.refresh_from_db()
+        self.assertEqual((linked.source_public_crop_id, linked.notes), (withdrawn.id, 'kept'))
+
+    def test_another_projects_unpublished_link_is_not_selectable(self):
+        other_project = Project.objects.create(name='Other', slug='other')
+        draft = PublicCrop.objects.create(name='Their draft', status=PublicCrop.STATUS_DRAFT)
+        Crop.objects.create(name='Theirs', project=other_project, source_public_crop=draft)
+
+        response = self.client.patch(
+            f'/api/crops/{self.crop.id}/', {'source_public_crop': draft.id}, format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.crop.refresh_from_db()
+        self.assertIsNone(self.crop.source_public_crop_id)
+
+    def test_deleted_at_is_read_only(self):
+        response = self.client.patch(
+            f'/api/crops/{self.crop.id}/', {'deleted_at': '2026-01-01T00:00:00Z'}, format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.crop.refresh_from_db()
+        self.assertIsNone(self.crop.deleted_at)
+
+    def test_durations_beyond_ten_years_are_rejected(self):
+        for field in ('growth_duration_days', 'harvest_duration_days', 'propagation_duration_days'):
+            with self.subTest(field=field):
+                before = getattr(self.crop, field)
+
+                response = self.client.patch(
+                    f'/api/crops/{self.crop.id}/', {field: 10**9}, format='json',
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(
+                    response.data['field_errors'][field][0], {'code': 'max_value', 'limit': 3650},
+                )
+                self.crop.refresh_from_db()
+                self.assertEqual(getattr(self.crop, field), before)
+
+    def test_seed_package_size_must_be_positive(self):
+        package = SeedPackage.objects.create(
+            crop=self.crop, project=self.project, size_value=Decimal('10'),
+        )
+
+        for size in (0, -1):
+            with self.subTest(size=size):
+                created = self.client.post(
+                    '/api/seed-packages/', {'crop': self.crop.id, 'size_value': size},
+                    format='json',
+                )
+                patched = self.client.patch(
+                    f'/api/seed-packages/{package.id}/', {'size_value': size}, format='json',
+                )
+
+                self.assertEqual(created.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(patched.status_code, status.HTTP_400_BAD_REQUEST)
+                package.refresh_from_db()
+                self.assertEqual(package.size_value, Decimal('10'))
+                self.assertEqual(SeedPackage.objects.filter(crop=self.crop).count(), 1)
+
+    def test_a_stored_seed_package_size_may_be_repeated(self):
+        package = SeedPackage.objects.create(
+            crop=self.crop, project=self.project, size_value=Decimal('10'),
+        )
+        SeedPackage.objects.filter(pk=package.pk).update(size_value=Decimal('0'))
+
+        response = self.client.patch(
+            f'/api/seed-packages/{package.id}/',
+            {'size_value': '0', 'evidence_text': 'legacy row'}, format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        package.refresh_from_db()
+        self.assertEqual(package.evidence_text, 'legacy row')
+
+    def test_a_stored_duration_beyond_the_limit_may_be_repeated(self):
+        Crop.objects.filter(pk=self.crop.pk).update(growth_duration_days=4000)
+        url = f'/api/crops/{self.crop.id}/'
+
+        response = self.client.patch(
+            url, {'growth_duration_days': 4000, 'notes': 'unchanged duration'}, format='json',
+        )
+        changed = self.client.patch(url, {'growth_duration_days': 4001}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(changed.status_code, status.HTTP_400_BAD_REQUEST)
+        self.crop.refresh_from_db()
+        self.assertEqual(
+            (self.crop.notes, self.crop.growth_duration_days), ('unchanged duration', 4000),
+        )
+
+
+class CropLibraryMarkerDerivationTest(ProjectApiTestCase):
+    """The server derives the library link markers of a crop write (#1252, O1).
+
+    Coordinator decision 2026-12-24: the markers are read-only for clients and
+    follow the sync-link comparison whenever ``source_public_crop`` is set or
+    changed.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.entry = PublicCrop.objects.create(
+            name='Tomato', status=PublicCrop.STATUS_PUBLISHED, growth_duration_days=60,
+            cultivation_types=['pre_cultivation'], cultivation_type='pre_cultivation',
+        )
+        PublicCrop.objects.filter(pk=self.entry.pk).update(version=4)
+        self.entry.refresh_from_db()
+        self.client_markers = {
+            'origin_type': 'manual', 'source_public_version': 99,
+            'rejected_public_version': 98, 'is_modified_from_source': False,
+        }
+
+    def _markers(self, crop_id):
+        crop = Crop.objects.get(pk=crop_id)
+        return (
+            crop.origin_type, crop.source_public_version,
+            crop.is_modified_from_source, crop.rejected_public_version,
+        )
+
+    def test_an_edited_library_draft_is_created_as_modified_with_the_entry_baseline(self):
+        response = self.client.post('/api/crops/', {
+            'name': 'Tomato', 'source_public_crop': self.entry.id,
+            'growth_duration_days': 75, **self.client_markers,
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(self._markers(response.data['id']), (Crop.ORIGIN_IMPORTED, 4, True, None))
+
+    def test_an_unchanged_library_draft_is_created_unmodified(self):
+        response = self.client.post('/api/crops/', {
+            'name': 'Tomato', 'source_public_crop': self.entry.id,
+            'growth_duration_days': 60, **self.client_markers,
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(
+            self._markers(response.data['id']), (Crop.ORIGIN_IMPORTED, 4, False, None),
+        )
+
+    def test_client_markers_are_ignored_without_a_link_change(self):
+        url = f'/api/crops/{self.crop.id}/'
+
+        response = self.client.patch(
+            url, self.client_markers | {'origin_type': 'imported'}, format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(self._markers(self.crop.id), (Crop.ORIGIN_MANUAL, None, False, None))
+
+    def test_relinking_to_an_equal_entry_is_not_modified(self):
+        """A relink is not a local edit, even when values change with it (#1252, L1)."""
+        other = PublicCrop.objects.create(
+            name='Tomato', variety='Other', status=PublicCrop.STATUS_PUBLISHED,
+            growth_duration_days=75, cultivation_types=['pre_cultivation'],
+            cultivation_type='pre_cultivation',
+        )
+        linked = Crop.objects.create(
+            project=self.project, name='Tomato', variety='Other', growth_duration_days=60,
+            source_public_crop=self.entry, source_public_version=4,
+            cultivation_types=['pre_cultivation'], cultivation_type='pre_cultivation',
+        )
+
+        response = self.client.patch(f'/api/crops/{linked.id}/', {
+            'source_public_crop': other.id, 'growth_duration_days': 75,
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(
+            self._markers(linked.id), (Crop.ORIGIN_IMPORTED, other.version, False, None),
+        )
+
+    def test_linking_on_update_derives_and_unlinking_clears_the_baseline(self):
+        url = f'/api/crops/{self.crop.id}/'
+
+        linked = self.client.patch(url, {'source_public_crop': self.entry.id}, format='json')
+
+        self.assertEqual(linked.status_code, status.HTTP_200_OK, linked.data)
+        self.assertEqual(self._markers(self.crop.id), (Crop.ORIGIN_IMPORTED, 4, True, None))
+        Crop.objects.filter(pk=self.crop.pk).update(rejected_public_version=5)
+        unlinked = self.client.patch(url, {'source_public_crop': None}, format='json')
+        self.assertEqual(unlinked.status_code, status.HTTP_200_OK, unlinked.data)
+        self.assertEqual(self._markers(self.crop.id), (Crop.ORIGIN_IMPORTED, None, True, None))
+
+
 class CropInheritanceApiTest(ProjectApiTestCase):
     """A Sorte's API row exposes its own values and the resolved effective ones."""
 
@@ -2413,8 +2657,9 @@ class CropInheritanceApiTest(ProjectApiTestCase):
             CropTimingWindow.objects.create(
                 crop=crop, kind='direct_sowing', unit='iso_week', start_week=10, end_week=14,
             )
-        # +2 for the plant-family list, +1 for the timing windows, each loaded once per page.
-        with self.assertNumQueries(14):
+        # +2 for the plant-family list, +1 for the timing windows and +1 for the growing
+        # methods (#2912), each loaded once per page.
+        with self.assertNumQueries(15):
             response = self.client.get('/openfarmplanner/api/crops/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         inherited_rows = [

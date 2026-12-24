@@ -47,6 +47,8 @@ PLANTING_PLAN_COPY_FIELDS = (
     'individual_count',
     'estimated_canopy_diameter_m',
     'cultivation_type',
+    # A copy keeps its source's growing method and with it the method's values (#2912).
+    'growing_method_id',
     # A copy keeps its source's stored planning type, never the crop default (#2395).
     'planning_type',
     'planting_date',
@@ -393,7 +395,7 @@ def build_planting_plan_copies(
     source_plans = (
         PlantingPlan.objects
         .filter(season=source_season, project_id=target_season.project_id)
-        .select_related('crop', 'crop__crop_species', 'bed')
+        .select_related('crop', 'crop__crop_species', 'bed', 'growing_method')
         .prefetch_related('crop__crop_species__translations')
         .order_by('pk')
     )
@@ -429,6 +431,7 @@ def build_planting_plan_copies(
         copy = PlantingPlan(project=target_season.project, season=target_season, **fields)
         copy.crop = plan.crop
         copy.bed = plan.bed
+        copy.growing_method = plan.growing_method
         if not _keep_available_area(copy, availability, target_season):
             skipped_count += 1
             continue
@@ -711,7 +714,7 @@ def _build_distributed_plan_copies(
     source_plans = (
         PlantingPlan.objects
         .filter(season=source_season, project_id=transition_season.project_id)
-        .select_related('crop', 'crop__crop_species', 'bed')
+        .select_related('crop', 'crop__crop_species', 'bed', 'growing_method')
         .prefetch_related('crop__crop_species__translations')
         .order_by('pk')
     )
@@ -737,6 +740,7 @@ def _build_distributed_plan_copies(
         copy = PlantingPlan(project=season.project, season=season, **fields)
         copy.crop = plan.crop
         copy.bed = plan.bed
+        copy.growing_method = plan.growing_method
         if not _prepare_perennial_copy(copy, crop_index):
             unconfigured_count += 1
             continue

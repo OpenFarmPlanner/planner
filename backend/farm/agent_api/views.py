@@ -60,7 +60,7 @@ class ProjectApiTokenViewSet(FieldErrorCodesMixin, viewsets.ViewSet):
         """Return only the requesting user's tokens."""
         return (
             ProjectApiToken.objects
-            .select_related('project')
+            .select_related('project', 'user')
             .filter(user=self.request.user)
         )
 
@@ -91,6 +91,7 @@ class ProjectApiTokenViewSet(FieldErrorCodesMixin, viewsets.ViewSet):
             scope=data['scope'],
             expires_at=data.get('expires_at'),
             library_direct_edit=data['library_direct_edit'],
+            library_prepare_changes=data['library_prepare_changes'],
             library_moderation_read=data['library_moderation_read'],
             library_moderation_suggest=data['library_moderation_suggest'],
         )

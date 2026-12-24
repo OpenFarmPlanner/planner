@@ -3,8 +3,8 @@ import { writeFile } from 'node:fs/promises';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 import crops from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 import plantingPlans from '../src/i18n/locales/de/plantingPlans.json' with { type: 'json' };
-
-test.use({ serviceWorkers: 'block' });
+import hierarchy from '../src/i18n/locales/de/hierarchy.json' with { type: 'json' };
+import navigation from '../src/i18n/locales/de/navigation.json' with { type: 'json' };
 
 const FORMAT_RADIO_LABELS = {
   ods: crops.export.formatOds,
@@ -194,7 +194,14 @@ test('upload CSV with ambiguous crop and missing season, resolve in preview, imp
   // Confirm creating missing season 2025
   const confirmSeasonCheckbox = dialog.getByRole('checkbox');
   await expect(confirmSeasonCheckbox).toBeVisible();
+  // Importing without the consent sends nothing and leads to the checkbox (#2711).
+  await dialog.getByRole('button', { name: '3 importieren', exact: true }).click();
+  await expect(confirmSeasonCheckbox).toBeFocused();
+  await expect(confirmSeasonCheckbox).toHaveAttribute('aria-invalid', 'true');
+  await expect(confirmSeasonCheckbox).toHaveAccessibleDescription(plantingPlans.import.confirmCreateSeasonsRequired);
+  await page.screenshot({ path: info.outputPath('import-season-consent-error.png'), animations: 'disabled' });
   await confirmSeasonCheckbox.check();
+  await expect(confirmSeasonCheckbox).toHaveAttribute('aria-invalid', 'false');
 
   // File row shows the chosen file name and the "Andere Datei" button (accessible name: "Andere Datei wählen").
   await expect(dialog.getByTestId('import-preview-file-name')).toHaveText('onboarding-plans.csv');
@@ -316,5 +323,61 @@ test('roundtrips exported planting plans across all four formats (ODS, XLSX, CSV
     } finally {
       await apiRequest(page, 'DELETE', `/projects/${target.id}/`);
     }
+  }
+});
+
+const templateName = (format: FormatKey) => crops.import.templateDownloads.buttonLabel
+  .replace('{{format}}', crops.import.templateDownloads.formats[format]);
+
+test('templates of each import are recognized by the other, which names the right page', async ({
+  page,
+  request,
+}, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'plan-import-wrong-file', { loginAsAdmin: true });
+  await apiRequest(page, 'POST', '/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+  await seedAreasAndCrops(page);
+  const formats = ['ods', 'xlsx', 'csv', 'json'] as const;
+
+  const downloadTemplates = async (path: string, action: string, prefix: string) => {
+    await page.goto(path);
+    await page.getByRole('button', { name: action, exact: true }).first().click();
+    const dialog = page.getByRole('dialog');
+    const files: string[] = [];
+    for (const format of formats) {
+      const download = page.waitForEvent('download');
+      await dialog.getByRole('button', { name: templateName(format), exact: true }).click();
+      const file = info.outputPath(`${prefix}.${format}`);
+      await (await download).saveAs(file);
+      files.push(file);
+    }
+    return { dialog, files };
+  };
+
+  const areas = await downloadTemplates('/app/fields-beds', hierarchy.import.action, 'areas');
+  const plans = await downloadTemplates('/app/planting-plans', plantingPlans.import.action, 'plans');
+  for (const file of areas.files) {
+    await plans.dialog.locator('input[type="file"]').setInputFiles(file);
+    const alert = plans.dialog.getByRole('alert').filter({ hasText: plantingPlans.import.growingAreaFile.title });
+    await expect(alert).toContainText(
+      plantingPlans.import.growingAreaFile.hint.replace('{{page}}', navigation.fieldsAndBeds),
+    );
+    await expect(plans.dialog).not.toContainText('openfarmplanner.');
+  }
+  // A correct file can be chosen directly and replaces the message.
+  await plans.dialog.locator('input[type="file"]').setInputFiles(plans.files[0]);
+  await expect(plans.dialog.getByTestId('import-preview-file-name')).toBeVisible();
+  await expect(plans.dialog).not.toContainText(plantingPlans.import.growingAreaFile.title);
+
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: hierarchy.import.action, exact: true }).click();
+  const areaDialog = page.getByRole('dialog', { name: hierarchy.import.title });
+  for (const file of plans.files) {
+    await areaDialog.locator('input[type="file"]').setInputFiles(file);
+    const alert = areaDialog.getByRole('alert').filter({ hasText: hierarchy.import.plantingPlanFile.title });
+    await expect(alert).toContainText(
+      hierarchy.import.plantingPlanFile.hint.replace('{{page}}', navigation.plantingPlans),
+    );
+    await expect(areaDialog.getByRole('button', { name: hierarchy.import.submit, exact: true })).toBeHidden();
   }
 });

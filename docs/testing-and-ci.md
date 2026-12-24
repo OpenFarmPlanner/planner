@@ -46,6 +46,17 @@ The test now waits for the exact plan's placement response and the return to
 read mode, then checks persistence through an authenticated API request and
 a fresh browser reload.
 
+For the Graphic, a viewport change reaches the app over several frames: the CSS
+layout first, then the navigation and the sidebar, which follow their media
+queries, then the stage measured from its new box. The #2778 trace showed a
+point for an empty spot of the drawing taken in between, which the permanent
+navigation covered by the time of the click. A spec that resizes the viewport
+while the Graphic is open and then points at the canvas uses
+`setGraphicViewportSize` from `frontend/e2e/utils.ts`. It needs the app to be
+mounted: below 900 px it waits for the mobile navigation button, so before the
+first page load it times out. `canvasInteractionPoint` and `emptyCanvasPoint`
+also wait until the stage has the width of its box.
+
 All jobs run concurrently, so the pipeline is as long as its slowest job.
 
 **Metadata-only pull requests (#1206).** A PR whose changed files are all
@@ -256,9 +267,10 @@ Two things measured and rejected:
 
 ## Backend: one job, parallel workers
 
-`backend/pytest.ini` runs the suite with `-n auto --dist loadscope`
-(pytest-xdist). `settings_test` uses an in-memory SQLite database and
-pytest-django gives each worker its own, so the workers do not share state.
+`backend/pytest.ini` runs the suite with
+`-n auto --dist loadscope --no-loadscope-reorder` (pytest-xdist).
+`settings_test` uses an in-memory SQLite database and pytest-django gives
+each worker its own, so the workers do not share state.
 Each worker runs its tests one after another; two tests never run on one
 database at the same time.
 
@@ -351,6 +363,22 @@ its environment inside `backend/`; without that exclusion Django recursively
 walks and recompiles dependency locale catalogs as well as the repository's
 catalogs, creating very large CI logs and unnecessary work.
 
+**Dispatch order: migration classes first (#2979).** On its own,
+`loadscope` hands out the scopes with the most tests first. A migration
+class holds one to five tests but its setup migrates back and forward
+through the migration graph, so those classes came last: a few workers
+ground through them while the others sat idle, and the last 2% of the tests
+took 3.4 to 5.5 minutes of the CI step (runs of 2026-12-23).
+`--no-loadscope-reorder` turns that order off, and `dispatch_order` in
+`backend/conftest.py` sorts the collected items in each worker instead: every
+migration scope first, then the others largest first, as before. A migration
+scope is recognised without a list: the `data_migration` marker (every
+`test_migrations_*.py`), a `MigrationTestBase` subclass, or a test whose own
+code uses `MigrationExecutor` or `migrate_to_state`
+(`HistoryActorMigrationTests`). The last two only affect the order, not the
+markers, so PostgreSQL selections are unchanged. The order changes nothing about which tests
+run; a serial run (`-n0`) is not reordered.
+
 Pass `-n0` to run serially again — that is what `--pdb` and any debugging
 that needs readable, non-interleaved output want.
 
@@ -401,9 +429,9 @@ touched. New migration tests use the base.
 - **A class leaves the database as it found it.** The flush at its end also
   removes the crop species and plant families the data migrations seed, and
   regular tests such as `test_e2e_views.py` rely on them. Ordering cannot
-  keep those tests away from a flushed database: pytest-xdist's `loadscope`
-  dispatches the largest scopes first, so a migration class can run on a
-  worker before smaller regular classes. That was already true of the old
+  keep those tests away from a flushed database: the migration classes are
+  dispatched first (see "Dispatch order" above), so regular classes run after
+  them on the same worker. That was already possible with the old
   per-test layout on `main` (one xdist worker running
   `TestPublicCropTranslationBackfill` and then `E2ECrossBrowserDatasetTest`
   fails two tests there). The fixture therefore serializes the database
@@ -492,6 +520,56 @@ migration tests with `-m data_migration` (or `-k test_migrations`).
 The jobs run only the marked tests (the lock regressions and the migration
 tests), not the whole suite on PostgreSQL: that is a separate decision (it
 would double the backend CI time and surface unrelated backend differences).
+
+### Transaction safety and concurrency
+
+Every request runs in one transaction (`ATOMIC_REQUESTS`). It is rolled back
+by an unhandled exception and by an `APIException` that DRF turns into an
+error response. It is **committed** when a view catches an exception itself
+and returns a response, whatever the status code. So:
+
+- Code that raises a domain exception a view catches must have written
+  nothing yet, or write inside its own `transaction.atomic()`.
+- A caller that answers a crash with a success status must discard the
+  writes itself. The MCP endpoint does (`rest_framework.views.set_rollback`
+  in `farm/mcp/protocol.py`): a crashed tool call is an HTTP 200 carrying a
+  JSON-RPC error.
+- A check followed by a write needs a lock or a unique constraint that
+  covers both. The crop library has no unique constraint on species and
+  variety; the lock on the species row serializes publications.
+
+Deliberate exceptions, where an error response keeps writes: saving a
+location's layouts stores the entries before an invalid one; registration and
+activation resend keep the account or pending activation when the email fails;
+an OAuth code or refresh token replay revokes the grant; a refused request
+may still store the project's history checkpoint of the unchanged state.
+Bookkeeping such as a token's `last_used_at` is part of the request
+transaction: it is discarded when the request rolls back and kept when the
+view returns its error response itself.
+
+A rollback test injects a failure *after* the first write (`mock.patch` on a
+later step, with `raise_request_exception = False` for a 500), asserts that
+step was reached, and compares everything the request may write. Critical
+multi-write flows and where they are covered (#1274):
+
+| Flow | Rollback tests | PostgreSQL concurrency tests |
+| --- | --- | --- |
+| Season copy and transition | `test_seasons.py` (`SeasonMultiWriteRollbackTest`) | two `create-and-copy` of one period |
+| Planting-plan update with task sync | `test_task_workflow.py` | two token updates into one bed |
+| Planting-plan import | `test_planting_plan_import.py` | two token imports into one bed |
+| Crop import and its undo | `test_crop_import_flow.py`, `test_crop_imports_api.py` | one import id in two projects |
+| MCP tool calls | `test_mcp_protocol.py` | — |
+| Project restore | `test_crop_history.py`, `test_history_invariants.py` | restore while another write runs |
+| Bulk library update and crop deletion | `test_bulk_library_update.py`, `test_crop_bulk_deletion.py` | — |
+| Library publish, sync and import | `test_public_crops_api.py` | two publications of one species; sync and import races |
+
+The concurrency tests are in `test_postgres_row_locks.py`. The #1274 ones
+meet at a barrier or hold the lock in the test itself. Those that send API
+requests set `lock_timeout`, so a request waiting on the test's own lock fails
+instead of hanging the run; the publication test relies on its barrier
+timeout and PostgreSQL's deadlock detection. Query counts of list endpoints
+and bulk reads are pinned in `test_api_query_counts.py`; write paths have no
+query or timing budget.
 
 ### History-completeness guard
 
@@ -815,7 +893,9 @@ and empty partitions fail the run.
 This is the only list. The coordinator does not guess: a PR that changes one of
 these paths is not merged until **Full release E2E result** passed for its exact
 current head (dispatch `release-e2e.yml` on the PR branch; the run starts only the
-browser suite). Any change that lands on the PR afterwards needs a fresh run.
+browser suite), or until every shard of that run passed after a re-run of its
+failed jobs ([below](#re-running-a-failed-shard-of-a-risky-pr-run)). Any change
+that lands on the PR afterwards needs a fresh run.
 
 | Area | Paths (any change) |
 | --- | --- |
@@ -867,11 +947,59 @@ after the first week.
 The four full release jobs each allow 45 minutes for setup, production build,
 tests and artifact upload. Each shard retains timings, failure screenshots and
 traces for seven days. The final job downloads the four checkout records for
-its own run attempt and compares each one with the event SHA. GitHub's workflow, event, run ID,
+its own run attempt and compares each one with the event SHA, so it only passes
+when all four shards passed in one attempt; production evidence stays that strict
+(#2984). When failed jobs are re-run, GitHub lists the shards that did not run
+again in the new attempt too, with their earlier result; their receipts keep the
+attempt that ran them. GitHub's workflow, event, run ID,
 attempt, head SHA, jobs and steps provide the machine-readable evidence.
 See [release instructions](releases.md#full-browser-regression-evidence) for
 tag dispatch and fresh runs. Supplemental cross-browser PR checks use their own
 workflow. The live-site smoke configuration targets a running environment.
+
+#### Re-running a failed shard of a risky-PR run
+
+Owner decision 2026-12-23 (#2984): for a risky-PR merge, the full suite counts
+as passed when each shard passed in some attempt of the same run on the PR's
+exact head. When one shard fails for a reason you can name (normally a tracked
+flake; file or update its issue), use **Re-run failed jobs** on that run
+(`gh run rerun RUN_ID --failed`) instead of dispatching a fresh one. At most
+one re-run per shard per run counts: a shard that fails a second time is
+diagnosed, not re-run until it passes, and a fresh dispatch is needed only
+after a fix or a head change. Playwright retries and raised timeouts stay
+forbidden.
+
+The run's **Full release E2E result** job is re-run too and stays red: it still
+requires all four receipts from the current attempt, so a mixed-attempt run is
+never production evidence and never lets a scheduled run skip. Check the run
+from the root of a trusted checkout of freshly fetched `origin/main`, never from
+the PR's worktree (a PR could otherwise certify itself by editing the checker or
+the workflow it compares with):
+
+```sh
+python3 -m scripts.ci.release_e2e_receipts --pr PR_NUMBER
+```
+
+It reads, through the authenticated `gh` CLI, the newest manual dispatch of
+`release-e2e.yml` for the open PR's head SHA. It passes only when:
+
+- the run is complete and its shard count (from the run's own job names) equals
+  the one in that checkout's `release-e2e.yml`;
+- for each shard, an unexpired `release-shard-<k>-attempt-<a>` receipt of that
+  run and SHA exists, the shard job of attempt `a` passed its SHA check, full
+  partition verification and receipt upload, and the shard passed in every later
+  attempt (the newest receipt counts, so a later failure rejects the run);
+- no shard failed in more than one real execution (GitHub's carried-over copies
+  of a job keep its start time and runner and count once).
+
+It prints the head SHA, which attempt supplied each shard, every failed attempt
+and whether the run is a single-attempt pass. Record that output in the PR or in
+the PR's #1058 row, and pin the merge to the SHA it printed (the merge API's
+`sha` parameter: `PUT /repos/{owner}/{repo}/pulls/{number}/merge` with
+`sha=<head SHA>`), so a push between the check and the merge fails the merge
+instead of merging an unchecked head. A fresh dispatch is only needed when the
+head changed or the receipts have expired (seven days); a newer dispatch for the
+same head replaces the older run as the one that is checked.
 
 ## E2E: sharded across runners, serial inside one
 
@@ -892,6 +1020,21 @@ The suite is additionally scenario-scoped: every spec passes a
 `E2EInvitationFixtureView._reset` deletes only that scenario's project,
 memberships, invitations and users. No spec depends on another spec having
 run, which is why splitting them at any file boundary is safe.
+
+### Service workers are blocked by default (#2980)
+
+`playwright.config.ts` and `playwright.cross-browser.config.ts` set
+`serviceWorkers: 'block'`, which also applies to contexts a spec opens itself
+with `browser.newContext()` or `browser.newPage()`. An active worker precaches
+the whole build in every fresh context and answers or forwards requests past
+`page.route()`, so a mocked or held API request could reach the real backend
+(#2986).
+
+Only specs about the worker opt back in with
+`test.use({ serviceWorkers: 'allow' })`: `e2e/pwa.spec.ts`, and
+`e2e-cross-browser/application-incident-report.spec.ts` for Chromium and
+Firefox, where the incident report is sent through it. The post-deploy smoke
+check (`playwright.smoke.config.ts`) leaves the worker on, like a visitor.
 
 ### November 2026 baseline and measurement (#1108)
 
@@ -993,13 +1136,53 @@ new/changed files, project variants, literal filters and fail-closed inputs.
 `frontend/e2e/*.spec.ts` file has no entry in the profile, or when the profile
 lists a deleted file. A new spec therefore lands with either a refreshed
 profile or an estimated `{ tests, duration_ms }` entry until the next refresh.
-The four-shard profile uses the complete, retry-free three-shard
-[run 48855932566](https://github.com/OpenFarmPlanner/planner/actions/runs/48855932566)
-at `9d6d925f`. Its timing artifacts account for 127 files and 854 distinct
-test/project pairs (846 `chromium`, 8 `chromium-scrollbars`). Discovery of the
-same suite across four partitions produced 211, 211, 232 and 200 tests.
-The measured file durations predict 1,589–1,594 seconds per partition,
-excluding setup, build and finalization.
+The committed profile was measured in the green, retry-free four-shard
+[run 51291027007](https://github.com/OpenFarmPlanner/planner/actions/runs/51291027007)
+on `main` at `78ca25dd` (138 files, 973 tests). With its durations, the profile
+it replaced (854 tests) predicts 1,781 / 1,695 / 1,601 / 1,699 seconds of test
+time per partition, a spread of 180 seconds; the refreshed one predicts 1,692 /
+1,696 / 1,692 / 1,696 (4 seconds).
+
+At the durations measured in four other green runs of the same day, with runner
+speed taken out against the refreshed profile, the predicted spread fell:
+
+| Run | Replaced profile (s) | Refreshed profile (s) |
+| --- | ---: | ---: |
+| [51177260276](https://github.com/OpenFarmPlanner/planner/actions/runs/51177260276) | 194 | 75 |
+| [51363480464](https://github.com/OpenFarmPlanner/planner/actions/runs/51363480464) | 177 | 39 |
+| [51373354828](https://github.com/OpenFarmPlanner/planner/actions/runs/51373354828) | 205 | 34 |
+| [51396831530](https://github.com/OpenFarmPlanner/planner/actions/runs/51396831530) | 174 | 23 |
+
+A measured partition also includes the speed of its runner, which varied from
+0.85 to 1.24 times the average in these runs. So the actual spread of one run can
+be several minutes with any profile, and compare several runs before judging it.
+
+Measured after the refresh
+([#2981](https://github.com/OpenFarmPlanner/planner/issues/2981)), as minutes of
+the "Run and verify full Playwright partition" step:
+
+| Profile | Run | Shards 1 / 2 / 3 / 4 | Spread |
+| --- | --- | --- | ---: |
+| Replaced | [51438789933](https://github.com/OpenFarmPlanner/planner/actions/runs/51438789933) | 29.9 / 33.9 / 25.6 / 30.7 | 8.3 |
+| Replaced | [51443966306](https://github.com/OpenFarmPlanner/planner/actions/runs/51443966306) | 34.9 / 34.7 / 27.2 / 28.7 | 7.6 |
+| Replaced | [51450613367](https://github.com/OpenFarmPlanner/planner/actions/runs/51450613367) | 28.1 / 29.0 / 24.9 / 36.0 | 11.1 |
+| Refreshed | [51458660123](https://github.com/OpenFarmPlanner/planner/actions/runs/51458660123) | 26.1 / 27.1 / 34.0 / 29.2 | 7.8 |
+| Refreshed | [51465747345](https://github.com/OpenFarmPlanner/planner/actions/runs/51465747345) | 27.3 / 29.3 / 29.2 / 28.2 | 2.1 |
+| Refreshed | [51505235341](https://github.com/OpenFarmPlanner/planner/actions/runs/51505235341) | 27.8 / 27.2 / 33.8 / 27.2 | 6.7 |
+| Refreshed | [51510907486](https://github.com/OpenFarmPlanner/planner/actions/runs/51510907486) | 32.7 / 28.1 / 34.5 / 27.2 | 7.3 |
+| Refreshed | [51518720283](https://github.com/OpenFarmPlanner/planner/actions/runs/51518720283) | 33.6 / 28.8 / 27.4 / 28.9 | 6.2 |
+| Refreshed | [51527845402](https://github.com/OpenFarmPlanner/planner/actions/runs/51527845402) | 36.0 / 25.9 / 33.6 / 34.9 | 10.1 |
+
+The median spread went from 8.3 to 7.0 minutes and the median slowest shard from
+34.9 to 33.9 minutes (three runs before, six after). #2981 aimed for a spread
+under about 150 seconds; only one of the six runs reached it. Which shard is
+slowest changes from run to run (with the refreshed profile: shard 3 three
+times, shard 1 twice, shard 2 once), so what remains is mostly runner speed, not
+the partition. A large spread in one run is therefore no reason to refresh; the
+[weekly check](#refreshing-the-timing-profile) judges the predicted spread
+instead.
+
+The three-shard baseline below predates the four-shard workflow.
 
 | Three-shard baseline, seconds | Job | npm ci | Chrome install | Production build | Partition step | Playwright reporter | After partition |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -1012,12 +1195,44 @@ discovery, Playwright and result verification. Compare the same intervals and
 the union of passing test/project pairs in the four-shard
 [validation for #1406](https://github.com/OpenFarmPlanner/planner/issues/1406).
 
-To refresh the profile, combine `E2E_TIMING_FILE` durations and counts from
-all full-release shards of one successful, retry-free run. Use the selected
-manifest to confirm every test appears exactly once before replacing weights;
-record that run and head in `source`. Do not mix failed/retried attempts into
-scheduling weights. Compare actual slowest-shard and total runner time after
-refreshing; estimates are scheduling hints rather than performance guarantees.
+#### Refreshing the timing profile
+
+`scripts/ci/refresh_e2e_timings.cjs` writes the profile from the four shard logs
+of one full run on `main`; do not edit durations by hand except to add the
+estimate for a new spec described above.
+
+```bash
+node scripts/ci/refresh_e2e_timings.cjs --check            # compare only, newest green run
+node scripts/ci/refresh_e2e_timings.cjs                    # write when stale
+node scripts/ci/refresh_e2e_timings.cjs --run ID --force   # write from this run
+```
+
+It needs `gh` (authenticated, read access is enough) and `frontend/node_modules`
+for Playwright's test discovery. It accepts only a completed, successful
+first-attempt run of `release-e2e.yml` on `main` whose shards all ran, and whose
+`E2E_TIMING_*` log records show every selected test passing exactly once without
+a retry. The current spec inventory must match, as in `--verify-full`: deleted
+specs are dropped, and specs newer than the run get the average cost per test
+and are listed under `source.estimated`.
+
+Runners differ in speed, so each shard's durations are divided by its runner
+speed (`source.shard_speeds`): the median ratio of its files' cost per test to
+the committed profile's, relative to the average of all shards. Without this a
+slow runner is recorded as slow files; in run 51291027007 the raw durations
+would have balanced other runs no better than the old profile did.
+
+The **Check E2E timing profile** workflow (`refresh-e2e-timings.yml`,
+Wednesdays, or manually with an optional run ID) compares the committed profile
+with the newest green run. The profile is stale when the predicted spread between
+its partitions, at the measured costs, is above 120 seconds and a refreshed
+profile would lower it. The workflow then
+opens one issue labelled `ci` and `P3` under epic #1049, or comments on the open
+one with the same title, with the spread, the source run and the refresh command. It only checks: it uses
+`GITHUB_TOKEN` with `contents: read`, `actions: read` and `issues: write`,
+changes no file, pushes no branch and opens no PR. Refresh the profile in a
+normal PR; it is on the
+[risky-PR list](#risky-prs-that-still-need-a-full-release-e2e-before-merge), so
+dispatch the full release E2E on the PR's head before merging it.
 
 ### Earlier sharding and setup measurements (historical)
 
@@ -1086,6 +1301,14 @@ WAL + `transaction_mode=IMMEDIATE` settings that `config/settings.py`
 documents were added specifically to survive concurrent e2e load. Whether
 that is enough for two workers on one database is untested — try it on a
 branch and watch for `database is locked`.
+
+The build row predates the public-page prerender growing to 161 pages. With
+those, `npm run build` took a median 220 s across 129 release shard jobs
+(2026-12-20 to 2026-12-23), almost all of it the sequential prerender. Since
+#2983 the pages are prerendered concurrently
+([details](seo-and-indexing.md#build-time-prerendering-of-public-pages)). On
+CI runners the build step fell from 203–228 s to 68–92 s (PR #2993's smoke
+shards and `frontend-build`, against the `main` runs just before it).
 
 ### `npm ci` variance, and why node_modules is cached
 
@@ -1327,6 +1550,25 @@ coverage gaps, report retention and future active/authenticated exclusions.
   `api_token_actions` means updating `EXPECTED_OPERATIONS` there. Reproduce
   locally with
   `DJANGO_SETTINGS_MODULE=config.settings_test pdm run python manage.py spectacular --fail-on-warn --validate --file /dev/null`.
+
+## Testing several open PRs together
+
+When the user wants to try several unmerged PRs at once before merging them,
+build a throwaway local integration branch; never a shared branch:
+
+1. Create it in its own worktree from the current `main`, so the main checkout
+   and its running dev servers stay untouched:
+   `git fetch origin && git worktree add -b test/<topic> ../worktrees/test-<topic> origin/main`.
+2. Merge each PR branch into it (`git merge --no-edit origin/<branch>`). A
+   conflict, or two migrations with the same number, is a finding about those
+   PRs: resolve it only well enough to test, and report it so the fix lands on
+   the PR branch.
+3. Run it with `DB_ENGINE=sqlite` (a database of the worktree's own) and on
+   ports other than the dev servers'. Use the local PostgreSQL database only
+   when the user asks for their own data, and say which migrations it
+   applies: a PR's migration may still be renumbered before it merges.
+4. Never push the branch, open a PR from it or deploy it. Remove the worktree
+   and the branch once the user is done testing.
 
 ## Keeping a local acceptance dashboard on main
 

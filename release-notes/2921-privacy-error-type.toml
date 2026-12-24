@@ -1,0 +1,26 @@
+id = "2921-privacy-error-type"
+category = "improved"
+highlight = false
+legal = true
+legal_document = "privacy"
+
+[text.de]
+summary = "Die Datenschutzerklärung nennt jetzt auch den Fehlertyp in technischen Fehlerberichten und die Bezeichner in Meldungen über fehlende Übersetzungen."
+
+[text.en]
+summary = "The privacy policy now lists the error type in technical error reports and the identifiers in reports about missing translations."
+
+[text.fr]
+summary = "La politique de confidentialité mentionne le type d'erreur des rapports techniques et les identifiants des signalements de traductions manquantes."
+
+[text.es]
+summary = "La política de privacidad menciona el tipo de error en los informes técnicos y los identificadores en los informes de traducciones que faltan."
+
+[text.it]
+summary = "L'informativa sulla privacy ora indica anche il tipo di errore nelle segnalazioni tecniche e gli identificatori nelle segnalazioni di traduzioni mancanti."
+
+[text.pt]
+summary = "A política de privacidade passa a indicar o tipo de erro nos relatórios técnicos de erros e os identificadores nos relatórios sobre traduções em falta."
+
+[text.nl]
+summary = "De privacyverklaring noemt nu ook het fouttype in technische foutrapporten en de aanduidingen in meldingen over ontbrekende vertalingen."

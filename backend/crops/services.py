@@ -687,6 +687,27 @@ def find_species_by_common_name(
     ).species
 
 
+def find_species_by_own_name(name: str) -> CropSpecies | None:
+    """The mappable species that is itself called ``name``, never through a synonym.
+
+    For callers that must not fall back to a broader species listing ``name`` as
+    an alias. Retired species are ignored rather than followed to a successor.
+    """
+    from farm.services.crop_species_retirement import retired_species_ids
+
+    normalized = normalize_text(name)
+    if not normalized:
+        return None
+    from .models import CropSpecies
+
+    matches = list(public_species_mapping_targets(CropSpecies.objects.filter(
+        Q(name_normalized=normalized)
+        | Q(translations__common_name_normalized=normalized),
+    )).order_by('pk'))
+    retired = retired_species_ids(species.pk for species in matches)
+    return next((species for species in matches if species.pk not in retired), None)
+
+
 def find_exact_crop_match(*, name: str | None, variety: str | None) -> PublicCrop | None:
     """The most recently published crop matching this crop identity, if any.
 

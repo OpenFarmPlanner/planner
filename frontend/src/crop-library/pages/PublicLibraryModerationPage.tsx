@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import {
   Alert,
@@ -39,6 +39,7 @@ import type {
   PublicCropBulkApprovalItem,
   PublicCropBulkApprovalPreview,
   PublicCropBulkApprovalResult,
+  PublicCropChangePackage,
   PublicCropChangeProposal,
   PublicCropModerationSuggestionEvaluation,
   PublicCropChangeProposalReviewedState,
@@ -48,6 +49,7 @@ import type {
 } from '../../api/types';
 import { useAuth } from '../../auth/useAuth';
 import PageContainer from '../../components/layout/PageContainer';
+import { useSubmitFieldErrors } from '../../hooks/useSubmitFieldErrors';
 import { useTranslation } from '../../i18n';
 import { getLanguageDisplayName, normalizeLanguageTag, SUPPORTED_LANGUAGES } from '../../i18n/languages';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
@@ -65,6 +67,12 @@ import CropSpeciesChangesPanel from '../components/CropSpeciesChangesPanel';
 import ContributorTrustDialog from '../components/ContributorTrustDialog';
 import { publicCropRestoreErrorKey } from '../publicCropRestoreError';
 import { useTrustDialogFocus } from '../trustDialogFocus';
+import { useDecisionFocus } from '../useDecisionFocus';
+import { plantHealthAPI } from '../plant-health/api';
+import { ModerationTabBar, ModerationTabPanel, type ModerationTabDefinition } from '../components/ModerationTabs';
+import { fetchOpenContributionCount } from '../moderationCounts';
+import { MODERATION_TAB_PARAM, MODERATION_TABS, resolveModerationTab, type ModerationTab } from '../moderationTabs';
+import ModeratorsCard from '../components/ModeratorsCard';
 import LiveContributionsPanel from '../components/LiveContributionsPanel';
 import { isContributorTrustEnabled } from '../contributorTrust';
 import { getPublicCropTitle } from '../publicCropDisplay';
@@ -86,11 +94,11 @@ import {
   createEmptySpeciesApprovalTranslations,
   getInitialSpeciesApprovalTranslations,
   getSpeciesTranslation,
-  isSpeciesApprovalComplete,
   REQUIRED_SPECIES_LANGUAGES,
   type RequiredSpeciesLanguage,
   type SpeciesApprovalTranslation,
   type SpeciesApprovalTranslations,
+  mapRequiredSpeciesLanguages,
 } from '../../crops/cropSpeciesMatching';
 
 const ALIAS_SEARCH_DEBOUNCE_MS = 250;
@@ -135,6 +143,8 @@ const reviewedProposalState = (
     ? { review_against_current: true } : {}),
 });
 
+// No `padding="checkbox"`: its MUI rule outranks `p: 0` here, and the 44px
+// checkbox target then no longer fits the 44px column (#2934).
 const speciesSelectionCellSx = {
   position: 'sticky', left: 0, zIndex: 2, bgcolor: 'background.paper',
   width: 44, minWidth: 44, maxWidth: 44, p: 0,
@@ -200,7 +210,16 @@ export default function PublicLibraryModerationPage() {
   );
   const [moderatorRequests, setModeratorRequests] = useState<PublicLibraryModeratorRequest[]>([]);
   const [removedCrops, setRemovedCrops] = useState<PublicCrop[]>([]);
+  // Open work per tab; the lists may show only the first page of it.
+  const [openContributionCount, setOpenContributionCount] = useState(0);
+  const [speciesProposalCount, setSpeciesProposalCount] = useState(0);
+  const [moderatorRequestCount, setModeratorRequestCount] = useState(0);
+  const [plantHealthProposalCount, setPlantHealthProposalCount] = useState(0);
+  const plantHealthCountSeqRef = useRef(0);
+  // Removed crops wait for the live feed above them, so it cannot push them away.
+  const [liveFeedLoaded, setLiveFeedLoaded] = useState(false);
   const [changeProposals, setChangeProposals] = useState<PublicCropChangeProposal[]>([]);
+  const [changePackages, setChangePackages] = useState<PublicCropChangePackage[]>([]);
   const [aiSuggestionEvaluation, setAiSuggestionEvaluation] = useState<
     PublicCropModerationSuggestionEvaluation | null
   >(null);
@@ -208,6 +227,12 @@ export default function PublicLibraryModerationPage() {
   const [proposalsLoading, setProposalsLoading] = useState(false);
   const proposalStatusRef = useRef<ChangeProposalQueueStatusView>('pending');
   const proposalRequestSeqRef = useRef(0);
+  const packagesRequestSeqRef = useRef(0);
+  const loadRequestSeqRef = useRef(0);
+  const hasLoadedRef = useRef(false);
+  const loadQueuesRef = useRef<() => Promise<void>>(async () => undefined);
+  const captureDecisionFocus = useDecisionFocus();
+  // Only the first load replaces the page with a spinner (#2935).
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -217,12 +242,20 @@ export default function PublicLibraryModerationPage() {
   );
   const [approvalScientificName, setApprovalScientificName] = useState('');
   const [approvalEppoCode, setApprovalEppoCode] = useState('');
-  const [approvalEppoInvalid, setApprovalEppoInvalid] = useState(false);
   // Information about published species sharing the entered Latin name (never blocks the approval).
   const [sharedScientificNameReview, setSharedScientificNameReview] = useState<SharedScientificNameReview | null>(null);
   // Set after a real duplicate signal (409); the next approval then carries the confirmation.
   const [sharedScientificNameConflict, setSharedScientificNameConflict] = useState<SharedScientificNameReview | null>(null);
   const sharedScientificNameAlertRef = useRef<HTMLDivElement | null>(null);
+  const missingName = (language: RequiredSpeciesLanguage): string => (
+    approvalTranslations[language].commonName.trim() ? '' : t('library.moderation.species.commonNameRequired')
+  );
+  // In the order of the fields in the approval dialog.
+  const approvalFields = useSubmitFieldErrors({
+    eppo: isInvalidEppoCodeInput(approvalEppoCode) ? t('library.moderation.species.eppoErrors.invalidCode') : '',
+    ...mapRequiredSpeciesLanguages(missingName),
+  });
+  const approvingSpeciesRef = useRef(false);
   const [aliasSearch, setAliasSearch] = useState('');
   const [aliasSpecies, setAliasSpecies] = useState<CropSpecies[]>([]);
   const [aliasLoading, setAliasLoading] = useState(false);
@@ -258,6 +291,19 @@ export default function PublicLibraryModerationPage() {
   const contributorTrustEnabled = isContributorTrustEnabled(user);
   const canManageRequests = Boolean(user?.is_staff || user?.is_superuser);
   const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage);
+  const showContributorsTab = canManageRequests || contributorTrustEnabled;
+  const availableTabs = MODERATION_TABS.filter((tab) => tab !== 'contributors' || showContributorsTab);
+  const activeTab = resolveModerationTab(searchParams, availableTabs);
+
+  const selectTab = (tab: ModerationTab): void => {
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete('contributionId');
+      next.delete('speciesId');
+      next.set(MODERATION_TAB_PARAM, tab);
+      return next;
+    });
+  };
   const speciesLanguages = showAllSpeciesLanguages
     ? SUPPORTED_LANGUAGES.map(({ code }) => code)
     : [normalizeLanguageTag(i18n.resolvedLanguage ?? i18n.language) ?? 'en'];
@@ -270,10 +316,17 @@ export default function PublicLibraryModerationPage() {
   };
 
   const fetchProposalsForStatus = useCallback(async (statusView: ChangeProposalQueueStatusView): Promise<PublicCropChangeProposal[]> => {
+    // Prepared changes are listed in their package rows instead (#2931).
     const response = statusView === 'pending'
-      ? await publicCropAPI.pendingChangeProposals()
+      ? await publicCropAPI.pendingChangeProposals({ without_packages: 1 })
       : await publicCropAPI.pendingChangeProposals({ status: statusView });
     return response.data.results;
+  }, []);
+
+  const loadChangePackages = useCallback(async (): Promise<void> => {
+    const seq = ++packagesRequestSeqRef.current;
+    const { data } = await publicCropAPI.changePackages();
+    if (seq === packagesRequestSeqRef.current) setChangePackages(data.results);
   }, []);
 
   /** Refreshes the shown queue view after a message, keeping the review dialog open (#2753). */
@@ -282,10 +335,11 @@ export default function PublicLibraryModerationPage() {
     try {
       const results = await fetchProposalsForStatus(proposalStatusRef.current);
       if (seq === proposalRequestSeqRef.current) setChangeProposals(results);
+      await loadChangePackages();
     } catch {
       // The dialog already reported the message itself; the list refreshes on the next load.
     }
-  }, [fetchProposalsForStatus]);
+  }, [fetchProposalsForStatus, loadChangePackages]);
 
   // A reply notification links here with the contribution to open (#2753).
   const requestedContributionId = Number(searchParams.get('contributionId'));
@@ -304,6 +358,7 @@ export default function PublicLibraryModerationPage() {
         setSearchParams((previous) => {
           const next = new URLSearchParams(previous);
           next.delete('contributionId');
+          next.set(MODERATION_TAB_PARAM, 'contributions');
           return next;
         }, { replace: true });
       });
@@ -318,6 +373,7 @@ export default function PublicLibraryModerationPage() {
     setSearchParams((previous) => {
       const next = new URLSearchParams(previous);
       next.delete('speciesId');
+      next.set(MODERATION_TAB_PARAM, 'species');
       return next;
     }, { replace: true });
   }, [canModerate, requestedSpeciesId, searchParams, setSearchParams]);
@@ -327,47 +383,138 @@ export default function PublicLibraryModerationPage() {
     if (open) setRequestedReview(null);
   }, []);
 
+  const loadOpenContributionCount = useCallback((isCurrent: () => boolean = () => true): Promise<void> => (
+    // A count is only a hint on a tab; without one the tab shows its name alone.
+    fetchOpenContributionCount()
+      .then((count) => { if (isCurrent()) setOpenContributionCount(count); })
+      .catch(() => undefined)
+  ), []);
+
+  const loadPlantHealthProposalCount = useCallback((): Promise<void> => {
+    const seq = ++plantHealthCountSeqRef.current;
+    return plantHealthAPI.list({ status: 'proposed', include_proposed: true, page_size: 1 })
+      .then(({ data }) => { if (seq === plantHealthCountSeqRef.current) setPlantHealthProposalCount(data.count); })
+      .catch(() => undefined);
+  }, []);
+
+  /**
+   * Loads every queue of the page. After the first load it runs behind the
+   * shown lists; a response overtaken by a newer request is dropped.
+   */
   const loadQueues = useCallback(async (): Promise<void> => {
     if (!canModerate) {
       setLoading(false);
       return;
     }
-    setLoading(true);
-    setError('');
+    const seq = ++loadRequestSeqRef.current;
+    const isCurrent = (): boolean => seq === loadRequestSeqRef.current;
     // Optional context (#2751): loaded alongside, never holding up the queue,
     // which works the same without these totals.
     publicCropAPI.moderationSuggestionEvaluation()
       .then(({ data }) => setAiSuggestionEvaluation(data))
-      .catch(() => setAiSuggestionEvaluation(null));
-    try {
-      const speciesResponse = await cropSpeciesAPI.list({ status: 'proposed', include_proposed: true });
-      setSpeciesProposals(speciesResponse.data.results);
-      // Drop selections of proposals that are gone (approved, rejected) or
-      // no longer complete, so the bulk action never acts on a stale row.
-      setSelectedSpeciesIds((previous) => new Set(
-        speciesResponse.data.results
-          .filter((proposal) => previous.has(proposal.id) && isSpeciesProposalComplete(proposal))
-          .map((proposal) => proposal.id),
-      ));
-      if (canManageRequests) {
-        const requestsResponse = await publicLibraryModeratorRequestAPI.list({ status: 'pending' });
-        setModeratorRequests(requestsResponse.data.results);
-      } else {
-        setModeratorRequests([]);
-      }
-      const { results: removed } = await publicCropAPI.listAll({ status: 'removed' });
-      setRemovedCrops(removed);
-      const seq = ++proposalRequestSeqRef.current;
-      const results = await fetchProposalsForStatus(proposalStatusRef.current);
-      if (seq === proposalRequestSeqRef.current) {
-        setChangeProposals(results);
-      }
-    } catch {
+      .catch(() => undefined);
+    const proposalSeq = ++proposalRequestSeqRef.current;
+    const outcomes = await Promise.allSettled([
+      cropSpeciesAPI.list({ status: 'proposed', include_proposed: true }).then(({ data }) => {
+        if (!isCurrent()) return;
+        setSpeciesProposals(data.results);
+        setSpeciesProposalCount(data.count ?? data.results.length);
+        // Drop selections of proposals that are gone (approved, rejected) or
+        // no longer complete, so the bulk action never acts on a stale row.
+        setSelectedSpeciesIds((previous) => new Set(
+          data.results
+            .filter((proposal) => previous.has(proposal.id) && isSpeciesProposalComplete(proposal))
+            .map((proposal) => proposal.id),
+        ));
+      }),
+      canManageRequests
+        ? publicLibraryModeratorRequestAPI.list({ status: 'pending' }).then(({ data }) => {
+          if (!isCurrent()) return;
+          setModeratorRequests(data.results);
+          setModeratorRequestCount(data.count ?? data.results.length);
+        })
+        : Promise.resolve().then(() => {
+          setModeratorRequests([]);
+          setModeratorRequestCount(0);
+        }),
+      publicCropAPI.listAll({ status: 'removed' }).then(({ results }) => {
+        if (isCurrent()) setRemovedCrops(results);
+      }),
+      fetchProposalsForStatus(proposalStatusRef.current)
+        .then((results) => {
+          if (proposalSeq === proposalRequestSeqRef.current) setChangeProposals(results);
+        })
+        .finally(() => {
+          // This request may have overtaken a status view switch.
+          if (proposalSeq === proposalRequestSeqRef.current) setProposalsLoading(false);
+        }),
+      loadChangePackages(),
+      loadOpenContributionCount(isCurrent),
+      loadPlantHealthProposalCount(),
+    ]);
+    if (!isCurrent()) return;
+    if (outcomes.every((outcome) => outcome.status === 'fulfilled')) {
+      setError('');
+    } else if (!hasLoadedRef.current) {
       setError(t('library.moderation.loadError'));
-    } finally {
-      setLoading(false);
+    } else {
+      // Shown where the moderator is, without moving the lists.
+      showGlobalSnackbar({
+        message: t('library.moderation.loadError'),
+        severity: 'error',
+        actionLabel: t('common:runtime.retryAction'),
+        onAction: () => { void loadQueuesRef.current(); },
+      });
     }
-  }, [canManageRequests, canModerate, fetchProposalsForStatus, t]);
+    hasLoadedRef.current = true;
+    setLoading(false);
+  }, [
+    canManageRequests, canModerate, fetchProposalsForStatus, loadChangePackages,
+    loadOpenContributionCount, loadPlantHealthProposalCount, t,
+  ]);
+
+  /** Refreshes counts and lists after a decision, behind the rows already updated. */
+  const refreshAfterDecision = (): void => {
+    setContributionRefreshToken((value) => value + 1);
+    void loadQueues();
+  };
+
+  const removeSpeciesProposals = (ids: number[]): void => {
+    setSpeciesProposals((previous) => previous.filter((proposal) => !ids.includes(proposal.id)));
+    setSpeciesProposalCount((previous) => Math.max(previous - ids.length, 0));
+    setSelectedSpeciesIds((previous) => new Set([...previous].filter((id) => !ids.includes(id))));
+  };
+
+  const removePackagedChanges = (ids: number[]): void => {
+    setChangePackages((previous) => previous.flatMap((changePackage) => {
+      const proposals = changePackage.proposals.filter((proposal) => !ids.includes(proposal.id));
+      const removed = changePackage.proposals.length - proposals.length;
+      if (removed === 0) return [changePackage];
+      return proposals.length > 0
+        ? [{ ...changePackage, proposals, pending_count: changePackage.pending_count - removed }]
+        : [];
+    }));
+  };
+
+  /**
+   * Shows a decision at once, so the decided row is never offered again, even
+   * if the refresh fails. The "new replies" view keeps decided contributions.
+   */
+  const applyContributionDecision = (
+    ids: number[],
+    status: PublicCropChangeProposal['status'],
+  ): void => {
+    setChangeProposals((previous) => (
+      proposalStatusRef.current === 'new_replies'
+        ? previous.map((proposal) => (ids.includes(proposal.id) ? { ...proposal, status } : proposal))
+        : previous.filter((proposal) => !ids.includes(proposal.id))
+    ));
+    removePackagedChanges(ids);
+    // The "new replies" view may keep counting a decided row; the refresh settles it.
+    if (status !== 'pending' && proposalStatusRef.current === 'pending') {
+      setOpenContributionCount((previous) => Math.max(previous - ids.length, 0));
+    }
+  };
 
   const handleProposalStatusChange = useCallback(async (nextStatus: ChangeProposalQueueStatusView): Promise<void> => {
     proposalStatusRef.current = nextStatus;
@@ -391,6 +538,7 @@ export default function PublicLibraryModerationPage() {
   }, [fetchProposalsForStatus, t]);
 
   useEffect(() => {
+    loadQueuesRef.current = loadQueues;
     void loadQueues();
   }, [loadQueues]);
 
@@ -420,7 +568,7 @@ export default function PublicLibraryModerationPage() {
     setApprovalProposal(proposal);
     setApprovalScientificName(proposal.scientific_name ?? '');
     setApprovalEppoCode(proposal.eppo_code ?? '');
-    setApprovalEppoInvalid(false);
+    approvalFields.reset();
     setSharedScientificNameConflict(null);
     setSharedScientificNameReview(null);
     setApprovalTranslations(getInitialSpeciesApprovalTranslations(
@@ -434,14 +582,11 @@ export default function PublicLibraryModerationPage() {
   };
 
   const approveSpecies = async (): Promise<void> => {
-    if (!approvalProposal) return;
-    if (isInvalidEppoCodeInput(approvalEppoCode)) {
-      setApprovalEppoInvalid(true);
-      return;
-    }
-    setApprovalEppoInvalid(false);
+    if (!approvalProposal || approvingSpeciesRef.current || !approvalFields.validate()) return;
+    approvingSpeciesRef.current = true;
     const normalizedEppoCode = normalizeEppoCode(approvalEppoCode);
     const eppoChanged = normalizedEppoCode !== normalizeEppoCode(approvalProposal.eppo_code);
+    const restoreFocus = captureDecisionFocus('species', `species:${approvalProposal.id}`);
     setBusyAction(`species-${approvalProposal.id}-approve`);
     try {
       await cropSpeciesAPI.approve(
@@ -456,13 +601,16 @@ export default function PublicLibraryModerationPage() {
       );
       showGlobalSnackbar({ message: t('library.moderation.species.approveSuccess'), severity: 'success' });
       setApprovalProposal(null);
-      await loadQueues();
+      removeSpeciesProposals([approvalProposal.id]);
+      refreshAfterDecision();
     } catch (approvalError) {
       const conflict = getSharedScientificNameConflict(approvalError);
       if (conflict) setSharedScientificNameConflict(conflict);
       else showGlobalSnackbar({ message: t('library.moderation.actionError'), severity: 'error' });
     } finally {
+      approvingSpeciesRef.current = false;
       setBusyAction(null);
+      restoreFocus();
     }
   };
 
@@ -499,9 +647,11 @@ export default function PublicLibraryModerationPage() {
    */
   const approveSelectedSpecies = async (): Promise<void> => {
     setBulkApprovalOpen(false);
+    const restoreFocus = captureDecisionFocus('species', `species:${selectedSpeciesProposals[0]?.id}`);
     setBusyAction('species-bulk-approve');
     const languageCode = i18n.resolvedLanguage ?? i18n.language;
     const failed: string[] = [];
+    const approvedIds: number[] = [];
     for (const proposal of selectedSpeciesProposals) {
       try {
         await cropSpeciesAPI.approve(
@@ -509,6 +659,7 @@ export default function PublicLibraryModerationPage() {
           '',
           buildSpeciesApprovalPayload(getInitialSpeciesApprovalTranslations(proposal, proposal.name, languageCode)),
         );
+        approvedIds.push(proposal.id);
       } catch {
         failed.push(proposal.name);
       }
@@ -527,24 +678,37 @@ export default function PublicLibraryModerationPage() {
         severity: 'error',
       });
     }
-    await loadQueues();
+    removeSpeciesProposals(approvedIds);
+    refreshAfterDecision();
     setBusyAction(null);
+    restoreFocus();
   };
 
   const reviewSpecies = async (proposal: CropSpecies, action: 'reject'): Promise<void> => {
+    const restoreFocus = captureDecisionFocus('species', `species:${proposal.id}`);
     setBusyAction(`species-${proposal.id}-${action}`);
     try {
       await cropSpeciesAPI.reject(proposal.id);
       showGlobalSnackbar({ message: t(`library.moderation.species.${action}Success`), severity: 'success' });
-      await loadQueues();
+      removeSpeciesProposals([proposal.id]);
+      refreshAfterDecision();
     } catch {
       showGlobalSnackbar({ message: t('library.moderation.actionError'), severity: 'error' });
     } finally {
       setBusyAction(null);
+      restoreFocus();
     }
   };
 
-  const canApproveSpecies = isSpeciesApprovalComplete(approvalTranslations);
+  // Enter submits like the button; noValidate keeps the browser's bubble away.
+  const approvalFormProps = {
+    component: 'form' as const,
+    noValidate: true,
+    onSubmit: (event: FormEvent): void => {
+      event.preventDefault();
+      void approveSpecies();
+    },
+  };
 
   const changeApprovalTranslation = (
     languageCode: RequiredSpeciesLanguage, patch: Partial<SpeciesApprovalTranslation>,
@@ -556,6 +720,7 @@ export default function PublicLibraryModerationPage() {
   };
 
   const reviewModeratorRequest = async (request: PublicLibraryModeratorRequest, action: 'approve' | 'reject'): Promise<void> => {
+    const restoreFocus = captureDecisionFocus('requests', `request:${request.id}`);
     setBusyAction(`request-${request.id}-${action}`);
     try {
       if (action === 'approve') {
@@ -564,11 +729,14 @@ export default function PublicLibraryModerationPage() {
         await publicLibraryModeratorRequestAPI.reject(request.id);
       }
       showGlobalSnackbar({ message: t(`library.moderation.requests.${action}Success`), severity: 'success' });
-      await loadQueues();
+      setModeratorRequests((previous) => previous.filter((item) => item.id !== request.id));
+      setModeratorRequestCount((previous) => Math.max(previous - 1, 0));
+      refreshAfterDecision();
     } catch {
       showGlobalSnackbar({ message: t('library.moderation.actionError'), severity: 'error' });
     } finally {
       setBusyAction(null);
+      restoreFocus();
     }
   };
 
@@ -584,7 +752,8 @@ export default function PublicLibraryModerationPage() {
     action: 'approve' | 'reject',
     reviewNote: string,
     details: ChangeProposalReviewDetails,
-  ): Promise<void> => {
+  ): Promise<boolean> => {
+    const restoreFocus = captureDecisionFocus('contributions', `proposal:${proposal.id}`);
     setBusyAction(`proposal-${proposal.id}-${action}`);
     try {
       // Only the AI suggestion shown in the dialog is compared with the decision (#2751).
@@ -613,7 +782,7 @@ export default function PublicLibraryModerationPage() {
           );
         }
         showGlobalSnackbar({
-          message: t(details.groupDecisions
+          message: t(details.groupDecisions?.some((item) => item.decision === 'reject')
             ? 'library.moderation.contributions.groups.partialSuccess'
             : 'library.moderation.contributions.approveSuccess'),
           severity: 'success',
@@ -645,7 +814,9 @@ export default function PublicLibraryModerationPage() {
           });
         }
       }
-      await loadQueues();
+      applyContributionDecision([proposal.id], action === 'approve' ? 'approved' : 'rejected');
+      refreshAfterDecision();
+      return true;
     } catch (error) {
       const code = (error as { response?: { data?: { code?: string } } }).response?.data?.code;
       const staleRestore = proposal.restore_version != null && code === 'stale_public_crop_version';
@@ -654,9 +825,14 @@ export default function PublicLibraryModerationPage() {
         : PROPOSAL_REVIEW_ERROR_MESSAGES[code ?? ''] ?? 'library.moderation.actionError';
       showGlobalSnackbar({ message: t(message), severity: 'error' });
       // The queue shows the state the next review has to confirm.
-      if (PROPOSAL_REVIEW_RELOAD_CODES.has(code ?? '')) await loadQueues();
+      if (PROPOSAL_REVIEW_RELOAD_CODES.has(code ?? '')) {
+        await loadQueues();
+        return false;
+      }
+      return true;
     } finally {
       setBusyAction(null);
+      restoreFocus();
     }
   };
 
@@ -675,6 +851,7 @@ export default function PublicLibraryModerationPage() {
     revision?: number;
   }): Promise<void> => {
     if (busyAction !== null) return;
+    const restoreFocus = captureDecisionFocus('contributions', `proposal:${pending.proposalId}`);
     setBusyAction(`proposal-${pending.proposalId}-undo-reject`);
     try {
       await publicCropAPI.undoRejectChangeProposal(
@@ -723,11 +900,13 @@ export default function PublicLibraryModerationPage() {
       }
     } finally {
       setBusyAction(null);
+      restoreFocus();
     }
   };
 
   const reopenRejectedProposal = async (proposal: PublicCropChangeProposal): Promise<boolean> => {
     if (busyAction !== null) return false;
+    const restoreFocus = captureDecisionFocus('contributions', `proposal:${proposal.id}`);
     setBusyAction(`proposal-${proposal.id}-reopen`);
     try {
       await publicCropAPI.reopenChangeProposal(
@@ -743,8 +922,8 @@ export default function PublicLibraryModerationPage() {
         message: t('library.moderation.contributions.reopenSuccess'),
         severity: 'success',
       });
-      setContributionRefreshToken((value) => value + 1);
-      await loadQueues();
+      applyContributionDecision([proposal.id], 'pending');
+      refreshAfterDecision();
       return true;
     } catch (reopenError) {
       const code = extractApiErrorCode(reopenError)
@@ -762,6 +941,7 @@ export default function PublicLibraryModerationPage() {
       return false;
     } finally {
       setBusyAction(null);
+      restoreFocus();
     }
   };
 
@@ -772,24 +952,75 @@ export default function PublicLibraryModerationPage() {
     [],
   );
 
-  /**
-   * Approves the reviewed selection and refreshes only the contributions
-   * queue, so the result dialog stays open above the updated rows.
-   */
+  const approvedProposalIds = (result: PublicCropBulkApprovalResult): number[] => (
+    result.results.filter((item) => item.outcome === 'approved').map((item) => item.proposal)
+  );
+
+  /** Approves the reviewed selection; the result dialog stays open above the updated rows. */
   const bulkApproveChangeProposals = async (
     items: PublicCropBulkApprovalItem[],
   ): Promise<PublicCropBulkApprovalResult> => {
+    const restoreFocus = captureDecisionFocus('contributions', `proposal:${items[0]?.proposal}`);
     setBusyAction('proposal-bulk-approve');
     try {
       const { data } = await publicCropAPI.bulkApproveChangeProposals(items);
-      try {
-        setChangeProposals((await publicCropAPI.pendingChangeProposals()).data.results);
-      } catch {
-        setError(t('library.moderation.loadError'));
-      }
+      applyContributionDecision(approvedProposalIds(data), 'approved');
+      refreshAfterDecision();
       return data;
     } finally {
       setBusyAction(null);
+      restoreFocus();
+    }
+  };
+
+  /**
+   * One batch of a package's "Confirm all" (#2931). The last batch closes the
+   * package, so the token's next change starts a new one; the queues refresh
+   * only then. The open dialog keeps its own copy of the package.
+   */
+  const confirmChangePackage = async (
+    changePackage: PublicCropChangePackage,
+    items: PublicCropBulkApprovalItem[],
+    last: boolean,
+  ): Promise<PublicCropBulkApprovalResult> => {
+    const restoreFocus = captureDecisionFocus('contributions', `package:${changePackage.id}`);
+    setBusyAction('proposal-bulk-approve');
+    try {
+      const { data } = await publicCropAPI.bulkApproveChangeProposals(
+        items, last ? changePackage.id : undefined,
+      ).catch(async (error: unknown) => {
+        // Earlier batches may already be live: show the package as it is now.
+        await loadChangePackages().catch(() => undefined);
+        throw error;
+      });
+      removePackagedChanges(approvedProposalIds(data));
+      if (last) refreshAfterDecision();
+      return data;
+    } finally {
+      setBusyAction(null);
+      restoreFocus();
+    }
+  };
+
+  const discardChangePackage = async (changePackage: PublicCropChangePackage): Promise<void> => {
+    const restoreFocus = captureDecisionFocus('contributions', `package:${changePackage.id}`);
+    setBusyAction(`package-${changePackage.id}-discard`);
+    try {
+      const { data } = await publicCropAPI.discardChangePackage(changePackage.id);
+      showGlobalSnackbar({
+        message: t('library.moderation.contributions.packages.discardSuccess', { count: data.withdrawn }),
+        severity: 'success',
+      });
+      setChangePackages((previous) => previous.filter((item) => item.id !== changePackage.id));
+      refreshAfterDecision();
+    } catch {
+      showGlobalSnackbar({
+        message: t('library.moderation.contributions.packages.discardError'),
+        severity: 'error',
+      });
+    } finally {
+      setBusyAction(null);
+      restoreFocus();
     }
   };
 
@@ -809,7 +1040,12 @@ export default function PublicLibraryModerationPage() {
         message: t('library.moderation.contributions.mergeCandidates.mergeSuccess'),
         severity: 'success',
       });
-      await loadQueues();
+      // The source is gone; the merged contribution takes its new state.
+      setChangeProposals((previous) => previous
+        .filter((item) => item.id !== sourceProposalId)
+        .map((item) => (item.id === proposal.id ? { ...item, ...data } : item)));
+      removePackagedChanges([sourceProposalId]);
+      refreshAfterDecision();
       return data;
     } catch (mergeError) {
       const code = extractApiErrorCode(mergeError)
@@ -837,15 +1073,18 @@ export default function PublicLibraryModerationPage() {
 
   const restoreCrop = async (crop: PublicCrop): Promise<void> => {
     const name = getPublicCropTitle(crop, i18n.resolvedLanguage ?? i18n.language, t('library.translation.missingName'));
+    const restoreFocus = captureDecisionFocus('removed', `crop:${crop.id}`);
     setBusyAction(`removed-${crop.id}-restore`);
     try {
       await publicCropAPI.restore(crop.id);
       showGlobalSnackbar({ message: t('library.moderation.removed.restoreSuccess', { name }), severity: 'success' });
-      await loadQueues();
+      setRemovedCrops((previous) => previous.filter((item) => item.id !== crop.id));
+      refreshAfterDecision();
     } catch (error) {
       showGlobalSnackbar({ message: t(publicCropRestoreErrorKey(error)), severity: 'error' });
     } finally {
       setBusyAction(null);
+      restoreFocus();
     }
   };
 
@@ -890,9 +1129,28 @@ export default function PublicLibraryModerationPage() {
     );
   }
 
+  const tabLabel: Record<ModerationTab, string> = {
+    contributions: t('library.moderation.tabs.contributions'),
+    species: t('library.moderation.tabs.species'),
+    'plant-health': t('library.moderation.tabs.plantHealth'),
+    published: contributorTrustEnabled
+      ? t('library.moderation.tabs.published')
+      : t('library.moderation.tabs.removed'),
+    contributors: t('library.moderation.tabs.contributors'),
+  };
+  const tabCount: Partial<Record<ModerationTab, number>> = {
+    contributions: openContributionCount,
+    species: speciesProposalCount,
+    'plant-health': plantHealthProposalCount,
+    contributors: moderatorRequestCount,
+  };
+  const tabs: ModerationTabDefinition[] = availableTabs.map((value) => ({
+    value, label: tabLabel[value], count: tabCount[value],
+  }));
+
   return (
     <PageContainer variant="wide" mobileInset>
-      <Stack spacing={2.5}>
+      <Stack spacing={2.5} useFlexGap>
         {error ? <Alert severity="error">{error}</Alert> : null}
         {loading ? (
           <Box sx={{ minHeight: 240, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -900,446 +1158,481 @@ export default function PublicLibraryModerationPage() {
           </Box>
         ) : (
           <>
-            {/* First: this is the queue the proposal notifications link here
-                for, so it must be what a moderator lands on. */}
-            <ChangeProposalQueue
-              proposals={changeProposals}
-              loading={proposalsLoading}
-              busyAction={busyAction}
-              formatDate={formatDate}
-              loadReview={loadProposalReview}
-              onReview={reviewChangeProposal}
-              statusView={proposalStatusView}
-              onStatusViewChange={(nextStatus) => { void handleProposalStatusChange(nextStatus); }}
-              onReopen={reopenRejectedProposal}
-              onMerge={mergeChangeProposal}
-              loadBulkPreview={loadBulkPreview}
-              onBulkApprove={bulkApproveChangeProposals}
-              onManageContributor={contributorTrustEnabled ? openTrustDialog : undefined}
-              showRoutingDetails={contributorTrustEnabled}
-              onReviewDialogOpenChange={handleReviewDialogOpenChange}
-              onMessagesChanged={() => { void refreshProposalsQuietly(); }}
-              requestedReview={requestedReview}
-              aiSuggestionEvaluation={aiSuggestionEvaluation}
-            />
+            <ModerationTabBar tabs={tabs} value={activeTab} onChange={selectTab} />
 
-            {/* Placed above the late-loading panels below so their loading never moves its controls. */}
-            <PlantHealthCataloguePanel />
-
-            {/* Contributions published without review (#2419); "seen" is not a review.
-                Absent until the server activates contributor trust. */}
-            {contributorTrustEnabled ? (
-              <>
-                <LiveContributionsPanel
-                  formatDate={formatDate}
-                  onManageContributor={openTrustDialog}
-                  onChanged={() => setContributionRefreshToken((value) => value + 1)}
-                />
-                <ContributionPolicyPanel
-                  formatDate={formatDate}
-                  onManageContributor={openTrustDialog}
-                  refreshToken={contributionRefreshToken}
-                />
-              </>
-            ) : null}
-
-            <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
-              <Stack direction="row" spacing={1} sx={{ mb: 1.5,
-                alignItems: "center", }}  >
-                <GavelOutlinedIcon color="primary" />
-                <Typography component="h2" variant="h6">{t('library.moderation.species.title')}</Typography>
-              </Stack>
-              {speciesProposals.length > 0 ? (
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} useFlexGap
-                  sx={{ mb: 1.5, alignItems: { xs: 'stretch', sm: 'center' }, flexWrap: 'wrap' }}>
-                  <DisabledActionTooltip
-                    title={busyAction !== null
-                      ? t('common:disabledReasons.busy')
-                      : selectedSpeciesProposals.length === 0
-                        ? t('library.moderation.species.bulkNoneSelected')
-                        : ''}
-                  >
-                    <Button
-                      size="small"
-                      variant="contained"
-                      startIcon={<CheckOutlinedIcon />}
-                      disabled={busyAction !== null || selectedSpeciesProposals.length === 0}
-                      onClick={() => setBulkApprovalOpen(true)}
-                      sx={{ width: { xs: '100%', sm: 'auto' } }}
-                    >
-                      {busyAction === 'species-bulk-approve'
-                        ? t('library.moderation.saving')
-                        : t('library.moderation.species.bulkApprove', { count: selectedSpeciesProposals.length })}
-                    </Button>
-                  </DisabledActionTooltip>
-                  <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
-                    {t('library.moderation.species.bulkHint')}
-                  </Typography>
-                  <FormControlLabel
-                    control={(
-                      <Switch
-                        size="small"
-                        checked={showAllSpeciesLanguages}
-                        onChange={(event) => changeShowAllSpeciesLanguages(event.target.checked)}
-                      />
-                    )}
-                    label={t('library.moderation.species.showAllLanguages')}
-                    sx={{ mx: 0 }}
-                  />
-                </Stack>
-              ) : null}
-              {speciesProposals.length === 0 ? (
-                <Typography color="text.secondary">{t('library.moderation.species.empty')}</Typography>
-              ) : (
-                <TableContainer
-                  role="region" aria-label={t('library.moderation.species.title')} tabIndex={0}
-                  sx={{ maxWidth: '100%', overflowX: 'auto', position: 'relative', isolation: 'isolate' }}
-                >
-                  <Table
-                    size="small" aria-label={t('library.moderation.species.title')}
-                    sx={{ tableLayout: 'fixed', width: {
-                      xs: 496 + speciesLanguages.length * 140,
-                      sm: 648 + speciesLanguages.length * 190,
-                      lg: 864 + speciesLanguages.length * 190,
-                    } }}
-                  >
-                    <colgroup>
-                      <Box component="col" sx={{ width: 44 }} />
-                      <Box component="col" sx={{ width: { xs: 88, sm: 220 } }} />
-                      {speciesLanguages.map((code) => <Box component="col" key={code} sx={{ width: { xs: 140, sm: 190 } }} />)}
-                      <Box component="col" sx={{ width: 160 }} />
-                      <Box component="col" sx={{ width: { xs: 160, sm: 180 } }} />
-                      <Box component="col" sx={{ width: { xs: 44, lg: 260 } }} />
-                    </colgroup>
-                    <TableHead>
-                      <TableRow>
-                        <TableCell padding="checkbox" sx={speciesSelectionCellSx}>
-                          <Checkbox
-                            sx={{ p: 1.25 }} checked={allCompleteSelected}
-                            indeterminate={!allCompleteSelected && selectedSpeciesProposals.length > 0}
-                            disabled={busyAction !== null || completeSpeciesProposals.length === 0}
-                            onChange={toggleAllSpeciesSelection}
-                            slotProps={{ input: { 'aria-label': t('library.moderation.species.bulkSelectAll') } }}
-                          />
-                        </TableCell>
-                        <TableCell sx={speciesIdentityCellSx}>{t('library.moderation.columns.name')}</TableCell>
-                        {speciesLanguages.map((languageCode) => (
-                          <TableCell key={languageCode} sx={speciesLanguageCellSx}>
-                            {getLanguageDisplayName(languageCode, i18n.resolvedLanguage ?? i18n.language)}
-                          </TableCell>
-                        ))}
-                        <TableCell sx={{ width: 160 }}>{t('library.moderation.columns.proposer')}</TableCell>
-                        <TableCell sx={{ width: { xs: 160, sm: 180 } }}>{t('library.moderation.columns.similar')}</TableCell>
-                        <TableCell align="right" sx={speciesActionsCellSx} aria-label={t('library.moderation.columns.actions')}>
-                          <Box component="span" sx={{ display: { xs: 'none', lg: 'inline' } }}>
-                            {t('library.moderation.columns.actions')}
-                          </Box>
-                        </TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {speciesProposals.map((proposal) => {
-                        const available = SUPPORTED_LANGUAGES.filter(({ code }) => getSpeciesTranslation(proposal, code)).length;
-                        const completeness = t('library.moderation.species.translationCompleteness', {
-                          available, total: SUPPORTED_LANGUAGES.length,
-                        });
-                        return <TableRow key={proposal.id} selected={selectedSpeciesIds.has(proposal.id)}>
-                          <TableCell padding="checkbox" sx={speciesSelectionCellSx}>
-                            <DisabledActionTooltip title={isSpeciesProposalComplete(proposal)
-                              ? '' : t('library.moderation.species.bulkIncomplete')}>
-                              <Checkbox
-                                sx={{ p: 1.25 }} checked={selectedSpeciesIds.has(proposal.id)}
-                                disabled={busyAction !== null || !isSpeciesProposalComplete(proposal)}
-                                onChange={() => toggleSpeciesSelection(proposal.id)}
-                                slotProps={{ input: { 'aria-label': t('library.moderation.species.bulkSelect', { name: proposal.name }) } }}
-                              />
-                            </DisabledActionTooltip>
-                          </TableCell>
-                          <TableCell sx={speciesIdentityCellSx}>
-                            {proposal.name}
-                            {proposal.scientific_name ? (
-                              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontStyle: 'italic' }}>
-                                {proposal.scientific_name}
-                              </Typography>
-                            ) : null}
-                            {proposal.eppo_code ? (
-                              <EppoCodeLink code={proposal.eppo_code} variant="caption" sx={{ display: 'block' }} />
-                            ) : null}
-                            <AppTooltip title={completeness}>
-                              <Typography component="span" tabIndex={0} variant="caption" color="text.secondary"
-                                aria-label={completeness} sx={{ display: 'block' }}>
-                                {available}/{SUPPORTED_LANGUAGES.length}
-                              </Typography>
-                            </AppTooltip>
-                          </TableCell>
-                          {speciesLanguages.map((languageCode) => (
-                            <TableCell key={languageCode} sx={speciesLanguageCellSx}>
-                              <SpeciesTranslationCell species={proposal} languageCode={languageCode} />
-                            </TableCell>
-                          ))}
-                          <TableCell>{proposal.proposed_by_label || t('library.anonymousAuthor')}</TableCell>
-                          <TableCell>
-                            {(proposal.similar_species ?? []).length > 0
-                              ? proposal.similar_species?.map((item) => <Chip key={item.id} size="small" label={item.name} sx={{ mr: 0.5, mb: 0.5 }} />)
-                              : t('library.moderation.none')}
-                          </TableCell>
-                          <TableCell align="right" sx={speciesActionsCellSx}>
-                            <Stack direction={{ xs: 'column', lg: 'row' }} spacing={0.5} sx={{ alignItems: 'center', justifyContent: 'flex-end' }}>
-                              <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : t('library.moderation.approve')}>
-                                <Button size="small" variant="contained" sx={speciesActionButtonSx}
-                                  startIcon={<CheckOutlinedIcon />} disabled={busyAction !== null}
-                                  aria-label={t('library.moderation.approve')}
-                                  onClick={() => openSpeciesApproval(proposal)}>
-                                  <Box component="span" sx={{ display: { xs: 'none', lg: 'inline' } }}>
-                                    {busyAction === `species-${proposal.id}-approve` ? t('library.moderation.saving') : t('library.moderation.approve')}
-                                  </Box>
-                                </Button>
-                              </DisabledActionTooltip>
-                              <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : t('library.moderation.reject')}>
-                                <Button size="small" variant="outlined" color="error" sx={speciesActionButtonSx}
-                                  startIcon={<CloseOutlinedIcon />} disabled={busyAction !== null}
-                                  aria-label={t('library.moderation.reject')}
-                                  onClick={() => void reviewSpecies(proposal, 'reject')}>
-                                  <Box component="span" sx={{ display: { xs: 'none', lg: 'inline' } }}>{t('library.moderation.reject')}</Box>
-                                </Button>
-                              </DisabledActionTooltip>
-                            </Stack>
-                          </TableCell>
-                        </TableRow>;
-                      })}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              )}
-            </Paper>
-
-            <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
-              <Typography component="h2" variant="h6" sx={{ mb: 0.5 }}>{t('library.moderation.speciesList.title')}</Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                {t('library.moderation.speciesList.intro')}
-              </Typography>
-              <TextField
-                label={t('library.moderation.speciesList.searchLabel')}
-                helperText={t('library.moderation.speciesList.searchHint')}
-                value={aliasSearch}
-                size="small"
-                fullWidth
-                sx={{ mb: 1.5, maxWidth: { sm: 360 } }}
-                onChange={(event) => setAliasSearch(event.target.value)}
+            <ModerationTabPanel tab="contributions" value={activeTab}>
+              <ChangeProposalQueue
+                proposals={changeProposals}
+                loading={proposalsLoading}
+                busyAction={busyAction}
+                formatDate={formatDate}
+                loadReview={loadProposalReview}
+                onReview={reviewChangeProposal}
+                statusView={proposalStatusView}
+                onStatusViewChange={(nextStatus) => { void handleProposalStatusChange(nextStatus); }}
+                onReopen={reopenRejectedProposal}
+                onMerge={mergeChangeProposal}
+                loadBulkPreview={loadBulkPreview}
+                onBulkApprove={bulkApproveChangeProposals}
+                onManageContributor={contributorTrustEnabled ? openTrustDialog : undefined}
+                showRoutingDetails={contributorTrustEnabled}
+                onReviewDialogOpenChange={handleReviewDialogOpenChange}
+                onMessagesChanged={() => {
+                  void refreshProposalsQuietly();
+                  void loadOpenContributionCount();
+                }}
+                requestedReview={requestedReview}
+                refreshToken={contributionRefreshToken}
+                aiSuggestionEvaluation={aiSuggestionEvaluation}
+                packages={changePackages}
+                onConfirmPackage={confirmChangePackage}
+                onDiscardPackage={discardChangePackage}
               />
-              {aliasError ? <Alert severity="error" sx={{ mb: 1.5 }}>{aliasError}</Alert> : null}
-              {aliasLoading && aliasSpecies.length === 0 ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
-                  <CircularProgress size={24} />
-                </Box>
-              ) : aliasSpecies.length === 0 ? (
-                <Typography color="text.secondary">{t('library.moderation.speciesList.empty')}</Typography>
-              ) : (
-                <TableContainer>
-                  <Table size="small" aria-label={t('library.moderation.speciesList.title')}>
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>{t('library.moderation.columns.name')}</TableCell>
-                        <TableCell>{t('library.moderation.speciesList.column')}</TableCell>
-                        <TableCell align="right" sx={aliasActionsCellSx} aria-label={t('library.moderation.columns.actions')}>
-                          <Box component="span" sx={aliasActionLabelSx}>{t('library.moderation.columns.actions')}</Box>
-                        </TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {aliasSpecies.map((species) => {
-                        const aliases = SUPPORTED_LANGUAGES.flatMap(
-                          ({ code }) => getSpeciesAliases(species, code),
-                        );
-                        return (
-                          <TableRow key={species.id}>
-                            <TableCell>
-                              <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.75 }}>
-                                <span>{species.display_name || species.name}</span>
-                                {species.is_species_group ? (
-                                  <Chip
-                                    size="small"
-                                    color="info"
-                                    variant="outlined"
-                                    label={t('library.speciesGroup.badge')}
-                                  />
-                                ) : null}
-                                {species.is_retired ? (
-                                  <Chip
-                                    size="small"
-                                    variant="outlined"
-                                    label={t('library.moderation.speciesList.retired')}
-                                  />
-                                ) : null}
-                              </Box>
-                              {species.scientific_name ? (
-                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontStyle: 'italic' }}>
-                                  {species.scientific_name}
-                                </Typography>
-                              ) : null}
-                              {species.species_group && !species.is_species_group ? (
-                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                                  {t('library.speciesGroup.belongsToSummary', {
-                                    group: species.species_group.display_name || species.species_group.name,
-                                    count: species.species_group.member_count,
-                                  })}
-                                </Typography>
-                              ) : null}
-                              {species.eppo_code ? (
-                                <EppoCodeLink code={species.eppo_code} variant="caption" sx={{ display: 'block' }} />
-                              ) : null}
-                            </TableCell>
-                            <TableCell>
-                              {aliases.length > 0
-                                ? aliases.map((alias) => (
-                                  <Chip key={alias} size="small" label={alias} sx={{ mr: 0.5, mb: 0.5 }} />
-                                ))
-                                : t('library.moderation.speciesList.none')}
-                            </TableCell>
-                            <TableCell align="right" sx={aliasActionsCellSx}>
-                              <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : ''}>
-                                <Button
-                                  size="small"
-                                  variant="outlined"
-                                  startIcon={<EditOutlinedIcon />}
-                                  disabled={busyAction !== null}
-                                  aria-label={t('library.moderation.speciesList.edit')}
-                                  sx={aliasEditButtonSx}
-                                  onClick={() => setEditedSpeciesId(species.id)}
-                                >
-                                  <Box component="span" sx={aliasActionLabelSx}>
-                                    {t('library.moderation.speciesList.edit')}
-                                  </Box>
-                                </Button>
-                              </DisabledActionTooltip>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              )}
-            </Paper>
+            </ModerationTabPanel>
 
-            {canManageRequests ? (
-              <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
-                <Typography component="h2" variant="h6" sx={{ mb: 1.5 }}>{t('library.moderation.requests.title')}</Typography>
-                {moderatorRequests.length === 0 ? (
-                  <Typography color="text.secondary">{t('library.moderation.requests.empty')}</Typography>
+            <ModerationTabPanel tab="species" value={activeTab}>
+              <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }} data-decision-list="species">
+                <Stack direction="row" spacing={1} sx={{ mb: 1.5,
+                  alignItems: "center", }}  >
+                  <GavelOutlinedIcon color="primary" />
+                  <Typography component="h2" variant="h6" tabIndex={-1} data-decision-heading>{t('library.moderation.species.title')}</Typography>
+                </Stack>
+                {speciesProposals.length > 0 ? (
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} useFlexGap
+                    sx={{ mb: 1.5, alignItems: { xs: 'stretch', sm: 'center' }, flexWrap: 'wrap' }}>
+                    <DisabledActionTooltip
+                      title={busyAction !== null
+                        ? t('common:disabledReasons.busy')
+                        : selectedSpeciesProposals.length === 0
+                          ? t('library.moderation.species.bulkNoneSelected')
+                          : ''}
+                    >
+                      <Button
+                        size="small"
+                        variant="contained"
+                        startIcon={<CheckOutlinedIcon />}
+                        disabled={busyAction !== null || selectedSpeciesProposals.length === 0}
+                        onClick={() => setBulkApprovalOpen(true)}
+                        sx={{ width: { xs: '100%', sm: 'auto' } }}
+                      >
+                        {busyAction === 'species-bulk-approve'
+                          ? t('library.moderation.saving')
+                          : t('library.moderation.species.bulkApprove', { count: selectedSpeciesProposals.length })}
+                      </Button>
+                    </DisabledActionTooltip>
+                    <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
+                      {t('library.moderation.species.bulkHint')}
+                    </Typography>
+                    <FormControlLabel
+                      control={(
+                        <Switch
+                          size="small"
+                          checked={showAllSpeciesLanguages}
+                          onChange={(event) => changeShowAllSpeciesLanguages(event.target.checked)}
+                        />
+                      )}
+                      label={t('library.moderation.species.showAllLanguages')}
+                      sx={{ mx: 0 }}
+                    />
+                  </Stack>
+                ) : null}
+                {speciesProposals.length === 0 ? (
+                  <Typography color="text.secondary">{t('library.moderation.species.empty')}</Typography>
                 ) : (
-                  <TableContainer>
-                    <Table size="small" aria-label={t('library.moderation.requests.title')}>
+                  <TableContainer
+                    role="region" aria-label={t('library.moderation.species.title')} tabIndex={0}
+                    sx={{ maxWidth: '100%', overflowX: 'auto', position: 'relative', isolation: 'isolate' }}
+                  >
+                    <Table
+                      size="small" aria-label={t('library.moderation.species.title')}
+                      sx={{ tableLayout: 'fixed', width: {
+                        xs: 496 + speciesLanguages.length * 140,
+                        sm: 648 + speciesLanguages.length * 190,
+                        lg: 864 + speciesLanguages.length * 190,
+                      } }}
+                    >
+                      <colgroup>
+                        <Box component="col" sx={{ width: 44 }} />
+                        <Box component="col" sx={{ width: { xs: 88, sm: 220 } }} />
+                        {speciesLanguages.map((code) => <Box component="col" key={code} sx={{ width: { xs: 140, sm: 190 } }} />)}
+                        <Box component="col" sx={{ width: 160 }} />
+                        <Box component="col" sx={{ width: { xs: 160, sm: 180 } }} />
+                        <Box component="col" sx={{ width: { xs: 44, lg: 260 } }} />
+                      </colgroup>
                       <TableHead>
                         <TableRow>
-                          <TableCell>{t('library.moderation.columns.user')}</TableCell>
-                          <TableCell>{t('library.moderation.columns.motivation')}</TableCell>
-                          <TableCell>{t('library.moderation.columns.date')}</TableCell>
-                          <TableCell align="right">{t('library.moderation.columns.actions')}</TableCell>
+                          <TableCell sx={speciesSelectionCellSx}>
+                            <Checkbox
+                              sx={{ p: 1.25 }} checked={allCompleteSelected}
+                              indeterminate={!allCompleteSelected && selectedSpeciesProposals.length > 0}
+                              disabled={busyAction !== null || completeSpeciesProposals.length === 0}
+                              onChange={toggleAllSpeciesSelection}
+                              slotProps={{ input: { 'aria-label': t('library.moderation.species.bulkSelectAll') } }}
+                            />
+                          </TableCell>
+                          <TableCell sx={speciesIdentityCellSx}>{t('library.moderation.columns.name')}</TableCell>
+                          {speciesLanguages.map((languageCode) => (
+                            <TableCell key={languageCode} sx={speciesLanguageCellSx}>
+                              {getLanguageDisplayName(languageCode, i18n.resolvedLanguage ?? i18n.language)}
+                            </TableCell>
+                          ))}
+                          <TableCell sx={{ width: 160 }}>{t('library.moderation.columns.proposer')}</TableCell>
+                          <TableCell sx={{ width: { xs: 160, sm: 180 } }}>{t('library.moderation.columns.similar')}</TableCell>
+                          <TableCell align="right" sx={speciesActionsCellSx} aria-label={t('library.moderation.columns.actions')}>
+                            <Box component="span" sx={{ display: { xs: 'none', lg: 'inline' } }}>
+                              {t('library.moderation.columns.actions')}
+                            </Box>
+                          </TableCell>
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {moderatorRequests.map((request) => (
-                          <TableRow key={request.id}>
-                            <TableCell>{request.user_label}</TableCell>
-                            <TableCell sx={{ maxWidth: 420, whiteSpace: 'pre-wrap' }}>{request.motivation}</TableCell>
-                            <TableCell>{formatDate(request.created_at)}</TableCell>
-                            <TableCell align="right">
-                              <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end", }} >
-                                <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : ''}>
-                                  <Button
-                                    size="small"
-                                    variant="contained"
-                                    startIcon={<CheckOutlinedIcon />}
-                                    disabled={busyAction !== null}
-                                    onClick={() => void reviewModeratorRequest(request, 'approve')}
-                                  >
-                                    {busyAction === `request-${request.id}-approve` ? t('library.moderation.saving') : t('library.moderation.approve')}
+                        {speciesProposals.map((proposal) => {
+                          const available = SUPPORTED_LANGUAGES.filter(({ code }) => getSpeciesTranslation(proposal, code)).length;
+                          const completeness = t('library.moderation.species.translationCompleteness', {
+                            available, total: SUPPORTED_LANGUAGES.length,
+                          });
+                          return <TableRow key={proposal.id} selected={selectedSpeciesIds.has(proposal.id)}
+                            data-decision-row={`species:${proposal.id}`}
+                            aria-label={proposal.name} tabIndex={-1}>
+                            <TableCell sx={speciesSelectionCellSx}>
+                              <DisabledActionTooltip title={isSpeciesProposalComplete(proposal)
+                                ? '' : t('library.moderation.species.bulkIncomplete')}>
+                                <Checkbox
+                                  sx={{ p: 1.25 }} checked={selectedSpeciesIds.has(proposal.id)}
+                                  disabled={busyAction !== null || !isSpeciesProposalComplete(proposal)}
+                                  onChange={() => toggleSpeciesSelection(proposal.id)}
+                                  slotProps={{ input: { 'aria-label': t('library.moderation.species.bulkSelect', { name: proposal.name }) } }}
+                                />
+                              </DisabledActionTooltip>
+                            </TableCell>
+                            <TableCell sx={speciesIdentityCellSx}>
+                              {proposal.name}
+                              {proposal.scientific_name ? (
+                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontStyle: 'italic' }}>
+                                  {proposal.scientific_name}
+                                </Typography>
+                              ) : null}
+                              {proposal.eppo_code ? (
+                                <EppoCodeLink code={proposal.eppo_code} variant="caption" sx={{ display: 'block' }} />
+                              ) : null}
+                              <AppTooltip title={completeness}>
+                                <Typography component="span" tabIndex={0} variant="caption" color="text.secondary"
+                                  aria-label={completeness} sx={{ display: 'block' }}>
+                                  {available}/{SUPPORTED_LANGUAGES.length}
+                                </Typography>
+                              </AppTooltip>
+                            </TableCell>
+                            {speciesLanguages.map((languageCode) => (
+                              <TableCell key={languageCode} sx={speciesLanguageCellSx}>
+                                <SpeciesTranslationCell species={proposal} languageCode={languageCode} />
+                              </TableCell>
+                            ))}
+                            <TableCell>{proposal.proposed_by_label || t('library.anonymousAuthor')}</TableCell>
+                            <TableCell>
+                              {(proposal.similar_species ?? []).length > 0
+                                ? proposal.similar_species?.map((item) => <Chip key={item.id} size="small" label={item.name} sx={{ mr: 0.5, mb: 0.5 }} />)
+                                : t('library.moderation.none')}
+                            </TableCell>
+                            <TableCell align="right" sx={speciesActionsCellSx}>
+                              <Stack direction={{ xs: 'column', lg: 'row' }} spacing={0.5} sx={{ alignItems: 'center', justifyContent: 'flex-end' }}>
+                                <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : t('library.moderation.approve')}>
+                                  <Button size="small" variant="contained" sx={speciesActionButtonSx}
+                                    startIcon={<CheckOutlinedIcon />} disabled={busyAction !== null}
+                                    aria-label={t('library.moderation.approve')}
+                                    onClick={() => openSpeciesApproval(proposal)}>
+                                    <Box component="span" sx={{ display: { xs: 'none', lg: 'inline' } }}>
+                                      {busyAction === `species-${proposal.id}-approve` ? t('library.moderation.saving') : t('library.moderation.approve')}
+                                    </Box>
                                   </Button>
                                 </DisabledActionTooltip>
-                                <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : ''}>
-                                  <Button
-                                    size="small"
-                                    variant="outlined"
-                                    color="error"
-                                    startIcon={<CloseOutlinedIcon />}
-                                    disabled={busyAction !== null}
-                                    onClick={() => void reviewModeratorRequest(request, 'reject')}
-                                  >
-                                    {t('library.moderation.reject')}
+                                <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : t('library.moderation.reject')}>
+                                  <Button size="small" variant="outlined" color="error" sx={speciesActionButtonSx}
+                                    startIcon={<CloseOutlinedIcon />} disabled={busyAction !== null}
+                                    aria-label={t('library.moderation.reject')}
+                                    onClick={() => void reviewSpecies(proposal, 'reject')}>
+                                    <Box component="span" sx={{ display: { xs: 'none', lg: 'inline' } }}>{t('library.moderation.reject')}</Box>
                                   </Button>
                                 </DisabledActionTooltip>
                               </Stack>
                             </TableCell>
-                          </TableRow>
-                        ))}
+                          </TableRow>;
+                        })}
                       </TableBody>
                     </Table>
                   </TableContainer>
                 )}
               </Paper>
-            ) : null}
 
-            <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
-              <Typography component="h2" variant="h6" sx={{ mb: 1.5 }}>{t('library.moderation.removed.title')}</Typography>
-              {removedCrops.length === 0 ? (
-                <Typography color="text.secondary">{t('library.moderation.removed.empty')}</Typography>
-              ) : (
-                <TableContainer>
-                  <Table size="small" aria-label={t('library.moderation.removed.title')}>
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>{t('library.moderation.columns.name')}</TableCell>
-                        <TableCell>{t('library.moderation.removed.reason')}</TableCell>
-                        <TableCell>{t('library.moderation.columns.date')}</TableCell>
-                        <TableCell align="right">{t('library.moderation.columns.actions')}</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {removedCrops.map((crop) => (
-                        <TableRow key={crop.id}>
-                          <TableCell>
-                            {crop.display_name || crop.name}
-                            {crop.variety ? ` · ${crop.variety}` : ''}
-                          </TableCell>
-                          <TableCell>
-                            {crop.removal_reason ? t(`library.removeReasons.${crop.removal_reason}`) : t('library.moderation.none')}
-                            {crop.replaced_by ? (
-                              <Typography
-                                variant="body2"
-                                color="text.secondary"
-                                data-testid="removed-entry-successors"
-                              >
-                                {formatSpeciesChangePointer(crop.replaced_by, t)}
-                              </Typography>
-                            ) : null}
-                          </TableCell>
-                          <TableCell>{formatDate(crop.updated_at)}</TableCell>
-                          <TableCell align="right">
-                            <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end", }} >
-                              <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : ''}>
-                                <Button
-                                  size="small"
-                                  variant="contained"
-                                  startIcon={<RestoreOutlinedIcon />}
-                                  disabled={busyAction !== null}
-                                  onClick={() => void restoreCrop(crop)}
-                                >
-                                  {busyAction === `removed-${crop.id}-restore` ? t('library.moderation.saving') : t('library.moderation.removed.restore')}
-                                </Button>
-                              </DisabledActionTooltip>
-                            </Stack>
+              <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
+                <Typography component="h2" variant="h6" sx={{ mb: 0.5 }}>{t('library.moderation.speciesList.title')}</Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                  {t('library.moderation.speciesList.intro')}
+                </Typography>
+                <TextField
+                  label={t('library.moderation.speciesList.searchLabel')}
+                  helperText={t('library.moderation.speciesList.searchHint')}
+                  value={aliasSearch}
+                  size="small"
+                  fullWidth
+                  sx={{ mb: 1.5, maxWidth: { sm: 360 } }}
+                  onChange={(event) => setAliasSearch(event.target.value)}
+                />
+                {aliasError ? <Alert severity="error" sx={{ mb: 1.5 }}>{aliasError}</Alert> : null}
+                {aliasLoading && aliasSpecies.length === 0 ? (
+                  <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
+                    <CircularProgress size={24} />
+                  </Box>
+                ) : aliasSpecies.length === 0 ? (
+                  <Typography color="text.secondary">{t('library.moderation.speciesList.empty')}</Typography>
+                ) : (
+                  <TableContainer>
+                    <Table size="small" aria-label={t('library.moderation.speciesList.title')}>
+                      <TableHead>
+                        <TableRow>
+                          <TableCell>{t('library.moderation.columns.name')}</TableCell>
+                          <TableCell>{t('library.moderation.speciesList.column')}</TableCell>
+                          <TableCell align="right" sx={aliasActionsCellSx} aria-label={t('library.moderation.columns.actions')}>
+                            <Box component="span" sx={aliasActionLabelSx}>{t('library.moderation.columns.actions')}</Box>
                           </TableCell>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              )}
-            </Paper>
+                      </TableHead>
+                      <TableBody>
+                        {aliasSpecies.map((species) => {
+                          const aliases = SUPPORTED_LANGUAGES.flatMap(
+                            ({ code }) => getSpeciesAliases(species, code),
+                          );
+                          return (
+                            <TableRow key={species.id}>
+                              <TableCell>
+                                <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.75 }}>
+                                  <span>{species.display_name || species.name}</span>
+                                  {species.is_species_group ? (
+                                    <Chip
+                                      size="small"
+                                      color="info"
+                                      variant="outlined"
+                                      label={t('library.speciesGroup.badge')}
+                                    />
+                                  ) : null}
+                                  {species.is_retired ? (
+                                    <Chip
+                                      size="small"
+                                      variant="outlined"
+                                      label={t('library.moderation.speciesList.retired')}
+                                    />
+                                  ) : null}
+                                </Box>
+                                {species.scientific_name ? (
+                                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontStyle: 'italic' }}>
+                                    {species.scientific_name}
+                                  </Typography>
+                                ) : null}
+                                {species.species_group && !species.is_species_group ? (
+                                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                                    {t('library.speciesGroup.belongsToSummary', {
+                                      group: species.species_group.display_name || species.species_group.name,
+                                      count: species.species_group.member_count,
+                                    })}
+                                  </Typography>
+                                ) : null}
+                                {species.eppo_code ? (
+                                  <EppoCodeLink code={species.eppo_code} variant="caption" sx={{ display: 'block' }} />
+                                ) : null}
+                              </TableCell>
+                              <TableCell>
+                                {aliases.length > 0
+                                  ? aliases.map((alias) => (
+                                    <Chip key={alias} size="small" label={alias} sx={{ mr: 0.5, mb: 0.5 }} />
+                                  ))
+                                  : t('library.moderation.speciesList.none')}
+                              </TableCell>
+                              <TableCell align="right" sx={aliasActionsCellSx}>
+                                <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : ''}>
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    startIcon={<EditOutlinedIcon />}
+                                    disabled={busyAction !== null}
+                                    aria-label={t('library.moderation.speciesList.edit')}
+                                    sx={aliasEditButtonSx}
+                                    onClick={() => setEditedSpeciesId(species.id)}
+                                  >
+                                    <Box component="span" sx={aliasActionLabelSx}>
+                                      {t('library.moderation.speciesList.edit')}
+                                    </Box>
+                                  </Button>
+                                </DisabledActionTooltip>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
+                )}
+              </Paper>
 
-            {/* Split, merge or swap crop species with a reviewed, revertible entry mapping (#2762). */}
-            <CropSpeciesChangesPanel formatDate={formatDate} />
+              {/* Split, merge or swap crop species with a reviewed, revertible entry mapping (#2762). */}
+              <CropSpeciesChangesPanel formatDate={formatDate} />
+            </ModerationTabPanel>
+
+            <ModerationTabPanel tab="plant-health" value={activeTab}>
+              <PlantHealthCataloguePanel onChanged={() => { void loadPlantHealthProposalCount(); }} />
+            </ModerationTabPanel>
+
+            <ModerationTabPanel tab="published" value={activeTab}>
+              {/* Contributions published without review (#2419); "seen" is not a review.
+                  Absent until the server activates contributor trust. */}
+              {contributorTrustEnabled ? (
+                <LiveContributionsPanel
+                  formatDate={formatDate}
+                  onManageContributor={openTrustDialog}
+                  onChanged={() => setContributionRefreshToken((value) => value + 1)}
+                  refreshToken={contributionRefreshToken}
+                  onFirstLoad={() => setLiveFeedLoaded(true)}
+                />
+              ) : null}
+
+              {!contributorTrustEnabled || liveFeedLoaded ? (
+                <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }} data-decision-list="removed">
+                  <Typography component="h2" variant="h6" sx={{ mb: 1.5 }} tabIndex={-1} data-decision-heading>
+                    {t('library.moderation.removed.title')}
+                  </Typography>
+                  {removedCrops.length === 0 ? (
+                    <Typography color="text.secondary">{t('library.moderation.removed.empty')}</Typography>
+                  ) : (
+                    <TableContainer>
+                      <Table size="small" aria-label={t('library.moderation.removed.title')}>
+                        <TableHead>
+                          <TableRow>
+                            <TableCell>{t('library.moderation.columns.name')}</TableCell>
+                            <TableCell>{t('library.moderation.removed.reason')}</TableCell>
+                            <TableCell>{t('library.moderation.columns.date')}</TableCell>
+                            <TableCell align="right">{t('library.moderation.columns.actions')}</TableCell>
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {removedCrops.map((crop) => (
+                            <TableRow key={crop.id} data-decision-row={`crop:${crop.id}`} tabIndex={-1}
+                              aria-label={[crop.display_name || crop.name, crop.variety].filter(Boolean).join(' · ')}>
+                              <TableCell>
+                                {crop.display_name || crop.name}
+                                {crop.variety ? ` · ${crop.variety}` : ''}
+                              </TableCell>
+                              <TableCell>
+                                {crop.removal_reason ? t(`library.removeReasons.${crop.removal_reason}`) : t('library.moderation.none')}
+                                {crop.replaced_by ? (
+                                  <Typography
+                                    variant="body2"
+                                    color="text.secondary"
+                                    data-testid="removed-entry-successors"
+                                  >
+                                    {formatSpeciesChangePointer(crop.replaced_by, t)}
+                                  </Typography>
+                                ) : null}
+                              </TableCell>
+                              <TableCell>{formatDate(crop.updated_at)}</TableCell>
+                              <TableCell align="right">
+                                <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end", }} >
+                                  <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : ''}>
+                                    <Button
+                                      size="small"
+                                      variant="contained"
+                                      startIcon={<RestoreOutlinedIcon />}
+                                      disabled={busyAction !== null}
+                                      onClick={() => void restoreCrop(crop)}
+                                    >
+                                      {busyAction === `removed-${crop.id}-restore` ? t('library.moderation.saving') : t('library.moderation.removed.restore')}
+                                    </Button>
+                                  </DisabledActionTooltip>
+                                </Stack>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  )}
+                </Paper>
+              ) : null}
+            </ModerationTabPanel>
+
+            {showContributorsTab ? (
+              <ModerationTabPanel tab="contributors" value={activeTab}>
+                {canManageRequests ? (
+                  <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }} data-decision-list="requests">
+                    <Typography component="h2" variant="h6" sx={{ mb: 1.5 }} tabIndex={-1} data-decision-heading>
+                      {t('library.moderation.requests.title')}
+                    </Typography>
+                    {moderatorRequests.length === 0 ? (
+                      <Typography color="text.secondary">{t('library.moderation.requests.empty')}</Typography>
+                    ) : (
+                      <TableContainer>
+                        <Table size="small" aria-label={t('library.moderation.requests.title')}>
+                          <TableHead>
+                            <TableRow>
+                              <TableCell>{t('library.moderation.columns.user')}</TableCell>
+                              <TableCell>{t('library.moderation.columns.motivation')}</TableCell>
+                              <TableCell>{t('library.moderation.columns.date')}</TableCell>
+                              <TableCell align="right">{t('library.moderation.columns.actions')}</TableCell>
+                            </TableRow>
+                          </TableHead>
+                          <TableBody>
+                            {moderatorRequests.map((request) => (
+                              <TableRow key={request.id} data-decision-row={`request:${request.id}`}
+                                aria-label={request.user_label} tabIndex={-1}>
+                                <TableCell>{request.user_label}</TableCell>
+                                <TableCell sx={{ maxWidth: 420, whiteSpace: 'pre-wrap' }}>{request.motivation}</TableCell>
+                                <TableCell>{formatDate(request.created_at)}</TableCell>
+                                <TableCell align="right">
+                                  <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end", }} >
+                                    <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : ''}>
+                                      <Button
+                                        size="small"
+                                        variant="contained"
+                                        startIcon={<CheckOutlinedIcon />}
+                                        disabled={busyAction !== null}
+                                        onClick={() => void reviewModeratorRequest(request, 'approve')}
+                                      >
+                                        {busyAction === `request-${request.id}-approve` ? t('library.moderation.saving') : t('library.moderation.approve')}
+                                      </Button>
+                                    </DisabledActionTooltip>
+                                    <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : ''}>
+                                      <Button
+                                        size="small"
+                                        variant="outlined"
+                                        color="error"
+                                        startIcon={<CloseOutlinedIcon />}
+                                        disabled={busyAction !== null}
+                                        onClick={() => void reviewModeratorRequest(request, 'reject')}
+                                      >
+                                        {t('library.moderation.reject')}
+                                      </Button>
+                                    </DisabledActionTooltip>
+                                  </Stack>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </TableContainer>
+                    )}
+                  </Paper>
+                ) : null}
+
+                {canManageRequests ? (
+                  <ModeratorsCard formatDate={formatDate} refreshToken={contributionRefreshToken} />
+                ) : null}
+
+                {contributorTrustEnabled ? (
+                  <ContributionPolicyPanel
+                    formatDate={formatDate}
+                    onManageContributor={openTrustDialog}
+                    refreshToken={contributionRefreshToken}
+                  />
+                ) : null}
+              </ModerationTabPanel>
+            ) : null}
           </>
         )}
       </Stack>
@@ -1364,7 +1657,13 @@ export default function PublicLibraryModerationPage() {
         maxWidth="sm"
         fullWidth
       />
-      <Dialog open={Boolean(approvalProposal)} onClose={closeSpeciesApproval} maxWidth="md" fullWidth>
+      <Dialog
+        open={Boolean(approvalProposal)}
+        onClose={closeSpeciesApproval}
+        maxWidth="md"
+        fullWidth
+        slotProps={{ paper: approvalFormProps }}
+      >
         <DialogTitle>{t('library.moderation.species.approveDialogTitle')}</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2} sx={{ pt: 0.5 }}>
@@ -1397,34 +1696,24 @@ export default function PublicLibraryModerationPage() {
             ) : null}
             <SpeciesEppoFields
               eppoCode={approvalEppoCode}
-              onEppoCodeChange={(value) => {
-                setApprovalEppoCode(value);
-                setApprovalEppoInvalid(false);
-              }}
-              invalid={approvalEppoInvalid}
+              onEppoCodeChange={setApprovalEppoCode}
+              invalid={Boolean(approvalFields.messageFor('eppo'))}
+              inputRef={approvalFields.inputRefFor('eppo')}
               disabled={busyAction !== null}
             />
             <SpeciesApprovalFields
               translations={approvalTranslations}
               onChange={changeApprovalTranslation}
               disabled={busyAction !== null}
+              nameInputRefFor={approvalFields.inputRefFor}
+              nameErrors={mapRequiredSpeciesLanguages(approvalFields.messageFor)}
             />
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2 }}>
           <Button onClick={closeSpeciesApproval} variant="outlined">{t('library.moderation.cancel')}</Button>
-          <DisabledActionTooltip
-            title={busyAction !== null
-              ? t('common:disabledReasons.busy')
-              : !canApproveSpecies
-                ? t('disabledReasons.requiredSpeciesNames')
-                : ''}
-          >
-            <Button
-              onClick={() => void approveSpecies()}
-              variant="contained"
-              disabled={!canApproveSpecies || busyAction !== null}
-            >
+          <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : ''}>
+            <Button type="submit" variant="contained" disabled={busyAction !== null}>
               {busyAction === `species-${approvalProposal?.id}-approve`
                 ? t('library.moderation.saving')
                 : sharedScientificNameConflict

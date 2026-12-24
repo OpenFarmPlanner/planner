@@ -1,0 +1,31 @@
+id = "2951-comparison-choice-not-lost"
+category = "fixed"
+highlight = false
+
+[text.de]
+title = "Auswahl im Bibliotheksvergleich geht nicht mehr verloren"
+summary = "Beim Vergleich mit der Kulturbibliothek lassen sich Verknüpfen und Kopieren erst nach dem Laden wählen, damit kein Klick ins Leere geht."
+
+[text.en]
+title = "Library comparison no longer loses your choice"
+summary = "When comparing with the crop library, link and copy can be chosen once the comparison has loaded, so a click no longer gets lost."
+
+[text.fr]
+title = "La comparaison ne perd plus votre choix"
+summary = "Lors de la comparaison avec la bibliothèque, lier ou copier se choisit une fois le chargement terminé : aucun clic ne se perd."
+
+[text.es]
+title = "La comparación ya no pierde tu elección"
+summary = "Al comparar con la biblioteca de cultivos, puedes elegir vincular o copiar una vez cargada la comparación, sin perder ningún clic."
+
+[text.it]
+title = "Il confronto non perde più la tua scelta"
+summary = "Nel confronto con la libreria, collega o copia si possono scegliere dopo il caricamento, così nessun clic va perso."
+
+[text.pt]
+title = "A comparação já não perde a sua escolha"
+summary = "Ao comparar com a biblioteca de culturas, pode escolher ligar ou copiar depois de a comparação carregar, sem perder cliques."
+
+[text.nl]
+title = "Vergelijking raakt je keuze niet meer kwijt"
+summary = "Bij het vergelijken met de gewassenbibliotheek kies je koppelen of kopiëren zodra alles geladen is, zodat geen klik verloren gaat."

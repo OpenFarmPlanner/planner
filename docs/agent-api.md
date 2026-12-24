@@ -12,7 +12,7 @@ can reach, and a two-step import flow that refuses to guess.
 
 ## Contents
 
-- [Why a token and not `agent-login`](#why-a-token-and-not-agent-login)
+- [No browser login for agents](#no-browser-login-for-agents)
 - [Security model](#security-model)
 - [Permissions](#permissions)
 - [Getting a token](#getting-a-token)
@@ -24,22 +24,15 @@ can reach, and a two-step import flow that refuses to guess.
 - [Idempotency and duplicates](#idempotency-and-duplicates)
 - [Known limitations](#known-limitations)
 
-## Why a token and not `agent-login`
+## No browser login for agents
 
-`AgentLoginToken` (`/agent-login/<token>/`) already exists, but it solves a
-different problem and is not a substitute:
-
-| | `AgentLoginToken` | `ProjectApiToken` |
-|---|---|---|
-| Creator | superusers only, via Django admin | any project member, from account settings |
-| Effect | logs in and starts a **browser session** | authenticates a **single request** |
-| Reuse | one-time | reusable until expiry or revocation |
-| CSRF | required (it is a session) | not required |
-| Scopes | none | `read` / `write` / `delete` |
-| Surface | everything the session user may do | an explicit allowlist |
-
-`agent-login` remains what it was: a superuser convenience for opening the app
-as an agent. Everything below concerns `ProjectApiToken` only.
+Agents authenticate per request with a `ProjectApiToken` or through an
+[MCP connection](./mcp.md); neither starts a browser session. The former
+superuser-only browser agent login (`AgentLoginToken`, `/agent-login/<token>/`)
+was removed in #1191: the URL answers `404`, and sessions it created are
+deleted on upgrade and rejected if one survives (see
+[architecture overview](./architecture-overview.md#project-user-and-permission-model)).
+Everything below concerns `ProjectApiToken` only.
 
 ## Security model
 
@@ -225,7 +218,10 @@ the planting-plan import endpoints: preview first, then apply with a
 `request_id` (UUID) so a retry never creates a plan twice. At most 50 rows per
 call; each row names a crop, a bed, a planned planting date and an area. Bed
 capacity blocks a row and rolls the call back; crop-rotation and timing-window
-findings are returned as warnings and never block. Seasons are not created,
+findings are returned as warnings and never block. A row that only lacks a crop
+or bed has `status: "error"` and `assignment_open: true`; pick a candidate from
+`unresolved_references` and send it in `resolutions` (`summary.open_assignment_rows`
+counts these rows and is part of `summary.error`). Seasons are not created,
 actual dates and history rows are refused, and `rotation_conflict_accepted`
 cannot be set. The bed suggestions, rotation check and timing-window check the
 app uses while planning are readable with every scope; the bed suggestions
@@ -234,7 +230,8 @@ and rotation check accept an optional `planning_type` (`single_cycle` /
 undoable entry in the project history, marked with the token name.
 
 `write` tokens change a planned plan with `PATCH /api/planting-plans/{id}/`:
-bed, planting date, planned harvest dates, cultivation type, area and notes,
+bed, planting date, planned harvest dates, cultivation type, growing method
+(#2912), area and notes,
 plus the plan's last read `updated_at` as `expected_updated_at`. Other fields,
 including the plan's `planning_type` (#2395), are refused with a message
 naming the next step; an outdated
@@ -264,7 +261,7 @@ The library endpoints:
   `GET /api/public-crops/{id}/` returns one entry. Drafts, withdrawn and
   removed entries are never returned and answer a plain 404, even when the
   token's owner is a library moderator and sends `status=removed`: the
-  moderator view needs a browser session or a direct-edit token. The publisher's
+  moderator view needs a browser session or a superuser's direct-edit token. The publisher's
   `source_project` and `source_project_crop` IDs are `null` for these tokens;
   the authorship label follows the same opt-in rule as in the browser. Where a
   linked entry went after a crop species change withdrew it (its selectable
@@ -302,40 +299,65 @@ The library endpoints:
   acts on a conflict; an unmodified linked crop is synced to a newer library
   version, as in the browser.
 - `versions`, `relink-species`, batch and selection imports and every other
-  library action stay refused; see the direct-edit section below for the
-  superuser and moderator opt-in.
+  library action stay refused; see the section below for the moderator's
+  prepared changes and the superuser's direct edits.
 
 An ordinary token contributes to the public crop library from its project's
 own crops: `publish-public` queues a new entry or an edit as a change
 proposal, whatever the account's trust level. Editing an entry directly is
-reserved for library moderators (#2417), and a moderator's token still
-queues its edits unless it has the direct-edit opt-in below.
+reserved for library moderators (#2417), and a moderator's token never edits
+the library live: with the opt-in below it prepares changes for a moderator to
+confirm in the app.
 
-### Direct library edits (superuser and moderator opt-in)
+### Library changes through a token: prepared changes and direct edits
 
-A superuser or crop-library moderator can create a `write` or `delete` token
-for themselves with `library_direct_edit: true` (the account settings offer the
-switch only to them). A new token with this flag needs an `expires_at` that
-lies at most seven whole days ahead (the check counts whole days, so up to
-7 days 23:59; the account settings offer today + 7 as the latest date and send
-the end of that day). Otherwise `400` on `expires_at`, for superusers too
-(codes `direct_edit_expiry_required` and `direct_edit_expiry_too_far`, see
-below); tokens created before #2761 keep working as created. The token's rights are the intersection of the
-flag and the owner's live role, re-checked on every request.
+A crop-library moderator or superuser can create a `write` or `delete` token
+for themselves that reaches the library entry editor. The account settings
+offer two mutually exclusive options:
 
-**A moderator's token** (#2761) reaches only the library entry editor, with the
-owner's browser rights:
+- `library_prepare_changes: true` (*Prepare changes to the crop library*,
+  moderators and superusers, #2931): changes made with the token are only
+  **prepared**. They go live once a moderator confirms them in the app.
+- `library_direct_edit: true` (*Edit the crop library directly*, superusers
+  only, #1650): changes go live at once. A moderator asking for it gets `400`
+  on `library_direct_edit`; asking for both gets `400` on
+  `library_prepare_changes`.
 
-- `PATCH`/`PUT /api/public-crops/{id}/` write live instead of queuing, once the
-  owner's own browser edit would (an account that is not established still
-  queues). Changing the `variety` answers `403
-  public_crop_identity_admin_required`, as in the browser. Field groups that
-  are protected, reviewed or curated, directly or inherited from the species
-  entry (`403 public_crop_protected_field_requires_review` with
-  `protected_groups`), and `field_provenance` curation changes (`403
-  moderator_required`) stay in the app.
-- `POST /api/public-crops/{id}/relink-species/` corrects the crop species; a
-  `variety` change answers `403 public_crop_identity_admin_required`.
+The list and create responses carry `library_changes`: `"prepare"`,
+`"direct"` or `null`. A moderator's token created before #2931 with
+`library_direct_edit` (#2761) behaves exactly like a prepare token and lists
+as `"prepare"`; it never writes live.
+
+Either option needs an `expires_at` that lies at most seven whole days ahead
+(the check counts whole days, so up to 7 days 23:59; the account settings
+offer today + 7 as the latest date and send the end of that day). Otherwise
+`400` on `expires_at`, for superusers too (codes `direct_edit_expiry_required`
+and `direct_edit_expiry_too_far`, see below); tokens created before #2761 keep
+working as created. The token's rights are the intersection of the option and
+the owner's live role, re-checked on every request: once the owner is no
+longer an active moderator (or superuser), the token prepares nothing on its
+next request and behaves like an ordinary token. Packages it prepared earlier
+stay in the queue for other moderators to decide.
+
+**A prepare token** (#2931) reaches only the library entry editor:
+
+- `PATCH`/`PUT /api/public-crops/{id}/` leaves the entry unchanged and creates
+  or updates a pending change in the token's **package** (`202`; `200` when
+  nothing differs from the published entry or the change cancels the earlier
+  prepared one). `base_version` stays required (`400
+  base_version_required`). Protected, reviewed and curated values, also
+  inherited ones, are prepared too, not refused; each of them needs its own
+  decision in the app. The `variety` is not an entry edit (`400`, as for every
+  contribution; it moves with `relink-species`), and changing review or
+  protection status stays in the app: a prepared change takes only sources and
+  scope from `field_provenance`.
+- `POST /api/public-crops/{id}/relink-species/` prepares a **species
+  correction** (`202`, kind `species_correction`): the entry keeps its crop
+  species until a moderator confirms it, which then runs the same relink as the
+  browser. The request is validated with the owner's rights first: a `variety`
+  change answers `403 public_crop_identity_admin_required` for anyone but a
+  superuser, a retired or unknown species `400`, a stale `base_version` `409`.
+  Sending a correction for the same entry again replaces the prepared one.
 - `GET /api/public-crops/{id}/versions/` reads the entry history.
 - Crop species change drafts (#2762): `GET`/`POST /api/public-crops/species-changes/`,
   `GET`/`PATCH /api/public-crops/species-changes/{id}/`,
@@ -352,15 +374,48 @@ owner's browser rights:
   and no values. `commit`, `revert` and `cancel` answer `403` to every token:
   they stay in the app.
 
+Every prepared change answers with the proposal and a `prepared_change`
+object, so a script or agent cannot mistake it for a published edit:
+
+```json
+"prepared_change": {
+  "status": "awaiting_confirmation",
+  "package": 5,
+  "package_name": "Library sync",
+  "pending_changes": 12,
+  "detail": "Not published. The change is waiting in package 5 (\"Library sync\") …"
+}
+```
+
+`status` is `nothing_to_confirm` when the request left nothing pending.
+
+**Packages.** All open changes of one token form one package; further changes
+join it while it is open, and after it is completed the token's next change
+starts a new one. A token holds at most 200 open prepared changes per account
+(`PUBLIC_CROP_MAX_PREPARED_CHANGES_PER_USER`; `429
+prepared_change_limit_exceeded` with `limit`), separate from the ordinary
+limit of 20 pending contributions. Moderators get one notification per package
+(updated in place as it grows); the preparer gets none about their own package.
+Confirming happens only in the app, never through an API token or MCP: any
+library moderator, the preparer included, reviews the package at the top of
+the contributions queue (*Review all*) and applies every change that needs no
+decision of its own in one step (*Confirm all*), across as many server batches
+of 50 as needed. Conflicts, outdated changes, protected or reviewed values,
+possible duplicates, species corrections that also change the variety and
+open questions are left in the package with their reason; one left change
+never undoes another. The preparer can discard the remaining changes in one
+step. The version history records the token prefix, the preparer and the
+confirming moderator (the version's author); confirmed changes are not listed
+as directly published.
+
 Everything else stays as for an ordinary token: project-crop sync and publishing
 (`public-sync`, `public-update`, `publish-public` still queues), removed
 entries, the `library_write` rate limit, approving or rejecting proposals,
-removing or restoring entries and approving crop species. A token stops working
-this way on the next request once the owner is no longer an active moderator; a
-token without an expiry, or with one 8 days or more after its creation, never
-does.
+removing or restoring entries and approving crop species. A token without an
+expiry, or with one 8 days or more after its creation, never prepares.
 
-**A superuser's token** keeps every rule above and additionally (#1650, #2404):
+**A superuser's direct-edit token** (`library_direct_edit`, without the
+prepare option) keeps the reading rights above and additionally (#1650, #2404):
 
 - reads the history of an entry, `GET /api/public-crops/{id}/versions/`, and
   sees removed entries (`status=removed`) like a moderator's browser session;
@@ -380,8 +435,8 @@ always derived from `crop_species` and rejected as a write field); every
 resulting version records `origin_api`, the token's display prefix
 (`origin_api_token_prefix`, shown only to moderators in the version history,
 #2761) and `origin_declared_agent` when the client sends
-`X-Client-Declared-Type: agent`; every live entry edit through a direct-edit
-token is also listed, unseen, in the moderators' live-contributions feed
+`X-Client-Declared-Type: agent`; every live entry edit through a superuser's
+direct-edit token is also listed, unseen, in the moderators' live-contributions feed
 (`GET /api/public-crops/live-contributions/`, #2419), so another moderator can
 take a second look and revert it (species corrections and provenance-only
 changes stay in the version history). A superuser token's writes draw on their
@@ -389,9 +444,8 @@ own per-token `library_admin_token_write` scope instead of `library_write`. Cano
 `PATCH /api/crop-species/{id}/` via a crop-library token
 ([crop-library-api-tokens.md](./crop-library-api-tokens.md)) and propagate
 automatically to linked public entries. The exception is checked on every
-request: once the owner is no longer an active superuser (or, for a
-moderator's token, an active moderator), the token behaves like any other
-token. Approving or rejecting proposals, deleting entries and
+request: once the owner is no longer an active superuser, the token behaves
+like any other token. Approving or rejecting proposals, deleting entries and
 species approval stay session-only.
 
 ### Moderation queue read access (moderator opt-in)
@@ -423,11 +477,17 @@ gains **read-only** access to the crop-library moderation queue:
   `review.type_name_match` (advisory name hints of a new variety within its
   species, #2421), `merge_candidates` (same-contributor duplicates with
   `can_merge: true` and cross-contributor/identity overlaps with
-  `can_merge: false`), `curation_status`, `field_provenance`, and
+  `can_merge: false`; `blocks_bulk_approval: false` marks an edit of the same
+  entry that shares no field group, #2936), `curation_status`, `field_provenance`, and
   `available_actions` (the actions the caller could perform in the web UI, e.g.
-  `approve`, `approve_fields`, `reject`). `review.bulk_eligible` and
+  `approve`, `approve_fields`, `reject`; `approve_fields` without `approve` can
+  mean the moderator has to choose between a current and a proposed value,
+  #2936). `review.bulk_eligible` and
   `review.bulk_blocker` say whether the web UI's bulk approval would take the
-  proposal (#2394); the API itself never approves.
+  proposal (#2394); the API itself never approves. A conflicting group in
+  `review.groups[]` may carry `conflict_token`, a digest of its current values
+  that the web UI echoes to take over the proposed value. It is informational
+  here: no token can approve.
 
 **No personal data (#2750).** A token or connection passes the responses on to
 an external AI provider that neither the contributors nor the other moderators
@@ -481,7 +541,8 @@ moderator (400). Such a token may store one suggestion per pending contribution:
   `review.current_version` the client assessed), `recommendation` (`approve`,
   `reject` or `unclear`), `reason` (plain text, at most 1000 characters) and
   optionally `group_decisions` (`[{group, decision, note}]` for open field groups;
-  `accept` is refused for a conflict, `reject` for a group that cannot be rejected
+  `accept` is refused for a conflict (only a moderator in the app can take over a
+  conflicting value, #2936), `reject` for a group that cannot be rejected
   on its own; not allowed with `reject`; omitted groups keep the default),
   `sources` (at most 10 `http`/`https` URLs of at most 500 characters) and
   `review_note_draft` (at most 2000 characters). A new suggestion replaces the

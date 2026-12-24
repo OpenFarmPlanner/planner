@@ -140,6 +140,7 @@ import {
 } from './cropDetailFormatters';
 import { usePersistedCropFilters } from './usePersistedCropFilters';
 import { CropTimingWindowsDetail } from './CropTimingWindowsDetail';
+import { CropGrowingMethodsDetail } from './CropGrowingMethodsDetail';
 import { hasAnyDetailValue, hasDetailValue } from './cropDetailFieldVisibility';
 import { canBeSownInMonth } from './timingWindows';
 import { usePlantFamilies } from './plantFamilies';
@@ -1491,6 +1492,7 @@ const detailSectionGridSx = {
             ) : null}
 
             <CropTimingWindowsDetail crop={selectedCrop} isVarietyView={!isSpeciesView && Boolean(selectedCrop.variety)} />
+            <CropGrowingMethodsDetail crop={selectedCrop} />
 
             {germinationRows.length > 0 ? (
               <CropGerminationDetails rows={germinationRows} source={getCropValueSource}

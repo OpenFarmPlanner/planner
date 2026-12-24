@@ -78,6 +78,21 @@ describe('suggestedGroupDecisions (#2751)', () => {
     });
   });
 
+  it('never takes over a resolvable conflict (#2936)', () => {
+    // Stored while the group was clean: the species entry changed afterwards,
+    // which leaves the variety's version, so the suggestion is not outdated.
+    const changed: PublicCropProposalReview = {
+      ...review,
+      groups: [group('row_spacing_m', { status: 'conflict', conflict_token: 'current-values' })],
+    };
+
+    const drafts = suggestedGroupDecisions(changed, suggestion({
+      group_decisions: [{ group: 'row_spacing_m', decision: 'accept', note: '' }],
+    }));
+
+    expect(drafts.row_spacing_m.decision).toBe('reject');
+  });
+
   it('leaves the groups alone when the suggestion rejects the whole contribution', () => {
     const drafts = suggestedGroupDecisions(review, suggestion({
       recommendation: 'reject',

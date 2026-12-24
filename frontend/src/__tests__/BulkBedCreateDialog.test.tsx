@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Bed, Field } from '../api/types';
 import { BulkBedCreateDialog } from '../components/hierarchy/BulkBedCreateDialog';
 import type { BedDimensions } from '../components/hierarchy/utils/bedDimensions';
+import { translatePage } from '../test-utils/translatePage';
 
 vi.mock('../i18n', () => ({
   useTranslation: () => ({
@@ -58,6 +59,19 @@ describe('BulkBedCreateDialog', () => {
     setDecimal(dialog, /dialogs.bulkCreateBeds.width/, '1,2');
     expect(width).not.toHaveAttribute('aria-invalid', 'true');
     expect(count).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('shows the saving spinner on a page translated by the browser (#2921)', () => {
+    const { dialog, onCreate } = renderDialog();
+    onCreate.mockReturnValue(new Promise<void>(() => {}));
+    setDecimal(dialog, /dialogs.bulkCreateBeds.width/, '1,2');
+    fireEvent.change(countField(dialog), { target: { value: '3' } });
+    translatePage();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'dialogs.bulkCreateBeds.submitCount:3' }));
+
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(within(dialog).getByRole('progressbar')).toBeInTheDocument();
   });
 
   it('shows the live suggestion and applies it only through the link', () => {

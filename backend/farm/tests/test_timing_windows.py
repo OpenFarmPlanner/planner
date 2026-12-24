@@ -31,11 +31,13 @@ from farm.services.crop_import.timing_windows import (
     TimingWindowParseError,
     parse_timing_window_cell,
 )
+from farm.services.growing_methods import METHOD_WINDOW_KINDS
 from farm.services.timing_windows import (
     TimingWindow,
     applicable_windows,
     format_window,
     format_windows,
+    method_timing_windows,
     months_covered,
     resolve_window,
     window_contains,
@@ -107,6 +109,24 @@ class SharedFixtureTest(SimpleTestCase):
                 self.assertEqual(
                     applicable_windows(windows, case['environment']),
                     [windows[index] for index in case['applicable']],
+                )
+
+    def test_a_growing_method_keeps_the_window_kinds_of_its_cultivation_type(self):
+        self.assertEqual(
+            {kind: list(kinds) for kind, kinds in METHOD_WINDOW_KINDS.items()},
+            FIXTURE['methodWindowKinds'],
+        )
+
+    def test_growing_method_windows_replace_the_crop_windows_per_kind(self):
+        for case in FIXTURE['method']:
+            sources = {
+                source: [TimingWindow.from_dict(window) for window in case[source]]
+                for source in ('crop', 'method')
+            }
+            with self.subTest(case=case):
+                self.assertEqual(
+                    method_timing_windows(sources['crop'], sources['method']),
+                    [sources[source][index] for source, index in case['expected']],
                 )
 
 

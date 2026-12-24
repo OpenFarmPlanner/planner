@@ -43,6 +43,10 @@ const VALUE_KEYS: Readonly<Record<string, ValueKeys>> = {
     pre_cultivation: 'plantingPlans:cultivationTypesLong.preCultivation',
     purchased_transplant: 'plantingPlans:cultivationTypesLong.purchasedTransplant',
   },
+  'growing_method.cultivation_type': {
+    direct_sowing: 'plantingPlans:cultivationTypesLong.directSowing',
+    pre_cultivation: 'plantingPlans:cultivationTypesLong.preCultivation',
+  },
   'planting_plan.planning_type': keys('plantingPlans:planningTypes', ['single_cycle', 'perennial']),
   'crop_loss.loss_type': keys('plantingPlans:cropLosses.types', ['total', 'partial']),
   'crop_loss.cause': keys('plantingPlans:cropLosses.causes', ['frost', 'drought', 'waterlogging', 'pests', 'disease', 'other']),

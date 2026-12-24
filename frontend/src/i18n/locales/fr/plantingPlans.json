@@ -17,6 +17,7 @@
     "bedMetres": "Mètres de planche",
     "notes": "Notes",
     "cultivationType": "Mode de culture",
+    "growingMethod": "Méthode de culture",
     "planningType": "Type de planification"
   },
   "planningTypes": {
@@ -129,7 +130,14 @@
     "perennialHarvestSeasonal": "Les dates de récolte des cultures pérennes sont fixées par saison.",
     "activeSeasonRequired": "Créez d’abord une saison.",
     "rowsNeedRowCount": "Saisissez le nombre de rangs pour planifier des rangs.",
-    "rowsNotForIndividualPlants": "Les plantes individuelles sont comptées une à une ; les rangs ne s’appliquent qu’aux plans par surface."
+    "rowsNotForIndividualPlants": "Les plantes individuelles sont comptées une à une ; les rangs ne s’appliquent qu’aux plans par surface.",
+    "growingMethodNotOffered": "Cette méthode de culture n’appartient pas à la culture sélectionnée.",
+    "growingMethodCultivationTypeMismatch": "Le mode de culture ne correspond pas à la méthode de culture sélectionnée."
+  },
+  "growingMethod": {
+    "none": "Aucune méthode de culture",
+    "noneOffered": "La culture n’a pas de méthode de culture.",
+    "cropRequired": "Choisissez d’abord une culture."
   },
   "confirmDelete": "Voulez-vous vraiment supprimer cette série ?",
   "addButton": "Ajouter une série",
@@ -567,6 +575,7 @@
     "harvestErrors": {
       "order": "La fin de la récolte doit coïncider avec son début ou lui être postérieure.",
       "occupancy": "Saisissez une date pendant laquelle la culture occupe la planche.",
+      "afterRecordedHarvest": "Saisissez une date antérieure ou égale à la récolte enregistrée.",
       "occurrence": "Saisissez une date pour la récolte sélectionnée.",
       "overlap": "Les récoltes enregistrées doivent se suivre sans se chevaucher.",
       "season": "Sélectionnez une récolte de cette saison."
@@ -803,17 +812,21 @@
     "capacityFallback": "La surface ne suffit pas pour toutes les séries sur cette période."
   },
   "import": {
+    "growingAreaFile": {
+      "title": "Ce fichier contient des surfaces de culture, pas des plans de culture.",
+      "hint": "Importez-le sur la page « {{page}} »."
+    },
     "action": "Importer des plans de culture",
     "dialogTitle": "Importer des plans de culture",
     "exportScopeAllSeasons": "Toutes les saisons de ce projet",
     "targetProject": "Projet : {{project}}",
     "activeSeason": "Saison active : {{season}}",
+    "requirementHint": "Les planches et les cultures doivent déjà exister dans le projet. Remplacez les lignes d’exemple du modèle par vos propres données.",
     "oldestFirstHint": "Recommandation : importez d’abord les saisons les plus anciennes afin que la rotation et l’occupation des planches tiennent compte des années précédentes.",
     "dropzoneAria": "Choisir ou déposer un fichier à importer",
     "dropzoneTitle": "Choisissez un fichier ou déposez-le ici",
     "dropzoneFormats": "Formats pris en charge : OpenDocument (.ods), Excel (.xlsx), CSV (.csv) et JSON (.json)",
     "parseErrorHeading": "Impossible de lire toutes les lignes du fichier :",
-    "templateHeading": "Télécharger un modèle avec exemples",
     "preparing": "Vérification de « {{file}} » …",
     "applying": "Importation des plans de culture …",
     "entryPosition": "Entrée {{index}}",
@@ -830,6 +843,7 @@
     "missingSeasonsTitle_other": "{{count}} saisons n’existent pas encore",
     "missingSeasonsList": "Les saisons suivantes seront créées selon le modèle de saison du projet : {{seasons}}",
     "confirmCreateSeasons": "Créer les saisons manquantes lors de l’import",
+    "confirmCreateSeasonsRequired": "Confirmez la création des saisons manquantes.",
     "firstSeasonNotice_one": "{{count}} ligne dont la date réelle précède la première saison est rattachée à la première saison, {{season}} ; sa date réelle est conservée.",
     "firstSeasonNotice_many": "{{count}} lignes dont la date réelle précède la première saison sont rattachées à la première saison, {{season}} ; leurs dates réelles sont conservées.",
     "firstSeasonNotice_other": "{{count}} lignes dont la date réelle précède la première saison sont rattachées à la première saison, {{season}} ; leurs dates réelles sont conservées.",
@@ -843,6 +857,9 @@
     "partialImportSkipped_one": "{{count}} ligne en erreur sera ignorée",
     "partialImportSkipped_many": "{{count}} lignes en erreur seront ignorées",
     "partialImportSkipped_other": "{{count}} lignes en erreur seront ignorées",
+    "partialImportOpen_one": "{{count}} ligne en attente d’affectation sera aussi ignorée sans affectation.",
+    "partialImportOpen_many": "{{count}} lignes en attente d’affectation seront aussi ignorées sans affectation.",
+    "partialImportOpen_other": "{{count}} lignes en attente d’affectation seront aussi ignorées sans affectation.",
     "noValidRowsNotice": "Aucune ligne valide n’est prête à être importée.",
     "showErrors_one": "Afficher {{count}} erreur",
     "showErrors_many": "Afficher {{count}} erreurs",
@@ -873,7 +890,8 @@
       "skipped_other": "{{count}} ignorés",
       "error_one": "{{count}} erreur",
       "error_many": "{{count}} erreurs",
-      "error_other": "{{count}} erreurs"
+      "error_other": "{{count}} erreurs",
+      "open": "Affectation en attente : {{count}}"
     },
     "columns": {
       "season": "Saison",
@@ -895,7 +913,7 @@
       "ambiguous": "Ambigu",
       "unknown": "Inconnu",
       "chooseTarget": "Choisir une cible",
-      "unresolvedOption": "Non résolu (erreur)",
+      "unresolvedOption": "Non résolu",
       "skipRows": "Ignorer les lignes",
       "affectedRows_one": "{{count}} ligne concernée",
       "affectedRows_many": "{{count}} lignes concernées",
@@ -903,16 +921,6 @@
     },
     "template": {
       "filenameBase": "Plans_de_culture_Modele",
-      "locationName": "Site principal",
-      "parcelA": "Parcelle A",
-      "parcelB": "Parcelle B",
-      "bed1": "Planche 1",
-      "bed2": "Planche 2",
-      "cropCarrot": "Carotte",
-      "varietyCarrot": "Nantaise",
-      "cropTomato": "Tomate",
-      "varietyTomato": "Cœur de Bœuf",
-      "cropLettuce": "Laitue",
       "historyNote": "Exemple historique de l’année précédente",
       "plannedNote": "Exemple planifié pour la saison prochaine"
     },
@@ -929,8 +937,7 @@
     "parseErrors": {
       "unsupported_format": "Format de fichier non pris en charge ({{value}}).",
       "invalid_json": "Le fichier JSON est invalide.",
-      "unsupported_json_format": "Format JSON non pris en charge ({{value}}).",
-      "missing_plans_array": "Le fichier JSON ne contient pas de liste « plans ».",
+      "unsupported_json_format": "Ce fichier JSON n’est pas un export de plans de culture valide.",
       "unreadable_spreadsheet": "Impossible de lire le fichier tableur.",
       "no_recognized_columns": "Aucun en-tête de colonne reconnu n’a été trouvé.",
       "empty_file": "Le fichier ne contient aucune ligne de données.",
@@ -945,11 +952,14 @@
       "invalid_id": "Identifiant invalide dans « {{field}} ».",
       "invalid_date": "Date invalide dans « {{field}} ».",
       "invalid_area": "La surface doit être supérieure à 0.",
+      "min_value": "La surface doit être d’au moins 0,01 m².",
       "area_too_large": "La surface est trop grande.",
       "invalid_bed_share": "La part de planche doit être comprise entre 0 et 1 (ou 0 % et 100 %).",
       "invalid_cultivation_type": "Mode de culture inconnu « {{value}} ».",
       "invalid_planning_type": "Type de planification inconnu « {{value}} ».",
       "disallowed_cultivation_type": "Ce mode de culture n’est pas activé pour cette culture.",
+      "unknown_growing_method": "La culture n’a pas de méthode de culture « {{value}} ».",
+      "growing_method_cultivation_type_mismatch": "Le mode de culture ne correspond pas à la méthode de culture.",
       "season_required": "Aucune saison indiquée et aucune saison active sélectionnée.",
       "invalid_season": "La saison « {{value}} » n’a pas pu être reconnue.",
       "season_archived_conflict": "La saison « {{value}} » correspond à une saison archivée.",

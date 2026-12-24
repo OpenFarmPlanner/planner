@@ -36,13 +36,13 @@
     "seed_rate_direct_unit", "sowing_calculation_safety_percent_direct",
     "seed_rate_pre_cultivation_value", "seed_rate_pre_cultivation_unit",
     "sowing_calculation_safety_percent_pre_cultivation", "thousand_kernel_weight_g",
-    "crop", "bed", "site", "parcel", "season", "individual_count", "individual_positions",
+    "growing_methods", "growing_method", "crop", "bed", "site", "parcel", "season", "individual_count", "individual_positions",
     "area_input_value", "area_input_unit", "area_usage_sqm", "quantity", "layout",
     "row_count", "row_length_m", "row_spacing_m", "in_row_spacing_m", "planting_date",
     "planned_propagation_start_date", "planned_sowing_date", "planned_harvest_start_date",
     "planned_harvest_end_date", "harvest_date", "harvest_end_date", "clearing_date",
     "actual_propagation_start_date", "actual_sowing_date", "actual_transplanting_date",
-    "notes", "non_field_errors", "location", "field", "area_sqm", "length_m", "width_m",
+    "actual_harvest_start_date", "recorded_harvest_end_date", "notes", "non_field_errors", "location", "field", "area_sqm", "length_m", "width_m",
     "location_boundary", "cultivation_environment", "expected_geometry", "graphic_position_edit",
     "address", "description", "latitude", "longitude", "exposure", "light_condition",
     "soil_moisture", "soil_type", "soil_description", "irrigation", "water_supply",
@@ -60,7 +60,11 @@
     "crop_or_bed_required", "individual_planting_date_required", "crop_variety_conflict",
     "bed_larger_than_parcel", "parcel_larger_than_location", "area_too_large",
     "seed_rate_unit_required", "seed_rate_value_positive", "seed_rate_unit_unsupported",
-    "seed_rate_whole_number_required", "seed_rate_below_unit_minimum", "crop_species_retired"
+    "seed_rate_whole_number_required", "seed_rate_below_unit_minimum", "crop_species_retired",
+    "growing_methods_on_variety", "growing_method_unknown", "growing_method_name_duplicate",
+    "growing_method_cultivation_type_not_offered", "growing_method_id_duplicate",
+    "growing_method_not_offered", "growing_method_cultivation_type_mismatch",
+    "actual_harvest_before_planting", "occupancy_after_recorded_harvest"
   ],
   "localized_messages": [
     "the harvest end must be on or after the harvest start.",

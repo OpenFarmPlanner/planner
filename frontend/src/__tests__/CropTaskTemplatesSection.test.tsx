@@ -34,6 +34,19 @@ describe('CropTaskTemplatesSection', () => {
     expect(await screen.findByText('Abdecken')).toBeInTheDocument();
     expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ crop: 2, day_offset: -5 }));
   });
+  it('keeps a description over the limit and names the limit at the field (#1252)', async () => {
+    render(<CropTaskTemplatesSection cropId={2} />);
+    await openTemplateAction('Vorlage bearbeiten: Beet vorbereiten');
+    const dialog = screen.getByRole('dialog', { name: 'Vorlage bearbeiten' });
+    const description = within(dialog).getByRole('textbox', { name: 'Beschreibung' });
+    const tooLong = 'x'.repeat(10_001);
+    fireEvent.change(description, { target: { value: tooLong } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(await within(dialog).findByText('Bitte gib höchstens 10000 Zeichen ein.')).toBeInTheDocument();
+    expect(description).toHaveValue(tooLong);
+    expect(description).toHaveFocus();
+    expect(api.update).not.toHaveBeenCalled();
+  });
   it('retains edits on failure and requires explicit confirmation for deletion', async () => {
     api.update.mockRejectedValue(new Error('offline'));
     render(<CropTaskTemplatesSection cropId={2} />);
@@ -111,21 +124,38 @@ describe('CropTaskTemplatesSection', () => {
     expect(screen.getByRole('dialog', { name: 'Vorlage hinzufügen' })).toBeVisible();
   });
 
-  it('validates signed offsets and recurrence limits before writing', async () => {
+  it('validates signed offsets and recurrence limits at the fields before writing', async () => {
     render(<CropTaskTemplatesSection cropId={2} />);
     await screen.findByText('Beet vorbereiten');
     fireEvent.click(screen.getByRole('button', { name: 'Vorlage hinzufügen' }));
     const dialog = within(screen.getByRole('dialog'));
-    fireEvent.change(dialog.getByRole('textbox', { name: 'Titel' }), { target: { value: 'Gießen' } });
-    fireEvent.change(dialog.getByRole('spinbutton', { name: 'Abstand in Tagen' }), { target: { value: '-3651' } });
-    expect(dialog.getByRole('button', { name: 'Speichern' })).toBeDisabled();
-    fireEvent.change(dialog.getByRole('spinbutton', { name: 'Abstand in Tagen' }), { target: { value: '-3' } });
+    const title = dialog.getByRole('textbox', { name: 'Titel' });
+    const offset = dialog.getByRole('spinbutton', { name: 'Abstand in Tagen' });
+    const save = () => fireEvent.click(dialog.getByRole('button', { name: 'Speichern' }));
     fireEvent.click(dialog.getByRole('checkbox', { name: 'Wiederholen' }));
-    fireEvent.change(dialog.getByRole('spinbutton', { name: 'Intervall in Tagen' }), { target: { value: '0' } });
-    expect(dialog.getByRole('button', { name: 'Speichern' })).toBeDisabled();
-    fireEvent.change(dialog.getByRole('spinbutton', { name: 'Intervall in Tagen' }), { target: { value: '7' } });
-    fireEvent.change(dialog.getByRole('spinbutton', { name: 'Anzahl Aufgaben' }), { target: { value: '1001' } });
-    expect(dialog.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+    const interval = dialog.getByRole('spinbutton', { name: 'Intervall in Tagen' });
+    const count = dialog.getByRole('spinbutton', { name: 'Anzahl Aufgaben' });
+    fireEvent.change(offset, { target: { value: '-3651' } });
+    fireEvent.change(interval, { target: { value: '0' } });
+    fireEvent.change(count, { target: { value: '1001' } });
+
+    save();
+    expect(title).toHaveFocus();
+    expect(title).toHaveAttribute('aria-invalid', 'true');
+    expect(offset).toHaveAccessibleDescription(/Gib eine ganze Zahl von −3650 bis 3650 ein\..*Negative Werte/);
+    expect(interval).toHaveAccessibleDescription('Gib eine ganze Zahl von 1 bis 3650 ein.');
+    expect(count).toHaveAccessibleDescription('Gib eine ganze Zahl von 1 bis 1000 ein.');
+
+    fireEvent.change(title, { target: { value: 'Gießen' } });
+    expect(title).not.toHaveAttribute('aria-invalid', 'true');
+    save();
+    expect(offset).toHaveFocus();
+    fireEvent.change(offset, { target: { value: '-3' } });
+    save();
+    expect(interval).toHaveFocus();
+    fireEvent.change(interval, { target: { value: '7' } });
+    save();
+    expect(count).toHaveFocus();
     expect(api.create).not.toHaveBeenCalled();
   });
 

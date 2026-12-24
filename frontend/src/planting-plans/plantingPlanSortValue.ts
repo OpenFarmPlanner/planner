@@ -1,3 +1,4 @@
+import type { CultivationTypeSelectOption } from '../pages/usePlantingPlanHierarchy';
 import { PLANTING_PLAN_DATE_COLUMNS, type PlantingPlanDateColumn } from './plantingPlanActualDates';
 
 /** Readers that turn a planting-plan row into the value its column shows. */
@@ -7,7 +8,8 @@ export interface PlantingPlanSortReaders<Row> {
   getDisplayedDate: (row: Row, field: PlantingPlanDateColumn) => unknown;
   getBedLabel: (row: Row) => string;
   getCropLabel: (row: Row) => string;
-  getCultivationTypeLabel: (row: Row) => string;
+  getCultivationTypeOption: (row: Row) => CultivationTypeSelectOption | undefined;
+  getGrowingMethodLabel: (row: Row) => string;
   getPlanningTypeLabel: (row: Row) => string;
   getSeasonStatusLabel: (row: Row) => string;
 }
@@ -32,7 +34,8 @@ export const createPlantingPlanSortValueReader = <Row extends Record<string, unk
       case 'bed_metres': return readers.getBedMetres(row);
       case 'bed': return shownTextOrNull(readers.getBedLabel(row));
       case 'crop': return shownTextOrNull(readers.getCropLabel(row));
-      case 'cultivation_type': return shownTextOrNull(readers.getCultivationTypeLabel(row));
+      case 'cultivation_type': return shownTextOrNull(readers.getCultivationTypeOption(row)?.shortLabel ?? '');
+      case 'growing_method': return shownTextOrNull(readers.getGrowingMethodLabel(row));
       case 'planning_type': return shownTextOrNull(readers.getPlanningTypeLabel(row));
       case 'season_status': return shownTextOrNull(readers.getSeasonStatusLabel(row));
       default:

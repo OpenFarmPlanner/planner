@@ -8,8 +8,6 @@ import {
 
 // Graphic uses the shared area actions, with physical changes in Edit areas.
 
-test.use({ serviceWorkers: 'block' });
-
 const LOCATION = 'Aktionshof';
 const PARCEL = 'Aktionsparzelle';
 
@@ -1904,8 +1902,9 @@ test('draws a box from inside an unselected parcel and moves a parcel by its edg
     expect((await reverted).ok()).toBe(true);
     await expect.poll(parcelRect).toEqual(parcel);
     await expect.poll(bedRects).toEqual(originalBeds);
-    // The next gesture starts on the reloaded scene.
-    await page.waitForLoadState('networkidle');
+    // The scene shows the restored geometry before the Undo has reread the open measurements;
+    // areas drag again only once that ends, which re-enables Redo (#2524).
+    await expect(history.getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
   };
 
   // Cursors tell the box space from the parts that move before anything is pressed.

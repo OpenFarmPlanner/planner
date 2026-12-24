@@ -40,6 +40,7 @@ import type {
   PublicCropBulkApprovalItem,
   PublicCropBulkApprovalPreview,
   PublicCropBulkApprovalResult,
+  PublicCropChangePackage,
   PublicCropChangeProposal,
   PublicCropFieldProvenanceUpdate,
   PublicCropModerationSuggestionEvaluation,
@@ -58,19 +59,24 @@ import { formatHistoryChangeValue, getCropFieldLabel } from '../../pages/cropsHi
 import {
   approvalBlocker,
   groupDecisionsPayload,
+  hasRejectedGroup,
   initialGroupDecisions,
+  isResolvableConflict,
   suggestedGroupDecisions,
   type GroupDecisionDrafts,
 } from '../changeProposalReview';
 import ModerationSuggestionPanel, { ModerationSuggestionChip } from './ModerationSuggestionPanel';
 import ChangeProposalGroupReview from './ChangeProposalGroupReview';
 import ChangeProposalBulkApprovalDialog from './ChangeProposalBulkApprovalDialog';
+import ChangePackageList from './ChangePackageList';
+import SpeciesCorrectionSummary from './SpeciesCorrectionSummary';
 import ChangeProposalQueueToolbar from './ChangeProposalQueueToolbar';
 import ContributionMessageThread from './ContributionMessageThread';
 import { contributionStatusColor } from './contributionStatus';
 import {
   EMPTY_QUEUE_FILTERS,
   filterQueue,
+  keepChosenOptions,
   queueFilterOptions,
   type QueueFilters,
 } from '../changeProposalBulk';
@@ -113,12 +119,13 @@ export interface ChangeProposalQueueProps {
   busyAction: string | null;
   formatDate: (value?: string | null) => string;
   loadReview: (proposal: PublicCropChangeProposal) => Promise<PublicCropProposalReview>;
+  /** Resolves `false` when the state changed: the dialog stays and reloads the review (#2936). */
   onReview: (
     proposal: PublicCropChangeProposal,
     action: 'approve' | 'reject',
     reviewNote: string,
     details: ChangeProposalReviewDetails,
-  ) => Promise<void>;
+  ) => Promise<boolean | void>;
   /** Active queue status tab; defaults to `pending` (#2603). */
   statusView?: ChangeProposalQueueStatusView;
   onStatusViewChange?: (status: ChangeProposalQueueStatusView) => void;
@@ -139,6 +146,8 @@ export interface ChangeProposalQueueProps {
   onReviewDialogOpenChange?: (open: boolean) => void;
   /** A message was sent or a reply marked as done in the review dialog (#2753). */
   onMessagesChanged?: (thread: ModeratorMessageThread) => void;
+  /** Changes after a decision; an open bulk preview then reloads (#2936). */
+  refreshToken?: number;
   /**
    * Opens this contribution's dialog, e.g. from a reply notification (#2753);
    * the parent clears it once `onReviewDialogOpenChange` reports the dialog open.
@@ -146,6 +155,16 @@ export interface ChangeProposalQueueProps {
   requestedReview?: PublicCropChangeProposal | null;
   /** How moderators decided on AI suggestions lately, shown in the pending view (#2751). */
   aiSuggestionEvaluation?: PublicCropModerationSuggestionEvaluation | null;
+  /** Packages of changes moderators' tokens prepared, above the pending rows (#2931). */
+  packages?: PublicCropChangePackage[];
+  /** One batch of a package's "Confirm all"; `last` closes the package. */
+  onConfirmPackage?: (
+    changePackage: PublicCropChangePackage,
+    items: PublicCropBulkApprovalItem[],
+    last: boolean,
+  ) => Promise<PublicCropBulkApprovalResult>;
+  /** The preparer discards the remaining changes of a package. */
+  onDiscardPackage?: (changePackage: PublicCropChangePackage) => Promise<void>;
 }
 
 /** Whether a fresh review still shows exactly the state and suggestion the dialog shows (#2751). */
@@ -165,9 +184,9 @@ function proposalReviewReasons(proposal: PublicCropChangeProposal): CropLibraryC
   return extractRoutingReasons(proposal.routing, MODERATOR_REVIEW_REASONS, 'review');
 }
 
-/** Why a review cannot be approved, as the dialog states it. */
+/** Why a review cannot be approved, or what to watch for, as the dialog states it. */
 const REVIEW_STATUS_MESSAGES: Partial<Record<PublicCropProposalReview['status'], string>> = {
-  conflict: 'library.moderation.contributions.groups.conflictIntro',
+  conflict: 'library.moderation.contributions.groups.conflictIntroRejectOnly',
   invalid: 'library.moderation.contributions.groups.invalid',
   dependency_pending: 'library.moderation.contributions.groups.dependencyPending',
   parent_changed: 'library.moderation.contributions.groups.parentChanged',
@@ -226,8 +245,12 @@ export default function ChangeProposalQueue({
   showRoutingDetails = false,
   onReviewDialogOpenChange,
   onMessagesChanged,
+  refreshToken = 0,
   requestedReview = null,
   aiSuggestionEvaluation = null,
+  packages = [],
+  onConfirmPackage,
+  onDiscardPackage,
 }: ChangeProposalQueueProps) {
   const { t, i18n } = useTranslation('crops');
   const theme = useTheme();
@@ -246,15 +269,23 @@ export default function ChangeProposalQueue({
   const [filters, setFilters] = useState<QueueFilters>(EMPTY_QUEUE_FILTERS);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const [bulkProposals, setBulkProposals] = useState<PublicCropChangeProposal[] | null>(null);
+  const [bulkPackage, setBulkPackage] = useState<PublicCropChangePackage | null>(null);
   const isRejectedView = statusView === 'rejected';
   const isNewRepliesView = statusView === 'new_replies';
   const bulkEnabled = Boolean(loadBulkPreview && onBulkApprove) && statusView === 'pending';
+  const shownPackages = statusView === 'pending' && loadBulkPreview && onConfirmPackage ? packages : [];
   const showFilterToolbar = Boolean(loadBulkPreview && onBulkApprove) || (isRejectedView && Boolean(onReopen));
   const shown = useMemo(() => filterQueue(proposals, filters), [proposals, filters]);
+  // The chosen crop's label, kept while no loaded row carries it anymore.
+  const [chosenCropLabel, setChosenCropLabel] = useState('');
   const filterOptions = useMemo(
-    () => queueFilterOptions(proposals, i18n.resolvedLanguage),
-    [proposals, i18n.resolvedLanguage],
+    () => keepChosenOptions(queueFilterOptions(proposals, i18n.resolvedLanguage), filters, chosenCropLabel),
+    [proposals, i18n.resolvedLanguage, filters, chosenCropLabel],
   );
+  const changeFilters = (next: QueueFilters): void => {
+    setChosenCropLabel(filterOptions.crops.find((crop) => crop.key === next.crop)?.label ?? '');
+    setFilters(next);
+  };
   // Only shown rows count as selected, so nothing hidden by a filter is approved.
   const selectedShown = shown.filter((proposal) => selectedIds.has(proposal.id));
   const allShownSelected = shown.length > 0 && selectedShown.length === shown.length;
@@ -300,12 +331,14 @@ export default function ChangeProposalQueue({
     setSelectedIds(allShownSelected ? new Set() : new Set(shown.map((proposal) => proposal.id)));
   };
 
+  // The bulk dialogs count too: their single reviews leave an undo snackbar.
+  const dialogOpen = reviewing !== null || bulkProposals !== null || bulkPackage !== null;
   useEffect(() => {
-    onReviewDialogOpenChange?.(reviewing !== null);
+    onReviewDialogOpenChange?.(dialogOpen);
     return () => {
-      if (reviewing !== null) onReviewDialogOpenChange?.(false);
+      if (dialogOpen) onReviewDialogOpenChange?.(false);
     };
-  }, [reviewing, onReviewDialogOpenChange]);
+  }, [dialogOpen, onReviewDialogOpenChange]);
 
   useEffect(() => {
     if (!reviewing || isReviewingDecided) return undefined;
@@ -357,7 +390,7 @@ export default function ChangeProposalQueue({
 
   const review = async (action: 'approve' | 'reject'): Promise<void> => {
     if (!reviewing) return;
-    await onReview(reviewing, action, reviewNote.trim(), {
+    const done = await onReview(reviewing, action, reviewNote.trim(), {
       review: groupReview,
       groupDecisions: action === 'approve' && groupReview
         ? groupDecisionsPayload(groupReview, decisions)
@@ -367,6 +400,12 @@ export default function ChangeProposalQueue({
         : undefined,
       aiSuggestionSubmittedAt: shownSuggestion?.submitted_at,
     });
+    if (done === false) {
+      setGroupReview(null);
+      setGroupReviewError(false);
+      setReviewReloadToken((value) => value + 1);
+      return;
+    }
     setReviewing(null);
   };
 
@@ -433,7 +472,7 @@ export default function ChangeProposalQueue({
   const restoreVersion = reviewing?.restore_version;
   const reviewLoading = reviewing !== null && !isReviewingDecided && groupReview === null && !groupReviewError;
   const blocker = groupReview ? approvalBlocker(groupReview, decisions) : 'notApprovable';
-  const partial = groupReview ? groupDecisionsPayload(groupReview, decisions) !== undefined : false;
+  const partial = groupReview ? hasRejectedGroup(groupReview, decisions) : false;
   const approveDisabledReason = busyAction !== null
     ? t('common:disabledReasons.busy')
     : reviewLoading
@@ -443,7 +482,11 @@ export default function ChangeProposalQueue({
         : blocker === 'notApprovable'
           ? t('library.moderation.contributions.groups.rejectOnly')
           : '';
-  const reviewStatusMessage = !isReviewingDecided && groupReview ? REVIEW_STATUS_MESSAGES[groupReview.status] : undefined;
+  const reviewStatusMessage = !isReviewingDecided && groupReview
+    ? groupReview.groups.some(isResolvableConflict)
+      ? 'library.moderation.contributions.groups.conflictIntro'
+      : REVIEW_STATUS_MESSAGES[groupReview.status]
+    : undefined;
   const reviewReasons = reviewing && showRoutingDetails ? proposalReviewReasons(reviewing) : [];
 
   const handleReopenFromDialog = async (): Promise<void> => {
@@ -455,14 +498,20 @@ export default function ChangeProposalQueue({
   };
 
   return (
-    <Paper component="section" aria-labelledby={titleId} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
+    <Paper
+      component="section"
+      aria-labelledby={titleId}
+      variant="outlined"
+      sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}
+      data-decision-list="contributions"
+    >
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         spacing={1}
         useFlexGap
         sx={{ mb: 0.5, alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between' }}
       >
-        <Typography component="h2" id={titleId} variant="h6">
+        <Typography component="h2" id={titleId} variant="h6" tabIndex={-1} data-decision-heading>
           {t('library.moderation.contributions.title')}
         </Typography>
         {onStatusViewChange ? (
@@ -504,11 +553,21 @@ export default function ChangeProposalQueue({
           })}
         </Typography>
       ) : null}
+      {!loading && onDiscardPackage ? (
+        <ChangePackageList
+          packages={shownPackages}
+          busy={busyAction !== null}
+          formatDate={formatDate}
+          onReviewAll={setBulkPackage}
+          onReviewChange={(proposal) => openReview(proposal)}
+          onDiscard={onDiscardPackage}
+        />
+      ) : null}
       {loading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
           <CircularProgress size={24} />
         </Box>
-      ) : proposals.length === 0 ? (
+      ) : proposals.length === 0 && shownPackages.length > 0 ? null : proposals.length === 0 ? (
         <Typography color="text.secondary">
           {isRejectedView
             ? t('library.moderation.contributions.rejectedEmpty')
@@ -527,7 +586,7 @@ export default function ChangeProposalQueue({
             busy={busyAction !== null}
             showBulkActions={bulkEnabled}
             showAiSuggestionFilter={statusView === 'pending'}
-            onFiltersChange={setFilters}
+            onFiltersChange={changeFilters}
             onBulkApprove={() => setBulkProposals(selectedShown)}
           />
         ) : null}
@@ -571,7 +630,13 @@ export default function ChangeProposalQueue({
             </TableHead>
             <TableBody>
               {shown.map((proposal) => (
-                <TableRow key={proposal.id} selected={bulkEnabled && selectedIds.has(proposal.id)}>
+                <TableRow
+                  key={proposal.id}
+                  selected={bulkEnabled && selectedIds.has(proposal.id)}
+                  data-decision-row={`proposal:${proposal.id}`}
+                  aria-label={entryLabel(proposal)}
+                  tabIndex={-1}
+                >
                   {bulkEnabled ? (
                     <TableCell padding="checkbox">
                       <Checkbox
@@ -711,8 +776,24 @@ export default function ChangeProposalQueue({
           proposals={bulkProposals}
           formatDate={formatDate}
           loadPreview={loadBulkPreview}
-          onApprove={onBulkApprove}
+          onApprove={(items) => onBulkApprove(items)}
           onClose={() => setBulkProposals(null)}
+          onReview={openReview}
+          reviewOpen={reviewing !== null}
+          reloadKey={refreshToken}
+        />
+      ) : null}
+      {bulkPackage && loadBulkPreview && onConfirmPackage ? (
+        <ChangeProposalBulkApprovalDialog
+          proposals={bulkPackage.proposals}
+          formatDate={formatDate}
+          loadPreview={loadBulkPreview}
+          onApprove={(items, last) => onConfirmPackage(bulkPackage, items, last)}
+          onClose={() => setBulkPackage(null)}
+          onReview={openReview}
+          reviewOpen={reviewing !== null}
+          reloadKey={refreshToken}
+          packageName={bulkPackage.token_name || bulkPackage.token_prefix}
         />
       ) : null}
 
@@ -900,6 +981,9 @@ export default function ChangeProposalQueue({
               {suggestionCheckError ? (
                 <Alert severity="error">{t('library.moderation.contributions.aiSuggestion.checkError')}</Alert>
               ) : null}
+              {groupReview?.species_correction ? (
+                <SpeciesCorrectionSummary correction={groupReview.species_correction} />
+              ) : null}
               {groupReview && groupReview.groups.length > 0 ? (
                 <ChangeProposalGroupReview
                   review={groupReview}
@@ -919,7 +1003,7 @@ export default function ChangeProposalQueue({
                   })}
                 />
               ) : reviewLoading ? null : proposedFields.length === 0 ? (
-                isNewPublish ? null : (
+                isNewPublish || reviewing.kind === 'species_correction' ? null : (
                   <Typography color="text.secondary">
                     {t('library.moderation.contributions.noFieldChanges')}
                   </Typography>

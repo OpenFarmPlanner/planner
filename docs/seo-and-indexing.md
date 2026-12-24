@@ -6,6 +6,42 @@ stack (see `ops`). The Django backend is API-only and does
 **not** serve the SPA or any SEO artifact. Everything below is therefore
 produced by the **frontend build**.
 
+## Checklist for adding or changing a public page
+
+Public marketing pages (landing, about, legal) must stay indexable by Google
+in German, English, French, Spanish, Italian, Portuguese and Dutch. This
+checklist is binding for adding or changing one; `CLAUDE.md` keeps its
+essentials and the `public-page` skill gives the order of work.
+
+1. Register it in `PUBLIC_PAGES` in `frontend/src/seo/seoConfig.ts` with a
+   German path (root, no prefix) and an English, French, Spanish, Italian, Portuguese and Dutch path
+   (under `/en`, `/fr`, `/es`, `/it`, `/pt`, `/nl`, with slugs in that language), sitemap `changefreq`/`priority`, and `titleKey`/`descriptionKey`.
+   Map its id to the component in `PUBLIC_PAGE_ELEMENTS` (`App.tsx`). The
+   router, prerendering, sitemap, canonical, hreflang, switcher links and
+   internal links all derive from the registry.
+2. Provide all supported translations, German first, through the locale files
+   (`seo.titles.*`, `seo.descriptions.*` and the page content); the page is
+   prerendered fully translated per language. Legal pages: the clause on
+   which language version prevails lives in the terms and privacy policy texts; don't
+   contradict it on the page.
+3. URLs are slashless (`/ueber`, never `/ueber/`) on the apex host
+   (`openfarmplanner.org`, never `www`). The canonical is the URL served with
+   200; hreflang carries `de`, `en`, `fr`, `es`, `it`, `pt`, `nl` and `x-default` (German).
+4. Never hardcode a public path, canonical, hreflang or sitemap entry; link
+   with `usePublicPagePath(id)`.
+5. Every URL renders its own language. Visitors (never crawlers) landing on
+   the other language version are redirected once, on page load, by
+   `publicPageLanguageRedirect.ts` / the `index.html` preboot: stored choice,
+   otherwise browser language (German, French, Spanish, Italian, Portuguese and Dutch → their version,
+   anything else → English).
+   No server-side `Accept-Language` or geolocation redirect.
+6. App-only routes are never public pages; add their prefixes (and any
+   `/en`, `/fr`, `/es`, `/it`, `/pt` or `/nl` twin) to `NON_INDEXABLE_PATH_PREFIXES` so `robots.txt` disallows them.
+7. Run the SEO guard: `cd frontend && npx vitest run src/seo build` and
+   `npm run build` (the build fails on guard errors); add
+   `npx playwright test e2e/public-page-prerendering.spec.ts` for the
+   prerendered output.
+
 ## What is indexable
 
 Every public page exists in German, English, French, Spanish, Italian, Portuguese and Dutch. German is
@@ -156,7 +192,8 @@ always runs right after `vite build`):
    browser context and capture the fully client-rendered DOM — the page's
    language comes from its URL, so each file contains the fully translated
    content, not German text translated after load — no backend is required, since none of these pages
-   need to fetch data to render their initial content;
+   need to fetch data to render their initial content. Several pages load at
+   once in the same browser (see "Concurrency" below);
 3. serializes the CSS-in-JS rules that Emotion/MUI inserted through the
    browser CSSOM back into the prerendered `<style data-emotion>` tags, so the
    first paint is styled even before the JavaScript bundle boots;
@@ -186,6 +223,17 @@ always runs right after `vite build`):
    non-prerendered route, so `/app/*` and the auth routes never get the
    landing page's markup and metadata. An e2e assertion
    (`e2e/public-page-prerendering.spec.ts`) guards that it stays empty.
+
+**Concurrency** ([`frontend/build/prerenderPool.ts`](../frontend/build/prerenderPool.ts)):
+pages are captured by one worker per CPU, at most 4. Set
+`PRERENDER_CONCURRENCY` to another positive integer to change that (values above
+16 count as 16), e.g. `1` on a build host that is short of memory. Files are
+written only after every page is captured and the guard has passed, in registry
+order. The first page that fails stops new pages from starting and fails the
+build with its route. The capture contexts block the PWA service worker, which
+would otherwise precache the whole bundle once per page. React `useId` values
+(`_r_…_`) in some prerendered pages depend on load timing and differ between
+builds of the same commit, even with one worker.
 
 Every other route (`/app/*`, `/login`, `/register`, password reset,
 invitations, ...) has no prerendered content of its own — only the public page

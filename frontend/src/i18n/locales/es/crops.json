@@ -633,7 +633,9 @@
       "supplier": "Proveedor",
       "image": "Imagen",
       "selectedSeedDemandSupplier": "Proveedor para la necesidad de semillas",
-      "timingWindows": "Periodos estacionales"
+      "timingWindows": "Periodos estacionales",
+      "growingMethod": "Método de cultivo",
+      "growingMethods": "Métodos de cultivo"
     },
     "objectTypes": {
       "crop": "Cultivo",
@@ -801,7 +803,8 @@
       "offerLink": "Ir a los datos de proveedores",
       "plantHealthName": "Entrada",
       "catalogueIdentity": "Referencia del catálogo",
-      "plantHealthLinks": "Ir a las referencias del catálogo"
+      "plantHealthLinks": "Ir a las referencias del catálogo",
+      "growingMethod": "Método de cultivo"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
@@ -809,7 +812,8 @@
       "packageSizes": "Tamaños de envase",
       "info": "Info del archivo",
       "guide": "Ayuda de edición",
-      "plantHealth": "Plagas y enfermedades"
+      "plantHealth": "Plagas y enfermedades",
+      "growingMethods": "Métodos de cultivo"
     },
     "links": {
       "offers": "Proveedores ({{number}}) →",
@@ -861,6 +865,20 @@
     "createPlantingPlanMissingSeasonTooltip": "Crea primero una temporada."
   },
   "import": {
+    "projectExport": {
+      "title": "Este archivo es una exportación del proyecto y no se puede importar.",
+      "hint": "Exporta por separado las superficies de cultivo, los cultivos o los planes de cultivo."
+    },
+    "templateDownloads": {
+      "heading": "Descargar plantilla con ejemplos:",
+      "buttonLabel": "{{format}}: Descargar plantilla con ejemplos",
+      "formats": {
+        "ods": "ODS",
+        "xlsx": "Excel",
+        "csv": "CSV",
+        "json": "JSON"
+      }
+    },
     "duplicateRows": "Filas duplicadas ({{count}})",
     "duplicateRow": "La fila {{row}} es un duplicado de la fila {{firstRow}}.",
     "duplicatePolicy": "Solo se tiene en cuenta la primera fila de cada nombre y variedad. Las filas posteriores se omiten aunque los proveedores u otros valores sean distintos.",
@@ -976,8 +994,6 @@
     },
     "help": {
       "templateHint": "La plantilla incluye ejemplos de cultivos y de las hojas de datos opcionales.",
-      "templateButton": "Descargar plantilla (.ods)",
-      "templateButtonXlsx": "o como Excel (.xlsx)",
       "toggle": "¿Qué valores se permiten?",
       "valuesTitle": "Valores permitidos",
       "exportTip": "Usa la plantilla para datos nuevos o exporta tus cultivos para editarlos.",
@@ -1082,7 +1098,8 @@
       "cropAmbiguous": "{{table}}, fila {{row}}: «{{value}}» aparece varias veces en «{{sheet}}» (filas {{rows}}). Da variedades distintas a los cultivos o elimina la fila duplicada.",
       "supplierDataNotFound": "{{table}}, fila {{row}}: «{{sheet}}» no tiene datos de {{supplier}} para «{{value}}». Añade allí una fila o revisa la ortografía.",
       "duplicatePackage": "{{table}}, fila {{row}}: el tamaño de envase {{value}} de estos datos de proveedor ya está en la fila {{rows}}.",
-      "currencyMismatch": "{{table}}, fila {{row}}: la moneda {{value}} no coincide con {{expected}}. Todos los precios de envase de los mismos datos de proveedor necesitan la misma moneda."
+      "currencyMismatch": "{{table}}, fila {{row}}: la moneda {{value}} no coincide con {{expected}}. Todos los precios de envase de los mismos datos de proveedor necesitan la misma moneda.",
+      "duplicateGrowingMethod": "{{table}}, fila {{row}}: la fila {{rows}} ya contiene el método de cultivo «{{value}}» para este cultivo. Une las filas."
     },
     "offers": {
       "summary": "Datos de proveedores: {{offers}} · Tamaños de envase: {{packages}}",
@@ -1094,7 +1111,8 @@
       "packageAdded": "Datos de {{supplier}}: nuevo tamaño de envase {{package}} a {{price}}",
       "packageRepriced": "Datos de {{supplier}}, tamaño de envase {{package}}: {{current}} → {{new}}",
       "exemptionRecheck": "El estado de la excepción de semillas de {{suppliers}} es una nota manual. Comprueba si se aplica a tu explotación, uso previsto y período."
-    }
+    },
+    "growingMethodColumn": "Método de cultivo «{{method}}», {{column}}"
   },
   "library": {
     "openButton": "Importar desde la biblioteca",
@@ -1277,7 +1295,8 @@
           "created": "Creación",
           "updated": "Edición",
           "restored": "Restauración"
-        }
+        },
+        "preparedBy": "Preparado por {{name}} con un token de API"
       },
       "proposals": {
         "intro": "Los cultivos públicos no se sobrescriben directamente. Propón cambios para que puedan revisarse y adoptarse de forma transparente.",
@@ -1547,7 +1566,8 @@
         "showAllLanguages": "Mostrar todos los idiomas",
         "previewSynonyms": "Sinónimos: {{synonyms}}",
         "previewMissing": "falta",
-        "eppoCheckLink": "Comprobar en la base de datos de la EPPO"
+        "eppoCheckLink": "Comprobar en la base de datos de la EPPO",
+        "commonNameRequired": "Introduce el nombre en este idioma."
       },
       "contributions": {
         "title": "Contribuciones a la biblioteca de cultivos",
@@ -1556,7 +1576,8 @@
         "review": "Revisar",
         "kind": {
           "edit": "Edición",
-          "new_publish": "Ficha nueva"
+          "new_publish": "Ficha nueva",
+          "species_correction": "Corrección de la especie de cultivo"
         },
         "origin": {
           "api": "Token de API",
@@ -1566,7 +1587,7 @@
         },
         "dialogTitle": "Revisar contribución",
         "restoreStale": "La ficha de la biblioteca ha cambiado. Rechaza esta restauración y pide una nueva solicitud.",
-        "baseConflict": "La ficha de la biblioteca ha cambiado durante la revisión. Vuelve a revisar la contribución: los grupos cambiados solo se pueden rechazar.",
+        "baseConflict": "La ficha de la biblioteca ha cambiado durante la revisión. Vuelve a revisar la contribución.",
         "reviewStale": "La contribución o la ficha de la biblioteca cambió durante tu revisión. Revísala de nuevo.",
         "unknownBase": "Esta propuesta es anterior a la comprobación de conflictos. Compárala con la ficha actual: aprobarla aplica los valores propuestos.",
         "varietyParentChanged": "El cultivo principal de la variedad o su ficha general ha cambiado o ya no está disponible. Vuelve a revisar la contribución.",
@@ -1613,7 +1634,10 @@
             "unchanged": "sin cambios",
             "already_applied": "ya aplicado"
           },
-          "conflictHint": "Ha cambiado desde la propuesta: solo se puede rechazar.",
+          "keepCurrent": "Conservar el valor actual",
+          "takeProposed": "Usar la propuesta",
+          "conflictHint": "Ha cambiado desde la propuesta. Elige qué valor se aplica.",
+          "conflictRejectOnlyHint": "Ha cambiado desde la propuesta: solo se puede rechazar.",
           "identityHint": "Identidad de la ficha nueva: se mantiene siempre.",
           "wholeHint": "Solo se decide con toda la contribución.",
           "accept": "Aplicar",
@@ -1631,7 +1655,8 @@
           "hideNoOps": "Ocultar grupos sin cambios",
           "showInherited": "Mostrar valores heredados ({{number}})",
           "hideInherited": "Ocultar valores heredados",
-          "conflictIntro": "Algunos valores han cambiado desde la propuesta. Esos grupos están marcados para rechazarse.",
+          "conflictIntro": "Algunos valores han cambiado desde la propuesta. Está preseleccionado el valor actual.",
+          "conflictIntroRejectOnly": "Algunos valores han cambiado desde la propuesta. Esos grupos están marcados para rechazarse.",
           "invalid": "Con la ficha actual, esta propuesta da valores no válidos y solo se puede rechazar.",
           "dependencyPending": "Revisa primero la publicación de la ficha general.",
           "parentChanged": "El cultivo principal o su ficha general cambió tras el envío. Aprobar vincula el cultivo principal actual.",
@@ -1683,7 +1708,7 @@
           "loadError": "No se pudo cargar el resumen.",
           "willApprove": "Se aprobará",
           "afterParent": "Después de «{{name}}»",
-          "singleReview": "Revisar por separado",
+          "reviewEntry": "Revisar: {{name}}",
           "summary": {
             "eligible": "Se aprobarán: {{number}}",
             "blocked": "Revisar por separado: {{number}}"
@@ -1712,8 +1737,12 @@
             "stale": "Cambió desde el resumen. Revísala de nuevo.",
             "failed": "No se pudo aprobar. Revísala por separado.",
             "question_open": "Pregunta pendiente. Espera la respuesta o revísala individualmente.",
-            "reply_unread": "Nueva respuesta de quien la envió. Revísala individualmente."
-          }
+            "reply_unread": "Nueva respuesta de quien la envió. Revísala individualmente.",
+            "identity_change": "También cambia la variedad. Decide sobre ella por separado.",
+            "deselected": "La has deseleccionado."
+          },
+          "include": "Incluir «{{name}}»",
+          "excluded": "No incluida"
         },
         "reviewReasons": "En revisión porque: {{reasons}}",
         "pairedLive": "La parte sin riesgo de esta contribución ya está publicada directamente (n.º {{id}}).",
@@ -1766,7 +1795,7 @@
           },
           "markerOutdated": "{{label}} (obsoleta)",
           "meta": "Añadida a través de {{name}} el {{date}}",
-          "use": "Usar sugerencia",
+          "use": "Usar la sugerencia de la IA",
           "outdated": "Obsoleta, la contribución ha cambiado desde entonces",
           "groups": "Sugerencia por grupo de campos",
           "groupDecision": {
@@ -1778,6 +1807,42 @@
           "applied": "Sugerencia aplicada. No se guarda nada hasta que elijas «Aprobar» o «Rechazar».",
           "checkError": "No se ha podido comprobar la sugerencia. Inténtalo de nuevo.",
           "evaluation": "Sugerencias de la IA de los últimos {{days}} días: {{matched}} decididas como se sugirió, {{changed}} modificadas, {{opposite}} decididas en sentido contrario, {{unclear}} sin recomendación"
+        },
+        "speciesCorrection": {
+          "title": "Corrección de la especie de cultivo",
+          "species": "Especie de cultivo",
+          "variety": "Variedad",
+          "entryName": "Nombre de la ficha",
+          "before": "Antes",
+          "after": "Después",
+          "none": "—",
+          "note": "Nota: {{note}}"
+        },
+        "packages": {
+          "ariaLabel": "Paquete «{{name}}»",
+          "chip": "Preparado con token de API",
+          "meta_one": "De {{name}} el {{date}} · {{count}} cambio",
+          "meta_many": "De {{name}} el {{date}} · {{count}} cambios",
+          "meta_other": "De {{name}} el {{date}} · {{count}} cambios",
+          "showChanges": "Mostrar cambios",
+          "hideChanges": "Ocultar cambios",
+          "discard": "Descartar",
+          "reviewAll": "Revisar todo",
+          "correctionTo": "→ {{name}}",
+          "discardTitle": "¿Descartar los cambios preparados?",
+          "discardMessage_one": "Se retirará {{count}} cambio abierto de este paquete. Los cambios ya confirmados se mantienen.",
+          "discardMessage_many": "Se retirarán los {{count}} cambios abiertos de este paquete. Los cambios ya confirmados se mantienen.",
+          "discardMessage_other": "Se retirarán los {{count}} cambios abiertos de este paquete. Los cambios ya confirmados se mantienen.",
+          "discardConfirm": "Descartar",
+          "discardSuccess_one": "{{count}} cambio descartado.",
+          "discardSuccess_many": "{{count}} cambios descartados.",
+          "discardSuccess_other": "{{count}} cambios descartados.",
+          "discardError": "No se han podido descartar los cambios.",
+          "reviewTitle": "Revisar el paquete «{{name}}»",
+          "reviewIntro": "Se confirman todos los cambios marcados sin decisión pendiente, cada uno en el estado que se muestra aquí. Los demás se quedan en el paquete con su motivo.",
+          "confirmAll_one": "Confirmar todo ({{count}})",
+          "confirmAll_many": "Confirmar todo ({{count}})",
+          "confirmAll_other": "Confirmar todo ({{count}})"
         }
       },
       "speciesList": {
@@ -2099,6 +2164,67 @@
             }
           }
         }
+      },
+      "tabs": {
+        "ariaLabel": "Áreas de moderación",
+        "contributions": "Contribuciones",
+        "species": "Especies de cultivo",
+        "plantHealth": "Enfermedades y plagas",
+        "published": "Publicado y eliminado",
+        "removed": "Eliminados",
+        "contributors": "Colaboradores",
+        "withCount": "{{label}} ({{total}})"
+      },
+      "moderators": {
+        "title": "Moderadores",
+        "admin": "Admin",
+        "invitationsTitle": "Invitaciones pendientes",
+        "invitedOn": "Invitación del {{date}} enviada por {{actor}}",
+        "withdraw": "Retirar invitación",
+        "withdrawFor": "Retirar la invitación a {{user}}",
+        "withdrawSuccess": "Se ha retirado la invitación.",
+        "remove": "Quitar el rol",
+        "removeFor": "Quitar el rol a {{user}}",
+        "removeTitle": "¿Quitar el rol de moderador?",
+        "removeMessage": "{{user}} pierde de inmediato los derechos de moderador, también a través de sus tokens y asistentes de IA conectados. Las contribuciones y decisiones anteriores se conservan.",
+        "removeSuccess": "Se ha quitado el rol de moderador.",
+        "loadError": "No se han podido cargar los moderadores.",
+        "invite": {
+          "action": "Invitar moderador",
+          "title": "Invitar moderador",
+          "email": "Correo electrónico",
+          "hint": "Dirección de una cuenta existente. El rol solo se aplica cuando se acepta.",
+          "submit": "Invitar",
+          "success": "Se ha creado la invitación.",
+          "errors": {
+            "emailRequired": "Introduce una dirección de correo electrónico.",
+            "invalidEmail": "Introduce una dirección de correo electrónico válida.",
+            "unknownEmail": "Ninguna cuenta usa este correo electrónico.",
+            "inactiveAccount": "Esta cuenta no está activa.",
+            "demoAccount": "No se puede invitar a cuentas de demostración.",
+            "alreadyModerator": "Esta cuenta ya tiene derechos de moderador.",
+            "alreadyInvited": "Esta cuenta ya está invitada.",
+            "requestPending": "Esta cuenta tiene una solicitud pendiente. Resuélvela en Solicitudes de moderador.",
+            "failed": "No se ha podido crear la invitación."
+          }
+        },
+        "record": {
+          "show": "Mostrar historial",
+          "hide": "Ocultar historial",
+          "title": "Historial del rol de moderador",
+          "more": "Mostrar más",
+          "empty": "Todavía no hay entradas.",
+          "deletedAccount": "Cuenta eliminada",
+          "actions": {
+            "invited": "{{actor}} invitó a {{user}}.",
+            "accepted": "{{user}} aceptó la invitación.",
+            "declined": "{{user}} rechazó la invitación.",
+            "withdrawn": "{{actor}} retiró la invitación a {{user}}.",
+            "approved": "{{actor}} aprobó la solicitud de {{user}}.",
+            "removed": "{{actor}} quitó el rol a {{user}}.",
+            "given_up": "{{user}} renunció al rol."
+          }
+        }
       }
     },
     "publishConfirm": {
@@ -2406,7 +2532,8 @@
       "approvalFailedError": "No se ha podido aprobar la especie de cultivo. Tu selección se conserva: inténtalo de nuevo.",
       "varietyAdminOnly": "Solo los administradores pueden cambiar el nombre de la variedad.",
       "unchangedTooltip": "Elige otra especie de cultivo u otra variedad.",
-      "retiredError": "Esta especie de cultivo se fusionó o se sustituyó y ya no se puede seleccionar."
+      "retiredError": "Esta especie de cultivo se fusionó o se sustituyó y ya no se puede seleccionar.",
+      "speciesRequired": "Elige una especie de cultivo."
     },
     "sync": {
       "dialogTitle": "Sincronizar con la biblioteca de cultivos",
@@ -2571,14 +2698,9 @@
       "confirmTitle_other": "Importar {{count}} cultivos",
       "includeVarieties": "Incluir variedades",
       "checking": "Comprobando entradas ({{count}} comprobadas)",
-      "varieties": "Variedades ({{count}})",
       "unavailable": "Se omitirán los cultivos que no estén disponibles ({{names}}).",
-      "batchDefault": "Acción predeterminada",
       "link": "Importar y vincular",
-      "readyCount": "Listos ({{count}})",
-      "needsReviewCount": "Por revisar ({{count}})",
       "differenceCount": "Diferencias ({{count}})",
-      "unresolvedExcluded": "Las entradas pendientes de revisión se excluyen de esta importación.",
       "parentNeedsReview": "Revisar primero el cultivo general",
       "parentSkipped": "Cultivo general omitido",
       "chooseConflicts": "Elige cómo tratar las diferencias restantes.",
@@ -2590,9 +2712,9 @@
         "linkedUpdate": "Vinculado · Actualización disponible"
       },
       "reviewReason": {
-        "synonym": "Encontrado solo por un sinónimo. ¿Es el mismo cultivo?",
-        "ambiguousName": "El nombre no es único. ¿Es el mismo cultivo?",
-        "multipleMatches": "Varios cultivos coincidentes en el proyecto. ¿Cuál corresponde?"
+        "synonym": "¿Es tu cultivo «{{name}}»? Encontrado solo por un sinónimo.",
+        "ambiguousName": "¿Es tu cultivo «{{name}}»? El nombre no es único.",
+        "multipleMatches": "Varios cultivos coincidentes en el proyecto ({{names}}). ¿Cuál corresponde?"
       },
       "review": "Revisar",
       "reviewNamed": "Revisar {{name}}",
@@ -2606,9 +2728,9 @@
       "linkHelpNew": "Vincula el nuevo cultivo con la biblioteca. Podrás revisar los cambios futuros de la biblioteca.",
       "valueResult": {
         "none": "Ningún valor distinto",
-        "filled_one": "Se completa {{count}} campo vacío",
-        "filled_many": "Se completan {{count}} campos vacíos",
-        "filled_other": "Se completan {{count}} campos vacíos",
+        "filled_one": "{{count}} campo nuevo",
+        "filled_many": "{{count}} campos nuevos",
+        "filled_other": "{{count}} campos nuevos",
         "kept_one": "Se conserva {{count}} valor propio",
         "kept_many": "Se conservan {{count}} valores propios",
         "kept_other": "Se conservan {{count}} valores propios",
@@ -2633,7 +2755,59 @@
         "request": "No se ha podido confirmar el resultado. Inténtalo de nuevo para comprobar la misma importación.",
         "receipt": "El resultado no está disponible. Revisa los cultivos del proyecto antes de iniciar otra importación."
       },
-      "chooseValueRequired": "Elige una opción."
+      "chooseValueRequired": "Elige una opción.",
+      "linkShort": "Vincular",
+      "forAll": "Para todos",
+      "forAllNamed": "Acción predeterminada para todos los cultivos",
+      "includeVarietiesCount": "Incluir variedades ({{count}})",
+      "newInProject": "Nuevo en tu proyecto",
+      "fillsCrop": "Completa tu cultivo: {{result}}",
+      "ownValues": "Tu selección: {{result}}",
+      "changeValues": "Cambiar valores",
+      "changeValuesNamed": "Cambiar valores de {{name}}",
+      "resetSelection": "Restablecer la preselección",
+      "varietySummary_one": "{{count}} variedad: {{names}}",
+      "varietySummary_other": "{{count}} variedades: {{names}}",
+      "varietySummary_many": "{{count}} variedades: {{names}}",
+      "moreVarieties_one": "{{names}} y {{count}} más",
+      "moreVarieties_other": "{{names}} y {{count}} más",
+      "moreVarieties_many": "{{names}} y {{count}} más",
+      "deviating_one": "{{count}} distinta",
+      "deviating_other": "{{count}} distintas",
+      "deviating_many": "{{count}} distintas",
+      "updatesAvailable_one": "{{count}} actualización disponible",
+      "updatesAvailable_other": "{{count}} actualizaciones disponibles",
+      "updatesAvailable_many": "{{count}} actualizaciones disponibles",
+      "varietiesWaiting_one": "{{count}} variedad espera esta decisión",
+      "varietiesWaiting_other": "{{count}} variedades esperan esta decisión",
+      "varietiesWaiting_many": "{{count}} variedades esperan esta decisión",
+      "varietiesSkippedToo_one": "{{count}} variedad también se omite",
+      "varietiesSkippedToo_other": "{{count}} variedades también se omiten",
+      "varietiesSkippedToo_many": "{{count}} variedades también se omiten",
+      "importEntries_one": "Importar {{count}} entrada",
+      "importEntries_other": "Importar {{count}} entradas",
+      "importEntries_many": "Importar {{count}} entradas",
+      "cropCount_one": "{{count}} cultivo",
+      "cropCount_other": "{{count}} cultivos",
+      "cropCount_many": "{{count}} cultivos",
+      "section": {
+        "needsDecision": "Requiere decisión ({{count}})",
+        "ready": "Listos ({{count}})",
+        "alreadyLinked": "Ya vinculados ({{count}})"
+      },
+      "leftOut": {
+        "name": "{{name}} se omitirá por falta de decisión.",
+        "cropsAndVarieties": "{{crops}} y {{varieties}} se omitirán por falta de decisión.",
+        "nameAndVarieties_one": "{{name}} y {{count}} variedad se omitirán por falta de decisión.",
+        "nameAndVarieties_other": "{{name}} y {{count}} variedades se omitirán por falta de decisión.",
+        "nameAndVarieties_many": "{{name}} y {{count}} variedades se omitirán por falta de decisión.",
+        "crops_one": "{{count}} cultivo se omitirá por falta de decisión.",
+        "crops_other": "{{count}} cultivos se omitirán por falta de decisión.",
+        "crops_many": "{{count}} cultivos se omitirán por falta de decisión.",
+        "varieties_one": "{{count}} variedad se omitirá por falta de decisión.",
+        "varieties_other": "{{count}} variedades se omitirán por falta de decisión.",
+        "varieties_many": "{{count}} variedades se omitirán por falta de decisión."
+      }
     },
     "varietyImport": {
       "availableCount_one": "{{count}} variedad disponible",
@@ -2663,7 +2837,8 @@
       "importVarieties_many": "Importar {{count}} variedades",
       "success_many": "{{count}} entradas importadas.",
       "continue": "Continuar",
-      "selectionLimit": "Selecciona un máximo de {{limit}} variedades por importación. Puedes añadir las demás más tarde con «Importar variedades»."
+      "selectionLimit": "Selecciona un máximo de {{limit}} variedades por importación. Puedes añadir las demás más tarde con «Importar variedades».",
+      "selectionRequired": "Selecciona al menos una variedad."
     },
     "bulkUpdate": {
       "action": "Tomar de la biblioteca ({{count}})",
@@ -2806,7 +2981,8 @@
         "new_publish": "Nueva ficha",
         "edit": "Propuesta de cambio",
         "sync_push": "Sincronización",
-        "restore": "Restauración"
+        "restore": "Restauración",
+        "species_correction": "Corrección de la especie de cultivo"
       },
       "cropFilterPlaceholder": "Filtrar por cultivo o variedad…",
       "cropFilterLabel": "Filtrar contribuciones por cultivo o variedad",
@@ -3219,7 +3395,6 @@
     }
   },
   "disabledReasons": {
-    "requiredSpeciesNames": "Introduce primero un nombre en cada idioma obligatorio.",
     "selectEntry": "Selecciona primero una entrada.",
     "alreadyRejected": "Esta actualización ya ha sido rechazada."
   },
@@ -3246,6 +3421,7 @@
       "noFamily": "Sin familia botánica",
       "reason": "Motivo",
       "note": "Nota",
+      "covers": "Incluye: {{names}}",
       "neighborRequired": "Elige un vecino.",
       "description": "Los vecinos pueden ser cultivos, familias botánicas o texto libre y se aplican a todas las variedades.",
       "sharedPair": "También se aplica a {{name}}.",
@@ -3519,7 +3695,10 @@
     "occurrences_one": "{{count}} tarea",
     "occurrences_many": "{{count}} tareas",
     "occurrences_other": "{{count}} tareas",
-    "repeatUntilEvent": "Hasta {{event}}"
+    "repeatUntilEvent": "Hasta {{event}}",
+    "offsetInvalid": "Introduce un número entero entre −3650 y 3650.",
+    "intervalInvalid": "Introduce un número entero entre 1 y 3650.",
+    "countInvalid": "Introduce un número entero entre 1 y 1000."
   },
   "supplierData": {
     "germination": "Germinación {{rate}} %",
@@ -3760,5 +3939,29 @@
     "leftBehind": "Estas variedades se quedan en {{species}} y entonces ya no heredan de este cultivo: {{names}}",
     "leftBehindValues": "{{name}}: {{changes}}",
     "decideLeftBehind": "Decide también sobre estas variedades: mantenerlas, cambiarlas o elegir otra especie de cultivo."
+  },
+  "growingMethods": {
+    "sectionTitle": "Métodos de cultivo",
+    "add": "Añadir método de cultivo",
+    "namePlaceholder": "p. ej. Cebolla de siembra",
+    "unnamed": "Método de cultivo {{number}}",
+    "cropValue": "Cultivo: {{value}}",
+    "moveUp": "Subir {{name}}",
+    "moveDown": "Bajar {{name}}",
+    "remove": "Eliminar {{name}}",
+    "inheritedHint": "Los métodos de cultivo del cultivo también se aplican a esta variedad. Puedes editarlos en el cultivo.",
+    "errors": {
+      "nameRequired": "Ponle un nombre al método de cultivo.",
+      "nameDuplicate": "Este cultivo ya tiene un método de cultivo con este nombre.",
+      "nameTooLong": "Como máximo {{limit}} caracteres.",
+      "cultivationTypeNotOffered": "Elige un tipo de cultivo que esté seleccionado en el cultivo.",
+      "daysRange": "Indica días enteros de 0 a {{max}}.",
+      "notNegative": "El valor no puede ser negativo.",
+      "invalid": "Revisa los datos de este método de cultivo.",
+      "onVariety": "Una variedad usa los métodos de cultivo de su cultivo y no tiene métodos propios.",
+      "unknown": "Este método de cultivo ya no existe. Vuelve a cargar el cultivo.",
+      "idDuplicate": "Un método de cultivo aparece dos veces. Vuelve a cargar el cultivo.",
+      "tooMany": "Un cultivo puede tener como máximo {{limit}} métodos de cultivo."
+    }
   }
 }

@@ -144,4 +144,5 @@ Use **Open version history** for project restoration from the server's JSON
 checkpoints. See [versioning and history](versioning-and-history.md). The
 personal JSON download in Account settings includes account data and multiple
 projects. It has no project-file restore operation. Spreadsheet interchange
-does not change either JSON workflow.
+does not change either JSON workflow. Every domain listed here must also be in
+the [account data export](account-data-export.md).

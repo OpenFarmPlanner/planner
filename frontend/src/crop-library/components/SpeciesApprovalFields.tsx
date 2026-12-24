@@ -118,6 +118,9 @@ interface SpeciesApprovalFieldsProps {
   translations: SpeciesApprovalTranslations;
   onChange: (languageCode: RequiredSpeciesLanguage, patch: Partial<SpeciesApprovalTranslation>) => void;
   disabled?: boolean;
+  /** Missing required names, shown at their fields after a submit (#2711). */
+  nameErrors?: Partial<Record<RequiredSpeciesLanguage, string>>;
+  nameInputRefFor?: (languageCode: RequiredSpeciesLanguage) => Ref<HTMLInputElement>;
 }
 
 /**
@@ -125,7 +128,9 @@ interface SpeciesApprovalFieldsProps {
  * every required language. Shared by every place a moderator approves a
  * species, so the review always covers all languages and never drops aliases.
  */
-export function SpeciesApprovalFields({ translations, onChange, disabled = false }: SpeciesApprovalFieldsProps): JSX.Element {
+export function SpeciesApprovalFields({
+  translations, onChange, disabled = false, nameErrors, nameInputRefFor,
+}: SpeciesApprovalFieldsProps): JSX.Element {
   const { t, i18n } = useTranslation('crops');
   const displayLanguage = i18n.resolvedLanguage ?? i18n.language;
 
@@ -142,6 +147,8 @@ export function SpeciesApprovalFields({ translations, onChange, disabled = false
             commonName={translation.commonName}
             onCommonNameChange={(commonName) => onChange(languageCode, { commonName })}
             commonNameRequired
+            commonNameError={nameErrors?.[languageCode]}
+            commonNameInputRef={nameInputRefFor?.(languageCode)}
             synonyms={translation.synonyms}
             onSynonymsChange={(synonyms) => onChange(languageCode, { synonyms })}
             disabled={disabled}

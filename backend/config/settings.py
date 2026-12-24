@@ -261,6 +261,11 @@ MIDDLEWARE = [
     # Django's SessionMiddleware, except that a request whose session vanished
     # (rotated by a concurrent login) does not delete the browser's cookie.
     'config.session_middleware.ConcurrentLoginSafeSessionMiddleware',
+    # Flushes sessions of the retired browser agent login before anything
+    # authenticates them. Deprecated: remove 14 days after the last pre-change
+    # worker stopped (in practice: farm.0224 applied in production plus 14
+    # days); see config/legacy_agent_sessions.py.
+    'config.legacy_agent_sessions.LegacyAgentSessionMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     # Deploy maintenance / write lock (503 contract). Behind CORS so the
     # refusal stays readable cross-origin, ahead of CSRF and authentication so
@@ -550,7 +555,6 @@ if (
     raise ImproperlyConfigured('PUBLIC_FRONTEND_URL must not point to localhost outside local development.')
 
 PROJECT_INVITATION_EXPIRY_DAYS = int(_env_str('PROJECT_INVITATION_EXPIRY_DAYS', '14') or '14')
-AGENT_LOGIN_ENABLED = _env_str('AGENT_LOGIN_ENABLED', 'False').lower() in ('true', '1', 'yes')
 
 # Email configuration (console backend by default, override via environment for SMTP or other backends).
 EMAIL_BACKEND = _env_str(
@@ -753,7 +757,6 @@ REST_FRAMEWORK = {
         'auth_password_reset_request': _env_str('THROTTLE_AUTH_PASSWORD_RESET_REQUEST', '5/minute'),
         'auth_password_reset_confirm': _env_str('THROTTLE_AUTH_PASSWORD_RESET_CONFIRM', '10/minute'),
         'invitation_accept': _env_str('THROTTLE_INVITATION_ACCEPT', '20/hour'),
-        'agent_login_consume': _env_str('THROTTLE_AGENT_LOGIN_CONSUME', '30/hour'),
         'feedback_submit': _env_str('THROTTLE_FEEDBACK_SUBMIT', '20/hour'),
         # Unmoderated crop-library trade-name edits and reports
         # (docs/rfc-variety-trade-names.md §8.4), per user.

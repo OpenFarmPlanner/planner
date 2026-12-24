@@ -1,6 +1,7 @@
 """API tests for planting plans and area validation."""
 
 from datetime import date
+from decimal import Decimal
 from unittest.mock import patch
 
 from django.utils import timezone
@@ -20,6 +21,7 @@ from farm.models import (
     Season,
     Task,
 )
+from farm.services.tasks import plan_event_dates
 from farm.tests.api_base import ProjectApiTestCase, User
 
 
@@ -34,6 +36,239 @@ class PlantingPlanApiTest(ProjectApiTestCase):
             end_date=date(2024, 12, 31),
         )
         self.client.defaults['HTTP_X_SEASON_ID'] = str(self.season.id)
+
+    def test_negative_or_zero_area_and_quantity_are_rejected(self):
+        """Negative area would free bed capacity it never used (#1252).
+
+        Zero is refused too, as on the agent token path (coordinator decision
+        2026-12-24): area at least 0.01 m², quantity at least 1; null stays allowed.
+        """
+        plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=self.crop, bed=self.bed,
+            planting_date=date(2024, 4, 1), area_usage_sqm=Decimal('5'), quantity=10,
+        )
+        url = f'/openfarmplanner/api/planting-plans/{plan.pk}/'
+
+        for body, limit in (
+            ({'area_usage_sqm': '-2'}, '0.01'), ({'area_usage_sqm': '0'}, '0.01'),
+            ({'quantity': -2}, '1'), ({'quantity': 0}, '1'),
+        ):
+            with self.subTest(body=body):
+                response = self.client.patch(url, body, format='json')
+
+                self.assertEqual(response.status_code, 400)
+                error = response.data['field_errors'][next(iter(body))][0]
+                self.assertEqual((error['code'], str(error['limit'])), ('min_value', limit))
+                plan.refresh_from_db()
+                self.assertEqual((plan.area_usage_sqm, plan.quantity), (Decimal('5.00'), 10))
+
+    def test_a_stored_zero_area_or_quantity_may_be_repeated(self):
+        plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=self.crop, bed=self.bed,
+            planting_date=date(2024, 4, 1), area_usage_sqm=Decimal('5'), quantity=10,
+        )
+        PlantingPlan.objects.filter(pk=plan.pk).update(area_usage_sqm=Decimal('0'), quantity=0)
+        url = f'/openfarmplanner/api/planting-plans/{plan.pk}/'
+
+        repeated = self.client.patch(
+            url, {'area_usage_sqm': '0.00', 'quantity': 0, 'notes': 'kept'}, format='json',
+        )
+
+        self.assertEqual(repeated.status_code, 200, repeated.data)
+        plan.refresh_from_db()
+        self.assertEqual(
+            (plan.notes, plan.area_usage_sqm, plan.quantity), ('kept', Decimal('0.00'), 0),
+        )
+
+    def test_a_recorded_harvest_before_planting_is_rejected(self):
+        """The plain edit checks recorded harvest dates as the harvest action does (#1252)."""
+        plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=self.crop, bed=self.bed,
+            planting_date=date(2024, 4, 1), area_usage_sqm=Decimal('5'),
+        )
+        url = f'/openfarmplanner/api/planting-plans/{plan.pk}/'
+
+        for field in ('actual_harvest_start_date', 'recorded_harvest_end_date'):
+            with self.subTest(field=field):
+                response = self.client.patch(url, {field: '2024-03-01'}, format='json')
+
+                self.assertEqual(response.status_code, 400, response.data)
+                self.assertEqual(
+                    response.data['field_errors'][field],
+                    [{'code': 'actual_harvest_before_planting'}],
+                )
+                plan.refresh_from_db()
+                self.assertIsNone(getattr(plan, field))
+
+        accepted = self.client.patch(
+            url, {'actual_harvest_start_date': '2024-04-01'}, format='json',
+        )
+        self.assertEqual(accepted.status_code, 200, accepted.data)
+
+    def test_a_stored_harvest_before_planting_may_be_repeated(self):
+        plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=self.crop, bed=self.bed,
+            planting_date=date(2024, 4, 1), area_usage_sqm=Decimal('5'),
+        )
+        PlantingPlan.objects.filter(pk=plan.pk).update(actual_harvest_start_date=date(2024, 3, 1))
+        url = f'/openfarmplanner/api/planting-plans/{plan.pk}/'
+
+        repeated = self.client.patch(
+            url, {'actual_harvest_start_date': '2024-03-01', 'notes': 'kept'}, format='json',
+        )
+        changed = self.client.patch(url, {'actual_harvest_start_date': '2024-03-02'}, format='json')
+
+        self.assertEqual(repeated.status_code, 200, repeated.data)
+        self.assertEqual(changed.status_code, 400)
+        plan.refresh_from_db()
+        self.assertEqual((plan.notes, plan.actual_harvest_start_date), ('kept', date(2024, 3, 1)))
+
+    def test_a_date_moved_past_a_stored_recorded_harvest_is_rejected(self):
+        """Recorded harvest >= occupancy start holds on every write (#1252, L3)."""
+        plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=self.crop, bed=self.bed,
+            planting_date=date(2024, 4, 1), area_usage_sqm=Decimal('5'),
+            actual_harvest_start_date=date(2024, 6, 1),
+            recorded_harvest_end_date=date(2024, 6, 10),
+        )
+        url = f'/openfarmplanner/api/planting-plans/{plan.pk}/'
+
+        moved_fields = ('planting_date', 'actual_sowing_date', 'actual_transplanting_date')
+        # The occupancy starts on the earliest of the three dates.
+        for fields in (moved_fields[:1], moved_fields):
+            with self.subTest(fields=fields):
+                response = self.client.patch(
+                    url, dict.fromkeys(fields, '2024-06-05'), format='json',
+                )
+
+                self.assertEqual(response.status_code, 400, response.data)
+                for field in fields:
+                    self.assertEqual(
+                        response.data['field_errors'][field],
+                        [{'code': 'occupancy_after_recorded_harvest'}],
+                    )
+        put = self.client.put(url, {
+            'crop': self.crop.pk, 'bed': self.bed.pk, 'season': self.season.pk,
+            'planting_date': '2024-06-05', 'area_usage_sqm': '5',
+        }, format='json')
+        self.assertEqual(put.status_code, 400, put.data)
+        self.assertIn('planting_date', put.data['field_errors'])
+        plan.refresh_from_db()
+        self.assertEqual(
+            (plan.planting_date, plan.actual_sowing_date, plan.actual_transplanting_date),
+            (date(2024, 4, 1), None, None),
+        )
+
+        accepted = self.client.patch(url, {'planting_date': '2024-06-01'}, format='json')
+        with_harvest = self.client.patch(url, {
+            'planting_date': '2024-07-01', 'actual_harvest_start_date': '2024-07-02',
+            'recorded_harvest_end_date': '2024-07-03',
+        }, format='json')
+        self.assertEqual(accepted.status_code, 200, accepted.data)
+        self.assertEqual(with_harvest.status_code, 200, with_harvest.data)
+
+    def test_an_already_inconsistent_row_stays_editable_without_moving_its_dates(self):
+        plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=self.crop, bed=self.bed,
+            planting_date=date(2024, 4, 1), area_usage_sqm=Decimal('5'),
+        )
+        PlantingPlan.objects.filter(pk=plan.pk).update(actual_harvest_start_date=date(2024, 3, 1))
+        url = f'/openfarmplanner/api/planting-plans/{plan.pk}/'
+
+        edited = self.client.patch(
+            url, {'notes': 'kept', 'planting_date': '2024-04-01'}, format='json',
+        )
+        moved = self.client.patch(url, {'planting_date': '2024-04-02'}, format='json')
+
+        self.assertEqual(edited.status_code, 200, edited.data)
+        self.assertEqual(moved.status_code, 400, moved.data)
+        self.assertEqual(
+            moved.data['field_errors']['planting_date'],
+            [{'code': 'occupancy_after_recorded_harvest'}],
+        )
+
+    def test_notes_over_the_limit_are_rejected_and_stored_ones_may_be_repeated(self):
+        plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=self.crop, bed=self.bed,
+            planting_date=date(2024, 4, 1), area_usage_sqm=Decimal('5'), notes='short',
+        )
+        url = f'/openfarmplanner/api/planting-plans/{plan.pk}/'
+
+        refused = self.client.patch(url, {'notes': 'x' * 50_001}, format='json')
+
+        self.assertEqual(refused.status_code, 400)
+        self.assertEqual(
+            refused.data['field_errors']['notes'], [{'code': 'max_length', 'limit': 50_000}],
+        )
+        plan.refresh_from_db()
+        self.assertEqual(plan.notes, 'short')
+        PlantingPlan.objects.filter(pk=plan.pk).update(notes='y' * 50_001)
+        repeated = self.client.patch(
+            url, {'notes': 'y' * 50_001, 'area_usage_sqm': '6'}, format='json',
+        )
+        self.assertEqual(repeated.status_code, 200, repeated.data)
+
+    def test_an_unreachable_planned_harvest_date_is_unknown_not_an_error(self):
+        """A duration beyond the calendar leaves the harvest date unset (#1252)."""
+        plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=self.crop, bed=self.bed,
+            planting_date=date(2024, 4, 1), area_usage_sqm=Decimal('5'),
+        )
+        Crop.all_objects.filter(pk=self.crop.pk).update(growth_duration_days=3_000_000)
+        plan.refresh_from_db()
+
+        self.assertEqual(plan.harvest_dates_from(date(2024, 4, 1)), (None, None))
+        response = self.client.patch(
+            f'/openfarmplanner/api/planting-plans/{plan.pk}/', {'notes': 'kept'}, format='json',
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+
+    def test_a_propagation_start_before_the_calendar_is_unknown_not_an_error(self):
+        """Plan create in year 1 with a 3,650-day propagation answers, never a 500 (#1252, L4)."""
+        season = Season.objects.create(
+            project=self.project, start_date=date(1, 1, 1), end_date=date(1, 12, 31),
+        )
+        Crop.all_objects.filter(pk=self.crop.pk).update(
+            propagation_duration_days=3650, cultivation_types=['pre_cultivation'],
+            cultivation_type='pre_cultivation',
+        )
+
+        response = self.client.post('/openfarmplanner/api/planting-plans/', {
+            'crop': self.crop.pk, 'bed': self.bed.pk, 'season': season.pk,
+            'planting_date': '0001-03-01', 'area_usage_sqm': '5',
+            'cultivation_type': 'pre_cultivation',
+        }, format='json', HTTP_X_SEASON_ID=str(season.pk))
+
+        self.assertEqual(response.status_code, 201, response.data)
+        plan = PlantingPlan.objects.get(pk=response.data['id'])
+        self.assertNotIn('propagation_start', plan_event_dates(plan))
+
+    def test_a_stored_negative_area_or_quantity_may_be_repeated(self):
+        """Plans saved before the limit stay editable with the full-record PUT."""
+        plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=self.crop, bed=self.bed,
+            planting_date=date(2024, 4, 1), area_usage_sqm=Decimal('5'), quantity=10,
+        )
+        PlantingPlan.objects.filter(pk=plan.pk).update(
+            area_usage_sqm=Decimal('-2'), quantity=-3,
+        )
+        url = f'/openfarmplanner/api/planting-plans/{plan.pk}/'
+        body = {
+            'crop': self.crop.pk, 'bed': self.bed.pk, 'season': self.season.pk,
+            'planting_date': '2024-04-01', 'area_usage_sqm': '-2.00', 'quantity': -3,
+            'notes': 'legacy plan',
+        }
+
+        repeated = self.client.put(url, body, format='json')
+        changed = self.client.patch(url, {'area_usage_sqm': '-1'}, format='json')
+
+        self.assertEqual(repeated.status_code, 200, repeated.data)
+        self.assertEqual(changed.status_code, 400)
+        plan.refresh_from_db()
+        self.assertEqual(
+            (plan.notes, plan.area_usage_sqm, plan.quantity),
+            ('legacy plan', Decimal('-2.00'), -3),
+        )
 
     def test_detail_can_read_prior_season_without_changing_list_or_write_scope(self):
         prior = Season.objects.create(

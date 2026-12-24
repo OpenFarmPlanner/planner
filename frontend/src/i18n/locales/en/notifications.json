@@ -55,7 +55,15 @@
     "crop_library_species_changed_undone_one": "The crop library reverted its change to the crop species \"{{from_names}}\". {{undone_count}} of {{count}} linked crop in \"{{project_name}}\" was switched back automatically to its previous crop species.",
     "crop_library_species_changed_undone_other": "The crop library reverted its change to the crop species \"{{from_names}}\". {{undone_count}} of {{count}} linked crops in \"{{project_name}}\" were switched back automatically to their previous crop species.",
     "crop_library_species_changed_undone_partly_one": "The crop library reverted its change to the crop species \"{{from_names}}\". {{undone_count}} of {{count}} linked crop in \"{{project_name}}\" was switched back automatically to its previous crop species; the others wait for your review.",
-    "crop_library_species_changed_undone_partly_other": "The crop library reverted its change to the crop species \"{{from_names}}\". {{undone_count}} of {{count}} linked crops in \"{{project_name}}\" were switched back automatically to their previous crop species; the others wait for your review."
+    "crop_library_species_changed_undone_partly_other": "The crop library reverted its change to the crop species \"{{from_names}}\". {{undone_count}} of {{count}} linked crops in \"{{project_name}}\" were switched back automatically to their previous crop species; the others wait for your review.",
+    "crop_library_change_package_one": "{{count}} crop library change prepared by {{prepared_by}} with the token “{{token_name}}” is waiting for confirmation.",
+    "crop_library_change_package_other": "{{count}} crop library changes prepared by {{prepared_by}} with the token “{{token_name}}” are waiting for confirmation.",
+    "moderator_request_approved": "Your moderator request was approved.",
+    "moderator_request_rejected": "Your moderator request was rejected.",
+    "moderator_invitation": "You have been invited to moderate the crop library.",
+    "moderator_invitation_accepted": "{{name}} accepted the invitation to moderate.",
+    "moderator_invitation_declined": "{{name}} declined the invitation to moderate.",
+    "moderator_role_removed": "Your moderator role for the crop library was removed."
   },
   "reviewFeedback": {
     "label": "Moderator feedback",

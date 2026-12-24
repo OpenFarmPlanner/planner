@@ -1,0 +1,25 @@
+id = "2940-complete-account-export"
+category = "fixed"
+highlight = false
+link = "/app/account-settings"
+
+[text.de]
+summary = "„Meine Daten herunterladen“ enthält jetzt auch Saisons, Ernten, Ausfälle, Aufgabenvorlagen und dein Feedback."
+
+[text.en]
+summary = "“Download my data” now also includes seasons, harvests, crop losses, task templates and your feedback."
+
+[text.fr]
+summary = "« Télécharger mes données » inclut désormais les saisons, les récoltes, les pertes de culture, les modèles de tâches et vos retours."
+
+[text.es]
+summary = "«Descargar mis datos» incluye ahora temporadas, cosechas, pérdidas del cultivo, plantillas de tareas y tus comentarios."
+
+[text.it]
+summary = "«Scarica i miei dati» ora include anche stagioni, raccolti, perdite colturali, modelli di attività e il tuo feedback."
+
+[text.pt]
+summary = "«Transferir os meus dados» inclui agora também épocas, colheitas, perdas na cultura, modelos de tarefas e o seu feedback."
+
+[text.nl]
+summary = "‘Mijn gegevens downloaden’ bevat nu ook seizoenen, oogsten, teeltuitval, taaksjablonen en je feedback."

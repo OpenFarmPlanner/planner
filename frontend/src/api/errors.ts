@@ -229,6 +229,15 @@ function isAuthenticationExpiredDetail(detail: string | null): boolean {
 }
 
 const canonicalFields: Record<string, string> = {
+  actual_sowing_date: 'plantingPlans:actualDates.actualLabels.sowing',
+  actual_transplanting_date: 'plantingPlans:actualDates.actualLabels.transplanting',
+  actual_harvest_start_date: 'plantingPlans:actualDates.actualLabels.harvestStart',
+  recorded_harvest_end_date: 'plantingPlans:actualDates.actualLabels.harvestEnd',
+  germination_pretreatment: 'crops:germination.fields.germination_pretreatment',
+  pests_diseases: 'crops:plantHealth.notes',
+  soil_description: 'hierarchy:siteConditions.labels.soil_description',
+  wind_exposure: 'hierarchy:siteConditions.labels.wind_exposure',
+  water_supply: 'hierarchy:siteConditions.labels.water_supply',
   rotation_break_years: 'crops:form.rotationBreakYears',
   expected_yield: 'crops:form.expectedYield',
   thousand_kernel_weight_g: 'crops:form.thousandKernelWeightLabel',
@@ -265,6 +274,15 @@ const structuredValidationKeys: Record<string, string> = {
   expiry_too_far: 'common:validation.expiryTooFar',
   direct_edit_expiry_required: 'common:validation.expiryDirectEditRequired',
   direct_edit_expiry_too_far: 'common:validation.expiryDirectEditTooFar',
+  // Growing methods (`farm/crops/serializers/crops.py`, `farm/planning/serializers.py`, #2912);
+  // the crop form maps the crop-side codes to the method itself (crops/growingMethodServerErrors.ts).
+  growing_methods_on_variety: 'crops:growingMethods.errors.onVariety',
+  growing_method_unknown: 'crops:growingMethods.errors.unknown',
+  growing_method_name_duplicate: 'crops:growingMethods.errors.nameDuplicate',
+  growing_method_cultivation_type_not_offered: 'crops:growingMethods.errors.cultivationTypeNotOffered',
+  growing_method_id_duplicate: 'crops:growingMethods.errors.idDuplicate',
+  growing_method_not_offered: 'plantingPlans:validation.growingMethodNotOffered',
+  growing_method_cultivation_type_mismatch: 'plantingPlans:validation.growingMethodCultivationTypeMismatch',
   invalid_currency: 'crops:form.offerCurrencyRequired',
   invalid_package_price: 'crops:form.offerPackagePriceInvalid',
   invalid_priced_package_size: 'crops:form.offerPricedPackageSizeInvalid',
@@ -298,6 +316,10 @@ const standaloneCodes: Record<string, string> = {
   // A species a merge or swap retired, chosen for a new crop (`farm/crops/serializers/crops.py`, #2762).
   crop_species_retired: 'crops:form.cropSpeciesRetired',
   planting_date_outside_season: 'plantingPlans:validation.plantingDateOutsideSeason',
+  // A recorded harvest before the crop is on site (`farm/planning/serializers.py`, #1252).
+  actual_harvest_before_planting: 'plantingPlans:actualDates.harvestErrors.occupancy',
+  // A planting, sowing or transplanting date moved past a stored recorded harvest (#1252).
+  occupancy_after_recorded_harvest: 'plantingPlans:actualDates.harvestErrors.afterRecordedHarvest',
   crop_or_bed_required: 'plantingPlans:validation.cropOrBedRequired',
   individual_planting_date_required: 'plantingPlans:validation.plantingDateRequired',
   // Growing-area size rules (`farm/services/area_containment.py`, #2593).
@@ -307,6 +329,11 @@ const standaloneCodes: Record<string, string> = {
 };
 const areaContainmentCodes = new Set(['bed_larger_than_parcel', 'parcel_larger_than_location']);
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
+/** Notes and free texts with a server length limit (#1252). */
+const freeTextLimitFields = new Set([
+  'notes', 'description', 'address', 'soil_description', 'wind_exposure', 'water_supply',
+  'germination_pretreatment', 'pests_diseases',
+]);
 
 type StructuredParams = { limit?: number; start?: string; end?: string };
 
@@ -383,7 +410,8 @@ function validationToken(value: unknown, field: string, operation: SaveOperation
   const match = /^ensure this field has at least (\d{1,8}) characters\.$/i.exec(value);
   if (match) return { key: 'validation.minLength', count: Number(match[1]), code: 'min_length' };
   if ((operation === 'supplier_save' && (field === 'name' || field === 'homepage_url'))
-    || (operation === 'crop_save' && field === 'supplier_product_name')) {
+    || (operation === 'crop_save' && field === 'supplier_product_name')
+    || freeTextLimitFields.has(field)) {
     const limit = /^ensure this field has no more than (\d{1,8}) characters\.$/i.exec(value);
     if (limit) return { key: 'auth:error.messages.maxLength', count: Number(limit[1]), code: 'max_length' };
   }

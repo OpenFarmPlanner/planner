@@ -120,9 +120,10 @@ The separate supplier-offer PATCH uses a different editor and endpoint.
 
 ## Interpreting a route failure
 
-For `route_render`, the area and frontend release comparison describe **only the
-event that triggered the email**. Neither value enters the grouping key. The
-occurrence count can include other areas, releases and clients.
+For `route_render`, the area, frontend release comparison and error class
+describe **only the event that triggered the email**. None of these values
+enters the grouping key. The occurrence count can include other areas,
+releases and clients.
 
 - **Sampled route area** comes from the matched leaf route's static
   [registration](../frontend/src/App.tsx). A wildcard, missing registration or
@@ -131,12 +132,23 @@ occurrence count can include other areas, releases and clients.
   boundary or the outer root boundary. Shared layouts and loaders can also
   fail there. There is no stable application-owned error-site ID in either
   boundary, so it sends no script or stack location.
+- **Sampled error class** is the JavaScript error's `name` from a fixed list.
+  Any other name is `other`; reports from old clients give `unknown`. No message
+  or stack is sent. `NotFoundError` points to React failing to insert or remove a
+  DOM node that something else replaced, typically browser translation or an
+  extension (see [translated pages](i18n.md#browser-translation)).
 - **Sampled frontend release vs API** compares the version embedded by
   [Vite](../frontend/vite.config.ts) from `backend/config/version.py` at build
   time with the serving API release. Check for an old tab or cached assets on
   `older`, or a deployment mismatch on `newer`. The comparison is a client
   hint. `same` means equal release numbers and cannot distinguish rebuilds of
   that release. Missing information gives `unknown`.
+
+Production's web server access log (Uberspace, `~/logs/webserver/access_log`,
+local time, kept 7 days; enabled 2026-12-22) adds what a report leaves out: the
+`POST /api/client-errors/application/` line carries the browser and operating
+system, its referrer the site origin, and the reload after the error page logs
+the page path. The privacy policy's hosting section covers this log.
 
 The December 8 and 10, 2026 reports on API 1.348.0 predate these diagnostics.
 Both reports were accepted (HTTP 204). Neither identified a route or bundle.
@@ -166,8 +178,9 @@ captures DRF codes before JSON rendering without changing either API body.
 The header is exposed to already allowed CORS origins. The browser forwards
 only the matched sample, never the header itself.
 
-Only `route_render` accepts the optional `area` and `client_release`.
-The browser sends only registered areas or `unknown`. Django checks the area
+Only `route_render` accepts the optional `area`, `client_release` and
+`error_class`. The browser sends only registered areas or `unknown`, and only an
+allowlisted error name or `other`. Django checks the area
 allowlist, accepts only `unknown` or three bounded decimal version components,
 then discards the raw version. Only `missing_translation` with operation
 `app_runtime` (emitted by i18next in production builds once the namespace's

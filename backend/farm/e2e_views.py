@@ -140,6 +140,13 @@ class E2EInvitationFixtureView(APIView):
             return Response(self._remove_member(scenario))
         if action == 'revoke_invitation':
             return Response(self._revoke_invitation(request, scenario))
+        if action == 'outdate_terms_consent':
+            # The next sign-in meets the consent page, as after a new terms version.
+            DocumentConsent.objects.filter(
+                user__email__in=_scenario_user_emails(scenario),
+                document=DocumentConsent.DOCUMENT_TERMS,
+            ).update(version=str(request.data.get('accepted_version', '')))
+            return Response({'ok': True})
         if action == 'whats_new_publish':
             return Response(e2e_whats_new.publish(
                 scenario, _scenario_slug(str(request.data.get('release', ''))),
@@ -224,6 +231,9 @@ class E2EInvitationFixtureView(APIView):
                 _grant_fixture_user_trust(fixture_user)
         if request.data.get('library_moderator') is True:
             grant_public_library_moderator_access(admin)
+        if request.data.get('library_admin') is True:
+            admin.is_staff = True
+            admin.save(update_fields=['is_staff'])
         ProjectMembership.objects.create(user=admin, project=project, role=ProjectMembership.ROLE_ADMIN)
         if demo_project:
             populate_demo_project(

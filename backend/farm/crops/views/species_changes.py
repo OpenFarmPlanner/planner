@@ -1,8 +1,9 @@
 """Moderator endpoints for crop species changes: split, merge, swap (#2762).
 
 Library moderators in the browser reach every action. A project API token
-whose owner opted it into direct library edits and is still an active
-moderator (``edits_library_entries_directly``, #2761) reads drafts, creates
+whose owner opted it into preparing library changes (or a superuser's
+direct-edit token) and is still an active moderator
+(``reaches_library_entry_editor``, #2761, #2931) reads drafts, creates
 them, changes the drafts its owner created and reads the preview, with the same
 rules; commit, revert and cancel stay in the app (403 for every token).
 """

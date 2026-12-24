@@ -132,6 +132,31 @@ describe('PublicCropSpeciesRelinkDialog', () => {
     expect(relinkSpeciesMock).not.toHaveBeenCalled();
   });
 
+  it('shows a missing species at its field, focuses it and clears it once chosen (#2711)', async () => {
+    renderDialog();
+    const user = userEvent.setup();
+    const field = await screen.findByLabelText(/Offizielle Kulturart/i);
+    await waitFor(() => expect(field).toHaveValue('Bohne'));
+    await user.clear(field);
+    await user.tab();
+    expect(screen.queryByText('Wähle eine Kulturart aus.')).not.toBeInTheDocument();
+
+    const submit = screen.getByRole('button', { name: 'Kulturart ändern' });
+    await user.click(submit);
+    expect(screen.getByText('Wähle eine Kulturart aus.')).toBeInTheDocument();
+    expect(field).toHaveFocus();
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    await user.tab();
+    await user.click(submit);
+    expect(field).toHaveFocus();
+    expect(relinkSpeciesMock).not.toHaveBeenCalled();
+
+    await user.clear(field);
+    await user.type(field, 'Feuer');
+    await user.click(await screen.findByRole('option', { name: /Feuerbohne/ }));
+    expect(screen.queryByText('Wähle eine Kulturart aus.')).not.toBeInTheDocument();
+  });
+
   it('relinks to an already published species', async () => {
     const onRelinked = renderDialog();
 
@@ -206,7 +231,17 @@ describe('PublicCropSpeciesRelinkDialog', () => {
     const user = await pickSpecies('Stangenbohne', /als neue Kulturart vorschlagen/);
     // Only the current UI language is preseeded; the moderator still has to
     // consciously provide the other languages before submitting is possible.
-    expect(screen.getByRole('button', { name: /Kulturart anlegen, freigeben und übernehmen/ })).toBeDisabled();
+    const submit = screen.getByRole('button', { name: /Kulturart anlegen, freigeben und übernehmen/ });
+    await user.click(submit);
+    expect(screen.getAllByText('Gib den Namen in dieser Sprache ein.')).toHaveLength(3);
+    expect(approvalNameField('Englisch')).toHaveFocus();
+    expect(approvalNameField('Englisch')).toHaveAccessibleDescription('Gib den Namen in dieser Sprache ein.');
+    await user.click(submit);
+    expect(approvalNameField('Englisch')).toHaveFocus();
+    expect(cropSpeciesProposeMock).not.toHaveBeenCalled();
+
+    await user.type(approvalNameField('Englisch'), 'x');
+    expect(screen.getAllByText('Gib den Namen in dieser Sprache ein.')).toHaveLength(2);
     await fillApprovalTranslations(user, 'Stangenbohne', 'Pole bean', 'Haricot à rames', 'Judía de enrame');
     await user.click(screen.getByRole('button', { name: /Kulturart anlegen, freigeben und übernehmen/ }));
 

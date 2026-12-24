@@ -60,8 +60,8 @@ docs/                  # This documentation
     (`serializer_fields.py`), and the version endpoint (`views.py`).
   - `farm/history/` — the entity-revision engine (`records.py`,
     `restore.py`) plus the project/global history API endpoints.
-  - `farm/projects/` — projects, memberships, invitations, agent login,
-    and invitation email delivery (`emails.py`).
+  - `farm/projects/` — projects, memberships, invitations, and
+    invitation email delivery (`emails.py`).
   - `farm/structure/` — locations, fields, beds, and bed/field layouts.
   - `farm/crops/` — crops, suppliers, seed packages, seed demand,
     and the public crop library endpoints.
@@ -793,9 +793,16 @@ reverse the whole group in one transaction. If a checked member changed or
 its history is incomplete, the reversal saves nothing.
 
 The schematic camera caps measured geometry at 500 CSS pixels per metre and
-allows zooming back to the fitted overview of a large site. The lower canvas
-edge shows a metric scale for areas with reliable dimensions. Schematic areas
-without dimensions keep their approximate navigation and have no metric scale.
+allows zooming back to the fitted overview of a large site. Something is
+measured when the location has a boundary, or at least one parcel or bed has
+length and width (a measured bed is drawn to scale even inside an unmeasured
+parcel). Only then does the lower canvas edge show the scale indicator (the
+distance and the bar, no text) and only then does the camera get the metric
+zoom limit; otherwise the indicator is hidden and navigation stays approximate.
+On a canvas too short to hold it below the layers button and the collapsed
+canvas tools (`SCALE_INDICATOR_MIN_CANVAS_HEIGHT`, e.g. phone landscape with the
+selection sheet open) the indicator gives way: it moves beside the legend button
+and the canvas tools take the freed height.
 The parcel and bed menus offer Zoom to area using the current footprint and
 the same camera limits. Wheel and pinch zoom use the pointer or touch centre.
 The canvas buttons and the `+` and `-` keys zoom around the centre.
@@ -899,10 +906,16 @@ how callers select the project.
   and a conflicting value returns `403`. The
   [permission check](../backend/farm/agent_api/permissions.py) enforces the
   token's scope (`read`, `write` or `delete`) and the view's `api_token_actions`.
-- **Legacy agent sessions** use a superuser-issued `AgentLoginToken`.
-  The session binds to one project, rejects a conflicting `X-Project-Id` with `403`
-  and [limits even admins to member permissions](../backend/farm/tests/test_agent_login.py).
-  Retirement is pending in [#1191](https://github.com/OpenFarmPlanner/planner/issues/1191).
+
+The browser agent login (`AgentLoginToken`, `/agent-login/<token>/`) was
+removed in [#1191](https://github.com/OpenFarmPlanner/planner/issues/1191);
+agents use project API tokens or MCP connections. Sessions it created are
+deleted by migration `farm.0224` and, until 14 days after the last pre-change
+worker stopped (in practice: `farm.0224` applied in production plus 14 days),
+flushed before authentication by
+[`config/legacy_agent_sessions.py`](../backend/config/legacy_agent_sessions.py)
+on HTTP and WebSocket requests, so they
+[never become ordinary sessions](../backend/farm/tests/test_agent_login.py).
 
 ### Switching projects in the browser
 
@@ -995,7 +1008,7 @@ Successful saves are confirmed through the global snackbar; errors (and the
 ## Notable architecture & UX decisions worth knowing before changing things
 
 These are decisions already made deliberately — see CLAUDE.md's
-"Architecture Safety Rules": don't change established UX behavior without
+"Engineering Safety Rules": don't change established UX behavior without
 an explicit request, and search for the existing pattern before introducing
 a new one.
 

@@ -403,7 +403,7 @@ function SeasonLocations({ projectId, season, seasonPending, projectRequired, mi
                             <Link href={mapLink} target="_blank" rel="noreferrer" underline="hover">
                               {`${formatCoordinate(location.latitude!, numberLocale)}; ${formatCoordinate(location.longitude!, numberLocale)}`}
                             </Link>
-                          ) : '—'}
+                          ) : <span>—</span>}
                         </Typography>
                         <Typography variant="body2"><strong>{t('locations:columns.address')}:</strong> {location.address || '—'}</Typography>
                         <Typography variant="body2"><strong>{t('locations:columns.soilType')}:</strong> {location.soil_type ? t(`locations:soilType.${location.soil_type}`) : '—'}</Typography>

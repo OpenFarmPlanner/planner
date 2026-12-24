@@ -173,7 +173,9 @@ export function GraphicalSettingsControl({
                 disabled={saving}
                 startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
               >
-                {t('graphical.spacing.apply')}
+                <span>
+                  {t('graphical.spacing.apply')}
+                </span>
               </Button>
             </DisabledActionTooltip>
           </Box>

@@ -3,7 +3,6 @@ import { isAxiosError } from 'axios';
 import {
   Alert,
   Box,
-  Button,
   Checkbox,
   Chip,
   CircularProgress,
@@ -13,6 +12,7 @@ import {
   DialogTitle,
   FormControl,
   FormControlLabel,
+  FormHelperText,
   InputLabel,
   List,
   ListItem,
@@ -22,7 +22,6 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
 import type { TFunction } from 'i18next';
 import { Trans } from 'react-i18next';
@@ -38,8 +37,15 @@ import type {
 import { AppTooltip } from '../components/AppTooltip';
 import { cellHintUnderlineSx } from '../components/data-grid/styles';
 import { Disclosure } from '../components/Disclosure';
-import { ImportDialogActions, ImportPreviewFileRow } from '../components/ImportDialogLayout';
+import {
+  ForeignImportFileAlert,
+  ImportDialogActions,
+  ImportPreviewFileRow,
+  ImportTemplateDownloads,
+} from '../components/ImportDialogLayout';
+import { FOREIGN_FILE_CODES } from '../export/foreignImportFile';
 import { useTranslation } from '../i18n';
+import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { showGlobalSnackbar } from '../utils/globalSnackbar';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import {
@@ -65,6 +71,11 @@ interface PlantingPlanImportDialogProps {
 }
 
 type Stage = 'select' | 'preparing' | 'preview' | 'applying';
+
+// Resolved in the preview's assignment section, so never repeated in the error list.
+const ASSIGNMENT_ISSUE_CODES: ReadonlySet<string> = new Set([
+  'unknown_crop', 'ambiguous_crop', 'unknown_bed', 'ambiguous_bed',
+]);
 
 function generateRequestId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -287,6 +298,13 @@ function SeasonHistoryTerm({
   );
 }
 
+type ForeignFile = 'growingAreas' | 'projectExport';
+
+function foreignFileOf(code: string | undefined): ForeignFile | null {
+  if (code === FOREIGN_FILE_CODES.growingAreas) return 'growingAreas';
+  return code === FOREIGN_FILE_CODES.projectExport ? 'projectExport' : null;
+}
+
 export function PlantingPlanImportDialog({
   open,
   projectId,
@@ -295,7 +313,7 @@ export function PlantingPlanImportDialog({
   onClose,
   onImported,
 }: PlantingPlanImportDialogProps) {
-  const { t, i18n } = useTranslation(['plantingPlans', 'crops', 'common']);
+  const { t, i18n } = useTranslation(['plantingPlans', 'crops', 'hierarchy', 'navigation', 'common']);
   const maxPlansLabel = formatLocalizedNumber(
     MAX_PLANTING_PLAN_IMPORT_COUNT,
     resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language),
@@ -315,7 +333,15 @@ export function PlantingPlanImportDialog({
   const [refreshingPreview, setRefreshingPreview] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [clientErrors, setClientErrors] = useState<string[]>([]);
+  const [foreignFile, setForeignFile] = useState<ForeignFile | null>(null);
   const [templateError, setTemplateError] = useState(false);
+  const seasonsErrorId = useId();
+  const fields = useSubmitFieldErrors({
+    confirmSeasons: preview?.missing_seasons.length && !confirmSeasons
+      ? t('plantingPlans:import.confirmCreateSeasonsRequired') : '',
+  });
+  const resetFieldErrors = fields.reset;
+  const seasonsError = fields.messageFor('confirmSeasons');
 
   const reset = useCallback(() => {
     setStage('select');
@@ -325,12 +351,14 @@ export function PlantingPlanImportDialog({
     setPreview(null);
     setResolutions({});
     setConfirmSeasons(false);
+    resetFieldErrors();
     setRefreshingPreview(false);
     setErrorMessage('');
     setClientErrors([]);
+    setForeignFile(null);
     setTemplateError(false);
     requestIdRef.current = generateRequestId();
-  }, []);
+  }, [resetFieldErrors]);
 
   const handleClose = useCallback(() => {
     if (stage === 'preparing' || stage === 'applying') return;
@@ -393,6 +421,7 @@ export function PlantingPlanImportDialog({
     setFileName(file.name);
     setErrorMessage('');
     setClientErrors([]);
+    setForeignFile(null);
     setPreview(null);
     setResolutions({});
     setConfirmSeasons(false);
@@ -400,6 +429,13 @@ export function PlantingPlanImportDialog({
 
     const parsedFile = await parsePlantingPlanImportFile(file);
     setParsed(parsedFile);
+
+    const foreign = foreignFileOf(parsedFile.parseErrors[0]?.code);
+    if (foreign) {
+      setForeignFile(foreign);
+      setStage('select');
+      return;
+    }
 
     if (parsedFile.parseErrors.length > 0) {
       setClientErrors(parsedFile.parseErrors.map(err => formatClientParseError(t, err, parsedFile.format)));
@@ -463,12 +499,11 @@ export function PlantingPlanImportDialog({
   const canConfirmImport = Boolean(
     preview?.can_apply
     && !refreshingPreview
-    && stage === 'preview'
-    && (!needsSeasonConfirmation || confirmSeasons),
+    && stage === 'preview',
   );
 
   const handleApply = async () => {
-    if (!parsed || !canConfirmImport || projectId == null) return;
+    if (!parsed || !canConfirmImport || projectId == null || !fields.validate()) return;
     setStage('applying');
     setErrorMessage('');
     try {
@@ -509,7 +544,12 @@ export function PlantingPlanImportDialog({
   const unresolvedCrops = preview?.unresolved_references.crops ?? [];
   const unresolvedBeds = preview?.unresolved_references.beds ?? [];
   const allUnresolved = [...unresolvedCrops, ...unresolvedBeds];
-  const errorItems = preview?.items.filter(item => item.status === 'error') ?? [];
+  // Rows that only lack an assignment are resolved above, not listed as errors.
+  const errorItems = preview?.items.filter(
+    item => item.status === 'error' && !item.assignment_open,
+  ) ?? [];
+  const openCount = preview?.summary.open_assignment_rows ?? 0;
+  const errorCount = (preview?.summary.error ?? 0) - openCount;
   const warningItems = preview?.items.filter(item => item.warnings.length > 0 && item.status !== 'error') ?? [];
 
   return (
@@ -546,7 +586,12 @@ export function PlantingPlanImportDialog({
           {stage === 'select' && (
             <>
               <Alert severity="info">
-                {t('plantingPlans:import.oldestFirstHint')}
+                <Typography variant="body2" gutterBottom>
+                  {t('plantingPlans:import.requirementHint')}
+                </Typography>
+                <Typography variant="body2">
+                  {t('plantingPlans:import.oldestFirstHint')}
+                </Typography>
               </Alert>
 
               <Box
@@ -598,6 +643,19 @@ export function PlantingPlanImportDialog({
                 />
               </Box>
 
+              {foreignFile === 'growingAreas' && (
+                <ForeignImportFileAlert
+                  title={t('plantingPlans:import.growingAreaFile.title')}
+                  hint={t('plantingPlans:import.growingAreaFile.hint', { page: t('navigation:fieldsAndBeds') })}
+                />
+              )}
+              {foreignFile === 'projectExport' && (
+                <ForeignImportFileAlert
+                  title={t('crops:import.projectExport.title')}
+                  hint={t('crops:import.projectExport.hint')}
+                />
+              )}
+
               {clientErrors.length > 0 && (
                 <Alert severity="error">
                   <Typography variant="subtitle2" gutterBottom>
@@ -614,22 +672,10 @@ export function PlantingPlanImportDialog({
               )}
 
               <Box>
-                <Typography variant="subtitle2" gutterBottom>
-                  {t('plantingPlans:import.templateHeading')}
-                </Typography>
-                <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-                  {PLANTING_PLAN_EXPORT_FORMATS.map((fmt, index) => (
-                    <Button
-                      key={fmt}
-                      size="small"
-                      variant={index === 0 ? 'contained' : 'outlined'}
-                      startIcon={<FileDownloadOutlinedIcon fontSize="small" />}
-                      onClick={() => handleTemplateDownload(fmt)}
-                    >
-                      {t(`crops:export.format${fmt.charAt(0).toUpperCase()}${fmt.slice(1)}`)}
-                    </Button>
-                  ))}
-                </Stack>
+                <ImportTemplateDownloads
+                  formats={PLANTING_PLAN_EXPORT_FORMATS}
+                  onDownload={handleTemplateDownload}
+                />
                 {templateError && (
                   <Alert severity="error" sx={{ mt: 1 }}>
                     {t('plantingPlans:import.errors.templateFailed')}
@@ -677,10 +723,17 @@ export function PlantingPlanImportDialog({
                     label={t('plantingPlans:import.summary.skipped', { count: preview.summary.skipped })}
                   />
                 )}
-                {preview.summary.error > 0 && (
+                {openCount > 0 && (
+                  <Chip
+                    color="warning"
+                    variant="outlined"
+                    label={t('plantingPlans:import.summary.open', { count: openCount })}
+                  />
+                )}
+                {errorCount > 0 && (
                   <Chip
                     color="error"
-                    label={t('plantingPlans:import.summary.error', { count: preview.summary.error })}
+                    label={t('plantingPlans:import.summary.error', { count: errorCount })}
                   />
                 )}
                 {refreshingPreview && <CircularProgress size={18} />}
@@ -754,7 +807,7 @@ export function PlantingPlanImportDialog({
                                 create: entry.create_count,
                                 history: entry.history_count,
                                 duplicate: entry.duplicate_count,
-                                error: entry.error_count,
+                                error: entry.error_count - entry.open_assignment_count,
                               }}
                               components={{
                                 history: (
@@ -766,8 +819,14 @@ export function PlantingPlanImportDialog({
                             t('plantingPlans:import.seasonRowCounts', {
                               create: entry.create_count,
                               duplicate: entry.duplicate_count,
-                              error: entry.error_count,
+                              error: entry.error_count - entry.open_assignment_count,
                             })
+                          )}
+                          {entry.open_assignment_count > 0 && (
+                            <>
+                              {' · '}
+                              {t('plantingPlans:import.summary.open', { count: entry.open_assignment_count })}
+                            </>
                           )}
                         </Typography>
                       </ListItem>
@@ -788,15 +847,23 @@ export function PlantingPlanImportDialog({
                       seasons: preview.missing_seasons.map(s => `${s.label} (${s.start_date} – ${s.end_date})`).join(', '),
                     })}
                   </Typography>
-                  <FormControlLabel
-                    control={(
-                      <Checkbox
-                        checked={confirmSeasons}
-                        onChange={(e) => setConfirmSeasons(e.target.checked)}
-                      />
-                    )}
-                    label={t('plantingPlans:import.confirmCreateSeasons')}
-                  />
+                  <FormControl error={Boolean(seasonsError)}>
+                    <FormControlLabel
+                      control={(
+                        <Checkbox
+                          checked={confirmSeasons}
+                          onChange={(e) => setConfirmSeasons(e.target.checked)}
+                          slotProps={{ input: {
+                            ref: fields.inputRefFor('confirmSeasons'),
+                            'aria-invalid': Boolean(seasonsError),
+                            'aria-describedby': seasonsError ? seasonsErrorId : undefined,
+                          } }}
+                        />
+                      )}
+                      label={t('plantingPlans:import.confirmCreateSeasons')}
+                    />
+                    {seasonsError && <FormHelperText id={seasonsErrorId}>{seasonsError}</FormHelperText>}
+                  </FormControl>
                 </Alert>
               )}
 
@@ -832,9 +899,12 @@ export function PlantingPlanImportDialog({
                     {preview.summary.create > 0
                       ? t('plantingPlans:import.partialImportNotice', {
                         valid: t('plantingPlans:import.partialImportValid', { count: preview.summary.create }),
-                        skipped: t('plantingPlans:import.partialImportSkipped', { count: preview.summary.error }),
+                        skipped: t('plantingPlans:import.partialImportSkipped', { count: errorCount }),
                       })
                       : t('plantingPlans:import.noValidRowsNotice')}
+                    {preview.summary.create > 0 && openCount > 0 && (
+                      <> {t('plantingPlans:import.partialImportOpen', { count: openCount })}</>
+                    )}
                   </Typography>
                   <Disclosure
                     label={t('plantingPlans:import.showErrors', { count: errorItems.length })}
@@ -844,7 +914,10 @@ export function PlantingPlanImportDialog({
                         <ListItem key={item.index} disableGutters sx={{ py: 0.25 }}>
                           <ListItemText
                             primary={formatItemTitle(item, parsed.format, t)}
-                            secondary={item.errors.map(err => formatIssueMessage(t, err)).join(' · ')}
+                            secondary={item.errors
+                              .filter(err => !ASSIGNMENT_ISSUE_CODES.has(err.code))
+                              .map(err => formatIssueMessage(t, err))
+                              .join(' · ')}
                             slotProps={{
                               primary: { variant: 'body2', sx: { fontWeight: 500 } },
                               secondary: { variant: 'caption', color: 'error.main' },

@@ -28,10 +28,12 @@ import LoadRetryButton from '../components/LoadRetryButton';
 import { SiteSuitabilityHints } from '../components/planting-plans/rotation/SiteSuitabilityHints';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { useTranslation } from '../i18n';
+import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
+import { findFirstInvalidControl, focusFirstInvalidField } from '../utils/formValidation';
 import { plantingPlanDetailPath } from '../planting-plans/plantingPlanDetailRoutes';
 import type { GraphicPlacementContext, GraphicPlacementResolution } from './graphicalPlantPlacement';
 import type { Position } from './graphicalLayoutUtils';
-import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numberLocalization';
+import { formatLocalizedNumber, getActiveFormattingLocale, resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import { formatSeasonDate } from '../seasons/formatSeasonDate';
 import { canRemoveIndividualStem, matchesPlacementParent, parcelMeters, planPlacementParent, roundMeters, type PlacementDimensions, type PlacementParent } from './individualPlantGeometry';
 import { getAllowedCultivationTypesForCrop, individualCropDefaults } from './plantingPlansUtils';
@@ -73,17 +75,27 @@ function AddPlantCoordinates({ field, onAdd }: { field: PlacementDimensions; onA
   const [x, setX] = useState<number | null>(null);
   const [y, setY] = useState<number | null>(null);
   const dimensions = parcelMeters(field);
-  const within = dimensions && x !== null && y !== null
-    && x >= 0 && y >= 0 && roundMeters(x) <= dimensions.width && roundMeters(y) <= dimensions.height;
+  const axisError = (value: number | null, max = 0) => value !== null && value >= 0 && roundMeters(value) <= max ? ''
+    : t('individualPlants.coordinateError', {
+      max: formatLocalizedNumber(max, getActiveFormattingLocale(), { maximumFractionDigits: 2 }),
+    });
+  const fields = useSubmitFieldErrors({ x: axisError(x, dimensions?.width), y: axisError(y, dimensions?.height) });
+  const axisProps = (axis: 'x' | 'y') => ({
+    inputRef: fields.inputRefFor(axis),
+    error: Boolean(fields.messageFor(axis)),
+    helperText: fields.messageFor(axis) || undefined,
+  });
   return <Stack spacing={1}>
     <Stack direction="row" spacing={1}>
-      <LocalizedDecimalField fullWidth size="small" label={t('individualPlants.x')} value={x}
+      <LocalizedDecimalField {...axisProps('x')} fullWidth size="small" label={t('individualPlants.x')} value={x}
         onValueChange={setX} onInvalidValue={() => setX(null)} />
-      <LocalizedDecimalField fullWidth size="small" label={t('individualPlants.y')} value={y}
+      <LocalizedDecimalField {...axisProps('y')} fullWidth size="small" label={t('individualPlants.y')} value={y}
         onValueChange={setY} onInvalidValue={() => setY(null)} />
     </Stack>
-    <Button variant="outlined" disabled={!within} onClick={() => {
-      if (within && x !== null && y !== null) onAdd({ x_m: roundMeters(x), y_m: roundMeters(y) });
+    <Button variant="outlined" onClick={() => {
+      if (!fields.validate() || x === null || y === null) return;
+      fields.reset();
+      onAdd({ x_m: roundMeters(x), y_m: roundMeters(y) });
     }}>{t('individualPlants.addCoordinates')}</Button>
   </Stack>;
 }
@@ -310,9 +322,28 @@ export function GraphicalIndividualPlantsPanel({
   }
 
   const scene = placementContext?.scene;
-  const append = useGraphicAppendPreview(validDraft && draft && creating && scene && groups.size && !direct
-    ? newGraphicPlacementInput(draft, scene) : null);
+  const appendInput = validDraft && draft && creating && scene && groups.size && !direct
+    ? newGraphicPlacementInput(draft, scene) : null;
+  const append = useGraphicAppendPreview(appendInput);
   const canSave = validDraft && !invalidMetric && !saving && append.ready;
+  // Save stays enabled for entries to correct (#2711). Loading, a conflict and a missing prerequisite disable it.
+  const saveBlocked = saving || !!conflict || editor.error === 'appendChanged' || Boolean(appendInput && !append.groups)
+    || (creating ? !crops?.length : !draft?.expectedUpdatedAt);
+  // A rejected save marks missing entries and moves to the first invalid one.
+  const [rejected, setRejected] = useState({ requestId: draft?.requestId, count: 0 });
+  const submitted = rejected.requestId === draft?.requestId && rejected.count > 0;
+  useEffect(() => {
+    if (rejected.count) focusFirstInvalidField([findFirstInvalidControl(panel.current)]);
+  }, [rejected]);
+  const missing = (condition: boolean, message: string) => submitted && condition ? message : '';
+  const cropError = missing(!draft?.crop, tr('cropRequired'));
+  const dateError = missing(!draft?.date || draft.date < season.start_date || draft.date > season.end_date,
+    t('fields:individualPlants.dateOutOfSeason', {
+      start: formatSeasonDate(season.start_date, locale), end: formatSeasonDate(season.end_date, locale),
+    }));
+  const cultivationError = missing(Boolean(draft?.crop) && !draft?.cultivation, tr('cultivationRequired'));
+  // Only a count-only draft is saved from here without positions; its count field takes the error.
+  const plantsError = missing(creating && !stems.length && !canRecordPending, tr('countOrPlantRequired'));
 
   const selectCrop = (cropId: number) => {
     updateDraft({ invalidCanopy: false, ...individualCropDefaults(cropId, crops ?? []), canopy: individualCanopyDefault(cropId, crops ?? []) });
@@ -399,8 +430,12 @@ export function GraphicalIndividualPlantsPanel({
     direct ? directAction
       : drawsOnRelease ? <Button onClick={closeEditor} sx={{ minHeight: 44 }}>{t('common:actions.cancel')}</Button> : <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
       <Button disabled={saving} onClick={closeEditor}>{t('common:actions.cancel')}</Button>
-      <Button variant="contained" disabled={!canSave || !!conflict || editor.error === 'appendChanged'}
+      <Button variant="contained" disabled={saveBlocked}
         onClick={() => {
+          if (!canSave) {
+            setRejected({ requestId: draft.requestId, count: rejected.count + 1 });
+            return;
+          }
           void controller.save(scene, append.choices).then(batchId => {
             if (batchId != null) onPlacementSaved(batchId);
           });
@@ -417,7 +452,7 @@ export function GraphicalIndividualPlantsPanel({
       }) : undefined}
       status={quiet && !(editor.error || conflict) ? drawingStatus : undefined}
       headerTarget={quiet ? headerTarget : undefined}
-      ref={attachPanel} collapsedFeedback={!validCount ? tr('exactCountRequired') : !validCanopy ? tr('canopyInvalid')
+      ref={attachPanel} expandRequest={rejected.count} collapsedFeedback={!validCount ? tr('exactCountRequired') : !validCanopy ? tr('canopyInvalid')
         : append.groups?.some(group => group.candidates.length > 1 && append.selected(group) === undefined)
         ? t('fields:graphical.cropLayout.choosePlan') : editor.question ? tr('directChoice.label') : null}
       count={creating && regularTool && !stems.length
@@ -507,6 +542,7 @@ export function GraphicalIndividualPlantsPanel({
           {creating && <>
             {crops?.length === 0 && <Alert severity="info">{tr('noCrops')}</Alert>}
             <TextField select size="small" label={t('plantingPlans:columns.crop')} disabled={saving || !crops?.length}
+              error={Boolean(cropError)} helperText={cropError || undefined}
               value={draft?.crop ?? ''} slotProps={{ inputLabel: { shrink: true }, select: { MenuProps: { container: getGraphicalPortalContainer } } }} onChange={event => selectCrop(Number(event.target.value))}>
               {(crops ?? []).map(item => <MenuItem key={item.id} value={item.id}>{formatCropDisplayName(item)}</MenuItem>)}
             </TextField>
@@ -515,15 +551,18 @@ export function GraphicalIndividualPlantsPanel({
             )}
             <TextField type="date" size="small" label={t('plantingPlans:columns.plantingDate')} disabled={saving}
               value={draft?.date ?? ''} onChange={event => updateDraft({ date: event.target.value })}
+              error={Boolean(dateError)} helperText={dateError || undefined}
               slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: season.start_date, max: season.end_date } }} />
             <TextField select size="small" slotProps={{ select: { MenuProps: { container: getGraphicalPortalContainer } } }} label={t('plantingPlans:columns.cultivationType')} disabled={saving || !crop}
+              error={Boolean(cultivationError)} helperText={cultivationError || undefined}
               value={draft?.cultivation || ''} onChange={event => updateDraft({ cultivation: event.target.value as PlanCultivationType })}>
               {cultivationTypes.map(type => <MenuItem key={type} value={type}>{t(`plantingPlans:cultivationTypesLong.${cultivationLabels[type]}`)}</MenuItem>)}
             </TextField>
           </>}
-          {draft && (!regularTool || !creating || draft.count != null) && (draft.allowCountOnly || draft.planId && plan?.individual_count != null) && (
+          {draft && (!regularTool || !creating || draft.count != null || Boolean(plantsError)) && (draft.allowCountOnly || draft.planId && plan?.individual_count != null) && (
             <LocalizedDecimalField size="small" label={tr('exactCount')} value={draft.count}
-              error={!validCount} onValueChange={count => updateDraft({ count })}
+              error={!validCount || Boolean(plantsError)} onValueChange={count => updateDraft({ count })}
+              helperText={(submitted && !validCount ? tr('exactCountRequired') : plantsError) || undefined}
               onInvalidValue={() => updateDraft({ count: -1 })} disabled={saving} />
           )}
           {!regularTool && canopyField}
@@ -655,6 +694,8 @@ export function GraphicalIndividualPlantsPanel({
                       onChange={event => append.choose(group, event.target.checked ? candidates[0].plan : null)} />} />}
                   {'candidates' in group && candidates.length > 1 && (
                     <TextField select required slotProps={{ select: { MenuProps: { container: getGraphicalPortalContainer } } }} size="small" fullWidth disabled={saving} label={tr('appendExisting')}
+                      error={submitted && selection === undefined}
+                      helperText={submitted && selection === undefined ? tr('planChoiceRequired') : undefined}
                       value={selection === null ? 'new' : selection ?? ''}
                       onChange={event => append.choose(group, event.target.value === 'new' ? null : Number(event.target.value))}>
                       <MenuItem value="new">{tr('appendNew')}</MenuItem>

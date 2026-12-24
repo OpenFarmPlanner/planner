@@ -16,8 +16,8 @@ A view may additionally list ``api_token_library_admin_actions``: crop-library
 reads and syncs reachable only by a token whose superuser owner opted it into
 direct library edits (``ProjectApiToken.edits_library_directly``, #1650), or
 ``api_token_library_editor_actions``: library entry editor actions (history,
-crop species correction) that a moderator's direct-edit token reaches as well
-(``ProjectApiToken.edits_library_entries_directly``, #2761), or
+crop species correction) that a token preparing library changes reaches as
+well (``ProjectApiToken.reaches_library_entry_editor``, #2761, #2931), or
 ``api_token_moderation_read_actions``: strictly read-only moderation-queue
 endpoints reachable only by a token whose moderator owner opted it into
 moderation queue reads (``ProjectApiToken.reads_library_moderation``, #2503),
@@ -107,7 +107,7 @@ def _opted_in_actions(token: ProjectScopedCredential, view) -> set[str]:
     allowed_actions = set(getattr(view, 'api_token_actions', None) or ())
     if token.edits_library_directly():
         allowed_actions |= set(getattr(view, 'api_token_library_admin_actions', ()))
-    if token.edits_library_entries_directly():
+    if token.reaches_library_entry_editor():
         allowed_actions |= set(getattr(view, 'api_token_library_editor_actions', ()))
     if token.reads_library_moderation():
         allowed_actions |= set(getattr(view, 'api_token_moderation_read_actions', ()))

@@ -1683,6 +1683,7 @@ class CropViewSet(
                     'pinned': change.pinned,
                     'pinnable': change.pinnable,
                     'pin_blocked_reason': change.pin_blocked_reason,
+                    'pull_blocked_reason': change.pull_blocked_reason,
                     'local_inherited': change.local_inherited,
                     'protected': change.protected,
                     'protected_inherited': change.protected_inherited,
@@ -1809,6 +1810,7 @@ class CropViewSet(
                     'can_keep_local': change.can_keep_local,
                     'pinnable': change.pinnable,
                     'pin_blocked_reason': change.pin_blocked_reason,
+                    'pull_blocked_reason': change.pull_blocked_reason,
                 }
                 for change in update_status.changes
             ],

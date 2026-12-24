@@ -48,13 +48,14 @@ _REQUEST_FINGERPRINT = "_request_fingerprint"
 _RESPONSE = "_request_response"
 _PLANNED_PAIRS = "_planned_companion_pairs"
 # Crop image keys whose change on a general crop can change what its varieties
-# inherit: the inherited fields, the colour and timing windows (all kinds are
-# inherited), and what makes the row the species' general crop.
+# inherit: the inherited fields, the colour, timing windows (all kinds are
+# inherited), growing methods (a Sorte offers its Kultur's) and what makes the
+# row the species' general crop.
 _INHERITANCE_KEYS = frozenset(
     {crop_field_attname(field) for field in CROP_INHERITABLE_FIELDS}
     | {
         "crop_species_id", "variety", "variety_normalized", "deleted_at",
-        "display_color", "timing_windows",
+        "display_color", "timing_windows", "growing_methods",
     }
 )
 

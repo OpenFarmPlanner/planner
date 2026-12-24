@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { ExistingCropLinkDialog, type CropLinkCandidate } from '../crops/ExistingCropLinkDialog';
 import { preselectedImportTarget } from '../crops/importTargetPreselection';
@@ -69,6 +69,32 @@ describe('ExistingCropLinkDialog', () => {
     fireEvent.click(button('link'));
     await waitFor(() => expect(link).toHaveBeenCalledWith(1, 77, ['growth_duration_days'], 4, '2026-11-14T12:00:00Z', ['notes'], contribution));
     expect(copy).not.toHaveBeenCalled();
+  });
+
+  it('offers the modes only once the preview has loaded and keeps a choice made then (#2951)', async () => {
+    const loaded = await preview();
+    let resolvePreview!: (value: unknown) => void;
+    preview.mockReturnValue(new Promise(resolve => { resolvePreview = resolve; }));
+    setup();
+    const linkRadio = screen.getByRole('radio', { name: t('library.importDecision.link') });
+    const copyRadio = screen.getByRole('radio', { name: t('library.importDecision.copy') });
+    expect(screen.getByRole('status')).toHaveTextContent(t('library.sync.loading'));
+    expect(linkRadio).toBeDisabled();
+    expect(copyRadio).toBeDisabled();
+    await act(async () => resolvePreview(loaded));
+    expect(linkRadio).toBeEnabled();
+    expect(copyRadio).toBeEnabled();
+    fireEvent.click(copyRadio);
+    expect(copyRadio).toBeChecked();
+    expect(button('copy')).toBeEnabled();
+  });
+
+  it('offers the modes again when the preview cannot be loaded (#2951)', async () => {
+    preview.mockRejectedValue(new Error('offline'));
+    setup();
+    expect(await screen.findByText(t('library.sync.loadError'))).toBeVisible();
+    expect(screen.getByRole('radio', { name: t('library.importDecision.link') })).toBeEnabled();
+    expect(screen.getByRole('radio', { name: t('library.importDecision.copy') })).toBeEnabled();
   });
 
   it('requires an explicit target for multiple candidates', async () => {
@@ -411,4 +437,52 @@ describe('ExistingCropLinkDialog', () => {
     expect(screen.getByText(t('library.batchImport.linkHelpNew'))).toBeVisible();
   });
 
+
+  it('chooses only the values in the values-only batch mode and offers the reset (#2922)', async () => {
+    preview.mockResolvedValue({ data: { public_version: 4, crop_updated_at: '2026-11-14T12:00:00Z', changes: [
+      { field: 'growth_duration_days', local_value: 90, public_value: 80, pushable: true, pinnable: true },
+      { field: 'notes', local_value: 'Private notes', public_value: 'Shared', pushable: false, pinnable: true },
+    ] } });
+    const onApply = vi.fn();
+    const onReset = vi.fn();
+    render(<MemoryRouter><ExistingCropLinkDialog publicCrop={publicCrop} candidates={[candidate]} allowSharing={false}
+      batchReview={{
+        decision: {
+          public_crop_id: 77, base_version: 4, link_to_library: true, target_id: 1,
+          expected_updated_at: '2026-11-14T12:00:00Z', pull_fields: [], pin_fields: ['growth_duration_days', 'notes'],
+        },
+        valuesOnly: { onApply, onReset },
+      }} onClose={vi.fn()} onLinked={vi.fn()} /></MemoryRouter>);
+    await screen.findByTestId('public-crop-sync-row-growth_duration_days');
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('radio', { name: t('library.batchImport.copy') })).toBeNull();
+    expect(screen.queryByRole('radio', { name: t('library.batchImport.link') })).toBeNull();
+    expect(screen.queryByRole('button', { name: t('library.batchImport.skip') })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: t('library.batchImport.applySelection') }));
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({
+      target: { id: 1, updatedAt: '2026-11-14T12:00:00Z' }, publicVersion: 4, libraryFields: [],
+    }));
+    fireEvent.click(screen.getByRole('button', { name: t('library.batchImport.resetSelection') }));
+    expect(onReset).toHaveBeenCalled();
+  });
+
+  it('does not restore a kept value that cannot be pinned as kept when linking (#2922)', async () => {
+    preview.mockResolvedValue({ data: { public_version: 4, crop_updated_at: '2026-11-14T12:00:00Z', changes: [
+      { field: 'notes', local_value: 'Private notes', public_value: 'Shared', pushable: false, pinnable: false },
+    ] } });
+    const onDecision = vi.fn();
+    render(<MemoryRouter><ExistingCropLinkDialog publicCrop={publicCrop} candidates={[candidate]} allowSharing={false}
+      batchReview={{
+        decision: {
+          public_crop_id: 77, base_version: 4, link_to_library: true, target_id: 1,
+          expected_updated_at: '2026-11-14T12:00:00Z', pull_fields: [], pin_fields: [],
+        },
+        onSkip: vi.fn(),
+      }} onDecision={onDecision} onClose={vi.fn()} onLinked={vi.fn()} /></MemoryRouter>);
+    const row = await screen.findByTestId('public-crop-sync-row-notes');
+    expect(row.querySelector('input[value="mine"]')).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: t('library.batchImport.applySelection') }));
+    expect(onDecision).not.toHaveBeenCalled();
+  });
 });

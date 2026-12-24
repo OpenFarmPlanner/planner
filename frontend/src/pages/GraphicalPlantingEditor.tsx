@@ -35,12 +35,19 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
    * the content scrolls. `null` waits for the header to mount; `undefined` keeps them in the editor.
    */
   headerTarget?: HTMLElement | null;
+  /** Counts rejected saves (#2711): each one opens the fields so the invalid one can be focused. */
+  expandRequest?: number;
 }>(function GraphicalPlantingEditor({
   title, label, count, target, summary, stickySummary = false, summaryTestId, actions, children, afterFields, footer,
   collapsedFeedback, disclosureRef, individual, initiallyExpanded, stableActions, primaryControl, testId, onKeyDown, embedded,
-  status, headerTarget,
+  status, headerTarget, expandRequest = 0,
 }, ref) {
   const [expanded, setExpanded] = useState(initiallyExpanded);
+  const [handledRequest, setHandledRequest] = useState(expandRequest);
+  if (handledRequest !== expandRequest) {
+    setHandledRequest(expandRequest);
+    setExpanded(true);
+  }
   const fieldsId = useId();
   if (embedded) {
     if (stickySummary) {

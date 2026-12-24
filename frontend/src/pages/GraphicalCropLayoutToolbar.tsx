@@ -1,7 +1,9 @@
+import { useTheme } from '@mui/material/styles';
 import { forwardRef, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Alert, Box, Button, Checkbox, FormControlLabel, Dialog, DialogActions, DialogContent, DialogTitle, Popover, Stack, TextField, Typography } from '@mui/material';
 import useEventCallback from '@mui/utils/useEventCallback';
 import { useTranslation } from '../i18n';
+import { findFirstInvalidControl, focusFirstInvalidField } from '../utils/formValidation';
 import { Disclosure } from '../components/Disclosure';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { LocalizedDecimalField } from '../components/inputs/LocalizedDecimalField';
@@ -24,7 +26,7 @@ import { positiveMetres, rowSpacingDiagnostics } from './plantingSpacingDiagnost
 import { useFocusAfterMenu } from './useFocusAfterMenu';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 import {
-  activeCropLayout, cropLayoutChanged, cropLayoutDirection, cropLayoutPartSummaries, cropLayoutRect, cropLayoutRows,
+  activeCropLayout, cropLayoutChanged, invalidCropLayoutOptions, cropLayoutDirection, cropLayoutPartSummaries, cropLayoutRect, cropLayoutRows,
   cropLayoutSpacing, isMultiPartCropLayout,
   type CropLayoutConfirmation, type CropLayoutEdit, type CropLayoutValues,
 } from './useCropLayoutEdit';
@@ -36,8 +38,10 @@ const toInput = (value: number | null, locale: string) =>
   value === null ? '' : formatLocalizedNumberForInput(value, locale, { maximumFractionDigits: 9 });
 
 /** Preserve the last preview while an edited metric is incomplete. */
-function MetreField({ label, value, precision = 2, min = 0.01, disabled, inputRef, onChange, onInvalid }: {
+function MetreField({ label, value, precision = 2, min = 0.01, disabled, inputRef, errorText, onChange, onInvalid }: {
   label: string;
+  /** Shown under an invalid entry once a save was rejected. */
+  errorText?: string;
   inputRef?: Ref<HTMLInputElement>;
   disabled: boolean;
   value: number | null;
@@ -63,7 +67,7 @@ function MetreField({ label, value, precision = 2, min = 0.01, disabled, inputRe
   }
   return (
     <TextField size="small" fullWidth required label={label} value={text} inputRef={inputRef} disabled={disabled}
-      error={parse(text) === null}
+      error={parse(text) === null} helperText={parse(text) === null ? errorText : undefined}
       slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ minWidth: 0 }}
       onChange={event => {
         setText(event.target.value);
@@ -161,7 +165,25 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const hasPlacementOptions = Boolean(edit.creation || edit.plan.layout?.procedural || isSingleRow);
   const disclosure = useRef<HTMLButtonElement>(null);
   useFocusAfterMenu(optionalRows ? rowCheckbox : lengthInput, edit.focusInputs, disclosure);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  // A rejected save (#2711) marks missing entries and moves to the first invalid one.
+  const [rejected, setRejected] = useState<{ planId: typeof edit.plan.id; count: number }>({ planId: edit.plan.id, count: 0 });
+  const submitted = rejected.planId === edit.plan.id && rejected.count > 0;
+  const formRef = useRef<HTMLFormElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
+  const unfoldMs = useTheme().transitions.duration.standard;
+  useEffect(() => {
+    if (!rejected.count) return;
+    const footer = footerRef.current;
+    const target = findFirstInvalidControl(formRef.current);
+    focusFirstInvalidField([target ?? footer]);
+    // A section this save opened is still unfolding: scroll again once it has its height.
+    const timer = window.setTimeout(() => target?.scrollTarget?.scrollIntoView?.({ block: 'nearest' }), unfoldMs + 50);
+    return () => window.clearTimeout(timer);
+  }, [rejected, unfoldMs]);
   const canSave = complete && !hasInvalidMetric && !problem && !saving && !recovery?.draft && (placing || cropLayoutChanged(edit));
+  // Save stays enabled for entries to correct; only what the form cannot solve disables it.
+  const saveBlocked = saving || Boolean(recovery?.draft) || (!placing && !hasInvalidMetric && !cropLayoutChanged(edit));
   const embedded = Boolean(edit.direct && onCommit);
   // A direct edit and a drawing (#2670) save a confirmed value at once and keep the focus in the field meanwhile.
   const direct = Boolean((edit.direct || edit.drawing) && onCommit);
@@ -212,21 +234,28 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
     })}
   </span> : plantCount == null ? undefined
     : t('plantingPlans:rows.previewPlants', { count: plantCount, formatted: t('plantingPlans:rows.estimate', { value: number(plantCount, 0) }) });
+  const aboveZero = submitted ? t('fields:individualPlants.positiveMetres') : undefined;
+  const fromZero = submitted ? t('fields:individualPlants.nonNegativeMetres') : undefined;
   const metrics = <Box sx={{
     display: 'grid',
     gap: 1,
     width: '100%',
     gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 112px), 1fr))',
   }}>
-    <MetreField label={t('fields:individualPlants.x')} {...metric('xM')} min={0} />
-    <MetreField label={t('fields:individualPlants.y')} {...metric('yM')} min={0} precision={9} />
-    <MetreField label={t('hierarchy:columns.length')} {...metric('lengthM')} min={1e-9} precision={9} inputRef={lengthInput} />
-    <MetreField label={t('hierarchy:columns.width')} {...metric('widthM')} disabled={inputsDisabled || isSingleRow} />
+    <MetreField label={t('fields:individualPlants.x')} {...metric('xM')} min={0} errorText={fromZero} />
+    <MetreField label={t('fields:individualPlants.y')} {...metric('yM')} min={0} precision={9} errorText={fromZero} />
+    <MetreField label={t('hierarchy:columns.length')} {...metric('lengthM')} min={1e-9} precision={9} inputRef={lengthInput} errorText={aboveZero} />
+    <MetreField label={t('hierarchy:columns.width')} {...metric('widthM')} disabled={inputsDisabled || isSingleRow}
+      errorText={aboveZero} />
   </Box>;
   const summaryNode = <GraphicalCropLayoutValues current={plantingValues} saved={savedValues}
     partCount={summaries?.parts.length} compact={!stickySummary} />;
+  // After a rejected save the field names its problem; the summary would only take its room.
+  const rowCountMisfit = optionalRows && Boolean(rows?.rowCount && values.requestedRows && values.requestedRows > rows.rowCount);
+  const misfitText = t('fields:graphical.cropLayout.rowCountDoesNotFit');
+  const shownAtFields = submitted && (hasInvalidMetric || (rowCountMisfit && problem === misfitText));
   return <>
-    <GraphicalPlantingEditor ref={ref} stableActions={!drawing && (optionalRows || hasPlacementOptions)} initiallyExpanded={rowSettingsOnly || placing || Boolean(edit.proposed)} disclosureRef={disclosure}
+    <GraphicalPlantingEditor ref={ref} expandRequest={rejected.count} stableActions={!drawing && (optionalRows || hasPlacementOptions)} initiallyExpanded={rowSettingsOnly || placing || Boolean(edit.proposed)} disclosureRef={disclosure}
       summary={summaryNode} stickySummary={stickySummary} afterFields={afterFields}
       status={drawing && !(error && drawing.unsaved) ? drawing.status : undefined} headerTarget={drawing?.headerTarget}
       primaryControl={optionalRows ? expand => <FormControlLabel
@@ -250,8 +279,8 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
       : t('fields:graphical.cropLayout.title', { name: edit.name })}
       title={rowSettingsOnly ? t('plantingPlans:rows.title') : edit.name} testId={embedded ? 'graphical-crop-layout-inspector' : 'graphical-crop-layout'} embedded={embedded}
       footer={(error || problem || hasInvalidMetric || drawing?.notice || spacingDiagnostics.length > 0) && (
-        <Stack spacing={0.5}>
-          {(error || problem) && <Alert severity="error" sx={{
+        <Stack spacing={0.5} ref={footerRef} tabIndex={-1}>
+          {(error || (problem && !shownAtFields)) && <Alert severity="error" sx={{
             py: 0.25,
             '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 },
           }} action={!drawing && recovery && (
@@ -274,7 +303,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
               </Stack>
             ) : error ?? problem}
           </Alert>}
-          {!error && !problem && hasInvalidMetric && (
+          {!error && !problem && hasInvalidMetric && !submitted && (
             <Alert severity="error" sx={{ py: 0.25 }}>{t('fields:individualPlants.invalidMetric')}</Alert>
           )}
           {drawing?.notice && (
@@ -301,10 +330,10 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
             onUndo={history.onUndo} onRedo={history.onRedo} />
         )}
         <Button onClick={onCancel} disabled={saving} sx={{ minHeight: 44 }}>{t('common:actions.cancel')}</Button>
-        <Button type="submit" form={formId} variant="contained" disabled={!canSave}
+        <Button type="submit" form={formId} variant="contained" disabled={saveBlocked}
           sx={{ minHeight: 44 }}>{t('common:actions.save')}</Button>
       </>}>
-      <Stack id={formId} component="form" noValidate spacing={1}
+      <Stack id={formId} ref={formRef} component="form" noValidate spacing={1}
         sx={{ width: '100%', minWidth: 0 }}
         data-crop-layout-fields
         onBlur={event => {
@@ -323,7 +352,13 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
         }}
         onSubmit={event => {
           event.preventDefault();
-          if (canSave) onSave();
+          if (canSave) {
+            onSave();
+          } else if (!saveBlocked) {
+            if (hasInvalidMetric) setDimensionsOpen(true);
+            if (invalidCropLayoutOptions(values)) setOptionsOpen(true);
+            setRejected({ planId: edit.plan.id, count: rejected.count + 1 });
+          }
         }}>
         {layout?.kind === 'rows' && <>
           <Box data-testid="crop-layout-direction-row-pair" sx={{
@@ -340,12 +375,15 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
                 commit();
               }} />
             {optionalRows && <GraphicalRowCountField disabled={inputsDisabled}
+              errorText={!submitted ? undefined : values.requestedRows === null
+                ? t('fields:individualPlants.generation.count') : rowCountMisfit ? misfitText : undefined}
               value={values.requestedRows === undefined ? rows?.rowCount : values.requestedRows}
               calculated={values.requestedRows === undefined}
               error={values.requestedRows === null || Boolean(values.requestedRows && rows && values.requestedRows > rows.rowCount)}
               onChange={count => onChange(withEnteredRowCount(values, count))} />}
           </Box>
           {optionalRows && <GraphicalRowSpacingFields compact
+            requiredHint={submitted ? t('fields:individualPlants.tools.positiveSpacing') : undefined}
             values={{ inRowSpacingM: values.inRowSpacingM ?? null, rowSpacingM: values.rowSpacingM ?? null }}
             disabled={inputsDisabled} rowSpacingCalculated={Boolean(values.requestedRows)}
             onChange={(field, value) => onChange(field === 'rowSpacingM'
@@ -410,15 +448,18 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
               rowSpacingM: !isSingleRow || linkedSpacing ? resetPitch ?? values.rowSpacingM : values.rowSpacingM,
             }) : undefined}
           />
-          <Disclosure label={t('fields:individualPlants.tools.options')} buttonProps={{ sx: { minHeight: 44 } }}>
+          <Disclosure label={t('fields:individualPlants.tools.options')} buttonProps={{ sx: { minHeight: 44 } }}
+            expanded={optionsOpen} onExpandedChange={setOptionsOpen}>
             <Stack spacing={1.5}>
               <LocalizedDecimalField size="small" label={t('fields:individualPlants.canopy')} disabled={inputsDisabled}
                 value={values.plantDiameterM || null} error={values.plantDiameterM === null}
+                helperText={values.plantDiameterM === null ? aboveZero : undefined}
                 onValueChange={value => onChange({ ...values, plantDiameterM: value === null ? 0
                   : value >= 0.01 && value <= 99999.99
                     && Math.abs(value * 100 - Math.round(value * 100)) < 1e-8 ? value : null })}
                 onInvalidValue={() => onChange({ ...values, plantDiameterM: null })} />
               <GraphicalPlacementOptions disabled={inputsDisabled}
+                errorTexts={submitted ? { limit: t('fields:individualPlants.generation.count'), margin: fromZero! } : undefined}
                 limit={values.plantLimit} onLimitChange={plantLimit => onChange({ ...values, plantLimit })}
                 margins={margins}
                 effectiveMargins={effectiveMargins}

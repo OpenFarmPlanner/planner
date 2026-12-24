@@ -799,8 +799,12 @@ function FieldsBedsHierarchy({
         );
       }
     },
-    onError: (message, cause) => setError(isAxiosError(cause) || cause instanceof TypeError
-      ? extractApiErrorMessage(cause, t, t('errors.save'), 'area_save') : message),
+    onError: (message, cause) => {
+      const shown = isAxiosError(cause) || cause instanceof TypeError
+        ? extractApiErrorMessage(cause, t, t('errors.save'), 'area_save') : message;
+      setError(shown);
+      return shown;
+    },
   });
 
   /**
@@ -2325,6 +2329,7 @@ function FieldsBedsHierarchy({
             notesEditor.draft !== ((notesEditor.currentRow[notesEditor.field] as string) || ""),
         )}
         loading={notesEditor.isSaving}
+        saveError={notesEditor.saveError}
       />
       <CustomContextMenu
         open={contextMenuState !== null}

@@ -28,7 +28,7 @@ export function AffectedPlanList({ plans, linked, locale, removal = false, delet
           <Link component={RouterLink} to={plantingPlanDependencyPath(plan.id, plan.season?.id)}
             target="_blank" rel="noopener noreferrer" onClick={onFollow} onAuxClick={onFollow}>{label}</Link>
         ) : label}
-        {plan.requires_move && !deleting && ` · ${t('removal.moveFirst')}`}
+        {plan.requires_move && !deleting && <span>{` · ${t('removal.moveFirst')}`}</span>}
         {deleting && Boolean(plan.facts?.length) && <Box component="ul" sx={{ pl: 2 }}>
           {plan.facts?.map((fact, index) => {
             const when = fact.date ? formatSeasonDate(fact.date, locale) : '';

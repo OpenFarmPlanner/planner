@@ -294,7 +294,9 @@ export function FeedbackDialog({ open, projectName, route, userEmail, onClose }:
               disabled={isSending}
               startIcon={isSending ? <CircularProgress size={16} color="inherit" /> : undefined}
             >
-              {t('dialog.submit')}
+              <span>
+                {t('dialog.submit')}
+              </span>
             </Button>
           </DisabledActionTooltip>
         </DialogActions>

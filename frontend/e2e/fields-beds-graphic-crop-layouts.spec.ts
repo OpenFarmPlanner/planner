@@ -1,14 +1,12 @@
 import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
-  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, emptyCanvasPoint, expandCompactCanvasTools, expectGraphicDisplayMode, graphicSelectionKeys, graphicSelectionMarker, graphicZoom, individualPlantsPanel, loginWithDeterministicProject, placementTool, selectGraphicDisplay, toggleGraphicEdit,
+  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, emptyCanvasPoint, expandCompactCanvasTools, expectGraphicDisplayMode, graphicSelectionKeys, graphicSelectionMarker, graphicZoom, individualPlantsPanel, loginWithDeterministicProject, placementTool, selectGraphicDisplay, setGraphicViewportSize, toggleGraphicEdit,
   transformerAnchorPoint,
 } from './utils';
 
 // A placed crop layout (#1582) appears in its bed: crop views draw the
 // generated rows and points at their spacing.
-
-test.use({ serviceWorkers: 'block' });
 
 const shapes = (page: Page, prefix: string) => page.evaluate(start => {
   const stage = (window as unknown as { Konva?: { stages: Array<{ container(): HTMLElement; find(selector: string): Array<{
@@ -864,14 +862,14 @@ test('selects an automatic strip like a saved layout and writes nothing until it
   await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${first.id}`]);
   // The compact notice fits beside the selection at every layout, in the sidebar and in the phone sheet.
   for (const [width, height] of [[1440, 900], [1024, 900], [768, 900], [375, 800], [800, 375]]) {
-    await page.setViewportSize({ width, height });
+    await setGraphicViewportSize(page, { width, height });
     await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${first.id}`]);
     await expect(inspector).toContainText('Die erste Änderung legt die Position fest.');
     await page.waitForTimeout(500);
     expect(await inspector.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
     await page.screenshot({ path: info.outputPath(`automatic-strip-selected-${width}x${height}.png`), animations: 'disabled' });
   }
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await setGraphicViewportSize(page, { width: 1440, height: 900 });
   await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${first.id}`]);
   const clear = await emptyCanvasPoint(page);
   await page.mouse.click(clear.x, clear.y);

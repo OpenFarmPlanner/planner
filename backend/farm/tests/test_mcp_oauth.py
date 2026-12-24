@@ -352,6 +352,60 @@ class McpOAuthRegistrationAndAuthorizeTests(McpOAuthTestBase):
         self.assertEqual(widened.status_code, 400)
         self.assertEqual(widened.data['error'], 'invalid_scope')
 
+    def test_retired_agent_login_session_cannot_reach_the_consent_screen(self) -> None:
+        # Sessions of the removed browser agent login (#1191) are flushed before
+        # authentication whatever the marker's value, so they never consent.
+        client_id = self.register_client().data['client_id']
+        _v, challenge = _pkce_pair()
+        params = {
+            'client_id': client_id,
+            'redirect_uri': self.redirect_uri,
+            'response_type': 'code',
+            'code_challenge': challenge,
+            'code_challenge_method': 'S256',
+            'scope': 'read write',
+            'state': 'agent',
+            'resource': self.resource_uri,
+        }
+        decision = {
+            **params, 'decision': 'approve', 'project_id': self.project.id,
+            'granted_scope': 'write',
+        }
+        marker_sets = (
+            {'agent_mode': True, 'agent_project_id': self.project.id},
+            {'agent_mode': False},
+            {'agent_mode': 0, 'agent_project_id': 0},
+            {'agent_project_id': None},
+            {'agent_mode': ''},
+        )
+        for markers in marker_sets:
+            for endpoint in ('context', 'decision'):
+                with self.subTest(markers=markers, endpoint=endpoint):
+                    session = APIClient()
+                    session.force_login(self.user)
+                    store = session.session
+                    store.update(markers)
+                    store.save()
+
+                    if endpoint == 'context':
+                        response = session.get(
+                            f'/api/mcp/oauth/authorize/context/?{urlencode(params)}',
+                        )
+                    else:
+                        response = session.post(
+                            '/api/mcp/oauth/authorize/decision/', decision, format='json',
+                        )
+
+                    self.assertIn(response.status_code, {401, 403})
+        self.assertFalse(McpOAuthGrant.objects.filter(user=self.user).exists())
+
+        ordinary = APIClient()
+        ordinary.force_login(self.user)
+        self.assertEqual(
+            ordinary.get(f'/api/mcp/oauth/authorize/context/?{urlencode(params)}').status_code,
+            200,
+        )
+
 
 class McpOAuthTokenLifecycleAndSecurityTests(McpOAuthTestBase):
     def test_tokens_are_hashed_at_rest_and_never_stored_plaintext(self) -> None:

@@ -4,11 +4,16 @@ from typing import Any
 
 from rest_framework import serializers
 
-from farm.common.serializer_fields import _resolve_active_project_from_serializer
+from farm.common.serializer_fields import (
+    KeepStoredValuesMixin,
+    _resolve_active_project_from_serializer,
+    text_length_kwargs,
+)
 from farm.models import CropTaskTemplate
 
 
-class CropTaskTemplateSerializer(serializers.ModelSerializer):
+class CropTaskTemplateSerializer(KeepStoredValuesMixin, serializers.ModelSerializer):
+    stored_value_fields = ('description',)
     day_offset = serializers.IntegerField(min_value=-3650, max_value=3650, required=False)
 
     repeat_interval_days = serializers.IntegerField(
@@ -26,6 +31,7 @@ class CropTaskTemplateSerializer(serializers.ModelSerializer):
             'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'project', 'created_at', 'updated_at']
+        extra_kwargs = text_length_kwargs(texts=('description',))
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         crop = attrs.get('crop', getattr(self.instance, 'crop', None))

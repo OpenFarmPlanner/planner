@@ -8,15 +8,21 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, NamedTuple
 
-from farm.models import Bed, Crop, PlantingPlan, Project, Season
+from farm.models import Bed, Crop, CropGrowingMethod, PlantingPlan, Project, Season
 from farm.services.bed_capacity import BedOccupancy, _peak_area, build_occupancy
 from farm.services.crop_inheritance import resolve_crop_field
 from farm.services.crop_rotation import STATUS_CONFLICT, STATUS_HINT
+from farm.services.growing_methods import (
+    growing_method_name_key,
+    method_allows_cultivation,
+    offering_crop,
+)
 from farm.services.planning_type import PERENNIAL, resolve_crop_planning_type
 from farm.services.timing_window_check import TimingWindowChecker
 
 from .credential_rules import add_timing_window_warnings, apply_credential_row_rules
 from .limits import (
+    MIN_AREA_USAGE_SQM,
     ImportIssue,
     ParsedPlanRow,
     ReferenceOption,
@@ -71,12 +77,15 @@ class PreviewPlan:
                     'duplicate_count': 0,
                     'skipped_count': 0,
                     'error_count': 0,
+                    'open_assignment_count': 0,
                     'warning_count': 0,
                     'history_count': 0,
                 }
                 buckets[info.key] = bucket
             bucket['total_rows'] += 1
             bucket[f'{item.status}_count'] += 1
+            if item.assignment_open:
+                bucket['open_assignment_count'] += 1
             if item.warnings:
                 bucket['warning_count'] += 1
             if item.is_history and item.status == 'create':
@@ -87,8 +96,11 @@ class PreviewPlan:
         counts = {'create': 0, 'duplicate': 0, 'skipped': 0, 'error': 0}
         warning_rows = 0
         history_rows = 0
+        open_assignment_rows = 0
         for item in self.items:
             counts[item.status] += 1
+            if item.assignment_open:
+                open_assignment_rows += 1
             if item.warnings:
                 warning_rows += 1
             if item.is_history and item.status == 'create':
@@ -96,6 +108,8 @@ class PreviewPlan:
         return {
             'total': len(self.items),
             **counts,
+            # Part of ``error``, so existing clients keep their meaning of it.
+            'open_assignment_rows': open_assignment_rows,
             'warning_rows': warning_rows,
             'history_rows': history_rows,
             'missing_seasons': len(self.missing_seasons_for_valid_rows()),
@@ -202,18 +216,76 @@ def _resolve_cultivation_type(
     return ''
 
 
+def _resolve_growing_method(
+    parsed: ParsedPlanRow, crop: Crop | None, target: TargetIndex, errors: list[ImportIssue],
+) -> CropGrowingMethod | None:
+    """The method the row names among those its crop offers, matched by name (#2912)."""
+    if not parsed.growing_method or crop is None:
+        return None
+    owner = offering_crop(crop, target.general_crop_index)
+    key = growing_method_name_key(parsed.growing_method)
+    for method in target.growing_methods.get(owner.pk, []) if owner else []:
+        if growing_method_name_key(method.name) == key:
+            return method
+    errors.append(ImportIssue(
+        code='unknown_growing_method', severity='error', field='growing_method',
+        detail=f'The crop has no growing method "{parsed.growing_method}".',
+        params={'value': parsed.growing_method},
+    ))
+    return None
+
+
+def _cultivation_type_for_method(
+    parsed: ParsedPlanRow, method: CropGrowingMethod | None, cultivation: str,
+    errors: list[ImportIssue],
+) -> str:
+    """The cultivation type with the row's method: the method's unless the row's own fits."""
+    if method is None:
+        return cultivation
+    if parsed.cultivation_type and not method_allows_cultivation(method, parsed.cultivation_type):
+        errors.append(ImportIssue(
+            code='growing_method_cultivation_type_mismatch', severity='error',
+            field='cultivation_type',
+            detail='The cultivation type does not match the growing method.',
+            params={'value': parsed.cultivation_type, 'growing_method': method.name},
+        ))
+        return cultivation
+    if not cultivation or not method_allows_cultivation(method, cultivation):
+        return method.cultivation_type
+    return cultivation
+
+
+def _method_or_crop_days(
+    crop: Crop, method: CropGrowingMethod | None, field: str, target: TargetIndex,
+) -> Any:
+    value = getattr(method, field, None) if method is not None else None
+    return value if value is not None else resolve_crop_field(
+        crop, field, target.general_crop_index,
+    )
+
+
 def _estimate_harvest_dates(
     crop: Crop | None, start: date | None, target: TargetIndex,
+    method: CropGrowingMethod | None = None,
 ) -> tuple[date | None, date | None]:
     if crop is None or start is None:
         return None, None
-    growth = resolve_crop_field(crop, 'growth_duration_days', target.general_crop_index)
+    growth = _method_or_crop_days(crop, method, 'growth_duration_days', target)
     if growth is None:
         return None, None
-    h_start = start + timedelta(days=int(growth))
-    h_dur = resolve_crop_field(crop, 'harvest_duration_days', target.general_crop_index)
-    h_end = h_start + timedelta(days=int(h_dur)) if h_dur is not None else None
-    return h_start, h_end
+    # A date outside the supported range is unknown, as in
+    # PlantingPlan.harvest_dates_from: never a server error (#1252).
+    try:
+        h_start = start + timedelta(days=int(growth))
+    except OverflowError:
+        return None, None
+    h_dur = _method_or_crop_days(crop, method, 'harvest_duration_days', target)
+    if h_dur is None:
+        return h_start, None
+    try:
+        return h_start, h_start + timedelta(days=int(h_dur))
+    except OverflowError:
+        return h_start, None
 
 
 def _resolve_actual_start(parsed: ParsedPlanRow, cultivation: str) -> date | None:
@@ -287,6 +359,7 @@ def _resolve_dates_and_history(
     season_info: ResolvedSeasonInfo | None,
     target: TargetIndex,
     errors: list[ImportIssue],
+    method: CropGrowingMethod | None = None,
 ) -> ResolvedDates:
     """The row's effective schedule; planned starts must lie in their season."""
     actual_start = _resolve_actual_start(parsed, cultivation)
@@ -311,7 +384,7 @@ def _resolve_dates_and_history(
         elif not (season_info.start_date <= effective_start <= season_info.end_date):
             errors.append(_date_outside_season(effective_start, season_info))
 
-    est_h_start, est_h_end = _estimate_harvest_dates(crop, effective_start, target)
+    est_h_start, est_h_end = _estimate_harvest_dates(crop, effective_start, target, method)
     eff_h_start = parsed.actual_harvest_start or parsed.planned_harvest_start or est_h_start
     eff_h_end = parsed.actual_harvest_end or parsed.planned_harvest_end or est_h_end
     eff_end_bound = eff_h_end or eff_h_start or effective_start
@@ -330,10 +403,16 @@ def _resolve_area(
     day: date,
     target: TargetIndex,
     errors: list[ImportIssue],
+    *,
+    bed_pending: bool,
 ) -> Decimal | None:
     if parsed.bed_share is None:
         return parsed.area_usage_sqm
     if bed is None:
+        # A bed reference that did not resolve (open, or an invalid choice) is reported
+        # on its own; the share is checked once a bed is chosen.
+        if bed_pending:
+            return None
         errors.append(ImportIssue(
             code='bed_share_requires_bed_area', severity='error', field='bed_share',
             detail='A bed with a known area is required to calculate area from bed share.',
@@ -346,7 +425,10 @@ def _resolve_area(
             detail='The selected bed has no area configured for calculating bed share.',
         ))
         return None
-    from_share = (bed_area * parsed.bed_share).quantize(Decimal('0.01'))
+    from_share = (bed_area * parsed.bed_share).quantize(MIN_AREA_USAGE_SQM)
+    if parsed.area_usage_sqm is None and from_share < MIN_AREA_USAGE_SQM:
+        errors.append(ImportIssue.area_below_minimum('bed_share'))
+        return None
     if parsed.area_usage_sqm is not None:
         if abs(parsed.area_usage_sqm - from_share) > _AREA_MATCH_TOLERANCE:
             errors.append(ImportIssue(
@@ -521,12 +603,19 @@ def _build_initial_resolved_row(
             detail='Each row must specify at least a crop or a bed.',
         ))
 
-    cultivation = _resolve_cultivation_type(parsed, crop, target, errors)
+    method = _resolve_growing_method(parsed, crop, target, errors)
+    cultivation = _cultivation_type_for_method(
+        parsed, method, _resolve_cultivation_type(parsed, crop, target, errors), errors,
+    )
     (
         eff_start, eff_h_start, eff_h_end, is_history, is_actual_only, starts_before_season,
-    ) = _resolve_dates_and_history(parsed, crop, cultivation, season_info, target, errors)
+    ) = _resolve_dates_and_history(
+        parsed, crop, cultivation, season_info, target, errors, method,
+    )
     day_for_area = eff_start or (season_info.start_date if season_info else target.today)
-    resolved_area = _resolve_area(parsed, bed, day_for_area, target, errors)
+    resolved_area = _resolve_area(
+        parsed, bed, day_for_area, target, errors, bed_pending=bed_err is not None,
+    )
 
     item = ResolvedPlanRow(
         parsed=parsed,
@@ -537,6 +626,7 @@ def _build_initial_resolved_row(
         bed_id=bed.pk if bed else None,
         bed_label=format_bed_path(bed) if bed else '',
         effective_cultivation_type=cultivation,
+        growing_method=method,
         effective_planning_type=(
             parsed.planning_type
             or resolve_crop_planning_type(crop, target.general_crop_index)
@@ -556,15 +646,19 @@ RecordRow = tuple[ResolvedPlanRow, Crop | None, Bed | None, bool]
 
 
 def _first_season_after_import(
-    records: list[RecordRow], target: TargetIndex,
+    records: list[RecordRow], target: TargetIndex, *, with_open_assignments: bool,
 ) -> ResolvedSeasonInfo | None:
-    """The earliest season once the import is applied: existing or created by a valid row."""
+    """The earliest season once the import is applied: existing or created by a valid row.
+
+    ``with_open_assignments`` also counts rows that become valid once assigned.
+    """
     candidates = [
         season_info_from_existing(season, target.today)
         for season in target.seasons_by_id.values()
     ] + [
         rec[0].season_info for rec in records
-        if rec[0].status == 'create' and rec[0].season_info is not None
+        if rec[0].season_info is not None
+        and (rec[0].status == 'create' or (with_open_assignments and rec[0].assignment_open))
     ]
     return min(candidates, key=lambda info: info.start_date, default=None)
 
@@ -597,8 +691,11 @@ def _assign_rows_before_first_season(records: list[RecordRow], target: TargetInd
     pending = [rec for rec in records if rec[0].starts_before_season]
     if not pending:
         return
-    first = _first_season_after_import(records, target)
-    for item, crop, _bed, _actual_only in pending:
+    first_valid = _first_season_after_import(records, target, with_open_assignments=False)
+    first_assigned = _first_season_after_import(records, target, with_open_assignments=True)
+    # Picked before any row changes: an outside-season error ends its open state.
+    firsts = [first_assigned if rec[0].assignment_open else first_valid for rec in pending]
+    for (item, crop, _bed, _actual_only), first in zip(pending, firsts, strict=True):
         assert item.season_info is not None and item.effective_start_date is not None
         start = item.effective_start_date
         if first is None or start >= first.start_date:

@@ -317,9 +317,11 @@ export default function ProjectSelectionPage() {
                     disabled={isCreatingDemoProject}
                     startIcon={isCreatingDemoProject ? <CircularProgress color="inherit" size={16} /> : undefined}
                   >
-                    {isCreatingDemoProject
-                      ? t('common:projectOnboarding.demoCreating')
-                      : t('common:projectOnboarding.demoAction')}
+                    <span>
+                      {isCreatingDemoProject
+                        ? t('common:projectOnboarding.demoCreating')
+                        : t('common:projectOnboarding.demoAction')}
+                    </span>
                   </Button>
                 </Stack>
               </Paper>

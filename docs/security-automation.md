@@ -161,8 +161,8 @@ Django deployment check deliberately uses an obvious, non-production value.
 Routine checks are deterministic guardrails, not a replacement for review.
 Authorization boundaries, project scoping, OAuth account linking, token flows,
 and business-logic abuse cases require focused human or AI-assisted security
-review. Read the "Security Review Protocol" section of
-[`CLAUDE.md`](../CLAUDE.md#security-review-protocol) before starting one: each
+review. Read the [security review protocol](#security-review-protocol) below
+before starting one: each
 review is documented in a PR comment with the reviewed commit SHA, unfixed
 findings are tracked as `security` issues, and durable decisions go in
 [Security decisions](#security-decisions) below. The former
@@ -184,14 +184,148 @@ findings commits nothing, so it neither changes the head SHA, re-triggers CI
 nor conflicts with parallel PRs. Unfixed findings get an inline review
 comment and a `security` issue, and the job ends with one PR comment stating
 the reviewed commit SHA, the changed files and the result. Its trigger criteria and fix
-rules are summarized in the "Automated Claude PR Review" section of
-[`CLAUDE.md`](../CLAUDE.md#automated-claude-pr-review); the exact patterns
-live in the workflow's triage step.
+rules are summarized in [Automated Claude PR review](#automated-claude-pr-review)
+below; the exact patterns live in the workflow's triage step.
 
 The `Gemini PR Review` workflow (`.github/workflows/gemini-pr.yml`) adds an
 automatic code and security review by a third model family. It reports
 findings but fixes nothing; see
 [Automatic Gemini review](#automatic-gemini-review).
+
+### Security review protocol
+
+Claude and Codex alternate security reviews of this repository, so each tool
+has to be able to see what the other already covered. This protocol is
+binding; `CLAUDE.md` ("Security Review Protocol") keeps its essentials and the
+[private handoff](../CLAUDE.md#private-security-findings), which overrides the
+public steps below for sensitive, unfixed findings, and the
+`security-review-protocol` skill gives the order of work. Results are recorded
+where they can be acted on, never in a log file committed to the PR branch
+(fix commits for actual findings are fine; a review without findings
+commits nothing):
+
+- **Per-PR reviews** (automated or manual) are documented in a PR comment that
+  states the exact reviewed commit SHA, the scope (changed files) and the
+  result ("No issues" or the findings). Findings go as inline review comments
+  on the affected lines, otherwise in that comment with `path:line`.
+- **Findings not fixed within the PR** are tracked as GitHub issues labeled
+  `security`.
+- **Durable decisions** (accepted risks, deliberate exceptions, recurring
+  patterns) live in the [Security decisions](#security-decisions) section
+  below.
+- **Full sweeps** keep their narrative in a dated `docs/security-review-*.md`.
+- `docs/security-review-log.md` is frozen history: read it, never add to it.
+
+When you are about to perform a security review — a full sweep, a targeted
+review of a boundary, or the security part of a larger change:
+
+1. Read the [Security decisions](#security-decisions) section below,
+   the open `security` issues, and, for older context, the frozen
+   `docs/security-review-log.md` (an OPEN finding there that has no issue yet
+   is still open).
+2. Check who last reviewed your scope (latest security PR comments, issues,
+   dated reviews). If it was the other tool, do a real cross-review:
+   independently re-derive the findings from the code rather than accepting
+   them. If it was the same tool with nothing changed since, verify the prior
+   findings still hold instead of re-flagging them. Never-covered scope gets
+   reviewed and called out as such.
+3. For every open finding in your scope, check whether the code has since
+   fixed it; if so, close its issue naming the fixing commit or PR instead of
+   reporting it again.
+4. Report the result as described above. A review with no findings still
+   states that, with the reviewed SHA: "nothing found here, at this commit, by
+   this tool" is exactly what the other tool needs.
+
+### Automated Claude PR review
+
+`.github/workflows/claude-pr.yml` runs on `opened`, `synchronize`,
+`ready_for_review` and `labeled`. A deterministic triage job decides whether
+Claude runs a code review, a security review, or both; the exact path and
+content patterns live, commented, in the triage step's `env` block. This
+summary is binding; `CLAUDE.md` ("Automated Claude PR Review") keeps its
+essentials.
+
+- **Never runs** for drafts, fork PRs, Dependabot PRs, PRs labeled
+  `skip-claude`, or pushes whose latest commit is one of Claude's own fix
+  commits (detected from the commit's author and `claude-review:`/
+  `claude-security:` message prefix, not the GitHub push actor — those
+  commits are pushed with the default `GITHUB_TOKEN`, so GitHub always
+  reports the actor as `github-actions[bot]`), or pushes that change only
+  Playwright screenshot baselines (`frontend/e2e*/<spec>-snapshots/*.png`).
+- **Code review** when the PR changes ≥ 300 lines or ≥ 15 files (not counting
+  auto-generated migrations, lockfiles, snapshots, locale files, `docs/**`,
+  `*.md`), touches core domain logic (`crop_inheritance.py`,
+  `public_crops.py`, `services/seasons.py`), adds a hand-written migration
+  (`RunPython`/`RunSQL`), changes models, or carries the `claude-review` label.
+- **Security review** when it touches security-relevant paths (tenancy
+  context, views/serializers/permissions/urls, auth and API tokens, settings,
+  moderation/trust levels, personal data, Channels, workflows, Docker), adds a
+  new dependency, adds a line matching a risky pattern (`.raw(`,
+  `csrf_exempt`, `dangerouslySetInnerHTML`, `X-Project-Id`, …), or carries the
+  `claude-security` label. It runs after the code review, never in parallel.
+- **Fix rules:** every finding is fixed on the PR branch, one commit per
+  finding prefixed `claude-review:` or `claude-security:`, with migrations,
+  docs and i18n in the same commit per the rules of `CLAUDE.md`. The affected tests
+  (plus `tsc` and ESLint for frontend changes) run before each push; a fix
+  that cannot be made to pass is dropped and reported as not fixed. A review
+  without findings commits nothing, so it neither moves the head SHA nor
+  re-triggers CI. Each job ends with one summary comment listing fixes by
+  commit SHA and flagging behavior, API, data or migration changes and
+  uncertain fixes.
+- **Security review reporting:** no log file. The summary comment states the
+  reviewed commit SHA, the changed files and the result; unfixed findings get
+  an inline comment and a `security` issue (see the
+  [security review protocol](#security-review-protocol)).
+- **Completion gate:** an isolated job loads review policy from the immutable
+  PR base without running PR code; the required `quality` job explicitly fails
+  unless it passes. It requires validated final-head/scope completion
+  evidence (Claude, Codex or the Gemini review), an owner-reported
+  Antigravity security review, an intentional triage exemption, or an
+  explicitly approved human contingency. Gemini security findings for the head
+  block it. A skipped
+  triage is not a clean scan; authoring-agent self-review is not independent
+  approval. Workflow self-change/own-fix guards do not certify
+  a required review. First installation needs explicit human bootstrap approval.
+  See the [completion gate](#security-review-completion-gate-1045) below for
+  exact commands and recovery.
+- **Gemini reviewer:** `.github/workflows/gemini-pr.yml` reviews the current
+  head only when the coordinator adds the `gemini-review` label because Gemini
+  is next in the review order (the same exemptions, plus `skip-gemini`), with
+  the `GEMINI_API_KEY` secret and `gemini-4-hydrogen` by default
+  (`GEMINI_REVIEW_MODEL` selects another model, such as the paid-only
+  `gemini-4-neon`). It loads its code and prompt from the
+  base, checks out and runs no PR code, gives the model no tools, posts and
+  fixes nothing, and uploads deterministically validated evidence
+  (`gemini_completed`). See [Automatic Gemini review](#automatic-gemini-review).
+- **Subscription fallback:** if Claude's security review reports an exhausted
+  usage allowance, its incomplete job stays failed and a separate job requests
+  native Codex Security Review via
+  `@codex security review`, using the linked user's GitHub token. Other errors
+  still fail the job. The request uses the ChatGPT/Codex allowance, without an
+  OpenAI API key. It runs asynchronously and reports findings; it does not
+  apply Claude's automatic fixes. A green delivery job confirms delivery only,
+  not a completed or clean review. Claude completion also needs a validated
+  structured terminal report naming the final SHA and changed files.
+  Setup and follow-up expectations are described below.
+- **Native completion:** a completed clean native Codex Security Review needs no
+  additional human confirmation when the base-policy reader authenticates the
+  pinned GitHub app/bot, exact PR/full head, matching recent clean receipt,
+  last-editor provenance and trusted event-bound base/scope context. Code-review comments, reactions and request delivery
+  remain insufficient. Accepted evidence is described below.
+- **Local fallback:** when cloud providers cannot complete a review, prepare a
+  signed result with the trusted `scripts/ci/run_codex_review.cjs` launcher.
+  Validated fresh independent Codex execution covering the exact head/base and
+  all changed files with no findings or coverage gaps satisfies the gate
+  automatically, without per-PR human approval. The key and launcher hashes
+  are authenticated against the immutable base policy. Never fabricate a
+  receipt, reuse an authoring session or substitute unsigned JSON. An
+  independent human can still use `scripts/ci/local_security_review.py` when
+  all model budgets are exhausted; unsigned reports need explicit approval.
+  Installing/changing this trust policy requires one deliberate human approval.
+  Setup, key protection and recovery: [Recovery and explicit human
+  contingency](#recovery-and-explicit-human-contingency).
+- The action refuses to run on a PR that changes `claude-pr.yml` itself until
+  that change is on the default branch.
 
 ### Security review completion gate (#1045)
 
@@ -764,6 +898,186 @@ node --test tests/test_codex_security_request.cjs tests/test_security_review_com
 
 ## Security decisions
 
+### 2026-12-24 — How write endpoints answer values the app never sends (#1252)
+
+Recorded with the write-endpoint review
+([security-review-2026-12-24-write-endpoints.md](security-review-2026-12-24-write-endpoints.md)):
+
+- **Another project's content never leaks; its ids may.** An object of
+  another project in a path answers `404`, and a body never gets another
+  project's data back. A foreign `X-Project-Id` answers a uniform `403`.
+  A library entry a project may not see, such as an unpublished entry named
+  as a crop's `source_public_crop`, reads as nonexistent (`does_not_exist`).
+- **Accepted existence signal: ids only, no content.** Some older answers
+  tell a foreign id from a missing one. Those are the `project_mismatch`
+  field errors, for example a plan's `crop` in
+  `farm/planning/serializers.py`, `image_file_project_mismatch` in
+  `farm/crops/serializers/crops.py` and `crop_project_mismatch` on supplier
+  offers. They also include the project member and invitation routes in
+  `farm/projects/views.py`, which answer `403` for a foreign project and
+  `404` for a missing one: `GET`, `PATCH` and `DELETE
+  /api/projects/<id>/members/`, `GET /api/projects/<id>/invitations/` and
+  `POST /api/projects/<id>/invitations/<invitation_id>/revoke/` (creating an
+  invitation answers `403` either way). Another is a discussion reply whose
+  `parent` is in another topic (`parent_comment_not_owned_by_topic` versus
+  `does_not_exist`, `farm/crops/views/public.py`). They reveal only that an
+  id exists, never a name, status or other content; ids are sequential
+  anyway. The risk is accepted. New code still answers like a missing
+  object. Library-entry existence is the same class and tracked in #3000.
+- **Read-only fields in a body are ignored, not refused.** `project`,
+  `deleted_at`, timestamps, generated-task relations and similar fields keep
+  their stored value and the response shows it, as DRF does by default. A
+  client that echoes a whole record back keeps working; nothing it sends
+  there changes data.
+- **Deleting needs a delete action.** No serializer field may stand in for
+  `destroy`/`undelete`, so the `delete` scope of API tokens and MCP
+  connections cannot be bypassed by an update.
+- **A tightened value range spares stored values.** A new upper bound or sign
+  rule refuses a changed value but lets a request repeat the stored one
+  unchanged, so existing records stay editable, including through a
+  full-record `PUT`. Limit fields use `keep_stored_values` in
+  `farm/common/serializer_fields.py`, which keeps the limit in
+  `field_errors`; hand-written rules use `repeats_stored_value`.
+- **Library link markers are server-owned** (coordinator decision
+  2026-12-24). `origin_type`, `source_public_version`,
+  `is_modified_from_source` and `rejected_public_version` are read-only for
+  clients. A crop write that sets or changes `source_public_crop` gets the
+  baseline of a sync link from `derive_written_link_markers`
+  (`farm/services/public_crops.py`): the entry's version, modified when the
+  sync comparison finds a difference, written after the save so a relink is
+  never read as a local edit. Removing the link clears the version like the
+  unlink service. Only the sync and link services set
+  `rejected_public_version`.
+- **Plan rules on the plain edit** (coordinator decision 2026-12-24). A
+  recorded harvest start or end before the crop's occupancy start (planting,
+  or an earlier recorded sowing or transplanting date, as in the harvest
+  action) is refused as `actual_harvest_before_planting`; the invariant
+  holds on every write, so a planting, sowing or transplanting date that
+  moves the start past a stored recorded harvest is refused on that date as
+  `occupancy_after_recorded_harvest`. Plan area is at least 0.01 m² and
+  quantity at least 1, as on the token path; null stays allowed. The plan
+  and token imports refuse an area or bed share that rounds below 0.01 m²
+  with the same code (`min_value`).
+- **Text limits** (coordinator decision 2026-12-24). Markdown `notes` stop
+  at 50,000 characters, descriptions and short free texts at 10,000
+  (`MAX_RICH_NOTES_LENGTH`, `MAX_FREE_TEXT_LENGTH` in
+  `farm/common/serializer_fields.py`), as serializer limits without a
+  migration. Inputs get no `maxLength`, so a pasted text is never cut
+  silently; the refusal names the field and the limit.
+- **Library values use the crop ranges** (coordinator decision 2026-12-24).
+  `farm/crop_number_ranges.py` holds the ranges for library edits
+  (`PublicCropUpdateSerializer`) and for every import, pull and sync that
+  copies a library value into a project crop; an out-of-range value is never
+  clamped. A new import refuses it. A pull skips such a field and keeps the
+  project's value while every other field and crop still pulls; the previews
+  report it as `pull_blocked_reason` and the bulk result as `blocked_fields`
+  (`library_pull_blocked_reason`). A date beyond the calendar reads as
+  unknown instead of failing the request (`PlantingPlan.harvest_dates_from`,
+  the task event dates and the plan import's harvest estimate).
+
+### 2026-12-24 — Browser agent login removed, its sessions retired (#1191)
+
+The superuser-only browser agent login (`AgentLoginToken`,
+`/agent-login/<token>/`, `AGENT_LOGIN_ENABLED`) is removed; agents use project
+API tokens or MCP OAuth connections, both unchanged. Its sessions were a
+superuser's session held to one project and member permissions only by the
+`agent_mode` / `agent_project_id` markers, so removing the checks alone would
+have upgraded a surviving session to the superuser's full access.
+
+- **Old links fail closed.** Both login paths (with and without the legacy
+  `/openfarmplanner` prefix) answer `404`; no compatibility shim, because the
+  owner retired the login and a shim could only keep a login path alive.
+- **Two layers retire the sessions.** Migration `farm.0224_retire_agent_login`
+  drops the token table and deletes every unexpired database session carrying
+  either marker. `config/legacy_agent_sessions.py` flushes any session with a
+  marker before authentication, on HTTP (middleware right after the session
+  middleware) and on WebSocket (between Channels' session and auth
+  middleware); the request continues anonymously and the cookie is deleted.
+  It covers a session store other than the database and a session an old
+  worker writes during the deploy. Ordinary sessions are untouched.
+- **Removal condition of the guard:** 14 days (`SESSION_COOKIE_AGE`) after
+  the last pre-change worker stopped (in practice: `farm.0224` applied in
+  production plus 14 days); no session such a worker could have written can
+  load after that. Then the module, its middleware entry and the WebSocket
+  wrapper in `config/asgi.py` go.
+
+Accepted residual risks:
+
+- The migration only sees the database session store (the configured
+  default); a session in another store is caught by the runtime guard instead,
+  which stays until the removal condition above.
+- Retiring the sessions does not revoke what they created. Before this change
+  the Django admin and the account credential endpoints never checked the
+  markers, so an agent session could create persistent credentials (API
+  tokens, crop-library tokens) or make admin changes as its superuser; this
+  predates #1191. `DeleteModel` drops `farm_agentlogintoken`, the only record
+  of which links were used (`used_at`, `used_by_ip`). The deploy step in the
+  `CHANGELOG.md` entry for #1191 exports that record before `farm.0224` runs
+  and, if any link was used, audits the credentials those superusers created
+  from then on; nothing more is needed when no row has `used_at` set or the
+  login was never enabled in production.
+
+### 2026-12-22 — Moderator tokens prepare library changes, confirmed in the app (#2931)
+
+Supersedes the live writes of the #2761 decision below. A moderator's token
+never writes the crop library live. With `library_prepare_changes` (moderators
+and superusers) or a moderator's legacy `library_direct_edit` it only
+**prepares** entry edits and crop species corrections in a package
+(`PublicCropChangePackage`); a moderator confirms them in the app. Only a
+superuser's `library_direct_edit` token without the prepare option still writes
+live (#1650, unchanged).
+
+- **Same gate as before, checked on every request**
+  (`ProjectApiToken.prepares_library_changes()`): an active owner who is still
+  a moderator (or superuser), a `write` or `delete` scope and an expiry less
+  than 8 days after the token's creation. Losing the role stops preparing on
+  the next request; the token then behaves like an ordinary one. The two
+  options exclude each other at creation (`400`), and direct edits are
+  superuser-only.
+- **Confirmation is session-only.** The package list, the discard action and
+  the bulk approval (with `complete_package`) refuse every API token and MCP
+  connection (`403 session_required` or the #2394 token refusal) and require
+  a live moderator session; any moderator may confirm, the preparer included
+  (no second moderator is required, per the owner decision). Discarding is
+  limited to the preparer. `complete_package` is bound to its batch: every
+  item must be a change of that package (`400 complete_package_mismatch`),
+  and a package closes only once none of its changes waits, so a change the
+  token sent during the review stays open and signalled. Closing runs after
+  the decision commits and a re-signal follows an undone or reopened
+  rejection; no lock order between entry, proposal and package can invert.
+- **Nothing a token sends bypasses a decision.** Protected, reviewed and
+  curated values are queued instead of refused and are bulk-blocked, so each
+  needs a moderator's decision of its own; so does a species correction that
+  also changes the variety. Review and protection status cannot be changed
+  through a token. A prepared species correction is validated with the
+  preparer's rights and applied with the confirming moderator's rights through
+  `relink_public_crop_species`, after a base check under row locks.
+- **Records.** The confirmed version names the confirmer as author and keeps
+  the token prefix and the preparer (`prepared_by`), both shown to moderators
+  only. Packages keep the token name and prefix after the token is deleted.
+- **Volume.** 200 open prepared changes per account (separate from the 20
+  ordinary pending contributions) and the per-user `library_write` throttle.
+  One notification per package, none for the preparer.
+
+Accepted residual risks:
+
+- A stolen moderator token can fill a package (up to 200 changes) until it
+  expires, is revoked or the owner loses the role. Nothing goes live until a
+  moderator confirms it in the app, where every change is shown with old and
+  new values; the preparer cannot be notified of their own package, so other
+  moderators learn of it from the package notification.
+- The preparer may confirm their own package. This is the owner's decision
+  of 2026-12-22 (a mandatory second moderator is out of scope); the version
+  history names the token, the preparer and the confirmer.
+- A moderator's legacy `library_direct_edit` token without the prepare option
+  writes live again if its owner later becomes a superuser, because it then
+  meets the unchanged superuser rule (#1650). Granting superuser status is a
+  deliberate platform-admin act; the token keeps its 8-day expiry and can be
+  revoked.
+- The 200-change limit is counted without a lock, so concurrent requests of
+  one account can exceed it by a few changes; the per-user `library_write`
+  throttle bounds the overshoot, and nothing goes live without confirmation.
+
 ### 2026-12-21 — Crop species change drafts through moderator direct-edit tokens (#2762)
 
 A moderator's direct-edit token (see the #2761 decision below) also reaches
@@ -819,6 +1133,9 @@ Accepted residual risks:
   would change (ids and field names, no values or names).
 
 ### 2026-12-21 — Direct-edit API tokens for crop-library moderators (#2761)
+
+*Superseded by the #2931 decision above before release: these tokens now
+prepare changes instead of writing live.*
 
 `library_direct_edit` on a project API token, until now superuser-only (#1650),
 may also be set by a crop-library moderator. The token's library rights are the

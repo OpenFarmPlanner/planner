@@ -9,6 +9,7 @@ import type {
   ModerationSuggestionRecommendation,
   PublicCropBulkApprovalItem,
   PublicCropBulkApprovalPreviewItem,
+  PublicCropBulkApprovalResult,
   PublicCropChangeProposal,
   PublicCropChangeProposalKind,
 } from '../api/types';
@@ -107,6 +108,63 @@ export function queueFilterOptions(
   };
 }
 
+/**
+ * The options plus the chosen ones no loaded row has anymore, so a decision
+ * never blanks a filter the moderator set (#2935).
+ */
+export function keepChosenOptions(
+  options: { contributors: string[]; crops: QueueCropOption[] },
+  filters: QueueFilters,
+  cropLabel: string,
+): { contributors: string[]; crops: QueueCropOption[] } {
+  const { contributor, crop } = filters;
+  return {
+    contributors: contributor === null || options.contributors.includes(contributor)
+      ? options.contributors
+      : [...options.contributors, contributor],
+    crops: !crop || options.crops.some((option) => option.key === crop)
+      ? options.crops
+      : [...options.crops, { key: crop, label: cropLabel }],
+  };
+}
+
+/** Splits ids or items into requests of at most `BULK_APPROVAL_LIMIT` (a package may hold more, #2931). */
+export function inBulkBatches<T>(values: T[], size: number = BULK_APPROVAL_LIMIT): T[][] {
+  const batches: T[][] = [];
+  for (let start = 0; start < values.length; start += size) batches.push(values.slice(start, start + size));
+  return batches;
+}
+
+/**
+ * Approval requests that keep the items of one entry together: only within a
+ * request can a second change of an entry follow the first (#2936).
+ */
+export function bulkApprovalBatches<T>(
+  items: T[],
+  entryOf: (item: T) => number,
+  size: number = BULK_APPROVAL_LIMIT,
+): T[][] {
+  const byEntry = new Map<number, T[]>();
+  for (const item of items) byEntry.set(entryOf(item), [...(byEntry.get(entryOf(item)) ?? []), item]);
+  const batches: T[][] = [];
+  for (const group of byEntry.values()) {
+    const last = batches[batches.length - 1];
+    if (last && last.length + group.length <= size) last.push(...group);
+    else batches.push(...inBulkBatches(group, size));
+  }
+  return batches;
+}
+
+/** One bulk result for several requests, in request order. */
+export function mergeBulkResults(results: PublicCropBulkApprovalResult[]): PublicCropBulkApprovalResult {
+  return {
+    results: results.flatMap((result) => result.results),
+    approved: results.reduce((sum, result) => sum + result.approved, 0),
+    skipped: results.reduce((sum, result) => sum + result.skipped, 0),
+    failed: results.reduce((sum, result) => sum + result.failed, 0),
+  };
+}
+
 /** The approval request: each eligible proposal exactly in the reviewed state shown. */
 export function bulkApprovalItems(previews: PublicCropBulkApprovalPreviewItem[]): PublicCropBulkApprovalItem[] {
   return previews.flatMap((preview) => (preview.eligible && preview.review ? [{
@@ -122,6 +180,9 @@ const KNOWN_REASONS = new Set([
   'dependency_pending', 'parent_changed', 'protected', 'possible_duplicate', 'stale',
   // An open question or an unread reply keeps a contribution in single review (#2753).
   'question_open', 'reply_unread',
+  // A prepared species correction that also renames the variety, or a
+  // change deselected in a package review (#2931).
+  'identity_change', 'deselected',
 ]);
 
 /** The i18n key of why a proposal was left to single review; unknown codes read as a failure. */

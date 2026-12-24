@@ -661,6 +661,7 @@ export function EditableDataGrid<T extends EditableRow>({
     onError: (_message, cause) => {
       const extractedError = extractApiErrorMessage(cause, t, saveErrorMessage, 'grid_save');
       setError(extractedError);
+      return extractedError;
     },
   });
   const { handleOpen: openNotesEditor, isOpen: isNotesEditorOpen } = notesEditor;
@@ -3476,6 +3477,7 @@ export function EditableDataGrid<T extends EditableRow>({
               notesEditor.draft !== ((notesEditor.currentRow[notesEditor.field] as string) || ''),
           )}
           loading={notesEditor.isSaving}
+          saveError={notesEditor.saveError}
           focusAttachments={notesEditor.focusAttachments}
           focusRequestId={notesEditor.focusRequestId}
           noteId={(() => {

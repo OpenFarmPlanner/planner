@@ -1,3 +1,4 @@
+import { toGrowingMethodPayload } from '../crops/growingMethods';
 import type { Crop } from '../api/api';
 import type {
   CultivationType,
@@ -65,6 +66,10 @@ export function buildGeneralCropDraftForFirstVariety(
   // Timing windows follow the inheritable fields (VARIETY_INHERITABLE_TIMING_WINDOW_KINDS).
   if (copyValuesToCrop && crop.timing_windows?.length) {
     draft.timing_windows = crop.timing_windows;
+  }
+  // Methods belong to the Kultur; its first Sorte offers them (#2912).
+  if (crop.growing_methods?.length) {
+    draft.growing_methods = crop.growing_methods;
   }
 
   return draft;
@@ -154,6 +159,12 @@ export function buildCropSavePayload(crop: Crop): CropSavePayload {
   const payload: CropSavePayload = {
     ...crop,
     seed_packages: undefined,
+    // Only a form edit carries methods (#2912); omitted, the stored ones stay.
+    // A linked Sorte offers its Kultur's, and a new crop never takes ids.
+    growing_methods: isLinkedVariety || !crop.growing_methods
+      ? undefined
+      : crop.growing_methods.map((method) => toGrowingMethodPayload(method, crop.id != null)),
+    effective_growing_methods: undefined,
     seed_rate_unit: seedRateFallbackFields.seed_rate_unit,
     seed_rate_direct_unit: seedRateDirectUnit,
     seed_rate_pre_cultivation_unit: seedRatePreCultivationUnit,

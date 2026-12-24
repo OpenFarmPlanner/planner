@@ -7,6 +7,8 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
+from rest_framework.views import set_rollback
+
 from config.version import get_version
 
 from .dispatcher import DispatchResult, ToolArgumentError, dispatch_tool_call
@@ -144,6 +146,9 @@ def _handle_tools_call(msg_id: Any, params: Any, request) -> ProtocolResponse:
         )
     except Exception:  # noqa: BLE001 - never leak tracebacks or internals to MCP clients
         logger.exception('Unexpected MCP tool dispatch failure for tool=%s', spec.name)
+        # The HTTP 200 answer would commit the request transaction with whatever
+        # the view wrote before it failed.
+        set_rollback()
         return ProtocolResponse(
             status_code=200,
             body=jsonrpc_error(msg_id, JSONRPC_INTERNAL_ERROR, 'Internal server error.'),

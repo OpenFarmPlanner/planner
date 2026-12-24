@@ -6,8 +6,6 @@ import type { PlantHealthEntry } from '../src/crop-library/plant-health/types';
 import de from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 import fr from '../src/i18n/locales/fr/crops.json' with { type: 'json' };
 
-test.use({ serviceWorkers: 'block' });
-
 async function finishPublication(page: Page, dialog: Locator, speciesName: string) {
   await dialog.getByRole('combobox', { name: /Offizielle Kulturart/ }).fill(speciesName);
   await page.getByRole('option', { name: speciesName, exact: true }).click();

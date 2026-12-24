@@ -61,6 +61,7 @@ from farm.history.import_operations import execute_import_request
 from farm.models import (
     Bed,
     Crop,
+    CropGrowingMethod,
     CropLoss,
     EntityRevision,
     Field,
@@ -156,6 +157,7 @@ from farm.services.crop_inheritance import (
 from farm.services.crop_rotation import RotationService, suggest_beds
 from farm.services.germination_check import check_germination
 from farm.services.growing_area_geometry import geometry_view_date
+from farm.services.growing_methods import offered_growing_method
 from farm.services.operational_dates import recorded_field_start
 from farm.services.planning_type import PERENNIAL, PLANNING_TYPES, resolve_crop_planning_type
 from farm.services.seasonal_harvest import (
@@ -358,6 +360,31 @@ def _capacity_start(
     return recorded_field_start(draft, crop_index) or draft.planting_date
 
 
+def _draft_growing_method(
+    query_params: QueryDict, crop: Crop | None, existing_plan: PlantingPlan | None,
+    crop_index: GeneralCropIndex | None,
+) -> tuple[CropGrowingMethod | None, str | None]:
+    """The growing method an unsaved plan's period is derived from (#2912).
+
+    ``growing_method_id`` names it (empty for none); without the parameter an
+    edited plan of the same crop keeps its own. A method the crop does not
+    offer is ignored, as on a saved plan.
+    """
+    if crop is None:
+        return None, None
+    if 'growing_method_id' in query_params:
+        method_id, error = _parse_optional_int(
+            query_params.get('growing_method_id'), 'growing_method_id',
+        )
+        if error:
+            return None, error
+    elif existing_plan is not None and existing_plan.crop_id == crop.pk:
+        method_id = existing_plan.growing_method_id
+    else:
+        method_id = None
+    return offered_growing_method(crop, method_id, crop_index), None
+
+
 def _timing_window_check_area(
     query_params: QueryDict, project: Project,
 ) -> tuple[dict[str, Bed | Field], str | None]:
@@ -378,6 +405,23 @@ def _timing_window_check_area(
         parcel = Field.objects.filter(pk=parcel_id, project=project).first()
         return ({'parcel': parcel} if parcel else {}), None
     return {}, None
+
+
+def _parse_nursery_dates(query_params: QueryDict) -> tuple[dict[str, date], str | None]:
+    """The optional planned nursery dates of an unsaved plan's timing check."""
+    nursery_dates: dict[str, date] = {}
+    for field in ('planned_propagation_start_date', 'planned_sowing_date'):
+        value = query_params.get(field)
+        if not value:
+            continue
+        try:
+            parsed = parse_date(value)
+        except ValueError:
+            parsed = None
+        if parsed is None:
+            return {}, f'{field} must use YYYY-MM-DD format.'
+        nursery_dates[field] = parsed
+    return nursery_dates, None
 
 
 def _parse_optional_int(value: str | None, name: str) -> tuple[int | None, str | None]:
@@ -581,6 +625,13 @@ _ROTATION_CHECK_PARAMETERS = [
         'exclude_plan_id', int,
         description='A saved plan of the project that does not count against itself.',
     ),
+    OpenApiParameter(
+        'growing_method_id', int,
+        description=(
+            "Growing method of the plan; its durations replace the crop's in the estimated "
+            "period. Empty for none; omitted, an edited plan of the same crop keeps its own."
+        ),
+    ),
 ]
 
 
@@ -656,6 +707,13 @@ _ROTATION_CHECK_PARAMETERS = [
                 'parcel_id', int, description='Parcel of the plan when it has no bed.',
             ),
             OpenApiParameter(
+                'growing_method_id', int,
+                description=(
+                    "Growing method of the plan (one the crop offers); its windows and "
+                    "propagation duration replace the crop's. Omitted: the crop's own."
+                ),
+            ),
+            OpenApiParameter(
                 'planned_sowing_date', OpenApiTypes.DATE,
                 description='Planned sowing date of own propagation.',
             ),
@@ -671,7 +729,8 @@ _ROTATION_CHECK_PARAMETERS = [
     partial_update=extend_schema(
         description=(
             'Change a planned planting plan: bed, planting date, planned harvest dates, '
-            'cultivation type, area and notes. Send expected_updated_at (the plan\'s updated_at '
+            'cultivation type, growing method, area and notes. Send expected_updated_at (the '
+            'plan\'s updated_at '
             'as last read); any other field is refused, not ignored. The bed\'s free area is '
             'always checked; crop rotation, companion and timing-window findings are returned '
             'with the plan and never block. Plans with recorded work, individual plants or a '
@@ -735,7 +794,7 @@ class PlantingPlanViewSet(
     queryset = (
         PlantingPlan.objects
         .select_related(
-            'crop', 'crop__crop_species', 'crop__project',
+            'crop', 'crop__crop_species', 'crop__project', 'growing_method',
             'bed__field__location', 'parcel__location', 'site',
             'created_by', 'updated_by',
             'rotation_conflict_accepted_by', 'season',
@@ -1698,7 +1757,7 @@ class PlantingPlanViewSet(
                 id=params['exclude_plan_id'], project=active_project,
             ).only(
                 'crop_id', 'clearing_date', 'cultivation_type', 'planning_type',
-                'actual_sowing_date', 'actual_transplanting_date',
+                'actual_sowing_date', 'actual_transplanting_date', 'growing_method_id',
             ).first()
             if existing_plan is None:
                 return api_error_response(code='exclude_plan_not_found', detail='exclude_plan_id not found in active project.', status_code=status.HTTP_400_BAD_REQUEST)
@@ -1710,7 +1769,15 @@ class PlantingPlanViewSet(
                 return api_error_response(code='crop_not_found', detail='Crop not found.', status_code=status.HTTP_404_NOT_FOUND)
         start_date = params['start_date']
         crop_index = build_general_crop_index(active_project.pk) if crop is not None else None
-        draft = PlantingPlan(crop=crop, planting_date=start_date)
+        method, method_error = _draft_growing_method(
+            request.query_params, crop, existing_plan, crop_index,
+        )
+        if method_error:
+            return api_error_response(
+                code='invalid_remaining_area_parameters', detail=method_error,
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        draft = PlantingPlan(crop=crop, planting_date=start_date, growing_method=method)
         end_date, harvest_start, perennial = _capacity_interval(
             draft, crop_index,
             existing_plan=existing_plan, end_date=params['end_date'],
@@ -1796,9 +1863,19 @@ class PlantingPlanViewSet(
                 pk=params['exclude_plan_id'], project=active_project,
             ).only(
                 'crop_id', 'clearing_date', 'cultivation_type', 'planning_type',
-                'actual_sowing_date', 'actual_transplanting_date',
+                'actual_sowing_date', 'actual_transplanting_date', 'growing_method_id',
             ).first()
-        draft = PlantingPlan(crop=crop, planting_date=params['planting_date'])
+        method, method_error = _draft_growing_method(
+            request.query_params, crop, existing_plan, service.general_crop_index,
+        )
+        if method_error:
+            return api_error_response(
+                code='invalid_rotation_parameters', detail=method_error,
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        draft = PlantingPlan(
+            crop=crop, planting_date=params['planting_date'], growing_method=method,
+        )
         params['end_date'], _, params['perennial'] = _capacity_interval(
             draft, service.general_crop_index, existing_plan=existing_plan,
             end_date=params['end_date'], clearing_date=params['clearing_date'],
@@ -1829,7 +1906,10 @@ class PlantingPlanViewSet(
         """
         crop_id, error_detail = _parse_optional_int(request.query_params.get('crop_id'), 'crop_id')
         area, area_error = _timing_window_check_area(request.query_params, request.active_project)
-        error_detail = error_detail or area_error
+        method_id, method_error = _parse_optional_int(
+            request.query_params.get('growing_method_id'), 'growing_method_id',
+        )
+        error_detail = error_detail or area_error or method_error
         try:
             planting_date = parse_date(request.query_params.get('planting_date') or '')
         except ValueError:  # well-formed but not a calendar date, e.g. 2026-02-30
@@ -1840,16 +1920,8 @@ class PlantingPlanViewSet(
             error_detail = 'crop_id and planting_date (YYYY-MM-DD) are required.'
         if error_detail is None and cultivation_type and cultivation_type not in valid_types:
             error_detail = 'Unknown cultivation_type.'
-        nursery_dates = {}
-        for field in ('planned_propagation_start_date', 'planned_sowing_date'):
-            value = request.query_params.get(field)
-            if error_detail is None and value:
-                try:
-                    nursery_dates[field] = parse_date(value)
-                except ValueError:
-                    nursery_dates[field] = None
-                if nursery_dates[field] is None:
-                    error_detail = f'{field} must use YYYY-MM-DD format.'
+        nursery_dates, nursery_error = _parse_nursery_dates(request.query_params)
+        error_detail = error_detail or nursery_error
         if error_detail:
             return api_error_response(
                 code='invalid_timing_window_parameters', detail=error_detail,
@@ -1859,9 +1931,16 @@ class PlantingPlanViewSet(
         if crop is None:
             return api_error_response(code='crop_not_found', detail='Crop not found.', status_code=status.HTTP_404_NOT_FOUND)
         checker = TimingWindowChecker(request.active_project.pk)
+        method = offered_growing_method(crop, method_id, checker.general_crop_index)
+        if method_id is not None and method is None:
+            return api_error_response(
+                code='growing_method_not_found', detail='Growing method not found for this crop.',
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
         candidate = PlantingPlan(
-            project=request.active_project, crop=crop,
-            planting_date=planting_date, cultivation_type=cultivation_type,
+            project=request.active_project, crop=crop, growing_method=method,
+            planting_date=planting_date,
+            cultivation_type=cultivation_type or (method.cultivation_type if method else ''),
             **area, **nursery_dates,
         )
         findings = checker.check_plan(candidate)

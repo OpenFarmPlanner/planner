@@ -103,6 +103,7 @@ import type {
   CropLibraryContributionStatusFilter,
   ContributorMessageThread,
   ModeratorMessageThread,
+  PublicCropChangePackage,
   PublicCropChangeProposal,
   PublicCropChangeProposalQueuePage,
   PublicCropChangeProposalQueueStatus,
@@ -127,8 +128,11 @@ import type {
   SharedScientificNameReview,
   CropSpeciesTranslation,
   PlantFamily,
+  PublicLibraryModeratorInvitation,
+  PublicLibraryModeratorOverview,
   PublicLibraryModeratorRequest,
   PublicLibraryModeratorRequestMine,
+  PublicLibraryModeratorRoleEvent,
   PublishPublicCropPreview,
   PublishPublicCropResponse,
   CoPublishedVariety,
@@ -487,6 +491,19 @@ export const publicLibraryModeratorRequestAPI = {
     http.post<PublicLibraryModeratorRequest>(`/public-library/moderator-requests/${id}/reject/`, { review_note: reviewNote }),
 };
 
+export const publicLibraryModeratorAPI = {
+  overview: () => http.get<PublicLibraryModeratorOverview>('/public-library/moderators/'),
+  remove: (userId: number) => http.post<void>(`/public-library/moderators/${userId}/remove/`, {}),
+  giveUp: () => http.post<void>('/public-library/moderators/give-up/', {}),
+  invite: (email: string) =>
+    http.post<PublicLibraryModeratorInvitation>('/public-library/moderator-invitations/', { email }),
+  withdrawInvitation: (id: number) => http.post<void>(`/public-library/moderator-invitations/${id}/withdraw/`, {}),
+  acceptInvitation: (id: number) => http.post<void>(`/public-library/moderator-invitations/${id}/accept/`, {}),
+  declineInvitation: (id: number) => http.post<void>(`/public-library/moderator-invitations/${id}/decline/`, {}),
+  roleEvents: (page: number) =>
+    http.get<PaginatedResponse<PublicLibraryModeratorRoleEvent>>('/public-library/moderator-role-events/', { params: { page } }),
+};
+
 
 type PublicCropListFilters = { q?: string; name?: string; variety?: string; crop_species?: number; status?: 'removed' };
 
@@ -597,6 +614,8 @@ export const publicCropAPI = {
     page?: number;
     page_size?: number;
     status?: PublicCropChangeProposalQueueStatus;
+    /** Leaves out prepared changes, which the queue lists in their package (#2931). */
+    without_packages?: 1;
   }) =>
     http.get<PublicCropChangeProposalQueuePage>('/public-crops/pending-change-proposals/', { params }),
   // A contribution's conversation between the moderators and its contributor (#2753).
@@ -614,8 +633,16 @@ export const publicCropAPI = {
     http.get<PublicCropBulkApprovalPreview>('/public-crops/pending-change-proposals/bulk-review/', {
       params: { ids: proposalIds.join(',') },
     }),
-  bulkApproveChangeProposals: (items: PublicCropBulkApprovalItem[]) =>
-    http.post<PublicCropBulkApprovalResult>('/public-crops/pending-change-proposals/bulk-approve/', { items }),
+  bulkApproveChangeProposals: (items: PublicCropBulkApprovalItem[], completePackage?: number) =>
+    http.post<PublicCropBulkApprovalResult>('/public-crops/pending-change-proposals/bulk-approve/', {
+      items,
+      ...(completePackage ? { complete_package: completePackage } : {}),
+    }),
+  // Packages of changes moderators' tokens prepared, with their pending changes (#2931).
+  changePackages: () =>
+    http.get<{ results: PublicCropChangePackage[] }>('/public-crops/change-packages/'),
+  discardChangePackage: (packageId: number) =>
+    http.post<{ withdrawn: number }>(`/public-crops/change-packages/${packageId}/discard/`, {}),
   // Totals of the last 90 days of decisions on AI suggestions, without names (#2751).
   moderationSuggestionEvaluation: () =>
     http.get<PublicCropModerationSuggestionEvaluation>(
@@ -920,7 +947,8 @@ export const plantingPlanAPI = {
     }),
   create: (data: PlantingPlan & { request_id?: string }) => http.post<PlantingPlan>('/planting-plans/', withActiveProject(data)),
   createIndividual: (data: Pick<PlantingPlan, 'crop' | 'parcel' | 'planting_date' | 'cultivation_type' | 'placement_mode'>
-    & Partial<Pick<PlantingPlan, 'bed' | 'site' | 'quantity' | 'notes' | 'planned_propagation_start_date' | 'planned_sowing_date'>>
+    & Partial<Pick<PlantingPlan, 'bed' | 'site' | 'quantity' | 'notes' | 'planned_propagation_start_date' | 'planned_sowing_date'
+      | 'growing_method'>>
     & import('./types').IndividualPlacementInput) =>
     http.post<PlantingPlan>('/planting-plans/', data),
   saveIndividualPlacement: (id: number, placement_updated_at: string, data: import('./types').IndividualPlacementInput) =>
@@ -1026,6 +1054,8 @@ export const plantingPlanAPI = {
     cultivation_type?: PlantingPlan['cultivation_type'];
     exclude_plan_id?: number;
     area_sqm?: number;
+    /** The plan's growing method, blank for none; omitted, an edited plan keeps its own (#2912). */
+    growing_method_id?: number | '';
   }, sourceSeason?: number) =>
     http.get<RemainingAreaResponse>('/planting-plans/remaining-area/', { params, ...seasonRequestConfig(sourceSeason) }),
   rotationCheck: (params: RotationQueryParams & { bed_id: number }) =>
@@ -1043,6 +1073,8 @@ export const plantingPlanAPI = {
     /** The planned bed or parcel: its parcel's growing environment selects the windows. */
     bed_id?: number;
     parcel_id?: number;
+    /** The plan's growing method: its windows and propagation replace the crop's (#2912). */
+    growing_method_id?: number;
   }) =>
     http.get<{ timing_window_findings: TimingWindowFinding[] } & Pick<PlantingPlan, 'germination_findings' | 'expected_emergence'>>('/planting-plans/timing-window-check/', { params }),
 };

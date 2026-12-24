@@ -17,6 +17,7 @@
     "bedMetres": "Bed metres",
     "notes": "Notes",
     "cultivationType": "Cultivation type",
+    "growingMethod": "Growing method",
     "planningType": "Planning type"
   },
   "planningTypes": {
@@ -128,7 +129,14 @@
     "perennialHarvestSeasonal": "Harvest dates of perennial crops are set per season.",
     "activeSeasonRequired": "Create a season first.",
     "rowsNeedRowCount": "Enter the number of rows to plan rows.",
-    "rowsNotForIndividualPlants": "Individual plants are counted one by one; rows apply to area plans only."
+    "rowsNotForIndividualPlants": "Individual plants are counted one by one; rows apply to area plans only.",
+    "growingMethodNotOffered": "This growing method does not belong to the selected crop.",
+    "growingMethodCultivationTypeMismatch": "The cultivation type does not match the selected growing method."
+  },
+  "growingMethod": {
+    "none": "No growing method",
+    "noneOffered": "The crop has no growing methods.",
+    "cropRequired": "Choose a crop first."
   },
   "confirmDelete": "Do you really want to delete this planting plan?",
   "addButton": "Add planting plan",
@@ -554,6 +562,7 @@
     "harvestErrors": {
       "order": "Harvest must end on or after it starts.",
       "occupancy": "Enter a date while the crop occupies the bed.",
+      "afterRecordedHarvest": "Enter a date on or before the recorded harvest.",
       "occurrence": "Enter a date for the selected harvest occurrence.",
       "overlap": "Recorded harvests must be in order and cannot overlap.",
       "season": "Select a harvest occurrence in this season."
@@ -784,17 +793,21 @@
     "capacityFallback": "The area is not sufficient for all plans in this period."
   },
   "import": {
+    "growingAreaFile": {
+      "title": "This file contains growing areas, not planting plans.",
+      "hint": "Import it on the “{{page}}” page."
+    },
     "action": "Import planting plans",
     "dialogTitle": "Import planting plans",
     "exportScopeAllSeasons": "All seasons in this project",
     "targetProject": "Project: {{project}}",
     "activeSeason": "Active season: {{season}}",
+    "requirementHint": "Beds and crops must already exist in the project. Replace the example rows of the template with your own data.",
     "oldestFirstHint": "Recommendation: import older seasons first (or order oldest to newest) so crop rotation and bed occupancy see earlier years.",
     "dropzoneAria": "Choose or drop a file to import",
     "dropzoneTitle": "Choose a file or drop it here",
     "dropzoneFormats": "Supported formats: OpenDocument (.ods), Excel (.xlsx), CSV (.csv) and JSON (.json)",
     "parseErrorHeading": "Could not read all rows from the file:",
-    "templateHeading": "Download template with examples",
     "preparing": "Checking “{{file}}” …",
     "applying": "Importing planting plans …",
     "entryPosition": "Entry {{index}}",
@@ -810,6 +823,7 @@
     "missingSeasonsTitle_other": "{{count}} seasons do not exist yet",
     "missingSeasonsList": "The following seasons will be created using your project season pattern: {{seasons}}",
     "confirmCreateSeasons": "Create missing seasons on import",
+    "confirmCreateSeasonsRequired": "Confirm that the missing seasons should be created.",
     "firstSeasonNotice_one": "{{count}} row with an actual date before the first season is assigned to the first season, {{season}}; its actual date is kept.",
     "firstSeasonNotice_other": "{{count}} rows with actual dates before the first season are assigned to the first season, {{season}}; their actual dates are kept.",
     "standingTimeExpiredNotice_one": "{{count}} perennial is past its usual productive lifespan: if it is still standing, enter its crop removal date after importing.",
@@ -819,6 +833,8 @@
     "partialImportValid_other": "{{count}} valid rows can be imported",
     "partialImportSkipped_one": "{{count}} row with errors will be skipped",
     "partialImportSkipped_other": "{{count}} rows with errors will be skipped",
+    "partialImportOpen_one": "{{count}} row with an open assignment will also be skipped unless assigned.",
+    "partialImportOpen_other": "{{count}} rows with an open assignment will also be skipped unless assigned.",
     "noValidRowsNotice": "There are no valid rows ready to import.",
     "showErrors_one": "Show {{count}} error",
     "showErrors_other": "Show {{count}} errors",
@@ -840,7 +856,8 @@
       "skipped_one": "{{count}} skipped",
       "skipped_other": "{{count}} skipped",
       "error_one": "{{count}} error",
-      "error_other": "{{count}} errors"
+      "error_other": "{{count}} errors",
+      "open": "Assignment open: {{count}}"
     },
     "columns": {
       "season": "Season",
@@ -862,23 +879,13 @@
       "ambiguous": "Ambiguous",
       "unknown": "Unknown",
       "chooseTarget": "Choose target",
-      "unresolvedOption": "Unresolved (error)",
+      "unresolvedOption": "Unresolved",
       "skipRows": "Skip rows",
       "affectedRows_one": "{{count}} row affected",
       "affectedRows_other": "{{count}} rows affected"
     },
     "template": {
       "filenameBase": "Planting_Plans_Template",
-      "locationName": "Main Site",
-      "parcelA": "Field A",
-      "parcelB": "Field B",
-      "bed1": "Bed 1",
-      "bed2": "Bed 2",
-      "cropCarrot": "Carrot",
-      "varietyCarrot": "Nantes",
-      "cropTomato": "Tomato",
-      "varietyTomato": "Harzfeuer",
-      "cropLettuce": "Lettuce",
       "historyNote": "Historical example from the previous year",
       "plannedNote": "Planned example for next season"
     },
@@ -895,8 +902,7 @@
     "parseErrors": {
       "unsupported_format": "Unsupported file format ({{value}}).",
       "invalid_json": "The JSON file is invalid.",
-      "unsupported_json_format": "Unsupported JSON format ({{value}}).",
-      "missing_plans_array": "The JSON file does not contain a \"plans\" list.",
+      "unsupported_json_format": "This JSON file is not a valid planting-plan export.",
       "unreadable_spreadsheet": "Could not read the spreadsheet file.",
       "no_recognized_columns": "No recognized column headers were found.",
       "empty_file": "The file contains no data rows.",
@@ -911,11 +917,14 @@
       "invalid_id": "Invalid ID in “{{field}}”.",
       "invalid_date": "Invalid date in “{{field}}”.",
       "invalid_area": "Area must be greater than 0.",
+      "min_value": "Area must be at least 0.01 m².",
       "area_too_large": "Area is too large.",
       "invalid_bed_share": "Bed share must be between 0 and 1 (or 0% to 100%).",
       "invalid_cultivation_type": "Unknown cultivation type “{{value}}”.",
       "invalid_planning_type": "Unknown planning type “{{value}}”.",
       "disallowed_cultivation_type": "This cultivation type is not enabled for the crop.",
+      "unknown_growing_method": "The crop has no growing method “{{value}}”.",
+      "growing_method_cultivation_type_mismatch": "The cultivation type does not match the growing method.",
       "season_required": "No season specified and no active season selected.",
       "invalid_season": "Season “{{value}}” could not be matched or parsed.",
       "season_archived_conflict": "Season “{{value}}” conflicts with an archived season.",

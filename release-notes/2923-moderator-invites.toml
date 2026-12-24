@@ -1,0 +1,25 @@
+id = "2923-moderator-invites"
+category = "new"
+highlight = false
+link = "/app/public-library-moderation?tab=contributors"
+
+[text.de]
+summary = "Admins der Kulturbibliothek können jetzt Moderatoren einladen, sehen und ihnen die Rolle entziehen. Eingeladene entscheiden in den Kontoeinstellungen selbst."
+
+[text.en]
+summary = "Crop library admins can now invite, list and remove moderators. Invited users accept or decline in their account settings."
+
+[text.fr]
+summary = "Les administrateurs de la bibliothèque peuvent inviter, voir et retirer des modérateurs. Les invités répondent dans les paramètres du compte."
+
+[text.es]
+summary = "Los administradores de la biblioteca de cultivos ya pueden invitar, ver y quitar moderadores. Las personas invitadas responden en los ajustes de la cuenta."
+
+[text.it]
+summary = "Gli amministratori della biblioteca delle colture possono ora invitare, vedere e rimuovere moderatori. Chi è invitato risponde nelle impostazioni account."
+
+[text.pt]
+summary = "A administração da biblioteca de culturas já pode convidar, ver e retirar moderadores. Quem recebe o convite responde nas definições da conta."
+
+[text.nl]
+summary = "Beheerders van de gewassenbibliotheek kunnen nu moderatoren uitnodigen, bekijken en de rol intrekken. Genodigden antwoorden in hun accountinstellingen."

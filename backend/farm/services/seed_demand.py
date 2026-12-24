@@ -40,6 +40,7 @@ from farm.services.crop_inheritance import (
     is_unset_crop_value,
     resolve_crop_field,
 )
+from farm.services.growing_methods import plan_method_value, resolve_plan_crop_field
 from farm.services.operational_dates import actual_only_history_q
 from farm.services.plant_count import (
     PLANT_COUNT_METHOD_ROWS,
@@ -376,7 +377,9 @@ def compute_plan_requirement(
 
     area = Decimal(str(plan.area_usage_sqm or 0))
     method = plant_count_method(plan)
-    row_spacing = Decimal(str(plan.row_spacing_m or crop.row_spacing_m or 0))
+    index = crop.index if isinstance(crop, EffectiveCrop) else None
+    method_spacing = plan_method_value(plan, 'row_spacing_m', index)
+    row_spacing = Decimal(str(plan.row_spacing_m or method_spacing or crop.row_spacing_m or 0))
 
     if unit in {SEED_RATE_UNIT_G_PER_M2, SEED_RATE_UNIT_SEEDS_PER_M2}:
         return _m2_based_requirement(unit, value, area)
@@ -387,7 +390,6 @@ def compute_plan_requirement(
         return _lfm_based_requirement(unit, value, area, row_spacing)
 
     if unit == SEED_RATE_UNIT_SEEDS_PER_PLANT:
-        index = crop.index if isinstance(crop, EffectiveCrop) else None
         quantity = planting_plan_display_count(plan, index)
         if not quantity and not plan.is_individual:
             return PlanRequirementResult(
@@ -459,7 +461,7 @@ def _plant_quantity_inputs(plan: PlantingPlan, index: GeneralCropIndex) -> list[
     inputs = [
         _crop_input(plan.crop, index, field)
         for field in ('row_spacing_m', 'distance_within_row_m')
-        if (resolve_crop_field(plan.crop, field, index) or 0) <= 0
+        if (resolve_plan_crop_field(plan, field, index) or 0) <= 0
     ]
     if 'missing_area' in count.blockers or not inputs:
         inputs.append(_plan_input(plan, 'area_usage_sqm'))
@@ -504,6 +506,7 @@ def _aggregate_requirements_by_crop(
             'crop',
             'crop__crop_species',
             'crop__selected_seed_demand_supplier',
+            'growing_method',
             # Correction links name the plan by its area and date.
             'bed',
             'parcel',

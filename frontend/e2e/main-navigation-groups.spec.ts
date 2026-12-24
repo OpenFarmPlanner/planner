@@ -8,8 +8,6 @@ import it from '../src/i18n/locales/it/navigation.json' with { type: 'json' };
 import nl from '../src/i18n/locales/nl/navigation.json' with { type: 'json' };
 import pt from '../src/i18n/locales/pt/navigation.json' with { type: 'json' };
 
-test.use({ serviceWorkers: 'block' });
-
 type Navigation = typeof de;
 const LOCALES: Record<string, Navigation> = { de, en, fr, es, it, pt, nl };
 const GROUPS = [

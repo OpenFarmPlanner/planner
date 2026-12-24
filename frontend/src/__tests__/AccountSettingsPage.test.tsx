@@ -2,7 +2,7 @@ import { beforeEach, describe, it, expect, vi, type MockInstance } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { updatePublicDisplayName } from '../auth/authApi';
+import { changePassword, requestEmailChange, updatePublicDisplayName } from '../auth/authApi';
 import AccountSettingsPage from '../pages/AccountSettingsPage';
 import { DEV_ONBOARDING_PREVIEW_STORAGE_KEY } from '../projects/devOnboardingPreview';
 import { AuthContext, type AuthContextValue } from '../auth/authContextShared';
@@ -43,6 +43,12 @@ const moderatorRequestApiMocks = vi.hoisted(() => ({
   create: vi.fn(async () => ({ data: { id: 1, user: 1, user_label: 'Demo', motivation: 'I can help.', status: 'pending' } })),
 }));
 
+const moderatorApiMocks = vi.hoisted(() => ({
+  acceptInvitation: vi.fn(async () => ({})),
+  declineInvitation: vi.fn(async () => ({})),
+  giveUp: vi.fn(async () => ({})),
+}));
+
 const socialAuthMocks = vi.hoisted(() => ({
   getSocialProviders: vi.fn(async () => []),
   getSocialConnections: vi.fn(async () => []),
@@ -51,6 +57,7 @@ const socialAuthMocks = vi.hoisted(() => ({
 
 vi.mock('../api/api', () => ({
   publicLibraryModeratorRequestAPI: moderatorRequestApiMocks,
+  publicLibraryModeratorAPI: moderatorApiMocks,
   apiTokenAPI: {
     list: vi.fn(async () => ({ data: [] })),
     create: vi.fn(),
@@ -197,15 +204,59 @@ describe('AccountSettingsPage', () => {
     expect(within(apiSection).getByRole('heading', { level: 3, name: 'API-Tokens für externe Tools' })).toBeInTheDocument();
   });
 
-  it('keeps the email change disabled until its fields are filled', async () => {
+  it('shows what is missing in the email change at the fields and clears it while typing', async () => {
     render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
     await sectionsShown();
 
     await userEvent.click(screen.getByRole('button', { name: 'E-Mail-Adresse ändern' }));
-    const sendConfirmationButton = screen.getByRole('button', { name: 'Bestätigungslink senden' });
-    expect(sendConfirmationButton).toBeDisabled();
-    await userEvent.hover(sendConfirmationButton.parentElement as HTMLElement);
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Bitte alle Pflichtfelder ausfüllen.');
+    const email = screen.getByRole('textbox', { name: 'Neue E-Mail-Adresse' });
+    const password = screen.getByLabelText('Aktuelles Passwort');
+    expect(email).not.toHaveAttribute('aria-invalid', 'true');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Bestätigungslink senden' }));
+    expect(email).toHaveAccessibleDescription('Gib die neue E-Mail-Adresse ein.');
+    expect(password).toHaveAccessibleDescription('Gib dein aktuelles Passwort ein.');
+    expect(email).toHaveFocus();
+
+    await userEvent.type(email, 'neu');
+    expect(email).toHaveAccessibleDescription('Gib eine gültige E-Mail-Adresse ein.');
+    await userEvent.type(email, '@example.org');
+    expect(email).not.toHaveAttribute('aria-invalid', 'true');
+
+    await userEvent.keyboard('{Enter}');
+    expect(password).toHaveFocus();
+    expect(requestEmailChange).not.toHaveBeenCalled();
+  });
+
+  it('shows all missing password fields at once and focuses the first', async () => {
+    render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
+    await sectionsShown();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Passwort ändern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Passwort speichern' }));
+
+    const current = screen.getByLabelText('Aktuelles Passwort');
+    expect(current).toHaveFocus();
+    expect(current).toHaveAccessibleDescription('Gib dein aktuelles Passwort ein.');
+    expect(screen.getByLabelText('Neues Passwort')).toHaveAccessibleDescription('Gib ein neues Passwort ein.');
+    expect(screen.getByLabelText('Neues Passwort wiederholen')).toHaveAccessibleDescription('Wiederhole das neue Passwort.');
+    expect(changePassword).not.toHaveBeenCalled();
+  });
+
+  it('asks for the moderator motivation at the field instead of sending', async () => {
+    render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
+    await sectionsShown();
+
+    const motivation = screen.getByRole('textbox', { name: 'Warum möchtest du moderieren?' });
+    await userEvent.type(motivation, '   ');
+    await userEvent.click(screen.getByRole('button', { name: 'Anfrage senden' }));
+
+    expect(motivation).toHaveFocus();
+    expect(motivation).toHaveAccessibleDescription('Schreib, warum du moderieren möchtest.');
+    expect(moderatorRequestApiMocks.create).not.toHaveBeenCalled();
+
+    await userEvent.type(motivation, 'Ich helfe gern.');
+    expect(motivation).not.toHaveAttribute('aria-invalid', 'true');
   });
 
   it('downloads the data export and confirms it in a snackbar', async () => {
@@ -335,6 +386,38 @@ describe('AccountSettingsPage', () => {
     await userEvent.type(input, 'Martin Stipsitz{Enter}');
 
     expect(updatePublicDisplayName).toHaveBeenCalledWith('Martin Stipsitz');
+  });
+
+  it('grants the role only through accepting an invitation and then offers giving it up (#2923)', async () => {
+    moderatorRequestApiMocks.mine
+      .mockResolvedValueOnce({ data: { is_moderator: false, request: null, invitation: { id: 4, created_at: '' } } } as never)
+      .mockResolvedValue({ data: { is_moderator: true, can_give_up: true, request: null } } as never);
+    render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
+    await sectionsShown();
+
+    expect(screen.getByText('Du wurdest eingeladen, die Kulturbibliothek zu moderieren.')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Warum möchtest du moderieren?' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Einladung annehmen' }));
+    await waitFor(() => expect(moderatorApiMocks.acceptInvitation).toHaveBeenCalledWith(4));
+    await waitFor(() => expect(authState.refreshUser).toHaveBeenCalled());
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Moderatorrolle abgeben' }));
+    const dialog = screen.getByRole('dialog', { name: 'Moderatorrolle abgeben?' });
+    expect(moderatorApiMocks.giveUp).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Moderatorrolle abgeben' }));
+    await waitFor(() => expect(moderatorApiMocks.giveUp).toHaveBeenCalled());
+  });
+
+  it('declines an invitation and offers the application again (#2923)', async () => {
+    moderatorRequestApiMocks.mine
+      .mockResolvedValueOnce({ data: { is_moderator: false, request: null, invitation: { id: 5, created_at: '' } } } as never);
+    render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
+    await sectionsShown();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ablehnen' }));
+
+    await waitFor(() => expect(moderatorApiMocks.declineInvitation).toHaveBeenCalledWith(5));
+    expect(await screen.findByRole('textbox', { name: 'Warum möchtest du moderieren?' })).toBeInTheDocument();
   });
 
   it('describes the moderator role in terms of reviewing proposals, not approving all public crop edits (BUG-M03 copy regression guard)', async () => {

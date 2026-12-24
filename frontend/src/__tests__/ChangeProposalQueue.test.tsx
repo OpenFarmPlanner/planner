@@ -9,6 +9,7 @@ import type {
   PublicCropBulkApprovalItem,
   PublicCropBulkApprovalPreview,
   PublicCropBulkApprovalResult,
+  PublicCropChangePackage,
   PublicCropChangeProposal,
   PublicCropModerationSuggestion,
   PublicCropModerationSuggestionEvaluation,
@@ -762,6 +763,60 @@ describe('ChangeProposalQueue field-group review', () => {
       .toHaveTextContent('Keine Gruppe angenommen – lehne den ganzen Beitrag ab.');
   });
 
+  const resolvableReview = (item: PublicCropChangeProposal): PublicCropProposalReview => groupReview(item, {
+    status: 'conflict',
+    groups: [group({
+      key: 'row_spacing_m',
+      status: 'conflict',
+      conflict_token: 'seen-values',
+      protected: true,
+      base: { row_spacing_m: state(0.8) },
+      current: { row_spacing_m: state(0.9) },
+      proposed: { row_spacing_m: 0.7 },
+      changes: { row_spacing_m: 'changed' },
+    })],
+  });
+
+  it('keeps the current value of a conflict until the moderator takes the proposed one (#2936)', async () => {
+    const user = userEvent.setup();
+    const { onReview } = renderQueue({ loadReview: (item) => Promise.resolve(resolvableReview(item)) });
+    await openReview(user);
+
+    const spacing = groupSection('Reihenabstand (cm)');
+    expect(spacing).toHaveTextContent('Seit dem Vorschlag geändert. Wähle, welcher Wert gelten soll.');
+    expect(spacing).toHaveTextContent('Geschützter Wert');
+    expect(within(dialog()).getByRole('alert'))
+      .toHaveTextContent('Vorausgewählt ist jeweils der aktuelle Wert.');
+    expect(within(spacing).getByRole('button', { name: 'Aktuellen Wert behalten' }))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog()).getByRole('button', { name: 'Teilweise annehmen' })).toBeDisabled();
+
+    await user.click(within(spacing).getByRole('button', { name: 'Vorschlag übernehmen' }));
+    await user.click(within(dialog()).getByRole('button', { name: 'Annehmen' }));
+
+    expect(onReview).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), 'approve', '', {
+      review: expect.objectContaining({ proposal: 1 }),
+      groupDecisions: [
+        { group: 'row_spacing_m', decision: 'accept', note: '', conflict_token: 'seen-values' },
+      ],
+    });
+  });
+
+  it('stays open and reloads the review when the state changed (#2936)', async () => {
+    const user = userEvent.setup();
+    const loadReview = vi.fn((item: PublicCropChangeProposal) => Promise.resolve(resolvableReview(item)));
+    const { onReview } = renderQueue({ loadReview });
+    onReview.mockResolvedValueOnce(false);
+    await openReview(user);
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' }));
+    await user.click(within(dialog()).getByRole('button', { name: 'Annehmen' }));
+
+    await waitFor(() => expect(loadReview).toHaveBeenCalledTimes(2));
+    expect(await within(dialog()).findByRole('button', { name: 'Aktuellen Wert behalten' }))
+      .toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('shows a new variety with its inherited values and keeps its identity', async () => {
     const user = userEvent.setup();
     const item = proposal({ kind: 'new_publish', proposed_data: { _source_crop_id: 7 } as unknown as Partial<PublicCrop> });
@@ -1217,6 +1272,86 @@ describe('ChangeProposalQueue field-group review', () => {
       expect(within(within(panel).getByTestId('bulk-result-13')).getByText('Übersprungen')).toBeVisible();
     });
 
+    const openBlockedReview = async (
+      user: ReturnType<typeof userEvent.setup>,
+      reloaded: PublicCropBulkApprovalPreview['results'],
+    ) => {
+      const loadBulkPreview = vi.fn()
+        .mockResolvedValueOnce(preview)
+        .mockResolvedValue({ limit: 50, results: reloaded });
+      const view = renderQueue({ proposals: [spinach, stale], loadBulkPreview, onBulkApprove: vi.fn() });
+      await user.click(screen.getByRole('checkbox', { name: 'Alle angezeigten Beiträge auswählen' }));
+      await user.click(screen.getByRole('button', { name: '2 ausgewählte Beiträge annehmen' }));
+      const panel = await screen.findByRole('dialog', { name: 'Beiträge gesammelt annehmen' });
+      await user.click(await within(panel).findByRole('button', { name: 'Prüfen: Spinat (Palco)' }));
+      const single = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+      await within(single).findByRole('button', { name: 'Ablehnen' });
+      return { ...view, panel, single, loadBulkPreview };
+    };
+
+    it('returns from a single review to the reloaded list with focus on the row (#2936)', async () => {
+      const user = userEvent.setup();
+      const { panel, single, loadBulkPreview } = await openBlockedReview(user, [
+        preview.results[0],
+        { ...preview.results[0], proposal: 13 },
+      ]);
+
+      await user.click(within(single).getByRole('button', { name: 'Abbrechen' }));
+
+      const row = within(panel).getByTestId('bulk-preview-13');
+      expect(await within(row).findByText('Wird angenommen')).toBeVisible();
+      expect(loadBulkPreview).toHaveBeenCalledTimes(2);
+      await waitFor(() => expect(row).toHaveFocus());
+      expect(await within(panel).findByRole('button', { name: '2 annehmen' })).toBeEnabled();
+    });
+
+    it('drops a decided row, updates the counts and focuses the remaining row (#2936)', async () => {
+      const user = userEvent.setup();
+      const { panel, single, onReview } = await openBlockedReview(user, [
+        preview.results[0],
+        { proposal: 13, eligible: false, blocker: 'not_pending', depends_on: null, review: null },
+      ]);
+
+      await user.click(within(single).getByRole('button', { name: 'Ablehnen' }));
+
+      expect(onReview).toHaveBeenCalledWith(expect.objectContaining({ id: 13 }), 'reject', '', expect.anything());
+      await waitFor(() => expect(within(panel).queryByTestId('bulk-preview-13')).not.toBeInTheDocument());
+      expect(within(panel).getByTestId('bulk-preview-summary')).toHaveTextContent('0');
+      // The row itself, never an action: a second Enter must not open anything (#2935).
+      await waitFor(() => expect(within(panel).getByTestId('bulk-preview-11')).toHaveFocus());
+    });
+
+    it('focuses the next blocked row, not its review button (#2936)', async () => {
+      const user = userEvent.setup();
+      const blocked = (id: number, blocker: string) => ({
+        proposal: id, eligible: false, blocker, depends_on: null, review: null,
+      });
+      const loadBulkPreview = vi.fn()
+        .mockResolvedValueOnce({ limit: 50, results: [blocked(11, 'conflict'), blocked(13, 'conflict')] })
+        .mockResolvedValue({ limit: 50, results: [blocked(11, 'not_pending'), blocked(13, 'conflict')] });
+      renderQueue({ proposals: [spinach, stale], loadBulkPreview, onBulkApprove: vi.fn() });
+      await user.click(screen.getByRole('checkbox', { name: 'Alle angezeigten Beiträge auswählen' }));
+      await user.click(screen.getByRole('button', { name: '2 ausgewählte Beiträge annehmen' }));
+      const panel = await screen.findByRole('dialog', { name: 'Beiträge gesammelt annehmen' });
+      await user.click(await within(panel).findByRole('button', { name: 'Prüfen: Spinat (Matador)' }));
+      const single = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+
+      await user.click(await within(single).findByRole('button', { name: 'Ablehnen' }));
+
+      await waitFor(() => expect(within(panel).getByTestId('bulk-preview-13')).toHaveFocus());
+    });
+
+    it('closes once no selected contribution is left (#2936)', async () => {
+      const user = userEvent.setup();
+      const { single } = await openBlockedReview(user, [11, 13].map((id) => ({
+        proposal: id, eligible: false, blocker: 'not_pending', depends_on: null, review: null,
+      })));
+
+      await user.click(within(single).getByRole('button', { name: 'Ablehnen' }));
+
+      await waitFor(() => expect(screen.queryByTestId('bulk-approval-dialog')).not.toBeInTheDocument());
+    });
+
     it('keeps the approval disabled when nothing selected can be approved together', async () => {
       const user = userEvent.setup();
       const loadBulkPreview = vi.fn().mockResolvedValue({
@@ -1647,7 +1782,7 @@ describe('AI suggestions (#2751)', () => {
     const { onReview } = renderQueue({ loadReview });
     await openReview(user);
 
-    await user.click(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' }));
+    await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
 
     expect(await within(dialog()).findByText(/Vorschlag übernommen/)).toBeVisible();
     expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Nicht übernehmen' }))
@@ -1705,7 +1840,7 @@ describe('AI suggestions (#2751)', () => {
 
     expect(within(dialog()).getByTestId('ai-suggestion-outdated'))
       .toHaveTextContent('Veraltet, der Beitrag wurde seither geändert');
-    expect(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' })).toBeDisabled();
+    expect(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' })).toBeDisabled();
   });
 
   it('marks the suggestion outdated when the contribution changed while the dialog was open', async () => {
@@ -1718,10 +1853,10 @@ describe('AI suggestions (#2751)', () => {
     const { onReview } = renderQueue({ loadReview });
     await openReview(user);
 
-    await user.click(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' }));
+    await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
 
     expect(await within(dialog()).findByTestId('ai-suggestion-outdated')).toBeVisible();
-    expect(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' })).toBeDisabled();
+    expect(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' })).toBeDisabled();
     expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Übernehmen' }))
       .toHaveAttribute('aria-pressed', 'true');
     expect(within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ })).toHaveValue('');
@@ -1756,5 +1891,147 @@ describe('AI suggestions (#2751)', () => {
     const preview = await within(panel).findByTestId('bulk-preview-11');
     expect(within(preview).getByText('KI-Vorschlag: Ablehnen')).toBeVisible();
     expect(within(preview).getByText('Wird angenommen')).toBeVisible();
+  });
+});
+
+describe('ChangeProposalQueue packages of prepared changes (#2931)', () => {
+  const edit = proposal({
+    id: 31, public_crop: 61, public_crop_label: 'Spinat (Matador)', public_crop_name: 'Spinat', package: 5,
+  });
+  const correction = proposal({
+    id: 32, public_crop: 62, public_crop_label: 'Salat (Hilde)', public_crop_name: 'Salat', package: 5,
+    kind: 'species_correction', proposed_data: {} as Partial<PublicCrop>,
+    species_correction: { crop_species: 9, crop_species_name: 'Kopfsalat', note: '' },
+  });
+  const changePackage = (overrides: Partial<PublicCropChangePackage> = {}): PublicCropChangePackage => ({
+    id: 5,
+    token_name: 'Library sync',
+    token_prefix: 'abcd1234',
+    status: 'open',
+    prepared_by_label: 'Ada',
+    is_mine: false,
+    pending_count: 2,
+    confirmed_count: 0,
+    proposals: [edit, correction],
+    created_at: '2026-12-20T10:00:00Z',
+    updated_at: '2026-12-21T10:00:00Z',
+    ...overrides,
+  });
+  const correctionReview = groupReview(correction, {
+    current_version: 3,
+    proposal_updated_at: '2026-12-21T10:00:00Z',
+    species_correction: {
+      from_species: { id: 4, name: 'Bindesalat' },
+      to_species: { id: 9, name: 'Kopfsalat' },
+      variety_from: 'Hilde',
+      variety_to: 'Hilde',
+      variety_changed: false,
+      name_from: 'Bindesalat (Hilde)',
+      resulting_name: 'Kopfsalat (Hilde)',
+      note: 'Hilde ist ein Kopfsalat.',
+    },
+  });
+  const preview: PublicCropBulkApprovalPreview = {
+    limit: 50,
+    results: [
+      {
+        proposal: 31, eligible: true, blocker: null, depends_on: null,
+        review: groupReview(edit, { current_version: 7, proposal_updated_at: '2026-12-21T09:00:00Z' }),
+      },
+      { proposal: 32, eligible: true, blocker: null, depends_on: null, review: correctionReview },
+    ],
+  };
+
+  const renderPackages = (packages: PublicCropChangePackage[], proposals: PublicCropChangeProposal[] = []) => {
+    const onConfirmPackage = vi.fn().mockResolvedValue({
+      results: [{ proposal: 31, outcome: 'approved', reason: null, status: 'approved' }],
+      approved: 1, skipped: 0, failed: 0,
+    } satisfies PublicCropBulkApprovalResult);
+    const onDiscardPackage = vi.fn().mockResolvedValue(undefined);
+    const loadBulkPreview = vi.fn().mockResolvedValue(preview);
+    render(
+      <ChangeProposalQueue
+        proposals={proposals}
+        loading={false}
+        busyAction={null}
+        formatDate={() => '20.12.2026'}
+        loadReview={emptyReviewLoader}
+        onReview={vi.fn()}
+        loadBulkPreview={loadBulkPreview}
+        onBulkApprove={vi.fn()}
+        packages={packages}
+        onConfirmPackage={onConfirmPackage}
+        onDiscardPackage={onDiscardPackage}
+      />,
+    );
+    return { onConfirmPackage, onDiscardPackage, loadBulkPreview };
+  };
+
+  it('shows one row per package with its token, preparer, date and count, expandable to its changes', async () => {
+    const user = userEvent.setup();
+    renderPackages([changePackage()]);
+
+    const row = screen.getByRole('region', { name: 'Paket „Library sync“' });
+    expect(within(row).getByText('Vorbereitet über API-Token')).toBeVisible();
+    expect(within(row).getByText('Von Ada am 20.12.2026 · 2 Änderungen')).toBeVisible();
+    // The queue's empty text does not contradict the package above it.
+    expect(screen.queryByText('Keine offenen Beiträge.')).not.toBeInTheDocument();
+    // Only the preparer may discard.
+    expect(within(row).queryByRole('button', { name: 'Verwerfen' })).not.toBeInTheDocument();
+
+    const toggle = within(row).getByRole('button', { name: 'Änderungen anzeigen' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    expect(within(row).getByRole('button', { name: 'Änderungen ausblenden' })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(row).getByText('Spinat (Matador)')).toBeVisible();
+    expect(within(row).getByText('Kulturart-Korrektur')).toBeVisible();
+    expect(within(row).getByText('→ Kopfsalat')).toBeVisible();
+  });
+
+  it('reviews a package with the species correction and confirms only the ticked changes', async () => {
+    const user = userEvent.setup();
+    const { onConfirmPackage, loadBulkPreview } = renderPackages([changePackage()]);
+
+    await user.click(screen.getByRole('button', { name: 'Alle prüfen' }));
+    const panel = await screen.findByRole('dialog', { name: 'Paket „Library sync“ prüfen' });
+    expect(loadBulkPreview).toHaveBeenCalledWith([31, 32]);
+    const correctionItem = await within(panel).findByTestId('bulk-preview-32');
+    expect(within(correctionItem).getByText('Bindesalat')).toBeVisible();
+    expect(within(correctionItem).getByText('Kopfsalat (Hilde)')).toBeVisible();
+    expect(within(panel).getByRole('button', { name: 'Alle bestätigen (2)' })).toBeEnabled();
+
+    await user.click(within(panel).getByRole('checkbox', { name: '„Salat (Hilde)“ übernehmen' }));
+    expect(within(correctionItem).getByText('Nicht übernommen')).toBeVisible();
+    await user.click(within(panel).getByRole('button', { name: 'Alle bestätigen (1)' }));
+
+    expect(onConfirmPackage).toHaveBeenCalledTimes(1);
+    expect(onConfirmPackage).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 5 }),
+      [{
+        proposal: 31, expected_version: 7,
+        expected_proposal_updated_at: '2026-12-21T09:00:00Z', expected_proposal_revision: 1,
+      }],
+      true,
+    );
+    expect(await within(panel).findByText('Angenommen: 1 · Übersprungen: 1 · Fehlgeschlagen: 0')).toBeVisible();
+    expect(within(within(panel).getByTestId('bulk-result-32')).getByText('Von dir abgewählt.')).toBeVisible();
+  });
+
+  it('lets the preparer discard the remaining changes after a confirmation', async () => {
+    const user = userEvent.setup();
+    const { onDiscardPackage } = renderPackages([changePackage({ is_mine: true })]);
+
+    await user.click(screen.getByRole('button', { name: 'Verwerfen' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Vorbereitete Änderungen verwerfen?' });
+    expect(within(confirm).getByText(
+      'Die 2 offenen Änderungen dieses Pakets werden zurückgezogen. Bereits bestätigte Änderungen bleiben erhalten.',
+    )).toBeVisible();
+    await user.click(within(confirm).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(onDiscardPackage).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Verwerfen' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Verwerfen' }));
+    expect(onDiscardPackage).toHaveBeenCalledWith(expect.objectContaining({ id: 5 }));
   });
 });

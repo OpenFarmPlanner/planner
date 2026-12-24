@@ -7,6 +7,7 @@ import type {
 } from '../api/types';
 import { normalizeCropTags } from './cropTags';
 import { normalizePlantHealthSelections } from './plantHealth';
+import { toGrowingMethodPayload } from './growingMethods';
 import { toTimingWindowPayload } from './timingWindows';
 import { isEmptySupplierDataRow } from './supplierDataRows';
 import { normalizeLightRequirements } from './siteHealth';
@@ -208,6 +209,7 @@ export function normalizeCropFormData(crop: Partial<Crop>): Record<string, unkno
     : { entries: normalizePlantHealthSelections(crop.plant_health.entries) };
   normalized.library_pinned_fields = [...(crop.library_pinned_fields ?? [])].sort();
   normalized.timing_windows = (crop.timing_windows ?? []).map(toTimingWindowPayload);
+  normalized.growing_methods = (crop.growing_methods ?? []).map((method) => toGrowingMethodPayload(method));
 
   return normalized;
 }

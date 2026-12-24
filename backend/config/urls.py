@@ -22,7 +22,6 @@ from django.urls import include, path
 from config.readiness import database_readiness
 from farm.agent_api.schema_views import PublicRedocView, PublicSchemaView, PublicSwaggerView
 from farm.mcp.urls import mcp_well_known_urlpatterns
-from farm.projects.views import agent_login_consume_view
 
 
 def _with_prefix(path_suffix: str) -> str:
@@ -68,7 +67,6 @@ urlpatterns = [
     path(_with_prefix('api/crop-library-tokens/'), include('crops.token_urls')),
     path(_with_prefix('api/public-library/'), include('crops.moderation_urls')),
     path(_with_prefix('api/notifications/'), include('notifications.urls')),
-    path(_with_prefix('agent-login/<str:token>/'), agent_login_consume_view, name='agent-login-consume'),
 ]
 
 legacy_prefix = 'openfarmplanner'
@@ -84,7 +82,6 @@ if getattr(settings, 'URL_PREFIX', '').strip('/') != legacy_prefix:
         path(f'{legacy_prefix}/api/crop-library-tokens/', include('crops.token_urls')),
         path(f'{legacy_prefix}/api/public-library/', include('crops.moderation_urls')),
         path(f'{legacy_prefix}/api/notifications/', include('notifications.urls')),
-        path(f'{legacy_prefix}/agent-login/<str:token>/', agent_login_consume_view, name='agent-login-consume-legacy'),
     ]
 
 if getattr(settings, 'DEBUG', False) and getattr(settings, 'E2E_TEST_TOKEN', ''):

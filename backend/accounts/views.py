@@ -30,7 +30,7 @@ from config.responses import api_error_response
 from farm.services.demo_project import DEMO_LANGUAGE_DEFAULT
 
 from .activation_resend import activation_sender_address, register_resend_attempt
-from .consent import record_acceptance
+from .consent import get_pending_consent_changes, record_acceptance
 from .data_export import build_personal_data_export
 from .demo_access import guest_demo_forbidden_response, is_active_guest_demo_user
 from .emails import (
@@ -66,6 +66,7 @@ from .serializers import (
     AccountRestoreSerializer,
     ActivateSerializer,
     ConsentAcceptSerializer,
+    ConsentChangesQuerySerializer,
     LoginSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
@@ -428,6 +429,18 @@ class ConsentAcceptView(AccountAPIView):
         self.validate_serializer(serializer)
         record_acceptance(request.user, serializer.validated_data['document'])
         return Response(UserSerializer(request.user).data)
+
+
+class ConsentChangesView(AccountAPIView):
+    """What changed in the documents the signed-in user still has to accept."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        serializer = ConsentChangesQuerySerializer(data=request.query_params)
+        self.validate_serializer(serializer)
+        language = serializer.validated_data['language']
+        return Response({'changes': get_pending_consent_changes(request.user, language)})
 
 
 class AccountProfileView(AccountAPIView):

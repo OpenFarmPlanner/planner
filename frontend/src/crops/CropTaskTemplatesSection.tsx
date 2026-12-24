@@ -6,6 +6,8 @@ import { AppTooltip } from '../components/AppTooltip';
 import { cropTaskTemplateAPI } from '../api/api';
 import type { CropTaskTemplate, CropTaskTemplateWrite, TaskReferenceEvent } from '../api/types';
 import { useTranslation } from '../i18n';
+import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
+import { exceedsFreeTextLimit, MAX_FREE_TEXT_LENGTH } from '../utils/formValidation';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { formGridSx, formGridFieldSx, formGridFullRowSx } from '../components/forms/formLayout';
@@ -117,12 +119,22 @@ function TemplateEditor({ template, cropId, onClose, onSaved }: {
   const titleId = useId();
   const fullscreen = useMediaQuery(useTheme().breakpoints.down('md'));
   const validOffset = offset.trim() !== '' && Number.isInteger(Number(offset)) && Math.abs(Number(offset)) <= 3650;
-  const validRepeat = !recurring || (Number.isInteger(draft.repeat_interval_days) && (draft.repeat_interval_days ?? 0) >= 1
-    && (draft.repeat_interval_days ?? 0) <= 3650 && Boolean(draft.repeat_until)
-    && (draft.repeat_until !== 'count' || (Number.isInteger(draft.repeat_count) && (draft.repeat_count ?? 0) >= 1 && (draft.repeat_count ?? 0) <= 1000)));
+  const validInterval = !recurring || (Number.isInteger(draft.repeat_interval_days)
+    && (draft.repeat_interval_days ?? 0) >= 1 && (draft.repeat_interval_days ?? 0) <= 3650);
+  const validCount = !recurring || draft.repeat_until !== 'count'
+    || (Number.isInteger(draft.repeat_count) && (draft.repeat_count ?? 0) >= 1 && (draft.repeat_count ?? 0) <= 1000);
+  const offsetError = validOffset ? '' : t('crops:taskTemplates.offsetInvalid');
+  const fields = useSubmitFieldErrors({
+    title: draft.title.trim() ? '' : t('dashboard:form.titleRequired'),
+    offset: offsetError,
+    interval: validInterval ? '' : t('crops:taskTemplates.intervalInvalid'),
+    count: validCount ? '' : t('crops:taskTemplates.countInvalid'),
+    description: exceedsFreeTextLimit(draft.description)
+      ? t('auth:error.messages.maxLength', { count: MAX_FREE_TEXT_LENGTH }) : '',
+  });
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (lock.current || !draft.title.trim() || !validOffset || !validRepeat) return;
+    if (lock.current || !fields.validate()) return;
     lock.current = true; setBusy(true); setFailed(false);
     try {
       const payload = { ...draft, title: draft.title.trim(), day_offset: Number(offset),
@@ -135,28 +147,38 @@ function TemplateEditor({ template, cropId, onClose, onSaved }: {
     finally { lock.current = false; setBusy(false); }
   };
   const close = () => { if (!lock.current) onClose(); };
+  // noValidate keeps the browser's validation bubble from replacing the field errors.
+  const paperForm = { component: 'form' as const, onSubmit: save, noValidate: true };
   return <Dialog open onClose={close} fullWidth maxWidth="sm" fullScreen={fullscreen} aria-labelledby={titleId}
-    slotProps={{ paper: { component: 'form', onSubmit: save } }}>
+    slotProps={{ paper: paperForm }}>
     <DialogTitle id={titleId}>{t(template ? 'crops:taskTemplates.edit' : 'crops:taskTemplates.add')}</DialogTitle>
     <DialogContent dividers>
       {failed && <Alert severity="error">{t('crops:taskTemplates.saveError')}</Alert>}
       <Box sx={formGridSx}>
         <TextField autoFocus required label={t('dashboard:form.title')} value={draft.title} disabled={busy} sx={formGridFullRowSx}
+          inputRef={fields.inputRefFor('title')} error={Boolean(fields.messageFor('title'))} helperText={fields.messageFor('title') || undefined}
           slotProps={{ htmlInput: { maxLength: 200 } }} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
         <TextField multiline minRows={2} label={t('dashboard:form.description')} value={draft.description} disabled={busy} sx={formGridFullRowSx}
+          inputRef={fields.inputRefFor('description')} error={Boolean(fields.messageFor('description'))}
+          helperText={fields.messageFor('description') || undefined}
           onChange={(event) => setDraft({ ...draft, description: event.target.value })} />
         <TextField select label={t('crops:taskTemplates.reference')} value={draft.reference_event} disabled={busy} sx={formGridFieldSx}
           onChange={(event) => setDraft({ ...draft, reference_event: event.target.value as TaskReferenceEvent })}>
           {EVENTS.map((event) => <MenuItem key={event} value={event}>{t(`dashboard:events.${event}`)}</MenuItem>)}
         </TextField>
         <TextField type="number" required label={t('crops:taskTemplates.offset')} value={offset} disabled={busy} sx={formGridFieldSx}
-          helperText={t('crops:taskTemplates.offsetHint')} error={!validOffset} slotProps={{ htmlInput: { min: -3650, max: 3650, step: 1 } }}
+          inputRef={fields.inputRefFor('offset')} error={!validOffset}
+          helperText={<>
+            {offsetError && <Box component="span" sx={{ display: 'block' }}>{offsetError}</Box>}
+            <Box component="span" sx={{ display: 'block', color: 'text.secondary' }}>{t('crops:taskTemplates.offsetHint')}</Box>
+          </>} slotProps={{ htmlInput: { min: -3650, max: 3650, step: 1 } }}
           onChange={(event) => setOffset(event.target.value)} />
         <FormControlLabel sx={formGridFullRowSx} control={<Checkbox checked={recurring} disabled={busy}
           onChange={(event) => { setRecurring(event.target.checked); setDraft({ ...draft, repeat_interval_days: draft.repeat_interval_days ?? 7, repeat_until: draft.repeat_until || 'count', repeat_count: draft.repeat_count ?? 3 }); }} />}
           label={t('crops:taskTemplates.recurring')} />
         {recurring && <>
           <TextField type="number" required label={t('crops:taskTemplates.interval')} value={draft.repeat_interval_days ?? ''} disabled={busy} sx={formGridFieldSx}
+            inputRef={fields.inputRefFor('interval')} error={Boolean(fields.messageFor('interval'))} helperText={fields.messageFor('interval') || undefined}
             slotProps={{ htmlInput: { min: 1, max: 3650, step: 1 } }}
             onChange={(event) => setDraft({ ...draft, repeat_interval_days: event.target.value === '' ? null : Number(event.target.value) })} />
           <TextField select label={t('crops:taskTemplates.until')} value={draft.repeat_until || 'count'} disabled={busy} sx={formGridFieldSx}
@@ -166,6 +188,7 @@ function TemplateEditor({ template, cropId, onClose, onSaved }: {
             <MenuItem value="harvest_end">{t('dashboard:events.harvest_end')}</MenuItem>
           </TextField>
           {draft.repeat_until === 'count' && <TextField type="number" required label={t('crops:taskTemplates.count')} value={draft.repeat_count ?? ''} disabled={busy} sx={formGridFieldSx}
+            inputRef={fields.inputRefFor('count')} error={Boolean(fields.messageFor('count'))} helperText={fields.messageFor('count') || undefined}
             slotProps={{ htmlInput: { min: 1, max: 1000, step: 1 } }}
             onChange={(event) => setDraft({ ...draft, repeat_count: event.target.value === '' ? null : Number(event.target.value) })} />}
           <Typography variant="body2" color="text.secondary" sx={formGridFullRowSx}>{t('crops:taskTemplates.repeatHint')}</Typography>
@@ -173,6 +196,7 @@ function TemplateEditor({ template, cropId, onClose, onSaved }: {
       </Box>
     </DialogContent>
     <DialogActions><Button disabled={busy} onClick={close}>{t('common:actions.cancel')}</Button>
-      <Button type="submit" variant="contained" disabled={busy || !draft.title.trim() || !validOffset || !validRepeat}>{t('common:actions.save')}</Button></DialogActions>
+      <Button type="submit" variant="contained" disabled={busy}
+        startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}>{t('common:actions.save')}</Button></DialogActions>
   </Dialog>;
 }

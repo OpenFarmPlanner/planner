@@ -72,8 +72,8 @@ export function IndividualPlantRemovalDialog({ plants, layoutNames = [], onCance
             {t('fields:individualPlants.details')}</Button>
         ) : undefined}>
           {t(`fields:individualPlants.removal.${plantBlock}`)}
-          {!single && ` ${t('fields:individualPlants.removal.blockedPlans', {
-            names: blocked.map(({ group }) => group.name).join(', ') })}`}
+          {!single && <span>{` ${t('fields:individualPlants.removal.blockedPlans', {
+            names: blocked.map(({ group }) => group.name).join(', ') })}`}</span>}
         </Alert>}
       </Stack>}
       cancelLabel={t('common:actions.cancel')}

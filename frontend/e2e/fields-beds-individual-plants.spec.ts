@@ -73,8 +73,6 @@ async function distanceGuide(page: Page) {
   });
 }
 
-test.use({ serviceWorkers: 'block' });
-
 test('saves single plants into the one matching plan and asks once when several plans match', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const year = new Date().getFullYear();
@@ -447,7 +445,14 @@ test('creates a count-only plan from a location row and shows its pending count 
   const panel = individualPlantsPanel(page);
   await panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).click();
   await page.getByRole('option', { name: 'Standortpflanze aus der Liste', exact: true }).click();
-  await panel.getByRole('textbox', { name: 'Genaue Pflanzenanzahl' }).fill('4');
+  // Save stays enabled without a count and leads to the field (#2711).
+  const count = panel.getByRole('textbox', { name: 'Genaue Pflanzenanzahl' });
+  await expect(count).toHaveAttribute('aria-invalid', 'false');
+  await panel.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(count).toBeFocused();
+  await expect(count).toHaveAccessibleDescription('Gib eine Pflanzenanzahl ein oder setze mindestens eine Pflanze.');
+  await count.fill('4');
+  await expect(count).toHaveAttribute('aria-invalid', 'false');
   const saved = page.waitForResponse(response => response.request().method() === 'POST'
     && new URL(response.url()).pathname === '/api/planting-plans/');
   await panel.getByRole('button', { name: 'Speichern', exact: true }).click();

@@ -31,10 +31,6 @@ async function openDashboard(page: Page): Promise<void> {
 }
 
 test.describe('deploy announcement', () => {
-  // Playwright cannot stub requests that a service worker mediates, and the
-  // update test stubs the server's version.
-  test.use({ serviceWorkers: 'block' });
-
   test.beforeEach(async ({ page, request }) => {
     withdraw();
     await page.setViewportSize({ width: 1440, height: 900 });

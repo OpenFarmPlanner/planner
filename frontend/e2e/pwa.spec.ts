@@ -6,6 +6,9 @@ import { loginWithDeterministicProject } from './utils';
 
 const distDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist');
 
+// The suite blocks service workers by default (playwright.config.ts).
+test.use({ serviceWorkers: 'allow' });
+
 /**
  * Pins the PWA setup's two load-bearing promises: the app is installable, and
  * the service worker caches build assets only. Functional assertions rather

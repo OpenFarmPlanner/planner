@@ -5,8 +5,9 @@ description: Perform a security review of this repository the way Claude and Cod
 
 # Security review (shared with Codex)
 
-The protocol is binding and lives in `CLAUDE.md` ("Security Review Protocol");
-this skill is the order of work. Where a client provides a built-in
+The protocol is binding and lives in `docs/security-automation.md` ("Security
+review protocol"); `CLAUDE.md` ("Security Review Protocol") keeps its reporting
+rules and the private handoff. This skill is the order of work. Where a client provides a built-in
 `/security-review` command, it does not replace the bookkeeping below. Prefer connected GitHub tools; use the `gh`
 examples only with an available authenticated CLI.
 

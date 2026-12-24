@@ -109,6 +109,7 @@ test.describe('mobile page inset', () => {
         });
       }
       // The crop species table scrolls sideways on phones; its edit action stays in view.
+      await page.goto('/app/public-library-moderation?tab=species');
       const edit = page.getByRole('table', { name: 'Kulturarten' })
         .getByRole('button', { name: 'Kulturart bearbeiten' }).first();
       expect(await edit.evaluate((button) => {

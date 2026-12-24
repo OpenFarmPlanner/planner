@@ -157,7 +157,7 @@ def _locked_selection(
         pk__in=plan_ids, project=project, season_id=season_id, season__project=project,
         season__deleted_at__isnull=True, crop__deleted_at__isnull=True,
         **{parent_field: parent},
-    ).select_related('crop', 'season').order_by('pk'))
+    ).select_related('crop', 'season', 'growing_method').order_by('pk'))
     if not plans or len(plans) != len(plan_ids) or any(
         (not plan.layout and not allow_unplaced) or plan.is_individual or not plan.crop_id
         or (not inverse and plan.season.end_date < timezone.localdate())

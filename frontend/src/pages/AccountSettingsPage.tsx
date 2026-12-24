@@ -11,10 +11,9 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
-  publicLibraryModeratorRequestAPI,
 } from '../api/api';
 import {
   changePassword,
@@ -35,10 +34,13 @@ import { useAccountHints } from '../auth/accountHintsContext';
 import {
   mediumStackedFieldSx,
   wideSingleColumnFieldSx,
-  wideStackedFieldSx,
 } from '../components/forms/formLayout';
 import { actionButtonSx, useSectionSubmit } from './accountSettingsForm';
+import { AccountSettingsModeratorSection } from './accountSettingsModeratorSection';
+import { useModeratorRole } from './useModeratorRole';
 import { InlineEditor, SectionAlerts } from './accountSettingsCards';
+import { EMAIL_PATTERN } from './projectSettingsMembers';
+import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { AccountSettingsSocialMethods } from './accountSettingsSocialCard';
 import AccountSettingsApiTokensCard from './accountSettingsApiTokensCard';
 import AccountSettingsCropLibraryTokenCard from './accountSettingsCropLibraryTokenCard';
@@ -47,7 +49,6 @@ import { AccountLanguageSelect } from '../i18n/LanguageSwitcher';
 import { SettingsLayout, type SettingsLayoutSection } from '../components/settings/SettingsLayout';
 import type { AccountSettingsSectionId } from '../components/settings/settingsSearchEntries';
 import { SettingsSection } from '../components/settings/SettingsSection';
-import { settingsFlatAlertSx } from '../components/settings/settingsStyles';
 import { BackToProjectLink } from '../navigation/BackToProjectLink';
 import { AccountSettingsWhatsNewSection, WHATS_NEW_SECTION_ID } from './accountSettingsWhatsNewSection';
 
@@ -60,8 +61,6 @@ export default function AccountSettingsPage() {
 
   const [displayName, setDisplayName] = useState(user?.display_name ?? '');
   const [publicDisplayName, setPublicDisplayName] = useState(user?.public_display_name ?? '');
-  const [moderatorMotivation, setModeratorMotivation] = useState('');
-  const [moderatorRequestStatus, setModeratorRequestStatus] = useState<'none' | 'pending' | 'approved' | 'rejected' | 'moderator' | 'loading'>('loading');
   const [newEmail, setNewEmail] = useState('');
   const [emailPassword, setEmailPassword] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -70,7 +69,7 @@ export default function AccountSettingsPage() {
 
   const profileSection = useSectionSubmit(t('profileSaved'), t('errors.generic'));
   const publicProfileSection = useSectionSubmit(t('profileSaved'), t('errors.generic'));
-  const moderatorRequestSection = useSectionSubmit(t('moderatorRequest.success'), t('errors.generic'));
+  const moderatorRole = useModeratorRole();
   const emailSection = useSectionSubmit(t('security.emailConfirmationSent'), t('errors.generic'));
   const passwordSection = useSectionSubmit(t('security.passwordChanged'), t('errors.generic'));
   const dataExportSection = useSectionSubmit(t('dataExport.success'), t('errors.generic'));
@@ -111,33 +110,25 @@ export default function AccountSettingsPage() {
     user?.public_display_name,
   ]);
 
-  useEffect(() => {
-    let cancelled = false;
-    publicLibraryModeratorRequestAPI.mine()
-      .then((response) => {
-        if (cancelled) return;
-        if (response.data.is_moderator) {
-          setModeratorRequestStatus('moderator');
-          return;
-        }
-        setModeratorRequestStatus(response.data.request?.status ?? 'none');
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setModeratorRequestStatus('none');
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   useNavigationBlocker(hasUnsavedChanges, t('unsavedChangesWarning'));
+
+  const invalidNewEmail = EMAIL_PATTERN.test(newEmail.trim()) ? '' : t('common:validation.invalidEmail');
+  const emailFields = useSubmitFieldErrors({
+    newEmail: newEmail.trim() ? invalidNewEmail : t('security.errors.newEmailRequired'),
+    password: hasPassword && !emailPassword.trim() ? t('security.errors.currentPasswordRequired') : '',
+  });
+  const passwordFields = useSubmitFieldErrors({
+    current: currentPassword ? '' : t('security.errors.currentPasswordRequired'),
+    next: newPassword ? '' : t('security.errors.newPasswordRequired'),
+    repeat: repeatPassword ? '' : t('security.errors.repeatPasswordRequired'),
+  });
 
   // The guest demo has no real account: every account change is rejected by
   // the backend, so the explanation comes before the form instead of after it.
   const openEditor = (editor: NonNullable<typeof activeEditor>): void => {
     if (!blockInGuestDemo()) {
+      emailFields.reset();
+      passwordFields.reset();
       setActiveEditor(editor);
     }
   };
@@ -187,24 +178,15 @@ export default function AccountSettingsPage() {
       },
     );
 
-  const handleModeratorRequestSubmit = async (): Promise<void> => {
-    if (blockInGuestDemo()) {
-      return;
-    }
-    await moderatorRequestSection.submit(
-      () => publicLibraryModeratorRequestAPI.create(moderatorMotivation.trim()),
-      () => {
-        setModeratorMotivation('');
-        setModeratorRequestStatus('pending');
-      },
-    );
+  const handleEmailChangeRequest = async (): Promise<void> => {
+    if (!emailFields.validate()) return;
+    await emailSection.submit(() => requestEmailChange(newEmail, emailPassword), closeEmailEditor);
   };
 
-  const handleEmailChangeRequest = (): Promise<void> =>
-    emailSection.submit(() => requestEmailChange(newEmail, emailPassword), closeEmailEditor);
-
-  const handlePasswordChange = (): Promise<void> =>
-    passwordSection.submit(() => changePassword(currentPassword, newPassword, repeatPassword), closePasswordEditor);
+  const handlePasswordChange = async (): Promise<void> => {
+    if (!passwordFields.validate()) return;
+    await passwordSection.submit(() => changePassword(currentPassword, newPassword, repeatPassword), closePasswordEditor);
+  };
 
   const handleDataExport = async (): Promise<void> => {
     if (blockInGuestDemo()) {
@@ -269,7 +251,7 @@ export default function AccountSettingsPage() {
         <GuestDemoNotice messageKey="accountSettingsNotice" />
         {/* The sections appear once the moderator status is known, so none of them shifts after a section was
             reached by a link or is about to be tapped (#2375). */}
-        {moderatorRequestStatus === 'loading' ? (
+        {moderatorRole.status === null ? (
           <Typography color="text.secondary">{t('common:messages.loading')}</Typography>
         ) : (
         <SettingsLayout sections={sections} navPlacement="side">
@@ -346,44 +328,11 @@ export default function AccountSettingsPage() {
 
           <Divider />
 
-          <Typography component="h3" variant="subtitle1">
-            {t('moderatorRequest.title')}
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {t('moderatorRequest.description')}
-          </Typography>
-          <SectionAlerts error={moderatorRequestSection.error} />
-          {moderatorRequestStatus === 'moderator' ? (
-            <Alert severity="success" sx={settingsFlatAlertSx}>{t('moderatorRequest.alreadyModerator')}</Alert>
-          ) : moderatorRequestStatus === 'pending' ? (
-            <Alert severity="info" sx={settingsFlatAlertSx}>{t('moderatorRequest.pending')}</Alert>
-          ) : (
-            <Stack spacing={1.5}>
-              {moderatorRequestStatus === 'rejected' ? (
-                <Alert severity="info" sx={settingsFlatAlertSx}>{t('moderatorRequest.rejectedHint')}</Alert>
-              ) : null}
-              <TextField
-                label={t('moderatorRequest.motivationLabel')}
-                value={moderatorMotivation}
-                onChange={(event) => setModeratorMotivation(event.target.value)}
-                multiline
-                minRows={3}
-                maxRows={4}
-                sx={wideStackedFieldSx}
-                slotProps={{ htmlInput: { maxLength: 2000 } }}
-              />
-              <Box>
-                <Button
-                  variant="outlined"
-                  onClick={() => void handleModeratorRequestSubmit()}
-                  disabled={!moderatorMotivation.trim() || moderatorRequestSection.submitting}
-                  sx={actionButtonSx}
-                >
-                  {moderatorRequestSection.submitting ? t('moderatorRequest.sending') : t('moderatorRequest.submit')}
-                </Button>
-              </Box>
-            </Stack>
-          )}
+          <AccountSettingsModeratorSection
+            status={moderatorRole.status}
+            reload={moderatorRole.reload}
+            showApplication={moderatorRole.showApplication}
+          />
         </Stack>
           </SettingsSection>
 
@@ -431,10 +380,12 @@ export default function AccountSettingsPage() {
             onSave={() => void handleEmailChangeRequest()}
             onCancel={closeEmailEditor}
             submitting={emailSection.submitting}
-            saveDisabled={!newEmail.trim() || (hasPassword && !emailPassword.trim())}
           >
             <TextField
               label={t('security.newEmail')}
+              inputRef={emailFields.inputRefFor('newEmail')}
+              error={Boolean(emailFields.messageFor('newEmail'))}
+              helperText={emailFields.messageFor('newEmail') || undefined}
               type="email"
               sx={wideSingleColumnFieldSx}
               value={newEmail}
@@ -443,6 +394,9 @@ export default function AccountSettingsPage() {
             {hasPassword ? (
               <TextField
                 label={t('currentPassword')}
+                inputRef={emailFields.inputRefFor('password')}
+                error={Boolean(emailFields.messageFor('password'))}
+                helperText={emailFields.messageFor('password') || undefined}
                 type="password"
                 sx={mediumStackedFieldSx}
                 value={emailPassword}
@@ -457,10 +411,12 @@ export default function AccountSettingsPage() {
             onSave={() => void handlePasswordChange()}
             onCancel={closePasswordEditor}
             submitting={passwordSection.submitting}
-            saveDisabled={!currentPassword || !newPassword || !repeatPassword}
           >
             <TextField
               label={t('currentPassword')}
+              inputRef={passwordFields.inputRefFor('current')}
+              error={Boolean(passwordFields.messageFor('current'))}
+              helperText={passwordFields.messageFor('current') || undefined}
               type="password"
               sx={mediumStackedFieldSx}
               value={currentPassword}
@@ -468,6 +424,9 @@ export default function AccountSettingsPage() {
             />
             <TextField
               label={t('security.newPassword')}
+              inputRef={passwordFields.inputRefFor('next')}
+              error={Boolean(passwordFields.messageFor('next'))}
+              helperText={passwordFields.messageFor('next') || undefined}
               type="password"
               sx={mediumStackedFieldSx}
               value={newPassword}
@@ -475,6 +434,9 @@ export default function AccountSettingsPage() {
             />
             <TextField
               label={t('security.repeatNewPassword')}
+              inputRef={passwordFields.inputRefFor('repeat')}
+              error={Boolean(passwordFields.messageFor('repeat'))}
+              helperText={passwordFields.messageFor('repeat') || undefined}
               type="password"
               sx={mediumStackedFieldSx}
               value={repeatPassword}

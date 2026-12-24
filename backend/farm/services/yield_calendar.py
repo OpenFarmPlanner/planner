@@ -166,7 +166,8 @@ def _forecast_plans(
     plans = (
         PlantingPlan.objects.filter(project=project)
         .select_related(
-            'crop', 'crop__crop_species', 'bed__field__location', 'parcel__location', 'site',
+            'crop', 'crop__crop_species', 'growing_method',
+            'bed__field__location', 'parcel__location', 'site',
         )
         .prefetch_related('crop__crop_species__translations')
         .alias(occupied_until=PlantingPlan.occupancy_end_expression())
