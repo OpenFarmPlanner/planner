@@ -2759,7 +2759,7 @@ through `public-sync` with `push_fields` only (above), never a separate push
 path. (3) The selected Sorten are published or linked as before. A failing
 push does not roll the link back — it keeps link and pulled values: the
 snackbar says the values could not be applied, and the crop shows the
-ordinary "Bibliothek aktualisieren" action (case 3/4) to retry. The link
+ordinary "Zur Bibliothek beitragen" action (case 3/4) to retry. The link
 accepts a varietyless local crop and a public entry owned by a different user
 without extra checks beyond the entry being `published`, and needs no CC BY-SA
 consent of its own. If the candidate was withdrawn or removed between the
