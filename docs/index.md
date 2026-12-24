@@ -287,6 +287,9 @@ table of what is and isn't implemented.
 - [`security-review-2026-09-07-codex.md`](./security-review-2026-09-07-codex.md) — latest
   manual security-review baseline, confirmed findings, reviewed surfaces, and
   the areas that still require a future dedicated assessment.
+- [`security-review-2026-12-24-write-endpoints.md`](./security-review-2026-12-24-write-endpoints.md) —
+  targeted review of all write endpoints against direct API calls (#1252):
+  method, matrix summary, fixed and open findings, uncovered scope.
 - [`qa-strategy.md`](./qa-strategy.md) — when to do a full vs. targeted
   exploratory QA sweep.
 - [`qa-coverage-2026-12-03.md`](./qa-coverage-2026-12-03.md) (or a later

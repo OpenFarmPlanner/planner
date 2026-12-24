@@ -5121,6 +5121,36 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
     def _comment_url(self, public_crop, comment):
         return f'/openfarmplanner/api/public-crops/{public_crop.id}/discussion-comments/{comment.id}/'
 
+    def test_comment_edit_cannot_move_the_reply_under_another_comment(self):
+        author, public_crop, _topic, root, reply = self._create_foreign_discussion()
+        foreign_root = self._create_root_comment_elsewhere()
+        self.client.force_authenticate(author)
+
+        for parent in (foreign_root.id, reply.id):
+            with self.subTest(parent=parent):
+                response = self.client.patch(
+                    self._comment_url(public_crop, reply),
+                    {'body': 'Edited body', 'parent': parent},
+                    format='json',
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertEqual(response.data['parent'], root.id)
+                reply.refresh_from_db()
+                self.assertEqual((reply.parent_id, reply.body), (root.id, 'Edited body'))
+
+    def _create_root_comment_elsewhere(self):
+        other = User.objects.create_user(username='comment-elsewhere', password='testpass')
+        other_crop = PublicCrop.objects.create(
+            name='Bean', variety='Borlotti', status='published', created_by=other,
+        )
+        other_topic = PublicCropDiscussionTopic.objects.create(
+            public_crop=other_crop, title='Other', created_by=other,
+        )
+        return PublicCropDiscussionComment.objects.create(
+            topic=other_topic, body='Other root', created_by=other,
+        )
+
     def test_comment_author_can_edit_and_delete_own_comment(self):
         author, public_crop, _topic, _root, reply = self._create_foreign_discussion()
         self.client.force_authenticate(author)

@@ -898,6 +898,43 @@ node --test tests/test_codex_security_request.cjs tests/test_security_review_com
 
 ## Security decisions
 
+### 2026-12-24 — How write endpoints answer values the app never sends (#1252)
+
+Recorded with the write-endpoint review
+([security-review-2026-12-24-write-endpoints.md](security-review-2026-12-24-write-endpoints.md)):
+
+- **Another project's content never leaks; its ids may.** An object of
+  another project in a path answers `404`, and a body never gets another
+  project's data back. A foreign `X-Project-Id` answers a uniform `403`.
+  A library entry a project may not see, such as an unpublished entry named
+  as a crop's `source_public_crop`, reads as nonexistent (`does_not_exist`).
+- **Accepted existence signal: ids only, no content.** Some older answers
+  tell a foreign id from a missing one. Those are the `project_mismatch`
+  field errors, for example a plan's `crop` in
+  `farm/planning/serializers.py`, `image_file_project_mismatch` in
+  `farm/crops/serializers/crops.py` and `crop_project_mismatch` on supplier
+  offers. They also include `GET /api/projects/<id>/members/` (`403` for a
+  foreign project, `404` for a missing one) and a discussion reply whose
+  `parent` is in another topic (`parent_comment_not_owned_by_topic` versus
+  `does_not_exist`, `farm/crops/views/public.py`). They reveal only that an
+  id exists, never a name, status or other content; ids are sequential
+  anyway. The risk is accepted. New code still answers like a missing
+  object. Library-entry existence is the same class and tracked in #3000.
+- **Read-only fields in a body are ignored, not refused.** `project`,
+  `deleted_at`, timestamps, generated-task relations and similar fields keep
+  their stored value and the response shows it, as DRF does by default. A
+  client that echoes a whole record back keeps working; nothing it sends
+  there changes data.
+- **Deleting needs a delete action.** No serializer field may stand in for
+  `destroy`/`undelete`, so the `delete` scope of API tokens and MCP
+  connections cannot be bypassed by an update.
+- **A tightened value range spares stored values.** A new upper bound or sign
+  rule refuses a changed value but lets a request repeat the stored one
+  unchanged, so existing records stay editable, including through a
+  full-record `PUT`. Limit fields use `keep_stored_values` in
+  `farm/common/serializer_fields.py`, which keeps the limit in
+  `field_errors`; hand-written rules use `repeats_stored_value`.
+
 ### 2026-12-24 — Browser agent login removed, its sessions retired (#1191)
 
 The superuser-only browser agent login (`AgentLoginToken`,
