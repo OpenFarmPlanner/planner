@@ -21,8 +21,18 @@ from accounts.operator_alerts import (
     report_rejected_save,
     reported_by_api,
 )
+from farm.common.save_diagnostics import LOCALIZED_MESSAGES
 from farm.common.validation_codes import unexplained_rejection
-from farm.models import Crop, Field, Location, PlantingPlan, Project, ProjectMembership, Supplier
+from farm.models import (
+    Crop,
+    CropSupplierData,
+    Field,
+    Location,
+    PlantingPlan,
+    Project,
+    ProjectMembership,
+    Supplier,
+)
 
 
 class CapturedTransport(EmailBackend):
@@ -437,6 +447,59 @@ class OperatorAlertsTest(APITestCase):
             'farm.common.validation_codes.ProjectApiTokenAuthentication', ForcedAuthentication,
         ):
             self.assertEqual(self.reject_bed(args, parcel).status_code, 400)
+        self.assertFalse(mail.outbox)
+
+    def test_shared_localized_messages_and_supplier_rejections_stay_quiet(self) -> None:
+        self.assertTrue(LOCALIZED_MESSAGES)
+        for message in LOCALIZED_MESSAGES:
+            self.assertEqual(message, message.strip().lower())
+        for token in (
+            'supplier_data_duplicate',
+            'supplier_data_missing_supplier',
+            'supplier_project_mismatch',
+            'selected_supplier_project_mismatch',
+        ):
+            self.assertIsNone(
+                unexplained_rejection({'supplier_id': [ErrorDetail(token)]}, None),
+            )
+
+        project = Project.objects.create(name='Synthetic', slug='synthetic')
+        other_project = Project.objects.create(name='Other', slug='other')
+        ProjectMembership.objects.create(project=project, user=self.user, role='admin')
+        crop = Crop.objects.create(project=project, name='Synthetic crop')
+        supplier = Supplier.objects.create(project=project, name='Local Supplier')
+        foreign_supplier = Supplier.objects.create(project=other_project, name='Foreign Supplier')
+        CropSupplierData.objects.create(crop=crop, supplier=supplier, project=project)
+        args = {'format': 'json', 'HTTP_X_PROJECT_ID': str(project.id)}
+
+        cases = (
+            (
+                {'supplier_data_input': [
+                    {'supplier_id': supplier.id}, {'supplier_id': supplier.id},
+                ]},
+                'supplier_id',
+                'supplier_data_duplicate',
+            ),
+            (
+                {'supplier_data_input': [{'notes': 'missing supplier'}]},
+                'supplier_data_input',
+                'supplier_data_missing_supplier',
+            ),
+            (
+                {'supplier_data_input': [{'supplier_id': foreign_supplier.id}]},
+                'supplier_id',
+                'supplier_project_mismatch',
+            ),
+        )
+        with patch('farm.common.validation_codes.report_rejected_save') as report:
+            for payload, expected_field, expected_token in cases:
+                with self.subTest(expected_token=expected_token):
+                    response = self.client.patch(
+                        f'/openfarmplanner/api/crops/{crop.id}/', payload, **args,
+                    )
+                    self.assertEqual(response.status_code, 400)
+                    self.assertIn(expected_token, str(response.data.get(expected_field, '')))
+            report.assert_not_called()
         self.assertFalse(mail.outbox)
 
     def test_localized_seed_rate_rejections_emit_codes_and_send_no_incident(self) -> None:

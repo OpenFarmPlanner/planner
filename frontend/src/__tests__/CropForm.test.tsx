@@ -15,6 +15,7 @@ vi.mock('../i18n', async () => {
   const translations: Record<string, string> = {
     'auth:error.messages.invalid': auth.error.messages.invalid,
     'form.cropNameConflict': crops.form.cropNameConflict,
+    'crops:form.cropNameConflict': crops.form.cropNameConflict,
     'suppliers:duplicateName': suppliers.duplicateName,
     'common:errors.generic': 'Please try again.',
     'common:errors.unresolvedSave': "Saving failed. This shouldn't have happened – we've been notified automatically.",

@@ -20,10 +20,20 @@ function rejected(message: string, action: string) {
   };
 }
 
-// The API stays quiet for these uncoded messages (#2594), so the browser must localize each.
+// The API stays quiet for these registered messages/tokens (#2594, #2607), so the browser must localize each.
 describe('save diagnostics registry', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('stores normalized keys mapped to non-empty translation keys', () => {
+    const entries = Object.entries(saveDiagnostics.localized_messages);
+    expect(entries.length).toBeGreaterThan(0);
+    for (const [message, translationKey] of entries) {
+      expect(message).toBe(message.trim().toLowerCase());
+      expect(typeof translationKey).toBe('string');
+      expect(translationKey.length).toBeGreaterThan(0);
+    }
   });
 
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))('localizes every registered message in %s', async language => {
@@ -32,7 +42,7 @@ describe('save diagnostics registry', () => {
     for (const action of Object.keys(saveDiagnostics.actions)) {
       const [operation, namespaces] = pageNamespaces[action.split('_')[0]];
       const t = i18n.getFixedT(language, namespaces);
-      for (const message of saveDiagnostics.localized_messages) {
+      for (const message of Object.keys(saveDiagnostics.localized_messages)) {
         const text = message.replace(/^./, first => first.toUpperCase());
         const shown = extractApiErrorMessage(rejected(text, action), t, 'fallback', operation);
         expect(shown, `${action}: ${message}`).not.toMatch(/fallback|\.[a-z]+[A-Z]/);

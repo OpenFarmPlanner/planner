@@ -141,7 +141,7 @@ describe('extractApiErrorMessage', () => {
   it('maps duplicate crop-name backend errors to user-friendly localized text', () => {
     const t = createT({
       'fields.name': 'Name',
-      'validation.cropNameUnique': 'Eine Kultur mit diesem Namen existiert bereits.',
+      'crops:validation.cropNameUnique': 'Eine Kultur mit diesem Namen existiert bereits.',
     });
 
     const error = createAxiosError(400, {
@@ -155,7 +155,7 @@ describe('extractApiErrorMessage', () => {
 
   it('maps crop name conflict responses to the crop form hint', () => {
     const t = createT({
-      'form.cropNameConflict': 'Diese Kultur existiert bereits in diesem Projekt. Füge stattdessen eine neue Sorte hinzu oder wähle einen anderen Namen.',
+      'crops:form.cropNameConflict': 'Diese Kultur existiert bereits in diesem Projekt. Füge stattdessen eine neue Sorte hinzu oder wähle einen anderen Namen.',
     });
 
     const error = createAxiosError(409, {
