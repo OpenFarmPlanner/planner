@@ -418,7 +418,13 @@
     "planningDataWarning_other": "{{count}} registos de planeamento são afetados.",
     "cascadeConfirmation_many": "«{{name}}» será eliminada com {{count}} variedades: {{varieties}}.",
     "groupOnlyConfirmation_many": "Serão eliminadas {{count}} variedades: {{varieties}}.",
-    "planningDataWarning_many": "{{count}} registos de planeamento são afetados."
+    "planningDataWarning_many": "{{count}} registos de planeamento são afetados.",
+    "surplusGeneralConfirmation_one": "Só «{{name}}» será eliminada. {{count}} variedade desta cultura é mantida.",
+    "surplusGeneralConfirmation_many": "Só «{{name}}» será eliminada. {{count}} variedades desta cultura são mantidas.",
+    "surplusGeneralConfirmation_other": "Só «{{name}}» será eliminada. {{count}} variedades desta cultura são mantidas.",
+    "inheritedValuesChange_one": "Depois, a variedade herda de «{{name}}». Os seus valores herdados mudam.",
+    "inheritedValuesChange_many": "Depois, as variedades herdam de «{{name}}». Os seus valores herdados mudam.",
+    "inheritedValuesChange_other": "Depois, as variedades herdam de «{{name}}». Os seus valores herdados mudam."
   },
   "seedDemand": {
     "title": "Sementes",
@@ -2661,7 +2667,6 @@
       "success": "Cultura ligada.",
       "takeLibrary": "Utilizar valor da biblioteca",
       "keepLocal": "Manter valor local",
-      "ambiguousDelete": "Este grupo contém várias culturas gerais. A eliminação está bloqueada para evitar a perda inesperada do grupo. Primeiro, os registos necessitam de uma identidade inequívoca.",
       "intro": "Ligue {{name}} a um registo existente da biblioteca ou publique uma cultura própria.",
       "keepLocalDescription": "Manter agora, comparar novamente mais tarde"
     },
@@ -3327,8 +3332,7 @@
       "failed": "Registos com erros"
     },
     "blockers": {
-      "varieties_required": "Inclua as variedades necessárias para eliminar esta seleção.",
-      "ambiguous_group": "O grupo tem mais do que uma cultura geral. Corrige o grupo antes de o eliminar."
+      "varieties_required": "Inclua as variedades necessárias para eliminar esta seleção."
     },
     "origin": {
       "label": "Origem da cultura",

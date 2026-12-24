@@ -408,7 +408,11 @@
     "groupOnlyConfirmation_one": "{{count}} variety will be deleted: {{varieties}}.",
     "groupOnlyConfirmation_other": "{{count}} varieties will be deleted: {{varieties}}.",
     "planningDataWarning_one": "{{count}} planning record is affected.",
-    "planningDataWarning_other": "{{count}} planning records are affected."
+    "planningDataWarning_other": "{{count}} planning records are affected.",
+    "surplusGeneralConfirmation_one": "Only \"{{name}}\" will be deleted. {{count}} variety of this crop is kept.",
+    "surplusGeneralConfirmation_other": "Only \"{{name}}\" will be deleted. {{count}} varieties of this crop are kept.",
+    "inheritedValuesChange_one": "The variety then inherits from \"{{name}}\". Its inherited values change.",
+    "inheritedValuesChange_other": "The varieties then inherit from \"{{name}}\". Their inherited values change."
   },
   "seedDemand": {
     "title": "Seed demand",
@@ -2593,7 +2597,6 @@
       "success": "Crop linked.",
       "takeLibrary": "Take library value",
       "keepLocal": "Keep local value",
-      "ambiguousDelete": "This group contains multiple general crops. Deletion is blocked to prevent unexpected loss of the group. The records need an unambiguous identity first.",
       "intro": "Link {{name}} to an existing library entry or publish your own crop.",
       "keepLocalDescription": "Keep now, compare again later"
     },
@@ -3206,8 +3209,7 @@
       "failed": "Failed records"
     },
     "blockers": {
-      "varieties_required": "Include the required varieties to delete this selection.",
-      "ambiguous_group": "This group has multiple general crops. Resolve the group before deleting it."
+      "varieties_required": "Include the required varieties to delete this selection."
     },
     "origin": {
       "label": "Crop origin",

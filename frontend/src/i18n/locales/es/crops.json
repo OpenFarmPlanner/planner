@@ -418,7 +418,13 @@
     "groupOnlyConfirmation_many": "Se eliminarán {{count}} variedades: {{varieties}}.",
     "planningDataWarning_one": "Se verá afectado {{count}} registro de planificación.",
     "planningDataWarning_other": "Se verán afectados {{count}} registros de planificación.",
-    "planningDataWarning_many": "Se verán afectados {{count}} registros de planificación."
+    "planningDataWarning_many": "Se verán afectados {{count}} registros de planificación.",
+    "surplusGeneralConfirmation_one": "Solo se eliminará «{{name}}». Se conserva {{count}} variedad de este cultivo.",
+    "surplusGeneralConfirmation_many": "Solo se eliminará «{{name}}». Se conservan {{count}} variedades de este cultivo.",
+    "surplusGeneralConfirmation_other": "Solo se eliminará «{{name}}». Se conservan {{count}} variedades de este cultivo.",
+    "inheritedValuesChange_one": "Después, la variedad hereda de «{{name}}». Sus valores heredados cambian.",
+    "inheritedValuesChange_many": "Después, las variedades heredan de «{{name}}». Sus valores heredados cambian.",
+    "inheritedValuesChange_other": "Después, las variedades heredan de «{{name}}». Sus valores heredados cambian."
   },
   "seedDemand": {
     "title": "Necesidad de semillas",
@@ -2663,7 +2669,6 @@
       "success": "Cultivo vinculado.",
       "takeLibrary": "Usar el valor de la biblioteca",
       "keepLocal": "Conservar el valor local",
-      "ambiguousDelete": "Este grupo contiene varios cultivos generales. La eliminación está bloqueada para evitar la pérdida inesperada del grupo. Primero es necesario identificar los registros sin ambigüedad.",
       "intro": "Vincula {{name}} con una entrada existente de la biblioteca o publica tu propio cultivo.",
       "keepLocalDescription": "Conservar ahora y comparar más adelante"
     },
@@ -3327,8 +3332,7 @@
       "failed": "Registros con errores"
     },
     "blockers": {
-      "varieties_required": "Incluye las variedades necesarias para eliminar esta selección.",
-      "ambiguous_group": "Este grupo contiene varios cultivos generales. Corrige el grupo antes de eliminarlo."
+      "varieties_required": "Incluye las variedades necesarias para eliminar esta selección."
     },
     "origin": {
       "label": "Origen del cultivo",

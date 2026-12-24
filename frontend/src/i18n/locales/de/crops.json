@@ -408,7 +408,11 @@
     "groupOnlyConfirmation_one": "{{count}} Sorte wird gelöscht: {{varieties}}.",
     "groupOnlyConfirmation_other": "{{count}} Sorten werden gelöscht: {{varieties}}.",
     "planningDataWarning_one": "Davon ist {{count}} Planungsdatum betroffen.",
-    "planningDataWarning_other": "Davon sind {{count}} Planungsdaten betroffen."
+    "planningDataWarning_other": "Davon sind {{count}} Planungsdaten betroffen.",
+    "surplusGeneralConfirmation_one": "Nur „{{name}}“ wird gelöscht. {{count}} Sorte dieser Kultur bleibt erhalten.",
+    "surplusGeneralConfirmation_other": "Nur „{{name}}“ wird gelöscht. {{count}} Sorten dieser Kultur bleiben erhalten.",
+    "inheritedValuesChange_one": "Die Sorte erbt danach von „{{name}}“. Dabei ändern sich ihre geerbten Werte.",
+    "inheritedValuesChange_other": "Die Sorten erben danach von „{{name}}“. Dabei ändern sich ihre geerbten Werte."
   },
   "seedDemand": {
     "title": "Saatgutbedarf",
@@ -2593,7 +2597,6 @@
       "success": "Kultur verknüpft.",
       "takeLibrary": "Aus Bibliothek übernehmen",
       "keepLocal": "Eigenen Wert behalten",
-      "ambiguousDelete": "Diese Gruppe enthält mehrere allgemeine Kulturen. Um einen unerwarteten Gruppenverlust zu verhindern, ist das Löschen gesperrt. Die Daten müssen zuerst eindeutig zugeordnet werden.",
       "intro": "Verknüpfe {{name}} mit einem bestehenden Bibliothekseintrag oder veröffentliche eine eigene Kultur.",
       "keepLocalDescription": "Jetzt behalten, später erneut vergleichen"
     },
@@ -3206,8 +3209,7 @@
       "failed": "Fehlgeschlagene Einträge"
     },
     "blockers": {
-      "varieties_required": "Um diese Auswahl zu löschen, musst du die erforderlichen Sorten einbeziehen.",
-      "ambiguous_group": "Die Gruppe enthält mehrere allgemeine Kulturen. Kläre die Zuordnung vor dem Löschen."
+      "varieties_required": "Um diese Auswahl zu löschen, musst du die erforderlichen Sorten einbeziehen."
     },
     "origin": {
       "label": "Herkunft der Kultur",

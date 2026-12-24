@@ -327,9 +327,10 @@ history steps never overlap.
 The project crop list previews a selected set or all active crops through
 `POST /api/crops/bulk-delete/preview/`. The preview expands groups according
 to the same rules as single-crop deletion and counts each affected row once.
-It has no project writes. When any affected crop has a planting plan, when a
-group is ambiguous, or when excluding varieties would leave an incomplete
-group, the preview blocks the batch.
+It has no project writes. When any affected crop has a planting plan, or when
+excluding varieties would leave an incomplete group, the preview blocks the
+batch. A legacy group with several general crops ends only when all of them are
+selected; otherwise only the selected rows are archived (#3013).
 
 The same preview returns all affected display names in the active language
 and project region, their culture and variety
@@ -349,7 +350,9 @@ relationships survive the archive. Each deletion or recovery produces one
 history group with the actor and the affected rows.
 
 Undo uses the original batch's crop IDs and deletion timestamp. It restores
-the archived rows together and revalidates identities under the project lock.
+the archived rows together and revalidates identities under the project lock;
+a legacy duplicate general crop comes back only beside the general crops it was
+active with at the deletion time.
 If an intervening change prevents safe recovery, the batch is refused. The
 individual trash and recovery API remains available.
 

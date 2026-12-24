@@ -7,6 +7,30 @@ import { extractApiErrorMessage } from '../api/errors';
 import { DELETE_UNDO_DURATION_MS } from '../components/data-grid';
 import { createTransientId } from '../utils/transientId';
 import { getCropSpeciesKey } from '../crops/cropHierarchy';
+import { getCropDisplayName } from '../crops/cropDisplay';
+
+function isVarietyCrop(crop: Crop): boolean {
+  return Boolean((crop.variety ?? '').trim());
+}
+
+/**
+ * The name the delete dialog uses for a crop. A legacy group can show several
+ * general crops under the same name (#3013); the stored name tells them apart.
+ */
+export function getDeleteDialogCropName(crop: Crop, crops: readonly Crop[]): string {
+  const shownName = getCropDisplayName(crop);
+  if (isVarietyCrop(crop)) {
+    return shownName;
+  }
+  const speciesKey = getCropSpeciesKey(crop);
+  const sharesShownName = crops.some((candidate) => (
+    candidate.id !== crop.id
+    && !isVarietyCrop(candidate)
+    && getCropSpeciesKey(candidate) === speciesKey
+    && getCropDisplayName(candidate) === shownName
+  ));
+  return sharesShownName ? crop.name : shownName;
+}
 
 export interface PendingCropDeletion {
   id: string;
@@ -46,14 +70,17 @@ export function useCropDelete({
   const [pendingCropDeletions, setPendingCropDeletions] = useState<PendingCropDeletion[]>([]);
   const pendingCropDeleteTimersRef = useRef<Map<string, number>>(new Map());
 
+  // Mirrors the backend's crops_affected_by_delete until the server preview arrives.
   const buildLocalDeleteImpact = useCallback((crop: Crop): CropDeleteImpact => {
     const speciesKey = getCropSpeciesKey(crop);
     const group = crops.filter((candidate) => getCropSpeciesKey(candidate) === speciesKey);
-    const hasGeneralEntry = group.some((candidate) => !(candidate.variety ?? '').trim());
-    const deletesWholeGroup = !(crop.variety ?? '').trim() || !hasGeneralEntry;
+    const generalCount = group.filter((candidate) => !isVarietyCrop(candidate)).length;
+    const deletesGeneralCrop = !isVarietyCrop(crop);
+    // A legacy group can hold several general crops; deleting one of them keeps the group (#3013).
+    const deletesWholeGroup = deletesGeneralCrop ? generalCount <= 1 : generalCount === 0;
     const affectedCrops = deletesWholeGroup ? group : [crop];
     const varieties = affectedCrops
-      .filter((candidate) => (candidate.variety ?? '').trim())
+      .filter(isVarietyCrop)
       .map((candidate) => ({
         id: candidate.id ?? 0,
         name: (candidate.variety ?? '').trim() || candidate.name,
@@ -66,10 +93,15 @@ export function useCropDelete({
         .filter((id): id is number => typeof id === 'number'),
       varieties,
       variety_count: varieties.length,
+      kept_variety_count: deletesGeneralCrop && !deletesWholeGroup
+        ? group.filter(isVarietyCrop).length
+        : 0,
+      inheritance_source: null,
+      inherited_values_change: false,
       planning_data_count: 0,
-      deletes_general_crop: !(crop.variety ?? '').trim(),
-      group_without_general: Boolean((crop.variety ?? '').trim()) && !hasGeneralEntry,
-      ambiguous_general_group: group.filter((candidate) => !candidate.variety?.trim()).length > 1,
+      deletes_general_crop: deletesGeneralCrop,
+      group_without_general: !deletesGeneralCrop && generalCount === 0,
+      ambiguous_general_group: generalCount > 1,
       loading: true,
     };
   }, [crops]);

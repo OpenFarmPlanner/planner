@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { useCropDelete } from '../pages/useCropDelete';
+import { getDeleteDialogCropName, useCropDelete } from '../pages/useCropDelete';
 import type { Crop } from '../api/api';
 
 const api = vi.hoisted(() => ({
@@ -20,8 +20,8 @@ function crop(id: number, name: string): Crop {
 
 const CROPS = [crop(1, 'Salat'), crop(2, 'Tomate'), crop(3, 'Gurke')];
 
-function setup(selectedCropId: number | undefined = undefined) {
-  let crops = [...CROPS];
+function setup(selectedCropId: number | undefined = undefined, initialCrops: Crop[] = CROPS) {
+  let crops = [...initialCrops];
   const setCrops = vi.fn((updater: unknown) => {
     crops = typeof updater === 'function'
       ? (updater as (prev: Crop[]) => Crop[])(crops)
@@ -30,7 +30,7 @@ function setup(selectedCropId: number | undefined = undefined) {
   const updateSelectedCropId = vi.fn();
   const showSnackbar = vi.fn();
   const view = renderHook(() => useCropDelete({
-    crops: CROPS,
+    crops: initialCrops,
     setCrops: setCrops as never,
     selectedCropId,
     updateSelectedCropId,
@@ -184,5 +184,55 @@ describe('useCropDelete', () => {
     await act(async () => { await view.result.current.undoPendingCropDeletion(pending.id); });
 
     expect(view.updateSelectedCropId).toHaveBeenCalledWith(2, 'internal');
+  });
+
+  describe('legacy group with two general crops of one species (#3013)', () => {
+    const lauch = { id: 1, name: 'Lauch', variety: '', crop_species: 7, crop_display_name: 'Lauch' } as Crop;
+    const porree = { id: 2, name: 'Porree', variety: '', crop_species: 7, crop_display_name: 'Lauch' } as Crop;
+    const avano = { id: 3, name: 'Lauch', variety: 'Avano', crop_species: 7, crop_display_name: 'Lauch' } as Crop;
+    const group = [lauch, porree, avano];
+
+    it('deletes only the selected general crop and keeps the varieties', async () => {
+      api.deletePreview.mockReturnValue(new Promise(() => {}));
+      const view = setup(undefined, group);
+
+      act(() => { view.result.current.handleDelete(porree); });
+
+      expect(view.result.current.deleteDialogImpact).toMatchObject({
+        crop_ids: [2],
+        variety_count: 0,
+        kept_variety_count: 1,
+        ambiguous_general_group: true,
+        deletes_general_crop: true,
+      });
+      await act(async () => { await view.result.current.handleDeleteConfirm(); });
+      expect(api.del).toHaveBeenCalledWith(2);
+      expect(view.currentCrops().map((c) => c.id)).toEqual([1, 3]);
+
+      const [pending] = view.result.current.pendingCropDeletions;
+      await act(async () => { await view.result.current.undoPendingCropDeletion(pending.id); });
+      expect(api.undelete).toHaveBeenCalledWith(2);
+      expect(view.currentCrops().map((c) => c.id)).toEqual([1, 2, 3]);
+    });
+
+    it('still deletes the whole group with its only general crop', () => {
+      api.deletePreview.mockReturnValue(new Promise(() => {}));
+      const view = setup(undefined, [lauch, avano]);
+
+      act(() => { view.result.current.handleDelete(lauch); });
+
+      expect(view.result.current.deleteDialogImpact).toMatchObject({
+        crop_ids: [1, 3],
+        variety_count: 1,
+        kept_variety_count: 0,
+        ambiguous_general_group: false,
+      });
+    });
+
+    it('names a general crop by its stored name when another one shows the same name', () => {
+      expect(getDeleteDialogCropName(porree, group)).toBe('Porree');
+      expect(getDeleteDialogCropName(lauch, group)).toBe('Lauch');
+      expect(getDeleteDialogCropName({ ...porree, crop_display_name: 'Lauch' }, [porree, avano])).toBe('Lauch');
+    });
   });
 });

@@ -408,7 +408,11 @@
     "groupOnlyConfirmation_one": "{{count}} ras wordt verwijderd: {{varieties}}.",
     "groupOnlyConfirmation_other": "{{count}} rassen worden verwijderd: {{varieties}}.",
     "planningDataWarning_one": "{{count}} planningsrecord is betrokken.",
-    "planningDataWarning_other": "{{count}} planningsrecords zijn betrokken."
+    "planningDataWarning_other": "{{count}} planningsrecords zijn betrokken.",
+    "surplusGeneralConfirmation_one": "Alleen ‘{{name}}’ wordt verwijderd. {{count}} ras van dit gewas blijft behouden.",
+    "surplusGeneralConfirmation_other": "Alleen ‘{{name}}’ wordt verwijderd. {{count}} rassen van dit gewas blijven behouden.",
+    "inheritedValuesChange_one": "Het ras erft daarna van ‘{{name}}’. Zijn overgeërfde waarden veranderen.",
+    "inheritedValuesChange_other": "De rassen erven daarna van ‘{{name}}’. Hun overgeërfde waarden veranderen."
   },
   "seedDemand": {
     "title": "Zaad",
@@ -2593,7 +2597,6 @@
       "success": "Gewas gekoppeld.",
       "takeLibrary": "Bibliotheekwaarde overnemen",
       "keepLocal": "Lokale waarde behouden",
-      "ambiguousDelete": "Deze groep bevat meerdere algemene gewassen. Verwijderen is geblokkeerd om onverwacht verlies van de groep te voorkomen. De records moeten eerst een eenduidige identiteit krijgen.",
       "intro": "Koppel {{name}} aan een bestaand bibliotheekitem of publiceer je eigen gewas.",
       "keepLocalDescription": "Nu behouden, later opnieuw vergelijken"
     },
@@ -3206,8 +3209,7 @@
       "failed": "Mislukte items"
     },
     "blockers": {
-      "varieties_required": "Neem de vereiste rassen mee om deze selectie te verwijderen.",
-      "ambiguous_group": "Deze groep bevat meerdere algemene gewassen. Corrigeer de groep voordat je deze verwijdert."
+      "varieties_required": "Neem de vereiste rassen mee om deze selectie te verwijderen."
     },
     "origin": {
       "label": "Herkomst van het gewas",

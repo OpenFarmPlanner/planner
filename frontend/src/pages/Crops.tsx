@@ -54,7 +54,7 @@ import { useSelectedCropSync } from './useSelectedCropSync';
 import { useAuth } from '../auth/useAuth';
 import { useGuestDemoGuard } from '../auth/useGuestDemoGuard';
 import { usePublicCropLibrary } from './usePublicCropLibrary';
-import { useCropDelete } from './useCropDelete';
+import { getDeleteDialogCropName, useCropDelete } from './useCropDelete';
 import { useCropImportExport } from './useCropImportExport';
 import { CropsImportDialog } from './CropsImportDialog';
 import { CropsImportStartDialog } from './CropsImportStartDialog';
@@ -75,7 +75,6 @@ import { useTopbarContextActions } from '../hooks/useTopbarContextActions';
 import {
   DeleteUndoSnackbar,
 } from '../components/data-grid';
-import { getCropDisplayName } from '../crops/cropDisplay';
 import { getCropSpeciesKey } from '../crops/cropHierarchy';
 import type { PublishVarietySelection } from '../crops/publishVarieties';
 import { buildVarietyInheritanceBaseline, buildVarietyTimingWindowBaseline } from '../crops/varietyValueSource';
@@ -177,38 +176,51 @@ function Crops() {
     if (!deleteDialogCrop) {
       return '';
     }
-    const cropName = getCropDisplayName(deleteDialogCrop);
-    if (deleteDialogImpact?.ambiguous_general_group) {
-      return t('library.linkExisting.ambiguousDelete');
+    const cropName = getDeleteDialogCropName(deleteDialogCrop, crops);
+    if (!deleteDialogImpact) {
+      return t('deleteDialog.confirmation', { name: cropName });
     }
-    if (!deleteDialogImpact || deleteDialogImpact.variety_count === 0) {
+
+    const keptVarietyCount = deleteDialogImpact.kept_variety_count ?? 0;
+    const varietyCount = deleteDialogImpact.variety_count;
+    if (keptVarietyCount === 0 && varietyCount === 0) {
       return t('deleteDialog.confirmation', { name: cropName });
     }
 
     const varietyNames = deleteDialogImpact.varieties.map((variety) => variety.name).join(', ');
-    const baseMessage = deleteDialogImpact.group_without_general
-      ? t('deleteDialog.groupOnlyConfirmation', {
-        count: deleteDialogImpact.variety_count,
-        varieties: varietyNames,
-      })
-      : t('deleteDialog.cascadeConfirmation', {
+    let baseMessage: string;
+    if (keptVarietyCount > 0) {
+      baseMessage = t('deleteDialog.surplusGeneralConfirmation', { name: cropName, count: keptVarietyCount });
+    } else if (deleteDialogImpact.group_without_general) {
+      baseMessage = t('deleteDialog.groupOnlyConfirmation', { count: varietyCount, varieties: varietyNames });
+    } else {
+      baseMessage = t('deleteDialog.cascadeConfirmation', {
         name: cropName,
-        count: deleteDialogImpact.variety_count,
+        count: varietyCount,
         varieties: varietyNames,
       });
-    const planningMessage = deleteDialogImpact.planning_data_count > 0
-      ? t('deleteDialog.planningDataWarning', { count: deleteDialogImpact.planning_data_count })
-      : null;
+    }
+    const notes = [
+      deleteDialogImpact.inheritance_source && deleteDialogImpact.inherited_values_change
+        ? t('deleteDialog.inheritedValuesChange', {
+          name: deleteDialogImpact.inheritance_source.name,
+          count: keptVarietyCount,
+        })
+        : null,
+      deleteDialogImpact.planning_data_count > 0
+        ? t('deleteDialog.planningDataWarning', { count: deleteDialogImpact.planning_data_count })
+        : null,
+    ].filter((note): note is string => Boolean(note));
 
     return (
       <>
         <Box component="span" sx={{ display: 'block' }}>{baseMessage}</Box>
-        {planningMessage ? (
-          <Box component="span" sx={{ display: 'block', mt: 1 }}>{planningMessage}</Box>
-        ) : null}
+        {notes.map((note) => (
+          <Box key={note} component="span" sx={{ display: 'block', mt: 1 }}>{note}</Box>
+        ))}
       </>
     );
-  }, [deleteDialogCrop, deleteDialogImpact, t]);
+  }, [crops, deleteDialogCrop, deleteDialogImpact, t]);
 
   const replaceSavedCrop = useCallback((savedCrop: Crop): void => {
     setCrops((currentCrops) => {
@@ -1138,7 +1150,7 @@ function Crops() {
         messageTypographyProps={{ variant: 'body1', color: 'text.secondary' }}
         actionsSx={{ px: 3, pb: 2.5, pt: 1 }}
         cancelButtonProps={{ variant: 'outlined' }}
-        confirmButtonProps={{ color: 'error', variant: 'contained', disabled: Boolean(deleteDialogImpact?.ambiguous_general_group) }}
+        confirmButtonProps={{ color: 'error', variant: 'contained' }}
       />
 
       <UnlinkPublicCropDialog
