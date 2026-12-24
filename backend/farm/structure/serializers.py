@@ -10,6 +10,7 @@ from farm.common.serializer_fields import (
     _resolve_active_project_from_serializer,
     text_length_kwargs,
 )
+from farm.common.validation_codes import coded
 from farm.models import Bed, BedLayout, Field, FieldLayout, Location
 from farm.services.area_containment import saved_area
 from farm.services.growing_area_geometry import AreaKind
@@ -23,10 +24,13 @@ from farm.structure.dated_geometry import DatedGeometrySerializerMixin, Geometry
 
 LOCATION_PATH_GAP_FIELDS = ('bed_path_spacing_m', 'parcel_path_spacing_m')
 
-FIELD_NAME_DUPLICATE_MESSAGE = 'Eine Parzelle mit diesem Namen existiert in diesem Standort bereits.'
-
-
-BED_NAME_DUPLICATE_MESSAGE = 'Ein Beet mit diesem Namen existiert in dieser Parzelle bereits.'
+# Coded, so every rejection that raises them tells the browser the name is taken (#3011).
+FIELD_NAME_DUPLICATE_MESSAGE = coded(
+    'Eine Parzelle mit diesem Namen existiert in diesem Standort bereits.', 'field_name_taken',
+)
+BED_NAME_DUPLICATE_MESSAGE = coded(
+    'Ein Beet mit diesem Namen existiert in dieser Parzelle bereits.', 'bed_name_taken',
+)
 
 EFFECTIVE_SITE_CONDITIONS_HELP = (
     'Read-only inherited site conditions: for light_condition, soil_moisture, irrigation and '

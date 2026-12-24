@@ -64,7 +64,8 @@
     "growing_methods_on_variety", "growing_method_unknown", "growing_method_name_duplicate",
     "growing_method_cultivation_type_not_offered", "growing_method_id_duplicate",
     "growing_method_not_offered", "growing_method_cultivation_type_mismatch",
-    "actual_harvest_before_planting", "occupancy_after_recorded_harvest"
+    "actual_harvest_before_planting", "occupancy_after_recorded_harvest",
+    "field_name_taken", "bed_name_taken"
   ],
   "localized_messages": [
     "the harvest end must be on or after the harvest start.",

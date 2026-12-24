@@ -200,6 +200,12 @@ resolved after inheritance, on the effective windows.
 
 The crop list loads every window of the project in one query
 (`load_timing_window_index`), pinned in the list query-count tests.
+`months_covered` resolves each window once per year (and keeps the months of a
+window it has seen), instead of once per month: the list asks it for every crop
+and growing method, once for `sowing_months` and once per environment, and the
+per-month resolution was the largest cost of a full crop list (#3012).
+`MonthsCoveredTest` pins it to the per-month `window_overlaps_month` check for
+every decade and week window.
 
 ## Growing methods
 

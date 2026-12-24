@@ -1,0 +1,32 @@
+id = "yield-forecast-last-harvest-week"
+category = "fixed"
+highlight = false
+link = "/app/yield-overview"
+
+[text.de]
+title = "Letzte Erntewoche in der Ertragsprognose"
+summary = "Die Ertragsübersicht zählt nach der Zeitumstellung die letzte Erntewoche wieder mit, in der Grafik und in den Summen."
+
+[text.en]
+title = "Last harvest week in the yield forecast"
+summary = "The yield overview again counts the last harvest week after the clock change, in the chart and in the totals."
+
+[text.fr]
+title = "Dernière semaine de récolte dans le rendement prévisionnel"
+summary = "L'aperçu des rendements compte de nouveau la dernière semaine de récolte après le changement d'heure, dans le graphique et dans les totaux."
+
+[text.es]
+title = "Última semana de cosecha en el rendimiento previsto"
+summary = "El resumen de rendimientos vuelve a contar la última semana de cosecha tras el cambio de hora, en el gráfico y en los totales."
+
+[text.it]
+title = "Ultima settimana di raccolta nella resa prevista"
+summary = "La panoramica delle rese conta di nuovo l'ultima settimana di raccolta dopo il cambio dell'ora, nel grafico e nei totali."
+
+[text.pt]
+title = "Última semana de colheita no rendimento previsto"
+summary = "A visão geral dos rendimentos volta a contar a última semana de colheita após a mudança da hora, no gráfico e nos totais."
+
+[text.nl]
+title = "Laatste oogstweek in de opbrengstprognose"
+summary = "Het opbrengstoverzicht telt na de klokverzetting de laatste oogstweek weer mee, in de grafiek en in de totalen."

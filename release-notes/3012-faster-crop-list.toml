@@ -1,0 +1,25 @@
+id = "3012-faster-crop-list"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Die Kulturen laden schneller, vor allem in Projekten mit vielen Kulturen, Sorten und Zeitfenstern."
+
+[text.en]
+summary = "Crops load faster, especially in projects with many crops, varieties and time windows."
+
+[text.fr]
+summary = "Les cultures se chargent plus vite, surtout dans les projets comptant beaucoup de cultures, de variétés et de périodes."
+
+[text.es]
+summary = "Los cultivos se cargan más rápido, sobre todo en proyectos con muchos cultivos, variedades y periodos."
+
+[text.it]
+summary = "Le colture si caricano più velocemente, soprattutto nei progetti con molte colture, varietà e periodi."
+
+[text.pt]
+summary = "As culturas carregam mais depressa, sobretudo em projetos com muitas culturas, variedades e períodos."
+
+[text.nl]
+summary = "Gewassen laden sneller, vooral in projecten met veel gewassen, rassen en periodes."

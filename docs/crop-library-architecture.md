@@ -2943,6 +2943,13 @@ The status-change API lives on `/api/public-crops/<id>/`:
   hard delete; it should live in a dedicated moderation/admin surface if a
   human-facing UI is needed later.
 
+`remove/`, `restore/`, `relink-species/`, `hard-delete/` and `DELETE` answer
+an entry that is not publicly visible (draft, withdrawn, removed, or under a
+rejected species) exactly like a missing ID for everyone but its contributor
+and moderators, so these writes cannot probe for unpublished entries (#3035).
+On a visible entry a caller without the action's permission gets a 403, which
+`relink-species/` decides before comparing `base_version`.
+
 Every status transition writes `PublicCropStatusEvent`, establishing the
 audit trail needed for later moderation queues, review steps, duplicate
 merges, restore actions, or richer status history. Public lists, duplicate
@@ -3537,10 +3544,43 @@ New ambiguity is rejected, including conflicts with retained untracked rows. Var
 copy remains supported and reuses the existing general crop.
 
 Legacy duplicate general rows are not merged or repaired. Extra general rows
-render as general entries rather than varieties. Ambiguous group rename/delete
-operations are rejected. Delete preview exposes the full affected IDs, planning
-count and `ambiguous_general_group`; the UI explains the block and disables
-confirmation. No production repair is performed.
+render as general entries rather than varieties. Renaming a crop of such a group
+is still rejected. Users clean the data up themselves by deleting the surplus
+general crop (#3013, owner decision 2026-12-24; no production repair script):
+
+- While a group holds several general crops, deleting one of them archives only
+  that row; the other general crops and all varieties stay. Deleting the last
+  remaining general crop keeps the cascade to its varieties, and deleting a
+  variety archives only that variety. Single deletion, the delete preview and
+  bulk deletion share these rules (`crops_affected_by_delete` and
+  `_affected_crops` in `farm/services/crop_deletion.py`), so the preview and the
+  deletion always name the same rows. Bulk deletion ends a group only when every
+  general crop of it is selected; "delete all" is never blocked by a duplicate.
+- Varieties inherit from the lowest-ID general crop (`find_general_crop`). When
+  exactly that row is deleted, the next general crop becomes their source. The
+  delete preview returns it as `inheritance_source` (stored name) and sets
+  `inherited_values_change` when any kept variety's effective inheritable
+  fields, timing windows or offered growing methods would differ; the generated
+  display colour is not compared. `kept_variety_count` counts the varieties that
+  stay and `ambiguous_general_group` still reports the duplicate, without
+  blocking anything.
+- The dialog names the crop by its stored name when another general crop of the
+  group shows the same name (for example "Porree" instead of a second "Lauch")
+  and says that the varieties are kept. The bulk preview uses the stored names
+  for such rows as well.
+- Undo (single undelete and bulk recovery) passes the archive time to
+  `validate_crop_identity(restored_from=…)`. A general crop may then come back
+  beside the general crops of its species that were active with it at that time,
+  read from their latest history revision strictly before the archive time. A
+  general crop that has revisions, but none before that time (for example once
+  `cleanup_history` pruned it), blocks the undo: the check fails closed.
+  Retention keeps each row's latest revision before its cutoff, so an undo
+  within the retention window always has the evidence. A general crop with no
+  revision at all never had history (older writes did not record any, and
+  cleanup never removes an entity's last revision), so it never changed and
+  counts as active from its `created_at` if that lies before the archive time. A name conflict, or a general crop created or restored after the
+  deletion, still returns `409 crop_name_conflict`. Every other write keeps
+  rejecting new duplicates.
 
 Initial linking offers **Nur lokal** using the same pin rules as an existing
 link's sync. The explicit sharing column updates only selected library fields;

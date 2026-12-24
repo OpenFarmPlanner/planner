@@ -4629,6 +4629,14 @@ class PublicCropSpeciesRelinkResult:
     relink_request: PublicCropSpeciesRelinkRequest | None = None
 
 
+def _require_species_relink_moderator(user: User | None) -> None:
+    if not _is_public_library_moderator(user):
+        raise PublicCropPermissionError(
+            'Moderator privileges are required to correct a crop species mapping.',
+            code='moderator_required',
+        )
+
+
 def _validate_public_crop_species_relink(
     *,
     public_crop: PublicCrop,
@@ -4654,11 +4662,7 @@ def _validate_public_crop_species_relink(
     the "nothing actually changed" check — and the permission check above —
     about the species and derived name alone in that case.
     """
-    if not _is_public_library_moderator(user):
-        raise PublicCropPermissionError(
-            'Moderator privileges are required to correct a crop species mapping.',
-            code='moderator_required',
-        )
+    _require_species_relink_moderator(user)
     if (
         variety is not None
         and variety != public_crop.variety
@@ -4932,6 +4936,8 @@ def relink_public_crop_species(
     species and/or derived canonical name is being corrected). ``base_version``
     guards against overwriting a newer entry version.
     """
+    # Before the version check, whose conflict names the entry's current version.
+    _require_species_relink_moderator(user)
     normalized_variety = variety.strip() if variety is not None else None
     with transaction.atomic():
         locked = (
@@ -7347,8 +7353,11 @@ def resolve_public_publish_block(
         return None
 
     if crop.source_public_crop_id == owned_public_crop.id:
-        if has_pending_public_crop_update(crop):
-            return 'update_rejected' if is_public_crop_update_rejected(crop) else 'update_pending'
+        if has_pending_public_crop_update(crop, index):
+            return (
+                'update_rejected' if is_public_crop_update_rejected(crop, index)
+                else 'update_pending'
+            )
         # `is_modified_from_source` is a sticky flag (an edit sets it, only an
         # apply clears it) — a copy edited then edited back, or overtaken by a
         # matching public edit, still carries it. Compare the actual fields so

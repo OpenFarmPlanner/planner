@@ -5,7 +5,7 @@
 import { pickInlineSiteConditions } from '../utils/siteConditions';
 import { useCallback, useRef, useState } from 'react';
 import { bedAPI, type Bed, type BulkBedCreatePayload } from '../../../api/api';
-import { extractApiErrorMessage, isAreaContainmentError } from '../../../api/errors';
+import { extractApiErrorMessage, isAreaContainmentError, isAreaNameTakenError } from '../../../api/errors';
 import type { TFunction } from 'i18next';
 import { confirmAction } from '../../../utils/confirmAction';
 import { showGlobalSnackbar } from '../../../utils/globalSnackbar';
@@ -17,10 +17,11 @@ import { retireInsteadOfDelete } from '../geometryChange/geometryChangeBridge';
 /** Values a new bed row starts with ("Beet hinzufügen" after an existing bed). */
 export type BedPrefill = Pick<Bed, 'name' | 'length_m' | 'width_m'>;
 
-/** The containment rule's own message when a bed is larger than its field, else the generic one. */
+/** The rule's own message for a taken name or a bed larger than its field, else the generic one. */
 function saveBedError(err: unknown, t: TFunction): string {
   const generic = t('errors.saveBed');
-  return isAreaContainmentError(err) ? extractApiErrorMessage(err, t, generic, 'area_save') : generic;
+  return isAreaContainmentError(err) || isAreaNameTakenError(err)
+    ? extractApiErrorMessage(err, t, generic, 'area_save') : generic;
 }
 
 export function useBedOperations(

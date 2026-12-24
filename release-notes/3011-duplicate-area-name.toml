@@ -1,0 +1,32 @@
+id = "3011-duplicate-area-name"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Ist ein Parzellen- oder Beetname schon vergeben, sagt die App das jetzt, statt nur „konnte nicht gespeichert werden“ zu melden."
+details = "In der Grafik und in den Details steht der Hinweis direkt am Namensfeld. Deine Eingaben bleiben erhalten: Name ändern und erneut speichern."
+
+[text.en]
+summary = "If a field or bed name is already taken, the app now says so instead of only reporting that saving failed."
+details = "In the Graphic and on the details page the hint appears at the name field. Your entries are kept: change the name and save again."
+
+[text.fr]
+summary = "Si un nom de parcelle ou de planche est déjà pris, l’application le dit désormais au lieu de signaler seulement un échec d’enregistrement."
+details = "Dans la vue graphique et la page de détails, le message apparaît au champ du nom. Vos saisies sont conservées : changez le nom et enregistrez à nouveau."
+
+[text.es]
+summary = "Si un nombre de parcela o de bancal ya está en uso, la aplicación ahora lo indica en vez de avisar solo de que no se pudo guardar."
+details = "En la vista gráfica y en la página de detalles, el aviso aparece en el campo del nombre. Tus datos se conservan: cambia el nombre y vuelve a guardar."
+
+[text.it]
+summary = "Se il nome di un appezzamento o di un’aiuola è già in uso, l’app ora lo dice invece di segnalare solo che il salvataggio non è riuscito."
+details = "Nella vista grafica e nella pagina dei dettagli l’avviso compare nel campo del nome. I dati inseriti restano: cambia il nome e salva di nuovo."
+
+[text.pt]
+summary = "Se o nome de uma parcela ou de um canteiro já estiver em uso, a aplicação agora indica-o em vez de dizer apenas que não foi possível guardar."
+details = "Na vista gráfica e na página de detalhes, o aviso surge no campo do nome. Os dados introduzidos mantêm-se: altere o nome e guarde novamente."
+
+[text.nl]
+summary = "Als een naam voor een perceel of bed al in gebruik is, zegt de app dat nu in plaats van alleen te melden dat opslaan niet lukte."
+details = "In de grafische weergave en op de detailpagina staat de melding bij het naamveld. Je invoer blijft bewaard: wijzig de naam en sla opnieuw op."

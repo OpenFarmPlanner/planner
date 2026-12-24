@@ -81,12 +81,12 @@ describe('formatDateToAPI', () => {
 describe('formatIsoWeek', () => {
   it('returns the ISO week for a mid-year date', () => {
     // 2024-01-04 falls in ISO week 1.
-    expect(formatIsoWeek(new Date(2024, 0, 4))).toBe('2024-W01');
+    expect(formatIsoWeek(new Date(Date.UTC(2024, 0, 4)))).toBe('2024-W01');
   });
 
   it('assigns the last days of the year to the first ISO week when applicable', () => {
     // 2019-12-30 belongs to ISO week 1 of 2020.
-    expect(formatIsoWeek(new Date(2019, 11, 30))).toBe('2020-W01');
+    expect(formatIsoWeek(new Date(Date.UTC(2019, 11, 30)))).toBe('2020-W01');
   });
 });
 

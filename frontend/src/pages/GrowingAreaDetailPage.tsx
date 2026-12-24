@@ -40,7 +40,7 @@ import { useHierarchyData } from '../components/hierarchy/hooks/useHierarchyData
 import { requestAreaRemoval } from '../components/hierarchy/geometryChange/geometryChangeBridge';
 import { bedAPI, fieldAPI, growingAreaGeometryAPI, locationAPI, plantingPlanAPI } from '../api/api';
 import type { Bed, Field, Location, PlantingPlan } from '../api/types';
-import { extractApiErrorMessage } from '../api/errors';
+import { extractApiErrorMessage, isAreaNameTakenError } from '../api/errors';
 import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { GrowingAreaPlanLinks } from '../planting-plans/GrowingAreaPlanLinks';
 import { GrowingAreaTaskSection } from '../components/tasks/GrowingAreaTaskSection';
@@ -164,6 +164,8 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
   const [declaredArea, setDeclaredArea] = useState(false);
   const [draft, setDraft] = useState<GrowingAreaDetailDraft | null>(null);
   const [saveError, setSaveError] = useState('');
+  /** The server's rejection of a taken name; it applies only while the draft still has that name. */
+  const [takenName, setTakenName] = useState<{ name: string; message: string } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const resolved = useMemo(
@@ -181,6 +183,7 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
     if (!savedDraft || !correctionBasis) return;
     setMenuAnchor(null);
     setDraft(savedDraft);
+    setTakenName(null);
     setCorrectionMatch(correctionBasis);
     setDeclaredArea(resolved?.entity.geometry?.measurement_basis === 'declared_area');
     setSaveError('');
@@ -195,6 +198,7 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
     if (!savedDraft) return;
     setDraft(savedDraft);
     setSaveError('');
+    setTakenName(null);
     setEditing('normal');
   };
 
@@ -231,6 +235,7 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
     };
     setIsSaving(true);
     setSaveError('');
+    setTakenName(null);
     try {
       if (editing === 'correction') {
         if (!correctionMatch || id === null) return;
@@ -270,7 +275,9 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
       setEditing(null);
       setDraft(null);
     } catch (err) {
-      setSaveError(extractApiErrorMessage(err, t, t('hierarchy:errors.save'), 'area_save'));
+      const message = extractApiErrorMessage(err, t, t('hierarchy:errors.save'), 'area_save');
+      if (isAreaNameTakenError(err)) setTakenName({ name: common.name, message });
+      else setSaveError(message);
     } finally {
       setIsSaving(false);
     }
@@ -438,7 +445,8 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
               inherited={resolved.inherited}
               dimensionsOnly={editing === 'correction'}
               declaredArea={editing === 'correction' && declaredArea}
-              nameError={!draft.name.trim() ? t('hierarchy:validation.nameRequired') : undefined}
+              nameError={!draft.name.trim() ? t('hierarchy:validation.nameRequired')
+                : takenName?.name === draft.name.trim() ? takenName.message : undefined}
             />
           ) : (
             <GrowingAreaReadView resolved={resolved} locale={locale} refreshHierarchy={refreshHierarchy} beds={beds}
