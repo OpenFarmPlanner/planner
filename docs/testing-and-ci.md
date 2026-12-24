@@ -521,6 +521,51 @@ The jobs run only the marked tests (the lock regressions and the migration
 tests), not the whole suite on PostgreSQL: that is a separate decision (it
 would double the backend CI time and surface unrelated backend differences).
 
+### Transaction safety and concurrency
+
+Every request runs in one transaction (`ATOMIC_REQUESTS`). It is rolled back
+by an unhandled exception and by an `APIException` that DRF turns into an
+error response. It is **committed** when a view catches an exception itself
+and returns a response, whatever the status code. So:
+
+- Code that raises a domain exception a view catches must have written
+  nothing yet, or write inside its own `transaction.atomic()`.
+- A caller that answers a crash with a success status must discard the
+  writes itself. The MCP endpoint does (`rest_framework.views.set_rollback`
+  in `farm/mcp/protocol.py`): a crashed tool call is an HTTP 200 carrying a
+  JSON-RPC error.
+- A check followed by a write needs a lock or a unique constraint that
+  covers both. The crop library has no unique constraint on species and
+  variety; the lock on the species row serializes publications.
+
+Deliberate exceptions, where an error response keeps writes: saving a
+location's layouts stores the entries before an invalid one; registration and
+activation resend keep the account or pending activation when the email fails;
+an OAuth code or refresh token replay revokes the grant; API tokens record
+their last use; a refused request may still store the project's history
+checkpoint of the unchanged state.
+
+A rollback test injects a failure *after* the first write (`mock.patch` on a
+later step, with `raise_request_exception = False` for a 500), asserts that
+step was reached, and compares everything the request may write. Critical
+multi-write flows and where they are covered (#1274):
+
+| Flow | Rollback tests | PostgreSQL concurrency tests |
+| --- | --- | --- |
+| Season copy and transition | `test_seasons.py` (`SeasonMultiWriteRollbackTest`) | two `create-and-copy` of one period |
+| Planting-plan update with task sync | `test_task_workflow.py` | two token updates into one bed |
+| Planting-plan import | `test_planting_plan_import.py` | two token imports into one bed |
+| Crop import and its undo | `test_crop_import_flow.py`, `test_crop_imports_api.py` | one import id in two projects |
+| MCP tool calls | `test_mcp_protocol.py` | — |
+| Project restore | `test_crop_history.py`, `test_history_invariants.py` | restore while another write runs |
+| Bulk library update and crop deletion | `test_bulk_library_update.py`, `test_crop_bulk_deletion.py` | — |
+| Library publish, sync and import | `test_public_crops_api.py` | two publications of one species; sync and import races |
+
+The concurrency tests are in `test_postgres_row_locks.py`. The #1274 ones
+meet at a barrier or hold the lock in the test itself, and set `lock_timeout`
+so that a missing lock fails the test instead of hanging the run. Query counts of list endpoints and bulk reads are pinned in
+`test_api_query_counts.py`; write paths have no query or timing budget.
+
 ### History-completeness guard
 
 Every completed project version must restore exactly (see
