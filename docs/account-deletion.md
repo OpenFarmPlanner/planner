@@ -48,7 +48,7 @@ never by matching a name or label (#1891).
 | `EmailAddress`, `SocialAccount`/`SocialToken` (Google, Microsoft) | Deleted (cascade). |
 | Sessions | Deleted for the account (`_logout_all_user_sessions`), as already at the request. |
 | `PublicProfile`, `UserProjectSettings`, `DocumentConsent`, `PendingActivation`, `AccountEmailChangeRequest`, `AccountDeletionRequest`, `GuestDemoSession` | Deleted (cascade). |
-| `ProjectApiToken`, `AgentLoginToken`, `CropLibraryApiToken`, MCP grants and tokens, `CropImportDraft` | Deleted (cascade). |
+| `ProjectApiToken`, `CropLibraryApiToken`, MCP grants and tokens, `CropImportDraft` | Deleted (cascade). |
 | `Notification` (recipient) | Deleted (cascade). |
 | Admins' *moderator access requested* notifications naming the account | Deleted, by the request ids, together with any such notification whose request no longer exists (it cannot be attributed to an account). |
 | Admins' *moderator invitation accepted/declined* notifications naming the account | Deleted, by the account id in `target_id`. |

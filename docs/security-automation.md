@@ -898,6 +898,35 @@ node --test tests/test_codex_security_request.cjs tests/test_security_review_com
 
 ## Security decisions
 
+### 2026-12-24 — Browser agent login removed, its sessions retired (#1191)
+
+The superuser-only browser agent login (`AgentLoginToken`,
+`/agent-login/<token>/`, `AGENT_LOGIN_ENABLED`) is removed; agents use project
+API tokens or MCP OAuth connections, both unchanged. Its sessions were a
+superuser's session held to one project and member permissions only by the
+`agent_mode` / `agent_project_id` markers, so removing the checks alone would
+have upgraded a surviving session to the superuser's full access.
+
+- **Old links fail closed.** Both login paths (with and without the legacy
+  `/openfarmplanner` prefix) answer `404`; no compatibility shim, because the
+  owner retired the login and a shim could only keep a login path alive.
+- **Two layers retire the sessions.** Migration `farm.0224_retire_agent_login`
+  drops the token table and deletes every unexpired database session carrying
+  either marker. `config/legacy_agent_sessions.py` flushes any session with a
+  marker before authentication, on HTTP (middleware right after the session
+  middleware) and on WebSocket (between Channels' session and auth
+  middleware); the request continues anonymously and the cookie is deleted.
+  It covers a session store other than the database and a session an old
+  worker writes during the deploy. Ordinary sessions are untouched.
+- **Removal condition of the guard:** once `farm.0224` has been applied in
+  production and `SESSION_COOKIE_AGE` (14 days) has passed since, no session
+  predating the migration can still load; then the module, its middleware
+  entry and the WebSocket wrapper in `config/asgi.py` go.
+
+Accepted residual risk: the migration only sees the database session store
+(the configured default); a session in another store is caught by the runtime
+guard instead, which stays until the removal condition above.
+
 ### 2026-12-22 — Moderator tokens prepare library changes, confirmed in the app (#2931)
 
 Supersedes the live writes of the #2761 decision below. A moderator's token

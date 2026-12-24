@@ -6,6 +6,22 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
 
 ## Unreleased
 
+- Remove the browser agent login and retire its sessions (#1191).
+  `AgentLoginToken`, its Django admin, `/agent-login/<token>/` (also under
+  `/openfarmplanner/`, now `404`), the `AGENT_LOGIN_ENABLED` setting and the
+  `agent_login_consume` throttle (`THROTTLE_AGENT_LOGIN_CONSUME`) are gone,
+  with every `agent_mode` / `agent_project_id` branch (project context,
+  projects bootstrap, project-admin and contribution checks, usage capture,
+  MCP connection management). Migration `farm.0224_retire_agent_login` drops
+  the table and deletes the database sessions the login created; it is
+  reversible (an empty table comes back, deleted rows do not). The deprecated
+  `config/legacy_agent_sessions.py` guard flushes any remaining such session
+  before authentication on HTTP and WebSocket requests, so it never becomes an
+  ordinary superuser session; it can go once the migration has run in
+  production and 14 days (`SESSION_COOKIE_AGE`) have passed. Deploy: no manual
+  invalidation step; the two environment variables can be removed from the
+  backend `.env` and are ignored if left. API tokens and MCP connections are
+  unchanged.
 - Let moderators read the crop-library moderation queue through an MCP OAuth
   connection, and drop personal data from every token and MCP queue response
   (#2750). New `McpOAuthGrant.library_moderation_read` (migration

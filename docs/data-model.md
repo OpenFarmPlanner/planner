@@ -27,8 +27,6 @@ erDiagram
     Project ||--o{ UserProjectSettings : "default_project / last_project"
     User ||--o| PendingActivation : "1:1 (email activation)"
     User ||--o| AccountDeletionRequest : "1:1 (deletion grace period)"
-    User ||--o{ AgentLoginToken : "created_by (superuser tooling)"
-    Project ||--o{ AgentLoginToken : "scoped to"
     User ||--o{ ProjectApiToken : "owns (external tool tokens)"
     Project ||--o{ ProjectApiToken : "bound to exactly one"
     User ||--o{ CropImportDraft : "created_by"
@@ -1057,9 +1055,6 @@ aggregate in SQL without loading snapshots into the dashboard.
 
 ## Unclear / needs check
 
-- The exact session lifecycle of `AgentLoginToken` (how `agent_mode` /
-  `agent_project_id` get set in the session on token consumption) wasn't
-  traced end-to-end while writing this doc.
 - Whether any code path other than `require_project_admin()` gates
   behavior by role — a full audit of every view wasn't performed.
 

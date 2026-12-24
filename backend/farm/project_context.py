@@ -3,7 +3,6 @@ from __future__ import annotations
 from typing import Any
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.shortcuts import get_object_or_404
 from rest_framework import exceptions
 from rest_framework.request import Request
 
@@ -101,31 +100,6 @@ def get_active_project_or_400(request: Request) -> Project:
         request.active_project = _token_project(request, api_token)
         return request.active_project
 
-    agent_mode = bool(request.session.get('agent_mode'))
-    agent_project_id = request.session.get('agent_project_id')
-
-    # Agent-mode sessions (created via AgentLoginToken, for automation/AI-agent
-    # access) are hard-locked to whichever project the token was issued for.
-    # The X-Project-Id header is still accepted but must match that binding —
-    # this is what stops an agent session from escalating to other projects
-    # the underlying user happens to belong to, just by changing a header.
-    if agent_mode and agent_project_id is not None:
-        try:
-            bound_project_id = int(agent_project_id)
-        except (TypeError, ValueError) as exc:
-            raise exceptions.PermissionDenied('Invalid agent project binding.') from exc
-
-        requested_header = request.META.get(PROJECT_HEADER)
-        if requested_header and str(requested_header) != str(bound_project_id):
-            raise exceptions.PermissionDenied('Agent session is restricted to a single project.')
-        request.active_project = get_object_or_404(
-            Project,
-            id=bound_project_id,
-            is_active=True,
-            deleted_at__isnull=True,
-        )
-        return request.active_project
-
     raw = request.META.get(PROJECT_HEADER)
     if not raw:
         raise exceptions.ValidationError({'project': 'Missing X-Project-Id header.'})
@@ -170,8 +144,6 @@ def require_project_admin(user, project_id: int, request: Request | None = None)
     """Raise permission denied when user lacks project admin permissions."""
     if request is not None and get_request_api_token(request) is not None:
         raise exceptions.PermissionDenied('API tokens cannot perform project administration.')
-    if request is not None and bool(request.session.get('agent_mode')):
-        raise exceptions.PermissionDenied('Agent sessions are restricted to member permissions.')
 
     is_admin = ProjectMembership.objects.filter(
         user=user,

@@ -84,11 +84,12 @@ into the existing `api_token_actions` allowlist would not work:
   describes for ordinary cases.
 
 There is also no existing "admin/platform token" concept to reuse.
-`AgentLoginToken` is the only token-like thing that isn't project-bound,
-but it mints a one-time **browser session** (CSRF-protected, not a bearer
+`AgentLoginToken` was the only token-like thing that wasn't project-bound,
+but it minted a one-time **browser session** (CSRF-protected, not a bearer
 credential, superuser-admin-created per use) — not ergonomic for a
 recurring CI sync job, and explicitly scoped to "everything the session
-user may do," which is broader than this use case needs.
+user may do," which is broader than this use case needs. (It was removed
+in #1191.)
 
 ## 4. Design options
 
@@ -158,8 +159,7 @@ as-is. Zero new backend code.
 
 Mentioned for completeness; **Option A is the better fit** given the
 project already solved this exact problem once for `ProjectApiToken` and
-documented why bearer tokens beat session reuse for automation
-(`docs/agent-api.md` §"Why a token and not agent-login").
+chose bearer tokens over session reuse for automation (`docs/agent-api.md`).
 
 ## 5. `Crop.crop_species` linking endpoint (new, either option)
 

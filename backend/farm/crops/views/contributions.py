@@ -141,11 +141,8 @@ def _resolve_admin_project(request: Request) -> Project:
 
     Works identically for browser sessions (using ``X-Project-Id``) and
     project-bound API/MCP tokens (always locked to ``token.project``).
-    Agent-mode sessions stay restricted to member permissions.
     """
     project = get_active_project_or_400(request)
-    if get_request_api_token(request) is None and bool(request.session.get('agent_mode')):
-        raise exceptions.PermissionDenied('Agent sessions are restricted to member permissions.')
     is_admin = ProjectMembership.objects.filter(
         user=request.user,
         project_id=project.pk,

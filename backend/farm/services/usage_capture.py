@@ -313,8 +313,7 @@ class ProjectUsageMiddleware:
             return False
         authorization = request.META.get('HTTP_AUTHORIZATION', '')
         if (
-            request.session.get('agent_mode')
-            or header_carries_api_token(authorization)
+            header_carries_api_token(authorization)
             or header_carries_mcp_token(authorization)
             or header_carries_crop_library_token(authorization)
         ):

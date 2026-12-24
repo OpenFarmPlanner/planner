@@ -635,10 +635,13 @@ class McpConnectionEditTests(McpMultiProjectTestBase):
         ProjectMembership.objects.create(user=outsider, project=self.beta.project)
         outsider_browser = APIClient()
         outsider_browser.force_authenticate(user=outsider)
+        # A session left over from the retired browser agent login (#1191)
+        # is rejected before authentication, never treated as the owner's.
         agent_session = APIClient()
-        agent_session.force_authenticate(user=self.user)
+        agent_session.force_login(self.user)
         session = agent_session.session
         session['agent_mode'] = True
+        session['agent_project_id'] = self.alpha.project.id
         session.save()
 
         attempts = {
@@ -652,14 +655,14 @@ class McpConnectionEditTests(McpMultiProjectTestBase):
         }
 
         self.assertEqual(attempts['other user'], 404)
-        self.assertEqual(attempts['agent session'], 403)
+        self.assertIn(attempts['agent session'], {401, 403})
         self.assertIn(attempts['mcp token'], {401, 403})
         self.assertIn(attempts['api token'], {401, 403})
         self.assertIn(attempts['anonymous'], {401, 403})
-        self.assertEqual(agent_session.get('/api/mcp/oauth/connections/').status_code, 403)
-        self.assertEqual(
+        self.assertIn(agent_session.get('/api/mcp/oauth/connections/').status_code, {401, 403})
+        self.assertIn(
             agent_session.delete(f'/api/mcp/oauth/connections/{token.grant_id}/').status_code,
-            403,
+            {401, 403},
         )
         self.assertEqual(
             list(McpOAuthGrantProject.objects.filter(grant_id=token.grant_id).values_list(
