@@ -8,7 +8,6 @@ from typing import Any
 from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import transaction
 from django.db.models import BooleanField, Exists, OuterRef, Prefetch, Q, QuerySet, Value
-from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -1546,24 +1545,27 @@ class CropViewSet(
                 detail='A valid public crop ID is required.',
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
+        # One lookup over what the caller may learn about, so a missing id and
+        # a hidden entry get the same 404 (#3000): published entries, plus the
+        # crop's own kept link once withdrawn or removed.
         public_crop = get_object_or_404(
-            PublicCrop.objects.select_related('crop_species'), pk=public_crop_id,
+            PublicCrop.objects.select_related('crop_species').filter(
+                Q(status=PublicCrop.STATUS_PUBLISHED)
+                | Q(
+                    pk=crop.source_public_crop_id,
+                    status__in=(PublicCrop.STATUS_WITHDRAWN, PublicCrop.STATUS_REMOVED),
+                ),
+            ),
+            pk=public_crop_id,
         )
         if public_crop.status != PublicCrop.STATUS_PUBLISHED:
-            # The kept link of a withdrawn/removed entry gets a stable code;
-            # any other unpublished entry stays invisible (404). The reason
-            # comes from `public_crop` itself (just fetched above), not from
-            # `crop.source_public_crop` (possibly loaded earlier in this
-            # request, via `get_object()`'s `select_related`) — reading the
-            # stale copy could report the wrong reason for the narrow window
-            # where the entry's status changed between the two fetches. A
-            # status this mapping doesn't know (`draft`) can't reach here:
-            # `crop.source_public_crop_id != public_crop.id` above already
-            # guards every id that is not this crop's own kept link, and a
-            # kept link is never a draft.
+            # The kept link of a withdrawn/removed entry gets a stable code.
+            # The reason comes from `public_crop` itself (just fetched above),
+            # not from `crop.source_public_crop` (possibly loaded earlier in
+            # this request, via `get_object()`'s `select_related`) — reading
+            # the stale copy could report the wrong reason for the narrow
+            # window where the entry's status changed between the two fetches.
             reason = unpublished_reason_for_status(public_crop.status)
-            if crop.source_public_crop_id != public_crop.id or reason is None:
-                raise Http404
             return self._link_unavailable_response(PublicCropLinkUnavailableError(reason=reason))
         if not require_link:
             return public_crop
