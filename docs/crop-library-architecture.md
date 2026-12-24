@@ -2943,6 +2943,13 @@ The status-change API lives on `/api/public-crops/<id>/`:
   hard delete; it should live in a dedicated moderation/admin surface if a
   human-facing UI is needed later.
 
+`remove/`, `restore/`, `relink-species/`, `hard-delete/` and `DELETE` answer
+an entry that is not publicly visible (draft, withdrawn, removed, or under a
+rejected species) exactly like a missing ID for everyone but its contributor
+and moderators, so these writes cannot probe for unpublished entries (#3035).
+On a visible entry a caller without the action's permission gets a 403, which
+`relink-species/` decides before comparing `base_version`.
+
 Every status transition writes `PublicCropStatusEvent`, establishing the
 audit trail needed for later moderation queues, review steps, duplicate
 merges, restore actions, or richer status history. Public lists, duplicate

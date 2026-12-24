@@ -12399,3 +12399,141 @@ class PublicCropExpectedYieldPrecisionTest(DRFAPITestCase):
 
 
 
+
+
+class PublicCropStatusActionVisibilityApiTest(DRFAPITestCase):
+    """Status actions must not reveal unpublished entries of other users (#3035)."""
+
+    ACTIONS = (
+        ('delete', ''),
+        ('post', 'remove/'),
+        ('post', 'relink-species/'),
+        ('post', 'restore/'),
+        ('post', 'hard-delete/'),
+    )
+
+    def setUp(self) -> None:
+        self.contributor, self.outsider, self.moderator = (
+            User.objects.create_user(
+                username=name, email=f'{name}@example.com', password='testpass', is_active=True,
+            )
+            for name in ('visibility-contributor', 'visibility-outsider', 'visibility-moderator')
+        )
+        grant_public_library_moderator_access(self.moderator)
+        self.species = CropSpecies.objects.create(name='Visibility bean')
+        self.target_species = CropSpecies.objects.create(name='Visibility runner bean')
+
+    def _entry(
+        self, entry_status: str, *, species: CropSpecies | None = None, variety: str = '',
+    ) -> PublicCrop:
+        return PublicCrop.objects.create(
+            name='Visibility bean',
+            variety=variety or entry_status,
+            status=entry_status,
+            crop_species=species or self.species,
+            created_by=self.contributor,
+        )
+
+    def _request(
+        self, user: User, method: str, pk: int, suffix: str, data: dict | None = None,
+    ):
+        self.client.force_authenticate(user=user)
+        return getattr(self.client, method)(
+            f'/openfarmplanner/api/public-crops/{pk}/{suffix}', data or {}, format='json',
+        )
+
+    def _hidden_entries(self) -> list[PublicCrop]:
+        rejected = CropSpecies.objects.create(
+            name='Rejected visibility bean', status=CropSpecies.STATUS_REJECTED,
+        )
+        return [
+            self._entry(PublicCrop.STATUS_DRAFT),
+            self._entry(PublicCrop.STATUS_WITHDRAWN),
+            self._entry(PublicCrop.STATUS_REMOVED),
+            self._entry(PublicCrop.STATUS_PUBLISHED, species=rejected),
+        ]
+
+    def test_hidden_entry_answers_like_a_missing_id(self) -> None:
+        entries = self._hidden_entries()
+        missing_id = entries[-1].id + 1000
+
+        for method, suffix in self.ACTIONS:
+            missing = self._request(self.outsider, method, missing_id, suffix)
+            self.assertEqual(missing.status_code, status.HTTP_404_NOT_FOUND)
+            for entry in entries:
+                with self.subTest(method=method, suffix=suffix, entry=entry.variety):
+                    hidden = self._request(self.outsider, method, entry.id, suffix)
+
+                    self.assertEqual(hidden.status_code, missing.status_code)
+                    self.assertEqual(hidden.json(), missing.json())
+        self.assertEqual(
+            PublicCrop.objects.filter(pk__in=[entry.id for entry in entries]).count(),
+            len(entries),
+        )
+
+    def test_hidden_entry_relink_never_names_the_current_version(self) -> None:
+        for entry in self._hidden_entries():
+            with self.subTest(entry=entry.variety):
+                response = self._request(
+                    self.outsider, 'post', entry.id, 'relink-species/',
+                    {'crop_species': self.target_species.id, 'base_version': entry.version + 1},
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+                self.assertNotIn('current_version', response.json())
+
+    def test_published_entry_relink_is_forbidden_before_the_version_check(self) -> None:
+        entry = self._entry(PublicCrop.STATUS_PUBLISHED)
+
+        for user in (self.outsider, self.contributor):
+            with self.subTest(user=user.username):
+                response = self._request(
+                    user, 'post', entry.id, 'relink-species/',
+                    {'crop_species': self.target_species.id, 'base_version': entry.version + 1},
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+                self.assertEqual(response.json()['code'], 'moderator_required')
+                self.assertNotIn('current_version', response.json())
+
+    def test_published_entry_stays_forbidden_for_an_unpermitted_user(self) -> None:
+        entry = self._entry(PublicCrop.STATUS_PUBLISHED)
+
+        for method, suffix in self.ACTIONS:
+            if suffix == 'relink-species/':
+                continue
+            with self.subTest(method=method, suffix=suffix):
+                response = self._request(self.outsider, method, entry.id, suffix)
+
+                self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_contributor_still_reaches_their_own_hidden_entry(self) -> None:
+        entry = self._entry(PublicCrop.STATUS_WITHDRAWN)
+
+        for method, suffix in (('delete', ''), ('post', 'restore/'), ('post', 'hard-delete/')):
+            with self.subTest(method=method, suffix=suffix):
+                response = self._request(self.contributor, method, entry.id, suffix)
+
+                self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        relink = self._request(
+            self.contributor, 'post', entry.id, 'relink-species/',
+            {'crop_species': self.target_species.id},
+        )
+        remove = self._request(self.contributor, 'post', entry.id, 'remove/')
+
+        self.assertEqual(relink.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(remove.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(remove.json()['code'], 'invalid_status_transition')
+
+    def test_moderator_still_reaches_a_hidden_entry(self) -> None:
+        entry = self._entry(PublicCrop.STATUS_REMOVED)
+
+        relink = self._request(
+            self.moderator, 'post', entry.id, 'relink-species/',
+            {'crop_species': self.target_species.id, 'base_version': entry.version + 1},
+        )
+        restore = self._request(self.moderator, 'post', entry.id, 'restore/')
+
+        self.assertEqual(relink.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(relink.json()['current_version'], entry.version)
+        self.assertEqual(restore.status_code, status.HTTP_200_OK)
