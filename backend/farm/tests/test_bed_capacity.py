@@ -75,6 +75,16 @@ class SuccessionRuleTest(SimpleTestCase):
             DEFAULT_RULE.firm_end(date(2026, 3, 1), None, date(2026, 7, 1)), date(2026, 7, 1),
         )
 
+    def test_min_gap_past_the_calendar_is_firm_throughout(self):
+        self.assertEqual(
+            DEFAULT_RULE.firm_end(date(9999, 3, 1), date(9999, 12, 20), date.max), date.max,
+        )
+
+    def test_min_gap_zero_on_the_first_calendar_day_stays_on_it(self):
+        rule = SuccessionRule(min_days_after_harvest_start=0)
+
+        self.assertEqual(rule.firm_end(date.min, date.min, date(1, 2, 1)), date.min)
+
 
 class HarvestOverlapRuleTest(SimpleTestCase):
     """Which plans overlap in a harvest phase, from either plan's view."""
@@ -362,6 +372,55 @@ class BedOccupancyApiTest(ProjectApiTestCase):
 
         response = self.client.patch(url, {'succession_min_days_after_harvest_start': -1}, format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class EndOfCalendarBedOccupancyApiTest(ProjectApiTestCase):
+    """A minimum gap reaching past the calendar never fails a request (#3008)."""
+
+    def setUp(self):
+        super().setUp()
+        season = Season.objects.create(
+            project=self.project, start_date=date(9999, 1, 1), end_date=date.max,
+        )
+        self.client.defaults['HTTP_X_SEASON_ID'] = str(season.id)
+        self.bed = Bed.objects.create(
+            name='Beet 10', field=self.field, area_sqm=10, project=self.project,
+        )
+        crop = Crop.objects.create(
+            name='Salat', project=self.project, growth_duration_days=61, harvest_duration_days=61,
+        )
+        self.plan = PlantingPlan.objects.create(
+            crop=crop, bed=self.bed, planting_date=date(9999, 3, 1), season=season,
+            project=self.project, area_usage_sqm=Decimal('10'),
+        )
+
+    def record_late_harvest_start(self):
+        return self.client.patch(
+            f'/openfarmplanner/api/planting-plans/{self.plan.id}/',
+            {'actual_harvest_start_date': '9999-12-20'}, format='json',
+        )
+
+    def test_late_recorded_harvest_start_keeps_the_bed_firmly_occupied(self):
+        response = self.record_late_harvest_start()
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.plan.refresh_from_db()
+        self.assertEqual(self.plan.actual_harvest_start_date, date(9999, 12, 20))
+        capacity = calculate_bed_capacity(
+            self.bed, start=date(9999, 12, 20), end=date.max,
+        )
+        self.assertFalse(capacity.has_room_for(Decimal('1')))
+
+    def test_remaining_area_omits_a_succession_date_past_the_calendar(self):
+        self.record_late_harvest_start()
+
+        response = self.client.get('/openfarmplanner/api/planting-plans/remaining-area/', {
+            'bed_id': self.bed.id, 'start_date': '9999-12-19', 'end_date': '9999-12-31',
+        })
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['remaining_area_sqm'], 0)
+        self.assertIsNone(response.data['succession_limit'])
 
 
 class CalendarMoveCapacityApiTest(ProjectApiTestCase):
