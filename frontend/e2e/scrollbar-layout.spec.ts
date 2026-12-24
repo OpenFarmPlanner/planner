@@ -39,6 +39,22 @@ async function box(locator: Locator) {
   return value!;
 }
 
+// A prerendered public page shows static markup until the app replaces it
+// (build/prerender.ts). A box measured across that swap is null, and both
+// versions match the same locators, so the static nodes are tagged before any
+// app script runs.
+async function gotoRenderedByApp(page: Page, path: string): Promise<void> {
+  await page.addInitScript(() => {
+    document.addEventListener('readystatechange', () => {
+      if (document.readyState !== 'interactive') return;
+      for (const node of document.querySelectorAll('#root > *')) node.setAttribute('data-e2e-prerendered', '');
+    });
+  });
+  await page.goto(path);
+  await expect(page.locator('#root > *').first()).toBeAttached();
+  await expect(page.locator('[data-e2e-prerendered]')).toHaveCount(0);
+}
+
 async function pageMetrics(page: Page) {
   return page.evaluate(() => ({
     innerWidth: window.innerWidth,
@@ -105,7 +121,7 @@ test.describe('scroll lock does not reshape the page', () => {
 
   test('keeps the landing page header in place while the language menu is open', async ({ page }) => {
     await page.setViewportSize(VIEWPORT);
-    await page.goto('/');
+    await gotoRenderedByApp(page, '/');
     // CSS rather than a role query: an open Menu marks the whole app root
     // `aria-hidden`, so role-based locators stop resolving inside it exactly
     // when this test needs to measure (see the auth-route case above).
