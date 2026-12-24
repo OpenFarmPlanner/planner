@@ -10056,6 +10056,29 @@ class PublicCropUnpublishedLinkReproTest(DRFAPITestCase):
         self.crop.refresh_from_db()
         self.assertIsNone(self.crop.source_public_crop_id)
 
+    def test_sync_preview_answers_hidden_and_missing_entries_alike(self):
+        hidden = [
+            PublicCrop.objects.create(
+                name='Lauch', variety=f'Hidden {entry_status}', status=entry_status,
+                crop_species=self.species, created_by=self.user,
+            )
+            for entry_status in (
+                PublicCrop.STATUS_DRAFT,
+                PublicCrop.STATUS_WITHDRAWN,
+                PublicCrop.STATUS_REMOVED,
+            )
+        ]
+        url = f'/openfarmplanner/api/crops/{self.crop.id}/public-sync/'
+        missing = self.client.get(url, {'public_crop_id': hidden[-1].id + 1000})
+
+        self.assertEqual(missing.status_code, status.HTTP_404_NOT_FOUND)
+        for entry in hidden:
+            with self.subTest(entry_status=entry.status):
+                response = self.client.get(url, {'public_crop_id': entry.id})
+
+                self.assertEqual(response.status_code, missing.status_code)
+                self.assertEqual(response.json(), missing.json())
+
 
 class PublicCropAnonymousPseudonymTest(DRFAPITestCase):
     """Authors without a public name get a per-topic / per-entry number."""

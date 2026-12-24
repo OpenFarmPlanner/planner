@@ -315,6 +315,12 @@ class LibraryAdminTokenProjectCropTests(LibraryAdminTokenTestCase):
             self.assertTrue(result['isError'], result)
             self.assertEqual(result['structuredContent']['status'], status.HTTP_404_NOT_FOUND)
 
+        hidden = self._preview_over_mcp(client, id=self.crop.id, public_crop_id=unpublished.id)
+        missing = self._preview_over_mcp(
+            client, id=self.crop.id, public_crop_id=unpublished.id + 1000,
+        )
+        self.assertEqual(hidden, missing)
+
     def test_ordinary_tokens_cannot_reach_the_sync(self) -> None:
         client = self._token_client(direct=False)
 
