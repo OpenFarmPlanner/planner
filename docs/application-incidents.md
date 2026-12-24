@@ -42,9 +42,10 @@ parcel and bed) create, update and partial-update requests the API therefore che
 each HTTP 400 validation error itself. It reports the rejection when an error has no
 stable rule that the browser can localize:
 
-- `unknown_message`: uncoded prose, unless the shared
-  [registry](../backend/farm/common/save_diagnostics.json) lists it under
-  `localized_messages`, the legacy texts the browser still translates by their text;
+- `unknown_message`: uncoded prose or tokens, unless the shared
+  [registry](../backend/farm/common/save_diagnostics.json) maps it under
+  `localized_messages` (read by both `backend/farm/common/save_diagnostics.py` and
+  `frontend/src/api/errors.ts`, so the two sides cannot drift);
 - `unknown_code`: a code outside the registry's `rules`.
 
 Registered rules, the fields' own DRF messages and structured `{code, detail}`
