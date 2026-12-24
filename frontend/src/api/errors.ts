@@ -229,6 +229,8 @@ function isAuthenticationExpiredDetail(detail: string | null): boolean {
 }
 
 const canonicalFields: Record<string, string> = {
+  actual_sowing_date: 'plantingPlans:actualDates.actualLabels.sowing',
+  actual_transplanting_date: 'plantingPlans:actualDates.actualLabels.transplanting',
   actual_harvest_start_date: 'plantingPlans:actualDates.actualLabels.harvestStart',
   recorded_harvest_end_date: 'plantingPlans:actualDates.actualLabels.harvestEnd',
   germination_pretreatment: 'crops:germination.fields.germination_pretreatment',
@@ -316,6 +318,8 @@ const standaloneCodes: Record<string, string> = {
   planting_date_outside_season: 'plantingPlans:validation.plantingDateOutsideSeason',
   // A recorded harvest before the crop is on site (`farm/planning/serializers.py`, #1252).
   actual_harvest_before_planting: 'plantingPlans:actualDates.harvestErrors.occupancy',
+  // A planting, sowing or transplanting date moved past a stored recorded harvest (#1252).
+  occupancy_after_recorded_harvest: 'plantingPlans:actualDates.harvestErrors.afterRecordedHarvest',
   crop_or_bed_required: 'plantingPlans:validation.cropOrBedRequired',
   individual_planting_date_required: 'plantingPlans:validation.plantingDateRequired',
   // Growing-area size rules (`farm/services/area_containment.py`, #2593).

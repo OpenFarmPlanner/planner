@@ -124,6 +124,7 @@ from farm.services.plant_layouts import (
     parts_bounding_box,
     translate_layout,
 )
+from farm.services.planting_plan_import.limits import MIN_AREA_USAGE_SQM
 from farm.services.seasonal_harvest import (
     HarvestActualOccurrencePayload,
     HarvestOccurrencesPage,
@@ -142,6 +143,9 @@ from farm.services.timing_window_check import TimingWindowChecker
 ROW_DETAIL_FIELDS = ('row_length_m', 'row_spacing_m', 'in_row_spacing_m')
 PROJECT_MISMATCH = 'project_mismatch'
 HARVEST_OUTSIDE_OCCUPANCY = 'Use a date within the crop’s occupancy.'
+OCCUPANCY_AFTER_RECORDED_HARVEST = 'Use a date on or before the recorded harvest.'
+OCCUPANCY_START_FIELDS = ('planting_date', 'actual_sowing_date', 'actual_transplanting_date')
+RECORDED_HARVEST_FIELDS = ('actual_harvest_start_date', 'recorded_harvest_end_date')
 PLANTING_DATE_OUTSIDE_SEASON = 'planting_date_outside_season'
 ROWS_NEED_A_ROW_COUNT = 'Enter the number of rows to plan explicit rows.'
 ROWS_NOT_FOR_INDIVIDUAL_PLANTS = (
@@ -1040,7 +1044,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         # Like the API-token contract: an amount is positive or unknown (null);
         # negative ones would free bed capacity a plan never used (#1252).
         extra_kwargs = {
-            'area_usage_sqm': {'min_value': Decimal('0.01')},
+            'area_usage_sqm': {'min_value': MIN_AREA_USAGE_SQM},
             'quantity': {'min_value': 1},
             **text_length_kwargs(notes=('notes',)),
         }
@@ -1159,24 +1163,38 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     def _validate_recorded_harvest_dates(self, attrs: dict[str, Any]) -> None:
         """A recorded one-off harvest starts and ends within the crop's occupancy (#1252).
 
-        The same rule as the harvest-date action (`farm/services/actual_harvest.py`);
-        a stored date the request repeats unchanged still passes.
+        The same rule as the harvest-date action (`farm/services/actual_harvest.py`,
+        :func:`harvest_occupancy_start`), on every write: a harvest date before
+        the occupancy start is refused on the harvest date, and a planting,
+        sowing or transplanting date that moves the start past a stored
+        recorded harvest on that date (coordinator decision 2026-12-24). A
+        stored value the request repeats unchanged still passes, so a row that
+        is already inconsistent stays editable while those dates stay as they are.
         """
         def current(name: str) -> Any:
             return attrs[name] if name in attrs else getattr(self.instance, name, None)
 
-        start = harvest_occupancy_start(
-            current('planting_date'), current('actual_sowing_date'),
-            current('actual_transplanting_date'),
-        )
+        start = harvest_occupancy_start(*(current(name) for name in OCCUPANCY_START_FIELDS))
         if start is None:
             return
-        for field in ('actual_harvest_start_date', 'recorded_harvest_end_date'):
+        for field in RECORDED_HARVEST_FIELDS:
             value = attrs.get(field)
             if value is not None and value < start and not repeats_stored_value(self, field, value):
                 raise serializers.ValidationError({
                     field: coded(HARVEST_OUTSIDE_OCCUPANCY, 'actual_harvest_before_planting'),
                 })
+        harvests = [current(name) for name in RECORDED_HARVEST_FIELDS]
+        if not any(value is not None and value < start for value in harvests):
+            return
+        moved = [
+            name for name in OCCUPANCY_START_FIELDS
+            if name in attrs and not repeats_stored_value(self, name, attrs[name])
+        ]
+        if moved:
+            raise serializers.ValidationError({
+                name: coded(OCCUPANCY_AFTER_RECORDED_HARVEST, 'occupancy_after_recorded_harvest')
+                for name in moved
+            })
 
     def _validate_explicit_rows(self, attrs: dict[str, Any]) -> None:
         """Explicit rows (#961) belong to an area plan and need their row count.

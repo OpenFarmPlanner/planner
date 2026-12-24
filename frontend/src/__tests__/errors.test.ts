@@ -711,6 +711,10 @@ describe('extractApiErrorMessage', () => {
           `${t('common:errorFieldLabels.row_count')}: ${t('common:validation.minValue', { limit: 1 })}`],
         [{ code: 'actual_harvest_before_planting' }, 'actual_harvest_start_date',
           t('actualDates.harvestErrors.occupancy')],
+        [{ code: 'occupancy_after_recorded_harvest' }, 'actual_sowing_date',
+          t('actualDates.harvestErrors.afterRecordedHarvest')],
+        [{ code: 'occupancy_after_recorded_harvest' }, 'planting_date',
+          t('actualDates.harvestErrors.afterRecordedHarvest')],
       ];
       for (const [entry, field, expected] of cases) {
         expect(expected).not.toMatch(/validation\.|perennial\.|errorFieldLabels|\{\{/);

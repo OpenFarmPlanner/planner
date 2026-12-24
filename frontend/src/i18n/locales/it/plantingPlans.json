@@ -575,6 +575,7 @@
     "harvestErrors": {
       "order": "La fine della raccolta deve coincidere con l’inizio o essere successiva.",
       "occupancy": "Inserisci una data in cui la coltura occupa l’aiuola.",
+      "afterRecordedHarvest": "Inserisci una data uguale o precedente alla raccolta registrata.",
       "occurrence": "Inserisci una data per la raccolta selezionata.",
       "overlap": "Le raccolte registrate devono essere in ordine e non possono sovrapporsi.",
       "season": "Seleziona una raccolta di questa stagione."
@@ -951,6 +952,7 @@
       "invalid_id": "ID non valido in «{{field}}».",
       "invalid_date": "Data non valida in «{{field}}».",
       "invalid_area": "La superficie deve essere maggiore di 0.",
+      "min_value": "La superficie deve essere di almeno 0,01 m².",
       "area_too_large": "La superficie è troppo grande.",
       "invalid_bed_share": "La quota aiuola deve essere compresa tra 0 e 1 (o 0% e 100%).",
       "invalid_cultivation_type": "Tipo di coltivazione sconosciuto «{{value}}».",
