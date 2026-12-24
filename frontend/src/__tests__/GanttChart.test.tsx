@@ -2244,5 +2244,55 @@ describe('GanttChartPage', () => {
       // Beet rows keep the library's normal task-count-based height (no override).
       expect(bedHeightText).toBe('auto');
     });
+
+    it('keeps the calendar viewport max-height unchanged when re-measured on a scrolled page (#3031)', async () => {
+      const originalInnerHeight = window.innerHeight;
+      const originalScrollY = window.scrollY;
+      const originalGetBoundingClientRect = HTMLElement.prototype.getBoundingClientRect;
+      const setWindowProp = (key: 'innerHeight' | 'scrollY', value: number) => {
+        Object.defineProperty(window, key, { writable: true, configurable: true, value });
+      };
+      const documentTop = 220;
+      const expectedMaxHeight = `${900 - documentTop - 24}px`;
+      const elementStyleRules = (element: HTMLElement): string => {
+        const classes = Array.from(element.classList);
+        const cssText = Array.from(document.head.querySelectorAll('style'))
+          .map((style) => style.textContent ?? '')
+          .join('\n');
+        return classes
+          .flatMap((className) => cssText.match(new RegExp(`\\.${className}\\{[^}]*\\}`, 'g')) ?? [])
+          .join('\n');
+      };
+
+      try {
+        setWindowProp('innerHeight', 900);
+        setWindowProp('scrollY', 0);
+        HTMLElement.prototype.getBoundingClientRect = function mockRect(this: HTMLElement) {
+          if (this.dataset.testid === 'gantt-virtual-viewport') {
+            return { top: documentTop - window.scrollY, bottom: 0, left: 0, right: 0, width: 800, height: 400, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+          }
+          return originalGetBoundingClientRect.call(this);
+        };
+
+        setUpSinglePlanFixture();
+        renderWithAuth();
+        const viewport = await screen.findByTestId('gantt-virtual-viewport');
+
+        await waitFor(() => {
+          expect(elementStyleRules(viewport)).toContain(`max-height:${expectedMaxHeight}`);
+        });
+
+        setWindowProp('scrollY', 111);
+        act(() => { window.dispatchEvent(new Event('resize')); });
+
+        await waitFor(() => {
+          expect(elementStyleRules(viewport)).toContain(`max-height:${expectedMaxHeight}`);
+        });
+      } finally {
+        HTMLElement.prototype.getBoundingClientRect = originalGetBoundingClientRect;
+        setWindowProp('innerHeight', originalInnerHeight);
+        setWindowProp('scrollY', originalScrollY);
+      }
+    });
   });
 });

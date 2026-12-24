@@ -1,0 +1,32 @@
+id = "3031-scroll-independent-list-height"
+category = "fixed"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+title = "Listen- und Tabellenhöhe beim Scrollen stabil"
+summary = "Kulturbibliothek, Tabellen und Kalender zählen die Scrollposition nicht mehr mit; am großen Smartphone im Querformat wächst die Liste nicht mehr."
+
+[text.en]
+title = "Stable list and table height while scrolling"
+summary = "The crop library, tables, and calendar ignore page scroll when measuring height, so the list no longer grows on large phones in landscape."
+
+[text.fr]
+title = "Hauteur stable des listes et tableaux au défilement"
+summary = "La bibliothèque, les tableaux et le calendrier ignorent le défilement pour leur hauteur ; sur grand téléphone en paysage, la liste ne grandit plus."
+
+[text.es]
+title = "Altura estable de listas y tablas al desplazarse"
+summary = "Biblioteca, tablas y calendario ignoran el desplazamiento al medir su altura; en teléfonos grandes en horizontal, la lista ya no crece."
+
+[text.it]
+title = "Altezza stabile di elenchi e tabelle durante lo scorrimento"
+summary = "Libreria, tabelle e calendario ignorano lo scorrimento nel calcolo dell'altezza: sui telefoni grandi in orizzontale l'elenco non cresce più."
+
+[text.pt]
+title = "Altura estável de listas e tabelas ao deslocar a página"
+summary = "Biblioteca, tabelas e calendário ignoram o deslocamento ao medir a altura; em telemóveis grandes na horizontal, a lista já não cresce."
+
+[text.nl]
+title = "Stabiele hoogte van lijsten en tabellen tijdens scrollen"
+summary = "Bibliotheek, tabellen en kalender negeren de scrollpositie bij het meten van de hoogte; op grote telefoons in liggende stand groeit de lijst niet meer."
