@@ -1,0 +1,24 @@
+id = "2469-offer-supplier-history"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Ein Lieferant, den du in den Lieferantendaten neu anlegst, gehört jetzt zum Projektverlauf und ist in wiederhergestellten Versionen enthalten."
+
+[text.en]
+summary = "A supplier first named in a crop's Supplier data is now recorded in the project history and included when you restore that version."
+
+[text.fr]
+summary = "Un fournisseur créé dans les Données fournisseurs figure désormais dans l’historique du projet et dans les versions restaurées."
+
+[text.es]
+summary = "Un proveedor creado en los Datos de proveedores queda ahora registrado en el historial del proyecto y se incluye al restaurar esa versión."
+
+[text.it]
+summary = "Un fornitore creato nei dati del fornitore viene ora registrato nella cronologia del progetto e incluso quando ripristini quella versione."
+
+[text.pt]
+summary = "Um fornecedor criado nos dados do fornecedor fica agora registado no histórico do projeto e é incluído ao restaurar essa versão."
+
+[text.nl]
+summary = "Een leverancier die je in de leveranciersgegevens aanmaakt, staat nu in de projectgeschiedenis en in herstelde versies."

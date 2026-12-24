@@ -32,7 +32,6 @@ from farm.common.validation_codes import coded, validate_nested_serializer
 from farm.enum_normalization import normalize_seed_rate_unit
 from farm.germination import complete_germination_write
 from farm.history.records import (
-    _entity_display_name,
     _serialize_instance,
     internal_project_versions,
     record_completed_crop_revision,
@@ -163,6 +162,8 @@ from .suppliers import (
     _is_empty_supplier_data_payload,
     _supplier_data_payload_has_information,
     _supplier_data_payload_has_supplier,
+    build_supplier_candidate,
+    save_supplier_candidate,
 )
 from .timing_windows import EffectiveTimingWindowSerializer, TimingWindowListField
 
@@ -2491,7 +2492,6 @@ class CropSerializer(serializers.ModelSerializer):
         supplier_explicitly_set = 'supplier' in attrs
         if not supplier_name or supplier_explicitly_set or attrs.get('supplier'):
             return
-        from farm.utils import normalize_supplier_name
         project = self._resolve_project(attrs, instance_first=True)
         # No project means no tenant to own the supplier. This used to fall
         # back to re-creating the pre-multi-tenancy bootstrap project
@@ -2504,50 +2504,17 @@ class CropSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {'supplier_name': 'project_scope_unresolved'}
             )
-        normalized = normalize_supplier_name(supplier_name) or ''
-        supplier = Supplier.objects.filter(project=project, name_normalized=normalized).first()
-        if supplier is None:
-            supplier = Supplier(
-                name=supplier_name, name_normalized=normalized, project=project,
-                homepage_url='https://example.invalid',
-            )
-            supplier.clean()
-        attrs['supplier'] = supplier
+        attrs['supplier'] = build_supplier_candidate(supplier_name, project)
 
     def _save_implicit_supplier(self, attrs: dict[str, Any]) -> None:
         candidate = attrs.get('supplier')
         if candidate is None or candidate.pk is not None:
             return
-        from farm.models import EntityRevision
-
-        project = candidate.project
-        try:
-            with transaction.atomic():
-                supplier, created = Supplier.objects.get_or_create(
-                    name_normalized=candidate.name_normalized, project=project,
-                    defaults={'name': candidate.name, 'homepage_url': candidate.homepage_url},
-                )
-        except IntegrityError as exc:
-            supplier = Supplier.objects.filter(
-                project=project, name_normalized=candidate.name_normalized,
-            ).first()
-            if supplier is None:
-                raise serializers.ValidationError(
-                    {'supplier': 'Lieferant konnte nicht gespeichert werden.'},
-                ) from exc
-            created = False
-        attrs['supplier'] = supplier
+        attrs['supplier'] = save_supplier_candidate(candidate)
         errors: dict[str, Any] = {}
         self._validate_supplier_consistency(attrs, errors)
         if errors:
             raise serializers.ValidationError(errors)
-        if created:
-            with internal_project_versions():
-                record_entity_revision(
-                    project=project, entity_type='supplier', object_id=supplier.pk,
-                    action=EntityRevision.ACTION_CREATED, snapshot=_serialize_instance(supplier),
-                    display_name=_entity_display_name(supplier),
-                )
 
     def _normalize_variety(self, attrs):
         """Keep variety optional for compatibility with existing API/tests."""

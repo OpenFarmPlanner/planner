@@ -12,8 +12,16 @@ from farm.common.offer_pricing import normalize_offer_packages
 from farm.common.serializer_fields import (
     _resolve_active_project_from_serializer,
 )
+from farm.history.records import (
+    _entity_display_name,
+    _serialize_instance,
+    internal_project_versions,
+    record_entity_revision,
+)
 from farm.models import (
     CropSupplierData,
+    EntityRevision,
+    Project,
     Supplier,
 )
 from farm.services.suppliers import (
@@ -24,6 +32,7 @@ from farm.services.suppliers import (
     normalize_supplier_homepage,
     normalize_supplier_input_name,
 )
+from farm.utils import normalize_supplier_name
 
 
 class SupplierSerializer(serializers.ModelSerializer):
@@ -58,8 +67,6 @@ class SupplierSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(exc.errors['homepage_url']) from exc
 
     def validate_name(self, value: str) -> str:
-        from farm.utils import normalize_supplier_name
-
         try:
             name = normalize_supplier_input_name(value)
         except SupplierPayloadError as exc:
@@ -80,6 +87,53 @@ class SupplierSerializer(serializers.ModelSerializer):
         model = Supplier
         fields = ['id', 'name', 'homepage_url', 'slug', 'allowed_domains', 'created_at', 'updated_at', 'created']
         read_only_fields = ['created_at', 'updated_at', 'slug']
+
+
+def build_supplier_candidate(name: str, project: Project) -> Supplier:
+    """The project's supplier of this name, or an unsaved one. Writes nothing."""
+    normalized = normalize_supplier_name(name) or ''
+    supplier = Supplier.objects.filter(project=project, name_normalized=normalized).first()
+    if supplier is None:
+        supplier = Supplier(
+            name=name, name_normalized=normalized, project=project,
+            homepage_url='https://example.invalid',
+        )
+        supplier.clean()
+    return supplier
+
+
+def save_supplier_candidate(candidate: Supplier) -> Supplier:
+    """Store an implicitly named supplier and record its creation in project history.
+
+    Call inside the transaction of the write that names the supplier; the
+    revision stays internal to that write's history version.
+    """
+    if candidate.pk is not None:
+        return candidate
+    project = candidate.project
+    try:
+        with transaction.atomic():
+            supplier, created = Supplier.objects.get_or_create(
+                name_normalized=candidate.name_normalized, project=project,
+                defaults={'name': candidate.name, 'homepage_url': candidate.homepage_url},
+            )
+    except IntegrityError as exc:
+        supplier = Supplier.objects.filter(
+            project=project, name_normalized=candidate.name_normalized,
+        ).first()
+        if supplier is None:
+            raise serializers.ValidationError(
+                {'supplier': 'Lieferant konnte nicht gespeichert werden.'},
+            ) from exc
+        created = False
+    if created:
+        with internal_project_versions():
+            record_entity_revision(
+                project=project, entity_type='supplier', object_id=supplier.pk,
+                action=EntityRevision.ACTION_CREATED, snapshot=_serialize_instance(supplier),
+                display_name=_entity_display_name(supplier),
+            )
+    return supplier
 
 
 def _has_text_value(value: object) -> bool:
@@ -188,7 +242,7 @@ class CropSupplierDataSerializer(serializers.ModelSerializer):
     def _validate_unique_crop_supplier(self, attrs):
         crop = self._resolve_crop_for_validation(attrs)
         supplier = attrs.get('supplier') or (self.instance.supplier if self.instance is not None else None)
-        if crop is None or supplier is None:
+        if crop is None or supplier is None or supplier.pk is None:
             return
 
         queryset = CropSupplierData.objects.filter(crop=crop, supplier=supplier)
@@ -216,30 +270,10 @@ class CropSupplierDataSerializer(serializers.ModelSerializer):
         self._normalize_package_pricing(attrs)
         supplier_name_input = attrs.pop('supplier_name_input', None)
         if not attrs.get('supplier') and supplier_name_input:
-            from farm.utils import normalize_supplier_name
-
-            project = _resolve_active_project_from_serializer(self)
             if project is None:
                 raise serializers.ValidationError({'supplier': 'Supplier is required.'})
-
-            normalized = normalize_supplier_name(supplier_name_input) or ''
-            try:
-                with transaction.atomic():
-                    supplier, _ = Supplier.objects.get_or_create(
-                        project=project,
-                        name_normalized=normalized,
-                        defaults={
-                            'name': supplier_name_input.strip(),
-                            'homepage_url': 'https://example.invalid',
-                            'project': project,
-                        },
-                    )
-            except IntegrityError as exc:
-                supplier = Supplier.objects.filter(project=project, name_normalized=normalized).first()
-                if supplier is None:
-                    raise serializers.ValidationError({'supplier': 'Lieferant konnte nicht gespeichert werden.'}) from exc
-            attrs['supplier'] = supplier
-            attrs['supplier_name'] = supplier.name
+            attrs['supplier'] = build_supplier_candidate(supplier_name_input, project)
+            attrs['supplier_name'] = attrs['supplier'].name
 
         supplier = attrs.get('supplier') if 'supplier' in attrs else (self.instance.supplier if self.instance is not None else None)
         if supplier is None:
@@ -249,3 +283,24 @@ class CropSupplierDataSerializer(serializers.ModelSerializer):
 
         self._validate_unique_crop_supplier(attrs)
         return attrs
+
+    def create(self, validated_data: dict[str, Any]) -> CropSupplierData:
+        with transaction.atomic():
+            self._save_named_supplier(validated_data)
+            return super().create(validated_data)
+
+    def update(
+        self, instance: CropSupplierData, validated_data: dict[str, Any],
+    ) -> CropSupplierData:
+        with transaction.atomic():
+            self._save_named_supplier(validated_data)
+            return super().update(instance, validated_data)
+
+    def _save_named_supplier(self, validated_data: dict[str, Any]) -> None:
+        """Store the supplier an offer names before the offer refers to it."""
+        supplier = validated_data.get('supplier')
+        if supplier is None or supplier.pk is not None:
+            return
+        supplier = save_supplier_candidate(supplier)
+        validated_data['supplier'] = supplier
+        validated_data['supplier_name'] = supplier.name
