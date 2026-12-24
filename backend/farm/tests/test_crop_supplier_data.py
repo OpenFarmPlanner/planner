@@ -1,11 +1,14 @@
-import pytest
 from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
+from farm.crops.serializers import CropSupplierDataSerializer
 from farm.models import (
     Crop,
     CropSupplierData,
+    EntityRevision,
     Project,
     ProjectApiToken,
     ProjectMembership,
@@ -287,9 +290,6 @@ class CropSupplierDataReadNameWriteTest(APITestCase):
                 self.assertEqual(offer['packaging_sizes'][0]['price'], '3.2000')
                 self.assertEqual(self._offer_names(response.data['id']), ['Example Seeds'])
 
-    @pytest.mark.history_gap(
-        issue=2469, reason='offer-level supplier_name_input creates an unrecorded supplier',
-    )
     def test_issue_reproduction_with_a_new_supplier_name(self) -> None:
         offer = {
             'supplier_name_input': 'New Seeds',
@@ -301,6 +301,90 @@ class CropSupplierDataReadNameWriteTest(APITestCase):
         }, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         self.assertEqual(self._offer_names(response.data['id']), ['New Seeds'])
+
+    def _named_offer(self, name: str) -> dict:
+        return {
+            'supplier_name_input': name,
+            'packaging_sizes': self.PACKAGES,
+            'package_currency': 'EUR',
+        }
+
+    def _supplier_revisions(self, name: str) -> list[EntityRevision]:
+        supplier = Supplier.objects.get(project=self.project, name=name)
+        return list(EntityRevision.objects.filter(
+            project=self.project, entity_type='supplier', object_id=supplier.id,
+        ))
+
+    def _assert_recorded_once(self, name: str) -> None:
+        revisions = self._supplier_revisions(name)
+        self.assertEqual([revision.action for revision in revisions], ['created'])
+        self.assertTrue(revisions[0].snapshot['_project_version_internal'])
+
+    def test_supplier_named_by_an_offer_is_recorded_once_on_crop_writes(self) -> None:
+        client = self._session_client()
+        created = client.post('/api/crops/', {
+            'name': 'Tomato',
+            'supplier_name': 'Shared Seeds',
+            'supplier_data_input': [self._named_offer('Shared Seeds')],
+        }, format='json')
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        self._assert_recorded_once('Shared Seeds')
+
+        url = f"/api/crops/{created.data['id']}/"
+        for method, name in (('patch', 'Patched Seeds'), ('put', 'Put Seeds')):
+            with self.subTest(method=method):
+                payload = {'supplier_data_input': [self._named_offer(name)]}
+                if method == 'put':
+                    payload['name'] = 'Tomato'
+                response = getattr(client, method)(url, payload, format='json')
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+                self._assert_recorded_once(name)
+                self.assertEqual(self._offer_names(created.data['id']), [name])
+
+    def test_supplier_named_on_the_offer_endpoint_is_recorded(self) -> None:
+        client = self._session_client()
+        crop = client.post('/api/crops/', {'name': 'Tomato'}, format='json')
+        created = client.post('/api/crop-supplier-data/', {
+            'crop': crop.data['id'], **self._named_offer('  Offer   Seeds '),
+        }, format='json')
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        self.assertEqual(created.data['supplier_name'], 'Offer Seeds')
+        self._assert_recorded_once('Offer Seeds')
+
+        updated = client.patch(
+            f"/api/crop-supplier-data/{created.data['id']}/",
+            {'supplier_name_input': 'Other Seeds'}, format='json',
+        )
+        self.assertEqual(updated.status_code, status.HTTP_200_OK, updated.data)
+        self.assertEqual(updated.data['supplier_name'], 'Other Seeds')
+        self._assert_recorded_once('Other Seeds')
+
+    def test_validating_a_new_supplier_name_writes_nothing(self) -> None:
+        crop = Crop.objects.create(name='Tomato', project=self.project)
+        serializer = CropSupplierDataSerializer(
+            data=self._named_offer('New Seeds'),
+            context={'project': self.project, 'parent_crop': crop},
+        )
+
+        with CaptureQueriesContext(connection) as queries:
+            self.assertTrue(serializer.is_valid(), serializer.errors)
+
+        self.assertTrue(all(q['sql'].lstrip().startswith('SELECT') for q in queries))
+        self.assertFalse(Supplier.objects.filter(name='New Seeds').exists())
+
+    def test_rejected_crop_write_keeps_no_supplier(self) -> None:
+        response = self._session_client().post('/api/crops/', {
+            'name': 'Tomato',
+            'supplier_data_input': [
+                self._named_offer('New Seeds'), self._named_offer('New Seeds'),
+            ],
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertFalse(Supplier.objects.filter(name='New Seeds').exists())
+        self.assertFalse(EntityRevision.objects.filter(
+            project=self.project, entity_type='supplier',
+        ).exists())
 
     def test_put_and_patch_store_offers_sent_as_supplier_data(self) -> None:
         for label, client in self._clients():
