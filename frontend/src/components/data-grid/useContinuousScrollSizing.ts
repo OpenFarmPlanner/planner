@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useState } from 'react';
 import type { RefObject } from 'react';
+import { measureAvailableViewportHeight } from '../../utils/availableViewportHeight';
 
 import {
   CONTINUOUS_SCROLL_BOTTOM_MARGIN_PX,
@@ -305,9 +306,11 @@ export function useContinuousScrollSizing({
       if (!surface) {
         return;
       }
-      const top = surface.getBoundingClientRect().top;
       setAvailableGridHeight(
-        Math.max(CONTINUOUS_SCROLL_MIN_HEIGHT_PX, window.innerHeight - top - CONTINUOUS_SCROLL_BOTTOM_MARGIN_PX),
+        measureAvailableViewportHeight(surface, {
+          minHeight: CONTINUOUS_SCROLL_MIN_HEIGHT_PX,
+          bottomMargin: CONTINUOUS_SCROLL_BOTTOM_MARGIN_PX,
+        }),
       );
     };
 

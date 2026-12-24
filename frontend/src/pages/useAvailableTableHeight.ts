@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState, type RefObject } from 'react';
+import { measureAvailableViewportHeight } from '../utils/availableViewportHeight';
 import {
   TABLE_BOTTOM_MARGIN_PX,
   TABLE_MIN_HEIGHT_PX,
@@ -7,7 +8,7 @@ import {
 interface UseAvailableTableHeightOptions {
   /** False on mobile, where the table uses autoHeight and the page itself scrolls. */
   enabled: boolean;
-  /** The element the table starts at; its distance from the viewport top is the measurement. */
+  /** The element the table starts at; its distance from the document top is the measurement. */
   tableWrapperRef: RefObject<HTMLElement | null>;
   /** Everything above and around the table, observed so any reflow re-measures. */
   pageContentRef: RefObject<HTMLElement | null>;
@@ -43,9 +44,11 @@ export function useAvailableTableHeight({
       if (!wrapper) {
         return;
       }
-      const top = wrapper.getBoundingClientRect().top;
       setAvailableTableHeight(
-        Math.max(TABLE_MIN_HEIGHT_PX, window.innerHeight - top - TABLE_BOTTOM_MARGIN_PX),
+        measureAvailableViewportHeight(wrapper, {
+          minHeight: TABLE_MIN_HEIGHT_PX,
+          bottomMargin: TABLE_BOTTOM_MARGIN_PX,
+        }),
       );
     };
 

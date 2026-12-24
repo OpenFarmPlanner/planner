@@ -52,6 +52,7 @@ import PageContainer from '../components/layout/PageContainer';
 import PageSurface from '../components/layout/PageSurface';
 import LoadRetryButton from '../components/LoadRetryButton';
 import ProjectRequiredState from '../components/project/ProjectRequiredState';
+import { measureAvailableViewportHeight } from '../utils/availableViewportHeight';
 import type { CommandSpec } from '../commands/types';
 import { useProjectRequirement } from '../hooks/useProjectRequirement';
 import { extractApiErrorMessage } from '../api/errors';
@@ -1679,9 +1680,11 @@ function GanttChartPage() {
     }
 
     const measure = (): void => {
-      const top = viewport.getBoundingClientRect().top;
       setGanttMaxHeightPx(
-        Math.max(GANTT_VIEWPORT_MIN_HEIGHT_PX, window.innerHeight - top - GANTT_VIEWPORT_BOTTOM_MARGIN_PX),
+        measureAvailableViewportHeight(viewport, {
+          minHeight: GANTT_VIEWPORT_MIN_HEIGHT_PX,
+          bottomMargin: GANTT_VIEWPORT_BOTTOM_MARGIN_PX,
+        }),
       );
     };
     measure();

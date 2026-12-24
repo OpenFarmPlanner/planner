@@ -19,6 +19,7 @@ import { getGerminationDetailRows } from '../../crops/germination';
 import { SITE_HEALTH_FIELDS, formatSiteHealthValue, publicLifeCycleDetailFields } from '../../crops/siteHealth';
 import { PlantHealthChips } from '../../crops/PlantHealthChips';
 import { CropSearchFilterButton, CropSearchToolbar } from '../../crops/CropSearchToolbar';
+import { measureAvailableViewportHeight } from '../../utils/availableViewportHeight';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type UIEvent } from 'react';
 import { Link as RouterLink, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import axios from 'axios';
@@ -387,8 +388,9 @@ export default function PublicCropLibraryPage() {
     }
     const BOTTOM_MARGIN_PX = 24;
     const updateMaxHeight = () => {
-      const top = element.getBoundingClientRect().top;
-      setLibraryAreaMaxHeight(Math.max(0, window.innerHeight - top - BOTTOM_MARGIN_PX));
+      setLibraryAreaMaxHeight(
+        measureAvailableViewportHeight(element, { minHeight: 0, bottomMargin: BOTTOM_MARGIN_PX }),
+      );
     };
     updateMaxHeight();
     window.addEventListener('resize', updateMaxHeight);
