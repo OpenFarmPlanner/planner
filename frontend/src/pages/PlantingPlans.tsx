@@ -4084,6 +4084,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             && mobileNotesEditor.draft !== (mobileNotesEditor.currentRow.notes || ""),
         )}
         loading={mobileNotesEditor.isSaving}
+        saveError={mobileNotesEditor.saveError}
         noteId={mobileNotesEditor.currentRow?.id}
         focusAttachments={mobileNotesEditor.focusAttachments}
         focusRequestId={mobileNotesEditor.focusRequestId}

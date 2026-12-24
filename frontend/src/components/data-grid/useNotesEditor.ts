@@ -28,8 +28,11 @@ export interface UseNotesEditorConfig<T> {
   rows: readonly T[];
   /** Callback to save notes - should update the row and return success/failure */
   onSave: (options: NotesEditorSaveOptions<T>) => Promise<void>;
-  /** Callback to set error message */
-  onError: (message: string, cause: unknown) => void;
+  /**
+   * Callback for a failed save. A returned string is the localized message the
+   * drawer shows; otherwise it shows the error's own message.
+   */
+  onError: (message: string, cause: unknown) => string | void;
 }
 
 /**
@@ -48,6 +51,8 @@ export interface UseNotesEditorReturn<T = unknown> {
   draft: string;
   /** Whether a save operation is in progress */
   isSaving: boolean;
+  /** The message of the last failed save, shown in the drawer until it closes */
+  saveError: string;
   /** Whether drawer should focus attachments section */
   focusAttachments: boolean;
   /** Token to trigger re-focus even when drawer already open */
@@ -79,6 +84,7 @@ export function useNotesEditor<T extends { id: GridRowId; [key: string]: unknown
   const [field, setField] = useState<string | null>(null);
   const [draft, setDraft] = useState<string>('');
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [saveError, setSaveError] = useState('');
   const [focusAttachments, setFocusAttachments] = useState<boolean>(false);
   const [focusRequestId, setFocusRequestId] = useState<number>(0);
 
@@ -107,6 +113,7 @@ export function useNotesEditor<T extends { id: GridRowId; [key: string]: unknown
     setDraft(currentValue);
     setFocusAttachments(shouldFocusAttachments);
     setFocusRequestId((prev) => prev + 1);
+    setSaveError('');
     setIsOpen(true);
   }, [field, isOpen, rowId, rows]);
 
@@ -120,6 +127,7 @@ export function useNotesEditor<T extends { id: GridRowId; [key: string]: unknown
     if (!row) return;
     
     setIsSaving(true);
+    setSaveError('');
     
     try {
       await onSave({ row, field, value: draft });
@@ -133,7 +141,7 @@ export function useNotesEditor<T extends { id: GridRowId; [key: string]: unknown
     } catch (err) {
       // Error - keep drawer open and show error
       const errorMessage = err instanceof Error ? err.message : 'Fehler beim Speichern der Notizen';
-      onError(errorMessage, err);
+      setSaveError(onError(errorMessage, err) || errorMessage);
       console.error('Error saving notes:', err);
       setIsSaving(false);
     }
@@ -144,6 +152,7 @@ export function useNotesEditor<T extends { id: GridRowId; [key: string]: unknown
    */
   const handleClose = useCallback((): void => {
     setIsOpen(false);
+    setSaveError('');
     setRowId(null);
     setField(null);
     setDraft('');
@@ -158,11 +167,12 @@ export function useNotesEditor<T extends { id: GridRowId; [key: string]: unknown
     field,
     draft,
     isSaving,
+    saveError,
     focusAttachments,
     focusRequestId,
     handleOpen,
     handleSave,
     handleClose,
     setDraft,
-  }), [currentRow, draft, field, focusAttachments, focusRequestId, handleClose, handleOpen, handleSave, isOpen, isSaving, rowId]);
+  }), [currentRow, draft, field, focusAttachments, focusRequestId, handleClose, handleOpen, handleSave, isOpen, isSaving, rowId, saveError]);
 }
