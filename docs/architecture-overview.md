@@ -910,8 +910,9 @@ how callers select the project.
 The browser agent login (`AgentLoginToken`, `/agent-login/<token>/`) was
 removed in [#1191](https://github.com/OpenFarmPlanner/planner/issues/1191);
 agents use project API tokens or MCP connections. Sessions it created are
-deleted by migration `farm.0224` and, until the guard's removal condition is
-met, flushed before authentication by
+deleted by migration `farm.0224` and, until 14 days after the last pre-change
+worker stopped (in practice: `farm.0224` applied in production plus 14 days),
+flushed before authentication by
 [`config/legacy_agent_sessions.py`](../backend/config/legacy_agent_sessions.py)
 on HTTP and WebSocket requests, so they
 [never become ordinary sessions](../backend/farm/tests/test_agent_login.py).

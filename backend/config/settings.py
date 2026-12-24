@@ -262,7 +262,9 @@ MIDDLEWARE = [
     # (rotated by a concurrent login) does not delete the browser's cookie.
     'config.session_middleware.ConcurrentLoginSafeSessionMiddleware',
     # Flushes sessions of the retired browser agent login before anything
-    # authenticates them (deprecated, see config/legacy_agent_sessions.py).
+    # authenticates them. Deprecated: remove 14 days after the last pre-change
+    # worker stopped (in practice: farm.0224 applied in production plus 14
+    # days); see config/legacy_agent_sessions.py.
     'config.legacy_agent_sessions.LegacyAgentSessionMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     # Deploy maintenance / write lock (503 contract). Behind CORS so the

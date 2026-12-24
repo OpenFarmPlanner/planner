@@ -918,14 +918,27 @@ have upgraded a surviving session to the superuser's full access.
   middleware); the request continues anonymously and the cookie is deleted.
   It covers a session store other than the database and a session an old
   worker writes during the deploy. Ordinary sessions are untouched.
-- **Removal condition of the guard:** once `farm.0224` has been applied in
-  production and `SESSION_COOKIE_AGE` (14 days) has passed since, no session
-  predating the migration can still load; then the module, its middleware
-  entry and the WebSocket wrapper in `config/asgi.py` go.
+- **Removal condition of the guard:** 14 days (`SESSION_COOKIE_AGE`) after
+  the last pre-change worker stopped (in practice: `farm.0224` applied in
+  production plus 14 days); no session such a worker could have written can
+  load after that. Then the module, its middleware entry and the WebSocket
+  wrapper in `config/asgi.py` go.
 
-Accepted residual risk: the migration only sees the database session store
-(the configured default); a session in another store is caught by the runtime
-guard instead, which stays until the removal condition above.
+Accepted residual risks:
+
+- The migration only sees the database session store (the configured
+  default); a session in another store is caught by the runtime guard instead,
+  which stays until the removal condition above.
+- Retiring the sessions does not revoke what they created. Before this change
+  the Django admin and the account credential endpoints never checked the
+  markers, so an agent session could create persistent credentials (API
+  tokens, crop-library tokens) or make admin changes as its superuser; this
+  predates #1191. `DeleteModel` drops `farm_agentlogintoken`, the only record
+  of which links were used (`used_at`, `used_by_ip`). The deploy step in the
+  `CHANGELOG.md` entry for #1191 exports that record before `farm.0224` runs
+  and, if any link was used, audits the credentials those superusers created
+  from then on; nothing more is needed when no row has `used_at` set or the
+  login was never enabled in production.
 
 ### 2026-12-22 — Moderator tokens prepare library changes, confirmed in the app (#2931)
 

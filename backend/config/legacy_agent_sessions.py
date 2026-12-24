@@ -13,9 +13,9 @@ a session store other than the database, and a session written by an old
 process between the migration and the restart of every worker.
 
 Deprecated: remove this module, its middleware entry and its WebSocket wrapper
-once ``farm.0224_retire_agent_login`` has been applied in production and
-``SESSION_COOKIE_AGE`` (14 days by default) has passed since, so that no
-session predating the migration can still be loaded.
+14 days (``SESSION_COOKIE_AGE``) after the last pre-change worker stopped (in
+practice: ``farm.0224_retire_agent_login`` applied in production plus 14 days),
+so that no session such a worker could have written can still be loaded.
 """
 
 from __future__ import annotations
