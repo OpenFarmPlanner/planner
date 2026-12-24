@@ -895,3 +895,24 @@ describe('handleProcessRowUpdateError', () => {
     expect(harness.setError).toHaveBeenCalledWith('Fehler beim Speichern');
   });
 });
+
+describe('a name only the server knows is taken (#3011)', () => {
+  const rejected = (code: string) => validationError({ code: 'validation_error', field_errors: { name: [{ code }] } });
+
+  it.each([
+    ['field', 'field_name_taken', 'validation.duplicateFieldName', () => fieldRow({ name: 'Neu' })],
+    ['bed', 'bed_name_taken', 'validation.duplicateBedName', () => bedRow({ name: 'Neu' })],
+  ])('puts the %s message on the name in the grid and the mobile sheet', async (_type, code, key, row) => {
+    fieldUpdateMock.mockRejectedValue(rejected(code));
+    const { result, harness, saveMobile } = setup({ saveBed: vi.fn().mockRejectedValue(rejected(code)) });
+
+    await act(async () => {
+      await expect(result.current.processRowUpdate(row())).rejects.toThrow(t(key));
+    });
+    expect(harness.setRowSaveErrorFields).toHaveBeenCalledWith(row().id, { name: t(key) });
+
+    const message = await saveMobile(row()).then(() => '', (error: Error) => error.message);
+    expect(message).toBe(t(key));
+    expect(classifyHierarchyValidationError(message, t)).toBe('name');
+  });
+});

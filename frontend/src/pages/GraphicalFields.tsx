@@ -39,7 +39,7 @@ import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog
 import type { HierarchyRowAction } from "../components/hierarchy/growingAreaActions";
 import { bedAPI, fieldAPI, growingAreaGeometryAPI, locationAPI, plantingPlanAPI } from "../api/api";
 import { normalizeAreaValue, parseAreaValue } from "../components/hierarchy/utils/hierarchyAreaParsing";
-import { explainGraphicSaveError, extractApiErrorCode } from "../api/errors";
+import { explainGraphicSaveError, extractApiErrorCode, isAreaNameTakenError } from "../api/errors";
 import { graphicConflictMessage, readGraphicConflict } from '../utils/graphicConflicts';
 import type { AreaRemovalGraphicLayout, AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types";
 import { dismissActionSnackbar, removeGlobalSnackbarAction, showGlobalSnackbar, type GlobalSnackbarAction } from "../utils/globalSnackbar";
@@ -2747,6 +2747,8 @@ export default function GraphicalFields({
 
   // Creating a parcel or bed in Graphic (#1635, #2486): a draft placed or drawn directly in the layout, saved explicitly.
   const [draftError, setDraftError] = useState<string | null>(null);
+  /** The server's rejection of a taken name; it applies only while the draft still has that name. */
+  const [draftNameError, setDraftNameError] = useState<{ name: string; message: string } | null>(null);
   const stopDraftDraw = useEventCallback(() => {
     const cancel = cancelDraftDrawMouse.current;
     cancelDraftDrawMouse.current = null;
@@ -2761,6 +2763,7 @@ export default function GraphicalFields({
     clearAreaSelection();
     holdCamera(activeLocationId);
     setDraftError(null);
+    setDraftNameError(null);
     stopDraftDraw();
     setDimensionEdit(null);
     if (kind === 'field') {
@@ -2875,6 +2878,7 @@ export default function GraphicalFields({
     draftSavingRef.current = true;
     setDraftSaving(true);
     setDraftError(null);
+    setDraftNameError(null);
     const values = { name: areaDraft.name.trim(), length_m: areaDraft.lengthM, width_m: areaDraft.widthM, layout: position };
     const locationBoundary = activeLayout.unsavedBoundaryOrigin
       ?? (boundaryOriginByLocation[areaDraft.locationId] ? null : pinnedBoundaryOrigin);
@@ -2891,11 +2895,13 @@ export default function GraphicalFields({
       refreshAreas();
       showGlobalSnackbar({ severity: 'success', message: t('fields:graphical.draft.created', { name: created.name }) });
     } catch (failure) {
-      setDraftError(explainGraphicSaveError(failure, tHierarchy, {
+      const { message } = explainGraphicSaveError(failure, tHierarchy, {
         fallback: t('fields:graphical.draft.saveError'),
         unconfirmedFallback: t('fields:graphical.draft.saveUnconfirmed'),
         operation: 'area_save',
-      }).message);
+      });
+      if (isAreaNameTakenError(failure)) setDraftNameError({ name: values.name, message });
+      else setDraftError(message);
     } finally {
       draftSavingRef.current = false;
       setDraftSaving(false);
@@ -7020,6 +7026,7 @@ export default function GraphicalFields({
                       blockedReason={draftBlockedReason} placementIssue={draftPlacementIssue}
                       hasPreview={Boolean(draftViewRect())} canDraw={canDrawAreaDraft(locationId)}
                       saving={draftSaving} error={draftError}
+                      nameError={draftNameError?.name === areaDraft.name.trim() ? draftNameError.message : null}
                       onChange={resizeAreaDraft}
                       onNudge={(dxM, dyM) => {
                         const position = draftStoredPosition(dxM, dyM);

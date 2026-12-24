@@ -4,7 +4,7 @@ import {
   dataCeilingMessage,
   explainGraphicSaveError,
   extractApiErrorMessage,
-  isAreaContainmentError,
+  isAreaContainmentError, isAreaNameTakenError,
   isAreaInputSpacingMissingError,
   isAuthenticationExpiredError,
   isGuestDemoRestrictedError,
@@ -422,6 +422,35 @@ describe('extractApiErrorMessage', () => {
       expect(isAreaContainmentError(overflow)).toBe(false);
     },
   );
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'localizes a taken parcel or bed name without reporting an incident in %s', async language => {
+      await loadLanguages([language]);
+      const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+      for (const namespaces of [['hierarchy'], ['hierarchy', 'locations', 'common', 'fields']]) {
+        const t = i18n.getFixedT(language, namespaces);
+        for (const [code, key] of [
+          ['field_name_taken', 'validation.duplicateFieldName'],
+          ['bed_name_taken', 'validation.duplicateBedName'],
+        ]) {
+          const error = createAxiosError(400, {
+            name: ['raw backend text'], code: 'validation_error', field_errors: { name: [{ code }] },
+          });
+          const onFields = vi.fn();
+          expect(extractApiErrorMessage(error, t, fallbackMessage, 'area_save', onFields)).toBe(t(key));
+          expect(onFields).toHaveBeenCalledWith({ name: t(key) });
+          expect(isAreaNameTakenError(error)).toBe(true);
+        }
+      }
+      expect(send).not.toHaveBeenCalled();
+      send.mockRestore();
+    },
+  );
+
+  it('does not treat other name rejections as a taken name', () => {
+    expect(isAreaNameTakenError(createAxiosError(400, { field_errors: { name: [{ code: 'blank' }] } }))).toBe(false);
+    expect(isAreaNameTakenError(new Error('boom'))).toBe(false);
+  });
 
   it('recognises a planting date rejected by the season only', () => {
     const outside = createAxiosError(400, {

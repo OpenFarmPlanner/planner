@@ -7,7 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 from unittest import mock
 
-from django.db import connection
+from django.db import IntegrityError, connection
 from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 from rest_framework.test import APITestCase as DRFAPITestCase
@@ -720,6 +720,67 @@ class AreaContainmentApiTest(ProjectApiTestCase):
 
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
                 self.assertIn('length_m', response.data)
+
+
+class DuplicateAreaNameApiTest(ProjectApiTestCase):
+    """A taken parcel or bed name is coded at the name field and alerts nobody (#3011)."""
+
+    fields_url = '/openfarmplanner/api/fields/'
+    beds_url = '/openfarmplanner/api/beds/'
+    field_message = 'Eine Parzelle mit diesem Namen existiert in diesem Standort bereits.'
+    bed_message = 'Ein Beet mit diesem Namen existiert in dieser Parzelle bereits.'
+
+    def setUp(self):
+        super().setUp()
+        self.other_field = Field.objects.create(
+            name='Other parcel', location=self.location, project=self.project,
+        )
+        self.other_bed = Bed.objects.create(name='Other bed', field=self.field, project=self.project)
+        patcher = mock.patch('farm.common.validation_codes.report_rejected_save')
+        self.report = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def writes(self):
+        """Every create and update that can hit a taken name."""
+        field = {'name': self.field.name, 'location': self.location.id}
+        bed = {'name': self.bed.name, 'field': self.field.id}
+        other_field_url = f'{self.fields_url}{self.other_field.id}/'
+        other_bed_url = f'{self.beds_url}{self.other_bed.id}/'
+        field_taken = ('field_name_taken', self.field_message)
+        bed_taken = ('bed_name_taken', self.bed_message)
+        yield from (
+            (self.client.post, self.fields_url, field, *field_taken),
+            (self.client.put, other_field_url, field, *field_taken),
+            (self.client.patch, other_field_url, {'name': self.field.name}, *field_taken),
+            (self.client.post, self.beds_url, bed, *bed_taken),
+            (self.client.put, other_bed_url, bed, *bed_taken),
+            (self.client.patch, other_bed_url, {'name': self.bed.name}, *bed_taken),
+        )
+
+    def assertNameTaken(self, response, code, message):
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertEqual(response.data['name'], [message])
+        self.assertEqual(response.data['code'], 'validation_error')
+        self.assertEqual(response.data['field_errors'], {'name': [{'code': code}]})
+        self.assertTrue(response['X-Save-Validation'].endswith(f' name:{code}'))
+
+    def test_a_taken_name_is_coded_and_keeps_its_readable_message(self):
+        for method, url, payload, code, message in self.writes():
+            with self.subTest(method=method.__name__, url=url):
+                self.assertNameTaken(method(url, payload, format='json'), code, message)
+
+        self.report.assert_not_called()
+
+    def test_a_name_taken_at_write_time_is_coded_too(self):
+        # The database constraint, for a name another request took after validation.
+        with mock.patch.object(Field, 'save', side_effect=IntegrityError), \
+                mock.patch.object(Bed, 'save', side_effect=IntegrityError):
+            for method, url, payload, code, message in self.writes():
+                payload = {**payload, 'name': 'Free name'}
+                with self.subTest(method=method.__name__, url=url):
+                    self.assertNameTaken(method(url, payload, format='json'), code, message)
+
+        self.report.assert_not_called()
 
 
 class GraphicCreationApiTest(ProjectApiTestCase):

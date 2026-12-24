@@ -478,3 +478,63 @@ test('keeps new areas within a measured 20 × 15 m parent, handles no-fit, and d
   expectInside((await canvasRect(page, `field-rect-${secondParcel.id}`))!, (await canvasRect(page, `location-boundary-${location.id}`))!);
   expectInside((await canvasRect(page, `bed-rect-${createdBed.id}`))!, (await canvasRect(page, `field-rect-${firstParcel.id}`))!);
 });
+
+// The list checks names in the browser; Graphic relies on the server's answer (#3011).
+for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 800 }]) {
+  test(`explains a taken parcel and bed name at the name field of the draft at ${viewport.width}px (#3011)`, async ({ page, request }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginWithDeterministicProject(page, request, `graphic-taken-name-${viewport.width}`, { loginAsAdmin: true });
+    const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION, width_m: 40, length_m: 30 });
+    const parcel = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+      name: 'A', location: location.id, length_m: 20, width_m: 10,
+    });
+    await apiRequest(page, 'POST', '/beds/', { name: 'Beet 1', field: parcel.id, length_m: 5, width_m: 1 });
+    await openGraphic(page, location.id);
+    await page.setViewportSize(viewport);
+
+    const cases = [
+      {
+        target: `location:${location.id}`, menu: LOCATION, action: /^Parzelle hinzufügen/, title: 'Neue Parzelle',
+        endpoint: '/api/fields/', taken: 'A', free: 'B', length: '8', width: '4',
+        message: 'Eine Parzelle mit diesem Namen existiert in diesem Standort bereits.',
+      },
+      {
+        target: `field:${parcel.id}`, menu: 'A', action: /^Beet hinzufügen/, title: 'Neues Beet',
+        endpoint: '/api/beds/', taken: 'Beet 1', free: 'Beet 2', length: '5', width: '1',
+        message: 'Ein Beet mit diesem Namen existiert in dieser Parzelle bereits.',
+      },
+    ];
+    for (const item of cases) {
+      await page.locator(`[data-graphical-object-target="${item.target}"]`).press('Shift+F10');
+      await page.getByRole('menu', { name: item.menu }).getByRole('menuitem', { name: item.action }).click();
+      const panel = page.getByRole('region', { name: item.title });
+      const name = panel.getByRole('textbox', { name: 'Name' });
+      const length = panel.getByRole('textbox', { name: 'Länge (m)' });
+      const width = panel.getByRole('textbox', { name: 'Breite (m)' });
+      await name.fill(item.taken);
+      await length.fill(item.length);
+      await width.fill(item.width);
+      const save = panel.getByRole('button', { name: 'Speichern' });
+      const isWrite = (url: string, method: string) => method === 'POST' && new URL(url).pathname.endsWith(item.endpoint);
+      const rejected = page.waitForRequest(req => isWrite(req.url(), req.method()));
+      await save.click();
+      const rejectedBody = (await rejected).postDataJSON() as Record<string, unknown>;
+
+      await expect(name).toHaveAccessibleDescription(item.message);
+      await expect(name).toHaveAttribute('aria-invalid', 'true');
+      await expect(name).toBeFocused();
+      await expect(length).toHaveValue(item.length);
+      await expect(width).toHaveValue(item.width);
+      await expect(save).toBeEnabled();
+      await page.screenshot({ path: testInfo.outputPath(`taken-name-${viewport.width}-${item.free}.png`) });
+
+      await name.fill(item.free);
+      await expect(name).toHaveAttribute('aria-invalid', 'false');
+      const saved = page.waitForRequest(req => isWrite(req.url(), req.method()));
+      await save.click();
+      expect((await saved).postDataJSON()).toEqual({ ...rejectedBody, name: item.free });
+      await expect(panel).toBeHidden();
+      await expect(revealed(page)).toHaveText(item.free);
+    }
+  });
+}
