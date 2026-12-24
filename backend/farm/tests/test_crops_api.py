@@ -27,7 +27,12 @@ from farm.models import (
     Supplier,
     Task,
 )
-from farm.services.crop_inheritance import find_general_crop, resolve_crop_field
+from farm.services.crop_inheritance import (
+    GeneralCropIdentityConflict,
+    find_general_crop,
+    resolve_crop_field,
+    validate_general_crop_identity,
+)
 from farm.services.tasks import generate_plan_tasks
 from farm.tests.api_base import ProjectApiTestCase
 
@@ -478,6 +483,24 @@ class CropApiTest(ProjectApiTestCase):
         self.assertEqual(self.client.delete(self._crop_url(second)).status_code, 204)
         response = self.client.post(self._crop_url(second, 'undelete/'))
         self.assertEqual(response.status_code, 200, response.data)
+
+    def test_undo_counts_a_general_crop_without_any_history_from_its_creation(self):
+        first, second, _varieties = self._legacy_duplicate_group()
+        # Old writes left some crops without any revision; cleanup never removes the last one.
+        EntityRevision.objects.filter(entity_type='crop', object_id=first.pk).delete()
+        self.assertEqual(self.client.delete(self._crop_url(second)).status_code, 204)
+        response = self.client.post(self._crop_url(second, 'undelete/'))
+        self.assertEqual(response.status_code, 200, response.data)
+
+    def test_restore_evidence_must_predate_the_deletion_instant(self):
+        first, second, _varieties = self._legacy_duplicate_group()
+        moment = timezone.now()
+        EntityRevision.objects.filter(entity_type='crop', object_id=first.pk).update(
+            created_at=moment,
+        )
+        with self.assertRaises(GeneralCropIdentityConflict):
+            validate_general_crop_identity(second, restored_from=moment)
+        validate_general_crop_identity(second, restored_from=moment + timedelta(microseconds=1))
 
     def test_undo_of_a_surplus_general_crop_rejects_a_name_taken_since(self):
         first, second, _varieties = self._legacy_duplicate_group()

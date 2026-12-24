@@ -352,8 +352,9 @@ history group with the actor and the affected rows.
 Undo uses the original batch's crop IDs and deletion timestamp. It restores
 the archived rows together and revalidates identities under the project lock;
 a legacy duplicate general crop comes back only beside the general crops whose
-history shows them active with it at the deletion time; without that history
-revision the undo is refused.
+history shows them active with it at the deletion time. If such a crop has
+revisions but none before the deletion (pruned history), the undo is refused; a
+crop with no revision at all never changed and counts from its creation time.
 If an intervening change prevents safe recovery, the batch is refused. The
 individual trash and recovery API remains available.
 

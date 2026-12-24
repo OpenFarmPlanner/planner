@@ -3564,11 +3564,14 @@ general crop (#3013, owner decision 2026-12-24; no production repair script):
 - Undo (single undelete and bulk recovery) passes the archive time to
   `validate_crop_identity(restored_from=…)`. A general crop may then come back
   beside the general crops of its species that were active with it at that time,
-  read from their latest history revision before the archive time. The check
-  fails closed: a general crop without such a revision (for example once
-  `cleanup_history` pruned it) blocks the undo. Retention keeps each row's latest
-  revision before its cutoff, so an undo within the retention window always has
-  the evidence. A name conflict, or a general crop created or restored after the
+  read from their latest history revision strictly before the archive time. A
+  general crop that has revisions, but none before that time (for example once
+  `cleanup_history` pruned it), blocks the undo: the check fails closed.
+  Retention keeps each row's latest revision before its cutoff, so an undo
+  within the retention window always has the evidence. A general crop with no
+  revision at all never had history (older writes did not record any, and
+  cleanup never removes an entity's last revision), so it never changed and
+  counts as active from its `created_at` if that lies before the archive time. A name conflict, or a general crop created or restored after the
   deletion, still returns `409 crop_name_conflict`. Every other write keeps
   rejecting new duplicates.
 
