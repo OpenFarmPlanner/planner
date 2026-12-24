@@ -1,8 +1,10 @@
 """End-to-end API invariants across generation, recurrence and season recovery."""
 
 from datetime import date
+from unittest.mock import patch
 
 from farm.models import Crop, CropTaskTemplate, EntityRevision, PlantingPlan, Project, Season, Task
+from farm.services.tasks import synchronize_plan_tasks
 from farm.tests.test_task_generation import TaskTimingFixture
 
 
@@ -126,3 +128,31 @@ class TaskWorkflowTest(TaskTimingFixture):
         self.assertEqual(protected.status, 'pending')
         self.assertEqual(Task.objects.get(pk=occurrences[2].pk).status, 'cancelled')
         self.assertEqual(Task.objects.get(pk=manual.pk).status, 'pending')
+
+
+class PlanUpdateRollbackTest(TaskTimingFixture):
+    def test_failure_after_task_synchronization_keeps_the_plan_and_its_tasks(self) -> None:
+        plan = self.plan(cultivation_type='pre_cultivation')
+        synchronize_plan_tasks(plan)
+
+        def stored():
+            return (
+                PlantingPlan.objects.filter(pk=plan.pk).values().get(),
+                list(Task.objects.filter(planting_plan=plan).order_by('pk').values()),
+                EntityRevision.objects.filter(project=self.project).count(),
+            )
+
+        before = stored()
+        self.client.raise_request_exception = False
+        with patch(
+            'farm.planning.views.PlantingPlanViewSet.record_revision',
+            side_effect=RuntimeError('synthetic failure after the tasks moved'),
+        ) as failing_step:
+            response = self.client.patch(
+                f'/api/planting-plans/{plan.pk}/', {'planting_date': '2026-06-01'},
+                format='json', HTTP_X_SEASON_ID=str(self.season.pk),
+            )
+
+        failing_step.assert_called_once()
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(stored(), before)
