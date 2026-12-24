@@ -12,7 +12,8 @@
  *      to load every language version of each `PUBLIC_PAGES` entry
  *      (`PUBLIC_PAGE_VARIANTS`) in a real browser and
  *      capture the fully client-rendered DOM — no backend is required, since
- *      none of these pages fetch data to render their initial content;
+ *      none of these pages fetch data to render their initial content. A few
+ *      pages load at a time (`PRERENDER_CONCURRENCY`, see `prerenderPool.ts`);
  *   3. normalize the `<head>` (title, canonical, robots, OG, Twitter tags) to
  *      the route-specific values from `seoConfig.ts`/`seoAssets.ts` (via
  *      `prerenderSeo.ts`) — the same source of truth `RouteSeo` uses at
@@ -49,11 +50,13 @@
 
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
 import { createServer, preview } from 'vite';
+import { mapWithConcurrency, resolveConcurrency } from './prerenderPool.ts';
 import type { PublicPageVariant } from './prerenderSeo.ts';
 
 interface PrerenderSeoModule {
@@ -131,6 +134,43 @@ async function serializeCssInJsRules(page: Page): Promise<void> {
   });
 }
 
+async function capturePage(
+  browser: Browser,
+  variant: PublicPageVariant,
+  localUrl: string,
+  distDir: string,
+  seo: PrerenderSeoModule,
+): Promise<PrerenderedPage> {
+  // The page language comes from the URL alone (see
+  // src/i18n/routeLanguage.ts); a fresh context per page keeps any stored
+  // language preference from leaking between captures, and the matching locale
+  // keeps Intl formatting consistent with the page.
+  const context = await browser.newContext({
+    locale: seo.OG_LOCALES[variant.language].replace('_', '-'),
+    // The PWA worker would precache the whole bundle into each throwaway context.
+    serviceWorkers: 'block',
+  });
+  try {
+    const page = await context.newPage();
+    const targetUrl = new URL(variant.path.replace(/^\//, ''), localUrl).toString();
+    await page.goto(targetUrl, { waitUntil: 'networkidle' });
+    await page.waitForSelector(`html[lang="${variant.language}"] #root h1`, { timeout: 10_000 });
+
+    await serializeCssInJsRules(page);
+    const html = await page.content();
+    const finalHtml = seo.applyHeadTags(html, variant, process.env);
+    seo.assertNoLoopbackUrls(finalHtml, variant.path);
+
+    return {
+      variant,
+      outputPath: path.join(distDir, seo.outputFileFor(variant.path)),
+      html: finalHtml,
+    };
+  } finally {
+    await context.close();
+  }
+}
+
 async function main(): Promise<void> {
   const distDir = path.resolve(rootDir, outDir);
   const indexHtmlPath = path.join(distDir, 'index.html');
@@ -138,18 +178,14 @@ async function main(): Promise<void> {
     throw new Error(`prerender: no build output at ${indexHtmlPath} — run "vite build" first.`);
   }
 
+  const concurrency = resolveConcurrency(process.env.PRERENDER_CONCURRENCY, availableParallelism());
+
   const appShellPath = path.join(distDir, 'app-shell.html');
   await copyFile(indexHtmlPath, appShellPath);
   console.log(`prerender: index.html -> ${path.relative(distDir, appShellPath)} (SPA fallback shell)`);
 
-  const {
-    PUBLIC_PAGE_VARIANTS,
-    OG_LOCALES,
-    applyHeadTags,
-    assertNoLoopbackUrls,
-    assertPrerenderedSeo,
-    outputFileFor,
-  } = await loadSeoHelpers();
+  const seo = await loadSeoHelpers();
+  const { PUBLIC_PAGE_VARIANTS, assertPrerenderedSeo } = seo;
 
   const server = await preview({
     root: rootDir,
@@ -171,33 +207,12 @@ async function main(): Promise<void> {
     // which is a separate download CI never installs.
     const browser = await chromium.launch({ channel: 'chrome' });
     try {
-      const prerenderedPages: PrerenderedPage[] = [];
-      for (const variant of PUBLIC_PAGE_VARIANTS) {
-        // The page language comes from the URL alone (see
-        // src/i18n/routeLanguage.ts); a fresh context per page keeps any
-        // stored language preference from leaking between captures, and the
-        // matching locale keeps Intl formatting consistent with the page.
-        const context = await browser.newContext({ locale: OG_LOCALES[variant.language].replace('_', '-') });
-        try {
-          const page = await context.newPage();
-          const targetUrl = new URL(variant.path.replace(/^\//, ''), localUrl).toString();
-          await page.goto(targetUrl, { waitUntil: 'networkidle' });
-          await page.waitForSelector(`html[lang="${variant.language}"] #root h1`, { timeout: 10_000 });
-
-          await serializeCssInJsRules(page);
-          const html = await page.content();
-          const finalHtml = applyHeadTags(html, variant, process.env);
-          assertNoLoopbackUrls(finalHtml, variant.path);
-
-          prerenderedPages.push({
-            variant,
-            outputPath: path.join(distDir, outputFileFor(variant.path)),
-            html: finalHtml,
-          });
-        } finally {
-          await context.close();
-        }
-      }
+      const prerenderedPages = await mapWithConcurrency(
+        PUBLIC_PAGE_VARIANTS,
+        concurrency,
+        (variant) => variant.path,
+        (variant) => capturePage(browser, variant, localUrl, distDir, seo),
+      );
 
       assertPrerenderedSeo(prerenderedPages, process.env);
 
@@ -207,6 +222,7 @@ async function main(): Promise<void> {
         await writeFile(outputPath, prerenderedPage.html, 'utf-8');
         console.log(`prerender: ${prerenderedPage.variant.path} -> ${path.relative(distDir, outputPath)}`);
       }
+      console.log(`prerender: ${prerenderedPages.length} pages, concurrency ${concurrency}`);
     } finally {
       await browser.close();
     }
