@@ -281,6 +281,21 @@ class CompositeMutationHistoryTests(HistoryInvariantTestCase):
             before, counts = capture_project_state(self.project), self.history_counts()
             self.assert_refusal_is_atomic(self.restore(revision), before, counts)
 
+    def test_a_restore_failing_after_the_rows_were_rewritten_changes_nothing(self) -> None:
+        self.write('create location', 'post', '/locations/', {'name': 'North'})
+        target = self.versions[-1]
+        self.write('create second location', 'post', '/locations/', {'name': 'South'})
+        before, counts = capture_project_state(self.project), self.history_counts()
+
+        with patch(
+            'farm.history.project_restore.record_restored_crops',
+            side_effect=ValueError('synthetic failure after the state was applied'),
+        ) as failing_step:
+            status_code = self.restore(target.revision)
+
+        failing_step.assert_called_once()
+        self.assert_refusal_is_atomic(status_code, before, counts)
+
     def test_field_duplicate_restores_the_complete_structure(self) -> None:
         location = self.write('create location', 'post', '/locations/', {'name': 'North'})
         field = self.write('create field', 'post', '/fields/', {

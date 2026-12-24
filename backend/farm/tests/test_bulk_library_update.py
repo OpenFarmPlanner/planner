@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from unittest.mock import patch
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
@@ -22,6 +23,7 @@ from farm.models import (
     PublicCropChangeProposal,
     PublicCropRevision,
 )
+from farm.services import public_crop_bulk_update
 from farm.services.public_crop_bulk_update import (
     BULK_LIBRARY_UPDATE_SOURCE,
     MAX_BULK_LIBRARY_UPDATE_CROPS,
@@ -646,6 +648,41 @@ class BulkLibraryUpdateTests(APITestCase):
         crop_b.refresh_from_db()
         self.assertEqual(crop_a.name, species_a.name)
         self.assertEqual(crop_b.growth_duration_days, 90)
+
+    def test_unexpected_failure_on_a_later_crop_undoes_the_earlier_ones(self) -> None:
+        pub_a, crop_a = self._make_linked_pair(name='Leek')
+        pub_b, crop_b = self._make_linked_pair(name='Radish')
+        self._bump_public_crop(pub_a, growth_duration_days=90)
+        self._bump_public_crop(pub_b, growth_duration_days=90)
+        preview = self._preview([crop_a.pk, crop_b.pk]).json()
+
+        def stored():
+            return (
+                list(Crop.objects.filter(project=self.project).order_by('pk').values()),
+                EntityRevision.objects.filter(project=self.project).count(),
+                BatchOperation.objects.filter(project=self.project).count(),
+            )
+
+        before = stored()
+        written = []
+        write_crop = public_crop_bulk_update._write_single_crop_update
+
+        def write_first_then_fail(**kwargs):
+            if written:
+                raise RuntimeError('synthetic failure on the second crop')
+            write_crop(**kwargs)
+            written.append(Crop.objects.get(pk=kwargs['crop'].pk).growth_duration_days)
+
+        self.client.raise_request_exception = False
+        with patch.object(
+            public_crop_bulk_update, '_write_single_crop_update',
+            side_effect=write_first_then_fail,
+        ):
+            response = self._apply([crop_a.pk, crop_b.pk], preview['preview_token'])
+
+        self.assertEqual(written, [90])
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(stored(), before)
 
     def test_mirrored_legacy_seed_rate_does_not_cause_false_conflict(self) -> None:
         pub, crop = self._make_linked_pair(

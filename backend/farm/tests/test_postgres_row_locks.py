@@ -1505,3 +1505,177 @@ def test_accepting_a_moderator_invitation_waits_for_its_withdrawal():
         assert future.result(timeout=15) == 'moderator_invitation_not_open'
 
     assert not is_public_library_moderator(User.objects.get(pk=invitee.pk))
+
+
+def _post_as(user, project_id: int, url: str, payload: dict):
+    """One API request from a worker thread, on that thread's own connection."""
+    from django.db import close_old_connections, connection
+    from rest_framework.test import APIClient
+
+    close_old_connections()
+    try:
+        # A request that waits for a lock the test itself holds must fail, not hang.
+        with connection.cursor() as cursor:
+            cursor.execute("SET lock_timeout = '5s'")
+        client = APIClient()
+        client.force_authenticate(user)
+        return client.post(url, payload, format='json', HTTP_X_PROJECT_ID=str(project_id))
+    finally:
+        close_old_connections()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_create_and_copy_requests_create_one_season_and_one_set_of_copies():
+    """One season and one set of copies, whichever request reaches the project first."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from unittest.mock import patch
+
+    from django.db import connection
+
+    from farm.models import (
+        Bed,
+        Crop,
+        Field,
+        Location,
+        PlantingPlan,
+        Project,
+        ProjectMembership,
+        Season,
+    )
+    from farm.seasons import views
+    from farm.tests.api_base import User
+
+    if connection.vendor != 'postgresql':
+        pytest.skip('PostgreSQL row-lock regression')
+    user = User.objects.create_user(username='concurrent-season-copy')
+    project = Project.objects.create(name='Concurrent copy season', slug='concurrent-season-copy')
+    ProjectMembership.objects.create(project=project, user=user, role='admin')
+    source = Season.objects.create(
+        project=project, start_date=date(2030, 1, 1), end_date=date(2030, 12, 31),
+    )
+    location = Location.objects.create(project=project, name='Site')
+    field = Field.objects.create(project=project, location=location, name='Parcel A')
+    bed = Bed.objects.create(project=project, field=field, name='Bed 1', area_sqm=20)
+    crop = Crop.objects.create(project=project, name='Leek', growth_duration_days=90)
+    PlantingPlan.objects.create(
+        project=project, season=source, crop=crop, bed=bed, planting_date=date(2030, 4, 1),
+    )
+    barrier = Barrier(2)
+    lock = views.lock_crop_project
+
+    def lock_together(project_id):
+        barrier.wait(timeout=10)
+        lock(project_id)
+
+    payload = {
+        'start_date': '2031-01-01', 'end_date': '2031-12-31', 'source_season_id': source.pk,
+    }
+    with patch.object(views, 'lock_crop_project', side_effect=lock_together):
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            futures = [
+                executor.submit(
+                    _post_as, user, project.pk,
+                    '/openfarmplanner/api/seasons/create-and-copy/', payload,
+                )
+                for _ in range(2)
+            ]
+            statuses = sorted(future.result(timeout=30).status_code for future in futures)
+
+    # The loser fails fast on the held lock (409), or, if the winner committed
+    # first, is refused because the period is now taken (400).
+    assert statuses[0] == 201 and statuses[1] in {400, 409}, statuses
+    season = Season.objects.get(project=project, start_date=date(2031, 1, 1))
+    assert PlantingPlan.objects.filter(season=season).count() == 1
+    assert Season.all_objects.filter(project=project).count() == 2
+
+
+@pytest.mark.django_db(transaction=True)
+def test_project_restore_is_refused_while_another_write_holds_the_project():
+    from concurrent.futures import ThreadPoolExecutor
+
+    from django.db import connection, transaction
+
+    from farm.history.project_restore import ensure_project_checkpoint
+    from farm.models import EntityRevision, Location, Project, ProjectMembership
+    from farm.tests.api_base import User
+
+    if connection.vendor != 'postgresql':
+        pytest.skip('PostgreSQL row-lock regression')
+    user = User.objects.create_user(username='restore-during-write')
+    project = Project.objects.create(name='Restore during write', slug='restore-during-write')
+    ProjectMembership.objects.create(project=project, user=user, role='admin')
+    ensure_project_checkpoint(project)
+    target = EntityRevision.objects.filter(project=project, entity_type='project').latest('pk')
+    Location.objects.create(project=project, name='Added later')
+    revisions = list(EntityRevision.objects.filter(project=project).values_list('pk', flat=True))
+
+    with transaction.atomic():
+        Project.objects.select_for_update().get(pk=project.pk)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            response = executor.submit(
+                _post_as, user, project.pk, '/openfarmplanner/api/history/project/restore/',
+                {'history_id': target.pk},
+            ).result(timeout=15)
+
+    assert response.status_code == 409, response.data
+    assert Location.objects.filter(project=project, name='Added later').exists()
+    assert list(
+        EntityRevision.objects.filter(project=project).values_list('pk', flat=True)
+    ) == revisions
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_projects_publishing_one_species_at_once_create_one_library_entry():
+    """The library has no unique constraint on species and variety: the lock on
+    the species row is what keeps the duplicate check and the insert together."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from unittest.mock import patch
+
+    from django.db import close_old_connections, connection
+
+    from crops.models import CropSpecies
+    from farm.models import Crop, Project, PublicCrop
+    from farm.services import public_crops
+    from farm.tests.api_base import User
+
+    if connection.vendor != 'postgresql':
+        pytest.skip('PostgreSQL row-lock regression')
+    species = CropSpecies.objects.create(name='Concurrent publication kale')
+    crops = []
+    for number in range(2):
+        user = User.objects.create_user(username=f'concurrent-publisher-{number}')
+        project = Project.objects.create(name=f'Publisher {number}', slug=f'publisher-{number}')
+        crops.append((user, Crop.objects.create(
+            project=project, name=species.name, crop_species=species, growth_duration_days=90,
+            harvest_duration_days=30,
+        )))
+    barrier = Barrier(2)
+    lock_parent = public_crops._lock_variety_publication_parent
+
+    def lock_together(*args, **kwargs):
+        barrier.wait(timeout=10)
+        return lock_parent(*args, **kwargs)
+
+    def publish(user, crop):
+        close_old_connections()
+        try:
+            try:
+                public_crops.publish_crop_to_public_library(
+                    crop=Crop.objects.get(pk=crop.pk), user=User.objects.get(pk=user.pk),
+                    original_language_code='en', publish_as_general=True,
+                )
+            except public_crops.DuplicatePublicCropError:
+                return 'duplicate'
+            return 'published'
+        finally:
+            close_old_connections()
+
+    with patch.object(public_crops, '_lock_variety_publication_parent', side_effect=lock_together):
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            futures = [executor.submit(publish, user, crop) for user, crop in crops]
+            outcomes = sorted(future.result(timeout=30) for future in futures)
+
+    assert outcomes == ['duplicate', 'published']
+    assert PublicCrop.objects.filter(crop_species=species).count() == 1

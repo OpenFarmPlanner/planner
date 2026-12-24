@@ -2517,3 +2517,76 @@ class PlantingPlanSeasonCreateGuardTest(ProjectApiTestCase):
         self._create_plan(planting_date='2026-09-15', HTTP_X_SEASON_ID=str(season.id))
         self.assertEqual(Season.objects.filter(project=self.project).count(), 1)
         self.assertEqual(PlantingPlan.objects.filter(project=self.project, season=season).count(), 2)
+
+
+class SeasonMultiWriteRollbackTest(ProjectApiTestCase):
+    """Creating seasons and copying plans is one request: all of it or nothing (#1274)."""
+
+    def setUp(self):
+        super().setUp()
+        SeasonPattern.objects.update_or_create(
+            project=self.project, defaults={'start_day': 1, 'start_month': 1},
+        )
+        self.source = Season.objects.create(
+            project=self.project, start_date=date(2025, 9, 1), end_date=date(2026, 8, 31),
+        )
+        for planting_date in (date(2025, 10, 15), date(2026, 3, 15)):
+            PlantingPlan.objects.create(
+                crop=self.crop, bed=self.bed, project=self.project,
+                season=self.source, planting_date=planting_date,
+            )
+        self.client.raise_request_exception = False
+
+    def _stored(self):
+        return tuple(
+            list(rows.filter(project=self.project).order_by('pk').values_list('pk', flat=True))
+            for rows in (
+                Season.all_objects, PlantingPlan.objects, Task.objects,
+                EntityRevision.objects, BatchOperation.objects,
+            )
+        )
+
+    def _create_and_copy(self, **options):
+        return self.client.post('/openfarmplanner/api/seasons/create-and-copy/', {
+            'start_date': '2027-01-01', 'end_date': '2027-12-31',
+            'source_season_id': self.source.pk, **options,
+        }, format='json')
+
+    def test_failed_task_generation_leaves_no_season_and_no_copies(self):
+        before = self._stored()
+
+        with patch(
+            'farm.services.seasons.generate_tasks_for_plans',
+            side_effect=RuntimeError('synthetic failure after the copies were inserted'),
+        ) as failing_step:
+            response = self._create_and_copy()
+
+        failing_step.assert_called_once()
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(self._stored(), before)
+
+    def test_refused_copy_returns_an_error_and_removes_the_new_season(self):
+        before = self._stored()
+
+        response = self._create_and_copy(
+            rotate_parcels=True, parcel_rotation_fingerprint='0' * 64,
+        )
+
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(response.data['code'], 'parcel_rotation_preview_changed')
+        self.assertEqual(self._stored(), before)
+
+    def test_failure_while_recording_a_copied_plan_removes_both_transition_seasons(self):
+        before = self._stored()
+
+        with patch(
+            'farm.seasons.views.SeasonViewSet.record_revision',
+            side_effect=RuntimeError('synthetic failure after both seasons were filled'),
+        ) as failing_step:
+            response = self.client.post(
+                '/openfarmplanner/api/seasons/create-transition/', {'copy': True}, format='json',
+            )
+
+        failing_step.assert_called_once()
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(self._stored(), before)

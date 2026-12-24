@@ -1502,3 +1502,31 @@ class McpPublicOriginTests(McpProtocolTestBase):
             response.data['next'].startswith('https://planner.example.org/api/crops/'),
             response.data['next'],
         )
+
+
+class McpUnexpectedFailureAtomicityTests(McpProtocolTestBase):
+    """A tool call that crashes is answered with a JSON-RPC error, not an HTTP
+    500, so the request transaction must still discard what the view wrote."""
+
+    def test_failure_after_the_first_write_stores_nothing(self) -> None:
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_WRITE)
+        crops_before = set(Crop.all_objects.values_list('pk', flat=True))
+        revisions_before = set(EntityRevision.objects.values_list('pk', flat=True))
+
+        with (
+            patch(
+                'farm.crops.views.crops.CropViewSet._set_latest_revision_actor',
+                side_effect=RuntimeError('synthetic failure after the crop row was written'),
+            ) as failing_step,
+            self.assertLogs('farm.mcp.protocol', level='ERROR'),
+        ):
+            response = self._call_tool(client, 'create_crop', {
+                'name': 'Half written crop', 'expected_project_id': self.project.id,
+            })
+
+        failing_step.assert_called_once()
+        self.assertEqual(response.data['error']['code'], -32603, response.data)
+        self.assertEqual(set(Crop.all_objects.values_list('pk', flat=True)), crops_before)
+        self.assertEqual(
+            set(EntityRevision.objects.values_list('pk', flat=True)), revisions_before,
+        )
