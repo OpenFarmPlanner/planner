@@ -842,6 +842,7 @@
     "missingSeasonsTitle_other": "{{count}} stagioni non esistono ancora",
     "missingSeasonsList": "Le seguenti stagioni verranno create secondo lo schema stagionale del progetto: {{seasons}}",
     "confirmCreateSeasons": "Crea le stagioni mancanti durante l’importazione",
+    "confirmCreateSeasonsRequired": "Conferma la creazione delle stagioni mancanti.",
     "firstSeasonNotice_one": "{{count}} riga con data effettiva precedente alla prima stagione viene assegnata alla prima stagione, {{season}}; la data effettiva resta invariata.",
     "firstSeasonNotice_many": "{{count}} righe con date effettive precedenti alla prima stagione vengono assegnate alla prima stagione, {{season}}; le date effettive restano invariate.",
     "firstSeasonNotice_other": "{{count}} righe con date effettive precedenti alla prima stagione vengono assegnate alla prima stagione, {{season}}; le date effettive restano invariate.",

@@ -1,0 +1,25 @@
+id = "2711-planning-graphic-field-errors"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "In Plan-Details, Grafik und Plan-Import bleiben Speichern und Importieren aktiv und führen zur fehlenden oder ungültigen Angabe."
+
+[text.en]
+summary = "In plan details, the Graphic and plan import, Save and Import stay enabled and take you to the missing or invalid input."
+
+[text.fr]
+summary = "Détails, graphique et import des séries : enregistrer et importer restent actifs et mènent à la saisie manquante ou invalide."
+
+[text.es]
+summary = "En detalles, gráfico e importación de series, guardar e importar siguen activos y llevan al dato que falta o no es válido."
+
+[text.it]
+summary = "In dettagli, grafico e import delle serie, salva e importa restano attivi e portano al dato mancante o non valido."
+
+[text.pt]
+summary = "Nos detalhes, gráfico e importação de séries, guardar e importar ficam ativos e levam ao dado em falta ou inválido."
+
+[text.nl]
+summary = "In teeltdetails, grafiek en import blijven opslaan en importeren actief en leiden ze naar ontbrekende of ongeldige invoer."

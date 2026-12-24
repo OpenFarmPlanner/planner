@@ -196,7 +196,14 @@ test('upload CSV with ambiguous crop and missing season, resolve in preview, imp
   // Confirm creating missing season 2025
   const confirmSeasonCheckbox = dialog.getByRole('checkbox');
   await expect(confirmSeasonCheckbox).toBeVisible();
+  // Importing without the consent sends nothing and leads to the checkbox (#2711).
+  await dialog.getByRole('button', { name: '3 importieren', exact: true }).click();
+  await expect(confirmSeasonCheckbox).toBeFocused();
+  await expect(confirmSeasonCheckbox).toHaveAttribute('aria-invalid', 'true');
+  await expect(confirmSeasonCheckbox).toHaveAccessibleDescription(plantingPlans.import.confirmCreateSeasonsRequired);
+  await page.screenshot({ path: info.outputPath('import-season-consent-error.png'), animations: 'disabled' });
   await confirmSeasonCheckbox.check();
+  await expect(confirmSeasonCheckbox).toHaveAttribute('aria-invalid', 'false');
 
   // File row shows the chosen file name and the "Andere Datei" button (accessible name: "Andere Datei wählen").
   await expect(dialog.getByTestId('import-preview-file-name')).toHaveText('onboarding-plans.csv');

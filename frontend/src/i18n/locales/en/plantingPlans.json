@@ -822,6 +822,7 @@
     "missingSeasonsTitle_other": "{{count}} seasons do not exist yet",
     "missingSeasonsList": "The following seasons will be created using your project season pattern: {{seasons}}",
     "confirmCreateSeasons": "Create missing seasons on import",
+    "confirmCreateSeasonsRequired": "Confirm that the missing seasons should be created.",
     "firstSeasonNotice_one": "{{count}} row with an actual date before the first season is assigned to the first season, {{season}}; its actual date is kept.",
     "firstSeasonNotice_other": "{{count}} rows with actual dates before the first season are assigned to the first season, {{season}}; their actual dates are kept.",
     "standingTimeExpiredNotice_one": "{{count}} perennial is past its usual productive lifespan: if it is still standing, enter its crop removal date after importing.",

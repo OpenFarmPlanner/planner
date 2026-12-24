@@ -176,7 +176,7 @@ interface Axis {
   slots: number;
 }
 
-function centimetres(value: number | null): number | null {
+export function centimetres(value: number | null): number | null {
   if (value === null || !Number.isFinite(value) || value < 0) return null;
   const rounded = Math.round(value * CM);
   return rounded <= MAX_COORDINATE_CM && Math.abs(value * CM - rounded) <= TOLERANCE ? rounded : null;

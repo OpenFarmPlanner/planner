@@ -774,6 +774,14 @@
       "previewOutside": "Outside target area",
       "previewChildArea": "Overlaps nested area"
     },
-    "positionLimit": "At most 1,000 positions are allowed per individual planting plan. Create an additional planting plan for more plants."
+    "positionLimit": "At most 1,000 positions are allowed per individual planting plan. Create an additional planting plan for more plants.",
+    "cropRequired": "Choose a crop.",
+    "dateOutOfSeason": "Enter a date from {{start}} to {{end}}.",
+    "cultivationRequired": "Choose a cultivation type.",
+    "countOrPlantRequired": "Enter a plant count or place at least one plant.",
+    "planChoiceRequired": "Choose a planting plan.",
+    "coordinateError": "Enter a value from 0 to {{max}} m.",
+    "positiveMetres": "Enter a value above 0 m.",
+    "nonNegativeMetres": "Enter a value of at least 0 m."
   }
 }

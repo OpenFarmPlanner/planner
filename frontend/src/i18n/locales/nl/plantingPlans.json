@@ -822,6 +822,7 @@
     "missingSeasonsTitle_other": "{{count}} seizoenen bestaan nog niet",
     "missingSeasonsList": "De volgende seizoenen worden aangemaakt volgens het seizoenspatroon van het project: {{seasons}}",
     "confirmCreateSeasons": "Ontbrekende seizoenen aanmaken bij het importeren",
+    "confirmCreateSeasonsRequired": "Bevestig dat de ontbrekende seizoenen moeten worden aangemaakt.",
     "firstSeasonNotice_one": "{{count}} rij met een werkelijke datum vóór het eerste seizoen wordt toegewezen aan het eerste seizoen, {{season}}; de werkelijke datum blijft behouden.",
     "firstSeasonNotice_other": "{{count}} rijen met werkelijke datums vóór het eerste seizoen worden toegewezen aan het eerste seizoen, {{season}}; de werkelijke datums blijven behouden.",
     "standingTimeExpiredNotice_one": "Bij {{count}} meerjarige teelt is de gebruikelijke productieve levensduur voorbij: staat die er nog, vul dan na het importeren de einddatum van de teelt in.",

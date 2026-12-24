@@ -7,6 +7,7 @@ import { AppTooltip } from '../components/AppTooltip';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { LocalizedDecimalField } from '../components/inputs/LocalizedDecimalField';
 import { DetailGrid, DetailRow, DetailSection } from '../components/layout/DetailPrimitives';
+import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { useTranslation } from '../i18n';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 import { hasExplicitRows, plantsInRows, suggestNumericRows, toPositiveNumber } from './explicitRows';
@@ -90,8 +91,6 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
     focusAction.current = false;
     actionRef.current.focus();
   });
-  if (plan.plant_count_method === 'individual') return null;
-
   const rows = hasExplicitRows(plan);
   const number = (value: number) => formatLocalizedNumber(value, locale);
   const metres = (value: number) => t('rows.metres', { value: number(value) });
@@ -155,6 +154,7 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   };
   const close = () => {
     changeEditor(null);
+    fields.reset();
     setSaveError('');
     focusAction.current = true;
   };
@@ -182,13 +182,21 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   const canReset = bedLength !== null || bedWidth !== null || cropInRowCm !== null || cropRowCm !== null;
   const ownInRowM = toMetres(draft?.inRowSpacingCm ?? null);
   const ownRowM = toMetres(draft?.rowSpacingCm ?? null);
-  const draftInvalid = !draft || rowCount === null || rowLength === null
-    || [ownInRowM, ownRowM].some(value => value !== null && value <= 0);
-  const unchanged = draft !== null && JSON.stringify(draft) === JSON.stringify(initial);
+  // An incomplete draft is something to correct, even while it still equals the plan.
+  const nothingToSave = JSON.stringify(draft) === JSON.stringify(initial) && rowCount !== null && rowLength !== null;
+
+  // Entries that do not parse are red while typing; missing ones only after a save attempt (#2711).
+  const rowCountError = draft !== null && rowCount === null ? t('rows.invalid.rowCount') : '';
+  const rowLengthError = draft !== null && rowLength === null ? t('rows.invalid.positive') : '';
+  const positive = (value: number | null) => value !== null && value <= 0 ? t('rows.invalid.positive') : '';
+  const fields = useSubmitFieldErrors({
+    rowCount: rowCountError, rowLength: rowLengthError, inRow: positive(ownInRowM), rowSpacing: positive(ownRowM),
+  });
+  if (plan.plant_count_method === 'individual') return null;
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!draft || draftInvalid || unchanged || saving || plan.layout || rowCount === null || rowLength === null) return;
+    if (!draft || nothingToSave || saving || plan.layout || !fields.validate() || rowCount === null || rowLength === null) return;
     if (await patch({
       row_count: rowCount, row_length_m: rowLength, in_row_spacing_m: ownInRowM, row_spacing_m: ownRowM,
     })) close();
@@ -253,18 +261,20 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
             }} />}
           label={t('rows.add')} />}
         {draft && editable && !plan.layout ? (
-          <Stack component="form" spacing={1.5} sx={{ width: '100%' }} onSubmit={event => { void save(event); }}
+          <Stack component="form" noValidate spacing={1.5} sx={{ width: '100%' }} onSubmit={event => { void save(event); }}
             aria-label={t(rows ? 'rows.edit' : 'rows.add')}>
             <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' } }}>
               <TextField size="small" label={t('rows.fields.rowCount')} value={draft.rowCount} autoFocus required
-                disabled={saving} error={draft.rowCount.trim() !== '' && rowCount === null}
-                helperText={draft.rowCount.trim() !== '' && rowCount === null ? t('rows.invalid.rowCount') : undefined}
+                disabled={saving} inputRef={fields.inputRefFor('rowCount')}
+                error={Boolean(fields.messageFor('rowCount')) || (draft.rowCount.trim() !== '' && rowCount === null)}
+                helperText={fields.messageFor('rowCount') || (draft.rowCount.trim() !== '' ? rowCountError : '') || undefined}
                 onChange={event => changeDraft({ ...draft, rowCount: event.target.value })}
                 slotProps={{ htmlInput: { inputMode: 'numeric' } }} />
               <Stack direction="row" spacing={0.5} sx={{ alignItems: 'flex-start', minWidth: 0 }}>
                 <LocalizedDecimalField autoFocus={demandField === 'row_length_m'} size="small" fullWidth required label={t('rows.fields.rowLength')} value={draft.rowLength}
-                  disabled={saving} error={draft.rowLength !== null && rowLength === null}
-                  helperText={draft.rowLength !== null && rowLength === null ? t('rows.invalid.positive') : undefined}
+                  disabled={saving} inputRef={fields.inputRefFor('rowLength')}
+                  error={Boolean(fields.messageFor('rowLength')) || (draft.rowLength !== null && rowLength === null)}
+                  helperText={fields.messageFor('rowLength') || (draft.rowLength !== null ? rowLengthError : '') || undefined}
                   onValueChange={value => changeDraft({ ...draft, rowLength: value })} />
                 {canSwitch && <AppTooltip title={t('fields:graphical.cropLayout.switchDirection')} describeChild>
                   <span>
@@ -276,12 +286,12 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
                 </AppTooltip>}
               </Stack>
               <LocalizedDecimalField autoFocus={demandField === 'in_row_spacing_m'} size="small" label={t('rows.fields.inRowSpacing')} value={inRowSpacingCm}
-                disabled={saving} error={positiveError(ownInRowM)}
+                disabled={saving} error={positiveError(ownInRowM)} inputRef={fields.inputRefFor('inRow')}
                 helperText={positiveError(ownInRowM) ? t('rows.invalid.positive')
                   : inRowSpacingCm === null ? t('rows.required') : undefined}
                 onValueChange={value => changeSpacing('inRowSpacingCm', value, cropInRowCm)} />
               <LocalizedDecimalField autoFocus={demandField === 'row_spacing_m'} size="small" label={t('rows.fields.rowSpacing')} value={rowSpacingCm}
-                disabled={saving} error={positiveError(ownRowM)}
+                disabled={saving} error={positiveError(ownRowM)} inputRef={fields.inputRefFor('rowSpacing')}
                 helperText={positiveError(ownRowM) ? t('rows.invalid.positive') : undefined}
                 onValueChange={value => changeSpacing('rowSpacingCm', value, cropRowCm)} />
             </Box>
@@ -301,7 +311,7 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
                 {t('rows.restoreDefaults')}
               </Button>}
               <Button onClick={close} disabled={saving}>{t('common:actions.cancel')}</Button>
-              <Button type="submit" variant="contained" disabled={saving || draftInvalid || unchanged}>
+              <Button type="submit" variant="contained" disabled={saving || nothingToSave}>
                 {t('common:actions.save')}
               </Button>
             </Stack>
