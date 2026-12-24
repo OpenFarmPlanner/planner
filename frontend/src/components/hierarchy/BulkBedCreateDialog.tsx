@@ -19,7 +19,7 @@ import {
   useTheme,
 } from '@mui/material';
 import { layoutAPI } from '../../api/api';
-import { extractApiErrorMessage, isAreaContainmentError } from '../../api/errors';
+import { extractApiErrorMessage, isAreaContainmentError, isAreaNameTakenError } from '../../api/errors';
 import type { Bed, BedLayoutEntry, BulkBedCreatePayload, Field, Location } from '../../api/types';
 import { useTranslation } from '../../i18n';
 import { DEFAULT_GRAPHICAL_ROTATION, type GraphicalRotation } from '../../pages/graphicalLayoutUtils';
@@ -291,7 +291,7 @@ export function BulkBedCreateDialog({
       if (serverTaken && serverTaken.length > 0) {
         setServerTakenNames(serverTaken);
         setInvalidFocusRequest((prev) => ({ seq: (prev?.seq ?? 0) + 1, target: 'firstName' }));
-      } else if (isAreaContainmentError(error)) {
+      } else if (isAreaContainmentError(error) || isAreaNameTakenError(error)) {
         setSubmitError(extractApiErrorMessage(
           error, t, t('dialogs.bulkCreateBeds.saveError'), 'area_save',
         ));

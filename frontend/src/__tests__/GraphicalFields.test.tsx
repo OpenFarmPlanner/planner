@@ -19,6 +19,7 @@ interface LayoutData {
 }
 
 const mockUseHierarchyData = vi.fn();
+const createFieldMock = vi.hoisted(() => vi.fn());
 const listAreaPlansMock = vi.hoisted(() => vi.fn());
 const { listByLocationMock, moveByLocationMock } = vi.hoisted(() => ({
   listByLocationMock: vi.fn(async (): Promise<{ data: LayoutData }> => ({
@@ -174,6 +175,7 @@ vi.mock("../api/api", async () => {
     await vi.importActual<typeof import("../api/api")>("../api/api");
   return {
     ...actual,
+    fieldAPI: { ...actual.fieldAPI, create: createFieldMock },
     plantingPlanAPI: { ...actual.plantingPlanAPI, listForArea: listAreaPlansMock },
     layoutAPI: {
       ...actual.layoutAPI,
@@ -1601,6 +1603,55 @@ describe("GraphicalFields", async () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Neue Parzelle' })).not.toBeInTheDocument());
     expect(screen.queryByTestId('field-rect--1')).not.toBeInTheDocument();
+  });
+
+  it('keeps the parcel draft and explains a taken name at the name field until it changes (#3011)', async () => {
+    const data = mockUseHierarchyData();
+    mockUseHierarchyData.mockReturnValue({
+      ...data,
+      locations: [{ id: 1, name: 'Hof Nord', length_m: 20, width_m: 15 }],
+      fields: [],
+      beds: [],
+    });
+    listByLocationMock.mockResolvedValueOnce({
+      data: { field_layouts: [], bed_layouts: [], location_boundary: { x: 10000, y: 10000 } },
+    });
+    createFieldMock.mockRejectedValueOnce(Object.assign(new Error('Request failed'), {
+      isAxiosError: true,
+      response: {
+        status: 400, headers: {},
+        data: { code: 'validation_error', field_errors: { name: [{ code: 'field_name_taken' }] } },
+      },
+    }));
+    createFieldMock.mockResolvedValueOnce({ data: { id: 11, name: 'B' } });
+    await renderGraphic(<GraphicalFields canEditAreas interactionMode="edit" />);
+    await screen.findByTestId('location-boundary-1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Parzelle hinzufügen' }));
+    const panel = await screen.findByRole('region', { name: 'Neue Parzelle' });
+    const name = within(panel).getByRole('textbox', { name: 'Name' });
+    fireEvent.change(name, { target: { value: 'A' } });
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Länge (m)' }), { target: { value: '10' } });
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Breite (m)' }), { target: { value: '4' } });
+    const save = within(panel).getByRole('button', { name: 'Speichern' });
+    await screen.findByTestId('field-rect--1');
+    fireEvent.click(save);
+
+    await waitFor(() => expect(name).toHaveAccessibleDescription(
+      'Eine Parzelle mit diesem Namen existiert in diesem Standort bereits.',
+    ));
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
+    expect(save).toBeEnabled();
+
+    fireEvent.change(name, { target: { value: 'B' } });
+    expect(name).toHaveAttribute('aria-invalid', 'false');
+    fireEvent.click(save);
+
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Neue Parzelle' })).not.toBeInTheDocument());
+    const [rejected, saved] = createFieldMock.mock.calls.map(call => call[0]);
+    expect(saved).toEqual({ ...rejected, name: 'B' });
   });
 
   it('shows placeholder parcel notice in Planning mode and jumps into Edit areas focusing the first missing input (#2631)', async () => {
