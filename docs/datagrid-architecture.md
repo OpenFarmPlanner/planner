@@ -1523,7 +1523,10 @@ grid," that's new work, not exposing something that already half-exists.
   only refreshed via `refreshStableRowOrder` on data fetch, an explicit sort
   change, or a filter change — never as a side effect of a row being
   created/saved (except `pinCreatedRowsToTop`, above) — which is what stops a create/rename in a sorted table from
-  immediately jumping the row to its freshly-sorted position.
+  immediately jumping the row to its freshly-sorted position. Loaded rows are
+  ordered by the sort, sort values and language active when the response
+  arrives, not when the request started, so a header clicked during loading
+  applies (#3016).
   `FieldsBedsHierarchy.tsx` (see below) is not `EditableDataGrid` and doesn't
   share this state, but `hierarchyUtils.ts`'s `computeHierarchyOrderSnapshot`/
   `applyHierarchyOrderSnapshot` implement the same pattern independently for
