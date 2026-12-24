@@ -58,6 +58,7 @@ vi.mock('@mui/x-data-grid', async () => {
     onCellKeyDown,
     onRowEditStop,
     onRowSelectionModelChange,
+    onSortModelChange,
     rowModesModel,
     rowSelectionModel,
     columnVisibilityModel,
@@ -165,6 +166,11 @@ vi.mock('@mui/x-data-grid', async () => {
         <div data-testid="continuous-content-height">
           {String(((sx as Record<string, Record<string, unknown>> | undefined)?.['& .MuiDataGrid-virtualScrollerContent']?.height) ?? '')}
         </div>
+        {(['asc', 'desc'] as const).map((sort) => (
+          <button key={sort} type="button" onClick={() => onSortModelChange?.([{ field: 'name', sort }])}>
+            Sortiere {sort}
+          </button>
+        ))}
         {rows.map((row: TestGridRow) => (
           <div
             key={row.id}
@@ -453,6 +459,142 @@ describe('EditableDataGrid', () => {
     expect(listSpy).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId('row-count')).toBeVisible();
     expect(screen.getByTestId('row-count')).toHaveTextContent('1');
+  });
+
+  describe('rows that arrive after the sort was chosen', () => {
+    type ListResponse = { data: { results: TestGridRow[] } };
+
+    const serverRows = () => [
+      createGridRow({ id: 1, name: 'Mangold', area_sqm: 1 }),
+      createGridRow({ id: 2, name: 'Aubergine', area_sqm: 3 }),
+      createGridRow({ id: 3, name: 'Zucchini', area_sqm: 2 }),
+    ];
+
+    const delayedResponse = () => {
+      let resolve: () => void = () => {};
+      const promise = new Promise<ListResponse>((resolvePromise) => {
+        resolve = () => resolvePromise({ data: { results: serverRows() } });
+      });
+      return { promise, resolve: () => act(async () => resolve()) };
+    };
+
+    const shownRowIds = () => screen.getAllByTestId(/^mode-/).map(
+      (element) => Number(element.getAttribute('data-testid')?.replace('mode-', '')),
+    );
+
+    const sortBy = (direction: 'asc' | 'desc') =>
+      fireEvent.click(screen.getByRole('button', { name: `Sortiere ${direction}` }));
+
+    const forgetSort = () => {
+      window.sessionStorage.clear();
+      window.history.replaceState(null, '', '/');
+    };
+    beforeEach(forgetSort);
+    afterEach(forgetSort);
+
+    it.each([
+      ['asc', [2, 1, 3]],
+      ['desc', [3, 1, 2]],
+    ] as const)('orders them by the %s sort chosen during loading', async (direction, expected) => {
+      const response = delayedResponse();
+      const props = baseProps();
+      const listSpy = vi.spyOn(props.api, 'list').mockReturnValue(response.promise);
+      render(<EditableDataGrid {...props} showDeleteAction={false} />);
+
+      sortBy(direction);
+      await response.resolve();
+
+      expect(shownRowIds()).toEqual(expected);
+      expect(listSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the initial order without a click', async () => {
+      const response = delayedResponse();
+      const props = baseProps();
+      vi.spyOn(props.api, 'list').mockReturnValue(response.promise);
+      render(<EditableDataGrid {...props} showDeleteAction={false} />);
+
+      await response.resolve();
+
+      expect(shownRowIds()).toEqual([1, 2, 3]);
+    });
+
+    // The table is hidden after a failed load, so a header can only be clicked before it fails.
+    it('keeps the sort chosen during a failed first load for the retried rows', async () => {
+      let failFirstLoad: () => void = () => {};
+      const firstLoad = new Promise<ListResponse>((_resolve, reject) => {
+        failFirstLoad = () => reject(new Error('Gateway time-out'));
+      });
+      const response = delayedResponse();
+      const props = baseProps();
+      vi.spyOn(props.api, 'list').mockReturnValueOnce(firstLoad).mockReturnValueOnce(response.promise);
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      render(<EditableDataGrid {...props} showDeleteAction={false} />);
+
+      sortBy('asc');
+      await act(async () => failFirstLoad());
+      fireEvent.click(screen.getByRole('button', { name: /retryAction|Erneut versuchen/ }));
+      await response.resolve();
+
+      expect(shownRowIds()).toEqual([2, 1, 3]);
+    });
+
+    it('applies the sort chosen while a reload is running', async () => {
+      const response = delayedResponse();
+      const props = baseProps();
+      vi.spyOn(props.api, 'list')
+        .mockResolvedValueOnce({ data: { results: serverRows() } })
+        .mockReturnValueOnce(response.promise);
+      const commandApiRef: { current: EditableDataGridCommandApi | null } = { current: null };
+      render(<EditableDataGrid {...props} commandApiRef={commandApiRef} showDeleteAction={false} />);
+      await screen.findByTestId('mode-1');
+
+      let reload: Promise<void> | undefined;
+      act(() => { reload = commandApiRef.current?.reload(); });
+      sortBy('desc');
+      await response.resolve();
+      await act(async () => reload);
+
+      expect(shownRowIds()).toEqual([3, 1, 2]);
+    });
+
+    it('orders them by the sort values current when they arrive', async () => {
+      const response = delayedResponse();
+      const props = baseProps();
+      vi.spyOn(props.api, 'list').mockReturnValue(response.promise);
+      const byName = { mode: 'same', getValue: (row: TestGridRow) => row.name };
+      const byArea = { mode: 'same', getValue: (row: TestGridRow) => row.area_sqm };
+      const view = render(<EditableDataGrid {...props} sortProjection={byName} showDeleteAction={false} />);
+
+      sortBy('asc');
+      view.rerender(<EditableDataGrid {...props} sortProjection={byArea} showDeleteAction={false} />);
+      await response.resolve();
+
+      expect(shownRowIds()).toEqual([1, 3, 2]);
+    });
+
+    it('does not move an edited row once they have arrived', async () => {
+      const response = delayedResponse();
+      const props = baseProps(() => null);
+      vi.spyOn(props.api, 'list').mockReturnValue(response.promise);
+      const update = vi.spyOn(props.api, 'update').mockImplementation(async (id, data) => ({
+        data: createGridRow({ ...(data as Partial<TestGridRow>), id: Number(id), name: 'Zwiebel' }),
+      }));
+      render(<EditableDataGrid {...props} showDeleteAction={false} />);
+
+      sortBy('asc');
+      await response.resolve();
+      const cell = screen.getByRole('button', { name: 'Zelle 2-name' });
+      fireEvent.click(cell);
+      fireEvent.doubleClick(cell);
+      await waitFor(() => expect(screen.getByTestId('mode-2')).toHaveTextContent('edit'));
+      expect(shownRowIds()).toEqual([2, 1, 3]);
+      fireEvent.click(screen.getByRole('button', { name: 'Enter speichern 2' }));
+      await waitFor(() => expect(update).toHaveBeenCalled());
+      await waitFor(() => expect(screen.getByTestId('mode-2')).toHaveTextContent('view'));
+
+      expect(shownRowIds()).toEqual([2, 1, 3]);
+    });
   });
 
   it('configures explicit pagination page sizes when requested', async () => {

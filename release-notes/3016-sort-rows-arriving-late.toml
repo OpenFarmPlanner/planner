@@ -1,0 +1,25 @@
+id = "3016-sort-rows-arriving-late"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Ein Klick auf eine Spaltenüberschrift während des Ladens sortiert die Anbaupläne jetzt, sobald sie erscheinen."
+
+[text.en]
+summary = "Clicking a column header while planting plans are still loading now sorts them as soon as they appear."
+
+[text.fr]
+summary = "Un clic sur un en-tête de colonne pendant le chargement trie désormais les séries dès qu’elles apparaissent."
+
+[text.es]
+summary = "Al hacer clic en un encabezado de columna durante la carga, las series aparecen ahora ya ordenadas."
+
+[text.it]
+summary = "Un clic sull’intestazione di una colonna durante il caricamento ora ordina le serie appena compaiono."
+
+[text.pt]
+summary = "Um clique no cabeçalho de uma coluna durante o carregamento ordena agora as séries assim que aparecem."
+
+[text.nl]
+summary = "Een klik op een kolomkop tijdens het laden sorteert de teelten nu zodra ze verschijnen."
