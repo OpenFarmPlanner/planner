@@ -2,8 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Bed, Crop, Field, PlantingPlan, Season } from '../src/api/types';
 import { apiRequest, continueIndividualPlacement, individualPlantsPanel, loginWithDeterministicProject } from './utils';
 
-test.use({ serviceWorkers: 'block' });
-
 const ITEM = 'Stangenbohne für Einzelpflanzung';
 const PREVIEW = 'Pflanzen automatisch platzieren';
 const PLANS = '/app/planting-plans';

@@ -39,8 +39,6 @@ async function pickWithMouse(page: Page, rowId: string, field: string, option: s
 }
 
 test.describe('related planting plans', () => {
-  test.use({ serviceWorkers: 'block' });
-
   test('retries from the mobile detail with the keyboard and preserves an unsaved draft', async ({ page, request }, testInfo) => {
     await loginWithDeterministicProject(page, request, 'growing-area-related-plans-retry', {
       loginAsAdmin: true,
@@ -97,7 +95,7 @@ test.describe('related planting plans', () => {
 });
 
 test.describe('growing-area details on a phone', () => {
-  test.use({ viewport: { width: 375, height: 620 }, hasTouch: true, serviceWorkers: 'block' });
+  test.use({ viewport: { width: 375, height: 620 }, hasTouch: true });
 
   test('scopes tasks through the hierarchy and returns to the filtered list', async ({ page, request }, testInfo) => {
     await loginWithDeterministicProject(page, request, 'growing-area-detail-tasks-phone', {

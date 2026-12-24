@@ -5,8 +5,6 @@ import type { Crop, PublicCrop } from '../src/api/types';
 import type { PlantHealthEntry } from '../src/crop-library/plant-health/types';
 import de from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 
-test.use({ serviceWorkers: 'block' });
-
 async function openFilters(page: Page, publicLibrary = false) {
   const advanced = page.getByRole('button', { name: de.filters.openAdvanced, exact: true });
   const selector = page.getByRole('button', { name: de.selectCrop, exact: true });

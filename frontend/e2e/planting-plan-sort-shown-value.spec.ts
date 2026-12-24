@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { apiRequest, loginWithDeterministicProject, resetE2EScenario } from './utils';
 
-test.use({ serviceWorkers: 'block' });
-
 // #2862, #2926: a column sorts by the value it shows, not by the stored ID or a longer label.
 test('sorts the Location, Crop and Cultivation type columns by their shown names', async ({ page, request }) => {
   const scenario = `plans-sort-shown-${Date.now()}`;

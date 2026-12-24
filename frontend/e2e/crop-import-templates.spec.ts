@@ -239,9 +239,6 @@ test('importing edited template rows keeps the selected offer and packages when 
 });
 
 test.describe('catalog download retry', () => {
-  // Network fault injection needs page.route to receive the request.
-  test.use({ serviceWorkers: 'block' });
-
 test('a catalog failure stays readable on a French phone and the download can be retried', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'template-catalog-retry', { loginAsAdmin: true });

@@ -4,8 +4,6 @@ import { SUPPORTED_LANGUAGES } from '../src/i18n/languages';
 import de from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 import type { Crop, PlantHealthSelections } from '../src/api/types';
 
-test.use({ serviceWorkers: 'block' });
-
 for (const width of [375, 1440]) {
   test(`private plant-health selection and variety inheritance at ${width}px`, async ({ page, request }, testInfo) => {
     test.setTimeout(120_000);

@@ -6,8 +6,6 @@ import {
   loginWithDeterministicProject, selectGraphicDisplay, toggleGraphicEdit,
 } from './utils';
 
-test.use({ serviceWorkers: 'block' });
-
 interface CanvasNodeBox {
   id: string;
   x: number;

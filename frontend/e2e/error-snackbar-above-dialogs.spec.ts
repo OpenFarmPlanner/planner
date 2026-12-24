@@ -5,9 +5,6 @@ import deCrops from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 import deNavigation from '../src/i18n/locales/de/navigation.json' with { type: 'json' };
 import { apiRequest, loginWithDeterministicProject, waitForPageStable } from './utils';
 
-// Browser routing cannot intercept requests handled by a service worker.
-test.use({ serviceWorkers: 'block' });
-
 const RESPONSIVE_VIEWPORTS: ReadonlyArray<readonly [number, number]> = [
   [1440, 900],
   [375, 800],

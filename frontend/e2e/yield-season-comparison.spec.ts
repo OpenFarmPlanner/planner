@@ -1,8 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject } from './utils';
 
-test.use({ serviceWorkers: 'block' });
-
 /** The selected chips of a multi-select filter (#2216). */
 const selectionOf = (scope: Locator | Page, label: string) => {
   const page = 'goto' in scope ? scope : scope.page();

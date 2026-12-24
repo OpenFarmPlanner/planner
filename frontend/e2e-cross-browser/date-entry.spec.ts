@@ -83,9 +83,6 @@ test('a Pflanztermin entered in the UI is stored as the same calendar day', asyn
 // Reopening a plan right after a save must show the acknowledged date even
 // while the collection refresh is still on its way (#2017).
 test.describe('reopening a saved plan before the refresh arrives', () => {
-  // A service worker would answer the collection GET out of reach of page.route().
-  test.use({ serviceWorkers: 'block' });
-
   test('a saved Pflanztermin is shown when the plan is reopened before the refresh arrives', async ({ page }, testInfo) => {
     test.skip(!isMobileProject(testInfo), 'The card list and its action menu are mobile-only.');
     await loginToFixtureProject(page, testInfo);

@@ -130,9 +130,6 @@ async function expectRowCellsCentred(grid: Locator, label: string): Promise<void
   for (const offset of offsets) expect(offset, `${label}: a cell is not vertically centred`).toBeLessThanOrEqual(2);
 }
 
-// The service worker would answer API requests itself, past the route mocks below.
-test.use({ serviceWorkers: 'block' });
-
 const widths = [[1440, 900], [1920, 1080]] as const;
 const languages = [['de', de], ['fr', fr]] as const;
 

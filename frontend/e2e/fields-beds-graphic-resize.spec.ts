@@ -9,8 +9,6 @@ import {
 // an edge changes that dimension in 10 cm steps; the form follows, contained
 // beds keep their size, and release commits the checked size and position.
 
-test.use({ serviceWorkers: 'block' });
-
 const LOCATION = 'Griffhof';
 
 async function openGraphicEditor(page: Page, locationId: number) {

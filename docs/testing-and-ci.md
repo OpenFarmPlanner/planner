@@ -971,6 +971,21 @@ The suite is additionally scenario-scoped: every spec passes a
 memberships, invitations and users. No spec depends on another spec having
 run, which is why splitting them at any file boundary is safe.
 
+### Service workers are blocked by default (#2980)
+
+`playwright.config.ts` and `playwright.cross-browser.config.ts` set
+`serviceWorkers: 'block'`, which also applies to contexts a spec opens itself
+with `browser.newContext()` or `browser.newPage()`. An active worker precaches
+the whole build in every fresh context and answers or forwards requests past
+`page.route()`, so a mocked or held API request could reach the real backend
+(#2986).
+
+Only specs about the worker opt back in with
+`test.use({ serviceWorkers: 'allow' })`: `e2e/pwa.spec.ts`, and
+`e2e-cross-browser/application-incident-report.spec.ts` for Chromium and
+Firefox, where the incident report is sent through it. The post-deploy smoke
+check (`playwright.smoke.config.ts`) leaves the worker on, like a visitor.
+
 ### November 2026 baseline and measurement (#1108)
 
 The suite now has **303 tests in 57 files and two Chromium projects**. The November 14

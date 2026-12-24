@@ -155,7 +155,7 @@ async function createCalendarFixture(page: Page, options: { bedCount?: number } 
 }
 
 test.describe('Gantt free bed area', () => {
-  test.use({ hasTouch: true, serviceWorkers: 'block', timezoneId: 'America/Los_Angeles' });
+  test.use({ hasTouch: true, timezoneId: 'America/Los_Angeles' });
 
   test('shows day-level capacity without covering the crop bars', async ({ page, request }, info) => {
     const scenario = `gantt-bed-capacity-${Date.now()}`;

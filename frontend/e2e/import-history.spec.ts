@@ -6,8 +6,6 @@ import navigation from '../src/i18n/locales/de/navigation.json' with { type: 'js
 import type { Crop, CropHistoryEntry, CropSpecies, PublicCrop, PublishPublicCropResponse } from '../src/api/types';
 import { SUPPORTED_LANGUAGES } from '../src/i18n/languages';
 
-test.use({ serviceWorkers: 'block' });
-
 async function history(page: Page) {
   await page.getByRole('button', { name: navigation.globalMenu.moreActions, exact: true }).click();
   await page.getByRole('menuitem', { name: navigation.commandPalette.commands.openVersionHistory, exact: true }).click();

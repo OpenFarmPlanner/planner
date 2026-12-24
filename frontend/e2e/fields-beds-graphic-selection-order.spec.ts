@@ -3,8 +3,6 @@ import { expect, test, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import { activateCanvasTool, apiRequest, graphicSelectionMarker, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
 
-test.use({ serviceWorkers: 'block' });
-
 type Point = { x: number; y: number };
 type Probe = Point & { owner: string | null };
 

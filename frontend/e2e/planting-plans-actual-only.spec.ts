@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import type { PlantingPlan } from '../src/api/types';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
-test.use({ serviceWorkers: 'block', timezoneId: 'America/Los_Angeles' });
+test.use({ timezoneId: 'America/Los_Angeles' });
 
 const PLANS = '/app/planting-plans';
 const CROP = 'Pflücksalat im Boden';

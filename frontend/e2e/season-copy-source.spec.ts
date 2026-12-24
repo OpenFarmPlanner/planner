@@ -6,8 +6,6 @@ import frNavigation from '../src/i18n/locales/fr/navigation.json' with { type: '
 import deHierarchy from '../src/i18n/locales/de/hierarchy.json' with { type: 'json' };
 import frHierarchy from '../src/i18n/locales/fr/hierarchy.json' with { type: 'json' };
 
-test.use({ serviceWorkers: 'block' });
-
 const plansPage = '/app/planting-plans';
 
 function createSeason(page: Page, start: string, end: string, label: string) {

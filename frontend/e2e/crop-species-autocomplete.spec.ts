@@ -4,7 +4,7 @@ import portuguese from '../src/i18n/locales/pt/crops.json' with { type: 'json' }
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../src/i18n/languages';
 import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject, resetE2EScenario } from './utils';
 
-test.use({ serviceWorkers: 'block', hasTouch: true });
+test.use({ hasTouch: true });
 
 async function addSpecies(
   page: Page, ids: number[], name: string, language: SupportedLanguage,

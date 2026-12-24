@@ -65,7 +65,7 @@ async function expectReadableGridMessage(grid: Locator) {
 }
 
 test.describe('planting plan setup and empty grid layout', () => {
-  test.use({ hasTouch: true, serviceWorkers: 'block' });
+  test.use({ hasTouch: true });
 
   for (const withSeason of [false, true]) {
     test(`keeps the ${withSeason ? 'empty-season' : 'no-season'} guidance readable and actionable`, async ({ page, request }, info) => {

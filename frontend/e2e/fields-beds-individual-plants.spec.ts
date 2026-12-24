@@ -73,8 +73,6 @@ async function distanceGuide(page: Page) {
   });
 }
 
-test.use({ serviceWorkers: 'block' });
-
 test('saves single plants into the one matching plan and asks once when several plans match', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const year = new Date().getFullYear();

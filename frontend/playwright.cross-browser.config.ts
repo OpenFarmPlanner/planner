@@ -23,6 +23,8 @@ export default defineConfig({
     baseURL: e2eBaseURL,
     locale: 'de-AT',
     timezoneId: 'Europe/Vienna',
+    // As in playwright.config.ts: the service worker is opt-in per spec.
+    serviceWorkers: 'block',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'off',
