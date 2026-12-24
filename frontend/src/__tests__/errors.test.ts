@@ -4,7 +4,8 @@ import {
   dataCeilingMessage,
   explainGraphicSaveError,
   extractApiErrorMessage,
-  isAreaContainmentError, isAreaNameTakenError,
+  isAreaContainmentError,
+  isAreaNameTakenError,
   isAreaInputSpacingMissingError,
   isAuthenticationExpiredError,
   isGuestDemoRestrictedError,
@@ -441,6 +442,26 @@ describe('extractApiErrorMessage', () => {
           expect(onFields).toHaveBeenCalledWith({ name: t(key) });
           expect(isAreaNameTakenError(error)).toBe(true);
         }
+      }
+      expect(send).not.toHaveBeenCalled();
+      send.mockRestore();
+    },
+  );
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'explains a bulk bed series with a taken name without reporting an incident in %s', async language => {
+      await loadLanguages([language]);
+      const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+      const t = i18n.getFixedT(language, 'hierarchy');
+      // The duplicate check names the taken beds; the database constraint does not.
+      for (const takenNames of [['Beet 2'], undefined]) {
+        const error = createAxiosError(400, {
+          beds: ['raw backend text'], taken_names: takenNames, code: 'validation_error',
+          field_errors: { beds: [{ code: 'bed_name_taken' }], ...(takenNames ? { taken_names: takenNames } : {}) },
+        });
+        expect(explainGraphicSaveError(error, t, { fallback: fallbackMessage, operation: 'area_save' }).message)
+          .toBe(t('validation.duplicateBedName'));
+        expect(isAreaNameTakenError(error)).toBe(true);
       }
       expect(send).not.toHaveBeenCalled();
       send.mockRestore();

@@ -486,7 +486,8 @@ export function isAreaContainmentError(error: unknown): boolean {
 
 /** Whether a growing-area save was rejected because the parcel or bed name is already taken. */
 export function isAreaNameTakenError(error: unknown): boolean {
-  return hasFieldErrorCode(error, 'name', areaNameTakenCodes);
+  // A bulk bed creation reports it under `beds`.
+  return ['name', 'beds'].some(field => hasFieldErrorCode(error, field, areaNameTakenCodes));
 }
 
 /** Whether a planting-plan save was rejected because the planned planting date lies outside its season. */
@@ -568,6 +569,10 @@ export function extractApiErrorMessage(
     return unresolved ? unresolvedFallback() : fallbackMessage;
   }
   if (status === 409) return fallbackMessage;
+  // A bulk bed creation adds `taken_names` as data; the one message explains the whole rejection.
+  if (hasFieldErrorCode(error, 'beds', areaNameTakenCodes)) {
+    return localized('hierarchy:validation.duplicateBedName', 'beds', 'bed_name_taken') ?? unresolvedFallback();
+  }
 
   const messages: string[] = [];
   const fieldMessages: Record<string, string> = {};

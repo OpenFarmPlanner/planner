@@ -735,7 +735,9 @@ class DuplicateAreaNameApiTest(ProjectApiTestCase):
         self.other_field = Field.objects.create(
             name='Other parcel', location=self.location, project=self.project,
         )
-        self.other_bed = Bed.objects.create(name='Other bed', field=self.field, project=self.project)
+        self.other_bed = Bed.objects.create(
+            name='Other bed', field=self.field, project=self.project,
+        )
         patcher = mock.patch('farm.common.validation_codes.report_rejected_save')
         self.report = patcher.start()
         self.addCleanup(patcher.stop)
@@ -769,6 +771,17 @@ class DuplicateAreaNameApiTest(ProjectApiTestCase):
             with self.subTest(method=method.__name__, url=url):
                 self.assertNameTaken(method(url, payload, format='json'), code, message)
 
+        self.report.assert_not_called()
+
+    def test_a_bulk_series_with_a_taken_name_is_coded_at_the_beds(self):
+        response = self.client.post(f'{self.beds_url}bulk-create/', {
+            'field': self.field.id,
+            'beds': [{'name': self.bed.name, 'length_m': 1, 'width_m': 1}],
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertEqual(response.data['field_errors']['beds'], [{'code': 'bed_name_taken'}])
+        self.assertEqual(response.data['taken_names'], [self.bed.name])
         self.report.assert_not_called()
 
     def test_a_name_taken_at_write_time_is_coded_too(self):
