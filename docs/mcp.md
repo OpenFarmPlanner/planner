@@ -170,7 +170,8 @@ moderator's legacy #2761 direct-edit token behaves the same), and moderator-only
 `library_moderation_read` opt-in (#2503) with its second opt-in
 `library_moderation_suggest` (#2751).
 
-The retired browser `agent-login` flow is not used and never exposed via MCP.
+The browser agent login (`/agent-login/<token>/`) was removed in #1191 and was
+never exposed via MCP.
 
 ## Client setup and verified compatibility
 
@@ -229,8 +230,7 @@ bound to its one project over REST and MCP.
   and `auto_add_new_projects` replaces the selection; it applies from the next request
   on, also for access tokens already issued, because the token carries no project.
   Session authentication only, so neither an API token nor an MCP connection can reach
-  it (a connection can never change itself or another connection); agent sessions are
-  refused (`agent_session_forbidden`), another user's connection is a 404, a revoked
+  it (a connection can never change itself or another connection), another user's connection is a 404, a revoked
   one a 409 (`connection_revoked`, checked again under a row lock), and an empty
   selection a 400. The edit dialog offers every permission; unlike the consent page it
   does not cap them at the scope the client once requested, because the owner decides

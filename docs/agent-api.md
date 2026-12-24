@@ -12,7 +12,7 @@ can reach, and a two-step import flow that refuses to guess.
 
 ## Contents
 
-- [Why a token and not `agent-login`](#why-a-token-and-not-agent-login)
+- [No browser login for agents](#no-browser-login-for-agents)
 - [Security model](#security-model)
 - [Permissions](#permissions)
 - [Getting a token](#getting-a-token)
@@ -24,22 +24,15 @@ can reach, and a two-step import flow that refuses to guess.
 - [Idempotency and duplicates](#idempotency-and-duplicates)
 - [Known limitations](#known-limitations)
 
-## Why a token and not `agent-login`
+## No browser login for agents
 
-`AgentLoginToken` (`/agent-login/<token>/`) already exists, but it solves a
-different problem and is not a substitute:
-
-| | `AgentLoginToken` | `ProjectApiToken` |
-|---|---|---|
-| Creator | superusers only, via Django admin | any project member, from account settings |
-| Effect | logs in and starts a **browser session** | authenticates a **single request** |
-| Reuse | one-time | reusable until expiry or revocation |
-| CSRF | required (it is a session) | not required |
-| Scopes | none | `read` / `write` / `delete` |
-| Surface | everything the session user may do | an explicit allowlist |
-
-`agent-login` remains what it was: a superuser convenience for opening the app
-as an agent. Everything below concerns `ProjectApiToken` only.
+Agents authenticate per request with a `ProjectApiToken` or through an
+[MCP connection](./mcp.md); neither starts a browser session. The former
+superuser-only browser agent login (`AgentLoginToken`, `/agent-login/<token>/`)
+was removed in #1191: the URL answers `404`, and sessions it created are
+deleted on upgrade and rejected if one survives (see
+[architecture overview](./architecture-overview.md#project-user-and-permission-model)).
+Everything below concerns `ProjectApiToken` only.
 
 ## Security model
 

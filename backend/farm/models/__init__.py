@@ -85,7 +85,6 @@ from .mcp import (  # noqa: E402
 from .notes import NoteAttachment  # noqa: E402
 from .planning import CropTaskTemplate, PlantingPlan, Task  # noqa: E402
 from .projects import (  # noqa: E402
-    AgentLoginToken,
     MediaFile,
     Project,
     ProjectInvitation,
@@ -114,7 +113,6 @@ __all__ = [
     'API_TOKEN_PREFIX',
     'ActiveCropManager',
     'ActiveSeasonManager',
-    'AgentLoginToken',
     'BatchOperation',
     'Bed',
     'BedLayout',

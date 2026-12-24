@@ -898,6 +898,48 @@ node --test tests/test_codex_security_request.cjs tests/test_security_review_com
 
 ## Security decisions
 
+### 2026-12-24 — Browser agent login removed, its sessions retired (#1191)
+
+The superuser-only browser agent login (`AgentLoginToken`,
+`/agent-login/<token>/`, `AGENT_LOGIN_ENABLED`) is removed; agents use project
+API tokens or MCP OAuth connections, both unchanged. Its sessions were a
+superuser's session held to one project and member permissions only by the
+`agent_mode` / `agent_project_id` markers, so removing the checks alone would
+have upgraded a surviving session to the superuser's full access.
+
+- **Old links fail closed.** Both login paths (with and without the legacy
+  `/openfarmplanner` prefix) answer `404`; no compatibility shim, because the
+  owner retired the login and a shim could only keep a login path alive.
+- **Two layers retire the sessions.** Migration `farm.0224_retire_agent_login`
+  drops the token table and deletes every unexpired database session carrying
+  either marker. `config/legacy_agent_sessions.py` flushes any session with a
+  marker before authentication, on HTTP (middleware right after the session
+  middleware) and on WebSocket (between Channels' session and auth
+  middleware); the request continues anonymously and the cookie is deleted.
+  It covers a session store other than the database and a session an old
+  worker writes during the deploy. Ordinary sessions are untouched.
+- **Removal condition of the guard:** 14 days (`SESSION_COOKIE_AGE`) after
+  the last pre-change worker stopped (in practice: `farm.0224` applied in
+  production plus 14 days); no session such a worker could have written can
+  load after that. Then the module, its middleware entry and the WebSocket
+  wrapper in `config/asgi.py` go.
+
+Accepted residual risks:
+
+- The migration only sees the database session store (the configured
+  default); a session in another store is caught by the runtime guard instead,
+  which stays until the removal condition above.
+- Retiring the sessions does not revoke what they created. Before this change
+  the Django admin and the account credential endpoints never checked the
+  markers, so an agent session could create persistent credentials (API
+  tokens, crop-library tokens) or make admin changes as its superuser; this
+  predates #1191. `DeleteModel` drops `farm_agentlogintoken`, the only record
+  of which links were used (`used_at`, `used_by_ip`). The deploy step in the
+  `CHANGELOG.md` entry for #1191 exports that record before `farm.0224` runs
+  and, if any link was used, audits the credentials those superusers created
+  from then on; nothing more is needed when no row has `used_at` set or the
+  login was never enabled in production.
+
 ### 2026-12-22 — Moderator tokens prepare library changes, confirmed in the app (#2931)
 
 Supersedes the live writes of the #2761 decision below. A moderator's token

@@ -213,7 +213,6 @@ Auth endpoints are available under `/api/auth/`:
 - Auth endpoints: `/api/auth/*`
 - API endpoints: `/api/*`
 - Legacy prefixed auth/API endpoints: `/openfarmplanner/api/*`
-- Agent login consume endpoint: `/agent-login/<token>/` and legacy `/openfarmplanner/agent-login/<token>/`
 - Session authentication with CSRF protection is enabled.
 - Most API endpoints require authentication by default.
 - Project-bound API tokens (`Authorization: Bearer ofp_pat_…`) let external

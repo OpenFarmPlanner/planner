@@ -62,11 +62,11 @@ spreadsheet export, so this holds for consistent data. Exceptions:
   older lists can contain them: `history` (the recorded writer label) and
   `invitations` (the addresses of invitations the user sent, accepted or
   revoked).
-- Credentials: API tokens, crop-library tokens, agent login tokens and AI
-  connections. They are listed and revoked in account settings. The one
-  deliberate exception is `token` in `invitations`: the key predates this
-  rule and existing keys stay unchanged, and the token alone does not grant
-  access, because accepting also requires the invited email address.
+- Credentials: API tokens, crop-library tokens and AI connections. They are
+  listed and revoked in account settings. The one deliberate exception is
+  `token` in `invitations`: the key predates this rule and existing keys stay
+  unchanged, and the token alone does not grant access, because accepting also
+  requires the invited email address.
 - Short-lived or internal records: import drafts, pending activation and email
   change, storage cleanup rows, deprecated revision tables, usage statistics.
 - Notifications: generated messages about data that is exported elsewhere;

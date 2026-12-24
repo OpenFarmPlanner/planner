@@ -31,7 +31,7 @@ sessions, tokens or projects and cannot be used to bypass them.
 
 | Interval | Who answers | Result |
 | --- | --- | --- |
-| (a) Django is running, maintenance or write lock on | `MaintenanceMiddleware` in Gunicorn (`/api`, `/admin`, `agent-login`, `/.well-known`) and `MaintenanceWebsocketGate` in Daphne (`/ws`) | The 503 contract below. **A live gate.** |
+| (a) Django is running, maintenance or write lock on | `MaintenanceMiddleware` in Gunicorn (`/api`, `/admin`, `/.well-known`) and `MaintenanceWebsocketGate` in Daphne (`/ws`) | The 503 contract below. **A live gate.** |
 | (a) SPA navigation (`/app/...`, landing, assets) | Apache, through the existing `.maintenance` flag of the ops deploy flow | Static 503 page. Not changed here. |
 | (b) Gunicorn/Daphne restarting, crashed or not yet listening | The Uberspace web-backend proxy (and Cloudflare in front of it) | **Not covered by the planner.** No contract: the proxy's own 502/503/504 page, a refused or reset connection. Django cannot answer when it is not running. |
 

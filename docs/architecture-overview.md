@@ -60,8 +60,8 @@ docs/                  # This documentation
     (`serializer_fields.py`), and the version endpoint (`views.py`).
   - `farm/history/` — the entity-revision engine (`records.py`,
     `restore.py`) plus the project/global history API endpoints.
-  - `farm/projects/` — projects, memberships, invitations, agent login,
-    and invitation email delivery (`emails.py`).
+  - `farm/projects/` — projects, memberships, invitations, and
+    invitation email delivery (`emails.py`).
   - `farm/structure/` — locations, fields, beds, and bed/field layouts.
   - `farm/crops/` — crops, suppliers, seed packages, seed demand,
     and the public crop library endpoints.
@@ -906,10 +906,16 @@ how callers select the project.
   and a conflicting value returns `403`. The
   [permission check](../backend/farm/agent_api/permissions.py) enforces the
   token's scope (`read`, `write` or `delete`) and the view's `api_token_actions`.
-- **Legacy agent sessions** use a superuser-issued `AgentLoginToken`.
-  The session binds to one project, rejects a conflicting `X-Project-Id` with `403`
-  and [limits even admins to member permissions](../backend/farm/tests/test_agent_login.py).
-  Retirement is pending in [#1191](https://github.com/OpenFarmPlanner/planner/issues/1191).
+
+The browser agent login (`AgentLoginToken`, `/agent-login/<token>/`) was
+removed in [#1191](https://github.com/OpenFarmPlanner/planner/issues/1191);
+agents use project API tokens or MCP connections. Sessions it created are
+deleted by migration `farm.0224` and, until 14 days after the last pre-change
+worker stopped (in practice: `farm.0224` applied in production plus 14 days),
+flushed before authentication by
+[`config/legacy_agent_sessions.py`](../backend/config/legacy_agent_sessions.py)
+on HTTP and WebSocket requests, so they
+[never become ordinary sessions](../backend/farm/tests/test_agent_login.py).
 
 ### Switching projects in the browser
 

@@ -26,7 +26,6 @@ from crops.models import (
     PublicLibraryModeratorRoleEvent,
 )
 from farm.models import (
-    AgentLoginToken,
     BatchOperation,
     Bed,
     BedLayout,
@@ -347,7 +346,6 @@ PROJECT_EXPORT_DOMAINS: tuple[ProjectExportDomain, ...] = (
 # ``projects``. ``accounts.tests.test_data_export`` fails when a new one is in
 # neither list. See docs/account-data-export.md.
 PROJECT_EXPORT_EXCLUSIONS: dict[type[Model], str] = {
-    AgentLoginToken: 'Login credential for agent sessions.',
     ProjectApiToken: 'API credential, managed under account settings.',
     McpOAuthGrantProject: 'Part of an AI connection (credential), managed under account settings.',
     CropImportDraft: 'Import preview that expires after two hours.',

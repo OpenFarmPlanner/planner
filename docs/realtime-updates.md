@@ -168,8 +168,8 @@ is committed. Use `rediss://` when the Redis service requires TLS.
 ## Uberspace deployment
 
 Staging and production run normal HTTP and WebSockets as two separate
-processes, not one shared ASGI process: Gunicorn (WSGI) serves `/api`,
-`/admin`, and agent login, while Daphne serves `/ws` from
+processes, not one shared ASGI process: Gunicorn (WSGI) serves `/api`
+and `/admin`, while Daphne serves `/ws` from
 `config.asgi:application`. The Uberspace web backend routes each path to its
 own process accordingly. Redis is configured through `CHANNEL_REDIS_URL`.
 Host-level details (ports, Supervisor program names, Redis setup) live in the
