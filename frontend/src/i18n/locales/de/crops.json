@@ -2394,8 +2394,7 @@
       "speciesPendingTooltip": "Diese Funktion ist erst verfügbar, sobald der Kulturart-Vorschlag von einem Moderator geprüft wurde.",
       "speciesPendingChipTooltip": "Die Kulturart wurde vorgeschlagen und ist noch nicht von einem Moderator geprüft.",
       "imported": "Importiert",
-      "importedTooltip": "Diese Kultur wurde aus der öffentlichen Kulturbibliothek importiert.",
-      "modified": "Lokal geändert"
+      "importedTooltip": "Diese Kultur wurde aus der öffentlichen Kulturbibliothek importiert."
     },
     "translation": {
       "fallbackNotice": "Nur auf {{language}} verfügbar",
