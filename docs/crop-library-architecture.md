@@ -356,7 +356,8 @@ The public Crop Library follows an open-data model:
   `CropLibraryActionButton` (next to the "Importiert" badge) whose label,
   colour, enabled state and target follow the context — it replaced the header
   overflow entry, a standalone "Update verfügbar" banner, a sync marker chip
-  and the "Lokal" / "Veröffentlicht" / "Lokal geändert" badges.
+  and the separate state badges. Local changes have no badge of their own: the
+  push button of case 3/4 is what shows them.
   `resolveCropLibraryAction` decides, first match wins (every state carries a
   tooltip, on hover and on keyboard focus):
   1. **not linked** -> button "In Bibliothek teilen", up arrow, opens
@@ -433,8 +434,8 @@ The public Crop Library follows an open-data model:
   3./4. **linked with local changes** (`public_publish_blocked_reason` is
      `null` — the `update_pending` reason always coincides with case 2 and
      `update_rejected` with case 2b, which also catches an imported foreign
-     copy whose decline leaves the reason `null`) -> button "Bibliothek
-     aktualisieren", green, up arrow (push),
+     copy whose decline leaves the reason `null`) -> button "Zur Bibliothek
+     beitragen", green, up arrow (push),
      opens the wizard, which for any connected crop (own entry or a foreign
      one it was imported from or linked to) is the field-by-field sync
      "Mit Kulturbibliothek abgleichen" (§7, "Field-by-field sync"). Own entry
@@ -1284,8 +1285,8 @@ create or update sets or changes `source_public_crop`, the server derives
 them like a sync link (`derive_written_link_markers`, after the save, so a
 relink is never read as a local edit): `imported`, the entry's current
 version as the baseline, and modified when the saved values differ from the
-entry's. So a draft the user edited before saving shows
-"Lokal geändert" right away. Removing the link through the crop API clears
+entry's. So a draft the user edited before saving offers
+"Zur Bibliothek beitragen" right away. Removing the link through the crop API clears
 the version like the unlink action. Species-level prefill never overwrites a
 variety the user already typed (`preserveVariety`).
 
