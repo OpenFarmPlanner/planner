@@ -520,9 +520,20 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         )
 
     def _get_public_crop_for_status_action(self) -> PublicCrop:
+        """The entry a status action targets, if the caller may know it exists.
+
+        Moderators see every entry and contributors their own. For anyone else
+        an entry that is not publicly visible answers like a missing ID.
+        """
+        queryset = PublicCrop.objects.select_related('created_by')
+        if not self._is_moderator(self.request.user):
+            queryset = queryset.filter(
+                Q(created_by_id=self.request.user.id)
+                | Q(status=PublicCrop.STATUS_PUBLISHED)
+                & crop_services.visible_public_crop_species_query(),
+            )
         return get_object_or_404(
-            PublicCrop.objects.select_related('created_by'),
-            pk=self.kwargs.get(self.lookup_url_kwarg or self.lookup_field),
+            queryset, pk=self.kwargs.get(self.lookup_url_kwarg or self.lookup_field),
         )
 
     def _public_crop_response(self, public_crop: PublicCrop) -> Response:

@@ -4629,6 +4629,14 @@ class PublicCropSpeciesRelinkResult:
     relink_request: PublicCropSpeciesRelinkRequest | None = None
 
 
+def _require_species_relink_moderator(user: User | None) -> None:
+    if not _is_public_library_moderator(user):
+        raise PublicCropPermissionError(
+            'Moderator privileges are required to correct a crop species mapping.',
+            code='moderator_required',
+        )
+
+
 def _validate_public_crop_species_relink(
     *,
     public_crop: PublicCrop,
@@ -4654,11 +4662,7 @@ def _validate_public_crop_species_relink(
     the "nothing actually changed" check — and the permission check above —
     about the species and derived name alone in that case.
     """
-    if not _is_public_library_moderator(user):
-        raise PublicCropPermissionError(
-            'Moderator privileges are required to correct a crop species mapping.',
-            code='moderator_required',
-        )
+    _require_species_relink_moderator(user)
     if (
         variety is not None
         and variety != public_crop.variety
@@ -4932,6 +4936,8 @@ def relink_public_crop_species(
     species and/or derived canonical name is being corrected). ``base_version``
     guards against overwriting a newer entry version.
     """
+    # Before the version check, whose conflict names the entry's current version.
+    _require_species_relink_moderator(user)
     normalized_variety = variety.strip() if variety is not None else None
     with transaction.atomic():
         locked = (
