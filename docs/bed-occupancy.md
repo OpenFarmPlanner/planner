@@ -209,7 +209,8 @@ Only project admins can change it, like the other general project settings.
   `area_sqm`) and `succession_limit` — the previous crop's label, harvest
   start, the minimum gap and the earliest follow-up date — for the error
   message; `succession_limit` is null when the project setting is off or the
-  previous crop has no harvest start.
+  previous crop has no harvest start, or the earliest follow-up date would
+  fall past the end of the calendar.
 - `PUT`/`PATCH /planting-plans/{id}/?check_bed_area=true` (#1519) enforces
   the bed's area on that write. Inside the write's transaction and project
   lock, after the derived harvest dates are recalculated, the plan's full firm
