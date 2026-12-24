@@ -54,12 +54,12 @@ columns are what the crop serializer must report.
 |---|---|---|---|---|---|
 | `unlinked` | – | – | `null` | no | button "In Bibliothek teilen" |
 | `own_published_aligned` | own, published | aligned | `no_local_changes` | no (`crop_link_owned`) | chip "Aktuell" |
-| `own_published_local_changes` | own, published | local changes | `null` | no | button "Bibliothek aktualisieren" |
+| `own_published_local_changes` | own, published | local changes | `null` | no | button "Zur Bibliothek beitragen" |
 | `own_published_baseline_withheld` | own, published | linked without baseline (general Kultur whose values differ from the entry its Sorte's publish created) | `update_pending`, `public_update_available` | no | button "Kultur aktualisieren" |
 | `own_withdrawn` | own, withdrawn | aligned | `entry_withdrawn`, `can_republish_public_crop` | **yes** | button "Wieder veröffentlichen" |
 | `own_removed` | own, removed | aligned | `entry_removed` | **yes** | chip "Eintrag entfernt" |
 | `foreign_published_aligned` | foreign, published | aligned | `no_local_changes` | yes | chip "Aktuell" |
-| `foreign_published_local_changes` | foreign, published | local changes | `null` | yes | button "Bibliothek aktualisieren" |
+| `foreign_published_local_changes` | foreign, published | local changes | `null` | yes | button "Zur Bibliothek beitragen" |
 | `foreign_library_ahead` | foreign, published | library ahead | `null`, `public_update_available` | yes | button "Kultur aktualisieren" |
 | `foreign_library_ahead_local_changes` | foreign, published | local change in one field, library ahead in another | `null`, `public_update_available` | yes | button "Kultur aktualisieren" (the pull wins; its dialog offers "Nur lokal" per value) |
 | `foreign_library_ahead_rejected` | foreign, published | ahead, declined | `null`, `public_update_rejected` | yes | chip "Update abgelehnt" |
@@ -70,7 +70,7 @@ columns are what the crop serializer must report.
 | `pinned_aligned` | foreign, published | harvest duration pinned and different, everything else aligned | `no_local_changes` | yes | chip "Aktuell" + chip "1 Feld lokal fixiert" |
 | `pinned_library_ahead_other_field` | foreign, published | pinned; library ahead in an unpinned field | `null`, `public_update_available` | yes | button "Kultur aktualisieren" (the pinned field is not in the diff) |
 | `pinned_library_changed_pinned_only` | foreign, published | pinned; library changed only the pinned field | `no_local_changes` | yes | chip "Aktuell" (no pull, no notice) |
-| `pinned_local_changes` | foreign, published | pinned plus a local change in an unpinned field | `null` | yes | button "Bibliothek aktualisieren" (sync lists the pinned row preselected "Nur lokal") |
+| `pinned_local_changes` | foreign, published | pinned plus a local change in an unpinned field | `null` | yes | button "Zur Bibliothek beitragen" (sync lists the pinned row preselected "Nur lokal") |
 | `pinned_sorte_vs_pinned_kultur` | foreign variety entry, published | Sorte inherits its Kultur's pinned value and pins it against its own entry | `no_local_changes` | yes | chip "Aktuell" + chip "1 Feld lokal fixiert" |
 
 Every cell also reports its `library_pinned_fields` (`[]` outside the pinned
@@ -95,7 +95,7 @@ Rules that cut across cells:
   and in the pull dialog ("Nur lokal" on any differing value).
 - **Rejected proposal**: when a moderated edit proposal is rejected the
   `proposalPending` chip disappears and the crop, which still differs from the
-  entry, resolves to "Bibliothek aktualisieren" again — it never reads as
+  entry, resolves to "Zur Bibliothek beitragen" again — it never reads as
   synced. A rejected species withdraws/removes the entries under it, which
   the unpublished-link state shows.
 

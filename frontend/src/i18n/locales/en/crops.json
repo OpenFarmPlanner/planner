@@ -2394,8 +2394,7 @@
       "speciesPendingTooltip": "This function becomes available once a moderator has reviewed the crop species proposal.",
       "speciesPendingChipTooltip": "The crop species has been proposed and has not been reviewed by a moderator yet.",
       "imported": "Imported",
-      "importedTooltip": "This crop was imported from the public crop library.",
-      "modified": "Modified locally"
+      "importedTooltip": "This crop was imported from the public crop library."
     },
     "translation": {
       "fallbackNotice": "Only available in {{language}}",
