@@ -375,15 +375,23 @@ class PlantingPlan(TimestampedModel):
         if growth_duration_days is None:
             return None, None
 
-        harvest_date = start + timedelta(days=growth_duration_days)
+        # A date outside the supported range reads as unknown, like the
+        # timing-window check: an oversized stored duration must not fail the
+        # request (#1252).
+        try:
+            harvest_date = start + timedelta(days=growth_duration_days)
+        except OverflowError:
+            return None, None
         harvest_duration_days = self._effective_crop_days(
             'harvest_duration_days',
             general_crop_index,
         )
         if harvest_duration_days is None:
             return harvest_date, None
-
-        return harvest_date, harvest_date + timedelta(days=harvest_duration_days)
+        try:
+            return harvest_date, harvest_date + timedelta(days=harvest_duration_days)
+        except OverflowError:
+            return harvest_date, None
 
     def planned_harvest_dates(
         self, general_crop_index: dict[int, Crop] | None = None,

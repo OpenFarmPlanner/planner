@@ -18,8 +18,11 @@ from config.languages import DEFAULT_LANGUAGE_CODE, resolve_request_language
 from crops.models import CropSpecies
 from farm.common.serializer_fields import (
     AuditUserSerializer,
+    KeepStoredValuesMixin,
     _resolve_active_project_from_serializer,
     keep_stored_values,
+    repeats_stored_value,
+    text_length_kwargs,
 )
 from farm.common.validation_codes import coded
 from farm.models import (
@@ -44,7 +47,11 @@ from farm.planning.individual_planting import (
     validate_individual_planting,
 )
 from farm.project_context import resolve_season_id_from_request
-from farm.services.actual_harvest import harvest_actual_occurrences, unscoped_harvest_actuals
+from farm.services.actual_harvest import (
+    harvest_actual_occurrences,
+    harvest_occupancy_start,
+    unscoped_harvest_actuals,
+)
 from farm.services.bed_capacity import (
     LAYOUT_CAPACITY_ERRORS,
     HarvestOverlap,
@@ -134,6 +141,7 @@ from farm.services.timing_window_check import TimingWindowChecker
 
 ROW_DETAIL_FIELDS = ('row_length_m', 'row_spacing_m', 'in_row_spacing_m')
 PROJECT_MISMATCH = 'project_mismatch'
+HARVEST_OUTSIDE_OCCUPANCY = 'Use a date within the crop’s occupancy.'
 PLANTING_DATE_OUTSIDE_SEASON = 'planting_date_outside_season'
 ROWS_NEED_A_ROW_COUNT = 'Enter the number of rows to plan explicit rows.'
 ROWS_NOT_FOR_INDIVIDUAL_PLANTS = (
@@ -1029,15 +1037,17 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             'project', 'harvest_date', 'harvest_end_date', 'created_by', 'updated_by',
             'rotation_conflict_accepted_by', 'rotation_conflict_accepted_at',
         ]
-        # Negative amounts would free bed capacity a plan never used (#1252).
+        # Like the API-token contract: an amount is positive or unknown (null);
+        # negative ones would free bed capacity a plan never used (#1252).
         extra_kwargs = {
-            'area_usage_sqm': {'min_value': Decimal('0')},
-            'quantity': {'min_value': 0},
+            'area_usage_sqm': {'min_value': Decimal('0.01')},
+            'quantity': {'min_value': 1},
+            **text_length_kwargs(notes=('notes',)),
         }
 
     def get_fields(self) -> dict[str, serializers.Field]:
         fields = super().get_fields()
-        keep_stored_values(fields, ('area_usage_sqm', 'quantity'))
+        keep_stored_values(fields, ('area_usage_sqm', 'quantity', 'notes'))
         return fields
 
     def get_plants_count(self, obj: PlantingPlan) -> int | None:
@@ -1126,6 +1136,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if not actual_dates_only:
             self._validate_minimal_identity(attrs)
         self._validate_project_scope(attrs)
+        self._validate_recorded_harvest_dates(attrs)
         if actual_dates_only:
             return attrs
         self._resolve_growing_method(attrs)
@@ -1144,6 +1155,28 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         self._apply_rotation_acceptance(attrs)
         self._run_model_clean(attrs)
         return attrs
+
+    def _validate_recorded_harvest_dates(self, attrs: dict[str, Any]) -> None:
+        """A recorded one-off harvest starts and ends within the crop's occupancy (#1252).
+
+        The same rule as the harvest-date action (`farm/services/actual_harvest.py`);
+        a stored date the request repeats unchanged still passes.
+        """
+        def current(name: str) -> Any:
+            return attrs[name] if name in attrs else getattr(self.instance, name, None)
+
+        start = harvest_occupancy_start(
+            current('planting_date'), current('actual_sowing_date'),
+            current('actual_transplanting_date'),
+        )
+        if start is None:
+            return
+        for field in ('actual_harvest_start_date', 'recorded_harvest_end_date'):
+            value = attrs.get(field)
+            if value is not None and value < start and not repeats_stored_value(self, field, value):
+                raise serializers.ValidationError({
+                    field: coded(HARVEST_OUTSIDE_OCCUPANCY, 'actual_harvest_before_planting'),
+                })
 
     def _validate_explicit_rows(self, attrs: dict[str, Any]) -> None:
         """Explicit rows (#961) belong to an area plan and need their row count.
@@ -2222,8 +2255,9 @@ class YieldForecastQuerySerializer(serializers.Serializer):
         return attrs
 
 
-class TaskSerializer(serializers.ModelSerializer):
+class TaskSerializer(KeepStoredValuesMixin, serializers.ModelSerializer):
     planting_plan_name = serializers.CharField(source='planting_plan.__str__', read_only=True)
+    stored_value_fields = ('description',)
 
     class Meta:
         model = Task
@@ -2232,6 +2266,7 @@ class TaskSerializer(serializers.ModelSerializer):
             'project', 'origin', 'source_key', 'occurrence_index', 'calculated_due_date',
             'created_at', 'updated_at', 'deleted_at', 'template',
         ]
+        extra_kwargs = text_length_kwargs(texts=('description',))
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         attrs = super().validate(attrs)

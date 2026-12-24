@@ -28,8 +28,10 @@ from farm.common.serializer_fields import (
     LocalizedDecimalField,
     _resolve_active_project_from_serializer,
     keep_stored_values,
+    text_length_kwargs,
 )
 from farm.common.validation_codes import coded, validate_nested_serializer
+from farm.crop_number_ranges import CROP_DURATION_FIELDS
 from farm.enum_normalization import normalize_seed_rate_unit
 from farm.germination import complete_germination_write
 from farm.history.records import (
@@ -115,6 +117,8 @@ from farm.services.planning_type import (
 from farm.services.public_crops import (
     LibraryPinnedFieldsError,
     can_republish_withdrawn_entry,
+    derive_created_link_markers,
+    derive_written_link_markers,
     get_library_pinned_fields,
     has_open_public_crop_update,
     is_public_crop_contributor,
@@ -208,8 +212,8 @@ _SEED_RATE_UNIT_FIELDS = (
     'seed_rate_direct_unit',
     'seed_rate_pre_cultivation_unit',
 )
-CROP_DURATION_FIELDS = (
-    'growth_duration_days', 'harvest_duration_days', 'propagation_duration_days',
+CROP_TEXT_LIMITS = text_length_kwargs(
+    notes=('notes',), texts=('germination_pretreatment', 'pests_diseases'),
 )
 
 
@@ -376,7 +380,7 @@ class CropSerializer(serializers.ModelSerializer):
         ),
     )
 
-    origin_type = serializers.CharField(required=False, allow_blank=True)
+    origin_type = serializers.CharField(read_only=True)
     seed_rate_value = serializers.FloatField(
         required=False,
         allow_null=True,
@@ -676,18 +680,23 @@ class CropSerializer(serializers.ModelSerializer):
         # `library_species_kept` is written only by the crop species review (#2762).
         # `deleted_at` changes only through delete/undelete, so a write-scope
         # API token cannot soft-delete a crop without the delete scope (#1252).
+        # The library link markers are server-owned: derived from
+        # `source_public_crop` on a write (`derive_written_link_markers`) and
+        # otherwise set by the link and sync services (#1252).
         read_only_fields = [
             'project', 'derived_from_public_crop', 'library_species_kept', 'deleted_at',
+            'source_public_version', 'rejected_public_version', 'is_modified_from_source',
         ]
         # Longer durations overflow the plan date calculations; the growing
         # methods' limit (#1252).
         extra_kwargs = {
-            name: {'max_value': MAX_GROWING_METHOD_DAYS} for name in CROP_DURATION_FIELDS
+            **{name: {'max_value': MAX_GROWING_METHOD_DAYS} for name in CROP_DURATION_FIELDS},
+            **CROP_TEXT_LIMITS,
         }
 
     def get_fields(self) -> dict[str, serializers.Field]:
         fields = super().get_fields()
-        keep_stored_values(fields, CROP_DURATION_FIELDS)
+        keep_stored_values(fields, (*CROP_DURATION_FIELDS, *CROP_TEXT_LIMITS))
         source_field = fields.get('source_public_crop')
         if source_field is not None and not source_field.read_only:
             source_field.queryset = self._linkable_public_crops()
@@ -1528,7 +1537,10 @@ class CropSerializer(serializers.ModelSerializer):
             self._save_implicit_supplier(validated_data)
             crop = Crop(**validated_data)
             validate_crop_identity(crop)
-            crop.save(force_insert=True, record_history=record_history)
+            derives_link_markers = (
+                link_public_crop is None and crop.source_public_crop_id is not None
+            )
+            crop.save(force_insert=True, record_history=record_history and not derives_link_markers)
             promote_fields = self._promotable_species_invariant_fields
             crop._auto_general_crop = ensure_general_crop_for_variety(
                 crop,
@@ -1538,7 +1550,9 @@ class CropSerializer(serializers.ModelSerializer):
             )
             if crop._auto_general_crop is not None:
                 clear_species_invariant_overrides(crop, fields=promote_fields)
-            if link_public_crop is not None:
+            if derives_link_markers:
+                derive_created_link_markers(crop, record_history=record_history)
+            elif link_public_crop is not None:
                 # An empty decision: the form already holds the values the
                 # user chose, so nothing is pulled and the entry's version
                 # becomes the baseline (see link_project_crop_to_public_reference).
@@ -1571,8 +1585,10 @@ class CropSerializer(serializers.ModelSerializer):
                     ):
                         validate_crop_identity(prospective)
                 self._save_implicit_supplier(validated_data)
+                previous_link_id = instance.source_public_crop_id
                 for field, value in validated_data.items():
                     setattr(instance, field, value)
+                derive_written_link_markers(instance, previous_link_id)
                 instance.save(record_history=record_history)
                 crop = instance
                 self._promoted_species_changes = promote_species_invariant_values(
@@ -1657,19 +1673,6 @@ class CropSerializer(serializers.ModelSerializer):
                 'Only a new crop can be linked here; use link-public-crop for an existing one.',
             )
         return value
-
-    def validate_origin_type(self, value):
-        if value in {None, ''}:
-            if self.instance and self.instance.source_public_crop_id:
-                return Crop.ORIGIN_IMPORTED
-            return Crop.ORIGIN_MANUAL
-
-        normalized = str(value).strip().lower()
-        if normalized == Crop.ORIGIN_MANUAL:
-            return Crop.ORIGIN_MANUAL
-        if normalized == Crop.ORIGIN_IMPORTED or normalized.startswith('import'):
-            return Crop.ORIGIN_IMPORTED
-        return Crop.ORIGIN_MANUAL
 
     def validate_display_color(self, value: str | None) -> str | None:
         """Reject what the model's clean() rejects; the serializer never calls clean()."""

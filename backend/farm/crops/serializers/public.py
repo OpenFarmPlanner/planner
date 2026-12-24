@@ -25,12 +25,20 @@ from crops.serializers import (
 from crops.species_groups import get_request_species_group_index
 from crops.specific_properties import crop_specific_property_errors
 from farm.agent_api.permissions import is_ordinary_api_credential
-from farm.common.serializer_fields import CentimetersField, CropLightField, LocalizedDecimalField
+from farm.common.serializer_fields import (
+    CentimetersField,
+    CropLightField,
+    KeepStoredValuesMixin,
+    LocalizedDecimalField,
+    merge_field_kwargs,
+    text_length_kwargs,
+)
 from farm.companion_notes import (
     localize_companions,
     note_language,
     validate_notes,
 )
+from farm.crop_number_ranges import CROP_NUMBER_RANGES
 from farm.germination import complete_germination_write, germination_errors
 from farm.models import (
     CropCompanion,
@@ -655,7 +663,15 @@ class PublicCropSerializer(serializers.ModelSerializer):
         return data
 
 
-class PublicCropUpdateSerializer(serializers.ModelSerializer):
+# The same text limits as project crops, so a published crop always fits.
+LIBRARY_TEXT_LIMITS = text_length_kwargs(
+    notes=('notes',), texts=('germination_pretreatment', 'pests_diseases'),
+)
+
+
+class PublicCropUpdateSerializer(KeepStoredValuesMixin, serializers.ModelSerializer):
+    # The project crops' ranges and text limits (#1252); stored values still pass.
+    stored_value_fields = (*CROP_NUMBER_RANGES, *LIBRARY_TEXT_LIMITS)
     base_version = serializers.IntegerField(required=False, min_value=1, write_only=True)
     field_provenance = serializers.JSONField(required=False, write_only=True)
     seed_packages = PublicCropSeedPackageSerializer(many=True, required=False)
@@ -666,7 +682,7 @@ class PublicCropUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = PublicCrop
         fields = [*PUBLIC_CROP_EDITABLE_FIELDS, 'base_version', 'field_provenance']
-        extra_kwargs = {
+        extra_kwargs = merge_field_kwargs({
             'notes': {'required': False, 'allow_blank': True},
             'nutrient_demand': {'required': False, 'allow_blank': True},
             'seed_type': {'required': False, 'allow_blank': True},
@@ -680,7 +696,7 @@ class PublicCropUpdateSerializer(serializers.ModelSerializer):
             'seed_rate_unit': {'required': False, 'allow_null': True, 'allow_blank': True},
             'seeding_requirement_type': {'required': False, 'allow_blank': True},
             'display_color': {'read_only': True},
-        }
+        }, CROP_NUMBER_RANGES, LIBRARY_TEXT_LIMITS)
 
     def validate_field_provenance(self, value: Any) -> dict[str, dict[str, Any] | None]:
         from farm.services.public_crop_provenance import validate_moderator_provenance_updates

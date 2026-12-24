@@ -41,6 +41,7 @@ from crops.services import find_species_by_common_name
 from crops.specific_properties import crop_specific_property_errors, specific_property_errors
 from farm.companion_notes import companion_language_patch, merge_library_notes, notes_of
 from farm.crop_light import normalize_crop_light
+from farm.crop_number_ranges import crop_number_range_error, crop_number_range_errors
 from farm.history.records import (
     _diff_changed_fields,
     _entity_display_name,
@@ -2421,6 +2422,48 @@ _UNLINK_BLOCK_MESSAGES = {
 }
 
 
+def derive_written_link_markers(crop: Crop, previous_link_id: int | None) -> None:
+    """Set the server-owned link markers of a crop write that names its library entry (#1252).
+
+    ``origin_type``, ``source_public_version``, ``is_modified_from_source`` and
+    ``rejected_public_version`` are never taken from the client. A crop saved
+    with a new ``source_public_crop`` (the library pick of the crop form) gets
+    the baseline of a sync link: the entry's version, modified when its values
+    differ from the entry's (:func:`_public_crop_sync_changes`), as the link
+    created with a new Kultur. A removed link clears what the update model
+    reads, like :func:`unlink_crop_from_public_entry`; provenance stays.
+
+    Only sets the attributes: the caller's save writes them with the rest of
+    the row, so the project history records them.
+    """
+    if crop.source_public_crop_id == previous_link_id:
+        return
+    public_crop = crop.source_public_crop
+    if public_crop is None:
+        markers: dict[str, Any] = {'source_public_version': None, 'rejected_public_version': None}
+    else:
+        markers = {
+            'origin_type': Crop.ORIGIN_IMPORTED,
+            'source_public_version': public_crop.version,
+            'is_modified_from_source': bool(_public_crop_sync_changes(crop, public_crop)),
+            'rejected_public_version': None,
+        }
+    for field, value in markers.items():
+        setattr(crop, field, value)
+
+
+def derive_created_link_markers(crop: Crop, *, record_history: bool) -> None:
+    """:func:`derive_written_link_markers` for a crop just inserted without a revision.
+
+    The comparison reads the crop's relations, so it needs the saved row; the
+    creation revision is recorded once the markers are set.
+    """
+    derive_written_link_markers(crop, previous_link_id=None)
+    crop.save(record_history=False)
+    if record_history:
+        _record_library_crop_revision(crop, None)
+
+
 def unlink_crop_from_public_entry(*, crop: Crop, user: User | None) -> Crop:
     """Remove a crop's sync link to a public entry.
 
@@ -2815,7 +2858,20 @@ def _set_project_library_value(
             value = merge_official_plant_health(effective, value)
         except ModelValidationError as error:
             raise ApiValidationError({'plant_health': error.messages}) from error
+    _refuse_out_of_range_library_value(crop, field, value)
     set_crop_field_value(crop, field, value)
+
+
+def _refuse_out_of_range_library_value(crop: Crop, field: str, value: Any) -> None:
+    """Copy no library number a project crop would refuse (#1252).
+
+    Library edits are range-checked, but an older entry may still hold such a
+    value; the crop's own stored value still passes.
+    """
+    if get_crop_field_value(crop, field) == value:
+        return
+    if (message := crop_number_range_error(field, value)) is not None:
+        raise ApiValidationError({field: [message]})
 
 
 def _pull_public_crop_fields(
@@ -6839,6 +6895,8 @@ def _create_crop_from_public(
                 project=project,
             )
         values = crop_model_kwargs(payload)
+        if errors := crop_number_range_errors(values):
+            raise ApiValidationError(errors)
         crop = Crop(project=project, creation_origin=Crop.CREATION_LIBRARY_IMPORT, **values)
         crop.planning_type = _imported_planning_type(crop, public_crop)
         validate_crop_identity(crop)

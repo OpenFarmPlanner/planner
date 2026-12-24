@@ -1,0 +1,25 @@
+id = "1252-library-draft-local-changes"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Eine Sorte, deren Werte aus der Kulturbibliothek du vor dem Speichern änderst, ist jetzt als „Lokal geändert“ markiert. So kannst du die Änderungen später teilen."
+
+[text.en]
+summary = "A variety whose crop library values you change before saving is now marked “Modified locally”, so you can share the changes later."
+
+[text.fr]
+summary = "Une variété dont vous modifiez les valeurs de la bibliothèque de cultures avant d'enregistrer est désormais marquée « Modifiée localement » : vous pourrez partager ces modifications plus tard."
+
+[text.es]
+summary = "Una variedad cuyos valores de la biblioteca de cultivos cambias antes de guardar aparece ahora como «Modificado localmente», para que puedas compartir los cambios más adelante."
+
+[text.it]
+summary = "Una varietà di cui modifichi i valori della biblioteca delle colture prima di salvare ora è contrassegnata come «Modificata localmente», così potrai condividere le modifiche in seguito."
+
+[text.pt]
+summary = "Uma variedade cujos valores da biblioteca de culturas altera antes de guardar passa a estar marcada como «Alterada localmente», para poder partilhar as alterações mais tarde."
+
+[text.nl]
+summary = "Een ras waarvan je de waarden uit de gewassenbibliotheek vóór het opslaan wijzigt, is nu gemarkeerd als ‘Lokaal gewijzigd’, zodat je de wijzigingen later kunt delen."

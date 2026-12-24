@@ -4,7 +4,12 @@ import math
 
 from rest_framework import serializers
 
-from farm.common.serializer_fields import CentimetersField, _resolve_active_project_from_serializer
+from farm.common.serializer_fields import (
+    CentimetersField,
+    KeepStoredValuesMixin,
+    _resolve_active_project_from_serializer,
+    text_length_kwargs,
+)
 from farm.models import Bed, BedLayout, Field, FieldLayout, Location
 from farm.services.area_containment import saved_area
 from farm.services.growing_area_geometry import AreaKind
@@ -82,9 +87,19 @@ class StorableAreaMixin:
         saved_area(self.area_kind, length, width, declared)
 
 
+SITE_TEXT_FIELDS = ('soil_description', 'wind_exposure', 'water_supply')
+# Growing-area texts: rich notes and short free texts (#1252).
+LOCATION_TEXT_LIMITS = text_length_kwargs(
+    notes=('notes',), texts=('address', 'description', *SITE_TEXT_FIELDS),
+)
+AREA_TEXT_LIMITS = text_length_kwargs(notes=('notes',), texts=SITE_TEXT_FIELDS)
+
+
 class LocationSerializer(
-    StorableAreaMixin, DatedGeometrySerializerMixin, serializers.ModelSerializer,
+    KeepStoredValuesMixin, StorableAreaMixin, DatedGeometrySerializerMixin,
+    serializers.ModelSerializer,
 ):
+    stored_value_fields = tuple(LOCATION_TEXT_LIMITS)
     area_kind: AreaKind = 'location'
     # A resize in Graphic may move the site's boundary origin with its measurements (#1636).
     location_boundary = GraphicPlacementSerializer(write_only=True, required=False)
@@ -203,11 +218,14 @@ class LocationSerializer(
         # The boundary origin is written by the graphical layouts endpoint and,
         # with a resize in Graphic, through `location_boundary` (#1636).
         read_only_fields = ['project', 'boundary_x', 'boundary_y']
+        extra_kwargs = LOCATION_TEXT_LIMITS
 
 
 class FieldSerializer(
-    StorableAreaMixin, DatedGeometrySerializerMixin, serializers.ModelSerializer,
+    KeepStoredValuesMixin, StorableAreaMixin, DatedGeometrySerializerMixin,
+    serializers.ModelSerializer,
 ):
+    stored_value_fields = tuple(AREA_TEXT_LIMITS)
     area_kind: AreaKind = 'field'
     location_name = serializers.CharField(source='location.name', read_only=True)
     # Graphic creates or resizes a parcel together with its placement (#1635, #1636).
@@ -239,6 +257,7 @@ class FieldSerializer(
         read_only_fields = ['project']
         extra_kwargs = {
             'name': {'label': 'Parzelle'},
+            **AREA_TEXT_LIMITS,
         }
     
     def validate_area_sqm(self, value):
@@ -282,8 +301,10 @@ class FieldSerializer(
 
 
 class BedSerializer(
-    StorableAreaMixin, DatedGeometrySerializerMixin, serializers.ModelSerializer,
+    KeepStoredValuesMixin, StorableAreaMixin, DatedGeometrySerializerMixin,
+    serializers.ModelSerializer,
 ):
+    stored_value_fields = tuple(AREA_TEXT_LIMITS)
     area_kind: AreaKind = 'bed'
     field_name = serializers.CharField(source='field.name', read_only=True)
     # Graphic creates or resizes a bed together with its placement in the parcel (#1635, #1636).
@@ -314,6 +335,7 @@ class BedSerializer(
         read_only_fields = ['project']
         extra_kwargs = {
             'field': {'label': 'Parzelle'},
+            **AREA_TEXT_LIMITS,
         }
 
     def validate_area_sqm(self, value):
