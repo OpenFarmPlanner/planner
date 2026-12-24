@@ -1028,7 +1028,11 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             'project', 'harvest_date', 'harvest_end_date', 'created_by', 'updated_by',
             'rotation_conflict_accepted_by', 'rotation_conflict_accepted_at',
         ]
-    
+        extra_kwargs = {
+            'area_usage_sqm': {'min_value': Decimal('0')},
+            'quantity': {'min_value': 0},
+        }
+
     def get_plants_count(self, obj: PlantingPlan) -> int | None:
         """Compute plant count from area and the crop's effective spacing."""
         if not obj.crop:

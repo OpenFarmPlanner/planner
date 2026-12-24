@@ -46,6 +46,26 @@ class CropSupplierDataApiTest(APITestCase):
         self.assertEqual(row.crop_id, self.crop.id)
         self.assertEqual(row.supplier_id, self.supplier.id)
 
+    def test_negative_price_is_rejected_but_a_stored_one_may_be_repeated(self):
+        offer = CropSupplierData.objects.create(
+            crop=self.crop, supplier=self.supplier, project=self.project, price='2.50',
+        )
+        url = f'/openfarmplanner/api/crop-supplier-data/{offer.id}/'
+
+        rejected = self.client.patch(url, {'price': '-3.00'}, format='json')
+
+        self.assertEqual(rejected.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('price', rejected.data)
+        offer.refresh_from_db()
+        self.assertEqual(str(offer.price), '2.50')
+
+        CropSupplierData.objects.filter(pk=offer.pk).update(price='-1.00')
+        repeated = self.client.patch(url, {'price': '-1.00', 'notes': 'legacy'}, format='json')
+
+        self.assertEqual(repeated.status_code, status.HTTP_200_OK, repeated.data)
+        offer.refresh_from_db()
+        self.assertEqual(offer.notes, 'legacy')
+
     def test_package_prices_distinguish_zero_missing_and_legacy_amounts(self):
         offer = CropSupplierData.objects.create(
             crop=self.crop, supplier=self.supplier, project=self.project, price='2.50',

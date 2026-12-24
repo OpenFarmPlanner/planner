@@ -2,6 +2,7 @@
 
 
 import math
+from decimal import Decimal
 from typing import Any
 
 from django.core.exceptions import ValidationError
@@ -215,6 +216,15 @@ class CropSupplierDataSerializer(serializers.ModelSerializer):
             return value
         if value is not None and (not math.isfinite(value) or not 0 <= value <= 100):
             raise serializers.ValidationError('Enter a percentage from 0 to 100.')
+        return value
+
+    def validate_price(self, value: Decimal | None) -> Decimal | None:
+        # Like the package prices (farm/common/offer_pricing.py); a stored legacy
+        # value the request repeats unchanged still passes (#1252).
+        if self.instance is not None and value == self.instance.price:
+            return value
+        if value is not None and value < 0:
+            raise serializers.ValidationError('Enter a non-negative package price.')
         return value
 
     def _normalize_package_pricing(self, attrs):

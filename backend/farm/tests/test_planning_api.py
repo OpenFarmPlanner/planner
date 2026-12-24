@@ -1,6 +1,7 @@
 """API tests for planting plans and area validation."""
 
 from datetime import date
+from decimal import Decimal
 from unittest.mock import patch
 
 from django.utils import timezone
@@ -34,6 +35,25 @@ class PlantingPlanApiTest(ProjectApiTestCase):
             end_date=date(2024, 12, 31),
         )
         self.client.defaults['HTTP_X_SEASON_ID'] = str(self.season.id)
+
+    def test_negative_area_and_quantity_are_rejected(self):
+        """Negative area would free bed capacity it never used (#1252)."""
+        plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=self.crop, bed=self.bed,
+            planting_date=date(2024, 4, 1), area_usage_sqm=Decimal('5'), quantity=10,
+        )
+        url = f'/openfarmplanner/api/planting-plans/{plan.pk}/'
+
+        for body in ({'area_usage_sqm': '-2'}, {'quantity': -2}):
+            with self.subTest(body=body):
+                response = self.client.patch(url, body, format='json')
+
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(
+                    response.data['field_errors'][next(iter(body))][0]['code'], 'min_value',
+                )
+                plan.refresh_from_db()
+                self.assertEqual((plan.area_usage_sqm, plan.quantity), (Decimal('5.00'), 10))
 
     def test_detail_can_read_prior_season_without_changing_list_or_write_scope(self):
         prior = Season.objects.create(
