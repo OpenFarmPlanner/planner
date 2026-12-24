@@ -373,7 +373,9 @@ idempotency, or moderation code.
     `preview_crop_species_change`, `create_crop_species_change`,
     `update_crop_species_change`, `map_crop_species_change_entries`), visible and callable
     **only** when authenticating with an opted-in project API token. The first five
-    need an active superuser's `library_direct_edit` token; the other eight
+    need an active superuser's `library_direct_edit` token (`preview_crop_public_sync`
+    takes the crop `id` and the required `public_crop_id` of the published entry to
+    compare with, for a linked crop its `source_public_crop`); the other eight
     (`includes_moderator_direct_edit`, view attribute `api_token_library_editor_actions`)
     also work for a token that prepares changes (`library_prepare_changes`, or a
     moderator's legacy `library_direct_edit`) of an active crop-library moderator or
