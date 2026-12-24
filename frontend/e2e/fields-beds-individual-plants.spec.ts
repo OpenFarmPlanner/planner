@@ -3,7 +3,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import type Konva from 'konva';
 import type { LocationLayoutsResponse, PaginatedResponse, YoungPlantDemand } from '../src/api/types';
 import {
-  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, expandCompactCanvasTools, graphicWorkspaceToolbar, individualPlantsPanel, loginWithDeterministicProject, openAddIndividualPlants, pausePlacement, placementTool, selectGraphicDisplay, toggleGraphicEdit,
+  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, expandCompactCanvasTools, graphicWorkspaceToolbar, individualPlantsPanel, loginWithDeterministicProject, openAddIndividualPlants, pausePlacement, placementTool, selectGraphicDisplay, toggleGraphicEdit, waitForGraphicWriteIdle,
 } from './utils';
 
 type Stem = { id: string; x_m: number; y_m: number };
@@ -2109,8 +2109,10 @@ test('commits several selected stems together on arrow key release in Edit posit
   await expect.poll(() => coordinates(first.id)).toEqual(after[0]);
   await history.getByRole('button', { name: 'Rückgängig' }).click();
   await expect.poll(() => coordinates(second.id)).toEqual(before[1]);
+  await waitForGraphicWriteIdle(page, 'redo');
   await history.getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(() => coordinates(second.id)).toEqual(after[1]);
+  await waitForGraphicWriteIdle(page, 'undo');
 
   const stored = (await individualPlans(page, site.id)).find(item => item.id === plan.id)!;
   const storedById = new Map(stored.individual_positions.map(stem => [stem.id, stem]));
