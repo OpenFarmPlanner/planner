@@ -628,6 +628,11 @@ export function EditableDataGrid<T extends EditableRow>({
     clearCreatedRowPins();
     setStableRowOrder(getSortedRowIds(sourceRows, model, getSortValue, sortLocale));
   }, [clearCreatedRowPins, getSortValue, sortLocale, sortModel]);
+  // A load outlives the render that started it, so its rows are ordered by the
+  // sort, sort values and language of the moment they arrive.
+  const orderLoadedRows = useEventCallback(
+    (loadedRows: readonly T[]): void => refreshStableRowOrder(loadedRows),
+  );
 
   const saveUpdatedRow = useCallback(async (updatedRow: T): Promise<T> => {
     const numericId = Number(updatedRow.id);
@@ -955,7 +960,7 @@ export function EditableDataGrid<T extends EditableRow>({
       rowBeforeDraftSyncRef.current.clear();
       rejectedSaveRowRef.current = null;
       setRows(dataRows);
-      refreshStableRowOrder(dataRows);
+      orderLoadedRows(dataRows);
       setError('');
       setLoadFailed(false);
       setDataFetched(true);
@@ -968,7 +973,7 @@ export function EditableDataGrid<T extends EditableRow>({
     } finally {
       setLoading(false);
     }
-  }, [api, mapToRow, loadErrorMessage, refreshStableRowOrder]);
+  }, [api, mapToRow, loadErrorMessage, orderLoadedRows]);
 
   useEffect(() => {
     // Only fetch on initial mount
