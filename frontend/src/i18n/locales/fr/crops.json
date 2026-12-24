@@ -418,7 +418,13 @@
     "groupOnlyConfirmation_many": "{{count}} variétés seront supprimées : {{varieties}}.",
     "planningDataWarning_one": "{{count}} donnée de planification est concernée.",
     "planningDataWarning_other": "{{count}} données de planification sont concernées.",
-    "planningDataWarning_many": "{{count}} données de planification sont concernées."
+    "planningDataWarning_many": "{{count}} données de planification sont concernées.",
+    "surplusGeneralConfirmation_one": "Seule « {{name}} » sera supprimée. {{count}} variété de cette culture est conservée.",
+    "surplusGeneralConfirmation_many": "Seule « {{name}} » sera supprimée. {{count}} variétés de cette culture sont conservées.",
+    "surplusGeneralConfirmation_other": "Seule « {{name}} » sera supprimée. {{count}} variétés de cette culture sont conservées.",
+    "inheritedValuesChange_one": "La variété héritera ensuite de « {{name}} ». Ses valeurs héritées changent.",
+    "inheritedValuesChange_many": "Les variétés hériteront ensuite de « {{name}} ». Leurs valeurs héritées changent.",
+    "inheritedValuesChange_other": "Les variétés hériteront ensuite de « {{name}} ». Leurs valeurs héritées changent."
   },
   "seedDemand": {
     "title": "Besoin en semences",
@@ -2662,7 +2668,6 @@
       "success": "Culture associée.",
       "takeLibrary": "Utiliser la valeur du catalogue",
       "keepLocal": "Conserver la valeur locale",
-      "ambiguousDelete": "Ce groupe contient plusieurs cultures générales. La suppression est bloquée pour éviter la perte inattendue du groupe. Les fiches doivent d’abord être identifiées sans ambiguïté.",
       "intro": "Associez {{name}} à une fiche existante du catalogue ou publiez votre propre culture.",
       "keepLocalDescription": "Conserver maintenant, comparer à nouveau plus tard"
     },
@@ -3326,8 +3331,7 @@
       "failed": "Éléments en échec"
     },
     "blockers": {
-      "varieties_required": "Incluez les variétés requises pour supprimer cette sélection.",
-      "ambiguous_group": "Ce groupe contient plusieurs cultures générales. Corrigez le groupe avant de le supprimer."
+      "varieties_required": "Incluez les variétés requises pour supprimer cette sélection."
     },
     "origin": {
       "label": "Origine de la culture",

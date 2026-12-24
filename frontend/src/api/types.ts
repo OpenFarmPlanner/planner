@@ -1656,9 +1656,15 @@ export interface CropDeletePreview {
   crop_ids: number[];
   varieties: Array<{ id: number; name: string }>;
   variety_count: number;
+  /** Varieties that stay because another general crop of the species remains (#3013). */
+  kept_variety_count?: number;
+  /** The general crop (stored name) the kept varieties inherit from afterwards, when that changes. */
+  inheritance_source?: { id: number; name: string } | null;
+  inherited_values_change?: boolean;
   planning_data_count: number;
   deletes_general_crop: boolean;
   group_without_general: boolean;
+  /** The group holds several general crops; deleting one of them removes only that row. */
   ambiguous_general_group?: boolean;
 }
 
@@ -1698,7 +1704,7 @@ export interface CropBulkDeletePreview {
   affected_records: CropBulkDeleteRecord[];
   required_varieties: CropBulkDeleteRecord[];
   blockers: Array<{
-    code: 'varieties_required' | 'ambiguous_group' | 'planting_plans';
+    code: 'varieties_required' | 'planting_plans';
     count: number;
     samples: CropBulkDeleteSample[];
   }>;

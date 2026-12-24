@@ -418,7 +418,13 @@
     "planningDataWarning_other": "Sono interessate {{count}} voci di pianificazione.",
     "cascadeConfirmation_many": "«{{name}}» verrà eliminata con {{count}} varietà: {{varieties}}.",
     "groupOnlyConfirmation_many": "Verranno eliminate {{count}} varietà: {{varieties}}.",
-    "planningDataWarning_many": "Sono interessate {{count}} voci di pianificazione."
+    "planningDataWarning_many": "Sono interessate {{count}} voci di pianificazione.",
+    "surplusGeneralConfirmation_one": "Verrà eliminata solo «{{name}}». {{count}} varietà di questa coltura viene mantenuta.",
+    "surplusGeneralConfirmation_many": "Verrà eliminata solo «{{name}}». {{count}} varietà di questa coltura vengono mantenute.",
+    "surplusGeneralConfirmation_other": "Verrà eliminata solo «{{name}}». {{count}} varietà di questa coltura vengono mantenute.",
+    "inheritedValuesChange_one": "In seguito la varietà eredita da «{{name}}». I suoi valori ereditati cambiano.",
+    "inheritedValuesChange_many": "In seguito le varietà ereditano da «{{name}}». I loro valori ereditati cambiano.",
+    "inheritedValuesChange_other": "In seguito le varietà ereditano da «{{name}}». I loro valori ereditati cambiano."
   },
   "seedDemand": {
     "title": "Fabbisogno di sementi",
@@ -2660,7 +2666,6 @@
       "success": "Coltura collegata.",
       "takeLibrary": "Acquisisci valore della biblioteca",
       "keepLocal": "Conserva valore locale",
-      "ambiguousDelete": "Questo gruppo contiene più colture generali. L'eliminazione è bloccata per evitare la perdita imprevista del gruppo. I record richiedono prima un'identità univoca.",
       "intro": "Collega {{name}} a una voce esistente della biblioteca oppure pubblica una tua coltura.",
       "keepLocalDescription": "Conserva ora, confronta di nuovo in seguito"
     },
@@ -3326,8 +3331,7 @@
       "failed": "Voci con errori"
     },
     "blockers": {
-      "varieties_required": "Includi le varietà richieste per eliminare questa selezione.",
-      "ambiguous_group": "Il gruppo contiene più colture generiche. Correggi il gruppo prima di eliminarlo."
+      "varieties_required": "Includi le varietà richieste per eliminare questa selezione."
     },
     "origin": {
       "label": "Origine della coltura",

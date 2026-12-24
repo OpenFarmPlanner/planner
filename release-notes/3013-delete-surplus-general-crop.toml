@@ -1,0 +1,32 @@
+id = "3013-delete-surplus-general-crop"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Doppelte Kultur löschen"
+summary = "Zeigt Meine Kulturen eine Kultur doppelt an, lässt sich der überzählige Eintrag nun löschen. Ihre Sorten bleiben erhalten, Rückgängig ist möglich."
+
+[text.en]
+title = "Delete a duplicate crop"
+summary = "If My crops shows a crop twice, you can now delete the surplus entry. Its varieties are kept, and you can undo the deletion."
+
+[text.fr]
+title = "Supprimer une culture en double"
+summary = "Si Mes cultures affiche une culture en double, vous pouvez désormais supprimer l'entrée en trop. Ses variétés sont conservées et l'annulation reste possible."
+
+[text.es]
+title = "Eliminar un cultivo duplicado"
+summary = "Si Mis cultivos muestra un cultivo dos veces, ahora puedes eliminar la entrada sobrante. Sus variedades se conservan y puedes deshacerlo."
+
+[text.it]
+title = "Eliminare una coltura doppia"
+summary = "Se Le mie colture mostra una coltura due volte, ora puoi eliminare la voce in più. Le sue varietà restano e puoi annullare l'eliminazione."
+
+[text.pt]
+title = "Eliminar uma cultura duplicada"
+summary = "Se As minhas culturas mostrar uma cultura duas vezes, pode agora eliminar a entrada a mais. As suas variedades mantêm-se e pode anular a eliminação."
+
+[text.nl]
+title = "Dubbel gewas verwijderen"
+summary = "Toont Mijn gewassen een gewas dubbel, dan kun je de overtollige regel nu verwijderen. De rassen blijven behouden en je kunt het ongedaan maken."
