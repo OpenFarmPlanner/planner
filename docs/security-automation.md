@@ -898,6 +898,28 @@ node --test tests/test_codex_security_request.cjs tests/test_security_review_com
 
 ## Security decisions
 
+### 2026-12-24 — How write endpoints answer values the app never sends (#1252)
+
+Recorded with the write-endpoint review
+([security-review-2026-12-24-write-endpoints.md](security-review-2026-12-24-write-endpoints.md)):
+
+- **Another project's object reads as nonexistent.** An id of another
+  project, in the path or in a body, answers `404` or the field error
+  `does_not_exist`/`project_mismatch`, never a `403` that would confirm it
+  exists. The same holds for library entries a project may not see, such as
+  an unpublished entry named as a crop's `source_public_crop`.
+- **Read-only fields in a body are ignored, not refused.** `project`,
+  `deleted_at`, timestamps, generated-task relations and similar fields keep
+  their stored value and the response shows it, as DRF does by default. A
+  client that echoes a whole record back keeps working; nothing it sends
+  there changes data.
+- **Deleting needs a delete action.** No serializer field may stand in for
+  `destroy`/`undelete`, so the `delete` scope of API tokens and MCP
+  connections cannot be bypassed by an update.
+- **A tightened value range spares stored values.** A new upper bound or sign
+  rule refuses a changed value but lets a request repeat the stored one
+  unchanged, so existing records stay editable.
+
 ### 2026-12-24 — Browser agent login removed, its sessions retired (#1191)
 
 The superuser-only browser agent login (`AgentLoginToken`,
