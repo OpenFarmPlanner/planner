@@ -138,8 +138,10 @@ class SuccessionRule:
         """The last day (inclusive) the plan occupies its bed firmly."""
         if not self.allow_during_harvest or harvest_start is None or harvest_start > end:
             return end
-        earliest_successor_start = harvest_start + timedelta(days=self.min_days_after_harvest_start)
-        return max(start, min(end, earliest_successor_start - timedelta(days=1)))
+        # Count days from ``start`` so a gap reaching past the calendar cannot
+        # overflow: the plan then stays firm up to ``end`` (#3008).
+        firm_days = (harvest_start - start).days + self.min_days_after_harvest_start - 1
+        return start + timedelta(days=max(0, min((end - start).days, firm_days)))
 
 
 @dataclass(frozen=True)
@@ -515,13 +517,17 @@ def succession_limit_payload(
     if predecessor_harvest_start is None:
         return None
     min_days = rule.min_days_after_harvest_start
+    try:
+        earliest_date = predecessor_harvest_start + timedelta(days=min_days)
+    except OverflowError:
+        return None
     return {
         'crop_label': (
             format_crop_label(predecessor_crop, language_code, region) if predecessor_crop else ''
         ),
         'harvest_start_date': predecessor_harvest_start.isoformat(),
         'min_days_after_harvest_start': min_days,
-        'earliest_date': (predecessor_harvest_start + timedelta(days=min_days)).isoformat(),
+        'earliest_date': earliest_date.isoformat(),
     }
 
 
