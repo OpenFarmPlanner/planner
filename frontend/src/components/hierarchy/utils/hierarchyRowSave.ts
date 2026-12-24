@@ -110,15 +110,20 @@ async function saveBedRow(
   // desktop's addBed() produces one before the row ever reaches save.
   const bedId = deps.mode === "create" ? -Date.now() : row.bedId!;
 
-  const savedBed = await saveBed({
-    id: bedId,
-    name: row.name,
-    field: row.field!,
-    area_sqm: computedBedArea,
-    length_m: parsedLength,
-    width_m: parsedWidth,
-    notes: row.notes,
-  });
+  let savedBed: Bed;
+  try {
+    savedBed = await saveBed({
+      id: bedId,
+      name: row.name,
+      field: row.field!,
+      area_sqm: computedBedArea,
+      length_m: parsedLength,
+      width_m: parsedWidth,
+      notes: row.notes,
+    });
+  } catch (err) {
+    throw new Error(extractApiErrorMessage(err, t, t("errors.saveBed"), "area_save"), { cause: err });
+  }
 
   return {
     ...row,
