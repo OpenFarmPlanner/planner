@@ -8,8 +8,6 @@ import {
 // A placed crop layout (#1582) appears in its bed: crop views draw the
 // generated rows and points at their spacing.
 
-test.use({ serviceWorkers: 'block' });
-
 const shapes = (page: Page, prefix: string) => page.evaluate(start => {
   const stage = (window as unknown as { Konva?: { stages: Array<{ container(): HTMLElement; find(selector: string): Array<{
     getAttr(name: string): unknown; getClientRect(): { x: number; y: number; width: number; height: number };

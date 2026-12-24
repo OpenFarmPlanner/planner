@@ -32,8 +32,8 @@ const releaseName = (version: string) =>
 const historyHeadingName = (version: string) =>
   new RegExp(`^\\d{1,2}\\. \\p{L}+ \\d{4}(?: um \\d{2}:\\d{2}(?::\\d{2}(?: \\([1-9]\\d*\\))?)?)? v${version.replaceAll('.', '[.]')}$`, 'u');
 
-async function signIn(browser: Browser, user: LoginCredentials, options: { serviceWorkers?: 'block' } = {}): Promise<Page> {
-  const context = await browser.newContext({ locale: 'de-DE', timezoneId: 'UTC', ...options });
+async function signIn(browser: Browser, user: LoginCredentials): Promise<Page> {
+  const context = await browser.newContext({ locale: 'de-DE', timezoneId: 'UTC' });
   const page = await context.newPage();
   await page.goto('/login');
   await fillLoginForm(page, user);
@@ -204,7 +204,7 @@ test('restored sessions return focus to an existing control after the overview a
     scenario_id: SCENARIO, invitation_state: 'accepted',
   }) as { admin: LoginCredentials };
   try {
-    const page = await signIn(browser, admin, { serviceWorkers: 'block' });
+    const page = await signIn(browser, admin);
     await page.goto('/app/crops');
     const search = page.getByPlaceholder(crops.searchPlaceholder, { exact: true });
     const entries: { key: string }[] = [];

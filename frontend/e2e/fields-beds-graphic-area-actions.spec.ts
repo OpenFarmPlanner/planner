@@ -8,8 +8,6 @@ import {
 
 // Graphic uses the shared area actions, with physical changes in Edit areas.
 
-test.use({ serviceWorkers: 'block' });
-
 const LOCATION = 'Aktionshof';
 const PARCEL = 'Aktionsparzelle';
 

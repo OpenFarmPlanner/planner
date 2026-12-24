@@ -9,7 +9,7 @@ import pt from '../src/i18n/locales/pt/crops.json' with { type: 'json' };
 import dashboard from '../src/i18n/locales/de/dashboard.json' with { type: 'json' };
 import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject, resetE2EScenario } from './utils';
 
-test.use({ hasTouch: true, serviceWorkers: 'block' });
+test.use({ hasTouch: true });
 
 const viewports = [
   { width: 375, height: 800 }, { width: 768, height: 900 }, { width: 1024, height: 900 },

@@ -118,9 +118,7 @@ test('wraps a long unbreakable variety name inside the Kultur header card', asyn
 
 // The "variety renamed" notice of the library update dialog quotes both
 // variety names and must wrap an unbreakable one as well (#2901).
-// The service worker would bypass page.route, so it is blocked for this test.
 test.describe('library update dialog variety notice', () => {
-test.use({ serviceWorkers: 'block' });
 test('wraps a long unbreakable variety name in the library update dialog notice', async ({ page, request }, testInfo) => {
   await loginWithDeterministicProject(
     page, request, `crop-update-variety-${testInfo.workerIndex}`, { loginAsAdmin: true, libraryModerator: true },

@@ -5,8 +5,6 @@ import { apiRequest, expectGraphicDisplayMode, loginWithDeterministicProject, se
 // Graphic is optional: the first visit says so once, List never does, and the
 // former Growing areas layer is now the date-aware Crops view (#1582).
 
-test.use({ serviceWorkers: 'block' });
-
 const NOTE = 'Die grafische Planung ist optional.';
 
 async function seed(page: Page) {

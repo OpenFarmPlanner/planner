@@ -4,7 +4,7 @@ import type Konva from 'konva';
 import { GLOBAL_SNACKBAR_EVENT, type GlobalSnackbarDetail } from '../src/utils/globalSnackbar';
 import { activateCanvasTool, apiRequest, canvasInteractionPoint, expandCompactCanvasTools, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
 
-test.use({ hasTouch: true, serviceWorkers: 'block', colorScheme: 'light' });
+test.use({ hasTouch: true, colorScheme: 'light' });
 
 function bedHeight(page: Page, bedId: number) {
   return page.evaluate(id => {

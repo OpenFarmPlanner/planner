@@ -2,8 +2,6 @@ import { expect, test } from '@playwright/test';
 import type { Bed, Crop, Field, Location, PlantingPlan, Season } from '../src/api/types';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
-test.use({ serviceWorkers: 'block' });
-
 test('projects all planting patterns and preserves season totals when the List is filtered or collapsed', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 1100 });
   await loginWithDeterministicProject(page, request, 'growing-area-planned-counts', {

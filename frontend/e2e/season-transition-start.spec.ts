@@ -5,8 +5,6 @@ import { apiRequest, loginWithDeterministicProject } from './utils';
 // date is the exception, and a seamless start inside a month stays exact
 // instead of being rounded (#1728).
 
-test.use({ serviceWorkers: 'block' });
-
 type SeasonRow = { start_date: string; end_date: string };
 
 async function openCreateDialog(page: Page, label: string) {

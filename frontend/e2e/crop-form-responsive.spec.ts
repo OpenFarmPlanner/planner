@@ -725,10 +725,7 @@ test('supplier editor identifies an invalid product link and saves the corrected
   ]);
 });
 
-// The production service worker's NetworkOnly request bypasses page.route.
-const mockedSupplierTest = test.extend({ serviceWorkers: 'block' });
-
-mockedSupplierTest('phone supplier editor protects a saving draft, retains errors and can clear all offers', async ({ page, request }, testInfo) => {
+test('phone supplier editor protects a saving draft, retains errors and can clear all offers', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await loginWithDeterministicProject(page, request, `supplier-independent-${testInfo.workerIndex}`, { loginAsAdmin: true });
   const supplier = await apiRequest<{ id: number }>(page, 'POST', '/suppliers/', { name: 'Draft supplier' });
@@ -771,7 +768,7 @@ mockedSupplierTest('phone supplier editor protects a saving draft, retains error
   expect(saved).toMatchObject({ name: 'Keep identity', notes: 'Keep notes', supplier_data: [] });
 });
 
-mockedSupplierTest('phone supplier editor confirms Cancel, Escape and Back from Cultures and returns focus', async ({ page, request }, testInfo) => {
+test('phone supplier editor confirms Cancel, Escape and Back from Cultures and returns focus', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await loginWithDeterministicProject(page, request, `supplier-editor-close-${testInfo.workerIndex}`);
   const supplier = await apiRequest<{ id: number; name: string }>(page, 'POST', '/suppliers/', { name: 'Mobile test supplier' });

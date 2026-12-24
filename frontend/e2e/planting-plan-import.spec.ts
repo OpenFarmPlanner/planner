@@ -6,8 +6,6 @@ import plantingPlans from '../src/i18n/locales/de/plantingPlans.json' with { typ
 import hierarchy from '../src/i18n/locales/de/hierarchy.json' with { type: 'json' };
 import navigation from '../src/i18n/locales/de/navigation.json' with { type: 'json' };
 
-test.use({ serviceWorkers: 'block' });
-
 const FORMAT_RADIO_LABELS = {
   ods: crops.export.formatOds,
   xlsx: crops.export.formatXlsx,
