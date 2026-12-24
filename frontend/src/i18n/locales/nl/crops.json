@@ -2394,8 +2394,7 @@
       "speciesPendingTooltip": "Deze functie wordt beschikbaar zodra een moderator het gewassoortvoorstel heeft beoordeeld.",
       "speciesPendingChipTooltip": "De gewassoort is voorgesteld en nog niet door een moderator beoordeeld.",
       "imported": "Geïmporteerd",
-      "importedTooltip": "Dit gewas is uit de openbare gewassenbibliotheek geïmporteerd.",
-      "modified": "Lokaal gewijzigd"
+      "importedTooltip": "Dit gewas is uit de openbare gewassenbibliotheek geïmporteerd."
     },
     "translation": {
       "fallbackNotice": "Alleen beschikbaar in het {{language}}",
