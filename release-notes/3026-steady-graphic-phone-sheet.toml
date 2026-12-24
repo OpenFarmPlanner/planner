@@ -1,0 +1,32 @@
+id = "3026-steady-graphic-phone-sheet"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+title = "Detailblatt in der Grafik am Handy ruhig beim Scrollen"
+summary = "In der Grafik am Handy wackeln Zeichnung, Detailblatt, Pflanz-Editor und Einzelpflanzen-Panel beim Scrollen und Adressleisten-Wechsel nicht mehr."
+
+[text.en]
+title = "Steady Graphic detail sheet on phones while scrolling"
+summary = "In Graphic on phones, the drawing, detail sheet, planting editor, and individual plants panel stay steady as you scroll and the address bar moves."
+
+[text.fr]
+title = "Volet de détail stable dans le graphique sur mobile"
+summary = "Dans le graphique sur mobile, le dessin, le volet, l'éditeur de plantation et le panneau des plants restent stables au défilement et avec la barre d'adresse."
+
+[text.es]
+title = "Panel de detalle estable en el gráfico móvil al desplazarse"
+summary = "En el gráfico móvil, el dibujo, el panel, el editor de plantación y el panel de plantas individuales siguen estables al desplazarse."
+
+[text.it]
+title = "Riquadro dettagli stabile nel grafico su telefono"
+summary = "Nel grafico su telefono, disegno, riquadro dettagli, editor di impianto e pannello delle piante singole restano stabili durante lo scorrimento."
+
+[text.pt]
+title = "Painel de detalhes estável no gráfico móvel"
+summary = "No gráfico móvel, o desenho, o painel, o editor de plantação e o painel de plantas individuais mantêm-se estáveis ao deslocar a página."
+
+[text.nl]
+title = "Stabiel detailpaneel in de grafiek op telefoons"
+summary = "In de grafiek op telefoons blijven tekening, detailpaneel, planteditor en paneel voor losse planten stabiel tijdens scrollen en de adresbalk."

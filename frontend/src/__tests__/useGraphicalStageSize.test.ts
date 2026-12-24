@@ -1,9 +1,24 @@
 import { act, renderHook } from '@testing-library/react';
-import { useGraphicalStageSize } from '../pages/useGraphicalStageSize';
+import {
+  GRAPHIC_CONTROL_LAYOUT_EVENT,
+  GRAPHIC_SMALL_VIEWPORT_HEIGHT_VAR,
+  useGraphicControlHeight,
+  useGraphicalStageSize,
+} from '../pages/useGraphicalStageSize';
 
 function setViewport(width: number, height: number): void {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+}
+function setScrollY(value: number): void {
+  Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value });
+}
+function setSmallViewportHeight(value: string | null): void {
+  if (value === null) {
+    document.documentElement.style.removeProperty(GRAPHIC_SMALL_VIEWPORT_HEIGHT_VAR);
+  } else {
+    document.documentElement.style.setProperty(GRAPHIC_SMALL_VIEWPORT_HEIGHT_VAR, value);
+  }
 }
 function fullscreen(element: Element | null): void {
   Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: element });
@@ -144,5 +159,173 @@ describe('useGraphicalStageSize', () => {
     expect(removeWindow).toHaveBeenCalledWith('resize', expect.any(Function));
     expect(removeDocument).toHaveBeenCalledWith('fullscreenchange', expect.any(Function));
     removeWindow.mockRestore(); removeDocument.mockRestore();
+  });
+
+  it('keeps stageHeight unchanged on a scrolled page across resize, visualViewport resize, and ResizeObserver (#3026)', () => {
+    let notify: () => void = () => {};
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) { notify = callback; }
+      observe(): void {}
+      disconnect(): void {}
+    });
+    const viewport = Object.assign(new EventTarget(), { height: 700, offsetTop: 0 });
+    vi.stubGlobal('visualViewport', viewport);
+    const originalScrollY = window.scrollY;
+    try {
+      setViewport(412, 700);
+      setScrollY(0);
+      setSmallViewportHeight('700px');
+      const canvas = canvasNode(412, 500);
+      const documentTop = 100;
+      canvas.getBoundingClientRect = () => new DOMRect(0, documentTop - window.scrollY, 412, 500);
+      const { result } = renderHook(() => {
+        const size = useGraphicalStageSize(7);
+        size.locationCanvasRefs.current[7] = canvas;
+        return size;
+      });
+      const unscrolled = result.current.stageHeight;
+      expect(unscrolled).toBe(592);
+
+      setScrollY(120);
+      act(() => window.dispatchEvent(new Event('resize')));
+      expect(result.current.stageHeight).toBe(unscrolled);
+
+      act(() => viewport.dispatchEvent(new Event('resize')));
+      expect(result.current.stageHeight).toBe(unscrolled);
+
+      act(() => notify());
+      expect(result.current.stageHeight).toBe(unscrolled);
+    } finally {
+      setSmallViewportHeight(null);
+      setScrollY(originalScrollY);
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('ignores URL bar hide/show while the page scrolls when small viewport height is fixed (#3026)', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 700, offsetTop: 0 });
+    vi.stubGlobal('visualViewport', viewport);
+    const originalScrollY = window.scrollY;
+    try {
+      setViewport(412, 700);
+      setSmallViewportHeight('700px');
+      const canvas = canvasNode(412, 500);
+      const documentTop = 100;
+      canvas.getBoundingClientRect = () => new DOMRect(0, documentTop - window.scrollY, 412, 500);
+      const { result } = renderHook(() => {
+        const size = useGraphicalStageSize(7);
+        size.locationCanvasRefs.current[7] = canvas;
+        return size;
+      });
+      expect(result.current.stageHeight).toBe(592);
+
+      for (const [h, scrollY] of [[728, 28], [756, 56], [712, 12], [700, 0]] as const) {
+        setViewport(412, h);
+        viewport.height = h;
+        setScrollY(scrollY);
+        act(() => {
+          window.dispatchEvent(new Event('resize'));
+          viewport.dispatchEvent(new Event('resize'));
+          viewport.dispatchEvent(new Event('scroll'));
+        });
+        expect(result.current.stageHeight).toBe(592);
+      }
+    } finally {
+      setSmallViewportHeight(null);
+      setScrollY(originalScrollY);
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('shrinks for the on-screen keyboard and restores to the small viewport height when it closes (#3026)', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 756, offsetTop: 0 });
+    vi.stubGlobal('visualViewport', viewport);
+    try {
+      setViewport(412, 756);
+      setSmallViewportHeight('700px');
+      const canvas = canvasNode(412, 500, 100);
+      const { result } = renderHook(() => {
+        const size = useGraphicalStageSize(7);
+        size.locationCanvasRefs.current[7] = canvas;
+        return size;
+      });
+      expect(result.current.stageHeight).toBe(592);
+
+      act(() => { viewport.height = 420; viewport.dispatchEvent(new Event('resize')); });
+      expect(result.current.stageHeight).toBe(312);
+
+      act(() => { viewport.height = 756; viewport.dispatchEvent(new Event('resize')); });
+      expect(result.current.stageHeight).toBe(592);
+    } finally {
+      setSmallViewportHeight(null);
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('updates stageHeight on rotation when both viewport and small viewport height change (#3026)', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 700, offsetTop: 0 });
+    vi.stubGlobal('visualViewport', viewport);
+    try {
+      setViewport(412, 700);
+      setSmallViewportHeight('700px');
+      const canvas = canvasNode(412, 500, 100);
+      const { result } = renderHook(() => {
+        const size = useGraphicalStageSize(7);
+        size.locationCanvasRefs.current[7] = canvas;
+        return size;
+      });
+      expect(result.current.stageHeight).toBe(592);
+
+      setViewport(700, 360);
+      viewport.height = 360;
+      setSmallViewportHeight('360px');
+      act(() => {
+        window.dispatchEvent(new Event('resize'));
+        viewport.dispatchEvent(new Event('resize'));
+      });
+      expect(result.current.stageHeight).toBe(252);
+    } finally {
+      setSmallViewportHeight(null);
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps fullscreen sizing based on visualViewport.height without the small viewport cap (#3026)', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 });
+    vi.stubGlobal('visualViewport', viewport);
+    try {
+      setViewport(412, 800);
+      setSmallViewportHeight('700px');
+      const { result } = renderHook(() => useGraphicalStageSize(7));
+      const canvas = canvasNode(412, 800, 0);
+      result.current.locationCanvasRefs.current[7] = canvas;
+      result.current.containerRef.current = canvas;
+      act(() => fullscreen(canvas));
+      expect(result.current.fullscreenLocationId).toBe(7);
+      expect(result.current.stageHeight).toBe(800);
+    } finally {
+      setSmallViewportHeight(null);
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('updates useGraphicControlHeight synchronously via measure() and GRAPHIC_CONTROL_LAYOUT_EVENT (#3026)', () => {
+    const node = document.createElement('div');
+    let offsetHeight = 140;
+    Object.defineProperty(node, 'offsetHeight', { configurable: true, get: () => offsetHeight });
+    const { result } = renderHook(() => useGraphicControlHeight());
+    act(() => result.current[1](node));
+    expect(result.current[0]).toBe(140);
+
+    offsetHeight = 260;
+    act(() => node.dispatchEvent(new Event(GRAPHIC_CONTROL_LAYOUT_EVENT)));
+    expect(result.current[0]).toBe(260);
+
+    offsetHeight = 180;
+    act(() => result.current[2]());
+    expect(result.current[0]).toBe(180);
+
+    act(() => result.current[1](null));
+    expect(result.current[0]).toBe(0);
   });
 });

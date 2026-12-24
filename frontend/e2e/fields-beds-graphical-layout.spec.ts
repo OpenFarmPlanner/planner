@@ -2636,3 +2636,158 @@ test('keeps the Graphic workspace toolbar compact and focused on the current mod
   await expect.poll(() => frenchAdd.boundingBox()).toEqual(addPosition);
 
 });
+
+test.describe('phone sheet stability (#3026)', () => {
+  test.use({ hasTouch: true, viewport: { width: 412, height: 700 } });
+
+  test('keeps drawing, expanded detail sheet, planting editor and individual plants panel steady while scrolling and URL bar moves', async ({ page, request }) => {
+    await loginWithDeterministicProject(page, request, 'graphic-phone-sheet-steady', { loginAsAdmin: true });
+    const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+      start_date: '2026-01-01', end_date: '2026-12-31',
+    });
+    const site = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+      name: 'Ruhighof', width_m: 10, length_m: 12,
+    });
+    const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+      name: 'Nordparzelle', location: site.id, width_m: 6, length_m: 8,
+    });
+    const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      field: field.id, name: 'Testbeet', width_m: 3, length_m: 5,
+    });
+    const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+      name: 'Salat', cultivation_type: 'direct_sowing', growth_duration_days: 60,
+    });
+    const layout = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+      bed: bed.id, season: season.id, crop: crop.id, cultivation_type: 'direct_sowing', planting_date: '2026-05-01',
+      layout: { kind: 'area', x_m: 0.3, y_m: 0.4, width_m: 1.5, length_m: 2 },
+    });
+    for (let i = 1; i <= 8; i += 1) {
+      await apiRequest(page, 'POST', '/tasks/', {
+        title: `Pflegeaufgabe ${i} für langes Detailblatt zum Scrollen`,
+        due_date: `2026-05-${String(10 + i).padStart(2, '0')}`,
+        planting_plan: layout.id,
+        season: season.id,
+      });
+    }
+
+    await page.goto('/app/fields-beds');
+    await openPlanningDestination(page, 'graphic-planning');
+    await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+    await page.getByRole('option', { name: 'Ruhighof', exact: true }).click();
+    await selectGraphicDisplay(page, 'Kulturen & Aufgaben');
+    await page.waitForLoadState('networkidle');
+
+    // Emulate Chrome Android small viewport height (svh) and a 100vh shell that allows scrolling.
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--graphic-small-viewport-height', '700px');
+      const root = document.getElementById('root');
+      if (root) root.style.minHeight = '756px';
+    });
+
+    const sampleRange = async (sheetSelector: string, contentSelector?: string) => {
+      const read = () => page.evaluate(({ sheetSel, contentSel }) => {
+        const canvas = document.querySelector('.konvajs-content') as HTMLElement | null;
+        const sheet = document.querySelector(sheetSel) as HTMLElement | null;
+        const content = contentSel ? document.querySelector(contentSel) as HTMLElement | null : null;
+        return {
+          drawingHeight: canvas ? Math.round(canvas.getBoundingClientRect().height * 10) / 10 : null,
+          sheetHeight: sheet ? Math.round(sheet.getBoundingClientRect().height * 10) / 10 : null,
+          contentScrollTop: content ? Math.round(content.scrollTop * 10) / 10 : null,
+        };
+      }, { sheetSel: sheetSelector, contentSel: contentSelector });
+
+      const samples: Array<{ h: number; scrollY: number; drawingHeight: number | null; sheetHeight: number | null; contentScrollTop: number | null }> = [];
+      for (const h of [700, 712, 728, 744, 756, 740, 724, 712, 700]) {
+        const scrollY = h - 700;
+        await page.setViewportSize({ width: 412, height: h });
+        await page.evaluate((y) => {
+          window.scrollTo(0, y);
+        }, scrollY);
+        // Wait two frames so ResizeObserver/rAF callbacks would fire if the bug were present.
+        await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        samples.push({ h, scrollY, ...(await read()) });
+      }
+      return samples;
+    };
+
+    const assertSteady = (label: string, samples: Awaited<ReturnType<typeof sampleRange>>, checkScroll = false) => {
+      const drawingHeights = samples.map(s => s.drawingHeight!);
+      const sheetHeights = samples.map(s => s.sheetHeight!);
+      const drawingSpread = Math.max(...drawingHeights) - Math.min(...drawingHeights);
+      const sheetSpread = Math.max(...sheetHeights) - Math.min(...sheetHeights);
+      expect(drawingSpread, `${label} drawingHeight spread: ${JSON.stringify(samples)}`).toBeLessThanOrEqual(1);
+      expect(sheetSpread, `${label} sheetHeight spread: ${JSON.stringify(samples)}`).toBeLessThanOrEqual(1);
+      if (checkScroll) {
+        const scrolls = samples.map(s => s.contentScrollTop!);
+        const scrollSpread = Math.max(...scrolls) - Math.min(...scrolls);
+        expect(scrollSpread, `${label} contentScrollTop spread: ${JSON.stringify(samples)}`).toBeLessThanOrEqual(1);
+      }
+    };
+
+    // 1. Expanded detail sheet with scrollable task content.
+    const layoutPoint = await canvasInteractionPoint(page, `crop-layout-region-${layout.id}`);
+    await page.touchscreen.tap(layoutPoint.x, layoutPoint.y);
+    const sheet = page.getByTestId('graphical-sidebar');
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: 'Bereich vergrößern' }).tap();
+    await expect(sheet).toHaveAttribute('data-expanded', 'true');
+    const moreTasks = sheet.getByRole('button', { name: /weitere Aufgaben/ });
+    if (await moreTasks.isVisible()) {
+      await moreTasks.tap();
+    }
+    const scrollable = await page.evaluate(() => {
+      const content = document.querySelector('[data-graphical-sidebar-content]') as HTMLElement | null;
+      if (!content) return false;
+      content.scrollTop = content.scrollHeight;
+      return content.scrollHeight > content.clientHeight && content.scrollTop > 0;
+    });
+    expect(scrollable).toBe(true);
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+
+    const detailSamples = await sampleRange('[data-testid="graphical-sidebar"]', '[data-graphical-sidebar-content]');
+    assertSteady('detail sheet', detailSamples, true);
+
+    // 2. Collapse/expand sheet settles cleanly without an intermediate collapse.
+    const expandedHeight = detailSamples[0].drawingHeight!;
+    await sheet.getByRole('button', { name: 'Bereich verkleinern' }).tap();
+    await expect(sheet).toHaveAttribute('data-expanded', 'false');
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const collapsedHeight = await page.evaluate(() => document.querySelector('.konvajs-content')?.getBoundingClientRect().height ?? 0);
+    expect(collapsedHeight).toBeGreaterThan(expandedHeight);
+
+    // 3. Keyboard shrinks drawing and restores to small viewport height (700 px, not 756 px).
+    await sheet.getByRole('button', { name: 'Bereich vergrößern' }).tap();
+    await expect(sheet).toHaveAttribute('data-expanded', 'true');
+    await page.setViewportSize({ width: 412, height: 420 });
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const keyboardHeight = await page.evaluate(() => document.querySelector('.konvajs-content')?.getBoundingClientRect().height ?? 0);
+    expect(keyboardHeight).toBeLessThan(expandedHeight);
+    await page.setViewportSize({ width: 412, height: 756 });
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const restoredHeight = await page.evaluate(() => document.querySelector('.konvajs-content')?.getBoundingClientRect().height ?? 0);
+    expect(Math.abs(restoredHeight - expandedHeight)).toBeLessThanOrEqual(1);
+    await page.setViewportSize({ width: 412, height: 700 });
+
+    // 4. Rotation updates drawing height cleanly.
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--graphic-small-viewport-height', '360px');
+    });
+    await page.setViewportSize({ width: 700, height: 360 });
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const landscapeHeight = await page.evaluate(() => document.querySelector('.konvajs-content')?.getBoundingClientRect().height ?? 0);
+    expect(landscapeHeight).toBeGreaterThanOrEqual(90);
+    expect(landscapeHeight).toBeLessThan(expandedHeight);
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--graphic-small-viewport-height', '700px');
+    });
+    await page.setViewportSize({ width: 412, height: 700 });
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+
+    // 5. Individual plants panel stays steady while scrolling and URL bar moves.
+    await sheet.getByRole('button', { name: 'Bereich verkleinern' }).tap();
+    await sheet.getByRole('button', { name: 'Pflanzen hinzufügen', exact: true }).tap();
+    await expect(page.locator('[data-individual-plants-panel]')).toBeVisible();
+    const individualSamples = await sampleRange('[data-individual-plants-panel]');
+    assertSteady('individual plants panel', individualSamples);
+  });
+});
