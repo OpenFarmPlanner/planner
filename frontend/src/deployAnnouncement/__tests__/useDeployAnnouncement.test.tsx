@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -53,6 +53,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Unmount before restoring real timers and firing visibilitychange so a still-mounted
+  // listener cannot run refresh(false) after a mockResolvedValueOnce mock is exhausted (#2928).
+  cleanup();
   vi.useRealTimers();
   setVisibility('visible');
 });
@@ -261,5 +264,23 @@ describe('after the update, in a background tab', () => {
     await settle();
     setVisibility('hidden');
     expect(reloadPageMock).not.toHaveBeenCalled();
+  });
+
+  it('does not refresh or throw when visibility changes after unmount', async () => {
+    getMock.mockResolvedValueOnce(answer(null));
+    const { unmount } = renderDeploy();
+    await settle();
+    unmount();
+    getMock.mockReset();
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(60_000);
+    try {
+      expect(() => {
+        setVisibility('hidden');
+        setVisibility('visible');
+      }).not.toThrow();
+      expect(getMock).not.toHaveBeenCalled();
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 });
