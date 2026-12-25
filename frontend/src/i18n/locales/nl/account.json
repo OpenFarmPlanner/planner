@@ -123,9 +123,6 @@
     "title": "Ontwikkelaar",
     "showOnboardingAction": "Introductie opnieuw tonen"
   },
-  "language": {
-    "description": "De interfacetaal hoort bij je account, niet bij een project. Andere leden van hetzelfde project kunnen OpenFarmPlanner tegelijkertijd in een andere taal gebruiken. Zelf ingevoerde inhoud, zoals project-, locatie- en bednamen, wordt nooit vertaald."
-  },
   "apiTokens": {
     "title": "API-tokens voor externe hulpmiddelen",
     "description": "Elk token geldt voor slechts één project en kan nooit leden, uitnodigingen of accountinstellingen wijzigen.",

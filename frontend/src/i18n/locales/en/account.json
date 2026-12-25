@@ -123,9 +123,6 @@
     "title": "Developer",
     "showOnboardingAction": "Show onboarding again"
   },
-  "language": {
-    "description": "The interface language belongs to your account, not to a project. Other members of the same project can use OpenFarmPlanner in a different language at the same time. Content you type yourself — project, location and bed names — is never translated."
-  },
   "apiTokens": {
     "title": "API tokens for external tools",
     "description": "Each token applies to one project only and can never change members, invitations, or account settings.",
