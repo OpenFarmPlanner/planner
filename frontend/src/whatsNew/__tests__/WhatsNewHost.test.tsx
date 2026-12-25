@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n/config';
 import { WhatsNewContext, type WhatsNewContextValue } from '../whatsNewContext';
@@ -587,6 +587,176 @@ describe('WhatsNewHost', () => {
       fireEvent.click(within(dialog).getAllByRole('button', { name: 'Schließen' })[1]);
       await act(async () => { vi.advanceTimersByTime(400); });
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await waitFor(() => expect(document.activeElement).toBe(fallback));
+    } finally {
+      window.history.replaceState({}, '', originalUrl);
+      prior.remove();
+      fallback.remove();
+    }
+  });
+
+  it('restores focus to the prior control after a same-path query update changes location.key', async () => {
+    const originalUrl = window.location.href;
+    window.history.replaceState({}, '', '/app/crops');
+    const rect = {
+      top: 10, bottom: 40, left: 10, right: 120, width: 110, height: 30,
+      x: 10, y: 10, toJSON: () => ({}),
+    } as DOMRect;
+    const prior = document.createElement('input');
+    prior.id = 'crop-search-query-test';
+    prior.style.visibility = 'visible';
+    prior.getBoundingClientRect = () => rect;
+    const fallback = document.createElement('button');
+    fallback.textContent = 'Shell menu';
+    fallback.style.visibility = 'visible';
+    fallback.getBoundingClientRect = () => rect;
+    document.body.append(prior, fallback);
+    prior.focus();
+
+    let updateQuery!: () => void;
+    function QueryUpdater() {
+      const navigate = useNavigate();
+      updateQuery = () => { navigate('/app/crops?cropId=42', { replace: true }); };
+      return null;
+    }
+
+    try {
+      const value = context({
+        claimSummary: vi.fn().mockResolvedValue({
+          shown: true, legal: [], entries: [entry('a')], releases: [release180], status,
+        }),
+      });
+      render(
+        <MemoryRouter initialEntries={['/app/crops']}>
+          <QueryUpdater />
+          <WhatsNewContext.Provider value={value}>
+            <WhatsNewHost autoOpenAllowed fallbackFocusRef={{ current: fallback }} />
+          </WhatsNewContext.Provider>
+        </MemoryRouter>,
+      );
+      await act(async () => { vi.advanceTimersByTime(OPENING_SETTLE_MS); });
+      const dialog = await screen.findByRole('dialog', { name: 'OpenFarmPlanner wurde aktualisiert' });
+      // Same pathname, new search param -> new React Router location.key.
+      await act(async () => {
+        window.history.replaceState({}, '', '/app/crops?cropId=42');
+        updateQuery();
+      });
+      fireEvent.click(within(dialog).getAllByRole('button', { name: 'Schließen' })[1]);
+      await act(async () => { vi.advanceTimersByTime(400); });
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await waitFor(() => expect(document.activeElement).toBe(prior));
+    } finally {
+      window.history.replaceState({}, '', originalUrl);
+      prior.remove();
+      fallback.remove();
+    }
+  });
+
+  it('restores focus to a replacement element with the same id when the original detached', async () => {
+    const originalUrl = window.location.href;
+    window.history.replaceState({}, '', '/app/crops');
+    const rect = {
+      top: 10, bottom: 40, left: 10, right: 120, width: 110, height: 30,
+      x: 10, y: 10, toJSON: () => ({}),
+    } as DOMRect;
+    const makeInput = () => {
+      const el = document.createElement('input');
+      el.id = 'crop-search-rerender-test';
+      el.style.visibility = 'visible';
+      el.getBoundingClientRect = () => rect;
+      return el;
+    };
+    const original = makeInput();
+    const replacement = makeInput();
+    const fallback = document.createElement('button');
+    fallback.textContent = 'Shell menu';
+    fallback.style.visibility = 'visible';
+    fallback.getBoundingClientRect = () => rect;
+    document.body.append(original, fallback);
+    original.focus();
+
+    try {
+      const value = context({
+        claimSummary: vi.fn().mockResolvedValue({
+          shown: true, legal: [], entries: [entry('a')], releases: [release180], status,
+        }),
+      });
+      render(
+        <MemoryRouter initialEntries={['/app/crops']}>
+          <WhatsNewContext.Provider value={value}>
+            <WhatsNewHost autoOpenAllowed fallbackFocusRef={{ current: fallback }} />
+          </WhatsNewContext.Provider>
+        </MemoryRouter>,
+      );
+      await act(async () => { vi.advanceTimersByTime(OPENING_SETTLE_MS); });
+      const dialog = await screen.findByRole('dialog', { name: 'OpenFarmPlanner wurde aktualisiert' });
+      original.replaceWith(replacement);
+      fireEvent.click(within(dialog).getAllByRole('button', { name: 'Schließen' })[1]);
+      await act(async () => { vi.advanceTimersByTime(400); });
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await waitFor(() => expect(document.activeElement).toBe(replacement));
+    } finally {
+      window.history.replaceState({}, '', originalUrl);
+      original.remove();
+      replacement.remove();
+      fallback.remove();
+    }
+  });
+
+  it('clears prior focus and uses fallback focus when following a What\'s New entry link on the same path', async () => {
+    const originalUrl = window.location.href;
+    window.history.replaceState({}, '', '/app/crops');
+    const rect = {
+      top: 10, bottom: 40, left: 10, right: 120, width: 110, height: 30,
+      x: 10, y: 10, toJSON: () => ({}),
+    } as DOMRect;
+    const prior = document.createElement('input');
+    prior.id = 'crop-search-link-test';
+    prior.style.visibility = 'visible';
+    prior.getBoundingClientRect = () => rect;
+    const fallback = document.createElement('button');
+    fallback.textContent = 'Shell menu';
+    fallback.style.visibility = 'visible';
+    fallback.getBoundingClientRect = () => rect;
+    document.body.append(prior, fallback);
+    prior.focus();
+
+    readFeedMock.mockResolvedValue({
+      ...status,
+      language: 'de',
+      releases: [{ ...release180, entries: [entry('a', { link: '/app/crops' })], summaries: [] }],
+    });
+
+    try {
+      let historyOpen = false;
+      const openHistory = vi.fn(() => { historyOpen = true; });
+      const closeHistory = vi.fn(() => { historyOpen = false; });
+      const value = context({
+        openHistory,
+        closeHistory,
+        claimSummary: vi.fn().mockResolvedValue({
+          shown: true, legal: [], entries: [entry('a', { link: '/app/crops' })], releases: [release180], status,
+        }),
+      });
+      const renderTree = () => (
+        <MemoryRouter initialEntries={['/app/crops']}>
+          <WhatsNewContext.Provider value={{ ...value, historyOpen }}>
+            <WhatsNewHost autoOpenAllowed fallbackFocusRef={{ current: fallback }} />
+          </WhatsNewContext.Provider>
+        </MemoryRouter>
+      );
+      const { rerender } = render(renderTree());
+      await act(async () => { vi.advanceTimersByTime(OPENING_SETTLE_MS); });
+      const dialog = await screen.findByRole('dialog', { name: 'OpenFarmPlanner wurde aktualisiert' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Mehr lesen' }));
+      rerender(renderTree());
+      const historyDialog = await screen.findByRole('dialog', { name: 'Was ist neu?' });
+      const link = await within(historyDialog).findByRole('link', { name: 'Meine Kulturen öffnen' });
+      fireEvent.click(link);
+      expect(closeHistory).toHaveBeenCalled();
+      rerender(renderTree());
+      await act(async () => { vi.advanceTimersByTime(400); });
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Was ist neu?' })).not.toBeInTheDocument());
       await waitFor(() => expect(document.activeElement).toBe(fallback));
     } finally {
       window.history.replaceState({}, '', originalUrl);
