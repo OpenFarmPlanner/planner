@@ -257,7 +257,7 @@ export function useIndividualPlants(
   const [state, setState] = useState({ scope, editor: initialEditor });
   const nextStemId = useRef(0);
   const revealedPlan = useRef<string | null>(null);
-  const loadGeneration = useRef(0);
+  const draftRefreshGeneration = useRef(0);
   const scopeGeneration = useRef(0);
   const mutationGeneration = useRef(0);
   const saving = useRef(false);
@@ -297,7 +297,6 @@ export function useIndividualPlants(
         setAttempt(value => value + 1);
         return;
       }
-      loadGeneration.current += 1;
       setResult(value => {
         const previous = new Map((value?.scope === scope ? value.plans : []).map(plan => [plan.id, plan]));
         const plans = results.map(plan => latestPlan(previous.get(plan.id), plan));
@@ -897,14 +896,14 @@ export function useIndividualPlants(
       return;
     }
     if (!draft?.planId || !season || !purePositionEdit) return;
-    const generation = loadGeneration.current;
+    const refreshId = ++draftRefreshGeneration.current;
     const initialScope = scopeGeneration.current;
     try {
       const { data } = await plantingPlanAPI.get(draft.planId);
       const savedParent = planPlacementParent(data);
-      if (!mergeConfirmedPlans([data], initialScope)) return;
+      if (!mergeConfirmedPlans([data], initialScope, Boolean(direction))) return;
       update(value => {
-        if (value.draft !== draft || loadGeneration.current !== generation) return {};
+        if (value.draft !== draft || draftRefreshGeneration.current !== refreshId) return {};
         if (!savedParent || !matchesPlacementParent(draft.parent, savedParent)) return { draft: null, placing: null };
         return { draft: { ...placementDraft(savedParent, season, data), requestId: draft.requestId } };
       });

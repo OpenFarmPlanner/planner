@@ -4594,6 +4594,7 @@ export default function GraphicalFields({
     }
     const key = target === stage ? null : graphicalObjectAt(event);
     if (key && pressDragsSavedStem(plantObjects.get(key), 'touches' in event.evt)) return false;
+    if (target !== stage && (target as Konva.Node).getAttr('data-draft-stem') && target.getParent()?.draggable()) return false;
     if (target !== stage && selectionGroups(layoutMoveSelection).some(group => group.items.some(
       item => item.id === (target as Konva.Node).getAttr('data-crop-layout-plan'),
     ))) return false;
@@ -6818,6 +6819,7 @@ export default function GraphicalFields({
               activeDragKey={movingStem?.key}
               shouldCancelDrag={() => activePinches.current.has(locationId)}
               claimDrag={claimSavedStemDrag}
+              onDraftDragStart={() => endPanSession(locationId)}
               canDragDraft={boxToolLocation !== locationId && !individualPlants.editor.saving && !placingStems && !moveSaving}
               onDragPreview={previewStemDrag}
               onDragReapply={apply => { plantDragReapply.current = apply; }}
