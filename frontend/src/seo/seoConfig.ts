@@ -250,10 +250,26 @@ export function buildHreflangAlternates(siteUrl: string, page: PublicPage): Href
 }
 
 /**
- * Path prefixes that must never be indexed and are disallowed in robots.txt.
+ * Path prefixes blocked from crawling in robots.txt (#2028).
+ *
+ * API endpoints (including authenticated `/api/agent/openapi.json`; `/api/schema/`
+ * is the public schema endpoint) and Cloudflare endpoints must never be crawled.
+ * Private SPA routes are intentionally NOT listed here: blocking them in
+ * robots.txt prevents Google from reading their `noindex, nofollow` directive
+ * and can leave bare URLs indexed from external links.
+ */
+export const ROBOTS_DISALLOW_PREFIXES: readonly string[] = [
+  '/api/',
+  '/cdn-cgi/',
+];
+
+/**
+ * Path prefixes that must never be indexed (#2028).
  *
  * These cover the authenticated application shell, the shareable demo-start
- * page and all authentication / account-management flows. They intentionally
+ * page and all authentication / account-management flows. They are kept
+ * crawlable (not disallowed in robots.txt) and excluded via `noindex, nofollow`
+ * in `app-shell.html` (pre-JS) and `RouteSeo` (at runtime). They intentionally
  * do NOT include public info pages.
  */
 export const NON_INDEXABLE_PATH_PREFIXES: readonly string[] = [

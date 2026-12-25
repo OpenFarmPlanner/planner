@@ -122,6 +122,8 @@ test.describe('public page prerendering', () => {
     const html = readFileSync(appShellPath, 'utf-8');
     expect(html).toMatch(/<div id="root">\s*<\/div>/);
     expect(html).not.toMatch(/<h1[^>]*>[^<]+<\/h1>/);
+    expect(html).toContain('<meta name="robots" content="noindex, nofollow">');
+    expect(html).not.toContain('rel="canonical"');
   });
 
   test('a browser in an unsupported language is sent from a German page to its English version before first paint', async ({ browser }) => {
