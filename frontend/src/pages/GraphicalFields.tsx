@@ -1069,6 +1069,7 @@ export default function GraphicalFields({
     });
   };
 
+  const locationLayoutSeq = useRef(0);
   const applyLocationLayouts = useCallback((locationId: number, data: LocationLayoutsResponse) => {
     if (data.move_revision) layoutMoveRevisions.current.set(locationId, data.move_revision);
     setLayoutsByBed(previous => ({
@@ -1084,12 +1085,15 @@ export default function GraphicalFields({
 
   const refreshLocationAfterMove = async (locationId: number) => {
     const refresh = hierarchy.fetchData({ showLoading: false });
+    const seq = ++locationLayoutSeq.current;
     try {
       const { data } = await layoutAPI.listByLocation(locationId);
       // Apply positions with the areas they belong to: an area restored by Undo must not
       // appear before its saved position, nor the others repack before it is back (#2128).
       await refresh;
-      if (activeLocationRef.current === locationId) applyLocationLayouts(locationId, data);
+      if (activeLocationRef.current === locationId && locationLayoutSeq.current === seq) {
+        applyLocationLayouts(locationId, data);
+      }
       return data;
     } catch { return null; }
     finally { await refresh; }
@@ -1108,10 +1112,11 @@ export default function GraphicalFields({
       try {
         await waitForLocationLayoutSaves(activeLocationId);
         if (!active) return;
+        const seq = ++locationLayoutSeq.current;
         const { data } = await layoutAPI.listByLocation(activeLocationId);
         if (!active) return;
 
-        applyLocationLayouts(activeLocationId, data);
+        if (locationLayoutSeq.current === seq) applyLocationLayouts(activeLocationId, data);
         setLayoutLoad({ locationId: activeLocationId, attempt: layoutAttempt, error: false });
       } catch (layoutError) {
         if (!active) return;
@@ -2102,6 +2107,7 @@ export default function GraphicalFields({
         }));
         const payload = groups.length === 1 ? { ...groups[0], revision } : { revision, groups };
         const { data } = await layoutAPI.moveByLocation(locationId, payload);
+        locationLayoutSeq.current += 1;
         applyLocationLayouts(locationId, data);
         if (activeLocationRef.current === locationId) {
           recordCommittedWrite(data.batch_id, true, true);
@@ -3771,8 +3777,35 @@ export default function GraphicalFields({
       });
     }
   };
+  const pendingAreaRemovalSyncs = useRef(new Set<Promise<void>>());
+  const trackAreaRemovalSync = (promise: Promise<unknown>): Promise<void> => {
+    const tracked = promise.then(() => undefined, () => undefined).finally(() => {
+      pendingAreaRemovalSyncs.current.delete(tracked);
+    });
+    pendingAreaRemovalSyncs.current.add(tracked);
+    return tracked;
+  };
+  const waitForAreaRemovalSync = async (signal?: AbortSignal): Promise<void> => {
+    while (pendingAreaRemovalSyncs.current.size) {
+      signal?.throwIfAborted();
+      const pending = Promise.all([...pendingAreaRemovalSyncs.current]);
+      if (!signal) {
+        await pending;
+        continue;
+      }
+      await new Promise<void>((resolve, reject) => {
+        const onAbort = () => reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+        if (signal.aborted) { onAbort(); return; }
+        signal.addEventListener('abort', onAbort, { once: true });
+        void pending.finally(() => {
+          signal.removeEventListener('abort', onAbort);
+          resolve();
+        });
+      });
+    }
+  };
   /** Resolves once the refreshed areas are shown, so a recheck reads their new layout (#2128). */
-  const reconcileAreaRemoval = useEventCallback(async () => {
+  const reconcileAreaRemoval = useEventCallback(() => trackAreaRemovalSync((async () => {
     let refreshed: Promise<unknown> | undefined;
     if (activeLocationId === null) refreshAreas();
     else {
@@ -3783,7 +3816,7 @@ export default function GraphicalFields({
     bedTasks.refresh();
     await refreshed;
     await afterCommit();
-  });
+  })()));
   const refreshAfterListUndo = useEventCallback(() => {
     if (activeLocationId !== null) holdCamera(activeLocationId);
     setLayoutAttempt(attempt => attempt + 1);
@@ -3843,14 +3876,16 @@ export default function GraphicalFields({
       ...(undo ? { actionLabel: tHierarchy('common:actions.undo'), onAction: undo } : {}),
     });
   };
-  const undoPhysicalRemoval = useEventCallback(async (batchId: number) => {
+  const undoPhysicalRemoval = useEventCallback((batchId: number) => {
     areaRemovalUndoAction.current = undefined;
-    // The same checked revert as Ctrl/⌘+Z, so the removal is never undone twice (#1780).
-    const outcome = await committedUndo.revert(batchId, true);
-    if (outcome === 'busy') return;
-    if (outcome === 'conflict') showGlobalSnackbar({ severity: 'error', message: tHierarchy('removal.undoFailed') });
-    else showCommittedUndoOutcome(outcome);
-    void reconcileAreaRemoval();
+    return trackAreaRemovalSync((async () => {
+      // The same checked revert as Ctrl/⌘+Z, so the removal is never undone twice (#1780).
+      const outcome = await committedUndo.revert(batchId, true);
+      if (outcome === 'busy') return;
+      if (outcome === 'conflict') showGlobalSnackbar({ severity: 'error', message: tHierarchy('removal.undoFailed') });
+      else showCommittedUndoOutcome(outcome);
+      await reconcileAreaRemoval();
+    })());
   });
   const stepCommittedHistory = useEventCallback((direction: 'undo' | 'redo') => {
     if (activeLocationId === null || movePending.current || moveKeys.current || moveDrag.current
@@ -3960,7 +3995,11 @@ export default function GraphicalFields({
     }
     const requests: AreaRemovalRequest[] = [...kinds].map(([kind, areas]) => ({
       kind, targets: areas.map(area => ({ id: area.id, name: area.name })), season: activeSeasonId ?? null, graphicHistory: true,
-      onReconcile: reconcileAreaRemoval, graphicLayout: () => removalGraphicLayout(kind, areas.map(area => area.id)),
+      onReconcile: reconcileAreaRemoval,
+      graphicLayout: async signal => {
+        await waitForAreaRemovalSync(signal);
+        return removalGraphicLayout(kind, areas.map(area => area.id));
+      },
     }));
     setMixedAreaRemoval(requests.length > 1 ? { requests, checked: [] } : null);
     setAreaRemoval(requests[0]);

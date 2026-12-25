@@ -1,0 +1,32 @@
+id = "graphic-wait-for-layout-after-removal-undo"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+title = "Entfernen wartet nach Löschen und Rückgängig auf das Layout"
+summary = "Wird in der Grafik direkt nach dem Entfernen oder Rückgängigmachen eine weitere Fläche entfernt, wartet die Prüfung jetzt auf das aktualisierte Layout."
+
+[text.en]
+title = "Area removal waits for layout refresh after delete and undo"
+summary = "Removing another growing area right after deleting or undoing a deletion in Graphic now waits for the updated layout so the check does not expire."
+
+[text.fr]
+title = "La suppression attend la mise à jour du plan après annulation"
+summary = "Supprimer une autre surface juste après une suppression ou son annulation dans le graphique attend désormais le plan mis à jour."
+
+[text.es]
+title = "La eliminación espera al plano actualizado tras borrar o deshacer"
+summary = "Eliminar otra superficie justo después de borrar o deshacer un borrado en Gráfico ahora espera al plano actualizado."
+
+[text.it]
+title = "L'eliminazione attende il layout aggiornato dopo rimozione e annulla"
+summary = "Rimuovere un'altra superficie subito dopo un'eliminazione o un annullamento in Grafica ora attende il layout aggiornato."
+
+[text.pt]
+title = "A remoção aguarda a planta atualizada após eliminar ou desfazer"
+summary = "Remover outra área logo após eliminar ou desfazer uma eliminação na vista gráfica agora aguarda a planta atualizada."
+
+[text.nl]
+title = "Verwijderen wacht op vernieuwde indeling na wissen en ongedaan maken"
+summary = "Een ander teeltoppervlak verwijderen vlak na wissen of ongedaan maken in Grafisch wacht nu op de bijgewerkte indeling."
