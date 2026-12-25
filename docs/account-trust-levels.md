@@ -1014,8 +1014,10 @@ superseded and expires like any other.
 - The cleanup deletes a record once its deadline is less than two days away
   (`TRUST_HISTORY_CLEANUP_LEAD`), so a daily run keeps the maximum even when
   one run fails. Earlier deletion is allowed by the rule; later is not.
-- Expiry never touches the profile's level or the current decision of an
-  account, nor the newest switch row, so it cannot lift
+- Expiry never touches the profile's level or the current non-default
+  decision of an account, nor the newest switch row. The only current
+  decision it deletes is a reset to the default level `new`, six calendar
+  months after the reset (#2638), so it cannot lift
   `review_required` or `contributions_disabled`, promote an account, resume
   direct publication or change project permissions. Expiring a profile
   timestamp never changes the level or `updated_at`.

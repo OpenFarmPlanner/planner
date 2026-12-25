@@ -957,7 +957,8 @@ erDiagram
   without it), `from_level`, `to_level` (equal when only the reason was
   replaced), `reason`, time and `superseded_at`. The newest decision per
   subject is current (`superseded_at` empty); superseded ones are deleted at
-  the latest six calendar months after `superseded_at`
+  the latest six calendar months after `superseded_at`; a current reset to
+  `new` is deleted six calendar months after the reset (#2638)
   ([retention](./account-trust-levels.md#retention-of-trust-and-moderation-data)).
   `AccountTrustProfile.trust_level` now also takes `review_required` and
   `contributions_disabled`.
