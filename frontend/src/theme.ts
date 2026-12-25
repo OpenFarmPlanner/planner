@@ -1,5 +1,6 @@
 // Central MUI theme configuration
 // Controls colors, shapes, and component style overrides.
+import { Fade } from '@mui/material';
 import { alpha, createTheme } from '@mui/material/styles';
 import type { Theme } from '@mui/material/styles';
 import type {} from '@mui/x-data-grid/themeAugmentation';
@@ -323,6 +324,11 @@ const theme = createTheme({
     },
     MuiSelect: {
       defaultProps: { size: 'small' },
+    },
+    // Opacity-only Fade keeps menu items at their final coordinates from frame 0,
+    // avoiding mis-taps during MUI's default Grow scale animation (#3027).
+    MuiMenu: {
+      defaultProps: { slots: { transition: Fade } },
     },
     MuiAutocomplete: {
       defaultProps: { size: 'small' },

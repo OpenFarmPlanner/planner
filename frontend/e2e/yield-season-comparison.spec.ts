@@ -605,6 +605,7 @@ test.describe('touch comparison', () => {
     await page.getByRole('button', { name: 'Filter (2)', exact: true }).tap();
     await sheet.getByRole('combobox', { name: 'Standort' }).tap();
     await page.getByRole('option', { name: 'Hofgarten', exact: true }).tap();
+    await expect(sheet.getByRole('combobox', { name: 'Standort' })).toHaveText('Hofgarten');
     await sheet.getByRole('button', { name: 'Schließen', exact: true }).tap();
     await expect(sheet).toBeHidden();
     await expect(page.getByRole('button', { name: 'Filter (3)', exact: true })).toBeVisible();
