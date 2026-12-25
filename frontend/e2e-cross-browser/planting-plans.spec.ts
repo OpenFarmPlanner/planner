@@ -50,9 +50,20 @@ test.describe('Anbaupläne table', () => {
     await expect(header).toBeVisible();
     // The body only scrolls once the season's plans are rendered.
     await expect(page.locator('[role="row"][data-id]').first()).toBeVisible();
-    const before = await boxOf(header);
-
     const scroller = page.locator('.MuiDataGrid-virtualScroller');
+    await expect.poll(
+      () => scroller.evaluate(element => element.scrollHeight - element.clientHeight),
+      { message: 'the grid has nothing to scroll at this viewport' },
+    ).toBeGreaterThan(0);
+    let before = await boxOf(header);
+    await expect.poll(async () => {
+      const first = await boxOf(header);
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())));
+      const next = await boxOf(header);
+      before = next;
+      return Math.abs(next.y - first.y);
+    }).toBeLessThanOrEqual(LAYOUT_TOLERANCE_PX);
+
     const scrolled = await scroller.evaluate((element) => {
       element.scrollTop = element.scrollHeight;
       return element.scrollTop;
@@ -62,7 +73,9 @@ test.describe('Anbaupläne table', () => {
     await expect(page.locator('[role="row"][data-id]').last()).toBeInViewport();
 
     await expect(header).toBeInViewport();
-    const after = await boxOf(header);
-    expect(Math.abs(after.y - before.y), 'column header moved with the rows').toBeLessThanOrEqual(LAYOUT_TOLERANCE_PX);
+    await expect.poll(
+      async () => Math.abs((await boxOf(header)).y - before.y),
+      { message: 'column header moved with the rows' },
+    ).toBeLessThanOrEqual(LAYOUT_TOLERANCE_PX);
   });
 });
