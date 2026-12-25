@@ -49,7 +49,7 @@
  */
 
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -63,11 +63,13 @@ interface PrerenderSeoModule {
   PUBLIC_PAGE_VARIANTS: readonly PublicPageVariant[];
   OG_LOCALES: Readonly<Record<string, string>>;
   applyHeadTags: (html: string, variant: PublicPageVariant, env: NodeJS.ProcessEnv) => string;
+  assertAppShellSeo: (html: string) => void;
   assertNoLoopbackUrls: (html: string, routePath: string) => void;
   assertPrerenderedSeo: (
     pages: readonly { variant: PublicPageVariant; html: string }[],
     env: NodeJS.ProcessEnv,
   ) => void;
+  buildAppShellHtml: (indexHtml: string) => string;
   outputFileFor: (routePath: string) => string;
 }
 
@@ -180,12 +182,15 @@ async function main(): Promise<void> {
 
   const concurrency = resolveConcurrency(process.env.PRERENDER_CONCURRENCY, availableParallelism());
 
-  const appShellPath = path.join(distDir, 'app-shell.html');
-  await copyFile(indexHtmlPath, appShellPath);
-  console.log(`prerender: index.html -> ${path.relative(distDir, appShellPath)} (SPA fallback shell)`);
-
   const seo = await loadSeoHelpers();
-  const { PUBLIC_PAGE_VARIANTS, assertPrerenderedSeo } = seo;
+  const { PUBLIC_PAGE_VARIANTS, assertAppShellSeo, assertPrerenderedSeo, buildAppShellHtml } = seo;
+
+  const appShellPath = path.join(distDir, 'app-shell.html');
+  const rawIndexHtml = await readFile(indexHtmlPath, 'utf-8');
+  const appShellHtml = buildAppShellHtml(rawIndexHtml);
+  assertAppShellSeo(appShellHtml);
+  await writeFile(appShellPath, appShellHtml, 'utf-8');
+  console.log(`prerender: index.html -> ${path.relative(distDir, appShellPath)} (noindex SPA fallback shell)`);
 
   const server = await preview({
     root: rootDir,

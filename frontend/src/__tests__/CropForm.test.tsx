@@ -541,6 +541,48 @@ describe('CropForm', () => {
     expect(await screen.findByRole('heading', { name: 'form.createSuppliers' })).toBeInTheDocument();
   });
 
+  it('hides the empty state and create-supplier button while suppliers are still loading (#2186)', async () => {
+    let resolveSuppliers: (value: { data: { results: { id: number; name: string }[] } }) => void = () => {};
+    supplierListMock.mockReturnValueOnce(new Promise((resolve) => { resolveSuppliers = resolve; }));
+
+    render(
+      <CropForm section="supplierData"
+        crop={{ ...CROP_A, supplier_data: [{ packaging_sizes: [] }] }}
+        onSave={vi.fn().mockResolvedValue(undefined)}
+        onCancel={() => {}}
+      />,
+    );
+
+    expect(screen.queryByText('form.noSuppliers')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'form.createSuppliers' })).not.toBeInTheDocument();
+
+    resolveSuppliers({ data: { results: [{ id: 1, name: 'Samenhof' }] } });
+
+    await waitFor(() => expect(screen.getByRole('combobox')).toBeEnabled());
+    expect(screen.queryByText('form.noSuppliers')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'form.createSuppliers' })).not.toBeInTheDocument();
+  });
+
+  it('exits supplier loading state when loading suppliers fails (#2186)', async () => {
+    let rejectSuppliers: (reason?: unknown) => void = () => {};
+    supplierListMock.mockReturnValueOnce(new Promise((_resolve, reject) => { rejectSuppliers = reject; }));
+
+    render(
+      <CropForm section="supplierData"
+        crop={{ ...CROP_A, supplier_data: [{ packaging_sizes: [] }] }}
+        onSave={vi.fn().mockResolvedValue(undefined)}
+        onCancel={() => {}}
+      />,
+    );
+
+    expect(screen.queryByText('form.noSuppliers')).not.toBeInTheDocument();
+
+    rejectSuppliers(new Error('network error'));
+
+    expect(await screen.findByText('form.noSuppliers')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'form.createSuppliers' })).toBeInTheDocument();
+  });
+
   it('opens supplier creation without navigation and preserves the supplier editor on cancel', async () => {
     supplierListMock.mockResolvedValueOnce({ data: { results: [] } });
 

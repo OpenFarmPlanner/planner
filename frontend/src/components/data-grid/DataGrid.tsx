@@ -244,6 +244,9 @@ const isDialogInteraction = (event: unknown): boolean => {
   return target instanceof Element && target.closest('.MuiDialog-root') !== null;
 };
 
+const isUnsavedNewRow = <T extends EditableRow>(row: T): boolean =>
+  Boolean(row.isNew) || Number(row.id) < 0;
+
 const selectEditingRow = (api: ReturnType<typeof useGridApiContext>, id: GridRowId) => gridEditRowsStateSelector(api)[id];
 
 const GridCellWithReadOnlyReason = forwardRef<HTMLDivElement, GridCellProps & {
@@ -385,6 +388,9 @@ export function EditableDataGrid<T extends EditableRow>({
   const initialRowProcessedRef = useRef<boolean>(false);
   const initialFetchDoneRef = useRef<boolean>(false);
   const pendingNewRowFocusRef = useRef<GridRowId | null>(null);
+  const fetchRequestIdRef = useRef<number>(0);
+  const unsavedNewRowIdsRef = useRef<Set<string>>(new Set());
+  const scrollDrivenRowWindowRef = useRef<ReturnType<typeof useScrollDrivenRowWindow> | null>(null);
   const [selectedRowIds, setSelectedRowIds] = useState<GridRowId[]>([]);
   const {
     dirtyRowIds,
@@ -947,33 +953,80 @@ export function EditableDataGrid<T extends EditableRow>({
     return collectRowValidationErrors(rows as T[], getRowValidationErrors);
   }, [getRowValidationErrors, rows]);
 
+  useEffect(() => {
+    scrollDrivenRowWindowRef.current = scrollDrivenRowWindow;
+  }, [scrollDrivenRowWindow]);
+
+  useEffect(() => {
+    unsavedNewRowIdsRef.current = new Set(
+      (rows as T[]).filter(isUnsavedNewRow).map((row) => String(row.id)),
+    );
+  }, [rows]);
+
   /**
    * Fetch data from API and populate grid
    */
   const fetchData = useCallback(async (): Promise<void> => {
+    const requestId = ++fetchRequestIdRef.current;
     setLoading(true);
     try {
       const response = await api.list();
+      if (requestId !== fetchRequestIdRef.current) {
+        return;
+      }
       const dataRows: T[] = response.data.results
         .filter((item): item is T & { id: number } => item.id !== undefined)
         .map(mapToRow);
       rowBeforeDraftSyncRef.current.clear();
       rejectedSaveRowRef.current = null;
-      setRows(dataRows);
+      setRows((prevRows) => {
+        const pendingNewRows = prevRows.filter(isUnsavedNewRow);
+        return pendingNewRows.length > 0 ? [...dataRows, ...pendingNewRows] : dataRows;
+      });
+      const loadedIds = new Set(dataRows.map((row) => String(row.id)));
+      setRowModesModel((prevModel) => {
+        let changed = false;
+        const nextModel: GridRowModesModel = {};
+        for (const [id, entry] of Object.entries(prevModel)) {
+          if (loadedIds.has(id) || Number(id) < 0 || unsavedNewRowIdsRef.current.has(id)) {
+            nextModel[id] = entry;
+          } else {
+            changed = true;
+          }
+        }
+        return changed ? nextModel : prevModel;
+      });
       orderLoadedRows(dataRows);
+      const pendingCount = unsavedNewRowIdsRef.current.size;
+      if (pendingCount > 0) {
+        const lastIndex = dataRows.length + pendingCount - 1;
+        if (isContinuousScroll) {
+          scrollDrivenRowWindowRef.current?.ensureRowIndexVisible(lastIndex, { forRowCount: dataRows.length + pendingCount });
+        } else if (showPaginationControls) {
+          setPaginationModel((current) => ({
+            ...current,
+            page: Math.floor(lastIndex / current.pageSize),
+          }));
+        }
+      }
       setError('');
       setLoadFailed(false);
       setDataFetched(true);
     } catch (err) {
+      if (requestId !== fetchRequestIdRef.current) {
+        return;
+      }
       rejectedSaveRowRef.current = null;
       setError(loadErrorMessage);
       setLoadFailed(true);
       console.error('Error fetching data:', err);
       setDataFetched(true);
     } finally {
-      setLoading(false);
+      if (requestId === fetchRequestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [api, mapToRow, loadErrorMessage, orderLoadedRows]);
+  }, [api, isContinuousScroll, loadErrorMessage, mapToRow, orderLoadedRows, showPaginationControls]);
 
   useEffect(() => {
     // Only fetch on initial mount
@@ -991,6 +1044,7 @@ export function EditableDataGrid<T extends EditableRow>({
     if (initialRow && !initialRowProcessedRef.current && dataFetched && !loading) {
       initialRowProcessedRef.current = true;
       const newRow = { ...createNewRow(), ...initialRow };
+      unsavedNewRowIdsRef.current.add(String(newRow.id));
       setRows((oldRows) => [...oldRows, newRow]);
       setStableRowOrder((previousOrder) => [...previousOrder, newRow.id]);
       setSelectedRowIds([newRow.id]);
@@ -1024,6 +1078,7 @@ export function EditableDataGrid<T extends EditableRow>({
    */
   const handleAddClick = useCallback((): void => {
     const newRow = createNewRow();
+    unsavedNewRowIdsRef.current.add(String(newRow.id));
     pendingNewRowFocusRef.current = newRow.id;
     setRows((oldRows) => [...oldRows, newRow]);
     setStableRowOrder((previousOrder) => [...previousOrder, newRow.id]);
@@ -1083,6 +1138,7 @@ export function EditableDataGrid<T extends EditableRow>({
     const rowWasRemoved = Boolean(currentRow && isUnsavedDraftRow(currentRow));
 
     if (rowWasRemoved) {
+      unsavedNewRowIdsRef.current.delete(rowKey);
       setRows((prevRows) => prevRows.filter((row) => String(row.id) !== rowKey));
       setStableRowOrder((previousOrder) => previousOrder.filter((orderedId) => String(orderedId) !== rowKey));
       rowSnapshotRef.current.delete(rowKey);
@@ -1502,6 +1558,7 @@ export function EditableDataGrid<T extends EditableRow>({
 
         // Remove the temporary row and add the saved row
         const savedRow = mapToRow(response.data as T);
+        unsavedNewRowIdsRef.current.delete(rowKey);
         rowSnapshotRef.current.set(String(savedRow.id), savedRow);
         setRows((prevRows) => {
           // Remove the temporary row with negative ID
