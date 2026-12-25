@@ -390,6 +390,7 @@ export function EditableDataGrid<T extends EditableRow>({
   const pendingNewRowFocusRef = useRef<GridRowId | null>(null);
   const fetchRequestIdRef = useRef<number>(0);
   const unsavedNewRowIdsRef = useRef<Set<string>>(new Set());
+  const scrollDrivenRowWindowRef = useRef<ReturnType<typeof useScrollDrivenRowWindow> | null>(null);
   const [selectedRowIds, setSelectedRowIds] = useState<GridRowId[]>([]);
   const {
     dirtyRowIds,
@@ -953,6 +954,10 @@ export function EditableDataGrid<T extends EditableRow>({
   }, [getRowValidationErrors, rows]);
 
   useEffect(() => {
+    scrollDrivenRowWindowRef.current = scrollDrivenRowWindow;
+  }, [scrollDrivenRowWindow]);
+
+  useEffect(() => {
     unsavedNewRowIdsRef.current = new Set(
       (rows as T[]).filter(isUnsavedNewRow).map((row) => String(row.id)),
     );
@@ -996,7 +1001,7 @@ export function EditableDataGrid<T extends EditableRow>({
       if (pendingCount > 0) {
         const lastIndex = dataRows.length + pendingCount - 1;
         if (isContinuousScroll) {
-          scrollDrivenRowWindow.ensureRowIndexVisible(lastIndex, { forRowCount: dataRows.length + pendingCount });
+          scrollDrivenRowWindowRef.current?.ensureRowIndexVisible(lastIndex, { forRowCount: dataRows.length + pendingCount });
         } else if (showPaginationControls) {
           setPaginationModel((current) => ({
             ...current,
@@ -1021,7 +1026,7 @@ export function EditableDataGrid<T extends EditableRow>({
         setLoading(false);
       }
     }
-  }, [api, isContinuousScroll, loadErrorMessage, mapToRow, orderLoadedRows, scrollDrivenRowWindow, showPaginationControls]);
+  }, [api, isContinuousScroll, loadErrorMessage, mapToRow, orderLoadedRows, showPaginationControls]);
 
   useEffect(() => {
     // Only fetch on initial mount
