@@ -3276,23 +3276,30 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   useRegisterCreateActions("plans-page", createActions);
 
   useEffect(() => {
-    if (detailOpen || createIntentHandledRef.current || !canCreatePlan) {
+    if (
+      detailOpen
+      || createIntentHandledRef.current
+      || !canCreatePlan
+      || shouldShowProjectRequiredState
+      || (!isMobile && isPlansLoading)
+    ) {
       return;
     }
     if (searchParams.get("create") !== "true") {
       return;
     }
 
-    // The mobile prefill effect opens the form once its bed options are ready.
-    // Opening the bare form here could overwrite its selected crop or bed.
-    if (!isMobile || (initialSelection.cropId === null && initialSelection.bedId === null)) {
+    // Prefilled crop/bed intents open via the grid's initialRow on desktop
+    // and via the mobile prefill effect on mobile; calling handleCreatePlan
+    // here would open a duplicate empty row once fetchData preserves new rows.
+    if (initialSelection.cropId === null && initialSelection.bedId === null) {
       handleCreatePlan();
     }
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete("create");
     replacePlantingPlanSearchParams(nextParams);
     createIntentHandledRef.current = true;
-  }, [canCreatePlan, detailOpen, handleCreatePlan, initialSelection, isMobile, replacePlantingPlanSearchParams, searchParams]);
+  }, [canCreatePlan, detailOpen, handleCreatePlan, initialSelection, isMobile, isPlansLoading, replacePlantingPlanSearchParams, searchParams, shouldShowProjectRequiredState]);
 
   if (shouldShowProjectRequiredState && missingProjectReason) {
     return (

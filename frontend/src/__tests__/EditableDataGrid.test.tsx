@@ -558,6 +558,84 @@ describe('EditableDataGrid', () => {
       expect(shownRowIds()).toEqual([3, 1, 2]);
     });
 
+    it('keeps a new row, its typed value, and edit mode when the initial load arrives (#3033)', async () => {
+      const response = delayedResponse();
+      const props = baseProps();
+      vi.spyOn(props.api, 'list').mockReturnValue(response.promise);
+      const commandApiRef: { current: EditableDataGridCommandApi | null } = { current: null };
+      let latestRows: TestGridRow[] = [];
+      render(
+        <EditableDataGrid
+          {...props}
+          commandApiRef={commandApiRef}
+          onRowsStateChange={(rows) => { latestRows = [...rows]; }}
+          showDeleteAction={false}
+        />,
+      );
+      await waitFor(() => expect(commandApiRef.current).not.toBeNull());
+
+      act(() => { commandApiRef.current?.addRow(); });
+      await screen.findByTestId('mode--1');
+      await act(async () => {
+        await commandApiRef.current?.setDraftValues(-1, { name: 'Neu getippt' });
+      });
+      await response.resolve();
+
+      expect(shownRowIds()).toEqual([1, 2, 3, -1]);
+      expect(screen.getByTestId('mode--1')).toHaveTextContent('edit');
+      expect(latestRows.find((row) => row.id === -1)?.name).toBe('Neu getippt');
+    });
+
+    it('ignores an older reload response that finishes after a newer reload (#3033)', async () => {
+      let resolveSlow: (value: ListResponse) => void = () => {};
+      let resolveFast: (value: ListResponse) => void = () => {};
+      const firstReload = new Promise<ListResponse>((resolve) => { resolveSlow = resolve; });
+      const secondReload = new Promise<ListResponse>((resolve) => { resolveFast = resolve; });
+      const props = baseProps();
+      vi.spyOn(props.api, 'list')
+        .mockResolvedValueOnce({ data: { results: serverRows() } })
+        .mockReturnValueOnce(firstReload)
+        .mockReturnValueOnce(secondReload);
+      const commandApiRef: { current: EditableDataGridCommandApi | null } = { current: null };
+      render(<EditableDataGrid {...props} commandApiRef={commandApiRef} showDeleteAction={false} />);
+      await screen.findByTestId('mode-1');
+
+      let slow: Promise<void> | undefined;
+      let fast: Promise<void> | undefined;
+      act(() => { slow = commandApiRef.current?.reload(); });
+      act(() => { fast = commandApiRef.current?.reload(); });
+
+      await act(async () => {
+        resolveFast({ data: { results: [createGridRow({ id: 9, name: 'Frisch', area_sqm: 10 })] } });
+        await fast;
+      });
+      await act(async () => {
+        resolveSlow({ data: { results: [createGridRow({ id: 4, name: 'Veraltet', area_sqm: 5 })] } });
+        await slow;
+      });
+
+      expect(shownRowIds()).toEqual([9]);
+    });
+
+    it('prunes stale edit mode when a reloaded list no longer contains the edited row (#3033)', async () => {
+      const props = baseProps();
+      vi.spyOn(props.api, 'list')
+        .mockResolvedValueOnce({ data: { results: serverRows() } })
+        .mockResolvedValueOnce({ data: { results: [createGridRow({ id: 2, name: 'B', area_sqm: 2 })] } });
+      const commandApiRef: { current: EditableDataGridCommandApi | null } = { current: null };
+      render(<EditableDataGrid {...props} commandApiRef={commandApiRef} showDeleteAction={false} />);
+      const cell = await screen.findByRole('button', { name: 'Zelle 1-name' });
+      fireEvent.doubleClick(cell);
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('edit'));
+
+      await act(async () => { await commandApiRef.current?.reload(); });
+
+      expect(shownRowIds()).toEqual([2]);
+      expect(screen.queryByTestId('mode-1')).not.toBeInTheDocument();
+      // Adding a row or saving should not think row 1 is still in edit mode.
+      expect(screen.queryByTestId('grid-edit-discard-changes')).not.toBeInTheDocument();
+    });
+
     it('orders them by the sort values current when they arrive', async () => {
       const response = delayedResponse();
       const props = baseProps();
