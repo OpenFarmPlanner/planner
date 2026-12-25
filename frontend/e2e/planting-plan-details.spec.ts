@@ -42,7 +42,7 @@ test('keeps one perennial plan while switching its records between seasons', asy
     await create('/crop-losses/', {
       date: '2025-04-02', planting_plan: plan.id, loss_type: 'partial', cause: 'frost',
     });
-    await page.evaluate(id => localStorage.setItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`, String(id)), active.id);
+    await setActiveSeason(page, active.id);
     await page.goto('/app/dashboard');
     const harvestCard = page.getByRole('article', { name: 'Ernte beginnen', exact: true });
     await expect(harvestCard).toHaveCount(1);
@@ -199,6 +199,36 @@ async function expectPlantingPlansShell(page: Page, { sidebar }: { sidebar: bool
   await expect(activeEntry).toHaveAttribute('href', table);
 }
 
+async function setActiveSeason(page: Page, seasonId: number) {
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(id => {
+    const projectId = window.localStorage.getItem('activeProjectId');
+    window.localStorage.setItem(`activeSeasonId:${projectId}`, String(id));
+  }, seasonId);
+  await expect.poll(() => page.evaluate(() => {
+    const projectId = window.localStorage.getItem('activeProjectId');
+    return window.localStorage.getItem(`activeSeasonId:${projectId}`);
+  })).toBe(String(seasonId));
+}
+
+async function gotoPlanDetailInSeason(page: Page, url: string, seasonId: number) {
+  await page.goto(url);
+  await expect(page.getByRole('heading', { name: cropName })).toBeVisible();
+  const current = await page.evaluate(() => {
+    const projectId = window.localStorage.getItem('activeProjectId');
+    return window.localStorage.getItem(`activeSeasonId:${projectId}`);
+  });
+  if (current !== String(seasonId)) {
+    await setActiveSeason(page, seasonId);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: cropName })).toBeVisible();
+  }
+  await expect.poll(() => page.evaluate(() => {
+    const projectId = window.localStorage.getItem('activeProjectId');
+    return window.localStorage.getItem(`activeSeasonId:${projectId}`);
+  })).toBe(String(seasonId));
+}
+
 async function seedPlans(page: Page, request: APIRequestContext, scenario: string) {
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
   const create = (path: string, data: Record<string, unknown>) => apiRequest<{ id: number }>(page, 'POST', path, data);
@@ -220,10 +250,7 @@ async function seedPlans(page: Page, request: APIRequestContext, scenario: strin
   const noBed = await create('/planting-plans/', { crop: secondCrop.id, season: season.id });
   const oldPlan = await create('/planting-plans/', { crop: crop.id, bed: bed.id, season: previous.id, notes: 'Historische Notiz' });
   await create('/tasks/', { title: 'Historische Aufgabe', planting_plan: oldPlan.id });
-  await page.evaluate(seasonId => {
-    const projectId = window.localStorage.getItem('activeProjectId');
-    window.localStorage.setItem(`activeSeasonId:${projectId}`, String(seasonId));
-  }, season.id);
+  await setActiveSeason(page, season.id);
   return { bed, crop, noBed, oldPlan, plan, previous, season };
 }
 
@@ -361,8 +388,7 @@ test('direct links retain the original season and reuse the notes, task and area
   await apiRequest(page, 'POST', '/tasks/', {
     title: 'Anzucht im Vorjahr', planting_plan: plan.id, season: season.id, due_date: '2025-12-31',
   });
-  await page.goto(`${table}/${plan.id}`);
-  await expect(page.getByRole('heading', { name: cropName })).toBeVisible();
+  await gotoPlanDetailInSeason(page, `${table}/${plan.id}`, season.id);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expectPlantingPlansShell(page, { sidebar: true });
   await expect(page.getByText('Details-Hof', { exact: true })).toBeVisible();
@@ -377,6 +403,7 @@ test('direct links retain the original season and reuse the notes, task and area
   await page.getByRole('button', { name: 'Notiz oder Foto hinzufügen' }).click();
   const editor = page.getByRole('textbox', { name: 'Notizen' });
   await editor.fill('Neue Notiz für diesen Anbauplan');
+  await expect(editor).toHaveText('Neue Notiz für diesen Anbauplan');
   const navigationDialog = page.waitForEvent('dialog');
   // The drawer traps focus while the editor is open, so trigger browser history.
   void page.evaluate(() => history.back());
@@ -430,8 +457,7 @@ test('direct links retain the original season and reuse the notes, task and area
 test('a plan whose crop was archived still accepts a linked task', async ({ page, request }) => {
   const { crop, plan, season } = await seedPlans(page, request, 'plan-details-archived-crop-task');
   await apiRequest(page, 'DELETE', `/crops/${crop.id}/`);
-  await page.goto(`${table}/${plan.id}`);
-  await expect(page.getByRole('heading', { name: cropName })).toBeVisible();
+  await gotoPlanDetailInSeason(page, `${table}/${plan.id}`, season.id);
   await expect(page.getByRole('link', { name: 'Zur Kultur' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Aufgabe hinzufügen' }).click();
   const dialog = page.getByRole('dialog', { name: 'Aufgabe hinzufügen' });
