@@ -509,6 +509,13 @@ export function usePublicCropLibrary({
     if (searchParams.get('library') !== 'true') {
       return;
     }
+    if (typeof window !== 'undefined' && window.location.pathname === location.pathname) {
+      for (const [key, value] of new URLSearchParams(window.location.search)) {
+        if (key !== 'library' && !searchParams.has(key)) {
+          searchParams.set(key, value);
+        }
+      }
+    }
 
     void handleOpenPublicLibrary();
     searchParams.delete('library');

@@ -543,6 +543,16 @@ describe('leaving the page', () => {
 
     await waitFor(() => expect(navigations.length).toBeGreaterThan(0));
   });
+
+  it('preserves sibling query parameters already written to window.location on the same pathname (#2944)', async () => {
+    const { result } = setup({ initialEntries: [CROPS_PATH] });
+    await settle();
+    window.history.replaceState({}, '', `${CROPS_PATH}?library=true`);
+
+    act(() => result.current.updateSelectedCropId(42, 'internal'));
+
+    await waitFor(() => expect(search(result)).toBe('?library=true&cropId=42'));
+  });
 });
 
 describe('identity', () => {

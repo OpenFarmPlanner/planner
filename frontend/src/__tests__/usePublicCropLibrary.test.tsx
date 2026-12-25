@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { usePublicCropLibrary } from '../pages/usePublicCropLibrary';
 import type { Crop } from '../api/types';
 
@@ -480,4 +480,33 @@ it('keeps the browser and search while a stale pre-link response cannot replace 
   expect(result.current.importLink).toBeNull();
   expect(result.current.publicCrops[0].project_import_status?.is_up_to_date).toBe(true);
   expect(listAllMock).toHaveBeenLastCalledWith({ q: 'Tom' });
+});
+
+it('preserves cropId written to window.location earlier in the same commit when stripping library=true (#2944)', async () => {
+  const originalHref = window.location.href;
+  window.history.replaceState({}, '', '/app/crops?library=true&cropId=42');
+  try {
+    const { result } = renderHook(
+      () => ({
+        library: usePublicCropLibrary({
+          shouldShowProjectRequiredState: false,
+          selectedCrop: SELECTED_CROP,
+          onImportSuccess: vi.fn(),
+          onClearForm: vi.fn(),
+          showSnackbar: vi.fn(),
+        }),
+        location: useLocation(),
+      }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <MemoryRouter initialEntries={['/app/crops?library=true']}>{children}</MemoryRouter>
+        ),
+      },
+    );
+
+    await waitFor(() => expect(result.current.library.publicLibraryOpen).toBe(true));
+    await waitFor(() => expect(result.current.location.search).toBe('?cropId=42'));
+  } finally {
+    window.history.replaceState({}, '', originalHref);
+  }
 });
