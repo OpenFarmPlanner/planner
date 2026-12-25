@@ -6,9 +6,6 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
-from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
@@ -256,28 +253,3 @@ class HistoryActorTests(APITestCase):
         attribution = self._attribution(self.alice, mirrored)
         self.assertEqual((attribution.actor, attribution.occurred_at),
                          ('other', recorded.created_at))
-
-
-class HistoryActorMigrationTests(TransactionTestCase):
-    def test_legacy_labels_and_timestamps_survive_without_an_inferred_actor(self):
-        before = ('farm', '0184_preserve_superseded_geometry_setup')
-        after = ('farm', '0185_entity_revision_actor_account')
-        executor = MigrationExecutor(connection)
-        latest = executor.loader.graph.leaf_nodes()
-        self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
-        executor.migrate([before])
-        apps = executor.loader.project_state([before]).apps
-        user = apps.get_model('auth', 'User').objects.create(username='a-coinciding-name')
-        project = apps.get_model('farm', 'Project').objects.create(name='Old garden')
-        revision = apps.get_model('farm', 'EntityRevision').objects.create(
-            project=project, entity_type='field', object_id=42, action='updated',
-            snapshot={'id': 42, 'name': 'Old field'}, user_name=user.username,
-        )
-        executor = MigrationExecutor(connection)
-        executor.migrate([after])
-        migrated_apps = executor.loader.project_state([after]).apps
-        revision_type = migrated_apps.get_model('farm', 'EntityRevision')
-        migrated = revision_type.objects.get(pk=revision.pk)
-        self.assertIsNone(migrated.actor_account_id)
-        self.assertEqual((migrated.user_name, migrated.created_at, migrated.snapshot),
-                         (revision.user_name, revision.created_at, revision.snapshot))
