@@ -1,0 +1,32 @@
+id = "2136-keep-graphic-focus-after-action-search"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+title = "Fokus in der Grafik bleibt nach der Aktionssuche erhalten"
+summary = "Wird die Aktionssuche in der Grafik geschlossen, laden Standorte und Saisonen nicht mehr neu, sodass der Tastaturfokus auf dem gewählten Element bleibt."
+
+[text.en]
+title = "Graphic focus stays on the target after action search"
+summary = "Closing the action search in Graphic no longer reloads areas and seasons, so keyboard focus stays on the selected location or element."
+
+[text.fr]
+title = "Le focus dans le graphique reste après la recherche d'actions"
+summary = "Fermer la recherche d'actions dans le graphique ne recharge plus les surfaces ni les saisons, ce qui garde le focus clavier sur l'élément choisi."
+
+[text.es]
+title = "El foco del gráfico se mantiene tras la búsqueda de acciones"
+summary = "Al cerrar la búsqueda de acciones en el gráfico ya no se recargan áreas ni temporadas, por lo que el foco del teclado permanece en el elemento."
+
+[text.it]
+title = "Il focus nel grafico resta dopo la ricerca azioni"
+summary = "Chiudendo la ricerca azioni nel grafico non si ricaricano più aree e stagioni, così il focus da tastiera resta sull'elemento selezionato."
+
+[text.pt]
+title = "O foco no gráfico mantém-se após a pesquisa de ações"
+summary = "Fechar a pesquisa de ações no gráfico já não recarrega áreas nem épocas, mantendo o foco do teclado no elemento selecionado."
+
+[text.nl]
+title = "Focus in de grafiek blijft behouden na het zoekvenster"
+summary = "Het sluiten van het zoekvenster in de grafiek herlaadt gebieden en seizoenen niet meer, zodat de toetsenbordfocus op het gekozen element blijft."
