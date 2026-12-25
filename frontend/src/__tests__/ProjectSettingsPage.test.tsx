@@ -171,6 +171,34 @@ describe('ProjectSettingsPage', () => {
     expect(within(dialog).getByRole('button', { name: 'Projekt löschen' })).toBeDisabled();
   });
 
+  it('shows a loading placeholder instead of the empty members message while members load', async () => {
+    let resolveMembers!: (value: { data: unknown[] }) => void;
+    listMembersMock.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveMembers = resolve; }),
+    );
+    render(<MemoryRouter><ProjectSettingsPage /></MemoryRouter>);
+
+    expect(screen.getByTestId('members-loading-placeholder')).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine Mitglieder.')).not.toBeInTheDocument();
+
+    await waitFor(() => expect(listMembersMock).toHaveBeenCalled());
+    resolveMembers({
+      data: [
+        {
+          id: 11,
+          user: 2,
+          user_email: 'member@example.com',
+          user_display_name: 'Member Name',
+          project: 1,
+          role: 'member',
+          created_at: '2026-03-18T08:00:00Z',
+        },
+      ],
+    });
+    expect(await screen.findByText('Member Name')).toBeInTheDocument();
+    expect(screen.queryByTestId('members-loading-placeholder')).not.toBeInTheDocument();
+  });
+
   it('lists only open invitations and says so plainly when there are none', async () => {
     listMock.mockResolvedValueOnce({
       data: [

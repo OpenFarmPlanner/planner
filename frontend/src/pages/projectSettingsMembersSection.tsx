@@ -13,6 +13,7 @@ import {
   ListItemText,
   Menu,
   MenuItem,
+  Skeleton,
   Stack,
   TextField,
   Typography,
@@ -33,6 +34,7 @@ interface ProjectSettingsMembersSectionProps {
   currentUserId: number | undefined;
   canManageMembers: boolean;
   members: ProjectMemberPayload[];
+  membersLoading?: boolean;
   memberLoadError: string | null;
   invitations: ProjectInvitationPayload[];
   invitationLoadError: string | null;
@@ -50,6 +52,7 @@ export function ProjectSettingsMembersSection({
   currentUserId,
   canManageMembers,
   members,
+  membersLoading = false,
   memberLoadError,
   invitations,
   invitationLoadError,
@@ -313,7 +316,24 @@ export function ProjectSettingsMembersSection({
           action={!canManageMembers ? renderOverviewTrigger() : undefined}
         >
           {memberLoadError ? <Alert severity="error" sx={settingsFlatAlertSx}>{memberLoadError}</Alert> : null}
-          {!memberLoadError && members.length === 0 ? (
+          {membersLoading && !memberLoadError && members.length === 0 ? (
+            <Stack
+              aria-hidden="true"
+              data-testid="members-loading-placeholder"
+              direction="row"
+              spacing={1.5}
+              sx={{ alignItems: 'center', py: 1.5, minHeight: 44 }}
+            >
+              <Skeleton variant="circular" width={36} height={36} sx={{ flexShrink: 0 }} />
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Skeleton variant="text" width="35%" sx={{ fontSize: '1rem', lineHeight: '24px' }} />
+                <Skeleton variant="text" width="50%" sx={{ fontSize: '0.875rem' }} />
+              </Box>
+              <Skeleton variant="text" width={56} sx={{ fontSize: '0.875rem', flexShrink: 0 }} />
+              {canManageMembers ? <Box sx={{ width: 44, flexShrink: 0 }} /> : null}
+            </Stack>
+          ) : null}
+          {!membersLoading && !memberLoadError && members.length === 0 ? (
             <Typography variant="body2" color="text.secondary">{t('membersEmpty')}</Typography>
           ) : null}
           {!memberLoadError && members.length > 0 ? (
