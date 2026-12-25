@@ -1,0 +1,32 @@
+id = "whats-new-restore-focus-after-rerender"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Fokus kehrt nach „Was ist neu?“ zuverlässiger zurück"
+summary = "Nach dem Schließen kehrt der Fokus auch dann zum vorherigen Feld zurück, wenn die Seite denselben Pfad mit anderen Parametern neu gerendert hat."
+
+[text.en]
+title = "Focus returns more reliably after closing What's New"
+summary = "Closing What's New now returns focus to the previous control even after same-path query updates or re-renders replaced that element."
+
+[text.fr]
+title = "Le focus revient de façon plus fiable après « Nouveautés »"
+summary = "La fermeture de « Nouveautés » rend désormais le focus au champ précédent même si la page a été mise à jour sur le même chemin."
+
+[text.es]
+title = "El foco vuelve de forma más fiable tras cerrar Novedades"
+summary = "Cerrar Novedades ahora devuelve el foco al control anterior incluso si una actualización de la misma ruta volvió a renderizar ese elemento."
+
+[text.it]
+title = "Il focus ritorna in modo più affidabile dopo aver chiuso Novità"
+summary = "Chiudendo Novità il focus ora torna al controllo precedente anche se la stessa pagina si è ricaricata con nuovi parametri."
+
+[text.pt]
+title = "O foco regressa de forma mais fiável após fechar Novidades"
+summary = "Fechar Novidades agora devolve o foco ao controlo anterior mesmo quando uma atualização no mesmo caminho substituiu o elemento."
+
+[text.nl]
+title = "Focus keert betrouwbaarder terug na het sluiten van Wat is nieuw"
+summary = "Het sluiten van Wat is nieuw zet de focus nu weer terug op het vorige veld, ook als dezelfde pagina met andere parameters opnieuw is weergegeven."
