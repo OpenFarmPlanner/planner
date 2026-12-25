@@ -37,8 +37,8 @@ function focusIfVisible(element: HTMLElement | null | undefined): boolean {
 export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHostProps) {
   const whatsNew = useWhatsNew();
   const latest = useRef(whatsNew);
-  const routeKey = useLocation().key;
-  const currentRoute = useRef(routeKey);
+  const { pathname } = useLocation();
+  const currentPathname = useRef(pathname);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [historyFromOverview, setHistoryFromOverview] = useState(false);
   // Kept while the dialog closes, so its content does not collapse during the transition.
@@ -51,7 +51,8 @@ export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHost
   const openingStatus = whatsNew?.openingStatus ?? null;
   const previousFocus = useRef<{
     element: HTMLElement | null;
-    routeKey: string;
+    elementId: string | null;
+    routerPathname: string;
     pathname: string;
     account: number;
   } | null>(null);
@@ -60,7 +61,7 @@ export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHost
   const mounted = useRef(true);
   useEffect(() => {
     latest.current = whatsNew;
-    currentRoute.current = routeKey;
+    currentPathname.current = pathname;
   });
   useEffect(() => {
     mounted.current = true;
@@ -82,8 +83,12 @@ export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHost
       if (!mounted.current || latest.current?.account !== owner || hasOpenAppLayer()
         || (active && active !== document.body && active !== document.documentElement)) return;
       // Check window.location.pathname too: React Router transitions can update history before committing useLocation().
-      if (previous?.routeKey === currentRoute.current && previous.pathname === window.location.pathname
-        && focusIfVisible(previous.element)) return;
+      if (previous?.routerPathname === currentPathname.current && previous.pathname === window.location.pathname) {
+        const target = previous.element?.isConnected
+          ? previous.element
+          : (previous.elementId ? document.getElementById(previous.elementId) : null);
+        if (focusIfVisible(target)) return;
+      }
       focusIfVisible(fallbackFocusRef?.current);
     });
   }
@@ -112,7 +117,8 @@ export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHost
         const active = document.activeElement;
         previousFocus.current = {
           element: active instanceof HTMLElement ? active : null,
-          routeKey: currentRoute.current,
+          elementId: active instanceof HTMLElement && active.id ? active.id : null,
+          routerPathname: currentPathname.current,
           pathname: window.location.pathname,
           account,
         };
@@ -151,6 +157,10 @@ export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHost
         }}
       />
       <WhatsNewHistoryDialog open={whatsNew.historyOpen} onClose={whatsNew.closeHistory}
+        onFollowLink={() => {
+          previousFocus.current = null;
+          whatsNew.closeHistory();
+        }}
         disableRestoreFocus={historyFromOverview}
         onExited={() => {
           setHistoryFromOverview(false);
