@@ -650,7 +650,7 @@ export async function waitForStableRowCount(page: Page): Promise<number> {
 
 export async function expectNoHorizontalPageOverflow(page: Page): Promise<void> {
   let summary = '';
-  await expect.poll(async () => {
+  const settled = await expect.poll(async () => {
     const result = await page.evaluate(() => {
       const clientWidth = document.documentElement.clientWidth;
       const docOverflow = document.documentElement.scrollWidth - clientWidth;
@@ -681,10 +681,8 @@ export async function expectNoHorizontalPageOverflow(page: Page): Promise<void> 
     });
     summary = result.summary;
     return result.ok;
-  }, {
-    timeout: 2_000,
-    message: () => `page scrolls horizontally (${summary})`,
-  }).toBe(true);
+  }, { timeout: 2_000 }).toBe(true).then(() => true, () => false);
+  expect(settled, `page scrolls horizontally (${summary})`).toBe(true);
 }
 
 export async function expectNoHorizontalElementOverflow(element: Locator): Promise<void> {
