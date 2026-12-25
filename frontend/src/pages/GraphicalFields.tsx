@@ -1002,8 +1002,8 @@ export default function GraphicalFields({
   });
   // The first-use note sits above the drawing area (#1778): the canvas is that much shorter,
   // for layout and fit alike, until the note is closed.
-  const [optionalHintHeight, optionalHintRef] = useGraphicControlHeight();
-  const [individualSheetHeight, individualSheetRef] = useGraphicControlHeight();
+  const [optionalHintHeight, optionalHintRef, syncOptionalHintHeight] = useGraphicControlHeight();
+  const [individualSheetHeight, individualSheetRef, syncIndividualSheetHeight] = useGraphicControlHeight();
   const compactPlanting = useMediaQuery(theme.breakpoints.down('md'));
   // The contextual sidebar (#1993) docks to the right on wide layouts and is a bottom sheet below.
   const wideSidebar = !compactPlanting;
@@ -1017,7 +1017,7 @@ export default function GraphicalFields({
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [inspectorTarget, setInspectorTarget] = useState<HTMLDivElement | null>(null);
   const [sidebarHeaderTarget, setSidebarHeaderTarget] = useState<HTMLDivElement | null>(null);
-  const [sidebarSheetHeight, sidebarSheetRef] = useGraphicControlHeight();
+  const [sidebarSheetHeight, sidebarSheetRef, syncSidebarSheetHeight] = useGraphicControlHeight();
   const stageHeight = Math.max(1, measuredStageHeight - optionalHintHeight
     - (compactPlanting ? individualSheetHeight + sidebarSheetHeight : 0));
   useEffect(() => {
@@ -4453,7 +4453,7 @@ export default function GraphicalFields({
 
   // The dimension toolbar (#1776) takes its height from the drawing area, never from the page,
   // so layouts and the fitted overview keep the measured stage size.
-  const [measuredToolbarHeight, contextToolbarRef] = useGraphicControlHeight();
+  const [measuredToolbarHeight, contextToolbarRef, syncToolbarHeight] = useGraphicControlHeight();
   // On wide layouts the contextual editors sit in the sidebar (#1993) and leave the drawing's height alone.
   const contextToolbarHeight = wideSidebar ? 0 : measuredToolbarHeight;
   const editorToolbarRef = wideSidebar ? undefined : contextToolbarRef;
@@ -4461,6 +4461,27 @@ export default function GraphicalFields({
   const placementSignal = wideSidebar ? (explicitCropEdit || layoutMoveSelection?.group ? 1 : 0) : contextToolbarHeight;
   const drawingHeight = Math.max(1, stageHeight - contextToolbarHeight);
   const scaleBesideLegend = drawingHeight < SCALE_INDICATOR_MIN_CANVAS_HEIGHT;
+  // Re-measure control and phone sheet heights synchronously before paint so
+  // rotation, keyboard changes, hint dismissal and sheet toggles never paint
+  // a frame using the previous ResizeObserver measurement (#3026).
+  useLayoutEffect(() => {
+    syncOptionalHintHeight();
+    if (!compactPlanting) return;
+    syncSidebarSheetHeight();
+    syncIndividualSheetHeight();
+    syncToolbarHeight();
+  }, [
+    compactPlanting,
+    measuredStageHeight,
+    stageWidth,
+    sheetExpanded,
+    optionalPlanningHint.show,
+    inspectedKey,
+    syncOptionalHintHeight,
+    syncSidebarSheetHeight,
+    syncIndividualSheetHeight,
+    syncToolbarHeight,
+  ]);
   // While the toolbar is open the drawing starts lower. The camera follows, so the picture
   // stays where it was, except that a selected area near the top moves down just enough to
   // stay uncovered. Closing the toolbar undoes the same shift.

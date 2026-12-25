@@ -69,7 +69,7 @@ export function GraphicalSidebar({
         sx={theme => ({
           order: 2, flexShrink: 0, minWidth: 0, borderTop: '1px solid', borderColor: 'divider', bgcolor: 'background.paper',
           paddingBottom: `env(safe-area-inset-bottom)`, display: 'flex', flexDirection: 'column',
-          maxHeight: `max(${theme.spacing(12)}, calc(var(--graphic-available-height, 100dvh) * ${expanded ? 0.6 : 0.4}))`,
+          maxHeight: `max(${theme.spacing(12)}, calc(var(--graphic-available-height, var(--graphic-small-viewport-height, 100svh)) * ${expanded ? 0.6 : 0.4}))`,
         })}>
         {(actions.length > 0 || hasContent) && (
           <Stack direction="row" useFlexGap sx={{ alignItems: 'center', gap: 1, px: 1, py: 0.5, flexWrap: 'wrap' }}>

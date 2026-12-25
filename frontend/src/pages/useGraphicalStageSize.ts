@@ -20,25 +20,45 @@ export interface GraphicalStageSize {
   toggleFullscreen: (locationId: number) => Promise<void>;
 }
 
+export const GRAPHIC_CONTROL_LAYOUT_EVENT = 'graphic-control-layout';
+export const GRAPHIC_SMALL_VIEWPORT_HEIGHT_VAR = '--graphic-small-viewport-height';
+
+function readSmallViewportHeight(probe: HTMLElement | null): number | null {
+  const override = Number.parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue(GRAPHIC_SMALL_VIEWPORT_HEIGHT_VAR).trim(),
+  );
+  if (Number.isFinite(override) && override > 0) {
+    return override;
+  }
+  const height = probe?.getBoundingClientRect().height ?? 0;
+  return height > 0 ? height : null;
+}
+
 /** Reserve the measured space of a hint or editor while its element is mounted. */
 export function useGraphicControlHeight() {
   const [height, setHeight] = useState(0);
   const observer = useRef<ResizeObserver | null>(null);
+  const nodeRef = useRef<HTMLElement | null>(null);
+  const measure = useCallback(() => {
+    setHeight(nodeRef.current?.offsetHeight ?? 0);
+  }, []);
   const ref = useCallback((node: HTMLElement | null) => {
+    nodeRef.current?.removeEventListener(GRAPHIC_CONTROL_LAYOUT_EVENT, measure);
     observer.current?.disconnect();
     observer.current = null;
+    nodeRef.current = node;
     if (!node) {
       setHeight(0);
       return;
     }
-    const measure = () => setHeight(node.offsetHeight);
     measure();
+    node.addEventListener(GRAPHIC_CONTROL_LAYOUT_EVENT, measure);
     if (typeof ResizeObserver !== 'undefined') {
       observer.current = new ResizeObserver(measure);
       observer.current.observe(node);
     }
-  }, []);
-  return [height, ref] as const;
+  }, [measure]);
+  return [height, ref, measure] as const;
 }
 
 /**
@@ -66,31 +86,56 @@ export function useGraphicalStageSize(selectedLocationId?: number | null, ready 
     const canvas = getCanvas();
     const header = document.querySelector('header');
     const main = container?.closest('main');
+    const isFullscreen = fullscreenLocationId !== null;
+    let svhProbe: HTMLDivElement | null = null;
+    if (!isFullscreen) {
+      svhProbe = document.createElement('div');
+      svhProbe.setAttribute('aria-hidden', 'true');
+      svhProbe.style.position = 'fixed';
+      svhProbe.style.top = '0';
+      svhProbe.style.left = '0';
+      svhProbe.style.width = '0';
+      svhProbe.style.height = `var(${GRAPHIC_SMALL_VIEWPORT_HEIGHT_VAR}, 100svh)`;
+      svhProbe.style.visibility = 'hidden';
+      svhProbe.style.pointerEvents = 'none';
+      document.body.appendChild(svhProbe);
+    }
     const measure = (): void => {
       const fullscreenCanvas = fullscreenLocationId === null ? null : locationCanvasRefs.current[fullscreenLocationId];
       const target = fullscreenCanvas ?? getCanvas() ?? containerRef.current;
       const width = target?.clientWidth || window.innerWidth - FALLBACK_GUTTER * 2;
       const viewport = window.visualViewport;
-      const top = Math.max(0, (target?.getBoundingClientRect().top ?? 0) - (viewport?.offsetTop ?? 0));
-      const available = viewport?.height ?? window.innerHeight;
-      const bottomGutter = main ? Number.parseFloat(getComputedStyle(main).paddingBottom) || FALLBACK_GUTTER : FALLBACK_GUTTER;
       const borders = target ? Math.max(0, target.offsetHeight - target.clientHeight) : 0;
       setStageWidth(Math.max(MIN_STAGE_SIZE, Math.floor(width)));
-      setStageHeight(fullscreenCanvas
-        ? Math.max(MIN_STAGE_SIZE, Math.floor(available - top - borders))
-        : Math.max(MIN_USABLE_STAGE_HEIGHT, Math.floor(available - top - bottomGutter - borders)));
+      if (fullscreenCanvas) {
+        const top = Math.max(0, fullscreenCanvas.getBoundingClientRect().top - (viewport?.offsetTop ?? 0));
+        const available = viewport?.height ?? window.innerHeight;
+        setStageHeight(Math.max(MIN_STAGE_SIZE, Math.floor(available - top - borders)));
+        return;
+      }
+      const top = Math.max(0, Math.round((target?.getBoundingClientRect().top ?? 0) + window.scrollY));
+      const dynamicHeight = viewport?.height ?? window.innerHeight;
+      const smallHeight = readSmallViewportHeight(svhProbe);
+      const available = smallHeight === null ? dynamicHeight : Math.min(smallHeight, dynamicHeight);
+      const bottomGutter = main ? Number.parseFloat(getComputedStyle(main).paddingBottom) || FALLBACK_GUTTER : FALLBACK_GUTTER;
+      setStageHeight(Math.max(MIN_USABLE_STAGE_HEIGHT, Math.floor(available - top - bottomGutter - borders)));
     };
     measure();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    for (const node of new Set([container, canvas, main, header])) if (node) observer?.observe(node);
+    for (const node of new Set([container, canvas, main, header, svhProbe])) if (node) observer?.observe(node);
     window.addEventListener('resize', measure);
     window.visualViewport?.addEventListener('resize', measure);
-    window.visualViewport?.addEventListener('scroll', measure);
+    if (isFullscreen) {
+      window.visualViewport?.addEventListener('scroll', measure);
+    }
     return () => {
       observer?.disconnect();
       window.removeEventListener('resize', measure);
       window.visualViewport?.removeEventListener('resize', measure);
-      window.visualViewport?.removeEventListener('scroll', measure);
+      if (isFullscreen) {
+        window.visualViewport?.removeEventListener('scroll', measure);
+      }
+      svhProbe?.remove();
     };
   }, [fullscreenLocationId, ready, selectedLocationId]);
 
