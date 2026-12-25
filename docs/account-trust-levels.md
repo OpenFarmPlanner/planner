@@ -977,7 +977,7 @@ recovery window of the final deletion ([account-deletion.md](./account-deletion.
 | Data | Where | Purpose | Retention |
 | --- | --- | --- | --- |
 | Current level | `AccountTrustProfile.trust_level` | Routes the account's library contributions | While the account exists; deleted with it |
-| Current decision: from/to level, reason, moderator, time | Newest `AccountTrustTransition` of the account (`superseded_at` empty) | Explains and lets moderators review the current level | While it is current; a new decision or replaced reason supersedes it |
+| Current decision: from/to level, reason, moderator, time | Newest `AccountTrustTransition` of the account (`superseded_at` empty) | Explains and lets moderators review the current level | Non-default levels (`established` or restricted): while current, until superseded or account deletion. Resets back to the default level (`new`): deleted six calendar months after the reset at the latest (#2638) |
 | Superseded decisions and reasons | Older `AccountTrustTransition` rows (`superseded_at` set) | Follow-up questions and review of recent decisions | Deleted six calendar months after `superseded_at` at the latest |
 | `established_at` | `AccountTrustProfile` | When the current trusted level was granted | Only while the account is trusted; cleared when a moderator sets another level. After a promotion that migration 0022 revoked: until six calendar months after `automatic_trust_revoked_at` |
 | `automatic_trust_revoked_at` | `AccountTrustProfile` | Audit marker of the revoked automatic promotion (#2413) | Cleared six calendar months after the revocation |
@@ -1014,8 +1014,10 @@ superseded and expires like any other.
 - The cleanup deletes a record once its deadline is less than two days away
   (`TRUST_HISTORY_CLEANUP_LEAD`), so a daily run keeps the maximum even when
   one run fails. Earlier deletion is allowed by the rule; later is not.
-- Expiry never touches the profile's level or the current decision of an
-  account, nor the newest switch row, so it cannot lift
+- Expiry never touches the profile's level or the current non-default
+  decision of an account, nor the newest switch row. The only current
+  decision it deletes is a reset to the default level `new`, six calendar
+  months after the reset (#2638), so it cannot lift
   `review_required` or `contributions_disabled`, promote an account, resume
   direct publication or change project permissions. Expiring a profile
   timestamp never changes the level or `updated_at`.
