@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
 // Functional assertions on the demo project's crop rotation cases (see the
@@ -123,12 +123,23 @@ test.describe('planting plan crop rotation in the table', () => {
     await expect(matchingPlan.getByTestId('rotation-status-button')).toHaveCount(0);
   });
 
+  const hoverForTooltip = async (page: Page, target: Locator, expected: string | RegExp) => {
+    const tooltip = page.getByRole('tooltip');
+    await expect(async () => {
+      await page.mouse.move(0, 0);
+      await target.hover();
+      await expect(tooltip).toContainText(expected, { timeout: 2500 });
+    }).toPass({ timeout: 10_000 });
+    return tooltip;
+  };
+
   test('filters by crop rotation status from the filter menu', async ({ page }) => {
     await expect(page.getByTestId('rotation-quick-filters')).toHaveCount(0);
     await page.getByRole('button', { name: 'Filter' }).click();
     const rotationFilter = page.getByRole('group', { name: 'Fruchtfolge' });
     await rotationFilter.getByRole('button', { name: 'Konflikt' }).click();
     await page.keyboard.press('Escape');
+    await expect(rotationFilter).toBeHidden();
 
     await expect(page.getByText('Fruchtfolge: Konflikt')).toBeVisible();
     const seasonMarker = page.getByRole('button', { name: /Hier nur lesbar/ });
@@ -141,14 +152,15 @@ test.describe('planting plan crop rotation in the table', () => {
     await expect(carriedOver.getByRole('button', changeArea)).toHaveCount(0);
     const warning = carriedOver.getByRole('img', { name: 'Konflikt', exact: true });
     await expect(warning).toHaveCount(await carriedOver.count());
-    await warning.first().hover();
-    await expect(page.getByRole('tooltip')).toContainText('Fruchtfolge:');
+    await hoverForTooltip(page, warning.first(), 'Fruchtfolge:');
   });
 
   test('explains in the tooltip why the rotation cannot be checked, matching the filter', async ({ page }) => {
     await page.getByRole('button', { name: 'Filter' }).click();
-    await page.getByRole('group', { name: 'Fruchtfolge' }).getByRole('button', { name: 'Nicht prüfbar' }).click();
+    const rotationFilter = page.getByRole('group', { name: 'Fruchtfolge' });
+    await rotationFilter.getByRole('button', { name: 'Nicht prüfbar' }).click();
     await page.keyboard.press('Escape');
+    await expect(rotationFilter).toBeHidden();
 
     const count = await rows(page).count();
     expect(count).toBeGreaterThan(0);
@@ -157,17 +169,17 @@ test.describe('planting plan crop rotation in the table', () => {
 
     await searchBox(page).fill('Erdbeere');
     await expect(rows(page)).toHaveCount(1);
-    await infoButtons.hover();
-    const tooltip = page.getByRole('tooltip');
-    await expect(tooltip).toContainText('Fruchtfolge nicht prüfbar:');
+    const tooltip = await hoverForTooltip(page, infoButtons, 'Fruchtfolge nicht prüfbar:');
     await expect(tooltip).toContainText(/Für Erdbeere.* ist keine Pflanzenfamilie hinterlegt\./);
     await expect(tooltip).toContainText('Du kannst die fehlenden Angaben in der Kulturbibliothek ergänzen.');
   });
 
   test('shows an accepted conflict icon and includes it in the filter', async ({ page }) => {
     await page.getByRole('button', { name: 'Filter' }).click();
-    await page.getByRole('group', { name: 'Fruchtfolge' }).getByRole('button', { name: 'Akzeptiert' }).click();
+    const rotationFilter = page.getByRole('group', { name: 'Fruchtfolge' });
+    await rotationFilter.getByRole('button', { name: 'Akzeptiert' }).click();
     await page.keyboard.press('Escape');
+    await expect(rotationFilter).toBeHidden();
 
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page)).toContainText('Tomatenreihe 1');
