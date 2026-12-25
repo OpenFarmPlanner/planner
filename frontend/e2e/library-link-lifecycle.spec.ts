@@ -902,7 +902,8 @@ for (const width of [375, 1440]) {
       await page.getByTestId('crop-detail-publish-action').click();
       const nameRow = dialog.getByTestId('public-crop-sync-row-name');
       await expect(nameRow).toBeVisible();
-      expect(await nameRow.evaluate(row =>
+      await page.evaluate(() => document.fonts.ready);
+      await expect.poll(() => nameRow.evaluate(row =>
         [row, ...row.querySelectorAll('*')].filter(el => el.scrollWidth > el.clientWidth + 1).length)).toBe(0);
       await page.screenshot({ path: testInfo.outputPath(`library-sync-long-value-${width}.png`), animations: 'disabled' });
       await dialog.getByRole('button', { name: 'Alle aus Bibliothek', exact: true }).click();
@@ -929,7 +930,8 @@ for (const width of [375, 1440]) {
       const introDialog = page.getByRole('dialog', { name: germanCrops.library.sync.dialogTitle });
       const intro = introDialog.getByText(longVariety, { exact: false }).first();
       await expect(intro).toBeVisible();
-      expect(await intro.evaluate(el =>
+      await page.evaluate(() => document.fonts.ready);
+      await expect.poll(() => intro.evaluate(el =>
         [el, ...el.querySelectorAll('*')].filter(node => node.scrollWidth > node.clientWidth + 1).length)).toBe(0);
       await expectNoHorizontalPageOverflow(page);
       await page.screenshot({ path: testInfo.outputPath(`library-sync-long-intro-${width}.png`), animations: 'disabled' });
@@ -1074,12 +1076,15 @@ test.describe('bulk library import', () => {
       await expect(page.getByRole('checkbox', { name: selectName(fresh.name), exact: true })).toHaveCount(0);
       await expectSearchToolbar(search, filter, mode);
       await mode.focus();
+      await expect(mode).toBeFocused();
       await page.keyboard.press('Enter');
       await page.getByRole('checkbox', { name: text.selectVisible.replace('{{count}}', '1'), exact: true }).click();
       await expect(page.getByRole('checkbox', { name: selectName(fresh.name), exact: true })).toBeChecked();
       await expect(page.getByRole('checkbox', { name: new RegExp(variety.crop.variety) })).toHaveCount(0);
       await search.fill(existing.name);
-      await page.getByRole('checkbox', { name: selectName(existing.name), exact: true }).focus();
+      const existingCheckbox = page.getByRole('checkbox', { name: selectName(existing.name), exact: true });
+      await existingCheckbox.focus();
+      await expect(existingCheckbox).toBeFocused();
       await page.keyboard.press('Space');
       await expect(page.getByRole('status').filter({ hasText: text.selectedCount_other.replace('{{count}}', '2') })).toBeVisible();
       await search.fill(scenario);
@@ -1106,7 +1111,7 @@ test.describe('bulk library import', () => {
         await page.setViewportSize(viewport);
         await expect(importEntries(confirmation, 4)).toBeInViewport();
         await expectNoHorizontalPageOverflow(page);
-        expect(await confirmation.locator('.MuiDialogContent-root').evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+        await expect.poll(() => confirmation.locator('.MuiDialogContent-root').evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
         await page.screenshot({ path: testInfo.outputPath(`batch-preview-${viewport.width}.png`), animations: 'disabled' });
       }
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -1170,13 +1175,14 @@ test.describe('bulk library import', () => {
       await expect(varietiesToggle).toHaveAttribute('aria-expanded', 'true');
       const varietyAction = confirmation.getByRole('combobox', { name: /^Aktion für .*Frühe Sorte/ });
       await varietyAction.focus();
+      await expect(varietyAction).toBeFocused();
       await page.keyboard.press('Enter');
       await page.getByRole('option', { name: text.copy, exact: true }).click();
       await expect(varietyAction).toHaveText(text.copy);
       await expect(confirmation.getByText(/1 abweichend/)).toBeVisible();
       await page.setViewportSize({ width: 375, height: 800 });
       await expectNoHorizontalPageOverflow(page);
-      expect(await confirmation.locator('.MuiDialogContent-root').evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+      await expect.poll(() => confirmation.locator('.MuiDialogContent-root').evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
       await varietyAction.scrollIntoViewIfNeeded();
       await page.screenshot({ path: testInfo.outputPath('batch-preview-expanded-375.png'), animations: 'disabled' });
       await page.setViewportSize({ width: 800, height: 375 });
@@ -1249,6 +1255,7 @@ test.describe('bulk library import', () => {
       expect(rows.find(row => row.id === unclassified.id)).toMatchObject({ source_public_crop: null });
       expect(rows.find(row => row.derived_from_public_crop === variety.publicCropId)).toMatchObject({ source_public_crop: null });
       await result.getByRole('button', { name: 'Schließen', exact: true }).click();
+      await expect(result).toBeHidden();
       await expect(mode).toBeFocused();
       await expect(search).toHaveValue(scenario);
       await expect(page.getByTestId('public-crop-link-status')).toHaveText('Bereits verknüpft');
@@ -1281,6 +1288,7 @@ test.describe('bulk library import', () => {
       await importEntries(reviewConfirm, 1).click();
       await expect(result.getByText(text.linkedCount.replace('{{count}}', '1'), { exact: true })).toBeVisible();
       await result.getByRole('button', { name: 'Schließen', exact: true }).click();
+      await expect(result).toBeHidden();
       expect((await localRows()).find(row => row.id === unclassified.id)).toMatchObject({
         source_public_crop: ambiguous.id,
         growth_duration_days: 78,
@@ -1316,6 +1324,7 @@ test.describe('bulk library import', () => {
       await importEntries(identicalConfirm, 1).click();
       await expect(result.getByText(text.linkedCount.replace('{{count}}', '1'), { exact: true })).toBeVisible();
       await result.getByRole('button', { name: 'Schließen', exact: true }).click();
+      await expect(result).toBeHidden();
       expect((await localRows()).find(row => row.id === linkedLocal.id)).toMatchObject({
         source_public_crop: linked.id,
         notes: linkedLocal.notes,
@@ -1350,6 +1359,7 @@ test.describe('bulk library import', () => {
       }
       expect(await localRows()).toHaveLength(6);
 
+      await page.waitForLoadState('networkidle');
       await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'fr' });
       await page.evaluate(() => {
         localStorage.setItem('ui.language', 'fr');
