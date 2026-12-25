@@ -113,6 +113,7 @@ for (const { code } of SUPPORTED_LANGUAGES) {
       await page.setViewportSize({ width, height: width === 375 ? 800 : 900 });
       try {
         await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true, libraryModerator: true });
+        await page.waitForLoadState('networkidle');
         await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: code });
         await page.evaluate(language => { localStorage.setItem('ui.language', language); }, code);
         await page.goto('/app/public-library-moderation?tab=plant-health');
@@ -121,7 +122,8 @@ for (const { code } of SUPPORTED_LANGUAGES) {
         const panel = page.getByRole('region', { name: text.title });
         const status = panel.getByRole('combobox', { name: text.status, exact: true });
         await expect(status).toBeVisible();
-        expect(await status.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+        await page.evaluate(() => document.fonts.ready);
+        await expect.poll(() => status.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
         if (width === 1440 && (code === 'nl' || code === 'es')) {
           await status.scrollIntoViewIfNeeded();
           await page.screenshot({ path: testInfo.outputPath(`locale-plant-health-${code}-status-${width}.png`), animations: 'disabled' });
@@ -130,7 +132,8 @@ for (const { code } of SUPPORTED_LANGUAGES) {
         const editor = page.getByRole('dialog', { name: text.add, exact: true });
         await expect(editor).toContainText(text.proposalHint);
         await expectNoHorizontalPageOverflow(page);
-        expect(await editor.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+        await page.evaluate(() => document.fonts.ready);
+        await expect.poll(() => editor.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
         await page.screenshot({ path: testInfo.outputPath(`locale-plant-health-${code}-editor-${width}.png`), animations: 'disabled' });
         if (width === 375) {
           await editor.locator(`input[lang="${code}"]`).fill('Synthetic regional-name fixture');
