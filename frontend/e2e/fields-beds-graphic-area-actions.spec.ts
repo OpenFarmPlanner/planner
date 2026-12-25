@@ -659,7 +659,6 @@ test('keeps the remaining areas where Graphic showed them through removal, Undo,
   await page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(target('bed', southBeds[0].id)).toHaveCount(1);
   await expectShown(before);
-  await waitForGraphicWriteIdle(page, 'redo');
   expect(writes.filter(path => path.includes('/history/batch/'))).toHaveLength(1);
   expect(writes.filter(path => path.endsWith('/layouts/'))).toEqual([]);
 

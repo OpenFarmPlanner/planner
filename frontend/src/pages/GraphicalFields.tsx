@@ -507,18 +507,6 @@ export default function GraphicalFields({
   const [moveSaving, setMoveSaving] = useState(false);
   const [historyFailed, setHistoryFailed] = useState(false);
   const movePending = useRef(false);
-  const movePendingCount = useRef(0);
-  const beginMovePending = () => {
-    movePendingCount.current += 1;
-    movePending.current = true;
-    setMoveSaving(true);
-  };
-  const endMovePending = () => {
-    movePendingCount.current = Math.max(0, movePendingCount.current - 1);
-    const active = movePendingCount.current > 0;
-    movePending.current = active;
-    setMoveSaving(active);
-  };
   // The held area whose measurements were closed while a move was still saving (#2468).
   const dismissedHeldArea = useRef<string | null>(null);
   const moveDrag = useRef<{ node: Konva.Node; drag: AreaDragOptions } | null>(null);
@@ -1795,7 +1783,8 @@ export default function GraphicalFields({
       setMoveError({ locationId, message: groupLimitMessage() });
       return null;
     }
-    beginMovePending();
+    movePending.current = true;
+    setMoveSaving(true);
     setMoveError(null);
     try {
       const { data } = await plantingPlanAPI.applyGraphicGroup(operations);
@@ -1833,7 +1822,8 @@ export default function GraphicalFields({
       locationPlans.refresh();
       return null;
     } finally {
-      endMovePending();
+      movePending.current = false;
+      setMoveSaving(false);
     }
   });
   const captureSavedStemPress = (key: string | null | undefined, touch = false) => {
@@ -2106,7 +2096,8 @@ export default function GraphicalFields({
       return false;
     }
     moveSelection.show({ ...selection, dx, dy });
-    beginMovePending();
+    movePending.current = true;
+    setMoveSaving(true);
     setMoveError(null);
     try {
       await saveTrackedFieldLayout(locationId, async () => {
@@ -2157,7 +2148,8 @@ export default function GraphicalFields({
       }
       return false;
     } finally {
-      endMovePending();
+      movePending.current = false;
+      setMoveSaving(false);
     }
   };
 
@@ -2448,7 +2440,8 @@ export default function GraphicalFields({
       return;
     }
     const scope = cropLayoutMoveScope;
-    beginMovePending();
+    movePending.current = true;
+    setMoveSaving(true);
     setMoveError(null);
     try {
       const { data } = await plantingPlanAPI.moveCropLayouts(moves[0]);
@@ -2493,7 +2486,8 @@ export default function GraphicalFields({
         }).message });
       locationPlans.refresh();
     } finally {
-      endMovePending();
+      movePending.current = false;
+      setMoveSaving(false);
     }
   });
 
@@ -3783,8 +3777,35 @@ export default function GraphicalFields({
       });
     }
   };
+  const pendingAreaRemovalSyncs = useRef(new Set<Promise<void>>());
+  const trackAreaRemovalSync = (promise: Promise<unknown>): Promise<void> => {
+    const tracked = promise.then(() => undefined, () => undefined).finally(() => {
+      pendingAreaRemovalSyncs.current.delete(tracked);
+    });
+    pendingAreaRemovalSyncs.current.add(tracked);
+    return tracked;
+  };
+  const waitForAreaRemovalSync = async (signal?: AbortSignal): Promise<void> => {
+    while (pendingAreaRemovalSyncs.current.size) {
+      signal?.throwIfAborted();
+      const pending = Promise.all([...pendingAreaRemovalSyncs.current]);
+      if (!signal) {
+        await pending;
+        continue;
+      }
+      await new Promise<void>((resolve, reject) => {
+        const onAbort = () => reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+        if (signal.aborted) { onAbort(); return; }
+        signal.addEventListener('abort', onAbort, { once: true });
+        void pending.finally(() => {
+          signal.removeEventListener('abort', onAbort);
+          resolve();
+        });
+      });
+    }
+  };
   /** Resolves once the refreshed areas are shown, so a recheck reads their new layout (#2128). */
-  const reconcileAreaRemoval = useEventCallback(async () => {
+  const reconcileAreaRemoval = useEventCallback(() => trackAreaRemovalSync((async () => {
     let refreshed: Promise<unknown> | undefined;
     if (activeLocationId === null) refreshAreas();
     else {
@@ -3795,7 +3816,7 @@ export default function GraphicalFields({
     bedTasks.refresh();
     await refreshed;
     await afterCommit();
-  });
+  })()));
   const refreshAfterListUndo = useEventCallback(() => {
     if (activeLocationId !== null) holdCamera(activeLocationId);
     setLayoutAttempt(attempt => attempt + 1);
@@ -3841,8 +3862,7 @@ export default function GraphicalFields({
       keepRemovalPositions(receipt);
       hierarchy.applyRemoval(receipt);
     }
-    beginMovePending();
-    void reconcileAreaRemoval().finally(endMovePending);
+    void reconcileAreaRemoval();
     const undo = canRevertHistory ? () => undoPhysicalRemoval(batchId) : undefined;
     recordCommittedWrite(batchId, false, true, () => {
       if (undo) dismissActionSnackbar(undo);
@@ -3856,19 +3876,16 @@ export default function GraphicalFields({
       ...(undo ? { actionLabel: tHierarchy('common:actions.undo'), onAction: undo } : {}),
     });
   };
-  const undoPhysicalRemoval = useEventCallback(async (batchId: number) => {
+  const undoPhysicalRemoval = useEventCallback((batchId: number) => {
     areaRemovalUndoAction.current = undefined;
-    beginMovePending();
-    try {
+    return trackAreaRemovalSync((async () => {
       // The same checked revert as Ctrl/⌘+Z, so the removal is never undone twice (#1780).
       const outcome = await committedUndo.revert(batchId, true);
       if (outcome === 'busy') return;
       if (outcome === 'conflict') showGlobalSnackbar({ severity: 'error', message: tHierarchy('removal.undoFailed') });
       else showCommittedUndoOutcome(outcome);
       await reconcileAreaRemoval();
-    } finally {
-      endMovePending();
-    }
+    })());
   });
   const stepCommittedHistory = useEventCallback((direction: 'undo' | 'redo') => {
     if (activeLocationId === null || movePending.current || moveKeys.current || moveDrag.current
@@ -3879,7 +3896,8 @@ export default function GraphicalFields({
     if (!action) return;
     // History buttons become disabled during the checked write. Keep arrow-key focus in Graphic.
     if (acceptsGraphicKeys(document.activeElement)) focusGraphicWorkspace();
-    beginMovePending();
+    movePending.current = true;
+    setMoveSaving(true);
     void action.then(async outcome => {
       if (outcome === 'busy' || activeLocationRef.current !== activeLocationId) return;
       showCommittedUndoOutcome(outcome, direction);
@@ -3901,7 +3919,10 @@ export default function GraphicalFields({
           } : current);
         } catch { setDimensionEdit(current => current === edit ? null : current); }
       }
-    }).finally(endMovePending);
+    }).finally(() => {
+      movePending.current = false;
+      setMoveSaving(false);
+    });
   });
   const committedControls = {
     canUndo: committedUndo.canUndo,
@@ -3974,7 +3995,11 @@ export default function GraphicalFields({
     }
     const requests: AreaRemovalRequest[] = [...kinds].map(([kind, areas]) => ({
       kind, targets: areas.map(area => ({ id: area.id, name: area.name })), season: activeSeasonId ?? null, graphicHistory: true,
-      onReconcile: reconcileAreaRemoval, graphicLayout: () => removalGraphicLayout(kind, areas.map(area => area.id)),
+      onReconcile: reconcileAreaRemoval,
+      graphicLayout: async signal => {
+        await waitForAreaRemovalSync(signal);
+        return removalGraphicLayout(kind, areas.map(area => area.id));
+      },
     }));
     setMixedAreaRemoval(requests.length > 1 ? { requests, checked: [] } : null);
     setAreaRemoval(requests[0]);
