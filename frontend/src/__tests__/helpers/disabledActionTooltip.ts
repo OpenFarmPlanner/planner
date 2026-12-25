@@ -26,13 +26,16 @@ export const tooltipOf = async (user: User, control: HTMLElement): Promise<HTMLE
   const wrapper = control.parentElement as HTMLElement;
   await user.pointer({ target: wrapper.ownerDocument.body });
   await waitFor(() => expect(wrapper).not.toHaveAttribute('aria-describedby'));
+  // Let any queued 0 ms MUI leaveTimer settle before hovering back onto the wrapper (#3036).
+  await new Promise((resolve) => setTimeout(resolve, 0));
   await user.hover(wrapper);
-  const id = await waitFor(() => {
-    const value = wrapper.getAttribute('aria-describedby');
-    expect(value).toBeTruthy();
-    return value as string;
-  });
-  return document.getElementById(id) as HTMLElement;
+  return waitFor(() => {
+    const id = wrapper.getAttribute('aria-describedby');
+    expect(id).toBeTruthy();
+    const tooltip = document.getElementById(id as string);
+    expect(tooltip).toBeTruthy();
+    return tooltip as HTMLElement;
+  }, { timeout: 3000 });
 };
 
 /** Asserts that a `DisabledActionTooltip`-wrapped control explains nothing. */

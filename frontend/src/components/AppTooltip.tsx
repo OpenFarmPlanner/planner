@@ -61,8 +61,9 @@ function StandaloneAppTooltip({
   const { open: contextMenuOpen, openSequence } = useContextMenuOpenSnapshot();
   const [openedInSequence, setOpenedInSequence] = useState<number | null>(null);
 
+  const hasTitle = Boolean(props.title || props.title === 0);
   const uncontrolledOpen = cellHasFocus || openedInSequence === openSequence;
-  const effectiveOpen = contextMenuOpen ? false : (open ?? uncontrolledOpen);
+  const effectiveOpen = contextMenuOpen || !hasTitle ? false : (open ?? uncontrolledOpen);
 
   return (
     <Tooltip
@@ -71,7 +72,9 @@ function StandaloneAppTooltip({
       enterDelay={enterDelay ?? (explanatory ? EXPLANATORY_HOVER_DELAY : undefined)}
       enterNextDelay={enterNextDelay ?? (explanatory ? EXPLANATORY_HOVER_DELAY : undefined)}
       onOpen={(event) => {
-        if (contextMenuOpen) {
+        // Never persist openedInSequence for an empty title: MUI suppresses onClose while !title,
+        // so the tooltip would otherwise pop open later when title becomes non-empty (#3036).
+        if (contextMenuOpen || !hasTitle) {
           return;
         }
         setOpenedInSequence(openSequence);
