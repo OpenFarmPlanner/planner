@@ -26,8 +26,23 @@ async function seed(page: Page, request: APIRequestContext, scenario: string) {
 
 // Stored only right before navigating: the open app rewrites its fallback season while the seed runs.
 async function openPlans(page: Page, seasonId: number) {
-  await page.evaluate(id => localStorage.setItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`, String(id)), seasonId);
+  const setSeason = (id: number) => page.evaluate(value => {
+    localStorage.setItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`, String(value));
+  }, id);
+  const readSeason = () => page.evaluate(() =>
+    localStorage.getItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`),
+  );
+  await page.waitForLoadState('networkidle');
+  await setSeason(seasonId);
   await page.goto(PLANS);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  if (await readSeason() !== String(seasonId)) {
+    await page.waitForLoadState('networkidle');
+    await setSeason(seasonId);
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  }
+  await expect.poll(readSeason).toBe(String(seasonId));
 }
 
 async function selectMode(page: Page, name: string) {
@@ -67,6 +82,7 @@ async function typePlannedStart(page: Page, cell: (field: string) => ReturnType<
   const start = cell('planting_date');
   await start.dblclick();
   const input = start.locator('input[type="text"]');
+  await expect(input).toBeVisible();
   await input.fill(date);
   await input.press('Enter');
 }
