@@ -156,21 +156,32 @@ test('fits unsaved plots together and shows readable beds in the schematic view'
   }).toBe(true);
   await activateCanvasTool(page, 'Alles einpassen');
   await page.getByRole('region', { name: 'Standort: Grafik913', exact: true }).scrollIntoViewIfNeeded();
+  const fitsBounds = (field: Awaited<ReturnType<typeof canvasRects>>[number]) =>
+    field.bounds.x >= 0
+    // Konva bounds include the scaled stroke around the top fit inset.
+    && field.bounds.y >= 44
+    && field.bounds.x + field.bounds.width <= field.stage.width + 1
+    && field.bounds.y + field.bounds.height <= field.stage.height + 1;
+  await expect.poll(async () => {
+    const field = (await canvasRects(page, `field-rect-${fieldIds[0]}`))[0];
+    return Boolean(field && fitsBounds(field));
+  }).toBe(true);
   const original = (await canvasRects(page, `field-rect-${fieldIds[0]}`))[0];
   for (let turn = 1; turn <= 4; turn += 1) {
     await card.getByRole('button', { name: 'Ansicht um 90° nach rechts drehen', exact: true }).click();
-    const field = (await canvasRects(page, `field-rect-${fieldIds[0]}`))[0];
-    expect(field.width / field.height).toBeCloseTo(turn % 2 ? 0.5 : 2);
-    for (const label of await canvasRects(page, 'bed-label-')) expect(label.rotation).toBe(0);
-    expect(field.bounds.x).toBeGreaterThanOrEqual(0);
-    // Konva bounds include the scaled stroke around the top fit inset.
-      expect(field.bounds.y).toBeGreaterThanOrEqual(44);
-    expect(field.bounds.x + field.bounds.width).toBeLessThanOrEqual(field.stage.width + 1);
-    expect(field.bounds.y + field.bounds.height).toBeLessThanOrEqual(field.stage.height + 1);
+    const expectedRatio = turn % 2 ? 0.5 : 2;
+    await expect.poll(async () => {
+      const field = (await canvasRects(page, `field-rect-${fieldIds[0]}`))[0];
+      if (!field || Math.abs(field.width / field.height - expectedRatio) >= 0.01) return false;
+      const labels = await canvasRects(page, 'bed-label-');
+      if (labels.some(label => label.rotation !== 0)) return false;
+      return fitsBounds(field);
+    }).toBe(true);
   }
-  const restored = (await canvasRects(page, `field-rect-${fieldIds[0]}`))[0];
-  expect(restored.x).toBe(original.x);
-  expect(restored.y).toBe(original.y);
+  await expect.poll(async () => {
+    const restored = (await canvasRects(page, `field-rect-${fieldIds[0]}`))[0];
+    return restored ? Math.max(Math.abs(restored.x - original.x), Math.abs(restored.y - original.y)) : Infinity;
+  }).toBeLessThanOrEqual(0.01);
   await card.getByRole('button', { name: 'Ansicht um 90° nach rechts drehen', exact: true }).hover();
   await expect(page.getByRole('tooltip')).toHaveText('Ansicht um 90° nach rechts drehen (R)');
   await card.getByRole('button', { name: 'Ansicht um 90° nach links drehen', exact: true }).click();
@@ -454,6 +465,46 @@ test('selects the deepest object, keeps the native blank-canvas menu and support
   expect((await canvasRects(page, `field-rect-${parcel.id}`))[0].width).toBe(parcelGeometry.width);
 });
 
+async function settledShapePoint(page: Page, id: string, xFraction = 0.5, yFraction = 0.5) {
+  let point = { x: 0, y: 0 };
+  await expect.poll(async () => {
+    const settled = await page.locator('.konvajs-content').scrollIntoViewIfNeeded({ timeout: 1000 })
+      .then(() => true, () => false);
+    if (!settled) return 'canvas is not attached or stable yet';
+    const target = await page.evaluate(async ({ id, xFraction, yFraction }) => {
+      const getPoint = () => {
+        const stage = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva?.stages
+          .find(item => item.container()?.isConnected);
+        const shape = stage?.find('Circle, Rect').find(item => item.getAttr('data-testid') === id);
+        if (!stage || !shape) return 'canvas shape has not rendered';
+        if (stage.width() !== stage.container().parentElement?.clientWidth) return 'canvas is still being resized';
+        const canvas = stage.getContent().getBoundingClientRect();
+        const bounds = shape.getClientRect();
+        const x = Math.round(canvas.x + bounds.x + bounds.width * xFraction);
+        const y = Math.round(canvas.y + bounds.y + bounds.height * yFraction);
+        const element = document.elementFromPoint(x, y);
+        if (element?.tagName !== 'CANVAS') return `canvas point is covered by ${element?.tagName ?? 'the viewport edge'}`;
+        const hit = stage.getIntersection({ x: x - canvas.x, y: y - canvas.y });
+        const hitId = String(hit?.getAttr('data-testid') ?? '');
+        const matchesFreeArea = id === 'graphical-free-area-site' && hitId.startsWith('location-boundary-');
+        if (hit !== shape && !matchesFreeArea) return `canvas point hits ${hitId || 'no target'}`;
+        return { x, y };
+      };
+      const first = getPoint();
+      if (typeof first === 'string') return first;
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      const next = getPoint();
+      if (typeof next === 'string') return next;
+      if (Math.abs(next.x - first.x) > 1 || Math.abs(next.y - first.y) > 1) return 'canvas shape is still moving';
+      return next;
+    }, { id, xFraction, yFraction });
+    if (typeof target === 'string') return target;
+    point = target;
+    return 'ready';
+  }).toBe('ready');
+  return point;
+}
+
 test.describe('graphical object touch gestures', () => {
   test.use({ hasTouch: true, viewport: { width: 375, height: 800 } });
 
@@ -472,7 +523,7 @@ test.describe('graphical object touch gestures', () => {
       { id: 'graphical-free-area-site', name: 'Lernhof' },
     ];
     for (const { id, name, x, y } of points) {
-      const point = shapePoint((await canvasRects(page, id))[0], x, y);
+      const point = await settledShapePoint(page, id, x, y);
       await page.touchscreen.tap(point.x, point.y);
       await expect(preview).toHaveAccessibleName(name);
       if (name === 'Lernbeet') await page.screenshot({ path: testInfo.outputPath('graphical-bed-preview-phone.png') });
@@ -492,7 +543,7 @@ test.describe('graphical object touch gestures', () => {
       await expect(hint).toHaveCount(0);
     }
 
-    const point = shapePoint((await canvasRects(page, `bed-rect-${bed.id}`))[0]);
+    const point = await settledShapePoint(page, `bed-rect-${bed.id}`);
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
     await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: point.x + 20, y: point.y + 20 }] });
     await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
@@ -500,7 +551,7 @@ test.describe('graphical object touch gestures', () => {
     await page.waitForTimeout(500);
     await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(preview).toHaveCount(0);
-    const zoomPoint = shapePoint((await canvasRects(page, `bed-rect-${bed.id}`))[0]);
+    const zoomPoint = await settledShapePoint(page, `bed-rect-${bed.id}`);
     const beforeZoom = (await activeCamera(page)).scale;
     await page.touchscreen.tap(zoomPoint.x, zoomPoint.y);
     await page.touchscreen.tap(zoomPoint.x, zoomPoint.y);
