@@ -627,14 +627,17 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await expect(panel.getByText('1 Einzelpflanze', { exact: true })).toBeVisible();
   await activateCanvasTool(page, 'Rückgängig');
   await expect(panel.getByText('0 Einzelpflanzen', { exact: true })).toBeVisible();
-  expect(await individualPlans(page, location.id)).toHaveLength(1);
+  await expect.poll(async () => (await individualPlans(page, location.id)).length).toBe(1);
 
   for (const [index, coordinates] of [['3,5', '3'], ['3,5', '6,4']].entries()) {
     if (index) await panel.getByRole('button', { name: 'Weitere Pflanze setzen' }).click();
     await panel.getByRole('textbox', { name: 'X (m)', exact: true }).fill(coordinates[0]);
     await panel.getByRole('textbox', { name: 'Y (m)', exact: true }).fill(coordinates[1]);
-    await panel.getByRole('button', { name: 'Position hinzufügen' }).focus();
-    await page.keyboard.press('Enter');
+    const addPos = panel.getByRole('button', { name: 'Position hinzufügen' });
+    await addPos.focus();
+    await expect(addPos).toBeFocused();
+    await addPos.press('Enter');
+    await expect(panel.getByText(index === 0 ? '1 Einzelpflanze' : '2 Einzelpflanzen', { exact: true })).toBeVisible();
   }
   await expect(panel.getByTestId('planting-spacing-notice')).toContainText('Pflanzen überlappen sich und stehen enger als empfohlen.');
   await expect(panel.getByText('2 Einzelpflanzen', { exact: true })).toBeVisible();
@@ -715,7 +718,7 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await expect(panel.getByTestId('individual-plants-plan')).toContainText('Apfel');
   // Editing zooms to the parcel; with the editor beside the canvas this tree sits under the tool strip.
   await activateCanvasTool(page, 'Alles einpassen');
-  const dragFrom = await canvasInteractionPoint(page, `individual-stem-${first.id}`);
+  const dragFrom = await settledCanvasPoint(page, `individual-stem-${first.id}`);
   await page.mouse.move(dragFrom.x, dragFrom.y);
   await page.mouse.down();
   await page.mouse.move(dragFrom.x + 42, dragFrom.y + 25, { steps: 6 });
@@ -787,7 +790,7 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   const barePanel = await openStemDraft(page, bareStem.id);
   await activateCanvasTool(page, 'Alles einpassen');
   expect(await shape(page, `individual-canopy-${bareStem.id}`)).toBeNull();
-  const bareStart = await canvasInteractionPoint(page, `individual-stem-${bareStem.id}`);
+  const bareStart = await settledCanvasPoint(page, `individual-stem-${bareStem.id}`);
   const bareTranslation = waitForStemTranslation(page);
   await dragScreen(page, bareStart, { x: 22, y: 14 });
   const bareMoved = await bareTranslation;
@@ -797,6 +800,22 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await barePanel.getByRole('button', { name: 'Schließen', exact: true }).click();
 
   await toggleGraphicEdit(page);
+  let lastRootScreen: { x: number; y: number; width: number; height: number } | null = null;
+  await expect.poll(async () => {
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const current = (await shape(page, `field-rect-${plot.id}`))?.screen ?? null;
+    if (!current) {
+      lastRootScreen = null;
+      return false;
+    }
+    const stable = lastRootScreen !== null
+      && Math.abs(lastRootScreen.x - current.x) <= 0.5
+      && Math.abs(lastRootScreen.y - current.y) <= 0.5
+      && Math.abs(lastRootScreen.width - current.width) <= 0.5
+      && Math.abs(lastRootScreen.height - current.height) <= 0.5;
+    lastRootScreen = current;
+    return stable;
+  }).toBe(true);
   const root = await shape(page, `field-rect-${plot.id}`);
   const oldStem = await shape(page, `individual-stem-${first.id}`);
   const oldBed = await shape(page, `bed-rect-${adjacentBed.id}`);
@@ -808,15 +827,20 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   const layoutWrite = page.waitForResponse(response => response.request().method() === 'PATCH'
     && new URL(response.url()).pathname === `/api${layoutsPath}`);
   await page.mouse.up();
-  await expect.poll(async () => (await shape(page, `field-rect-${plot.id}`))?.world).not.toEqual(root!.world);
-  const moved = (await shape(page, `field-rect-${plot.id}`))!.world;
-  const newStem = (await shape(page, `individual-stem-${first.id}`))!.world;
-  const newBed = (await shape(page, `bed-rect-${adjacentBed.id}`))!.world;
-  expect(newStem.x - oldStem!.world.x).toBeCloseTo(moved.x - root!.world.x);
-  expect(newStem.y - oldStem!.world.y).toBeCloseTo(moved.y - root!.world.y);
-  expect(newBed.x - oldBed!.world.x).toBeCloseTo(moved.x - root!.world.x);
-  expect(newBed.y - oldBed!.world.y).toBeCloseTo(moved.y - root!.world.y);
   expect((await layoutWrite).ok()).toBeTruthy();
+  await expect.poll(async () => (await shape(page, `field-rect-${plot.id}`))?.world).not.toEqual(root!.world);
+  await expect.poll(async () => {
+    const moved = (await shape(page, `field-rect-${plot.id}`))?.world;
+    const newStem = (await shape(page, `individual-stem-${first.id}`))?.world;
+    const newBed = (await shape(page, `bed-rect-${adjacentBed.id}`))?.world;
+    if (!moved || !newStem || !newBed) return false;
+    const dx = moved.x - root!.world.x;
+    const dy = moved.y - root!.world.y;
+    return Math.abs((newStem.x - oldStem!.world.x) - dx) < 0.01
+      && Math.abs((newStem.y - oldStem!.world.y) - dy) < 0.01
+      && Math.abs((newBed.x - oldBed!.world.x) - dx) < 0.01
+      && Math.abs((newBed.y - oldBed!.world.y) - dy) < 0.01;
+  }).toBe(true);
   const layoutsAfter = await readBackend<LocationLayoutsResponse>(layoutsPath);
   expect(layoutsAfter.field_layouts).not.toEqual(layoutsBefore.field_layouts);
   expect(layoutsAfter.bed_layouts).toEqual(layoutsBefore.bed_layouts);
@@ -826,6 +850,20 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await expect(page.getByText('Einzelpflanzen', { exact: true })).toBeVisible();
   await expect(page.locator(`[data-task-id="plan-${saved.id}-occupancy"]`)).toBeVisible();
 });
+
+async function settledCanvasPoint(page: Page, id: string) {
+  let last: { x: number; y: number } | null = null;
+  let settled: { x: number; y: number } | null = null;
+  await expect.poll(async () => {
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const current = await canvasInteractionPoint(page, id);
+    const stable = last !== null && Math.abs(last.x - current.x) <= 0.5 && Math.abs(last.y - current.y) <= 0.5;
+    last = current;
+    if (stable) settled = current;
+    return stable;
+  }).toBe(true);
+  return settled!;
+}
 
 async function dragScreen(page: Page, from: { x: number; y: number }, by: { x: number; y: number }) {
   await page.mouse.move(from.x, from.y);
@@ -895,6 +933,7 @@ test('distinguishes actual apple spacing, overlap and a genuine shortfall in the
     await panel.getByRole('textbox', { name: 'X (m)', exact: true }).fill(x);
     await panel.getByRole('textbox', { name: 'Y (m)', exact: true }).fill('2');
     await panel.getByRole('button', { name: 'Position hinzufügen' }).click();
+    await expect(panel.getByText(index === 0 ? '1 Einzelpflanze' : '2 Einzelpflanzen', { exact: true })).toBeVisible();
     if (!index) await expect(notice).toHaveCount(0);
   }
   await expect(notice).toContainText('Pflanzen überlappen sich.');
@@ -905,13 +944,18 @@ test('distinguishes actual apple spacing, overlap and a genuine shortfall in the
   await expect(notice).not.toContainText('Frühe Vorkultur');
   await details.click();
 
+  const waitPlacementPatch = () => page.waitForResponse(response => response.request().method() === 'PATCH'
+    && response.url().endsWith('/individual-placement/'));
   const selected = panel.getByTestId('selected-plant-properties');
+  const xSaved1 = waitForStemTranslation(page);
   await selected.getByRole('textbox', { name: 'X (m)', exact: true }).fill('0,36');
   await selected.getByRole('textbox', { name: 'X (m)', exact: true }).press('Enter');
+  expect((await xSaved1).status()).toBe(200);
+  const ySaved1 = waitForStemTranslation(page);
   await selected.getByRole('textbox', { name: 'Y (m)', exact: true }).fill('5,99');
   await selected.getByRole('textbox', { name: 'Y (m)', exact: true }).press('Enter');
-  const diameterSaved = page.waitForResponse(response => response.request().method() === 'PATCH'
-    && response.url().endsWith('/individual-placement/'));
+  expect((await ySaved1).status()).toBe(200);
+  const diameterSaved = waitPlacementPatch();
   await diameter.fill('3');
   await diameter.blur();
   expect((await diameterSaved).status()).toBe(200);
@@ -920,13 +964,19 @@ test('distinguishes actual apple spacing, overlap and a genuine shortfall in the
   await expect(notice.getByRole('definition')).toHaveText(['3,998 m', '4 m', '3 m']);
   await details.click();
   // The coordinates and the diameter are checked writes of the saved plan (#2716): set the position back by hand.
+  const xSaved2 = waitForStemTranslation(page);
   await selected.getByRole('textbox', { name: 'X (m)', exact: true }).fill('4,1');
   await selected.getByRole('textbox', { name: 'X (m)', exact: true }).press('Enter');
+  expect((await xSaved2).status()).toBe(200);
+  const ySaved2 = waitForStemTranslation(page);
   await selected.getByRole('textbox', { name: 'Y (m)', exact: true }).fill('2');
   await selected.getByRole('textbox', { name: 'Y (m)', exact: true }).press('Enter');
+  expect((await ySaved2).status()).toBe(200);
   await expect(notice).toHaveCount(0);
+  const diameterSaved2 = waitPlacementPatch();
   await diameter.fill('10');
   await diameter.blur();
+  expect((await diameterSaved2).status()).toBe(200);
   await page.setViewportSize({ width: 375, height: 700 });
   const done = page.getByRole('button', { name: 'Fertig', exact: true });
   const content = panel.getByTestId('graphic-planting-properties');
