@@ -242,7 +242,7 @@
     },
     "seedDemand": {
       "title": "Help: Seed demand",
-      "intro": "Here you can see how much seed the active season's planting plans need: for direct sowing and for transplants you raise yourself. The amount follows from the crop's seed rate and the planned area. For plans with rows, per-metre rates use the planned row length.\n\nTransplanting bought-in plants is not included here; you will find it under young plant demand. When to sow is shown in the propagation view of the crop calendar.",
+      "intro": "Here you can see how much seed the active season's planting plans need: for direct sowing and for transplants you raise yourself. Depending on the seed rate unit, the calculation uses planned area (e.g. g/m²), planned row length or row spacing (e.g. seeds/running m), or target plant count (e.g. seeds/plant).\n\nTransplants from bought-in young plants are not included here; you will find them under young plant demand. Direct-sowing dates appear on the planting plan itself in the crop calendar; the propagation view shows only home-raised transplants.",
       "symbolsTitle": "Icons and controls",
       "symbols": {
         "supplierSelect": "Set supplier per crop",
