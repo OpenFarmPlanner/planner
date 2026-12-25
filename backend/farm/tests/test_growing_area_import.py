@@ -9,9 +9,15 @@ from uuid import uuid4
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from farm.history.project_restore import (
+    AUTOMATIC_BACKUP_KEY,
+    CHECKPOINT_KEY,
+    restore_project_version,
+)
 from farm.models import (
     BatchOperation,
     Bed,
@@ -908,3 +914,127 @@ class ReplaceDefaultLocationTests(APITestCase):
         with CaptureQueriesContext(connection) as large_queries:
             self._preview(large)
         self.assertEqual(len(small_queries), len(large_queries))
+
+    def test_preview_offers_default_location_again_after_replacing_import_is_undone(self) -> None:
+        applied = self._apply(True)
+        batch_id = applied.data['batch_id']
+        revert = self.client.post(f'/api/history/batch/{batch_id}/revert/', **self.headers)
+        self.assertEqual(revert.status_code, status.HTTP_200_OK, revert.data)
+        self.assertEqual(
+            self._preview()['replaceable_default_location'],
+            {'id': self.default_location.pk, 'name': 'Neuer Hof'},
+        )
+        reapplied = self._apply(True)
+        self.assertEqual(reapplied.status_code, status.HTTP_200_OK, reapplied.data)
+        self.assertEqual(
+            reapplied.data['replaced_default_location'],
+            {'id': self.default_location.pk, 'name': 'Neuer Hof'},
+        )
+        self.assertEqual(self._location_names(), ['Nordhof', 'Südhof'])
+
+    def test_preview_offers_default_location_after_undo_when_project_is_older_than_tolerance(
+        self,
+    ) -> None:
+        earlier = timezone.now() - timedelta(minutes=10)
+        Location.objects.filter(pk=self.default_location.pk).update(
+            created_at=earlier, updated_at=earlier,
+        )
+        applied = self._apply(True)
+        batch_id = applied.data['batch_id']
+        revert = self.client.post(f'/api/history/batch/{batch_id}/revert/', **self.headers)
+        self.assertEqual(revert.status_code, status.HTTP_200_OK, revert.data)
+        self.assertEqual(
+            self._preview()['replaceable_default_location'],
+            {'id': self.default_location.pk, 'name': 'Neuer Hof'},
+        )
+        restored = Location.objects.get(pk=self.default_location.pk)
+        Location.objects.filter(pk=restored.pk).update(
+            updated_at=restored.updated_at + timedelta(minutes=5),
+        )
+        self._assert_not_offered()
+
+    def test_no_change_when_restored_default_location_is_renamed_after_undo(self) -> None:
+        applied = self._apply(True)
+        batch_id = applied.data['batch_id']
+        revert = self.client.post(f'/api/history/batch/{batch_id}/revert/', **self.headers)
+        self.assertEqual(revert.status_code, status.HTTP_200_OK, revert.data)
+        renamed = self.client.patch(
+            f'/api/locations/{self.default_location.pk}/', {'name': 'Mein Hof'},
+            format='json', **self.headers,
+        )
+        self.assertEqual(renamed.status_code, status.HTTP_200_OK, renamed.data)
+        self._assert_not_offered()
+
+    def test_no_change_after_undo_redo_and_second_undo(self) -> None:
+        applied = self._apply(True)
+        batch_id = applied.data['batch_id']
+        pre_import = EntityRevision.objects.filter(
+            project=self.project, entity_type='project',
+            snapshot__has_key=CHECKPOINT_KEY,
+        ).exclude(snapshot__has_key=AUTOMATIC_BACKUP_KEY).order_by('id').first()
+        self.assertIsNotNone(pre_import)
+        revert = self.client.post(f'/api/history/batch/{batch_id}/revert/', **self.headers)
+        self.assertEqual(revert.status_code, status.HTTP_200_OK, revert.data)
+        pre_undo_backup = EntityRevision.objects.filter(
+            project=self.project, entity_type='project',
+            snapshot__has_key=AUTOMATIC_BACKUP_KEY,
+        ).order_by('id').last()
+        self.assertIsNotNone(pre_undo_backup)
+        restore_project_version(self.project, pre_undo_backup, user_name='tester')
+        self.assertEqual(self._location_names(), ['Nordhof', 'Südhof'])
+        restore_project_version(self.project, pre_import, user_name='tester')
+        self.assertEqual(self._location_names(), ['Neuer Hof'])
+        self._assert_not_offered()
+
+    def test_no_change_when_import_revert_batch_was_reverted(self) -> None:
+        applied = self._apply(True)
+        batch_id = applied.data['batch_id']
+        revert = self.client.post(f'/api/history/batch/{batch_id}/revert/', **self.headers)
+        self.assertEqual(revert.status_code, status.HTTP_200_OK, revert.data)
+        BatchOperation.objects.filter(
+            project=self.project,
+            operation_type=BatchOperation.TYPE_REVERTED,
+            context__reverted_operation_type=BatchOperation.TYPE_CROP_IMPORT,
+            context__source='growing_area_import',
+        ).update(reverted_at=timezone.now())
+        self._assert_not_offered()
+
+    def test_preview_offers_default_location_after_single_point_in_time_project_restore(
+        self,
+    ) -> None:
+        applied = self._apply(True)
+        self.assertEqual(applied.status_code, status.HTTP_200_OK, applied.data)
+        pre_import = EntityRevision.objects.filter(
+            project=self.project, entity_type='project',
+            snapshot__has_key=CHECKPOINT_KEY,
+        ).exclude(snapshot__has_key=AUTOMATIC_BACKUP_KEY).order_by('id').first()
+        self.assertIsNotNone(pre_import)
+        restore_project_version(self.project, pre_import, user_name='tester')
+        self.assertEqual(self._location_names(), ['Neuer Hof'])
+        self.assertEqual(
+            self._preview()['replaceable_default_location'],
+            {'id': self.default_location.pk, 'name': 'Neuer Hof'},
+        )
+        # A redo + second restore via project restore is ambiguous and must refuse.
+        post_import = EntityRevision.objects.filter(
+            project=self.project, entity_type='project',
+            snapshot__has_key=AUTOMATIC_BACKUP_KEY,
+        ).order_by('id').last()
+        self.assertIsNotNone(post_import)
+        restore_project_version(self.project, post_import, user_name='tester')
+        restore_project_version(self.project, pre_import, user_name='tester')
+        self.assertEqual(self._location_names(), ['Neuer Hof'])
+        self._assert_not_offered()
+
+    def test_no_change_when_location_was_deleted_by_non_import_batch_and_restored(self) -> None:
+        batch = BatchOperation.objects.create(
+            project=self.project,
+            operation_type=BatchOperation.TYPE_AREA_REMOVAL,
+            reverted_at=timezone.now(),
+        )
+        EntityRevision.objects.create(
+            project=self.project, entity_type='location', object_id=self.default_location.pk,
+            action=EntityRevision.ACTION_DELETED, snapshot={}, display_name='Neuer Hof',
+            batch_operation=batch,
+        )
+        self._assert_not_offered()
