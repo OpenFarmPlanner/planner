@@ -637,6 +637,7 @@ export function CropForm({
   });
   const [isSaving, setIsSaving] = useState(false);
   const [supplierOptions, setSupplierOptions] = useState<Supplier[]>([]);
+  const [suppliersLoaded, setSuppliersLoaded] = useState(false);
   const [seedRateUnitConstraints, setSeedRateUnitConstraints] = useState<SeedRateUnitConstraints | null>(null);
   const [isDirty, setIsDirty] = useState(false);
   const [isValid, setIsValid] = useState(true);
@@ -738,6 +739,8 @@ export function CropForm({
       supplierOptionsRef.current = [];
       setSupplierOptions([]);
       return [];
+    } finally {
+      setSuppliersLoaded(true);
     }
   }, []);
 
@@ -783,11 +786,17 @@ export function CropForm({
   useEffect(() => {
     if (!showSupplierDataSection) {
       supplierOptionsRef.current = [];
-      queueMicrotask(() => setSupplierOptions([]));
+      queueMicrotask(() => {
+        setSupplierOptions([]);
+        setSuppliersLoaded(false);
+      });
       return undefined;
     }
 
     queueMicrotask(() => {
+      if (supplierOptionsRef.current.length === 0) {
+        setSuppliersLoaded(false);
+      }
       void loadSuppliers();
     });
 
@@ -2025,6 +2034,7 @@ export function CropForm({
                 onRowsChange={(rows) => handleChange('supplier_data', rows)}
                 entries={supplierEntries}
                 supplierOptions={supplierOptions}
+                suppliersLoading={!suppliersLoaded}
                 defaultOfferCurrency={defaultOfferCurrency}
                 showIssues={hasSubmitted}
                 onCreateSupplier={handleCreateSupplierClick}
