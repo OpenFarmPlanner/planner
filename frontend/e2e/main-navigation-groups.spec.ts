@@ -51,10 +51,11 @@ async function expectSections(scope: Locator, navigation: Navigation) {
 
 /** Headings are plain text: no link, button or focus stop, and readable without overlap. */
 async function expectPlainHeadings(scope: Locator, navigation: Navigation) {
+  await scope.page().evaluate(() => document.fonts.ready);
   for (const [group] of GROUPS) {
     const list = scope.getByRole('list', { name: navigation.groups[group], exact: true });
     const heading = scope.locator(`[id="${await list.getAttribute('aria-labelledby')}"]`);
-    const facts = await heading.evaluate((node) => {
+    await expect.poll(async () => heading.evaluate((node) => {
       const box = node.getBoundingClientRect();
       const firstLeaf = node.parentElement!.querySelector('a, [aria-disabled="true"]')!.getBoundingClientRect();
       const style = getComputedStyle(node);
@@ -65,8 +66,7 @@ async function expectPlainHeadings(scope: Locator, navigation: Navigation) {
         fontSize: style.fontSize,
         fontWeight: style.fontWeight,
       };
-    });
-    expect(facts).toEqual({ interactive: false, fits: true, aboveLeaves: true, fontSize: '14px', fontWeight: '600' });
+    })).toEqual({ interactive: false, fits: true, aboveLeaves: true, fontSize: '14px', fontWeight: '600' });
   }
 }
 
@@ -94,29 +94,33 @@ async function badgeStyle(badge: Locator) {
  * The link keeps its name and is described by the localized Beta help.
  */
 async function expectBetaLeaf(scope: Locator, navigation: Navigation) {
+  await scope.page().evaluate(() => document.fonts.ready);
   const leaf = scope.getByRole('link', { name: graphicName(navigation), exact: true });
   const badge = leaf.getByText(navigation.stage.beta, { exact: true });
   await expect(badge).toBeVisible();
   const neighbour = scope.getByRole('link', { name: planningName(navigation, 'ganttChart'), exact: true });
-  const [leafBox, badgeBox, neighbourBox] = await Promise.all([leaf.boundingBox(), badge.boundingBox(), neighbour.boundingBox()]);
-  expect(Math.abs(leafBox!.height - neighbourBox!.height)).toBeLessThan(1);
-  expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(leafBox!.x + leafBox!.width);
-  expect(Math.abs((badgeBox!.y + badgeBox!.height / 2) - (leafBox!.y + leafBox!.height / 2))).toBeLessThanOrEqual(1.5);
-  // A small, consistent gap between the visible label and the pill.
-  const gap = await badge.evaluate((node) => {
-    const label = document.createRange();
-    label.setStart(node.parentElement!, 0);
-    label.setEndBefore(node);
-    return node.getBoundingClientRect().left - label.getBoundingClientRect().right;
-  });
-  expect(gap).toBeGreaterThanOrEqual(6);
-  expect(gap).toBeLessThanOrEqual(10);
+  const text = leaf.locator('.MuiListItemText-primary');
+  await expect.poll(async () => {
+    const [leafBox, badgeBox, neighbourBox] = await Promise.all([leaf.boundingBox(), badge.boundingBox(), neighbour.boundingBox()]);
+    if (!leafBox || !badgeBox || !neighbourBox) return 'missing bounding box';
+    if (Math.abs(leafBox.height - neighbourBox.height) >= 1) return `height diff ${Math.abs(leafBox.height - neighbourBox.height)}`;
+    if (badgeBox.x + badgeBox.width > leafBox.x + leafBox.width) return 'badge overflows leaf';
+    if (Math.abs((badgeBox.y + badgeBox.height / 2) - (leafBox.y + leafBox.height / 2)) > 1.5) return 'badge not vertically centered';
+    // A small, consistent gap between the visible label and the pill.
+    const gap = await badge.evaluate((node) => {
+      const label = document.createRange();
+      label.setStart(node.parentElement!, 0);
+      label.setEndBefore(node);
+      return node.getBoundingClientRect().left - label.getBoundingClientRect().right;
+    });
+    if (gap < 6 || gap > 10) return `badge gap ${gap}`;
+    if (!(await text.evaluate(node => node.scrollWidth <= node.clientWidth))) return 'label overflows';
+    return 'ok';
+  }).toBe('ok');
   expect(await badgeStyle(badge)).toEqual({
     background: 'rgb(37, 111, 42)', color: 'rgb(255, 255, 255)', fontSize: '12px', fontWeight: '600',
     border: '0px', rounded: true, contrastAA: true,
   });
-  const text = leaf.locator('.MuiListItemText-primary');
-  expect(await text.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   await expect(text).toContainText(navigation.short.graphicPlanning);
   await expect(leaf).toHaveAccessibleDescription(navigation.stage.betaHelp);
 }
@@ -230,6 +234,8 @@ for (const [code, navigation] of Object.entries(LOCALES)) {
 
     await page.setViewportSize({ width: 1440, height: 900 });
     const sidebar = page.locator('aside').filter({ has: page.getByRole('button', { name: navigation.globalMenu.collapseSidebar }) });
+    await expect(sidebar).toBeVisible();
+    await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(239);
     await expectSections(sidebar, navigation);
     await expectPlainHeadings(sidebar, navigation);
     await expectBetaLeaf(sidebar, navigation);
