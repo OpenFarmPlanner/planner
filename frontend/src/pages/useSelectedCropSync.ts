@@ -75,7 +75,15 @@ export function useSelectedCropSync(): UseSelectedCropSyncResult {
       return;
     }
 
-    const nextParams = updateParams(new URLSearchParams(location.search));
+    const baseParams = new URLSearchParams(location.search);
+    if (typeof window !== 'undefined' && browserPathname === location.pathname) {
+      for (const [key, value] of new URLSearchParams(window.location.search)) {
+        if (!baseParams.has(key)) {
+          baseParams.set(key, value);
+        }
+      }
+    }
+    const nextParams = updateParams(baseParams);
     const nextSearch = nextParams.toString();
     const currentSearch = location.search.startsWith('?') ? location.search.slice(1) : location.search;
 

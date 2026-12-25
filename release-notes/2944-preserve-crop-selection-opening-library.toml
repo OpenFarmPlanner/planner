@@ -1,0 +1,32 @@
+id = "2944-preserve-crop-selection-opening-library"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Ausgewählte Kultur bleibt beim Öffnen der Bibliothek erhalten"
+summary = "Wird die Kulturbibliothek über einen Direktlink auf „Meine Kulturen“ geöffnet, geht die ausgewählte Kultur in der Adresse beim Zurückgehen nicht mehr verloren."
+
+[text.en]
+title = "Selected crop stays in the URL when opening the library"
+summary = "Opening the crop library via a link to My Crops no longer drops the selected crop from the URL when going back."
+
+[text.fr]
+title = "La culture sélectionnée reste conservée en ouvrant la bibliothèque"
+summary = "Ouvrir la bibliothèque des cultures via un lien vers Mes cultures ne perd plus la culture sélectionnée dans l'adresse au retour."
+
+[text.es]
+title = "El cultivo seleccionado se conserva al abrir la biblioteca"
+summary = "Abrir la biblioteca de cultivos mediante un enlace a Mis cultivos ya no pierde el cultivo seleccionado en la dirección al volver."
+
+[text.it]
+title = "La coltura selezionata resta nell'URL aprendo la libreria"
+summary = "Aprire la libreria colture da un link a Le mie colture non fa più perdere la coltura selezionata nell'indirizzo tornando indietro."
+
+[text.pt]
+title = "A cultura selecionada mantém-se ao abrir a biblioteca"
+summary = "Abrir a biblioteca de culturas através de uma ligação para As minhas culturas já não perde a cultura selecionada no endereço ao voltar."
+
+[text.nl]
+title = "Geselecteerd gewas blijft behouden bij openen van de bibliotheek"
+summary = "De gewassenbibliotheek openen via een link naar Mijn gewassen laat het geselecteerde gewas niet meer uit het adres vallen bij teruggaan."
