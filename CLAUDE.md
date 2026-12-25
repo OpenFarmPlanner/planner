@@ -321,7 +321,13 @@ in all seven languages. Adding or changing one follows the binding
 [checklist](docs/seo-and-indexing.md#checklist-for-adding-or-changing-a-public-page)
 and the `public-page` skill. Never hardcode a public path, canonical, hreflang
 or sitemap entry: register the page in `PUBLIC_PAGES` and link with
-`usePublicPagePath(id)`. App-only routes are never public pages. The SEO guard
+`usePublicPagePath(id)`. App-only routes are never public pages. The API
+(`/api/`) and `/cdn-cgi/` are blocked in `robots.txt` and never crawled
+(including authenticated `/api/agent/openapi.json`; `/api/schema/` is the
+public schema endpoint). Private SPA routes (`/app`, `/demo`, auth and account
+pages) stay crawlable and are excluded via `noindex, nofollow` (pre-JS in
+`app-shell.html` and at runtime in `RouteSeo`, plus `X-Robots-Tag` in `ops`),
+never via `robots.txt` (#2028). The SEO guard
 (`cd frontend && npx vitest run src/seo build` and `npm run build`) must pass.
 
 ## Registration Bot Protection

@@ -198,6 +198,51 @@ export function assertPrerenderedSeo(
 }
 
 /**
+ * Strip landing-page SEO tags from the SPA fallback shell (`app-shell.html`)
+ * and mark it `noindex, nofollow` before JS runs (#2028).
+ */
+export function buildAppShellHtml(indexHtml: string): string {
+  const dom = new JSDOM(indexHtml);
+  const { document } = dom.window;
+
+  document
+    .querySelectorAll(
+      'link[rel="canonical"], link[rel="alternate"][hreflang], meta[name="robots"], meta[name="description"], meta[property^="og:"], meta[name^="twitter:"], script[type="application/ld+json"]',
+    )
+    .forEach((element) => element.remove());
+
+  const robotsMeta = document.createElement('meta');
+  robotsMeta.setAttribute('name', 'robots');
+  robotsMeta.setAttribute('content', 'noindex, nofollow');
+  document.head.appendChild(robotsMeta);
+
+  return dom.serialize();
+}
+
+/**
+ * Fail the build if `app-shell.html` would ever lose its `noindex, nofollow`
+ * directive or carry a landing-page canonical / `index` meta tag (#2028).
+ */
+export function assertAppShellSeo(html: string): void {
+  const { document } = new JSDOM(html).window;
+  const problems: string[] = [];
+  const robotsMetas = [...document.querySelectorAll('meta[name="robots"]')];
+  if (robotsMetas.length !== 1) {
+    problems.push(`expected exactly 1 <meta name="robots">, found ${robotsMetas.length}`);
+  } else {
+    const content = (robotsMetas[0].getAttribute('content') ?? '').toLowerCase();
+    const tokens = content.split(',').map((token) => token.trim());
+    if (!tokens.includes('noindex') || !tokens.includes('nofollow') || tokens.includes('index')) {
+      problems.push(`expected robots meta "noindex, nofollow", got "${content}"`);
+    }
+  }
+  if (document.querySelectorAll('link[rel="canonical"]').length > 0) {
+    problems.push('app-shell.html must not contain a canonical link');
+  }
+  assertNoSeoProblems('app-shell.html', problems);
+}
+
+/**
  * High-priority preload for the landing page's LCP element, scoped to `/`
  * and its English counterpart only (never injected into `app-shell.html`, the SPA fallback for `/app/*`
  * and auth routes, since those never render the hero image). Values must
