@@ -97,12 +97,16 @@ class ThrottledRequestLogMiddleware:
 
     @staticmethod
     def _report(request: HttpRequest, response: HttpResponse) -> None:
+        from accounts.auth_abuse_alerts import record_auth_throttle
+
+        scopes = _scope(request, response)
         user_id = _user_id(request)
         logger.info(
             'Request throttled scope=%s user_id=%s',
-            _scope(request, response),
+            scopes,
             user_id if user_id is not None else '-',
         )
+        record_auth_throttle(request, scopes)
         if user_id is None:
             return
         try:
