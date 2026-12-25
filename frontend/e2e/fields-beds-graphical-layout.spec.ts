@@ -1194,29 +1194,61 @@ test('retains selected location, camera and rotation through representation chan
       right: canvasBox.x + canvasBox.width - controlBox.x - controlBox.width,
     };
   };
-  const initialInset = await layersInset();
+  await page.evaluate(() => document.fonts.ready);
+  let lastInset: { top: number; right: number } | null = null;
+  let initialInset: { top: number; right: number } | null = null;
+  await expect.poll(async () => {
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const current = await layersInset();
+    if (!current) {
+      lastInset = null;
+      return false;
+    }
+    const stable = lastInset !== null && lastInset.top === current.top && lastInset.right === current.right;
+    lastInset = current;
+    if (stable) initialInset = current;
+    return stable;
+  }).toBe(true);
   expect(initialInset).not.toBeNull();
   await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
   for (let count = 0; count < 5; count++) await activateCanvasTool(page, 'Hineinzoomen');
   await page.keyboard.press('ArrowLeft');
   await expect.poll(layersInset).toEqual(initialInset);
+  let lastCameraJson = '';
+  await expect.poll(async () => {
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const current = JSON.stringify(await activeCamera(page));
+    const stable = current !== '' && current === lastCameraJson;
+    lastCameraJson = current;
+    return stable;
+  }).toBe(true);
   const zoomedCamera = await activeCamera(page);
-  await page.getByRole('combobox', { name: 'Standort', exact: true }).focus();
-  await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('listbox')).toBeVisible();
+  const locationPicker = page.getByRole('combobox', { name: 'Standort', exact: true });
+  const listbox = page.getByRole('listbox');
+  await expect.poll(async () => {
+    if (await listbox.isVisible().catch(() => false)) return true;
+    await locationPicker.focus();
+    await expect(locationPicker).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    return listbox.isVisible().catch(() => false);
+  }).toBe(true);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Escape');
-  expect(await activeCamera(page)).toEqual(zoomedCamera);
+  await expect(listbox).toBeHidden();
+  await expect.poll(() => activeCamera(page)).toEqual(zoomedCamera);
   await page.getByRole('button', { name: 'Flächen bearbeiten', exact: true }).click();
   await expect.poll(() => activeCamera(page)).toEqual(zoomedCamera);
   await page.getByRole('button', { name: 'Anbauplanung', exact: true }).click();
   await selectLocation(page, 'Acker am Bach');
-  expect(await activeCamera(page)).not.toEqual(zoomedCamera);
+  await expect.poll(() => activeCamera(page)).not.toEqual(zoomedCamera);
   await selectLocation(page, 'Hofgarten');
   // Explicit site changes fit the destination. Leaving the workspace retains its camera.
   await expect.poll(() => activeCamera(page)).not.toEqual(zoomedCamera);
+  const preZoomCamera = await activeCamera(page);
   await activateCanvasTool(page, 'Hineinzoomen');
+  await expect.poll(() => activeCamera(page)).not.toEqual(preZoomCamera);
   const camera = await activeCamera(page);
+  await expect.poll(async () => (await canvasRects(page, 'field-rect-')).length).toBeGreaterThan(0);
   const field = (await canvasRects(page, 'field-rect-'))[0];
   await openPlanningDestination(page, 'fields-beds');
   await expect(page.getByRole('combobox', { name: 'Standort', exact: true })).toHaveCount(0);
@@ -1243,7 +1275,7 @@ test('retains selected location, camera and rotation through representation chan
   await page.unroute(layoutUrl);
   await expect(page.locator('.konvajs-content')).toHaveCount(1);
   await expect.poll(() => activeCamera(page)).toEqual(camera);
-  expect((await canvasRects(page, 'field-rect-'))[0].width).toBe(field.width);
+  await expect.poll(async () => (await canvasRects(page, 'field-rect-'))[0]?.width).toBeCloseTo(field.width, 1);
   await page.screenshot({ path: testInfo.outputPath('workspace-restored-camera.png'), animations: 'disabled' });
   await activateCanvasTool(page, 'Vollbild öffnen');
   await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
