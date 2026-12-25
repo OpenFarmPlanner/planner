@@ -29,6 +29,11 @@ from config.responses import api_error_response
 from farm.services.demo_project import DEMO_LANGUAGE_DEFAULT
 
 from .activation_resend import activation_sender_address, register_resend_attempt
+from .auth_abuse_alerts import (
+    record_login_failure,
+    record_registration_abuse,
+    record_token_failure,
+)
 from .consent import get_pending_consent_changes, record_acceptance
 from .data_export import build_personal_data_export
 from .demo_access import guest_demo_forbidden_response, is_active_guest_demo_user
@@ -46,11 +51,6 @@ from .models import (
     PendingActivation,
     PublicProfile,
     UserProjectSettings,
-)
-from .auth_abuse_alerts import (
-    record_login_failure,
-    record_registration_abuse,
-    record_token_failure,
 )
 from .operator_alerts import report_mail_failure
 from .registration_abuse import record_registration_success, registration_ip_limit_exceeded
