@@ -507,7 +507,7 @@ jobs:
         name: Install backend dependencies
         run: |
           bash scripts/ci/install-gettext.sh
-          python -m pip install --upgrade pip "pdm==2.29.5" "hishel==1.4.0"
+          python -m pip install --upgrade pip "pdm==2.29.8" "hishel==2.0.0"
           cd backend
           pdm install -dG test -dG quality
           pdm run compilemessages
