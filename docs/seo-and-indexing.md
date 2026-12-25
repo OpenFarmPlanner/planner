@@ -36,7 +36,10 @@ essentials and the `public-page` skill gives the order of work.
    anything else → English).
    No server-side `Accept-Language` or geolocation redirect.
 6. App-only routes are never public pages; add their prefixes (and any
-   `/en`, `/fr`, `/es`, `/it`, `/pt` or `/nl` twin) to `NON_INDEXABLE_PATH_PREFIXES` so `robots.txt` disallows them.
+   `/en`, `/fr`, `/es`, `/it`, `/pt` or `/nl` twin) to `NON_INDEXABLE_PATH_PREFIXES`
+   so they receive `noindex, nofollow` via `app-shell.html` and `RouteSeo` (never
+   block them in `robots.txt`, which only disallows `/api/` and `/cdn-cgi/` via
+   `ROBOTS_DISALLOW_PREFIXES`).
 7. Run the SEO guard: `cd frontend && npx vitest run src/seo build` and
    `npm run build` (the build fails on guard errors); add
    `npx playwright test e2e/public-page-prerendering.spec.ts` for the
@@ -64,8 +67,9 @@ registered from there. See [User manual](user-manual.md).
 
 Slugs are plain ASCII (no accents), lowercase, hyphen-separated.
 
-Explicitly **not** indexable (disallowed in `robots.txt` and served with a
-`noindex, nofollow` robots meta at runtime):
+Explicitly **not** indexable (kept crawlable so search engines read their
+`noindex, nofollow` meta in `app-shell.html` pre-JS and in `RouteSeo` at
+runtime, never blocked via `robots.txt` #2028):
 
 - `/app/*` — the authenticated application
 - `/login`, `/register`, `/activate`, `/forgot-password`, `/reset-password`,
@@ -100,8 +104,11 @@ else is derived from it, so no public path is listed anywhere else:
   public page (`usePublicPagePath`);
 - the startup auth-probe skip list (`AuthContext`).
 
-`NON_INDEXABLE_PATH_PREFIXES` in the same file drives the `robots.txt`
-`Disallow` lines.
+`ROBOTS_DISALLOW_PREFIXES` in the same file drives the `robots.txt`
+`Disallow` lines (`/api/` and `/cdn-cgi/` only — API endpoints including
+authenticated `/api/agent/openapi.json` are never crawled; `/api/schema/` is
+the public schema endpoint). `NON_INDEXABLE_PATH_PREFIXES` drives `noindex`
+handling and the SEO guard.
 
 ### URL, canonical and hreflang rules
 

@@ -12,9 +12,9 @@
 
 import {
   DEFAULT_SEO_LANGUAGE,
-  NON_INDEXABLE_PATH_PREFIXES,
   OG_LOCALES,
   PUBLIC_PAGE_VARIANTS,
+  ROBOTS_DISALLOW_PREFIXES,
   buildCanonicalUrl,
   buildHreflangAlternates,
   type HreflangAlternate,
@@ -30,9 +30,11 @@ export interface RobotsOptions {
 /**
  * Build robots.txt.
  *
- * When indexable: allow all user agents, explicitly disallow the private
- * app/auth prefixes, and advertise the sitemap. When not indexable
- * (preview/staging/test): block everything with `Disallow: /`.
+ * When indexable: allow all user agents, explicitly disallow API and
+ * Cloudflare prefixes (`ROBOTS_DISALLOW_PREFIXES`), and advertise the sitemap.
+ * Private SPA routes stay crawlable so crawlers see their `noindex, nofollow`
+ * directive (#2028). When not indexable (preview/staging/test): block
+ * everything with `Disallow: /`.
  */
 export function buildRobotsTxt({ siteUrl, indexable }: RobotsOptions): string {
   if (!indexable) {
@@ -45,7 +47,7 @@ export function buildRobotsTxt({ siteUrl, indexable }: RobotsOptions): string {
     ].join('\n');
   }
 
-  const disallowLines = NON_INDEXABLE_PATH_PREFIXES.map(
+  const disallowLines = ROBOTS_DISALLOW_PREFIXES.map(
     (prefix) => `Disallow: ${prefix}`,
   );
 
