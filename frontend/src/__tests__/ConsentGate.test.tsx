@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import ConsentGate from '../auth/ConsentGate';
@@ -212,11 +212,14 @@ describe('ConsentGate', () => {
     expect(screen.getByRole('link', { name: 'Nutzungsbedingungen lesen' })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('button', { name: 'Akzeptieren' })).toHaveFocus();
-    await user.keyboard('{Enter}');
-    expect(acceptConsentMock).toHaveBeenCalledWith('terms');
-
     await user.tab();
     expect(screen.getByRole('button', { name: 'Abmelden' })).toHaveFocus();
+
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Akzeptieren' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(acceptConsentMock).toHaveBeenCalledWith('terms');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Akzeptieren' })).toBeEnabled());
   });
 
   it('offers a logout option instead of trapping the user', async () => {
