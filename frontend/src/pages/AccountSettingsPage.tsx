@@ -336,7 +336,7 @@ export default function AccountSettingsPage() {
         </Stack>
           </SettingsSection>
 
-          <SettingsSection id="language" title={t('sections.language')} description={t('language.description')}>
+          <SettingsSection id="language" title={t('sections.language')}>
             <AccountLanguageSelect />
           </SettingsSection>
 

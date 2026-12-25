@@ -145,7 +145,9 @@ describe('AccountSettingsPage', () => {
     expect(within(nav).getByRole('link', { name: 'Konto löschen' })).toHaveAttribute('href', '#delete-account');
     // Nothing is collapsed any more: every section's content is on the page.
     expect(screen.queryByRole('button', { expanded: false })).not.toBeInTheDocument();
-    expect(screen.getByText(/Die Sprache der Oberfläche gehört zu deinem Konto/)).toBeInTheDocument();
+    expect(screen.queryByText(/Die Sprache der Oberfläche gehört zu deinem Konto/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Sprache' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Sprache' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Meine Daten herunterladen' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Anzeigename ändern' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Namen festlegen' })).toBeInTheDocument();
