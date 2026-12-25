@@ -123,9 +123,6 @@
     "title": "Desarrollo",
     "showOnboardingAction": "Volver a mostrar la introducción"
   },
-  "language": {
-    "description": "El idioma de la interfaz pertenece a tu cuenta, no a un proyecto. Otros miembros del mismo proyecto pueden usar OpenFarmPlanner en otro idioma al mismo tiempo. El contenido que escribes tú mismo —nombres de proyectos, ubicaciones y bancales— nunca se traduce."
-  },
   "apiTokens": {
     "title": "Tokens de API para herramientas externas",
     "description": "Cada token se aplica a un solo proyecto y nunca puede modificar miembros, invitaciones ni ajustes de la cuenta.",

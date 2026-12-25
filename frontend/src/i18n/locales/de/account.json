@@ -123,9 +123,6 @@
     "title": "Entwickler",
     "showOnboardingAction": "Onboarding erneut anzeigen"
   },
-  "language": {
-    "description": "Die Sprache der Oberfläche gehört zu deinem Konto, nicht zum Projekt. Andere Mitglieder desselben Projekts können OpenFarmPlanner gleichzeitig in einer anderen Sprache verwenden. Frei eingegebene Inhalte wie Projekt-, Standort- und Beetnamen werden nie übersetzt."
-  },
   "apiTokens": {
     "title": "API-Tokens für externe Tools",
     "description": "Jedes Token gilt nur für ein Projekt und kann keine Mitglieder, Einladungen oder Kontoeinstellungen ändern.",
