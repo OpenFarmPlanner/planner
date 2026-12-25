@@ -1597,6 +1597,11 @@ test.describe('selected library varieties', () => {
         await comparison.getByRole('button', { name: 'Alle nur lokal', exact: true }).click();
         await comparison.getByRole('button', { name: germanCrops.library.varietyImport.continue, exact: true }).click();
         await expect(comparison).not.toBeVisible();
+        await expect(selector).not.toBeVisible();
+        await expect(search).toHaveValue(parent.name);
+        await expect(browser.getByText('3 Sorten verfügbar · 0 noch nicht verknüpft')).toBeVisible();
+        await expect(browser.getByRole('button', { name: 'Sorten importieren', exact: true })).toHaveCount(0);
+        await expect(browser.getByRole('button', { name: 'Bereits verknüpft', exact: true })).toHaveCount(0);
         const after = (await apiRequest<{ results: LinkedCrop[] }>(page, 'GET', '/crops/?page_size=500')).results;
         expect(after).toHaveLength(4);
         const kept = after.find(row => row.id === local.id)!;
@@ -1604,10 +1609,6 @@ test.describe('selected library varieties', () => {
         expect(kept.notes).toBe(local.notes); expect(kept.growth_duration_days).toBe(105);
         expect(after.find(row => row.id === general.id)?.updated_at).toBe(general.updated_at);
         expect((await apiRequest<{ crop: number }>(page, 'GET', `/planting-plans/${plan.id}/`)).crop).toBe(local.id);
-        await expect(search).toHaveValue(parent.name);
-        await expect(browser.getByText('3 Sorten verfügbar · 0 noch nicht verknüpft')).toBeVisible();
-        await expect(browser.getByRole('button', { name: 'Sorten importieren', exact: true })).toHaveCount(0);
-        await expect(browser.getByRole('button', { name: 'Bereits verknüpft', exact: true })).toHaveCount(0);
       } finally {
         await resetE2EScenario(request, scenario);
         await resetE2EScenario(request, `${scenario}-source`);
