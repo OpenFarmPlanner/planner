@@ -164,6 +164,10 @@ export default function ProjectSettingsPage() {
   }, [activeMembership, setMembers, setMemberLoadError, t]);
 
   useEffect(() => {
+    setMembersLoaded(false);
+  }, [resolvedActiveProjectId]);
+
+  useEffect(() => {
     window.setTimeout(() => {
       void loadMembers();
     }, 0);
@@ -181,7 +185,6 @@ export default function ProjectSettingsPage() {
     setDefaultCurrencyDraft(activeDefaultCurrency);
     setDefaultBedDraft(bedDimensionsDraft(activeDefaultBedLength, activeDefaultBedWidth, numberLocale));
     setProjectNameError(null);
-    setMembersLoaded(false);
   }, [activeMembership?.project_name, activeProjectRegion, activeDefaultCurrency,
     activeDefaultBedLength, activeDefaultBedWidth, numberLocale, resolvedActiveProjectId]);
 
