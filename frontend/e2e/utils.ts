@@ -649,12 +649,42 @@ export async function waitForStableRowCount(page: Page): Promise<number> {
 }
 
 export async function expectNoHorizontalPageOverflow(page: Page): Promise<void> {
-  const overflow = await page.evaluate(() => ({
-    document: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    body: document.body.scrollWidth - document.body.clientWidth,
-  }));
-  expect(overflow.document, 'document scrolls horizontally').toBeLessThanOrEqual(1);
-  expect(overflow.body, 'body scrolls horizontally').toBeLessThanOrEqual(1);
+  let summary = '';
+  await expect.poll(async () => {
+    const result = await page.evaluate(() => {
+      const clientWidth = document.documentElement.clientWidth;
+      const docOverflow = document.documentElement.scrollWidth - clientWidth;
+      const bodyOverflow = document.body.scrollWidth - clientWidth;
+      if (docOverflow <= 1 && bodyOverflow <= 1) {
+        return { ok: true, summary: '' };
+      }
+      let widest: { label: string; right: number; excess: number } | null = null;
+      for (const el of document.querySelectorAll('*')) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) continue;
+        const excess = Math.round(rect.right - clientWidth);
+        if (excess > 1 && (!widest || excess > widest.excess)) {
+          const id = el.id ? `#${el.id}` : '';
+          const cls = typeof el.className === 'string' && el.className.trim()
+            ? `.${el.className.trim().split(/\s+/).slice(0, 2).join('.')}`
+            : '';
+          widest = { label: `${el.tagName.toLowerCase()}${id}${cls}`, right: Math.round(rect.right), excess };
+        }
+      }
+      const culprit = widest
+        ? `; widest=${widest.label} right=${widest.right}px/${clientWidth}px (+${widest.excess}px)`
+        : '';
+      return {
+        ok: false,
+        summary: `document=${docOverflow}px, body=${bodyOverflow}px${culprit}`,
+      };
+    });
+    summary = result.summary;
+    return result.ok;
+  }, {
+    timeout: 2_000,
+    message: () => `page scrolls horizontally (${summary})`,
+  }).toBe(true);
 }
 
 export async function expectNoHorizontalElementOverflow(element: Locator): Promise<void> {
