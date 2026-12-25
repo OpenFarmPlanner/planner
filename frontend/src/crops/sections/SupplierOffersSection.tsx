@@ -89,6 +89,7 @@ interface SupplierOffersSectionProps {
   onRowsChange: (rows: CropSupplierData[]) => void;
   entries: SupplierOfferEntries;
   supplierOptions: Supplier[];
+  suppliersLoading?: boolean;
   defaultOfferCurrency?: string;
   /** After a save attempt, rows with a missing supplier or currency show their error. */
   showIssues: boolean;
@@ -109,6 +110,7 @@ export function SupplierOffersSection({
   onRowsChange,
   entries,
   supplierOptions,
+  suppliersLoading = false,
   defaultOfferCurrency,
   showIssues,
   onCreateSupplier,
@@ -185,6 +187,23 @@ export function SupplierOffersSection({
   };
 
   const renderSupplierField = (row: CropSupplierData, index: number, issues: SupplierEntryIssues) => {
+    if (!hasSupplierOptions && suppliersLoading) {
+      const labelId = `supplier-label-${entries.entries[index]?.key ?? index}`;
+      return <FormControl data-entry-focus="supplier" sx={span(3)} disabled>
+        <InputLabel id={labelId} shrink>{t('form.supplier')}</InputLabel>
+        <Select
+          fullWidth
+          disabled
+          labelId={labelId}
+          value=""
+          label={t('form.supplier')}
+          displayEmpty
+          renderValue={() => (
+            <Typography component="span" color="text.secondary">{t('form.supplierPlaceholder')}</Typography>
+          )}
+        />
+      </FormControl>;
+    }
     if (!hasSupplierOptions) {
       return <Box data-entry-focus="supplier" sx={[subtleBoxSx, span(6), {
         display: 'flex', alignItems: { xs: 'stretch', sm: 'center' }, justifyContent: 'space-between',
