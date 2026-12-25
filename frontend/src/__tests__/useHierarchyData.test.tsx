@@ -16,10 +16,14 @@ vi.mock('../api/api', () => ({
 }));
 
 import { useHierarchyData } from '../components/hierarchy/hooks/useHierarchyData';
-vi.mock('../i18n', () => {
-  const translate = (key: string) => (key === 'errors.load' ? 'Fehler beim Laden der Daten' : key);
-  return { useTranslation: () => ({ t: translate }) };
-});
+const { translateRef } = vi.hoisted(() => ({
+  translateRef: {
+    current: (key: string) => (key === 'errors.load' ? 'Fehler beim Laden der Daten' : key),
+  },
+}));
+vi.mock('../i18n', () => ({
+  useTranslation: () => ({ t: translateRef.current }),
+}));
 
 const createDeferred = <T,>() => {
   let resolve!: (value: T) => void;
@@ -189,5 +193,24 @@ describe('useHierarchyData', () => {
     });
 
     expect(result.current.fields).toEqual([{ id: 5, name: 'Neue Parzelle', location: 1 }]);
+  });
+
+  it('does not refetch when useTranslation returns a new t function reference (#2136)', async () => {
+    locationListMock.mockResolvedValue({ data: { results: [{ id: 1, name: 'Nord' }] } });
+    fieldListMock.mockResolvedValue({ data: { results: [] } });
+    bedListMock.mockResolvedValue({ data: { results: [] } });
+
+    const { result, rerender } = renderHook(() => useHierarchyData());
+    await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+    expect(locationListMock).toHaveBeenCalledTimes(1);
+
+    translateRef.current = (key: string) => (key === 'errors.load' ? 'Load error' : key);
+    rerender();
+    await act(async () => { await Promise.resolve(); });
+
+    expect(locationListMock).toHaveBeenCalledTimes(1);
+    expect(result.current.loading).toBe(false);
+    expect(result.current.hasCurrentSeasonData).toBe(true);
+    translateRef.current = (key: string) => (key === 'errors.load' ? 'Fehler beim Laden der Daten' : key);
   });
 });
