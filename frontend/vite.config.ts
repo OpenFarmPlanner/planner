@@ -180,11 +180,42 @@ function manualChunks(id: string): string | undefined {
   return undefined
 }
 
+// Inside Stryker's sandbox (frontend/.stryker-tmp/sandbox-*), relative imports
+// targeting ../backend/ or ../tests/ point into .stryker-tmp/ instead of the
+// repository root. Remap them cleanly without altering normal builds or tests.
+function strykerSandboxFixturesPlugin(): Plugin {
+  const sandboxMatch = import.meta.dirname.match(/^(.*)\/frontend\/\.stryker-tmp\/sandbox-[^/]+$/);
+  const sandboxParent = sandboxMatch ? path.dirname(import.meta.dirname) : null;
+  const repoRoot = sandboxMatch ? sandboxMatch[1] : null;
+
+  return {
+    name: 'openfarmplanner-stryker-sandbox-fixtures',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (!sandboxParent || !repoRoot || !importer || !source.startsWith('.')) {
+        return null;
+      }
+      const resolved = path.resolve(path.dirname(importer), source);
+      if (
+        resolved.startsWith(`${sandboxParent}/`)
+        && !resolved.startsWith(`${import.meta.dirname}/`)
+      ) {
+        const mapped = path.join(repoRoot, resolved.slice(sandboxParent.length + 1));
+        if (existsSync(mapped)) {
+          return mapped;
+        }
+      }
+      return null;
+    },
+  };
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   base: basePath,
   define: { 'import.meta.env.CLIENT_RELEASE': JSON.stringify(clientRelease ?? 'unknown') },
   plugins: [
+    strykerSandboxFixturesPlugin(),
     react(),
     seoPlugin(process.env),
     bundleBudgetPlugin([pwaManifestFilename, ...pwaIcons.map(({ fileName }) => fileName)]),

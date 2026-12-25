@@ -230,7 +230,8 @@ describe('RouteErrorBoundary', () => {
   });
 
   it('embeds the checked-out release or falls back to unknown in a frontend-only build', () => {
-    const versionFile = path.resolve(__dirname, '../../../backend/config/version.py');
+    const repoRoot = __dirname.replace(/\/frontend(?:\/\.stryker-tmp\/sandbox-[^/]+)?\/src\/__tests__$/, '');
+    const versionFile = path.resolve(repoRoot, 'backend/config/version.py');
     if (existsSync(versionFile)) {
       expect(import.meta.env.CLIENT_RELEASE).toMatch(/^\d+\.\d+\.\d+$/);
       expect(readFileSync(versionFile, 'utf8')).toContain(`VERSION = "${import.meta.env.CLIENT_RELEASE}"`);
