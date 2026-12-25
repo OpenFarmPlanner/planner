@@ -63,6 +63,29 @@ async function pageMetrics(page: Page) {
   }));
 }
 
+async function waitForClassicScrollbarAndStableBox(page: Page, locator: Locator) {
+  await page.evaluate(() => document.fonts.ready);
+  await expect.poll(async () => {
+    const metrics = await pageMetrics(page);
+    return metrics.innerWidth - metrics.clientWidth;
+  }).toBeGreaterThan(0);
+  let last: { x: number; width: number } | null = null;
+  let settled: { x: number; y: number; width: number; height: number } | null = null;
+  await expect.poll(async () => {
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const current = await locator.boundingBox();
+    if (!current) {
+      last = null;
+      return false;
+    }
+    const stable = last !== null && last.x === current.x && last.width === current.width;
+    last = { x: current.x, width: current.width };
+    if (stable) settled = current;
+    return stable;
+  }).toBe(true);
+  return settled!;
+}
+
 test.describe('scroll lock does not reshape the page', () => {
   test('the test environment actually renders a classic scrollbar', async ({ page }) => {
     await page.setViewportSize(VIEWPORT);
@@ -89,33 +112,42 @@ test.describe('scroll lock does not reshape the page', () => {
       // `aria-hidden`, so role-based locators stop resolving inside it exactly
       // when this test needs to measure.
       const card = page.locator('.MuiPaper-root:has(h1)').first();
-      const before = await box(card);
+      const before = await waitForClassicScrollbarAndStableBox(page, card);
 
       await languageButton(page).click();
       await expect(page.getByRole('menuitemradio', { name: 'English' })).toBeVisible();
 
       // The scroll lock has to remove the scrollbar it compensates for,
       // otherwise the compensation padding is pure loss and shifts the page.
+      await expect.poll(async () => {
+        const open = await pageMetrics(page);
+        return open.innerWidth - open.clientWidth;
+      }).toBe(0);
       const open = await pageMetrics(page);
-      expect(open.innerWidth - open.clientWidth).toBe(0);
 
       // No layout shift: the card must not move by so much as a pixel.
-      const during = await box(card);
-      expect(Math.abs(during.x - before.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(during.width - before.width)).toBeLessThanOrEqual(1);
+      await expect.poll(async () => {
+        const during = await card.boundingBox();
+        if (!during) return false;
+        return Math.abs(during.x - before.x) <= 1 && Math.abs(during.width - before.width) <= 1;
+      }).toBe(true);
 
       // No bare strip: the dimming overlay has to reach the viewport edges,
       // exactly like the hero image it sits on.
-      const overlay = await box(page.getByTestId('hero-image-overlay'));
-      expect(overlay.x).toBeLessThanOrEqual(1);
-      expect(Math.abs(overlay.x + overlay.width - open.innerWidth)).toBeLessThanOrEqual(1);
+      await expect.poll(async () => {
+        const overlay = await page.getByTestId('hero-image-overlay').boundingBox();
+        if (!overlay) return false;
+        return overlay.x <= 1 && Math.abs(overlay.x + overlay.width - open.innerWidth) <= 1;
+      }).toBe(true);
 
       await page.keyboard.press('Escape');
       await expect(page.getByRole('menuitemradio', { name: 'English' })).toHaveCount(0);
 
-      const after = await box(card);
-      expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(after.width - before.width)).toBeLessThanOrEqual(1);
+      await expect.poll(async () => {
+        const after = await card.boundingBox();
+        if (!after) return false;
+        return Math.abs(after.x - before.x) <= 1 && Math.abs(after.width - before.width) <= 1;
+      }).toBe(true);
     });
   }
 
@@ -128,13 +160,16 @@ test.describe('scroll lock does not reshape the page', () => {
     const logo = page.locator('header a[aria-label="Zum Seitenanfang"]');
     await expect(logo).toHaveText('OpenFarmPlanner');
 
-    const before = await box(logo);
+    const before = await waitForClassicScrollbarAndStableBox(page, logo);
 
     await languageButton(page).click();
     await expect(page.getByRole('menuitemradio', { name: 'English' })).toBeVisible();
 
-    const during = await box(logo);
-    expect(Math.abs(during.x - before.x)).toBeLessThanOrEqual(1);
+    await expect.poll(async () => {
+      const during = await logo.boundingBox();
+      if (!during) return false;
+      return Math.abs(during.x - before.x) <= 1;
+    }).toBe(true);
   });
 });
 
@@ -165,7 +200,7 @@ test('fits the crop split view without document scrolling and keeps both panes s
     await expect(details.getByText('Paragraph 39:', { exact: false })).toHaveCount(1);
 
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
-    expect(await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth)).toBe(0);
+    await expect.poll(() => page.evaluate(() => window.innerWidth - document.documentElement.clientWidth)).toBe(0);
     for (const pane of [list, details]) {
       const otherPane = pane === list ? details : list;
       const otherScrollTop = await otherPane.evaluate(element => element.scrollTop);
@@ -212,7 +247,7 @@ test('fits the crop split view without document scrolling and keeps both panes s
   await page.goto(`/app/crops?cropId=${sparse.id}`);
   const details = page.getByTestId('crop-detail-header').locator('xpath=ancestor::div[contains(@class, "MuiCard-root")][1]');
   await expect(details.getByRole('heading', { name: 'Lieferantendaten', exact: true })).toBeVisible();
-  expect(await details.evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
+  await expect.poll(() => details.evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
 });
 
 // The growing-areas list hides MUI's vertical scrollbar for its own track. Hidden
