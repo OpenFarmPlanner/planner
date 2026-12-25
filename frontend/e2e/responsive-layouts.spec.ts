@@ -92,19 +92,25 @@ test.describe('mobile page inset', () => {
           await expect(first).toBeVisible();
           await expect(main.getByRole('progressbar')).toHaveCount(0);
           await page.evaluate(() => document.fonts.ready);
-          const box = await first.boundingBox();
-          if (!box) throw new Error(`Missing first content element on ${route.path}`);
-          const inset = box.x - await mainContentLeft(page);
-          if (phone) {
-            expect(inset).toBeCloseTo(16, 0);
-            expect(await leftmostContentEdge(page)).toBeGreaterThanOrEqual(8);
-          } else if (route.gutter) {
-            expect(inset).toBeCloseTo(route.gutter[viewport.width], 0);
-          }
-          if (!route.gutter) {
-            const table = await main.getByRole('table').first().boundingBox();
-            expect(Math.abs((table?.x ?? -1) - box.x)).toBeLessThanOrEqual(1);
-          }
+          await expect.poll(async () => {
+            const box = await first.boundingBox();
+            if (!box) return `missing first content element on ${route.path}`;
+            const inset = box.x - await mainContentLeft(page);
+            if (phone) {
+              if (Math.abs(inset - 16) > 0.5) return `phone inset ${inset}`;
+              const edge = await leftmostContentEdge(page);
+              if (edge < 8) return `phone leftmost edge ${edge}`;
+            } else if (route.gutter) {
+              if (Math.abs(inset - route.gutter[viewport.width]) > 0.5) {
+                return `gutter inset ${inset} != ${route.gutter[viewport.width]}`;
+              }
+            }
+            if (!route.gutter) {
+              const table = await main.getByRole('table').first().boundingBox();
+              if (!table || Math.abs(table.x - box.x) > 1) return `table x ${table?.x} vs box x ${box.x}`;
+            }
+            return 'ok';
+          }).toBe('ok');
           await expectNoHorizontalPageOverflow(page);
         });
       }
@@ -112,7 +118,10 @@ test.describe('mobile page inset', () => {
       await page.goto('/app/public-library-moderation?tab=species');
       const edit = page.getByRole('table', { name: 'Kulturarten' })
         .getByRole('button', { name: 'Kulturart bearbeiten' }).first();
-      expect(await edit.evaluate((button) => {
+      await expect(edit).toBeVisible();
+      await expect(page.locator('main').getByRole('progressbar')).toHaveCount(0);
+      await page.evaluate(() => document.fonts.ready);
+      await expect.poll(() => edit.evaluate((button) => {
         const visible = button.closest('.MuiTableContainer-root')!.getBoundingClientRect();
         const rect = button.getBoundingClientRect();
         return rect.left >= visible.left && rect.right <= visible.right;
