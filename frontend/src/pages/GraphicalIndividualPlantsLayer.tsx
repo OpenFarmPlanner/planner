@@ -46,7 +46,7 @@ const setCursor = (event: KonvaEventObject<MouseEvent>, cursor: string) => {
 
 export function GraphicalIndividualPlantsLayer({
   field, surface, rotation, stems, zoom, mode = 'cropsAndTasks', canDragDraft, onSelect, onMove, onMoveWorld, onDragPreview,
-  resolveDragPoint, onDragReapply, claimDrag, shouldCancelDrag, visibleRect, activeDragKey, onZoomTo, onOpenPlan, labelFont,
+  resolveDragPoint, onDragReapply, claimDrag, onDraftDragStart, shouldCancelDrag, visibleRect, activeDragKey, onZoomTo, onOpenPlan, labelFont,
 }: {
   field: PlacementDimensions;
   surface: CanvasRect;
@@ -65,6 +65,7 @@ export function GraphicalIndividualPlantsLayer({
   resolveDragPoint?: (stem: CanvasStem, raw: Position, previous: string | null, bypass: boolean) => PlantSnapResult;
   onDragReapply?: (apply: ((bypass: boolean) => void) | null) => void;
   claimDrag?: (stem: CanvasStem, event: KonvaEventObject<Event>) => boolean;
+  onDraftDragStart?: () => void;
   shouldCancelDrag?: () => boolean;
   /** Zooms to a world rectangle; a dense plan's count marker zooms to its plants. */
   onZoomTo?: (rect: CanvasRect) => void;
@@ -189,7 +190,8 @@ export function GraphicalIndividualPlantsLayer({
           onDragStart={canDrag ? event => {
             event.cancelBubble = true;
             press.current = null;
-            if (!stem.draft && !claimDrag?.(stem, event)) event.currentTarget.stopDrag();
+            if (stem.draft) onDraftDragStart?.();
+            else if (!claimDrag?.(stem, event)) event.currentTarget.stopDrag();
           } : undefined}
           onDragMove={canDrag ? event => {
             event.cancelBubble = true;
@@ -251,7 +253,7 @@ export function GraphicalIndividualPlantsLayer({
             stroke={theme.palette.common.white}
             strokeWidth={2} strokeScaleEnabled={false}
             listening={Boolean(stem.objectKey || selectStem || canDrag)} hitStrokeWidth={(stem.draft && canDrag ? 26 : 16) / zoom}
-            data-graphical-object-key={stem.objectKey} data-task-urgency={taskBadge} data-task-count={taskBadge ? stem.taskCount : undefined}
+            data-graphical-object-key={stem.objectKey} data-draft-stem={stem.draft || undefined} data-task-urgency={taskBadge} data-task-count={taskBadge ? stem.taskCount : undefined}
             data-selected={stem.selected || undefined}
             data-crop-phase={stem.phase ?? undefined}
             data-testid={`individual-stem-${stem.key}`} data-x-m={stem.x_m} data-y-m={stem.y_m}

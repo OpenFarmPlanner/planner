@@ -1107,6 +1107,62 @@ describe("GraphicalFields", async () => {
     expect(Number(screen.getByTestId("konva-stage").getAttribute("data-y"))).toBe(startY);
   }, 15000);
 
+  it("does not pan on mouse or touch drags starting on a draggable draft stem (#2938, #2996)", async () => {
+    await renderGraphic(<GraphicalFields canEditAreas />);
+
+    const stage = screen.getByTestId("konva-stage");
+    const startX = Number(stage.getAttribute("data-x"));
+    const startY = Number(stage.getAttribute("data-y"));
+    const stageObject = { container: () => ({ style: {} }) };
+    const draftStemTarget = {
+      getStage: () => stageObject,
+      hasName: () => false,
+      draggable: () => false,
+      getAttr: (name: string) => (name === "data-draft-stem" ? true : undefined),
+      getAttrs: () => ({ "data-graphical-object-key": "plant:stem-1", "data-draft-stem": true }),
+      getParent: () => ({ draggable: () => true, getAttrs: () => ({}) }),
+    };
+
+    act(() => {
+      mockStageApi.setPointer(120, 140);
+      mockStageApi.handlers.onMouseDown?.({
+        evt: new MouseEvent("mousedown", { button: 0, buttons: 1 }),
+        target: draftStemTarget,
+      });
+      mockStageApi.setPointer(190, 240);
+      mockStageApi.handlers.onMouseMove?.({
+        evt: new MouseEvent("mousemove", { button: 0, buttons: 1 }),
+        target: draftStemTarget,
+      });
+      mockStageApi.handlers.onMouseUp?.({
+        evt: new MouseEvent("mouseup", { button: 0 }),
+        target: draftStemTarget,
+      });
+    });
+
+    expect(Number(screen.getByTestId("konva-stage").getAttribute("data-x"))).toBe(startX);
+    expect(Number(screen.getByTestId("konva-stage").getAttribute("data-y"))).toBe(startY);
+
+    act(() => {
+      mockStageApi.setPointer(120, 140);
+      mockStageApi.handlers.onTouchStart?.({
+        evt: createTouchLikeEvent("touchstart", [{ clientX: 120, clientY: 140 }]),
+        target: draftStemTarget,
+      });
+      mockStageApi.setPointer(190, 240);
+      mockStageApi.handlers.onTouchMove?.({
+        evt: createTouchLikeEvent("touchmove", [{ clientX: 190, clientY: 240 }]),
+        target: draftStemTarget,
+      });
+      mockStageApi.handlers.onTouchEnd?.({
+        evt: createTouchLikeEvent("touchend", []),
+      });
+    });
+
+    expect(Number(screen.getByTestId("konva-stage").getAttribute("data-x"))).toBe(startX);
+    expect(Number(screen.getByTestId("konva-stage").getAttribute("data-y"))).toBe(startY);
+  }, 15000);
+
   it("supports one-finger touch panning on empty canvas in edit mode", async () => {
     await renderGraphic(<GraphicalFields canEditAreas />);
     act(() => {
