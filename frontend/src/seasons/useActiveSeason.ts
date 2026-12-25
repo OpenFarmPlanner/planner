@@ -60,6 +60,10 @@ function persistResolvedActiveSeasonId(
 
 export function useActiveSeason() {
   const { t } = useTranslation(['navigation', 'common']);
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const { activeProjectId } = useAuth();
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [loading, setLoading] = useState(false);
@@ -127,7 +131,7 @@ export function useActiveSeason() {
       setSeasonCreationOptions(creationOptionsResponse.data);
     } catch (loadError) {
       if (!isLatest()) return;
-      setError(extractApiErrorMessage(loadError, t, t('navigation:seasonSwitcher.loadError')));
+      setError(extractApiErrorMessage(loadError, tRef.current, tRef.current('navigation:seasonSwitcher.loadError')));
     } finally {
       if (isLatest()) {
         setHasSettledProjectLoad(true);
@@ -135,7 +139,7 @@ export function useActiveSeason() {
         setLoading(false);
       }
     }
-  }, [activeProjectId, t]);
+  }, [activeProjectId]);
 
   useEffect(() => {
     void reload();

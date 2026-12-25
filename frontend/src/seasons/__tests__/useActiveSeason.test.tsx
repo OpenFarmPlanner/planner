@@ -233,6 +233,22 @@ describe('useActiveSeason — loading', () => {
     expect(result.current.dueSuggestion).toMatchObject({ due: true });
     expect(result.current.seasonCreationOptions).toMatchObject({ transition: expect.anything() });
   });
+
+  it('does not reload seasons when another i18n bundle finishes loading (#2136)', async () => {
+    const { default: i18n } = await import('../../i18n/config');
+    const { result } = renderHook(() => useActiveSeason());
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(listMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      i18n.emit('loaded', { en: { common: true } });
+      await Promise.resolve();
+    });
+
+    expect(listMock).toHaveBeenCalledTimes(1);
+    expect(result.current.loaded).toBe(true);
+    expect(result.current.loading).toBe(false);
+  });
 });
 
 describe('useActiveSeason — active season resolution', () => {
