@@ -18,6 +18,8 @@ import { WHATS_NEW_CATEGORIES, whatsNewLanguage } from './whatsNewText';
 interface WhatsNewHistoryDialogProps {
   open: boolean;
   onClose: () => void;
+  /** Called when an entry link is followed instead of closing without navigating. */
+  onFollowLink?: () => void;
   /** The automatic overview owns focus restoration when history is opened from it. */
   disableRestoreFocus: boolean;
   onExited: () => void;
@@ -140,7 +142,7 @@ function WhatsNewHistoryContent({ onClose }: { onClose: () => void }) {
 }
 
 /** The history per publication (date-first heading and short version), grouped into New / Improved / Fixed; always in the app menu. */
-export function WhatsNewHistoryDialog({ open, onClose, disableRestoreFocus, onExited }: WhatsNewHistoryDialogProps) {
+export function WhatsNewHistoryDialog({ open, onClose, onFollowLink, disableRestoreFocus, onExited }: WhatsNewHistoryDialogProps) {
   const { t } = useTranslation(['navigation', 'common']);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
@@ -156,7 +158,7 @@ export function WhatsNewHistoryDialog({ open, onClose, disableRestoreFocus, onEx
           <CloseIcon fontSize="small" />
         </IconButton>
       </DialogTitle>
-      <WhatsNewHistoryContent onClose={onClose} />
+      <WhatsNewHistoryContent onClose={onFollowLink ?? onClose} />
     </Dialog>
   );
 }
