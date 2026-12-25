@@ -1,6 +1,6 @@
 import { Box, Link, useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { useTranslation } from '../../i18n';
 import {
@@ -75,9 +75,85 @@ export function SettingsLayout({ sections, navPlacement, children }: SettingsLay
   const placement: SettingsNavPlacement = isMdUp ? navPlacement : 'top';
   const { hash, key, state } = useLocation();
   const [activeId, setActiveId] = useActiveSettingsSection(sections.map((section) => section.id));
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const hashRef = useRef(hash);
+  const sectionIdsKey = sections.map((section) => section.id).join(',');
   // A global search result asks for focus as well; repeating the same result
   // keeps the hash, so its navigation key re-runs the effect.
   const focusRequest = isFocusRequest(state) ? key : null;
+
+  useEffect(() => {
+    hashRef.current = hash;
+  }, [hash]);
+
+  useEffect(() => {
+    const container = contentRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const heights = new WeakMap<Element, number>();
+    let lastViewportWidth = window.innerWidth;
+    let lastScrollY = window.scrollY;
+    const onScroll = () => {
+      lastScrollY = window.scrollY;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    const observer = new ResizeObserver((entries) => {
+      if (window.innerWidth !== lastViewportWidth) {
+        lastViewportWidth = window.innerWidth;
+        lastScrollY = window.scrollY;
+        for (const entry of entries) {
+          const el = entry.target;
+          const nextHeight = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+          heights.set(el, nextHeight);
+        }
+        return;
+      }
+      let adjustment = 0;
+      const targetId = decodeURIComponent(hashRef.current.replace(/^#/, ''));
+      const targetEl = targetId ? document.getElementById(targetId) : null;
+      for (const entry of entries) {
+        const el = entry.target;
+        const nextHeight = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+        const prevHeight = heights.get(el);
+        heights.set(el, nextHeight);
+        if (prevHeight === undefined || window.scrollY <= 0 || Math.abs(nextHeight - prevHeight) < 1) {
+          continue;
+        }
+        const delta = nextHeight - prevHeight;
+        const rect = el.getBoundingClientRect();
+        const prevBottom = rect.bottom - delta;
+        if (el.contains(document.activeElement) || rect.top >= 0) {
+          continue;
+        }
+        const isBeforeVisibleTarget = targetEl !== null
+          && targetEl !== el
+          && (el.compareDocumentPosition(targetEl) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+          && targetEl.getBoundingClientRect().top >= 0;
+        if (prevBottom <= 88 || isBeforeVisibleTarget) {
+          adjustment += delta;
+        }
+      }
+      // If a section shrank while scrolled to the bottom, the browser may have
+      // already clamped window.scrollY downward; subtract that so we do not
+      // scroll up twice.
+      const browserClamp = Math.min(0, window.scrollY - lastScrollY);
+      const needed = adjustment < 0 ? Math.min(0, adjustment - browserClamp) : adjustment;
+      if (Math.abs(needed) >= 1) {
+        window.scrollBy(0, needed);
+      }
+      lastScrollY = window.scrollY;
+    });
+    for (const child of Array.from(container.children)) {
+      if (child instanceof HTMLElement) {
+        observer.observe(child);
+      }
+    }
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      observer.disconnect();
+    };
+  }, [sectionIdsKey]);
 
   useEffect(() => {
     const targetId = decodeURIComponent(hash.replace(/^#/, ''));
@@ -161,7 +237,7 @@ export function SettingsLayout({ sections, navPlacement, children }: SettingsLay
       }}
     >
       {nav}
-      <Box sx={{ flex: 1, minWidth: 0, width: '100%', maxWidth: SETTINGS_CONTENT_MAX_WIDTH, display: 'flex', flexDirection: 'column', gap: 3 }}>
+      <Box ref={contentRef} sx={{ flex: 1, minWidth: 0, width: '100%', maxWidth: SETTINGS_CONTENT_MAX_WIDTH, display: 'flex', flexDirection: 'column', gap: 3 }}>
         {children}
       </Box>
     </Box>

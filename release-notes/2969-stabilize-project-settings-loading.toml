@@ -1,0 +1,32 @@
+id = "2969-stabilize-project-settings-loading"
+category = "fixed"
+highlight = false
+link = "/app/project-settings"
+
+[text.de]
+title = "Projekteinstellungen verschieben sich beim Laden nicht mehr"
+summary = "Abschnitte wie Saison-Muster und Mitglieder halten ihre Höhe beim Laden stabil, damit Klicks auf Export oder Versionsverlauf nicht mehr ins Leere gehen."
+
+[text.en]
+title = "Project settings stay steady while loading"
+summary = "Sections such as Season pattern and Members keep their position steady while loading, so clicks on Export or Version history no longer miss."
+
+[text.fr]
+title = "Les paramètres du projet restent stables au chargement"
+summary = "Les sections Modèle de saison et Membres gardent leur position stable au chargement, afin que les clics sur Exporter ou Historique ne soient plus perdus."
+
+[text.es]
+title = "Los ajustes del proyecto se mantienen estables al cargar"
+summary = "Las secciones Patrón de temporada y Miembros mantienen su posición estable al cargar para que los clics en Exportar o Historial de versiones no se pierdan."
+
+[text.it]
+title = "Le impostazioni del progetto restano stabili al caricamento"
+summary = "Sezioni come Modello stagione e Membri mantengono stabile la posizione durante il caricamento, così i clic su Esporta o Cronologia versioni non vanno più persi."
+
+[text.pt]
+title = "As definições do projeto mantêm-se estáveis ao carregar"
+summary = "Secções como Padrão de época e Membros mantêm a posição estável ao carregar, para que os cliques em Exportar ou Histórico de versões não se percam."
+
+[text.nl]
+title = "Projectinstellingen blijven stabiel tijdens het laden"
+summary = "Secties zoals Seizoenspatroon en Leden houden hun positie stabiel tijdens het laden, zodat klikken op Exporteren of Versiegeschiedenis niet meer misgaan."

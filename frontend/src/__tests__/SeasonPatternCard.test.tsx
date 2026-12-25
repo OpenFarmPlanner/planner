@@ -112,6 +112,37 @@ describe('SeasonPatternCard', () => {
       expect(mocks.preview).not.toHaveBeenCalled();
     });
 
+    it('renders three placeholder rows while the preview is loading and removes them once settled', async () => {
+      let resolvePreview!: (value: { data: SeasonPatternPreviewResponse }) => void;
+      mocks.preview.mockImplementation(
+        () => new Promise((resolve) => { resolvePreview = resolve; }),
+      );
+      renderCard();
+
+      await waitFor(() => {
+        expect(document.querySelectorAll('tbody tr[aria-hidden="true"]')).toHaveLength(3);
+      });
+
+      resolvePreview({ data: emptyPreview });
+      await waitFor(() => {
+        expect(document.querySelectorAll('tbody tr[aria-hidden="true"]')).toHaveLength(0);
+      });
+    });
+
+    it('removes the placeholder rows when loading the pattern fails', async () => {
+      let rejectGet!: (error: Error) => void;
+      mocks.get.mockImplementation(
+        () => new Promise((_, reject) => { rejectGet = reject; }),
+      );
+      renderCard();
+
+      expect(document.querySelectorAll('tbody tr[aria-hidden="true"]')).toHaveLength(3);
+      rejectGet(new Error('offline'));
+      await waitFor(() => {
+        expect(document.querySelectorAll('tbody tr[aria-hidden="true"]')).toHaveLength(0);
+      });
+    });
+
     it('keeps the last preview when a new one cannot be fetched', async () => {
       mocks.preview
         .mockResolvedValueOnce({
