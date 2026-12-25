@@ -1666,6 +1666,8 @@ export interface CropDeletePreview {
   group_without_general: boolean;
   /** The group holds several general crops; deleting one of them removes only that row. */
   ambiguous_general_group?: boolean;
+  /** Signed token binding the previewed deletion set so DELETE rejects stale confirms (#3029). */
+  preview_token?: string;
 }
 
 export interface CropBulkDeleteSelection {

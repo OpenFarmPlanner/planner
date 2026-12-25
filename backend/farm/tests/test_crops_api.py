@@ -444,6 +444,58 @@ class CropApiTest(ProjectApiTestCase):
         self.assertEqual(self.client.post(self._crop_url(second, 'undelete/')).status_code, 200)
         self.assertEqual(Crop.objects.filter(crop_species=first.crop_species).count(), 4)
 
+    def test_single_delete_rejects_stale_preview_token_after_sibling_removed(self):
+        first, second, varieties = self._legacy_duplicate_group(varieties=2)
+        stale_preview = self.client.get(self._crop_url(second, 'delete-preview/'))
+        self.assertEqual(stale_preview.status_code, 200)
+        self.assertEqual(stale_preview.data['crop_ids'], [second.pk])
+        stale_token = stale_preview.data['preview_token']
+        self.assertTrue(stale_token)
+
+        # Tab B deletes the sibling general crop, turning `second` into the last general crop.
+        self.assertEqual(self.client.delete(self._crop_url(first)).status_code, 204)
+
+        # Tab A confirms with the stale token -> 409 with refreshed preview, nothing archived.
+        conflict = self.client.delete(
+            f'{self._crop_url(second)}?preview_token={stale_token}',
+        )
+        self.assertEqual(conflict.status_code, 409)
+        self.assertEqual(conflict.data['code'], 'crop_delete_preview_changed')
+        refreshed = conflict.data['preview']
+        expected_ids = [second.pk, *[row.pk for row in varieties]]
+        self.assertEqual(refreshed['crop_ids'], expected_ids)
+        self.assertEqual(
+            set(Crop.objects.filter(project=self.project, crop_species=first.crop_species)
+                .values_list('pk', flat=True)),
+            set(expected_ids),
+        )
+
+        # Confirming with the refreshed token deletes the full updated set.
+        ok = self.client.delete(
+            f'{self._crop_url(second)}?preview_token={refreshed["preview_token"]}',
+        )
+        self.assertEqual(ok.status_code, 204)
+        self.assertFalse(Crop.objects.filter(crop_species=first.crop_species).exists())
+
+    def test_single_delete_rejects_tampered_token_and_grown_expected_crop_ids(self):
+        first, second, varieties = self._legacy_duplicate_group(varieties=1)
+        self.assertEqual(self.client.delete(self._crop_url(first)).status_code, 204)
+
+        tampered = self.client.delete(f'{self._crop_url(second)}?preview_token=bad:token')
+        self.assertEqual(tampered.status_code, 409)
+        self.assertEqual(tampered.data['code'], 'crop_delete_preview_changed')
+
+        grown = self.client.delete(f'{self._crop_url(second)}?expected_crop_ids={second.pk}')
+        self.assertEqual(grown.status_code, 409)
+        self.assertEqual(grown.data['code'], 'crop_delete_preview_changed')
+        self.assertTrue(Crop.objects.filter(pk=second.pk).exists())
+        self.assertTrue(Crop.objects.filter(pk=varieties[0].pk).exists())
+
+        exact_ids = f'{second.pk},{varieties[0].pk}'
+        ok = self.client.delete(f'{self._crop_url(second)}?expected_crop_ids={exact_ids}')
+        self.assertEqual(ok.status_code, 204)
+        self.assertFalse(Crop.objects.filter(pk__in=[second.pk, varieties[0].pk]).exists())
+
     def test_undo_does_not_restore_a_general_crop_that_never_coexisted_with_the_active_one(self):
         species = CropSpecies.objects.create(name='Sequential general species')
         original = Crop.objects.create(project=self.project, name='Original', crop_species=species)

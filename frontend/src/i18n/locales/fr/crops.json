@@ -405,7 +405,8 @@
     "varietyDeleted": "Variété supprimée",
     "varietiesDeleted": "Variétés supprimées",
     "restoreSuccess": "Version restaurée",
-    "restoreError": "La version n'a pas pu être restaurée"
+    "restoreError": "La version n'a pas pu être restaurée",
+    "deletePreviewChanged": "Les cultures concernées ont changé depuis l’aperçu. Veuillez vérifier l’aperçu mis à jour et confirmer à nouveau."
   },
   "deleteDialog": {
     "title": "Supprimer la culture du projet ?",
