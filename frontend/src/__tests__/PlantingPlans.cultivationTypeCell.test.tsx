@@ -260,7 +260,6 @@ describe("PlantingPlans growing methods in the cultivation-type column (#2912)",
   type Setter = (value: unknown, row: Record<string, unknown>, column: unknown, apiRef: unknown) => Record<string, unknown>;
   type Formatter = (value: unknown, row: Record<string, unknown>) => string;
   const column = (field: string) => captured.columns.find((item) => item.field === field)!;
-  const apiRefFor = (original: Record<string, unknown>) => ({ current: { getRow: () => original } });
 
   beforeEach(() => {
     vi.clearAllMocks();
