@@ -853,4 +853,62 @@ describe('PublicCropLibraryDialog', () => {
     expect(screen.getByText('Noch keine öffentlichen Kulturen vorhanden')).toBeInTheDocument();
     expect(screen.getByText(/Die Kulturbibliothek lebt von den Beiträgen der Community/)).toBeInTheDocument();
   });
+
+  it('keeps the mobile Cancel and library link row pinned below import actions across import completion and closes while reloading (#2944)', async () => {
+    const onClose = vi.fn();
+    const linkedCrop: PublicCrop = {
+      ...crop,
+      project_import_status: {
+        crop_id: 1904,
+        crop_name: 'Tomate (Roma)',
+        is_modified_from_source: false,
+        is_up_to_date: true,
+      },
+    };
+    const baseProps = {
+      open: true,
+      loading: false,
+      error: null,
+      importingId: null as number | null,
+      initialSelectedId: crop.id,
+      onClose,
+      onSearch: vi.fn(),
+      onImport: vi.fn(),
+    };
+
+    const view = renderDialog({ ...baseProps, crops: [crop] });
+    const actionsBefore = (await screen.findByRole('button', { name: 'Abbrechen' })).closest('.MuiDialogActions-root') as HTMLElement;
+    const assertPinnedBottomRow = (actions: HTMLElement) => {
+      expect(actions).not.toHaveClass('MuiDialogActions-spacing');
+      const children = Array.from(actions.children);
+      expect(children.at(-2)).toHaveTextContent('Kulturbibliothek öffnen');
+      expect(children.at(-1)).toHaveTextContent('Abbrechen');
+    };
+    assertPinnedBottomRow(actionsBefore);
+    expect(within(actionsBefore).getByRole('button', { name: 'Importieren und verknüpfen' })).toBeVisible();
+
+    // During import, the primary action shortens to "Importiere..." above the pinned row.
+    view.rerender(
+      <MemoryRouter>
+        <PublicCropLibraryDialog {...baseProps} crops={[crop]} importingId={crop.id} />
+      </MemoryRouter>,
+    );
+    const actionsDuring = screen.getByRole('button', { name: 'Abbrechen' }).closest('.MuiDialogActions-root') as HTMLElement;
+    assertPinnedBottomRow(actionsDuring);
+    expect(within(actionsDuring).getByRole('button', { name: 'Importiere…' })).toBeDisabled();
+
+    // Right after import completes while the library list reloads, the import
+    // button disappears above the pinned row and Cancel still closes cleanly.
+    view.rerender(
+      <MemoryRouter>
+        <PublicCropLibraryDialog {...baseProps} crops={[linkedCrop]} loading importingId={null} />
+      </MemoryRouter>,
+    );
+    const actionsAfter = screen.getByRole('button', { name: 'Abbrechen' }).closest('.MuiDialogActions-root') as HTMLElement;
+    assertPinnedBottomRow(actionsAfter);
+    expect(within(actionsAfter).queryByRole('button', { name: /Importier/ })).not.toBeInTheDocument();
+
+    await userEvent.click(within(actionsAfter).getByRole('button', { name: 'Abbrechen' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

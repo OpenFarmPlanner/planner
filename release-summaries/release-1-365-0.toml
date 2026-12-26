@@ -1,0 +1,64 @@
+id = "release-1-365-0"
+covers = [
+  "2912-crop-growing-methods",
+  "3096-harvest-windows-in-crop-form",
+  "3072-yearly-perennial-task-templates",
+  "2862-planting-plan-sort-shown-value",
+  "2762-crop-species-changes",
+  "2922-bulk-import-preview",
+  "2939-import-template-fit",
+  "2711-planning-graphic-field-errors",
+  "2921-translated-page-crash",
+  "2909-translated-demo-buttons",
+  "swedish-interface",
+]
+
+[[areas]]
+de = { label = "Anbauverfahren", text = "Du beschreibst pro Kultur mehrere Verfahren, etwa Saat- und Steckzwiebeln, und wählst im Anbauplan, nach welchem du anbaust." }
+en = { label = "Growing methods", text = "Describe several methods per crop, such as onions from seed and from sets, and choose in the planting plan which one you grow by." }
+fr = { label = "Méthodes de culture", text = "Décrivez plusieurs méthodes par culture, comme des oignons semés ou en bulbilles, et choisissez dans la série celle que vous suivez." }
+es = { label = "Métodos de cultivo", text = "Describe varios métodos por cultivo, como cebollas de semilla y de bulbillo, y elige en la serie cuál sigues." }
+it = { label = "Metodi di coltivazione", text = "Descrivi più metodi per coltura, come cipolle da seme e da bulbilli, e scegli nella serie quale segui." }
+pt = { label = "Métodos de cultivo", text = "Descreva vários métodos por cultura, como cebolas de semente e de bolbilho, e escolha na série qual deles segue." }
+nl = { label = "Teeltmethoden", text = "Beschrijf per gewas meerdere methoden, zoals uien uit zaad en uit plantuien, en kies in de teelt welke je volgt." }
+sv = { label = "Odlingssätt", text = "Beskriv flera odlingssätt per gröda, till exempel lök från frö och från sättlök, och välj i odlingsplanen vilket du använder." }
+
+[[areas]]
+de = { label = "Aufgaben und Anbaupläne", text = "Aufgabenvorlagen für mehrjährige Kulturen wiederholen sich jedes Jahr, und Anbaupläne sortieren nach dem angezeigten Wert." }
+en = { label = "Tasks and planting plans", text = "Task templates for perennial crops repeat every year, and planting plans sort by the value shown." }
+fr = { label = "Tâches et séries", text = "Les modèles de tâches des cultures pérennes se répètent chaque année et les séries se trient selon la valeur affichée." }
+es = { label = "Tareas y series", text = "Las plantillas de tareas de cultivos plurianuales se repiten cada año y las series se ordenan por el valor mostrado." }
+it = { label = "Attività e serie", text = "I modelli di attività per le colture poliennali si ripetono ogni anno e le serie si ordinano per il valore mostrato." }
+pt = { label = "Tarefas e séries", text = "Os modelos de tarefas de culturas plurianuais repetem-se todos os anos e as séries ordenam-se pelo valor apresentado." }
+nl = { label = "Taken en teelten", text = "Taaksjablonen voor meerjarige gewassen herhalen zich elk jaar en teelten sorteren op de getoonde waarde." }
+sv = { label = "Uppgifter och odlingsplaner", text = "Uppgiftsmallar för fleråriga grödor upprepas varje år, och odlingsplaner sorteras efter värdet som visas." }
+
+[[areas]]
+de = { label = "Kulturbibliothek", text = "Ändert die Bibliothek eine Kulturart, entscheidest du, ob deine Kulturen folgen. Der Sammelimport zeigt zuerst, was du entscheiden musst." }
+en = { label = "Crop library", text = "When the library changes a crop species, you decide whether your crops follow. Bulk import shows first what needs your decision." }
+fr = { label = "Bibliothèque de cultures", text = "Si la bibliothèque change une espèce cultivée, vous décidez si vos cultures suivent. L’import groupé montre d’abord ce qui reste à décider." }
+es = { label = "Biblioteca de cultivos", text = "Si la biblioteca cambia una especie de cultivo, decides si tus cultivos la siguen. La importación múltiple muestra primero lo que debes decidir." }
+it = { label = "Biblioteca delle colture", text = "Se la biblioteca cambia una specie coltivata, decidi se le tue colture la seguono. L’importazione multipla mostra prima ciò che devi decidere." }
+pt = { label = "Biblioteca de culturas", text = "Se a biblioteca alterar uma espécie cultivada, decide-se se as culturas acompanham. A importação múltipla mostra primeiro o que falta decidir." }
+nl = { label = "Gewassenbibliotheek", text = "Wijzigt de bibliotheek een gewassoort, dan beslis je of je gewassen volgen. De bulkimport toont eerst wat je moet beslissen." }
+sv = { label = "Grödbibliotek", text = "När biblioteket ändrar en växtart avgör du om dina grödor ska följa med. Vid import av flera grödor visas först det du behöver ta ställning till." }
+
+[[areas]]
+de = { label = "Import und Formulare", text = "Die Vorlagen für Anbauflächen, Kulturen und Anbaupläne passen zusammen, und Formulare führen dich direkt zum Feld, in dem etwas fehlt." }
+en = { label = "Import and forms", text = "The templates for growing areas, crops and planting plans fit together, and forms take you straight to the field where something is missing." }
+fr = { label = "Import et formulaires", text = "Les modèles de surfaces, de cultures et de séries s’accordent, et les formulaires vous mènent directement au champ à compléter." }
+es = { label = "Importación y formularios", text = "Las plantillas de superficies, cultivos y series encajan entre sí, y los formularios te llevan directamente al campo donde falta algo." }
+it = { label = "Importazione e moduli", text = "I modelli di superfici, colture e serie si accordano tra loro e i moduli ti portano direttamente al campo da completare." }
+pt = { label = "Importação e formulários", text = "Os modelos de áreas, culturas e séries combinam entre si, e os formulários levam diretamente ao campo por preencher." }
+nl = { label = "Importeren en formulieren", text = "De sjablonen voor teeltoppervlakken, gewassen en teelten sluiten op elkaar aan, en formulieren brengen je direct naar het veld waar iets ontbreekt." }
+sv = { label = "Import och formulär", text = "Mallarna för odlingsytor, grödor och odlingsplaner passar ihop, och formulären leder dig direkt till fältet där något saknas." }
+
+[[areas]]
+de = { label = "Sprachen", text = "OpenFarmPlanner gibt es jetzt auch auf Schwedisch, und mit der Übersetzungsfunktion des Browsers klappt das Speichern wieder zuverlässig." }
+en = { label = "Languages", text = "OpenFarmPlanner is now available in Swedish, and saving works reliably again when your browser translates the app." }
+fr = { label = "Langues", text = "OpenFarmPlanner existe maintenant en suédois, et l’enregistrement fonctionne de nouveau quand le navigateur traduit l’application." }
+es = { label = "Idiomas", text = "OpenFarmPlanner ya está disponible en sueco, y guardar vuelve a funcionar bien cuando el navegador traduce la aplicación." }
+it = { label = "Lingue", text = "OpenFarmPlanner è ora disponibile in svedese e il salvataggio funziona di nuovo bene quando il browser traduce l’applicazione." }
+pt = { label = "Línguas", text = "O OpenFarmPlanner está agora disponível em sueco, e guardar volta a funcionar bem quando o navegador traduz a aplicação." }
+nl = { label = "Talen", text = "OpenFarmPlanner is er nu ook in het Zweeds, en opslaan werkt weer betrouwbaar als je browser de app vertaalt." }
+sv = { label = "Språk", text = "OpenFarmPlanner finns nu på svenska, och det går åter att spara utan problem när webbläsaren översätter appen." }

@@ -1,0 +1,32 @@
+id = "2944-quick-import-selection-and-mobile-footer"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Importierte Kultur bleibt ausgewählt und „Abbrechen“ springt am Handy nicht"
+summary = "Nach dem Schnellimport aus der Bibliothek bleibt die neue Kultur ausgewählt, und auf schmalen Bildschirmen bleiben die unteren Schaltflächen an ihrem Platz."
+
+[text.en]
+title = "Imported crop stays selected and Cancel stays put on phones"
+summary = "After quick-importing from the library, the new crop stays selected, and on narrow screens the bottom buttons stay in place instead of jumping."
+
+[text.fr]
+title = "La culture importée reste sélectionnée et Annuler ne bouge plus sur téléphone"
+summary = "Après un import rapide depuis la bibliothèque, la nouvelle culture reste sélectionnée et sur petit écran les boutons du bas restent à leur place."
+
+[text.es]
+title = "El cultivo importado sigue seleccionado y Cancelar no se mueve en móvil"
+summary = "Tras una importación rápida desde la biblioteca, el nuevo cultivo sigue seleccionado y en pantallas estrechas los botones inferiores permanecen en su sitio."
+
+[text.it]
+title = "La coltura importata resta selezionata e Annulla non si sposta su telefono"
+summary = "Dopo l'importazione rapida dalla libreria la nuova coltura resta selezionata e sugli schermi stretti i pulsanti in basso restano fermi."
+
+[text.pt]
+title = "A cultura importada mantém-se selecionada e Cancelar não salta no telemóvel"
+summary = "Após uma importação rápida da biblioteca, a nova cultura mantém-se selecionada e em ecrãs estreitos os botões inferiores ficam no mesmo lugar."
+
+[text.nl]
+title = "Geïmporteerd gewas blijft geselecteerd en Annuleren verspringt niet op mobiel"
+summary = "Na snel importeren uit de bibliotheek blijft het nieuwe gewas geselecteerd en op smalle schermen blijven de onderste knoppen op hun plek."

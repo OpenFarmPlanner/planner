@@ -1,7 +1,7 @@
 id = "3028-graphic-duplicate-bed-retry"
 category = "fixed"
 highlight = false
-link = "/app/areas"
+link = "/app/graphic-planning"
 
 [text.de]
 summary = "Nach einem bereits vergebenen Beetnamen beim Duplizieren in der Grafik (Strg/⌘+D) wählt der nächste Versuch automatisch einen freien Namen."
