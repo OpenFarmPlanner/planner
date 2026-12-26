@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   abbreviateNameList,
   buildBedNameSeries,
+  extractTakenBedNames,
   incrementName,
   nextFreeName,
   suggestBedCountAcrossWidth,
@@ -116,5 +117,44 @@ describe('abbreviateNameList', () => {
   it('shows the first 6, an ellipsis and the last 3 beyond 12', () => {
     const names = Array.from({ length: 13 }, (_, index) => String(index + 1));
     expect(abbreviateNameList(names)).toEqual(['1', '2', '3', '4', '5', '6', '…', '11', '12', '13']);
+  });
+});
+
+describe('extractTakenBedNames', () => {
+  it('returns taken_names from a bulk bed_name_taken response', () => {
+    const error = {
+      response: {
+        data: {
+          beds: [{ code: 'bed_name_taken', message: 'Taken' }],
+          taken_names: ['Beet 2', 'Beet 3'],
+        },
+      },
+    };
+    expect(extractTakenBedNames(error, ['Beet 2'])).toEqual(['Beet 2', 'Beet 3']);
+  });
+
+  it('falls back to attempted names for single-bed bed_name_taken shapes', () => {
+    expect(extractTakenBedNames(
+      { response: { data: { code: 'bed_name_taken' } } },
+      ['Beet 2'],
+    )).toEqual(['Beet 2']);
+
+    expect(extractTakenBedNames(
+      { response: { data: { name: [{ code: 'bed_name_taken' }] } } },
+      ['Beet 4'],
+    )).toEqual(['Beet 4']);
+
+    expect(extractTakenBedNames(
+      { response: { data: { field_errors: { name: [{ code: 'bed_name_taken' }] } } } },
+      ['Beet 5'],
+    )).toEqual(['Beet 5']);
+  });
+
+  it('returns null for unrelated errors', () => {
+    expect(extractTakenBedNames(new Error('network'), ['Beet 2'])).toBeNull();
+    expect(extractTakenBedNames(
+      { response: { data: { code: 'other_error' } } },
+      ['Beet 2'],
+    )).toBeNull();
   });
 });

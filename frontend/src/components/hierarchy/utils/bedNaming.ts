@@ -80,3 +80,48 @@ export function abbreviateNameList(names: readonly string[]): string[] {
   }
   return [...names.slice(0, 6), '…', ...names.slice(-3)];
 }
+
+function hasTakenBedNameCode(value: unknown): boolean {
+  if (!Array.isArray(value)) {
+    return false;
+  }
+  return value.some((entry) => (
+    typeof entry === 'object'
+    && entry !== null
+    && (entry as { code?: unknown }).code === 'bed_name_taken'
+  ));
+}
+
+/**
+ * Returns the bed names rejected as already taken on a create/duplicate call
+ * (#3028), or `null` when the failure is not a `bed_name_taken` rejection.
+ */
+export function extractTakenBedNames(
+  failure: unknown,
+  attemptedNames: readonly string[],
+): string[] | null {
+  const data = (failure as { response?: { data?: Record<string, unknown> } } | null)?.response?.data;
+  if (!data || typeof data !== 'object') {
+    return null;
+  }
+  const fieldErrors = (
+    typeof data.field_errors === 'object' && data.field_errors !== null
+      ? (data.field_errors as Record<string, unknown>)
+      : undefined
+  );
+  const rawTaken = Array.isArray(data.taken_names)
+    ? data.taken_names.filter((name): name is string => typeof name === 'string' && name.trim().length > 0)
+    : [];
+  const isTakenError = (
+    data.code === 'bed_name_taken'
+    || rawTaken.length > 0
+    || hasTakenBedNameCode(data.beds)
+    || hasTakenBedNameCode(data.name)
+    || hasTakenBedNameCode(fieldErrors?.beds)
+    || hasTakenBedNameCode(fieldErrors?.name)
+  );
+  if (!isTakenError) {
+    return null;
+  }
+  return rawTaken.length > 0 ? rawTaken : [...attemptedNames];
+}
