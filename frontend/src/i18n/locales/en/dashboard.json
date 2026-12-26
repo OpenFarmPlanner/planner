@@ -61,6 +61,7 @@
     "noDate": "No due date",
     "dateOverride": "Date changed manually",
     "changeStatus": "Change status: {{title}}",
+    "moveTo": "Move to",
     "dragInstructions": "Drag the task card to another column. You can also change its status with the keyboard using the status menu.",
     "dragStarted": "Moving {{title}}.",
     "dragOver": "Target: {{status}}.",
