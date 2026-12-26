@@ -298,6 +298,324 @@ class YearlyTaskTemplateTest(ProjectApiTestCase):
             [(date(2026, 1, 11), 'completed'), (date(2026, 1, 18), 'pending')],
         )
 
+        # Switch interval -> yearly (keeps completed 2026-01-11, reopens 2027-01-11,
+        # cancels leftover 2026-01-18).
+        t2027_before = Task.objects.get(template_id=tid, occurrence_index=2027)
+        self.assertEqual(t2027_before.status, 'cancelled')
+        self.assertIsNone(t2027_before.calculated_due_date)
+        yearly_again = self.client.patch(f'{self.templates_url}{tid}/', {
+            'repeat_yearly': True,
+            'repeat_interval_days': None,
+            'repeat_until': '',
+            'repeat_count': None,
+        }, format='json')
+        self.assertEqual(yearly_again.status_code, 200, yearly_again.data)
+        tasks = list(Task.objects.filter(template_id=tid).order_by('due_date', 'occurrence_index'))
+        self.assertEqual(
+            [(t.due_date, t.status) for t in tasks if t.status != 'cancelled'],
+            [(date(2026, 1, 11), 'completed'), (date(2027, 1, 11), 'pending')],
+        )
+        t2027_after = Task.objects.get(pk=t2027_before.pk)
+        self.assertEqual(t2027_after.status, 'pending')
+        self.assertEqual(t2027_after.calculated_due_date, date(2027, 1, 11))
+        self.assertEqual(t2027_after.season_id, self.season_2027.pk)
+
+    @patch('farm.services.tasks.timezone.localdate', return_value=date(2026, 6, 1))
+    def test_yearly_once_yearly_reopens_future_and_cancels_one_time_leftover(self, _today) -> None:
+        season_2028 = Season.objects.create(
+            project=self.project, start_date=date(2028, 1, 1), end_date=date(2028, 12, 31),
+        )
+        plan = self.make_plan(planting_date=date(2026, 1, 1))
+        created = self.client.post(self.templates_url, {
+            'crop': self.blackberry.pk,
+            'title': 'Spring feed',
+            'reference_event': 'calendar_date',
+            'calendar_month_day': '04-10',
+            'repeat_yearly': True,
+        }, format='json')
+        self.assertEqual(created.status_code, 201, created.data)
+        tid = created.data['id']
+        initial = {t.occurrence_index: t for t in Task.objects.filter(template_id=tid)}
+        self.assertEqual(sorted(initial), [2027, 2028])
+
+        # Every year -> Once (cancels 2027/2028, creates one-time task on 2026-01-01).
+        once = self.client.patch(f'{self.templates_url}{tid}/', {
+            'reference_event': 'planting',
+            'calendar_month_day': '',
+            'day_offset': 0,
+            'repeat_yearly': False,
+        }, format='json')
+        self.assertEqual(once.status_code, 200, once.data)
+        once_task = Task.objects.get(template_id=tid, planting_plan=plan, occurrence_index=0)
+        self.assertEqual((once_task.due_date, once_task.status), (date(2026, 1, 1), 'pending'))
+
+        # Once -> Every year (reopens 2027/2028, cancels 2026-01-01, no overdue 2026-04-10).
+        yearly = self.client.patch(f'{self.templates_url}{tid}/', {
+            'reference_event': 'calendar_date',
+            'calendar_month_day': '04-10',
+            'day_offset': 0,
+            'repeat_yearly': True,
+        }, format='json')
+        self.assertEqual(yearly.status_code, 200, yearly.data)
+        open_tasks = list(
+            Task.objects.filter(template_id=tid).exclude(status='cancelled').order_by('due_date'),
+        )
+        self.assertEqual(
+            [(t.pk, t.due_date, t.calculated_due_date, t.season_id, t.status) for t in open_tasks],
+            [
+                (
+                    initial[2027].pk, date(2027, 4, 10), date(2027, 4, 10),
+                    self.season_2027.pk, 'pending',
+                ),
+                (
+                    initial[2028].pk, date(2028, 4, 10), date(2028, 4, 10),
+                    season_2028.pk, 'pending',
+                ),
+            ],
+        )
+        once_task.refresh_from_db()
+        self.assertEqual(once_task.status, 'cancelled')
+        self.assertIsNone(once_task.calculated_due_date)
+        self.assertFalse(Task.objects.filter(template_id=tid, due_date=date(2026, 4, 10)).exists())
+
+    @patch('farm.services.tasks.timezone.localdate', return_value=date(2026, 6, 1))
+    def test_user_cancelled_stays_cancelled_and_past_not_reopened(self, today_mock) -> None:
+        Season.objects.create(
+            project=self.project, start_date=date(2028, 1, 1), end_date=date(2028, 12, 31),
+        )
+        self.make_plan(planting_date=date(2026, 1, 1))
+        created = self.client.post(self.templates_url, {
+            'crop': self.blackberry.pk,
+            'title': 'Spring feed',
+            'reference_event': 'calendar_date',
+            'calendar_month_day': '04-10',
+            'repeat_yearly': True,
+        }, format='json')
+        self.assertEqual(created.status_code, 201, created.data)
+        tid = created.data['id']
+
+        t2027 = Task.objects.get(template_id=tid, occurrence_index=2027)
+        cancel_resp = self.client.patch(
+            f'{self.tasks_url}{t2027.pk}/',
+            {'status': 'cancelled'},
+            format='json',
+            HTTP_X_SEASON_ID=str(self.season_2027.pk),
+        )
+        self.assertEqual(cancel_resp.status_code, 200, cancel_resp.data)
+        t2027.refresh_from_db()
+        self.assertEqual(t2027.calculated_due_date, date(2027, 4, 10))
+
+        # Every year -> Every 14 days -> Every year.
+        interval = self.client.patch(f'{self.templates_url}{tid}/', {
+            'reference_event': 'planting',
+            'calendar_month_day': '',
+            'repeat_yearly': False,
+            'repeat_interval_days': 14,
+            'repeat_until': 'count',
+            'repeat_count': 2,
+        }, format='json')
+        self.assertEqual(interval.status_code, 200, interval.data)
+        yearly = self.client.patch(f'{self.templates_url}{tid}/', {
+            'reference_event': 'calendar_date',
+            'calendar_month_day': '04-10',
+            'repeat_yearly': True,
+            'repeat_interval_days': None,
+            'repeat_until': '',
+            'repeat_count': None,
+        }, format='json')
+        self.assertEqual(yearly.status_code, 200, yearly.data)
+
+        t2027.refresh_from_db()
+        self.assertEqual(t2027.status, 'cancelled')
+        self.assertEqual(t2027.calculated_due_date, date(2027, 4, 10))
+        t2028 = Task.objects.get(template_id=tid, occurrence_index=2028)
+        self.assertEqual(t2028.status, 'pending')
+        self.assertEqual(
+            Task.objects.filter(template_id=tid, occurrence_index__lt=1000, status='pending')
+            .count(),
+            0,
+        )
+
+        # Past system-cancelled task is not reopened when clock moves past its due date.
+        today_mock.return_value = date(2026, 1, 1)
+        past_tpl = self.client.post(self.templates_url, {
+            'crop': self.blackberry.pk,
+            'title': 'Early check',
+            'reference_event': 'calendar_date',
+            'calendar_month_day': '03-15',
+            'repeat_yearly': True,
+        }, format='json')
+        self.assertEqual(past_tpl.status_code, 201, past_tpl.data)
+        ptid = past_tpl.data['id']
+        once = self.client.patch(f'{self.templates_url}{ptid}/', {
+            'reference_event': 'planting',
+            'calendar_month_day': '',
+            'repeat_yearly': False,
+        }, format='json')
+        self.assertEqual(once.status_code, 200, once.data)
+        today_mock.return_value = date(2026, 6, 1)
+        reopen = self.client.patch(f'{self.templates_url}{ptid}/', {
+            'reference_event': 'calendar_date',
+            'calendar_month_day': '03-15',
+            'repeat_yearly': True,
+        }, format='json')
+        self.assertEqual(reopen.status_code, 200, reopen.data)
+        self.assertEqual(Task.objects.get(template_id=ptid, occurrence_index=2026).status,
+                         'cancelled')
+        self.assertEqual(Task.objects.get(template_id=ptid, occurrence_index=2027).status,
+                         'pending')
+
+    @patch('farm.services.tasks.timezone.localdate', return_value=date(2026, 12, 26))
+    def test_yearly_interval_365_once_yearly_has_no_duplicates_and_reopens_2028(
+        self, _today,
+    ) -> None:
+        season_2028 = Season.objects.create(
+            project=self.project, start_date=date(2028, 1, 1), end_date=date(2028, 12, 31),
+        )
+        plan = self.make_plan(planting_date=date(2026, 1, 1))
+        created = self.client.post(self.templates_url, {
+            'crop': self.blackberry.pk,
+            'title': 'Fertilize',
+            'reference_event': 'planting',
+            'day_offset': 120,
+            'repeat_yearly': True,
+        }, format='json')
+        self.assertEqual(created.status_code, 201, created.data)
+        tid = created.data['id']
+        t2027 = Task.objects.get(template_id=tid, occurrence_index=2027)
+        t2028 = Task.objects.get(template_id=tid, occurrence_index=2028)
+
+        # Yearly -> Interval (365 days, count 3) -> Once -> Yearly.
+        interval = self.client.patch(f'{self.templates_url}{tid}/', {
+            'repeat_yearly': False,
+            'repeat_interval_days': 365,
+            'repeat_until': 'count',
+            'repeat_count': 3,
+        }, format='json')
+        self.assertEqual(interval.status_code, 200, interval.data)
+        once = self.client.patch(f'{self.templates_url}{tid}/', {
+            'repeat_yearly': False,
+            'repeat_interval_days': None,
+            'repeat_until': '',
+            'repeat_count': None,
+        }, format='json')
+        self.assertEqual(once.status_code, 200, once.data)
+        yearly = self.client.patch(f'{self.templates_url}{tid}/', {
+            'repeat_yearly': True,
+            'repeat_interval_days': None,
+            'repeat_until': '',
+            'repeat_count': None,
+        }, format='json')
+        self.assertEqual(yearly.status_code, 200, yearly.data)
+
+        tasks_2027 = list(Task.objects.filter(template_id=tid, due_date__year=2027))
+        self.assertEqual(len(tasks_2027), 1)
+        self.assertEqual(tasks_2027[0].pk, t2027.pk)
+        self.assertEqual(tasks_2027[0].occurrence_index, 2027)
+        self.assertEqual(tasks_2027[0].season_id, self.season_2027.pk)
+        self.assertEqual(tasks_2027[0].status, 'pending')
+
+        t2028.refresh_from_db()
+        self.assertEqual(t2028.status, 'pending')
+        self.assertEqual(t2028.calculated_due_date, date(2028, 5, 1))
+        self.assertEqual(t2028.season_id, season_2028.pk)
+
+        resp_2027 = self.client.get(
+            self.tasks_url,
+            {'planting_plan': plan.pk},
+            HTTP_X_SEASON_ID=str(self.season_2027.pk),
+        )
+        self.assertEqual(resp_2027.status_code, 200, resp_2027.data)
+        results = resp_2027.data.get('results', resp_2027.data)
+        matched = [row for row in results if row['title'] == 'Fertilize']
+        self.assertEqual(len(matched), 1)
+        self.assertEqual(matched[0]['status'], 'pending')
+
+    @patch('farm.services.tasks.timezone.localdate', return_value=date(2026, 1, 1))
+    def test_interval_template_switched_off_and_back_on_reopens_tasks(self, _today) -> None:
+        self.make_plan(planting_date=date(2026, 1, 1))
+        created = self.client.post(self.templates_url, {
+            'crop': self.blackberry.pk,
+            'title': 'Water',
+            'reference_event': 'planting',
+            'day_offset': 10,
+            'repeat_yearly': False,
+            'repeat_interval_days': 365,
+            'repeat_until': 'count',
+            'repeat_count': 2,
+        }, format='json')
+        self.assertEqual(created.status_code, 201, created.data)
+        tid = created.data['id']
+        t0 = Task.objects.get(template_id=tid, occurrence_index=0)
+        t1 = Task.objects.get(template_id=tid, occurrence_index=1)
+        self.assertEqual((t0.due_date, t1.due_date), (date(2026, 1, 11), date(2027, 1, 11)))
+
+        # Every N days -> Once -> Every N days.
+        once = self.client.patch(f'{self.templates_url}{tid}/', {
+            'repeat_interval_days': None,
+            'repeat_until': '',
+            'repeat_count': None,
+        }, format='json')
+        self.assertEqual(once.status_code, 200, once.data)
+        t1.refresh_from_db()
+        self.assertEqual(t1.status, 'cancelled')
+        self.assertIsNone(t1.calculated_due_date)
+
+        back = self.client.patch(f'{self.templates_url}{tid}/', {
+            'repeat_interval_days': 365,
+            'repeat_until': 'count',
+            'repeat_count': 2,
+        }, format='json')
+        self.assertEqual(back.status_code, 200, back.data)
+        t1.refresh_from_db()
+        self.assertEqual(t1.status, 'pending')
+        self.assertEqual(t1.calculated_due_date, date(2027, 1, 11))
+
+        # Every N days -> Every year -> Every N days (adopts 2027 row back cleanly).
+        yearly = self.client.patch(f'{self.templates_url}{tid}/', {
+            'repeat_yearly': True,
+            'repeat_interval_days': None,
+            'repeat_until': '',
+            'repeat_count': None,
+        }, format='json')
+        self.assertEqual(yearly.status_code, 200, yearly.data)
+        back_again = self.client.patch(f'{self.templates_url}{tid}/', {
+            'repeat_yearly': False,
+            'repeat_interval_days': 365,
+            'repeat_until': 'count',
+            'repeat_count': 2,
+        }, format='json')
+        self.assertEqual(back_again.status_code, 200, back_again.data)
+        self.assertEqual(Task.objects.filter(template_id=tid).count(), 2)
+        self.assertEqual(Task.objects.filter(template_id=tid, status='pending').count(), 2)
+
+        # Yearly -> Once -> Interval (365d) reopens system-cancelled yearly task without duplicate.
+        yearly_tpl = self.client.post(self.templates_url, {
+            'crop': self.blackberry.pk,
+            'title': 'Yearly then interval',
+            'reference_event': 'planting',
+            'day_offset': 20,
+            'repeat_yearly': True,
+        }, format='json')
+        self.assertEqual(yearly_tpl.status_code, 201, yearly_tpl.data)
+        ytid = yearly_tpl.data['id']
+        y2027 = Task.objects.get(template_id=ytid, occurrence_index=2027)
+        self.client.patch(f'{self.templates_url}{ytid}/', {
+            'repeat_yearly': False,
+        }, format='json')
+        y2027.refresh_from_db()
+        self.assertEqual(y2027.status, 'cancelled')
+        self.client.patch(f'{self.templates_url}{ytid}/', {
+            'repeat_yearly': False,
+            'repeat_interval_days': 365,
+            'repeat_until': 'count',
+            'repeat_count': 2,
+        }, format='json')
+        y2027.refresh_from_db()
+        self.assertEqual(y2027.status, 'pending')
+        self.assertEqual(y2027.occurrence_index, 1)
+        self.assertEqual(Task.objects.filter(template_id=ytid, due_date__year=2027).count(), 1)
+
     @patch('farm.services.tasks.timezone.localdate', return_value=date(2026, 1, 1))
     def test_season_delete_hides_and_restore_recovers_yearly_tasks(self, _today) -> None:
         template = self.make_template()
