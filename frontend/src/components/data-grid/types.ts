@@ -1,3 +1,4 @@
+import type { CompanionFields } from './draftRowReaders';
 import type { useGridColumnSizing } from './useGridColumnSizing';
 import type { MutableRefObject, ReactNode } from 'react';
 import type { GridColDef, GridColumnVisibilityModel, GridRowId, GridSortModel } from '@mui/x-data-grid';
@@ -133,6 +134,8 @@ export interface EditableDataGridProps<T extends EditableRow> {
   isStandaloneEditCell?: (row: T, field: string) => boolean;
   /** A locked cell stays focusable for its explanation. `true` marks it read-only without adding an aria-description; `null` marks an explicitly editable cell. */
   getCellReadOnlyReason?: (row: T, field: string) => string | boolean | null | undefined;
+  /** Row fields a column's editor writes besides its own; keep the object stable across renders. */
+  companionFields?: CompanionFields;
   /** Read-only summary columns that can receive focus by click, Tab, or arrow keys. */
   focusableReadOnlyFields?: readonly string[];
   commandApiRef?: MutableRefObject<EditableDataGridCommandApi | null>;

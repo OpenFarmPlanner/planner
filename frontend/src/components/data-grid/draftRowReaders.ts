@@ -13,6 +13,13 @@ import { parseGermanDateText, toIsoDateString } from './dateEditCellUtils';
 import type { EditableRow } from './types';
 
 /**
+ * Row fields a column's editor writes besides the column's own field, keyed by
+ * that column. They have no column, so reading a draft or comparing two rows
+ * per column alone would lose a change to them.
+ */
+export type CompanionFields = Readonly<Record<string, readonly string[]>>;
+
+/**
  * Layers any in-flight edit-cell values from the grid API on top of a base row.
  * Returns a new row object without touching the grid or component state.
  */
@@ -21,17 +28,17 @@ export function readDraftRow<T extends EditableRow>(
   columns: readonly GridColDef[],
   baseRow: T,
   rowId: GridRowId,
+  companionFields: CompanionFields = {},
 ): T {
   const draftRow = { ...baseRow } as Record<string, unknown>;
   for (const column of columns) {
     const rowWithUpdatedField = api.getRowWithUpdatedValues(rowId, column.field) as
       | Record<string, unknown>
       | null;
-    if (
-      rowWithUpdatedField &&
-      Object.prototype.hasOwnProperty.call(rowWithUpdatedField, column.field)
-    ) {
-      draftRow[column.field] = rowWithUpdatedField[column.field];
+    for (const field of [column.field, ...(companionFields[column.field] ?? [])]) {
+      if (rowWithUpdatedField && Object.prototype.hasOwnProperty.call(rowWithUpdatedField, field)) {
+        draftRow[field] = rowWithUpdatedField[field];
+      }
     }
   }
   return draftRow as T;
@@ -117,6 +124,13 @@ const getEditableFieldValue = <T extends object>(
   return rawValue;
 };
 
+/** Compares a column with companion fields by the stored fields, not by its combined cell value. */
+const areStoredFieldsEqual = (fields: readonly string[], first: object, second: object): boolean => (
+  fields.every((field) => (
+    String((first as Record<string, unknown>)[field] ?? '') === String((second as Record<string, unknown>)[field] ?? '')
+  ))
+);
+
 /**
  * Whether every editable column on `draftRow` still matches `originalRow`.
  * Used when closing an auto-opened select/autocomplete popup via Escape so
@@ -128,11 +142,14 @@ export function areEditableRowFieldsUnchanged<T extends EditableRow>(
   draftRow: T,
   originalRow: T,
   apiRef?: { current: GridApi | null },
+  companionFields: CompanionFields = {},
 ): boolean {
   return columns.every((column) => {
     if (column.editable === false) {
       return true;
     }
+    const companions = companionFields[column.field];
+    if (companions) return areStoredFieldsEqual([column.field, ...companions], draftRow, originalRow);
     const draftValue = getEditableFieldValue(column, draftRow, apiRef, true);
     const originalValue = getEditableFieldValue(column, originalRow, apiRef, false);
     return (
@@ -154,12 +171,15 @@ export function areRowDraftValuesEqual<T extends object>(
   secondDraft: T,
   apiRef?: { current: GridApi | null },
   extraFields: readonly string[] = [],
+  companionFields: CompanionFields = {},
 ): boolean {
   const extraFieldSet = extraFields.length > 0 ? new Set(extraFields) : null;
   return columns.every((column) => {
     if (column.editable === false && !extraFieldSet?.has(column.field)) {
       return true;
     }
+    const companions = companionFields[column.field];
+    if (companions) return areStoredFieldsEqual([column.field, ...companions], firstDraft, secondDraft);
     const firstValue = getEditableFieldValue(column, firstDraft, apiRef, true);
     const secondValue = getEditableFieldValue(column, secondDraft, apiRef, true);
     return (

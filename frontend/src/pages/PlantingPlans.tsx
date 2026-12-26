@@ -293,6 +293,8 @@ const DEFAULT_HIDDEN_FIELDS_ON_SMALL_SCREEN = ["harvest_date", "harvest_end_date
 const DEFAULT_HIDDEN_FIELDS = [
   "season_status", "actual_harvest", "crop_loss_count", "planting_pattern", "bed_metres", "planning_type",
 ];
+// The cultivation-type column chooses the growing method too (#2912).
+const PLAN_COMPANION_FIELDS = { cultivation_type: ["growing_method"] };
 const FOCUSABLE_SUMMARY_FIELDS = ["actual_harvest", "crop_loss_count"];
 const DEFAULT_PLAN_SORT: GridSortModel = [{ field: "planting_date", sort: "asc" }];
 const PLAN_NOTES = {
@@ -333,7 +335,7 @@ const duplicatePlanRow = (row: PlantingPlanRow): PlantingPlanRow => ({
   note_attachment_count: 0,
 });
 const DIRECT_PLAN_EDIT_FIELDS = [
-  "crop", "bed", "cultivation_type", "quantity", "notes", "area_m2", "plants_count", "planning_type",
+  "crop", "bed", "cultivation_type", "growing_method", "quantity", "notes", "area_m2", "plants_count", "planning_type",
 ] as const;
 
 function createPlanColumnDateReader(cropById: ReadonlyMap<Crop["id"], Crop>) {
@@ -3576,6 +3578,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 : field === 'bed_metres' ? getBedMetresReadOnlyReason(row)
                   : getDateReadOnlyReason(row, field)}
             focusableReadOnlyFields={FOCUSABLE_SUMMARY_FIELDS}
+            companionFields={PLAN_COMPANION_FIELDS}
             commandApiRef={gridCommandApiRef}
             onSelectedRowChange={setSelectedPlan}
             onRowsStateChange={syncGridRows}
