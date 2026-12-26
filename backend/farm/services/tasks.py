@@ -789,6 +789,22 @@ def _is_protected_template_task(task: Task) -> bool:
     )
 
 
+def _sync_template_task_dates(
+    task: Task, plan: PlantingPlan, due: date, season_id: int, *, can_reschedule: bool,
+) -> None:
+    """Refresh an open template task; a manually overridden date keeps its due date."""
+    if task.deleted_at is not None or task.status in ('completed', 'cancelled'):
+        return
+    changes: dict[str, Any] = {'season_id': season_id, 'crop_id': plan.crop_id, 'field_id': None}
+    if task.due_date_overridden:
+        changes['calculated_due_date'] = due
+    elif can_reschedule:
+        changes.update({'due_date': due, 'calculated_due_date': due})
+    else:
+        return
+    _save_synchronized_task(task, changes)
+
+
 def _reconcile_plan_templates(
     plan: PlantingPlan,
     events: dict[str, date],
@@ -874,16 +890,14 @@ def _reconcile_plan_templates(
                             pending_creates=pending_creates,
                             pending_revisions=pending_revisions,
                         )
-                elif sync_existing and not _is_protected_template_task(existing):
+                elif sync_existing:
                     can_reschedule = (
                         preserve_before is None
                         or (existing.due_date is not None and existing.due_date >= preserve_before)
                     )
-                    if can_reschedule:
-                        _save_synchronized_task(existing, {
-                            'due_date': due, 'calculated_due_date': due,
-                            'season_id': season_id, 'crop_id': plan.crop_id, 'field_id': None,
-                        })
+                    _sync_template_task_dates(
+                        existing, plan, due, season_id, can_reschedule=can_reschedule,
+                    )
 
             if sync_existing and new_season_id is None:
                 for leftover in stored.values():
@@ -964,11 +978,8 @@ def _reconcile_plan_templates(
                     pending_creates=pending_creates,
                     pending_revisions=pending_revisions,
                 )
-            elif sync_existing and not _is_protected_template_task(existing):
-                _save_synchronized_task(existing, {
-                    'due_date': due, 'calculated_due_date': due,
-                    'season_id': season_id, 'crop_id': plan.crop_id, 'field_id': None,
-                })
+            elif sync_existing:
+                _sync_template_task_dates(existing, plan, due, season_id, can_reschedule=True)
 
         if sync_existing and new_season_id is None:
             for leftover in stored.values():

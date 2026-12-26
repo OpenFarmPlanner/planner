@@ -71,6 +71,20 @@ class CropTaskTemplateTest(TaskTimingFixture):
         self.assertEqual(tasks[2].due_date, date(2026, 3, 1))
         self.assertEqual(Task.objects.filter(template=template).count(), 3)
 
+    def test_template_change_refreshes_calculated_date_of_overridden_task(self) -> None:
+        plan = self.plan(cultivation_type='pre_cultivation')
+        template = self.template()
+        generate_plan_tasks(plan)
+        task = Task.objects.get(template=template)
+        task.due_date_overridden = True
+        task.due_date = date(2026, 3, 1)
+        task.save()
+        response = self.client.patch(f'{self.url}{template.pk}/', {'day_offset': 4})
+        self.assertEqual(response.status_code, 200, response.data)
+        task.refresh_from_db()
+        self.assertEqual(task.due_date, date(2026, 3, 1))
+        self.assertEqual(task.calculated_due_date, date(2026, 5, 5))
+
     def test_filters_and_invalid_offsets_events_and_foreign_crop(self) -> None:
         for change in ({'day_offset': -3651}, {'day_offset': 1.5},
                        {'reference_event': 'unknown'}, {'title': ''}):
