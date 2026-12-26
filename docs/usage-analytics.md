@@ -23,28 +23,67 @@ location, excluding seeded demo content), **Zuletzt aktiv** displays
 automatic setup records display **noch nie** and **Nur angelegt** (replacing
 *Nur registriert*).
 
-All active-project figures on the page (**Gesamtübersicht**, the status filter
-counts, and the **Plattformaktivität** KPI for the selected period) share this
-one human-activity definition.
+All active-project figures on the page (the header-selected KPI card, the
+status filter counts, and the **Plattformaktivität** trend summary for the
+selected period) share this one human-activity definition. **Gesamtübersicht**
+no longer repeats the separate 7- and 30-day active-project rows.
 
-The **Projekte** table (`#projects`) shows creation date (**Angelegt**), total
-parcel area, members, planting plans, last activity, and status. It supports
-URL-persisted search (`?q=`, case-insensitive substring match on project name),
-status filters with counts matching the current search and visibility scope
-(`?status=active|quiet|inactive|created_only` — **Alle**, **Aktiv**, **Ruhig**,
-**Inaktiv**, **Nur angelegt**; legacy `?activity=7` and `?activity=30` links
-continue to work when no `status` is set), and column sorting (`?o=`). Text
-columns (**Projektname**, **Status**) sort ascending on first click; numeric
-and date columns start descending. **Status** sorts semantically (*Aktiv*,
-*Ruhig*, *Inaktiv*, *Nur angelegt*) with ties broken by planting plans
-descending (and project name ascending for determinism) in both directions.
-Missing values sort last in both directions. A small external script
-(`farm/admin/engagement_dashboard.js`, no inline scripts) preserves scroll
-position and keyboard focus across sorting, search, status, period, series, and
-visibility controls; without JavaScript, project-table controls jump to
-`#projects`. Total parcel area adds each parcel’s stored `Field.area_sqm` once.
-It displays a partial sum when only some parcels have recorded areas, and an
-unknown value when none do. A recorded zero displays as zero.
+The page follows this order:
+
+1. **Header:** the hidden-project notice with **Alle anzeigen** / **Filter
+   wieder aktivieren** and a single period selector (**7 Tage**, **30 Tage**,
+   **90 Tage**, default **7 Tage**) controlling both the key figures and the
+   activity trend, followed by jump links to **Kennzahlen**, **Projekte**,
+   **Aktivierung**, and **Weitere Bereiche**.
+2. **Kennzahlen:** **Aktive Projekte**, **Aktive Nutzer**, **Nutzeraktionen**,
+   **Neue Registrierungen**, and **Neue Projekte**. Each card shows the
+   absolute value of the preceding period as **Vorperiode: N** without
+   percentages. When the preceding period is not completely covered by
+   collected data or falls outside the 90-day activity-row retention window
+   (always true for activity figures at 90 days), the card shows **Vorperiode
+   nicht erfasst**. Registration and new-project totals read permanent
+   timestamps and remain covered at 90 days.
+3. **Projekte** (`#projects`): search (`?q=`, case-insensitive substring match
+   on project name), status filter buttons with colored dots and counts
+   matching the current search and visibility scope
+   (`?status=active|quiet|inactive|created_only` — **Alle**, **Aktiv**,
+   **Ruhig**, **Inaktiv**, **Nur angelegt**; legacy `?activity=7` and
+   `?activity=30` links continue to work when no `status` is set), and column
+   sorting (`?o=`) across **Projektname**, **Angelegt**, **Parzellenfläche**,
+   **Mitglieder**, **Anbaupläne**, **Zuletzt aktiv**, and **Status**. Numeric
+   columns are right-aligned. Text columns (**Projektname**, **Status**) sort
+   ascending on first click; numeric and date columns start descending.
+   **Status** shows a small colored dot beside the text (never color alone) and
+   sorts semantically (*Aktiv*, *Ruhig*, *Inaktiv*, *Nur angelegt*) with ties
+   broken by planting plans descending (and project name ascending for
+   determinism) in both directions. Missing values sort last in both
+   directions. **Zuletzt aktiv** renders relatively (**heute**, **gestern**,
+   **vor N Tagen**) with the exact date and time in the `<time>` tooltip, or
+   **unbekannt** / **noch nie** when missing. Total parcel area adds each
+   parcel’s stored `Field.area_sqm` once; it displays a partial sum when only
+   some parcels have recorded areas, and an unknown value when none do. A
+   recorded zero displays as zero. On narrow phone viewports (≤ 640 px, tested
+   at 375 px), the table switches to a compact two-line list with a sort
+   dropdown so the page never scrolls sideways.
+4. **Aktivierung** (`#activation`): a five-step funnel with bars and counts
+   (**Projekt angelegt**, **Parzelle angelegt**, **Kultur hinzugefügt**,
+   **Erster Anbauplan**, **Davon in den letzten 30 Tagen aktiv**), followed by
+   the monthly table (**Monat**, **Neue Projekte**, **Aktiviert** as *X von Y*,
+   and **Median Tage bis zum ersten Anbauplan**).
+5. **Weitere Bereiche** (`#more-sections`): collapsed `<details>` sections,
+   each with a one-line summary: **Gesamtübersicht**, **Aktivitätsverlauf und
+   Arbeitsbereiche**, **Demo-Nutzung**, **Feature-Nutzung**, **Saisonen,
+   Layouts und Kulturen**, **Kulturen-Bibliothek**, and **Speicher und
+   Datenmengen**. Changing a control inside an open section keeps it open, and
+   jump links automatically open their target section.
+
+External static assets (`farm/admin/engagement_dashboard.css` and deferred
+`farm/admin/engagement_dashboard.js`) keep the page CSP-safe with no inline
+scripts, styles, or event handlers. The script preserves scroll position,
+keyboard focus, and open sections across sorting, search, status, period,
+series, mobile sort, and visibility controls; without JavaScript, project-table
+controls jump to `#projects`. The stylesheet follows both light and dark Django
+admin themes.
 
 The project table and aggregate project metrics use the same population.
 By default, this excludes temporary guest workspaces, demo/template projects,
@@ -56,10 +95,9 @@ totals exclude temporary guest accounts in both views and include staff and
 superusers in the expanded view. The template-origin figure and **Demo-Nutzung**
 have their own populations.
 
-A **Demo-Nutzung** block, placed between the Gesamtübersicht and the
-"Projekte" table, reports how often the demo is used and whether it leads to
-real usage, for the last 7 days, the last 30 days, and all-time. It separates
-the two ways into the demo:
+The **Demo-Nutzung** section (inside **Weitere Bereiche**) reports how often
+the demo is used and whether it leads to real usage, for the last 7 days, the
+last 30 days, and all-time. It separates the two ways into the demo:
 
 - **Gast-Demo gestartet (öffentlicher Link):** public guest demos started
   from the landing page or `/demo` without an account. Guest sessions are

@@ -149,6 +149,43 @@ class ProjectAdmin(admin.ModelAdmin):
                 for key, label in STATUS_LABELS.items()
             ],
         ]
+        trends = build_activity_trends(
+            now, days=period, series=series, include_hidden=show_all,
+            excluded_project_ids=dashboard.excluded_project_ids,
+            active_projects_override=dashboard.active_projects_in_days(period),
+        )
+        key_figures = [
+            {
+                'key': 'active_projects',
+                'label': _('Aktive Projekte'),
+                'value': trends.active_projects,
+                'previous': trends.previous_active_projects,
+            },
+            {
+                'key': 'active_users',
+                'label': _('Aktive Nutzer'),
+                'value': trends.active_users,
+                'previous': trends.previous_active_users,
+            },
+            {
+                'key': 'user_actions',
+                'label': _('Nutzeraktionen'),
+                'value': trends.user_actions,
+                'previous': trends.previous_user_actions,
+            },
+            {
+                'key': 'registrations',
+                'label': _('Neue Registrierungen'),
+                'value': trends.registrations,
+                'previous': trends.previous_registrations,
+            },
+            {
+                'key': 'new_projects',
+                'label': _('Neue Projekte'),
+                'value': trends.new_projects,
+                'previous': trends.previous_new_projects,
+            },
+        ]
         context = {
             **self.admin_site.each_context(request),
             'title': _('Nutzungsübersicht'),
@@ -159,11 +196,14 @@ class ProjectAdmin(admin.ModelAdmin):
             'search_hidden_params': [
                 (key, value) for key, value in params.items() if key != 'q' and value
             ],
-            'trends': build_activity_trends(
-                now, days=period, series=series, include_hidden=show_all,
-                excluded_project_ids=dashboard.excluded_project_ids,
-                active_projects_override=dashboard.active_projects_in_days(period),
-            ),
+            'sort_hidden_params': [
+                (key, value) for key, value in params.items() if key != 'o' and value
+            ],
+            'mobile_sort_value': order or '-last_active',
+            'mobile_sort_options': self._mobile_sort_options(),
+            'trends': trends,
+            'trend_period': period,
+            'key_figures': key_figures,
             'trend_series_label': SERIES[series],
             'trend_periods': [
                 (days, self._dashboard_url(params, period=str(days)), days == period)
@@ -210,9 +250,9 @@ class ProjectAdmin(admin.ModelAdmin):
         columns = (
             ('name', gettext_lazy('Projektname')),
             ('created_at', gettext_lazy('Angelegt')),
-            ('parcel_area', gettext_lazy('Gesamte Parzellenfläche')),
+            ('parcel_area', gettext_lazy('Parzellenfläche')),
             ('member_count', gettext_lazy('Mitglieder')),
-            ('planting_plan_count', gettext_lazy('Anbauplanungen')),
+            ('planting_plan_count', gettext_lazy('Anbaupläne')),
             ('last_active', gettext_lazy('Zuletzt aktiv')),
             ('status', gettext_lazy('Status')),
         )
@@ -230,6 +270,25 @@ class ProjectAdmin(admin.ModelAdmin):
                 'url_remove': cls._dashboard_url(params, fragment='projects', o=''),
             })
         return headers
+
+    @staticmethod
+    def _mobile_sort_options() -> tuple[tuple[str, object], ...]:
+        return (
+            ('-last_active', gettext_lazy('Zuletzt aktiv (neueste)')),
+            ('last_active', gettext_lazy('Zuletzt aktiv (älteste)')),
+            ('name', gettext_lazy('Projektname (A–Z)')),
+            ('-name', gettext_lazy('Projektname (Z–A)')),
+            ('-planting_plan_count', gettext_lazy('Anbaupläne (meiste)')),
+            ('planting_plan_count', gettext_lazy('Anbaupläne (wenigste)')),
+            ('-parcel_area', gettext_lazy('Parzellenfläche (größte)')),
+            ('parcel_area', gettext_lazy('Parzellenfläche (kleinste)')),
+            ('-member_count', gettext_lazy('Mitglieder (meiste)')),
+            ('member_count', gettext_lazy('Mitglieder (wenigste)')),
+            ('-created_at', gettext_lazy('Angelegt (neueste)')),
+            ('created_at', gettext_lazy('Angelegt (älteste)')),
+            ('status', gettext_lazy('Status (Aktiv zuerst)')),
+            ('-status', gettext_lazy('Status (Nur angelegt zuerst)')),
+        )
 
 
 @admin.register(ProjectMembership)
