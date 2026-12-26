@@ -332,10 +332,10 @@ single-cycle only.
 Yearly occurrences store the occurrence year in `Task.occurrence_index` (separate
 from interval indices `0..999`) and belong to the active season containing the due
 date; missing seasons skip generation until created. Single-cycle plans create at
-most one occurrence for a yearly template. Creating or editing a template—and later plan updates such as editing `notes`—never
+most one occurrence for a yearly template. Creating, editing or deleting a template—and later plan updates such as editing `notes`—never
 generates overdue tasks for past dates for yearly templates or one-time templates on
 the annual harvest window (non-annual one-time and interval templates keep their prior
-behavior). Creating a season adds its yearly occurrences in bulk with a constant
+behavior; deleting a template still cancels its own open, non-overridden tasks, including past dates). Creating a season adds its yearly occurrences in bulk with a constant
 query count independent of template count. Switching between `once`, `yearly` and
 `interval` adopts matching rows in place without duplicating completed, overridden,
 cancelled or deleted tasks. Migration `0225_crop_task_template_repeat_yearly` is
