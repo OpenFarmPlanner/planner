@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react';
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Radio, RadioGroup, Stack, Typography } from '@mui/material';
+import { Alert, Dialog, DialogContent, DialogTitle, FormControlLabel, Radio, RadioGroup, Stack, Typography } from '@mui/material';
 import { useTranslation } from '../i18n';
-import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
+import { ImportDialogActions } from '../components/ImportDialogLayout';
 import type { CropExportFormat } from '../crops/exportFormatPreference';
 
 interface ScopeOption<S> { value: S; label: string; disabledReason?: string }
@@ -89,13 +89,18 @@ function ExportForm<S extends string, F extends CropExportFormat>({
       </Stack>
     </DialogContent>
     {loading && <Typography role="status" variant="body2" sx={{ px: 3 }}>{t('common:messages.loading')}</Typography>}
-    <DialogActions>
-      <DisabledActionTooltip title={loading ? t('common:disabledReasons.busy') : ''}>
-        <Button variant="outlined" disabled={loading} onClick={onClose}>{t('export.cancel')}</Button>
-      </DisabledActionTooltip>
-      <DisabledActionTooltip title={loading ? t('common:disabledReasons.busy') : reason ?? ''}>
-        <Button variant="contained" disabled={loading || Boolean(reason)} onClick={() => void submit()}>{t('export.submit')}</Button>
-      </DisabledActionTooltip>
-    </DialogActions>
+    <ImportDialogActions
+      cancelLabel={t('export.cancel')}
+      cancelDisabled={loading}
+      cancelDisabledTooltip={loading ? t('common:disabledReasons.busy') : ''}
+      cancelVariant="outlined"
+      onCancel={onClose}
+      primaryAction={{
+        label: t('export.submit'),
+        disabled: loading || Boolean(reason),
+        disabledTooltip: loading ? t('common:disabledReasons.busy') : reason ?? '',
+        onClick: () => void submit(),
+      }}
+    />
   </Dialog>;
 }

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImportDialogActions, ImportPreviewFileRow } from '../components/ImportDialogLayout';
+import { expectNoTooltip, tooltipOf } from './helpers/disabledActionTooltip';
 
 function mockFinePointer(matches: boolean): void {
   Object.defineProperty(window, 'matchMedia', {
@@ -319,5 +320,83 @@ describe('ImportDialogActions', () => {
 
     expect(container).toHaveAttribute('data-layout', 'stacked');
     expect(fireEvent.click(screen.getByRole('button', { name: '1234 importieren' }))).toBe(true);
+  });
+
+  it('supports cancelVariant="outlined" without changing the default text variant', () => {
+    render(
+      <ImportDialogActions
+        cancelLabel="Abbrechen"
+        cancelVariant="outlined"
+        onCancel={vi.fn()}
+        primaryAction={{ label: 'Exportieren', onClick: vi.fn() }}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Abbrechen' })).toHaveClass('MuiButton-outlined');
+    expect(screen.getByRole('button', { name: 'Exportieren' })).toHaveClass('MuiButton-contained');
+  });
+
+  it('shows disabled tooltips when provided and still stacks and unstacks on resize', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <ImportDialogActions
+        cancelLabel="Abbrechen"
+        cancelDisabled
+        cancelDisabledTooltip="Aktion wird gerade verarbeitet."
+        cancelVariant="outlined"
+        onCancel={vi.fn()}
+        primaryAction={{
+          label: 'Exportieren',
+          disabled: true,
+          disabledTooltip: 'Keine Kultur ausgewählt',
+          onClick: vi.fn(),
+        }}
+      />,
+    );
+
+    const container = screen.getByTestId('import-dialog-actions');
+    const cancelBtn = screen.getByRole('button', { name: 'Abbrechen' });
+    const exportBtn = screen.getByRole('button', { name: 'Exportieren' });
+
+    expect(await tooltipOf(user, cancelBtn)).toHaveTextContent('Aktion wird gerade verarbeitet.');
+    expect(await tooltipOf(user, exportBtn)).toHaveTextContent('Keine Kultur ausgewählt');
+
+    mockContainerWidth(container, 256);
+    mockRectWidth(cancelBtn, 128);
+    mockRectWidth(exportBtn, 136);
+    act(() => {
+      MockResizeObserver.instances.forEach(instance => instance.trigger());
+    });
+    expect(container).toHaveAttribute('data-layout', 'stacked');
+    expect(exportBtn.compareDocumentPosition(cancelBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    mockRectWidth(container, 360);
+    act(() => {
+      MockResizeObserver.instances.forEach(instance => instance.trigger());
+    });
+    expect(container).toHaveAttribute('data-layout', 'row');
+    expect(cancelBtn.compareDocumentPosition(exportBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows no tooltip when disabledTooltip props are empty strings', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <ImportDialogActions
+        cancelLabel="Abbrechen"
+        cancelDisabledTooltip=""
+        cancelVariant="outlined"
+        onCancel={vi.fn()}
+        primaryAction={{
+          label: 'Exportieren',
+          disabledTooltip: '',
+          onClick: vi.fn(),
+        }}
+      />,
+    );
+
+    await expectNoTooltip(user, screen.getByRole('button', { name: 'Abbrechen' }));
+    await expectNoTooltip(user, screen.getByRole('button', { name: 'Exportieren' }));
   });
 });
