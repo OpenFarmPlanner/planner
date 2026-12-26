@@ -10,14 +10,7 @@
 import type { GridApi, GridColDef, GridRowId } from '@mui/x-data-grid';
 import { cssEscape } from './continuousScrollLayout';
 import { parseGermanDateText, toIsoDateString } from './dateEditCellUtils';
-import type { EditableRow } from './types';
-
-/**
- * Row fields a column's editor writes besides the column's own field, keyed by
- * that column. They have no column, so reading a draft or comparing two rows
- * per column alone would lose a change to them.
- */
-export type CompanionFields = Readonly<Record<string, readonly string[]>>;
+import type { CompanionFields, EditableRow } from './types';
 
 /**
  * Layers any in-flight edit-cell values from the grid API on top of a base row.
