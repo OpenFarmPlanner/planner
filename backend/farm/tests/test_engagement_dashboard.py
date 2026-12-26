@@ -328,12 +328,22 @@ class HistoryStorageTests(TestCase):
         for _ in range(3):
             self._add_revision(small)
 
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT pg_database_size(current_database())')
+            size_before = cursor.fetchone()[0]
         with self.assertNumQueries(3):
             report = build_history_storage(timezone.now())
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_database_size(current_database()), "
                            "pg_total_relation_size('farm_entityrevision')")
-            self.assertEqual((report.database_bytes, report.table_bytes), cursor.fetchone())
+            size_after, table_bytes = cursor.fetchone()
+            # Background PostgreSQL page allocations/truncations (e.g. FSM/VM) can
+            # shift pg_database_size() by a page between the two queries.
+            self.assertIsNotNone(report.database_bytes)
+            assert report.database_bytes is not None
+            self.assertGreaterEqual(report.database_bytes, min(size_before, size_after))
+            self.assertLessEqual(report.database_bytes, max(size_before, size_after))
+            self.assertEqual(report.table_bytes, table_bytes)
             cursor.execute('SELECT SUM(pg_column_size(snapshot)), '
                            'SUM(pg_column_size(snapshot)) FILTER (WHERE project_id = %s) '
                            'FROM farm_entityrevision', [large.pk])
