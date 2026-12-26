@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject, resetE2EScenario, waitForPageStable } from './utils';
-import { SUPPORTED_LANGUAGES } from '../src/i18n/languages';
+import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../src/i18n/languages';
 import de from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 import en from '../src/i18n/locales/en/crops.json' with { type: 'json' };
 import fr from '../src/i18n/locales/fr/crops.json' with { type: 'json' };
@@ -8,9 +8,10 @@ import es from '../src/i18n/locales/es/crops.json' with { type: 'json' };
 import it from '../src/i18n/locales/it/crops.json' with { type: 'json' };
 import pt from '../src/i18n/locales/pt/crops.json' with { type: 'json' };
 import nl from '../src/i18n/locales/nl/crops.json' with { type: 'json' };
+import sv from '../src/i18n/locales/sv/crops.json' with { type: 'json' };
 
 const source = { url: 'https://example.org/synthetic-plant-health', title: 'Synthetic evidence, not production data' };
-const bundles = { de, en, fr, es, it, pt, nl };
+const bundles: Record<SupportedLanguage, typeof de> = { de, en, fr, es, it, pt, nl, sv };
 type Entry = { id: number; status: string; identity_key: string; translations: { language_code: string; synonyms: string[] }[] };
 
 for (const width of [375, 800, 1440]) {
@@ -85,7 +86,7 @@ for (const width of [375, 800, 1440]) {
       const final = await apiRequest<Entry>(page, 'GET', `/plant-health/entries/${entry.id}/`);
       expect(final.identity_key).toBe(entry.identity_key);
       expect(final.status).toBe('archived');
-      expect(final.translations).toHaveLength(7);
+      expect(final.translations).toHaveLength(SUPPORTED_LANGUAGES.length);
       expect(final.translations.every(row => row.synonyms.includes(`Alias ${scenario}`))).toBe(true);
       await panel.getByRole('combobox', { name: de.plantHealthCatalogue.status, exact: true }).click();
       await page.getByRole('option', { name: de.plantHealthCatalogue.statuses.archived, exact: true }).click();

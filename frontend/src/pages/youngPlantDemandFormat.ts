@@ -37,14 +37,23 @@ export const formatPlantingWeekRange = (
   week: YoungPlantDemandWeek | null,
   locale: string,
   t: YoungPlantDemandTranslator,
-): string => (
-  week
-    ? t('youngPlantDemand.weekRange', {
-      start: formatDayMonth(week.start_date, locale, false),
-      end: formatDayMonth(week.end_date, locale, true),
-    })
-    : ''
-);
+): string => {
+  if (!week) return '';
+  // Swedish numeric dates otherwise mix day/month and year-month-day in the same range.
+  if (locale === 'sv-SE') {
+    const start = parseIsoDate(week.start_date);
+    const end = parseIsoDate(week.end_date);
+    if (start && end && start <= end) {
+      return new Intl.DateTimeFormat(locale, {
+        day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+      }).formatRange(start, end);
+    }
+  }
+  return t('youngPlantDemand.weekRange', {
+    start: formatDayMonth(week.start_date, locale, false),
+    end: formatDayMonth(week.end_date, locale, true),
+  });
+};
 
 export const formatPlantingDate = (isoDate: string | null, locale: string): string => (
   isoDate ? formatDayMonth(isoDate, locale, true) : '—'

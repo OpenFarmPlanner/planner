@@ -71,6 +71,7 @@ Content rules:
   words. Not the PR title, not the implementation, not CI or refactoring.
   Several PRs that build one feature share one entry: edit the existing,
   not-yet-shipped fragment instead of adding another.
+- **Swedish** (`sv`) is also supported for entries and summary areas. Include it for new notes. Older publications without Swedish text keep their original content and are shown in English to Swedish readers.
 - **All seven languages** (de, en, fr, es, it, pt as European Portuguese, nl)
   are required, German first. Use the terms and forms of address in
   [`i18n-glossary.md`](./i18n-glossary.md) (*du*, *vous*, *tú*, *tu*, neutral

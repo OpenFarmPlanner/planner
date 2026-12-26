@@ -2379,7 +2379,8 @@
           "es": "Spanish",
           "it": "Italian",
           "pt": "Portuguese",
-          "nl": "Dutch"
+          "nl": "Dutch",
+          "sv": "Swedish"
         }
       },
       "reasonLabel": "Why is it a distinct variety? (optional)",
@@ -3677,7 +3678,7 @@
     "removeRegion": "Remove regional name",
     "scientificFallback": "Use the scientific name for this language",
     "fallbackReason": "Reason for the scientific-name fallback",
-    "approvalHint": "Approval requires names in all seven languages and identity sources. If no established vernacular name is available, use the scientific name and document the reason; do not invent a translation.",
+    "approvalHint": "Approval requires names in all eight languages and identity sources. If no established vernacular name is available, use the scientific name and document the reason; do not invent a translation.",
     "proposalHint": "One language is enough for a proposal. Other names can be completed during moderation.",
     "saveError": "The change could not be saved. Check names, sources and identity; a duplicate may already exist.",
     "confirmArchive": "Archive “{{name}}”? Its identity and history remain available; it will no longer be offered for new selections.",

@@ -1,0 +1,15 @@
+{% autoescape off %}Hej!
+
+{{ invited_by }} har bjudit in dig till OpenFarmPlanner.
+
+Projekt: {{ project_name }}
+Roll: {{ role_label }}
+
+Öppna länken nedan för att tacka ja till inbjudan.
+{{ invite_link }}
+
+Om du inte redan har ett konto hos OpenFarmPlanner behöver du först registrera dig med den e-postadress som inbjudan skickades till.
+
+Vänliga hälsningar
+OpenFarmPlanner
+{% endautoescape %}

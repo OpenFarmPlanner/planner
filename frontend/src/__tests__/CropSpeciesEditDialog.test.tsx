@@ -84,7 +84,7 @@ describe('CropSpeciesEditDialog', () => {
     apiMocks.update.mockImplementation((_id: number, patch: object) => Promise.resolve({ data: { ...species, ...patch } }));
   });
 
-  it('loads the species, shows all seven languages with stored names read-only and missing synonym fields disabled', async () => {
+  it('loads the species, shows all supported languages with stored names read-only and missing synonym fields disabled', async () => {
     renderDialog();
 
     const dialog = await screen.findByRole('dialog', { name: 'Kulturart bearbeiten' });
@@ -94,7 +94,7 @@ describe('CropSpeciesEditDialog', () => {
     expect(within(dialog).getByLabelText('Lateinischer Name der Kulturart')).toHaveValue('Cucumis sativus');
     expect(within(dialog).queryByLabelText(/Quellen-URL/)).not.toBeInTheDocument();
 
-    // All 7 languages appear in canonical order with active UI language (de) first.
+    // All languages appear in canonical order with active UI language (de) first.
     const rows = within(dialog).getAllByTestId(/^species-language-row-/);
     expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual([
       'species-language-row-de',
@@ -104,6 +104,7 @@ describe('CropSpeciesEditDialog', () => {
       'species-language-row-it',
       'species-language-row-pt',
       'species-language-row-nl',
+      'species-language-row-sv',
     ]);
 
     // Existing names stay read-only text (no editable input).
@@ -136,6 +137,7 @@ describe('CropSpeciesEditDialog', () => {
       'species-language-row-it',
       'species-language-row-pt',
       'species-language-row-nl',
+      'species-language-row-sv',
     ]);
   });
 

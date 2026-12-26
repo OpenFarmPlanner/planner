@@ -1788,7 +1788,7 @@ def _add_language_property(spec: McpToolSpec, properties: dict[str, Any]) -> Non
     if spec.supports_language_param and LANGUAGE_QUERY_ARG not in properties:
         properties[LANGUAGE_QUERY_ARG] = {
             'type': 'string',
-            'enum': ['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'],
+            'enum': ['de', 'en', 'fr', 'es', 'it', 'pt', 'nl', 'sv'],
             'description': 'Optional response language override for localized display fields.',
         }
 

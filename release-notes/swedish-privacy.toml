@@ -1,0 +1,29 @@
+id = "swedish-privacy"
+category = "improved"
+highlight = false
+legal = true
+legal_document = "privacy"
+
+[text.de]
+summary = "Die Datenschutzerklärung ist jetzt auch auf Schwedisch verfügbar."
+
+[text.en]
+summary = "The privacy policy is now also available in Swedish."
+
+[text.fr]
+summary = "La politique de confidentialité est désormais aussi disponible en suédois."
+
+[text.es]
+summary = "La política de privacidad ya está disponible también en sueco."
+
+[text.it]
+summary = "L’informativa sulla privacy è ora disponibile anche in svedese."
+
+[text.pt]
+summary = "A política de privacidade está agora também disponível em sueco."
+
+[text.nl]
+summary = "De privacyverklaring is nu ook beschikbaar in het Zweeds."
+
+[text.sv]
+summary = "Integritetspolicyn finns nu även på svenska."

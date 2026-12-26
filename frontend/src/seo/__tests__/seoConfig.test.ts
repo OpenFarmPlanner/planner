@@ -150,6 +150,7 @@ describe('public page registry', () => {
       { hreflang: 'it', href: 'https://example.org/it/chi-siamo' },
       { hreflang: 'pt', href: 'https://example.org/pt/sobre' },
       { hreflang: 'nl', href: 'https://example.org/nl/over' },
+      { hreflang: 'sv', href: 'https://example.org/sv/om' },
       { hreflang: 'x-default', href: 'https://example.org/ueber' },
     ]);
   });

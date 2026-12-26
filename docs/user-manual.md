@@ -2,7 +2,7 @@
 
 The public user manual explains the grower workflows step by step. It is part
 of the public website, readable without an account, indexable, and searchable
-in all seven languages. It extends the in-app help; it does not replace it.
+in all eight languages. It extends the in-app help; it does not replace it.
 
 | Language | Start page | Example chapter |
 | --- | --- | --- |
@@ -13,6 +13,7 @@ in all seven languages. It extends the in-app help; it does not replace it.
 | Italian | `/it/manuale` | `/it/manuale/superfici-coltivate` |
 | Portuguese | `/pt/manual` | `/pt/manual/areas-de-cultivo` |
 | Dutch | `/nl/handleiding` | `/nl/handleiding/teeltoppervlakken` |
+| Swedish | `/sv/handbok` | `/sv/handbok/odlingsytor` |
 
 ## Four help levels
 
@@ -95,7 +96,7 @@ manual never lags behind a deployed release.
 A pull request that changes user-visible behavior, terminology, a workflow or
 a shortcut updates in the same pull request:
 
-- the affected manual chapters in all seven languages,
+- the affected manual chapters in all eight languages,
 - the page help (`help` namespace) and the command metadata
   (`commands/shortcutReference.ts`, command labels), and
 - their translations,

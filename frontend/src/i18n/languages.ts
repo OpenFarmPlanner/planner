@@ -8,7 +8,7 @@
  *  3. **user project content** (project/location/bed names, notes, suppliers),
  *     which is shown exactly as typed and is never translated.
  *
- * Supported: German, English, French, Spanish, Italian, Portuguese and Dutch.
+ * Supported: German, English, French, Spanish, Italian, Portuguese, Dutch and Swedish.
  * To add a language: extend
  * `SUPPORTED_LANGUAGES`, add a locale bundle under `src/i18n/locales/<code>/`,
  * register it in `config.ts`, add the code to `backend/config/languages.py`
@@ -24,6 +24,7 @@ export const SUPPORTED_LANGUAGES = [
   { code: 'it', label: 'Italiano' },
   { code: 'pt', label: 'Português' },
   { code: 'nl', label: 'Nederlands' },
+  { code: 'sv', label: 'Svenska' },
 ] as const;
 
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number]['code'];
