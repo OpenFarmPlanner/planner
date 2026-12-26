@@ -3091,6 +3091,26 @@ describe('CropForm', () => {
     families.mockRestore();
   });
 
+  describe('CropForm harvest windows (#3096)', () => {
+    const kinds = () => screen.getAllByRole('group', { name: /^timingWindows\.kinds\./ })
+      .map((group) => group.getAttribute('aria-label')?.replace('timingWindows.kinds.', ''));
+    const crop: Crop = { id: 5, name: 'Buschbohne', variety: '', life_cycle: 'annual', cultivation_types: ['direct_sowing'] };
+
+    it('lists the harvest last among the seasonal windows when the form has no planning tabs', () => {
+      render(<CropForm crop={crop} formKind="crop" onSave={vi.fn()} onCancel={vi.fn()} />);
+      expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+      expect(kinds()).toEqual(['pre_cultivation', 'direct_sowing', 'planting', 'harvest']);
+      expect(screen.queryByText('timingWindows.harvestTabHeading')).not.toBeInTheDocument();
+    });
+
+    it('keeps the harvest once, inside the single-cycle tab, when the form has planning tabs', () => {
+      render(<CropForm crop={{ ...crop, life_cycle: 'perennial' }} formKind="crop" onSave={vi.fn()} onCancel={vi.fn()} />);
+      const harvest = within(screen.getByRole('tabpanel')).getByRole('group', { name: 'timingWindows.kinds.harvest' });
+      expect(within(harvest).getByText('timingWindows.harvestTabHeading')).toBeInTheDocument();
+      expect(kinds()).toEqual(['harvest', 'pre_cultivation', 'direct_sowing', 'planting']);
+    });
+  });
+
   describe('CropForm growing methods (#3096)', () => {
     const ONION: Crop = {
       id: 5, name: 'Zwiebel', variety: '', cultivation_type: 'direct_sowing',

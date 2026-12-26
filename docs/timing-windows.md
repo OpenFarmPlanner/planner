@@ -19,6 +19,12 @@ Ernte. Wherever a label stands on its own (crop spreadsheet headers, history
 and import-preview labels, the editor's accessible group and action names,
 planting-plan hints) it is the full window name (`crops:timingWindows.kinds`):
 
+In the project crop form, the harvest windows come last in this section. When
+the form splits its timing into single-cycle and perennial tabs
+(`shouldShowPlanningTypeTabs`, `crops/planningTypeTabs.ts`), they sit in the
+single-cycle tab instead, headed "Saisonale Erntezeiträume", because perennial
+plantings do not use them (#3096).
+
 | Kind (code) | DE | EN | FR | ES | IT | PT | NL |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `pre_cultivation` | Anzuchtfenster | Propagation window | Période de semis en pépinière | Periodo de siembra en semillero | Periodo di semina in vivaio | Período de sementeira em viveiro | Opkweekperiode |

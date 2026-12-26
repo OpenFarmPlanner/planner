@@ -12,6 +12,7 @@ Il menu della coltura offre altre azioni, come versioni, esportazione o eliminaz
 
 I periodi di **vivaio**, **semina diretta** e **trapianto** indicano le decadi del mese o le settimane abituali dell’anno. Servono da indicazione per la pianificazione delle serie.
 
+- I periodi di **Raccolta** sono gli ultimi nel modulo. Se ha le schede **Coltura a ciclo unico** e **Coltura permanente**, si trovano nella scheda **Coltura a ciclo unico**.
 - Puoi limitare un periodo a un ambiente di coltivazione: pieno campo, tunnel o serra. Le serie sugli appezzamenti con quell’ambiente usano allora questi periodi, altrimenti quelli generali.
 - La **durata della raccolta** conta i giorni dall’inizio alla fine della raccolta di una serie.
 

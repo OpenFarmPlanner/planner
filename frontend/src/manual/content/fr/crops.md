@@ -12,6 +12,7 @@ Le menu de la culture propose d’autres actions, comme les versions, l’export
 
 Les périodes de **pépinière**, de **semis direct** et de **plantation** indiquent les décades ou les semaines habituelles de l’année. Elles servent d’indications pour la planification des séries.
 
+- Les périodes de **Récolte** viennent en dernier dans le formulaire. S’il comporte les onglets **Culture à cycle unique** et **Culture permanente**, elles se trouvent dans l’onglet **Culture à cycle unique**.
 - Vous pouvez limiter une période à un environnement de culture : plein champ, tunnel ou serre. Les séries sur les parcelles de cet environnement utilisent alors ces périodes, sinon les périodes générales.
 - La **durée de récolte** compte les jours entre le début et la fin de récolte d’une série.
 

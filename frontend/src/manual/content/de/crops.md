@@ -12,6 +12,7 @@ Unter **Meine Kulturen** pflegst du die Kulturen, die du anbaust, mit ihren wich
 
 Die Zeiträume für **Anzucht**, **Direktsaat** und **Pflanzung** geben die üblichen Monatsdrittel oder Kalenderwochen im Jahr an. Sie dienen als Planungshinweis in den Anbauplänen.
 
+- Zeiträume für die **Ernte** stehen im Formular darunter. Hat es die Tabs **Satzkultur** und **Dauerkultur**, stehen sie im Tab **Satzkultur**.
 - Einen Zeitraum kannst du auf eine Anbauumgebung beschränken: Freiland, Folientunnel oder Gewächshaus. Anbaupläne auf Parzellen mit dieser Anbauumgebung nutzen dann diese Zeiträume, sonst die allgemeinen.
 - Die **Erntedauer** zählt die Tage vom Erntebeginn bis zum Ernteende eines Anbauplans.
 

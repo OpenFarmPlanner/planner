@@ -3358,6 +3358,7 @@
   },
   "timingWindows": {
     "sectionTitle": "Saisonale Zeiträume",
+    "harvestTabHeading": "Saisonale Erntezeiträume",
     "done": "Fertig",
     "categoryHeadings": {
       "pre_cultivation": "Anzucht",

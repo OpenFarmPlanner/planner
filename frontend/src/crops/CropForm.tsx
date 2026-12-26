@@ -77,7 +77,8 @@ import { NotesSection } from './sections/NotesSection';
 import { CompanionsSection } from './sections/CompanionsSection';
 import { CropCompanionsSection } from './CropCompanionsSection';
 import { TimingWindowsSection } from './sections/TimingWindowsSection';
-import { HARVEST_TIMING_WINDOW_KINDS } from './timingWindows';
+import { shouldShowPlanningTypeTabs } from './planningTypeTabs';
+import { HARVEST_TIMING_WINDOW_KINDS, SEASONAL_TIMING_WINDOW_KINDS, TIMING_WINDOW_KINDS } from './timingWindows';
 import { collectProjectTags } from './cropTags';
 import { useCompanionFormRows } from './useCompanionFormRows';
 import type { CompanionFormRow } from './companions';
@@ -1691,6 +1692,9 @@ export function CropForm({
     getFieldPinProps,
   };
   const isPerennial = (formData.planning_type || inheritedPlanningType) === 'perennial';
+  const showPlanningTypeTabs = shouldShowPlanningTypeTabs(
+    formData, mergedErrors, isPerennial, inheritedLifecycle, inheritedStandingTime,
+  );
   const cancelAction = (
     <Button type="button" variant="outlined" onClick={requestClose} disabled={isSaving}
       sx={isPhoneOfferEditor ? phoneOfferActionSx : undefined}>
@@ -1934,15 +1938,17 @@ export function CropForm({
               planningTypeMode={planningTypeMode}
               inheritedPlanningType={inheritedPlanningType}
               inheritedLifecycle={inheritedLifecycle}
+              showPlanningTypeTabs={showPlanningTypeTabs}
               activePlanningTab={activePlanningTab}
               onActivePlanningTabChange={handlePlanningTabChange}
-              harvestWindowsSection={isProjectForm ? (
+              harvestWindowsSection={isProjectForm && showPlanningTypeTabs ? (
                 <TimingWindowsSection
                   windows={formData.timing_windows ?? []}
                   errors={mergedErrors}
                   onChange={(windows) => handleChange('timing_windows', windows)}
                   t={t}
                   kinds={HARVEST_TIMING_WINDOW_KINDS}
+                  headings={{ harvest: t('timingWindows.harvestTabHeading') }}
                   showTitle={false}
                   getKindHighlightSx={getTimingWindowKindHighlightSx}
                 />
@@ -1954,6 +1960,7 @@ export function CropForm({
                 errors={mergedErrors}
                 onChange={(windows) => handleChange('timing_windows', windows)}
                 t={t}
+                kinds={showPlanningTypeTabs ? SEASONAL_TIMING_WINDOW_KINDS : TIMING_WINDOW_KINDS}
                 getKindHighlightSx={getTimingWindowKindHighlightSx}
               />
             ) : null}

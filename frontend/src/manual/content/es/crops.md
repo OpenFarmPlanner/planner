@@ -12,6 +12,7 @@ El menú del cultivo ofrece más acciones, como versiones, exportación o elimin
 
 Los periodos de **semillero**, **siembra directa** y **trasplante** indican las decenas del mes o las semanas habituales del año. Sirven como indicación al planificar las series.
 
+- Los periodos de **Cosecha** aparecen al final en el formulario. Si tiene las pestañas **Cultivo de ciclo único** y **Cultivo permanente**, están en la pestaña **Cultivo de ciclo único**.
 - Puedes limitar un periodo a un entorno de cultivo: campo abierto, túnel o invernadero. Las series en parcelas con ese entorno usan entonces esos periodos; si no, los generales.
 - La **duración de la cosecha** cuenta los días entre el inicio y el fin de la cosecha de una serie.
 

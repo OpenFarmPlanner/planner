@@ -12,6 +12,7 @@ Het menu van het gewas biedt meer acties, zoals versies, exporteren of verwijder
 
 De perioden voor **opkweek**, **directe zaai** en **uitplanten** geven de gebruikelijke decaden of kalenderweken van het jaar aan. Ze dienen als planningshulp bij de teelten.
 
+- De perioden voor de **Oogst** staan als laatste in het formulier. Heeft het de tabbladen **Eenmalige teelt** en **Blijvende teelt**, dan staan ze op het tabblad **Eenmalige teelt**.
 - Je kunt een periode beperken tot één teeltomgeving: vollegrond, foliekas of kas. Teelten op percelen met die omgeving gebruiken dan deze perioden, andere teelten de algemene.
 - De **oogstduur** telt de dagen van begin tot einde van de oogst van één teelt.
 

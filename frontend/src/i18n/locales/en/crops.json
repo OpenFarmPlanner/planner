@@ -3358,6 +3358,7 @@
   },
   "timingWindows": {
     "sectionTitle": "Seasonal time windows",
+    "harvestTabHeading": "Seasonal harvest windows",
     "done": "Done",
     "categoryHeadings": {
       "pre_cultivation": "Propagation",

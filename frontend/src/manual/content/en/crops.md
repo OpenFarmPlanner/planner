@@ -12,6 +12,7 @@ The crop's menu offers further actions such as versions, export or deleting.
 
 The time windows for **propagation**, **direct sowing** and **transplanting** give the usual thirds of a month or calendar weeks of the year. They serve as planning hints in the planting plans.
 
+- Time windows for the **Harvest** come last in the form. If it has the tabs **Single-cycle crop** and **Perennial planting**, they are in the **Single-cycle crop** tab.
 - You can limit a time window to one cultivation environment: open field, polytunnel or greenhouse. Planting plans on fields with that environment then use these windows, otherwise the general ones.
 - The **harvest duration** counts the days from harvest start to harvest end of one planting plan.
 

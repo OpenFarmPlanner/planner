@@ -12,6 +12,7 @@ O menu da cultura oferece mais ações, como versões, exportação ou eliminaç
 
 Os períodos de **viveiro**, **sementeira direta** e **transplantação** indicam os decêndios ou as semanas de calendário habituais do ano. Servem de orientação no planeamento das séries.
 
+- Os períodos de **Colheita** aparecem no fim no formulário. Se este tiver os separadores **Cultura de ciclo único** e **Cultura permanente**, estão no separador **Cultura de ciclo único**.
 - Um período pode ser limitado a um ambiente de cultivo: ar livre, túnel ou estufa. As séries em parcelas com esse ambiente usam então esses períodos; as restantes, os gerais.
 - A **duração da colheita** conta os dias entre o início e o fim da colheita de uma série.
 
