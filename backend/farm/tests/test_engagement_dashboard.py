@@ -82,19 +82,35 @@ class EngagementDashboardTests(TestCase):
         ProjectMembership.objects.create(user=self.member, project=self.active_project)
         self.location = Location.objects.create(name='Farm', project=self.active_project)
 
+    def _record_human_revision(
+        self, project: Project, created_at: datetime, *, user=None, user_name: str = '',
+    ) -> EntityRevision:
+        revision = EntityRevision.objects.create(
+            project=project,
+            entity_type='location',
+            object_id=self.location.pk,
+            action=EntityRevision.ACTION_UPDATED,
+            snapshot={},
+            actor_account=user,
+            user_name=user_name,
+        )
+        EntityRevision.objects.filter(pk=revision.pk).update(created_at=created_at)
+        return revision
+
     def test_service_aggregates_activity_without_project_query_growth(self) -> None:
         old_time = timezone.now() - timedelta(days=40)
         Location.objects.filter(pk=self.location.pk).update(created_at=old_time)
         recent_time = timezone.now() - timedelta(days=2)
         Location.objects.filter(pk=self.location.pk).update(updated_at=recent_time)
+        self._record_human_revision(self.active_project, recent_time, user=self.member)
 
-        with self.assertNumQueries(len(ENGAGEMENT_MODELS) + 17):
+        with self.assertNumQueries(len(ENGAGEMENT_MODELS) + 18):
             dashboard = build_engagement_dashboard()
         for index in range(5):
             project = Project.objects.create(name=f'Farm {index}', slug=f'count-{index}')
             location = Location.objects.create(name='Farm', project=project)
             Field.objects.create(name='Parcel', location=location, project=project, area_sqm=50)
-        with self.assertNumQueries(len(ENGAGEMENT_MODELS) + 17):
+        with self.assertNumQueries(len(ENGAGEMENT_MODELS) + 18):
             build_engagement_dashboard()
 
         projects_by_slug = {row.project.slug: row for row in dashboard.projects}
@@ -106,7 +122,7 @@ class EngagementDashboardTests(TestCase):
         self.assertEqual(active.created_last_30_days, 0)
         self.assertEqual(active.active_users_last_30_days, 1)
         self.assertEqual(active.status, 'Aktiv')
-        self.assertEqual(empty.status, 'Nur registriert')
+        self.assertEqual(empty.status, 'Nur angelegt')
         self.assertEqual(dashboard.active_projects_7_days, 1)
         self.assertGreaterEqual(dashboard.total_projects, 2)
         self.assertEqual(dashboard.total_users, 1)
@@ -118,9 +134,23 @@ class EngagementDashboardTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Nutzungsübersicht')
+        self.assertContains(response, 'Angelegt')
         self.assertContains(response, 'Gesamte Parzellenfläche')
-        self.assertContains(response, 'Alle Zeiträume')
+        self.assertContains(response, 'Alle (')
+        self.assertContains(response, 'Nur angelegt (')
         self.assertContains(response, self.active_project.name)
+        self.assertContains(response, 'engagement_dashboard.js')
+        self.assertContains(
+            response,
+            'Zuletzt aktiv: letzte Änderung durch eine Person. '
+            'Updates der Software und automatische Vorgänge zählen nicht.',
+        )
+        self.assertContains(
+            response,
+            'Aktiviert heißt: Das Projekt hat mindestens einen Anbauplan. '
+            'Der automatisch angelegte erste Standort zählt nicht.',
+        )
+        self.assertNotContains(response, '<script>')
 
     def test_the_rendered_page_shows_every_metric_block(self) -> None:
         """The template reads the dashboard through many nested attributes, and
@@ -350,6 +380,7 @@ class EngagementDashboardSortingTests(TestCase):
     def test_every_rendered_column_has_a_registered_sort_key(self) -> None:
         for key in (
             'name',
+            'created_at',
             'last_active',
             'parcel_area',
             'planting_plan_count',
@@ -365,13 +396,43 @@ class EngagementDashboardSortingTests(TestCase):
 
         self.assertEqual([row.project.name for row in sorted_rows], ['Alpha', 'beta'])
 
-    def test_projects_that_were_never_active_sort_to_the_end_ascending(self) -> None:
-        active = self._row('Active', last_active=timezone.now())
+    def test_projects_that_were_never_active_sort_to_the_end_both_directions(self) -> None:
+        older = self._row('Older', last_active=timezone.now() - timedelta(days=5))
+        newer = self._row('Newer', last_active=timezone.now() - timedelta(days=1))
         never_active = self._row('Never', last_active=None)
 
-        sorted_rows = sort_project_rows([never_active, active], 'last_active', descending=False)
+        asc = sort_project_rows([never_active, newer, older], 'last_active', descending=False)
+        desc = sort_project_rows([never_active, older, newer], 'last_active', descending=True)
 
-        self.assertEqual([row.project.name for row in sorted_rows], ['Active', 'Never'])
+        self.assertEqual([row.project.name for row in asc], ['Older', 'Newer', 'Never'])
+        self.assertEqual([row.project.name for row in desc], ['Newer', 'Older', 'Never'])
+
+    def test_status_sorts_by_meaning_with_planting_plan_ties_descending(self) -> None:
+        now = timezone.now()
+        active_few = self._row('Alpha Active', last_active=now, object_counts={'plantingplan': 1})
+        active_many = self._row('Zeta Active', last_active=now, object_counts={'plantingplan': 5})
+        active_tie_b = self._row('Beta Tie', last_active=now, object_counts={'plantingplan': 5})
+        quiet = self._row(
+            'Quiet', last_active=now - timedelta(days=10), object_counts={'plantingplan': 2},
+        )
+        inactive = self._row(
+            'Inactive', last_active=None, last_active_unknown=True,
+            object_counts={'plantingplan': 3},
+        )
+        created_only = self._row('Created', last_active=None, last_active_unknown=False)
+        rows = [created_only, inactive, active_few, quiet, active_many, active_tie_b]
+
+        asc = sort_project_rows(rows, 'status', descending=False)
+        desc = sort_project_rows(rows, 'status', descending=True)
+
+        self.assertEqual(
+            [row.project.name for row in asc],
+            ['Beta Tie', 'Zeta Active', 'Alpha Active', 'Quiet', 'Inactive', 'Created'],
+        )
+        self.assertEqual(
+            [row.project.name for row in desc],
+            ['Created', 'Inactive', 'Quiet', 'Beta Tie', 'Zeta Active', 'Alpha Active'],
+        )
 
     def test_area_sort_is_numeric_and_puts_unknown_after_zero(self) -> None:
         zero = self._row('Zero', parcel_area=Decimal(0), parcels_with_area=1)
@@ -396,13 +457,20 @@ class EngagementDashboardSortingTests(TestCase):
 class EngagementStatusTests(TestCase):
     """`ProjectEngagement.status` is the label the admin table sorts attention by."""
 
-    def _row(self, days_ago: float | None) -> ProjectEngagement:
-        project = Project.objects.create(name=f'P{days_ago}', slug=f'status-{days_ago}')
+    def _row(self, days_ago: float | None, *, unknown: bool = False) -> ProjectEngagement:
+        project = Project.objects.create(
+            name=f'P{days_ago}-{unknown}', slug=f'status-{days_ago}-{unknown}',
+        )
         last_active = None if days_ago is None else timezone.now() - timedelta(days=days_ago)
-        return ProjectEngagement(project=project, last_active=last_active)
+        return ProjectEngagement(
+            project=project, last_active=last_active, last_active_unknown=unknown,
+        )
 
-    def test_a_project_with_no_activity_at_all_is_only_registered(self):
-        self.assertEqual(self._row(None).status, 'Nur registriert')
+    def test_a_project_with_no_activity_at_all_is_created_only(self):
+        self.assertEqual(self._row(None).status, 'Nur angelegt')
+
+    def test_a_project_with_unknown_last_active_is_inactive(self):
+        self.assertEqual(self._row(None, unknown=True).status, 'Inaktiv')
 
     def test_activity_within_seven_days_is_active(self):
         self.assertEqual(self._row(0).status, 'Aktiv')
@@ -418,15 +486,14 @@ class EngagementStatusTests(TestCase):
 
 
 class EngagementAggregationTests(TestCase):
-    """The dashboard rolls a dozen models into four numbers per project.
-
-    Each of those numbers spans every model in `ENGAGEMENT_MODELS`, so an
-    aggregate that silently only counted the last model would still look
-    plausible — these pin the summing and the recency across models.
-    """
+    """The dashboard rolls a dozen models into counts per project and uses only
+    reliable human changes for `last_active` and status."""
 
     def setUp(self) -> None:
         self.now = timezone.now()
+        self.user = get_user_model().objects.create_user(
+            username='agg-user', password='test-password',
+        )
         self.project = Project.objects.create(name='Aggregation', slug='aggregation')
         self.other = Project.objects.create(name='Other', slug='aggregation-other')
 
@@ -441,6 +508,29 @@ class EngagementAggregationTests(TestCase):
     def _age(self, model, pk: int, days: float) -> None:
         stamp = self.now - timedelta(days=days)
         model.objects.filter(pk=pk).update(created_at=stamp, updated_at=stamp)
+
+    def _human_rev(
+        self,
+        project: Project,
+        days_ago: float,
+        *,
+        user=None,
+        user_name: str = '',
+        snapshot: dict | None = None,
+    ) -> EntityRevision:
+        revision = EntityRevision.objects.create(
+            project=project,
+            entity_type='crop',
+            object_id=1,
+            action=EntityRevision.ACTION_UPDATED,
+            snapshot={} if snapshot is None else snapshot,
+            actor_account=user,
+            user_name=user_name,
+        )
+        EntityRevision.objects.filter(pk=revision.pk).update(
+            created_at=self.now - timedelta(days=days_ago),
+        )
+        return revision
 
     def test_creation_counts_sum_across_every_model(self):
         location = Location.objects.create(name='Feldrand', project=self.project)
@@ -469,25 +559,98 @@ class EngagementAggregationTests(TestCase):
         self.assertEqual(row.created_last_7_days, 1)
         self.assertEqual(row.created_last_30_days, 2)
 
-    def test_last_active_is_the_newest_timestamp_across_all_models(self):
+    def test_last_active_uses_newest_human_source_and_ignores_farm_timestamps(self):
         old_location = Location.objects.create(name='Alt', project=self.project)
-        new_crop = Crop.objects.create(name='Tomate', project=self.project)
         self._age(Location, old_location.pk, 40)
-        self._age(Crop, new_crop.pk, 3)
+        Location.objects.filter(pk=old_location.pk).update(updated_at=self.now)
+        self._human_rev(self.project, 20, user=self.user)
+        feedback = Feedback.objects.create(
+            message='Hilfe', project=self.project, user=self.user,
+        )
+        self._age(Feedback, feedback.pk, 5)
+        plan = PlantingPlan.objects.create(project=self.project)
+        attachment = NoteAttachment.objects.create(
+            planting_plan=plan, project=self.project, image='notes/a.jpg', created_by=self.user,
+        )
+        self._age(NoteAttachment, attachment.pk, 3)
 
         row = self._row_for(self.project)
 
         self.assertEqual(row.last_active, self.now - timedelta(days=3))
+        self.assertFalse(row.last_active_unknown)
 
-    def test_an_edit_counts_as_activity_without_counting_as_a_creation(self):
-        """`updated_at` feeds recency, `created_at` feeds the creation counts —
-        so touching an old row moves the project back to active without
-        inflating what it built this week."""
+    def test_migration_updated_at_and_system_revisions_do_not_count_as_activity(self):
+        location = Location.objects.create(name='Standard', project=self.project)
+        Location.objects.filter(pk=location.pk).update(
+            created_at=self.now - timedelta(days=90),
+            updated_at=self.now,
+        )
+        self._human_rev(self.project, 0, user=None, user_name='')
+        self._human_rev(self.project, 0, user=self.user, snapshot={CHECKPOINT_KEY: {}})
+        self._human_rev(
+            self.project, 0, user=self.user, snapshot={'_project_version_internal': True},
+        )
+
+        dashboard = self._dashboard()
+        row = next(r for r in dashboard.projects if r.project.pk == self.project.pk)
+
+        self.assertIsNone(row.last_active)
+        self.assertFalse(row.last_active_unknown)
+        self.assertEqual(row.status, 'Nur angelegt')
+        self.assertEqual(dashboard.active_projects_7_days, 0)
+        self.assertEqual(dashboard.active_projects_30_days, 0)
+
+    def test_demo_seeding_revisions_and_data_do_not_count_as_human_activity_or_unknown(self):
+        seeded_at = self.now - timedelta(days=2)
+        demo = Project.objects.create(name='Demo Seeded', slug='demo-seeded-check')
+        Project.objects.filter(pk=demo.pk).update(demo_seeded_at=seeded_at)
+        crop = Crop.objects.create(name='Demo Crop', project=demo)
+        Crop.objects.filter(pk=crop.pk).update(created_at=seeded_at - timedelta(seconds=1))
+        self._human_rev(demo, 2, user=self.user)  # created_at == seeded_at, excluded
+
+        dashboard = build_engagement_dashboard(now=self.now, include_hidden=True)
+        row = next(r for r in dashboard.projects if r.project.pk == demo.pk)
+
+        self.assertIsNone(row.last_active)
+        self.assertFalse(row.last_active_unknown)
+        self.assertEqual(row.status, 'Nur angelegt')
+
+    def test_legacy_human_user_name_revision_counts_as_activity(self):
+        self._human_rev(self.project, 4, user=None, user_name='alice')
+
+        row = self._row_for(self.project)
+
+        self.assertEqual(row.last_active, self.now - timedelta(days=4))
+        self.assertEqual(row.status, 'Aktiv')
+
+    def test_data_without_surviving_human_revision_marks_last_active_unknown(self):
+        Crop.objects.create(name='Tomate', project=self.project)
+        self._human_rev(self.project, 0, user=None, user_name='')
+
+        row = self._row_for(self.project)
+
+        self.assertIsNone(row.last_active)
+        self.assertTrue(row.last_active_unknown)
+        self.assertEqual(row.status, 'Inaktiv')
+
+    def test_multiple_locations_without_human_revision_marks_last_active_unknown(self):
+        Location.objects.create(name='Eins', project=self.project)
+        Location.objects.create(name='Zwei', project=self.project)
+
+        row = self._row_for(self.project)
+
+        self.assertIsNone(row.last_active)
+        self.assertTrue(row.last_active_unknown)
+        self.assertEqual(row.status, 'Inaktiv')
+
+    def test_a_human_edit_counts_as_activity_without_counting_as_a_creation(self):
+        """A human revision feeds recency while `created_at` feeds creation counts."""
         location = Location.objects.create(name='Alt', project=self.project)
         Location.objects.filter(pk=location.pk).update(
             created_at=self.now - timedelta(days=200),
             updated_at=self.now - timedelta(days=2),
         )
+        self._human_rev(self.project, 2, user=self.user)
 
         row = self._row_for(self.project)
 
@@ -496,6 +659,7 @@ class EngagementAggregationTests(TestCase):
 
     def test_rows_from_one_project_never_land_on_another(self):
         Location.objects.create(name='Meins', project=self.project)
+        self._human_rev(self.project, 1, user=self.user)
 
         self.assertEqual(self._row_for(self.other).created_last_30_days, 0)
         self.assertIsNone(self._row_for(self.other).last_active)
@@ -507,6 +671,8 @@ class EngagementAggregationTests(TestCase):
         stale_location = Location.objects.create(name='S', project=stale)
         self._age(Location, busy_location.pk, 1)
         self._age(Location, stale_location.pk, 100)
+        self._human_rev(busy, 1, user=self.user)
+        self._human_rev(stale, 100, user=self.user)
 
         slugs = [row.project.slug for row in self._dashboard().projects]
 
@@ -538,6 +704,8 @@ class EngagementAggregationTests(TestCase):
         quiet_location = Location.objects.create(name='Q', project=quiet)
         self._age(Location, recent_location.pk, 2)
         self._age(Location, quiet_location.pk, 15)
+        self._human_rev(recent, 2, user=self.user)
+        self._human_rev(quiet, 15, user=self.user)
         get_user_model().objects.create_user(
             username='totals-recent-user', password='pass12345',
             last_login=self.now - timedelta(days=1),
@@ -549,12 +717,14 @@ class EngagementAggregationTests(TestCase):
         self.assertEqual(dashboard.active_projects_7_days, 1)
         self.assertEqual(dashboard.active_projects_30_days, 2)
         self.assertEqual(dashboard.total_projects, len(dashboard.projects))
-        self.assertEqual(dashboard.total_users, 2)
+        # Includes `self.user` from setUp plus the two users created above.
+        self.assertEqual(dashboard.total_users, 3)
         self.assertEqual(dashboard.users_logged_in_30_days, 1)
 
     def test_the_injected_clock_moves_both_windows(self):
         location = Location.objects.create(name='Grenzfall', project=self.project)
         self._age(Location, location.pk, 3)
+        self._human_rev(self.project, 3, user=self.user)
 
         as_of_now = build_engagement_dashboard(now=self.now)
         much_later = build_engagement_dashboard(now=self.now + timedelta(days=60))
@@ -810,46 +980,71 @@ class EngagementGrowthTests(TestCase):
 
         self.assertEqual(month.new_projects, 1)
         self.assertEqual(month.activated_projects, 0)
-        self.assertIsNone(month.average_days_to_activation)
+        self.assertIsNone(month.median_days_to_activation)
 
-    def test_the_first_location_activates_a_project_and_times_it(self):
+    def test_a_default_location_alone_does_not_activate_a_project(self):
         project = self._project('growth-located', 10)
         location = Location.objects.create(name='Hof', project=project)
         Location.objects.filter(pk=location.pk).update(created_at=self.now - timedelta(days=7))
 
         month = self._growth()[0]
 
-        self.assertEqual(month.activated_projects, 1)
-        self.assertEqual(month.activation.percent, 100.0)
-        self.assertEqual(month.average_days_to_activation, 3.0)
+        self.assertEqual(month.activated_projects, 0)
+        self.assertEqual(month.activation.percent, 0.0)
+        self.assertIsNone(month.median_days_to_activation)
 
-    def test_the_first_planting_plan_activates_a_project_too(self):
+    def test_the_first_planting_plan_activates_a_project_and_times_it(self):
         project = self._project('growth-planned', 5)
         plan = PlantingPlan.objects.create(project=project)
-        PlantingPlan.objects.filter(pk=plan.pk).update(created_at=self.now - timedelta(days=3))
+        PlantingPlan.objects.filter(pk=plan.pk).update(created_at=self.now - timedelta(days=2))
 
-        self.assertEqual(self._growth()[0].activated_projects, 1)
+        month = self._growth()[0]
+
+        self.assertEqual(month.activated_projects, 1)
+        self.assertEqual(month.activation.percent, 100.0)
+        self.assertEqual(month.median_days_to_activation, 3.0)
 
     def test_same_day_activation_is_zero_days_and_not_a_missing_value(self):
         """Zero and "never activated" render differently in the admin table, so
         the service has to keep them apart instead of collapsing both to falsy."""
         project = self._project('growth-instant', 2)
-        location = Location.objects.create(name='Sofort', project=project)
-        Location.objects.filter(pk=location.pk).update(created_at=project.created_at)
+        plan = PlantingPlan.objects.create(project=project)
+        PlantingPlan.objects.filter(pk=plan.pk).update(created_at=project.created_at)
 
         month = self._growth()[0]
 
-        self.assertEqual(month.average_days_to_activation, 0.0)
-        self.assertIsNotNone(month.average_days_to_activation)
+        self.assertEqual(month.median_days_to_activation, 0.0)
+        self.assertIsNotNone(month.median_days_to_activation)
 
-    def test_activation_time_uses_the_earlier_of_location_and_planting_plan(self):
+    def test_activation_time_ignores_earlier_location_and_uses_planting_plan(self):
         project = self._project('growth-both', 20)
         location = Location.objects.create(name='Hof', project=project)
         plan = PlantingPlan.objects.create(project=project)
-        Location.objects.filter(pk=location.pk).update(created_at=self.now - timedelta(days=12))
-        PlantingPlan.objects.filter(pk=plan.pk).update(created_at=self.now - timedelta(days=18))
+        Location.objects.filter(pk=location.pk).update(created_at=self.now - timedelta(days=18))
+        PlantingPlan.objects.filter(pk=plan.pk).update(created_at=self.now - timedelta(days=12))
 
-        self.assertEqual(self._growth()[0].average_days_to_activation, 2.0)
+        self.assertEqual(self._growth()[0].median_days_to_activation, 8.0)
+
+    def test_median_days_to_activation_handles_odd_even_and_outliers(self):
+        self.now = datetime(2026, 11, 25, 12, tzinfo=UTC)
+        created = datetime(2026, 11, 1, 12, tzinfo=UTC)
+        for index, offset_days in enumerate((1, 2, 20)):
+            project = Project.objects.create(name=f'Odd {index}', slug=f'growth-odd-{index}')
+            Project.objects.filter(pk=project.pk).update(created_at=created)
+            plan = PlantingPlan.objects.create(project=project)
+            PlantingPlan.objects.filter(pk=plan.pk).update(
+                created_at=created + timedelta(days=offset_days),
+            )
+
+        self.assertEqual(self._growth()[0].median_days_to_activation, 2.0)
+
+        fourth = Project.objects.create(name='Even 3', slug='growth-even-3')
+        Project.objects.filter(pk=fourth.pk).update(created_at=created)
+        plan = PlantingPlan.objects.create(project=fourth)
+        PlantingPlan.objects.filter(pk=plan.pk).update(created_at=created + timedelta(days=3))
+
+        # Median of [1, 2, 3, 20] is 2.5 (mean would be 6.5).
+        self.assertEqual(self._growth()[0].median_days_to_activation, 2.5)
 
 
 class EngagementUsageDepthTests(TestCase):
@@ -1265,6 +1460,17 @@ class EngagementDashboardShowAllViewTests(TestCase):
             created_at=timezone.now() - timedelta(days=10),
             updated_at=timezone.now() - timedelta(days=10),
         )
+        revision = EntityRevision.objects.create(
+            project=self.shared_project,
+            entity_type='location',
+            object_id=location.pk,
+            action=EntityRevision.ACTION_CREATED,
+            snapshot={},
+            actor_account=self.superuser,
+        )
+        EntityRevision.objects.filter(pk=revision.pk).update(
+            created_at=timezone.now() - timedelta(days=10),
+        )
 
         seven = self.client.get(url, {'activity': '7', 'show_all': '1'})
         thirty = self.client.get(url, {'activity': '30', 'o': '-parcel_area'})
@@ -1272,9 +1478,117 @@ class EngagementDashboardShowAllViewTests(TestCase):
         self.assertIn('Team', self._projects_table_rows(thirty))
         self.assertNotIn('Nur ich', self._projects_table_rows(thirty))
         self.assertContains(thirty, 'href="?o=-parcel_area&amp;activity=30&amp;show_all=1"')
-        self.assertContains(seven, 'href="?o=parcel_area&amp;activity=7&amp;show_all=1"')
+        self.assertContains(
+            seven, 'href="?o=-parcel_area&amp;status=active&amp;show_all=1#projects"',
+        )
         self.assertNotContains(thirty, 'Datenreichtum je Projekt')
         self.assertNotContains(thirty, 'Aktive Projekte im Detail')
+
+    def test_search_status_filter_counts_first_click_sort_and_anchors(self) -> None:
+        self.client.force_login(self.superuser)
+        url = reverse('admin:farm_project_engagement')
+        now = timezone.now()
+        other_user = get_user_model().objects.create_user(username='filter-user')
+        alpha_active = Project.objects.create(name='Alpha Hof', slug='alpha-hof')
+        alpha_quiet = Project.objects.create(name='Alpha Wiese', slug='alpha-wiese')
+        beta_unknown = Project.objects.create(name='Beta Acker', slug='beta-acker')
+        beta_fresh = Project.objects.create(name='Beta Neu', slug='beta-neu')
+        for project in (alpha_active, alpha_quiet, beta_unknown, beta_fresh):
+            ProjectMembership.objects.create(user=other_user, project=project)
+        Crop.objects.create(name='Karotte', project=beta_unknown)
+        Location.objects.create(name='Standard', project=beta_fresh)
+        for project, days in ((alpha_active, 2), (alpha_quiet, 14)):
+            rev = EntityRevision.objects.create(
+                project=project, entity_type='crop', object_id=1,
+                action=EntityRevision.ACTION_UPDATED, snapshot={}, actor_account=other_user,
+            )
+            EntityRevision.objects.filter(pk=rev.pk).update(created_at=now - timedelta(days=days))
+
+        response = self.client.get(url, {'q': 'alpha', 'period': '7', 'series': 'registrations'})
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn('Alle (2)', body)
+        self.assertIn('Aktiv (1)', body)
+        self.assertIn('Ruhig (1)', body)
+        self.assertIn('Inaktiv (0)', body)
+        self.assertIn('Nur angelegt (0)', body)
+        self.assertIn('action="#projects"', body)
+        self.assertIn('name="period" value="7"', body)
+        self.assertIn('name="series" value="registrations"', body)
+        # First-click defaults: name & status ascending; numeric & date descending.
+        self.assertIn(
+            'href="?o=name&amp;q=alpha&amp;period=7&amp;series=registrations#projects"', body,
+        )
+        self.assertIn(
+            'href="?o=status&amp;q=alpha&amp;period=7&amp;series=registrations#projects"', body,
+        )
+        for key in (
+            'created_at', 'parcel_area', 'member_count', 'planting_plan_count', 'last_active',
+        ):
+            self.assertIn(
+                f'href="?o=-{key}&amp;q=alpha&amp;period=7&amp;series=registrations#projects"',
+                body,
+            )
+        # Every interactive control carries a stable data-usage-control attribute.
+        for control_id in (
+            'show-all-toggle',
+            'search-form',
+            'search-input',
+            'search-submit',
+            'search-clear',
+            'status-filter-all',
+            'status-filter-active',
+            'status-filter-quiet',
+            'status-filter-inactive',
+            'status-filter-created_only',
+            'sort-primary-name',
+            'sort-primary-created_at',
+            'sort-primary-status',
+            'trend-period-7',
+            'trend-series-registrations',
+        ):
+            self.assertIn(f'data-usage-control="{control_id}"', body)
+
+        filtered = self.client.get(url, {'status': 'inactive'})
+        rows_html = self._projects_table_rows(filtered)
+        self.assertIn('Beta Acker', rows_html)
+        self.assertIn('unbekannt', rows_html)
+        self.assertNotIn('Beta Neu', rows_html)
+
+        fresh = self.client.get(url, {'status': 'created_only'})
+        fresh_html = self._projects_table_rows(fresh)
+        self.assertIn('Beta Neu', fresh_html)
+        self.assertIn('noch nie', fresh_html)
+        self.assertNotIn('Beta Acker', fresh_html)
+
+        # Unified active project figures agree across dashboard, status counts, and trends.
+        full_7 = self.client.get(url, {'period': '7'})
+        self.assertEqual(
+            full_7.context['trends'].active_projects,
+            full_7.context['dashboard'].active_projects_7_days,
+        )
+        full_30 = self.client.get(url, {'period': '30'})
+        self.assertEqual(
+            full_30.context['trends'].active_projects,
+            full_30.context['dashboard'].active_projects_30_days,
+        )
+        full_90 = self.client.get(url, {'period': '90'})
+        self.assertEqual(
+            full_90.context['trends'].active_projects,
+            full_90.context['dashboard'].active_projects_in_days(90),
+        )
+
+    def test_sort_controls_render_toggle_and_remove_with_fallbacks(self) -> None:
+        self.client.force_login(self.superuser)
+        response = self.client.get(
+            reverse('admin:farm_project_engagement'), {'o': '-planting_plan_count'},
+        )
+        body = response.content.decode()
+        self.assertIn('data-usage-control="sort-toggle-planting_plan_count"', body)
+        self.assertIn('data-usage-control="sort-remove-planting_plan_count"', body)
+        self.assertIn('data-usage-fallback="sort-primary-planting_plan_count"', body)
+        self.assertIn('href="?o=planting_plan_count#projects"', body)
+        self.assertIn('href="?#projects"', body)
 
     def test_the_default_order_without_an_o_param_matches_sorting_by_last_active_desc(self) -> None:
         self.client.force_login(self.superuser)
@@ -1290,6 +1604,56 @@ class EngagementDashboardShowAllViewTests(TestCase):
             self._projects_table_rows(default_response),
             self._projects_table_rows(explicit_response),
         )
+
+    def test_cleanup_history_retains_latest_human_revision_despite_newer_system_revision(
+        self,
+    ) -> None:
+        now = timezone.now()
+        old_human = EntityRevision.objects.create(
+            project=self.shared_project,
+            entity_type='crop',
+            object_id=42,
+            action=EntityRevision.ACTION_UPDATED,
+            snapshot={},
+            actor_account=self.superuser,
+        )
+        older_human = EntityRevision.objects.create(
+            project=self.shared_project,
+            entity_type='crop',
+            object_id=42,
+            action=EntityRevision.ACTION_CREATED,
+            snapshot={},
+            actor_account=self.superuser,
+        )
+        pre_cutoff_system = EntityRevision.objects.create(
+            project=self.shared_project,
+            entity_type='crop',
+            object_id=42,
+            action=EntityRevision.ACTION_UPDATED,
+            snapshot={},
+            actor_account=None,
+            user_name='',
+        )
+        EntityRevision.objects.filter(pk=older_human.pk).update(
+            created_at=now - timedelta(days=HISTORY_RETENTION_DAYS + 30),
+        )
+        EntityRevision.objects.filter(pk=old_human.pk).update(
+            created_at=now - timedelta(days=HISTORY_RETENTION_DAYS + 10),
+        )
+        EntityRevision.objects.filter(pk=pre_cutoff_system.pk).update(
+            created_at=now - timedelta(days=HISTORY_RETENTION_DAYS + 1),
+        )
+
+        call_command('cleanup_history', stdout=StringIO())
+
+        self.assertFalse(EntityRevision.objects.filter(pk=older_human.pk).exists())
+        self.assertTrue(EntityRevision.objects.filter(pk=old_human.pk).exists())
+        self.assertTrue(EntityRevision.objects.filter(pk=pre_cutoff_system.pk).exists())
+
+    def test_static_dashboard_script_is_resolvable(self) -> None:
+        from django.contrib.staticfiles import finders
+
+        self.assertIsNotNone(finders.find('farm/admin/engagement_dashboard.js'))
 
 
 class DemoUsageSummaryTests(TestCase):

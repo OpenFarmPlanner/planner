@@ -3,7 +3,7 @@
   <h2 id="usage-trends-title">{% translate "Plattformaktivität" %}</h2>
   <nav class="usage-filters" aria-label="{% translate 'Zeitraum der Aktivität' %}">
     {% for days, url, selected in trend_periods %}
-    <a href="{{ url }}#activity-trends"{% if selected %} aria-current="true"{% endif %}>
+    <a href="{{ url }}#activity-trends"{% if selected %} aria-current="true"{% endif %} data-usage-control="trend-period-{{ days }}">
       {% blocktranslate %}{{ days }} Tage{% endblocktranslate %}
     </a>
     {% endfor %}
@@ -38,8 +38,8 @@
     <p class="help">{% translate "Für diesen Zeitraum liegen noch keine Aktivitätsdaten vor." %}</p>
   {% endif %}
   <nav class="usage-filters" aria-label="{% translate 'Verlauf anzeigen' %}">
-    {% for label, url, selected in trend_series %}
-    <a href="{{ url }}#activity-trends"{% if selected %} aria-current="true"{% endif %}>{{ label }}</a>
+    {% for key, label, url, selected in trend_series %}
+    <a href="{{ url }}#activity-trends"{% if selected %} aria-current="true"{% endif %} data-usage-control="trend-series-{{ key }}">{{ label }}</a>
     {% endfor %}
   </nav>
   <figure class="usage-chart">
