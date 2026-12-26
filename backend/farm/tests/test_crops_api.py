@@ -496,6 +496,15 @@ class CropApiTest(ProjectApiTestCase):
         self.assertEqual(ok.status_code, 204)
         self.assertFalse(Crop.objects.filter(pk__in=[second.pk, varieties[0].pk]).exists())
 
+    def test_single_delete_allows_empty_json_body_without_preview_token(self):
+        crop = Crop.objects.create(project=self.project, name='EmptyBodyDelete')
+        response = self.client.delete(
+            self._crop_url(crop),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(Crop.objects.filter(pk=crop.pk).exists())
+
     def test_undo_does_not_restore_a_general_crop_that_never_coexisted_with_the_active_one(self):
         species = CropSpecies.objects.create(name='Sequential general species')
         original = Crop.objects.create(project=self.project, name='Original', crop_species=species)

@@ -782,9 +782,6 @@ class CropViewSet(
         affected_ids: list[int],
     ) -> Response | None:
         raw_token = request.query_params.get('preview_token')
-        if raw_token is None and isinstance(request.data, Mapping):
-            candidate = request.data.get('preview_token')
-            raw_token = candidate if isinstance(candidate, str) else None
         if raw_token is not None:
             try:
                 Signer(salt=self._SINGLE_DELETE_TOKEN_SALT).unsign(raw_token)
