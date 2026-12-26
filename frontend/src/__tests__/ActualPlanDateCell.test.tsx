@@ -145,11 +145,11 @@ describe('inline actual date editor', () => {
     }
   });
 
-  it.each(localizedLabels)('labels the actual input in %s', async (language, label) => {
+  it.each(localizedLabels)('labels the actual input in %s', async (language, label, expectedValue) => {
     await i18n.changeLanguage(language);
     const view = render(<Harness save={vi.fn()} />);
     try {
-      expect(await openCell(userEvent.setup(), label)).toHaveValue('01.07.2026');
+      expect(await openCell(userEvent.setup(), label)).toHaveValue(expectedValue);
     } finally {
       view.unmount();
       await i18n.changeLanguage('de');
