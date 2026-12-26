@@ -86,6 +86,7 @@ import {
 import { getHistoryEntryTitle } from '../pages/cropsHistoryUtils';
 import {
   GLOBAL_SNACKBAR_EVENT, GLOBAL_SNACKBAR_REMOVE_ACTION_EVENT, GLOBAL_SNACKBAR_DISMISS_ACTION_EVENT,
+  registerGlobalSnackbarHost,
   type GlobalSnackbarAction, type GlobalSnackbarDetail,
 } from '../utils/globalSnackbar';
 import { createDemoProjectAndSwitch } from '../projects/demoProjectFlow';
@@ -358,7 +359,11 @@ function RootLayout() {
     window.addEventListener(GLOBAL_SNACKBAR_EVENT, handleGlobalSnackbar);
     window.addEventListener(GLOBAL_SNACKBAR_REMOVE_ACTION_EVENT, updateAction);
     window.addEventListener(GLOBAL_SNACKBAR_DISMISS_ACTION_EVENT, updateAction);
+    const unregisterHost = registerGlobalSnackbarHost((detail) => {
+      showSnackbar(detail.message, detail.severity ?? 'success', detail.actionLabel, detail.onAction, detail.autoHideDuration);
+    });
     return () => {
+      unregisterHost();
       window.removeEventListener(GLOBAL_SNACKBAR_DISMISS_ACTION_EVENT, updateAction);
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, handleGlobalSnackbar);
       window.removeEventListener(GLOBAL_SNACKBAR_REMOVE_ACTION_EVENT, updateAction);
