@@ -108,10 +108,21 @@ assets/**/*.{js,css,woff,woff2}   the app's own chunks, styles and fonts
 favicon.png                        plus the manifest and its three icons
 ```
 
-Roughly 80 entries, ~4.4 MB uncompressed (~1.3 MB over the wire). The files
-are content-hashed and therefore immutable, which is what makes precaching
-them safe: a new deploy emits new filenames, and `cleanupOutdatedCaches`
-drops the previous generation.
+Roughly 353 entries (~11.0 MB uncompressed, ~3.6 MB gzip over the wire;
+measured on the `#841` production build, up from 277 entries / ~3.56 MB gzip on
+`7c9d06a` because route and layout splitting emits smaller shared chunks).
+The files are content-hashed and therefore immutable, which is what makes
+precaching them safe: a new deploy emits new filenames, and
+`cleanupOutdatedCaches` drops the previous generation.
+
+Route-level lazy loading (`RootLayout` and split Growing Areas
+list/mobile/graphic views plus `GrowingAreaImportDialog`) reduces the initial
+JavaScript downloaded and parsed on first visit (for example, `index.html` and
+public pages preload ~367 kB gzip instead of ~446 kB gzip, and `FieldsBedsPage`
+no longer bundles list and graphic views together). Because `globPatterns`
+still covers all built assets, the service worker continues to precache the
+remaining lazy chunks in the background during install; narrowing that
+precache would be a separate policy decision.
 
 The production build limits each minified entry chunk to 1,500,000 bytes
 (1.5 MB), leaving room below Workbox's per-file ceiling of 2,097,152 bytes

@@ -12,7 +12,6 @@ import { createBrowserRouter, Outlet, redirect, useLocation, useOutletContext, N
 import { RouterProvider } from 'react-router/dom';
 import React, { Suspense, useEffect, useMemo } from 'react';
 import ProtectedRoute from './auth/ProtectedRoute';
-import RootLayout from './navigation/RootLayout';
 // Not lazy, unlike the other public/app routes below: `/` is build-time
 // prerendered (frontend/build/prerender.ts) to static HTML that already
 // contains the hero image, painted and downloading before any JS runs. A
@@ -37,6 +36,7 @@ import RouteErrorBoundary from './components/runtime/RouteErrorBoundary';
 import { clearRouteLoadRetry } from './runtime/chunkLoadErrors';
 
 
+const RootLayout = React.lazy(() => import('./navigation/RootLayout'));
 const DemoPage = React.lazy(() => import('./pages/public/DemoPage'));
 const ImprintPage = React.lazy(() => import('./pages/public/ImprintPage'));
 const AboutPage = React.lazy(() => import('./pages/public/AboutPage'));
@@ -214,7 +214,13 @@ function createAppRouter(basename: string) {
             },
             {
               path: '',
-              element: <RootLayout />,
+              // Without RouteLoadSuccessMarker: child routes inside RootLayout
+              // clear their own chunk-load retry marker once their chunk loads.
+              element: (
+                <Suspense fallback={null}>
+                  <RootLayout />
+                </Suspense>
+              ),
               children: [
                 {
                   element: <AppContentOutlet />,
