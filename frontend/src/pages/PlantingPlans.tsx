@@ -1612,7 +1612,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           if (params.hasChanged && !linkedPartnerUpdateInProgressRef.current) {
             lastEditedDateFieldRef.current = "sowing_date";
           }
-          const isoValue = toIsoDateString(params.props.value);
+          const isoValue = toIsoDateString(toGridDateValue(params.props.value, uiLanguage));
           if (!isoValue || !ISO_DATE_RE.test(isoValue)) {
             return { ...params.props, error: true };
           }
@@ -1661,7 +1661,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           if (params.hasChanged && !linkedPartnerUpdateInProgressRef.current) {
             lastEditedDateFieldRef.current = "planting_date";
           }
-          const isoValue = toIsoDateString(params.props.value);
+          const isoValue = toIsoDateString(toGridDateValue(params.props.value, uiLanguage));
           const hasError =
             !isoValue || !ISO_DATE_RE.test(isoValue) || !isPlantingDateWithinSeason(isoValue);
           return { ...params.props, error: hasError };
@@ -3831,11 +3831,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             if (!hasCrop && !hasGrowingArea) {
               return t("plantingPlans:validation.cropOrBedRequired");
             }
-            const plantingDateIso = toIsoDateString(row.planting_date);
+            const plantingDateIso = toIsoDateString(toGridDateValue(row.planting_date, uiLanguage));
             if (row.planting_date && (!plantingDateIso || !ISO_DATE_RE.test(plantingDateIso))) {
               return t("plantingPlans:actualDates.invalidDate");
             }
-            const sowingDateIso = toIsoDateString(row.sowing_date);
+            const sowingDateIso = toIsoDateString(toGridDateValue(row.sowing_date, uiLanguage));
             if (row.sowing_date && row.cultivation_type !== PURCHASED_TRANSPLANT
               && (!sowingDateIso || !ISO_DATE_RE.test(sowingDateIso))) {
               return t("plantingPlans:validation.sowingDateRequired");
@@ -3845,7 +3845,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           }}
           getRowValidationErrors={(row) => {
             const errors: Record<string, string> = {};
-            const plantingDateIso = toIsoDateString(row.planting_date);
+            const plantingDateIso = toIsoDateString(toGridDateValue(row.planting_date, uiLanguage));
             const isValidPlantingDate = Boolean(plantingDateIso && ISO_DATE_RE.test(plantingDateIso));
             // A recorded field start makes a row complete without a planned date (#2371, #2772).
             const hasRecordedStart = Boolean(getColumnDates(row, "planting_date").actual);
@@ -3860,7 +3860,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 end: seasonBounds.endLabel,
               });
             }
-            const sowingDateIso = toIsoDateString(row.sowing_date);
+            const sowingDateIso = toIsoDateString(toGridDateValue(row.sowing_date, uiLanguage));
             if (row.sowing_date && row.cultivation_type !== PURCHASED_TRANSPLANT
               && (!sowingDateIso || !ISO_DATE_RE.test(sowingDateIso))) {
               errors.sowing_date = t("plantingPlans:validation.sowingDateRequired");
@@ -3920,8 +3920,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               // No area to check: skip the request entirely.
               return true;
             }
-            const plantingIsoBeforeCapacity = toIsoDateString(row.planting_date);
-            const sowingIsoBeforeCapacity = toIsoDateString(row.sowing_date);
+            const plantingIsoBeforeCapacity = toIsoDateString(toGridDateValue(row.planting_date, uiLanguage));
+            const sowingIsoBeforeCapacity = toIsoDateString(toGridDateValue(row.sowing_date, uiLanguage));
             if (
               (row.planting_date && (!plantingIsoBeforeCapacity || !ISO_DATE_RE.test(plantingIsoBeforeCapacity)))
               || (row.sowing_date && row.cultivation_type !== PURCHASED_TRANSPLANT
