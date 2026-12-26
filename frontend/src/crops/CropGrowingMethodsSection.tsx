@@ -200,16 +200,18 @@ export function CropGrowingMethodsSection({ crop, onSaved }: CropGrowingMethodsS
             <Box component="li" key={method.id ?? index} sx={{ py: 1, minWidth: 0 }} data-testid="crop-growing-method-detail">
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0, minHeight: 44 }}>
                 <Typography variant="subtitle1" component="h4" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-                  {method.name}
-                  <Typography component="span" variant="body2" color="text.secondary">
-                    {` · ${t(CULTIVATION_TYPE_LABEL_KEYS[method.cultivation_type])}`}
+                  {`${method.name} `}
+                  <Typography component="span" variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
+                    {`· ${t(CULTIVATION_TYPE_LABEL_KEYS[method.cultivation_type])}`}
                   </Typography>
                 </Typography>
                 {editable ? (
                   <>
-                    <Button size="small" startIcon={<EditOutlinedIcon />} disabled={busy} sx={{ flexShrink: 0, minHeight: 44 }}
+                    {/* Icon only on phones, so the method's name keeps the row. */}
+                    <Button size="small" disabled={busy} sx={{ flexShrink: 0, minHeight: 44, minWidth: 44, gap: 1 }}
                       aria-label={t('crops:growingMethods.editNamed', { name: method.name })} onClick={() => setEditing(method)}>
-                      {t('common:actions.edit')}
+                      <EditOutlinedIcon fontSize="small" />
+                      <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{t('common:actions.edit')}</Box>
                     </Button>
                     <CropDetailRowMenu name={method.name} disabled={busy} actions={entryActions(method, index)} />
                   </>

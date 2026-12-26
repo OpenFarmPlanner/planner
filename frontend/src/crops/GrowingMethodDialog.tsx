@@ -8,7 +8,7 @@ import {
 import { cropAPI } from '../api/api';
 import type { Crop, CropGrowingMethod, CultivationType, TimingWindowKind } from '../api/types';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
-import { formGridFieldSx, formGridFullRowSx, formGridSx } from '../components/forms/formLayout';
+import { formGridFieldSx, formGridFullRowSx, formTwoColumnGridSx } from '../components/forms/formLayout';
 import { useTranslation } from '../i18n';
 import { findFirstInvalidControl, focusFirstInvalidField } from '../utils/formValidation';
 import { growingMethodServerErrors } from './growingMethodServerErrors';
@@ -160,7 +160,7 @@ export function GrowingMethodDialog({ crop, method, onClose, onSaved }: GrowingM
         </DialogTitle>
         <DialogContent dividers>
           {saveError ? <Alert severity="error" sx={{ mb: 2 }}>{saveError}</Alert> : null}
-          <Box sx={formGridSx}>
+          <Box sx={formTwoColumnGridSx}>
             <TextField
               autoFocus
               required
@@ -193,13 +193,13 @@ export function GrowingMethodDialog({ crop, method, onClose, onSaved }: GrowingM
             </FormControl>
           </Box>
           <Typography variant="h6" sx={{ mt: 2, mb: 1 }}>{t('crops:form.sectionTiming')}</Typography>
-          <Box sx={formGridSx}>
+          <Box sx={formTwoColumnGridSx}>
             {numberField('growth_duration_days')}
             {numberField('harvest_duration_days')}
             {draft.cultivation_type === 'pre_cultivation' ? numberField('propagation_duration_days') : null}
           </Box>
           <Typography variant="h6" sx={{ mt: 2, mb: 1 }}>{t('crops:form.sectionPlanting')}</Typography>
-          <Box sx={formGridSx}>
+          <Box sx={formTwoColumnGridSx}>
             {numberField('distance_within_row_cm')}
             {numberField('row_spacing_cm')}
           </Box>

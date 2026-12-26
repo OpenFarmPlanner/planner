@@ -4,7 +4,7 @@ A crop can describe several named **growing methods** (#2912): onions grown as
 seed onions or as pickling onions, both direct-sown, each with its own sowing
 period, growth duration and spacing. A planting plan chooses one of them and
 then plans with that method's values. A crop without methods works exactly as
-before and shows nothing new.
+before; only its page has the add button.
 
 Delivered in three parts: the data model, the value resolution, the planning
 hints, the API, history, restore and the project exports (part 1); the
@@ -208,13 +208,13 @@ A write is refused with `400` and one code under `growing_methods`:
 | `growing_methods_on_variety` | A linked Sorte has no methods of its own (it offers its Kultur's); linking a crop that has methods is refused too. |
 | `growing_method_id_duplicate` | An `id` appears only once in one write. |
 | `growing_method_unknown` | An `id` must be one of this crop's methods. |
-| `growing_method_name_duplicate` | Names are unique per crop, trimmed, with inner spaces collapsed and ignoring case (`growing_method_name_key`), as the crop form compares them. |
+| `growing_method_name_duplicate` | Names are unique per crop, trimmed, with inner spaces collapsed and ignoring case (`growing_method_name_key`), as the method dialog compares them. |
 | `growing_method_cultivation_type_not_offered` | A method's cultivation type is one of the crop's, also when a write changes only the crop's cultivation types. |
 
 Errors of a single method's fields (name, durations, spacing, its windows)
 come under `growing_methods` as an object keyed by the item's index, as DRF
-reports list items (`{"growing_methods": {"1": {"name": [...]}}}`). The crop
-form maps every code to a localized message at the method it belongs to.
+reports list items (`{"growing_methods": {"1": {"name": [...]}}}`). The method
+dialog maps every code to a localized message, at the field where there is one.
 
 - Removing a method clears it on its plans; their calculated harvest dates are
   recalculated from the crop values. Explicit harvest dates stay. Each such
@@ -251,7 +251,7 @@ The crop spreadsheet and JSON exchange carry a crop's own methods (part 2):
   the uniqueness rule) and updates it in place, so plans keep it; a value it
   carries replaces the stored one and a missing or empty value keeps it.
   Unmatched items are added; one without a cultivation type gets the crop's
-  default, as in the crop form. Two items of one row with the same name refuse
+  default, as in the method dialog. Two items of one row with the same name refuse
   the row with `growing_method_name_duplicate` instead of merging.
   Methods the file does not name stay, and the import never reorders or
   removes them; ids in a file are ignored. A row without `growing_methods`
