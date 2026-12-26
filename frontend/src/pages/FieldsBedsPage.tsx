@@ -335,11 +335,23 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   const [parcelDraftRequest, setParcelDraftRequest] = useState(0);
   const [removedGraphicLocation, setRemovedGraphicLocation] = useState<{ id: number; season: number | undefined } | null>(null);
   const [cropDraftActive, setCropDraftActive] = useState(false);
+  const cropDraftActiveRef = useRef(cropDraftActive);
   const [discardedDrafts, setDiscardedDrafts] = useState(0);
   const [dimensionDraftStatus, setDimensionDraftStatus] = useState<DimensionDraftStatus>('clean');
+  const queuedSavingNavigationRef = useRef<(() => void) | null>(null);
   const [historyToolbarTarget, setHistoryToolbarTarget] = useState<HTMLDivElement | null>(null);
   const [saveStatus, setSaveStatus] = useState<GraphicSaveStatus | null>(null);
   const [pendingMeasurementNavigation, setPendingMeasurementNavigation] = useState<(() => void) | null>(null);
+  useEffect(() => { cropDraftActiveRef.current = cropDraftActive; }, [cropDraftActive]);
+  useEffect(() => () => { queuedSavingNavigationRef.current = null; }, []);
+  const handleDimensionDraftChange = useCallback((status: DimensionDraftStatus) => {
+    setDimensionDraftStatus(status);
+    if (status === 'saving' || !queuedSavingNavigationRef.current) return;
+    const nextAction = queuedSavingNavigationRef.current;
+    queuedSavingNavigationRef.current = null;
+    if (status === 'dirty') setPendingMeasurementNavigation(() => nextAction);
+    else nextAction();
+  }, [setPendingMeasurementNavigation]);
   const graphicalLocations = useMemo(() => locations.filter(item => typeof item.id === 'number' && item.id > 0), [locations]);
   const selectedLocation = graphicalLocations.find(item => item.id === locationSelection.id) ?? graphicalLocations[0];
   // Retain the actual selected ID when new/renamed/removed locations change order.
@@ -371,7 +383,10 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   }, [effectiveViewMode, hierarchyData.hasCurrentSeasonData, projectId, selectedLocation?.id]);
   const switchToTable = useCallback(() => { void navigate(GROWING_AREAS_PATH); }, [navigate]);
   const leaveMeasurementDraft = useCallback((action: () => void) => {
-    if (dimensionDraftStatus === 'saving') return;
+    if (dimensionDraftStatus === 'saving') {
+      queuedSavingNavigationRef.current = action;
+      return;
+    }
     if (dimensionDraftStatus === 'dirty') setPendingMeasurementNavigation(() => action);
     else action();
   }, [dimensionDraftStatus, setPendingMeasurementNavigation]);
@@ -571,8 +586,15 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   // action is how plots are added.
   const hasHierarchyRows = locations.length > 0 || fields.length > 0 || beds.length > 0;
   const shouldShowAreasEmptyState = hasAreaDataLoaded && !isAreaDataLoading && !areaDataError && !hasLocations;
-  const toggleGraphicEditing = useCallback(() => {
-    if (canEditGraphic && !cropDraftActive) leaveMeasurementDraft(() => setIsEditingGraphic(value => !value));
+  const selectGraphicMode = useCallback((mode: 'areas' | 'planning') => {
+    if (mode === 'areas') {
+      if (!canEditGraphic || cropDraftActive) return;
+      leaveMeasurementDraft(() => {
+        if (!cropDraftActiveRef.current) setIsEditingGraphic(true);
+      });
+      return;
+    }
+    leaveMeasurementDraft(() => setIsEditingGraphic(false));
   }, [canEditGraphic, cropDraftActive, leaveMeasurementDraft, setIsEditingGraphic]);
   const shouldShowMissingFieldsState = hasLocations
     && (effectiveViewMode === 'graphical' ? !hasSelectedGraphicalFields : !hasFields)
@@ -674,11 +696,16 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
           '& .MuiButton-contained': { border: '1px solid transparent' } }}>
         {showAreaActions && <GraphicalModeSelector mode={graphicEditing ? 'areas' : 'planning'}
           areasDisabledReason={cropDraftActive ? t('fields:graphical.mode.draftOpen') : null}
-          onChange={mode => { if ((mode === 'areas') !== graphicEditing) toggleGraphicEditing(); }} />}
+          onChange={mode => {
+            if ((mode === 'areas') === graphicEditing) {
+              queuedSavingNavigationRef.current = null;
+              return;
+            }
+            selectGraphicMode(mode);
+          }} />}
         {/* A single location needs no control here: it is selected and the canvas names it (#2352). */}
         {hasLocationChoice && selectedLocation && (
           <TextField select label={locationLabel} value={selectedLocation.id}
-            disabled={dimensionDraftStatus === 'saving'}
             onChange={event => {
               const id = Number(event.target.value);
               leaveMeasurementDraft(() => selectLocation(id));
@@ -899,7 +926,7 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
                 onFullscreenChange={setGraphicFullscreen}
                 onSaveStatusChange={setSaveStatus}
                 onCropDraftChange={setCropDraftActive}
-                onDimensionDraftChange={setDimensionDraftStatus}
+                onDimensionDraftChange={handleDimensionDraftChange}
                 onTemporaryPlantingDetailsChange={onTemporaryPlantingDetailsChange}
                 canEditIndividualPlants={Boolean(activeProjectMembership)}
                 canEditAreas={Boolean(activeProjectMembership)}
