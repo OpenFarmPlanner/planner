@@ -1,7 +1,7 @@
 id = "2938-keep-map-still-while-dragging-plant-positions"
 category = "fixed"
 highlight = false
-link = "/app/fields-beds"
+link = "/app/graphic-planning"
 
 [text.de]
 title = "Karte bleibt beim Ziehen einzelner Pflanzen ruhig"

@@ -1,0 +1,36 @@
+id = "overlay-history-popstate-order"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Kulturen: Auswahl bleibt nach Schnellimport auf dem Smartphone erhalten"
+summary = "Beim Schließen des Schnellimport-Dialogs auf dem Smartphone nach einem Import springt die Kulturauswahl nicht mehr auf die vorherige Kultur zurück."
+
+[text.en]
+title = "Crops: keep selection after quick import on phones"
+summary = "Closing the quick-import dialog on a phone after importing a crop no longer reverts the selection to the previous crop."
+
+[text.fr]
+title = "Cultures : la sélection reste active après un import rapide sur mobile"
+summary = "Fermer la fenêtre d'import rapide sur téléphone après un import ne revient plus à la culture précédente."
+
+[text.es]
+title = "Cultivos: se mantiene la selección tras la importación rápida en móvil"
+summary = "Cerrar el diálogo de importación rápida en el móvil tras importar un cultivo ya no vuelve al cultivo anterior."
+
+[text.it]
+title = "Colture: la selezione resta attiva dopo l'importazione rapida su mobile"
+summary = "Chiudere la finestra di importazione rapida sul telefono dopo un'importazione non riporta più alla coltura precedente."
+
+[text.pt]
+title = "Culturas: a seleção mantém-se após a importação rápida no telemóvel"
+summary = "Fechar o diálogo de importação rápida no telemóvel após importar uma cultura já não regressa à cultura anterior."
+
+[text.nl]
+title = "Gewassen: selectie blijft behouden na snelimporteren op telefoon"
+summary = "Het sluiten van het dialoogvenster voor snelimporteren op een telefoon na een import keert niet meer terug naar het vorige gewas."
+
+[text.sv]
+title = "Grödor: valet behålls efter snabbimport på telefon"
+summary = "Att stänga snabbimportdialogen på telefon efter en import återställer inte längre valet till föregående gröda."

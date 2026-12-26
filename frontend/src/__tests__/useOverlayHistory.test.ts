@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { installOverlayHistoryPopstateGuard } from '../hooks/overlayHistoryPopstate';
 import { useOverlayHistory } from '../hooks/useOverlayHistory';
 
 const ROUTER_STATE = { usr: null, key: 'replaced', idx: 0 };
@@ -274,5 +275,28 @@ describe('useOverlayHistory', () => {
 
     expect(action).toHaveBeenCalledTimes(1);
     expect(window.history.state).toEqual({ page: 'crops' });
+  });
+
+  it('intercepts carried state before a capture-phase router listener registered after boot', async () => {
+    // Matches real browsers where `popstate` on `window` runs in AT_TARGET
+    // registration order regardless of `{ capture: true }`.
+    installOverlayHistoryPopstateGuard();
+    const routerListener = vi.fn();
+    window.addEventListener('popstate', routerListener, { capture: true });
+    try {
+      const { rerender } = renderHook(
+        ({ open }) => useOverlayHistory({ open, onClose: vi.fn(), historyKey: 'testOverlay' }),
+        { initialProps: { open: true } },
+      );
+
+      replaceLikeRouter('/app/crops?cropId=9');
+      rerender({ open: false });
+
+      await waitFor(() => expect(window.history.state).toEqual(ROUTER_STATE));
+      expect(currentUrl()).toBe('/app/crops?cropId=9');
+      expect(routerListener).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('popstate', routerListener, { capture: true });
+    }
   });
 });
