@@ -41,13 +41,6 @@ export function methodAllowsCultivation(
   return method.cultivation_type === PRE_CULTIVATION && cultivationType === PURCHASED_TRANSPLANT;
 }
 
-/** The methods that fit the plan's cultivation type; a blank type fits all. */
-export const compatibleGrowingMethods = (
-  crop: Crop | null | undefined, cultivationType: PlanCultivationType | '' | null | undefined,
-): EffectiveCropGrowingMethod[] => (
-  planGrowingMethodOptions(crop).filter((method) => methodAllowsCultivation(method, cultivationType))
-);
-
 /**
  * The method a plan keeps after its crop or cultivation type changed: null
  * once the crop no longer offers it or the type does not fit, as the API
@@ -61,13 +54,54 @@ export function keptGrowingMethodId(
   return method && methodAllowsCultivation(method, cultivationType) ? method.id : null;
 }
 
-/** The cultivation type after choosing ``method``: the method's, unless the current one already fits. */
-export function cultivationTypeForMethod(
-  method: Pick<EffectiveCropGrowingMethod, 'cultivation_type'> | null,
-  current: PlanCultivationType | '',
-): PlanCultivationType | '' {
-  if (!method || (current && methodAllowsCultivation(method, current))) return current;
-  return method.cultivation_type;
+/**
+ * A plan's cultivation type and method as the one value its combined
+ * "Anbauart" choice holds: the type alone, or `type:methodId`.
+ */
+export const planCultivationValue = (
+  cultivationType: PlanCultivationType | '' | null | undefined, methodId: number | null,
+): string => (cultivationType && methodId !== null ? `${cultivationType}:${methodId}` : cultivationType ?? '');
+
+export function parsePlanCultivationValue(value: unknown): { cultivationType: string; methodId: number | null } {
+  const [cultivationType, methodId] = (typeof value === 'string' ? value : '').split(':');
+  return { cultivationType, methodId: toGrowingMethodId(methodId) };
+}
+
+/** One entry of the combined choice; `shortLabel` is what a table cell shows. */
+export interface PlanCultivationOption {
+  value: string;
+  label: string;
+  shortLabel: string;
+}
+
+interface CultivationTypeOption extends PlanCultivationOption {
+  value: PlanCultivationType;
+}
+
+/**
+ * The combined choice of a crop (#2912): every method with each
+ * cultivation type it can be grown as, then the crop's types without a
+ * method. A crop without methods offers its types as before.
+ */
+export function planCultivationOptions(
+  crop: Crop | null | undefined,
+  cropTypes: readonly CultivationTypeOption[],
+  allTypes: readonly CultivationTypeOption[],
+  withoutMethodLabel: string,
+): PlanCultivationOption[] {
+  const methods = planGrowingMethodOptions(crop);
+  if (methods.length === 0) return [...cropTypes];
+  return [
+    ...methods.flatMap((method) => allTypes
+      .filter((type) => methodAllowsCultivation(method, type.value))
+      .map((type) => {
+        const label = `${type.shortLabel} · ${method.name}`;
+        return { value: planCultivationValue(type.value, method.id), label, shortLabel: label };
+      })),
+    ...cropTypes.map((type) => ({
+      value: type.value, label: `${type.shortLabel} · ${withoutMethodLabel}`, shortLabel: type.shortLabel,
+    })),
+  ];
 }
 
 type PlanDurationField = 'growth_duration_days' | 'harvest_duration_days' | 'propagation_duration_days';

@@ -21,8 +21,7 @@ const getValue = createPlantingPlanSortValueReader<Row>({
   getDisplayedDate: (row) => row.start ?? null,
   getBedLabel: (row) => row.bedLabel,
   getCropLabel: (row) => row.cropLabel,
-  getCultivationTypeOption: (row) => ({ value: 'direct_sowing', label: '', shortLabel: row.typeLabel }),
-  getGrowingMethodLabel: () => '',
+  getCultivationLabel: (row) => row.typeLabel,
   getPlanningTypeLabel: () => '',
   getSeasonStatusLabel: () => '',
 });
@@ -86,8 +85,7 @@ describe('planting-plan Cultivation type sort with the locale labels (#2926)', (
       getDisplayedDate: () => null,
       getBedLabel: () => '',
       getCropLabel: () => '',
-      getCultivationTypeOption: findOption,
-      getGrowingMethodLabel: () => '',
+      getCultivationLabel: (row) => findOption(row)?.shortLabel ?? '',
       getPlanningTypeLabel: () => '',
       getSeasonStatusLabel: () => '',
     });
