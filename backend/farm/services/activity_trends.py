@@ -263,11 +263,13 @@ def build_activity_trends(
     action_categories = _action_categories(actions) if action_coverage.measured else []
     prev_changes_covered = _previous_period_covered(changes_coverage, prev_start, end)
     prev_actions_covered = _previous_period_covered(action_coverage, prev_start, end)
+    # The human-activity override has no previous-window equivalent, and the raw
+    # change days include automated writes, so the two would not be comparable.
     previous_active_projects = (
         ProjectChangeDay.objects.filter(day__range=(prev_start, prev_end))
         .exclude(project_id__in=excluded_project_ids)
         .aggregate(projects=Count('project_id', distinct=True))['projects']
-        if prev_changes_covered else None
+        if prev_changes_covered and active_projects_override is None else None
     )
     previous_active_users = (
         ProjectActiveUserDay.objects.filter(day__range=(prev_start, prev_end))
