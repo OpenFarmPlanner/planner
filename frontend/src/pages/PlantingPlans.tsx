@@ -15,7 +15,6 @@ import { useCallback, useState, useEffect, useId, useMemo, useRef, type MouseEve
 import { isTypingInEditableElement } from "../hooks/useKeyboardShortcuts";
 import { useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import type {
-  GridApi,
   GridCellParams,
   GridColDef,
   GridRenderCellParams,
@@ -195,13 +194,15 @@ import {
 } from "./useAreaValidationDialog";
 import { AreaValidationDialog } from "../components/planting-plans/AreaValidationDialog";
 import { MobilePlanFormDialog } from "../components/planting-plans/MobilePlanFormDialog";
-import { GrowingMethodEditCell, type GrowingMethodOption } from "./GrowingMethodEditCell";
 import {
-  type PlanGrowingMethodValue,
-  cultivationTypeForMethod,
   keptGrowingMethodId,
+  methodAllowsCultivation,
+  parsePlanCultivationValue,
+  planCultivationOptions,
+  planCultivationValue,
   planGrowingMethod,
-  planGrowingMethodOptions,
+  type PlanCultivationOption,
+  type PlanGrowingMethodValue,
   planPlantsPerSqm,
   toGrowingMethodId,
 } from "../planting-plans/planGrowingMethod";
@@ -292,7 +293,8 @@ const DEFAULT_HIDDEN_FIELDS_ON_SMALL_SCREEN = ["harvest_date", "harvest_end_date
 const DEFAULT_HIDDEN_FIELDS = [
   "season_status", "actual_harvest", "crop_loss_count", "planting_pattern", "bed_metres", "planning_type",
 ];
-const DEFAULT_HIDDEN_FIELDS_WITHOUT_METHODS = [...DEFAULT_HIDDEN_FIELDS, "growing_method"];
+// The cultivation-type column chooses the growing method too (#2912).
+const PLAN_COMPANION_FIELDS = { cultivation_type: ["growing_method"] };
 const FOCUSABLE_SUMMARY_FIELDS = ["actual_harvest", "crop_loss_count"];
 const DEFAULT_PLAN_SORT: GridSortModel = [{ field: "planting_date", sort: "asc" }];
 const PLAN_NOTES = {
@@ -335,23 +337,6 @@ const duplicatePlanRow = (row: PlantingPlanRow): PlantingPlanRow => ({
 const DIRECT_PLAN_EDIT_FIELDS = [
   "crop", "bed", "cultivation_type", "growing_method", "quantity", "notes", "area_m2", "plants_count", "planning_type",
 ] as const;
-
-/**
- * Shows in an edited row's cultivation-type or growing-method cell the value
- * the row will be saved with, after the other of the two changed (#2912).
- */
-async function showSavedValueInEditCell(
-  api: GridApi,
-  id: GridRowId,
-  field: "cultivation_type" | "growing_method",
-): Promise<void> {
-  if (api.getCellMode(id, field) !== "edit") return;
-  const row = api.getRowWithUpdatedValues(id, field) as PlantingPlanRow;
-  const value = field === "growing_method"
-    ? toGrowingMethodId(row.growing_method) ?? ""
-    : row.cultivation_type ?? "";
-  await api.setEditCellValue({ id, field, value });
-}
 
 function createPlanColumnDateReader(cropById: ReadonlyMap<Crop["id"], Crop>) {
   const byRow = new WeakMap<PlantingPlanRow, Partial<Record<PlantingPlanDateColumn, PlantingPlanDateComparison>>>();
@@ -441,12 +426,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     dynamicWidths,
   } = usePlantingPlanHierarchy(shouldShowProjectRequiredState);
   const cropById = useMemo(() => new Map(crops.map((crop) => [crop.id, crop])), [crops]);
-  const offersGrowingMethods = crops.some((crop) => planGrowingMethodOptions(crop).length > 0);
   const { columnVisibilityModel, setColumnVisibilityModel } = useColumnVisibility({
     tableKey: "plantingPlans",
     defaultHiddenFieldsOnSmallScreen: DEFAULT_HIDDEN_FIELDS_ON_SMALL_SCREEN,
-    // The method column appears once a crop of the project offers methods (#2912).
-    defaultHiddenFields: offersGrowingMethods ? DEFAULT_HIDDEN_FIELDS : DEFAULT_HIDDEN_FIELDS_WITHOUT_METHODS,
+    defaultHiddenFields: DEFAULT_HIDDEN_FIELDS,
     isSmallScreen,
   });
   const bedPickerOptions = useMemo(() => buildBedPickerResults(beds, fields, locations, numberLocale), [beds, fields, locations, numberLocale]);
@@ -1276,12 +1259,16 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const getGrowingMethodLabel = useCallback((row: PlantingPlanRow): string => (
     planGrowingMethod(cropById.get(Number(row.crop)), row.growing_method)?.name ?? ""
   ), [cropById]);
-  // Every method the crop offers: choosing one of another cultivation type switches the type (#2912).
-  const getGrowingMethodOptionsForRow = useCallback((row: PlantingPlanRow | undefined): GrowingMethodOption[] => [
-    { value: "", label: t("plantingPlans:growingMethod.none") },
-    ...planGrowingMethodOptions(row ? cropById.get(Number(row.crop)) : undefined)
-      .map((method) => ({ value: method.id, label: method.name })),
-  ], [cropById, t]);
+  // A crop's methods are part of its cultivation-type choice (#2912).
+  const getPlanCultivationOptions = useCallback((row: PlantingPlanRow | undefined): PlanCultivationOption[] => (
+    row ? planCultivationOptions(
+      cropById.get(Number(row.crop)), getCultivationTypeOptionsForRow(row), cultivationTypeOptions, t("plantingPlans:growingMethod.without"),
+    ) : cultivationTypeOptions
+  ), [cropById, cultivationTypeOptions, getCultivationTypeOptionsForRow, t]);
+  const getPlanCultivationLabel = useCallback((row: PlantingPlanRow): string => (
+    [cultivationTypeOptions.find((option) => option.value === row.cultivation_type)?.shortLabel, getGrowingMethodLabel(row)]
+      .filter(Boolean).join(" · ")
+  ), [cultivationTypeOptions, getGrowingMethodLabel]);
 
   const columns: GridColDef[] = useMemo(() => {
     const formatPlannedGridDate = (params: GridRenderCellParams<PlantingPlanRow>, row: PlantingPlanRow) => {
@@ -1390,98 +1377,52 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         width: dynamicWidths.cultivationType,
         editable: true,
         type: "singleSelect",
-        valueOptions: (params: GridValueOptionsParams<PlantingPlanRow>) => {
-          const row = params.row as PlantingPlanRow | undefined;
-          if (!row) {
-            return cultivationTypeOptions;
-          }
-          return getCultivationTypeOptionsForRow(row);
-        },
-        valueFormatter: (value) => {
-          const option = cultivationTypeOptions.find((item) => item.value === value);
-          return option?.shortLabel ?? "";
-        },
+        // One choice of cultivation type and growing method; the row keeps both fields (#2912).
+        valueOptions: (params: GridValueOptionsParams<PlantingPlanRow>) => (
+          getPlanCultivationOptions(params.row as PlantingPlanRow | undefined)
+        ),
+        valueGetter: (_value, row: PlantingPlanRow) => planCultivationValue(
+          normalizeCultivationType(row.cultivation_type),
+          planGrowingMethod(cropById.get(Number(row.crop)), row.growing_method)?.id ?? null,
+        ),
+        valueFormatter: (_value, row: PlantingPlanRow) => getPlanCultivationLabel(row),
         renderCell: (params) => {
           const formattedValue =
             typeof params.formattedValue === "string" ? params.formattedValue : "";
           return <SearchHighlightedText text={formattedValue} />;
         },
-        renderEditCell: (params) => {
-          const row = params.row as PlantingPlanRow;
-          const options = getCultivationTypeOptionsForRow(row);
-
-          return (
-            <CultivationTypeEditCell
-              {...params}
-              options={options}
-              placeholder={t("plantingPlans:placeholders.selectCultivationType")}
-              onValueChosen={() => showSavedValueInEditCell(params.api, params.id, "growing_method")}
-            />
-          );
-        },
+        renderEditCell: (params) => (
+          <CultivationTypeEditCell
+            {...params}
+            getOptions={getPlanCultivationOptions}
+            placeholder={t("plantingPlans:placeholders.selectCultivationType")}
+          />
+        ),
         valueSetter: (value, row) => {
           const nextRow = row as PlantingPlanRow;
           const selectedCrop = crops.find(
             (crop) => crop.id === nextRow.crop,
           );
-          const allowedTypes =
-            getAllowedCultivationTypesForCrop(selectedCrop);
-          const nextType = normalizeCultivationType(value);
-          const acceptedType = nextType && allowedTypes.includes(nextType) ? nextType : "";
+          const chosen = parsePlanCultivationValue(value);
+          const nextType = normalizeCultivationType(chosen.cultivationType);
+          const method = planGrowingMethod(selectedCrop, chosen.methodId);
+          const acceptedType = nextType && (
+            getAllowedCultivationTypesForCrop(selectedCrop).includes(nextType)
+            || (method && methodAllowsCultivation(method, nextType))
+          ) ? nextType : "";
 
           return {
             ...row,
             ...(acceptedType !== nextRow.cultivation_type ? clearSupplementalPlannedDates : {}),
             cultivation_type: acceptedType,
-            // A method of another cultivation type is cleared: the last change wins (#2912).
-            growing_method: keptGrowingMethodId(selectedCrop, nextRow.growing_method, acceptedType),
+            // Null once the crop chosen in the same edit does not offer the method.
+            growing_method: acceptedType ? keptGrowingMethodId(selectedCrop, chosen.methodId, acceptedType) : null,
           };
         },
         preProcessEditCellProps: (params) => ({
           ...params.props,
           error: !params.props.value,
         }),
-      },
-      {
-        // Shown by default once a crop of the project offers growing methods (#2912).
-        field: "growing_method",
-        headerName: t("plantingPlans:columns.growingMethod"),
-        width: 160,
-        editable: true,
-        type: "singleSelect",
-        valueOptions: (params: GridValueOptionsParams<PlantingPlanRow>) => (
-          getGrowingMethodOptionsForRow(params.row as PlantingPlanRow | undefined)
-        ),
-        valueGetter: (value: PlantingPlanRow["growing_method"]) => toGrowingMethodId(value) ?? "",
-        valueFormatter: (_value, row: PlantingPlanRow) => getGrowingMethodLabel(row),
-        renderCell: (params) => (
-          <SearchHighlightedText text={typeof params.formattedValue === "string" ? params.formattedValue : ""} />
-        ),
-        renderEditCell: (params) => (
-          <GrowingMethodEditCell
-            {...params}
-            getOptions={getGrowingMethodOptionsForRow}
-            onValueChosen={() => showSavedValueInEditCell(params.api, params.id, "cultivation_type")}
-          />
-        ),
-        valueSetter: (value, row: PlantingPlanRow, _column, apiRef) => {
-          const original = apiRef.current.getRow(row.id) as PlantingPlanRow | null;
-          // An untouched cell leaves the row to the crop and cultivation type
-          // setters, which already clear a method that no longer fits.
-          if (original && toGrowingMethodId(value as PlanGrowingMethodValue) === toGrowingMethodId(original.growing_method)) {
-            return row;
-          }
-          const crop = cropById.get(Number(row.crop));
-          const method = planGrowingMethod(crop, value as PlanGrowingMethodValue);
-          const currentType = normalizeCultivationType(row.cultivation_type) ?? "";
-          const cultivationType = cultivationTypeForMethod(method, currentType);
-          return {
-            ...row,
-            ...(cultivationType !== currentType ? clearSupplementalPlannedDates : {}),
-            cultivation_type: cultivationType,
-            growing_method: method?.id ?? null,
-          };
-        },
       },
       {
         // The plan's own planning type (#2395); a new plan starts with the crop's default.
@@ -1926,10 +1867,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       bedOptions,
       bedPickerOptions,
       bedPickerOptionsById,
-      cultivationTypeOptions,
-      getCultivationTypeOptionsForRow,
-      getGrowingMethodLabel,
-      getGrowingMethodOptionsForRow,
+      getPlanCultivationLabel,
+      getPlanCultivationOptions,
       cropById,
       cropOptions,
       crops,
@@ -2116,12 +2055,6 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     setLinkedPartnerHighlight({ rowId: params.id, field: "area_m2" });
   };
 
-  const getGrowingMethodReadOnlyReason = (row: PlantingPlanRow): string | null => {
-    const crop = cropById.get(Number(row.crop));
-    if (!crop) return t("plantingPlans:growingMethod.cropRequired");
-    return planGrowingMethodOptions(crop).length === 0 ? t("plantingPlans:growingMethod.noneOffered") : null;
-  };
-
   const getBedMetresReadOnlyReason = (row: PlantingPlanRow): string | null => {
     const width = getBedMetresWidth(row);
     return width.kind === "unavailable" ? t(`plantingPlans:bedMetres.unavailable.${width.reason}`) : null;
@@ -2205,12 +2138,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return "—";
   };
 
-  const getCultivationTypeOption = useCallback((row: PlantingPlanRow) => (
-    cultivationTypeOptions.find((item) => item.value === row.cultivation_type)
-  ), [cultivationTypeOptions]);
   const getCultivationTypeLabel = useCallback((row: PlantingPlanRow): string => (
-    getCultivationTypeOption(row)?.label ?? ""
-  ), [getCultivationTypeOption]);
+    cultivationTypeOptions.find((item) => item.value === row.cultivation_type)?.label ?? ""
+  ), [cultivationTypeOptions]);
 
   const sortProjection = useMemo(() => ({
     mode: `${displayDateMode}:${numberLocale}:${crops.length}:${locationById.size}:${seasonBounds?.minDate ?? ""}:${seasonBounds?.maxDate ?? ""}`,
@@ -2223,15 +2153,14 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       getDisplayedDate,
       getBedLabel: getGridBedLabel,
       getCropLabel,
-      getCultivationTypeOption,
-      getGrowingMethodLabel,
+      getCultivationLabel: getPlanCultivationLabel,
       getPlanningTypeLabel: (row) => planningTypeOptions.find((option) => option.value === getRowPlanningType(row))?.label ?? "",
       getSeasonStatusLabel: (row) => {
         const status = getRowSeasonStatus(row);
         return status ? t(`plantingPlans:seasonStatus.labels.${status}`) : "";
       },
     }),
-  }), [displayDateMode, getCropLabel, getCultivationTypeOption, getGrowingMethodLabel, getDisplayedDate, getGridBedLabel, getRowBedMetres, getRowPlanningType, getRowSeasonStatus, planningTypeOptions, t, numberLocale, crops.length, locationById.size, seasonBounds?.minDate, seasonBounds?.maxDate]);
+  }), [displayDateMode, getCropLabel, getPlanCultivationLabel, getDisplayedDate, getGridBedLabel, getRowBedMetres, getRowPlanningType, getRowSeasonStatus, planningTypeOptions, t, numberLocale, crops.length, locationById.size, seasonBounds?.minDate, seasonBounds?.maxDate]);
 
   const toSearchRecordInput = useCallback((row: PlantingPlanRow): PlantingPlanSearchRecordInput => {
     const linkedCrop = typeof row.crop === "number" ? cropById.get(row.crop) : undefined;
@@ -2257,7 +2186,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       cropSynonyms: linkedCrop?.crop_species_search_names ?? [],
       cultivationType: row.cultivation_type ?? "",
       cultivationTypeLabel: cultivationTypeOptions.find((item) => item.value === row.cultivation_type)?.label ?? "",
-      cultivationTypeShortLabel: cultivationTypeOptions.find((item) => item.value === row.cultivation_type)?.shortLabel ?? "",
+      cultivationTypeShortLabel: getPlanCultivationLabel(row),
       locationId: linkedLocation?.id ?? row.location_id ?? null,
       locationName: linkedLocation?.name ?? toOptionalString(row.location_name) ?? "",
       fieldId: linkedField?.id ?? row.field_id ?? null,
@@ -2274,7 +2203,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       carriedOver: row.carried_over,
       hasTimingWindowFinding: (getRowTimingWindowFindings(row)?.length ?? 0) > 0,
     };
-  }, [bedById, cropById, cropOptions, cultivationTypeOptions, fieldById, locationById, getDisplayedDate, getRowHarvestOverlaps, getRowTimingWindowFindings]);
+  }, [bedById, cropById, cropOptions, cultivationTypeOptions, fieldById, locationById, getPlanCultivationLabel, getDisplayedDate, getRowHarvestOverlaps, getRowTimingWindowFindings]);
   const persistedRows = useMemo(() => getVisibleMobileRows(mobileRows), [mobileRows]);
   const search = usePlantingPlanSearch({
     rows: persistedRows,
@@ -3662,8 +3591,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               : field === 'plants_count' && hasExplicitRows(row)
                 ? t('plantingPlans:rows.countFromRows')
                 : field === 'bed_metres' ? getBedMetresReadOnlyReason(row)
-                  : field === 'growing_method' ? getGrowingMethodReadOnlyReason(row) : getDateReadOnlyReason(row, field)}
+                  : getDateReadOnlyReason(row, field)}
             focusableReadOnlyFields={FOCUSABLE_SUMMARY_FIELDS}
+            companionFields={PLAN_COMPANION_FIELDS}
             commandApiRef={gridCommandApiRef}
             onSelectedRowChange={setSelectedPlan}
             onRowsStateChange={syncGridRows}

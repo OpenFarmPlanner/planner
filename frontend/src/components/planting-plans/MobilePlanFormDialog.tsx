@@ -57,10 +57,11 @@ import { TimingWindowAlert } from "./TimingWindowInfo";
 import { HarvestOverlapAlert } from "./HarvestOverlapInfo";
 import { type PlacementParent, readIndividualPlacementChoice } from '../../pages/individualPlantGeometry';
 import {
-  cultivationTypeForMethod,
   keptGrowingMethodId,
+  parsePlanCultivationValue,
+  planCultivationOptions,
+  planCultivationValue,
   planGrowingMethod,
-  planGrowingMethodOptions,
   toGrowingMethodId,
 } from "../../planting-plans/planGrowingMethod";
 
@@ -204,7 +205,6 @@ export function MobilePlanFormDialog({
   const cultivationTypeLabelId = useId();
   const cultivationTypeErrorId = useId();
   const planningTypeLabelId = useId();
-  const growingMethodLabelId = useId();
   const plantingDateErrorId = useId();
   const plantingDateHintId = useId();
   const areaErrorId = useId();
@@ -256,8 +256,14 @@ export function MobilePlanFormDialog({
     }
   }
   const selectedCrop = findCrop?.(form.crop);
-  const growingMethods = planGrowingMethodOptions(selectedCrop);
   const growingMethodId = toGrowingMethodId(form.growing_method);
+  // A crop's methods are part of its cultivation-type choice, as in the table (#2912).
+  const cultivationOptions = planCultivationOptions(
+    selectedCrop, cultivationTypeOptions, cultivationTypeOptions, t("plantingPlans:growingMethod.without"),
+  );
+  const cultivationValue = planCultivationValue(
+    form.cultivation_type, planGrowingMethod(selectedCrop, form.growing_method)?.id ?? null,
+  );
   const rotationInput = {
     cropId: Number(form.crop) || null,
     growingMethodId,
@@ -490,38 +496,6 @@ export function MobilePlanFormDialog({
               </Link>
             ) : null}
           </FormControl>}
-          {growingMethods.length > 0 && (
-            <FormControl sx={smallStackedFieldSx}>
-              <InputLabel id={growingMethodLabelId}>{t("plantingPlans:columns.growingMethod")}</InputLabel>
-              <Select
-                fullWidth
-                labelId={growingMethodLabelId}
-                MenuProps={{ container }}
-                value={growingMethods.some((method) => method.id === growingMethodId) ? String(growingMethodId) : ""}
-                label={t("plantingPlans:columns.growingMethod")}
-                onChange={(event) => {
-                  const method = planGrowingMethod(selectedCrop, String(event.target.value));
-                  const nextType = cultivationTypeForMethod(method, form.cultivation_type);
-                  if (nextType && nextType !== form.cultivation_type) onCultivationChange?.(nextType);
-                  setForm((previous) => {
-                    const cultivationType = cultivationTypeForMethod(method, previous.cultivation_type);
-                    const next = {
-                      ...previous,
-                      ...(cultivationType !== previous.cultivation_type ? clearSupplementalPlannedDates : {}),
-                      cultivation_type: cultivationType,
-                      growing_method: method ? String(method.id) : "",
-                    };
-                    return withLinkedSowingDate(next);
-                  });
-                }}
-              >
-                <MenuItem value="">{t("plantingPlans:growingMethod.none")}</MenuItem>
-                {growingMethods.map((method) => (
-                  <MenuItem key={method.id} value={String(method.id)}>{method.name}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          )}
           <FormControl sx={smallStackedFieldSx} error={Boolean(fieldErrors.cultivation_type)}>
             <InputLabel id={cultivationTypeLabelId}>{t("plantingPlans:columns.cultivationType")}</InputLabel>
             <Select
@@ -533,24 +507,24 @@ export function MobilePlanFormDialog({
                 "aria-describedby": fieldErrors.cultivation_type ? cultivationTypeErrorId : undefined,
               }}
               autoFocus={focusField === 'cultivation_type'}
-              value={form.cultivation_type}
+              value={cultivationOptions.some((option) => option.value === cultivationValue) ? cultivationValue : ""}
               label={t("plantingPlans:columns.cultivationType")}
               onChange={(event) => {
-                const cultivationType = event.target.value as PlanCultivationType;
-                onCultivationChange?.(cultivationType);
+                const chosen = parsePlanCultivationValue(event.target.value);
+                const cultivationType = chosen.cultivationType as PlanCultivationType;
+                if (cultivationType !== form.cultivation_type) onCultivationChange?.(cultivationType);
                 setForm((previous) => {
                   const next = {
                     ...previous,
                     ...(cultivationType !== previous.cultivation_type ? clearSupplementalPlannedDates : {}),
                     cultivation_type: cultivationType,
-                    // A method of another cultivation type is cleared: the last change wins (#2912).
-                    growing_method: String(keptGrowingMethodId(selectedCrop, previous.growing_method, cultivationType) ?? ""),
+                    growing_method: String(chosen.methodId ?? ""),
                   };
                   return withLinkedSowingDate(next);
                 });
               }}
             >
-              {cultivationTypeOptions.map((option) => (
+              {cultivationOptions.map((option) => (
                 <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
               ))}
             </Select>

@@ -134,9 +134,7 @@
     "growingMethodCultivationTypeMismatch": "Die Anbauart passt nicht zum gewählten Anbauverfahren."
   },
   "growingMethod": {
-    "none": "Kein Anbauverfahren",
-    "noneOffered": "Die Kultur hat keine Anbauverfahren.",
-    "cropRequired": "Wähle zuerst eine Kultur."
+    "without": "ohne Verfahren"
   },
   "confirmDelete": "Möchtest du diesen Anbauplan löschen?",
   "addButton": "Anbauplan hinzufügen",

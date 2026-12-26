@@ -199,36 +199,35 @@ function renderDialog(
 }
 
 describe("MobilePlanFormDialog", () => {
-  it("offers no growing-method field for a crop without methods (#2912)", () => {
+  it("offers plain cultivation types for a crop without methods (#2912)", async () => {
+    const user = userEvent.setup();
     renderDialog();
-    expect(screen.queryByRole("combobox", { name: "Anbauverfahren" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("combobox", { name: "Anbauart" }));
+    expect(screen.getAllByRole("option").some((option) => option.textContent?.includes("·"))).toBe(false);
   });
 
-  it("takes the cultivation type, propagation and checks of the chosen growing method (#2912)", async () => {
+  it("chooses cultivation type and growing method in one field (#2912)", async () => {
     const user = userEvent.setup();
     renderDialog({ ...initialForm, crop: "4", sowing_date: "" });
 
-    const method = screen.getByRole("combobox", { name: "Anbauverfahren" });
+    expect(screen.queryByRole("combobox", { name: "Anbauverfahren" })).not.toBeInTheDocument();
     const cultivationType = screen.getByRole("combobox", { name: "Anbauart" });
     const sowingDate = screen.getByRole("textbox", { name: "Aussaattermin" });
-    await user.click(method);
-    expect(screen.getAllByRole("option").map((option) => option.textContent))
-      .toEqual(["Kein Anbauverfahren", "Säzwiebel", "Pflanzzwiebel"]);
-    await user.click(screen.getByRole("option", { name: "Säzwiebel" }));
-    expect(cultivationType).toHaveTextContent("Direktsaat");
+    await user.click(cultivationType);
+    await user.click(screen.getByRole("option", { name: /· Säzwiebel$/ }));
+    expect(cultivationType).toHaveTextContent("Säzwiebel");
+    expect(vi.mocked(useTimingWindowCheck).mock.lastCall?.[2]).toBe("direct_sowing");
     expect(vi.mocked(useTimingWindowCheck).mock.lastCall?.[5]).toBe(41);
     expect(vi.mocked(useHarvestOverlapCheck)).toHaveBeenLastCalledWith(expect.objectContaining({ growingMethodId: 41 }));
 
-    await user.click(method);
-    await user.click(screen.getByRole("option", { name: "Pflanzzwiebel" }));
-    expect(cultivationType).toHaveTextContent("Vorkultur");
+    await user.click(cultivationType);
+    await user.click(screen.getAllByRole("option", { name: /· Pflanzzwiebel$/ })[0]);
     // The method's 50 days of propagation, not the crop's 30.
     expect(sowingDate).toHaveValue("12.06.2026");
 
-    // Another cultivation type that the method does not fit clears it: the last change wins.
     await user.click(cultivationType);
-    await user.click(screen.getByRole("option", { name: "Direktsaat" }));
-    expect(method).not.toHaveTextContent("Pflanzzwiebel");
+    await user.click(screen.getAllByRole("option", { name: /· ohne Verfahren$/ })[0]);
+    expect(cultivationType).not.toHaveTextContent("Pflanzzwiebel");
     expect(vi.mocked(useTimingWindowCheck).mock.lastCall?.[5]).toBeNull();
   });
 
@@ -236,11 +235,12 @@ describe("MobilePlanFormDialog", () => {
     const user = userEvent.setup();
     renderDialog({ ...initialForm, crop: "4", cultivation_type: "direct_sowing", growing_method: "41" });
 
-    expect(screen.getByRole("combobox", { name: "Anbauverfahren" })).toHaveTextContent("Säzwiebel");
+    const cultivationType = screen.getByRole("combobox", { name: "Anbauart" });
+    expect(cultivationType).toHaveTextContent("Säzwiebel");
     const crop = screen.getAllByRole("combobox").find((select) => select.textContent === "Zwiebel");
     await user.click(crop!);
     await user.click(screen.getByRole("option", { name: "Karotte" }));
-    expect(screen.queryByRole("combobox", { name: "Anbauverfahren" })).not.toBeInTheDocument();
+    expect(cultivationType).not.toHaveTextContent("Säzwiebel");
     expect(vi.mocked(useTimingWindowCheck).mock.lastCall?.[5]).toBeNull();
   });
 
