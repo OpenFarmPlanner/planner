@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, DialogActions, Typography } from '@mui/material';
 import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined';
+import { DisabledActionTooltip } from './DisabledActionTooltip';
 import { TruncatedTextWithTooltip } from './TruncatedTextWithTooltip';
 import { useTranslation } from '../i18n';
 import type { TabularFormat } from '../export/tabularFormats';
@@ -90,12 +91,15 @@ export function ImportPreviewFileRow({
 export interface ImportDialogPrimaryAction {
   label: string;
   disabled?: boolean;
+  disabledTooltip?: string;
   onClick: () => void;
 }
 
 export interface ImportDialogActionsProps {
   cancelLabel: string;
   cancelDisabled?: boolean;
+  cancelDisabledTooltip?: string;
+  cancelVariant?: 'text' | 'outlined';
   onCancel: () => void;
   primaryAction?: ImportDialogPrimaryAction | null;
 }
@@ -124,13 +128,15 @@ function getGapPx(element: HTMLElement): number {
 export function ImportDialogActions({
   cancelLabel,
   cancelDisabled = false,
+  cancelDisabledTooltip,
+  cancelVariant = 'text',
   onCancel,
   primaryAction = null,
 }: ImportDialogActionsProps) {
   const [fontsEpoch, setFontsEpoch] = useState(0);
   const hasPrimary = primaryAction !== null;
   const measurementKey = hasPrimary
-    ? `${cancelLabel}\u0000${primaryAction.label}\u0000${fontsEpoch}`
+    ? `${cancelLabel}\u0000${cancelVariant}\u0000${primaryAction.label}\u0000${fontsEpoch}`
     : '';
 
   const [layoutState, setLayoutState] = useState<{ key: string; stacked: boolean }>({
@@ -209,15 +215,15 @@ export function ImportDialogActions({
 
   const cancelButton = (
     <Button
-      key="cancel"
+      key={cancelDisabledTooltip !== undefined ? undefined : 'cancel'}
       ref={cancelRef}
-      variant="text"
+      variant={cancelVariant}
       disabled={cancelDisabled}
       onClick={onCancel}
       sx={{
         whiteSpace: 'nowrap',
         flexShrink: 0,
-        px: 2,
+        ...(cancelVariant === 'text' ? { px: 2 } : {}),
         ...(isStacked ? { width: '100%' } : {}),
       }}
     >
@@ -225,9 +231,15 @@ export function ImportDialogActions({
     </Button>
   );
 
+  const cancelAction = cancelDisabledTooltip !== undefined ? (
+    <DisabledActionTooltip key="cancel" title={cancelDisabledTooltip} fullWidth={isStacked}>
+      {cancelButton}
+    </DisabledActionTooltip>
+  ) : cancelButton;
+
   const primaryButton = primaryAction ? (
     <Button
-      key="primary"
+      key={primaryAction.disabledTooltip !== undefined ? undefined : 'primary'}
       ref={primaryRef}
       variant="contained"
       disabled={primaryAction.disabled}
@@ -240,6 +252,14 @@ export function ImportDialogActions({
     >
       {primaryAction.label}
     </Button>
+  ) : null;
+
+  const primaryActionNode = primaryAction && primaryButton ? (
+    primaryAction.disabledTooltip !== undefined ? (
+      <DisabledActionTooltip key="primary" title={primaryAction.disabledTooltip} fullWidth={isStacked}>
+        {primaryButton}
+      </DisabledActionTooltip>
+    ) : primaryButton
   ) : null;
 
   return (
@@ -260,13 +280,13 @@ export function ImportDialogActions({
     >
       {isStacked ? (
         <>
-          {primaryButton}
-          {cancelButton}
+          {primaryActionNode}
+          {cancelAction}
         </>
       ) : (
         <>
-          {cancelButton}
-          {primaryButton}
+          {cancelAction}
+          {primaryActionNode}
         </>
       )}
     </DialogActions>

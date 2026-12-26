@@ -60,6 +60,12 @@ describe('CropsExportDialog', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(onExport).not.toHaveBeenCalled();
     });
+
+    it('renders Cancel as an outlined button and Export as a contained button', () => {
+      renderDialog();
+      expect(cancelButton()).toHaveClass('MuiButton-outlined');
+      expect(submitButton()).toHaveClass('MuiButton-contained');
+    });
   });
 
   describe('scope', () => {
