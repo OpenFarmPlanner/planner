@@ -23,3 +23,6 @@ summary = "As séries mostram e aceitam agora as datas na notação do idioma es
 
 [text.nl]
 summary = "Teelten tonen en accepteren datums nu in de notatie van je taal, met punten, streepjes of schuine strepen."
+
+[text.sv]
+summary = "Odlingsplaner visar och tar nu emot datum i ditt språks format, med punkter, bindestreck eller snedstreck i stället för bara punkter."
