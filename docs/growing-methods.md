@@ -52,22 +52,23 @@ and the add button was not found.
 
 ## Planting plans
 
-- The plan form (mobile create, edit and duplicate) shows a **Growing method**
-  select before the cultivation type only when the chosen crop offers methods;
-  its first option is "No growing method". A Sorte offers its Kultur's
-  methods (see [Who offers which methods](#who-offers-which-methods)).
-- The planting-plan table has a **Growing method** column after the
-  cultivation type. It is visible by default only when a crop of the project
-  offers methods, otherwise it stays hidden until the user shows it; the
-  column menu keeps it either way. Changing other columns does not save that
-  default, so the column appears once the project gains methods unless the
-  user hid it themselves (`useColumnVisibility`). A row whose crop offers no method shows the
-  cell read-only with the usual read-only reason.
-- Both follow the backend rule of [Cultivation type of a
-  plan](#cultivation-type-of-a-plan): choosing a method takes its cultivation
-  type, changing the crop or the cultivation type clears a method that no
-  longer fits (`keptGrowingMethodId()` in
-  `frontend/src/planting-plans/planGrowingMethod.ts`).
+- The plan form (mobile create, edit and duplicate) and the planting-plan table
+  choose cultivation type and method in one **Cultivation type** field
+  (`planCultivationOptions()` in
+  `frontend/src/planting-plans/planGrowingMethod.ts`): every method the crop
+  offers with each type it can be grown as ("Direct sowing · Seed onion"; a
+  transplanting method also as bought-in plants), then the crop's types
+  "· no method". A crop without methods offers its plain types. A Sorte offers
+  its Kultur's methods (see [Who offers which
+  methods](#who-offers-which-methods)).
+- The plan still stores both fields. Only the control holds them as one value
+  (`type` or `type:methodId`, `planCultivationValue()`), and the table's value
+  setter splits it. Changing the crop clears a method the new crop does not
+  offer (`keptGrowingMethodId()`), as the API does (see [Cultivation type of a
+  plan](#cultivation-type-of-a-plan)).
+- The table sorts and searches that column by the text it shows. The filter
+  panel keeps filtering by cultivation type, and copying a row, the spreadsheet
+  and the JSON exchange keep two separate values.
 - The frontend resolves durations and plants per m² like the backend, plan
   over method over Sorte over Kultur (`planCropDuration()`,
   `planPlantsPerSqm()`): the sowing date of a pre-cultivation plan, the plant
@@ -143,8 +144,7 @@ comparison.
 
 A plan never keeps or reports a method its crop does not offer:
 
-- Choosing another crop or cultivation type in the plan form clears an
-  incompatible method.
+- Choosing another crop in a plan clears a method that crop does not offer.
 - A change to which methods a crop offers runs
   `reconcile_offered_growing_methods`: deleting the general Kultur, moving a
   Sorte or Kultur to another crop species (species review, library swap, the

@@ -12,7 +12,7 @@ Con il clic destro duplichi una serie, ad esempio per una semina scalare. Il cam
 
 Ogni serie ha il proprio **Tipo di pianificazione**, inizialmente quello della sua coltura. Mostra la colonna **Tipo di pianificazione** da **Colonne** per modificarlo o filtrare; sul telefono lo scegli nel modulo della serie. Puoi modificarlo solo nella stagione in cui è stata creata la serie e finché non sono registrati raccolti.
 
-Se la coltura offre [metodi di coltivazione](manual:crops), scegline uno nella colonna **Metodo di coltivazione** o nel modulo della serie. La serie usa allora il tipo di coltivazione, le durate, le distanze e i periodi stagionali del metodo; le date calcolate vengono ricalcolate, le date di raccolta inserite restano. La colonna è visibile non appena una coltura del progetto ha metodi di coltivazione. Se passi a una coltura o a un tipo di coltivazione che non si adatta al metodo, questo viene rimosso.
+Se la coltura offre [metodi di coltivazione](manual:crops), scegline uno in **Tipo di coltivazione**, nella tabella o nel modulo della serie, ad esempio «Semina diretta · Cipolla da seme». La serie usa allora il tipo di coltivazione, le durate, le distanze e i periodi stagionali del metodo; le date calcolate vengono ricalcolate, le date di raccolta inserite restano. Una voce «senza metodo» usa i valori della coltura. Se passi a una coltura che non ha il metodo, questo viene rimosso.
 
 ## Date
 
