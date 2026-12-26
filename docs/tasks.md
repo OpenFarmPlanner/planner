@@ -158,7 +158,10 @@ individual planting can have tasks in the seasons where it is visible.
 Migration `0129_add_task_field` is schema-only and reversible; rolling it back
 removes field assignments while preserving tasks.
 
-The card menu exposes edit and delete actions as well as status changes.
+The card menu shows a non-interactive **Move to** heading above the two other
+board columns (each with a decorative dot matching its column heading color;
+the current column is omitted), followed by a divider and the edit and delete
+actions.
 Successful creates appear on the board (filters reset so the new task is not
 hidden); edits retain active filters. Save failures leave the draft open.
 Editing a generated task sends `due_date` only when it changed, preserving an
