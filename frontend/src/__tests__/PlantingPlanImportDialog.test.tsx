@@ -381,7 +381,7 @@ describe('PlantingPlanImportDialog', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent(expectedTooltip);
     await user.unhover(historyTrigger);
     expect(screen.getByRole('tooltip')).toBeVisible();
-    await user.click(screen.getByText('Saisons im Import'));
+    await user.click(screen.getByText('Saisonen im Import'));
     await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
   });
 
