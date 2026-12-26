@@ -102,6 +102,7 @@
     "sowing": "Semina diretta",
     "planting": "Trapianto",
     "harvest_start": "Avvia raccolta",
-    "harvest_end": "Termina raccolta"
+    "harvest_end": "Termina raccolta",
+    "calendar_date": "Data nell'anno"
   }
 }

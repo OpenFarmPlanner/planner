@@ -1,22 +1,46 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import { Alert, Box, Button, Checkbox, CircularProgress, FormControlLabel, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { AppTooltip } from '../components/AppTooltip';
 import { cropTaskTemplateAPI } from '../api/api';
 import type { CropTaskTemplate, CropTaskTemplateWrite, TaskReferenceEvent } from '../api/types';
+import type { PlanningType } from './siteHealth';
 import { useTranslation } from '../i18n';
 import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { exceedsFreeTextLimit, MAX_FREE_TEXT_LENGTH } from '../utils/formValidation';
+import { createMonthDayFormat, parseMonthDay } from '../utils/monthDay';
+import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
+import { YearlessDateField } from '../components/inputs/YearlessDateField';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { formGridSx, formGridFieldSx, formGridFullRowSx } from '../components/forms/formLayout';
 import { CropDetailList, CropDetailListRow } from './CropDetailList';
 
 const EVENTS: TaskReferenceEvent[] = ['propagation_start', 'sowing', 'planting', 'harvest_start', 'harvest_end'];
+type RepeatMode = 'once' | 'yearly' | 'interval';
 
-export function CropTaskTemplatesSection({ cropId }: { cropId: number }) {
-  const { t } = useTranslation(['crops', 'dashboard', 'common']);
+function repeatModeOf(template: CropTaskTemplate | null, defaultPlanningType?: PlanningType): RepeatMode {
+  if (template) {
+    if (template.repeat_yearly) return 'yearly';
+    if (template.repeat_interval_days) return 'interval';
+    return 'once';
+  }
+  return defaultPlanningType === 'perennial' ? 'yearly' : 'once';
+}
+
+export function CropTaskTemplatesSection({
+  cropId,
+  defaultPlanningType = 'single_cycle',
+  supportsPerennial = false,
+}: {
+  cropId: number;
+  defaultPlanningType?: PlanningType;
+  supportsPerennial?: boolean;
+}) {
+  const { t, i18n } = useTranslation(['crops', 'dashboard', 'common']);
+  const dateLocale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
+  const monthDayFormat = useMemo(() => createMonthDayFormat(dateLocale), [dateLocale]);
   const [rows, setRows] = useState<CropTaskTemplate[]>([]);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -49,6 +73,7 @@ export function CropTaskTemplatesSection({ cropId }: { cropId: number }) {
     finally { lock.current = false; setBusy(false); }
   };
   const recurrenceSummary = (row: CropTaskTemplate) => {
+    if (row.repeat_yearly) return t('crops:taskTemplates.repeatModes.yearly');
     if (!row.repeat_interval_days) return t('crops:taskTemplates.once');
     const interval = t('crops:taskTemplates.repeatEvery', { count: row.repeat_interval_days });
     const end = row.repeat_until === 'count'
@@ -57,6 +82,10 @@ export function CropTaskTemplatesSection({ cropId }: { cropId: number }) {
         ? t('crops:taskTemplates.repeatUntilEvent', { event: t(`dashboard:events.${row.repeat_until}`) })
         : null;
     return [interval, end].filter(Boolean).join(' · ');
+  };
+  const formatCalendarDate = (value?: string) => {
+    const parsed = value ? parseMonthDay(value) : null;
+    return parsed ? monthDayFormat.format(...parsed) : value ?? '';
   };
   return <Box component="section" aria-labelledby={titleId}
     sx={{ mb: 3, p: { xs: 1.25, sm: 2 }, border: '1px solid', borderColor: 'surface.surfaceBorder', borderRadius: 2, minWidth: 0 }}>
@@ -82,7 +111,9 @@ export function CropTaskTemplatesSection({ cropId }: { cropId: number }) {
         description={row.description}
         metadata={<>
           <Typography variant="body2" color="text.secondary">{t(`dashboard:events.${row.reference_event}`)}</Typography>
-          <Typography variant="body2" color="text.secondary">{t('crops:taskTemplates.offsetValue', { days: row.day_offset })}</Typography>
+          {row.reference_event === 'calendar_date'
+            ? <Typography variant="body2" color="text.secondary">{formatCalendarDate(row.calendar_month_day)}</Typography>
+            : <Typography variant="body2" color="text.secondary">{t('crops:taskTemplates.offsetValue', { days: row.day_offset })}</Typography>}
           <Typography variant="body2" color="text.secondary">{recurrenceSummary(row)}</Typography>
         </>}
         editLabel={t('crops:taskTemplates.editNamed', { title: row.title })}
@@ -91,11 +122,19 @@ export function CropTaskTemplatesSection({ cropId }: { cropId: number }) {
         onDelete={() => { setDeleteError(false); setDeleting(row); }}
       />)}
     </CropDetailList>}
-    {editing !== undefined && <TemplateEditor key={editing?.id ?? 'new'} template={editing} cropId={cropId}
-      onClose={() => setEditing(undefined)} onSaved={(saved) => {
+    {editing !== undefined && <TemplateEditor
+      key={editing?.id ?? 'new'}
+      template={editing}
+      cropId={cropId}
+      defaultPlanningType={defaultPlanningType}
+      supportsPerennial={supportsPerennial}
+      dateLocale={dateLocale}
+      onClose={() => setEditing(undefined)}
+      onSaved={(saved) => {
         setRows((previous) => editing ? previous.map((row) => row.id === saved.id ? saved : row) : [...previous, saved]);
         setEditing(undefined);
-      }} />}
+      }}
+    />}
     <ConfirmationDialog open={Boolean(deleting)} title={t('crops:taskTemplates.delete')}
       message={<>{t('crops:taskTemplates.deleteConfirm', { title: deleting?.title })}{deleteError && <Alert severity="error">{t('crops:taskTemplates.saveError')}</Alert>}</>}
       messageTypographyProps={{ component: 'div' }} cancelLabel={t('common:actions.cancel')} confirmLabel={t('common:actions.delete')}
@@ -104,43 +143,120 @@ export function CropTaskTemplatesSection({ cropId }: { cropId: number }) {
   </Box>;
 }
 
-function TemplateEditor({ template, cropId, onClose, onSaved }: {
-  template: CropTaskTemplate | null; cropId: number; onClose: () => void; onSaved: (saved: CropTaskTemplate) => void;
+function TemplateEditor({
+  template,
+  cropId,
+  defaultPlanningType,
+  supportsPerennial,
+  dateLocale,
+  onClose,
+  onSaved,
+}: {
+  template: CropTaskTemplate | null;
+  cropId: number;
+  defaultPlanningType: PlanningType;
+  supportsPerennial: boolean;
+  dateLocale: string;
+  onClose: () => void;
+  onSaved: (saved: CropTaskTemplate) => void;
 }) {
   const { t } = useTranslation(['crops', 'dashboard', 'common']);
+  const canOfferYearly = supportsPerennial || defaultPlanningType === 'perennial' || Boolean(template?.repeat_yearly);
+  const initialMode = repeatModeOf(template, defaultPlanningType);
   const [draft, setDraft] = useState<CropTaskTemplateWrite>(template ?? {
-    crop: cropId, title: '', description: '', reference_event: 'planting', day_offset: 0,
+    crop: cropId,
+    title: '',
+    description: '',
+    reference_event: 'planting',
+    day_offset: 0,
+    repeat_yearly: initialMode === 'yearly',
+    calendar_month_day: '',
   });
-  const [recurring, setRecurring] = useState(Boolean(template?.repeat_interval_days));
+  const [repeatMode, setRepeatMode] = useState<RepeatMode>(initialMode);
+  const [calendarMonthDay, setCalendarMonthDay] = useState<string | null>(template?.calendar_month_day ?? '');
+  const [invalidDateText, setInvalidDateText] = useState('');
   const [offset, setOffset] = useState(String(draft.day_offset));
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const lock = useRef(false);
   const titleId = useId();
   const fullscreen = useMediaQuery(useTheme().breakpoints.down('md'));
-  const validOffset = offset.trim() !== '' && Number.isInteger(Number(offset)) && Math.abs(Number(offset)) <= 3650;
-  const validInterval = !recurring || (Number.isInteger(draft.repeat_interval_days)
+  const isYearly = repeatMode === 'yearly';
+  const isInterval = repeatMode === 'interval';
+  const isCalendarDate = isYearly && draft.reference_event === 'calendar_date';
+  const availableEvents: TaskReferenceEvent[] = isYearly ? [...EVENTS, 'calendar_date'] : EVENTS;
+  const validOffset = isCalendarDate || (offset.trim() !== '' && Number.isInteger(Number(offset)) && Math.abs(Number(offset)) <= 3650);
+  const validCalendarDate = !isCalendarDate || (calendarMonthDay !== null && calendarMonthDay !== '' && parseMonthDay(calendarMonthDay) !== null);
+  const validInterval = !isInterval || (Number.isInteger(draft.repeat_interval_days)
     && (draft.repeat_interval_days ?? 0) >= 1 && (draft.repeat_interval_days ?? 0) <= 3650);
-  const validCount = !recurring || draft.repeat_until !== 'count'
+  const validCount = !isInterval || draft.repeat_until !== 'count'
     || (Number.isInteger(draft.repeat_count) && (draft.repeat_count ?? 0) >= 1 && (draft.repeat_count ?? 0) <= 1000);
   const offsetError = validOffset ? '' : t('crops:taskTemplates.offsetInvalid');
+  const calendarDateError = !isCalendarDate || validCalendarDate
+    ? ''
+    : calendarMonthDay === null
+      ? t('crops:annualHarvest.invalidDate')
+      : t('crops:taskTemplates.calendarDateRequired');
   const fields = useSubmitFieldErrors({
     title: draft.title.trim() ? '' : t('dashboard:form.titleRequired'),
+    calendarDate: calendarDateError,
     offset: offsetError,
     interval: validInterval ? '' : t('crops:taskTemplates.intervalInvalid'),
     count: validCount ? '' : t('crops:taskTemplates.countInvalid'),
     description: exceedsFreeTextLimit(draft.description)
       ? t('auth:error.messages.maxLength', { count: MAX_FREE_TEXT_LENGTH }) : '',
   });
+  const handleRepeatModeChange = (next: RepeatMode) => {
+    setRepeatMode(next);
+    if (next === 'interval') {
+      setDraft((prev) => ({
+        ...prev,
+        reference_event: prev.reference_event === 'calendar_date' ? 'planting' : prev.reference_event,
+        repeat_yearly: false,
+        calendar_month_day: '',
+        repeat_interval_days: prev.repeat_interval_days ?? 7,
+        repeat_until: prev.repeat_until || 'count',
+        repeat_count: prev.repeat_count ?? 3,
+      }));
+      setCalendarMonthDay('');
+      setInvalidDateText('');
+    } else if (next === 'yearly') {
+      setDraft((prev) => ({
+        ...prev,
+        repeat_yearly: true,
+        repeat_interval_days: null,
+        repeat_until: '',
+        repeat_count: null,
+      }));
+    } else {
+      setDraft((prev) => ({
+        ...prev,
+        reference_event: prev.reference_event === 'calendar_date' ? 'planting' : prev.reference_event,
+        repeat_yearly: false,
+        calendar_month_day: '',
+        repeat_interval_days: null,
+        repeat_until: '',
+        repeat_count: null,
+      }));
+      setCalendarMonthDay('');
+      setInvalidDateText('');
+    }
+  };
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (lock.current || !fields.validate()) return;
     lock.current = true; setBusy(true); setFailed(false);
     try {
-      const payload = { ...draft, title: draft.title.trim(), day_offset: Number(offset),
-        repeat_interval_days: recurring ? draft.repeat_interval_days : null,
-        repeat_until: recurring ? draft.repeat_until : '' as const,
-        repeat_count: recurring && draft.repeat_until === 'count' ? draft.repeat_count : null };
+      const payload: CropTaskTemplateWrite = {
+        ...draft,
+        title: draft.title.trim(),
+        day_offset: isCalendarDate ? 0 : Number(offset),
+        repeat_yearly: isYearly,
+        calendar_month_day: isCalendarDate ? (calendarMonthDay ?? '') : '',
+        repeat_interval_days: isInterval ? draft.repeat_interval_days : null,
+        repeat_until: isInterval ? draft.repeat_until : '' as const,
+        repeat_count: isInterval && draft.repeat_until === 'count' ? draft.repeat_count : null,
+      };
       const response = template ? await cropTaskTemplateAPI.update(template.id, payload) : await cropTaskTemplateAPI.create(payload);
       onSaved(response.data);
     } catch { setFailed(true); }
@@ -162,21 +278,45 @@ function TemplateEditor({ template, cropId, onClose, onSaved }: {
           inputRef={fields.inputRefFor('description')} error={Boolean(fields.messageFor('description'))}
           helperText={fields.messageFor('description') || undefined}
           onChange={(event) => setDraft({ ...draft, description: event.target.value })} />
+        <TextField select label={t('crops:taskTemplates.recurring')} value={repeatMode} disabled={busy} sx={formGridFullRowSx}
+          onChange={(event) => handleRepeatModeChange(event.target.value as RepeatMode)}>
+          <MenuItem value="once">{t('crops:taskTemplates.repeatModes.once')}</MenuItem>
+          {canOfferYearly && <MenuItem value="yearly">{t('crops:taskTemplates.repeatModes.yearly')}</MenuItem>}
+          <MenuItem value="interval">{t('crops:taskTemplates.repeatModes.interval')}</MenuItem>
+        </TextField>
         <TextField select label={t('crops:taskTemplates.reference')} value={draft.reference_event} disabled={busy} sx={formGridFieldSx}
           onChange={(event) => setDraft({ ...draft, reference_event: event.target.value as TaskReferenceEvent })}>
-          {EVENTS.map((event) => <MenuItem key={event} value={event}>{t(`dashboard:events.${event}`)}</MenuItem>)}
+          {availableEvents.map((event) => <MenuItem key={event} value={event}>{t(`dashboard:events.${event}`)}</MenuItem>)}
         </TextField>
-        <TextField type="number" required label={t('crops:taskTemplates.offset')} value={offset} disabled={busy} sx={formGridFieldSx}
-          inputRef={fields.inputRefFor('offset')} error={!validOffset}
-          helperText={<>
-            {offsetError && <Box component="span" sx={{ display: 'block' }}>{offsetError}</Box>}
-            <Box component="span" sx={{ display: 'block', color: 'text.secondary' }}>{t('crops:taskTemplates.offsetHint')}</Box>
-          </>} slotProps={{ htmlInput: { min: -3650, max: 3650, step: 1 } }}
-          onChange={(event) => setOffset(event.target.value)} />
-        <FormControlLabel sx={formGridFullRowSx} control={<Checkbox checked={recurring} disabled={busy}
-          onChange={(event) => { setRecurring(event.target.checked); setDraft({ ...draft, repeat_interval_days: draft.repeat_interval_days ?? 7, repeat_until: draft.repeat_until || 'count', repeat_count: draft.repeat_count ?? 3 }); }} />}
-          label={t('crops:taskTemplates.recurring')} />
-        {recurring && <>
+        {isCalendarDate ? (
+          <YearlessDateField
+            sx={formGridFieldSx}
+            required
+            disabled={busy}
+            locale={dateLocale}
+            label={t('crops:taskTemplates.calendarDate')}
+            pickerLabel={t('crops:taskTemplates.openCalendarDatePicker')}
+            monthLabel={t('crops:annualHarvest.pickerMonth')}
+            daysLabel={t('crops:annualHarvest.pickerDays')}
+            value={calendarMonthDay}
+            invalidText={calendarMonthDay === null ? invalidDateText : undefined}
+            inputRef={fields.inputRefFor('calendarDate')}
+            error={fields.messageFor('calendarDate') || undefined}
+            onChange={(value, rawText) => {
+              setCalendarMonthDay(value);
+              setInvalidDateText(value === null ? (rawText ?? '') : '');
+            }}
+          />
+        ) : (
+          <TextField type="number" required label={t('crops:taskTemplates.offset')} value={offset} disabled={busy} sx={formGridFieldSx}
+            inputRef={fields.inputRefFor('offset')} error={!validOffset}
+            helperText={<>
+              {offsetError && <Box component="span" sx={{ display: 'block' }}>{offsetError}</Box>}
+              <Box component="span" sx={{ display: 'block', color: 'text.secondary' }}>{t('crops:taskTemplates.offsetHint')}</Box>
+            </>} slotProps={{ htmlInput: { min: -3650, max: 3650, step: 1 } }}
+            onChange={(event) => setOffset(event.target.value)} />
+        )}
+        {isInterval && <>
           <TextField type="number" required label={t('crops:taskTemplates.interval')} value={draft.repeat_interval_days ?? ''} disabled={busy} sx={formGridFieldSx}
             inputRef={fields.inputRefFor('interval')} error={Boolean(fields.messageFor('interval'))} helperText={fields.messageFor('interval') || undefined}
             slotProps={{ htmlInput: { min: 1, max: 3650, step: 1 } }}

@@ -4850,13 +4850,15 @@ export interface TaskWritePayload {
   season?: number;
 }
 
-export type TaskReferenceEvent = 'propagation_start' | 'sowing' | 'planting' | 'harvest_start' | 'harvest_end';
+export type TaskReferenceEvent = 'propagation_start' | 'sowing' | 'planting' | 'harvest_start' | 'harvest_end' | 'calendar_date';
 export interface CropTaskTemplateWrite {
   crop: number;
   title: string;
   description: string;
   reference_event: TaskReferenceEvent;
   day_offset: number;
+  repeat_yearly?: boolean;
+  calendar_month_day?: string;
   repeat_interval_days?: number | null;
   repeat_until?: '' | 'count' | 'harvest_start' | 'harvest_end';
   repeat_count?: number | null;

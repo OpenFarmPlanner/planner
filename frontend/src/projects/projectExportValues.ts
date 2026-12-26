@@ -32,7 +32,7 @@ const VALUE_KEYS: Readonly<Record<string, ValueKeys>> = {
   'crop_supplier_data.seed_status': keys('crops:form.seedStatusOptions', ['organic', 'in_conversion', 'conventional', 'unknown']),
   'crop_supplier_data.seed_exemption_status': keys('crops:form.seedExemptionStatusOptions', ['approved', 'not_approved', 'not_required', 'unknown']),
   'seed_package.size_unit': keys('crops:library.page.packageUnits', ['g', 'seeds']),
-  'crop_task_template.reference_event': keys('dashboard:events', ['propagation_start', 'sowing', 'planting', 'harvest_start', 'harvest_end']),
+  'crop_task_template.reference_event': keys('dashboard:events', ['propagation_start', 'sowing', 'planting', 'harvest_start', 'harvest_end', 'calendar_date']),
   'crop_task_template.repeat_until': {
     count: 'crops:taskTemplates.count', harvest_start: 'dashboard:events.harvest_start', harvest_end: 'dashboard:events.harvest_end',
   },

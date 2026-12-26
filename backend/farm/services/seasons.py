@@ -815,7 +815,8 @@ def synchronize_season_harvest_tasks(
     if restoring:
         # Plans may have been cleared and other seasons added while this one was absent.
         prior_tasks = Task.objects.filter(
-            project_id=season.project_id, season=season, origin='automatic', occurrence_index__gt=0,
+            project_id=season.project_id, season=season,
+            origin__in=('automatic', 'template'), occurrence_index__gt=0,
         )
         candidates |= Q(season_id=season.pk) | Q(pk__in=prior_tasks.values('planting_plan_id'))
     plans = (

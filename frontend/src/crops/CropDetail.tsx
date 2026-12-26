@@ -1556,7 +1556,17 @@ const detailSectionGridSx = {
 
             {selectedCrop.id !== undefined && (
               <Box>
-                <CropTaskTemplatesSection key={`task-templates:${selectedCrop.id}`} cropId={selectedCrop.id} />
+                <CropTaskTemplatesSection
+                  key={`task-templates:${selectedCrop.id}`}
+                  cropId={selectedCrop.id}
+                  defaultPlanningType={planningType}
+                  supportsPerennial={
+                    planningType === 'perennial'
+                    || Boolean(getCropValue('annual_harvest_window', selectedCrop.annual_harvest_window))
+                    || getCropValue('standing_time_years', selectedCrop.standing_time_years) != null
+                    || getCropValue('first_harvest_delay_years', selectedCrop.first_harvest_delay_years) != null
+                  }
+                />
               </Box>
             )}
 
