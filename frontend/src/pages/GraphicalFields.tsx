@@ -2621,7 +2621,7 @@ export default function GraphicalFields({
       rejectedTakenBedNamesRef.current.set(fieldId, bucket);
     }
     taken.forEach(name => bucket.add(name));
-    void Promise.resolve(hierarchy.fetchData({ showLoading: false }))
+    void Promise.resolve(hierarchy.fetchData({ showLoading: false, preserveError: true }))
       .then(() => {
         rejectedTakenBedNamesRef.current.delete(fieldId);
       })
