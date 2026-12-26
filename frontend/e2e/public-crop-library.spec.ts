@@ -143,7 +143,7 @@ test('public crop library supports quick import, moderator edit, versions, discu
     await expect(page).toHaveURL(/\/app\/crop-library/);
 
     await page.goto('/app/crop-library');
-    await expect(page.getByRole('heading', { name: 'Kulturbibliothek' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Kulturbibliothek', exact: true })).toBeVisible();
     await expect(page.getByText('Die Kulturbibliothek wächst mit der Community')).toBeVisible();
     await expect(page.getByText('Teile deine bewährten Kulturen mit anderen.')).toBeVisible();
     await page.getByLabel('Kulturen suchen').fill(publicCrop.variety);
@@ -234,7 +234,7 @@ test('public crop library supports quick import, moderator edit, versions, discu
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Kulturbibliothek' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Kulturbibliothek', exact: true })).toBeVisible();
     await expect(page.getByLabel('Kulturen suchen')).not.toBeVisible();
     await page.getByRole('button', { name: 'Kultur auswählen' }).click();
     const mobileSelector = page.getByRole('dialog', { name: 'Kultur auswählen' });
@@ -591,7 +591,7 @@ test('an ordinary user cannot open or call the direct library editor', async ({ 
 
     await page.setViewportSize({ width: 375, height: 800 });
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Kulturbibliothek' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Kulturbibliothek', exact: true })).toBeVisible();
     await expect(page.getByText('Nur Moderatoren können Bibliothekseinträge direkt bearbeiten.')).toHaveCount(0);
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(scrollWidth).toBeLessThanOrEqual(375);
