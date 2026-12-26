@@ -262,7 +262,7 @@ aliases ([timing windows](timing-windows.md#kinds-and-terms)).
 | Pflanzungen (Anbaupläne eines Beets in der Grafik) | Plantings | Séries | Series | serie | séries | teelten |
 | Anbaupläne (Seite, Gesamtplanung) | Planting plans | Plan de culture | Plan de cultivos | piano colturale | plano de cultivo | teeltplan |
 | Anbaukalender | Crop calendar | Calendrier de culture | Calendario de cultivos | calendario colturale | calendário de cultivo | teeltkalender |
-| Saison | Season | Saison | Temporada | stagione | época † | seizoen |
+| Saison (pl. Saisonen) | Season | Saison | Temporada | stagione | época † | seizoen |
 | Saison-Muster | Season pattern | Modèle de saison | Patrón de temporada | modello di stagione | modelo de época | seizoenspatroon |
 | Pflanztermin | Planting date | Date de plantation | Fecha de plantación | data di trapianto | data de transplantação | plantdatum |
 | Aussaat / Aussaattermin | Sowing / sowing date | Semis / date de semis | Siembra / fecha de siembra | semina / data di semina | sementeira / data de sementeira | zaai / zaaidatum |
