@@ -444,7 +444,7 @@ describe('AreaRemovalDialog', () => {
     expect(screen.getByRole('link', { name: /Salat \/ Planbeet 4/ }))
       .toHaveAttribute('href', '/app/planting-plans/17?sourceSeason=10');
     expect(screen.queryByText(/Wird .*ab Saison 2026 entfernt/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/In früheren Saisons/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/In früheren Saisonen/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Entfernen' })).toBeDisabled();
     expect(screen.getByText(/Frühestmögliche Entfernung: Saison 2028/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Saison 2028 wählen' }));
