@@ -105,3 +105,57 @@ test('replays a saved bed resize quietly from desktop, shortcuts and touch, and 
   await expect(redo(compact)).toBeDisabled();
   expect(await apiRequest(page, 'GET', `/beds/${bed}/`)).toMatchObject({ width_m: 4 });
 });
+
+test('applies Edit areas clicked while an Undo request is still in flight (#2390)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-switch-while-saving', { loginAsAdmin: true });
+  const { id: location } = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: 'Schalthof', length_m: 25, width_m: 18,
+  });
+  const { id: field } = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    location, name: 'Schaltparzelle', length_m: 16, width_m: 10,
+  });
+  const { id: bed } = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    field, name: 'Schaltbeet', length_m: 5, width_m: 2,
+  });
+
+  await page.goto('/app/fields-beds');
+  await openPlanningDestination(page, 'graphic-planning');
+  await page.getByRole('combobox', { name: /^Standort/ }).click();
+  await page.getByRole('option', { name: 'Schalthof' }).click();
+  await toggleGraphicEdit(page);
+
+  const desktop = page.getByTestId('graphical-history-tools');
+  const undo = desktop.getByRole('button', { name: 'Rückgängig', exact: true });
+  const point = await canvasInteractionPoint(page, `bed-rect-${bed}`);
+  await page.mouse.click(point.x, point.y);
+  const panel = page.getByTestId('graphical-area-dimensions');
+  const width = panel.getByRole('textbox', { name: 'Breite (m)' });
+  await width.fill('3');
+  await width.press('Enter');
+  await expect(undo).toBeEnabled();
+  await width.press('Escape');
+  await toggleGraphicEdit(page);
+  const areasMode = page.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
+  await expect(areasMode).toHaveAttribute('aria-pressed', 'false');
+
+  let releaseRevert!: () => void;
+  const revertHeld = new Promise<void>(resolve => { releaseRevert = resolve; });
+  let revertIntercepted!: () => void;
+  const sawRevert = new Promise<void>(resolve => { revertIntercepted = resolve; });
+  await page.route('**/revert/', async route => {
+    revertIntercepted();
+    await revertHeld;
+    await route.continue();
+  }, { times: 1 });
+
+  await undo.click();
+  await sawRevert;
+  await areasMode.click();
+  // Still waiting on the in-flight undo response; mode must switch once it finishes.
+  await expect(areasMode).toHaveAttribute('aria-pressed', 'false');
+  releaseRevert();
+  await expect(areasMode).toHaveAttribute('aria-pressed', 'true');
+  expect(await apiRequest(page, 'GET', `/beds/${bed}/`)).toMatchObject({ width_m: 2 });
+});
+

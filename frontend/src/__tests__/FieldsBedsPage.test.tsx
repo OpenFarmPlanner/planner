@@ -57,12 +57,15 @@ vi.mock('../pages/FieldsBedsHierarchy', () => ({
 
 vi.mock('../pages/GraphicalFields', () => ({
   default: ({
-    interactionMode, selectedLocationId, hierarchyData, displayMode, onDisplayModeChange, onSaveStatusChange, onCropDraftChange,
+    interactionMode, selectedLocationId, hierarchyData, displayMode, onDisplayModeChange, onSaveStatusChange, onCropDraftChange, onDimensionDraftChange,
   }: GraphicalFieldsProps) => (
     <div><span>{`EditMode-${interactionMode ?? 'location-scoped'}`}</span>
       <button onClick={() => onSaveStatusChange?.('saving')}>Report saving</button>
       <button onClick={() => onSaveStatusChange?.('failed')}>Report failed</button>
       <button onClick={() => onCropDraftChange?.(true)}>Open plant draft</button>
+      <button onClick={() => onDimensionDraftChange?.('saving')}>Draft saving</button>
+      <button onClick={() => onDimensionDraftChange?.('dirty')}>Draft dirty</button>
+      <button onClick={() => onDimensionDraftChange?.('clean')}>Draft clean</button>
       <span data-testid="selected-graphical-location">{selectedLocationId}</span>
       {displayMode && onDisplayModeChange && <GraphicalLayersControl mode={displayMode} onMode={onDisplayModeChange} />}
       <button onClick={() => hierarchyData?.setLocations(current => current.filter(item => item.id !== selectedLocationId))}>Remove displayed location</button>
@@ -524,6 +527,65 @@ describe('FieldsBedsPage', () => {
     expect(screen.queryByRole('button', { name: 'Flächen bearbeiten' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Grafikeinstellungen' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ebenen · Kulturen & Aufgaben' })).toBeInTheDocument();
+  });
+
+  it('queues Edit areas / Planning switches clicked while saving and applies the latest target once clean (#2390)', async () => {
+    projectRequirementState.activeProjectMembership = { project_id: 1 };
+    const user = userEvent.setup();
+    render(workspace());
+    const modes = await screen.findByRole('group', { name: 'Modus' });
+    const planning = within(modes).getByRole('button', { name: 'Anbauplanung' });
+    const areas = within(modes).getByRole('button', { name: 'Flächen bearbeiten' });
+
+    await user.click(screen.getByRole('button', { name: 'Draft saving' }));
+    // Clicking Edit areas twice while saving must not toggle back to Planning.
+    await user.click(areas);
+    await user.click(areas);
+    expect(screen.getByText('EditMode-view')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Draft clean' }));
+    expect(screen.getByText('EditMode-edit')).toBeInTheDocument();
+    expect(areas).toHaveAttribute('aria-pressed', 'true');
+
+    // A later Planning click cancels an earlier queued Edit areas click without triggering a discard dialog if saving settles to dirty.
+    await user.click(planning);
+    expect(screen.getByText('EditMode-view')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Draft saving' }));
+    await user.click(areas);
+    await user.click(planning);
+    await user.click(screen.getByRole('button', { name: 'Draft dirty' }));
+    expect(screen.getByText('EditMode-view')).toBeInTheDocument();
+    expect(planning).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Draft clean' }));
+  });
+
+  it('queues a location switch clicked while saving and preserves the dirty discard guard if saving leaves a draft (#2390)', async () => {
+    stubDesktopViewport();
+    projectRequirementState.activeProjectMembership = { project_id: 1 };
+    locationListMock.mockResolvedValue({ data: { results: [{ id: 1, name: 'Hof Nord' }, { id: 2, name: 'Hof Süd' }] } });
+    fieldListMock.mockResolvedValue({ data: { results: [{ id: 11, name: 'Nord', location: 1 }, { id: 21, name: 'Süd', location: 2 }] } });
+    const user = userEvent.setup();
+    render(workspace());
+
+    expect(await screen.findByTestId('selected-graphical-location')).toHaveTextContent('1');
+    await user.click(screen.getByRole('button', { name: 'Draft saving' }));
+    const locationSelect = screen.getByRole('combobox', { name: 'Standort' });
+    expect(locationSelect).not.toBeDisabled();
+    await user.click(locationSelect);
+    await user.click(screen.getByRole('option', { name: 'Hof Süd' }));
+    expect(screen.getByTestId('selected-graphical-location')).toHaveTextContent('1');
+
+    // Settling to clean executes the queued location switch.
+    await user.click(screen.getByRole('button', { name: 'Draft clean' }));
+    expect(screen.getByTestId('selected-graphical-location')).toHaveTextContent('2');
+
+    // Settling to dirty opens the existing discard-confirmation dialog instead of switching silently.
+    await user.click(screen.getByRole('button', { name: 'Draft saving' }));
+    await user.click(screen.getByRole('combobox', { name: 'Standort' }));
+    await user.click(screen.getByRole('option', { name: 'Hof Nord' }));
+    await user.click(screen.getByRole('button', { name: 'Draft dirty' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByTestId('selected-graphical-location')).toHaveTextContent('2');
   });
 
 });

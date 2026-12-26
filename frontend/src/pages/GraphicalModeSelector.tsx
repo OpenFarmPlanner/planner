@@ -70,7 +70,7 @@ export function GraphicalModeSelector({ mode, onChange, areasDisabledReason }: {
   return (
     <ToggleButtonGroup exclusive size="small" value={mode} aria-label={t('graphical.viewMode')}
       data-testid="graphical-mode-selector"
-      onChange={(_, next: GraphicalWorkspaceMode | null) => { if (next && next !== mode) onChange(next); }}
+      onChange={(_, next: GraphicalWorkspaceMode | null) => { onChange(next ?? mode); }}
       sx={[...asArray(segmentedToggleButtonGroupSx), { flexShrink: 0 }]}>
       {option('planning', t('graphical.mode.planning'), <ParkOutlinedIcon fontSize="small" />)}
       {option('areas', t('graphical.locationEditModeAction'), <EditOutlinedIcon fontSize="small" />, areasDisabledReason)}
