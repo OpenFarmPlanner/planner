@@ -7,7 +7,8 @@ export interface PlantingPlanSortReaders<Row> {
   getDisplayedDate: (row: Row, field: PlantingPlanDateColumn) => unknown;
   getBedLabel: (row: Row) => string;
   getCropLabel: (row: Row) => string;
-  getCultivationTypeLabel: (row: Row) => string;
+  /** The cultivation type with the plan's growing method, as the cell shows them. */
+  getCultivationLabel: (row: Row) => string;
   getPlanningTypeLabel: (row: Row) => string;
   getSeasonStatusLabel: (row: Row) => string;
 }
@@ -32,7 +33,7 @@ export const createPlantingPlanSortValueReader = <Row extends Record<string, unk
       case 'bed_metres': return readers.getBedMetres(row);
       case 'bed': return shownTextOrNull(readers.getBedLabel(row));
       case 'crop': return shownTextOrNull(readers.getCropLabel(row));
-      case 'cultivation_type': return shownTextOrNull(readers.getCultivationTypeLabel(row));
+      case 'cultivation_type': return shownTextOrNull(readers.getCultivationLabel(row));
       case 'planning_type': return shownTextOrNull(readers.getPlanningTypeLabel(row));
       case 'season_status': return shownTextOrNull(readers.getSeasonStatusLabel(row));
       default:

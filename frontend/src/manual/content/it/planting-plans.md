@@ -12,13 +12,15 @@ Con il clic destro duplichi una serie, ad esempio per una semina scalare. Il cam
 
 Ogni serie ha il proprio **Tipo di pianificazione**, inizialmente quello della sua coltura. Mostra la colonna **Tipo di pianificazione** da **Colonne** per modificarlo o filtrare; sul telefono lo scegli nel modulo della serie. Puoi modificarlo solo nella stagione in cui è stata creata la serie e finché non sono registrati raccolti.
 
+Se la coltura offre [metodi di coltivazione](manual:crops), scegline uno in **Tipo di coltivazione**, nella tabella o nel modulo della serie, ad esempio «Semina diretta · Cipolla da seme». La serie usa allora il tipo di coltivazione, le durate, le distanze e i periodi stagionali del metodo; le date calcolate vengono ricalcolate, le date di raccolta inserite restano. Una voce «senza metodo» usa i valori della coltura. Se passi a una coltura che non ha il metodo, questo viene rimosso.
+
 ## Date
 
 - La data di semina e quella di trapianto sono collegate: se ne cambi una, l’altra segue.
 - Con piantine autoprodotte ha la precedenza un inizio del vivaio indicato espressamente. Altrimenti la data di semina deriva dalla data di trapianto e dalla durata in vivaio.
 - Con la semina diretta, la data di trapianto è anche la data di semina.
 - Le date di trapianto rientrano nella stagione attiva.
-- Se una data di semina o di trapianto cade fuori dai periodi stagionali applicabili della coltura (per l’ambiente di coltivazione dell’appezzamento, altrimenti quelli generali), compare un avviso arancione con il periodo consigliato. Il salvataggio resta possibile senza ulteriori conferme.
+- Se una data di semina o di trapianto cade fuori dai periodi stagionali applicabili della coltura (per l’ambiente di coltivazione dell’appezzamento, altrimenti quelli generali), compare un avviso arancione con il periodo consigliato. Con un metodo di coltivazione valgono i suoi periodi. Il salvataggio resta possibile senza ulteriori conferme.
 
 ## Superficie e numero di piante
 

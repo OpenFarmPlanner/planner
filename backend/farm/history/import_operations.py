@@ -1,21 +1,25 @@
 """Server-owned import groups and a guarded, atomic inverse of their own writes."""
 
-import json
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from copy import deepcopy
 from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
-from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, transaction
+from django.db.models import QuerySet
 from django.db.models.deletion import Collector, ProtectedError, RestrictedError
 from django.utils import timezone
 
 from farm.models import BatchOperation, Crop, EntityRevision, Project, format_crop_display_name
-from farm.services.crop_inheritance import GeneralCropIdentityConflict, lock_crop_project
+from farm.models.crops import crop_field_attname
+from farm.services.crop_inheritance import (
+    CROP_INHERITABLE_FIELDS,
+    GENERAL_CROP_ROW_Q,
+    GeneralCropIdentityConflict,
+    lock_crop_project,
+)
 from farm.services.growing_area_geometry import removable_with_area
-from farm.services.timing_windows import load_timing_window_index
 from farm.services.usage_capture import observe_entity_revision
 
 from .actors import history_origin, verified_revision_account
@@ -27,14 +31,12 @@ from .project_restore import (
     apply_project_state,
     capture_project_state,
     record_project_checkpoint,
+    record_restored_crops,
 )
 from .records import (
     _canonical_entity_type,
-    _diff_changed_fields,
     _entity_display_name,
     current_revision_batch,
-    internal_project_versions,
-    record_entity_revisions_bulk,
     revision_batch,
     start_batch_operation,
 )
@@ -45,6 +47,17 @@ _INTERNAL = "_import_changes"
 _REQUEST_FINGERPRINT = "_request_fingerprint"
 _RESPONSE = "_request_response"
 _PLANNED_PAIRS = "_planned_companion_pairs"
+# Crop image keys whose change on a general crop can change what its varieties
+# inherit: the inherited fields, the colour, timing windows (all kinds are
+# inherited), growing methods (a Sorte offers its Kultur's) and what makes the
+# row the species' general crop.
+_INHERITANCE_KEYS = frozenset(
+    {crop_field_attname(field) for field in CROP_INHERITABLE_FIELDS}
+    | {
+        "crop_species_id", "variety", "variety_normalized", "deleted_at",
+        "display_color", "timing_windows", "growing_methods",
+    }
+)
 
 
 def current_import_pair_plan() -> dict | None:
@@ -61,6 +74,17 @@ class ImportOperationConflict(Exception):
     def __init__(self, message: str, *, code: str = "crop_import_operation_unavailable") -> None:
         super().__init__(message)
         self.code = code
+
+
+class ImportUndoNeedsConfirmation(ImportOperationConflict):
+    """The undo changes inherited values of crops outside the group nobody confirmed (#2904)."""
+
+    def __init__(self, preview: dict[str, Any]) -> None:
+        super().__init__(
+            "undo changes inherited values of other crops",
+            code="crop_import_undo_unconfirmed",
+        )
+        self.preview = preview
 
 
 def _content(snapshot: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -362,6 +386,72 @@ def import_batch_changes(batch: BatchOperation, label: str) -> dict[str, dict[st
     return dict(changes.get(label, {})) if isinstance(changes, dict) else {}
 
 
+def crops_beside_import(
+    batch: BatchOperation, *, inheriting_only: bool = False,
+) -> QuerySet[Crop]:
+    """Active crops outside an import group on a crop species its crop rows had or have.
+
+    Crops inherit by crop species, so undoing the group can give such a crop
+    other inherited values: a variety a member added after the group on a
+    species the group moved a general crop to, for example. The undo itself
+    only looks at the group's own rows. ``inheriting_only`` narrows this to
+    varieties on a species whose general crop the group created, deleted or
+    changed in a way its varieties inherit (see ``_INHERITANCE_KEYS``), the
+    crops whose inherited values the undo can actually change.
+    """
+    rows = import_batch_changes(batch, "crop")
+    species_ids = {
+        image.get("crop_species_id")
+        for row in rows.values()
+        if not inheriting_only or _changes_inheritance(row)
+        for image in (row.get("before"), row.get("after"))
+        if image and not (inheriting_only and (image.get("variety") or "").strip())
+    }
+    species_ids.discard(None)
+    crops = (
+        Crop.objects
+        .filter(project_id=batch.project_id, crop_species_id__in=species_ids)
+        .exclude(pk__in=[int(pk) for pk in rows])
+    )
+    return crops.exclude(GENERAL_CROP_ROW_Q) if inheriting_only else crops
+
+
+def _changes_inheritance(change: dict[str, Any]) -> bool:
+    """Whether a recorded crop change can change what varieties inherit from the row."""
+    before, after = change.get("before"), change.get("after")
+    if before is None or after is None:
+        return True
+    before = _with_legacy_snapshot_fields(Crop, dict(before))
+    after = _with_legacy_snapshot_fields(Crop, dict(after))
+    return any(before.get(key) != after.get(key) for key in _INHERITANCE_KEYS)
+
+
+def _inherited_value_warnings(batch: BatchOperation) -> list[dict[str, Any]]:
+    """Varieties added or edited since the group whose inherited values the undo can change.
+
+    A variety that was there before the group and is unchanged since gets
+    back what it inherited before the group, which is what the undo promises.
+    Any edit of a variety since the group start counts, even one of its own
+    notes, because the row's ``updated_at`` is the only trace of it. One query,
+    whatever the number of crops.
+    """
+    crops = (
+        crops_beside_import(batch, inheriting_only=True)
+        .filter(updated_at__gte=batch.created_at)
+        .order_by("name", "variety", "pk")
+        .values_list("pk", "name", "variety")
+    )
+    return [
+        {
+            "code": "inherited_values",
+            "object_type": "crop",
+            "object_id": pk,
+            "object_display_name": format_crop_display_name(name, variety) or "",
+        }
+        for pk, name, variety in crops
+    ]
+
+
 def _counted_labels_for_batch(batch: BatchOperation) -> set[str]:
     source = batch.context.get("source")
     if source == "growing_area_import":
@@ -381,7 +471,11 @@ def _attach_source_undo_counts(
 
 
 def import_undo_preview(project: Project, batch: BatchOperation) -> dict[str, Any]:
-    """Return user-facing counts and conflicts; execution recomputes this under locks."""
+    """Return user-facing counts, conflicts and warnings; execution recomputes them under locks.
+
+    A conflict blocks the undo. A warning names a crop outside the group the
+    undo changes as well; the undo runs only once each of them is confirmed.
+    """
     changes = batch.context.get(_INTERNAL)
     if batch.operation_type != BatchOperation.TYPE_CROP_IMPORT or not isinstance(changes, dict):
         raise ImportOperationConflict("not an import group")
@@ -415,6 +509,7 @@ def import_undo_preview(project: Project, batch: BatchOperation) -> dict[str, An
     conflicts = _named_conflicts(conflicts, current, changes)
     result: dict[str, Any] = {
         "created_count": created, "updated_count": updated, "conflicts": conflicts,
+        "warnings": _inherited_value_warnings(batch),
     }
     _attach_source_undo_counts(batch, result, changes)
     return result
@@ -521,61 +616,18 @@ def _dependency_conflicts(
     return conflicts
 
 
-def _crop_revision_snapshots(project: Project, crop_ids: list[int]) -> dict[int, dict[str, Any]]:
-    """Crop rows in the shape ``Crop.save`` records, so history diffs compare like with like."""
-    rows = list(Crop.all_objects.filter(project=project, pk__in=crop_ids).values())
-    windows = load_timing_window_index(crop_ids)
-    for row in rows:
-        row["timing_windows"] = [window.snapshot_dict() for window in windows.get(row["id"], [])]
-    serialized = json.loads(json.dumps(rows, cls=DjangoJSONEncoder))
-    return {int(row["id"]): row for row in serialized}
+def undo_crop_import(
+    project: Project,
+    batch: BatchOperation,
+    *,
+    user_name: str,
+    confirmed_crop_ids: Collection[int] = (),
+) -> dict[str, Any]:
+    """Undo only captured writes, refusing dependencies and any later same-row edit.
 
-
-def _restored_crop_action(old: dict[str, Any] | None, new: dict[str, Any]) -> str:
-    if new.get("deleted_at") is not None:
-        return EntityRevision.ACTION_DELETED
-    if old is None or old.get("deleted_at") is not None:
-        return EntityRevision.ACTION_RESTORED
-    return EntityRevision.ACTION_UPDATED
-
-
-def _record_restored_crops(
-    project: Project, revert: BatchOperation, before: ProjectState, after: ProjectState,
-) -> None:
-    """Give each crop the undo changed a revision of its own history (#2903).
-
-    The rows bypass ``Crop.save``. Without these revisions a crop's history
-    would still end in the undone change. They belong to the undo group and
-    carry its actor; they stay internal because the group's closing
-    checkpoint is the completed version.
+    ``confirmed_crop_ids`` are the crops of the preview's warnings the caller
+    confirmed; an unconfirmed warning raises :class:`ImportUndoNeedsConfirmation`.
     """
-    changed = sorted(
-        int(pk) for pk in after["crop"]
-        if _content(before["crop"].get(pk)) != _content(after["crop"][pk])
-    )
-    if not changed:
-        return
-    snapshots = _crop_revision_snapshots(project, changed)
-    entries = []
-    for pk in changed:
-        old, new = before["crop"].get(str(pk)), after["crop"][str(pk)]
-        entries.append({
-            "entity_type": "crop",
-            "object_id": pk,
-            "action": _restored_crop_action(old, new),
-            "snapshot": snapshots[pk],
-            "display_name": format_crop_display_name(new.get("name"), new.get("variety")) or "",
-            "changed_fields": _diff_changed_fields(old or {}, new),
-        })
-    with internal_project_versions():
-        record_entity_revisions_bulk(
-            project=project, entries=entries, user_name=revert.user_name,
-            batch_operation=revert, measure_usage=False,
-        )
-
-
-def undo_crop_import(project: Project, batch: BatchOperation, *, user_name: str) -> dict[str, Any]:
-    """Undo only captured writes, refusing dependencies and any later same-row edit."""
     with transaction.atomic():
         lock_crop_project(project.pk)
         batch = BatchOperation.objects.select_for_update().get(pk=batch.pk, project=project)
@@ -583,6 +635,8 @@ def undo_crop_import(project: Project, batch: BatchOperation, *, user_name: str)
         preview = import_undo_preview(project, batch)
         if preview["conflicts"]:
             return preview
+        if {warning["object_id"] for warning in preview["warnings"]} - set(confirmed_crop_ids):
+            raise ImportUndoNeedsConfirmation(preview)
         target = _inverse_state(current, batch.context[_INTERNAL])
         record_project_checkpoint(
             project, current, user_name=user_name,
@@ -610,7 +664,9 @@ def undo_crop_import(project: Project, batch: BatchOperation, *, user_name: str)
         with revision_batch(revert):
             apply_project_state(project, target, current)
             result = capture_project_state(project)
-            _record_restored_crops(project, revert, current, result)
+            record_restored_crops(
+                project, current, result, user_name=revert.user_name, batch_operation=revert,
+            )
             record_project_checkpoint(project, result, restore_from=current)
         revert.completed_at = timezone.now()
         revert.save(update_fields=["completed_at"])

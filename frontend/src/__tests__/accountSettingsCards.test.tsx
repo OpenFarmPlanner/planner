@@ -13,13 +13,11 @@ const cancelButton = (): HTMLElement => screen.getByRole('button', { name: 'Abbr
 interface EditorOptions {
   open?: boolean;
   submitting?: boolean;
-  saveDisabled?: boolean;
 }
 
 const renderEditor = ({
   open = true,
   submitting = false,
-  saveDisabled = false,
 }: EditorOptions = {}) => {
   const onSave = vi.fn();
   const onCancel = vi.fn();
@@ -30,7 +28,6 @@ const renderEditor = ({
       onSave={onSave}
       onCancel={onCancel}
       submitting={submitting}
-      saveDisabled={saveDisabled}
     >
       <input aria-label="Anzeigename" defaultValue="Martin" />
     </InlineEditor>,
@@ -43,8 +40,8 @@ const renderEditor = ({
  * hold no data of their own -- the sections in `AccountSettingsPage.tsx` and its
  * two card modules own that -- so what is covered here is the behaviour those
  * sections rely on and would not notice breaking: what stays mounted while
- * collapsed, which of the two disabled reasons each action explains, and
- * whether a submit can slip past a disabled save button.
+ * collapsed, why an action is disabled while saving, and whether a second submit
+ * can slip through.
  */
 describe('SectionAlerts', () => {
   it('shows a success message as a success alert', () => {
@@ -208,68 +205,12 @@ describe('InlineEditor', () => {
     });
   });
 
-  describe('while the form is incomplete', () => {
-    it('disables saving but leaves cancelling available', () => {
-      renderEditor({ saveDisabled: true });
-      expect(saveButton()).toBeDisabled();
-      expect(cancelButton()).toBeEnabled();
-    });
-
-    /**
-     * The cancel button is checked first on purpose. `expectNoTooltip` also
-     * asserts that no tooltip is open anywhere, and MUI keeps one visible
-     * through its leave delay -- so hovering cancel straight after the save
-     * tooltip makes the assertion race that delay.
-     */
-    it('says which reason applies to which action', async () => {
-      const user = userEvent.setup();
-      renderEditor({ saveDisabled: true });
-      await expectNoTooltip(user, cancelButton());
-      expect(await tooltipOf(user, saveButton())).toHaveTextContent(
-        'Bitte alle Pflichtfelder ausfüllen.',
-      );
-    });
-
-    /** Being busy is the more urgent of the two, so it wins the explanation. */
-    it('reports being busy rather than being incomplete when both apply', async () => {
-      const user = userEvent.setup();
-      renderEditor({ submitting: true, saveDisabled: true });
-      expect(await tooltipOf(user, saveButton())).toHaveTextContent(
-        'Aktion wird gerade verarbeitet.',
-      );
-    });
-
-    it('refuses a submit that reaches the form anyway', () => {
-      const { onSave, container } = renderEditor({ saveDisabled: true });
-      const form = container.querySelector('form') as HTMLFormElement;
-      act(() => {
-        form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-      });
-      expect(onSave).not.toHaveBeenCalled();
-    });
-  });
-
   describe('when nothing blocks the save', () => {
     it('explains nothing on either action', async () => {
       const user = userEvent.setup();
       renderEditor();
       await expectNoTooltip(user, saveButton());
       await expectNoTooltip(user, cancelButton());
-    });
-
-    it('treats an omitted saveDisabled as not disabled', () => {
-      render(
-        <InlineEditor
-          open
-          saveLabel="Namen speichern"
-          onSave={vi.fn()}
-          onCancel={vi.fn()}
-          submitting={false}
-        >
-          <input aria-label="Anzeigename" />
-        </InlineEditor>,
-      );
-      expect(saveButton()).toBeEnabled();
     });
 
     it('labels the save action with what the caller passed', () => {

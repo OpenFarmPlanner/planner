@@ -27,9 +27,9 @@ function pickTarget(origin: FocusOrigin): HTMLElement | null {
 
 /**
  * Returns focus to the control that opened the contributor trust dialog once
- * the lists behind it have finished reloading (#2668). The lists swap their
- * rows for a spinner while refreshing, so the opener can be gone at close
- * time: focus then falls back to the same contributor's row, or the section.
+ * the lists behind it have finished reloading (#2668). A reload can replace or
+ * drop the opener's row, so focus then falls back to the same contributor's
+ * row, or the section.
  */
 export function useTrustDialogFocus(): {
   rememberOrigin: (userId: number) => void;

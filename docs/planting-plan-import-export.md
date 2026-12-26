@@ -27,6 +27,37 @@ Export and templates use the active UI language (`de`, `en`, `fr`, `es`, `it`,
 `pt`, `nl`). Import recognizes canonical English keys as well as localized
 headers and cultivation-type labels from all supported UI languages.
 
+## Templates and files from elsewhere
+
+The import dialog offers a template with examples in all four formats as equally
+styled text buttons (`ImportTemplateDownloads`, shared with the growing-area and
+crop imports). A file that belongs elsewhere is refused before the preview, with
+a message naming its content (`export/foreignImportFile.ts`):
+
+- **Growing-area file:** JSON with `format: openfarmplanner.growing_areas`, or a
+  spreadsheet with no planting-plan-only column (season, variety, cultivation or
+  planning type, dates, bed share, IDs) that has a growing-area column (*Type*,
+  parent ID, length or width) and no crop column. With a crop column, it needs
+  *Type* together with one of the other three, as a growing-area export has: a
+  *Type* column alone does not refuse a list with crops. A file with only shared
+  columns such as location, field and bed stays accepted.
+- **Whole-project export** (ODS, XLSX or a CSV manifest): recognized by the
+  untranslated domain and field keys of its column map, so in any export language.
+- **Any other JSON**, including the account data download: reported as not being
+  a planting-plan export.
+
+The examples only use what the growing-area and crop templates create: the
+template rows read their location, parcel, bed, crop and variety names from
+those templates' own translation keys (`hierarchy:import.template.*`,
+`crops:import.template.*`), so importing the three templates in the order
+growing areas, crops, planting plans gives three importable plans once the
+missing seasons are confirmed. The row with a bed share uses a bed with a known
+area. `frontend/e2e/import-templates-chain.spec.ts` and
+`src/__tests__/plantingPlanTemplateFit.test.ts` guard this.
+
+The file-selection step states that beds and crops must already exist in the
+project.
+
 ## Interchange schema
 
 ### Supported stored columns
@@ -43,6 +74,7 @@ headers and cultivation-type labels from all supported UI languages.
 | `crop_id` | optional | integer | Internal crop ID emitted by exports. Strictly project-scoped (`source_project_id == target_project.id`). |
 | `planning_type` | optional | `single_cycle`, `perennial` (or localized label in spreadsheets) | The plan's stored [planning type](data-model.md#planning-type-2395). Exports write it for every plan. The file reader turns the localized labels (*Satzkultur*, *Single-cycle crop*, ...) into the codes; the backend accepts only the codes and reports anything else as `invalid_planning_type`. Blank takes the matched crop's effective default. API tokens may set it on created rows but never change it on existing plans. |
 | `cultivation_type` | optional | `direct_sowing`, `pre_cultivation`, `purchased_transplant` (or localized label) | Defaults to the matched crop's default cultivation type when blank. The accepted values are `CULTIVATION_TYPES` in `farm/services/planting_plan_import/limits.py`. |
+| `growing_method` | optional | string (max 200) | Name of one of the matched crop's [growing methods](growing-methods.md#planting-plans) (a Sorte offers its Kultur's), compared ignoring case and spaces. Exports write the plan's method name. An unknown name is `unknown_growing_method`; an explicit `cultivation_type` the method does not fit is `growing_method_cultivation_type_mismatch`. A blank or unfitting cultivation type takes the method's. Durations and windows of the method apply to the estimated harvest dates. Blank plans without a method. |
 | `planned_planting_date` | conditional | ISO `YYYY-MM-DD`, `DD.MM.YYYY`, `DD/MM/YYYY` (day first), or spreadsheet date | Planned sowing/planting date. Every row is expected to carry at least one of `planned_planting_date` or `actual_planting_date`; the importer does not reject a row without either (it is stored without dates). |
 | `planned_harvest_start` | optional | date | Planned harvest start date. |
 | `planned_harvest_end` | optional | date | Planned harvest end date (`>= planned_harvest_start`). |
@@ -75,6 +107,19 @@ must hold write access to that project):
   row numbers so the user explicitly chooses a target in the preview or skips
   those rows. Each choice is keyed by source value and reused across every row
   sharing that source value.
+
+### Open assignments
+
+A row whose only errors are `unknown_crop`, `ambiguous_crop`, `unknown_bed` or
+`ambiguous_bed` is not faulty but open (`assignment_open: true`, #2939). The
+preview counts it as "assignment open" in the summary
+(`summary.open_assignment_rows`) and per season (`open_assignment_count`), and
+leaves it out of the error list, which the dialog resolves above. For API
+compatibility such a row keeps `status: "error"`, and `summary.error` and
+`error_count` still include it. A row with an open assignment and another error
+is an error row, and the list shows only that other error. Messages that only
+follow from the missing assignment are not raised: a bed share on a bed still to
+be chosen is checked once the bed is assigned. Open rows are never imported.
 
 ## Multiple seasons
 
@@ -275,6 +320,8 @@ session's PATCH is unchanged.
 
 - **Allowlisted fields only:** `bed`, `planting_date`,
   `planned_harvest_start_date`, `planned_harvest_end_date`, `cultivation_type`,
+  `growing_method` (an id of one of the crop's methods, or null; validated as in
+  the app, see [growing methods](growing-methods.md#cultivation-type-of-a-plan)),
   `area_usage_sqm` and `notes`. Any other key is refused with 400, never
   ignored: `rotation_conflict_accepted_not_allowed`, `actual_dates_not_allowed`
   or `field_not_allowed`, each with `fields` and a message naming the next step.

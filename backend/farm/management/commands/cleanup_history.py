@@ -18,6 +18,7 @@ from farm.models import (
     ProjectChangeDay,
     ProjectRevision,
 )
+from farm.services.change_packages import purge_empty_packages as purge_empty_change_packages
 from farm.services.crop_library_usage import WINDOW_DAYS
 from farm.services.moderation_suggestions import purge_expired as purge_moderation_suggestions
 from farm.services.usage_capture import ACTIVITY_RETENTION_DAYS
@@ -88,6 +89,8 @@ class Command(BaseCommand):
         CountedActionOperation.objects.filter(day__lt=first_activity_day).delete()
         # AI suggestions 30 days after the decision, their evaluation after 90 (#2751).
         purge_moderation_suggestions(now)
+        # Change packages left without any change (#2931).
+        purge_empty_change_packages(now)
 
         self.stdout.write(
             self.style.SUCCESS(

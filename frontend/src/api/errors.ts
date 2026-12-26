@@ -7,6 +7,7 @@
 
 import axios, { AxiosError } from 'axios';
 import i18n from 'i18next';
+import saveDiagnostics from '../../../backend/farm/common/save_diagnostics.json';
 import { isExpectedTransportFailure, reportApplicationIncident, type ApiCategory, type SaveOperation } from './operatorAlerts';
 import { formatSeasonDate } from '../seasons/formatSeasonDate';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
@@ -87,108 +88,7 @@ function translatedOrFallback(t: TFunction, key: string, fallback: string): stri
 const AREA_INPUT_SPACING_MISSING_MESSAGE =
   'crop spacing data is missing or invalid. cannot calculate area from plant count.';
 
-const backendMessageMap: Record<string, string> = {
-  'the harvest end must be on or after the harvest start.': 'plantingPlans:actualDates.harvestErrors.order',
-  'this growing area is not available on the planting date.': 'hierarchy:geometryStatus.unavailableForPlan',
-  'use a date within the crop’s occupancy.': 'plantingPlans:actualDates.harvestErrors.occupancy',
-  'use a date for the selected harvest occurrence.': 'plantingPlans:actualDates.harvestErrors.occurrence',
-  'recorded harvests must be ordered by occurrence and cannot overlap.': 'plantingPlans:actualDates.harvestErrors.overlap',
-  'select a harvest occurrence in this season.': 'plantingPlans:actualDates.harvestErrors.season',
-  'this field is required.': 'validation.required',
-  'die fläche dieses beets wird im überlappenden zeitraum überschritten.': 'plantingPlans:validation.areaExceedsRemaining',
-  'crop_name_conflict': 'form.cropNameConflict',
-  project_crop_limit_reached: 'common:errors.cropLimitReached',
-  user_project_limit_reached: 'common:errors.projectLimitReached',
-  'duplicate_supplier_name': 'suppliers:duplicateName',
-  'ein lieferant mit diesem namen existiert bereits.': 'suppliers:duplicateName',
-  'dieses feld ist erforderlich.': 'common:validation.required',
-  'bitte geben sie eine gültige url ein.': 'suppliers:invalidUrl',
-  'this field may not be blank.': 'common:validation.required',
-  'this field may not be null.': 'common:validation.required',
-  'enter a valid url.': 'suppliers:invalidUrl',
-  'already_member': 'projectInvitations:error.already_member',
-  'last_admin': 'projectInvitations:error.last_admin',
-  'invalid_email': 'projectInvitations:error.invalid_email',
-  'invitation_error': 'projectInvitations:error.invitation_error',
-  'a crop with this name already exists.': 'validation.cropNameUnique',
-  'a crop with this name and variety already exists.': 'form.duplicateNameVariety',
-  'enter a valid email address.': 'validation.invalidEmail',
-  'no public crops found': 'errors.noPublicCrops',
-  'bed not found.': 'errors.bedNotFound',
-  'uploaded file exceeds the 10mb size limit.': 'errors.fileTooLarge',
-  'uploaded file is not a valid image.': 'errors.invalidImage',
-  'supplier_data_duplicate': 'errors.supplierDataDuplicate',
-  'supplier data for this crop already exists.': 'errors.supplierDataDuplicate',
-  'supplier_data_missing_supplier': 'errors.supplierDataMissingSupplier',
-  'select a supplier or remove the supplier information.': 'errors.supplierDataMissingSupplier',
-  'enter a percentage from 0 to 100.': 'crops:form.germinationRateError',
-  'germination rate must be between 0 and 100.': 'crops:form.germinationRateError',
-  'a priced package must have a unique positive size and unit.': 'crops:form.offerPricedPackageSizeInvalid',
-  'enter a non-negative package price with at most four decimal places.': 'crops:form.offerPackagePriceInvalid',
-  'select a valid currency.': 'crops:form.offerCurrencyRequired',
-  'supplier_specific_tkg_unsupported': 'errors.supplierSpecificTkgUnsupported',
-  'supplier-specific thousand-kernel weight is no longer supported.': 'errors.supplierSpecificTkgUnsupported',
-  'supplier_project_mismatch': 'errors.supplierProjectMismatch',
-  'supplier does not belong to the active project.': 'errors.supplierProjectMismatch',
-  'selected_supplier_project_mismatch': 'errors.selectedSupplierProjectMismatch',
-  'selected supplier does not belong to the active project.': 'errors.selectedSupplierProjectMismatch',
-  'crop_project_mismatch': 'errors.cropProjectMismatch',
-  'crop does not belong to the active project.': 'errors.cropProjectMismatch',
-  'crop_variety_conflict': 'crops:form.duplicateNameVariety',
-  'bed_contains_individual_positions': 'fields:individualPlants.bedDimensionsConflict',
-  'layout_preview_stale': 'fields:graphical.cropLayout.previewStale',
-  'layout_scene_changed': 'fields:individualPlants.geometryUnknown',
-  'layout_scene_required': 'fields:individualPlants.geometryUnknown',
-  'layout_needs_measured_parent': 'fields:individualPlants.geometryUnknown',
-  'layout_outside_parent': 'fields:individualPlants.generation.layoutOutside',
-  'layout_crosses_child_area': 'fields:individualPlants.generation.layoutChildArea',
-  'layout_parts_overlap': 'fields:graphical.cropLayout.parts.overlap',
-  'layout_parts_resized': 'fields:graphical.cropLayout.parts.resized',
-  'crop_layout_move_multi_part': 'fields:graphical.moveSelection.layouts.multiPart',
-  'layout_parent_capacity': 'fields:individualPlants.generation.layoutOutside',
-  'crop_layout_move_geometry': 'fields:individualPlants.generation.layoutChildArea',
-  'graphic_area_child_position_required': 'fields:graphical.draft.positionRequired',
-  'graphic_area_move_layout_overlap': 'fields:graphical.moveSelection.layoutOverlap',
-  'graphic_area_move_layout_unmeasured': 'fields:individualPlants.geometryUnknown',
-  'layout_conversion_pattern': 'fields:graphical.cropLayout.conversion.pattern',
-  'layout_conversion_precision': 'fields:graphical.cropLayout.conversion.precision',
-  'layout_conversion_limit': 'fields:graphical.cropLayout.conversion.limit',
-  'layout_conversion_protected': 'fields:graphical.cropLayout.conversion.protected',
-  'layout_conversion_geometry': 'fields:graphical.cropLayout.conversion.geometry',
-  'layout_conversion_changed': 'fields:graphical.cropLayout.previewStale',
-  'layout_allocation_busy': 'fields:graphical.cropLayout.allocationBusy',
-  'layout_overlapping_footprint': 'fields:graphical.cropLayout.overlap',
-  'layout_bed_capacity': 'fields:graphical.cropLayout.capacity',
-  'bed_capacity_exceeded': 'plantingPlans:areaValidation.remainingLimitTitle',
-  'bed_capacity_reduction_unsupported': 'plantingPlans:areaValidation.reductionBlocked.unsupported',
-  'layout_area_follows_layout': 'fields:graphical.cropLayout.areaFollowsLayout',
-  'layout_placement_unavailable': 'fields:graphical.cropLayout.unavailable',
-  'layout_placement_protected': 'fields:graphical.cropLayout.protectedAllocation',
-  'layout_confirmation_required': 'fields:graphical.cropLayout.corrections.useGraphic',
-  'layout_work_changed': 'fields:graphical.cropLayout.corrections.changed',
-  'layout_request_changed': 'fields:individualPlants.requestChanged',
-  'planned_harvest_before_planting': 'plantingPlans:plannedHarvest.invalidStart',
-  'planned_harvest_wrong_order': 'plantingPlans:plannedHarvest.invalidEnd',
-  'parcel_contains_individual_positions': 'fields:individualPlants.dimensionsConflict',
-  'geometry_preview_required': 'hierarchy:geometryChange.notSaved',
-  'geometry_area_retired': 'hierarchy:geometryChange.errors.geometry_area_retired',
-  'area_in_use': 'hierarchy:removal.inUse',
-  'area_last_location': 'hierarchy:removal.findings.area_last_location',
-  'geometry_undo_done': 'hierarchy:geometryChange.errors.geometry_undo_done',
-  'geometry_undo_changed': 'hierarchy:geometryChange.errors.geometry_undo_changed',
-  'geometry_undo_blocked': 'hierarchy:geometryChange.errors.geometry_undo_blocked',
-  'season_copy_no_preceding_source': 'navigation:seasonSwitcher.copyDialog.noPrecedingSource',
-  'season_copy_source_not_preceding': 'navigation:seasonSwitcher.copyDialog.sourceChanged',
-  'first_season_unavailable': 'navigation:firstSeason.unavailable',
-  'this crop species already exists or has already been proposed.': 'library.publishWizard.speciesAlreadyExists',
-  'please enter a valid numeric value, e.g. 3.9.': 'validation.invalidNumberExample',
-  // Namespaced explicitly: callers resolve `t` in their page namespace, which
-  // does not carry these planting-plan area keys.
-  'area input value must be greater than 0.': 'common:validation.areaInputPositive',
-  'crop must be selected to input area as plant count.': 'common:validation.areaInputPlantsCropRequired',
-  [AREA_INPUT_SPACING_MISSING_MESSAGE]: 'common:validation.areaInputPlantsSpacingMissing',
-  public_crop_protected_field_requires_review: 'crops:library.provenance.errors.protectedRequiresReview',
-};
+const backendMessageMap: Record<string, string> = saveDiagnostics.localized_messages;
 
 /**
  * Code of the backend's `guest_demo_forbidden_response`: the anonymous guest
@@ -229,6 +129,15 @@ function isAuthenticationExpiredDetail(detail: string | null): boolean {
 }
 
 const canonicalFields: Record<string, string> = {
+  actual_sowing_date: 'plantingPlans:actualDates.actualLabels.sowing',
+  actual_transplanting_date: 'plantingPlans:actualDates.actualLabels.transplanting',
+  actual_harvest_start_date: 'plantingPlans:actualDates.actualLabels.harvestStart',
+  recorded_harvest_end_date: 'plantingPlans:actualDates.actualLabels.harvestEnd',
+  germination_pretreatment: 'crops:germination.fields.germination_pretreatment',
+  pests_diseases: 'crops:plantHealth.notes',
+  soil_description: 'hierarchy:siteConditions.labels.soil_description',
+  wind_exposure: 'hierarchy:siteConditions.labels.wind_exposure',
+  water_supply: 'hierarchy:siteConditions.labels.water_supply',
   rotation_break_years: 'crops:form.rotationBreakYears',
   expected_yield: 'crops:form.expectedYield',
   thousand_kernel_weight_g: 'crops:form.thousandKernelWeightLabel',
@@ -265,6 +174,15 @@ const structuredValidationKeys: Record<string, string> = {
   expiry_too_far: 'common:validation.expiryTooFar',
   direct_edit_expiry_required: 'common:validation.expiryDirectEditRequired',
   direct_edit_expiry_too_far: 'common:validation.expiryDirectEditTooFar',
+  // Growing methods (`farm/crops/serializers/crops.py`, `farm/planning/serializers.py`, #2912);
+  // the crop form maps the crop-side codes to the method itself (crops/growingMethodServerErrors.ts).
+  growing_methods_on_variety: 'crops:growingMethods.errors.onVariety',
+  growing_method_unknown: 'crops:growingMethods.errors.unknown',
+  growing_method_name_duplicate: 'crops:growingMethods.errors.nameDuplicate',
+  growing_method_cultivation_type_not_offered: 'crops:growingMethods.errors.cultivationTypeNotOffered',
+  growing_method_id_duplicate: 'crops:growingMethods.errors.idDuplicate',
+  growing_method_not_offered: 'plantingPlans:validation.growingMethodNotOffered',
+  growing_method_cultivation_type_mismatch: 'plantingPlans:validation.growingMethodCultivationTypeMismatch',
   invalid_currency: 'crops:form.offerCurrencyRequired',
   invalid_package_price: 'crops:form.offerPackagePriceInvalid',
   invalid_priced_package_size: 'crops:form.offerPricedPackageSizeInvalid',
@@ -298,15 +216,28 @@ const standaloneCodes: Record<string, string> = {
   // A species a merge or swap retired, chosen for a new crop (`farm/crops/serializers/crops.py`, #2762).
   crop_species_retired: 'crops:form.cropSpeciesRetired',
   planting_date_outside_season: 'plantingPlans:validation.plantingDateOutsideSeason',
+  // A recorded harvest before the crop is on site (`farm/planning/serializers.py`, #1252).
+  actual_harvest_before_planting: 'plantingPlans:actualDates.harvestErrors.occupancy',
+  // A planting, sowing or transplanting date moved past a stored recorded harvest (#1252).
+  occupancy_after_recorded_harvest: 'plantingPlans:actualDates.harvestErrors.afterRecordedHarvest',
   crop_or_bed_required: 'plantingPlans:validation.cropOrBedRequired',
   individual_planting_date_required: 'plantingPlans:validation.plantingDateRequired',
   // Growing-area size rules (`farm/services/area_containment.py`, #2593).
   bed_larger_than_parcel: 'hierarchy:validation.bedLargerThanParcel',
   parcel_larger_than_location: 'hierarchy:validation.parcelLargerThanLocation',
   area_too_large: 'hierarchy:validation.areaTooLarge',
+  // A name already used at the location or in the parcel (`farm/structure/serializers.py`, #3011).
+  field_name_taken: 'hierarchy:validation.duplicateFieldName',
+  bed_name_taken: 'hierarchy:validation.duplicateBedName',
 };
+const areaNameTakenCodes = new Set(['field_name_taken', 'bed_name_taken']);
 const areaContainmentCodes = new Set(['bed_larger_than_parcel', 'parcel_larger_than_location']);
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
+/** Notes and free texts with a server length limit (#1252). */
+const freeTextLimitFields = new Set([
+  'notes', 'description', 'address', 'soil_description', 'wind_exposure', 'water_supply',
+  'germination_pretreatment', 'pests_diseases',
+]);
 
 type StructuredParams = { limit?: number; start?: string; end?: string };
 
@@ -383,7 +314,8 @@ function validationToken(value: unknown, field: string, operation: SaveOperation
   const match = /^ensure this field has at least (\d{1,8}) characters\.$/i.exec(value);
   if (match) return { key: 'validation.minLength', count: Number(match[1]), code: 'min_length' };
   if ((operation === 'supplier_save' && (field === 'name' || field === 'homepage_url'))
-    || (operation === 'crop_save' && field === 'supplier_product_name')) {
+    || (operation === 'crop_save' && field === 'supplier_product_name')
+    || freeTextLimitFields.has(field)) {
     const limit = /^ensure this field has no more than (\d{1,8}) characters\.$/i.exec(value);
     if (limit) return { key: 'auth:error.messages.maxLength', count: Number(limit[1]), code: 'max_length' };
   }
@@ -438,14 +370,24 @@ export function isRequiredFieldError(error: unknown, field: string): boolean {
   });
 }
 
-/** Whether a growing-area save was rejected because a bed or parcel would be larger than its parent. */
-export function isAreaContainmentError(error: unknown): boolean {
+function hasFieldErrorCode(error: unknown, field: string, codes: ReadonlySet<string>): boolean {
   if (!axios.isAxiosError(error) || error.response?.status !== 400) return false;
-  const entries: unknown = error.response.data?.field_errors?.area_sqm;
+  const entries: unknown = error.response.data?.field_errors?.[field];
   return (Array.isArray(entries) ? entries : [entries]).some(entry => (
     !!entry && typeof entry === 'object' && 'code' in entry
-    && typeof entry.code === 'string' && areaContainmentCodes.has(entry.code)
+    && typeof entry.code === 'string' && codes.has(entry.code)
   ));
+}
+
+/** Whether a growing-area save was rejected because a bed or parcel would be larger than its parent. */
+export function isAreaContainmentError(error: unknown): boolean {
+  return hasFieldErrorCode(error, 'area_sqm', areaContainmentCodes);
+}
+
+/** Whether a growing-area save was rejected because the parcel or bed name is already taken. */
+export function isAreaNameTakenError(error: unknown): boolean {
+  // A bulk bed creation reports it under `beds`.
+  return ['name', 'beds'].some(field => hasFieldErrorCode(error, field, areaNameTakenCodes));
 }
 
 /** Whether a planting-plan save was rejected because the planned planting date lies outside its season. */
@@ -527,6 +469,10 @@ export function extractApiErrorMessage(
     return unresolved ? unresolvedFallback() : fallbackMessage;
   }
   if (status === 409) return fallbackMessage;
+  // A bulk bed creation adds `taken_names` as data; the one message explains the whole rejection.
+  if (hasFieldErrorCode(error, 'beds', areaNameTakenCodes)) {
+    return localized('hierarchy:validation.duplicateBedName', 'beds', 'bed_name_taken') ?? unresolvedFallback();
+  }
 
   const messages: string[] = [];
   const fieldMessages: Record<string, string> = {};

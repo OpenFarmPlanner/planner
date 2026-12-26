@@ -2,11 +2,8 @@ import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import {
-  activateCanvasTool, apiRequest, canvasInteractionPoint, expectGraphicDisplayMode, graphicDisplayButton, graphicLegendButton, graphicWorkspaceToolbar, individualPlantsPanel, loginWithDeterministicProject, openGraphicLegend, placementTool, selectGraphicDisplay, toggleGraphicEdit,
+  activateCanvasTool, apiRequest, canvasInteractionPoint, expectGraphicDisplayMode, graphicDisplayButton, graphicLegendButton, graphicWorkspaceToolbar, individualPlantsPanel, loginWithDeterministicProject, openGraphicLegend, placementTool, selectGraphicDisplay, toggleGraphicEdit, waitForGraphicWriteIdle,
 } from './utils';
-
-// Layout failure/delay fixtures must intercept the browser's requests directly.
-test.use({ serviceWorkers: 'block' });
 
 async function dismissOptionalPlanningHint(card: Locator) {
   const note = card.getByRole('note').filter({ hasText: 'Die grafische Planung ist optional.' });
@@ -159,21 +156,32 @@ test('fits unsaved plots together and shows readable beds in the schematic view'
   }).toBe(true);
   await activateCanvasTool(page, 'Alles einpassen');
   await page.getByRole('region', { name: 'Standort: Grafik913', exact: true }).scrollIntoViewIfNeeded();
+  const fitsBounds = (field: Awaited<ReturnType<typeof canvasRects>>[number]) =>
+    field.bounds.x >= 0
+    // Konva bounds include the scaled stroke around the top fit inset.
+    && field.bounds.y >= 44
+    && field.bounds.x + field.bounds.width <= field.stage.width + 1
+    && field.bounds.y + field.bounds.height <= field.stage.height + 1;
+  await expect.poll(async () => {
+    const field = (await canvasRects(page, `field-rect-${fieldIds[0]}`))[0];
+    return Boolean(field && fitsBounds(field));
+  }).toBe(true);
   const original = (await canvasRects(page, `field-rect-${fieldIds[0]}`))[0];
   for (let turn = 1; turn <= 4; turn += 1) {
     await card.getByRole('button', { name: 'Ansicht um 90° nach rechts drehen', exact: true }).click();
-    const field = (await canvasRects(page, `field-rect-${fieldIds[0]}`))[0];
-    expect(field.width / field.height).toBeCloseTo(turn % 2 ? 0.5 : 2);
-    for (const label of await canvasRects(page, 'bed-label-')) expect(label.rotation).toBe(0);
-    expect(field.bounds.x).toBeGreaterThanOrEqual(0);
-    // Konva bounds include the scaled stroke around the top fit inset.
-      expect(field.bounds.y).toBeGreaterThanOrEqual(44);
-    expect(field.bounds.x + field.bounds.width).toBeLessThanOrEqual(field.stage.width + 1);
-    expect(field.bounds.y + field.bounds.height).toBeLessThanOrEqual(field.stage.height + 1);
+    const expectedRatio = turn % 2 ? 0.5 : 2;
+    await expect.poll(async () => {
+      const field = (await canvasRects(page, `field-rect-${fieldIds[0]}`))[0];
+      if (!field || Math.abs(field.width / field.height - expectedRatio) >= 0.01) return false;
+      const labels = await canvasRects(page, 'bed-label-');
+      if (labels.some(label => label.rotation !== 0)) return false;
+      return fitsBounds(field);
+    }).toBe(true);
   }
-  const restored = (await canvasRects(page, `field-rect-${fieldIds[0]}`))[0];
-  expect(restored.x).toBe(original.x);
-  expect(restored.y).toBe(original.y);
+  await expect.poll(async () => {
+    const restored = (await canvasRects(page, `field-rect-${fieldIds[0]}`))[0];
+    return restored ? Math.max(Math.abs(restored.x - original.x), Math.abs(restored.y - original.y)) : Infinity;
+  }).toBeLessThanOrEqual(0.01);
   await card.getByRole('button', { name: 'Ansicht um 90° nach rechts drehen', exact: true }).hover();
   await expect(page.getByRole('tooltip')).toHaveText('Ansicht um 90° nach rechts drehen (R)');
   await card.getByRole('button', { name: 'Ansicht um 90° nach links drehen', exact: true }).click();
@@ -457,6 +465,46 @@ test('selects the deepest object, keeps the native blank-canvas menu and support
   expect((await canvasRects(page, `field-rect-${parcel.id}`))[0].width).toBe(parcelGeometry.width);
 });
 
+async function settledShapePoint(page: Page, id: string, xFraction = 0.5, yFraction = 0.5) {
+  let point = { x: 0, y: 0 };
+  await expect.poll(async () => {
+    const settled = await page.locator('.konvajs-content').scrollIntoViewIfNeeded({ timeout: 1000 })
+      .then(() => true, () => false);
+    if (!settled) return 'canvas is not attached or stable yet';
+    const target = await page.evaluate(async ({ id, xFraction, yFraction }) => {
+      const getPoint = () => {
+        const stage = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva?.stages
+          .find(item => item.container()?.isConnected);
+        const shape = stage?.find('Circle, Rect').find(item => item.getAttr('data-testid') === id);
+        if (!stage || !shape) return 'canvas shape has not rendered';
+        if (stage.width() !== stage.container().parentElement?.clientWidth) return 'canvas is still being resized';
+        const canvas = stage.getContent().getBoundingClientRect();
+        const bounds = shape.getClientRect();
+        const x = Math.round(canvas.x + bounds.x + bounds.width * xFraction);
+        const y = Math.round(canvas.y + bounds.y + bounds.height * yFraction);
+        const element = document.elementFromPoint(x, y);
+        if (element?.tagName !== 'CANVAS') return `canvas point is covered by ${element?.tagName ?? 'the viewport edge'}`;
+        const hit = stage.getIntersection({ x: x - canvas.x, y: y - canvas.y });
+        const hitId = String(hit?.getAttr('data-testid') ?? '');
+        const matchesFreeArea = id === 'graphical-free-area-site' && hitId.startsWith('location-boundary-');
+        if (hit !== shape && !matchesFreeArea) return `canvas point hits ${hitId || 'no target'}`;
+        return { x, y };
+      };
+      const first = getPoint();
+      if (typeof first === 'string') return first;
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      const next = getPoint();
+      if (typeof next === 'string') return next;
+      if (Math.abs(next.x - first.x) > 1 || Math.abs(next.y - first.y) > 1) return 'canvas shape is still moving';
+      return next;
+    }, { id, xFraction, yFraction });
+    if (typeof target === 'string') return target;
+    point = target;
+    return 'ready';
+  }).toBe('ready');
+  return point;
+}
+
 test.describe('graphical object touch gestures', () => {
   test.use({ hasTouch: true, viewport: { width: 375, height: 800 } });
 
@@ -475,7 +523,7 @@ test.describe('graphical object touch gestures', () => {
       { id: 'graphical-free-area-site', name: 'Lernhof' },
     ];
     for (const { id, name, x, y } of points) {
-      const point = shapePoint((await canvasRects(page, id))[0], x, y);
+      const point = await settledShapePoint(page, id, x, y);
       await page.touchscreen.tap(point.x, point.y);
       await expect(preview).toHaveAccessibleName(name);
       if (name === 'Lernbeet') await page.screenshot({ path: testInfo.outputPath('graphical-bed-preview-phone.png') });
@@ -495,7 +543,7 @@ test.describe('graphical object touch gestures', () => {
       await expect(hint).toHaveCount(0);
     }
 
-    const point = shapePoint((await canvasRects(page, `bed-rect-${bed.id}`))[0]);
+    const point = await settledShapePoint(page, `bed-rect-${bed.id}`);
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
     await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: point.x + 20, y: point.y + 20 }] });
     await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
@@ -503,7 +551,7 @@ test.describe('graphical object touch gestures', () => {
     await page.waitForTimeout(500);
     await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(preview).toHaveCount(0);
-    const zoomPoint = shapePoint((await canvasRects(page, `bed-rect-${bed.id}`))[0]);
+    const zoomPoint = await settledShapePoint(page, `bed-rect-${bed.id}`);
     const beforeZoom = (await activeCamera(page)).scale;
     await page.touchscreen.tap(zoomPoint.x, zoomPoint.y);
     await page.touchscreen.tap(zoomPoint.x, zoomPoint.y);
@@ -1077,6 +1125,7 @@ test('snaps real bed and parcel edges and permits closer placement with Shift or
     const saved = page.waitForResponse(response => response.url().endsWith(layouts) && response.request().method() === 'PATCH');
     await page.mouse.up();
     expect((await saved).ok()).toBe(true);
+    await waitForGraphicWriteIdle(page);
   };
   const guideLabels = () => page.evaluate(() => {
     const { stages } = (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva;
@@ -1145,29 +1194,61 @@ test('retains selected location, camera and rotation through representation chan
       right: canvasBox.x + canvasBox.width - controlBox.x - controlBox.width,
     };
   };
-  const initialInset = await layersInset();
+  await page.evaluate(() => document.fonts.ready);
+  let lastInset: { top: number; right: number } | null = null;
+  let initialInset: { top: number; right: number } | null = null;
+  await expect.poll(async () => {
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const current = await layersInset();
+    if (!current) {
+      lastInset = null;
+      return false;
+    }
+    const stable = lastInset !== null && lastInset.top === current.top && lastInset.right === current.right;
+    lastInset = current;
+    if (stable) initialInset = current;
+    return stable;
+  }).toBe(true);
   expect(initialInset).not.toBeNull();
   await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
   for (let count = 0; count < 5; count++) await activateCanvasTool(page, 'Hineinzoomen');
   await page.keyboard.press('ArrowLeft');
   await expect.poll(layersInset).toEqual(initialInset);
+  let lastCameraJson = '';
+  await expect.poll(async () => {
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const current = JSON.stringify(await activeCamera(page));
+    const stable = current !== '' && current === lastCameraJson;
+    lastCameraJson = current;
+    return stable;
+  }).toBe(true);
   const zoomedCamera = await activeCamera(page);
-  await page.getByRole('combobox', { name: 'Standort', exact: true }).focus();
-  await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('listbox')).toBeVisible();
+  const locationPicker = page.getByRole('combobox', { name: 'Standort', exact: true });
+  const listbox = page.getByRole('listbox');
+  await expect.poll(async () => {
+    if (await listbox.isVisible().catch(() => false)) return true;
+    await locationPicker.focus();
+    await expect(locationPicker).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    return listbox.isVisible().catch(() => false);
+  }).toBe(true);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Escape');
-  expect(await activeCamera(page)).toEqual(zoomedCamera);
+  await expect(listbox).toBeHidden();
+  await expect.poll(() => activeCamera(page)).toEqual(zoomedCamera);
   await page.getByRole('button', { name: 'Flächen bearbeiten', exact: true }).click();
   await expect.poll(() => activeCamera(page)).toEqual(zoomedCamera);
   await page.getByRole('button', { name: 'Anbauplanung', exact: true }).click();
   await selectLocation(page, 'Acker am Bach');
-  expect(await activeCamera(page)).not.toEqual(zoomedCamera);
+  await expect.poll(() => activeCamera(page)).not.toEqual(zoomedCamera);
   await selectLocation(page, 'Hofgarten');
   // Explicit site changes fit the destination. Leaving the workspace retains its camera.
   await expect.poll(() => activeCamera(page)).not.toEqual(zoomedCamera);
+  const preZoomCamera = await activeCamera(page);
   await activateCanvasTool(page, 'Hineinzoomen');
+  await expect.poll(() => activeCamera(page)).not.toEqual(preZoomCamera);
   const camera = await activeCamera(page);
+  await expect.poll(async () => (await canvasRects(page, 'field-rect-')).length).toBeGreaterThan(0);
   const field = (await canvasRects(page, 'field-rect-'))[0];
   await openPlanningDestination(page, 'fields-beds');
   await expect(page.getByRole('combobox', { name: 'Standort', exact: true })).toHaveCount(0);
@@ -1194,7 +1275,7 @@ test('retains selected location, camera and rotation through representation chan
   await page.unroute(layoutUrl);
   await expect(page.locator('.konvajs-content')).toHaveCount(1);
   await expect.poll(() => activeCamera(page)).toEqual(camera);
-  expect((await canvasRects(page, 'field-rect-'))[0].width).toBe(field.width);
+  await expect.poll(async () => (await canvasRects(page, 'field-rect-'))[0]?.width).toBeCloseTo(field.width, 1);
   await page.screenshot({ path: testInfo.outputPath('workspace-restored-camera.png'), animations: 'disabled' });
   await activateCanvasTool(page, 'Vollbild öffnen');
   await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
@@ -1793,6 +1874,7 @@ test('keeps a dragged plot inside the location boundary at any zoom and viewport
       previous = current;
       return settled;
     }).toBe(true);
+    await waitForGraphicWriteIdle(page);
   };
 
   for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 800 }]) {
@@ -2069,8 +2151,12 @@ test('uses one metric zoom range for fitting a large site and working on a small
   await page.screenshot({ path: testInfo.outputPath('metric-bed-fullscreen.png') });
   await activateCanvasTool(page, 'Vollbild schließen');
   await selectLocation(page, approximate.name);
-  await expect(scale).toContainText('Schematische Darstellung');
-  await expect(page.getByTestId('graphical-metric-scale-bar')).toHaveCount(0);
+  // Nothing is measured here: no indicator and the approximate zoom limit (#2372).
+  await expect(scale).toHaveCount(0);
+  await activateCanvasTool(page, 'Alles einpassen');
+  for (let step = 0; step < 20; step += 1) await page.keyboard.press('+');
+  await expect(zoomIn).toBeDisabled();
+  await expect.poll(async () => (await activeCamera(page)).scale).toBeCloseTo(3, 8);
   await selectLocation(page, location.name);
   await expect.poll(async () => {
     const [boundary] = await canvasRects(page, `location-boundary-${location.id}`);
@@ -2084,6 +2170,80 @@ test('uses one metric zoom range for fitting a large site and working on a small
   await page.reload();
   expect(await apiRequest(page, 'GET', layoutURL)).toEqual(layoutBefore);
   expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ length_m: 0.8, width_m: 0.5 });
+});
+
+test('shows the scale for measured beds and keeps it clear of the canvas tools on a short canvas', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphical-scale-beds-only', { loginAsAdmin: true });
+  const { results: [location] } = await apiRequest<{ results: { id: number }[] }>(page, 'GET', '/locations/');
+  const parcel = await apiRequest<{ id: number }>(page, 'POST', '/fields/', { name: 'Parzelle ohne Maße', location: location.id });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Messbeet', field: parcel.id, length_m: 4, width_m: 1.2,
+  });
+  await page.goto('/app/fields-beds');
+  await openPlanningDestination(page, 'graphic-planning');
+  const scale = page.getByTestId('graphical-scale-indicator');
+  // The indicator is one line: the distance above the bar.
+  await expect(scale).toHaveText(/^\d[\d.,]*\s(cm|m)$/);
+  await expect(scale.getByRole('img')).toHaveAccessibleName(/^Maßstab · [\d.,]+\s(cm|m)$/);
+  await activateCanvasTool(page, 'Alles einpassen');
+  for (let step = 0; step < 30; step += 1) await page.keyboard.press('+');
+  expect((await activeCamera(page)).scale).toBeGreaterThan(3);
+  await page.screenshot({ path: testInfo.outputPath('scale-beds-only.png'), animations: 'disabled' });
+
+  // A bed longer than the measured parcel adds the geometry warnings button beside the tools.
+  const measured = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Messparzelle', location: location.id, length_m: 10, width_m: 8,
+  });
+  await apiRequest(page, 'POST', '/beds/', { name: 'Zu langes Beet', field: measured.id, length_m: 30, width_m: 2 });
+  // A small site boundary adds the hint that shares the legend row.
+  await apiRequest(page, 'PATCH', `/locations/${location.id}/`, { length_m: 9, width_m: 10 });
+  await page.setViewportSize({ width: 812, height: 375 });
+  await page.reload();
+  const controls = [
+    graphicDisplayButton(page),
+    page.getByTestId('graphical-canvas-tools'),
+    page.getByTestId('graphical-canvas-tools').getByRole('button', { name: 'Weitere Grafikwerkzeuge' }),
+    page.getByTestId('graphical-geometry-warnings'),
+  ];
+  await expect(scale).toBeVisible();
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Enter');
+  await expect(page.locator('section[data-graphical-sidebar]')).toBeVisible();
+  // The short canvas moves the scale beside the legend button.
+  const legend = graphicLegendButton(page);
+  await expect.poll(async () => (await scale.boundingBox())!.x).toBeLessThan(812 / 2);
+  const canvas = (await page.locator('.konvajs-content').boundingBox())!;
+  const [layers, tools, trigger, warnings, bar, legendBox] = await Promise.all(
+    [...controls, scale, legend].map(async control => (await control.boundingBox())!));
+  expect(legendBox.x + legendBox.width).toBeLessThanOrEqual(bar.x);
+  expect(bar.x + bar.width).toBeLessThan(tools.x);
+  for (const box of [layers, tools, trigger, warnings]) {
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.y + box.height).toBeLessThanOrEqual(canvas.y + canvas.height);
+  }
+  expect(layers.y + layers.height).toBeLessThanOrEqual(tools.y);
+  expect(warnings.x + warnings.width).toBeLessThanOrEqual(trigger.x + 1);
+  await page.screenshot({ path: testInfo.outputPath('scale-yields-812x375.png'), animations: 'disabled' });
+
+  // Zooming changes the bar but leaves the boundary hint beside it where it is.
+  const hint = page.getByTestId('location-boundary-overflow-hint');
+  const hintX = (await hint.boundingBox())!.x;
+  const barWidth = async () => (await page.getByTestId('graphical-metric-scale-bar').boundingBox())!.width;
+  const widths = new Set([await barWidth()]);
+  await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+  for (let step = 0; step < 4; step += 1) {
+    const { scale: before } = await activeCamera(page);
+    await page.mouse.wheel(0, -120);
+    await expect.poll(async () => (await activeCamera(page)).scale).toBeGreaterThan(before);
+    expect((await hint.boundingBox())!.x).toBe(hintX);
+    widths.add(await barWidth());
+  }
+  expect(widths.size).toBeGreaterThan(1);
+
+  // Closing the sheet frees the canvas and the scale returns below the tools.
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await scale.boundingBox())!.x).toBeGreaterThan(812 / 2);
 });
 
 test.describe('metric zoom on a touch-capable phone', () => {
@@ -2558,4 +2718,159 @@ test('keeps the Graphic workspace toolbar compact and focused on the current mod
   await graphicWorkspaceToolbar(page).getByRole('button', { name: 'Modifier les surfaces', exact: true }).click();
   await expect.poll(() => frenchAdd.boundingBox()).toEqual(addPosition);
 
+});
+
+test.describe('phone sheet stability (#3026)', () => {
+  test.use({ hasTouch: true, viewport: { width: 412, height: 700 } });
+
+  test('keeps drawing, expanded detail sheet, planting editor and individual plants panel steady while scrolling and URL bar moves', async ({ page, request }) => {
+    await loginWithDeterministicProject(page, request, 'graphic-phone-sheet-steady', { loginAsAdmin: true });
+    const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+      start_date: '2026-01-01', end_date: '2026-12-31',
+    });
+    const site = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+      name: 'Ruhighof', width_m: 10, length_m: 12,
+    });
+    const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+      name: 'Nordparzelle', location: site.id, width_m: 6, length_m: 8,
+    });
+    const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      field: field.id, name: 'Testbeet', width_m: 3, length_m: 5,
+    });
+    const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+      name: 'Salat', cultivation_type: 'direct_sowing', growth_duration_days: 60,
+    });
+    const layout = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+      bed: bed.id, season: season.id, crop: crop.id, cultivation_type: 'direct_sowing', planting_date: '2026-05-01',
+      layout: { kind: 'area', x_m: 0.3, y_m: 0.4, width_m: 1.5, length_m: 2 },
+    });
+    for (let i = 1; i <= 8; i += 1) {
+      await apiRequest(page, 'POST', '/tasks/', {
+        title: `Pflegeaufgabe ${i} für langes Detailblatt zum Scrollen`,
+        due_date: `2026-05-${String(10 + i).padStart(2, '0')}`,
+        planting_plan: layout.id,
+        season: season.id,
+      });
+    }
+
+    await page.goto('/app/fields-beds');
+    await openPlanningDestination(page, 'graphic-planning');
+    await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+    await page.getByRole('option', { name: 'Ruhighof', exact: true }).click();
+    await selectGraphicDisplay(page, 'Kulturen & Aufgaben');
+    await page.waitForLoadState('networkidle');
+
+    // Emulate Chrome Android small viewport height (svh) and a 100vh shell that allows scrolling.
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--graphic-small-viewport-height', '700px');
+      const root = document.getElementById('root');
+      if (root) root.style.minHeight = '756px';
+    });
+
+    const sampleRange = async (sheetSelector: string, contentSelector?: string) => {
+      const read = () => page.evaluate(({ sheetSel, contentSel }) => {
+        const canvas = document.querySelector('.konvajs-content') as HTMLElement | null;
+        const sheet = document.querySelector(sheetSel) as HTMLElement | null;
+        const content = contentSel ? document.querySelector(contentSel) as HTMLElement | null : null;
+        return {
+          drawingHeight: canvas ? Math.round(canvas.getBoundingClientRect().height * 10) / 10 : null,
+          sheetHeight: sheet ? Math.round(sheet.getBoundingClientRect().height * 10) / 10 : null,
+          contentScrollTop: content ? Math.round(content.scrollTop * 10) / 10 : null,
+        };
+      }, { sheetSel: sheetSelector, contentSel: contentSelector });
+
+      const samples: Array<{ h: number; scrollY: number; drawingHeight: number | null; sheetHeight: number | null; contentScrollTop: number | null }> = [];
+      for (const h of [700, 712, 728, 744, 756, 740, 724, 712, 700]) {
+        const scrollY = h - 700;
+        await page.setViewportSize({ width: 412, height: h });
+        await page.evaluate((y) => {
+          window.scrollTo(0, y);
+        }, scrollY);
+        // Wait two frames so ResizeObserver/rAF callbacks would fire if the bug were present.
+        await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        samples.push({ h, scrollY, ...(await read()) });
+      }
+      return samples;
+    };
+
+    const assertSteady = (label: string, samples: Awaited<ReturnType<typeof sampleRange>>, checkScroll = false) => {
+      const drawingHeights = samples.map(s => s.drawingHeight!);
+      const sheetHeights = samples.map(s => s.sheetHeight!);
+      const drawingSpread = Math.max(...drawingHeights) - Math.min(...drawingHeights);
+      const sheetSpread = Math.max(...sheetHeights) - Math.min(...sheetHeights);
+      expect(drawingSpread, `${label} drawingHeight spread: ${JSON.stringify(samples)}`).toBeLessThanOrEqual(1);
+      expect(sheetSpread, `${label} sheetHeight spread: ${JSON.stringify(samples)}`).toBeLessThanOrEqual(1);
+      if (checkScroll) {
+        const scrolls = samples.map(s => s.contentScrollTop!);
+        const scrollSpread = Math.max(...scrolls) - Math.min(...scrolls);
+        expect(scrollSpread, `${label} contentScrollTop spread: ${JSON.stringify(samples)}`).toBeLessThanOrEqual(1);
+      }
+    };
+
+    // 1. Expanded detail sheet with scrollable task content.
+    const layoutPoint = await canvasInteractionPoint(page, `crop-layout-region-${layout.id}`);
+    await page.touchscreen.tap(layoutPoint.x, layoutPoint.y);
+    const sheet = page.getByTestId('graphical-sidebar');
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: 'Bereich vergrößern' }).tap();
+    await expect(sheet).toHaveAttribute('data-expanded', 'true');
+    const moreTasks = sheet.getByRole('button', { name: /weitere Aufgaben/ });
+    if (await moreTasks.isVisible()) {
+      await moreTasks.tap();
+    }
+    const scrollable = await page.evaluate(() => {
+      const content = document.querySelector('[data-graphical-sidebar-content]') as HTMLElement | null;
+      if (!content) return false;
+      content.scrollTop = content.scrollHeight;
+      return content.scrollHeight > content.clientHeight && content.scrollTop > 0;
+    });
+    expect(scrollable).toBe(true);
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+
+    const detailSamples = await sampleRange('[data-testid="graphical-sidebar"]', '[data-graphical-sidebar-content]');
+    assertSteady('detail sheet', detailSamples, true);
+
+    // 2. Collapse/expand sheet settles cleanly without an intermediate collapse.
+    const expandedHeight = detailSamples[0].drawingHeight!;
+    await sheet.getByRole('button', { name: 'Bereich verkleinern' }).tap();
+    await expect(sheet).toHaveAttribute('data-expanded', 'false');
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const collapsedHeight = await page.evaluate(() => document.querySelector('.konvajs-content')?.getBoundingClientRect().height ?? 0);
+    expect(collapsedHeight).toBeGreaterThan(expandedHeight);
+
+    // 3. Keyboard shrinks drawing and restores to small viewport height (700 px, not 756 px).
+    await sheet.getByRole('button', { name: 'Bereich vergrößern' }).tap();
+    await expect(sheet).toHaveAttribute('data-expanded', 'true');
+    await page.setViewportSize({ width: 412, height: 420 });
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const keyboardHeight = await page.evaluate(() => document.querySelector('.konvajs-content')?.getBoundingClientRect().height ?? 0);
+    expect(keyboardHeight).toBeLessThan(expandedHeight);
+    await page.setViewportSize({ width: 412, height: 756 });
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const restoredHeight = await page.evaluate(() => document.querySelector('.konvajs-content')?.getBoundingClientRect().height ?? 0);
+    expect(Math.abs(restoredHeight - expandedHeight)).toBeLessThanOrEqual(1);
+    await page.setViewportSize({ width: 412, height: 700 });
+
+    // 4. Rotation updates drawing height cleanly.
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--graphic-small-viewport-height', '360px');
+    });
+    await page.setViewportSize({ width: 700, height: 360 });
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const landscapeHeight = await page.evaluate(() => document.querySelector('.konvajs-content')?.getBoundingClientRect().height ?? 0);
+    expect(landscapeHeight).toBeGreaterThanOrEqual(90);
+    expect(landscapeHeight).toBeLessThan(expandedHeight);
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--graphic-small-viewport-height', '700px');
+    });
+    await page.setViewportSize({ width: 412, height: 700 });
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+
+    // 5. Individual plants panel stays steady while scrolling and URL bar moves.
+    await sheet.getByRole('button', { name: 'Bereich verkleinern' }).tap();
+    await sheet.getByRole('button', { name: 'Pflanzen hinzufügen', exact: true }).tap();
+    await expect(page.locator('[data-individual-plants-panel]')).toBeVisible();
+    const individualSamples = await sampleRange('[data-individual-plants-panel]');
+    assertSteady('individual plants panel', individualSamples);
+  });
 });

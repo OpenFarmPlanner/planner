@@ -205,4 +205,153 @@ describe('SettingsLayout', () => {
       expect(getComputedStyle(link).minHeight).toBe('44px');
     }
   });
+
+  describe('scroll anchoring', () => {
+    class ResizeObserverMock {
+      static instances: ResizeObserverMock[] = [];
+      readonly observed: Element[] = [];
+      readonly callback: ResizeObserverCallback;
+      constructor(callback: ResizeObserverCallback) {
+        this.callback = callback;
+        ResizeObserverMock.instances.push(this);
+      }
+      observe(element: Element) {
+        this.observed.push(element);
+      }
+      unobserve() {}
+      disconnect() {}
+      resize(target: Element, height: number) {
+        const entry = {
+          target,
+          borderBoxSize: [{ blockSize: height, inlineSize: 600 }],
+          contentRect: { height, width: 600 },
+        } as unknown as ResizeObserverEntry;
+        act(() => this.callback([entry], this as unknown as ResizeObserver));
+      }
+    }
+
+    const mockRect = (el: Element, top: number, height: number) => {
+      vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({
+        top,
+        bottom: top + height,
+        left: 0,
+        right: 600,
+        width: 600,
+        height,
+        x: 0,
+        y: top,
+        toJSON: () => ({}),
+      } as DOMRect);
+    };
+
+    it('scrolls by the delta when a section above the viewport or active hash target grows while scrolled', () => {
+      ResizeObserverMock.instances = [];
+      vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+      const scrollBy = vi.fn();
+      vi.stubGlobal('scrollBy', scrollBy);
+      vi.stubGlobal('scrollY', 500);
+      vi.stubGlobal('innerWidth', 1280);
+      Element.prototype.scrollIntoView = vi.fn();
+      try {
+        renderLayout('side', '/app/account-settings#delete-account');
+        const observer = ResizeObserverMock.instances.at(-1) as ResizeObserverMock;
+        const profile = document.getElementById('profile') as HTMLElement;
+        const language = document.getElementById('language') as HTMLElement;
+        const target = document.getElementById('delete-account') as HTMLElement;
+        mockRect(profile, -600, 300);
+        mockRect(language, -300, 420);
+        mockRect(target, 120, 200);
+
+        // Initial measurement records baseline without scrolling.
+        observer.resize(profile, 300);
+        observer.resize(language, 300);
+        expect(scrollBy).not.toHaveBeenCalled();
+
+        // Section scrolled completely above the viewport grows by 80px.
+        mockRect(profile, -600, 380);
+        observer.resize(profile, 380);
+        expect(scrollBy).toHaveBeenLastCalledWith(0, 80);
+
+        // Section straddling the top edge but preceding the visible #hash target grows by 120px.
+        observer.resize(language, 420);
+        expect(scrollBy).toHaveBeenLastCalledWith(0, 120);
+      } finally {
+        vi.unstubAllGlobals();
+        vi.stubGlobal('IntersectionObserver', IntersectionObserverMock);
+        stubViewport(true);
+        delete (Element.prototype as Partial<Element>).scrollIntoView;
+      }
+    });
+
+    it('does not scroll at scrollY 0, when focus is inside the section, or on viewport width change', () => {
+      ResizeObserverMock.instances = [];
+      vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+      const scrollBy = vi.fn();
+      vi.stubGlobal('scrollBy', scrollBy);
+      vi.stubGlobal('scrollY', 0);
+      vi.stubGlobal('innerWidth', 1280);
+      try {
+        renderLayout('side', '/app/account-settings#delete-account');
+        const observer = ResizeObserverMock.instances.at(-1) as ResizeObserverMock;
+        const profile = document.getElementById('profile') as HTMLElement;
+        const target = document.getElementById('delete-account') as HTMLElement;
+        mockRect(profile, -400, 300);
+        mockRect(target, 120, 200);
+
+        observer.resize(profile, 300);
+        observer.resize(profile, 380);
+        expect(scrollBy).not.toHaveBeenCalled();
+
+        // Scrolled down, but focus is inside the resizing section.
+        vi.stubGlobal('scrollY', 400);
+        const heading = within(profile).getByRole('heading', { level: 2 });
+        heading.focus();
+        observer.resize(profile, 440);
+        expect(scrollBy).not.toHaveBeenCalled();
+        heading.blur();
+
+        // Viewport width changed (responsive reflow).
+        vi.stubGlobal('innerWidth', 800);
+        observer.resize(profile, 520);
+        expect(scrollBy).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+        vi.stubGlobal('IntersectionObserver', IntersectionObserverMock);
+        stubViewport(true);
+      }
+    });
+
+    it('subtracts browser downward clamp when a section shrinks at the bottom of the page', () => {
+      ResizeObserverMock.instances = [];
+      vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+      const scrollBy = vi.fn();
+      vi.stubGlobal('scrollBy', scrollBy);
+      vi.stubGlobal('scrollY', 500);
+      vi.stubGlobal('innerWidth', 1280);
+      try {
+        renderLayout('side', '/app/account-settings#delete-account');
+        const observer = ResizeObserverMock.instances.at(-1) as ResizeObserverMock;
+        const profile = document.getElementById('profile') as HTMLElement;
+        const target = document.getElementById('delete-account') as HTMLElement;
+        mockRect(profile, -600, 300);
+        mockRect(target, 120, 200);
+
+        observer.resize(profile, 300);
+        // Simulate browser clamping scrollY from 500 -> 460 when profile shrank by 40px.
+        vi.stubGlobal('scrollY', 460);
+        mockRect(profile, -600, 260);
+        observer.resize(profile, 260);
+        expect(scrollBy).not.toHaveBeenCalled();
+
+        // Next resize grows by 50px; scrollY should advance by full 50px.
+        mockRect(profile, -600, 310);
+        observer.resize(profile, 310);
+        expect(scrollBy).toHaveBeenCalledWith(0, 50);
+      } finally {
+        vi.unstubAllGlobals();
+        vi.stubGlobal('IntersectionObserver', IntersectionObserverMock);
+        stubViewport(true);
+      }
+    });
+  });
 });

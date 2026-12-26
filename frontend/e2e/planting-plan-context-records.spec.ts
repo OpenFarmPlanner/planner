@@ -1,8 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
-test.use({ serviceWorkers: 'block' });
-
 const create = <T = { id: number }>(page: Page, path: string, data: Record<string, unknown>) => (
   apiRequest<T>(page, 'POST', path, data)
 );

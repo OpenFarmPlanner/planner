@@ -1,9 +1,13 @@
 """API tests for crops, supplier data, and seed demand."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
+from io import StringIO
+from unittest.mock import patch
 
+from django.core.management import call_command
 from django.db import connection
+from django.test import SimpleTestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework import status
@@ -24,8 +28,45 @@ from farm.models import (
     Supplier,
     Task,
 )
+from farm.services.crop_inheritance import (
+    GeneralCropIdentityConflict,
+    find_general_crop,
+    resolve_crop_field,
+    validate_general_crop_identity,
+)
 from farm.services.tasks import generate_plan_tasks
 from farm.tests.api_base import ProjectApiTestCase
+
+
+class CropSerializerRowValueTest(SimpleTestCase):
+    """The per-row cache of the crop list (#3012) never mixes crops or breaks on re-entry."""
+
+    def test_each_crop_keeps_its_own_value_under_the_same_key(self) -> None:
+        serializer = CropSerializer()
+        serializer._row_cache = {}
+        first, second = Crop(pk=1, name='First'), Crop(pk=2, name='Second')
+        calls: list[str] = []
+
+        def compute(name: str):
+            return lambda: calls.append(name) or name
+
+        self.assertEqual(serializer._row_value('windows', first, compute('first')), 'first')
+        self.assertEqual(serializer._row_value('windows', second, compute('second')), 'second')
+        self.assertEqual(serializer._row_value('windows', first, compute('again')), 'first')
+        self.assertEqual(calls, ['first', 'second'])
+
+    def test_a_nested_representation_that_drops_the_cache_does_not_break_the_row(self) -> None:
+        serializer = CropSerializer()
+        serializer._row_cache = {}
+
+        def nested_row_finishes() -> str:
+            serializer._row_cache = None
+            return 'value'
+
+        self.assertEqual(
+            serializer._row_value('windows', Crop(pk=1), nested_row_finishes), 'value',
+        )
+        self.assertEqual(serializer._row_value('windows', Crop(pk=1), lambda: 'fresh'), 'fresh')
 
 
 class CropApiTest(ProjectApiTestCase):
@@ -159,8 +200,9 @@ class CropApiTest(ProjectApiTestCase):
         # the plant-family list with its translations once for the page
         # (crop_family_display_name, effective_rotation_break_years); one
         # loads the project's timing windows (timing_windows,
-        # effective_timing_windows, sowing_months).
-        with self.assertNumQueries(12):
+        # effective_timing_windows, sowing_months) and one its growing methods
+        # (growing_methods, effective_growing_methods; #2912).
+        with self.assertNumQueries(13):
             response = self.client.get('/openfarmplanner/api/crops/')
             self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data['results']), 6)
@@ -296,27 +338,272 @@ class CropApiTest(ProjectApiTestCase):
         self.assertEqual(response.data['display_color'], '')
         self.assertEqual(response.data['effective_display_color'], '#3b82f6')
 
-    def test_legacy_duplicate_general_group_cannot_rename_or_delete(self):
-        species = CropSpecies.objects.create(name='Legacy synthetic tomato')
-        first = Crop.objects.create(project=self.project, name='Legacy tomato', crop_species=species)
-        second = Crop.objects.create(project=self.project, name='Legacy tomato (2)', crop_species=species)
-        varieties = [Crop.objects.create(project=self.project, name=first.name, crop_species=species,
-                                        variety=f'Legacy variety {index}') for index in range(12)]
+    def _legacy_duplicate_group(self, *, varieties: int = 1) -> tuple[Crop, Crop, list[Crop]]:
+        """Two general crops of one species, as legacy data still holds them (#3013)."""
+        species = CropSpecies.objects.create(name='Legacy synthetic leek')
+        first = Crop.objects.create(project=self.project, name='Lauch', crop_species=species)
+        second = Crop.objects.create(project=self.project, name='Porree', crop_species=species)
+        rows = [
+            Crop.objects.create(project=self.project, name=first.name, crop_species=species,
+                                variety=f'Avano {index}')
+            for index in range(varieties)
+        ]
+        return first, second, rows
+
+    def _crop_url(self, crop: Crop, suffix: str = '') -> str:
+        return f'/openfarmplanner/api/crops/{crop.pk}/{suffix}'
+
+    def test_legacy_duplicate_general_group_cannot_rename_but_deletes_only_the_surplus_row(self):
+        first, second, varieties = self._legacy_duplicate_group(varieties=12)
         plan = PlantingPlan.objects.create(project=self.project, crop=varieties[0], bed=self.bed,
                                           planting_date=date(2026, 3, 1))
-        response = self.client.patch(f'/openfarmplanner/api/crops/{first.pk}/',
-                                     {'name': 'Renamed tomato'}, format='json')
+        response = self.client.patch(self._crop_url(first), {'name': 'Renamed leek'}, format='json')
         self.assertEqual(response.status_code, 409)
         first.refresh_from_db()
-        self.assertEqual(first.name, 'Legacy tomato')
-        preview = self.client.get(f'/openfarmplanner/api/crops/{second.pk}/delete-preview/')
-        self.assertEqual(set(preview.data['crop_ids']), {first.pk, second.pk, *[v.pk for v in varieties]})
-        self.assertEqual(preview.data['planning_data_count'], 1)
-        response = self.client.delete(f'/openfarmplanner/api/crops/{second.pk}/')
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(Crop.objects.filter(crop_species=species, project=self.project).count(), 14)
+        self.assertEqual(first.name, 'Lauch')
+
+        variety_preview = self.client.get(self._crop_url(varieties[1], 'delete-preview/'))
+        self.assertEqual(variety_preview.data['crop_ids'], [varieties[1].pk])
+        preview = self.client.get(self._crop_url(second, 'delete-preview/'))
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(preview.data['crop_ids'], [second.pk])
+        self.assertTrue(preview.data['ambiguous_general_group'])
+        self.assertTrue(preview.data['deletes_general_crop'])
+        self.assertEqual(preview.data['variety_count'], 0)
+        self.assertEqual(preview.data['kept_variety_count'], 12)
+        self.assertEqual(preview.data['planning_data_count'], 0)
+        self.assertIsNone(preview.data['inheritance_source'])
+        self.assertFalse(preview.data['inherited_values_change'])
+
+        response = self.client.delete(self._crop_url(second))
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(
+            set(Crop.objects.filter(project=self.project, crop_species=first.crop_species)
+                .values_list('pk', flat=True)),
+            {first.pk, *[variety.pk for variety in varieties]},
+        )
         plan.refresh_from_db()
         self.assertEqual(plan.crop_id, varieties[0].pk)
+
+        response = self.client.post(self._crop_url(second, 'undelete/'))
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(
+            Crop.objects.filter(project=self.project, crop_species=first.crop_species).count(), 14,
+        )
+
+    def test_surplus_general_crop_preview_counts_its_own_planting_plans(self):
+        first, second, _varieties = self._legacy_duplicate_group()
+        PlantingPlan.objects.create(project=self.project, crop=second, bed=self.bed,
+                                    planting_date=date(2026, 3, 1))
+        preview = self.client.get(self._crop_url(second, 'delete-preview/'))
+        self.assertEqual(preview.data['crop_ids'], [second.pk])
+        self.assertEqual(preview.data['planning_data_count'], 1)
+        first_preview = self.client.get(self._crop_url(first, 'delete-preview/'))
+        self.assertEqual(first_preview.data['planning_data_count'], 0)
+
+    def test_deleting_the_inheritance_source_of_a_duplicate_group_keeps_its_varieties(self):
+        first, second, varieties = self._legacy_duplicate_group()
+        first.growth_duration_days = 60
+        first.save(update_fields=['growth_duration_days'])
+        second.growth_duration_days = 90
+        second.save(update_fields=['growth_duration_days'])
+        self.assertEqual(find_general_crop(self.project.pk, first.crop_species_id), first)
+
+        preview = self.client.get(self._crop_url(first, 'delete-preview/'))
+        self.assertEqual(preview.data['crop_ids'], [first.pk])
+        self.assertEqual(preview.data['kept_variety_count'], 1)
+        self.assertEqual(preview.data['inheritance_source'], {'id': second.pk, 'name': 'Porree'})
+        self.assertTrue(preview.data['inherited_values_change'])
+
+        self.assertEqual(self.client.delete(self._crop_url(first)).status_code, 204)
+        varieties[0].refresh_from_db()
+        self.assertIsNone(varieties[0].deleted_at)
+        self.assertEqual(find_general_crop(self.project.pk, first.crop_species_id), second)
+        self.assertEqual(resolve_crop_field(varieties[0], 'growth_duration_days'), 90)
+
+        self.assertEqual(self.client.post(self._crop_url(first, 'undelete/')).status_code, 200)
+        self.assertEqual(find_general_crop(self.project.pk, first.crop_species_id), first)
+
+    def test_inheritance_source_change_without_differing_values_is_not_announced(self):
+        first, second, _varieties = self._legacy_duplicate_group()
+        preview = self.client.get(self._crop_url(first, 'delete-preview/'))
+        self.assertEqual(preview.data['inheritance_source'], {'id': second.pk, 'name': 'Porree'})
+        self.assertFalse(preview.data['inherited_values_change'])
+
+    def test_last_general_crop_of_former_duplicates_cascades_and_undo_restores_all(self):
+        first, second, varieties = self._legacy_duplicate_group(varieties=2)
+        self.assertEqual(self.client.delete(self._crop_url(second)).status_code, 204)
+        preview = self.client.get(self._crop_url(first, 'delete-preview/'))
+        self.assertFalse(preview.data['ambiguous_general_group'])
+        self.assertEqual(preview.data['crop_ids'], [first.pk, *[row.pk for row in varieties]])
+        self.assertEqual(preview.data['kept_variety_count'], 0)
+        self.assertEqual(self.client.delete(self._crop_url(first)).status_code, 204)
+        self.assertFalse(Crop.objects.filter(crop_species=first.crop_species).exists())
+
+        self.assertEqual(self.client.post(self._crop_url(first, 'undelete/')).status_code, 200)
+        self.assertEqual(self.client.post(self._crop_url(second, 'undelete/')).status_code, 200)
+        self.assertEqual(Crop.objects.filter(crop_species=first.crop_species).count(), 4)
+
+    def test_single_delete_rejects_stale_preview_token_after_sibling_removed(self):
+        first, second, varieties = self._legacy_duplicate_group(varieties=2)
+        stale_preview = self.client.get(self._crop_url(second, 'delete-preview/'))
+        self.assertEqual(stale_preview.status_code, 200)
+        self.assertEqual(stale_preview.data['crop_ids'], [second.pk])
+        stale_token = stale_preview.data['preview_token']
+        self.assertTrue(stale_token)
+
+        # Tab B deletes the sibling general crop, turning `second` into the last general crop.
+        self.assertEqual(self.client.delete(self._crop_url(first)).status_code, 204)
+
+        # Tab A confirms with the stale token -> 409 with refreshed preview, nothing archived.
+        conflict = self.client.delete(
+            f'{self._crop_url(second)}?preview_token={stale_token}',
+        )
+        self.assertEqual(conflict.status_code, 409)
+        self.assertEqual(conflict.data['code'], 'crop_delete_preview_changed')
+        refreshed = conflict.data['preview']
+        expected_ids = [second.pk, *[row.pk for row in varieties]]
+        self.assertEqual(refreshed['crop_ids'], expected_ids)
+        self.assertEqual(
+            set(Crop.objects.filter(project=self.project, crop_species=first.crop_species)
+                .values_list('pk', flat=True)),
+            set(expected_ids),
+        )
+
+        # Confirming with the refreshed token deletes the full updated set.
+        ok = self.client.delete(
+            f'{self._crop_url(second)}?preview_token={refreshed["preview_token"]}',
+        )
+        self.assertEqual(ok.status_code, 204)
+        self.assertFalse(Crop.objects.filter(crop_species=first.crop_species).exists())
+
+    def test_single_delete_rejects_tampered_token_and_grown_expected_crop_ids(self):
+        first, second, varieties = self._legacy_duplicate_group(varieties=1)
+        self.assertEqual(self.client.delete(self._crop_url(first)).status_code, 204)
+
+        tampered = self.client.delete(f'{self._crop_url(second)}?preview_token=bad:token')
+        self.assertEqual(tampered.status_code, 409)
+        self.assertEqual(tampered.data['code'], 'crop_delete_preview_changed')
+
+        grown = self.client.delete(f'{self._crop_url(second)}?expected_crop_ids={second.pk}')
+        self.assertEqual(grown.status_code, 409)
+        self.assertEqual(grown.data['code'], 'crop_delete_preview_changed')
+        self.assertTrue(Crop.objects.filter(pk=second.pk).exists())
+        self.assertTrue(Crop.objects.filter(pk=varieties[0].pk).exists())
+
+        exact_ids = f'{second.pk},{varieties[0].pk}'
+        ok = self.client.delete(f'{self._crop_url(second)}?expected_crop_ids={exact_ids}')
+        self.assertEqual(ok.status_code, 204)
+        self.assertFalse(Crop.objects.filter(pk__in=[second.pk, varieties[0].pk]).exists())
+
+    def test_single_delete_allows_empty_json_body_without_preview_token(self):
+        crop = Crop.objects.create(project=self.project, name='EmptyBodyDelete')
+        response = self.client.delete(
+            self._crop_url(crop),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(Crop.objects.filter(pk=crop.pk).exists())
+
+    def test_undo_does_not_restore_a_general_crop_that_never_coexisted_with_the_active_one(self):
+        species = CropSpecies.objects.create(name='Sequential general species')
+        original = Crop.objects.create(project=self.project, name='Original', crop_species=species)
+        self.assertEqual(self.client.delete(self._crop_url(original)).status_code, 204)
+        created = self.client.post('/openfarmplanner/api/crops/', {
+            'name': 'Successor', 'crop_species': species.pk,
+        }, format='json')
+        self.assertEqual(created.status_code, 201, created.data)
+        successor = Crop.objects.get(pk=created.data['id'])
+        self.assertEqual(self.client.delete(self._crop_url(successor)).status_code, 204)
+        self.assertEqual(self.client.post(self._crop_url(original, 'undelete/')).status_code, 200)
+
+        response = self.client.post(self._crop_url(successor, 'undelete/'))
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(response.data['code'], 'crop_name_conflict')
+        successor.refresh_from_db()
+        self.assertIsNotNone(successor.deleted_at)
+
+    def _age_crop_history(self, *crops: Crop, days: int = 60) -> datetime:
+        """Move the crops and their revisions before the history retention cutoff."""
+        long_ago = timezone.now() - timedelta(days=days)
+        ids = [crop.pk for crop in crops]
+        EntityRevision.objects.filter(entity_type='crop', object_id__in=ids).update(
+            created_at=long_ago,
+        )
+        Crop.all_objects.filter(pk__in=ids).update(created_at=long_ago)
+        return long_ago
+
+    def test_undo_fails_closed_once_history_cleanup_pruned_the_coexistence_evidence(self):
+        leek = CropSpecies.objects.create(name='Pruned history leek')
+        onion = CropSpecies.objects.create(name='Pruned history onion')
+        deleted = Crop.objects.create(project=self.project, name='Lauch', crop_species=leek)
+        moved = Crop.objects.create(project=self.project, name='Zwiebel', crop_species=onion)
+        long_ago = self._age_crop_history(deleted, moved)
+        deleted_at = long_ago + timedelta(days=1)
+        with patch('django.utils.timezone.now', return_value=deleted_at):
+            self.assertEqual(self.client.delete(self._crop_url(deleted)).status_code, 204)
+        EntityRevision.objects.filter(
+            entity_type='crop', object_id=deleted.pk, action=EntityRevision.ACTION_DELETED,
+        ).update(created_at=deleted_at + timedelta(seconds=1))
+        # Only after the deletion does the other crop become a general crop of the species.
+        moved_at = long_ago + timedelta(days=2)
+        with patch('django.utils.timezone.now', return_value=moved_at):
+            response = self.client.patch(self._crop_url(moved), {'crop_species': leek.pk},
+                                         format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        EntityRevision.objects.filter(
+            entity_type='crop', object_id=moved.pk, created_at__gt=long_ago,
+        ).update(created_at=moved_at)
+        self.assertEqual(self.client.post(self._crop_url(deleted, 'undelete/')).status_code, 409)
+
+        call_command('cleanup_history', stdout=StringIO())
+        self.assertFalse(EntityRevision.objects.filter(
+            entity_type='crop', object_id=moved.pk, created_at__lt=deleted_at,
+        ).exists())
+        response = self.client.post(self._crop_url(deleted, 'undelete/'))
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(
+            Crop.objects.filter(crop_species=leek, variety_normalized__isnull=True).count(), 1,
+        )
+
+    def test_undo_of_a_surplus_general_crop_survives_history_cleanup_of_old_rows(self):
+        first, second, _varieties = self._legacy_duplicate_group()
+        self._age_crop_history(first, second)
+        call_command('cleanup_history', stdout=StringIO())
+        self.assertTrue(EntityRevision.objects.filter(
+            entity_type='crop', object_id=first.pk,
+        ).exists())
+        self.assertEqual(self.client.delete(self._crop_url(second)).status_code, 204)
+        response = self.client.post(self._crop_url(second, 'undelete/'))
+        self.assertEqual(response.status_code, 200, response.data)
+
+    def test_undo_counts_a_general_crop_without_any_history_from_its_creation(self):
+        first, second, _varieties = self._legacy_duplicate_group()
+        # Old writes left some crops without any revision; cleanup never removes the last one.
+        EntityRevision.objects.filter(entity_type='crop', object_id=first.pk).delete()
+        self.assertEqual(self.client.delete(self._crop_url(second)).status_code, 204)
+        response = self.client.post(self._crop_url(second, 'undelete/'))
+        self.assertEqual(response.status_code, 200, response.data)
+
+    def test_restore_evidence_must_predate_the_deletion_instant(self):
+        first, second, _varieties = self._legacy_duplicate_group()
+        moment = timezone.now()
+        EntityRevision.objects.filter(entity_type='crop', object_id=first.pk).update(
+            created_at=moment,
+        )
+        with self.assertRaises(GeneralCropIdentityConflict):
+            validate_general_crop_identity(second, restored_from=moment)
+        validate_general_crop_identity(second, restored_from=moment + timedelta(microseconds=1))
+
+    def test_undo_of_a_surplus_general_crop_rejects_a_name_taken_since(self):
+        first, second, _varieties = self._legacy_duplicate_group()
+        self.assertEqual(self.client.delete(self._crop_url(first)).status_code, 204)
+        renamed = self.client.patch(self._crop_url(second), {'name': 'Lauch'}, format='json')
+        self.assertEqual(renamed.status_code, 200, renamed.data)
+        response = self.client.post(self._crop_url(first, 'undelete/'))
+        self.assertEqual(response.status_code, 409, response.data)
+        first.refresh_from_db()
+        self.assertIsNotNone(first.deleted_at)
 
     def test_general_species_identity_cannot_be_duplicated_by_crud(self):
         species = CropSpecies.objects.create(name='Identity guard species')
@@ -1935,6 +2222,249 @@ class CropApiTest(ProjectApiTestCase):
         self.assertIn('supplier_product_url', response.data)
 
 
+class CropWriteBoundaryTest(ProjectApiTestCase):
+    """Direct API writes cannot set what the crop form never could (#1252)."""
+
+    def test_unpublished_library_entries_read_as_nonexistent_source_links(self):
+        for entry_status in (
+            PublicCrop.STATUS_DRAFT, PublicCrop.STATUS_WITHDRAWN, PublicCrop.STATUS_REMOVED,
+        ):
+            with self.subTest(entry_status=entry_status):
+                hidden = PublicCrop.objects.create(name='Hidden entry', status=entry_status)
+
+                patched = self.client.patch(
+                    f'/api/crops/{self.crop.id}/', {'source_public_crop': hidden.id},
+                    format='json',
+                )
+                created = self.client.post(
+                    '/api/crops/', {'name': 'Probe', 'source_public_crop': hidden.id},
+                    format='json',
+                )
+
+                for response in (patched, created):
+                    self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                    self.assertEqual(
+                        response.data['field_errors']['source_public_crop'][0]['code'],
+                        'does_not_exist',
+                    )
+                    self.assertNotIn('Hidden entry', str(response.data))
+                self.crop.refresh_from_db()
+                self.assertIsNone(self.crop.source_public_crop_id)
+                self.assertFalse(Crop.all_objects.filter(name='Probe').exists())
+
+    def test_published_entries_and_links_the_project_holds_stay_selectable(self):
+        published = PublicCrop.objects.create(name='Tomato', status=PublicCrop.STATUS_PUBLISHED)
+        withdrawn = PublicCrop.objects.create(name='Pepper', status=PublicCrop.STATUS_WITHDRAWN)
+        Crop.objects.create(
+            name='Pepper', variety='Linked', project=self.project, source_public_crop=withdrawn,
+        )
+        linked = Crop.objects.create(
+            name='Chili', project=self.project, source_public_crop=withdrawn,
+        )
+
+        from_library = self.client.post(
+            '/api/crops/', {'name': 'Tomato', 'source_public_crop': published.id}, format='json',
+        )
+        copied_link = self.client.post(
+            '/api/crops/', {'name': 'Pepper', 'source_public_crop': withdrawn.id}, format='json',
+        )
+        kept_link = self.client.patch(
+            f'/api/crops/{linked.id}/',
+            {'source_public_crop': withdrawn.id, 'notes': 'kept'},
+            format='json',
+        )
+
+        self.assertEqual(from_library.status_code, status.HTTP_201_CREATED, from_library.data)
+        self.assertEqual(from_library.data['source_public_crop'], published.id)
+        self.assertEqual(copied_link.status_code, status.HTTP_201_CREATED, copied_link.data)
+        self.assertEqual(kept_link.status_code, status.HTTP_200_OK, kept_link.data)
+        linked.refresh_from_db()
+        self.assertEqual((linked.source_public_crop_id, linked.notes), (withdrawn.id, 'kept'))
+
+    def test_another_projects_unpublished_link_is_not_selectable(self):
+        other_project = Project.objects.create(name='Other', slug='other')
+        draft = PublicCrop.objects.create(name='Their draft', status=PublicCrop.STATUS_DRAFT)
+        Crop.objects.create(name='Theirs', project=other_project, source_public_crop=draft)
+
+        response = self.client.patch(
+            f'/api/crops/{self.crop.id}/', {'source_public_crop': draft.id}, format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.crop.refresh_from_db()
+        self.assertIsNone(self.crop.source_public_crop_id)
+
+    def test_deleted_at_is_read_only(self):
+        response = self.client.patch(
+            f'/api/crops/{self.crop.id}/', {'deleted_at': '2026-01-01T00:00:00Z'}, format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.crop.refresh_from_db()
+        self.assertIsNone(self.crop.deleted_at)
+
+    def test_durations_beyond_ten_years_are_rejected(self):
+        for field in ('growth_duration_days', 'harvest_duration_days', 'propagation_duration_days'):
+            with self.subTest(field=field):
+                before = getattr(self.crop, field)
+
+                response = self.client.patch(
+                    f'/api/crops/{self.crop.id}/', {field: 10**9}, format='json',
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(
+                    response.data['field_errors'][field][0], {'code': 'max_value', 'limit': 3650},
+                )
+                self.crop.refresh_from_db()
+                self.assertEqual(getattr(self.crop, field), before)
+
+    def test_seed_package_size_must_be_positive(self):
+        package = SeedPackage.objects.create(
+            crop=self.crop, project=self.project, size_value=Decimal('10'),
+        )
+
+        for size in (0, -1):
+            with self.subTest(size=size):
+                created = self.client.post(
+                    '/api/seed-packages/', {'crop': self.crop.id, 'size_value': size},
+                    format='json',
+                )
+                patched = self.client.patch(
+                    f'/api/seed-packages/{package.id}/', {'size_value': size}, format='json',
+                )
+
+                self.assertEqual(created.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(patched.status_code, status.HTTP_400_BAD_REQUEST)
+                package.refresh_from_db()
+                self.assertEqual(package.size_value, Decimal('10'))
+                self.assertEqual(SeedPackage.objects.filter(crop=self.crop).count(), 1)
+
+    def test_a_stored_seed_package_size_may_be_repeated(self):
+        package = SeedPackage.objects.create(
+            crop=self.crop, project=self.project, size_value=Decimal('10'),
+        )
+        SeedPackage.objects.filter(pk=package.pk).update(size_value=Decimal('0'))
+
+        response = self.client.patch(
+            f'/api/seed-packages/{package.id}/',
+            {'size_value': '0', 'evidence_text': 'legacy row'}, format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        package.refresh_from_db()
+        self.assertEqual(package.evidence_text, 'legacy row')
+
+    def test_a_stored_duration_beyond_the_limit_may_be_repeated(self):
+        Crop.objects.filter(pk=self.crop.pk).update(growth_duration_days=4000)
+        url = f'/api/crops/{self.crop.id}/'
+
+        response = self.client.patch(
+            url, {'growth_duration_days': 4000, 'notes': 'unchanged duration'}, format='json',
+        )
+        changed = self.client.patch(url, {'growth_duration_days': 4001}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(changed.status_code, status.HTTP_400_BAD_REQUEST)
+        self.crop.refresh_from_db()
+        self.assertEqual(
+            (self.crop.notes, self.crop.growth_duration_days), ('unchanged duration', 4000),
+        )
+
+
+class CropLibraryMarkerDerivationTest(ProjectApiTestCase):
+    """The server derives the library link markers of a crop write (#1252, O1).
+
+    Coordinator decision 2026-12-24: the markers are read-only for clients and
+    follow the sync-link comparison whenever ``source_public_crop`` is set or
+    changed.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.entry = PublicCrop.objects.create(
+            name='Tomato', status=PublicCrop.STATUS_PUBLISHED, growth_duration_days=60,
+            cultivation_types=['pre_cultivation'], cultivation_type='pre_cultivation',
+        )
+        PublicCrop.objects.filter(pk=self.entry.pk).update(version=4)
+        self.entry.refresh_from_db()
+        self.client_markers = {
+            'origin_type': 'manual', 'source_public_version': 99,
+            'rejected_public_version': 98, 'is_modified_from_source': False,
+        }
+
+    def _markers(self, crop_id):
+        crop = Crop.objects.get(pk=crop_id)
+        return (
+            crop.origin_type, crop.source_public_version,
+            crop.is_modified_from_source, crop.rejected_public_version,
+        )
+
+    def test_an_edited_library_draft_is_created_as_modified_with_the_entry_baseline(self):
+        response = self.client.post('/api/crops/', {
+            'name': 'Tomato', 'source_public_crop': self.entry.id,
+            'growth_duration_days': 75, **self.client_markers,
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(self._markers(response.data['id']), (Crop.ORIGIN_IMPORTED, 4, True, None))
+
+    def test_an_unchanged_library_draft_is_created_unmodified(self):
+        response = self.client.post('/api/crops/', {
+            'name': 'Tomato', 'source_public_crop': self.entry.id,
+            'growth_duration_days': 60, **self.client_markers,
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(
+            self._markers(response.data['id']), (Crop.ORIGIN_IMPORTED, 4, False, None),
+        )
+
+    def test_client_markers_are_ignored_without_a_link_change(self):
+        url = f'/api/crops/{self.crop.id}/'
+
+        response = self.client.patch(
+            url, self.client_markers | {'origin_type': 'imported'}, format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(self._markers(self.crop.id), (Crop.ORIGIN_MANUAL, None, False, None))
+
+    def test_relinking_to_an_equal_entry_is_not_modified(self):
+        """A relink is not a local edit, even when values change with it (#1252, L1)."""
+        other = PublicCrop.objects.create(
+            name='Tomato', variety='Other', status=PublicCrop.STATUS_PUBLISHED,
+            growth_duration_days=75, cultivation_types=['pre_cultivation'],
+            cultivation_type='pre_cultivation',
+        )
+        linked = Crop.objects.create(
+            project=self.project, name='Tomato', variety='Other', growth_duration_days=60,
+            source_public_crop=self.entry, source_public_version=4,
+            cultivation_types=['pre_cultivation'], cultivation_type='pre_cultivation',
+        )
+
+        response = self.client.patch(f'/api/crops/{linked.id}/', {
+            'source_public_crop': other.id, 'growth_duration_days': 75,
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(
+            self._markers(linked.id), (Crop.ORIGIN_IMPORTED, other.version, False, None),
+        )
+
+    def test_linking_on_update_derives_and_unlinking_clears_the_baseline(self):
+        url = f'/api/crops/{self.crop.id}/'
+
+        linked = self.client.patch(url, {'source_public_crop': self.entry.id}, format='json')
+
+        self.assertEqual(linked.status_code, status.HTTP_200_OK, linked.data)
+        self.assertEqual(self._markers(self.crop.id), (Crop.ORIGIN_IMPORTED, 4, True, None))
+        Crop.objects.filter(pk=self.crop.pk).update(rejected_public_version=5)
+        unlinked = self.client.patch(url, {'source_public_crop': None}, format='json')
+        self.assertEqual(unlinked.status_code, status.HTTP_200_OK, unlinked.data)
+        self.assertEqual(self._markers(self.crop.id), (Crop.ORIGIN_IMPORTED, None, True, None))
+
+
 class CropInheritanceApiTest(ProjectApiTestCase):
     """A Sorte's API row exposes its own values and the resolved effective ones."""
 
@@ -2413,8 +2943,9 @@ class CropInheritanceApiTest(ProjectApiTestCase):
             CropTimingWindow.objects.create(
                 crop=crop, kind='direct_sowing', unit='iso_week', start_week=10, end_week=14,
             )
-        # +2 for the plant-family list, +1 for the timing windows, each loaded once per page.
-        with self.assertNumQueries(14):
+        # +2 for the plant-family list, +1 for the timing windows and +1 for the growing
+        # methods (#2912), each loaded once per page.
+        with self.assertNumQueries(15):
             response = self.client.get('/openfarmplanner/api/crops/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         inherited_rows = [

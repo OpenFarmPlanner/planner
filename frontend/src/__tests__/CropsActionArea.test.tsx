@@ -857,7 +857,7 @@ describe('Crops action area', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kultur löschen' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Löschen' }));
 
-    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(1, { expectedCropIds: [1] }));
     expect(screen.queryByTestId('crop-row-1')).not.toBeInTheDocument();
     expect(screen.getByText('Sorte gelöscht')).toBeInTheDocument();
     await waitForDeleteDialogToClose();
@@ -881,7 +881,7 @@ describe('Crops action area', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kultur löschen' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Löschen' }));
 
-    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(1, { expectedCropIds: [1] }));
     expect(screen.getByText('Kultur gelöscht')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Rückgängig: Kultur gelöscht' })).toBeInTheDocument();
   });
@@ -922,7 +922,7 @@ describe('Crops action area', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
 
-    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(1, { expectedCropIds: [1, 2, 3] }));
     expect(screen.queryByTestId('crop-row-1')).not.toBeInTheDocument();
     expect(screen.queryByTestId('crop-row-2')).not.toBeInTheDocument();
     expect(screen.queryByTestId('crop-row-3')).not.toBeInTheDocument();
@@ -965,10 +965,95 @@ describe('Crops action area', () => {
     await waitFor(() => expect(dialog).toHaveTextContent('2 Sorten werden gelöscht: Nantaise 2, Milan.'));
     fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
 
-    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(1, { expectedCropIds: [1, 2] }));
     expect(screen.queryByTestId('crop-row-1')).not.toBeInTheDocument();
     expect(screen.queryByTestId('crop-row-2')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Rückgängig: Sorten gelöscht' })).toBeInTheDocument();
+  });
+
+  describe('legacy group with two general crops of one species (#3013)', () => {
+    const legacyGroup = [
+      { id: 2, name: 'Porree', variety: '', crop_species: 7, crop_display_name: 'Lauch', cultivation_type: 'pre_cultivation', growth_duration_days: 1, harvest_duration_days: 1 },
+      { id: 1, name: 'Lauch', variety: '', crop_species: 7, crop_display_name: 'Lauch', cultivation_type: 'pre_cultivation', growth_duration_days: 1, harvest_duration_days: 1 },
+      { id: 3, name: 'Lauch', variety: 'Avano', crop_species: 7, crop_display_name: 'Lauch', cultivation_type: 'pre_cultivation', growth_duration_days: 1, harvest_duration_days: 1 },
+    ];
+
+    beforeEach(() => {
+      listMock.mockResolvedValue({
+        data: { count: 3, next: null, previous: null, results: legacyGroup },
+      });
+    });
+
+    it('deletes only the surplus general crop, names it by its stored name and undoes it', async () => {
+      deletePreviewMock.mockResolvedValue({
+        data: {
+          crop_ids: [2],
+          varieties: [],
+          variety_count: 0,
+          kept_variety_count: 1,
+          inheritance_source: null,
+          inherited_values_change: false,
+          planning_data_count: 0,
+          deletes_general_crop: true,
+          group_without_general: false,
+          ambiguous_general_group: true,
+        },
+      });
+      renderCrops('/crops?cropId=2');
+
+      await waitFor(() => expect(screen.getByTestId('crop-row-2')).toBeInTheDocument());
+      fireEvent.click(screen.getByRole('button', { name: 'Kultur löschen' }));
+
+      const dialog = await screen.findByRole('dialog');
+      await waitFor(() => expect(deletePreviewMock).toHaveBeenCalledWith(2));
+      expect(dialog).toHaveTextContent('Nur „Porree“ wird gelöscht. 1 Sorte dieser Kultur bleibt erhalten.');
+      expect(dialog).not.toHaveTextContent('erbt danach');
+      const confirm = within(dialog).getByRole('button', { name: 'Löschen' });
+      expect(confirm).toBeEnabled();
+      fireEvent.click(confirm);
+
+      await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(2, { expectedCropIds: [2] }));
+      expect(screen.queryByTestId('crop-row-2')).not.toBeInTheDocument();
+      expect(screen.getByTestId('crop-row-1')).toBeInTheDocument();
+      expect(screen.getByTestId('crop-row-3')).toBeInTheDocument();
+      await waitForDeleteDialogToClose();
+      fireEvent.click(screen.getByRole('button', { name: 'Rückgängig: Kultur gelöscht' }));
+
+      await waitFor(() => expect(undeleteMock).toHaveBeenCalledWith(2));
+      expect(screen.getByTestId('crop-row-2')).toBeInTheDocument();
+    });
+
+    it('announces changed inherited values when the inheritance source is deleted', async () => {
+      const [porree, lauch, avano] = legacyGroup;
+      listMock.mockResolvedValue({
+        data: { count: 3, next: null, previous: null, results: [lauch, porree, avano] },
+      });
+      deletePreviewMock.mockResolvedValue({
+        data: {
+          crop_ids: [1],
+          varieties: [],
+          variety_count: 0,
+          kept_variety_count: 1,
+          inheritance_source: { id: 2, name: 'Porree' },
+          inherited_values_change: true,
+          planning_data_count: 0,
+          deletes_general_crop: true,
+          group_without_general: false,
+          ambiguous_general_group: true,
+        },
+      });
+      renderCrops('/crops?cropId=1');
+
+      await waitFor(() => expect(screen.getByTestId('crop-row-1')).toBeInTheDocument());
+      fireEvent.click(screen.getByRole('button', { name: 'Kultur löschen' }));
+
+      const dialog = await screen.findByRole('dialog');
+      await waitFor(() => expect(dialog).toHaveTextContent(
+        'Die Sorte erbt danach von „Porree“. Dabei ändern sich ihre geerbten Werte.',
+      ));
+      expect(dialog).toHaveTextContent('Nur „Lauch“ wird gelöscht. 1 Sorte dieser Kultur bleibt erhalten.');
+      expect(within(dialog).getByRole('button', { name: 'Löschen' })).toBeEnabled();
+    });
   });
 
   it('restores a server-deleted crop when undo is clicked', async () => {
@@ -977,7 +1062,7 @@ describe('Crops action area', () => {
     await waitFor(() => expect(screen.getByTestId('crop-row-1')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Kultur löschen' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Löschen' }));
-    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(1, { expectedCropIds: [1] }));
     await waitForDeleteDialogToClose();
     fireEvent.click(screen.getByRole('button', { name: 'Rückgängig: Sorte gelöscht' }));
 
@@ -993,7 +1078,7 @@ describe('Crops action area', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kultur löschen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
 
-    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(1, { expectedCropIds: [1] }));
     expect(deleteMock).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Rückgängig: Sorte gelöscht' })).toBeInTheDocument();
   });
@@ -1015,7 +1100,7 @@ describe('Crops action area', () => {
     await waitFor(() => expect(screen.getByTestId('selected-crop-id')).toHaveTextContent('1'));
     fireEvent.click(screen.getByRole('button', { name: 'Kultur löschen' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Löschen' }));
-    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(1, { expectedCropIds: [1] }));
 
     expect(screen.getByTestId('selected-crop-id')).toHaveTextContent('2');
 
@@ -1034,7 +1119,7 @@ describe('Crops action area', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kultur löschen' }));
     vi.useFakeTimers();
     fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
-    await vi.waitFor(() => expect(deleteMock).toHaveBeenCalledWith(1));
+    await vi.waitFor(() => expect(deleteMock).toHaveBeenCalledWith(1, { expectedCropIds: [1] }));
     unmount();
     vi.advanceTimersByTime(8000);
 

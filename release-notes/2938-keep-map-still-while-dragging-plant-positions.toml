@@ -1,0 +1,32 @@
+id = "2938-keep-map-still-while-dragging-plant-positions"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+title = "Karte bleibt beim Ziehen einzelner Pflanzen ruhig"
+summary = "Beim Verschieben einer vorhandenen Einzelpflanze unter „Positionen bearbeiten“ wird die Karte nicht mehr gleichzeitig mitgeschoben."
+
+[text.en]
+title = "Map stays still while dragging individual plants"
+summary = "Dragging an existing individual plant while editing positions in Graphic no longer pans the map at the same time."
+
+[text.fr]
+title = "La carte reste fixe en déplaçant des plantes isolées"
+summary = "Déplacer une plante isolée existante dans la modification des positions ne fait plus glisser la carte en même temps."
+
+[text.es]
+title = "El mapa no se mueve al arrastrar plantas individuales"
+summary = "Arrastrar una planta individual existente al editar posiciones en Gráfico ya no desplaza el mapa al mismo tiempo."
+
+[text.it]
+title = "La mappa resta ferma trascinando le singole piante"
+summary = "Trascinare una singola pianta esistente durante la modifica delle posizioni in Grafica non sposta più la mappa allo stesso tempo."
+
+[text.pt]
+title = "O mapa fica parado ao arrastar plantas individuais"
+summary = "Arrastar uma planta individual existente ao editar posições na vista gráfica já não desloca o mapa ao mesmo tempo."
+
+[text.nl]
+title = "Kaart blijft stil bij het verslepen van losse planten"
+summary = "Een bestaande losse plant verslepen tijdens het bewerken van posities in Grafisch verschuift de kaart niet meer tegelijk."

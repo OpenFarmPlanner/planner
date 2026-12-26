@@ -398,7 +398,8 @@
     "varietyDeleted": "Sorten har tagits bort",
     "varietiesDeleted": "Sorterna har tagits bort",
     "restoreSuccess": "Versionen har återställts",
-    "restoreError": "Det gick inte att återställa versionen"
+    "restoreError": "Det gick inte att återställa versionen",
+    "deletePreviewChanged": "De berörda grödorna har ändrats sedan förhandsgranskningen. Granska den uppdaterade förhandsgranskningen och bekräfta igen."
   },
   "deleteDialog": {
     "title": "Vill du ta bort grödan från projektet?",
@@ -408,7 +409,11 @@
     "groupOnlyConfirmation_one": "{{count}} sort tas bort: {{varieties}}.",
     "groupOnlyConfirmation_other": "{{count}} sorter tas bort: {{varieties}}.",
     "planningDataWarning_one": "{{count}} planeringspost berörs.",
-    "planningDataWarning_other": "{{count}} planeringsposter berörs."
+    "planningDataWarning_other": "{{count}} planeringsposter berörs.",
+    "surplusGeneralConfirmation_one": "Endast ”{{name}}” tas bort. {{count}} sort av den här grödan behålls.",
+    "surplusGeneralConfirmation_other": "Endast ”{{name}}” tas bort. {{count}} sorter av den här grödan behålls.",
+    "inheritedValuesChange_one": "Sorten ärver sedan från ”{{name}}”. Dess ärvda värden ändras.",
+    "inheritedValuesChange_other": "Sorterna ärver sedan från ”{{name}}”. Deras ärvda värden ändras."
   },
   "seedDemand": {
     "title": "Utsädesbehov",
@@ -622,7 +627,9 @@
       "supplier": "Leverantör",
       "image": "Bild",
       "selectedSeedDemandSupplier": "Leverantör för utsädesbehovet",
-      "timingWindows": "Odlingsperioder under säsongen"
+      "timingWindows": "Odlingsperioder under säsongen",
+      "growingMethod": "Odlingssätt",
+      "growingMethods": "Odlingssätt"
     },
     "objectTypes": {
       "crop": "Gröda",
@@ -687,6 +694,9 @@
       "restoreUpdated_other": "{{count}} befintliga grödor återställs till skicket före importen.",
       "laterEdit": "Berörda poster har redigerats senare. Det går inte att ångra importen eftersom senare ändringar då skulle gå förlorade.",
       "dependentData": "Andra poster hänvisar till importen. Det går inte att ångra den eftersom hänvisningar och uppgifter då skulle kunna gå förlorade.",
+      "inheritedValues": "De här sorterna lades till eller redigerades senare och ärver från en gröda som återställs av ångra. Deras ärvda värden ändras samtidigt. Du kan fortfarande ångra.",
+      "otherWarning": "Ångra ändrar även de här posterna. Du kan fortfarande ångra.",
+      "listChanged": "Listan har ändrats under tiden. Kontrollera den innan du bekräftar igen.",
       "undone": "Importen har ångrats",
       "alreadyUndone": "Importen har redan ångrats. Använd ”Återställ den här versionen” för att välja ett tidigare läge för projektet.",
       "unavailableState": "Det tidigare läget är inte längre helt tillgängligt eller står i konflikt med andra poster. Åtgärden kan inte ångras. Inget har ändrats.",
@@ -770,7 +780,8 @@
       "offerLink": "Gå till leverantörsuppgifter",
       "plantHealthName": "Post",
       "catalogueIdentity": "Kataloghänvisning",
-      "plantHealthLinks": "Gå till kataloghänvisningar"
+      "plantHealthLinks": "Gå till kataloghänvisningar",
+      "growingMethod": "Odlingssätt"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
@@ -778,7 +789,8 @@
       "packageSizes": "Förpackningsstorlekar",
       "info": "Filinformation",
       "guide": "Redigeringshjälp",
-      "plantHealth": "Skadegörare och sjukdomar"
+      "plantHealth": "Skadegörare och sjukdomar",
+      "growingMethods": "Odlingssätt"
     },
     "links": {
       "offers": "Leverantörer ({{number}}) →",
@@ -830,6 +842,20 @@
     "createPlantingPlanMissingSeasonTooltip": "Skapa först en säsong."
   },
   "import": {
+    "projectExport": {
+      "title": "Den här filen är en projektexport och kan inte importeras.",
+      "hint": "Exportera i stället odlingsytor, grödor eller odlingsplaner var för sig."
+    },
+    "templateDownloads": {
+      "heading": "Ladda ner mall med exempel:",
+      "buttonLabel": "{{format}}: Ladda ner mall med exempel",
+      "formats": {
+        "ods": "ODS",
+        "xlsx": "Excel",
+        "csv": "CSV",
+        "json": "JSON"
+      }
+    },
     "duplicateRows": "Dubblettrader ({{count}})",
     "duplicateRow": "Rad {{row}} är en dubblett av rad {{firstRow}}.",
     "duplicatePolicy": "Bara den första raden för varje kombination av namn och sort används. Senare rader hoppas över även om leverantörer eller andra värden skiljer sig åt.",
@@ -935,8 +961,6 @@
     },
     "help": {
       "templateHint": "Mallen innehåller exempel på grödor och de valfria databladen.",
-      "templateButton": "Hämta mall (.ods)",
-      "templateButtonXlsx": "eller som Excel-fil (.xlsx)",
       "toggle": "Vilka värden är tillåtna?",
       "valuesTitle": "Tillåtna värden",
       "exportTip": "Använd mallen för nya uppgifter eller exportera befintliga grödor för att redigera dem.",
@@ -1041,7 +1065,8 @@
       "cropAmbiguous": "{{table}}, rad {{row}}: ”{{value}}” förekommer flera gånger i ”{{sheet}}” (raderna {{rows}}). Ge grödorna olika sorter eller ta bort dubblettraden.",
       "supplierDataNotFound": "{{table}}, rad {{row}}: I ”{{sheet}}” saknas uppgifter från {{supplier}} för ”{{value}}”. Lägg till en rad där eller kontrollera stavningen.",
       "duplicatePackage": "{{table}}, rad {{row}}: Förpackningsstorleken {{value}} för dessa leverantörsuppgifter finns redan på rad {{rows}}.",
-      "currencyMismatch": "{{table}}, rad {{row}}: Valutan {{value}} skiljer sig från {{expected}}. Alla förpackningspriser för samma leverantörspost måste ha samma valuta."
+      "currencyMismatch": "{{table}}, rad {{row}}: Valutan {{value}} skiljer sig från {{expected}}. Alla förpackningspriser för samma leverantörspost måste ha samma valuta.",
+      "duplicateGrowingMethod": "{{table}}, rad {{row}}: rad {{rows}} har redan odlingssättet ”{{value}}” för den här grödan. Slå ihop raderna."
     },
     "offers": {
       "summary": "Leverantörsuppgifter: {{offers}} · Förpackningsstorlekar: {{packages}}",
@@ -1053,7 +1078,8 @@
       "packageAdded": "Uppgifter från {{supplier}}: ny förpackningsstorlek {{package}} för {{price}}",
       "packageRepriced": "Uppgifter från {{supplier}}, förpackningsstorlek {{package}}: {{current}} → {{new}}",
       "exemptionRecheck": "Uppgiften om dispens för utsäde för {{suppliers}} är en manuell anteckning. Kontrollera om dispensen gäller för din gård, den avsedda användningen och perioden."
-    }
+    },
+    "growingMethodColumn": "Odlingssätt ”{{method}}”, {{column}}"
   },
   "library": {
     "openButton": "Importera från biblioteket",
@@ -1235,7 +1261,8 @@
           "created": "Skapad",
           "updated": "Redigerad",
           "restored": "Återställd"
-        }
+        },
+        "preparedBy": "Förberedd av {{name}} via en API-token"
       },
       "proposals": {
         "intro": "Offentliga grödor skrivs inte över direkt. Föreslå ändringar så att de kan granskas och införas öppet.",
@@ -1496,7 +1523,8 @@
         "showAllLanguages": "Visa alla språk",
         "previewSynonyms": "Synonymer: {{synonyms}}",
         "previewMissing": "saknas",
-        "eppoCheckLink": "Kontrollera i EPPO:s databas"
+        "eppoCheckLink": "Kontrollera i EPPO:s databas",
+        "commonNameRequired": "Ange namnet på det här språket."
       },
       "contributions": {
         "title": "Bidrag till grödbiblioteket",
@@ -1505,7 +1533,8 @@
         "review": "Granska",
         "kind": {
           "edit": "Ändring",
-          "new_publish": "Ny post"
+          "new_publish": "Ny post",
+          "species_correction": "Korrigering av växtart"
         },
         "origin": {
           "api": "API-token",
@@ -1515,7 +1544,7 @@
         },
         "dialogTitle": "Granska bidrag",
         "restoreStale": "Biblioteksposten har ändrats. Avvisa återställningen och be om en ny begäran.",
-        "baseConflict": "Biblioteksposten ändrades under granskningen. Granska bidraget igen. Ändrade grupper kan bara avvisas.",
+        "baseConflict": "Biblioteksposten ändrades under granskningen. Granska bidraget igen.",
         "reviewStale": "Bidraget eller biblioteksposten ändrades under din granskning. Granska bidraget på nytt.",
         "unknownBase": "Förslaget lämnades innan konfliktkontrollen infördes. Jämför med den aktuella posten. Om du godkänner förslaget tillämpas de föreslagna värdena.",
         "varietyParentChanged": "Den överordnade grödan för sorten eller dess allmänna post har ändrats eller är inte längre tillgänglig. Granska bidraget igen.",
@@ -1562,7 +1591,10 @@
             "unchanged": "oförändrat",
             "already_applied": "redan tillämpat"
           },
-          "conflictHint": "Ändrat sedan förslaget lämnades. Kan bara avvisas.",
+          "keepCurrent": "Behåll nuvarande värde",
+          "takeProposed": "Använd föreslaget värde",
+          "conflictHint": "Ändrat sedan förslaget lämnades. Välj vilket värde som gäller.",
+          "conflictRejectOnlyHint": "Ändrat sedan förslaget – kan bara avvisas.",
           "identityHint": "Den nya postens identitet. Behålls alltid.",
           "wholeHint": "Beslutas bara för hela bidraget.",
           "accept": "Tillämpa",
@@ -1580,7 +1612,8 @@
           "hideNoOps": "Dölj oförändrade grupper",
           "showInherited": "Visa ärvda värden ({{number}})",
           "hideInherited": "Dölj ärvda värden",
-          "conflictIntro": "Vissa värden har ändrats sedan förslaget lämnades. De grupperna är förvalda för avvisning.",
+          "conflictIntro": "Vissa värden har ändrats sedan förslaget lämnades. Det nuvarande värdet är förvalt.",
+          "conflictIntroRejectOnly": "Vissa värden har ändrats sedan förslaget. De grupperna är förvalda för avvisning.",
           "invalid": "Med den aktuella posten ger förslaget ogiltiga värden och kan bara avvisas.",
           "dependencyPending": "Granska först publiceringen av den allmänna posten.",
           "parentChanged": "Den överordnade grödan eller dess allmänna post har ändrats sedan bidraget skickades in. Om du godkänner bidraget kopplas det till den aktuella överordnade grödan.",
@@ -1631,7 +1664,7 @@
           "loadError": "Det gick inte att läsa in sammanfattningen.",
           "willApprove": "Kommer att godkännas",
           "afterParent": "Efter ”{{name}}”",
-          "singleReview": "Granska separat",
+          "reviewEntry": "Granska: {{name}}",
           "summary": {
             "eligible": "Kommer att godkännas: {{number}}",
             "blocked": "Granska separat: {{number}}"
@@ -1659,8 +1692,12 @@
             "stale": "Ändrat sedan sammanfattningen skapades. Granska bidraget igen.",
             "failed": "Kunde inte godkännas. Granska bidraget separat.",
             "question_open": "En fråga väntar på svar. Invänta svaret eller granska bidraget separat.",
-            "reply_unread": "Nytt svar från bidragsgivaren. Granska bidraget separat."
-          }
+            "reply_unread": "Nytt svar från bidragsgivaren. Granska bidraget separat.",
+            "identity_change": "Ändrar även sorten. Besluta om den separat.",
+            "deselected": "Avmarkerad av dig."
+          },
+          "include": "Ta med ”{{name}}”",
+          "excluded": "Tas inte med"
         },
         "reviewReasons": "Orsak till köplacering: {{reasons}}",
         "pairedLive": "Den del av bidraget som bedömdes ha låg risk har redan publicerats direkt (#{{id}}).",
@@ -1713,7 +1750,7 @@
           },
           "markerOutdated": "{{label}} (inaktuellt)",
           "meta": "Tillagt via {{name}} den {{date}}",
-          "use": "Använd förslaget",
+          "use": "Använd AI-förslag",
           "outdated": "Inaktuellt förslag. Bidraget har ändrats.",
           "groups": "Förslag per fältgrupp",
           "groupDecision": {
@@ -1725,6 +1762,38 @@
           "applied": "Förslaget har fyllts i. Inget sparas förrän du väljer ”Godkänn” eller ”Avvisa”.",
           "checkError": "Det gick inte att kontrollera förslaget. Försök igen.",
           "evaluation": "AI-förslag de senaste {{days}} dagarna: {{matched}} beslut enligt förslaget, {{changed}} med ändringar, {{opposite}} med motsatt utfall och {{unclear}} förslag utan rekommendation."
+        },
+        "speciesCorrection": {
+          "title": "Korrigering av växtart",
+          "species": "Växtart",
+          "variety": "Sort",
+          "entryName": "Postens namn",
+          "before": "Före",
+          "after": "Efter",
+          "none": "—",
+          "note": "Anteckning: {{note}}"
+        },
+        "packages": {
+          "ariaLabel": "Paket ”{{name}}”",
+          "chip": "Förberedd via API-token",
+          "meta_one": "Av {{name}} {{date}} · {{count}} ändring",
+          "meta_other": "Av {{name}} {{date}} · {{count}} ändringar",
+          "showChanges": "Visa ändringar",
+          "hideChanges": "Dölj ändringar",
+          "discard": "Kassera",
+          "reviewAll": "Granska alla",
+          "correctionTo": "→ {{name}}",
+          "discardTitle": "Kassera förberedda ändringar?",
+          "discardMessage_one": "Den {{count}} öppna ändringen i det här paketet dras tillbaka. Redan bekräftade ändringar behålls.",
+          "discardMessage_other": "De {{count}} öppna ändringarna i det här paketet dras tillbaka. Redan bekräftade ändringar behålls.",
+          "discardConfirm": "Kassera",
+          "discardSuccess_one": "{{count}} ändring kasserades.",
+          "discardSuccess_other": "{{count}} ändringar kasserades.",
+          "discardError": "Ändringarna kunde inte kasseras.",
+          "reviewTitle": "Granska paketet ”{{name}}”",
+          "reviewIntro": "Alla markerade ändringar utan eget beslut bekräftas i det skick som visas här. Övriga blir kvar i paketet med sin orsak.",
+          "confirmAll_one": "Bekräfta alla ({{count}})",
+          "confirmAll_other": "Bekräfta alla ({{count}})"
         }
       },
       "speciesList": {
@@ -2038,6 +2107,67 @@
             }
           }
         }
+      },
+      "tabs": {
+        "ariaLabel": "Modereringsområden",
+        "contributions": "Bidrag",
+        "species": "Växtarter",
+        "plantHealth": "Sjukdomar och skadedjur",
+        "published": "Publicerat och borttaget",
+        "removed": "Borttaget",
+        "contributors": "Medverkande",
+        "withCount": "{{label}} ({{total}})"
+      },
+      "moderators": {
+        "title": "Moderatorer",
+        "admin": "Admin",
+        "invitationsTitle": "Öppna inbjudningar",
+        "invitedOn": "Inbjuden {{date}} av {{actor}}",
+        "withdraw": "Dra tillbaka inbjudan",
+        "withdrawFor": "Dra tillbaka inbjudan till {{user}}",
+        "withdrawSuccess": "Inbjudan drogs tillbaka.",
+        "remove": "Ta bort roll",
+        "removeFor": "Ta bort rollen från {{user}}",
+        "removeTitle": "Ta bort moderatorrollen?",
+        "removeMessage": "{{user}} förlorar moderatorrättigheterna direkt, inklusive via egna tokens och anslutna AI-assistenter. Tidigare bidrag och beslut finns kvar.",
+        "removeSuccess": "Moderatorrollen togs bort.",
+        "loadError": "Moderatorerna kunde inte läsas in.",
+        "invite": {
+          "action": "Bjud in moderator",
+          "title": "Bjud in moderator",
+          "email": "E-postadress",
+          "hint": "Adress till ett befintligt konto. Rollen gäller först när inbjudan accepteras.",
+          "submit": "Bjud in",
+          "success": "Inbjudan skapades.",
+          "errors": {
+            "emailRequired": "Ange en e-postadress.",
+            "invalidEmail": "Ange en giltig e-postadress.",
+            "unknownEmail": "Det finns inget konto med den här e-postadressen.",
+            "inactiveAccount": "Det här kontot är inte aktivt.",
+            "demoAccount": "Demokonton kan inte bjudas in.",
+            "alreadyModerator": "Det här kontot har redan moderatorrättigheter.",
+            "alreadyInvited": "Det här kontot är redan inbjudet.",
+            "requestPending": "Det här kontot har en väntande ansökan. Besluta om den under Moderatoransökningar.",
+            "failed": "Inbjudan kunde inte skapas."
+          }
+        },
+        "record": {
+          "show": "Visa historik",
+          "hide": "Dölj historik",
+          "title": "Moderatorrollens historik",
+          "more": "Visa mer",
+          "empty": "Inga poster ännu.",
+          "deletedAccount": "Raderat konto",
+          "actions": {
+            "invited": "{{actor}} bjöd in {{user}}.",
+            "accepted": "{{user}} accepterade inbjudan.",
+            "declined": "{{user}} avböjde inbjudan.",
+            "withdrawn": "{{actor}} drog tillbaka inbjudan till {{user}}.",
+            "approved": "{{actor}} godkände {{user}}s ansökan.",
+            "removed": "{{actor}} tog bort rollen från {{user}}.",
+            "given_up": "{{user}} avsade sig rollen."
+          }
+        }
       }
     },
     "publishConfirm": {
@@ -2270,8 +2400,7 @@
       "speciesPendingTooltip": "Funktionen blir tillgänglig när en moderator har granskat förslaget om växtarten.",
       "speciesPendingChipTooltip": "Växtarten har föreslagits men ännu inte granskats av en moderator.",
       "imported": "Importerad",
-      "importedTooltip": "Grödan har importerats från det offentliga grödbiblioteket.",
-      "modified": "Ändrad lokalt"
+      "importedTooltip": "Grödan har importerats från det offentliga grödbiblioteket."
     },
     "translation": {
       "fallbackNotice": "Finns bara på {{language}}",
@@ -2345,7 +2474,8 @@
       "approvalFailedError": "Det gick inte att godkänna växtarten. Ditt val finns kvar. Försök igen.",
       "varietyAdminOnly": "Bara administratörer kan byta namn på sorten.",
       "unchangedTooltip": "Välj en annan växtart eller sort.",
-      "retiredError": "Växtarten har slagits ihop med en annan art eller ersatts och kan inte längre väljas."
+      "retiredError": "Växtarten har slagits ihop med en annan art eller ersatts och kan inte längre väljas.",
+      "speciesRequired": "Välj en växtart."
     },
     "sync": {
       "dialogTitle": "Synkronisera med grödbiblioteket",
@@ -2468,7 +2598,6 @@
       "success": "Grödan har kopplats.",
       "takeLibrary": "Hämta värde från biblioteket",
       "keepLocal": "Behåll lokalt värde",
-      "ambiguousDelete": "Gruppen innehåller flera övergripande grödor. För att undvika att gruppen oavsiktligt går förlorad är borttagning spärrad tills posterna kan identifieras entydigt.",
       "intro": "Koppla {{name}} till en befintlig bibliotekspost eller publicera din egen gröda.",
       "keepLocalDescription": "Behåll nu och jämför igen senare"
     },
@@ -2502,14 +2631,9 @@
       "confirmTitle_other": "Importera {{count}} grödor",
       "includeVarieties": "Ta med sorter",
       "checking": "Kontrollerar poster ({{count}} kontrollerade)",
-      "varieties": "Sorter ({{count}})",
       "unavailable": "Otillgängliga grödor hoppas över ({{names}}).",
-      "batchDefault": "Standardåtgärd",
       "link": "Importera och koppla",
-      "readyCount": "Klara ({{count}})",
-      "needsReviewCount": "Behöver granskas ({{count}})",
       "differenceCount": "Avvikelser ({{count}})",
-      "unresolvedExcluded": "Poster som fortfarande behöver granskas tas inte med i den här importen.",
       "parentNeedsReview": "Granska först den övergripande grödan",
       "parentSkipped": "Den övergripande grödan hoppades över",
       "chooseConflicts": "Välj hur återstående avvikelser ska hanteras.",
@@ -2521,9 +2645,9 @@
         "linkedUpdate": "Kopplad · Uppdatering tillgänglig"
       },
       "reviewReason": {
-        "synonym": "Bara en synonym matchar. Är det samma gröda?",
-        "ambiguousName": "Namnet är inte unikt. Är det samma gröda?",
-        "multipleMatches": "Flera grödor i projektet matchar. Vilken menar du?"
+        "synonym": "Är det din gröda ”{{name}}”? Bara en synonym matchar.",
+        "ambiguousName": "Är det din gröda ”{{name}}”? Namnet är inte unikt.",
+        "multipleMatches": "Flera matchande grödor i projektet ({{names}}). Vilken menar du?"
       },
       "review": "Granska",
       "reviewNamed": "Granska {{name}}",
@@ -2537,8 +2661,8 @@
       "linkHelpNew": "Kopplar den nya grödan till biblioteket. Du får granska senare ändringar i biblioteket.",
       "valueResult": {
         "none": "Inga avvikande värden",
-        "filled_one": "{{count}} tomt fält fylls i",
-        "filled_other": "{{count}} tomma fält fylls i",
+        "filled_one": "{{count}} nytt fält",
+        "filled_other": "{{count}} nya fält",
         "kept_one": "{{count}} eget värde behålls",
         "kept_other": "{{count}} egna värden behålls",
         "replaced_one": "{{count}} eget värde ersätts",
@@ -2560,7 +2684,48 @@
         "request": "Det gick inte att bekräfta resultatet. Försök igen för att kontrollera samma import.",
         "receipt": "Resultatet är inte tillgängligt. Kontrollera projektets grödor innan du startar en ny import."
       },
-      "chooseValueRequired": "Välj ett alternativ."
+      "chooseValueRequired": "Välj ett alternativ.",
+      "linkShort": "Koppla",
+      "forAll": "För alla",
+      "forAllNamed": "Standardåtgärd för alla grödor",
+      "includeVarietiesCount": "Ta med sorter ({{count}})",
+      "newInProject": "Ny i ditt projekt",
+      "fillsCrop": "Kompletterar din gröda: {{result}}",
+      "ownValues": "Ditt val: {{result}}",
+      "changeValues": "Ändra värden",
+      "changeValuesNamed": "Ändra värden för {{name}}",
+      "resetSelection": "Återställ till förval",
+      "varietySummary_one": "{{count}} sort: {{names}}",
+      "varietySummary_other": "{{count}} sorter: {{names}}",
+      "moreVarieties_one": "{{names}} och {{count}} till",
+      "moreVarieties_other": "{{names}} och {{count}} till",
+      "deviating_one": "{{count}} skiljer sig",
+      "deviating_other": "{{count}} skiljer sig",
+      "updatesAvailable_one": "{{count}} uppdatering tillgänglig",
+      "updatesAvailable_other": "{{count}} uppdateringar tillgängliga",
+      "varietiesWaiting_one": "{{count}} sort väntar på det här beslutet",
+      "varietiesWaiting_other": "{{count}} sorter väntar på det här beslutet",
+      "varietiesSkippedToo_one": "{{count}} sort hoppas också över",
+      "varietiesSkippedToo_other": "{{count}} sorter hoppas också över",
+      "importEntries_one": "Importera {{count}} post",
+      "importEntries_other": "Importera {{count}} poster",
+      "cropCount_one": "{{count}} gröda",
+      "cropCount_other": "{{count}} grödor",
+      "section": {
+        "needsDecision": "Beslut behövs ({{count}})",
+        "ready": "Klar ({{count}})",
+        "alreadyLinked": "Redan kopplad ({{count}})"
+      },
+      "leftOut": {
+        "name": "{{name}} utelämnas utan beslut.",
+        "cropsAndVarieties": "{{crops}} och {{varieties}} utelämnas utan beslut.",
+        "nameAndVarieties_one": "{{name}} och {{count}} sort utelämnas utan beslut.",
+        "nameAndVarieties_other": "{{name}} och {{count}} sorter utelämnas utan beslut.",
+        "crops_one": "{{count}} gröda utelämnas utan beslut.",
+        "crops_other": "{{count}} grödor utelämnas utan beslut.",
+        "varieties_one": "{{count}} sort utelämnas utan beslut.",
+        "varieties_other": "{{count}} sorter utelämnas utan beslut."
+      }
     },
     "varietyImport": {
       "availableCount_one": "{{count}} sort tillgänglig",
@@ -2584,7 +2749,8 @@
       "selectAll_one": "Alla valbara sorter ({{count}})",
       "selectAll_other": "Alla valbara sorter ({{count}})",
       "continue": "Fortsätt",
-      "selectionLimit": "Välj högst {{limit}} sorter per import. Du kan lägga till övriga sorter senare med ”Importera sorter”."
+      "selectionLimit": "Välj högst {{limit}} sorter per import. Du kan lägga till övriga sorter senare med ”Importera sorter”.",
+      "selectionRequired": "Välj minst en sort."
     },
     "bulkUpdate": {
       "action": "Hämta från biblioteket ({{count}})",
@@ -2719,7 +2885,8 @@
         "new_publish": "Ny post",
         "edit": "Ändringsförslag",
         "sync_push": "Överföring vid synkronisering",
-        "restore": "Återställning av version"
+        "restore": "Återställning av version",
+        "species_correction": "Korrigering av växtart"
       },
       "cropFilterPlaceholder": "Filtrera efter gröda eller sort …",
       "cropFilterLabel": "Filtrera bidrag efter gröda eller sort",
@@ -3043,8 +3210,7 @@
       "failed": "Poster som inte kunde behandlas"
     },
     "blockers": {
-      "varieties_required": "Ta med de obligatoriska sorterna för att ta bort de valda posterna.",
-      "ambiguous_group": "Gruppen har flera övergripande grödor. Red ut grupperingen före borttagningen."
+      "varieties_required": "Ta med de obligatoriska sorterna för att ta bort de valda posterna."
     },
     "origin": {
       "label": "Grödans ursprung",
@@ -3108,7 +3274,6 @@
     }
   },
   "disabledReasons": {
-    "requiredSpeciesNames": "Ange först ett namn på varje obligatoriskt språk.",
     "selectEntry": "Välj först en post.",
     "alreadyRejected": "Uppdateringen har redan avvisats."
   },
@@ -3135,6 +3300,7 @@
       "noFamily": "Ingen växtfamilj",
       "reason": "Orsak",
       "note": "Anteckning",
+      "covers": "Omfattar: {{names}}",
       "neighborRequired": "Välj en granne.",
       "description": "Grannar kan anges som grödor, växtfamiljer eller fritext och gäller alla sorter.",
       "sharedPair": "Gäller även {{name}}.",
@@ -3193,6 +3359,7 @@
   },
   "timingWindows": {
     "sectionTitle": "Odlingsperioder under säsongen",
+    "harvestTabHeading": "Skördeperioder under säsongen",
     "done": "Klar",
     "categoryHeadings": {
       "pre_cultivation": "Förkultivering",
@@ -3402,7 +3569,18 @@
     "repeatEvery_other": "Med {{count}} dagars mellanrum",
     "occurrences_one": "{{count}} uppgift",
     "occurrences_other": "{{count}} uppgifter",
-    "repeatUntilEvent": "Fram till {{event}}"
+    "repeatUntilEvent": "Fram till {{event}}",
+    "offsetInvalid": "Ange ett heltal från −3650 till 3650.",
+    "intervalInvalid": "Ange ett heltal från 1 till 3650.",
+    "countInvalid": "Ange ett heltal från 1 till 1000.",
+    "repeatModes": {
+      "once": "En gång",
+      "yearly": "Varje år",
+      "interval": "Var … dag"
+    },
+    "calendarDate": "Datum på året",
+    "openCalendarDatePicker": "Välj datum på året",
+    "calendarDateRequired": "Ange ett datum på året."
   },
   "supplierData": {
     "germination": "Grobarhet {{rate}} %",
@@ -3630,6 +3808,7 @@
     "applied_one": "{{count}} gröda har granskats",
     "applied_other": "{{count}} grödor har granskats",
     "undone": "Granskningen av växtarter har ångrats",
+    "undoConfirm": "Ångra granskning av växtart",
     "undoFailed": "Det gick inte att ångra granskningen.",
     "errors": {
       "stale": "Granskningsunderlaget ändrades under tiden och har lästs in på nytt.",
@@ -3641,5 +3820,47 @@
     "leftBehind": "Följande sorter blir kvar under {{species}} och ärver då inte längre värden från den här grödan: {{names}}",
     "leftBehindValues": "{{name}}: {{changes}}",
     "decideLeftBehind": "Ta också ställning till de här sorterna. Behåll dem, byt till den föreslagna växtarten eller välj en annan växtart."
+  },
+  "growingMethods": {
+    "sectionTitle": "Odlingssätt",
+    "add": "Lägg till odlingssätt",
+    "namePlaceholder": "t.ex. Frösådd lök",
+    "empty": "Inga odlingssätt har lagts till ännu.",
+    "editTitle": "Redigera odlingssätt",
+    "cropValue": "{{value}} (från grödan)",
+    "cropWindows": "Från grödan: {{windows}}",
+    "values": {
+      "growth": "Tillväxttid",
+      "harvest": "Skördens längd",
+      "propagation": "Förkultiveringstid"
+    },
+    "editNamed": "Redigera {{name}}",
+    "duplicateNamed": "Duplicera {{name}}",
+    "deleteNamed": "Ta bort {{name}}",
+    "up": "Flytta upp",
+    "down": "Flytta ner",
+    "moveUp": "Flytta upp {{name}}",
+    "moveDown": "Flytta ner {{name}}",
+    "copySuffix": "(kopia)",
+    "copySuffixNumbered": "(kopia {{number}})",
+    "deleteTitle": "Ta bort odlingssätt?",
+    "deleteConfirm": "”{{name}}” tas bort. Odlingsplaner med det här odlingssättet använder sedan grödans värden igen. Skördedatum du har angett behålls.",
+    "saveError": "Odlingssättet kunde inte sparas. Försök igen.",
+    "deleteError": "Odlingssättet kunde inte tas bort. Försök igen.",
+    "inheritedHint": "Grödans odlingssätt gäller även för den här sorten. Du kan redigera dem i grödan.",
+    "errors": {
+      "nameRequired": "Ge odlingssättet ett namn.",
+      "nameDuplicate": "Den här grödan har redan ett odlingssätt med det här namnet.",
+      "nameTooLong": "Högst {{limit}} tecken.",
+      "cultivationTypeNotOffered": "Välj en odlingsmetod som är vald för grödan.",
+      "cultivationTypeInUse": "Odlingssättet ”{{name}}” använder en odlingsmetod som inte längre är vald här. Ändra odlingssättet först.",
+      "daysRange": "Ange hela dagar från 0 till {{max}}.",
+      "notNegative": "Värdet kan inte vara negativt.",
+      "invalid": "Kontrollera uppgifterna för det här odlingssättet.",
+      "onVariety": "En sort använder sin grödas odlingssätt och har inga egna.",
+      "unknown": "Det här odlingssättet finns inte längre. Läs in grödan igen.",
+      "idDuplicate": "Ett odlingssätt finns med två gånger. Läs in grödan igen.",
+      "tooMany": "En gröda kan ha högst {{limit}} odlingssätt."
+    }
   }
 }

@@ -610,6 +610,39 @@ class ModerationQueueDetailPrivacyAndActionsTests(ModerationQueueTestBase):
         list_row = next(row for row in listed.data['results'] if row['id'] == conflict_prop.pk)
         self.assertEqual(list_row['available_actions'], ['approve_fields', 'reject'])
 
+        # A single conflicting group can still be taken over field by field (#2936).
+        lone_conflict = self._create_edit_proposal(
+            entry=self.spinach_entry,
+            proposed_by=self.normal_user,
+            data={'growth_duration_days': 48},
+        )
+        update_public_crop_directly(
+            public_crop=self.spinach_entry,
+            user=self.moderator,
+            data={'growth_duration_days': 49},
+        )
+        lone_detail = session.get(f'{QUEUE_URL}{lone_conflict.pk}/')
+        lone_row = next(
+            row for row in session.get(QUEUE_URL).data['results'] if row['id'] == lone_conflict.pk
+        )
+        self.assertEqual(lone_detail.data['available_actions'], ['approve_fields', 'reject'])
+        self.assertEqual(lone_row['available_actions'], ['approve_fields', 'reject'])
+        # A changed status leaves only rejecting.
+        PublicCrop.objects.filter(pk=self.spinach_entry.pk).update(
+            status=PublicCrop.STATUS_WITHDRAWN,
+        )
+        withdrawn_detail = session.get(f'{QUEUE_URL}{lone_conflict.pk}/')
+        withdrawn_row = next(
+            row for row in session.get(QUEUE_URL).data['results'] if row['id'] == lone_conflict.pk
+        )
+        self.assertEqual(withdrawn_detail.data['available_actions'], ['reject'])
+        self.assertEqual(withdrawn_row['available_actions'], ['reject'])
+        PublicCrop.objects.filter(pk=self.spinach_entry.pk).update(
+            status=PublicCrop.STATUS_PUBLISHED,
+        )
+        lone_conflict.delete()
+        self.spinach_entry.refresh_from_db()
+
         # Single-group clean edit -> approve + reject (no approve_fields).
         single_prop = self._create_edit_proposal(
             entry=self.spinach_entry,
@@ -1303,6 +1336,28 @@ class ModerationQueueOAuthAccessTests(ModerationQueueTestBase):
         self.assertEqual(token_client.get(QUEUE_URL).status_code, status.HTTP_403_FORBIDDEN)
         listed = self._session_client(self.moderator).get(self.CONNECTIONS_URL).json()
         self.assertEqual([row['library_moderation_read'] for row in listed], [False])
+
+    def test_an_admin_removing_the_role_ends_token_and_connection_access(self) -> None:
+        connection, _token = self._connect(self.moderator, enabled=True)
+        token_client, _, _ = self._token_client(library_moderation_read=True)
+        self._assert_allowed(connection)
+        admin = User.objects.create_user(
+            username='role_admin', email='role-admin@example.com', password='pw',
+            is_active=True, is_staff=True,
+        )
+        # A token reaches none of the role endpoints, whoever owns it (#2923).
+        self.assertEqual(
+            token_client.get('/api/public-library/moderators/').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        removed = self._session_client(admin).post(
+            f'/api/public-library/moderators/{self.moderator.pk}/remove/',
+        )
+
+        self.assertEqual(removed.status_code, status.HTTP_204_NO_CONTENT)
+        self._assert_refused(connection)
+        self.assertEqual(token_client.get(QUEUE_URL).status_code, status.HTTP_403_FORBIDDEN)
 
     def test_no_approval_rejection_or_merge_through_a_connection(self) -> None:
         client, _token = self._connect(self.moderator, enabled=True)

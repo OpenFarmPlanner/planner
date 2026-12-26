@@ -37,7 +37,23 @@
     "motivationLabel": "Por que motivo pretende ajudar na moderação?",
     "submit": "Enviar pedido",
     "sending": "A enviar…",
-    "success": "O pedido foi enviado."
+    "success": "O pedido foi enviado.",
+    "invitation": {
+      "invited": "Há um convite para moderar a biblioteca de culturas.",
+      "role": "A moderação consiste em avaliar contribuições de outros utilizadores, ver o que propõem e receber avisos de novas tarefas. A função só se aplica após aceitação.",
+      "accept": "Aceitar convite",
+      "decline": "Recusar",
+      "accepted": "Agora modera a biblioteca de culturas.",
+      "declined": "O convite foi recusado.",
+      "notOpen": "Este convite já não está pendente."
+    },
+    "giveUp": {
+      "action": "Deixar a função de moderação",
+      "title": "Deixar a função de moderação?",
+      "message": "Perde de imediato as permissões de moderação. As suas contribuições e decisões mantêm-se.",
+      "done": "Deixou a função de moderação."
+    },
+    "motivationRequired": "Indique porque quer moderar."
   },
   "actions": {
     "saveProfile": "Guardar perfil",
@@ -57,7 +73,13 @@
     "repeatNewPassword": "Repetir nova palavra-passe",
     "noPasswordHint": "Esta conta inicia sessão com o Google ou a Microsoft e não tem palavra-passe. É possível definir uma através de «Esqueceu-se da palavra-passe?» na página de início de sessão.",
     "emailConfirmationSent": "Enviámos uma ligação de confirmação para o novo endereço de e-mail. Continue a iniciar sessão com o endereço atual até confirmar a alteração.",
-    "passwordChanged": "A palavra-passe foi alterada."
+    "passwordChanged": "A palavra-passe foi alterada.",
+    "errors": {
+      "newEmailRequired": "Introduza o novo endereço de e-mail.",
+      "currentPasswordRequired": "Introduza a sua palavra-passe atual.",
+      "newPasswordRequired": "Introduza uma nova palavra-passe.",
+      "repeatPasswordRequired": "Repita a nova palavra-passe."
+    }
   },
   "loginMethods": {
     "title": "Métodos de início de sessão",
@@ -100,9 +122,6 @@
   "developer": {
     "title": "Programação",
     "showOnboardingAction": "Mostrar apresentação novamente"
-  },
-  "language": {
-    "description": "O idioma da interface pertence à conta, não a um projeto. Outros membros do mesmo projeto podem utilizar o OpenFarmPlanner noutro idioma ao mesmo tempo. Os conteúdos introduzidos, como nomes de projetos, explorações e canteiros, nunca são traduzidos."
   },
   "apiTokens": {
     "title": "Tokens de API para ferramentas externas",
@@ -166,7 +185,12 @@
       "libraryModerationRead": "Ler a fila de moderação",
       "libraryModerationReadHelper": "Este token pode consultar a fila de moderação da biblioteca de culturas apenas em leitura (sem decisões).",
       "libraryModerationSuggest": "Adicionar sugestões de decisão",
-      "libraryModerationSuggestHelper": "Este token pode adicionar uma sugestão às contribuições pendentes. Só o próprio utilizador pode aprová-las ou rejeitá-las na aplicação."
+      "libraryModerationSuggestHelper": "Este token pode adicionar uma sugestão às contribuições pendentes. Só o próprio utilizador pode aprová-las ou rejeitá-las na aplicação.",
+      "libraryPrepareChanges": "Preparar alterações à biblioteca de culturas",
+      "libraryPrepareChangesHelper": "As alterações feitas com este token são reunidas na moderação. Só são publicadas depois de confirmadas.",
+      "expiresAtPrepareHelper": "Obrigatória para alterações preparadas: o mais tardar a {{date}}.",
+      "expiresAtPrepareRequired": "As alterações preparadas precisam de uma data de validade até {{date}}, no máximo.",
+      "nameRequired": "Introduza um nome."
     },
     "created": {
       "title": "Novo token de API",
@@ -178,7 +202,8 @@
     },
     "libraryDirectEdit": "Biblioteca direta",
     "libraryModerationRead": "Moderação (leitura)",
-    "libraryModerationSuggest": "Moderação (sugestões)"
+    "libraryModerationSuggest": "Moderação (sugestões)",
+    "libraryPrepareChanges": "Biblioteca preparada"
   },
   "cropLibraryToken": {
     "title": "Token da API da biblioteca de culturas",
@@ -217,7 +242,8 @@
       "name": "Nome",
       "scope": "Permissões",
       "expiresAt": "Data de validade (opcional)",
-      "expiresAtHelper": "Deixar vazio para um token sem data de validade. No máximo, um ano no futuro."
+      "expiresAtHelper": "Deixar vazio para um token sem data de validade. No máximo, um ano no futuro.",
+      "nameRequired": "Introduza um nome."
     },
     "created": {
       "title": "Novo token da biblioteca de culturas",
@@ -247,7 +273,8 @@
       "dataTransferNotice": "Ao aprovar, os dados dos projetos selecionados são transferidos para este cliente de IA externo dentro das permissões escolhidas. O acesso pode ser revogado a qualquer momento nas definições da conta.",
       "noProjects": "Atualmente não existe pertença a nenhum projeto ativo.",
       "deny": "Recusar",
-      "approve": "Permitir acesso"
+      "approve": "Permitir acesso",
+      "selectionRequired": "Selecione pelo menos um projeto."
     },
     "selection": {
       "title": "Selecionar projetos",

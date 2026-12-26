@@ -52,17 +52,40 @@ def grant_public_library_moderator_access(user: Any) -> None:
     user.groups.add(group)
 
 
+def moderator_role_query() -> Q:
+    """Accounts holding the revocable moderator role, not the admin capability.
+
+    The role is the moderator group; a permission granted directly (Django
+    admin) counts too, so it is listed, notified and removable like the group.
+    """
+    app_label, codename = MODERATE_CROP_SPECIES_PERMISSION.split('.')
+    return Q(groups__name=PUBLIC_LIBRARY_MODERATOR_GROUP) | Q(
+        user_permissions__content_type__app_label=app_label,
+        user_permissions__codename=codename,
+    )
+
+
+def has_public_library_moderator_role(user: Any) -> bool:
+    return get_user_model().objects.filter(moderator_role_query(), pk=user.pk).exists()
+
+
+def revoke_public_library_moderator_access(user: Any) -> None:
+    group = ensure_public_library_moderator_group()
+    user.groups.remove(group)
+    user.user_permissions.remove(*group.permissions.all())
+
+
 def public_library_moderator_users() -> QuerySet[AbstractBaseUser]:
     """Every active user who may review crop species proposals.
 
     Mirrors :func:`is_public_library_moderator`'s three ways in (staff,
-    superuser, or the moderator group/permission) so notification fan-out
+    superuser, or the moderator role) so notification fan-out
     never misses a moderator granted access outside the group, e.g. directly
     via `is_staff`.
     """
     User = get_user_model()
     return User.objects.filter(
-        Q(is_staff=True) | Q(is_superuser=True) | Q(groups__name=PUBLIC_LIBRARY_MODERATOR_GROUP),
+        Q(is_staff=True) | Q(is_superuser=True) | moderator_role_query(),
         is_active=True,
     ).distinct()
 

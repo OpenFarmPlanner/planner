@@ -39,8 +39,8 @@ for step-by-step procedures of recurring tasks, see the skills in
   canonical and hreflang rules, the build-time SEO guard, robots.txt/sitemap
   generation, build-time prerendering of the public pages, the `www`/
   trailing-slash serving rules, and what keeps the landing page's hero image
-  fast (LCP). The checklist for adding a public page is in `CLAUDE.md`
-  ("Public pages and SEO").
+  fast (LCP). It opens with the binding checklist for adding or changing a
+  public page.
 - **[Hint Test Project](./hint-test-project.md)** — reproducible developer
   fixture for hints, warnings, empty states, incomplete calculations, and
   related manual QA paths.
@@ -56,7 +56,8 @@ for step-by-step procedures of recurring tasks, see the skills in
   focus-region model and the shortcut/command system.
 - **[Design System](./design-system.md)** — where a style belongs (theme vs.
   `sx` vs. shared style module), the spacing/colour/breakpoint conventions,
-  the two remaining stylesheets, and the RTL rules.
+  the two remaining stylesheets, the RTL rules, and the responsive/mobile
+  regression rules with the required UI change review.
 - **[Product UX Principles](./ux-principles.md)** — product-level defaults,
   avoiding redundant decisions, progressive disclosure, consistent interactions,
   and a lightweight backlog issue-review procedure.
@@ -116,6 +117,7 @@ for step-by-step procedures of recurring tasks, see the skills in
 - **[Crop Library Boundary Audit](./crop-library-boundaries.md)** — current
   import/ownership inventory, shared UI facts, deliberate workflow differences
   and small model-free extractions with compatibility and rollback guidance.
+- **[Account data export](./account-data-export.md)** — what the self-service JSON download contains, what it deliberately leaves out and how new models are covered.
 - **[Tabular exports](./tabular-exports.md)** — project scope, column and sheet order, workbook types and CSV conventions.
 - **[Exporting a table](./table-export-actions.md)** — supported pages, filters, columns and how to add another table.
 - **[Growing-area import and export](./growing-area-import-export.md)** — unified ODS, XLSX, CSV and JSON interchange schema for locations, parcels and beds, order-independent hierarchy resolution, own vs. inherited site conditions, season-effective atomic import and history undo.
@@ -176,6 +178,10 @@ for step-by-step procedures of recurring tasks, see the skills in
   day-based durations, resolution per year and across New Year, the canonical
   text, inheritance by Sorten, the spreadsheet parser, the sowing-month
   filter, the planting hints, and why they stay out of the crop library.
+- **[Growing methods (Anbauverfahren)](./growing-methods.md)** — several named
+  methods per crop, each with its own windows, durations and spacing: who
+  offers them, the plan > method > Sorte > Kultur value order, the plan's
+  cultivation type, history, restore and exports.
 - **[Crop Detail](./crop-detail.md)** — the read views of a crop on the
   crops page and in the crop library: section order (the crop form's) and
   which values and sections are hidden while empty.
@@ -201,9 +207,10 @@ for step-by-step procedures of recurring tasks, see the skills in
 - **[Large-Dataset Rendering](./large-dataset-rendering.md)** — pagination,
   bulk-read limits, and scroll-driven windowing for large projects.
 - **[Progressive Web App](./pwa.md)** — the build tooling (Vite, npm, Node
-  22), what the service worker caches (build assets only) and what it must
-  never cache (API responses, because of the `X-Project-Id`/`X-Season-Id`
-  multi-tenancy headers), the manifest and icons, how open tabs move to a new
+  22, TypeScript 7 beside the TypeScript 6 API for lint tooling), what the
+  service worker caches (build assets only) and what it must never cache
+  (API responses, because of the `X-Project-Id`/`X-Season-Id` multi-tenancy
+  headers), the manifest and icons, how open tabs move to a new
   version after a deploy, and the topbar connection indicator.
 - **[Deploy maintenance mode and write lock](./maintenance-mode.md)** — the
   503 contract during a deploy (Retry-After, no-store, stable codes, admin
@@ -259,7 +266,8 @@ table of what is and isn't implemented.
   E2E suites are split across CI jobs, why the frontend is sharded and the
   backend runs under xdist, and where the runtime actually goes, plus the
   Docker-based cross-browser suite (Chromium/Firefox/WebKit, desktop and
-  mobile) with deterministic layout assertions and failure artifacts.
+  mobile) with deterministic layout assertions and failure artifacts, and how
+  to test several open PRs together in a throwaway local integration branch.
 - [`test-coverage-audit-2026-11-23.md`](./test-coverage-audit-2026-11-23.md) —
   revision-pinned assertions for critical write workflows, required CI checks
   and confirmed regression-test gaps.
@@ -267,17 +275,21 @@ table of what is and isn't implemented.
   and coupling of large React components, the pure crop-form draft extraction
   and deliberate state/Compiler boundaries.
 - [`security-automation.md`](./security-automation.md) — automated dependency,
-  SAST, Django deployment, and GitHub-native security coverage, exact-head review
-  completion gates, verified signed local Codex execution, pinned review bundles and
+  SAST, Django deployment, and GitHub-native security coverage, the shared
+  security review protocol, the Claude PR review triggers and fix rules,
+  exact-head review completion gates, verified signed local Codex execution, pinned review bundles and
   explicit human contingencies when cloud providers have no allowance.
 - [`security-review-log.md`](./security-review-log.md) — frozen history of
   security reviews up to 2026-10-17; no new entries. Reviews are now
   documented in PR comments with the reviewed SHA, open findings as
-  `security` issues; see the "Security Review Protocol" section of
-  [`CLAUDE.md`](../CLAUDE.md#security-review-protocol).
+  `security` issues; see the
+  [security review protocol](./security-automation.md#security-review-protocol).
 - [`security-review-2026-09-07-codex.md`](./security-review-2026-09-07-codex.md) — latest
   manual security-review baseline, confirmed findings, reviewed surfaces, and
   the areas that still require a future dedicated assessment.
+- [`security-review-2026-12-24-write-endpoints.md`](./security-review-2026-12-24-write-endpoints.md) —
+  targeted review of all write endpoints against direct API calls (#1252):
+  method, matrix summary, fixed and open findings, uncovered scope.
 - [`qa-strategy.md`](./qa-strategy.md) — when to do a full vs. targeted
   exploratory QA sweep.
 - [`qa-coverage-2026-12-03.md`](./qa-coverage-2026-12-03.md) (or a later

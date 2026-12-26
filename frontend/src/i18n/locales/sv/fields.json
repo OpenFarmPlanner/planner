@@ -207,9 +207,7 @@
     "zoomToArea": "Zooma till yta",
     "planBed": "Planera bädd",
     "scaleBar": {
-      "label": "Meterskala",
-      "measuredOnly": "Endast uppmätta ytor",
-      "approximate": "Ungefärlig placering"
+      "label": "Meterskala"
     },
     "rotateLeft": "Rotera vyn 90° åt vänster",
     "rotateRight": "Rotera vyn 90° åt höger",
@@ -776,6 +774,14 @@
       "previewOutside": "Utanför målytan",
       "previewChildArea": "Överlappar en underliggande yta"
     },
-    "positionLimit": "En odlingsplan för enskilda plantor får ha högst 1 000 positioner. Skapa en till odlingsplan om du vill placera fler plantor."
+    "positionLimit": "En odlingsplan för enskilda plantor får ha högst 1 000 positioner. Skapa en till odlingsplan om du vill placera fler plantor.",
+    "cropRequired": "Välj en gröda.",
+    "dateOutOfSeason": "Ange ett datum från {{start}} till {{end}}.",
+    "cultivationRequired": "Välj en odlingsmetod.",
+    "countOrPlantRequired": "Ange ett antal plantor eller placera minst en planta.",
+    "planChoiceRequired": "Välj en odlingsplan.",
+    "coordinateError": "Ange ett värde från 0 till {{max}} m.",
+    "positiveMetres": "Ange ett värde över 0 m.",
+    "nonNegativeMetres": "Ange ett värde på minst 0 m."
   }
 }

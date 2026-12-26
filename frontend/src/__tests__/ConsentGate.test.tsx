@@ -1,8 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import ConsentGate from '../auth/ConsentGate';
+import type { ConsentChangesResponse } from '../auth/types';
 import { tooltipOf } from './helpers/disabledActionTooltip';
 
 const acceptConsentMock = vi.fn(async () => undefined);
@@ -11,6 +12,22 @@ let authUser: unknown = {
   id: 1,
   email: 'test@example.com',
   pending_consents: ['terms'],
+};
+
+const getConsentChangesMock = vi.fn<(language: string) => Promise<ConsentChangesResponse>>();
+
+vi.mock('../auth/authApi', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../auth/authApi')>(),
+  getConsentChanges: (language: string) => getConsentChangesMock(language),
+}));
+
+const termsChanges: ConsentChangesResponse = {
+  changes: {
+    terms: [
+      { id: 'v3', version: '2027-05-01', title: 'Lizenz', summary: 'Neue Regel.', details: 'Absatz eins.\n\nAbsatz zwei.' },
+      { id: 'v2', version: '2027-01-31', title: null, summary: 'Ältere Regel.', details: null },
+    ],
+  },
 };
 
 vi.mock('../auth/useAuth', () => ({
@@ -23,13 +40,15 @@ vi.mock('../auth/useAuth', () => ({
 
 vi.mock('../i18n', () => ({
   useTranslation: () => ({
-    t: (key: string, params?: { version?: string }) => {
+    i18n: { language: 'de', resolvedLanguage: 'de' },
+    t: (key: string, params?: { date?: string }) => {
       const map: Record<string, string> = {
         'reconsent.accepting': 'Wird bestätigt…',
         'reconsent.logout': 'Abmelden',
         'reconsent.failed': 'Das hat leider nicht funktioniert. Bitte versuche es erneut.',
-        'reconsent.currentVersion': `Aktuelle Fassung: ${params?.version ?? ''}`,
         'reconsent.additionalDocuments': 'Ebenfalls aktualisiert:',
+        'reconsent.changes.title': 'Was sich geändert hat',
+        'reconsent.changes.version': `Fassung vom ${params?.date ?? ''}`,
         'reconsent.terms.title': 'Die Nutzungsbedingungen wurden aktualisiert',
         'reconsent.terms.body': 'Bitte lies und bestätige die aktuelle Fassung, bevor du OpenFarmPlanner weiter nutzt.',
         'reconsent.terms.linkLabel': 'Nutzungsbedingungen lesen',
@@ -51,6 +70,8 @@ describe('ConsentGate', () => {
   beforeEach(() => {
     acceptConsentMock.mockClear();
     logoutMock.mockClear();
+    getConsentChangesMock.mockReset();
+    getConsentChangesMock.mockResolvedValue({ changes: {} });
     authUser = {
       id: 1,
       email: 'test@example.com',
@@ -67,10 +88,52 @@ describe('ConsentGate', () => {
 
     expect(screen.getByRole('heading', { name: 'Die Nutzungsbedingungen wurden aktualisiert' })).toBeInTheDocument();
     expect(screen.getByText(/bevor du OpenFarmPlanner weiter nutzt/)).toBeInTheDocument();
-    expect(screen.getByText('Aktuelle Fassung: Stand: 17. Juli 2026')).toBeInTheDocument();
+    expect(screen.getByText('Stand: 17. Juli 2026')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Nutzungsbedingungen lesen' })).toHaveAttribute('href', '/nutzungsbedingungen');
     expect(screen.getByRole('button', { name: 'Akzeptieren' })).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('lists what changed in every missed version above the link, newest first', async () => {
+    getConsentChangesMock.mockResolvedValue(termsChanges);
+    render(
+      <MemoryRouter>
+        <ConsentGate />
+      </MemoryRouter>,
+    );
+
+    const section = await screen.findByRole('region', { name: 'Was sich geändert hat' });
+    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent))
+      .toEqual(['Fassung vom 1. Mai 2027', 'Fassung vom 31. Januar 2027']);
+    for (const text of ['Lizenz', 'Neue Regel.', 'Absatz eins.', 'Absatz zwei.', 'Ältere Regel.']) {
+      expect(within(section).getByText(text)).toBeInTheDocument();
+    }
+    const link = screen.getByRole('link', { name: 'Nutzungsbedingungen lesen' });
+    expect(section.compareDocumentPosition(link)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(getConsentChangesMock).toHaveBeenCalledWith('de');
+    expect(screen.getByRole('button', { name: 'Akzeptieren' })).toBeEnabled();
+  });
+
+  it.each([
+    ['fails', () => Promise.reject(new Error('unreachable'))],
+    ['never answers', () => new Promise<ConsentChangesResponse>(() => undefined)],
+    ['has nothing for this document', () => Promise.resolve({ changes: { privacy: termsChanges.changes.terms } })],
+  ])('works without a summary when the request %s', async (_case, answer) => {
+    getConsentChangesMock.mockImplementation(answer);
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <ConsentGate />
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Akzeptieren' }));
+    await user.click(screen.getByRole('button', { name: 'Abmelden' }));
+
+    expect(acceptConsentMock).toHaveBeenCalledWith('terms');
+    expect(logoutMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('moves focus to the heading on mount so screen readers announce the page', () => {
@@ -111,7 +174,7 @@ describe('ConsentGate', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Die Datenschutzerklärung wurde aktualisiert' })).toBeInTheDocument();
-    expect(screen.getByText('Aktuelle Fassung: Stand: 17. Juli 2026')).toBeInTheDocument();
+    expect(screen.getByText('Stand: 17. Juli 2026')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Datenschutzerklärung lesen' })).toHaveAttribute('href', '/datenschutz');
 
     await user.click(screen.getByRole('button', { name: 'Akzeptieren' }));
@@ -149,11 +212,14 @@ describe('ConsentGate', () => {
     expect(screen.getByRole('link', { name: 'Nutzungsbedingungen lesen' })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('button', { name: 'Akzeptieren' })).toHaveFocus();
-    await user.keyboard('{Enter}');
-    expect(acceptConsentMock).toHaveBeenCalledWith('terms');
-
     await user.tab();
     expect(screen.getByRole('button', { name: 'Abmelden' })).toHaveFocus();
+
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Akzeptieren' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(acceptConsentMock).toHaveBeenCalledWith('terms');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Akzeptieren' })).toBeEnabled());
   });
 
   it('offers a logout option instead of trapping the user', async () => {

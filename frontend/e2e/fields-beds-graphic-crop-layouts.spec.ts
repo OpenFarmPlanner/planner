@@ -1,14 +1,12 @@
 import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
-  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, emptyCanvasPoint, expandCompactCanvasTools, expectGraphicDisplayMode, graphicSelectionKeys, graphicSelectionMarker, graphicZoom, individualPlantsPanel, loginWithDeterministicProject, placementTool, selectGraphicDisplay, toggleGraphicEdit,
-  transformerAnchorPoint,
+  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, emptyCanvasPoint, expandCompactCanvasTools, expectGraphicDisplayMode, graphicSelectionKeys, graphicSelectionMarker, graphicZoom, individualPlantsPanel, loginWithDeterministicProject, placementTool, selectGraphicDisplay, setGraphicViewportSize, toggleGraphicEdit,
+  transformerAnchorPoint, waitForGraphicWriteIdle,
 } from './utils';
 
 // A placed crop layout (#1582) appears in its bed: crop views draw the
 // generated rows and points at their spacing.
-
-test.use({ serviceWorkers: 'block' });
 
 const shapes = (page: Page, prefix: string) => page.evaluate(start => {
   const stage = (window as unknown as { Konva?: { stages: Array<{ container(): HTMLElement; find(selector: string): Array<{
@@ -168,6 +166,7 @@ test('drags a saved four-row layout straight to another bed and reverses the tra
     layout: { kind: 'rows', width_m: original.layout.width_m, length_m: original.layout.length_m } });
   await page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' }).click();
   await expect.poll(read).toMatchObject({ bed: source.id, layout: original.layout, plants_count: 80 });
+  await waitForGraphicWriteIdle(page, 'redo');
   await page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(read).toMatchObject({ bed: target.id, layout: movedPlan.layout, plants_count: 80 });
   await page.reload();
@@ -426,9 +425,11 @@ test('moves and removes a mixed Planning selection in single checked steps', asy
   await expect.poll(layoutKind).toBe('area');
   await expect.poll(stemIds).toEqual(planting.individual_positions.map(stem => stem.id));
   // The linked step redoes both removals together and undoes them again (#2303).
+  await waitForGraphicWriteIdle(page, 'redo');
   await history.getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(layoutKind).toBeNull();
   await expect.poll(stemIds).toEqual([planting.individual_positions[1].id]);
+  await waitForGraphicWriteIdle(page, 'undo');
   await history.getByRole('button', { name: 'Rückgängig' }).click();
   await expect.poll(layoutKind).toBe('area');
   await expect.poll(stemIds).toEqual(planting.individual_positions.map(stem => stem.id));
@@ -551,6 +552,7 @@ test('moves two layouts with one checked keyboard or mouse write and exact Undo 
   expect(await positions()).toEqual(shifted);
   expect(writes).toEqual([expect.objectContaining({ dx_m: 0, dy_m: 0.3, members: plans.map(plan =>
     expect.objectContaining({ id: plan.id, updated_at: expect.any(String) })) })]);
+  await waitForGraphicWriteIdle(page);
 
   const drag = await offset(0.4);
   const dragged = page.waitForResponse(layoutMovePath);
@@ -574,13 +576,15 @@ test('moves two layouts with one checked keyboard or mouse write and exact Undo 
   }
   // Saved history lives in the workspace toolbar, not in the selection bar (#1993).
   const history = page.getByTestId('graphical-history-tools');
+  await waitForGraphicWriteIdle(page, 'undo');
   await history.getByRole('button', { name: 'Rückgängig' }).click();
   await expect.poll(positions).toEqual(shifted);
+  await waitForGraphicWriteIdle(page, 'redo');
   await history.getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(positions).toEqual(final);
   // The database can already report the new positions while Graphic is still
   // finishing the checked Redo and refreshing its layout.
-  await expect(history.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await waitForGraphicWriteIdle(page, 'undo');
   await expect.poll(async () => (await getGeometry()).every(Boolean)).toBe(true);
 
   const restored = await getGeometry();
@@ -864,14 +868,14 @@ test('selects an automatic strip like a saved layout and writes nothing until it
   await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${first.id}`]);
   // The compact notice fits beside the selection at every layout, in the sidebar and in the phone sheet.
   for (const [width, height] of [[1440, 900], [1024, 900], [768, 900], [375, 800], [800, 375]]) {
-    await page.setViewportSize({ width, height });
+    await setGraphicViewportSize(page, { width, height });
     await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${first.id}`]);
     await expect(inspector).toContainText('Die erste Änderung legt die Position fest.');
     await page.waitForTimeout(500);
     expect(await inspector.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
     await page.screenshot({ path: info.outputPath(`automatic-strip-selected-${width}x${height}.png`), animations: 'disabled' });
   }
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await setGraphicViewportSize(page, { width: 1440, height: 900 });
   await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${first.id}`]);
   const clear = await emptyCanvasPoint(page);
   await page.mouse.click(clear.x, clear.y);
@@ -1500,6 +1504,101 @@ test('hides crop labels at overview zoom and shows only complete names as space 
   }
   await expect.poll(() => renderedCropLabels(page)).toEqual([]);
   expect(await shapes(page, 'crop-layout-region-')).toHaveLength(3);
+});
+
+test('keeps crop labels complete and collision-free in English, selected, phone, fullscreen and read-only views (#2426)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-crop-labels-2426', { loginAsAdmin: true, languageCode: 'en' });
+  await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'en' });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: 'Label Yard', width_m: 80, length_m: 50,
+  });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Label Plot', location: location.id, length_m: 6, width_m: 5,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Label Bed', field: field.id, length_m: 3, width_m: 2.4,
+  });
+  await apiRequest(page, 'PUT', `/locations/${location.id}/layouts/`, {
+    location_boundary: { x: 0, y: 0 }, field_layouts: [{ field: field.id, x: 37 * 18, y: 22 * 18 }], bed_layouts: [],
+  });
+  const plans = new Map<number, readonly [string, string]>();
+  for (const [index, [name, variety]] of ([['Carrot', 'Nantaise'], ['Beetroot', 'Tondo di Chioggia']] as const).entries()) {
+    const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+      name, variety, cultivation_type: 'direct_sowing', growth_duration_days: 300,
+      row_spacing_m: 0.3, distance_within_row_m: 0.1,
+    });
+    const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+      season: season.id, bed: bed.id, crop: crop.id, planting_date: `${year}-01-02`, cultivation_type: 'direct_sowing',
+      layout: { kind: 'rows', x_m: index * 1.2, y_m: 0, width_m: 1.2, length_m: 2.5 },
+    });
+    plans.set(plan.id, [`${name} (${variety})`, name]);
+  }
+  const assertLabelsValid = async () => {
+    for (const label of await renderedCropLabels(page)) {
+      expect(plans.get(label.id)).toContain(label.text);
+      expect(label.lines).toEqual([label.text]);
+      expect(label.coversBedName).toBe(false);
+    }
+  };
+
+  await page.clock.setFixedTime(new Date(year, 3, 1, 12));
+  await page.goto('/app/graphic-planning');
+  await page.getByRole('combobox', { name: /^Location(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: 'Label Yard', exact: true }).click();
+  await page.getByRole('button', { name: /^Layers · / }).press('Enter');
+  await page.getByRole('menuitemradio', { name: 'Crops', exact: true }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Layers · Crops' })).toBeVisible();
+  await expect.poll(async () => (await shapes(page, 'crop-layout-region-')).length).toBe(2);
+  await expect.poll(() => renderedCropLabels(page)).toEqual([]);
+
+  const beetroot = [...plans].find(([, [, name]]) => name === 'Beetroot')![0];
+  const seen = new Set<string>();
+  for (let step = 0; step < 40 && !seen.has('Beetroot (Tondo di Chioggia)'); step += 1) {
+    const centre = await canvasInteractionPoint(page, `crop-layout-region-${beetroot}`);
+    await page.mouse.move(centre.x, centre.y);
+    const before = await graphicZoom(page);
+    await page.mouse.wheel(0, -100);
+    await expect.poll(() => graphicZoom(page)).not.toBe(before);
+    await page.waitForTimeout(50);
+    await assertLabelsValid();
+    const current = (await renderedCropLabels(page)).find(label => label.id === beetroot);
+    if (current) seen.add(current.text);
+  }
+  expect([...seen]).toEqual(['Beetroot', 'Beetroot (Tondo di Chioggia)']);
+
+  // Selected layout keeps its full name in the toolbar and never forces overlap or clipping.
+  const beetrootCentre = await canvasInteractionPoint(page, `crop-layout-region-${beetroot}`);
+  await page.mouse.click(beetrootCentre.x, beetrootCentre.y);
+  await expect(page.getByTestId('graphical-object-preview')).toContainText('Beetroot (Tondo di Chioggia)');
+  await assertLabelsValid();
+
+  // Fullscreen and representative phone viewport keep labels whole and collision-free.
+  await activateCanvasTool(page, 'Enter fullscreen', 'mouse');
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await assertLabelsValid();
+  await activateCanvasTool(page, 'Exit fullscreen', 'mouse');
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await assertLabelsValid();
+
+  // Read-only view hides edit controls and preserves the same label visibility contract.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route('**/api/auth/me/', async route => {
+    const response = await route.fetch();
+    const user = await response.json();
+    const memberships = user.memberships.map((membership: { project_id: number }) => ({ ...membership, project_id: -1 }));
+    await route.fulfill({ response, json: { ...user, memberships } });
+  });
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Edit areas' })).toHaveCount(0);
+  await expect.poll(async () => (await shapes(page, 'crop-layout-region-')).length).toBe(2);
+  await assertLabelsValid();
 });
 
 function proceduralPoints(page: Page, planId: number) {
@@ -2229,13 +2328,14 @@ test('edits a placed crop layout in its selection and removes it (#2349)', async
   expect(commits).toHaveLength(1);
   // The saved move is undone from the workspace toolbar's history (#1993).
   const history = page.getByTestId('graphical-history-tools');
-  await expect(history.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await waitForGraphicWriteIdle(page, 'undo');
   await history.getByRole('button', { name: 'Rückgängig' }).click();
   await expect.poll(storedOffset).toBe(0);
+  await waitForGraphicWriteIdle(page, 'redo');
   await history.getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(storedOffset).toBe(movedOffset);
   // The buttons keep the selection like the shortcuts and return once Graphic has refreshed (#2349).
-  await expect(history.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await waitForGraphicWriteIdle(page, 'undo');
   await expect(toolbar.getByRole('textbox', { name: 'Y (m)' })).toHaveValue(movedOffset.toLocaleString('de-DE'));
   // Edit areas ends the layout's selection and its editor.
   await clickRegion();
@@ -2260,8 +2360,10 @@ test('edits a placed crop layout in its selection and removes it (#2349)', async
   expect(rotated).toMatchObject({ plants_count: 180, layout: { direction: 'across_width' } });
   await history.getByRole('button', { name: 'Rückgängig' }).click();
   await expect.poll(async () => (await shapes(page, `crop-layout-row-${plan.id}`)).length).toBe(4);
+  await waitForGraphicWriteIdle(page, 'redo');
   await history.getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(async () => (await shapes(page, `crop-layout-row-${plan.id}`)).length).toBe(6);
+  await waitForGraphicWriteIdle(page, 'undo');
   await page.keyboard.press('Escape');
 
   const removeName = 'Grafische Platzierung entfernen';
@@ -2311,6 +2413,7 @@ test('edits a placed crop layout in its selection and removes it (#2349)', async
   await history.getByRole('button', { name: 'Rückgängig' }).click();
   await expect.poll(regions).toBe(1);
   expect(await storedPlan()).toMatchObject({ plants_count: 180, layout: { kind: 'rows', direction: 'across_width' } });
+  await waitForGraphicWriteIdle(page, 'redo');
 
   // A stale removal fails without writing and offers the current data in the removal dialog.
   await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Enter');
@@ -2336,6 +2439,7 @@ test('edits a placed crop layout in its selection and removes it (#2349)', async
   expect(await storedPlan()).toMatchObject({ plants_count: 180, notes: 'Saved before removal' });
   await toast.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect.poll(regions).toBe(1);
+  await waitForGraphicWriteIdle(page, 'redo');
   await clickRegion();
   await expect(toolbar).toBeVisible();
 
@@ -2537,10 +2641,12 @@ test('spreads an entered row count over the pattern and keeps the entered value 
   await expect.poll(async () => (await readPlan()).plants_count).toBe(238);
   expect(await readPlan()).toMatchObject({ row_count: 7, row_spacing_m: null });
   await expect(count).toHaveValue('7');
+  await waitForGraphicWriteIdle(page, 'redo');
   await history.getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(async () => (await readPlan()).plants_count).toBe(102);
   await expect(count).toHaveValue('3');
   await expect(spacing).toHaveValue('0,643');
+  await waitForGraphicWriteIdle(page, 'undo');
 
   // The direction follows the fixed count: the same three rows spread over the 3.41 m side.
   const direction = editor.getByRole('combobox', { name: 'Reihenrichtung' });

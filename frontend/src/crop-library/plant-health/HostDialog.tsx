@@ -12,7 +12,7 @@ import { useDialogSaveFeedback } from './useDialogSaveFeedback';
 import type { PlantHealthEntry, PlantHealthHost } from './types';
 
 export function HostDialog({ entry, host, onClose, onSaved }: {
-  entry: PlantHealthEntry; host?: PlantHealthHost; onClose: () => void; onSaved: () => Promise<void>;
+  entry: PlantHealthEntry; host?: PlantHealthHost; onClose: () => void; onSaved: () => void;
 }) {
   const { t } = useTranslation(['crops', 'common']);
   const id = useId();
@@ -41,7 +41,7 @@ export function HostDialog({ entry, host, onClose, onSaved }: {
     try {
       await plantHealthAPI.saveHost({ entry: entry.id, species: speciesId, variety_name: variety.trim(),
         qualification: qualification.trim(), sources: sourceRows, is_confirmed: entry.has_specific_identity && confirmed }, host?.id);
-      await onSaved(); onClose();
+      onSaved(); onClose();
     } catch { showFailure(); }
     finally { lock.current = false; setBusy(false); }
   };

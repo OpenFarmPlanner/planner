@@ -62,7 +62,16 @@
     "crop_library_species_changed_undone_other": "La biblioteca de cultivos ha deshecho su cambio de la especie de cultivo «{{from_names}}». {{undone_count}} de {{count}} cultivos vinculados de «{{project_name}}» han vuelto automáticamente a su especie de cultivo anterior.",
     "crop_library_species_changed_undone_partly_one": "La biblioteca de cultivos ha deshecho su cambio de la especie de cultivo «{{from_names}}». {{undone_count}} de {{count}} cultivo vinculado de «{{project_name}}» ha vuelto automáticamente a su especie de cultivo anterior; los demás esperan tu revisión.",
     "crop_library_species_changed_undone_partly_many": "La biblioteca de cultivos ha deshecho su cambio de la especie de cultivo «{{from_names}}». {{undone_count}} de {{count}} cultivos vinculados de «{{project_name}}» han vuelto automáticamente a su especie de cultivo anterior; los demás esperan tu revisión.",
-    "crop_library_species_changed_undone_partly_other": "La biblioteca de cultivos ha deshecho su cambio de la especie de cultivo «{{from_names}}». {{undone_count}} de {{count}} cultivos vinculados de «{{project_name}}» han vuelto automáticamente a su especie de cultivo anterior; los demás esperan tu revisión."
+    "crop_library_species_changed_undone_partly_other": "La biblioteca de cultivos ha deshecho su cambio de la especie de cultivo «{{from_names}}». {{undone_count}} de {{count}} cultivos vinculados de «{{project_name}}» han vuelto automáticamente a su especie de cultivo anterior; los demás esperan tu revisión.",
+    "crop_library_change_package_one": "{{count}} cambio en la biblioteca de cultivos preparado por {{prepared_by}} con el token «{{token_name}}» espera confirmación.",
+    "crop_library_change_package_many": "{{count}} cambios en la biblioteca de cultivos preparados por {{prepared_by}} con el token «{{token_name}}» esperan confirmación.",
+    "crop_library_change_package_other": "{{count}} cambios en la biblioteca de cultivos preparados por {{prepared_by}} con el token «{{token_name}}» esperan confirmación.",
+    "moderator_request_approved": "Se ha aprobado tu solicitud de moderador.",
+    "moderator_request_rejected": "Se ha rechazado tu solicitud de moderador.",
+    "moderator_invitation": "Te han invitado a moderar la biblioteca de cultivos.",
+    "moderator_invitation_accepted": "{{name}} ha aceptado la invitación para moderar.",
+    "moderator_invitation_declined": "{{name}} ha rechazado la invitación para moderar.",
+    "moderator_role_removed": "Se te ha quitado el rol de moderador de la biblioteca de cultivos."
   },
   "reviewFeedback": {
     "label": "Comentarios de la moderación",

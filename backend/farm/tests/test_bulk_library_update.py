@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from unittest.mock import patch
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
@@ -22,6 +23,7 @@ from farm.models import (
     PublicCropChangeProposal,
     PublicCropRevision,
 )
+from farm.services import public_crop_bulk_update
 from farm.services.public_crop_bulk_update import (
     BULK_LIBRARY_UPDATE_SOURCE,
     MAX_BULK_LIBRARY_UPDATE_CROPS,
@@ -647,6 +649,41 @@ class BulkLibraryUpdateTests(APITestCase):
         self.assertEqual(crop_a.name, species_a.name)
         self.assertEqual(crop_b.growth_duration_days, 90)
 
+    def test_unexpected_failure_on_a_later_crop_undoes_the_earlier_ones(self) -> None:
+        pub_a, crop_a = self._make_linked_pair(name='Leek')
+        pub_b, crop_b = self._make_linked_pair(name='Radish')
+        self._bump_public_crop(pub_a, growth_duration_days=90)
+        self._bump_public_crop(pub_b, growth_duration_days=90)
+        preview = self._preview([crop_a.pk, crop_b.pk]).json()
+
+        def stored():
+            return (
+                list(Crop.objects.filter(project=self.project).order_by('pk').values()),
+                EntityRevision.objects.filter(project=self.project).count(),
+                BatchOperation.objects.filter(project=self.project).count(),
+            )
+
+        before = stored()
+        written = []
+        write_crop = public_crop_bulk_update._write_single_crop_update
+
+        def write_first_then_fail(**kwargs):
+            if written:
+                raise RuntimeError('synthetic failure on the second crop')
+            write_crop(**kwargs)
+            written.append(Crop.objects.get(pk=kwargs['crop'].pk).growth_duration_days)
+
+        self.client.raise_request_exception = False
+        with patch.object(
+            public_crop_bulk_update, '_write_single_crop_update',
+            side_effect=write_first_then_fail,
+        ):
+            response = self._apply([crop_a.pk, crop_b.pk], preview['preview_token'])
+
+        self.assertEqual(written, [90])
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(stored(), before)
+
     def test_mirrored_legacy_seed_rate_does_not_cause_false_conflict(self) -> None:
         pub, crop = self._make_linked_pair(
             name='Zucchini',
@@ -853,3 +890,43 @@ class BulkLibraryUpdateTests(APITestCase):
             sorte_revisions_before,
         )
 
+    def test_one_out_of_range_entry_blocks_only_its_field(self) -> None:
+        """A library value the crop ranges refuse is not pullable (#1252).
+
+        Coordinator decision 2026-12-24: the field is skipped and reported, the
+        project keeps its value, every other field and crop still pulls.
+        """
+        pub_bad, crop_bad = self._make_linked_pair(name='Legacy Bean')
+        self._bump_public_crop(pub_bad, harvest_duration_days=40)
+        PublicCrop.objects.filter(pk=pub_bad.pk).update(growth_duration_days=4000)
+        pub_ok, crop_ok = self._make_linked_pair(name='Healthy Pea')
+        self._bump_public_crop(pub_ok, growth_duration_days=75)
+
+        preview = self._preview([crop_bad.pk, crop_ok.pk])
+
+        self.assertEqual(preview.status_code, 200, preview.json())
+        by_id = {item['crop_id']: item for item in preview.json()['items']}
+        blocked = {
+            change['field']: change['pull_blocked_reason']
+            for group in by_id[crop_bad.pk]['groups'] for change in group['changes']
+        }
+        self.assertEqual(blocked['growth_duration_days'], 'library_value_out_of_range')
+        self.assertIsNone(blocked['harvest_duration_days'])
+
+        applied = self._apply(
+            [crop_bad.pk, crop_ok.pk], preview.json()['preview_token'],
+            conflict_strategy='take_library',
+        )
+
+        self.assertEqual(applied.status_code, 200, applied.json())
+        outcomes = {o['crop_id']: o for o in applied.json()['outcomes']}
+        self.assertEqual(outcomes[crop_bad.pk]['status'], 'updated')
+        self.assertEqual(outcomes[crop_bad.pk]['blocked_fields'], ['growth_duration_days'])
+        self.assertEqual(outcomes[crop_ok.pk]['blocked_fields'], [])
+        crop_bad.refresh_from_db()
+        crop_ok.refresh_from_db()
+        self.assertEqual(
+            (crop_bad.growth_duration_days, crop_bad.harvest_duration_days), (60, 40),
+        )
+        self.assertTrue(crop_bad.is_modified_from_source)
+        self.assertEqual(crop_ok.growth_duration_days, 75)

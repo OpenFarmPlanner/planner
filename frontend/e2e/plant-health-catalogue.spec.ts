@@ -20,7 +20,7 @@ for (const width of [375, 800, 1440]) {
     await page.setViewportSize({ width, height: width === 800 ? 375 : width === 375 ? 800 : 900 });
     try {
       await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true, libraryModerator: true });
-      await page.goto('/app/public-library-moderation');
+      await page.goto('/app/public-library-moderation?tab=plant-health');
       const panel = page.getByRole('region', { name: de.plantHealthCatalogue.title });
       await panel.getByRole('button', { name: de.plantHealthCatalogue.add, exact: true }).click();
       const proposal = page.getByRole('dialog', { name: de.plantHealthCatalogue.add, exact: true });
@@ -113,15 +113,17 @@ for (const { code } of SUPPORTED_LANGUAGES) {
       await page.setViewportSize({ width, height: width === 375 ? 800 : 900 });
       try {
         await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true, libraryModerator: true });
+        await page.waitForLoadState('networkidle');
         await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: code });
         await page.evaluate(language => { localStorage.setItem('ui.language', language); }, code);
-        await page.goto('/app/public-library-moderation');
+        await page.goto('/app/public-library-moderation?tab=plant-health');
         await expect(page.locator('html')).toHaveAttribute('lang', code);
         await waitForPageStable(page);
         const panel = page.getByRole('region', { name: text.title });
         const status = panel.getByRole('combobox', { name: text.status, exact: true });
         await expect(status).toBeVisible();
-        expect(await status.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+        await page.evaluate(() => document.fonts.ready);
+        await expect.poll(() => status.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
         if (width === 1440 && (code === 'nl' || code === 'es')) {
           await status.scrollIntoViewIfNeeded();
           await page.screenshot({ path: testInfo.outputPath(`locale-plant-health-${code}-status-${width}.png`), animations: 'disabled' });
@@ -130,7 +132,8 @@ for (const { code } of SUPPORTED_LANGUAGES) {
         const editor = page.getByRole('dialog', { name: text.add, exact: true });
         await expect(editor).toContainText(text.proposalHint);
         await expectNoHorizontalPageOverflow(page);
-        expect(await editor.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+        await page.evaluate(() => document.fonts.ready);
+        await expect.poll(() => editor.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
         await page.screenshot({ path: testInfo.outputPath(`locale-plant-health-${code}-editor-${width}.png`), animations: 'disabled' });
         if (width === 375) {
           await editor.locator(`input[lang="${code}"]`).fill('Synthetic regional-name fixture');
@@ -147,29 +150,29 @@ for (const { code } of SUPPORTED_LANGUAGES) {
 }
 
 for (const width of [375, 1440]) {
-  test(`plant-health add button keeps its position while the live contributions load at ${width}px`, async ({ page, request }) => {
-    const scenario = `plant-health-no-shift-${width}-${Date.now()}`;
+  test(`removed crops wait for the live contributions above them at ${width}px`, async ({ page, request }) => {
+    const scenario = `moderation-no-shift-${width}-${Date.now()}`;
     await page.setViewportSize({ width, height: width === 375 ? 800 : 900 });
     try {
       await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true, libraryModerator: true });
       let release: () => void = () => undefined;
       const gate = new Promise<void>(resolve => { release = resolve; });
+      let heldRequests = 0;
       await page.route('**/public-crops/live-contributions/**', async route => {
+        heldRequests++;
         await gate;
         await route.continue();
       });
-      await page.goto('/app/public-library-moderation');
-      const panel = page.getByRole('region', { name: de.plantHealthCatalogue.title });
-      const add = panel.getByRole('button', { name: de.plantHealthCatalogue.add, exact: true });
-      await expect(add).toBeVisible();
-      const before = await add.boundingBox();
+      await page.goto('/app/public-library-moderation?tab=published');
+      await expect.poll(() => heldRequests, { message: 'the live-contributions request is held at the gate' }).toBeGreaterThan(0);
+      const feed = page.getByTestId('live-contributions-panel');
+      await expect(feed.getByRole('progressbar')).toBeVisible();
+      const removed = page.getByRole('heading', { name: de.library.moderation.removed.title, exact: true });
+      await expect(removed).toHaveCount(0);
       release();
       await waitForPageStable(page);
-      await expect(page.getByTestId('live-contributions-panel').getByRole('progressbar')).toHaveCount(0);
-      const after = await add.boundingBox();
-      expect(after?.y).toBe(before?.y);
-      await add.click();
-      await expect(page.getByRole('dialog', { name: de.plantHealthCatalogue.add, exact: true })).toBeVisible();
+      await expect(feed.getByRole('progressbar')).toHaveCount(0);
+      await expect(removed).toBeVisible();
     } finally { await resetE2EScenario(request, scenario); }
   });
 }
@@ -188,7 +191,7 @@ for (const width of [375, 1440]) {
           name, kind: 'group', translations: [{ language_code: 'de', preferred_name: name }],
         });
       }
-      await page.goto('/app/public-library-moderation');
+      await page.goto('/app/public-library-moderation?tab=plant-health');
       const panel = page.getByRole('region', { name: de.plantHealthCatalogue.title });
       await panel.getByLabel(de.plantHealthCatalogue.search).fill(prefix);
       await expect(panel.getByRole('article')).toHaveCount(20);
@@ -226,7 +229,7 @@ for (const { width, language } of [{ width: 375, language: 'de' }, { width: 800,
       const entry = await apiRequest<Entry>(page, 'POST', '/plant-health/entries/', {
         name, kind: 'group', sources: [source], translations: [{ language_code: 'de', preferred_name: name }],
       });
-      await page.goto('/app/public-library-moderation');
+      await page.goto('/app/public-library-moderation?tab=plant-health');
       const panel = page.getByRole('region', { name: text.title });
       await panel.getByLabel(text.search).fill(name);
       await panel.getByRole('article', { name, exact: true }).getByRole('button', { name: text.review, exact: true }).click();

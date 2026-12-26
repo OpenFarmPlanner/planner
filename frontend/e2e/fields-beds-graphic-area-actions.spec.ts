@@ -3,12 +3,10 @@ import type Konva from 'konva';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import {
   activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, emptyCanvasPoint, individualPlantsPanel,
-  loginWithDeterministicProject, toggleGraphicEdit,
+  loginWithDeterministicProject, toggleGraphicEdit, waitForGraphicWriteIdle,
 } from './utils';
 
 // Graphic uses the shared area actions, with physical changes in Edit areas.
-
-test.use({ serviceWorkers: 'block' });
 
 const LOCATION = 'Aktionshof';
 const PARCEL = 'Aktionsparzelle';
@@ -409,6 +407,8 @@ test('undoes and redoes checked removals in order and independently of the Graph
   await page.keyboard.press('ControlOrMeta+Z');
   await expect(target(north.id)).toHaveCount(1);
   expect(reverts).toHaveLength(2);
+  // The area reappears before the write has finished, and until then a click on an area is ignored.
+  await waitForGraphicWriteIdle(page, 'redo');
 
   // Removing the last bed and then the last parcel still undoes, newest first.
   await clickEmptyCanvas();
@@ -435,12 +435,13 @@ test('undoes and redoes checked removals in order and independently of the Graph
   await expect(target(north.id)).toHaveCount(1);
   expect(reverts).toHaveLength(5);
   await expect(undoButton).toBeDisabled();
-  await expect(redoButton).toBeEnabled();
+  await waitForGraphicWriteIdle(page, 'redo');
   await page.keyboard.press('Escape');
   await expectNothingSelected();
   await page.keyboard.press('ControlOrMeta+Y');
   await expect(target(north.id)).toHaveCount(0);
   await expect(target(south.id)).toHaveCount(1);
+  await waitForGraphicWriteIdle(page, 'redo');
   await pick(`bed-rect-${south.id}`);
   await page.keyboard.press('ControlOrMeta+Shift+Z');
   await expect(target(south.id)).toHaveCount(0);
@@ -535,11 +536,14 @@ test('steps a saved move with shortcuts and buttons without a selection, but not
   await undoButton.click();
   await expect.poll(position).toEqual(before);
   await expect(workspace).toBeFocused();
+  await waitForGraphicWriteIdle(page, 'redo');
   await page.keyboard.press('ControlOrMeta+Y');
   await expect.poll(position).toEqual(moved);
+  await waitForGraphicWriteIdle(page, 'undo');
   await clickEmptyCanvas();
   await page.keyboard.press('ControlOrMeta+Z');
   await expect.poll(position).toEqual(before);
+  await waitForGraphicWriteIdle(page, 'redo');
   await redoButton.click();
   await expect.poll(position).toEqual(moved);
   await expect(undoButton).toBeEnabled();
@@ -697,6 +701,7 @@ test('keeps the remaining areas where Graphic showed them through removal, Undo,
   await history.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expectShown(before);
   expect(await planStates()).toEqual(plans.map(([, saved]) => ({ id: saved.id, bed: harvested.id })));
+  await waitForGraphicWriteIdle(page, 'redo');
   await page.keyboard.press('Escape');
   await history.getByRole('button', { name: 'Wiederholen', exact: true }).click();
   await expectShown(remaining);
@@ -941,16 +946,19 @@ test('moves a mixed area selection across parents and deletes it with one checke
   await expect(target('field', fields[0].id)).toHaveCount(1);
   await expect(target('bed', beds[0].id)).toHaveCount(1);
   await expect(target('bed', beds[1].id)).toHaveCount(1);
+  await waitForGraphicWriteIdle(page, 'undo');
   await history.getByRole('button', { name: 'Rückgängig' }).click();
   await expect.poll(async () => {
     const saved = await apiRequest<{ field_layouts: { field: number; x: number }[] }>(page, 'GET', layouts);
     return saved.field_layouts.find(row => row.field === fields[0].id)?.x;
   }).toBe(100);
+  await waitForGraphicWriteIdle(page, 'redo');
   await history.getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(async () => {
     const saved = await apiRequest<{ field_layouts: { field: number; x: number }[] }>(page, 'GET', layouts);
     return saved.field_layouts.find(row => row.field === fields[0].id)?.x;
   }).toBe(movedLayouts.field_layouts.find((row: { field: number }) => row.field === fields[0].id)?.x);
+  await waitForGraphicWriteIdle(page, 'redo');
   await history.getByRole('button', { name: 'Wiederholen' }).click();
   await expect(target('field', fields[0].id)).toHaveCount(0);
   await expect(target('bed', beds[1].id)).toHaveCount(0);
@@ -1120,6 +1128,7 @@ test('coalesces keyboard repeats into one checked bed move with undo and redo', 
     releaseUndo();
   }
   await expect.poll(drawn).toEqual(before);
+  await waitForGraphicWriteIdle(page, 'redo');
   await page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(drawn).toEqual(during);
   const persisted = await apiRequest(page, 'GET', route);
@@ -1566,8 +1575,10 @@ test('edits an exact parcel position in its unrotated parent frame and rejects s
   const history = page.getByTestId('graphical-history-tools');
   await history.getByRole('button', { name: 'Rückgängig' }).click();
   await expect.poll(async () => fieldPositions(await read())).toEqual(fieldPositions(initial));
+  await waitForGraphicWriteIdle(page, 'redo');
   await history.getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(async () => fieldPositions(await read())).toEqual(fieldPositions(after));
+  await waitForGraphicWriteIdle(page, 'undo');
 
   await open();
   await apiRequest(page, 'PATCH', `/fields/${stationary.id}/`, { name: 'Parzelle Ost neu' });
@@ -1904,8 +1915,9 @@ test('draws a box from inside an unselected parcel and moves a parcel by its edg
     expect((await reverted).ok()).toBe(true);
     await expect.poll(parcelRect).toEqual(parcel);
     await expect.poll(bedRects).toEqual(originalBeds);
-    // The next gesture starts on the reloaded scene.
-    await page.waitForLoadState('networkidle');
+    // The scene shows the restored geometry before the Undo has reread the open measurements;
+    // areas drag again only once that ends, which re-enables Redo (#2524).
+    await expect(history.getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
   };
 
   // Cursors tell the box space from the parts that move before anything is pressed.

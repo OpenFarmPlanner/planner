@@ -172,7 +172,7 @@
     "timestamp": "Exportzeitpunkt (UTC)",
     "schema": "Schemaversion",
     "scope": "Umfang",
-    "contents": "Aktuelle Projektdaten aller Saisons einschließlich archivierter Datensätze. Listen und mehrsprachige Inhalte sind als JSON gespeichert. Diese Übersicht ordnet jeder Spalte ihren stabilen Feldschlüssel und jedem Auswahlwert seinen Code zu.",
+    "contents": "Aktuelle Projektdaten aller Saisonen einschließlich archivierter Datensätze. Listen und mehrsprachige Inhalte sind als JSON gespeichert. Diese Übersicht ordnet jeder Spalte ihren stabilen Feldschlüssel und jedem Auswahlwert seinen Code zu.",
     "exclusions": "Auslassungen",
     "excluded": "Bilder und Anhänge sind nur durch Metadaten vertreten. Konten, Zuweisungen an Personen, Einladungen, Zugangsdaten, Bibliotheksdatensätze, interne Verwaltungsdaten und Versionsverlauf sind ausgeschlossen. Kulturart-, Bibliotheks- und Familiencodes sowie historische Quellplan-IDs sind externe Referenzen. Bibliotheksbeiträge stehen unter CC BY-SA 4.0. Quellenangaben erscheinen für öffentlich sichtbare Einträge.",
     "domain": {
@@ -183,6 +183,7 @@
       "crop_supplier_data": "Lieferangebote",
       "harvest_record": "Ernten",
       "harvest_allocation": "Erntezuordnungen",
+      "growing_method": "Anbauverfahren",
       "timing_window": "Saisonale Zeiträume",
       "geometry_version": "Flächengeometrie"
     },

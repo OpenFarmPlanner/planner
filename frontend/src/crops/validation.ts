@@ -354,6 +354,14 @@ export function validateCrop(
     });
   }
 
+  // The API refuses to drop a cultivation type one of the crop's methods uses.
+  const methodWithDroppedType = draft.cultivation_types?.length
+    ? (draft.growing_methods ?? []).find((method) => !draft.cultivation_types?.includes(method.cultivation_type))
+    : undefined;
+  if (methodWithDroppedType) {
+    errors.cultivation_types = t('growingMethods.errors.cultivationTypeInUse', { name: methodWithDroppedType.name });
+  }
+
   // Display color validation
   if (draft.display_color && !/^#[0-9A-Fa-f]{6}$/.test(draft.display_color)) {
     errors.display_color = t('form.displayColorError');

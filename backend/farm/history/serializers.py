@@ -40,3 +40,12 @@ class CropRestoreSerializer(serializers.Serializer):
 
 class ProjectRestoreSerializer(CropRestoreSerializer):
     preview_token = serializers.CharField(required=False, max_length=256, trim_whitespace=False)
+
+
+class ImportUndoSerializer(serializers.Serializer):
+    """The crops of an import undo preview's warnings the admin confirmed (#2904)."""
+
+    confirmed_inheritance_crop_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), required=False, default=list,
+        max_length=10_000,
+    )

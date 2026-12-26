@@ -11,11 +11,6 @@ import calendarNl from '../src/i18n/locales/nl/ganttChart.json' with { type: 'js
 import calendarPt from '../src/i18n/locales/pt/ganttChart.json' with { type: 'json' };
 import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject, resetE2EScenario } from './utils';
 
-// The PWA service worker answers fetches itself, and page.route() never sees a
-// request a service worker handled — blocking it is what lets this spec hold
-// the season responses back.
-test.use({ serviceWorkers: 'block' });
-
 test('an empty project opens season creation directly from the Crop Calendar', async ({ page, request }, info) => {
   const scenario = `calendar-no-season-${Date.now()}`;
   try {

@@ -6,8 +6,6 @@ import pt from '../src/i18n/locales/pt/crops.json' with { type: 'json' };
 import nl from '../src/i18n/locales/nl/crops.json' with { type: 'json' };
 import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject, resetE2EScenario } from './utils';
 
-test.use({ serviceWorkers: 'block' });
-
 async function addSpecies(page: Page, name: string) {
   const result = await apiRequest<CropSpecies>(page, 'POST', '/crop-species/', { name });
   await apiRequest(page, 'POST', `/crop-species/${result.id}/approve/`, {

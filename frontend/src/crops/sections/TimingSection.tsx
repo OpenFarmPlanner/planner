@@ -35,6 +35,7 @@ import { libraryPinSelectSx } from '../libraryFieldPin';
 import type { GetLibraryFieldPinProps } from '../libraryFieldPinProps';
 import { FieldInfoButton } from '../FieldInfoButton';
 import { buildFieldEndAdornment } from '../fieldEndAdornment';
+import { shouldShowPlanningTypeTabs, type InheritedLifecycleValues } from '../planningTypeTabs';
 import { PLANNING_TYPES, isPlanningType, type PlanningType } from '../siteHealth';
 
 /**
@@ -45,43 +46,6 @@ import { PLANNING_TYPES, isPlanningType, type PlanningType } from '../siteHealth
  *   inherits the general entry's recommendation on a library variety).
  */
 export type PlanningTypeFieldMode = 'default' | 'inherit' | 'recommendation';
-
-export interface InheritedLifecycleValues {
-  lifeCycle?: Crop['life_cycle'];
-  standingTime?: Crop['standing_time_years'];
-  firstHarvestDelay?: Crop['first_harvest_delay_years'];
-  annualHarvestWindow?: Crop['annual_harvest_window'];
-}
-
-const PERENNIAL_ERROR_KEYS = [
-  'standing_time_years',
-  'first_harvest_delay_years',
-  'annual_harvest_window',
-  'annual_harvest_window.start',
-  'annual_harvest_window.end',
-] as const;
-
-function shouldShowTabs(
-  formData: Partial<Crop>,
-  errors: Readonly<Record<string, string>>,
-  effectivePerennial: boolean,
-  inherited: InheritedLifecycleValues | undefined,
-  inheritedStandingTime: Crop['standing_time_years'] | undefined,
-): boolean {
-  const effectiveLifeCycle = formData.life_cycle || inherited?.lifeCycle || '';
-  const isAnnualOrBiennial = effectiveLifeCycle === 'annual' || effectiveLifeCycle === 'biennial';
-  if (!isAnnualOrBiennial || effectivePerennial) return true;
-  return (
-    formData.standing_time_years != null
-    || inheritedStandingTime != null
-    || inherited?.standingTime != null
-    || formData.first_harvest_delay_years != null
-    || inherited?.firstHarvestDelay != null
-    || Boolean((formData.annual_harvest_window ?? '').trim())
-    || Boolean((inherited?.annualHarvestWindow ?? '').trim())
-    || PERENNIAL_ERROR_KEYS.some((key) => Boolean(errors[key]))
-  );
-}
 
 export interface TimingSectionProps {
   formData: Partial<Crop>;
@@ -101,7 +65,7 @@ export interface TimingSectionProps {
   /** Controlled active tab; falls back to internal state when rendered standalone. */
   activePlanningTab?: PlanningType;
   onActivePlanningTabChange?: (tab: PlanningType) => void;
-  /** Seasonal harvest windows editor (project form only), placed inside the single-cycle tab. */
+  /** Seasonal harvest windows editor (project form only) inside the single-cycle tab; without tabs it sits with the other windows. */
   harvestWindowsSection?: ReactNode;
   getFieldHighlightSx?: GetVarietyFieldHighlightSx;
   getFieldPinProps?: GetLibraryFieldPinProps;
@@ -134,7 +98,7 @@ export function TimingSection({
     ? (ownPlanningType || inheritedPlanningType || null)
     : (ownPlanningType || inheritedPlanningType || 'single_cycle');
   const effectivePerennial = isPerennial ?? effectiveMarkedTab === 'perennial';
-  const resolvedShowPlanningTypeTabs = showPlanningTypeTabs ?? shouldShowTabs(
+  const resolvedShowPlanningTypeTabs = showPlanningTypeTabs ?? shouldShowPlanningTypeTabs(
     formData,
     errors,
     effectivePerennial,
@@ -362,6 +326,7 @@ export function TimingSection({
       <Box sx={formGridSx}>
         <FormControl
           data-demand-field="cultivation_types"
+          error={Boolean(errors.cultivation_types)}
           sx={mergeVarietyFieldSx(
             formGridFieldSx,
             getFieldHighlightSx?.(['cultivation_types', 'cultivation_type']),
@@ -400,6 +365,7 @@ export function TimingSection({
               <ListItemText primary={t('form.cultivationTypeDirectSowing')} />
             </MenuItem>
           </Select>
+          {errors.cultivation_types ? <FormHelperText>{errors.cultivation_types}</FormHelperText> : null}
         </FormControl>
         <TextField
           sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('propagation_duration_days'), propagationDurationPin?.fieldSx)}

@@ -725,10 +725,7 @@ test('supplier editor identifies an invalid product link and saves the corrected
   ]);
 });
 
-// The production service worker's NetworkOnly request bypasses page.route.
-const mockedSupplierTest = test.extend({ serviceWorkers: 'block' });
-
-mockedSupplierTest('phone supplier editor protects a saving draft, retains errors and can clear all offers', async ({ page, request }, testInfo) => {
+test('phone supplier editor protects a saving draft, retains errors and can clear all offers', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await loginWithDeterministicProject(page, request, `supplier-independent-${testInfo.workerIndex}`, { loginAsAdmin: true });
   const supplier = await apiRequest<{ id: number }>(page, 'POST', '/suppliers/', { name: 'Draft supplier' });
@@ -771,7 +768,7 @@ mockedSupplierTest('phone supplier editor protects a saving draft, retains error
   expect(saved).toMatchObject({ name: 'Keep identity', notes: 'Keep notes', supplier_data: [] });
 });
 
-mockedSupplierTest('phone supplier editor confirms Cancel, Escape and Back from Cultures and returns focus', async ({ page, request }, testInfo) => {
+test('phone supplier editor confirms Cancel, Escape and Back from Cultures and returns focus', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await loginWithDeterministicProject(page, request, `supplier-editor-close-${testInfo.workerIndex}`);
   const supplier = await apiRequest<{ id: number; name: string }>(page, 'POST', '/suppliers/', { name: 'Mobile test supplier' });
@@ -1073,4 +1070,93 @@ test('supplier editor assigns another supplier with package sizes and discards a
   await expect(page).toHaveURL(new RegExp(`/app/crops\\?cropId=${crop.id}$`));
   const unchanged = await apiRequest<{ supplier_data: unknown[] }>(page, 'GET', `/crops/${crop.id}/`);
   expect(unchanged.supplier_data).toHaveLength(2);
+});
+
+test.describe('crop page growing methods (#2912, #3096)', () => {
+  test.beforeEach(async ({ page, request }, testInfo) => {
+    await loginWithDeterministicProject(page, request, `crop-growing-methods-${testInfo.workerIndex}`);
+  });
+
+  test('adds, duplicates, orders and deletes methods on the crop page and shows them on the Sorte', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const species = await apiRequest<{ results: { id: number }[] }>(page, 'GET', '/crop-species/?page_size=1');
+    const kultur = await apiRequest<{ id: number; name: string; crop_species: number }>(page, 'POST', '/crops/', {
+      name: 'Methodensalat', crop_species: species.results[0].id,
+      cultivation_types: ['pre_cultivation', 'direct_sowing'], growth_duration_days: 60,
+    });
+    await page.goto(`/app/crops?cropId=${kultur.id}`);
+    const section = page.getByTestId('crop-growing-methods-detail');
+    const entries = section.getByTestId('crop-growing-method-detail');
+    const add = section.getByRole('button', { name: 'Anbauverfahren hinzufügen', exact: true });
+    const dialog = page.getByRole('dialog', { name: /^Anbauverfahren (hinzufügen|bearbeiten)$/ });
+    const save = async () => {
+      await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+    };
+
+    await add.click();
+    await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeFocused();
+    await page.keyboard.type('Pflanzsalat');
+    const growth = dialog.getByRole('spinbutton', { name: 'Wachstumsdauer (Tage)' });
+    await expect(growth).toHaveAttribute('placeholder', '60 (von der Kultur)');
+    await growth.fill('70');
+    await save();
+    await expect(entries).toHaveCount(1);
+    await expect(add).toBeFocused();
+
+    await add.click();
+    await page.keyboard.type('Schnittsalat');
+    await dialog.getByRole('combobox', { name: 'Anbauart' }).click();
+    await page.getByRole('option', { name: 'Direktsaat', exact: true }).click();
+    const sowing = dialog.getByRole('group', { name: 'Direktsaatfenster' });
+    await sowing.getByRole('button', { name: /^Hinzufügen ·/ }).click();
+    await sowing.getByLabel('Von: Monatsdrittel').selectOption({ label: 'Anfang' });
+    await sowing.getByLabel('Von: Monat', { exact: true }).selectOption({ label: 'März' });
+    await sowing.getByLabel('Bis: Monatsdrittel').selectOption({ label: 'Ende' });
+    await sowing.getByLabel('Bis: Monat', { exact: true }).selectOption({ label: 'Mai' });
+    await expect(dialog.getByRole('group', { name: 'Pflanzfenster' })).toHaveCount(0);
+    await save();
+    await expect(entries.nth(1)).toContainText('März bis Mai');
+
+    const chooseAction = async (method: string, action: string) => {
+      await section.getByRole('button', { name: `Weitere Aktionen — ${method}`, exact: true }).press('Enter');
+      await page.getByRole('menuitem', { name: action, exact: true }).press('Enter');
+    };
+    await chooseAction('Schnittsalat', 'Schnittsalat duplizieren');
+    await expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue('Schnittsalat (Kopie)');
+    await save();
+    await expect(entries).toHaveCount(3);
+    await chooseAction('Schnittsalat', 'Schnittsalat nach oben verschieben');
+    await expect(entries.first()).toContainText('Schnittsalat');
+
+    await chooseAction('Schnittsalat (Kopie)', 'Schnittsalat (Kopie) löschen');
+    const confirmation = page.getByRole('dialog', { name: 'Anbauverfahren löschen?' });
+    await expect(confirmation).toContainText('rechnen danach wieder mit den Werten der Kultur');
+    await confirmation.getByRole('button', { name: 'Löschen', exact: true }).click();
+    await expect(entries).toHaveCount(2);
+
+    const crop = await apiRequest<{ growing_methods: { name: string; cultivation_type: string; growth_duration_days: number | null; timing_windows: unknown[] }[] }>(
+      page, 'GET', `/crops/${kultur.id}/`);
+    expect(crop.growing_methods.map(method => [method.name, method.cultivation_type, method.growth_duration_days, method.timing_windows.length]))
+      .toEqual([['Schnittsalat', 'direct_sowing', null, 1], ['Pflanzsalat', 'pre_cultivation', 70, 0]]);
+
+    for (const viewport of [{ width: 375, height: 800 }, { width: 812, height: 375 }]) {
+      await page.setViewportSize(viewport);
+      await expectNoHorizontalElementOverflow(entries.first());
+      await section.getByRole('button', { name: 'Schnittsalat bearbeiten', exact: true }).click();
+      await expectNoHorizontalElementOverflow(dialog);
+      await expect(dialog.getByRole('button', { name: 'Speichern', exact: true })).toBeInViewport();
+      await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    const sorte = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+      name: kultur.name, crop_species: kultur.crop_species, variety: 'Grün',
+    });
+    await page.goto(`/app/crops?cropId=${sorte.id}`);
+    await expect(section.getByText('Die Anbauverfahren der Kultur gelten auch für diese Sorte. Bearbeiten kannst du sie in der Kultur.')).toBeVisible();
+    await expect(entries).toHaveCount(2);
+    await expect(section.getByRole('button')).toHaveCount(0);
+  });
 });

@@ -1,0 +1,24 @@
+id = "841-initial-js-download"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Öffentliche Seiten und Anbauflächen laden weniger JavaScript beim ersten Aufruf, da Layout und Unteransichten erst bei Bedarf geladen werden."
+
+[text.en]
+summary = "Public pages and the growing-areas view download less JavaScript on first load by loading the app shell and subviews on demand."
+
+[text.fr]
+summary = "Les pages publiques et les surfaces téléchargent moins de JavaScript au premier chargement en chargeant la coque et les vues à la demande."
+
+[text.es]
+summary = "Las páginas públicas y las superficies descargan menos JavaScript al abrirse al cargar la interfaz y las subvistas bajo demanda."
+
+[text.it]
+summary = "Le pagine pubbliche e le superfici scaricano meno JavaScript al primo avvio caricando shell dell'app e viste secondarie su richiesta."
+
+[text.pt]
+summary = "As páginas públicas e as áreas descarregam menos JavaScript no primeiro acesso ao carregar a interface e as subvistas sob pedido."
+
+[text.nl]
+summary = "Openbare pagina's en teeltvlakken downloaden minder JavaScript bij het eerste bezoek door de schil en subweergaven op aanvraag te laden."

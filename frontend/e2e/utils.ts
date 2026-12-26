@@ -52,6 +52,8 @@ export async function canvasInteractionPoint(page: Page, testId: string) {
           .find(item => item.container()?.isConnected);
         const shape = stage?.find('Circle, Rect').find(item => item.getAttr('data-testid') === id);
         if (!stage || !shape) return 'canvas shape has not rendered';
+        // The stage takes its width from the box around it a few frames after that box changes size.
+        if (stage.width() !== stage.container().parentElement?.clientWidth) return 'canvas is still being resized';
         const canvas = stage.getContent().getBoundingClientRect();
         const bounds = shape.getClientRect();
         const x = Math.round(canvas.x + bounds.x + bounds.width / 2);
@@ -88,7 +90,7 @@ export async function emptyCanvasPoint(page: Page) {
       const find = () => {
         const stage = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva?.stages
           .find(item => item.container()?.isConnected);
-        if (!stage) return null;
+        if (!stage || stage.width() !== stage.container().parentElement?.clientWidth) return null;
         const box = stage.container().getBoundingClientRect();
         for (let y = 0.2; y < 0.85; y += 0.05) {
           for (let x = 0.1; x < 0.9; x += 0.05) {
@@ -110,6 +112,30 @@ export async function emptyCanvasPoint(page: Page) {
     return found !== null;
   }, { message: 'an empty spot of the drawing' }).toBe(true);
   return point;
+}
+
+/** MUI's default `md` breakpoint, which the theme keeps: the navigation is a permanent sidebar from here on. */
+const DESKTOP_NAVIGATION_MIN_WIDTH = 900;
+
+/**
+ * Resizes the viewport of a page showing the Graphic, then waits until the window has the new size
+ * and the navigation matches its width: the permanent sidebar from 900 px, the mobile menu button
+ * below (#2778). The CSS layout follows at once, but the navigation and the Graphic's sidebar
+ * follow their media queries a few frames later, and the stage is measured after that. Each
+ * layout in between can stand still for a frame, so a canvas point taken in it lands elsewhere
+ * once the navigation appears beside the drawing. The stage width is not checked here:
+ * `canvasInteractionPoint` and `emptyCanvasPoint` wait for it.
+ */
+export async function setGraphicViewportSize(page: Page, size: { width: number; height: number }) {
+  await page.setViewportSize(size);
+  await expect.poll(() => page.evaluate(({ width, height, desktopMinWidth }) => {
+    if (window.innerWidth !== width || window.innerHeight !== height) return 'the page has not been resized yet';
+    const desktop = window.matchMedia(`(min-width: ${desktopMinWidth}px)`).matches;
+    const mobileNavigation = document.querySelector('[data-testid="mobile-navigation-trigger"]') !== null;
+    return desktop === mobileNavigation ? 'the navigation has not switched layout yet' : 'ready';
+  }, { ...size, desktopMinWidth: DESKTOP_NAVIGATION_MIN_WIDTH }), {
+    message: `The app is laid out for ${size.width}x${size.height}`,
+  }).toBe('ready');
 }
 
 // Must default to the same BACKEND_PORT used to configure the backend webServer in
@@ -272,6 +298,34 @@ export async function activateCanvasTool(page: Page, name: string, input: 'mouse
   await menu.getByRole('menuitem', { name, exact: true })[tapOrClick]();
 }
 
+const COMPACT_GRAPHIC_TOOLBAR_BREAKPOINT_PX = 1200; // MUI default `lg` breakpoint (FieldsBedsPage.tsx).
+
+/**
+ * Waits until no Graphic move, undo, or redo write is still pending.
+ *
+ * `savedHistoryBlocked` disables both Undo and Redo while `moveSaving` runs and
+ * clears them together in `finally`, so wide layouts wait for history buttons;
+ * compact layouts (< 1200 px) do not render those buttons and wait for the save
+ * status indicator instead (#3020).
+ */
+export async function waitForGraphicWriteIdle(page: Page, direction?: 'undo' | 'redo'): Promise<void> {
+  const width = page.viewportSize()?.width ?? 1440;
+  if (width >= COMPACT_GRAPHIC_TOOLBAR_BREAKPOINT_PX) {
+    const history = page.getByTestId('graphical-history-tools');
+    if (direction === 'undo') {
+      await expect(history.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+    } else if (direction === 'redo') {
+      await expect(history.getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
+    } else {
+      await expect(history.locator(
+        '[data-canvas-tool="undo"]:not([aria-disabled="true"]), [data-canvas-tool="redo"]:not([aria-disabled="true"])',
+      ).first()).toBeVisible();
+    }
+    return;
+  }
+  await expect(page.getByTestId('graphical-save-status')).toHaveAttribute('data-status', 'saved');
+}
+
 export const VIEWPORTS = [
   { key: 'mobile', width: 375, height: 800 },
   { key: 'tablet', width: 768, height: 900 },
@@ -403,10 +457,16 @@ export async function loginWithDeterministicProject(
     languageCode?: 'de' | 'en';
     /** Grants the admin fixture user crop-library moderator rights. */
     libraryModerator?: boolean;
+    /** Makes the admin fixture user a crop-library admin (platform staff). */
+    libraryAdmin?: boolean;
     /** Seeds the demo project's current season for this year instead of today's. */
     demoYear?: number;
   } = {},
-): Promise<void> {
+): Promise<{
+  /** The second fixture account and the link with which it joins the project. */
+  inviteUrl: string;
+  invitee: { email: string; password: string };
+}> {
   await invokeE2EAction(request, 'reset', { scenario_id: scenarioId });
   const setupAction = options.crossBrowserData ? 'setup_cross_browser' : options.demoProject ? 'setup_demo' : 'setup';
   const fixture = await invokeE2EAction(request, setupAction, {
@@ -414,6 +474,7 @@ export async function loginWithDeterministicProject(
     invitation_state: 'pending',
     ...(options.languageCode ? { language_code: options.languageCode } : {}),
     ...(options.libraryModerator ? { library_moderator: true } : {}),
+    ...(options.libraryAdmin ? { library_admin: true } : {}),
     ...(options.demoYear ? { demo_year: options.demoYear } : {}),
   }) as {
     inviteUrl: string;
@@ -425,6 +486,17 @@ export async function loginWithDeterministicProject(
   await page.goto(options.loginAsAdmin ? '/login' : fixture.inviteUrl);
   await fillLoginForm(page, loginUser);
   await submitLoginFormAndAwaitApp(page, loginUser);
+  return fixture;
+}
+
+/** Signs the second fixture account in, in a page of its own. */
+export async function logInFixtureInvitee(
+  page: Page,
+  fixture: { inviteUrl: string; invitee: { email: string; password: string } },
+): Promise<void> {
+  await page.goto(fixture.inviteUrl);
+  await fillLoginForm(page, fixture.invitee);
+  await submitLoginFormAndAwaitApp(page, fixture.invitee);
 }
 
 // Saves a fields-beds hierarchy row by tabbing through the editable cells, then
@@ -577,12 +649,40 @@ export async function waitForStableRowCount(page: Page): Promise<number> {
 }
 
 export async function expectNoHorizontalPageOverflow(page: Page): Promise<void> {
-  const overflow = await page.evaluate(() => ({
-    document: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    body: document.body.scrollWidth - document.body.clientWidth,
-  }));
-  expect(overflow.document, 'document scrolls horizontally').toBeLessThanOrEqual(1);
-  expect(overflow.body, 'body scrolls horizontally').toBeLessThanOrEqual(1);
+  let summary = '';
+  const settled = await expect.poll(async () => {
+    const result = await page.evaluate(() => {
+      const clientWidth = document.documentElement.clientWidth;
+      const docOverflow = document.documentElement.scrollWidth - clientWidth;
+      const bodyOverflow = document.body.scrollWidth - clientWidth;
+      if (docOverflow <= 1 && bodyOverflow <= 1) {
+        return { ok: true, summary: '' };
+      }
+      let widest: { label: string; right: number; excess: number } | null = null;
+      for (const el of document.querySelectorAll('*')) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) continue;
+        const excess = Math.round(rect.right - clientWidth);
+        if (excess > 1 && (!widest || excess > widest.excess)) {
+          const id = el.id ? `#${el.id}` : '';
+          const cls = typeof el.className === 'string' && el.className.trim()
+            ? `.${el.className.trim().split(/\s+/).slice(0, 2).join('.')}`
+            : '';
+          widest = { label: `${el.tagName.toLowerCase()}${id}${cls}`, right: Math.round(rect.right), excess };
+        }
+      }
+      const culprit = widest
+        ? `; widest=${widest.label} right=${widest.right}px/${clientWidth}px (+${widest.excess}px)`
+        : '';
+      return {
+        ok: false,
+        summary: `document=${docOverflow}px, body=${bodyOverflow}px${culprit}`,
+      };
+    });
+    summary = result.summary;
+    return result.ok;
+  }, { timeout: 2_000 }).toBe(true).then(() => true, () => false);
+  expect(settled, `page scrolls horizontally (${summary})`).toBe(true);
 }
 
 export async function expectNoHorizontalElementOverflow(element: Locator): Promise<void> {

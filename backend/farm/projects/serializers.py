@@ -6,11 +6,13 @@ from typing import Any
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from farm.common.serializer_fields import KeepStoredValuesMixin, text_length_kwargs
 from farm.models import Project, ProjectInvitation, ProjectMembership, SeasonPattern
 from farm.services.bed_capacity import MAX_SUCCESSION_MIN_DAYS
 
 
-class ProjectSerializer(serializers.ModelSerializer):
+class ProjectSerializer(KeepStoredValuesMixin, serializers.ModelSerializer):
+    stored_value_fields = ('description',)
     succession_min_days_after_harvest_start = serializers.IntegerField(
         min_value=0,
         max_value=MAX_SUCCESSION_MIN_DAYS,
@@ -32,6 +34,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             'confirm_crop_library_changes',
         ]
         read_only_fields = ['id', 'slug', 'is_active', 'deleted_at', 'created_at', 'updated_at']
+        extra_kwargs = text_length_kwargs(texts=('description',))
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         for field in ('default_bed_length_m', 'default_bed_width_m'):

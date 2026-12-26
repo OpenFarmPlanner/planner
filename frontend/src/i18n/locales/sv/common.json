@@ -292,7 +292,6 @@
   "disabledReasons": {
     "busy": "Åtgärden bearbetas.",
     "noChanges": "Det finns inga osparade ändringar.",
-    "requiredFields": "Fyll i alla obligatoriska fält.",
     "selectFile": "Välj en fil först.",
     "cameraNotReady": "Kameran är inte klar ännu.",
     "copyRowUnavailable": "Det finns inga uppgifter att kopiera på den här raden.",

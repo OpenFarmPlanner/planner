@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -24,7 +25,7 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException
 
 from farm.germination import REQUIREMENT_LEGACY_VALUES, project_legacy_requirements
-from farm.models import Crop, PlantingPlan, Project
+from farm.models import Crop, EntityRevision, PlantingPlan, Project
 from farm.models.crops import (
     compute_plants_per_m2,
     crop_field_attname,
@@ -281,8 +282,16 @@ def lock_crop_project(project_id: int) -> None:
         raise
 
 
-def validate_general_crop_identity(crop: Crop) -> None:
-    """Check a prospective active general row while its project lock is held."""
+def validate_general_crop_identity(
+    crop: Crop, *, restored_from: datetime | None = None,
+) -> None:
+    """Check a prospective active general row while its project lock is held.
+
+    ``restored_from`` is the archive time of a row an undo brings back. Undo may
+    restore a legacy duplicate general crop of a species beside the general
+    crops it was active with at that time (#3013); any other duplicate is
+    rejected.
+    """
     from farm.utils import normalize_text
 
     if crop.deleted_at is not None or normalize_text(crop.variety):
@@ -291,11 +300,44 @@ def validate_general_crop_identity(crop: Crop) -> None:
         Crop.objects.filter(project_id=crop.project_id)
         .filter(GENERAL_CROP_ROW_Q).exclude(pk=crop.pk)
     )
-    identity = Q(name_normalized=normalize_text(crop.name) or '')
+    name = normalize_text(crop.name) or ''
+    identity = Q(name_normalized=name)
     if crop.crop_species_id:
         identity |= Q(crop_species_id=crop.crop_species_id)
-    if others.filter(identity).exists():
+    conflicts = list(others.filter(identity))
+    if not conflicts:
+        return
+    if restored_from is None or crop.crop_species_id is None or any(
+        row.name_normalized == name
+        or not _was_active_general_at(row, crop.crop_species_id, restored_from)
+        for row in conflicts
+    ):
         raise GeneralCropIdentityConflict()
+
+
+def _was_active_general_at(row: Crop, crop_species_id: int, moment: datetime) -> bool:
+    """Whether ``row`` was an active general crop of the species at ``moment``.
+
+    Reads the row's latest history revision before ``moment``. A row that has
+    revisions, but none before ``moment``, counts as not active: history cleanup
+    may have pruned the revision that would tell, so an undo then fails closed
+    instead of creating a new duplicate. Retention keeps each row's latest
+    revision before the cutoff, so an undo within the retention window always
+    finds one. A row with no revision at all never had history (old writes
+    without it) and therefore never changed: it counts from its creation time.
+    """
+    revisions = EntityRevision.objects.filter(
+        project_id=row.project_id, entity_type='crop', object_id=row.pk,
+    )
+    revision = revisions.filter(created_at__lt=moment).order_by('-created_at', '-id').first()
+    if revision is None:
+        return row.created_at < moment and not revisions.exists()
+    snapshot = revision.snapshot
+    return (
+        snapshot.get('deleted_at') is None
+        and not snapshot.get('variety_normalized')
+        and snapshot.get('crop_species_id') == crop_species_id
+    )
 
 
 def has_variety_identity_conflict(
@@ -313,15 +355,18 @@ def has_variety_identity_conflict(
     return others.exists()
 
 
-def validate_crop_identity(crop: Crop) -> None:
-    """Validate a prospective row under the project lock, preserving legacy edits."""
+def validate_crop_identity(crop: Crop, *, restored_from: datetime | None = None) -> None:
+    """Validate a prospective row under the project lock, preserving legacy edits.
+
+    Pass ``restored_from`` (the row's archive time) when an undo restores it.
+    """
     from farm.utils import normalize_text
 
     if crop.deleted_at is not None:
         return
     name, variety = normalize_text(crop.name), normalize_text(crop.variety)
     if not variety:
-        validate_general_crop_identity(crop)
+        validate_general_crop_identity(crop, restored_from=restored_from)
         return
     previous = (
         Crop.objects.filter(pk=crop.pk, project_id=crop.project_id).first() if crop.pk else None
@@ -558,6 +603,9 @@ def sync_crop_species_across_crop_group(
                 action=EntityRevision.ACTION_UPDATED, snapshot=_serialize_instance(member),
                 display_name=_entity_display_name(member), changed_fields=['crop_species_id'],
             )
+    from farm.services.growing_methods import reconcile_offered_growing_methods
+
+    reconcile_offered_growing_methods(crop.project_id, {crop.pk, *(m.pk for m in members)})
     return updated
 
 

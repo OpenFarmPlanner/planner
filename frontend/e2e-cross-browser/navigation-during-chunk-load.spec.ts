@@ -5,9 +5,6 @@ import { expect, isMobileProject, loginToFixtureProject, test } from './fixtures
 // recovery used to reload the page being left, cancelling the navigation
 // (src/runtime/chunkLoadErrors.ts, recoverUnlessPageIsUnloading).
 test.describe('leaving a page while a route chunk loads', () => {
-  // A service worker would serve the chunk from its precache, out of reach of page.route().
-  test.use({ serviceWorkers: 'block' });
-
   test('a full navigation is not cancelled by the chunk-error reload', async ({ page }, testInfo) => {
     await loginToFixtureProject(page, testInfo);
 

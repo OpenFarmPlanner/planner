@@ -1,10 +1,12 @@
-"""Retention of superseded contributor-trust history (#2531).
+"""Retention of contributor-trust history (#2531, #2638).
 
-The current trust level and the decision that justifies it stay as long as
-the account exists. A decision, a replaced reason or a switch change that a
-newer one superseded is deleted at the latest six calendar months after the
-supersession; expiry never touches the current level or the current
-decision, so it cannot lift a restriction or grant publication rights.
+Active non-default trust levels (``established`` or restricted) and the
+decision that justifies them stay as long as the account exists. A current
+decision resetting the account back to the default level (``new``), as well as
+any decision, replaced reason or switch change that a newer one superseded, is
+deleted at the latest six calendar months after that reset or supersession.
+Expiry never touches the current level or an active non-default decision, so
+it cannot lift a restriction or grant publication rights.
 See docs/account-trust-levels.md#retention-of-trust-and-moderation-data.
 """
 from __future__ import annotations
@@ -16,6 +18,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Count, Q
 
+from crops.models import PublicLibraryModeratorRoleEvent
 from farm.services.seasons import add_months
 
 from .models import AccountTrustProfile, AccountTrustTransition, CropLibraryPublicationSwitchEvent
@@ -33,7 +36,11 @@ DEFAULT_BATCH_SIZE = 500
 # candidates inside this slack are checked exactly.
 _MONTH_CLAMP_SLACK = timedelta(days=4)
 
-SupersededModel = type[AccountTrustTransition] | type[CropLibraryPublicationSwitchEvent]
+SupersededModel = (
+    type[AccountTrustTransition]
+    | type[CropLibraryPublicationSwitchEvent]
+    | type[PublicLibraryModeratorRoleEvent]
+)
 
 
 @dataclass(frozen=True)
@@ -45,6 +52,7 @@ class TrustHistoryExpiry:
     deleted_switch_changes: int
     deleted_decisions_without_account: int
     cleared_profiles: int
+    deleted_moderator_role_events: int = 0
 
 
 def retention_deadline(superseded_at: datetime) -> datetime:
@@ -93,7 +101,10 @@ def expire_trust_history(
 
 def _expire(*, now: datetime, batch_size: int) -> TrustHistoryExpiry:
     marked = _mark_superseded_records()
-    deleted_decisions = _delete_expired(AccountTrustTransition, now=now, batch_size=batch_size)
+    deleted_decisions = (
+        _delete_expired(AccountTrustTransition, now=now, batch_size=batch_size)
+        + _delete_expired_default_resets(now=now, batch_size=batch_size)
+    )
     deleted_switch_changes = _delete_expired(
         CropLibraryPublicationSwitchEvent, now=now, batch_size=batch_size,
     )
@@ -103,6 +114,10 @@ def _expire(*, now: datetime, batch_size: int) -> TrustHistoryExpiry:
         deleted_switch_changes=deleted_switch_changes,
         deleted_decisions_without_account=erase_trust_decisions_without_subject(),
         cleared_profiles=_clear_superseded_profile_fields(now=now),
+        # The moderator role record (#2923) follows the same retention.
+        deleted_moderator_role_events=_delete_expired(
+            PublicLibraryModeratorRoleEvent, now=now, batch_size=batch_size,
+        ),
     )
 
 
@@ -175,6 +190,39 @@ def _delete_expired(
         page = candidates.filter(
             Q(superseded_at__gt=last_superseded_at)
             | Q(superseded_at=last_superseded_at, pk__gt=last_pk),
+        )
+
+
+def _delete_expired_default_resets(*, now: datetime, batch_size: int) -> int:
+    """Delete current resets back to ``new`` six calendar months after the reset (#2638)."""
+    default_level = AccountTrustProfile.TRUST_NEW
+    candidates = AccountTrustTransition.objects.filter(
+        superseded_at__isnull=True,
+        subject__isnull=False,
+        to_level=default_level,
+        subject__trust_profile__trust_level=default_level,
+        created_at__lte=_candidate_bound(now),
+    ).order_by('created_at', 'pk')
+    deleted_total = 0
+    page = candidates
+    while True:
+        batch = list(page.values_list('pk', 'created_at')[:batch_size])
+        due = [pk for pk, created_at in batch if is_due_for_deletion(created_at, now=now)]
+        if due:
+            with transaction.atomic():
+                deleted, _ = AccountTrustTransition.objects.filter(
+                    pk__in=due,
+                    superseded_at__isnull=True,
+                    to_level=default_level,
+                    subject__trust_profile__trust_level=default_level,
+                ).delete()
+            deleted_total += deleted
+        if len(batch) < batch_size:
+            return deleted_total
+        last_pk, last_created_at = batch[-1]
+        page = candidates.filter(
+            Q(created_at__gt=last_created_at)
+            | Q(created_at=last_created_at, pk__gt=last_pk),
         )
 
 

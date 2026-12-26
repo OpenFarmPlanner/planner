@@ -48,9 +48,11 @@ never by matching a name or label (#1891).
 | `EmailAddress`, `SocialAccount`/`SocialToken` (Google, Microsoft) | Deleted (cascade). |
 | Sessions | Deleted for the account (`_logout_all_user_sessions`), as already at the request. |
 | `PublicProfile`, `UserProjectSettings`, `DocumentConsent`, `PendingActivation`, `AccountEmailChangeRequest`, `AccountDeletionRequest`, `GuestDemoSession` | Deleted (cascade). |
-| `ProjectApiToken`, `AgentLoginToken`, `CropLibraryApiToken`, MCP grants and tokens, `CropImportDraft` | Deleted (cascade). |
+| `ProjectApiToken`, `CropLibraryApiToken`, MCP grants and tokens, `CropImportDraft` | Deleted (cascade). |
 | `Notification` (recipient) | Deleted (cascade). |
-| Admins' *moderator access requested* notifications naming the account | Deleted, by the request ids. |
+| Admins' *moderator access requested* notifications naming the account | Deleted, by the request ids, together with any such notification whose request no longer exists (it cannot be attributed to an account). |
+| Admins' *moderator invitation accepted/declined* notifications naming the account | Deleted, by the account id in `target_id`. |
+| `PublicLibraryModeratorInvitation` and `PublicLibraryModeratorRoleEvent` about the account | Deleted (cascade); `invited_by` and `actor` on records about others are cleared. |
 | `PublicLibraryModeratorRequest` (own) | Deleted (cascade); `reviewed_by` on others' requests is cleared. |
 | `ProjectMembership` | Deleted. A remaining project without an admin gets its oldest member promoted (remaining-admin safeguard). |
 | Projects left without members | Deleted with all project data. Django admin `LogEntry` rows about the project and every row deleted with it go first (their `object_repr` copies e.g. the project name), from the same deletion collection. |
@@ -64,6 +66,7 @@ never by matching a name or label (#1891).
 | `field_provenance` on `PublicCrop` and `PublicCropRevision` (#2418) | `author_id`/`author_label` and `reviewed_by_id`/`reviewed_by_label` of the account cleared; status, protection, sources, scope and revision stay. |
 | Contributions (#2416, #2502) | The proposal stays with its outcome, source project and moderator notes; contributor and project read views show no name. |
 | Messages on contributions (`PublicCropChangeProposalMessage`, #2753) | Messages the account wrote as contributor are deleted (`farm.services.contribution_messages.erase_contributor_messages_of_account`), and moderator reply notifications left without an open reply are marked read. Messages it wrote as moderator stay with the contribution, with the author reference cleared (`SET_NULL`). |
+| Change packages (`PublicCropChangePackage`, #2931) | The token label the account chose is cleared and the moderators' `crop_library_change_package` notifications about the account's packages, which name the preparer and the token label, are deleted (`farm.services.change_packages.erase_account_from_change_packages`); the packages stay listed in the moderation queue. Then the preparer, token and completing-moderator references are cleared (`SET_NULL`); the non-secret token prefix stays with the package and its changes. `PublicCropRevision.prepared_by` is cleared too. Packages left without any change are deleted by `cleanup_history`. |
 | AI suggestions on contributions (`PublicCropModerationSuggestion`, #2751) and their evaluation | Not linked to any account: a suggestion stores only the connection's client or token name and stays with its contribution until `cleanup_history` deletes it 30 days after the decision; evaluation rows hold no person and expire after 90 days. |
 | `AccountTrustProfile` and `AccountTrustTransition` about the account (#2419) | Deleted, current and superseded decisions and their reasons included (`accounts.trust.erase_trust_data_of_account`). The subject reference also cascades, so deleting the account row any other way deletes them too (#2531). |
 | `AccountTrustTransition` decided by the account, `CropLibraryPublicationSwitchEvent` changed by it | Kept for the other accounts' current state and justification; the actor reference is cleared. Superseded ones expire six calendar months after supersession like all trust history ([account-trust-levels.md](./account-trust-levels.md#retention-of-trust-and-moderation-data)). |

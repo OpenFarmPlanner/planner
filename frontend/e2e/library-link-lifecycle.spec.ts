@@ -673,8 +673,6 @@ test('an unambiguous existing culture is preselected in the library comparison a
 });
 
 test.describe('direct linked library imports', () => {
-  // Service workers bypass page routes; these cases control refresh failures.
-  test.use({ serviceWorkers: 'block' });
   for (const { width, surface } of [{ width: 375, surface: 'dialog' }, { width: 1440, surface: 'page' }] as const) {
     test(`new library varieties import and link directly in the ${surface} at ${width}px`, async ({ page, request }, testInfo) => {
       const sourceScenario = `library-new-source-${width}-${Date.now()}`;
@@ -904,7 +902,8 @@ for (const width of [375, 1440]) {
       await page.getByTestId('crop-detail-publish-action').click();
       const nameRow = dialog.getByTestId('public-crop-sync-row-name');
       await expect(nameRow).toBeVisible();
-      expect(await nameRow.evaluate(row =>
+      await page.evaluate(() => document.fonts.ready);
+      await expect.poll(() => nameRow.evaluate(row =>
         [row, ...row.querySelectorAll('*')].filter(el => el.scrollWidth > el.clientWidth + 1).length)).toBe(0);
       await page.screenshot({ path: testInfo.outputPath(`library-sync-long-value-${width}.png`), animations: 'disabled' });
       await dialog.getByRole('button', { name: 'Alle aus Bibliothek', exact: true }).click();
@@ -931,7 +930,8 @@ for (const width of [375, 1440]) {
       const introDialog = page.getByRole('dialog', { name: germanCrops.library.sync.dialogTitle });
       const intro = introDialog.getByText(longVariety, { exact: false }).first();
       await expect(intro).toBeVisible();
-      expect(await intro.evaluate(el =>
+      await page.evaluate(() => document.fonts.ready);
+      await expect.poll(() => intro.evaluate(el =>
         [el, ...el.querySelectorAll('*')].filter(node => node.scrollWidth > node.clientWidth + 1).length)).toBe(0);
       await expectNoHorizontalPageOverflow(page);
       await page.screenshot({ path: testInfo.outputPath(`library-sync-long-intro-${width}.png`), animations: 'disabled' });
@@ -988,12 +988,22 @@ async function expectSearchToolbar(input: Locator, filter: Locator, selection: L
 }
 
 test.describe('bulk library import', () => {
-  test.use({ serviceWorkers: 'block', hasTouch: true });
+  test.use({ hasTouch: true });
+
+  const batch = germanCrops.library.batchImport;
+  const entryRow = (dialog: Locator, name: string) => dialog.locator(`[data-batch-name="${name}"]`);
+  const importEntries = (dialog: Locator, count: number) => dialog.getByRole('button', {
+    name: (count === 1 ? batch.importEntries_one : batch.importEntries_other).replace('{{count}}', String(count)),
+    exact: true,
+  });
+  const section = (dialog: Locator, key: keyof typeof batch.section, count: number) =>
+    dialog.getByRole('heading', { name: batch.section[key].replace('{{count}}', String(count)), exact: true });
+  const question = (reason: string, name: string) => reason.replace('{{name}}', name);
 
   test('keeps scope and private values through a partial import and safe retry', async ({ page, request, browser, baseURL }, testInfo) => {
     test.setTimeout(120_000);
     const scenario = `batch-library-${Date.now()}`;
-    const source = await browser.newPage({ baseURL, locale: 'de-DE', serviceWorkers: 'block' });
+    const source = await browser.newPage({ baseURL, locale: 'de-DE' });
     const text = germanCrops.library.batchImport;
     try {
       await loginWithDeterministicProject(source, request, `${scenario}-source`, { loginAsAdmin: true, libraryModerator: true });
@@ -1066,12 +1076,15 @@ test.describe('bulk library import', () => {
       await expect(page.getByRole('checkbox', { name: selectName(fresh.name), exact: true })).toHaveCount(0);
       await expectSearchToolbar(search, filter, mode);
       await mode.focus();
+      await expect(mode).toBeFocused();
       await page.keyboard.press('Enter');
       await page.getByRole('checkbox', { name: text.selectVisible.replace('{{count}}', '1'), exact: true }).click();
       await expect(page.getByRole('checkbox', { name: selectName(fresh.name), exact: true })).toBeChecked();
       await expect(page.getByRole('checkbox', { name: new RegExp(variety.crop.variety) })).toHaveCount(0);
       await search.fill(existing.name);
-      await page.getByRole('checkbox', { name: selectName(existing.name), exact: true }).focus();
+      const existingCheckbox = page.getByRole('checkbox', { name: selectName(existing.name), exact: true });
+      await existingCheckbox.focus();
+      await expect(existingCheckbox).toBeFocused();
       await page.keyboard.press('Space');
       await expect(page.getByRole('status').filter({ hasText: text.selectedCount_other.replace('{{count}}', '2') })).toBeVisible();
       await search.fill(scenario);
@@ -1090,69 +1103,101 @@ test.describe('bulk library import', () => {
 
       await page.getByRole('button', { name: text.import, exact: true }).click();
       const confirmation = page.getByRole('dialog', { name: text.confirmTitle_other.replace('{{count}}', '5') });
-      const include = confirmation.getByRole('checkbox', { name: text.includeVarieties, exact: true });
+      const include = confirmation.getByRole('checkbox', { name: new RegExp(`^${text.includeVarieties}`) });
       await expect(include).toBeChecked();
-      await expect(confirmation.getByText(text.varieties.replace('{{count}}', '1'), { exact: true })).toBeVisible();
-      await page.setViewportSize({ width: 375, height: 800 });
-      await expect(confirmation.getByRole('button', { name: text.import, exact: true })).toBeInViewport();
-      await expectNoHorizontalPageOverflow(page);
-      await page.screenshot({ path: testInfo.outputPath('batch-preview-mobile.png'), animations: 'disabled' });
-      await page.setViewportSize({ width: 800, height: 375 });
-      await expect(confirmation.getByRole('button', { name: text.import, exact: true })).toBeInViewport();
-      await expectNoHorizontalPageOverflow(page);
-      await page.screenshot({ path: testInfo.outputPath('batch-preview-landscape.png'), animations: 'disabled' });
+      const varietiesToggle = confirmation.getByRole('button', { name: new RegExp(`^1 Sorte: ${variety.crop.variety}`) });
+      await expect(varietiesToggle).toHaveAttribute('aria-expanded', 'false');
+      for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }, { width: 768, height: 900 }]) {
+        await page.setViewportSize(viewport);
+        await expect(importEntries(confirmation, 4)).toBeInViewport();
+        await expectNoHorizontalPageOverflow(page);
+        await expect.poll(() => confirmation.locator('.MuiDialogContent-root').evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+        await page.screenshot({ path: testInfo.outputPath(`batch-preview-${viewport.width}.png`), animations: 'disabled' });
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.screenshot({ path: testInfo.outputPath('batch-preview-1440.png'), animations: 'disabled' });
       await page.setViewportSize({ width: 1024, height: 900 });
       await include.uncheck();
-      await expect(confirmation.getByText(text.varieties.replace('{{count}}', '1'), { exact: true })).toBeHidden();
+      await expect(importEntries(confirmation, 3)).toBeEnabled();
+      await expect(varietiesToggle).toHaveCount(0);
       await include.check();
-      await expect(confirmation.getByText(text.varieties.replace('{{count}}', '1'), { exact: true })).toBeVisible();
-      const submit = confirmation.getByRole('button', { name: text.import, exact: true });
+      await expect(varietiesToggle).toBeVisible();
+      const submit = importEntries(confirmation, 4);
       await expect(submit).toBeEnabled();
-      await expect(confirmation.getByRole('status')).toContainText(text.readyCount.replace('{{count}}', '4'));
-      await expect(confirmation.getByRole('status')).toContainText(text.needsReviewCount.replace('{{count}}', '1'));
-      await expect(confirmation.getByText(text.unresolvedExcluded, { exact: true })).toBeVisible();
-      const existingRow = confirmation.getByRole('listitem').filter({ hasText: existing.name });
-      await expect(existingRow).toContainText(text.link);
+      await expect(section(confirmation, 'needsDecision', 1)).toBeVisible();
+      await expect(section(confirmation, 'ready', 3)).toBeVisible();
+      await expect(section(confirmation, 'alreadyLinked', 1)).toBeVisible();
+      await expect(confirmation.getByText(text.leftOut.name.replace('{{name}}', ambiguous.name), { exact: true })).toBeVisible();
+      const existingRow = entryRow(confirmation, existing.name);
+      const existingAction = existingRow.getByRole('combobox', { name: question(text.actionNamed, existing.name), exact: true });
+      await expect(existingAction).toHaveText(text.linkShort);
       await expect(existingRow).toContainText(/eigene[r]? Wert(e)? (bleibt|bleiben)/);
       await expect(existingRow).not.toContainText(/Unterschiede/);
-      await expect(confirmation.getByRole('listitem').filter({ hasText: ambiguous.name })).toContainText(text.reviewReason.ambiguousName);
+      await expect(entryRow(confirmation, ambiguous.name)).toContainText(question(text.reviewReason.ambiguousName, ambiguous.name));
       await expect(confirmation.getByRole('button', { name: / prüfen$/ })).toHaveCount(1);
-
-      // The comparison of a matched entry opens only on click, with the action that applies to the row.
-      const batchDefault = confirmation.getByRole('combobox', { name: text.batchDefault });
+      // Choosing values only compares values for the current action and does not fix it.
+      const batchDefault = confirmation.getByRole('combobox', { name: text.forAllNamed });
+      const chooseForAll = async (label: string) => {
+        await batchDefault.click();
+        await page.getByRole('option', { name: label, exact: true }).click();
+      };
       await batchDefault.click();
-      await expect(page.getByRole('option')).toHaveText([text.link, text.copy, text.skip]);
+      await expect(page.getByRole('option')).toHaveText([text.linkShort, text.copy, text.skip]);
       await page.getByRole('option', { name: text.copy, exact: true }).click();
-      await expect(existingRow).toContainText(text.copy);
-      await expect(existingRow).toContainText(/eigene[r]? Wert(e)? (bleibt|bleiben)/);
+      await expect(existingAction).toHaveText(text.copy);
       const comparison = page.getByRole('dialog', { name: germanCrops.library.importDecision.title });
       await expect(comparison).toHaveCount(0);
-      await existingRow.getByRole('button', { name: `Werte für ${existing.name} auswählen` }).press('Enter');
-      await expect(comparison.getByRole('radio', { name: text.copy, exact: true })).toBeChecked();
+      const selectValues = existingRow.getByRole('button', { name: question(text.selectValuesNamed, existing.name), exact: true });
+      await selectValues.press('Enter');
+      await expect(comparison.getByRole('button', { name: text.applySelection, exact: true })).toBeEnabled();
+      await expect(comparison.getByRole('radio', { name: text.copy, exact: true })).toHaveCount(0);
+      await expect(comparison.getByRole('radio', { name: text.link, exact: true })).toHaveCount(0);
       await expect(comparison.getByRole('button', { name: germanCrops.library.varietyImport.continue, exact: true })).toHaveCount(0);
-      await comparison.getByRole('radio', { name: text.link, exact: true }).check();
       await comparison.getByRole('button', { name: 'Abbrechen', exact: true }).click();
-      await expect(existingRow).toContainText(text.copy);
-      await existingRow.getByRole('button', { name: `Werte für ${existing.name} auswählen` }).click();
-      await comparison.getByRole('radio', { name: text.link, exact: true }).check();
+      await expect(selectValues).toBeFocused();
+      await selectValues.click();
       await comparison.getByRole('button', { name: text.applySelection, exact: true }).click();
-      await expect(existingRow).toContainText(text.link);
-      await batchDefault.click();
-      await page.getByRole('option', { name: text.link, exact: true }).click();
+      const changeValues = existingRow.getByRole('button', { name: question(text.changeValuesNamed, existing.name), exact: true });
+      await expect(changeValues).toBeFocused();
+      await expect(existingRow).toContainText('Eigene Auswahl:');
+      await chooseForAll(text.skip);
+      await expect(existingAction).toHaveText(text.skip);
+      await expect(changeValues).toHaveCount(0);
+      await chooseForAll(text.linkShort);
+      await expect(existingRow).toContainText('Eigene Auswahl:');
+      for (const action of [text.copy, text.linkShort]) {
+        await existingAction.click();
+        await page.getByRole('option', { name: action, exact: true }).click();
+      }
 
-      // New entries have a selection in the row instead of a comparison.
+      // Varieties stay collapsed until opened; opened rows offer the same selection.
+      await varietiesToggle.press('Enter');
+      await expect(varietiesToggle).toHaveAttribute('aria-expanded', 'true');
       const varietyAction = confirmation.getByRole('combobox', { name: /^Aktion für .*Frühe Sorte/ });
       await varietyAction.focus();
+      await expect(varietyAction).toBeFocused();
       await page.keyboard.press('Enter');
       await page.getByRole('option', { name: text.copy, exact: true }).click();
       await expect(varietyAction).toHaveText(text.copy);
-      await batchDefault.click();
-      await page.getByRole('option', { name: text.skip, exact: true }).click();
+      await expect(confirmation.getByText(/1 abweichend/)).toBeVisible();
+      await page.setViewportSize({ width: 375, height: 800 });
+      await expectNoHorizontalPageOverflow(page);
+      await expect.poll(() => confirmation.locator('.MuiDialogContent-root').evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+      await varietyAction.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath('batch-preview-expanded-375.png'), animations: 'disabled' });
+      await page.setViewportSize({ width: 800, height: 375 });
+      await varietyAction.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath('batch-preview-expanded-800.png'), animations: 'disabled' });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.screenshot({ path: testInfo.outputPath('batch-preview-expanded-1440.png'), animations: 'disabled' });
+      await page.setViewportSize({ width: 1024, height: 900 });
+      await page.screenshot({ path: testInfo.outputPath('batch-preview-expanded-1024.png'), animations: 'disabled' });
+      await chooseForAll(text.skip);
       // Only the individual choice of the matched entry stays; the variety of the skipped parent is blocked.
-      await expect(confirmation.getByRole('status')).toContainText(text.readyCount.replace('{{count}}', '1'));
-      await expect(confirmation.getByRole('listitem').filter({ hasText: variety.crop.variety })).toContainText(text.parentSkipped);
-      await batchDefault.click();
-      await page.getByRole('option', { name: text.link, exact: true }).click();
+      await expect(importEntries(confirmation, 1)).toBeEnabled();
+      await expect(confirmation.locator('[data-batch-name*="Frühe Sorte"]')).toContainText(text.parentSkipped);
+      await expect(varietyAction).toHaveCount(0);
+      await chooseForAll(text.linkShort);
       await expect(varietyAction).toHaveText(text.copy);
       await expect(submit).toBeEnabled();
       expect(await localRows()).toHaveLength(3);
@@ -1170,7 +1215,7 @@ test.describe('bulk library import', () => {
         }
         await route.continue();
       });
-      await confirmation.getByRole('button', { name: text.import, exact: true }).click();
+      await submit.click();
       await expect(confirmation.getByText(text.errors.request, { exact: true })).toBeVisible();
       expect((await localRows()).filter(crop => crop.source_public_crop === fresh.id)).toHaveLength(1);
       await confirmation.getByRole('button', { name: 'Schließen', exact: true }).click();
@@ -1193,7 +1238,7 @@ test.describe('bulk library import', () => {
       await page.setViewportSize({ width: 1024, height: 900 });
       await result.getByRole('button', { name: text.retryFailed, exact: true }).click();
       const retry = page.getByRole('dialog', { name: text.confirmTitle_one.replace('{{count}}', '1'), exact: true });
-      await retry.getByRole('button', { name: text.import, exact: true }).click();
+      await importEntries(retry, 1).click();
       await expect(result.getByText(text.failedCount.replace('{{count}}', '0'), { exact: true })).toBeVisible();
       await expect(result.getByText(text.importedCount.replace('{{count}}', '3'), { exact: true })).toBeVisible();
       await expect(result.getByText(text.linkedCount.replace('{{count}}', '1'), { exact: true })).toBeVisible();
@@ -1210,6 +1255,7 @@ test.describe('bulk library import', () => {
       expect(rows.find(row => row.id === unclassified.id)).toMatchObject({ source_public_crop: null });
       expect(rows.find(row => row.derived_from_public_crop === variety.publicCropId)).toMatchObject({ source_public_crop: null });
       await result.getByRole('button', { name: 'Schließen', exact: true }).click();
+      await expect(result).toBeHidden();
       await expect(mode).toBeFocused();
       await expect(search).toHaveValue(scenario);
       await expect(page.getByTestId('public-crop-link-status')).toHaveText('Bereits verknüpft');
@@ -1219,26 +1265,30 @@ test.describe('bulk library import', () => {
       await page.getByRole('checkbox', { name: selectName(ambiguous.name), exact: true }).click();
       await page.getByRole('button', { name: text.import, exact: true }).click();
       const reviewConfirm = page.getByRole('dialog', { name: text.confirmTitle_one.replace('{{count}}', '1'), exact: true });
-      const ambiguousRow = reviewConfirm.getByRole('listitem').filter({ hasText: ambiguous.name });
-      await expect(ambiguousRow).toContainText(text.reviewReason.ambiguousName);
-      await ambiguousRow.getByRole('button', { name: text.reviewNamed.replace('{{name}}', ambiguous.name), exact: true }).click();
-      await expect(comparison).toContainText(text.reviewReason.ambiguousName);
+      const ambiguousRow = entryRow(reviewConfirm, ambiguous.name);
+      const reason = question(text.reviewReason.ambiguousName, ambiguous.name);
+      await expect(ambiguousRow).toContainText(reason);
+      const reviewAmbiguous = ambiguousRow.getByRole('button', { name: question(text.reviewNamed, ambiguous.name), exact: true });
+      await reviewAmbiguous.click();
+      await expect(comparison).toContainText(reason);
+      await expect(comparison.getByRole('button', { name: text.applySelection, exact: true })).toBeEnabled();
       await comparison.getByRole('radio', { name: text.copy, exact: true }).check();
       await comparison.getByRole('button', { name: text.applySelection, exact: true }).click();
-      await expect(ambiguousRow).toContainText(text.copy);
-      await expect(ambiguousRow).toContainText(/leere[s]? Feld(er)? (wird|werden) ergänzt/);
+      const ambiguousAction = ambiguousRow.getByRole('combobox', { name: question(text.actionNamed, ambiguous.name), exact: true });
+      await expect(ambiguousAction).toHaveText(text.copy);
+      await expect(reviewAmbiguous).toBeFocused();
+      await expect(section(reviewConfirm, 'ready', 1)).toBeVisible();
+      await expect(ambiguousRow).toContainText(/Felde?r? neu/);
       await expect(ambiguousRow).toContainText(/eigene[r]? Wert(e)? (bleibt|bleiben)/);
       await expect(ambiguousRow).not.toContainText(text.valueResult.none);
-      await ambiguousRow.getByRole('button', { name: text.selectValuesNamed.replace('{{name}}', ambiguous.name), exact: true }).click();
-      await comparison.getByRole('radio', { name: text.link, exact: true }).check();
-      await comparison.getByRole('button', { name: text.applySelection, exact: true }).click();
-      await expect(ambiguousRow).toContainText(text.link);
-      await expect(ambiguousRow).toContainText(/leere[s]? Feld(er)? (wird|werden) ergänzt/);
-      await expect(ambiguousRow).toContainText(/eigene[r]? Wert(e)? (bleibt|bleiben)/);
-      await expect(ambiguousRow).not.toContainText(text.valueResult.none);
-      await reviewConfirm.getByRole('button', { name: text.import, exact: true }).click();
+      await ambiguousAction.click();
+      await page.getByRole('option', { name: text.linkShort, exact: true }).click();
+      await expect(ambiguousAction).toHaveText(text.linkShort);
+      await expect(ambiguousRow).toContainText(/Felde?r? neu/);
+      await importEntries(reviewConfirm, 1).click();
       await expect(result.getByText(text.linkedCount.replace('{{count}}', '1'), { exact: true })).toBeVisible();
       await result.getByRole('button', { name: 'Schließen', exact: true }).click();
+      await expect(result).toBeHidden();
       expect((await localRows()).find(row => row.id === unclassified.id)).toMatchObject({
         source_public_crop: ambiguous.id,
         growth_duration_days: 78,
@@ -1256,24 +1306,25 @@ test.describe('bulk library import', () => {
       await page.getByRole('checkbox', { name: selectName(linked.name), exact: true }).click();
       await page.getByRole('button', { name: text.import, exact: true }).click();
       const identicalConfirm = page.getByRole('dialog', { name: text.confirmTitle_one.replace('{{count}}', '1'), exact: true });
-      const identicalRow = identicalConfirm.getByRole('listitem').filter({ hasText: linked.name });
+      const identicalRow = entryRow(identicalConfirm, linked.name);
       await expect(identicalRow).toContainText(text.valueResult.none);
       await expect(identicalRow.getByRole('button', { name: text.selectValuesNamed.replace('{{name}}', linked.name), exact: true })).toHaveCount(0);
       const identicalAction = identicalRow.getByRole('combobox', { name: text.actionNamed.replace('{{name}}', linked.name), exact: true });
-      await expect(identicalAction).toHaveText(text.link);
+      await expect(identicalAction).toHaveText(text.linkShort);
       await page.setViewportSize({ width: 375, height: 800 });
       await expectNoHorizontalPageOverflow(page);
       await page.setViewportSize({ width: 1024, height: 900 });
       await identicalAction.click();
-      await expect(page.getByRole('option')).toHaveText([text.link, text.copy, text.skip]);
+      await expect(page.getByRole('option')).toHaveText([text.linkShort, text.copy, text.skip]);
       await page.getByRole('option', { name: text.copy, exact: true }).click();
       await expect(identicalAction).toHaveText(text.copy);
       await identicalAction.click();
-      await page.getByRole('option', { name: text.link, exact: true }).click();
-      await expect(identicalAction).toHaveText(text.link);
-      await identicalConfirm.getByRole('button', { name: text.import, exact: true }).click();
+      await page.getByRole('option', { name: text.linkShort, exact: true }).click();
+      await expect(identicalAction).toHaveText(text.linkShort);
+      await importEntries(identicalConfirm, 1).click();
       await expect(result.getByText(text.linkedCount.replace('{{count}}', '1'), { exact: true })).toBeVisible();
       await result.getByRole('button', { name: 'Schließen', exact: true }).click();
+      await expect(result).toBeHidden();
       expect((await localRows()).find(row => row.id === linkedLocal.id)).toMatchObject({
         source_public_crop: linked.id,
         notes: linkedLocal.notes,
@@ -1308,6 +1359,7 @@ test.describe('bulk library import', () => {
       }
       expect(await localRows()).toHaveLength(6);
 
+      await page.waitForLoadState('networkidle');
       await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'fr' });
       await page.evaluate(() => {
         localStorage.setItem('ui.language', 'fr');
@@ -1329,7 +1381,7 @@ test.describe('bulk library import', () => {
       await browserDialog.getByRole('checkbox', { name: french.selectNamed.replace('{{name}}', fresh.name), exact: true }).tap();
       await browserDialog.getByRole('button', { name: french.import, exact: true }).tap();
       const frenchPreview = page.getByRole('dialog', { name: french.confirmTitle_one.replace('{{count}}', '1'), exact: true });
-      await frenchPreview.getByRole('checkbox', { name: french.includeVarieties, exact: true }).uncheck();
+      await frenchPreview.getByRole('checkbox', { name: new RegExp(`^${french.includeVarieties}`) }).uncheck();
       await expect(frenchPreview.getByText(french.rowStatus.alreadyLinked, { exact: true })).toBeVisible();
       await expect(frenchPreview.getByRole('button', { name: french.import, exact: true })).toBeDisabled();
       await frenchPreview.getByRole('button', { name: 'Annuler', exact: true }).tap();
@@ -1346,7 +1398,7 @@ test.describe('bulk library import', () => {
   test('imports exact official-name matches without review and explains synonym and multiple matches (#2841)', async ({ page, request, browser, baseURL }, testInfo) => {
     test.setTimeout(120_000);
     const scenario = `batch-exact-name-${Date.now()}`;
-    const source = await browser.newPage({ baseURL, locale: 'de-DE', serviceWorkers: 'block' });
+    const source = await browser.newPage({ baseURL, locale: 'de-DE' });
     const text = germanCrops.library.batchImport;
     try {
       await loginWithDeterministicProject(source, request, `${scenario}-source`, { loginAsAdmin: true, libraryModerator: true });
@@ -1388,23 +1440,26 @@ test.describe('bulk library import', () => {
       await page.getByRole('button', { name: text.import, exact: true }).click();
 
       const confirmation = page.getByRole('dialog', { name: text.confirmTitle_other.replace('{{count}}', '3') });
-      await expect(confirmation.getByRole('status')).toContainText(text.readyCount.replace('{{count}}', '3'));
-      await expect(confirmation.getByRole('status')).toContainText(text.needsReviewCount.replace('{{count}}', '2'));
+      await expect(section(confirmation, 'needsDecision', 2)).toBeVisible();
+      await expect(section(confirmation, 'ready', 1)).toBeVisible();
 
       // Exact official-name match is ready without review and unblocks both varieties.
-      const exactRow = confirmation.getByRole('listitem').filter({ hasText: exactParent.name }).first();
-      await expect(exactRow).toContainText(text.link);
-      await expect(exactRow).toContainText(/leere[s]? Feld(er)? (wird|werden) ergänzt/);
+      const exactRow = entryRow(confirmation, exactParent.name);
+      await expect(exactRow.getByRole('combobox')).toHaveText(text.linkShort);
+      await expect(exactRow).toContainText(/Felde?r? neu/);
       await expect(exactRow).toContainText(/eigene[r]? Wert(e)? (bleibt|bleiben)/);
       await expect(exactRow.getByRole('button', { name: text.selectValuesNamed.replace('{{name}}', exactParent.name), exact: true })).toBeVisible();
-      await expect(confirmation.getByRole('combobox', { name: new RegExp(calabrese.crop.variety) })).toHaveText(text.link);
-      await expect(confirmation.getByRole('combobox', { name: new RegExp(marathon.crop.variety) })).toHaveText(text.link);
+      await confirmation.getByRole('button', { name: /^2 Sorten: / }).click();
+      await expect(confirmation.getByRole('combobox', { name: new RegExp(calabrese.crop.variety) })).toHaveText(text.linkShort);
+      await expect(confirmation.getByRole('combobox', { name: new RegExp(marathon.crop.variety) })).toHaveText(text.linkShort);
 
-      // Synonym and multiple-match rows stay in review with specific reasons in row and comparison.
-      const synonymRow = confirmation.getByRole('listitem').filter({ hasText: synonymParent.name });
-      await expect(synonymRow).toContainText(text.reviewReason.synonym);
-      const multiRow = confirmation.getByRole('listitem').filter({ hasText: multiParent.name });
-      await expect(multiRow).toContainText(text.reviewReason.multipleMatches);
+      // Synonym and multiple-match rows stay in review with specific questions in row and comparison.
+      const synonymRow = entryRow(confirmation, synonymParent.name);
+      const synonymQuestion = question(text.reviewReason.synonym, synonymAlias);
+      await expect(synonymRow).toContainText(synonymQuestion);
+      const multiRow = entryRow(confirmation, multiParent.name);
+      const multiQuestion = new RegExp(`Mehrere passende Kulturen im Projekt \\(.*${multiAlias}.*\\)\\. Welche ist gemeint\\?`);
+      await expect(multiRow).toContainText(multiQuestion);
 
       // Verify reason texts fit cleanly at 375px with long synthetic names.
       await page.setViewportSize({ width: 375, height: 800 });
@@ -1414,15 +1469,15 @@ test.describe('bulk library import', () => {
 
       const comparison = page.getByRole('dialog', { name: germanCrops.library.importDecision.title });
       await synonymRow.getByRole('button', { name: text.reviewNamed.replace('{{name}}', synonymParent.name), exact: true }).click();
-      await expect(comparison).toContainText(text.reviewReason.synonym);
+      await expect(comparison).toContainText(synonymQuestion);
       await comparison.getByRole('button', { name: 'Abbrechen', exact: true }).click();
 
       await multiRow.getByRole('button', { name: text.reviewNamed.replace('{{name}}', multiParent.name), exact: true }).click();
-      await expect(comparison).toContainText(text.reviewReason.multipleMatches);
+      await expect(comparison).toContainText(multiQuestion);
       await comparison.getByRole('button', { name: 'Abbrechen', exact: true }).click();
 
       // Importing directly links localExact, keeps 65 & 21, fills empty notes, creates both varieties, and excludes unresolved rows.
-      await confirmation.getByRole('button', { name: text.import, exact: true }).click();
+      await importEntries(confirmation, 3).click();
       const result = page.getByRole('dialog', { name: text.results, exact: true });
       await expect(result.getByText(text.linkedCount.replace('{{count}}', '1'), { exact: true })).toBeVisible();
       await expect(result.getByText(text.importedCount.replace('{{count}}', '2'), { exact: true })).toBeVisible();
@@ -1450,7 +1505,6 @@ test.describe('bulk library import', () => {
 });
 
 test.describe('selected library varieties', () => {
-  test.use({ serviceWorkers: 'block' });
   for (const { width, surface } of [{ width: 375, surface: 'dialog' }, { width: 1440, surface: 'page' }] as const) {
     test(`selected varieties import atomically and complete existing links in the ${surface} at ${width}px`, async ({ page, request }, testInfo) => {
       test.setTimeout(120_000);
@@ -1553,6 +1607,11 @@ test.describe('selected library varieties', () => {
         await comparison.getByRole('button', { name: 'Alle nur lokal', exact: true }).click();
         await comparison.getByRole('button', { name: germanCrops.library.varietyImport.continue, exact: true }).click();
         await expect(comparison).not.toBeVisible();
+        await expect(selector).not.toBeVisible();
+        await expect(search).toHaveValue(parent.name);
+        await expect(browser.getByText('3 Sorten verfügbar · 0 noch nicht verknüpft')).toBeVisible();
+        await expect(browser.getByRole('button', { name: 'Sorten importieren', exact: true })).toHaveCount(0);
+        await expect(browser.getByRole('button', { name: 'Bereits verknüpft', exact: true })).toHaveCount(0);
         const after = (await apiRequest<{ results: LinkedCrop[] }>(page, 'GET', '/crops/?page_size=500')).results;
         expect(after).toHaveLength(4);
         const kept = after.find(row => row.id === local.id)!;
@@ -1560,10 +1619,6 @@ test.describe('selected library varieties', () => {
         expect(kept.notes).toBe(local.notes); expect(kept.growth_duration_days).toBe(105);
         expect(after.find(row => row.id === general.id)?.updated_at).toBe(general.updated_at);
         expect((await apiRequest<{ crop: number }>(page, 'GET', `/planting-plans/${plan.id}/`)).crop).toBe(local.id);
-        await expect(search).toHaveValue(parent.name);
-        await expect(browser.getByText('3 Sorten verfügbar · 0 noch nicht verknüpft')).toBeVisible();
-        await expect(browser.getByRole('button', { name: 'Sorten importieren', exact: true })).toHaveCount(0);
-        await expect(browser.getByRole('button', { name: 'Bereits verknüpft', exact: true })).toHaveCount(0);
       } finally {
         await resetE2EScenario(request, scenario);
         await resetE2EScenario(request, `${scenario}-source`);
@@ -1607,7 +1662,6 @@ test('the variety selector supports French labels, keyboard selection and cancel
 });
 
 test.describe('bounded variety selection', () => {
-  test.use({ serviceWorkers: 'block' });
 test('a variety selection over the import limit is explained before any preview request', async ({ page, request }, testInfo) => {
   const scenario = `selected-varieties-limit-${Date.now()}`;
   await loginWithDeterministicProject(page, request, `${scenario}-source`, { loginAsAdmin: true, libraryModerator: true });
@@ -1634,8 +1688,11 @@ test('a variety selection over the import limit is explained before any preview 
       await page.getByRole('button', { name: labels.library.varietyImport.importParent, exact: true }).first().click();
       const dialog = page.getByRole('dialog', { name: labels.library.varietyImport.title });
       const confirm = dialog.getByRole('button', { name: labels.library.varietyImport.importWithVarieties_other.replace('{{count}}', '501'), exact: true });
-      await expect(confirm).toBeDisabled();
-      await expect(dialog.getByText(labels.library.varietyImport.selectionLimit.replace('{{limit}}', '500'), { exact: true })).toBeVisible();
+      const limitText = dialog.getByText(labels.library.varietyImport.selectionLimit.replace('{{limit}}', '500'), { exact: true });
+      await expect(limitText).toBeVisible();
+      await confirm.click();
+      await expect(dialog.getByRole('checkbox').first()).toBeFocused();
+      await expect(limitText).toBeInViewport();
       await expectNoHorizontalPageOverflow(page);
       await page.screenshot({ path: testInfo.outputPath(`variety-selection-limit-${language}-375.png`), animations: 'disabled' });
       await dialog.getByRole('checkbox', { name: 'Bounded 501', exact: true }).uncheck();

@@ -3,10 +3,18 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Callable, Iterable, Mapping
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from django.core.exceptions import ValidationError
+from django.core.validators import (
+    MaxLengthValidator,
+    MaxValueValidator,
+    MinLengthValidator,
+    MinValueValidator,
+)
+from django.db.models import QuerySet
 from drf_spectacular.extensions import OpenApiSerializerFieldExtension
 from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
@@ -89,6 +97,91 @@ def _resolve_active_project_from_serializer(serializer) -> Project | None:
     if instance is not None and hasattr(instance, 'project'):
         return instance.project
     return None
+
+
+_LIMIT_VALIDATORS = (MaxLengthValidator, MaxValueValidator, MinLengthValidator, MinValueValidator)
+_NOT_STORED = object()
+
+
+def repeats_stored_value(
+    serializer: serializers.BaseSerializer | None, attribute: str, value: object,
+) -> bool:
+    """Whether an update sends the value its record already stores.
+
+    A limit added later refuses a changed value but lets an existing record
+    repeat its stored one, so records saved before the limit stay editable
+    (#1252, see the security decisions in docs/security-automation.md).
+    """
+    instance = getattr(serializer, 'instance', None)
+    if instance is None or isinstance(instance, list | tuple | QuerySet):
+        return False
+    return getattr(instance, attribute, _NOT_STORED) == value
+
+
+class _UnlessStoredValue:
+    """Run a limit validator only for a value the record does not already store."""
+
+    requires_context = True
+
+    def __init__(self, validator: Callable[[Any], None]) -> None:
+        self.validator = validator
+
+    def __call__(self, value: object, field: serializers.Field) -> None:
+        if not repeats_stored_value(field.parent, field.source, value):
+            self.validator(value)
+
+
+# Markdown notes (plans, crops, growing areas) are rich text; comparable tools
+# allow 32,767 (Jira) to 65,536 (GitHub issues) characters (#1252).
+MAX_RICH_NOTES_LENGTH = 50_000
+# Descriptions and other short free texts, like harvest notes.
+MAX_FREE_TEXT_LENGTH = 10_000
+
+
+def text_length_kwargs(
+    notes: Iterable[str] = (), texts: Iterable[str] = (),
+) -> dict[str, dict[str, int]]:
+    """``extra_kwargs`` that cap rich ``notes`` and short free ``texts``."""
+    return {
+        **{name: {'max_length': MAX_RICH_NOTES_LENGTH} for name in notes},
+        **{name: {'max_length': MAX_FREE_TEXT_LENGTH} for name in texts},
+    }
+
+
+def merge_field_kwargs(*parts: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Combine ``extra_kwargs`` mappings, merging the options of a field named in several."""
+    merged: dict[str, dict[str, Any]] = {}
+    for part in parts:
+        for name, options in part.items():
+            merged[name] = {**merged.get(name, {}), **options}
+    return merged
+
+
+def keep_stored_values(fields: Mapping[str, serializers.Field], names: Iterable[str]) -> None:
+    """Let the range and length limits of ``names`` pass a stored value (#1252).
+
+    The fields keep their ``min_value``/``max_value``/``max_length``, so a
+    refusal still carries its limit in ``field_errors``.
+    """
+    for name in names:
+        field = fields.get(name)
+        if field is None or field.read_only:
+            continue
+        field.validators = [
+            _UnlessStoredValue(validator) if isinstance(validator, _LIMIT_VALIDATORS) else validator
+            for validator in field.validators
+        ]
+
+
+class KeepStoredValuesMixin:
+    """Apply ``keep_stored_values`` to the serializer's ``stored_value_fields``."""
+
+    stored_value_fields: tuple[str, ...] = ()
+
+    def get_fields(self) -> dict[str, serializers.Field]:
+        fields = super().get_fields()  # type: ignore[misc]
+        keep_stored_values(fields, self.stored_value_fields)
+        return fields
 
 
 def member_full_name(user) -> str:

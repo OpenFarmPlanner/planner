@@ -230,7 +230,8 @@ describe('RouteErrorBoundary', () => {
   });
 
   it('embeds the checked-out release or falls back to unknown in a frontend-only build', () => {
-    const versionFile = path.resolve(__dirname, '../../../backend/config/version.py');
+    const repoRoot = __dirname.replace(/\/frontend(?:\/\.stryker-tmp\/sandbox-[^/]+)?\/src\/__tests__$/, '');
+    const versionFile = path.resolve(repoRoot, 'backend/config/version.py');
     if (existsSync(versionFile)) {
       expect(import.meta.env.CLIENT_RELEASE).toMatch(/^\d+\.\d+\.\d+$/);
       expect(readFileSync(versionFile, 'utf8')).toContain(`VERSION = "${import.meta.env.CLIENT_RELEASE}"`);
@@ -260,6 +261,7 @@ describe('RouteErrorBoundary', () => {
     expect(JSON.parse(String(post.mock.calls[0][1]?.body))).toEqual({
       category: 'route_render', operation: 'app_runtime', field: 'unknown', code: 'unknown',
       status: 0, locale: 'de', area: 'library', client_release: import.meta.env.CLIENT_RELEASE,
+      error_class: 'Error',
     });
 
     fireEvent.click(screen.getByRole('link', { name: 'Übersicht' }));
@@ -306,6 +308,7 @@ describe('RouteErrorBoundary', () => {
     expect(JSON.parse(String(post.mock.calls[0][1]?.body))).toEqual({
       category: 'route_render', operation: 'app_runtime', field: 'unknown', code: 'unknown',
       status: 0, locale: 'de', area, client_release: import.meta.env.CLIENT_RELEASE,
+      error_class: 'Error',
     });
     expect(reloadPage).not.toHaveBeenCalled();
   });
@@ -326,6 +329,7 @@ describe('RouteErrorBoundary', () => {
     expect(JSON.parse(String(post.mock.calls[0][1]?.body))).toEqual({
       category: 'route_render', operation: 'app_runtime', field: 'unknown', code: 'unknown',
       status: 0, locale: 'de', area, client_release: import.meta.env.CLIENT_RELEASE,
+      error_class: 'Error',
     });
   });
 

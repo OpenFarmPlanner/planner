@@ -329,6 +329,13 @@ export interface Crop {
   timing_windows?: CropTimingWindow[];
   /** Per kind the own windows, else (for a Sorte) the Kultur's, flagged `inherited` (read-only). */
   effective_timing_windows?: EffectiveCropTimingWindow[];
+  /**
+   * The crop's own named growing methods (#2912); a write replaces the whole
+   * list. A linked Sorte has none and offers its Kultur's. Project data only.
+   */
+  growing_methods?: CropGrowingMethod[];
+  /** The methods a plan of this crop can choose: own, or the Kultur's flagged `inherited` (read-only). */
+  effective_growing_methods?: EffectiveCropGrowingMethod[];
   /** Months (1-12) an effective Anzucht or Direktsaat window overlaps this year, any environment (read-only). */
   sowing_months?: number[];
   /**
@@ -370,6 +377,28 @@ export interface CropTimingWindow {
 }
 
 export interface EffectiveCropTimingWindow extends CropTimingWindow {
+  inherited: boolean;
+}
+
+/**
+ * A named growing method of a crop (#2912). Empty values use the crop's.
+ * Mirrors `GrowingMethodSerializer` in backend/farm/crops/serializers/growing_methods.py.
+ */
+export interface CropGrowingMethod {
+  /** Omitted for a new method; an existing id updates that method in place. */
+  id?: number | null;
+  name: string;
+  cultivation_type: CultivationType;
+  growth_duration_days: number | null;
+  harvest_duration_days: number | null;
+  propagation_duration_days: number | null;
+  row_spacing_cm: number | null;
+  distance_within_row_cm: number | null;
+  timing_windows: CropTimingWindow[];
+}
+
+export interface EffectiveCropGrowingMethod extends CropGrowingMethod {
+  id: number;
   inherited: boolean;
 }
 
@@ -893,9 +922,10 @@ export type PublicCropChangeProposalStatus =
   | 'reverted';
 
 /** An edit to an existing entry, or a brand-new publish awaiting approval. */
-export type PublicCropChangeProposalKind = 'edit' | 'new_publish';
+/** `species_correction`: a crop species correction a moderator's token prepared (#2931). */
+export type PublicCropChangeProposalKind = 'edit' | 'new_publish' | 'species_correction';
 
-export type CropLibraryContributionKind = 'new_publish' | 'edit' | 'sync_push' | 'restore';
+export type CropLibraryContributionKind = 'new_publish' | 'edit' | 'sync_push' | 'restore' | 'species_correction';
 
 export type CropLibraryContributionStatusFilter = 'all' | PublicCropChangeProposalStatus;
 
@@ -984,6 +1014,8 @@ export interface PublicCropProposalMergeCandidate {
   updated_at: string | null;
   match_reason: ProposalMergeCandidateReason;
   can_merge: boolean;
+  /** False for an edit of the same entry that shares no field group (#2936). */
+  blocks_bulk_approval?: boolean;
 }
 
 export interface CropLibraryContribution {
@@ -1053,6 +1085,10 @@ export interface PublicCropProposalGroupDecision {
   note: string;
   /** The proposed fields of the group; set on recorded decisions. */
   fields?: string[];
+  /** Echoes a conflicting group's token when its proposed value is accepted (#2936). */
+  conflict_token?: string;
+  /** Recorded when an accepted conflicting group replaced a newer value (#2936). */
+  replaced_newer_value?: boolean;
 }
 
 /** A field as an entry stores and shows it: a variety shows its species entry's value while unset. */
@@ -1095,10 +1131,14 @@ export interface PublicCropProposalGroupReview {
   decidable: boolean;
   /** Whether the group may be rejected on its own (never a new entry's identity or a restore). */
   rejectable: boolean;
+  /** Set on a conflict whose proposed value may be taken over after review (#2936). */
+  conflict_token?: string | null;
   /** Whether the group is effectively protected directly or via its species entry (#2418). */
   protected?: boolean;
   /** Whether effective protection comes from the species entry rather than the variety itself (#2418). */
   protected_inherited?: boolean;
+  /** Reviewed or curated, own or inherited; a prepared change to it needs its own decision (#2931). */
+  reviewed?: boolean;
   /** Effective provenance currently attached to this field group (#2418). */
   current_provenance?: PublicCropFieldProvenance | null;
   /** Unreviewed source/context supplied with this proposal for this field group (#2418). */
@@ -1149,6 +1189,55 @@ export interface PublicCropProposalReview {
   contributor_note?: string;
   /** An AI client's suggested decision, in a moderator's own session only (#2751). */
   ai_suggestion?: PublicCropModerationSuggestion | null;
+  /** The change package of a change a moderator's token prepared (#2931). */
+  package?: number | null;
+  /** A prepared crop species correction, before and after (#2931). */
+  species_correction?: PublicCropSpeciesCorrectionReview | null;
+}
+
+/** A crop species reference in a species correction review (#2931). */
+export interface PublicCropSpeciesReference {
+  id: number;
+  name: string;
+  status: string;
+}
+
+/** What a prepared crop species correction changes (#2931). */
+export interface PublicCropSpeciesCorrectionReview {
+  from_species: PublicCropSpeciesReference | null;
+  to_species: PublicCropSpeciesReference | null;
+  variety_from: string;
+  variety_to: string;
+  variety_changed: boolean;
+  name_from: string;
+  /** The entry's name and variety after the correction. */
+  resulting_name: string;
+  note: string;
+}
+
+/** A queue row's prepared crop species correction (#2931); `variety` is absent when unchanged. */
+export interface PublicCropSpeciesCorrection {
+  crop_species: number;
+  crop_species_name: string;
+  variety?: string;
+  note: string;
+}
+
+/** Crop-library changes one moderator token prepared, waiting for confirmation (#2931). */
+export interface PublicCropChangePackage {
+  id: number;
+  token_name: string;
+  token_prefix: string;
+  status: 'open' | 'completed';
+  prepared_by_label: string;
+  /** Only the preparer may discard the remaining changes. */
+  is_mine: boolean;
+  pending_count: number;
+  confirmed_count: number;
+  /** The pending changes, serialized like the queue rows. */
+  proposals: PublicCropChangeProposal[];
+  created_at: string;
+  updated_at: string;
 }
 
 /** What an AI client recommends for a pending contribution (#2751). */
@@ -1199,6 +1288,8 @@ export type PublicCropBulkApprovalBlocker =
   | 'parent_changed'
   | 'protected'
   | 'possible_duplicate'
+  /** A prepared crop species correction that also renames the variety (#2931). */
+  | 'identity_change'
   /** A moderator question waits for the contributor's reply (#2753). */
   | 'question_open'
   /** The contributor's reply waits for a moderator (#2753). */
@@ -1296,6 +1387,10 @@ export interface PublicCropChangeProposal {
   reply_waiting_since?: string | null;
   /** An AI client's suggestion, in a moderator's own session queue only (#2751). */
   ai_suggestion?: PublicCropModerationSuggestionMarker | null;
+  /** The change package of a change a moderator's token prepared (#2931). */
+  package?: number | null;
+  /** A prepared crop species correction (#2931); `null` for every other kind. */
+  species_correction?: PublicCropSpeciesCorrection | null;
 }
 
 /** Where a contribution's conversation stands for the moderators (#2753). */
@@ -1390,6 +1485,8 @@ export interface PublicCropRevision {
   origin_declared_agent?: boolean;
   /** Display prefix of the API token that wrote the version; moderators only, else null (#2761). */
   origin_api_token_prefix?: string | null;
+  /** Who prepared a change a moderator confirmed (#2931); moderators only, else null. */
+  prepared_by_label?: string | null;
   created_at?: string;
 }
 
@@ -1559,10 +1656,18 @@ export interface CropDeletePreview {
   crop_ids: number[];
   varieties: Array<{ id: number; name: string }>;
   variety_count: number;
+  /** Varieties that stay because another general crop of the species remains (#3013). */
+  kept_variety_count?: number;
+  /** The general crop (stored name) the kept varieties inherit from afterwards, when that changes. */
+  inheritance_source?: { id: number; name: string } | null;
+  inherited_values_change?: boolean;
   planning_data_count: number;
   deletes_general_crop: boolean;
   group_without_general: boolean;
+  /** The group holds several general crops; deleting one of them removes only that row. */
   ambiguous_general_group?: boolean;
+  /** Signed token binding the previewed deletion set so DELETE rejects stale confirms (#3029). */
+  preview_token?: string;
 }
 
 export interface CropBulkDeleteSelection {
@@ -1601,7 +1706,7 @@ export interface CropBulkDeletePreview {
   affected_records: CropBulkDeleteRecord[];
   required_varieties: CropBulkDeleteRecord[];
   blockers: Array<{
-    code: 'varieties_required' | 'ambiguous_group' | 'planting_plans';
+    code: 'varieties_required' | 'planting_plans';
     count: number;
     samples: CropBulkDeleteSample[];
   }>;
@@ -1820,6 +1925,8 @@ export interface CropSpeciesGroupSummary {
   display_name: string;
   scientific_name: string;
   member_count: number;
+  /** Covered species in the request language; only on the flagged group itself. */
+  member_names?: string[];
 }
 
 export interface SpeciesGroupUnflagLibraryRelation {
@@ -1946,7 +2053,49 @@ export interface PublicLibraryModeratorRequest {
 
 export interface PublicLibraryModeratorRequestMine {
   is_moderator: boolean;
+  /** A moderator whose role can be given up; admins moderate through their account. */
+  can_give_up?: boolean;
+  /** The open invitation to moderate, waiting for this account's answer. */
+  invitation?: { id: number; created_at: string } | null;
   request: PublicLibraryModeratorRequest | null;
+}
+
+export interface PublicLibraryModerator {
+  user_id: number;
+  user_label: string;
+  email: string;
+  is_admin: boolean;
+}
+
+export interface PublicLibraryModeratorInvitation {
+  id: number;
+  user_label: string;
+  email: string;
+  invited_by_label: string;
+  created_at: string;
+}
+
+export interface PublicLibraryModeratorOverview {
+  moderators: PublicLibraryModerator[];
+  invitations: PublicLibraryModeratorInvitation[];
+}
+
+export type PublicLibraryModeratorRoleAction =
+  | 'invited'
+  | 'accepted'
+  | 'declined'
+  | 'withdrawn'
+  | 'approved'
+  | 'removed'
+  | 'given_up';
+
+export interface PublicLibraryModeratorRoleEvent {
+  id: number;
+  action: PublicLibraryModeratorRoleAction;
+  user_label: string;
+  /** Empty once the acting account was deleted. */
+  actor_label: string;
+  created_at: string;
 }
 
 /** Why `PublishPublicCropPreview.can_publish` is false; one entry per blocker. */
@@ -2800,6 +2949,8 @@ export interface PlantingPlanImportRowInput {
   variety?: string | null;
   crop_id?: number | null;
   cultivation_type?: string | null;
+  /** Name of one of the crop's growing methods; blank for none (#2912). */
+  growing_method?: string | null;
   /** Canonical code (`single_cycle`, `perennial`); blank takes the crop's default (#2395). */
   planning_type?: string | null;
   planned_planting_date?: string | null;
@@ -2855,6 +3006,8 @@ export interface PlantingPlanImportSeasonSummary {
   duplicate_count: number;
   skipped_count: number;
   error_count: number;
+  /** Part of `error_count`, like `summary.open_assignment_rows`. */
+  open_assignment_count: number;
   warning_count: number;
   history_count: number;
 }
@@ -2873,6 +3026,7 @@ export interface PlantingPlanImportMissingSeason {
 export interface PlantingPlanImportPreviewItem {
   index: number;
   status: 'create' | 'duplicate' | 'skipped' | 'error';
+  assignment_open: boolean;
   source_sheet: string | null;
   source_row: number | null;
   season: string | null;
@@ -2899,6 +3053,8 @@ export interface PlantingPlanImportPreviewResponse {
     duplicate: number;
     skipped: number;
     error: number;
+    /** Part of `error`: rows that only lack a crop or bed assignment (#2939). */
+    open_assignment_rows: number;
     warning_rows: number;
     history_rows: number;
     missing_seasons: number;
@@ -3256,6 +3412,10 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   // draft as long as at least one of crop/bed is chosen.
   crop: number | null;
   cultivation_type?: PlanCultivationType | '';
+  /** One of the crop's `effective_growing_methods`, or null (#2912). */
+  growing_method?: number | null;
+  /** Read-only name of `growing_method`. */
+  growing_method_name?: string | null;
   /** Stored per plan; omitted on create, the crop's default applies (#2395). */
   planning_type?: PlanningType;
   crop_name?: string | null;
@@ -3733,6 +3893,8 @@ export interface RotationQueryParams {
   cultivation_type?: PlantingPlan['cultivation_type'];
   /** The plan's area in m²; beds that cannot hold it are flagged. */
   area_sqm?: number;
+  /** The plan's growing method, blank for none; omitted, an edited plan keeps its own (#2912). */
+  growing_method_id?: number | '';
 }
 
 export type SeasonCopyRotationMode = 'keep' | 'without_bed' | 'skip';
@@ -4360,6 +4522,23 @@ export interface CropHistoryChange {
   new_value: unknown;
 }
 
+/** A record the selective import undo names, by a code the dialog localizes. */
+export interface ImportUndoIssue {
+  code: string;
+  object_type: string;
+  object_id: number;
+  object_display_name?: string;
+}
+
+export interface ImportUndoPreview {
+  created_count: number;
+  updated_count: number;
+  /** Block the undo. */
+  conflicts: ImportUndoIssue[];
+  /** Crops outside the import whose inherited values the undo changes; confirming the undo confirms them (#2904). */
+  warnings?: ImportUndoIssue[];
+}
+
 export interface ProjectRestoreImpactCount {
   count: number;
   names: string[];
@@ -4403,8 +4582,12 @@ export interface ApiToken {
   project: number;
   project_name: string;
   scope: ApiTokenScope;
-  /** Superuser or moderator opt-in: crop-library writes through this token apply live (#1650, #2761). */
+  /** Superuser opt-in: crop-library writes through this token apply live (#1650). */
   library_direct_edit: boolean;
+  /** Moderator or superuser opt-in: crop-library changes wait in moderation as a package (#2931). */
+  library_prepare_changes: boolean;
+  /** How the token changes the crop library; a moderator's #2761 direct-edit token reads `prepare`. */
+  library_changes: ApiTokenLibraryChanges | null;
   /** Moderator opt-in: grants read-only access to the crop-library moderation queue (#2503). */
   library_moderation_read: boolean;
   /** Second moderator opt-in: may add suggested decisions to pending contributions (#2751). */
@@ -4422,6 +4605,9 @@ export interface ApiTokenCreated extends ApiToken {
   token: string;
 }
 
+/** `prepare`: changes wait for a moderator's confirmation; `direct`: they apply live (#2931). */
+export type ApiTokenLibraryChanges = 'prepare' | 'direct';
+
 export interface ApiTokenCreatePayload {
   name: string;
   project: number;
@@ -4429,6 +4615,8 @@ export interface ApiTokenCreatePayload {
   expires_at?: string | null;
   /** Accepted only for a superuser's own write or delete token. */
   library_direct_edit?: boolean;
+  /** Accepted only for a moderator's or superuser's write or delete token; excludes direct edits. */
+  library_prepare_changes?: boolean;
   /** Accepted only for a crop-library moderator's token (read-only moderation queue access). */
   library_moderation_read?: boolean;
   /** Accepted only together with `library_moderation_read` (#2751). */
@@ -4566,6 +4754,12 @@ export type NotificationType =
   | 'crop_species_proposal_rejected'
   | 'crop_species_proposal_submitted'
   | 'moderator_request_submitted'
+  | 'moderator_request_approved'
+  | 'moderator_request_rejected'
+  | 'moderator_invitation'
+  | 'moderator_invitation_accepted'
+  | 'moderator_invitation_declined'
+  | 'moderator_role_removed'
   | 'public_crop_removed'
   | 'public_crop_change_proposal_submitted'
   | 'public_crop_change_proposal_reviewed'
@@ -4579,7 +4773,9 @@ export type NotificationType =
   /** The contributor replied; one unread row per contribution and moderator (#2753). */
   | 'public_crop_contribution_reply'
   /** The crop library moved entries a project's crops are linked to (#2762). */
-  | 'crop_library_species_changed';
+  | 'crop_library_species_changed'
+  /** One per package of crop-library changes a moderator's token prepared (#2931). */
+  | 'crop_library_change_package';
 
 export type NotificationTargetType =
   | 'crop'
@@ -4654,13 +4850,15 @@ export interface TaskWritePayload {
   season?: number;
 }
 
-export type TaskReferenceEvent = 'propagation_start' | 'sowing' | 'planting' | 'harvest_start' | 'harvest_end';
+export type TaskReferenceEvent = 'propagation_start' | 'sowing' | 'planting' | 'harvest_start' | 'harvest_end' | 'calendar_date';
 export interface CropTaskTemplateWrite {
   crop: number;
   title: string;
   description: string;
   reference_event: TaskReferenceEvent;
   day_offset: number;
+  repeat_yearly?: boolean;
+  calendar_month_day?: string;
   repeat_interval_days?: number | null;
   repeat_until?: '' | 'count' | 'harvest_start' | 'harvest_end';
   repeat_count?: number | null;

@@ -2,6 +2,7 @@
 
 import json
 from decimal import Decimal
+from unittest.mock import patch
 from uuid import uuid4
 
 from django.db import models
@@ -759,6 +760,36 @@ class CropImportAPITest(DRFAPITestCase):
         self.assertEqual(existing_offer.notes, 'Local lot')
         self.assertEqual(self.existing_crop.supplier_data.count(), 1)
         self.assertFalse(self.project.suppliers.filter(name='Local import supplier').exists())
+
+    def test_import_undo_failing_after_the_rows_were_removed_changes_nothing(self):
+        import_id = str(uuid4())
+        response = self.client.post('/api/crops/import/apply/', {
+            'items': [{'name': 'Imported then kept', 'supplier_names': ['Kept import supplier']}],
+            'import_operation_id': import_id,
+        }, format='json')
+        self.assertEqual(response.data['errors'], [])
+        batch = BatchOperation.objects.get(project=self.project, request_id=import_id)
+
+        def stored():
+            return (
+                list(Crop.all_objects.filter(project=self.project).order_by('pk').values()),
+                list(self.project.suppliers.order_by('pk').values()),
+                EntityRevision.objects.filter(project=self.project).count(),
+                BatchOperation.objects.filter(project=self.project).count(),
+                BatchOperation.objects.get(pk=batch.pk).reverted_at,
+            )
+
+        before = stored()
+        self.client.raise_request_exception = False
+        with patch(
+            'farm.history.import_operations.record_restored_crops',
+            side_effect=RuntimeError('synthetic failure after the inverse was applied'),
+        ) as failing_step:
+            undone = self.client.post(f'/api/history/batch/{batch.pk}/revert/')
+
+        failing_step.assert_called_once()
+        self.assertEqual(undone.status_code, 500)
+        self.assertEqual(stored(), before)
 
     def test_skipped_and_invalid_rows_leave_no_suppliers(self):
         names = ['Supplier for skipped row', 'Supplier for invalid row']

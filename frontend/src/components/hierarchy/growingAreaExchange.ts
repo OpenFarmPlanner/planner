@@ -19,6 +19,17 @@ import {
   type SpreadsheetCell,
 } from '../../crops/spreadsheetFile';
 import {
+  FOREIGN_FILE_CODES,
+  GROWING_AREA_ONLY_COLUMNS,
+  growingAreaOnlyAliases,
+  isProjectExport,
+} from '../../export/foreignImportFile';
+import {
+  buildPlantingPlanLookupTables,
+  isPlanOnlyField,
+  PLANTING_PLAN_JSON_FORMAT,
+} from '../../planting-plans/plantingPlanExchange';
+import {
   downloadTabularFile,
   restoreCsvFormulaText,
   writeTabularFile,
@@ -190,16 +201,16 @@ function toFiniteNumber(value: unknown): number | null {
 
 export function getGrowingAreaColumnHeader(t: TFunction, field: GrowingAreaCanonicalField): string {
   switch (field) {
-    case 'type': return t('hierarchy:import.columns.type');
+    case 'type': return t(GROWING_AREA_ONLY_COLUMNS.type.labelKey);
     case 'id': return t('hierarchy:import.columns.id');
-    case 'parent_id': return t('hierarchy:import.columns.parentId');
+    case 'parent_id': return t(GROWING_AREA_ONLY_COLUMNS.parent_id.labelKey);
     case 'location': return t('hierarchy:columns.location');
     case 'field': return t('hierarchy:columns.field');
     case 'bed': return t('hierarchy:columns.bed');
     case 'crop': return t('plantingPlans:columns.crop');
     case 'area_sqm': return t('hierarchy:columns.area');
-    case 'length_m': return t('hierarchy:columns.length');
-    case 'width_m': return t('hierarchy:columns.width');
+    case 'length_m': return t(GROWING_AREA_ONLY_COLUMNS.length_m.labelKey);
+    case 'width_m': return t(GROWING_AREA_ONLY_COLUMNS.width_m.labelKey);
     case 'planned_plant_count': return t('plantingPlans:columns.plantsCount');
     case 'parcel_rotation_group': return t('hierarchy:parcelRotation.group');
     case 'light_condition':
@@ -728,11 +739,8 @@ interface LookupTables {
 }
 
 const CANONICAL_HEADER_ALIASES: Record<string, GrowingAreaCanonicalField> = {
-  type: 'type',
-  area_type: 'type',
-  kind: 'type',
+  ...Object.fromEntries(growingAreaOnlyAliases()),
   id: 'id',
-  parent_id: 'parent_id',
   location: 'location',
   site: 'location',
   field: 'field',
@@ -744,10 +752,6 @@ const CANONICAL_HEADER_ALIASES: Record<string, GrowingAreaCanonicalField> = {
   area_sqm: 'area_sqm',
   'area (m2)': 'area_sqm',
   'area (m²)': 'area_sqm',
-  length: 'length_m',
-  length_m: 'length_m',
-  width: 'width_m',
-  width_m: 'width_m',
   planned_plant_count: 'planned_plant_count',
   parcel_rotation_group: 'parcel_rotation_group',
   light_condition: 'light_condition',
@@ -1036,6 +1040,28 @@ function parseTabularRow(
   return { entry, skippedReadOnly: false };
 }
 
+function rejectedFile(format: GrowingAreaExportFormat, code: string): ParsedGrowingAreaFileResult {
+  return {
+    format,
+    sourceProjectId: null,
+    areas: [],
+    recognizedColumns: [],
+    ignoredColumns: [],
+    skippedReadOnlyRows: 0,
+    parseErrors: [{ code }],
+  };
+}
+
+/** A planting-plan list has a planting-plan column and none that only growing areas have. */
+async function isPlantingPlanList(headers: readonly string[], areaFields: ReadonlySet<GrowingAreaCanonicalField>): Promise<boolean> {
+  if ((['type', 'parent_id', 'length_m', 'width_m'] as const).some(field => areaFields.has(field))) return false;
+  const lookups = await buildPlantingPlanLookupTables();
+  return headers.some(header => {
+    const field = lookups.headers.get(normalizeToken(header));
+    return field !== undefined && isPlanOnlyField(field);
+  });
+}
+
 function parseJsonImportContent(text: string): ParsedGrowingAreaFileResult {
   let parsed: unknown;
   try {
@@ -1058,10 +1084,9 @@ function parseJsonImportContent(text: string): ParsedGrowingAreaFileResult {
   } else if (parsed && typeof parsed === 'object') {
     const obj = parsed as Record<string, unknown>;
     if (obj.format !== undefined && obj.format !== GROWING_AREA_JSON_FORMAT) {
-      return {
-        format: 'json', sourceProjectId: null, areas: [], recognizedColumns: [], ignoredColumns: [],
-        skippedReadOnlyRows: 0, parseErrors: [{ code: 'unsupported_json_format' }],
-      };
+      return rejectedFile('json', obj.format === PLANTING_PLAN_JSON_FORMAT
+        ? FOREIGN_FILE_CODES.plantingPlans
+        : 'unsupported_json_format');
     }
     if (obj.schema_version !== undefined && obj.schema_version !== GROWING_AREA_JSON_SCHEMA_VERSION) {
       return {
@@ -1118,6 +1143,7 @@ export async function parseGrowingAreaImportContent(
       skippedReadOnlyRows: 0, parseErrors: [{ code: 'invalid_spreadsheet' }],
     };
   }
+  if (isProjectExport(tables)) return rejectedFile(format, FOREIGN_FILE_CODES.projectExport);
   const table = tables.find(candidate => candidate.rows.length > 0);
   if (!table || table.rows.length === 0) {
     return {
@@ -1149,6 +1175,9 @@ export async function parseGrowingAreaImportContent(
       ignoredColumns.push(header);
     }
   });
+
+  const headerTexts = headerRow.map(cell => normalizeCellString(cell, isCsv).trim());
+  if (await isPlantingPlanList(headerTexts, seenFields)) return rejectedFile(format, FOREIGN_FILE_CODES.plantingPlans);
 
   if (!seenFields.has('location') && !seenFields.has('field') && !seenFields.has('bed')) {
     return {

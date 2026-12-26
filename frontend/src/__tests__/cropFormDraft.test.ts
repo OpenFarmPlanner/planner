@@ -7,7 +7,7 @@ import {
   getPublicCropDraftName,
 } from '../crops/cropFormDraft';
 import { buildInheritedValueBaseline, stripValuesMatchingBaseline } from '../crops/varietyValueSource';
-import { buildCropSavePayload } from '../pages/cropsSaveUtils';
+import { buildCropSavePayload, buildGeneralCropDraftForFirstVariety } from '../pages/cropsSaveUtils';
 
 describe('crop form draft calculations', () => {
   it('keeps creation defaults and overlays only the supplied initial fields', () => {
@@ -157,5 +157,16 @@ describe('crop form draft calculations', () => {
       cultivation_types: ['pre_cultivation'],
       sowing_calculation_safety_percent: 0,
     });
+  });
+
+  it('never writes growing methods, which the crop page manages (#3096)', () => {
+    const methods = [{
+      id: 7, name: 'Saatzwiebel', cultivation_type: 'direct_sowing' as const, growth_duration_days: 120, harvest_duration_days: null,
+      propagation_duration_days: null, row_spacing_cm: null, distance_within_row_cm: null, timing_windows: [],
+    }];
+    const payload = JSON.parse(JSON.stringify(buildCropSavePayload({ id: 3, name: 'Zwiebel', growing_methods: methods })));
+    expect(payload).not.toHaveProperty('growing_methods');
+    expect(buildGeneralCropDraftForFirstVariety({ name: 'Zwiebel', variety: 'Rote', growing_methods: methods }))
+      .not.toHaveProperty('growing_methods');
   });
 });

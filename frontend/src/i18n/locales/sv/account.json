@@ -37,7 +37,23 @@
     "motivationLabel": "Varför vill du bli moderator?",
     "submit": "Skicka ansökan",
     "sending": "Skickar…",
-    "success": "Din ansökan har skickats."
+    "success": "Din ansökan har skickats.",
+    "invitation": {
+      "invited": "Du har bjudits in att moderera grödbiblioteket.",
+      "role": "Som moderator granskar du andra användares bidrag, ser deras förslag och får aviseringar om nya uppgifter. Rollen gäller först när du tackar ja.",
+      "accept": "Acceptera inbjudan",
+      "decline": "Avböj",
+      "accepted": "Du är nu moderator för grödbiblioteket.",
+      "declined": "Du avböjde inbjudan.",
+      "notOpen": "Den här inbjudan är inte längre öppen."
+    },
+    "giveUp": {
+      "action": "Avsäg dig moderatorrollen",
+      "title": "Avsäga dig moderatorrollen?",
+      "message": "Du förlorar moderatorrättigheterna direkt. Dina bidrag och beslut finns kvar.",
+      "done": "Du avsade dig moderatorrollen."
+    },
+    "motivationRequired": "Beskriv varför du vill moderera."
   },
   "actions": {
     "saveProfile": "Spara profil",
@@ -57,7 +73,13 @@
     "repeatNewPassword": "Upprepa det nya lösenordet",
     "noPasswordHint": "Kontot använder Google eller Microsoft för inloggning och har inget lösenord. Du kan ange ett via ”Glömt lösenordet?” på inloggningssidan.",
     "emailConfirmationSent": "Vi har skickat en bekräftelselänk till din nya e-postadress. Logga in med din nuvarande adress tills du har bekräftat bytet.",
-    "passwordChanged": "Ditt lösenord har ändrats."
+    "passwordChanged": "Ditt lösenord har ändrats.",
+    "errors": {
+      "newEmailRequired": "Ange den nya e-postadressen.",
+      "currentPasswordRequired": "Ange ditt nuvarande lösenord.",
+      "newPasswordRequired": "Ange ett nytt lösenord.",
+      "repeatPasswordRequired": "Upprepa det nya lösenordet."
+    }
   },
   "loginMethods": {
     "title": "Inloggningsmetoder",
@@ -100,9 +122,6 @@
   "developer": {
     "title": "Utvecklare",
     "showOnboardingAction": "Visa introduktionen igen"
-  },
-  "language": {
-    "description": "Språkvalet för gränssnittet hör till kontot och gäller för alla dina projekt. Andra medlemmar i samma projekt kan samtidigt använda OpenFarmPlanner på ett annat språk. Det du skriver själv, till exempel namn på projekt, odlingsplatser och bäddar, översätts aldrig."
   },
   "apiTokens": {
     "title": "API-token för externa verktyg",
@@ -166,7 +185,12 @@
       "libraryModerationRead": "Läs modereringskön",
       "libraryModerationReadHelper": "Denna token ger bara läsåtkomst till grödbibliotekets modereringskö. Den ger ingen rätt att fatta beslut.",
       "libraryModerationSuggest": "Lägg till beslutsförslag",
-      "libraryModerationSuggestHelper": "Med denna token kan en klient lägga till beslutsförslag för bidrag som väntar på granskning. Bara du kan godkänna eller avvisa bidragen i appen."
+      "libraryModerationSuggestHelper": "Med denna token kan en klient lägga till beslutsförslag för bidrag som väntar på granskning. Bara du kan godkänna eller avvisa bidragen i appen.",
+      "libraryPrepareChanges": "Förbered ändringar i grödbiblioteket",
+      "libraryPrepareChangesHelper": "Ändringar som görs med den här token samlas i modereringen. De publiceras först när de bekräftas där.",
+      "expiresAtPrepareHelper": "Krävs för förberedda ändringar: senast {{date}}.",
+      "expiresAtPrepareRequired": "Förberedda ändringar kräver ett utgångsdatum senast {{date}}.",
+      "nameRequired": "Ange ett namn."
     },
     "created": {
       "title": "Din nya API-token",
@@ -178,7 +202,8 @@
     },
     "libraryDirectEdit": "Direktåtkomst till biblioteket",
     "libraryModerationRead": "Moderering (läsning)",
-    "libraryModerationSuggest": "Moderering (förslag)"
+    "libraryModerationSuggest": "Moderering (förslag)",
+    "libraryPrepareChanges": "Bibliotek förberett"
   },
   "cropLibraryToken": {
     "title": "API-token för grödbiblioteket",
@@ -217,7 +242,8 @@
       "name": "Namn",
       "scope": "Rättigheter",
       "expiresAt": "Slutdatum (valfritt)",
-      "expiresAtHelper": "Lämna tomt om din token ska gälla tills vidare. Du kan välja ett datum högst ett år framåt."
+      "expiresAtHelper": "Lämna tomt om din token ska gälla tills vidare. Du kan välja ett datum högst ett år framåt.",
+      "nameRequired": "Ange ett namn."
     },
     "created": {
       "title": "Din nya token för grödbiblioteket",
@@ -247,7 +273,8 @@
       "dataTransferNotice": "Om du godkänner överförs uppgifter från de valda projekten till den externa AI-klienten inom ramen för de behörigheter du valt. Du kan när som helst återkalla åtkomsten i kontoinställningarna.",
       "noProjects": "Du är inte medlem i något aktivt projekt just nu.",
       "deny": "Neka",
-      "approve": "Tillåt åtkomst"
+      "approve": "Tillåt åtkomst",
+      "selectionRequired": "Välj minst ett projekt."
     },
     "selection": {
       "title": "Välj projekt",

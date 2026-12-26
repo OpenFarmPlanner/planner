@@ -4549,7 +4549,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             [{
                 'field': 'variety', 'local_value': 'Nantes', 'public_value': 'Nantes II',
                 'locally_changed': False, 'can_keep_local': False,
-                'pinnable': False, 'pin_blocked_reason': 'identity',
+                'pinnable': False, 'pin_blocked_reason': 'identity', 'pull_blocked_reason': None,
             }],
         )
         imported.refresh_from_db()
@@ -4694,7 +4694,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             [{
                 'field': 'variety', 'local_value': 'Nantes', 'public_value': 'Nantes II',
                 'locally_changed': False, 'can_keep_local': False,
-                'pinnable': False, 'pin_blocked_reason': 'identity',
+                'pinnable': False, 'pin_blocked_reason': 'identity', 'pull_blocked_reason': None,
             }],
         )
 
@@ -5121,6 +5121,36 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
     def _comment_url(self, public_crop, comment):
         return f'/openfarmplanner/api/public-crops/{public_crop.id}/discussion-comments/{comment.id}/'
 
+    def test_comment_edit_cannot_move_the_reply_under_another_comment(self):
+        author, public_crop, _topic, root, reply = self._create_foreign_discussion()
+        foreign_root = self._create_root_comment_elsewhere()
+        self.client.force_authenticate(author)
+
+        for parent in (foreign_root.id, reply.id):
+            with self.subTest(parent=parent):
+                response = self.client.patch(
+                    self._comment_url(public_crop, reply),
+                    {'body': 'Edited body', 'parent': parent},
+                    format='json',
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertEqual(response.data['parent'], root.id)
+                reply.refresh_from_db()
+                self.assertEqual((reply.parent_id, reply.body), (root.id, 'Edited body'))
+
+    def _create_root_comment_elsewhere(self):
+        other = User.objects.create_user(username='comment-elsewhere', password='testpass')
+        other_crop = PublicCrop.objects.create(
+            name='Bean', variety='Borlotti', status='published', created_by=other,
+        )
+        other_topic = PublicCropDiscussionTopic.objects.create(
+            public_crop=other_crop, title='Other', created_by=other,
+        )
+        return PublicCropDiscussionComment.objects.create(
+            topic=other_topic, body='Other root', created_by=other,
+        )
+
     def test_comment_author_can_edit_and_delete_own_comment(self):
         author, public_crop, _topic, _root, reply = self._create_foreign_discussion()
         self.client.force_authenticate(author)
@@ -5384,6 +5414,123 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             {'field': 'notes', 'old_value': 'Original notes', 'new_value': 'Community-improved notes'},
             revisions[1].changed_fields,
         )
+
+    def test_library_edit_refuses_out_of_range_values_and_keeps_the_entry(self):
+        """Library edits use the crop value ranges (#1252, O4)."""
+        grant_public_library_moderator_access(self.user)
+        entry = PublicCrop.objects.create(
+            name='Tomato', variety='Ranged', status='published', growth_duration_days=60,
+            version=1,
+        )
+        url = f'/openfarmplanner/api/public-crops/{entry.id}/'
+
+        for field, value, code in (
+            ('growth_duration_days', -1, 'min_value'),
+            ('harvest_duration_days', 3651, 'max_value'),
+            ('row_spacing_m', '-0.1', 'min_value'),
+            ('pests_diseases', 'x' * 10_001, 'max_length'),
+        ):
+            with self.subTest(field=field):
+                response = self.client.patch(
+                    url, {'base_version': 1, field: value}, format='json',
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+                self.assertEqual(response.data[field][0].code, code)
+                entry.refresh_from_db()
+                self.assertEqual((entry.version, entry.growth_duration_days), (1, 60))
+
+    def test_library_edit_may_repeat_a_stored_out_of_range_value(self):
+        grant_public_library_moderator_access(self.user)
+        entry = PublicCrop.objects.create(
+            name='Tomato', variety='Legacy', status='published', version=1,
+        )
+        PublicCrop.objects.filter(pk=entry.pk).update(growth_duration_days=4000)
+        url = f'/openfarmplanner/api/public-crops/{entry.id}/'
+
+        response = self.client.patch(url, {
+            'base_version': 1, 'growth_duration_days': 4000, 'notes': 'Kept duration',
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        entry.refresh_from_db()
+        self.assertEqual((entry.notes, entry.growth_duration_days), ('Kept duration', 4000))
+
+    def test_importing_an_out_of_range_entry_is_refused(self):
+        """A new crop is not created from a library value the crop ranges refuse (#1252, O4)."""
+        entry = PublicCrop.objects.create(
+            name='Ranged import', status='published', created_by=self.user,
+            growth_duration_days=80,
+        )
+        PublicCrop.objects.filter(pk=entry.pk).update(growth_duration_days=4000)
+
+        created = self.client.post(
+            f'/openfarmplanner/api/public-crops/{entry.pk}/import/',
+            {'link_to_library': False, 'base_version': 1}, format='json',
+        )
+
+        self.assertEqual(created.status_code, status.HTTP_400_BAD_REQUEST, created.data)
+        self.assertFalse(Crop.objects.filter(project=self.project, name='Ranged import').exists())
+
+    def test_pulling_an_out_of_range_value_keeps_the_project_value_and_pulls_the_rest(self):
+        """Such a field is not pullable; the previews name it (coordinator decision 2026-12-24)."""
+        entry = PublicCrop.objects.create(
+            name='Ranged pull', status='published', created_by=self.user,
+            growth_duration_days=80, harvest_duration_days=20,
+        )
+        linked = Crop.objects.create(
+            project=self.project, name='Ranged pull', growth_duration_days=80,
+            harvest_duration_days=20, source_public_crop=entry, source_public_version=1,
+        )
+        PublicCrop.objects.filter(pk=entry.pk).update(
+            version=2, growth_duration_days=4000, harvest_duration_days=30,
+        )
+        crop_url = f'/openfarmplanner/api/crops/{linked.pk}'
+
+        update_preview = self.client.get(f'{crop_url}/public-update/')
+        sync_preview = self.client.get(f'{crop_url}/public-sync/?public_crop_id={entry.pk}')
+
+        self.assertEqual(update_preview.status_code, status.HTTP_200_OK, update_preview.data)
+        reasons = {c['field']: c['pull_blocked_reason'] for c in update_preview.data['changes']}
+        self.assertEqual(reasons['growth_duration_days'], 'library_value_out_of_range')
+        self.assertIsNone(reasons['harvest_duration_days'])
+        self.assertEqual(sync_preview.status_code, status.HTTP_200_OK, sync_preview.data)
+        sync_reasons = {c['field']: c['pull_blocked_reason'] for c in sync_preview.data['changes']}
+        self.assertEqual(sync_reasons['growth_duration_days'], 'library_value_out_of_range')
+
+        pulled = self.client.post(
+            f'/openfarmplanner/api/public-crops/{entry.pk}/import/',
+            {'mode': 'update', 'base_version': 2}, format='json',
+        )
+
+        self.assertEqual(pulled.status_code, status.HTTP_200_OK, pulled.data)
+        linked.refresh_from_db()
+        self.assertEqual((linked.growth_duration_days, linked.harvest_duration_days), (80, 30))
+        self.assertEqual(linked.source_public_version, 2)
+        self.assertTrue(linked.is_modified_from_source)
+
+    def test_a_field_by_field_pull_skips_an_out_of_range_value(self):
+        entry = PublicCrop.objects.create(
+            name='Ranged sync', status='published', created_by=self.user,
+            growth_duration_days=80, harvest_duration_days=20,
+        )
+        linked = Crop.objects.create(
+            project=self.project, name='Ranged sync', growth_duration_days=80,
+            harvest_duration_days=20, source_public_crop=entry, source_public_version=1,
+        )
+        PublicCrop.objects.filter(pk=entry.pk).update(
+            version=2, growth_duration_days=4000, harvest_duration_days=30,
+        )
+
+        response = self.client.post(f'/openfarmplanner/api/crops/{linked.pk}/public-sync/', {
+            'public_crop_id': entry.pk, 'base_version': 2,
+            'pull_fields': ['growth_duration_days', 'harvest_duration_days'], 'push_fields': [],
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        linked.refresh_from_db()
+        self.assertEqual((linked.growth_duration_days, linked.harvest_duration_days), (80, 30))
+        self.assertTrue(linked.is_modified_from_source)
 
     def test_public_crop_direct_edit_rejects_name_changes(self):
         """`name` (the crop) stays fixed after publication; only `variety` may be corrected."""
@@ -9909,6 +10056,29 @@ class PublicCropUnpublishedLinkReproTest(DRFAPITestCase):
         self.crop.refresh_from_db()
         self.assertIsNone(self.crop.source_public_crop_id)
 
+    def test_sync_preview_answers_hidden_and_missing_entries_alike(self):
+        hidden = [
+            PublicCrop.objects.create(
+                name='Lauch', variety=f'Hidden {entry_status}', status=entry_status,
+                crop_species=self.species, created_by=self.user,
+            )
+            for entry_status in (
+                PublicCrop.STATUS_DRAFT,
+                PublicCrop.STATUS_WITHDRAWN,
+                PublicCrop.STATUS_REMOVED,
+            )
+        ]
+        url = f'/openfarmplanner/api/crops/{self.crop.id}/public-sync/'
+        missing = self.client.get(url, {'public_crop_id': hidden[-1].id + 1000})
+
+        self.assertEqual(missing.status_code, status.HTTP_404_NOT_FOUND)
+        for entry in hidden:
+            with self.subTest(entry_status=entry.status):
+                response = self.client.get(url, {'public_crop_id': entry.id})
+
+                self.assertEqual(response.status_code, missing.status_code)
+                self.assertEqual(response.json(), missing.json())
+
 
 class PublicCropAnonymousPseudonymTest(DRFAPITestCase):
     """Authors without a public name get a per-topic / per-entry number."""
@@ -10504,6 +10674,7 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
             'can_keep_local': True,
             'pinnable': True,
             'pin_blocked_reason': None,
+            'pull_blocked_reason': None,
         }])
 
     def test_pull_keep_local_pins_the_field_and_does_not_overwrite_it(self):
@@ -12251,3 +12422,149 @@ class PublicCropExpectedYieldPrecisionTest(DRFAPITestCase):
 
 
 
+
+
+class PublicCropStatusActionVisibilityApiTest(DRFAPITestCase):
+    """Status actions must not reveal unpublished entries of other users (#3035)."""
+
+    ACTIONS = (
+        ('delete', ''),
+        ('post', 'remove/'),
+        ('post', 'relink-species/'),
+        ('post', 'restore/'),
+        ('post', 'hard-delete/'),
+    )
+
+    def setUp(self) -> None:
+        self.contributor, self.outsider, self.moderator = (
+            User.objects.create_user(
+                username=name, email=f'{name}@example.com', password='testpass', is_active=True,
+            )
+            for name in ('visibility-contributor', 'visibility-outsider', 'visibility-moderator')
+        )
+        grant_public_library_moderator_access(self.moderator)
+        self.species = CropSpecies.objects.create(name='Visibility bean')
+        self.target_species = CropSpecies.objects.create(name='Visibility runner bean')
+
+    def _entry(
+        self, entry_status: str, *, species: CropSpecies | None = None, variety: str = '',
+    ) -> PublicCrop:
+        return PublicCrop.objects.create(
+            name='Visibility bean',
+            variety=variety or entry_status,
+            status=entry_status,
+            crop_species=species or self.species,
+            created_by=self.contributor,
+        )
+
+    def _request(
+        self, user: User, method: str, pk: int | str, suffix: str, data: dict | None = None,
+    ):
+        self.client.force_authenticate(user=user)
+        return getattr(self.client, method)(
+            f'/openfarmplanner/api/public-crops/{pk}/{suffix}', data or {}, format='json',
+        )
+
+    def _hidden_entries(self) -> list[PublicCrop]:
+        rejected = CropSpecies.objects.create(
+            name='Rejected visibility bean', status=CropSpecies.STATUS_REJECTED,
+        )
+        return [
+            self._entry(PublicCrop.STATUS_DRAFT),
+            self._entry(PublicCrop.STATUS_WITHDRAWN),
+            self._entry(PublicCrop.STATUS_REMOVED),
+            self._entry(PublicCrop.STATUS_PUBLISHED, species=rejected),
+        ]
+
+    def test_hidden_entry_answers_like_a_missing_id(self) -> None:
+        entries = self._hidden_entries()
+        missing_id = entries[-1].id + 1000
+
+        for method, suffix in self.ACTIONS:
+            missing = self._request(self.outsider, method, missing_id, suffix)
+            self.assertEqual(missing.status_code, status.HTTP_404_NOT_FOUND)
+            for entry in entries:
+                with self.subTest(method=method, suffix=suffix, entry=entry.variety):
+                    hidden = self._request(self.outsider, method, entry.id, suffix)
+
+                    self.assertEqual(hidden.status_code, missing.status_code)
+                    self.assertEqual(hidden.json(), missing.json())
+        self.assertEqual(
+            PublicCrop.objects.filter(pk__in=[entry.id for entry in entries]).count(),
+            len(entries),
+        )
+
+    def test_hidden_entry_relink_never_names_the_current_version(self) -> None:
+        for entry in self._hidden_entries():
+            with self.subTest(entry=entry.variety):
+                response = self._request(
+                    self.outsider, 'post', entry.id, 'relink-species/',
+                    {'crop_species': self.target_species.id, 'base_version': entry.version + 1},
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+                self.assertNotIn('current_version', response.json())
+
+    def test_published_entry_relink_is_forbidden_before_the_version_check(self) -> None:
+        entry = self._entry(PublicCrop.STATUS_PUBLISHED)
+
+        for user in (self.outsider, self.contributor):
+            with self.subTest(user=user.username):
+                response = self._request(
+                    user, 'post', entry.id, 'relink-species/',
+                    {'crop_species': self.target_species.id, 'base_version': entry.version + 1},
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+                self.assertEqual(response.json()['code'], 'moderator_required')
+                self.assertNotIn('current_version', response.json())
+
+    def test_published_entry_stays_forbidden_for_an_unpermitted_user(self) -> None:
+        entry = self._entry(PublicCrop.STATUS_PUBLISHED)
+
+        for method, suffix in self.ACTIONS:
+            if suffix == 'relink-species/':
+                continue
+            with self.subTest(method=method, suffix=suffix):
+                response = self._request(self.outsider, method, entry.id, suffix)
+
+                self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_contributor_still_reaches_their_own_hidden_entry(self) -> None:
+        entry = self._entry(PublicCrop.STATUS_WITHDRAWN)
+
+        for method, suffix in (('delete', ''), ('post', 'restore/'), ('post', 'hard-delete/')):
+            with self.subTest(method=method, suffix=suffix):
+                response = self._request(self.contributor, method, entry.id, suffix)
+
+                self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        relink = self._request(
+            self.contributor, 'post', entry.id, 'relink-species/',
+            {'crop_species': self.target_species.id},
+        )
+        remove = self._request(self.contributor, 'post', entry.id, 'remove/')
+
+        self.assertEqual(relink.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(remove.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(remove.json()['code'], 'invalid_status_transition')
+
+    def test_moderator_still_reaches_a_hidden_entry(self) -> None:
+        entry = self._entry(PublicCrop.STATUS_REMOVED)
+
+        relink = self._request(
+            self.moderator, 'post', entry.id, 'relink-species/',
+            {'crop_species': self.target_species.id, 'base_version': entry.version + 1},
+        )
+        restore = self._request(self.moderator, 'post', entry.id, 'restore/')
+
+        self.assertEqual(relink.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(relink.json()['current_version'], entry.version)
+        self.assertEqual(restore.status_code, status.HTTP_200_OK)
+
+    def test_non_numeric_id_returns_404(self) -> None:
+        missing = self._request(self.outsider, 'post', 99999999, 'remove/')
+        for method, suffix in self.ACTIONS:
+            with self.subTest(method=method, suffix=suffix):
+                response = self._request(self.outsider, method, 'abc', suffix)
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+                self.assertEqual(response.json(), missing.json())

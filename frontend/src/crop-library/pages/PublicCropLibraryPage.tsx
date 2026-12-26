@@ -3,6 +3,8 @@ import { CropSpeciesEditDialog } from '../components/CropSpeciesEditDialog';
 import { PublicCropVarietyImportDialog } from '../components/PublicCropVarietyImportDialog';
 import { PublicCropLinkStatus, PublicCropVarietySummary } from '../components/PublicCropImportMetadata';
 import { publicCropRestoreErrorKey } from '../publicCropRestoreError';
+import { fetchOpenContributionCount } from '../moderationCounts';
+import { moderationTabPath } from '../moderationTabs';
 import { countPublicCropVarieties, getPublicCropImportAction, PUBLIC_CROP_IMPORT_LABELS } from '../publicCropImportActions';
 import { PublicCropBatchImportDialog } from '../components/PublicCropBatchImportDialog';
 import { PublicCropBatchActions, PublicCropBatchSelectButton } from '../components/PublicCropBatchSelection';
@@ -17,6 +19,7 @@ import { getGerminationDetailRows } from '../../crops/germination';
 import { SITE_HEALTH_FIELDS, formatSiteHealthValue, publicLifeCycleDetailFields } from '../../crops/siteHealth';
 import { PlantHealthChips } from '../../crops/PlantHealthChips';
 import { CropSearchFilterButton, CropSearchToolbar } from '../../crops/CropSearchToolbar';
+import { measureAvailableViewportHeight } from '../../utils/availableViewportHeight';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type UIEvent } from 'react';
 import { Link as RouterLink, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import axios from 'axios';
@@ -385,8 +388,9 @@ export default function PublicCropLibraryPage() {
     }
     const BOTTOM_MARGIN_PX = 24;
     const updateMaxHeight = () => {
-      const top = element.getBoundingClientRect().top;
-      setLibraryAreaMaxHeight(Math.max(0, window.innerHeight - top - BOTTOM_MARGIN_PX));
+      setLibraryAreaMaxHeight(
+        measureAvailableViewportHeight(element, { minHeight: 0, bottomMargin: BOTTOM_MARGIN_PX }),
+      );
     };
     updateMaxHeight();
     window.addEventListener('resize', updateMaxHeight);
@@ -413,20 +417,15 @@ export default function PublicCropLibraryPage() {
       return undefined;
     }
     let cancelled = false;
-    // Same queues the moderation page itself reads (proposed species, pending
-    // contributions, decided contributions with a new reply (#2753; pending
-    // ones are already counted) and pending moderator requests) — page_size:1
-    // keeps these to cheap count-only calls.
+    // Same queues the moderation page itself reads (proposed species, open
+    // contributions and pending moderator requests); page_size:1 keeps these to
+    // cheap count-only calls.
     const countOf = async (request: Promise<{ data: { count: number } }>): Promise<number> => (
       (await request).data.count
     );
-    const decidedRepliesCount = async (): Promise<number> => (
-      (await publicCropAPI.pendingChangeProposals({ status: 'new_replies', page_size: 1 })).data.decided_count ?? 0
-    );
     const countRequests: Array<Promise<number>> = [
       countOf(cropSpeciesAPI.list({ status: 'proposed', page_size: 1 })),
-      countOf(publicCropAPI.pendingChangeProposals({ page_size: 1 })),
-      decidedRepliesCount(),
+      fetchOpenContributionCount(),
     ];
     if (canManageModeratorRequests) {
       countRequests.push(countOf(publicLibraryModeratorRequestAPI.list({ status: 'pending', page_size: 1 })));
@@ -2088,7 +2087,7 @@ export default function PublicCropLibraryPage() {
                     {unavailableEntry.entryStatus === 'removed' && canModeratePublicLibrary ? (
                       <Button
                         component={RouterLink}
-                        to="/app/public-library-moderation"
+                        to={moderationTabPath('published')}
                         size="small"
                         variant="outlined"
                       >
@@ -2384,12 +2383,12 @@ export default function PublicCropLibraryPage() {
                     allowScrollButtonsMobile
                     sx={{ px: { xs: 1, sm: 2 } }}
                   >
-                    <Tab icon={isMobile ? undefined : <SpaOutlinedIcon />} iconPosition="start" label={t('library.page.tabs.details')} />
-                    <Tab icon={isMobile ? undefined : <HistoryOutlinedIcon />} iconPosition="start" label={t('library.page.tabs.versions')} />
+                    <Tab icon={isMobile ? undefined : <SpaOutlinedIcon />} iconPosition="start" label={<span>{t('library.page.tabs.details')}</span>} />
+                    <Tab icon={isMobile ? undefined : <HistoryOutlinedIcon />} iconPosition="start" label={<span>{t('library.page.tabs.versions')}</span>} />
                     <Tab
                       icon={isMobile ? undefined : <ForumOutlinedIcon />}
                       iconPosition="start"
-                      label={t('library.page.tabs.discussion')}
+                      label={<span>{t('library.page.tabs.discussion')}</span>}
                       onClick={() => {
                         if (selectedTopicId !== null) {
                           closeSelectedTopic();

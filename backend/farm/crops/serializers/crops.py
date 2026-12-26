@@ -2,7 +2,7 @@
 
 import copy
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
@@ -27,12 +27,14 @@ from farm.common.serializer_fields import (
     CropLightField,
     LocalizedDecimalField,
     _resolve_active_project_from_serializer,
+    keep_stored_values,
+    text_length_kwargs,
 )
 from farm.common.validation_codes import coded, validate_nested_serializer
+from farm.crop_number_ranges import CROP_DURATION_FIELDS
 from farm.enum_normalization import normalize_seed_rate_unit
 from farm.germination import complete_germination_write
 from farm.history.records import (
-    _entity_display_name,
     _serialize_instance,
     internal_project_versions,
     record_completed_crop_revision,
@@ -41,6 +43,7 @@ from farm.history.records import (
 )
 from farm.models import (
     Crop,
+    CropGrowingMethod,
     CropSupplierData,
     MediaFile,
     PublicCrop,
@@ -80,6 +83,7 @@ from farm.services.crop_inheritance import (
     find_general_crop,
     get_general_crop,
     has_variety_identity_conflict,
+    inherits_from_general_crop,
     is_unset_crop_value,
     is_variety_crop,
     lock_crop_project,
@@ -98,6 +102,13 @@ from farm.services.crop_species_change_pointers import cached_species_change_poi
 from farm.services.crop_species_retirement import retired_choice_allowed
 from farm.services.crop_species_review import species_review_crop_ids
 from farm.services.crop_tags import canonical_tags
+from farm.services.growing_methods import (
+    METHOD_WINDOW_KINDS,
+    GrowingMethodIndex,
+    growing_method_name_key,
+    load_growing_method_index,
+    offering_crop,
+)
 from farm.services.planning_type import (
     PERENNIAL,
     apply_legacy_planning_type,
@@ -106,6 +117,7 @@ from farm.services.planning_type import (
 from farm.services.public_crops import (
     LibraryPinnedFieldsError,
     can_republish_withdrawn_entry,
+    derive_written_link_markers,
     get_library_pinned_fields,
     has_open_public_crop_update,
     is_public_crop_contributor,
@@ -120,15 +132,24 @@ from farm.services.public_crops import (
 from farm.services.timing_windows import (
     SOWING_KINDS,
     TIMING_WINDOW_ENVIRONMENTS,
+    MethodTimingWindowIndex,
     TimingWindow,
     TimingWindowIndex,
     applicable_windows,
+    load_method_timing_window_index,
     load_timing_window_index,
+    method_timing_windows,
     months_covered,
 )
 from farm.sowing_depth import complete_single_depth_write
 
 from .crop_read_names import apply_crop_read_names, rename_supplier_data_errors
+from .growing_methods import (
+    MAX_GROWING_METHOD_DAYS,
+    EffectiveGrowingMethodSerializer,
+    GrowingMethodListField,
+    growing_method_representation,
+)
 from .seed_packages import SeedPackageSerializer
 from .seed_rates import (
     EMPTY_SEED_RATE_UNIT_VALUES,
@@ -146,11 +167,14 @@ from .suppliers import (
     _is_empty_supplier_data_payload,
     _supplier_data_payload_has_information,
     _supplier_data_payload_has_supplier,
+    build_supplier_candidate,
+    save_supplier_candidate,
 )
 from .timing_windows import EffectiveTimingWindowSerializer, TimingWindowListField
 
 # Sentinel so a resolved `None` is cached instead of re-queried per field.
 _UNRESOLVED = object()
+_REQUEST_LANGUAGE_CONTEXT_KEY = '_crop_request_language'
 
 
 class MediaFileReferenceSerializer(serializers.Serializer):
@@ -187,6 +211,9 @@ _SEED_RATE_UNIT_FIELDS = (
     'seed_rate_unit',
     'seed_rate_direct_unit',
     'seed_rate_pre_cultivation_unit',
+)
+CROP_TEXT_LIMITS = text_length_kwargs(
+    notes=('notes',), texts=('germination_pretreatment', 'pests_diseases'),
 )
 
 
@@ -353,7 +380,7 @@ class CropSerializer(serializers.ModelSerializer):
         ),
     )
 
-    origin_type = serializers.CharField(required=False, allow_blank=True)
+    origin_type = serializers.CharField(read_only=True)
     seed_rate_value = serializers.FloatField(
         required=False,
         allow_null=True,
@@ -456,12 +483,32 @@ class CropSerializer(serializers.ModelSerializer):
             "its general Kultur's, flagged inherited."
         ),
     )
+    growing_methods = GrowingMethodListField(
+        source='pending_growing_methods',
+        required=False,
+        help_text=(
+            "The crop's own named growing methods (#2912), each with a cultivation type, its "
+            'own windows and optional durations and spacing that replace the crop values for '
+            'plans that choose it. A write replaces the whole list; an item with the id of an '
+            'existing method updates it. A linked Sorte has none and offers its Kultur\'s '
+            '(see effective_growing_methods). Project data only: never published to or synced '
+            'with the crop library.'
+        ),
+    )
+    effective_growing_methods = serializers.SerializerMethodField(
+        read_only=True,
+        help_text=(
+            'The growing methods a plan of this crop can choose: its own, or for a linked '
+            "Sorte its general Kultur's, flagged inherited."
+        ),
+    )
     sowing_months = serializers.SerializerMethodField(
         read_only=True,
         help_text=(
             'Months (1-12) of the current year that one of the effective Anzucht or '
-            'Direktsaat windows overlaps, whatever its growing environment; week windows '
-            'are resolved in the current year.'
+            'Direktsaat windows overlaps, whatever its growing environment, including the '
+            'windows of the growing methods it offers; week windows are resolved in the '
+            'current year.'
         ),
     )
     sowing_months_by_environment = serializers.SerializerMethodField(
@@ -580,6 +627,9 @@ class CropSerializer(serializers.ModelSerializer):
     can_republish_public_crop = serializers.SerializerMethodField()
     unlink_public_crop_blocked_reason = serializers.SerializerMethodField()
 
+    # Per-row values while `to_representation` serializes a row (see `_row_value`).
+    _row_cache: dict[tuple[str, int | None], Any] | None = None
+
     @extend_schema_field(MediaFileReferenceSerializer(allow_null=True))
     def get_image_file(self, obj: Crop) -> dict[str, Any] | None:
         if not obj.image_file_id:
@@ -631,13 +681,61 @@ class CropSerializer(serializers.ModelSerializer):
         # `derived_from_public_crop` is provenance: set server-side from the
         # library link a crop is created or linked with, never by a client.
         # `library_species_kept` is written only by the crop species review (#2762).
-        read_only_fields = ['project', 'derived_from_public_crop', 'library_species_kept']
+        # `deleted_at` changes only through delete/undelete, so a write-scope
+        # API token cannot soft-delete a crop without the delete scope (#1252).
+        # The library link markers are server-owned: derived from
+        # `source_public_crop` on a write (`derive_written_link_markers`) and
+        # otherwise set by the link and sync services (#1252).
+        read_only_fields = [
+            'project', 'derived_from_public_crop', 'library_species_kept', 'deleted_at',
+            'source_public_version', 'rejected_public_version', 'is_modified_from_source',
+        ]
+        # Longer durations overflow the plan date calculations; the growing
+        # methods' limit (#1252).
+        extra_kwargs = {
+            **{name: {'max_value': MAX_GROWING_METHOD_DAYS} for name in CROP_DURATION_FIELDS},
+            **CROP_TEXT_LIMITS,
+        }
+
+    def get_fields(self) -> dict[str, serializers.Field]:
+        fields = super().get_fields()
+        keep_stored_values(fields, (*CROP_DURATION_FIELDS, *CROP_TEXT_LIMITS))
+        source_field = fields.get('source_public_crop')
+        if source_field is not None and not source_field.read_only:
+            source_field.queryset = self._linkable_public_crops()
+        return fields
+
+    def _linkable_public_crops(self) -> models.QuerySet[PublicCrop]:
+        """Library entries a crop may name as `source_public_crop` (#1252).
+
+        Published entries, the crop's current link and entries the project
+        already links to (a first variety's new general crop copies its link).
+        Any other entry reads as nonexistent, so an unpublished entry's title
+        and status never reach a project that could not see it.
+        """
+        visible = models.Q(status=PublicCrop.STATUS_PUBLISHED)
+        project = _resolve_active_project_from_serializer(self)
+        if project is not None:
+            visible |= models.Q(
+                pk__in=Crop.all_objects.filter(
+                    project=project, source_public_crop__isnull=False,
+                ).values('source_public_crop'),
+            )
+        current_link = getattr(self.instance, 'source_public_crop_id', None)
+        if current_link is not None:
+            visible |= models.Q(pk=current_link)
+        return PublicCrop.objects.filter(visible)
 
     def _request_language(self) -> str:
+        """The request's content language, resolved once per serializer context (#3012)."""
         request = self.context.get('request')
         if request is None:
             return DEFAULT_LANGUAGE_CODE
-        return resolve_request_language(request)
+        language = self.context.get(_REQUEST_LANGUAGE_CONTEXT_KEY)
+        if language is None:
+            language = resolve_request_language(request)
+            self.context[_REQUEST_LANGUAGE_CONTEXT_KEY] = language
+        return language
 
     def _request_region(self) -> str:
         request = self.context.get('request')
@@ -651,8 +749,27 @@ class CropSerializer(serializers.ModelSerializer):
             return obj.crop_species
         return None
 
+    def _row_value(self, key: str, obj: Crop, compute: Callable[[], Any]) -> Any:
+        """``compute()`` for ``obj``, once per row while ``to_representation`` serializes it.
+
+        Several fields derive from the same per-row value (#3012). The cache is
+        reset for every row and dropped after it, so a value never outlives its
+        row; keyed by ``obj`` too, so a value computed for another crop during
+        the row is never mistaken for this one's.
+        """
+        row_cache = self._row_cache
+        if row_cache is None:
+            return compute()
+        cache_key = (key, obj.pk)
+        if cache_key not in row_cache:
+            # Written to the local dict: a nested representation may reset the attribute.
+            row_cache[cache_key] = compute()
+        return row_cache[cache_key]
+
     def _get_localized_crop_name(self, obj: Crop) -> tuple[str | None, str]:
-        return resolve_crop_display_name(obj, self._request_language(), self._request_region())
+        return self._row_value('localized_crop_name', obj, lambda: resolve_crop_display_name(
+            obj, self._request_language(), self._request_region(),
+        ))
 
     def get_crop_display_name(self, obj: Crop) -> str | None:
         return self._get_localized_crop_name(obj)[0]
@@ -754,9 +871,54 @@ class CropSerializer(serializers.ModelSerializer):
     def own_timing_windows(self, obj: Crop) -> list[dict[str, Any]]:
         return [window.as_dict() for window in self._timing_window_index(obj).get(obj.pk, [])]
 
-    def _effective_timing_windows(self, obj: Crop):
-        return resolve_effective_timing_windows(
-            obj, self._timing_window_index(obj), self._general_crop_index(obj),
+    def _growing_method_index(
+        self, obj: Crop,
+    ) -> tuple[GrowingMethodIndex, MethodTimingWindowIndex]:
+        """Every growing method of the crop's project and their windows, loaded once per request."""
+        cache = self.context.setdefault('_growing_method_index_by_project', {})
+        if obj.project_id not in cache:
+            methods = load_growing_method_index(project_id=obj.project_id)
+            windows = load_method_timing_window_index(
+                method.pk for crop_methods in methods.values() for method in crop_methods
+            )
+            cache[obj.project_id] = (methods, windows)
+        return cache[obj.project_id]
+
+    def _offered_growing_methods(self, obj: Crop) -> list[tuple[CropGrowingMethod, bool]]:
+        return self._row_value(
+            'offered_growing_methods', obj, lambda: self._find_offered_growing_methods(obj),
+        )
+
+    def _find_offered_growing_methods(self, obj: Crop) -> list[tuple[CropGrowingMethod, bool]]:
+        owner = offering_crop(obj, self._general_crop_index(obj))
+        if owner is None:
+            return []
+        methods, _windows = self._growing_method_index(obj)
+        return [(method, owner.pk != obj.pk) for method in methods.get(owner.pk, [])]
+
+    def own_growing_methods(self, obj: Crop) -> list[dict[str, Any]]:
+        methods, windows = self._growing_method_index(obj)
+        return [
+            growing_method_representation(method, windows.get(method.pk, []))
+            for method in methods.get(obj.pk, [])
+        ]
+
+    @extend_schema_field(EffectiveGrowingMethodSerializer(many=True))
+    def get_effective_growing_methods(self, obj: Crop) -> list[dict[str, Any]]:
+        _methods, windows = self._growing_method_index(obj)
+        return [
+            {
+                **growing_method_representation(method, windows.get(method.pk, [])),
+                'inherited': inherited,
+            }
+            for method, inherited in self._offered_growing_methods(obj)
+        ]
+
+    def _effective_timing_windows(self, obj: Crop) -> list[tuple[TimingWindow, bool]]:
+        return self._row_value(
+            'effective_timing_windows', obj, lambda: resolve_effective_timing_windows(
+                obj, self._timing_window_index(obj), self._general_crop_index(obj),
+            ),
         )
 
     @extend_schema_field(EffectiveTimingWindowSerializer(many=True))
@@ -768,23 +930,52 @@ class CropSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=12)))
     def get_sowing_months(self, obj: Crop) -> list[int]:
-        return months_covered(self._sowing_windows(obj), timezone.localdate().year)
+        year = timezone.localdate().year
+        return sorted({
+            month for windows in self._sowing_window_sets(obj)
+            for month in months_covered(windows, year)
+        })
 
     @extend_schema_field(serializers.DictField(
         child=serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=12)),
     ))
     def get_sowing_months_by_environment(self, obj: Crop) -> dict[str, list[int]]:
-        sowing_windows = self._sowing_windows(obj)
+        window_sets = self._sowing_window_sets(obj)
         year = timezone.localdate().year
         return {
-            environment: months_covered(applicable_windows(sowing_windows, environment), year)
+            environment: sorted({
+                month for windows in window_sets
+                for month in months_covered(applicable_windows(windows, environment), year)
+            })
             for environment in TIMING_WINDOW_ENVIRONMENTS
         }
 
-    def _sowing_windows(self, obj: Crop) -> list[TimingWindow]:
+    def _sowing_window_sets(self, obj: Crop) -> list[list[TimingWindow]]:
+        """The sowing windows of the crop itself and of each growing method it offers.
+
+        Each set resolves applicability on its own, as a plan with or without
+        that method would. A method contributes only the window kinds of its
+        cultivation type, so a stale window of another kind never moves the
+        sowing-month filter. Both sowing-month fields read it, so it is kept
+        for the row being serialized (#3012).
+        """
+        return self._row_value(
+            'sowing_window_sets', obj, lambda: self._build_sowing_window_sets(obj),
+        )
+
+    def _build_sowing_window_sets(self, obj: Crop) -> list[list[TimingWindow]]:
+        crop_windows = [window for window, _inherited in self._effective_timing_windows(obj)]
+        _methods, method_windows = self._growing_method_index(obj)
+        window_sets = [crop_windows] + [
+            method_timing_windows(crop_windows, [
+                window for window in method_windows.get(method.pk, [])
+                if window.kind in METHOD_WINDOW_KINDS.get(method.cultivation_type, ())
+            ])
+            for method, _inherited in self._offered_growing_methods(obj)
+        ]
         return [
-            window for window, _inherited in self._effective_timing_windows(obj)
-            if window.kind in SOWING_KINDS
+            [window for window in windows if window.kind in SOWING_KINDS]
+            for windows in window_sets
         ]
 
     def get_crop_family_display_name(self, obj: Crop) -> str | None:
@@ -1202,7 +1393,11 @@ class CropSerializer(serializers.ModelSerializer):
         return cached
 
     def to_representation(self, instance):
-        data = super().to_representation(instance)
+        self._row_cache = {}
+        try:
+            data = super().to_representation(instance)
+        finally:
+            self._row_cache = None
         general_crops = self._general_crop_index(instance)
         data['display_color_override'] = (
             instance.display_color or None if is_variety_crop(instance) else None
@@ -1386,7 +1581,10 @@ class CropSerializer(serializers.ModelSerializer):
             self._save_implicit_supplier(validated_data)
             crop = Crop(**validated_data)
             validate_crop_identity(crop)
-            crop.save(force_insert=True, record_history=record_history)
+            derives_link_markers = (
+                link_public_crop is None and crop.source_public_crop_id is not None
+            )
+            crop.save(force_insert=True, record_history=record_history and not derives_link_markers)
             promote_fields = self._promotable_species_invariant_fields
             crop._auto_general_crop = ensure_general_crop_for_variety(
                 crop,
@@ -1396,7 +1594,11 @@ class CropSerializer(serializers.ModelSerializer):
             )
             if crop._auto_general_crop is not None:
                 clear_species_invariant_overrides(crop, fields=promote_fields)
-            if link_public_crop is not None:
+            if derives_link_markers:
+                derive_written_link_markers(
+                    crop, previous_link_id=None, before=None, record_history=record_history,
+                )
+            elif link_public_crop is not None:
                 # An empty decision: the form already holds the values the
                 # user chose, so nothing is pulled and the entry's version
                 # becomes the baseline (see link_project_crop_to_public_reference).
@@ -1429,9 +1631,7 @@ class CropSerializer(serializers.ModelSerializer):
                     ):
                         validate_crop_identity(prospective)
                 self._save_implicit_supplier(validated_data)
-                for field, value in validated_data.items():
-                    setattr(instance, field, value)
-                instance.save(record_history=record_history)
+                self._save_updated_crop(instance, validated_data, record_history=record_history)
                 crop = instance
                 self._promoted_species_changes = promote_species_invariant_values(
                     crop,
@@ -1447,6 +1647,24 @@ class CropSerializer(serializers.ModelSerializer):
         if (crop.name_normalized, crop.variety_normalized) != previous_identity:
             self._link_free_text_companions(crop)
         return crop
+
+    @staticmethod
+    def _save_updated_crop(
+        instance: Crop, validated_data: dict[str, Any], *, record_history: bool,
+    ) -> None:
+        """Save the written values; a changed library link derives its markers afterwards."""
+        previous_link_id = instance.source_public_crop_id
+        changes_link = 'source_public_crop' in validated_data and getattr(
+            validated_data['source_public_crop'], 'pk', None,
+        ) != previous_link_id
+        before_link = _serialize_instance(instance) if changes_link else None
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        instance.save(record_history=record_history and not changes_link)
+        if changes_link:
+            derive_written_link_markers(
+                instance, previous_link_id, before=before_link, record_history=record_history,
+            )
 
     def _link_free_text_companions(self, *crops: Crop | None) -> None:
         """Link free-text neighbours named like a Kultur this write created or renamed.
@@ -1516,19 +1734,6 @@ class CropSerializer(serializers.ModelSerializer):
             )
         return value
 
-    def validate_origin_type(self, value):
-        if value in {None, ''}:
-            if self.instance and self.instance.source_public_crop_id:
-                return Crop.ORIGIN_IMPORTED
-            return Crop.ORIGIN_MANUAL
-
-        normalized = str(value).strip().lower()
-        if normalized == Crop.ORIGIN_MANUAL:
-            return Crop.ORIGIN_MANUAL
-        if normalized == Crop.ORIGIN_IMPORTED or normalized.startswith('import'):
-            return Crop.ORIGIN_IMPORTED
-        return Crop.ORIGIN_MANUAL
-
     def validate_display_color(self, value: str | None) -> str | None:
         """Reject what the model's clean() rejects; the serializer never calls clean()."""
         if value and not DISPLAY_COLOR_PATTERN.match(value):
@@ -1554,7 +1759,7 @@ class CropSerializer(serializers.ModelSerializer):
         if value is not None and value < 0:
             raise serializers.ValidationError('Growth duration must be non-negative.')
         return value
-    
+
     def validate_harvest_duration_days(self, value):
         if value is None:
             return value
@@ -1607,6 +1812,7 @@ class CropSerializer(serializers.ModelSerializer):
         self._validate_crop_species_selectable(attrs, errors)
         general_name_conflict = self._validate_name_and_duplicates(attrs, errors)
         cultivation_types = self._validate_cultivation_types(attrs, errors)
+        self._validate_growing_methods(attrs, errors, cultivation_types)
         self._apply_seed_requirements_alias(attrs, errors, cultivation_types)
         self._validate_seed_rate_by_cultivation(attrs, errors, cultivation_types)
         self._validate_seed_rate_fields(attrs, errors, cultivation_types)
@@ -1943,6 +2149,80 @@ class CropSerializer(serializers.ModelSerializer):
         if raw_types is None:
             raw_types = [legacy] if legacy else []
         return raw_types, str(legacy or '').strip(), has_types or has_legacy
+
+    def _validate_growing_methods(
+        self, attrs: dict[str, Any], errors: dict, cultivation_types: list[str] | None,
+    ) -> None:
+        """Methods belong to a crop that is not a linked Sorte, with unique names (#2912).
+
+        Each method's cultivation type must be one of the crop's, also when a
+        write changes only the crop's cultivation types.
+        """
+        writes_methods = 'pending_growing_methods' in attrs
+        linked = self._is_linked_variety(attrs)
+        becomes_linked = linked and not inherits_from_general_crop(self.instance)
+        if not (writes_methods or becomes_linked or 'cultivation_types' in attrs):
+            return
+        if writes_methods:
+            methods = attrs['pending_growing_methods'] or []
+        elif self.instance is not None:
+            methods = list(self.instance.growing_methods.values('id', 'name', 'cultivation_type'))
+        else:
+            methods = []
+        if not methods:
+            return
+        if linked and (writes_methods or becomes_linked):
+            errors['growing_methods'] = ErrorDetail(
+                'A variety offers the growing methods of its general crop and has none of its own.',
+                code='growing_methods_on_variety',
+            )
+            return
+        own_ids = set(
+            self.instance.growing_methods.values_list('id', flat=True)
+        ) if self.instance is not None and writes_methods else set()
+        error = self._growing_method_list_error(
+            methods, own_ids if writes_methods else None, cultivation_types,
+        )
+        if error is not None:
+            errors['growing_methods'] = error
+
+    @staticmethod
+    def _growing_method_list_error(
+        methods: list[dict[str, Any]], own_ids: set[int] | None,
+        cultivation_types: list[str] | None,
+    ) -> ErrorDetail | None:
+        """The (last) problem of a method list; ``own_ids`` is None unless it is written."""
+        error = None
+        names: set[str] = set()
+        seen_ids: set[int] = set()
+        for method in methods:
+            name_key = growing_method_name_key(method['name'])
+            method_id = method.get('id') if own_ids is not None else None
+            if method_id is not None and method_id in seen_ids:
+                error = ErrorDetail(
+                    'A growing method can be listed only once.',
+                    code='growing_method_id_duplicate',
+                )
+            elif method_id is not None and method_id not in own_ids:
+                error = ErrorDetail(
+                    'Unknown growing method of this crop.', code='growing_method_unknown',
+                )
+            elif name_key in names:
+                error = ErrorDetail(
+                    'Growing method names must be unique within a crop.',
+                    code='growing_method_name_duplicate',
+                )
+            elif isinstance(cultivation_types, list) and cultivation_types and (
+                method['cultivation_type'] not in cultivation_types
+            ):
+                error = ErrorDetail(
+                    "A growing method's cultivation type must be one of the crop's.",
+                    code='growing_method_cultivation_type_not_offered',
+                )
+            names.add(name_key)
+            if method_id is not None:
+                seen_ids.add(method_id)
+        return error
 
     def _validate_cultivation_types(self, attrs, errors):
         """Normalize cultivation_types; returns the resolved own value."""
@@ -2318,7 +2598,6 @@ class CropSerializer(serializers.ModelSerializer):
         supplier_explicitly_set = 'supplier' in attrs
         if not supplier_name or supplier_explicitly_set or attrs.get('supplier'):
             return
-        from farm.utils import normalize_supplier_name
         project = self._resolve_project(attrs, instance_first=True)
         # No project means no tenant to own the supplier. This used to fall
         # back to re-creating the pre-multi-tenancy bootstrap project
@@ -2331,50 +2610,17 @@ class CropSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {'supplier_name': 'project_scope_unresolved'}
             )
-        normalized = normalize_supplier_name(supplier_name) or ''
-        supplier = Supplier.objects.filter(project=project, name_normalized=normalized).first()
-        if supplier is None:
-            supplier = Supplier(
-                name=supplier_name, name_normalized=normalized, project=project,
-                homepage_url='https://example.invalid',
-            )
-            supplier.clean()
-        attrs['supplier'] = supplier
+        attrs['supplier'] = build_supplier_candidate(supplier_name, project)
 
     def _save_implicit_supplier(self, attrs: dict[str, Any]) -> None:
         candidate = attrs.get('supplier')
         if candidate is None or candidate.pk is not None:
             return
-        from farm.models import EntityRevision
-
-        project = candidate.project
-        try:
-            with transaction.atomic():
-                supplier, created = Supplier.objects.get_or_create(
-                    name_normalized=candidate.name_normalized, project=project,
-                    defaults={'name': candidate.name, 'homepage_url': candidate.homepage_url},
-                )
-        except IntegrityError as exc:
-            supplier = Supplier.objects.filter(
-                project=project, name_normalized=candidate.name_normalized,
-            ).first()
-            if supplier is None:
-                raise serializers.ValidationError(
-                    {'supplier': 'Lieferant konnte nicht gespeichert werden.'},
-                ) from exc
-            created = False
-        attrs['supplier'] = supplier
+        attrs['supplier'] = save_supplier_candidate(candidate)
         errors: dict[str, Any] = {}
         self._validate_supplier_consistency(attrs, errors)
         if errors:
             raise serializers.ValidationError(errors)
-        if created:
-            with internal_project_versions():
-                record_entity_revision(
-                    project=project, entity_type='supplier', object_id=supplier.pk,
-                    action=EntityRevision.ACTION_CREATED, snapshot=_serialize_instance(supplier),
-                    display_name=_entity_display_name(supplier),
-                )
 
     def _normalize_variety(self, attrs):
         """Keep variety optional for compatibility with existing API/tests."""

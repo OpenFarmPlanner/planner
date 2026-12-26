@@ -54,7 +54,7 @@ import { useSelectedCropSync } from './useSelectedCropSync';
 import { useAuth } from '../auth/useAuth';
 import { useGuestDemoGuard } from '../auth/useGuestDemoGuard';
 import { usePublicCropLibrary } from './usePublicCropLibrary';
-import { useCropDelete } from './useCropDelete';
+import { getDeleteDialogCropName, useCropDelete } from './useCropDelete';
 import { useCropImportExport } from './useCropImportExport';
 import { CropsImportDialog } from './CropsImportDialog';
 import { CropsImportStartDialog } from './CropsImportStartDialog';
@@ -65,6 +65,8 @@ import { RepublishPublicCropDialog } from '../crops/RepublishPublicCropDialog';
 import { CropsHistoryDialog } from './CropsHistoryDialog';
 import { AlertSnackbar } from '../components/feedback/AlertSnackbar';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
+import { SpeciesReviewUndoConfirmDialog } from '../crops/speciesReview/SpeciesReviewUndoConfirmDialog';
+import { useSpeciesReviewUndo } from '../crops/speciesReview/useSpeciesReviewUndo';
 import { useProjectRequirement } from '../hooks/useProjectRequirement';
 import ProjectRequiredState from '../components/project/ProjectRequiredState';
 import { getFirstMissingCultivationPlanRequirement } from './requirementFlow';
@@ -73,7 +75,6 @@ import { useTopbarContextActions } from '../hooks/useTopbarContextActions';
 import {
   DeleteUndoSnackbar,
 } from '../components/data-grid';
-import { getCropDisplayName } from '../crops/cropDisplay';
 import { getCropSpeciesKey } from '../crops/cropHierarchy';
 import type { PublishVarietySelection } from '../crops/publishVarieties';
 import { buildVarietyInheritanceBaseline, buildVarietyTimingWindowBaseline } from '../crops/varietyValueSource';
@@ -105,8 +106,6 @@ function Crops() {
   } | null>(null);
   const [colorResetUndo, setColorResetUndo] = useState<{ projectId: number; token: string; count: number } | null>(null);
   const [speciesReviewProjectId, setSpeciesReviewProjectId] = useState<number | null>(null);
-  const [speciesReviewUndo, setSpeciesReviewUndo] = useState<{ projectId: number; batchId: number; count: number } | null>(null);
-  const undoingSpeciesReview = useRef(false);
   const [savingColorReset, setSavingColorReset] = useState(false);
   const { selectedCropId, updateSelectedCropId } = useSelectedCropSync();
 
@@ -154,61 +153,6 @@ function Crops() {
   const showSnackbar = useCallback((message: string, severity: 'success' | 'error' | 'info') => {
     setSnackbar({ open: true, message, severity });
   }, []);
-
-  const {
-    deleteDialogCrop,
-    deleteDialogImpact,
-    setDeleteDialogCrop,
-    setDeleteDialogImpact,
-    pendingCropDeletions,
-    handleDelete,
-    handleDeleteConfirm,
-    undoPendingCropDeletion,
-    closePendingCropDeletionSnackbar,
-  } = useCropDelete({
-    crops,
-    setCrops,
-    selectedCropId,
-    updateSelectedCropId,
-    showSnackbar,
-  });
-
-  const deleteDialogMessage = useMemo(() => {
-    if (!deleteDialogCrop) {
-      return '';
-    }
-    const cropName = getCropDisplayName(deleteDialogCrop);
-    if (deleteDialogImpact?.ambiguous_general_group) {
-      return t('library.linkExisting.ambiguousDelete');
-    }
-    if (!deleteDialogImpact || deleteDialogImpact.variety_count === 0) {
-      return t('deleteDialog.confirmation', { name: cropName });
-    }
-
-    const varietyNames = deleteDialogImpact.varieties.map((variety) => variety.name).join(', ');
-    const baseMessage = deleteDialogImpact.group_without_general
-      ? t('deleteDialog.groupOnlyConfirmation', {
-        count: deleteDialogImpact.variety_count,
-        varieties: varietyNames,
-      })
-      : t('deleteDialog.cascadeConfirmation', {
-        name: cropName,
-        count: deleteDialogImpact.variety_count,
-        varieties: varietyNames,
-      });
-    const planningMessage = deleteDialogImpact.planning_data_count > 0
-      ? t('deleteDialog.planningDataWarning', { count: deleteDialogImpact.planning_data_count })
-      : null;
-
-    return (
-      <>
-        <Box component="span" sx={{ display: 'block' }}>{baseMessage}</Box>
-        {planningMessage ? (
-          <Box component="span" sx={{ display: 'block', mt: 1 }}>{planningMessage}</Box>
-        ) : null}
-      </>
-    );
-  }, [deleteDialogCrop, deleteDialogImpact, t]);
 
   const replaceSavedCrop = useCallback((savedCrop: Crop): void => {
     setCrops((currentCrops) => {
@@ -282,6 +226,75 @@ function Crops() {
     await loadCrops(preservedCrop);
   }, [loadCrops]);
 
+  const {
+    deleteDialogCrop,
+    deleteDialogImpact,
+    setDeleteDialogCrop,
+    setDeleteDialogImpact,
+    pendingCropDeletions,
+    handleDelete,
+    handleDeleteConfirm,
+    undoPendingCropDeletion,
+    closePendingCropDeletionSnackbar,
+  } = useCropDelete({
+    crops,
+    setCrops,
+    selectedCropId,
+    updateSelectedCropId,
+    showSnackbar,
+    reloadCrops: loadCrops,
+  });
+
+  const deleteDialogMessage = useMemo(() => {
+    if (!deleteDialogCrop) {
+      return '';
+    }
+    const cropName = getDeleteDialogCropName(deleteDialogCrop, crops);
+    if (!deleteDialogImpact) {
+      return t('deleteDialog.confirmation', { name: cropName });
+    }
+
+    const keptVarietyCount = deleteDialogImpact.kept_variety_count ?? 0;
+    const varietyCount = deleteDialogImpact.variety_count;
+    if (keptVarietyCount === 0 && varietyCount === 0) {
+      return t('deleteDialog.confirmation', { name: cropName });
+    }
+
+    const varietyNames = deleteDialogImpact.varieties.map((variety) => variety.name).join(', ');
+    let baseMessage: string;
+    if (keptVarietyCount > 0) {
+      baseMessage = t('deleteDialog.surplusGeneralConfirmation', { name: cropName, count: keptVarietyCount });
+    } else if (deleteDialogImpact.group_without_general) {
+      baseMessage = t('deleteDialog.groupOnlyConfirmation', { count: varietyCount, varieties: varietyNames });
+    } else {
+      baseMessage = t('deleteDialog.cascadeConfirmation', {
+        name: cropName,
+        count: varietyCount,
+        varieties: varietyNames,
+      });
+    }
+    const notes = [
+      deleteDialogImpact.inheritance_source && deleteDialogImpact.inherited_values_change
+        ? t('deleteDialog.inheritedValuesChange', {
+          name: deleteDialogImpact.inheritance_source.name,
+          count: keptVarietyCount,
+        })
+        : null,
+      deleteDialogImpact.planning_data_count > 0
+        ? t('deleteDialog.planningDataWarning', { count: deleteDialogImpact.planning_data_count })
+        : null,
+    ].filter((note): note is string => Boolean(note));
+
+    return (
+      <>
+        <Box component="span" sx={{ display: 'block' }}>{baseMessage}</Box>
+        {notes.map((note) => (
+          <Box key={note} component="span" sx={{ display: 'block', mt: 1 }}>{note}</Box>
+        ))}
+      </>
+    );
+  }, [crops, deleteDialogCrop, deleteDialogImpact, t]);
+
   const completeBulkDeletion = (projectId: number, result: CropBulkDeleteResult) => {
     if (Number(window.localStorage.getItem('activeProjectId')) !== projectId) return;
     bulkSelection.completeTarget();
@@ -343,6 +356,12 @@ function Crops() {
     }
   };
 
+  const {
+    speciesReviewUndo, setSpeciesReviewUndo, undoSpeciesReview,
+    confirmation: speciesReviewUndoConfirmation, busy: speciesReviewUndoBusy, confirmUndo: confirmSpeciesReviewUndo,
+    cancelConfirmation: cancelSpeciesReviewUndoConfirmation,
+  } = useSpeciesReviewUndo({ activeProjectId, loadCrops, showSnackbar });
+
   const completeSpeciesReview = (projectId: number, result: CropSpeciesReviewResult) => {
     setSpeciesReviewProjectId(null);
     if (Number(window.localStorage.getItem('activeProjectId')) !== projectId) return;
@@ -353,26 +372,6 @@ function Crops() {
       showSnackbar(t('speciesReview.applied', { count }), 'success');
     }
     void loadCrops(undefined, projectId);
-  };
-
-  const undoSpeciesReview = async () => {
-    if (!speciesReviewUndo || speciesReviewUndo.projectId !== activeProjectId || undoingSpeciesReview.current) return;
-    const { projectId, batchId } = speciesReviewUndo;
-    undoingSpeciesReview.current = true;
-    try {
-      await cropAPI.revertBatch(batchId);
-      if (Number(window.localStorage.getItem('activeProjectId')) !== projectId) return;
-      setSpeciesReviewUndo(null);
-      if (await loadCrops(undefined, projectId)) {
-        showSnackbar(t('speciesReview.undone'), 'success');
-      }
-    } catch {
-      if (Number(window.localStorage.getItem('activeProjectId')) === projectId) {
-        showSnackbar(t('speciesReview.undoFailed'), 'error');
-      }
-    } finally {
-      undoingSpeciesReview.current = false;
-    }
   };
 
   const recoverBulkDeletion = async () => {
@@ -1075,6 +1074,11 @@ function Crops() {
           }}
           onEditCrop={handleEdit}
           onEditCompanions={setCompanionOwner}
+          onGrowingMethodsSaved={(saved) => {
+            // The Sorten offer the methods too, so the whole list is refreshed.
+            replaceSavedCrop(saved);
+            void fetchCrops(saved);
+          }}
           onAddVariety={handleAddVariety}
           onCreatePlan={handleCreatePlantingPlan}
           onOpenHistory={handleOpenHistory}
@@ -1150,7 +1154,7 @@ function Crops() {
         messageTypographyProps={{ variant: 'body1', color: 'text.secondary' }}
         actionsSx={{ px: 3, pb: 2.5, pt: 1 }}
         cancelButtonProps={{ variant: 'outlined' }}
-        confirmButtonProps={{ color: 'error', variant: 'contained', disabled: Boolean(deleteDialogImpact?.ambiguous_general_group) }}
+        confirmButtonProps={{ color: 'error', variant: 'contained' }}
       />
 
       <UnlinkPublicCropDialog
@@ -1342,6 +1346,12 @@ function Crops() {
           onUndo={() => void undoSelectedColorReset()}
         />
       ) : null}
+      <SpeciesReviewUndoConfirmDialog
+        confirmation={speciesReviewUndoConfirmation}
+        busy={speciesReviewUndoBusy}
+        onConfirm={() => void confirmSpeciesReviewUndo()}
+        onCancel={cancelSpeciesReviewUndoConfirmation}
+      />
       {speciesReviewUndo && speciesReviewUndo.projectId === activeProjectId ? (
         <DeleteUndoSnackbar
           key={speciesReviewUndo.batchId}

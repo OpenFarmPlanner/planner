@@ -12,13 +12,15 @@ Per Rechtsklick duplizierst du einen Anbauplan, zum Beispiel für eine Folgesaat
 
 Jeder Anbauplan hat seine eigene **Planungsart**, anfangs die seiner Kultur. Blende die Spalte **Planungsart** über **Spalten** ein, um sie zu ändern oder danach zu filtern; auf dem Handy wählst du sie im Formular des Anbauplans. Ändern kannst du sie nur in der Saison, in der der Anbauplan angelegt wurde, und solange keine Ernte erfasst ist.
 
+Bietet die Kultur [Anbauverfahren](manual:crops) an, wählst du eines unter **Anbauart**, in der Tabelle oder im Formular des Anbauplans, zum Beispiel „Direktsaat · Säzwiebel“. Der Anbauplan übernimmt dessen Anbauart, Kulturdauern, Abstände und saisonale Zeiträume; berechnete Termine werden neu berechnet, eingetragene Erntetermine bleiben. Mit einem Eintrag „ohne Verfahren“ gelten die Werte der Kultur. Wechselst du zu einer Kultur, die das Verfahren nicht hat, wird es entfernt.
+
 ## Termine
 
 - Aussaat- und Pflanztermin sind gekoppelt: Änderst du einen, wird der andere mitgeführt.
 - Bei eigener Anzucht hat ein ausdrücklich geplanter Anzuchtbeginn Vorrang. Sonst ergibt sich der Aussaattermin aus Pflanztermin und Anzuchtdauer.
 - Bei Direktsaat ist der Pflanztermin zugleich der Aussaattermin.
 - Pflanztermine liegen innerhalb der aktiven Saison.
-- Liegt ein Aussaat- oder Pflanztermin außerhalb der passenden saisonalen Zeiträume der Kultur (für die Anbauumgebung der Parzelle, sonst allgemein), erscheint eine orange Warnung mit dem empfohlenen Zeitraum. Speichern bleibt ohne zusätzliche Bestätigung möglich.
+- Liegt ein Aussaat- oder Pflanztermin außerhalb der passenden saisonalen Zeiträume der Kultur (für die Anbauumgebung der Parzelle, sonst allgemein), erscheint eine orange Warnung mit dem empfohlenen Zeitraum. Mit einem Anbauverfahren gelten dessen Zeiträume. Speichern bleibt ohne zusätzliche Bestätigung möglich.
 
 ## Fläche und Pflanzenanzahl
 
@@ -42,7 +44,7 @@ In **Tatsächlich** und **Plan mit Ist** bearbeitest du Ist-Termine. Die Tabelle
 
 Steht eine Kultur schon auf der Fläche, legst du in **Tatsächlich** oder **Plan mit Ist** eine neue Zeile an und trägst den Ist-Aussaat- bzw. Ist-Pflanztermin ein. Die Zeile wird ohne Plantermin gespeichert; weitere Ist-Termine trägst du danach ein. Liegt der Termin in einer anderen Saison, wählst du die Saison. Ist-Termine verschieben Kalender, Belegung und Ertragsprognose, die Plantermine bleiben unverändert. Zeigen sie einen Konflikt mit anderen Anbauplänen, wird trotzdem gespeichert und ein Hinweis erscheint. Eine Anzucht allein belegt noch keine Fläche. Gibst du in **Geplant** einen Plantermin vor der Saison ein, der nicht in der Zukunft liegt, fragt der Fehlerhinweis, ob die Kultur schon im Beet steht. **Als Ist-Termin übernehmen** macht das Datum zum Ist-Termin und entfernt den Plantermin; die Zeile bleibt in Bearbeitung, gespeichert wird erst danach. Bei einem gespeicherten Anbauplan ist das ein Schritt, den du rückgängig machen kannst. Auf dem Handy bietet das Formular dieselbe Schaltfläche an.
 
-Das gilt auch für Kulturen, die schon vor deiner ersten Saison gepflanzt wurden, etwa eine Brombeerhecke von 2006: Trag den echten Ist-Termin ein. Der Anbauplan gehört zur ersten Saison, behält seinen Termin und braucht keine frühere Saison; legst du ihn in einer späteren Saison an, wird dir die erste Saison angeboten. Kalender und Grafik zeigen ihn ab Beginn der gewählten Saison, und er erzeugt weder Aufgaben noch Saatgut- oder Jungpflanzenbedarf. Bei mehrjährigen Kulturen wird das Räumungsdatum aus dem Ist-Pflanztermin und der **Standzeit** vorgeschlagen, das Ertragsalter zählt ab der Pflanzung. Liegt dieses Datum schon vor der Saison, erscheint neben der Kultur ein Warnsymbol, und der Anbauplan belegt die Fläche noch nicht. Steht die Kultur noch, öffne die **Anbauplan-Details** und trag unter **Räumungsdatum ändern** das voraussichtliche Räumungsdatum ein. In späteren Saisons läuft sie dann wie andere mehrjährige Kulturen weiter.
+Das gilt auch für Kulturen, die schon vor deiner ersten Saison gepflanzt wurden, etwa eine Brombeerhecke von 2006: Trag den echten Ist-Termin ein. Der Anbauplan gehört zur ersten Saison, behält seinen Termin und braucht keine frühere Saison; legst du ihn in einer späteren Saison an, wird dir die erste Saison angeboten. Kalender und Grafik zeigen ihn ab Beginn der gewählten Saison, und er erzeugt weder Aufgaben noch Saatgut- oder Jungpflanzenbedarf. Bei mehrjährigen Kulturen wird das Räumungsdatum aus dem Ist-Pflanztermin und der **Standzeit** vorgeschlagen, das Ertragsalter zählt ab der Pflanzung. Liegt dieses Datum schon vor der Saison, erscheint neben der Kultur ein Warnsymbol, und der Anbauplan belegt die Fläche noch nicht. Steht die Kultur noch, öffne die **Anbauplan-Details** und trag unter **Räumungsdatum ändern** das voraussichtliche Räumungsdatum ein. In späteren Saisonen läuft sie dann wie andere mehrjährige Kulturen weiter.
 
 ## Fruchtfolge und passende Beete
 

@@ -55,7 +55,15 @@
     "crop_library_species_changed_undone_one": "Ändringen av växtarten ”{{from_names}}” har ångrats i grödbiblioteket. Den kopplade grödan i ”{{project_name}}” fick automatiskt tillbaka sin tidigare växtart ({{undone_count}} av {{count}}).",
     "crop_library_species_changed_undone_other": "Ändringen av växtarten ”{{from_names}}” har ångrats i grödbiblioteket. I ”{{project_name}}” fick {{undone_count}} av {{count}} kopplade grödor automatiskt tillbaka sin tidigare växtart.",
     "crop_library_species_changed_undone_partly_one": "Ändringen av växtarten ”{{from_names}}” har ångrats i grödbiblioteket. Den kopplade grödan i ”{{project_name}}” fick automatiskt tillbaka sin tidigare växtart ({{undone_count}} av {{count}}). Övriga grödor väntar på din granskning.",
-    "crop_library_species_changed_undone_partly_other": "Ändringen av växtarten ”{{from_names}}” har ångrats i grödbiblioteket. I ”{{project_name}}” fick {{undone_count}} av {{count}} kopplade grödor automatiskt tillbaka sin tidigare växtart. Övriga grödor väntar på din granskning."
+    "crop_library_species_changed_undone_partly_other": "Ändringen av växtarten ”{{from_names}}” har ångrats i grödbiblioteket. I ”{{project_name}}” fick {{undone_count}} av {{count}} kopplade grödor automatiskt tillbaka sin tidigare växtart. Övriga grödor väntar på din granskning.",
+    "crop_library_change_package_one": "{{count}} ändring i grödbiblioteket förberedd av {{prepared_by}} med token ”{{token_name}}” väntar på bekräftelse.",
+    "crop_library_change_package_other": "{{count}} ändringar i grödbiblioteket förberedda av {{prepared_by}} med token ”{{token_name}}” väntar på bekräftelse.",
+    "moderator_request_approved": "Din moderatoransökan godkändes.",
+    "moderator_request_rejected": "Din moderatoransökan avslogs.",
+    "moderator_invitation": "Du har bjudits in att moderera grödbiblioteket.",
+    "moderator_invitation_accepted": "{{name}} accepterade inbjudan att moderera.",
+    "moderator_invitation_declined": "{{name}} avböjde inbjudan att moderera.",
+    "moderator_role_removed": "Din moderatorroll för grödbiblioteket togs bort."
   },
   "reviewFeedback": {
     "label": "Återkoppling från moderator",

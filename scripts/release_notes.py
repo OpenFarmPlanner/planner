@@ -8,6 +8,7 @@ revision it describes. Rules and contract: docs/user-release-notes.md.
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import http.client
 import json
@@ -20,6 +21,7 @@ import unicodedata
 import urllib.request
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +48,14 @@ LEGAL_DOCUMENTS = ('privacy', 'terms')
 LEGAL_DOCUMENT_LABELS = {'privacy': 'privacy policy', 'terms': 'terms of use'}
 LEGAL_LOCALE_FILE = re.compile(r'frontend/src/i18n/locales/(?P<language>[a-z]{2})/home\.json')
 LEGAL_KEY_LIMIT = 6
+CONSENT_FILE = 'backend/accounts/consent.py'
+# DocumentConsent.DOCUMENT_* constants whose value is not the lowercased name.
+DOCUMENT_VALUES = {'PUBLIC_LIBRARY': 'public_library_terms'}
+STAMP_LOCALE_FILE = 'frontend/src/i18n/locales/de/home.json'
+STAMP_PATTERN = re.compile(r'(\d{1,2})\. (\w+) (\d{4})')
+GERMAN_MONTHS = ('Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September',
+                 'Oktober', 'November', 'Dezember')
+CONSENT_VERSION_PATTERN = re.compile(r'\d{4}-\d{2}-\d{2}')
 SEGMENT = r'[A-Za-z0-9_~-][A-Za-z0-9._~-]*'
 LINK_PATTERN = re.compile(
     rf'/app(?:/{SEGMENT})*/?(?:\?[A-Za-z0-9._~=&-]*)?(?:#[A-Za-z0-9._~-]*)?'
@@ -59,7 +69,8 @@ UNSAFE_TEXT = (
     (re.compile(r'://'), 'URLs (use the link field)'),
     (re.compile(r'(?i)\b(?:javascript|data|vbscript):'), 'script URLs'),
 )
-FRAGMENT_KEYS = {'id', 'category', 'highlight', 'link', 'replaces', 'audience', 'legal', 'legal_document', 'text'}
+FRAGMENT_KEYS = {'id', 'category', 'highlight', 'link', 'replaces', 'audience', 'legal', 'legal_document',
+                 'consent_version', 'text'}
 REQUIRED_KEYS = {'id', 'category', 'highlight', 'text'}
 TEXT_KEYS = {'title', 'summary', 'details'}
 SUMMARY_KEYS = {'id', 'covers', 'replaces', 'areas'}
@@ -101,6 +112,7 @@ class Entry:
     path: str
     audience: str | None = None
     legal_document: str | None = None
+    consent_version: str | None = None
 
     def as_manifest(self) -> dict[str, Any]:
         manifest: dict[str, Any] = {
@@ -119,6 +131,8 @@ class Entry:
             # Only present for legal notices, so manifests and digests without them stay unchanged.
             manifest['legal'] = True
             manifest['legal_document'] = self.legal_document
+        if self.consent_version is not None:
+            manifest['consent_version'] = self.consent_version
         return manifest
 
 
@@ -264,6 +278,28 @@ def check_legal(data: Mapping[str, Any], path: str) -> tuple[str | None, list[st
     return (document if document in LEGAL_DOCUMENTS else None), problems
 
 
+def is_consent_version(value: object) -> bool:
+    if not isinstance(value, str) or not CONSENT_VERSION_PATTERN.fullmatch(value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def check_consent_version(data: Mapping[str, Any], path: str) -> tuple[str | None, list[str]]:
+    """Validate the optional ``consent_version`` of a legal notice."""
+    if 'consent_version' not in data:
+        return None, []
+    version = data['consent_version']
+    if data.get('legal') is not True:
+        return None, [f'{path}: consent_version needs legal = true']
+    if not is_consent_version(version):
+        return None, [f'{path}: consent_version must be a quoted date such as "2027-01-31"']
+    return version, []
+
+
 def parse_fragment(path: str, content: bytes) -> tuple[Entry | None, list[str]]:
     try:
         data = tomllib.loads(content.decode('utf-8'))
@@ -284,6 +320,8 @@ def parse_fragment(path: str, content: bytes) -> tuple[Entry | None, list[str]]:
         problems.append(f'{path}: audience must be {" or ".join(AUDIENCES)} (or omitted for everyone)')
     legal_document, legal_problems = check_legal(data, path)
     problems += legal_problems
+    consent_version, consent_field_problems = check_consent_version(data, path)
+    problems += consent_field_problems
     replaces = data.get('replaces', [])
     if not isinstance(replaces, list) or not all(
             isinstance(item, str) and ID_PATTERN.fullmatch(item) for item in replaces):
@@ -296,7 +334,8 @@ def parse_fragment(path: str, content: bytes) -> tuple[Entry | None, list[str]]:
     if problems:
         return None, problems
     return Entry(entry_id, data['category'], data['highlight'], data.get('link'),
-                 tuple(sorted(replaces)), text, path, audience, legal_document), []
+                 tuple(sorted(replaces)), text, path, audience, legal_document,
+                 consent_version), []
 
 
 def check_id_list(value: object, where: str, own_id: object, *, required: bool) -> tuple[list[str], list[str]]:
@@ -373,6 +412,7 @@ def collect_release_notes(files: Mapping[str, bytes], summary_files: Mapping[str
     replaced, replacement_problems = collect_replacements(entries, 'entry')
     problems += duplicate_problems(entries, 'entry') + replacement_problems
     problems += legal_replacement_problems(entries, replaced)
+    problems += consent_replacement_problems(entries, replaced)
     summaries, summary_problems = parse_files(summary_files, parse_summary, SUMMARY_DIR, 'summary-id')
     replaced_summaries, summary_replacement_problems = collect_replacements(summaries, 'summary')
     problems += summary_problems + duplicate_problems(summaries, 'summary') + summary_replacement_problems
@@ -436,6 +476,22 @@ def legal_replacement_problems(entries: list[Entry], replaced: Mapping[str, str]
             'a legal notice can only be replaced by another entry with legal = true'
             for old, new in replaced.items()
             if old in by_id and new in by_id and by_id[old].legal_document and not by_id[new].legal_document]
+
+
+def consent_replacement_problems(entries: list[Entry], replaced: Mapping[str, str]) -> list[str]:
+    """The consent page lists one notice per missed version, so a replacement must keep the version."""
+    by_id = {entry.id: entry for entry in entries}
+    return [f'{by_id[new].path}: replaces "{old}", which explains a consent version; the replacing entry '
+            f'needs the same legal_document and consent_version = "{by_id[old].consent_version}"'
+            for old, new in replaced.items()
+            if old in by_id and new in by_id and by_id[old].consent_version
+            and consent_marker(by_id[new]) != consent_marker(by_id[old])]
+
+
+def consent_marker(entry: Entry) -> tuple[str, str] | None:
+    if entry.legal_document is None or entry.consent_version is None:
+        return None
+    return entry.legal_document, entry.consent_version
 
 
 def coverage_problems(summaries: list[Summary], entries: list[Entry], replaced: Mapping[str, str]) -> list[str]:
@@ -691,6 +747,146 @@ def describe_legal_keys(keys: Mapping[str, tuple[str, ...]]) -> str:
     return ', '.join(shown) + (f' and {more} more' if more > 0 else '')
 
 
+@dataclass(frozen=True)
+class ConsentState:
+    """Required documents, consent versions and German version stamps of accounts and legal pages."""
+
+    required: frozenset[str]
+    versions: Mapping[str, str]
+    stamps: Mapping[str, object]
+
+
+def consent_declarations(source: str) -> tuple[frozenset[str], dict[str, str]]:
+    """Read ``REQUIRED_DOCUMENTS`` and ``CURRENT_VERSIONS`` of accounts/consent.py without importing it."""
+    def document(node: ast.expr) -> str:
+        if isinstance(node, ast.Attribute) and node.attr.startswith('DOCUMENT_'):
+            name = node.attr.removeprefix('DOCUMENT_')
+            return DOCUMENT_VALUES.get(name, name.lower())
+        return str(ast.literal_eval(node))
+
+    values: dict[str, ast.expr] = {}
+    try:
+        for node in ast.parse(source).body:
+            if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value:
+                values[node.target.id] = node.value
+            elif isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
+                values[node.targets[0].id] = node.value
+        required = frozenset(document(item) for item in values['REQUIRED_DOCUMENTS'].elts)
+        versions = values['CURRENT_VERSIONS']
+        return required, {document(key): str(ast.literal_eval(value))
+                          for key, value in zip(versions.keys, versions.values, strict=True)}
+    except (SyntaxError, KeyError, AttributeError, ValueError) as error:
+        raise ReleaseNotesError([f'{CONSENT_FILE}: cannot read REQUIRED_DOCUMENTS and CURRENT_VERSIONS '
+                                 f'({error!r}); keep both as plain literals or adapt pr-check.']) from error
+
+
+def stamp_date(stamp: object, document: str) -> str | None:
+    """The date a German version stamp names; an absent stamp names none."""
+    if stamp is None:
+        return None
+    match = STAMP_PATTERN.search(stamp) if isinstance(stamp, str) else None
+    if match and match[2] in GERMAN_MONTHS:
+        value = f'{match[3]}-{GERMAN_MONTHS.index(match[2]) + 1:02d}-{int(match[1]):02d}'
+        if is_consent_version(value):
+            return value
+    raise ReleaseNotesError([f'{STAMP_LOCALE_FILE}: legal.{document}.version must name a date such as '
+                             f'"Stand: 31. Januar 2027", not {stamp!r}'])
+
+
+def consent_state(repo: Path, revision: str) -> ConsentState | None:
+    source = git_blob(repo, revision, CONSENT_FILE)
+    if source is None:
+        return None
+    required, versions = consent_declarations(source.decode('utf-8'))
+    texts = legal_texts(git_blob(repo, revision, STAMP_LOCALE_FILE), STAMP_LOCALE_FILE)
+    stamps = {document: texts[document].get(f'legal.{document}.version') for document in LEGAL_DOCUMENTS}
+    return ConsentState(required, versions, stamps)
+
+
+def declared_markers(repo: Path, revision: str) -> dict[str, tuple[str, str]]:
+    """Consent markers per entry ID at a revision, read leniently like ``declared_ids``."""
+    objects, _ = revision_objects(repo, revision, FRAGMENT_DIR)
+    markers = {}
+    for content in read_blobs(repo, objects).values():
+        try:
+            data = tomllib.loads(content.decode('utf-8'))
+        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            continue
+        if 'consent_version' in data:
+            markers[str(data.get('id'))] = (str(data.get('legal_document')), str(data['consent_version']))
+    return markers
+
+
+@dataclass(frozen=True)
+class ConsentCheck:
+    problems: tuple[str, ...]
+    silent: frozenset[str]
+    """IDs of changed consent notices that announce nothing in What's New and belong to no new version."""
+
+
+def stamp_and_version_problems(base: ConsentState, head: ConsentState, document: str,
+                               marked: frozenset[tuple[str, str]]) -> list[str]:
+    """A new stamp and a new consent version of a required document come together, with a notice."""
+    stamp, version = stamp_date(head.stamps.get(document), document), head.versions.get(document)
+    stamp_changed = stamp_date(base.stamps.get(document), document) != stamp
+    version_changed = base.versions.get(document) != version
+    if not (stamp_changed or version_changed):
+        return []
+    if not (stamp_changed and version_changed and stamp == version):
+        return [f'The {LEGAL_DOCUMENT_LABELS[document]} version stamp legal.{document}.version and '
+                f'CURRENT_VERSIONS[DOCUMENT_{document.upper()}] in {CONSENT_FILE} must change together to '
+                f'the same date: the stamp names {stamp or "no date"}'
+                f'{"" if stamp_changed else " (unchanged)"}, the consent version is {version}'
+                f'{"" if version_changed else " (unchanged)"}. A new stamp always asks for renewed consent; '
+                'a minor clarification keeps both (docs/user-release-notes.md, "Legal notices").']
+    if (document, version) not in marked:
+        return [f'CURRENT_VERSIONS[DOCUMENT_{document.upper()}] changed to {version}, so every user is asked '
+                f'to accept the {LEGAL_DOCUMENT_LABELS[document]} again. Add or update a release note in '
+                f'{FRAGMENT_DIR}/ with legal = true, legal_document = "{document}" and '
+                f'consent_version = "{version}"; the consent page shows its text '
+                '(docs/user-release-notes.md, "Legal notices").']
+    return []
+
+
+def marker_problems(entry: Entry, base: ConsentState, head: ConsentState) -> list[str]:
+    """A newly marked notice needs the new consent version it names."""
+    document, version = entry.legal_document, entry.consent_version
+    if document not in head.required:
+        return [f'{entry.path}: consent_version is set, but the {LEGAL_DOCUMENT_LABELS[document]} is not in '
+                f'REQUIRED_DOCUMENTS ({CONSENT_FILE}), so no consent page asks for it; remove the field.']
+    if base.versions.get(document) == version or head.versions.get(document) != version:
+        return [f'{entry.path}: consent_version = "{version}" marks the entry as requiring consent, but this '
+                f'PR introduces no {LEGAL_DOCUMENT_LABELS[document]} version of that date (CURRENT_VERSIONS is '
+                f'{head.versions.get(document)}). A marked entry never appears in the What\'s New overview; '
+                'remove the field for a change that keeps the version stamp.']
+    return []
+
+
+def check_consent(repo: Path, base: str, head: str, changed: Iterable[Entry]) -> ConsentCheck:
+    """Compare what the PR changes, never the values already on the base."""
+    before, after = consent_state(repo, base), consent_state(repo, head)
+    if before is None or after is None:
+        return ConsentCheck((), frozenset())
+    changed = list(changed)
+    markers = declared_markers(repo, base)
+    marked = frozenset(marker for entry in changed if (marker := consent_marker(entry)))
+    problems: list[str] = []
+    for document in LEGAL_DOCUMENTS:
+        if document in after.required:
+            problems += stamp_and_version_problems(before, after, document, marked)
+    silent = set()
+    for entry in changed:
+        marker = consent_marker(entry)
+        if marker is None:
+            continue
+        carried = any(markers.get(old) == marker for old in (entry.id, *entry.replaces))
+        if not carried:
+            problems += marker_problems(entry, before, after)
+        if carried and entry.legal_document in after.required:
+            silent.add(entry.id)
+    return ConsentCheck(tuple(problems), frozenset(silent))
+
+
 def check_legal_changes(changes: LegalTextChanges, announced: Iterable[str],
                         reason: str | None) -> tuple[list[str], list[str]]:
     """Return (problems, notices): a changed legal text needs a legal release note for its document.
@@ -879,6 +1075,8 @@ def describe_unshipped(unshipped: Unshipped) -> str:
                  f'link={entry.link}' if entry.link else 'no link']
         if entry.legal_document:
             flags.append(f'legal={entry.legal_document}')
+        if entry.consent_version:
+            flags.append(f'consent_version={entry.consent_version}')
         if entry.replaces:
             flags.append(f'replaces={",".join(entry.replaces)}')
         lines += [f'- {entry.id} [{"; ".join(flags)}] {entry.path}', f'    de: {entry.text["de"]["summary"]}']
@@ -941,8 +1139,11 @@ def command_pr_check(args: argparse.Namespace) -> None:
                  if item.path in changes.added + summary_changes.added]
     replaced = [*notes.replaced, *notes.replaced_summaries]
     problems, notices = check_pull_request(title, body, changes, replaced, added_ids)
-    announced = {entry.legal_document for entry in notes.entries
-                 if entry.legal_document and entry.path in changes.added + changes.modified}
+    changed = [entry for entry in notes.entries if entry.path in changes.added + changes.modified]
+    consent = check_consent(repo, args.base, args.head, changed)
+    problems += consent.problems
+    announced = {entry.legal_document for entry in changed
+                 if entry.legal_document and entry.id not in consent.silent}
     legal_problems, legal_notices = check_legal_changes(
         legal_text_changes(repo, args.base, args.head), announced, no_note_reason(body))
     problems += legal_problems

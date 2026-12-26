@@ -19,6 +19,7 @@ from drf_spectacular.utils import (
 )
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.generics import get_object_or_404 as drf_get_object_or_404
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -42,8 +43,8 @@ from farm.crops.moderation import (
     ContributionOriginMixin,
     base_version_required_response,
     describe_contribution_origin,
-    entry_editor_requires_moderation_queue,
     library_contributions_disabled_for_request,
+    prepared_change_token,
     requires_moderation_queue,
 )
 from farm.history.actors import ProjectHistoryActorMixin
@@ -54,12 +55,14 @@ from farm.models import (
     Crop,
     CropLibraryUsageDay,
     PublicCrop,
+    PublicCropChangePackage,
     PublicCropChangeProposal,
     PublicCropDiscussionComment,
     PublicCropReport,
 )
 from farm.project_context import get_active_project_optional, get_active_project_or_400
 from farm.services import (
+    change_packages,
     contribution_messages,
     moderation_suggestions,
     public_crop_proposal_bulk,
@@ -122,6 +125,7 @@ from ..serializers import (
 from ..serializers.public import (
     CompactPublicCropSerializer,
     PublicCropBatchImportSerializer,
+    PublicCropChangePackageSerializer,
     PublicCropChangeProposalBulkApprovalSerializer,
     PublicCropChangeProposalSerializer,
     PublicCropDiscussionCommentSerializer,
@@ -284,11 +288,12 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
     # removed entries stay invisible to them (see `get_queryset` and
     # `_unavailable_entry_response`). `update`/`partial_update` are limited by
     # `_library_editor_forbidden` to library moderators, whose token writes
-    # `entry_editor_requires_moderation_queue()` (farm/crops/moderation.py) still
-    # routes into the change-proposal queue. A token whose superuser (#1650) or
-    # moderator (#2761) owner opted it into direct library edits also reads entry
-    # history, corrects the crop species and applies its edits live, each with
-    # the owner's browser rights.
+    # `requires_moderation_queue()` (farm/crops/moderation.py) still routes into
+    # the change-proposal queue. A token whose moderator owner opted it into
+    # preparing library changes (#2931; a moderator's #2761 direct-edit token
+    # too) also reads entry history and corrects the crop species, and collects
+    # its edits and corrections as a package that a moderator confirms in the
+    # app. Only a superuser's direct-edit token (#1650) applies them live.
     api_token_actions = {
         'list',
         'retrieve',
@@ -516,10 +521,24 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         )
 
     def _get_public_crop_for_status_action(self) -> PublicCrop:
-        return get_object_or_404(
-            PublicCrop.objects.select_related('created_by'),
-            pk=self.kwargs.get(self.lookup_url_kwarg or self.lookup_field),
-        )
+        """The entry a status action targets, if the caller may know it exists.
+
+        Moderators see every entry and contributors their own. For anyone else
+        an entry that is not publicly visible answers like a missing ID.
+        """
+        queryset = PublicCrop.objects.select_related('created_by')
+        if not self._is_moderator(self.request.user):
+            queryset = queryset.filter(
+                Q(created_by_id=self.request.user.id)
+                | Q(status=PublicCrop.STATUS_PUBLISHED)
+                & crop_services.visible_public_crop_species_query(),
+            )
+        try:
+            return drf_get_object_or_404(
+                queryset, pk=self.kwargs.get(self.lookup_url_kwarg or self.lookup_field),
+            )
+        except Http404 as exc:
+            raise Http404 from exc
 
     def _public_crop_response(self, public_crop: PublicCrop) -> Response:
         """The standard write-result response: the entry and nothing else."""
@@ -634,11 +653,10 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
 
         Used when `requires_moderation_queue(request)` is true (a new-trust-level
         account or any API-token-authenticated request) — see
-        docs/account-trust-levels.md.
+        docs/account-trust-levels.md. A token that prepares library changes
+        (#2931) adds the edit to its package and must name ``base_version``.
         """
         from farm.services.public_crop_proposal_dedupe import (
-            OUTCOME_NO_OP,
-            OUTCOME_WITHDRAWN,
             PendingProposalLimitExceededError,
             submit_edit_proposal,
         )
@@ -665,6 +683,9 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             extract_contributor_provenance_from_raw(raw_prov) if raw_prov is not None else {}
         )
         base_version = _optional_int(request.data.get('base_version'))
+        package_token = prepared_change_token(request)
+        if package_token is not None and base_version is None:
+            return base_version_required_response()
         origin_api, origin_declared_agent = describe_contribution_origin(request)
         serializer = self._validated_change_proposal(
             public_crop, {
@@ -681,6 +702,11 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 'The public crop has changed since it was loaded.',
                 current_version=public_crop.version,
             ))
+        if package_token is not None:
+            return self._prepare_edit(
+                package_token, public_crop, serializer.validated_data,
+                base_revision=base_revision, origin_declared_agent=origin_declared_agent,
+            )
         token = get_request_api_token(request)
         try:
             result = submit_edit_proposal(
@@ -696,17 +722,78 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             )
         except PendingProposalLimitExceededError:
             return self._pending_queue_limit_response()
+        return self._submission_response(result)
+
+    @staticmethod
+    def _submission_response(result: Any, package: Any = None) -> Response:
+        """The queued proposal, or a no-op; a prepared change names its package (#2931)."""
+        from farm.services.public_crop_proposal_dedupe import OUTCOME_NO_OP, OUTCOME_WITHDRAWN
+
+        prepared = (
+            {'prepared_change': change_packages.prepared_change_payload(package, result)}
+            if package is not None else {}
+        )
         if result.outcome == OUTCOME_NO_OP:
             return Response(
-                {'operation': 'no_op', 'proposal_outcome': OUTCOME_NO_OP, 'change_proposal': None},
+                {
+                    'operation': 'no_op',
+                    'proposal_outcome': OUTCOME_NO_OP,
+                    'change_proposal': None,
+                    **prepared,
+                },
                 status=status.HTTP_200_OK,
             )
         payload = PublicCropChangeProposalSerializer(result.proposal).data
         payload['proposal_outcome'] = result.outcome
+        payload.update(prepared)
         response_status = (
             status.HTTP_200_OK if result.outcome == OUTCOME_WITHDRAWN else status.HTTP_202_ACCEPTED
         )
         return Response(payload, status=response_status)
+
+    def _prepare_edit(
+        self,
+        token: Any,
+        public_crop: PublicCrop,
+        validated: Mapping[str, Any],
+        *,
+        base_revision: Any,
+        origin_declared_agent: bool,
+    ) -> Response:
+        """Add an entry edit to the token's package instead of applying it (#2931).
+
+        Protected, reviewed and curated values are queued too; each of them
+        needs a moderator's decision of its own. Review and protection status
+        stay in the app: only sources and scope are taken from the request.
+        """
+        from farm.services.public_crop_proposal_dedupe import PendingProposalLimitExceededError
+
+        try:
+            result, package = change_packages.submit_prepared_edit(
+                public_crop=public_crop,
+                token=token,
+                data=validated['proposed_data'],
+                summary=validated['summary'],
+                base_revision=base_revision,
+                origin_declared_agent=origin_declared_agent,
+                proposed_provenance=validated.get('proposed_provenance'),
+            )
+        except PendingProposalLimitExceededError:
+            return self._prepared_change_limit_response()
+        return self._submission_response(result, package)
+
+    @staticmethod
+    def _prepared_change_limit_response() -> Response:
+        limit = change_packages.prepared_change_limit()
+        return api_error_response(
+            code='prepared_change_limit_exceeded',
+            detail=(
+                f'At most {limit} prepared changes may wait for confirmation per account. '
+                'Ask a moderator to confirm the package first.'
+            ),
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            limit=limit,
+        )
 
     @staticmethod
     def _library_editor_forbidden(request: Request) -> Response | None:
@@ -734,7 +821,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             return forbidden
         partial = kwargs.pop('partial', False)
         public_crop = self.get_object()
-        if entry_editor_requires_moderation_queue(request):
+        if requires_moderation_queue(request):
             return self._queue_edit_proposal(request, public_crop)
         serializer = PublicCropUpdateSerializer(public_crop, data=request.data, partial=partial, context=self.get_serializer_context())
         serializer.is_valid(raise_exception=True)
@@ -753,7 +840,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                     base_version=base_version,
                     provenance_updates=provenance_updates,
                     origin_declared_agent=describe_contribution_origin(request)[1],
-                    # Curated values stay in the app for a moderator's token (#2761).
+                    # Only a superuser's direct-edit token gets here (#1650, #2931).
                     may_write_protected=token.edits_library_directly(),
                 )
             else:
@@ -1489,7 +1576,9 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
     @action(detail=True, methods=['get'], url_path='versions')
     def versions(self, request: Request, pk: int | None = None) -> Response:
         public_crop = self.get_object()
-        revisions = list(public_crop.revisions.select_related('created_by__public_profile'))
+        revisions = list(public_crop.revisions.select_related(
+            'created_by__public_profile', 'prepared_by__public_profile',
+        ))
         oldest_first = sorted(revisions, key=lambda revision: (revision.version, revision.id))
         serializer = PublicCropRevisionSerializer(
             revisions,
@@ -1498,7 +1587,8 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 'anonymous_numbers': number_anonymous_authors(
                     revision.created_by for revision in oldest_first
                 ),
-                # A token prefix links edits across entries, so only moderators see it (#2761).
+                # A token prefix links edits across entries, so only moderators see it
+                # (#2761), together with who prepared a confirmed change (#2931).
                 'show_api_token_prefix': (
                     any(revision.origin_api_token_prefix for revision in revisions)
                     and self._is_moderator(request.user)
@@ -1604,6 +1694,10 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             proposals = base_qs.filter(
                 status=PublicCropChangeProposal.STATUS_PENDING,
             ).order_by('created_at', 'id')
+            # The session queue lists prepared changes in their package rows
+            # (`change-packages`, #2931); every other reader keeps all of them.
+            if request.query_params.get('without_packages') == '1':
+                proposals = proposals.filter(package__isnull=True)
         elif requested_status == PublicCropChangeProposal.STATUS_REJECTED:
             proposals = base_qs.filter(
                 status=PublicCropChangeProposal.STATUS_REJECTED,
@@ -1651,6 +1745,73 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         return Response(
             PublicCropChangeProposalSerializer(proposals, many=True, context=context).data,
         )
+
+    @staticmethod
+    def _session_moderator_required_response(request: Request) -> Response | None:
+        """Change packages are decided in the app only: never by a token or MCP (#2931)."""
+        if request.auth is not None or get_request_api_token(request) is not None:
+            return api_error_response(
+                code='session_required',
+                detail='Change packages are confirmed in the web app only.',
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        return None
+
+    @extend_schema(responses={200: OpenApiResponse(description='Packages of prepared changes.')})
+    @action(detail=False, methods=['get'], url_path='change-packages')
+    def change_packages(self, request: Request) -> Response:
+        """Session moderators: the packages of prepared changes still waiting (#2931).
+
+        Each package carries its pending changes, serialized like the rows of
+        ``pending-change-proposals``, in one constant number of queries.
+        """
+        if (forbidden := self._session_moderator_required_response(request)) is not None:
+            return forbidden
+        if (forbidden := self._moderator_required_response(request)) is not None:
+            return forbidden
+        pending = contribution_messages.annotate_thread_summary(
+            PublicCropChangeProposal.objects
+            .filter(status=PublicCropChangeProposal.STATUS_PENDING)
+            .select_related(
+                'public_crop__crop_species',
+                'proposed_by__public_profile',
+                'reviewed_by__public_profile',
+                'ai_suggestion',
+            )
+            .prefetch_related('public_crop__crop_species__translations')
+            .order_by('created_at', 'id'),
+        )
+        packages = change_packages.packages_with_pending_changes(pending)
+        context = {
+            'request': request,
+            'include_message_state': True,
+            'include_ai_suggestion': True,
+        }
+        return Response({
+            'results': PublicCropChangePackageSerializer(packages, many=True, context=context).data,
+        })
+
+    @action(
+        detail=False, methods=['post'], url_path=r'change-packages/(?P<package_id>\d+)/discard',
+    )
+    def discard_change_package(self, request: Request, package_id: str | None = None) -> Response:
+        """The preparer withdraws the remaining changes of their package (#2931).
+
+        Changes already confirmed or decided stay as they are.
+        """
+        if (forbidden := self._guest_demo_write_forbidden(request)) is not None:
+            return forbidden
+        if (forbidden := self._session_moderator_required_response(request)) is not None:
+            return forbidden
+        try:
+            withdrawn = change_packages.discard_package(int(package_id or 0), request.user)
+        except PublicCropChangePackage.DoesNotExist:
+            return api_error_response(
+                code='not_found',
+                detail='No change package of yours has this id.',
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        return Response({'withdrawn': withdrawn})
 
     @staticmethod
     def _bulk_approval_limit_response() -> Response:
@@ -1722,6 +1883,16 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             return self._bulk_approval_limit_response()
         serializer = PublicCropChangeProposalBulkApprovalSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        proposal_ids = [item['proposal'] for item in serializer.validated_data['items']]
+        if (package_id := serializer.validated_data.get('complete_package')) is not None:
+            try:
+                change_packages.check_package_batch(package_id, proposal_ids)
+            except change_packages.PackageMismatchError:
+                return api_error_response(
+                    code='complete_package_mismatch',
+                    detail='Every item must be a change of the package named in complete_package.',
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                )
         outcomes = public_crop_proposal_bulk.bulk_approve_change_proposals(
             items=[
                 public_crop_proposal_bulk.BulkApprovalItem(
@@ -1733,6 +1904,12 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 for item in serializer.validated_data['items']
             ],
             user=request.user,
+        )
+        # A package closes only once none of its changes waits (#2931).
+        change_packages.settle_packages(
+            PublicCropChangeProposal.objects.filter(pk__in=proposal_ids)
+            .exclude(package=None).values_list('package_id', flat=True),
+            request.user,
         )
         return Response(public_crop_proposal_bulk.bulk_approval_result(outcomes))
 
@@ -2065,8 +2242,10 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
     def relink_species(self, request: Request, pk: str | None = None) -> Response:
         """Moderator/admin: correct a published entry's species mapping or repair a stale name.
 
-        Moderator-gated for browser sessions and reachable via a superuser's or
-        moderator's ``library_direct_edit`` API token (#1650, #2404, #2761). The entry's ``name``
+        Moderator-gated for browser sessions and reachable via a superuser's
+        ``library_direct_edit`` API token (#1650, #2404). A moderator's token
+        that prepares library changes (#2931) only adds the correction to its
+        package for a moderator's confirmation in the app. The entry's ``name``
         is always derived from ``crop_species`` — never taken from free text —
         and calling this with the entry's current species repairs a stale
         stored name. ``variety`` may move alongside the species when the caller
@@ -2080,6 +2259,10 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         base_version = serializer.validated_data.get('base_version')
         if base_version is None and get_request_api_token(request) is not None:
             return base_version_required_response()
+        if (package_token := prepared_change_token(request)) is not None:
+            return self._prepare_species_correction(
+                request, package_token, public_crop, serializer.validated_data,
+            )
         try:
             result = relink_public_crop_species(
                 public_crop=public_crop,
@@ -2113,6 +2296,45 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 else None
             ),
         })
+
+    def _prepare_species_correction(
+        self,
+        request: Request,
+        token: Any,
+        public_crop: PublicCrop,
+        validated: Mapping[str, Any],
+    ) -> Response:
+        """Add a crop species correction to the token's package instead of applying it."""
+        from farm.services.public_crop_proposal_dedupe import PendingProposalLimitExceededError
+
+        try:
+            result, package = change_packages.submit_prepared_species_correction(
+                public_crop=public_crop,
+                token=token,
+                correction=change_packages.SpeciesCorrectionRequest(
+                    crop_species=validated['crop_species'],
+                    variety=validated.get('variety'),
+                    note=validated.get('note', ''),
+                    base_version=validated['base_version'],
+                ),
+                origin_declared_agent=describe_contribution_origin(request)[1],
+            )
+        except PendingProposalLimitExceededError:
+            return self._prepared_change_limit_response()
+        except PublicCropPermissionError as error:
+            return self._transition_error_response(error, status.HTTP_403_FORBIDDEN)
+        except PublicCropEditConflictError as error:
+            return self._edit_conflict_response(error)
+        except (PublicCropStatusTransitionError, PublicCropSpeciesRelinkError) as error:
+            return self._transition_error_response(error, status.HTTP_400_BAD_REQUEST)
+        except PublicCropIdentityConflictError as error:
+            return api_error_response(
+                code=error.code,
+                detail=str(error),
+                status_code=status.HTTP_409_CONFLICT,
+                conflicting_public_crop_id=error.conflicting_public_crop.id,
+            )
+        return self._submission_response(result, package)
 
     @action(detail=True, methods=['post'], url_path='restore')
     def restore(self, request: Request, pk: str | None = None) -> Response:

@@ -6,8 +6,6 @@ import navigation from '../src/i18n/locales/de/navigation.json' with { type: 'js
 import type { Crop, CropHistoryEntry, CropSpecies, PublicCrop, PublishPublicCropResponse } from '../src/api/types';
 import { SUPPORTED_LANGUAGES } from '../src/i18n/languages';
 
-test.use({ serviceWorkers: 'block' });
-
 async function history(page: Page) {
   await page.getByRole('button', { name: navigation.globalMenu.moreActions, exact: true }).click();
   await page.getByRole('menuitem', { name: navigation.commandPalette.commands.openVersionHistory, exact: true }).click();
@@ -118,6 +116,53 @@ for (const [width, height] of [[375, 800], [768, 900], [1024, 900], [1440, 900],
       await expect(confirmation.getByRole('button', { name: de.history.import.undo, exact: true })).toBeDisabled();
       await page.screenshot({ path: info.outputPath('later-edit-conflict.png'), animations: 'disabled' });
       expect(imported.history_id).toBeGreaterThan(0);
+    } finally {
+      await resetE2EScenario(request, scenario);
+    }
+  });
+}
+
+for (const [width, height] of [[375, 800], [800, 375], [1440, 900]]) {
+  test(`selective undo names a later variety whose inherited values change at ${width}x${height}`, async ({ page, request }, info) => {
+    test.setTimeout(120_000);
+    const scenario = `import-undo-inheritance-${width}-${Date.now()}`;
+    try {
+      await page.setViewportSize({ width, height });
+      await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+      await page.goto('/app/crops');
+      const name = `Synthetic inherited crop ${randomUUID().slice(0, 8)}`;
+      const species = await apiRequest<CropSpecies>(page, 'POST', '/crop-species/', { name });
+      const general = await apiRequest<Crop>(page, 'POST', '/crops/', {
+        name, crop_species: species.id, growth_duration_days: 50,
+      });
+      const operation = randomUUID();
+      await apiRequest(page, 'POST', '/crops/import/apply/', {
+        items: [{ name, growth_duration_days: 70 }], phase: 'crops', confirm_updates: true, import_operation_id: operation,
+      });
+      await apiRequest(page, 'POST', '/crops/import/apply/', { items: [], phase: 'finalize', import_operation_id: operation });
+      const added = await apiRequest<Crop>(page, 'POST', '/crops/', {
+        name, variety: 'Synthetic later variety', crop_species: species.id,
+      });
+
+      const dialog = await history(page);
+      const row = dialog.getByRole('listitem').filter({ hasText: '1 Kultur importiert' }).first();
+      await row.getByRole('button', { name: de.history.import.actions, exact: true }).click();
+      await page.getByRole('menuitem', { name: de.history.import.undo, exact: true }).click();
+      const confirmation = page.getByRole('dialog', { name: de.history.import.undo, exact: true });
+      const warning = confirmation.getByRole('alert').filter({ hasText: de.history.import.inheritedValues });
+      await expect(warning.getByText(`${name} (Synthetic later variety)`, { exact: true })).toBeVisible();
+      const confirm = confirmation.getByRole('button', { name: de.history.import.undo, exact: true });
+      await expect(confirm).toBeEnabled();
+      await expect(confirm).toBeInViewport();
+      await page.screenshot({ path: info.outputPath(`inheritance-warning-${width}x${height}.png`), animations: 'disabled' });
+      const [reverted] = await Promise.all([
+        page.waitForResponse(response => response.url().includes('/revert/')),
+        confirm.click(),
+      ]);
+      expect(reverted.status()).toBe(200);
+      expect(reverted.request().postDataJSON()).toEqual({ confirmed_inheritance_crop_ids: [added.id] });
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      expect((await crops(page)).find(crop => crop.id === general.id)?.growth_duration_days).toBe(50);
     } finally {
       await resetE2EScenario(request, scenario);
     }

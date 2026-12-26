@@ -17,6 +17,7 @@
     "bedMetres": "Beetmeter",
     "notes": "Notizen",
     "cultivationType": "Anbauart",
+    "growingMethod": "Anbauverfahren",
     "planningType": "Planungsart"
   },
   "planningTypes": {
@@ -128,7 +129,12 @@
     "perennialHarvestSeasonal": "Erntetermine mehrjähriger Kulturen werden je Saison festgelegt.",
     "activeSeasonRequired": "Lege zuerst eine Saison an.",
     "rowsNeedRowCount": "Gib die Reihenanzahl ein, um Reihen zu planen.",
-    "rowsNotForIndividualPlants": "Einzelpflanzen werden einzeln gezählt; Reihen gelten nur für Flächenplanungen."
+    "rowsNotForIndividualPlants": "Einzelpflanzen werden einzeln gezählt; Reihen gelten nur für Flächenplanungen.",
+    "growingMethodNotOffered": "Dieses Anbauverfahren gehört nicht zur gewählten Kultur.",
+    "growingMethodCultivationTypeMismatch": "Die Anbauart passt nicht zum gewählten Anbauverfahren."
+  },
+  "growingMethod": {
+    "without": "ohne Verfahren"
   },
   "confirmDelete": "Möchtest du diesen Anbauplan löschen?",
   "addButton": "Anbauplan hinzufügen",
@@ -554,6 +560,7 @@
     "harvestErrors": {
       "order": "Das Ernteende muss am oder nach dem Erntebeginn liegen.",
       "occupancy": "Gib ein Datum ein, an dem die Kultur auf dem Beet steht.",
+      "afterRecordedHarvest": "Gib ein Datum am oder vor der tatsächlichen Ernte ein.",
       "occurrence": "Gib ein Datum für diese Jahresernte ein.",
       "overlap": "Die tatsächlichen Ernten müssen zeitlich aufeinanderfolgen und dürfen sich nicht überschneiden.",
       "season": "Wähle eine Ernte in dieser Saison."
@@ -784,32 +791,37 @@
     "capacityFallback": "Die Fläche reicht in diesem Zeitraum nicht für alle Anbaupläne aus."
   },
   "import": {
+    "growingAreaFile": {
+      "title": "Diese Datei enthält Anbauflächen, keine Anbaupläne.",
+      "hint": "Importiere sie auf der Seite „{{page}}“."
+    },
     "action": "Anbaupläne importieren",
     "dialogTitle": "Anbaupläne importieren",
-    "exportScopeAllSeasons": "Alle Saisons dieses Projekts",
+    "exportScopeAllSeasons": "Alle Saisonen dieses Projekts",
     "targetProject": "Projekt: {{project}}",
     "activeSeason": "Aktive Saison: {{season}}",
-    "oldestFirstHint": "Empfehlung: Importiere zuerst ältere Saisons (oder sortiere von alt nach neu), damit Fruchtfolge und Beetbelegung frühere Jahre berücksichtigen können.",
+    "requirementHint": "Beete und Kulturen müssen im Projekt bereits angelegt sein. Ersetze die Beispielzeilen der Vorlage durch deine eigenen Daten.",
+    "oldestFirstHint": "Empfehlung: Importiere zuerst ältere Saisonen (oder sortiere von alt nach neu), damit Fruchtfolge und Beetbelegung frühere Jahre berücksichtigen können.",
     "dropzoneAria": "Datei zum Importieren auswählen oder hierher ziehen",
     "dropzoneTitle": "Datei auswählen oder hierher ziehen",
     "dropzoneFormats": "Unterstützte Formate: OpenDocument (.ods), Excel (.xlsx), CSV (.csv) und JSON (.json)",
     "parseErrorHeading": "Datei konnte nicht vollständig gelesen werden:",
-    "templateHeading": "Vorlage mit Beispielen herunterladen",
     "preparing": "Datei „{{file}}“ wird geprüft …",
     "applying": "Anbaupläne werden importiert …",
     "entryPosition": "Eintrag {{index}}",
     "sheetRowPosition": "Blatt „{{sheet}}“, Zeile {{row}}",
     "rowPosition": "Zeile {{row}}",
-    "seasonsHeading": "Saisons im Import",
+    "seasonsHeading": "Saisonen im Import",
     "seasonExists": "Vorhanden",
     "seasonNew": "Wird angelegt",
     "seasonRowCounts": "{{create}} neu · {{duplicate}} Duplikate · {{error}} Fehler",
     "seasonRowCountsWithHistory": "{{create}} neu, davon {{history}} <history>Historie</history> · {{duplicate}} Duplikate · {{error}} Fehler",
     "seasonRowHistoryTooltip": "Ohne offene Aufgaben und ohne Saatgut- oder Jungpflanzenbedarf.",
     "missingSeasonsTitle_one": "{{count}} Saison existiert noch nicht",
-    "missingSeasonsTitle_other": "{{count}} Saisons existieren noch nicht",
-    "missingSeasonsList": "Folgende Saisons werden nach deinem Projekt-Saisonmuster angelegt: {{seasons}}",
-    "confirmCreateSeasons": "Fehlende Saisons beim Import anlegen",
+    "missingSeasonsTitle_other": "{{count}} Saisonen existieren noch nicht",
+    "missingSeasonsList": "Folgende Saisonen werden nach deinem Projekt-Saisonmuster angelegt: {{seasons}}",
+    "confirmCreateSeasons": "Fehlende Saisonen beim Import anlegen",
+    "confirmCreateSeasonsRequired": "Bestätige, dass die fehlenden Saisonen angelegt werden sollen.",
     "firstSeasonNotice_one": "{{count}} Zeile mit einem Ist-Termin vor der ersten Saison wird der ersten Saison {{season}} zugeordnet; der Ist-Termin bleibt erhalten.",
     "firstSeasonNotice_other": "{{count}} Zeilen mit Ist-Terminen vor der ersten Saison werden der ersten Saison {{season}} zugeordnet; die Ist-Termine bleiben erhalten.",
     "standingTimeExpiredNotice_one": "{{count}} mehrjährige Kultur hat ihre übliche Standzeit überschritten: Steht sie noch, trage nach dem Import ihr Räumungsdatum ein.",
@@ -819,6 +831,8 @@
     "partialImportValid_other": "{{count}} gültige Zeilen können importiert werden",
     "partialImportSkipped_one": "{{count}} fehlerhafte Zeile wird übersprungen",
     "partialImportSkipped_other": "{{count}} fehlerhafte Zeilen werden übersprungen",
+    "partialImportOpen_one": "{{count}} Zeile mit offener Zuordnung wird ohne Zuordnung ebenfalls übersprungen.",
+    "partialImportOpen_other": "{{count}} Zeilen mit offener Zuordnung werden ohne Zuordnung ebenfalls übersprungen.",
     "noValidRowsNotice": "Keine gültigen Zeilen zum Importieren vorhanden.",
     "showErrors_one": "{{count}} Fehler anzeigen",
     "showErrors_other": "{{count}} Fehler anzeigen",
@@ -840,7 +854,8 @@
       "skipped_one": "{{count}} übersprungen",
       "skipped_other": "{{count}} übersprungen",
       "error_one": "{{count}} Fehler",
-      "error_other": "{{count}} Fehler"
+      "error_other": "{{count}} Fehler",
+      "open": "Zuordnung offen: {{count}}"
     },
     "columns": {
       "season": "Saison",
@@ -862,23 +877,13 @@
       "ambiguous": "Mehrdeutig",
       "unknown": "Unbekannt",
       "chooseTarget": "Zuordnung wählen",
-      "unresolvedOption": "Nicht zugeordnet (Fehler)",
+      "unresolvedOption": "Nicht zugeordnet",
       "skipRows": "Zeilen überspringen",
       "affectedRows_one": "{{count}} Zeile betroffen",
       "affectedRows_other": "{{count}} Zeilen betroffen"
     },
     "template": {
       "filenameBase": "Anbauplaene_Vorlage",
-      "locationName": "Hauptstandort",
-      "parcelA": "Parzelle A",
-      "parcelB": "Parzelle B",
-      "bed1": "Beet 1",
-      "bed2": "Beet 2",
-      "cropCarrot": "Karotte",
-      "varietyCarrot": "Nantaise",
-      "cropTomato": "Tomate",
-      "varietyTomato": "Harzfeuer",
-      "cropLettuce": "Kopfsalat",
       "historyNote": "Historisches Beispiel aus dem Vorjahr",
       "plannedNote": "Geplantes Beispiel für die nächste Saison"
     },
@@ -887,7 +892,7 @@
       "projectChanged": "Das aktive Projekt wurde gewechselt. Bitte prüfe die Datei erneut.",
       "seasonChanged": "Die aktive Saison wurde gewechselt. Bitte prüfe die Datei erneut.",
       "tooLarge": "Pro Import sind höchstens {{max}} Anbaupläne möglich. Teile die Datei nach Jahr auf.",
-      "seasonsUnconfirmed": "Bitte bestätige zuerst das Anlegen der fehlenden Saisons.",
+      "seasonsUnconfirmed": "Bitte bestätige zuerst das Anlegen der fehlenden Saisonen.",
       "previewFailed": "Vorschau konnte nicht erstellt werden.",
       "applyFailed": "Import fehlgeschlagen. Es wurden keine Änderungen gespeichert.",
       "templateFailed": "Vorlage konnte nicht erstellt werden."
@@ -895,8 +900,7 @@
     "parseErrors": {
       "unsupported_format": "Dateiformat wird nicht unterstützt ({{value}}).",
       "invalid_json": "Die JSON-Datei ist ungültig.",
-      "unsupported_json_format": "Unbekanntes JSON-Format ({{value}}).",
-      "missing_plans_array": "Die JSON-Datei enthält keine Liste unter „plans“.",
+      "unsupported_json_format": "Diese JSON-Datei ist kein gültiger Anbauplan-Export.",
       "unreadable_spreadsheet": "Die Tabellenkalkulationsdatei konnte nicht gelesen werden.",
       "no_recognized_columns": "Es wurden keine bekannten Spaltenüberschriften gefunden.",
       "empty_file": "Die Datei enthält keine Datenzeilen.",
@@ -911,11 +915,14 @@
       "invalid_id": "Ungültige ID in „{{field}}“.",
       "invalid_date": "Ungültiges Datum in „{{field}}“.",
       "invalid_area": "Fläche muss größer als 0 sein.",
+      "min_value": "Fläche muss mindestens 0,01 m² betragen.",
       "area_too_large": "Fläche ist zu groß.",
       "invalid_bed_share": "Beetanteil muss zwischen 0 und 1 (bzw. 0 % bis 100 %) liegen.",
       "invalid_cultivation_type": "Unbekannte Anbauart „{{value}}“.",
       "invalid_planning_type": "Unbekannte Planungsart „{{value}}“.",
       "disallowed_cultivation_type": "Die Anbauart ist für diese Kultur nicht aktiviert.",
+      "unknown_growing_method": "Die Kultur hat kein Anbauverfahren „{{value}}“.",
+      "growing_method_cultivation_type_mismatch": "Die Anbauart passt nicht zum Anbauverfahren.",
       "season_required": "Keine Saison angegeben und keine aktive Saison gewählt.",
       "invalid_season": "Saison „{{value}}“ konnte nicht zugeordnet werden.",
       "season_archived_conflict": "Für „{{value}}“ existiert bereits eine archivierte Saison.",

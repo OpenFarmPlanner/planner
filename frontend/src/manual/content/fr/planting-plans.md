@@ -12,13 +12,15 @@ Un clic droit duplique une série, par exemple pour un semis échelonné. Le cha
 
 Chaque série a son propre **Type de planification**, au départ celui de sa culture. Affichez la colonne **Type de planification** via **Colonnes** pour le modifier ou filtrer ; sur mobile, vous le choisissez dans le formulaire de la série. Vous ne pouvez le modifier que dans la saison où la série a été créée et tant qu’aucune récolte n’est enregistrée.
 
+Si la culture propose des [méthodes de culture](manual:crops), choisissez-en une sous **Mode de culture**, dans le tableau ou dans le formulaire de la série, par exemple « Semis direct · Oignon de semis ». La série reprend alors le mode de culture, les durées, les espacements et les périodes saisonnières de la méthode ; les dates calculées sont recalculées, les dates de récolte saisies restent. Une entrée « sans méthode » utilise les valeurs de la culture. Si vous passez à une culture qui n’a pas cette méthode, elle est retirée.
+
 ## Dates
 
 - La date de semis et la date de plantation sont liées : si vous modifiez l’une, l’autre suit.
 - Pour les plants autoproduits, un début de pépinière saisi a priorité. Sinon, la date de semis découle de la date de plantation et de la durée en pépinière.
 - En semis direct, la date de plantation est aussi la date de semis.
 - Les dates de plantation se situent dans la saison active.
-- Si une date de semis ou de plantation se situe hors des périodes saisonnières applicables de la culture (pour l’environnement de culture de la parcelle, sinon générales), un avertissement orange indique la période recommandée. L’enregistrement reste possible sans confirmation supplémentaire.
+- Si une date de semis ou de plantation se situe hors des périodes saisonnières applicables de la culture (pour l’environnement de culture de la parcelle, sinon générales), un avertissement orange indique la période recommandée. Avec une méthode de culture, ses périodes s’appliquent. L’enregistrement reste possible sans confirmation supplémentaire.
 
 ## Surface et nombre de plants
 

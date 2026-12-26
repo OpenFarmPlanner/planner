@@ -17,6 +17,7 @@
     "bedMetres": "Metros de bancal",
     "notes": "Notas",
     "cultivationType": "Tipo de cultivo",
+    "growingMethod": "Método de cultivo",
     "planningType": "Tipo de planificación"
   },
   "planningTypes": {
@@ -129,7 +130,12 @@
     "perennialHarvestSeasonal": "Las fechas de cosecha de los cultivos perennes se fijan por temporada.",
     "activeSeasonRequired": "Crea primero una temporada.",
     "rowsNeedRowCount": "Introduce el número de filas para planificar filas.",
-    "rowsNotForIndividualPlants": "Las plantas individuales se cuentan una a una; las filas solo se aplican a planes por superficie."
+    "rowsNotForIndividualPlants": "Las plantas individuales se cuentan una a una; las filas solo se aplican a planes por superficie.",
+    "growingMethodNotOffered": "Este método de cultivo no pertenece al cultivo seleccionado.",
+    "growingMethodCultivationTypeMismatch": "El tipo de cultivo no coincide con el método de cultivo seleccionado."
+  },
+  "growingMethod": {
+    "without": "sin método"
   },
   "confirmDelete": "¿Seguro que quieres eliminar esta serie?",
   "addButton": "Añadir serie",
@@ -567,6 +573,7 @@
     "harvestErrors": {
       "order": "El fin de la cosecha debe coincidir con su inicio o ser posterior.",
       "occupancy": "Introduce una fecha en la que el cultivo ocupe el bancal.",
+      "afterRecordedHarvest": "Introduce una fecha igual o anterior a la cosecha registrada.",
       "occurrence": "Introduce una fecha para la cosecha seleccionada.",
       "overlap": "Las cosechas registradas deben estar en orden y no pueden solaparse.",
       "season": "Selecciona una cosecha de esta temporada."
@@ -803,17 +810,21 @@
     "capacityFallback": "La superficie no basta para todas las series en este periodo."
   },
   "import": {
+    "growingAreaFile": {
+      "title": "Este archivo contiene superficies de cultivo, no planes de cultivo.",
+      "hint": "Impórtalo en la página «{{page}}»."
+    },
     "action": "Importar planes de cultivo",
     "dialogTitle": "Importar planes de cultivo",
     "exportScopeAllSeasons": "Todas las temporadas de este proyecto",
     "targetProject": "Proyecto: {{project}}",
     "activeSeason": "Temporada activa: {{season}}",
+    "requirementHint": "Los bancales y los cultivos ya deben existir en el proyecto. Sustituye las filas de ejemplo de la plantilla por tus propios datos.",
     "oldestFirstHint": "Recomendación: importa primero las temporadas más antiguas para que la rotación y la ocupación de bancales tengan en cuenta los años anteriores.",
     "dropzoneAria": "Seleccionar o arrastrar un archivo para importar",
     "dropzoneTitle": "Selecciona un archivo o arrástralo aquí",
     "dropzoneFormats": "Formatos compatibles: OpenDocument (.ods), Excel (.xlsx), CSV (.csv) y JSON (.json)",
     "parseErrorHeading": "No se pudieron leer todas las filas del archivo:",
-    "templateHeading": "Descargar plantilla con ejemplos",
     "preparing": "Comprobando «{{file}}» …",
     "applying": "Importando planes de cultivo …",
     "entryPosition": "Entrada {{index}}",
@@ -830,6 +841,7 @@
     "missingSeasonsTitle_other": "{{count}} temporadas aún no existen",
     "missingSeasonsList": "Se crearán las siguientes temporadas según el patrón de temporada del proyecto: {{seasons}}",
     "confirmCreateSeasons": "Crear las temporadas faltantes al importar",
+    "confirmCreateSeasonsRequired": "Confirma que se deben crear las temporadas faltantes.",
     "firstSeasonNotice_one": "{{count}} fila con fecha real anterior a la primera temporada se asigna a la primera temporada, {{season}}; su fecha real se conserva.",
     "firstSeasonNotice_many": "{{count}} filas con fechas reales anteriores a la primera temporada se asignan a la primera temporada, {{season}}; sus fechas reales se conservan.",
     "firstSeasonNotice_other": "{{count}} filas con fechas reales anteriores a la primera temporada se asignan a la primera temporada, {{season}}; sus fechas reales se conservan.",
@@ -843,6 +855,9 @@
     "partialImportSkipped_one": "se omitirá {{count}} fila con errores",
     "partialImportSkipped_many": "se omitirán {{count}} filas con errores",
     "partialImportSkipped_other": "se omitirán {{count}} filas con errores",
+    "partialImportOpen_one": "También se omitirá {{count}} fila con asignación pendiente si no la asignas.",
+    "partialImportOpen_many": "También se omitirán {{count}} filas con asignación pendiente si no las asignas.",
+    "partialImportOpen_other": "También se omitirán {{count}} filas con asignación pendiente si no las asignas.",
     "noValidRowsNotice": "No hay filas válidas listas para importar.",
     "showErrors_one": "Mostrar {{count}} error",
     "showErrors_many": "Mostrar {{count}} errores",
@@ -873,7 +888,8 @@
       "skipped_other": "{{count}} omitidos",
       "error_one": "{{count}} error",
       "error_many": "{{count}} errores",
-      "error_other": "{{count}} errores"
+      "error_other": "{{count}} errores",
+      "open": "Asignación pendiente: {{count}}"
     },
     "columns": {
       "season": "Temporada",
@@ -895,7 +911,7 @@
       "ambiguous": "Ambiguo",
       "unknown": "Desconocido",
       "chooseTarget": "Elegir destino",
-      "unresolvedOption": "Sin resolver (error)",
+      "unresolvedOption": "Sin resolver",
       "skipRows": "Omitir filas",
       "affectedRows_one": "{{count}} fila afectada",
       "affectedRows_many": "{{count}} filas afectadas",
@@ -903,16 +919,6 @@
     },
     "template": {
       "filenameBase": "Plan_de_cultivos_Plantilla",
-      "locationName": "Ubicación principal",
-      "parcelA": "Parcela A",
-      "parcelB": "Parcela B",
-      "bed1": "Bancal 1",
-      "bed2": "Bancal 2",
-      "cropCarrot": "Zanahoria",
-      "varietyCarrot": "Nantesa",
-      "cropTomato": "Tomate",
-      "varietyTomato": "Marmande",
-      "cropLettuce": "Lechuga",
       "historyNote": "Ejemplo histórico del año anterior",
       "plannedNote": "Ejemplo planificado para la próxima temporada"
     },
@@ -929,8 +935,7 @@
     "parseErrors": {
       "unsupported_format": "Formato de archivo no compatible ({{value}}).",
       "invalid_json": "El archivo JSON no es válido.",
-      "unsupported_json_format": "Formato JSON no compatible ({{value}}).",
-      "missing_plans_array": "El archivo JSON no contiene una lista «plans».",
+      "unsupported_json_format": "Este archivo JSON no es una exportación válida de planes de cultivo.",
       "unreadable_spreadsheet": "No se pudo leer la hoja de cálculo.",
       "no_recognized_columns": "No se encontraron encabezados de columna reconocidos.",
       "empty_file": "El archivo no contiene filas de datos.",
@@ -945,11 +950,14 @@
       "invalid_id": "ID no válido en «{{field}}».",
       "invalid_date": "Fecha no válida en «{{field}}».",
       "invalid_area": "La superficie debe ser mayor que 0.",
+      "min_value": "La superficie debe ser de al menos 0,01 m².",
       "area_too_large": "La superficie es demasiado grande.",
       "invalid_bed_share": "La parte del bancal debe estar entre 0 y 1 (o 0 % y 100 %).",
       "invalid_cultivation_type": "Tipo de cultivo desconocido «{{value}}».",
       "invalid_planning_type": "Tipo de planificación desconocido «{{value}}».",
       "disallowed_cultivation_type": "Este tipo de cultivo no está activado para este cultivo.",
+      "unknown_growing_method": "El cultivo no tiene ningún método de cultivo «{{value}}».",
+      "growing_method_cultivation_type_mismatch": "El tipo de cultivo no coincide con el método de cultivo.",
       "season_required": "No se indicó ninguna temporada ni hay una temporada activa.",
       "invalid_season": "No se pudo reconocer la temporada «{{value}}».",
       "season_archived_conflict": "La temporada «{{value}}» coincide con una temporada archivada.",

@@ -3,13 +3,12 @@ import { expect, test, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import {
   activateCanvasTool, apiRequest, canvasInteractionPoint, expandCompactCanvasTools, loginWithDeterministicProject, transformerAnchorPoint,
+  waitForGraphicWriteIdle,
 } from './utils';
 
 // In Edit graphic a selected parcel, bed or site gets resize handles. Dragging
 // an edge changes that dimension in 10 cm steps; the form follows, contained
 // beds keep their size, and release commits the checked size and position.
-
-test.use({ serviceWorkers: 'block' });
 
 const LOCATION = 'Griffhof';
 
@@ -117,6 +116,7 @@ test('records an undo step for an unused setup resize without a season', async (
   const history = page.getByTestId('graphical-history-tools');
   await history.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(width).toHaveValue('10');
+  await waitForGraphicWriteIdle(page, 'redo');
   await history.getByRole('button', { name: 'Wiederholen' }).click();
   await expect(width).toHaveValue('10,4');
 });

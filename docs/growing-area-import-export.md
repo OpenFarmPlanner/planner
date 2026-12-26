@@ -21,6 +21,15 @@ Export and templates use the active UI language (`de`, `en`, `fr`, `es`, `it`,
 English field keys as well as localized headings and choice labels from all
 supported UI languages.
 
+## Templates and files from elsewhere
+
+The import dialog offers a template with examples in all four formats. It refuses
+a **planting-plan file** before the preview (JSON with
+`format: openfarmplanner.planting_plans`, or a spreadsheet with a
+planting-plan-only column and no *Type*, parent ID, length or width column) and a
+**whole-project export**; see
+[files from elsewhere](planting-plan-import-export.md#templates-and-files-from-elsewhere).
+
 ## Interchange schema
 
 ### Supported stored fields
@@ -218,9 +227,12 @@ therefore offers to replace it:
   hold: it is the project's only location and the project has no parcels, beds or
   layouts; no stored value differs from what a new location starts with (measurements,
   boundary, coordinates, texts, site conditions, path spacing and snapping; only the
-  name is free); `updated_at` is within seconds of `created_at`; its revision history
-  holds nothing but `created` entries (a rename or any other edit leaves an `updated`
-  one); the manual-deletion guard (`area_removal_preserves_records`: planting plans,
+  name is free); `updated_at` is within seconds of `created_at` (or of the verified
+  restore that brought it back); its revision history holds nothing beyond `created`
+  entries and `deleted`/`restored` entries from a reverted growing-area import (or a
+  single unambiguous point-in-time project restore that reversed a replacing import)
+  (#2712) — any `updated` revision, non-import deletion, ambiguous or redone revert, or
+  later save keeps blocking the offer; the manual-deletion guard (`area_removal_preserves_records`: planting plans,
   tasks, dated geometry changes) finds nothing to keep; and a deletion cascades to
   nothing but its own setup geometry version. No file entry may match, fill or name it
   (same location name, parcels or beds placed in it), so a file that reuses the default

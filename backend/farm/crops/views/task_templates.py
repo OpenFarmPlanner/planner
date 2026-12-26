@@ -33,24 +33,26 @@ class CropTaskTemplateViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets
             queryset = queryset.filter(crop_id=crop_id)
         return queryset
 
-    def _synchronize(self, template: CropTaskTemplate) -> None:
+    def _synchronize(
+        self, template: CropTaskTemplate, *, preserve_past_templates: bool = False,
+    ) -> None:
         for plan in PlantingPlan.objects.filter(
             project_id=template.project_id, crop_id=template.crop_id,
             season__deleted_at__isnull=True,
         ).iterator():
-            synchronize_plan_tasks(plan)
+            synchronize_plan_tasks(plan, preserve_past_templates=preserve_past_templates)
 
     @transaction.atomic
     def perform_create(self, serializer: CropTaskTemplateSerializer) -> None:
         instance = serializer.save(project=self.request.active_project)
-        self._synchronize(instance)
+        self._synchronize(instance, preserve_past_templates=True)
         self.record_revision(instance, EntityRevision.ACTION_CREATED)
 
     @transaction.atomic
     def perform_update(self, serializer: CropTaskTemplateSerializer) -> None:
         previous_snapshot = _serialize_instance(serializer.instance)
         instance = serializer.save()
-        self._synchronize(instance)
+        self._synchronize(instance, preserve_past_templates=True)
         self.record_revision(
             instance, EntityRevision.ACTION_UPDATED, previous_snapshot=previous_snapshot,
         )
@@ -60,7 +62,7 @@ class CropTaskTemplateViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets
         snapshot = _serialize_instance(instance)
         instance.deleted_at = timezone.now()
         instance.save(update_fields=['deleted_at', 'updated_at'])
-        self._synchronize(instance)
+        self._synchronize(instance, preserve_past_templates=False)
         self.record_revision(
             instance, EntityRevision.ACTION_DELETED, previous_snapshot=snapshot,
             display_name=instance.title, changed_fields=['deleted_at'],

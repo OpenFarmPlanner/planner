@@ -13,8 +13,20 @@ type AppTooltipProps = TooltipProps & {
   isEligible?: (anchor: HTMLElement) => boolean;
 };
 
-export function AppTooltip({ allowedDuringEdit, isEligible, ...props }: AppTooltipProps) {
+const NoPopper = () => null;
+
+/**
+ * MUI keeps the popup mounted while it fades out, so a title that becomes empty
+ * removes only its text node, which crashes on a translated page
+ * (docs/i18n.md, "Browser translation"). Drop the whole popup instead.
+ */
+function withoutEmptyPopup(props: TooltipProps): TooltipProps['slots'] {
+  return props.title || props.title === 0 ? props.slots : { ...props.slots, popper: NoPopper };
+}
+
+export function AppTooltip({ allowedDuringEdit, isEligible, ...received }: AppTooltipProps) {
   const scope = useGridTooltipScope();
+  const props = { ...received, slots: withoutEmptyPopup(received) };
   return scope
     ? <GridAppTooltip {...props} scope={scope} allowedDuringEdit={allowedDuringEdit} isEligible={isEligible} />
     : <StandaloneAppTooltip {...props} />;
@@ -49,8 +61,9 @@ function StandaloneAppTooltip({
   const { open: contextMenuOpen, openSequence } = useContextMenuOpenSnapshot();
   const [openedInSequence, setOpenedInSequence] = useState<number | null>(null);
 
+  const hasTitle = Boolean(props.title || props.title === 0);
   const uncontrolledOpen = cellHasFocus || openedInSequence === openSequence;
-  const effectiveOpen = contextMenuOpen ? false : (open ?? uncontrolledOpen);
+  const effectiveOpen = contextMenuOpen || !hasTitle ? false : (open ?? uncontrolledOpen);
 
   return (
     <Tooltip
@@ -59,7 +72,9 @@ function StandaloneAppTooltip({
       enterDelay={enterDelay ?? (explanatory ? EXPLANATORY_HOVER_DELAY : undefined)}
       enterNextDelay={enterNextDelay ?? (explanatory ? EXPLANATORY_HOVER_DELAY : undefined)}
       onOpen={(event) => {
-        if (contextMenuOpen) {
+        // Never persist openedInSequence for an empty title: MUI suppresses onClose while !title,
+        // so the tooltip would otherwise pop open later when title becomes non-empty (#3036).
+        if (contextMenuOpen || !hasTitle) {
           return;
         }
         setOpenedInSequence(openSequence);

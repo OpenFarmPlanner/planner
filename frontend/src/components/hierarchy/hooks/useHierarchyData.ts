@@ -92,6 +92,10 @@ export const GROWING_AREA_UNDONE_EVENT = 'ofp:growing-area-undone';
 
 export function useHierarchyData(enabled = true, includeUnavailable = false): HierarchyDataState {
   const { t } = useTranslation('hierarchy');
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const context = useOutletContext<RootLayoutOutletContext | null>();
   const season = context ? context.activeSeason?.id ?? null : undefined;
   const [isFetching, setLoading] = useState<boolean>(enabled);
@@ -175,7 +179,7 @@ export function useHierarchyData(enabled = true, includeUnavailable = false): Hi
       if (fetchRequestId !== latestFetchRequestRef.current) {
         return;
       }
-      setError(t('errors.load'));
+      setError(tRef.current('errors.load'));
       console.error('Error fetching data:', err);
     } finally {
       if (fetchRequestId === latestFetchRequestRef.current) {
@@ -184,7 +188,7 @@ export function useHierarchyData(enabled = true, includeUnavailable = false): Hi
         setLoading(false);
       }
     }
-  }, [enabled, season, t]);
+  }, [enabled, season]);
 
   useEffect(() => {
     if (!enabled) {

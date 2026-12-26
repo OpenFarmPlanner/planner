@@ -12,13 +12,15 @@ Högerklicka för att kopiera en odlingsplan, till exempel för att så en ny om
 
 Varje odlingsplan har en egen **planeringstyp**, från början samma som grödans. Visa kolumnen **Planeringstyp** via **Kolumner** för att ändra typen eller filtrera efter den. På telefonen väljer du den i odlingsplanens formulär. Du kan bara ändra planeringstypen under den säsong då planen skapades och så länge ingen skörd har registrerats.
 
+Om grödan erbjuder [odlingssätt](manual:crops) väljer du ett under **Odlingsmetod**, i tabellen eller i planformuläret, till exempel ”Direktsådd · Frösådd lök”. Planen använder då odlingssättets odlingsmetod, tider, avstånd och odlingsperioder; beräknade datum räknas om, men skördedatum som du själv har angett behålls. En post med ”inget odlingssätt” använder grödans värden. Om du byter till en gröda som saknar odlingssättet tas det bort.
+
 ## Datum
 
 - Sådatum och planteringsdatum hör ihop. Ändrar du det ena följer det andra med.
 - Om du själv drar upp plantor och har angett ett startdatum för förkultiveringen gäller det i första hand. Annars beräknas sådatumet utifrån planteringsdatumet och förkultiveringstiden.
 - Vid direktsådd är planteringsdatumet också sådatumet.
 - Planteringsdatum ska ligga inom den aktiva säsongen.
-- Om ett så- eller planteringsdatum ligger utanför grödans rekommenderade perioder visar en orange varning vilken period som gäller. I första hand används perioderna för skiftets odlingsmiljö, annars de allmänna perioderna. Du kan ändå spara utan extra bekräftelse.
+- Om ett så- eller planteringsdatum ligger utanför grödans rekommenderade perioder visar en orange varning vilken period som gäller. I första hand används perioderna för skiftets odlingsmiljö, annars de allmänna perioderna. Om ett odlingssätt används gäller dess perioder. Du kan ändå spara utan extra bekräftelse.
 
 ## Yta och antal plantor
 

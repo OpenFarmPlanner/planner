@@ -17,8 +17,86 @@ directly rather than discovering it through a failing save.
 | Package manager | **npm** (`package-lock.json`; see [Backend Rules](../CLAUDE.md) for the backend's PDM) |
 | Node.js | **22 LTS** — CI pins `lts/*` (`.github/workflows/ci.yml`) and `'22'` (`frontend-build.yml`); the README's floor is Node 22 with npm 10 (i18next 27 requires Node ≥22) |
 | PWA plugin | `vite-plugin-pwa` in `generateSW` mode, wrapping Workbox |
+| TypeScript | **7** — installed as `@typescript/native` (`npm:typescript@7.x`); its `tsc` owns `node_modules/.bin/tsc`, so `npm run build` (`tsc -b`) and `npx tsc -b` type-check with TypeScript 7. See [TypeScript 6 side by side](#typescript-6-side-by-side). |
 
 There is no Webpack anywhere in the repository.
+
+### TypeScript 6 side by side
+
+TypeScript 7 no longer ships the classic JavaScript compiler API
+(`ts.createSourceFile`, `ts.ScriptTarget`, …): its `typescript` entry point
+exports only the version, and its API lives in `typescript/ast` and
+`typescript/sync`. typescript-eslint (whose 8.x line declares
+`typescript <6.1.0` and refuses to load on 7), madge and Stryker's
+TypeScript checker still `require('typescript')` for that classic API.
+`frontend/package.json` therefore follows the side-by-side layout
+typescript-eslint documents for TypeScript 7:
+
+- `"@typescript/native": "npm:typescript@~7.x"` — the compiler that builds
+  and type-checks the app.
+- `"typescript": "npm:@typescript/typescript6@~6.0.x"` — Microsoft's
+  TypeScript 6 compatibility package. It re-exports the classic TypeScript 6
+  API (from its own dependency `@typescript/old`, which is `typescript@6`)
+  for the tools above and installs a `tsc6` command.
+
+**Which `tsc` runs.** `@typescript/native` and `@typescript/old` both declare
+a `tsc` bin. npm links bins in a fixed order (shallowest first, then by
+path) and never overwrites a link another package already claimed, so
+`node_modules/@typescript/native` (sorted before `@typescript/old`) owns
+`node_modules/.bin/tsc`. This was deterministic across fresh installs, an
+in-place upgrade from TypeScript 5.9 and a revert. `npx tsc --version` must
+print 7.x; `npx tsc6` runs TypeScript 6 when a comparison is needed.
+
+**Editors.** The only `tsserver` installed is TypeScript 6
+(`node_modules/.bin/tsserver`, from `@typescript/old`), and
+`node_modules/typescript/lib` holds only the compatibility shim, so an
+editor's "workspace TypeScript version" is not TypeScript 7. Editor
+diagnostics can differ from `tsc -b`, which is authoritative.
+
+**Lint.** ESLint parses with the TypeScript 6 parser; the configuration
+enables no type-aware rules, so no rule depends on which checker is
+installed. `@typescript-eslint/typescript-estree` already declares an
+optional `@typescript/native` peer for its experimental TypeScript 7 type
+backend, so this alias name may stay even after typescript-eslint supports
+TypeScript 7.
+
+**Install.** The committed `frontend/.npmrc` (`legacy-peer-deps=true`) is
+required: install from `frontend/` so npm reads it. madge declares an
+optional `typescript ^5.4.4` peer that the TypeScript 6 package does not
+satisfy, and other dependencies already had conflicting peers (for example
+`@babel/core`); without the `.npmrc`, `npm install` stops with `ERESOLVE`, and
+`npm ci` already failed on `main` before this layout. Do not narrow madge's
+peer with an `overrides` entry: a nested override applies to madge's whole
+subtree, so regenerating the lockfile dedupes the `typescript@5.9` copies of
+madge's own dependencies onto the root package and `npm ci` then fails until a
+second `npm install`.
+
+**Updates.** Dependabot skips manifest entries whose version starts with
+`npm:` (dependabot-core's npm file parser; aliased packages are a known
+gap), so neither alias gets version-update PRs: bump `@typescript/native`
+(and, when needed, `@typescript/typescript6`) by hand with
+`npm install -D "@typescript/native@npm:typescript@~7.x"`. The
+`.github/dependabot.yml` `ignore` entry for `typescript` semver-major keeps
+Dependabot from proposing TypeScript 7 for the `typescript` key again.
+
+Code of our own that needs the TypeScript AST uses the TypeScript 7 API
+(`@typescript/native/ast` and `@typescript/native/sync`), as the translation
+key scanner in `src/__tests__/i18nKeyUsage.test.ts` does.
+
+**Undoing the layout** once typescript-eslint, madge and Stryker support
+TypeScript 7:
+
+1. Point `typescript` at TypeScript 7 (`"typescript": "~7.x"`) and drop the
+   `@typescript/native` alias (or keep it only if typescript-eslint's native
+   backend still wants it).
+2. Change the scanner's imports from `@typescript/native/ast` and
+   `@typescript/native/sync` to `typescript/ast` and `typescript/sync`.
+3. Remove the `typescript` `ignore` entry in `.github/dependabot.yml`.
+4. Update the madge skipped specifiers in
+   [quality-baseline.md](./quality-baseline.md) (`typescript/ast` and
+   `typescript/sync` replace the `@typescript/native/*` entries).
+5. Drop the `tsc6` hint and this section, and check that `npx tsc --version`
+   prints 7.x.
 
 ## What is cached
 
@@ -30,10 +108,21 @@ assets/**/*.{js,css,woff,woff2}   the app's own chunks, styles and fonts
 favicon.png                        plus the manifest and its three icons
 ```
 
-Roughly 80 entries, ~4.4 MB uncompressed (~1.3 MB over the wire). The files
-are content-hashed and therefore immutable, which is what makes precaching
-them safe: a new deploy emits new filenames, and `cleanupOutdatedCaches`
-drops the previous generation.
+Roughly 353 entries (~11.0 MB uncompressed, ~3.6 MB gzip over the wire;
+measured on the `#841` production build, up from 277 entries / ~3.56 MB gzip on
+`7c9d06a` because route and layout splitting emits smaller shared chunks).
+The files are content-hashed and therefore immutable, which is what makes
+precaching them safe: a new deploy emits new filenames, and
+`cleanupOutdatedCaches` drops the previous generation.
+
+Route-level lazy loading (`RootLayout` and split Growing Areas
+list/mobile/graphic views plus `GrowingAreaImportDialog`) reduces the initial
+JavaScript downloaded and parsed on first visit (for example, `index.html` and
+public pages preload ~367 kB gzip instead of ~446 kB gzip, and `FieldsBedsPage`
+no longer bundles list and graphic views together). Because `globPatterns`
+still covers all built assets, the service worker continues to precache the
+remaining lazy chunks in the background during install; narrowing that
+precache would be a separate policy decision.
 
 The production build limits each minified entry chunk to 1,500,000 bytes
 (1.5 MB), leaving room below Workbox's per-file ceiling of 2,097,152 bytes
@@ -250,3 +339,7 @@ See [`../frontend/README.md`](../frontend/README.md#testing-the-pwa-locally)
 for the Chrome DevTools and real-device walkthrough. Automated coverage lives
 in `frontend/e2e/pwa.spec.ts` (manifest, icons, and an assertion that no API
 or HTML response reaches a cache) and `frontend/src/pwa/__tests__/`.
+
+The E2E suites block the service worker by default; a spec that needs it, such
+as `pwa.spec.ts`, opts back in with `test.use({ serviceWorkers: 'allow' })`
+(see [testing and CI](testing-and-ci.md#service-workers-are-blocked-by-default-2980)).

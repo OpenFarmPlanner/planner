@@ -286,8 +286,7 @@ identities sharing one label. All sources clearly identify synthetic data; they
 are not agronomic claims. Stable fixture UUIDs make repeated runs preserve local
 manual edits. An identity ownership collision aborts the transaction.
 
-Open `/app/public-library-moderation`, find the catalogue below the existing
-change-proposal queue, and search for `Synthetic`. Review the pending proposal:
+Open `/app/public-library-moderation?tab=plant-health`, and search for `Synthetic`. Review the pending proposal:
 one language is enough to propose, but approval needs all eight names and identity
 sources. Scroll to the bottom and approve the incomplete proposal: the persistent
 error must be visible and focused above the requirements notice. Scroll down and

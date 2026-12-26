@@ -94,6 +94,7 @@ from farm.services.public_crops import (
     is_species_level_entry,
     library_pin_blocked_reason,
     library_pinnable_fields,
+    library_pull_blocked_reason,
     public_crop_field_changes,
     unpublished_reason_for_status,
     validate_library_pinned_fields,
@@ -181,6 +182,8 @@ class BulkFieldChange:
     pinnable: bool
     pin_blocked_reason: str | None
     local_inherited: bool
+    # Why a pull of this field keeps the project's value (``PULL_BLOCKED_*``, #1252).
+    pull_blocked_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -218,6 +221,7 @@ class BulkFieldGroup:
                     'baseline_value': change.baseline_value if change.has_baseline else None,
                     'pinnable': change.pinnable,
                     'pin_blocked_reason': change.pin_blocked_reason,
+                    'pull_blocked_reason': change.pull_blocked_reason,
                     'local_inherited': change.local_inherited,
                 }
                 for change in self.changes
@@ -777,6 +781,7 @@ def _build_field_change(
         pinnable=pin_blocked is None,
         pin_blocked_reason=pin_blocked,
         local_inherited=field in inherited,
+        pull_blocked_reason=library_pull_blocked_reason(crop, field, public_value),
     )
 
 
@@ -1362,6 +1367,7 @@ def _crop_outcome(
     pinned_groups: Sequence[str] = (),
     protected_pin_groups: Sequence[str] = (),
     remaining_conflict_count: int = 0,
+    blocked_fields: Sequence[str] = (),
 ) -> dict[str, Any]:
     return {
         'crop_id': item.crop_id,
@@ -1374,6 +1380,8 @@ def _crop_outcome(
         'pinned_groups': list(pinned_groups),
         'protected_pin_groups': list(protected_pin_groups),
         'remaining_conflict_count': remaining_conflict_count,
+        # Library values the crop ranges refuse; the crop kept its own (#1252).
+        'blocked_fields': list(blocked_fields),
     }
 
 
@@ -1478,6 +1486,10 @@ def _apply_single_eligible_crop(
         pinned_groups=[group.group for group in pin_groups],
         protected_pin_groups=protected_names,
         remaining_conflict_count=len(keep_local_groups),
+        blocked_fields=[
+            change.field for group in pull_groups for change in group.changes
+            if change.pull_blocked_reason and change.field in group.pull_fields
+        ],
     ), counts
 
 

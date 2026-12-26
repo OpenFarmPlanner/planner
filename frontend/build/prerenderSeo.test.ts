@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyHeadTags,
+  assertAppShellSeo,
   assertNoLoopbackUrls,
   assertPrerenderedSeo,
+  buildAppShellHtml,
   outputFileFor,
   PUBLIC_PAGE_VARIANTS,
 } from './prerenderSeo.ts';
@@ -235,5 +237,44 @@ describe('assertPrerenderedSeo', () => {
       html: applyHeadTags(sampleCapturedHtml(), variant, env),
     }));
     expect(() => assertPrerenderedSeo(pages, env)).toThrow(/en\/terms/);
+  });
+});
+
+describe('buildAppShellHtml / assertAppShellSeo (#2028)', () => {
+  it('strips landing-page SEO tags and marks app-shell.html noindex, nofollow', () => {
+    const source = [
+      '<!doctype html><html lang="de"><head>',
+      '<title>OpenFarmPlanner</title>',
+      '<link rel="canonical" href="https://openfarmplanner.org/" />',
+      '<link rel="alternate" hreflang="en" href="https://openfarmplanner.org/en" />',
+      '<meta name="robots" content="index, follow" />',
+      '<meta name="description" content="Landing description" />',
+      '<meta property="og:title" content="OpenFarmPlanner" />',
+      '<meta name="twitter:card" content="summary_large_image" />',
+      '<script type="application/ld+json">{"@type":"SoftwareApplication"}</script>',
+      '</head><body><div id="root"></div></body></html>',
+    ].join('\n');
+
+    const shell = buildAppShellHtml(source);
+    expect(() => assertAppShellSeo(shell)).not.toThrow();
+    expect(shell).toContain('<meta name="robots" content="noindex, nofollow">');
+    expect(shell).not.toContain('rel="canonical"');
+    expect(shell).not.toContain('hreflang');
+    expect(shell).not.toContain('og:title');
+    expect(shell).not.toContain('twitter:card');
+    expect(shell).not.toContain('application/ld+json');
+    expect(shell).not.toContain('index, follow');
+  });
+
+  it('rejects missing noindex, indexable robots meta, or canonical links', () => {
+    expect(() => assertAppShellSeo('<html><head></head><body></body></html>')).toThrow(/robots/);
+    expect(() =>
+      assertAppShellSeo('<html><head><meta name="robots" content="index, follow"></head><body></body></html>'),
+    ).toThrow(/noindex, nofollow/);
+    expect(() =>
+      assertAppShellSeo(
+        '<html><head><meta name="robots" content="noindex, nofollow"><link rel="canonical" href="https://openfarmplanner.org/"></head><body></body></html>',
+      ),
+    ).toThrow(/canonical/);
   });
 });

@@ -3,8 +3,10 @@
   "testRunner": "vitest",
   "reporters": ["clear-text", "progress", "html"],
   "vitest": {
-    "configFile": "vite.config.ts"
+    "configFile": "vite.config.ts",
+    "related": true
   },
+  "dryRunTimeoutMinutes": 10,
   "mutate": [
     "src/**/*.{ts,tsx}",
     "!src/**/*.test.{ts,tsx}",

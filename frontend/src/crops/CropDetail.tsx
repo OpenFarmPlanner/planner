@@ -18,6 +18,7 @@ import type { Ref } from 'react';
 import { useMediaQuery, useTheme } from '@mui/material';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from '../i18n';
+import { measureAvailableViewportHeight } from '../utils/availableViewportHeight';
 import { AppTooltip } from '../components/AppTooltip';
 import { CropFiltersPopover } from './CropFiltersPopover';
 import { CropMobileSelectorDialog } from './CropMobileSelectorDialog';
@@ -110,6 +111,7 @@ interface CropDetailProps {
   onImportFile?: () => void;
   onEditCrop?: (crop: Crop) => void;
   onEditCompanions?: (crop: Crop) => void;
+  onGrowingMethodsSaved?: (crop: Crop) => void;
   onAddVariety?: (speciesCrop: Crop) => void;
   onCreatePlan?: () => void;
   onOpenHistory?: () => void;
@@ -140,6 +142,7 @@ import {
 } from './cropDetailFormatters';
 import { usePersistedCropFilters } from './usePersistedCropFilters';
 import { CropTimingWindowsDetail } from './CropTimingWindowsDetail';
+import { CropGrowingMethodsSection } from './CropGrowingMethodsSection';
 import { hasAnyDetailValue, hasDetailValue } from './cropDetailFieldVisibility';
 import { canBeSownInMonth } from './timingWindows';
 import { usePlantFamilies } from './plantFamilies';
@@ -158,6 +161,7 @@ export function CropDetail({
   onImportFile,
   onEditCrop,
   onEditCompanions,
+  onGrowingMethodsSaved,
   onAddVariety,
   onCreatePlan,
   onOpenHistory,
@@ -204,7 +208,6 @@ export function CropDetail({
       return undefined;
     }
     const updateMaxHeight = () => {
-      const top = element.getBoundingClientRect().top + window.scrollY;
       // The page wrapper's margin and main's padding both follow the panes.
       // A fixed bottom allowance misses those spaces and overflows the document.
       let bottomSpacing = 0;
@@ -216,7 +219,9 @@ export function CropDetail({
       }
       // In very short windows keep the selector and a few rows usable; the
       // document may scroll there instead of crushing or clipping the controls.
-      setDetailAreaMaxHeight(Math.max(280, window.innerHeight - top - bottomSpacing));
+      setDetailAreaMaxHeight(
+        measureAvailableViewportHeight(element, { minHeight: 280, bottomMargin: bottomSpacing }),
+      );
     };
     updateMaxHeight();
     window.addEventListener('resize', updateMaxHeight);
@@ -1491,6 +1496,8 @@ const detailSectionGridSx = {
             ) : null}
 
             <CropTimingWindowsDetail crop={selectedCrop} isVarietyView={!isSpeciesView && Boolean(selectedCrop.variety)} />
+            <CropGrowingMethodsSection key={`growing-methods:${selectedCrop.id ?? selectedCrop.name}`} crop={selectedCrop}
+              onSaved={onGrowingMethodsSaved} />
 
             {germinationRows.length > 0 ? (
               <CropGerminationDetails rows={germinationRows} source={getCropValueSource}
@@ -1552,7 +1559,17 @@ const detailSectionGridSx = {
 
             {selectedCrop.id !== undefined && (
               <Box>
-                <CropTaskTemplatesSection key={`task-templates:${selectedCrop.id}`} cropId={selectedCrop.id} />
+                <CropTaskTemplatesSection
+                  key={`task-templates:${selectedCrop.id}`}
+                  cropId={selectedCrop.id}
+                  defaultPlanningType={planningType}
+                  supportsPerennial={
+                    planningType === 'perennial'
+                    || Boolean(getCropValue('annual_harvest_window', selectedCrop.annual_harvest_window))
+                    || getCropValue('standing_time_years', selectedCrop.standing_time_years) != null
+                    || getCropValue('first_harvest_delay_years', selectedCrop.first_harvest_delay_years) != null
+                  }
+                />
               </Box>
             )}
 

@@ -175,6 +175,78 @@ class CropBulkDeletionTests(HistoryInvariantTestCase):
         self.assertEqual(self.recover(batch.pk).json(), response.json())
         self.assertEqual(self.history_counts(), versions)
 
+    def legacy_duplicate_group(self):
+        """Two general crops of one published species, as legacy data still holds them (#3013)."""
+        species = CropSpecies.objects.create(
+            name="Legacy leek", status=CropSpecies.STATUS_PUBLISHED,
+        )
+        CropSpeciesTranslation.objects.create(
+            species=species, language_code="en", common_name="Leek",
+        )
+        first = Crop.objects.create(project=self.project, crop_species=species, name="Lauch")
+        second = Crop.objects.create(project=self.project, crop_species=species, name="Porree")
+        variety = Crop.objects.create(
+            project=self.project, crop_species=species, name=first.name, variety="Avano",
+        )
+        return first, second, variety
+
+    def test_selected_duplicate_general_crop_is_deleted_alone_and_recovered(self):
+        first, second, variety = self.legacy_duplicate_group()
+        selection = self.selection(second.pk, delete_varieties=False)
+        plan = self.preview(selection, HTTP_ACCEPT_LANGUAGE="en")
+        self.assertEqual(plan["blockers"], [])
+        self.assertEqual(plan["affected_count"], 1)
+        self.assertEqual(plan["affected_records"], [{
+            "id": second.pk, "name": "Porree", "variety": None,
+            "parent_id": None, "parent_name": "Porree",
+        }])
+        self.assertIsNotNone(plan["token"])
+        before = capture_project_state(self.project)
+        response = self.confirm(self.confirm_payload(selection, plan))
+        self.assertEqual(response.status_code, 200, response.json())
+        self.assertEqual(response.json()["deleted_count"], 1)
+        self.assertEqual(
+            set(Crop.objects.filter(crop_species=first.crop_species).values_list("pk", flat=True)),
+            {first.pk, variety.pk},
+        )
+        recovered = self.recover(response.json()["batch_id"])
+        self.assertEqual(recovered.status_code, 200, recovered.json())
+        self.assertEqual(recovered.json()["restored_count"], 1)
+        self.assert_state(before, "undo should restore the duplicate general crop")
+
+    def test_selecting_every_duplicate_general_crop_ends_the_group(self):
+        first, second, variety = self.legacy_duplicate_group()
+        excluded = self.preview(
+            self.selection(first.pk, second.pk, delete_varieties=False),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+        self.assertEqual([blocker["code"] for blocker in excluded["blockers"]],
+                         ["varieties_required"])
+        self.assertEqual(excluded["required_varieties"], [{
+            "id": variety.pk, "name": "Leek", "variety": "Avano",
+            "parent_id": first.pk, "parent_name": "Lauch",
+        }])
+        self.assertIsNone(excluded["token"])
+        cascade = self.preview(self.selection(first.pk, second.pk))
+        self.assertEqual(cascade["blockers"], [])
+        self.assertEqual(cascade["affected_count"], 3)
+
+    def test_delete_all_is_not_blocked_by_duplicate_general_crops_and_recovers(self):
+        self.legacy_duplicate_group()
+        self.crop("Bean")
+        selection = self.selection(scope="all")
+        plan = self.preview(selection)
+        self.assertEqual(plan["blockers"], [])
+        self.assertEqual(plan["affected_count"], 4)
+        before = capture_project_state(self.project)
+        response = self.confirm(self.confirm_payload(selection, plan, confirm_all=True))
+        self.assertEqual(response.status_code, 200, response.json())
+        self.assertFalse(Crop.objects.filter(project=self.project).exists())
+        recovered = self.recover(response.json()["batch_id"])
+        self.assertEqual(recovered.status_code, 200, recovered.json())
+        self.assertEqual(recovered.json()["restored_count"], 4)
+        self.assert_state(before, "undo should restore every crop, duplicates included")
+
     def test_planting_plan_added_after_preview_blocks_the_entire_batch(self):
         crop = self.crop("Chard")
         unplanned = self.crop("Basil")

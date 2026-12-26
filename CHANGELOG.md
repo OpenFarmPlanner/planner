@@ -6,6 +6,38 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
 
 ## Unreleased
 
+- Remove the browser agent login and retire its sessions (#1191).
+  `AgentLoginToken`, its Django admin, `/agent-login/<token>/` (also under
+  `/openfarmplanner/`, now `404`), the `AGENT_LOGIN_ENABLED` setting and the
+  `agent_login_consume` throttle (`THROTTLE_AGENT_LOGIN_CONSUME`) are gone,
+  with every `agent_mode` / `agent_project_id` branch (project context,
+  projects bootstrap, project-admin and contribution checks, usage capture,
+  MCP connection management). Migration `farm.0224_retire_agent_login` drops
+  the table and deletes the database sessions the login created; it is
+  reversible (an empty table comes back, deleted rows do not). The deprecated
+  `config/legacy_agent_sessions.py` guard flushes any remaining such session
+  before authentication on HTTP and WebSocket requests, so it never becomes an
+  ordinary superuser session; it can go 14 days (`SESSION_COOKIE_AGE`) after
+  the last pre-change worker stopped (in practice: `farm.0224` applied in
+  production plus 14 days). API tokens and MCP connections are unchanged.
+  Deploy step, before `farm.0224` runs in production: the migration drops the
+  only record of used links, so export it first with
+
+  ```sql
+  SELECT u.id AS user_id, u.username, u.email, t.project_id, t.created_at,
+         t.used_at, t.used_by_ip, t.used_user_agent
+  FROM farm_agentlogintoken t JOIN auth_user u ON u.id = t.created_by_id
+  WHERE t.used_at IS NOT NULL ORDER BY t.used_at;
+  ```
+
+  No rows (or the login was never enabled in production): nothing more to do.
+  Otherwise keep the result and audit what those superusers created from each
+  `used_at` on (API tokens, crop-library tokens, Django admin changes): the
+  admin and the credential endpoints never checked the agent-session markers,
+  so retiring the sessions does not revoke credentials created through them.
+  No manual session invalidation is needed; `AGENT_LOGIN_ENABLED` and
+  `THROTTLE_AGENT_LOGIN_CONSUME` can be removed from the backend `.env` and
+  are ignored if left.
 - Let moderators read the crop-library moderation queue through an MCP OAuth
   connection, and drop personal data from every token and MCP queue response
   (#2750). New `McpOAuthGrant.library_moderation_read` (migration

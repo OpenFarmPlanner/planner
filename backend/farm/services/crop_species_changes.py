@@ -1217,25 +1217,12 @@ def _undo_reaches_other_crops(batch: BatchOperation) -> bool:
     Crops inherit by crop species, so any crop that is not part of the group
     but sits on a species the group moved crops from or to (a variety a member
     added after the swap, or one that already sat there) could gain or lose
-    inherited values. The selective undo does not look at such crops, so the
+    inherited values. The automatic undo has nobody to confirm that, so the
     group is left to the review.
     """
-    from farm.history.import_operations import import_batch_changes
+    from farm.history.import_operations import crops_beside_import
 
-    rows = import_batch_changes(batch, 'crop')
-    species_ids = {
-        image.get('crop_species_id')
-        for row in rows.values()
-        for image in (row.get('before'), row.get('after'))
-        if image
-    }
-    species_ids.discard(None)
-    return (
-        Crop.objects
-        .filter(project_id=batch.project_id, crop_species_id__in=species_ids)
-        .exclude(pk__in=[int(pk) for pk in rows])
-        .exists()
-    )
+    return crops_beside_import(batch).exists()
 
 
 def _undo_automatic_applications(

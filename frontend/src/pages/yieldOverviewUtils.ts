@@ -75,11 +75,10 @@ export function formatForecastTableYield(value: number, locale: string): string 
   });
 }
 
-/** Formats a Date as YYYY-MM-DD using the local calendar date. */
-/** Returns the ISO-8601 week identifier (e.g. "2024-W05") for the given date. */
+/** Returns the ISO-8601 week identifier (e.g. "2024-W05") for the given UTC date. */
 export function formatIsoWeek(date: Date): string {
   const utcDate = new Date(
-    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()),
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
   );
   const day = utcDate.getUTCDay() || 7;
   utcDate.setUTCDate(utcDate.getUTCDate() + 4 - day);

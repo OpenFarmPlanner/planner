@@ -183,6 +183,7 @@
       "crop_supplier_data": "Leverantörsuppgifter",
       "harvest_record": "Skördar",
       "harvest_allocation": "Skördefördelning",
+      "growing_method": "Odlingssätt",
       "timing_window": "Odlingsperioder under säsongen",
       "geometry_version": "Ytans geometri"
     },

@@ -236,8 +236,10 @@
     {"key": "crop_id", "type": "id", "target": "crop"},
     {"key": "title", "type": "string", "target": null},
     {"key": "description", "type": "string", "target": null},
-    {"key": "reference_event", "type": "string", "target": null, "choices": ["propagation_start", "sowing", "planting", "harvest_start", "harvest_end"]},
+    {"key": "reference_event", "type": "string", "target": null, "choices": ["propagation_start", "sowing", "planting", "harvest_start", "harvest_end", "calendar_date"]},
     {"key": "day_offset", "type": "number", "target": null},
+    {"key": "repeat_yearly", "type": "boolean", "target": null},
+    {"key": "calendar_month_day", "type": "string", "target": null},
     {"key": "repeat_interval_days", "type": "number", "target": null},
     {"key": "repeat_until", "type": "string", "target": null, "choices": ["count", "harvest_start", "harvest_end"]},
     {"key": "repeat_count", "type": "number", "target": null},
@@ -309,7 +311,8 @@
     {"key": "rotation_conflict_accepted_at", "type": "string", "target": null},
     {"key": "project_id", "type": "id", "target": "project"},
     {"key": "season_id", "type": "id", "target": "season"},
-    {"key": "copied_from_plan_id", "type": "id", "target": null}
+    {"key": "copied_from_plan_id", "type": "id", "target": null},
+    {"key": "growing_method_id", "type": "id", "target": "growing_method"}
   ],
   "crop_loss": [
     {"key": "id", "type": "id", "target": null},
@@ -370,9 +373,22 @@
     {"key": "mime_type", "type": "string", "target": null},
     {"key": "project_id", "type": "id", "target": "project"}
   ],
+  "growing_method": [
+    {"key": "id", "type": "id", "target": null},
+    {"key": "crop_id", "type": "id", "target": "crop"},
+    {"key": "name", "type": "string", "target": null},
+    {"key": "cultivation_type", "type": "string", "target": null, "choices": ["pre_cultivation", "direct_sowing"]},
+    {"key": "growth_duration_days", "type": "number", "target": null},
+    {"key": "harvest_duration_days", "type": "number", "target": null},
+    {"key": "propagation_duration_days", "type": "number", "target": null},
+    {"key": "row_spacing_m", "type": "number", "target": null},
+    {"key": "distance_within_row_m", "type": "number", "target": null},
+    {"key": "position", "type": "number", "target": null}
+  ],
   "timing_window": [
     {"key": "id", "type": "id", "target": null},
     {"key": "crop_id", "type": "id", "target": "crop"},
+    {"key": "method_id", "type": "id", "target": "growing_method"},
     {"key": "kind", "type": "string", "target": null, "choices": ["pre_cultivation", "direct_sowing", "planting", "harvest"]},
     {"key": "unit", "type": "string", "target": null, "choices": ["decade", "iso_week"]},
     {"key": "start_month", "type": "number", "target": null},

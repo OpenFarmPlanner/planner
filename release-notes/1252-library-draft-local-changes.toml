@@ -1,0 +1,25 @@
+id = "1252-library-draft-local-changes"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Änderst du Werte aus der Kulturbibliothek vor dem ersten Speichern, kannst du deine Änderungen danach direkt über „Zur Bibliothek beitragen“ teilen."
+
+[text.en]
+summary = "If you change crop library values before the first save, you can then share your changes directly via “Contribute to library”."
+
+[text.fr]
+summary = "Si vous modifiez des valeurs de la bibliothèque avant le premier enregistrement, partagez-les ensuite via « Contribuer à la bibliothèque »."
+
+[text.es]
+summary = "Si cambias valores de la biblioteca antes de guardar por primera vez, después puedes compartirlos con «Contribuir a la biblioteca»."
+
+[text.it]
+summary = "Se modifichi valori della biblioteca prima del primo salvataggio, poi puoi condividerli con «Contribuisci alla biblioteca»."
+
+[text.pt]
+summary = "Se alterar valores da biblioteca antes de guardar pela primeira vez, pode depois partilhá-los em «Contribuir para a biblioteca»."
+
+[text.nl]
+summary = "Wijzig je bibliotheekwaarden vóór de eerste keer opslaan, dan kun je ze daarna direct delen via ‘Bijdragen aan bibliotheek’."

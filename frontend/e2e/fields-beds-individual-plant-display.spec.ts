@@ -6,8 +6,6 @@ import {
   apiRequest, canvasInteractionPoint, graphicZoom, individualPlantsPanel, loginWithDeterministicProject, pausePlacement, placementTool, selectGraphicDisplay,
 } from './utils';
 
-test.use({ serviceWorkers: 'block' });
-
 const overdueTitle = 'Einzelpflanzen vereinzeln';
 const upcomingTitle = 'Einzelpflanzen mulchen';
 const unlinkedTitle = 'Parzellenweg pflegen';
@@ -25,7 +23,7 @@ async function fixture(page: Page, request: APIRequestContext, scenario: string,
   const orchard = individual.find(plan => plan.parcel === parcel.id)!;
   const { results: crops } = await apiRequest<PaginatedResponse<Crop>>(page, 'GET', '/crops/');
   const annual = crops.find(crop => crop.name === 'Rote Rübe') ?? crops.find(crop => crop.name === 'Karotte')!;
-  const areaCrop = crops.find(crop => crop.name === 'Salat')!;
+  const areaCrop = crops.find(crop => crop.name === 'Kopfsalat')!;
   const bed = await apiRequest<{ id: number; name: string }>(page, 'POST', '/beds/', {
     field: parcel.id, name: 'Mischbeet für Einzelpflanzen', width_m: 4, length_m: 6,
   });

@@ -14,6 +14,17 @@ const routeAreas = [
   'calendar', 'harvest', 'demand', 'suppliers', 'notifications',
 ] as const;
 export type RouteArea = typeof routeAreas[number];
+// Mirrors ERROR_CLASSES in backend/accounts/operator_alerts.py.
+const errorClasses = [
+  'Error', 'NotFoundError', 'HierarchyRequestError', 'InvalidStateError', 'TypeError', 'RangeError',
+  'ReferenceError', 'SyntaxError', 'SecurityError', 'QuotaExceededError',
+] as const;
+
+/** Only an allowlisted error name may leave the browser, never a message or stack. */
+function errorClass(error: unknown): string {
+  const name = error && typeof error === 'object' && 'name' in error ? error.name : undefined;
+  return errorClasses.find(known => known === name) ?? 'other';
+}
 
 const fields = new Set(['rotation_break_years', 'name', 'homepage_url', 'area_input_unit', 'area_input_value', 'supplier_id']);
 const codes = new Set(['required', 'invalid_integer', 'invalid', 'blank', 'null', 'min_length', 'unique']);
@@ -63,6 +74,7 @@ export function reportApplicationIncident(
         ...(category === 'route_render' && {
           area: routeAreas.find(area => area === sample?.routeArea) ?? 'unknown',
           client_release: import.meta.env.CLIENT_RELEASE,
+          error_class: errorClass(error),
         }),
         ...(isRuntimeMissingTranslation && {
           namespace: sample?.namespace,

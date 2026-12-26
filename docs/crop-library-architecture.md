@@ -220,6 +220,15 @@ The public Crop Library follows an open-data model:
   conflicts isolate via savepoints, writes record one grouped `BatchOperation`
   (`source="public_library_bulk_update"`, selectively undoable via project
   history), and the workflow never mutates public entries, proposals, or links.
+- **Out-of-range library values are not pullable (#1252).** An older entry
+  may still hold a number the crop ranges (`farm/crop_number_ranges.py`)
+  refuse. Every pull (single update, field-by-field sync, bulk update) skips
+  that field and keeps the project's value; all other fields and crops still
+  pull, and the copy stays "modified" because the field still differs. The
+  previews mark the field with `pull_blocked_reason:
+  "library_value_out_of_range"`, the bulk result lists it per crop in
+  `blocked_fields` (`library_pull_blocked_reason`). Importing such an entry
+  as a new crop is refused with a field error.
 - The library page's "Im Projekt aktualisieren" button is disabled when there
   is nothing to pull. `PublicCropSerializer.project_import_status` carries
   `is_up_to_date`, computed by `is_project_crop_up_to_date()` — the same
@@ -347,7 +356,8 @@ The public Crop Library follows an open-data model:
   `CropLibraryActionButton` (next to the "Importiert" badge) whose label,
   colour, enabled state and target follow the context — it replaced the header
   overflow entry, a standalone "Update verfügbar" banner, a sync marker chip
-  and the "Lokal" / "Veröffentlicht" / "Lokal geändert" badges.
+  and the separate state badges. Local changes have no badge of their own: the
+  push button of case 3/4 is what shows them.
   `resolveCropLibraryAction` decides, first match wins (every state carries a
   tooltip, on hover and on keyboard focus):
   1. **not linked** -> button "In Bibliothek teilen", up arrow, opens
@@ -424,8 +434,8 @@ The public Crop Library follows an open-data model:
   3./4. **linked with local changes** (`public_publish_blocked_reason` is
      `null` — the `update_pending` reason always coincides with case 2 and
      `update_rejected` with case 2b, which also catches an imported foreign
-     copy whose decline leaves the reason `null`) -> button "Bibliothek
-     aktualisieren", green, up arrow (push),
+     copy whose decline leaves the reason `null`) -> button "Zur Bibliothek
+     beitragen", green, up arrow (push),
      opens the wizard, which for any connected crop (own entry or a foreign
      one it was imported from or linked to) is the field-by-field sync
      "Mit Kulturbibliothek abgleichen" (§7, "Field-by-field sync"). Own entry
@@ -893,6 +903,92 @@ creation timestamp and record `edited_at`. Existing pre-topic comments are
 grouped per crop by migration 0081 into an `Allgemeine Diskussion` topic
 without changing their authors, timestamps, text, or chronological order.
 
+
+### Prepared changes from moderator tokens (#2931)
+
+Owner decision of 2026-12-22: changes a moderator sends through an API token
+(or MCP with that token) are only **prepared**; they go live once a moderator
+confirms them in the app, ideally all at once. Browser editing stays live, and
+only a superuser's `library_direct_edit` token (#1650) still writes live.
+
+- **Who prepares.** `ProjectApiToken.prepares_library_changes()`: a `write` or
+  `delete` token with `library_prepare_changes` (moderators and superusers)
+  or a moderator's legacy `library_direct_edit` token (#2761), an active
+  owner who is still a moderator, and an expiry within seven days of the
+  token's creation. `farm.crops.moderation.prepared_change_token(request)`
+  routes the entry editor (`PUT`/`PATCH`, `relink-species`) to
+  `farm/services/change_packages.py`. Any other token keeps its own path; the
+  option and the superuser's direct option exclude each other.
+- **Packages.** `PublicCropChangePackage` groups the open changes of one
+  token (one `open` package per token, a unique constraint). Its changes are
+  ordinary `PublicCropChangeProposal` rows with `package` set: an `edit`
+  (submitted through `submit_edit_proposal`, consolidated per entry with a
+  package-scoped dedupe key) or a `species_correction` (kind new in #2931,
+  `proposed_data._species_correction` with the target species, an optional
+  variety and the note). A prepared change never merges with an ordinary
+  contribution. The package keeps the token's name and prefix, so deleting
+  the token (`api_token` → `NULL`) leaves the package readable.
+- **Limits.** Prepared changes count against
+  `PUBLIC_CROP_MAX_PREPARED_CHANGES_PER_USER` (200 open changes per account,
+  `429 prepared_change_limit_exceeded`) instead of the ordinary limit of 20.
+- **Confirming.** The contributions queue lists one row per package above the
+  ordinary contributions (`GET /api/public-crops/change-packages/`, session
+  moderators only; `GET .../pending-change-proposals/?without_packages=1` omits
+  packaged changes from the ordinary list). *Review all* opens the bulk review
+  of #2394 for the package: old and new values with their sources, and for a
+  species correction the old and new crop species and the resulting entry
+  name. Single changes can be deselected; *Confirm all* applies the rest in
+  server batches of 50, the last one with `complete_package`; a batch naming
+  a package whose items are not all changes of that package is refused
+  (`400 complete_package_mismatch`). The #2394 rules
+  stay: each item is reviewed again under row locks in its own savepoint;
+  conflicts, outdated changes, possible duplicates and open questions are left
+  with their reason. For packaged changes, a reviewed or curated group blocks
+  like a protected one (`protected`), and a species correction that also
+  changes the variety is left as `identity_change`. Each needs a decision of
+  its own in the single review.
+- **Species corrections** are validated with the preparer's rights when they
+  are prepared and confirmed through `relink_public_crop_species` with the
+  confirming moderator's rights and the entry's current version, after checking
+  that the entry's species, variety, name and status still equal the prepared
+  base (otherwise `conflict`). The result equals the browser's relink.
+- **Completion.** A package closes as soon as none of its changes waits
+  (`change_packages.settle_packages`, run after every bulk batch and after
+  each single approval, rejection, withdrawal, undone or reopened rejection
+  and the contributor's withdrawal of the entry; a package left unsettled is
+  closed the same way when its token prepares its next change):
+  `confirmed` when any of its changes went live, otherwise `empty`, and its
+  notifications are marked read. The token's next change then starts a new
+  package. While a change waits — one left or deselected in *Confirm all*, or
+  one the token sent while a moderator was reviewing — the package stays
+  open: the token's new changes join it and the moderators' notification
+  shows the remaining count. A rejection undone or reopened after it closed
+  the package puts the change back in the package's queue row and marks the
+  notification unread again with the waiting count; the package itself stays
+  closed. Settling runs after the decision's transaction commits
+  (`transaction.on_commit`), so it never takes the package lock while the
+  request still holds entry and proposal locks; submitting locks the entry
+  before the package. A package whose preparer's account was deleted gets no
+  notification again. The preparer can discard
+  the remaining changes in one step (`POST .../change-packages/{id}/discard/`,
+  `discarded`); confirmed changes stay.
+- **Notifications.** One `crop_library_change_package` notification per
+  package and moderator, updated in place as the package grows; none for the
+  preparer. Decisions on a packaged change notify the preparer only when
+  another moderator decides it individually, never for *Confirm all* or the
+  preparer's own decision. A package that closes or is discarded marks its
+  notifications read. Without a public display name the preparer is shown
+  like the queue row's author (`library.anonymousAuthor`), never by account
+  name.
+- **Version history.** The confirmed version is authored by the confirming
+  moderator and records `origin_api`, the token prefix and `prepared_by` (the
+  preparer), shown to moderators only. Confirmed changes are not listed in the
+  live-contributions feed as directly published.
+- **Personal data.** Account deletion clears the preparer from packages and
+  the token name; the data export lists the account's packages; the
+  `cleanup_history` command purges packages left without any change after a
+  day ([account-deletion.md](./account-deletion.md)).
+
 ### Anonymous pseudonyms and author badges
 
 Attribution is opt-in (`PublicProfile.public_display_name`). Authors without a
@@ -1010,7 +1106,9 @@ is derived dynamically by matching binomial keys across published species (e.g.
 *Solanum lycopersicum* covers *Solanum lycopersicum var. cerasiforme*);
 unflagged species never form groups. `CropSpeciesSerializer` exposes
 `is_species_group`, `can_be_species_group`, and `species_group` (group ID,
-localized name, member count including the group itself), and
+localized name, member count including the group itself; the flagged group
+itself also carries `member_names`, the covered species in the request
+language without itself and retired species), and
 `PublicCropSerializer` exposes `crop_species_group` read-only. Editing a
 species' `scientific_name` in `CropSpeciesEditDialog` warns before saving when
 the change moves the species into, out of, or between flagged groups. New
@@ -1179,9 +1277,17 @@ request is made.
   button was shown for those too and did nothing).
 
 Other forms (editing a crop, the Add-variety dialog) keep copying a picked
-entry into the draft — baseline values plus `source_public_crop`/
-`source_public_version` and `origin_type: 'imported'`, the shape the "Import
-from library" button produces. Species-level prefill never overwrites a
+entry into the draft — baseline values plus `source_public_crop`, the shape
+the "Import from library" button produces. The link markers
+(`origin_type`, `source_public_version`, `is_modified_from_source`,
+`rejected_public_version`) are read-only in the crop API since #1252: when a
+create or update sets or changes `source_public_crop`, the server derives
+them like a sync link (`derive_written_link_markers`, after the save, so a
+relink is never read as a local edit): `imported`, the entry's current
+version as the baseline, and modified when the saved values differ from the
+entry's. So a draft the user edited before saving offers
+"Zur Bibliothek beitragen" right away. Removing the link through the crop API clears
+the version like the unlink action. Species-level prefill never overwrites a
 variety the user already typed (`preserveVariety`).
 
 Right after such a pick — and only then, never for a crop that was already
@@ -1411,7 +1517,7 @@ The rules live in `farm/services/moderation_suggestions.py`:
   only) returns the full suggestion; the dialog shows it next to the comparison
   with reason, sources (only public http/https URLs without credentials become
   links, everything else is plain text), connection name and date. The panel
-  appears only for pending contributions in the *Offen* view. **Vorschlag übernehmen** reloads the review
+  appears only for pending contributions in the *Offen* view. **KI-Vorschlag übernehmen** reloads the review
   first: if the contribution changed meanwhile, the suggestion is marked
   outdated; otherwise it fills the field-group decisions (only those each group
   allows) and the feedback note. Nothing is saved until the moderator chooses
@@ -1980,6 +2086,9 @@ update diff and the sync dialogs.
   `public_crop_update_changes()`) ever lists them; keep it that way. Windows
   relative to the last frost date, which the library could carry, are
   planned in #872. Rules: [timing-windows.md](./timing-windows.md).
+- **Growing methods** (`CropGrowingMethod`, with their own windows), for the
+  same reason and also a related model. Rules:
+  [growing-methods.md](./growing-methods.md).
 - **Tags** and **display colour**, see [crop-tags.md](./crop-tags.md) and the
   compared set above.
 - **Planning type** (`Crop.planning_type`) after the first import: the
@@ -2650,7 +2759,7 @@ through `public-sync` with `push_fields` only (above), never a separate push
 path. (3) The selected Sorten are published or linked as before. A failing
 push does not roll the link back — it keeps link and pulled values: the
 snackbar says the values could not be applied, and the crop shows the
-ordinary "Bibliothek aktualisieren" action (case 3/4) to retry. The link
+ordinary "Zur Bibliothek beitragen" action (case 3/4) to retry. The link
 accepts a varietyless local crop and a public entry owned by a different user
 without extra checks beyond the entry being `published`, and needs no CC BY-SA
 consent of its own. If the candidate was withdrawn or removed between the
@@ -2833,6 +2942,13 @@ The status-change API lives on `/api/public-crops/<id>/`:
   Because it is exceptional, the normal crop overflow menu does not expose
   hard delete; it should live in a dedicated moderation/admin surface if a
   human-facing UI is needed later.
+
+`remove/`, `restore/`, `relink-species/`, `hard-delete/` and `DELETE` answer
+an entry that is not publicly visible (draft, withdrawn, removed, or under a
+rejected species) exactly like a missing ID for everyone but its contributor
+and moderators, so these writes cannot probe for unpublished entries (#3035).
+On a visible entry a caller without the action's permission gets a 403, which
+`relink-species/` decides before comparing `base_version`.
 
 Every status transition writes `PublicCropStatusEvent`, establishing the
 audit trail needed for later moderation queues, review steps, duplicate
@@ -3259,8 +3375,12 @@ its own crops under "Project review" below.
     group is also kept when another crop of the project sits on
     a crop species the group moved crops from or to (any such crop, for
     example a variety a member added after the swap, would otherwise lose or
-    gain inherited values; the selective undo checks only the group's own
-    rows), and when the undo
+    gain inherited values; nobody is there to confirm that. A person's
+    selective undo instead names the varieties added or edited since that sit
+    on a species whose general crop the group changed in an inherited field,
+    and asks to confirm them, #2904; see
+    [versioning-and-history.md](./versioning-and-history.md)), and
+    when the undo
     refuses it (a crop edited since, a dependency) or fails; its crops then wait in the review with
     the way back. A project whose group was undone and that has nothing left
     to review gets the `undone` notification, one with crops still waiting in the
@@ -3424,10 +3544,43 @@ New ambiguity is rejected, including conflicts with retained untracked rows. Var
 copy remains supported and reuses the existing general crop.
 
 Legacy duplicate general rows are not merged or repaired. Extra general rows
-render as general entries rather than varieties. Ambiguous group rename/delete
-operations are rejected. Delete preview exposes the full affected IDs, planning
-count and `ambiguous_general_group`; the UI explains the block and disables
-confirmation. No production repair is performed.
+render as general entries rather than varieties. Renaming a crop of such a group
+is still rejected. Users clean the data up themselves by deleting the surplus
+general crop (#3013, owner decision 2026-12-24; no production repair script):
+
+- While a group holds several general crops, deleting one of them archives only
+  that row; the other general crops and all varieties stay. Deleting the last
+  remaining general crop keeps the cascade to its varieties, and deleting a
+  variety archives only that variety. Single deletion, the delete preview and
+  bulk deletion share these rules (`crops_affected_by_delete` and
+  `_affected_crops` in `farm/services/crop_deletion.py`), so the preview and the
+  deletion always name the same rows. Bulk deletion ends a group only when every
+  general crop of it is selected; "delete all" is never blocked by a duplicate.
+- Varieties inherit from the lowest-ID general crop (`find_general_crop`). When
+  exactly that row is deleted, the next general crop becomes their source. The
+  delete preview returns it as `inheritance_source` (stored name) and sets
+  `inherited_values_change` when any kept variety's effective inheritable
+  fields, timing windows or offered growing methods would differ; the generated
+  display colour is not compared. `kept_variety_count` counts the varieties that
+  stay and `ambiguous_general_group` still reports the duplicate, without
+  blocking anything.
+- The dialog names the crop by its stored name when another general crop of the
+  group shows the same name (for example "Porree" instead of a second "Lauch")
+  and says that the varieties are kept. The bulk preview uses the stored names
+  for such rows as well.
+- Undo (single undelete and bulk recovery) passes the archive time to
+  `validate_crop_identity(restored_from=…)`. A general crop may then come back
+  beside the general crops of its species that were active with it at that time,
+  read from their latest history revision strictly before the archive time. A
+  general crop that has revisions, but none before that time (for example once
+  `cleanup_history` pruned it), blocks the undo: the check fails closed.
+  Retention keeps each row's latest revision before its cutoff, so an undo
+  within the retention window always has the evidence. A general crop with no
+  revision at all never had history (older writes did not record any, and
+  cleanup never removes an entity's last revision), so it never changed and
+  counts as active from its `created_at` if that lies before the archive time. A name conflict, or a general crop created or restored after the
+  deletion, still returns `409 crop_name_conflict`. Every other write keeps
+  rejecting new duplicates.
 
 Initial linking offers **Nur lokal** using the same pin rules as an existing
 link's sync. The explicit sharing column updates only selected library fields;
@@ -3448,12 +3601,84 @@ Explicit new pins survive compatibility pulls. Opposite pull/share decisions
 through overlapping legacy and canonical fields are rejected atomically, so
 normalization cannot overwrite a confirmed share or leak a private pinned value.
 
+## Moderation page behaviour (#2935)
+
+The page is split into tabs (MUI `Tabs`, `crop-library/moderationTabs.ts`):
+
+| `?tab=` | Label | Sections | Count |
+| --- | --- | --- | --- |
+| `contributions` (default) | Contributions | contributions queue | open contributions |
+| `species` | Crop species | species proposals, species list, species changes | open proposals |
+| `plant-health` | Diseases & pests | pest and disease catalogue | open proposals |
+| `published` | Published & removed (*Removed* while contributor trust is off) | direct publications, removed crops | none |
+| `contributors` | Contributors | moderator requests, moderators (#2923), contribution rules | open requests |
+
+An unknown or unavailable value shows the default tab; `contributors` exists
+only for platform admins or with contributor trust on. The deep links
+`contributionId` and `speciesId` pick their tab themselves and keep it in the
+URL once handled. All panels of the available tabs stay mounted and the
+inactive ones are hidden, so filters and search text survive a switch; nothing
+is stored in the browser. Counts are server counts (`page_size=1` or the
+list's `count`), so they also cover rows beyond the shown page; the open
+contributions count is shared with the crop library's topbar badge
+(`moderationCounts.ts`). Removed crops appear after the live feed above them
+has loaded, so it cannot push them away (#2730).
+
+`/app/public-library-moderation` (`PublicLibraryModerationPage.tsx`) shows
+its spinner on the first load only. A decision removes its row from the shown
+list at once, and the refresh runs behind it, so scroll position, filters,
+search text and the remaining selection stay. The same holds for the lists
+inside the page's panels (pest and disease catalogue, directly published
+contributions, contribution rules). Three rules keep this safe:
+
+- A decided row is removed locally and never comes back as open because the
+  refresh failed; the failure is reported in a snackbar with a retry action.
+- Every list keeps a request sequence; a response overtaken by a newer one is
+  dropped.
+- Keyboard focus moves only when it was lost: to the row that took the
+  decided row's place, or to the section heading, **never onto an action**, so
+  a second Enter cannot approve, reject or grant anything unseen.
+  `useDecisionFocus` does this; `data-decision-list`, `-row` and `-heading`
+  mark the elements, and rows and headings are focusable (`tabIndex={-1}`,
+  rows named after their entry). A new list with decisions uses the same hook.
+
+The "new replies" view keeps a decided contribution with its new status, as
+it still waits for the reply to be handled.
+
+### Moderator role: invitations, removal and record (#2923)
+
+The role is the `Public Library Moderators` group (or the permission
+`crops.moderate_crop_species` granted directly; `moderator_role_query`). It is
+given by an approved application or an accepted invitation, never by the
+invitation alone, and it never changes the contributor trust level.
+`crops/moderator_services.py` holds every transition; each locks the affected
+user row, so double submits and concurrent admins cannot act twice.
+
+| Endpoint under `/api/public-library/` | Who |
+| --- | --- |
+| `GET moderators/`, `POST moderators/<user_id>/remove/` | library admins |
+| `POST moderator-invitations/`, `POST …/<id>/withdraw/` | library admins |
+| `GET moderator-role-events/` | library admins |
+| `POST moderator-invitations/<id>/accept/` and `…/decline/` | the invited user |
+| `POST moderators/give-up/` | a moderator |
+
+Applications themselves (`moderator-requests/`) can be created, read and
+decided, never changed or deleted.
+
+All are session-only: API tokens and MCP have no access. Invitations go to
+existing, active, non-demo accounts; nobody is emailed. Staff and superusers
+are listed as admins and can neither be removed nor give up the role, so no
+one can lock the library out. Removal drops the group and any direct
+permission; tokens and AI connections check the role on every request, so they
+lose moderator access at once. Contributions and past decisions stay. After
+removal the account can apply or be invited again.
+
 ## Plant-health catalogue and crop selections (#1011)
 
 The global, moderated plant-health catalogue uses separate entry, translation,
 host-evidence and revision models in `crops/plant_health_models.py`. It reuses
 the crop-library moderator role and platform token surface, with session-only
-approval. Its multilingual editor is below the existing moderation queue.
+approval. Its eight-language editor is in the moderation page's *Diseases & pests* tab.
 Private structured crop selections preserve free names and explicit catalogue
 UUIDs. Public selections contain only UUID references; publication offers
 explicit private mapping and one-language proposals while unresolved names stay
@@ -3500,8 +3725,8 @@ its existing unique-name behavior.
 The library page, mobile selector and compact picker share selection scoped to
 the active project. The toolbar reports the number of eligible parents in the
 current search and filters. The preview expands selected parents to their
-published varieties when **Include varieties** is selected. **Import and link**
-is the default for new entries, unambiguous existing species matches
+published varieties when **Include varieties** is selected. **Link** (import and
+link) is the default for new entries, unambiguous existing species matches
 (`match_type: "species"`), and — as a deliberate exception to the single-import
 rule (#2841) — a single unlinked unclassified candidate whose normalized name
 equals an official name of the entry's published species (canonical name or
@@ -3521,38 +3746,63 @@ parent needs review, its varieties also wait; once a parent is ready (including
 via an unambiguous official-name match), its varieties are selectable. Ready
 entries can be imported immediately.
 
-Each row names its action in the same terms as **Batch default**: **Import and
-link**, **Import once** or **Skip**. An entry without a possible match in the
-project has no comparison: its row holds a compact selection (accessible name
-"Action for <name>") that starts with the batch default, and an individual
-choice takes effect in the counts at once. A ready single preselected existing
-match without differing values (`isIdenticalBatchMatch`) uses the same compact
-per-row selection (without "Import as new crop", which stays in single-crop
-import), keeps the short note "No differing values" below the name, and omits
-**Choose values**. An entry with a possible match that has differing values
-describes what happens to its values ("2 empty fields are filled, 3 own values
-stay", plus "1 own value is replaced" when the user chose library values for a
-filled field) and offers **Choose values**; entries that still need a target or
-conflict decision stay in **Needs review** with **Review**, even when a
-candidate has zero differing values. When review is needed because of a
-synonym/regional-name match, an ambiguous name, or multiple selectable
-candidates, both the row and the opened comparison dialog show that specific
-question instead of the generic "Needs review" / "This crop already exists in
-the project" text; other review causes (such as a non-pinnable value conflict
-or an already-linked candidate) keep the generic label. The comparison opens
-only on click, starts with the action that applies to the row (a batch default
-of one-time import preselects that mode, skip starts with linking), hides the
-value-choice hint (`library.batchImport.linkHelp`) when the chosen target has
-no differing values, and returns to the list with **Apply selection**;
-cancelling keeps the previous choice. The batch default applies to ready rows that have no individual
-decision. One-time import through the batch default is the safe copy: differing
-project values are kept and only empty project fields are filled. Skipping a
-general crop blocks its varieties until an import action is selected again. A
-refreshed preview retains a reviewed target only while it can verify the same
-public version and local snapshot. The preview shows ready, needs-review and
-skipped counts and explains which entries will be excluded. Already linked
-entries stay unchanged and show whether a library update is available. A row
-marked "Linked · update available"
+The dialog lists crops in three groups: **Decision needed** (the general entry or
+one of its varieties needs review; only shown while something does), **Ready**, and
+**Already linked** (a crop and all its varieties are linked, last, with the update
+action). Group counts are numbers of crops; "Ready" counts crops with at least one
+entry to import, so skipping a row lowers the count but never moves it. Varieties
+are collapsed behind one line below their crop (names, shortened after three, plus
+how many differ from **For all**, how many have an update, or that they wait for
+or share the fate of a blocked general crop). A crop is expanded from the start
+when a variety needs its own review, and stays as the user left it across action
+changes and preview reloads. The header holds **Include varieties** and **For
+all** (the default action, accessible name "Default action for all crops"); it
+never overrides a row's own choice. The footer button names the number of entries
+to import, and while decisions are open a note says what is left out.
+
+Every row in which an action is possible shows the action selection (**Link**,
+**Import once**, **Skip**; accessible name "Action for <name>"). Choosing values is
+separate from the action: the store keeps them independently
+(`BatchImportChoice` with `action` and `selection` in `batchImport.ts`), so a row
+with own values but no own action follows **For all**, including **Skip**, and a
+value selection survives action changes, **Skip** and back, **Include varieties**
+and a preview reload. A library value stays a library value and a kept project
+value stays kept (pinned when linking); only the canonical name alignment of a
+linked import is never carried into a one-time copy. A field that cannot be
+pinned can only be kept by a one-time import: a selection that keeps one while
+the row's action is **Link** puts the row back to review (the same rule as for
+**For all**), and **Review** then offers only the library value for that field
+in link mode. A selection is re-checked against the public
+version and the local snapshot after a reload, and a stale one returns the row to
+review.
+
+| Row | Below the name | Link | Selection |
+| --- | --- | --- | --- |
+| Match with differing values | what happens to the values ("Adds to your crop: 8 new fields, 3 own values stay") | **Choose values** | yes |
+| Own value selection | "Your selection: …" | **Change values** | yes |
+| Match without differing values | "No differing values" | none | yes |
+| New general crop / new variety | "New in your project" / nothing | none | yes |
+| Skipped | nothing | none | yes, set to **Skip** |
+| Needs review | the question, or "Needs review" | none (**Review** button instead of the selection) | no |
+| Resolved through **Review** | value result | **Review** | yes |
+| Variety of a skipped or unresolved general crop | why it is blocked | none | no |
+
+**Choose values** opens the comparison in a values-only mode for the row's current
+action (no target, link / one-time choice or skip), with **Apply selection**,
+**Cancel** and **Reset to preselection** (which removes the own selection). The
+**Review** dialog decides target, action and values together, and what was chosen
+there shows up in the row. When review is needed because of a synonym/regional-name
+match, an ambiguous name or several selectable candidates, the row and the
+dialog ask that question and name the project crop or crops; other review causes
+(a non-pinnable value conflict or an already-linked candidate) keep the generic
+label. An entry that needs a target or conflict decision stays in review even when
+a candidate has zero differing values. One-time import through **For all** is the
+safe copy: differing project values are kept and only empty project fields are
+filled. A preview reload keeps a reviewed target only while it can verify the same
+public version and local snapshot.
+
+Already linked entries stay unchanged and show whether a library update is
+available. A row marked "Linked · update available"
 (`project_import_status.is_up_to_date` is false) also offers **Update**
 (`BatchImportUpdateAction`). It opens the single-entry update flow
 (`usePublicCropUpdate` / `PublicCropUpdateDialog`, with version check, local and

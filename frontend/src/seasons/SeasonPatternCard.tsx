@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Button,
+  Skeleton,
   Stack,
   Table,
   TableBody,
@@ -40,6 +41,7 @@ export function SeasonPatternCard({ id = 'season-pattern', onSaved }: { id?: str
   const [existingSeasons, setExistingSeasons] = useState<Season[]>([]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [previewLoaded, setPreviewLoaded] = useState(false);
   const previewRequest = useRef(0);
 
   const loadPreview = useCallback(async (day: number, month: number) => {
@@ -63,6 +65,8 @@ export function SeasonPatternCard({ id = 'season-pattern', onSaved }: { id?: str
         await loadPreview(response.data.start_day, response.data.start_month);
       } catch (error) {
         console.error('Error loading season pattern:', error);
+      } finally {
+        setPreviewLoaded(true);
       }
     })();
   }, [loadPreview]);
@@ -160,6 +164,12 @@ export function SeasonPatternCard({ id = 'season-pattern', onSaved }: { id?: str
           </TableRow>
         </TableHead>
         <TableBody>
+          {!previewLoaded && previewRows.length === 0 ? ['prev', 'current', 'next'].map((key) => (
+            <TableRow key={`placeholder-${key}`} aria-hidden="true">
+              <TableCell><Skeleton width={48} height={22} /></TableCell>
+              <TableCell><Skeleton width={160} height={22} /></TableCell>
+            </TableRow>
+          )) : null}
           {previewRows.map((row) => (row.kind === 'transition' ? (
             <TableRow key={`transition-${row.transition.start_date}`} sx={{ bgcolor: (theme) => alpha(theme.palette.warning.main, 0.12) }}>
               <TableCell sx={{ color: 'warning.dark' }}>

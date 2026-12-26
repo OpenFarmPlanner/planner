@@ -24,6 +24,12 @@ updates:
     directory: "/frontend"
     schedule:
       interval: "weekly"
+    ignore:
+      # `typescript` is the TypeScript 6 compatibility package that ESLint and
+      # madge need; TypeScript 7 is `@typescript/native`, bumped by hand
+      # (docs/pwa.md#typescript-6-side-by-side).
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       minor-and-patch:
         update-types:

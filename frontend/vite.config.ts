@@ -2,10 +2,11 @@ import { defineConfig } from 'vitest/config'
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { VitePWA } from 'vite-plugin-pwa'
 import { bundleBudgetPlugin, PRECACHE_ASSET_LIMIT_BYTES } from './build/bundleBudget.ts'
 import { seoPlugin } from './build/seoPlugin.ts'
+import { resolveClientRelease, resolveStrykerRepoRoot } from './build/strykerSandbox.ts'
 import { BRAND_PRIMARY_MAIN, BRAND_ROOT_BACKGROUND } from './src/brandColors.ts'
 
 function normalizeBasePath(input?: string): string {
@@ -15,11 +16,7 @@ function normalizeBasePath(input?: string): string {
   return withLeadingSlash.endsWith('/') ? withLeadingSlash : `${withLeadingSlash}/`
 }
 
-// The bundle may outlive its serving API release. A frontend-only checkout has no version file.
-const versionFile = path.resolve(import.meta.dirname, '../backend/config/version.py')
-const clientRelease = existsSync(versionFile)
-  ? readFileSync(versionFile, 'utf8').match(/^VERSION = "(\d+\.\d+\.\d+)"$/m)?.[1]
-  : undefined
+const clientRelease = resolveClientRelease(import.meta.dirname)
 const basePath = normalizeBasePath(process.env.VITE_BASE_PATH)
 const backendDevOrigin = process.env.DEV_BACKEND_ORIGIN || 'http://127.0.0.1:8000'
 const websocketProxyPath = basePath === '/' ? '/ws' : `${basePath.slice(0, -1)}/ws`
@@ -180,11 +177,41 @@ function manualChunks(id: string): string | undefined {
   return undefined
 }
 
+// Inside Stryker's sandbox (frontend/.stryker-tmp/sandbox-*), relative imports
+// targeting ../backend/ or ../tests/ point into .stryker-tmp/ instead of the
+// repository root. Remap them cleanly without altering normal builds or tests.
+function strykerSandboxFixturesPlugin(): Plugin {
+  const repoRoot = resolveStrykerRepoRoot(import.meta.dirname);
+  const sandboxParent = repoRoot ? path.dirname(import.meta.dirname) : null;
+
+  return {
+    name: 'openfarmplanner-stryker-sandbox-fixtures',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (!sandboxParent || !repoRoot || !importer || !source.startsWith('.')) {
+        return null;
+      }
+      const resolved = path.resolve(path.dirname(importer), source);
+      if (
+        resolved.startsWith(`${sandboxParent}/`)
+        && !resolved.startsWith(`${import.meta.dirname}/`)
+      ) {
+        const mapped = path.join(repoRoot, resolved.slice(sandboxParent.length + 1));
+        if (existsSync(mapped)) {
+          return mapped;
+        }
+      }
+      return null;
+    },
+  };
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   base: basePath,
   define: { 'import.meta.env.CLIENT_RELEASE': JSON.stringify(clientRelease ?? 'unknown') },
   plugins: [
+    strykerSandboxFixturesPlugin(),
     react(),
     seoPlugin(process.env),
     bundleBudgetPlugin([pwaManifestFilename, ...pwaIcons.map(({ fileName }) => fileName)]),

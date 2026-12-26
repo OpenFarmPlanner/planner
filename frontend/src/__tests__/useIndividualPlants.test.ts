@@ -177,6 +177,51 @@ describe('useIndividualPlants position drafts', () => {
     expect(result.current.plans[0]).toMatchObject({ updated_at: 'v3' });
     expect(result.current.editor).toMatchObject({ error: null, draft: null, saving: false });
   });
+
+  it('keeps purePositionEdit true when a background list refresh finishes during refreshSavedStemDraft (#2938)', async () => {
+    const savedFields = {
+      crop: 1,
+      planting_date: '2026-05-01',
+      cultivation_type: 'purchased_transplant' as const,
+      individual_count: 2,
+    };
+    const initial = plan(savedFields);
+    const undone = plan({
+      ...savedFields,
+      updated_at: '2026-05-01T10:05:00Z',
+      individual_positions: [{ id: 'a', x_m: 1, y_m: 2 }, { id: 'b', x_m: 2, y_m: 4 }],
+    });
+    let resolveList!: (value: { results: PlantingPlan[] }) => void;
+    let resolveGet!: (value: { data: PlantingPlan }) => void;
+    listMock.mockResolvedValueOnce({ results: [initial] })
+      .mockImplementationOnce(() => new Promise(resolve => { resolveList = resolve; }))
+      .mockResolvedValue({ results: [undone] });
+    getMock.mockImplementationOnce(() => new Promise(resolve => { resolveGet = resolve; }));
+
+    const { result } = renderHook(() => useIndividualPlants(5, season, true));
+    await waitFor(() => expect(result.current.plans).toEqual([initial]));
+
+    act(() => result.current.startDraft({ kind: 'field', id: 11 }, result.current.plans[0]));
+    expect(result.current.purePositionEdit).toBe(true);
+
+    let refreshing!: Promise<void>;
+    act(() => {
+      result.current.refresh();
+      refreshing = result.current.refreshSavedStemDraft('undo');
+    });
+
+    await act(async () => { resolveList({ results: [initial] }); });
+    await act(async () => {
+      resolveGet({ data: undone });
+      await refreshing;
+    });
+
+    expect(result.current.editor.draft?.stems.map(stem => ({ id: stem.id, x_m: stem.x_m, y_m: stem.y_m }))).toEqual([
+      { id: 'a', x_m: 1, y_m: 2 },
+      { id: 'b', x_m: 2, y_m: 4 },
+    ]);
+    expect(result.current.purePositionEdit).toBe(true);
+  });
 });
 
 describe('useIndividualPlants plant removal (#1727)', () => {

@@ -1,0 +1,25 @@
+id = "3033-keep-new-planting-plan-row-while-loading"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Eine neu angelegte Zeile in der Anbauplan-Tabelle bleibt jetzt auch dann erhalten, wenn die Pläne beim Öffnen noch geladen werden."
+
+[text.en]
+summary = "A new row opened in the planting-plan table is now kept even when the plans are still loading."
+
+[text.fr]
+summary = "Une nouvelle ligne ouverte dans le tableau des plans de culture est désormais conservée même si les plans sont encore en cours de chargement."
+
+[text.es]
+summary = "Una nueva fila abierta en la tabla de planes de cultivo ahora se conserva aunque los planes sigan cargándose."
+
+[text.it]
+summary = "Una nuova riga aperta nella tabella dei piani colturali ora viene mantenuta anche mentre i piani si stanno ancora caricando."
+
+[text.pt]
+summary = "Uma nova linha aberta na tabela de planos de cultivo é agora mantida mesmo enquanto os planos ainda estão a carregar."
+
+[text.nl]
+summary = "Een nieuwe rij die in de teeltplantabel wordt geopend, blijft nu behouden zelfs wanneer de plannen nog worden geladen."

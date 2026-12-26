@@ -3298,7 +3298,7 @@ describe('PublicCropLibraryPage', () => {
       renderPage(['/app/crop-library?cropId=21&tab=discussion']);
 
       expect(await screen.findByText('Dieser Eintrag wurde entfernt und ist nicht mehr in der Kulturbibliothek.')).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Kulturbibliothek moderieren' })).toHaveAttribute('href', '/app/public-library-moderation');
+      expect(screen.getByRole('link', { name: 'Kulturbibliothek moderieren' })).toHaveAttribute('href', '/app/public-library-moderation?tab=published');
 
       await user.click(screen.getByRole('button', { name: 'Wiederherstellen' }));
 
@@ -3960,5 +3960,56 @@ describe('PublicCropLibraryPage', () => {
       expect(notesPopover).toHaveTextContent('Praxismerkblatt');
       expect(within(notesPopover).queryByRole('link')).not.toBeInTheDocument();
     });
+  });
+
+  it('keeps the desktop library area height unchanged when re-measured on a scrolled page (#3031)', async () => {
+    const originalInnerHeight = window.innerHeight;
+    const originalScrollY = window.scrollY;
+    const originalGetBoundingClientRect = HTMLElement.prototype.getBoundingClientRect;
+    const setWindowProp = (key: 'innerHeight' | 'scrollY', value: number) => {
+      Object.defineProperty(window, key, { writable: true, configurable: true, value });
+    };
+    const documentTop = 233;
+    const expectedHeight = `${430 - documentTop - 24}px`;
+    const libraryAreaStyleRules = (element: HTMLElement): string => {
+      const classes = Array.from(element.classList);
+      const cssText = Array.from(document.head.querySelectorAll('style'))
+        .map((style) => style.textContent ?? '')
+        .join('\n');
+      return classes
+        .flatMap((className) => cssText.match(new RegExp(`\\.${className}\\{[^}]*\\}`, 'g')) ?? [])
+        .join('\n');
+    };
+
+    try {
+      setWindowProp('innerHeight', 430);
+      setWindowProp('scrollY', 0);
+      HTMLElement.prototype.getBoundingClientRect = function mockRect(this: HTMLElement) {
+        if (this.firstElementChild?.classList.contains('MuiCard-root') && this.querySelector('[role="listbox"]')) {
+          return { top: documentTop - window.scrollY, bottom: 0, left: 0, right: 0, width: 800, height: 173, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+        }
+        return originalGetBoundingClientRect.call(this);
+      };
+
+      renderPage(['/app/crop-library']);
+      const listbox = await screen.findByRole('listbox', { name: 'Kulturbibliothek' });
+      const areaContainer = listbox.closest('.MuiCard-root')?.parentElement as HTMLElement;
+      expect(areaContainer).toBeTruthy();
+
+      await waitFor(() => {
+        expect(libraryAreaStyleRules(areaContainer)).toContain(`height:${expectedHeight}`);
+      });
+
+      setWindowProp('scrollY', 111);
+      act(() => { window.dispatchEvent(new Event('resize')); });
+
+      await waitFor(() => {
+        expect(libraryAreaStyleRules(areaContainer)).toContain(`height:${expectedHeight}`);
+      });
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = originalGetBoundingClientRect;
+      setWindowProp('innerHeight', originalInnerHeight);
+      setWindowProp('scrollY', originalScrollY);
+    }
   });
 });

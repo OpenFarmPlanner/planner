@@ -415,6 +415,11 @@ jobs:
       - name: Test backend CI gates
         run: python3 -m unittest discover -s tests -p test_backend_ci_gates.py
 
+      # The scheduled skip and the risky-PR merge check read full release E2E
+      # evidence; this pins which runs, attempts and receipts count (#2984).
+      - name: Test release E2E evidence checks
+        run: python3 -m unittest discover -s tests -p 'test_release_e2e_*.py'
+
       - name: Test local QA launcher
         run: python3 -m unittest discover -s tests -p test_local_qa.py
 

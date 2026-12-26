@@ -1,0 +1,24 @@
+id = "2390-graphic-switch-while-saving"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Ein Klick auf „Flächen bearbeiten“, „Anbauplanung“ oder einen anderen Standort während eines laufenden Speicherns oder Aktualisierens wird nicht mehr verworfen."
+
+[text.en]
+summary = "Clicking Edit areas, Planning, or another location in Graphic while a save or refresh is running is now queued and applied once it finishes."
+
+[text.fr]
+summary = "Un clic sur Modifier les surfaces, Planification ou un autre site pendant un enregistrement ou une actualisation est désormais appliqué dès qu'il se termine."
+
+[text.es]
+summary = "Hacer clic en Editar superficies, Planificación u otra ubicación durante un guardado o actualización ahora se aplica en cuanto finaliza."
+
+[text.it]
+summary = "Un clic su Modifica superfici, Pianificazione o un'altra sede durante un salvataggio o aggiornamento viene ora applicato appena termina."
+
+[text.pt]
+summary = "Um clique em Editar áreas, Planeamento ou outro local durante uma gravação ou atualização passa a ser aplicado assim que termina."
+
+[text.nl]
+summary = "Een klik op Oppervlakken bewerken, Teeltplan of een andere locatie tijdens opslaan of vernieuwen wordt voortaan uitgevoerd zodra dit klaar is."

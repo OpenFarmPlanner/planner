@@ -1,8 +1,9 @@
-import { forwardRef, useId, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { forwardRef, useCallback, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Box, Button, Stack, Typography } from '@mui/material';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import { GRAPHIC_CONTROL_LAYOUT_EVENT } from './useGraphicalStageSize';
 
 export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
   title: string;
@@ -35,16 +36,35 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
    * the content scrolls. `null` waits for the header to mount; `undefined` keeps them in the editor.
    */
   headerTarget?: HTMLElement | null;
+  /** Counts rejected saves (#2711): each one opens the fields so the invalid one can be focused. */
+  expandRequest?: number;
 }>(function GraphicalPlantingEditor({
   title, label, count, target, summary, stickySummary = false, summaryTestId, actions, children, afterFields, footer,
   collapsedFeedback, disclosureRef, individual, initiallyExpanded, stableActions, primaryControl, testId, onKeyDown, embedded,
-  status, headerTarget,
+  status, headerTarget, expandRequest = 0,
 }, ref) {
   const [expanded, setExpanded] = useState(initiallyExpanded);
+  const [handledRequest, setHandledRequest] = useState(expandRequest);
+  if (handledRequest !== expandRequest) {
+    setHandledRequest(expandRequest);
+    setExpanded(true);
+  }
+  const panelRef = useRef<HTMLElement | null>(null);
+  const setPanelRef = useCallback((node: HTMLElement | null) => {
+    panelRef.current = node;
+    if (typeof ref === 'function') {
+      ref(node);
+    } else if (ref) {
+      ref.current = node;
+    }
+  }, [ref]);
+  useLayoutEffect(() => {
+    panelRef.current?.dispatchEvent(new Event(GRAPHIC_CONTROL_LAYOUT_EVENT));
+  }, [expanded]);
   const fieldsId = useId();
   if (embedded) {
     if (stickySummary) {
-      return <Box ref={ref} component="section" aria-label={label} tabIndex={-1} data-testid={testId} data-planting-editor
+      return <Box ref={setPanelRef} component="section" aria-label={label} tabIndex={-1} data-testid={testId} data-planting-editor
         onKeyDown={onKeyDown}
         sx={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0, minWidth: 0 }}>
         {summary && <Box data-testid="graphic-planting-summary"
@@ -63,7 +83,7 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
         </Box>
       </Box>;
     }
-    return <Box ref={ref} component="section" aria-label={label} tabIndex={-1} data-testid={testId} data-planting-editor
+    return <Box ref={setPanelRef} component="section" aria-label={label} tabIndex={-1} data-testid={testId} data-planting-editor
       onKeyDown={onKeyDown} sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
       {summary && <Box data-testid="graphic-planting-summary">{summary}</Box>}
       {footer && <Box sx={{ overflowWrap: 'anywhere' }} data-testid="graphic-planting-status">{footer}</Box>}
@@ -80,7 +100,7 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
       {status}
     </Box>
   );
-  return <Box ref={ref} component="section" aria-label={label} tabIndex={-1}
+  return <Box ref={setPanelRef} component="section" aria-label={label} tabIndex={-1}
     data-testid={testId} data-individual-plants-panel={individual || undefined} data-planting-editor
     onKeyDown={onKeyDown}
     sx={theme => ({
@@ -90,9 +110,9 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
       [theme.breakpoints.down('md')]: {
         order: 2, flexShrink: 0,
         borderRadius: 0, borderWidth: '1px 0 0', paddingBottom: `max(${theme.spacing(1)}, env(safe-area-inset-bottom))`,
-        maxHeight: `max(${theme.spacing(12)}, calc(var(--graphic-available-height, 100dvh) * 0.62))`,
+        maxHeight: `max(${theme.spacing(12)}, calc(var(--graphic-available-height, var(--graphic-small-viewport-height, 100svh)) * 0.62))`,
         '@media (max-height: 500px)': {
-          maxHeight: `max(${theme.spacing(12)}, calc(var(--graphic-available-height, 100dvh) * 0.74))`,
+          maxHeight: `max(${theme.spacing(12)}, calc(var(--graphic-available-height, var(--graphic-small-viewport-height, 100svh)) * 0.74))`,
         },
       },
     })}>

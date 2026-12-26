@@ -26,7 +26,9 @@ from accounts.models import AccountTrustProfile, PublicProfile, UserProjectSetti
 from crops.models import (
     CropSpecies,
     CropSpeciesTranslation,
+    PublicLibraryModeratorInvitation,
     PublicLibraryModeratorRequest,
+    PublicLibraryModeratorRoleEvent,
 )
 from crops.permissions import grant_public_library_moderator_access
 from crops.plant_health_models import (
@@ -40,6 +42,7 @@ from farm.models import (
     BedLayout,
     Crop,
     CropCompanion,
+    CropGrowingMethod,
     CropLoss,
     CropSupplierData,
     CropTimingWindow,
@@ -55,6 +58,7 @@ from farm.models import (
     ProjectApiToken,
     ProjectMembership,
     PublicCrop,
+    PublicCropChangePackage,
     PublicCropChangeProposal,
     PublicCropChangeProposalMessage,
     PublicCropModerationSuggestion,
@@ -428,6 +432,60 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                     )
             self.assertEqual(response.status_code, 200, response.data)
 
+    def test_project_restore_crop_revisions_do_not_add_per_crop_queries(self):
+        """A project restore records each changed crop in its own history in bulk (#2911),
+        and the crop history lists read those revisions without per-row queries."""
+        from farm.history.project_restore import (
+            capture_project_state,
+            record_project_checkpoint,
+            record_restored_crops,
+        )
+
+        urls = (
+            f"/openfarmplanner/api/crops/{self.crop.pk}/history/",
+            "/openfarmplanner/api/history/global/",
+        )
+        write_counts: list[int] = []
+        list_counts: list[int] = []
+        for size in (3, 12):
+            crops = [
+                Crop.objects.create(project=self.project, name=f"Restored crop {size}-{index}")
+                for index in range(size)
+            ]
+            changed = [self.crop.pk, *(crop.pk for crop in crops)]
+            before = capture_project_state(self.project)
+            Crop.objects.filter(pk__in=changed).update(notes=f"Overwritten {size}")
+            after = capture_project_state(self.project)
+            with CaptureQueriesContext(connection) as queries:
+                record_restored_crops(self.project, before, after, user_name="testuser")
+            write_counts.append(len(queries))
+            self.assertEqual(
+                EntityRevision.objects.filter(
+                    entity_type="crop", object_id__in=changed,
+                    snapshot__notes=f"Overwritten {size}",
+                ).count(),
+                len(changed),
+            )
+
+            record_project_checkpoint(self.project, capture_project_state(self.project))
+            target = EntityRevision.objects.filter(project=self.project).latest("id")
+            Crop.objects.filter(pk__in=changed).update(notes="Later")
+            record_project_checkpoint(self.project, capture_project_state(self.project))
+            response = self.client.post(
+                "/openfarmplanner/api/history/project/restore/", {"history_id": target.pk}
+            )
+            self.assertEqual(response.status_code, 200, response.data)
+            for position, url in enumerate(urls):
+                if size == 3:
+                    with CaptureQueriesContext(connection) as queries:
+                        response = self.client.get(url)
+                    list_counts.append(len(queries))
+                else:
+                    with self.assertNumQueries(list_counts[position]):
+                        response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+        self.assertEqual(write_counts[0], write_counts[1])
+
     def test_plant_health_history_actor_queries_do_not_grow_with_rows(self):
         self.user.is_staff = True
         self.user.save(update_fields=["is_staff"])
@@ -673,9 +731,10 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         resolves for the whole page. So is `public_change_proposal_pending`:
         one lookup of the user's pending edit proposals per page. The plant
         family names and default breaks come from the family list, loaded once
-        (two queries: families and their translations)."""
+        (two queries: families and their translations), and the project's
+        growing methods in one more (their windows only when there are any)."""
         url = '/openfarmplanner/api/crops/'
-        self.assert_list_query_count(url, 17, expected_rows=ROW_COUNT * 2)
+        self.assert_list_query_count(url, 18, expected_rows=ROW_COUNT * 2)
         colors = {}
         for crop in self.crops:
             crop.plant_health = {'entries': [
@@ -688,7 +747,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             )
             colors[variety.pk] = crop.display_color or '#3b82f6'
         # Imported copies and additional varieties must keep the list budget flat.
-        with self.assertNumQueries(17):
+        with self.assertNumQueries(18):
             response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         rows = response.data['results']
@@ -707,7 +766,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.data['created_count'], 3)
             self.assert_list_query_count(
-                '/openfarmplanner/api/crops/', 17,
+                '/openfarmplanner/api/crops/', 18,
                 expected_rows=ROW_COUNT * 2 + (batch + 1) * 3,
             )
 
@@ -746,7 +805,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         url = '/openfarmplanner/api/crops/?q=Regional'
         full_url = f'{url}&compact=true'
         self.assert_compact_list_is_flat(full_url, 10, ROW_COUNT, add_rows)
-        with self.assertNumQueries(18):
+        with self.assertNumQueries(19):
             response = self.client.get(url)
         self.assertEqual(len(response.data['results']), ROW_COUNT * 2)
 
@@ -820,7 +879,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 status=PublicCrop.STATUS_REMOVED if index % 2 else PublicCrop.STATUS_WITHDRAWN,
             )
 
-        with self.assertNumQueries(17):
+        with self.assertNumQueries(18):
             response = self.client.get('/openfarmplanner/api/crops/')
         self.assertEqual(response.status_code, 200)
         linked = [row for row in response.data['results'] if row['source_public_crop']]
@@ -850,7 +909,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 proposed_by=self.user,
             )
 
-        with self.assertNumQueries(17):
+        with self.assertNumQueries(18):
             response = self.client.get('/openfarmplanner/api/crops/')
         self.assertEqual(response.status_code, 200)
         rows = response.data['results']
@@ -888,7 +947,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             crop.library_pinned_fields = ['notes']
             crop.save()
 
-        with self.assertNumQueries(17):
+        with self.assertNumQueries(18):
             response = self.client.get('/openfarmplanner/api/crops/')
         self.assertEqual(response.status_code, 200)
         pinned_rows = [row for row in response.data['results'] if row['library_pinned_fields']]
@@ -913,12 +972,99 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 project=self.project, crop_id=crop.pk, companion_text=f'Neighbour {index}', kind='bad',
             )
 
-        with self.assertNumQueries(18):
+        with self.assertNumQueries(19):
             response = self.client.get('/openfarmplanner/api/crops/')
         self.assertEqual(response.status_code, 200)
         rows_by_id = {row['id']: row for row in response.data['results']}
         for crop in imported:
             self.assertTrue(rows_by_id[crop.pk]['public_update_available'])
+
+    def test_crops_list_query_count_is_flat_with_methods_windows_and_neighbours(self) -> None:
+        """The full crop list's timing fields (#3012): Kulturen with growing methods, a
+        window limited to one environment across the year end and neighbours cost the
+        same queries for twice the rows. Each row's sowing months are its own."""
+        url = '/openfarmplanner/api/crops/'
+
+        def add_kulturen(offset: int) -> None:
+            for index in range(ROW_COUNT):
+                kultur = Crop.objects.create(
+                    project=self.project, name=f'Method Kultur {offset + index}',
+                )
+                self._add_growing_methods([kultur])
+                CropTimingWindow.objects.create(
+                    crop=kultur, kind='pre_cultivation', unit='iso_week',
+                    start_week=50, end_week=6, environment='greenhouse',
+                )
+                CropCompanion.objects.create(
+                    project=self.project, crop=kultur, kind='good',
+                    companion_text=f'Neighbour {offset + index}',
+                )
+                CropCompanion.objects.create(
+                    project=self.project, crop=kultur, kind='bad',
+                    companion_family_id=PLANT_FAMILY_KEYS[index],
+                )
+
+        for size in (ROW_COUNT, 2 * ROW_COUNT):
+            add_kulturen(size - ROW_COUNT)
+            # One query on top of the list for the growing methods' windows.
+            with self.assertNumQueries(19):
+                response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            rows = response.data['results']
+            method_rows = [row for row in rows if row['name'].startswith('Method Kultur')]
+            self.assertEqual(len(method_rows), size)
+            for row in method_rows:
+                self.assertEqual(len(row['effective_growing_methods']), 2)
+                self.assertEqual(row['sowing_months'], [1, 2, 4, 12])
+                self.assertEqual(row['sowing_months_by_environment'], {
+                    'open_field': [4], 'polytunnel': [4], 'greenhouse': [1, 2, 4, 12],
+                })
+            fixture_rows = [row for row in rows if row['id'] in {crop.pk for crop in self.crops}]
+            self.assertEqual(len(fixture_rows), ROW_COUNT)
+            for row in fixture_rows:
+                self.assertEqual(row['sowing_months'], [2, 3, 4, 5])
+                self.assertEqual(row['effective_growing_methods'], [])
+
+    def test_crops_list_query_count_is_flat_for_pending_updates_of_own_varieties(self) -> None:
+        """A Sorte linked to the user's own library entry, which moved past the version the
+        Sorte took, resolves its publish block through the page's Kultur index instead of
+        looking up its Kultur once per row (#3012). Linked crops with a species add the
+        page's crop species review lookup (one query)."""
+        url = '/openfarmplanner/api/crops/'
+        species = [crop.crop_species for crop in self.crops]
+        for index, crop_species in enumerate(species):
+            Crop.objects.create(
+                project=self.project, name=f'Own Kultur {index}', crop_species=crop_species,
+            )
+
+        def add_varieties(offset: int) -> None:
+            for index, crop_species in enumerate(species):
+                variety = f'Own variety {offset + index}'
+                public_crop = PublicCrop.objects.create(
+                    name=f'Own Kultur {index}', variety=variety, version=2,
+                    status=PublicCrop.STATUS_PUBLISHED, crop_species=crop_species,
+                    created_by=self.user, original_language_code='en', growth_duration_days=40,
+                )
+                Crop.objects.create(
+                    project=self.project, name=f'Own Kultur {index}', variety=variety,
+                    crop_species=crop_species, source_public_crop=public_crop,
+                    source_public_version=1,
+                )
+
+        for size in (ROW_COUNT, 2 * ROW_COUNT):
+            add_varieties(size - ROW_COUNT)
+            with self.assertNumQueries(19):
+                response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            rows = [
+                row for row in response.data['results']
+                if (row['variety'] or '').startswith('Own variety')
+            ]
+            self.assertEqual(len(rows), size)
+            for row in rows:
+                self.assertTrue(row['general_crop'])
+                self.assertEqual(row['public_publish_blocked_reason'], 'update_pending')
+                self.assertTrue(row['public_update_available'])
 
     def test_crop_supplier_data_list_query_count(self) -> None:
         """Rows embed a full nested `SupplierSerializer`."""
@@ -1501,6 +1647,97 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         flagged = [row for row in response.data['results'] if row['timing_window_findings']]
         self.assertEqual(len(flagged), ROW_COUNT)
 
+    def _add_growing_methods(self, crops: list[Crop]) -> list[CropGrowingMethod]:
+        """Two methods with their own Direktsaat window per crop (#2912)."""
+        methods = []
+        for crop in crops:
+            for position, name in enumerate(('Seed onion', 'Pickling onion')):
+                method = CropGrowingMethod.objects.create(
+                    crop=crop, name=name, cultivation_type='direct_sowing',
+                    growth_duration_days=90 + position, row_spacing_m=0.2, position=position,
+                )
+                CropTimingWindow.objects.create(
+                    crop=crop, method=method, kind='direct_sowing', unit='decade',
+                    start_month=4, start_decade=1, end_month=4, end_decade=3,
+                )
+                methods.append(method)
+        return methods
+
+    def test_planting_plans_list_query_count_with_growing_methods(self) -> None:
+        """Plans with a growing method resolve its values from the joined method and
+        load the project's method windows once (one query on top of the list)."""
+        url = '/openfarmplanner/api/planting-plans/'
+        methods = self._add_growing_methods(self.crops)
+        for size in (ROW_COUNT, 2 * ROW_COUNT):
+            for index in range(ROW_COUNT):
+                PlantingPlan.objects.create(
+                    crop=self.crops[index], bed=self.beds[index], planting_date=date(2027, 8, 1),
+                    cultivation_type='direct_sowing', growing_method=methods[2 * index],
+                    area_usage_sqm=1, project=self.project, season=self.seasons[index],
+                )
+            with self.assertNumQueries(PLANTING_PLAN_LIST_QUERIES + 1):
+                response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            rows = [row for row in response.data['results'] if row['growing_method']]
+            self.assertEqual(len(rows), size)
+            self.assertTrue(all(row['timing_window_findings'] for row in rows))
+            self.assertEqual({row['growing_method_name'] for row in rows}, {'Seed onion'})
+
+    def test_young_plant_demand_query_count_is_flat_with_growing_methods(self) -> None:
+        """The method that supplies a plan's spacing is joined with the plan (#2912)."""
+        url = '/openfarmplanner/api/young-plant-demand/'
+        methods = self._add_growing_methods(self.crops)
+        PlantingPlan.objects.filter(project=self.project).update(
+            cultivation_type=PlantingPlan.CULTIVATION_TYPE_PURCHASED_TRANSPLANT,
+        )
+        for _ in range(2):
+            for index in range(ROW_COUNT):
+                PlantingPlan.objects.create(
+                    crop=self.crops[index], bed=self.beds[index], planting_date=date(2026, 5, 1),
+                    area_usage_sqm=5, project=self.project, season=self.seasons[index],
+                    cultivation_type=PlantingPlan.CULTIVATION_TYPE_PURCHASED_TRANSPLANT,
+                    growing_method=methods[2 * index], row_count=2, row_length_m=5,
+                )
+            # One row per crop and week: the new plans share theirs.
+            self.assert_list_query_count(url, 6, expected_rows=2 * ROW_COUNT)
+
+    def test_yield_calendar_query_count_is_flat_with_growing_methods(self) -> None:
+        """Plant counts read the joined method's spacing for every plan (#2912)."""
+        url = '/openfarmplanner/api/yield-calendar/?year=2026'
+        methods = self._add_growing_methods(self.crops)
+        # Only the methods have a spacing, so every plant count reads one.
+        CropGrowingMethod.objects.update(distance_within_row_m=0.1)
+        Crop.objects.filter(project=self.project).update(
+            expected_yield=2, harvest_method='per_plant',
+        )
+        for _ in range(2):
+            for index in range(ROW_COUNT):
+                PlantingPlan.objects.create(
+                    crop=self.crops[index], bed=self.beds[index], planting_date=date(2026, 4, 1),
+                    area_usage_sqm=1, project=self.project, season=self.seasons[index],
+                    cultivation_type='direct_sowing', growing_method=methods[2 * index],
+                )
+            PlantingPlan.objects.filter(project=self.project).update(
+                harvest_date=date(2026, 6, 1), harvest_end_date=date(2026, 6, 21),
+            )
+            with self.assertNumQueries(6):
+                response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertGreater(len(response.data), 0)
+
+    def test_crops_list_query_count_is_flat_with_growing_methods(self) -> None:
+        """Own and offered methods and their windows load once per page (#2912)."""
+        url = '/openfarmplanner/api/crops/'
+        self._add_growing_methods(self.crops[:1])
+        self.assert_list_query_count(url, 19, expected_rows=ROW_COUNT * 2)
+        self._add_growing_methods(self.crops[1:])
+        with self.assertNumQueries(19):
+            response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        with_methods = [row for row in response.data['results'] if row['growing_methods']]
+        self.assertEqual(len(with_methods), ROW_COUNT)
+        self.assertTrue(all(len(row['effective_growing_methods']) == 2 for row in with_methods))
+
     def test_planting_plan_site_suitability_uses_joined_bed_and_parcel_ancestry(self) -> None:
         Crop.objects.filter(project=self.project).update(light_requirement=['full_sun'])
         Location.objects.filter(project=self.project).update(light_condition='shade')
@@ -1818,11 +2055,37 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             scientific_name='Solanum testgroupus var. cerasiforme',
             status=CropSpecies.STATUS_PUBLISHED,
         )
-        # +2 over the zero-group path: one query for published binomial members
-        # and one prefetch of group translations, still O(1) across PAGE_SIZE.
+        # +4 over the zero-group path: the published binomial members, the group
+        # translations, and the member species with their translations for the
+        # member names, still O(1) across PAGE_SIZE.
         self.assert_list_query_count(
-            '/openfarmplanner/api/crop-species/', 13, expected_rows=PAGE_SIZE,
+            '/openfarmplanner/api/crop-species/', 15, expected_rows=PAGE_SIZE,
         )
+
+    def test_species_group_member_names_cost_the_same_for_more_groups_and_members(self):
+        def add_group(genus: str) -> None:
+            CropSpecies.objects.create(
+                name=f'A-Group {genus}', scientific_name=f'{genus} testus', is_species_group=True,
+            )
+            for index in range(ROW_COUNT):
+                member = CropSpecies.objects.create(
+                    name=f'A-Member {genus} {index}',
+                    scientific_name=f'{genus} testus var. number{index}',
+                )
+                CropSpeciesTranslation.objects.create(
+                    species=member, language_code='de', common_name=f'{genus} Sorte {index}',
+                )
+
+        url = '/openfarmplanner/api/crop-species/?is_species_group=true'
+        add_group('Alphagenus')
+        self.client.get(url)  # Warm the connection's one-off JSON support probe.
+        with CaptureQueriesContext(connection) as baseline:
+            self.client.get(url)
+        add_group('Betagenus')
+        with self.assertNumQueries(len(baseline)):
+            response = self.client.get(url)
+        counts = [len(row['species_group']['member_names']) for row in response.data['results']]
+        self.assertEqual(counts, [ROW_COUNT, ROW_COUNT])
 
     def test_crop_species_list_query_count_includes_proposals(self):
         """A moderator sees proposed rows too, which additionally resolve
@@ -1943,6 +2206,48 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             '/openfarmplanner/api/public-library/moderator-requests/', 4,
         )
 
+    def test_moderator_and_role_record_list_query_counts(self):
+        """Moderators, invitations and records resolve their accounts and public
+        profiles with the page, not row by row (#2923)."""
+        self.user.is_staff = True
+        self.user.save(update_fields=['is_staff'])
+
+        def add_rows(prefix: str) -> None:
+            for index in range(ROW_COUNT):
+                people = [
+                    User.objects.create_user(
+                        username=f'{prefix}-{role}-{index}',
+                        email=f'{prefix}-{role}-{index}@example.com',
+                        password='pw',
+                        is_active=True,
+                    )
+                    for role in ('moderator', 'invitee')
+                ]
+                grant_public_library_moderator_access(people[0])
+                PublicLibraryModeratorInvitation.objects.create(
+                    user=people[1], invited_by=self.user,
+                )
+                PublicLibraryModeratorRoleEvent.objects.create(
+                    user=people[1], actor=self.user,
+                    action=PublicLibraryModeratorRoleEvent.ACTION_INVITED,
+                )
+
+        urls = (
+            '/openfarmplanner/api/public-library/moderators/',
+            '/openfarmplanner/api/public-library/moderator-role-events/',
+        )
+        add_rows('first')
+        baselines = {}
+        for url in urls:
+            self.client.get(url)
+            with CaptureQueriesContext(connection) as captured:
+                self.assertEqual(self.client.get(url).status_code, 200)
+            baselines[url] = len(captured)
+        add_rows('second')
+        for url in urls:
+            with self.subTest(url=url), self.assertNumQueries(baselines[url]):
+                self.client.get(url)
+
     def _create_queued_proposals(self, *, status: str = 'pending') -> list:
         """ROW_COUNT proposals, each on its own species with translations and
         with a moderator question answered by its contributor (#2753)."""
@@ -2026,6 +2331,22 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             for item in response.data['results']
         ))
 
+    def test_change_packages_list_query_count(self):
+        """Packages of prepared changes (#2931) carry their pending changes,
+        serialized like the pending list, plus the preparer's label and the
+        pending and confirmed counts: one package query, one prefetch of the
+        changes with their relations and translations; flat in the number of
+        packages and changes."""
+        proposals = self._create_queued_proposals()
+        for index, proposal in enumerate(proposals):
+            package = PublicCropChangePackage.objects.create(
+                prepared_by=proposal.proposed_by, token_name=f'Token {index}',
+                token_prefix=f'ofp_{index}',
+            )
+            proposal.package = package
+            proposal.save(update_fields=['package'])
+        self.assert_list_query_count('/openfarmplanner/api/public-crops/change-packages/', 8)
+
     def test_new_replies_queue_list_query_count(self):
         """The "New replies" view (#2753) lists contributions of any status
         whose latest message is an unhandled reply. One query above the
@@ -2072,6 +2393,56 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 proposed_data={'notes': f'note {index}'},
                 **edit_proposal_base(entry, ['notes']),
             )
+
+    def test_several_pending_edits_of_one_entry_keep_constant_query_counts(self):
+        """Every other pending edit of the entry is a merge candidate (#2936):
+        the detail and the bulk preview cost the same with 2 and with 14."""
+        grant_public_library_moderator_access(self.user)
+        entry = PublicCrop.objects.create(
+            name='Shared entry', status='published', created_by=self.user, version=1,
+            crop_species=CropSpecies.objects.create(
+                name='Shared species', status=CropSpecies.STATUS_PUBLISHED,
+            ),
+        )
+
+        def add_edits(indexes: range) -> list[int]:
+            return [
+                PublicCropChangeProposal.objects.create(
+                    public_crop=entry,
+                    proposed_by=User.objects.create_user(username=f'shared-{index}', password='pw'),
+                    summary=f'Edit {index}',
+                    proposed_data={'notes': f'note {index}'},
+                    **edit_proposal_base(entry, ['notes']),
+                ).pk
+                for index in indexes
+            ]
+
+        first = add_edits(range(3))[0]
+        detail = f'/openfarmplanner/api/public-crops/moderation-queue/{first}/'
+        preview = (
+            f'/openfarmplanner/api/public-crops/pending-change-proposals/bulk-review/?ids={first}'
+        )
+        self.client.get(detail)  # one-off lookups of the first request
+
+        def counts() -> tuple[int, int, int, int]:
+            with CaptureQueriesContext(connection) as detail_queries:
+                detail_response = self.client.get(detail)
+            with CaptureQueriesContext(connection) as preview_queries:
+                preview_response = self.client.get(preview)
+            self.assertEqual(detail_response.status_code, 200)
+            self.assertEqual(preview_response.status_code, 200)
+            review = preview_response.data['results'][0]['review']
+            return (
+                len(detail_response.data['merge_candidates']), len(review['merge_candidates']),
+                len(detail_queries), len(preview_queries),
+            )
+
+        two = counts()
+        add_edits(range(3, 15))
+        fourteen = counts()
+
+        self.assertEqual((two[:2], fourteen[:2]), ((2, 2), (14, 14)))
+        self.assertEqual(fourteen[2:], two[2:])
 
     def test_public_crop_moderation_queue_token_list_query_count_is_constant(self):
         """The minimized list for a moderator's token (#2750) labels contributors from
@@ -2177,7 +2548,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
 
     def test_crops_list_query_count_is_flat_for_species_review(self):
         """The crop list's `library_species_review` flag resolves the review once per page:
-        three queries on top of the 17 of `test_crops_list_query_count` (the review
+        three queries on top of the 18 of `test_crops_list_query_count` (the review
         candidates, their entries' revisions and committed change rows)."""
         url = '/openfarmplanner/api/crops/'
         self._add_species_review_crops(0)
@@ -2185,9 +2556,9 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         first = self.client.get(url)
         self.assertTrue(any(row['library_species_review'] for row in first.data['results']))
         rows = len(first.data['results'])
-        self.assert_list_query_count(url, 20, expected_rows=rows)
+        self.assert_list_query_count(url, 21, expected_rows=rows)
         self._add_species_review_crops(ROW_COUNT)
-        self.assert_list_query_count(url, 20, expected_rows=rows + ROW_COUNT)
+        self.assert_list_query_count(url, 21, expected_rows=rows + ROW_COUNT)
 
     def _add_withdrawn_entries(self, offset: int, *, retire_outputs: bool = False) -> None:
         """Entries a committed split withdrew (#2762), each linked from a project crop.
@@ -2860,7 +3231,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                     derived_from_public_crop=entry,
                 )
             self.assert_list_query_count(
-                '/openfarmplanner/api/crops/', 17,
+                '/openfarmplanner/api/crops/', 18,
                 expected_rows=Crop.objects.filter(project=self.project).count(),
             )
             response = self.client.get('/openfarmplanner/api/crops/')
@@ -2938,3 +3309,72 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             # Two new neighbours per Kultur, one per Sorte; every other Kultur re-notes basil.
             self.assertEqual(len(notes), count * 3 + count // 2)
         self.assertEqual(overheads, [COMPANION_PREVIEW_QUERIES, COMPANION_PREVIEW_QUERIES])
+
+    def test_season_creation_yearly_task_templates_query_count(self):
+        """Creating a season with 1 vs 15 yearly task templates executes the
+        same number of queries because templates, existing tasks, new tasks and
+        their revisions are batched (#3072)."""
+        from datetime import date
+
+        from farm.models import Crop, PlantingPlan, Season, Task
+
+        s2026 = Season.objects.create(
+            project=self.project, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+        )
+        blackberry = Crop.objects.create(
+            project=self.project,
+            name='Blackberry QC',
+            planning_type='perennial',
+            cultivation_type='purchased_transplant',
+            cultivation_types=['purchased_transplant'],
+            annual_harvest_window='07-01/08-31',
+            standing_time_years=10,
+        )
+        PlantingPlan.objects.create(
+            project=self.project,
+            season=s2026,
+            crop=blackberry,
+            planning_type='perennial',
+            cultivation_type='purchased_transplant',
+            planting_date=date(2026, 1, 1),
+            clearing_date=date(2035, 12, 31),
+        )
+
+        created = self.client.post('/openfarmplanner/api/crop-task-templates/', {
+            'crop': blackberry.pk,
+            'title': 'Yearly task 0',
+            'reference_event': 'calendar_date',
+            'calendar_month_day': '02-15',
+            'repeat_yearly': True,
+        }, format='json')
+        self.assertEqual(created.status_code, 201, created.data)
+
+        with CaptureQueriesContext(connection) as first_run:
+            resp = self.client.post('/openfarmplanner/api/seasons/', {
+                'start_date': '2027-01-01', 'end_date': '2027-12-31',
+            }, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual(
+            Task.objects.filter(season_id=resp.data['id'], origin='template').count(), 1,
+        )
+
+        for idx in range(1, 15):
+            extra = self.client.post('/openfarmplanner/api/crop-task-templates/', {
+                'crop': blackberry.pk,
+                'title': f'Yearly task {idx}',
+                'reference_event': 'calendar_date',
+                'calendar_month_day': f'0{(idx % 9) + 1}-15',
+                'repeat_yearly': True,
+            }, format='json')
+            self.assertEqual(extra.status_code, 201, extra.data)
+
+        with CaptureQueriesContext(connection) as many_run:
+            resp2 = self.client.post('/openfarmplanner/api/seasons/', {
+                'start_date': '2028-01-01', 'end_date': '2028-12-31',
+            }, format='json')
+        self.assertEqual(resp2.status_code, 201, resp2.data)
+        self.assertEqual(
+            Task.objects.filter(season_id=resp2.data['id'], origin='template').count(), 15,
+        )
+        self.assertEqual(len(many_run), len(first_run))
+

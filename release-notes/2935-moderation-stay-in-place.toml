@@ -1,0 +1,26 @@
+id = "2935-moderation-stay-in-place"
+category = "fixed"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Nach einer Entscheidung auf der Moderationsseite bleibst du an derselben Stelle; Filter und Auswahl bleiben erhalten."
+
+[text.en]
+summary = "After a decision on the moderation page, you stay where you were; filters and selection are kept."
+
+[text.fr]
+summary = "Après une décision sur la page de modération, vous restez au même endroit ; filtres et sélection sont conservés."
+
+[text.es]
+summary = "Tras decidir en la página de moderación, te quedas en el mismo sitio; se conservan los filtros y la selección."
+
+[text.it]
+summary = "Dopo una decisione nella pagina di moderazione resti nello stesso punto; filtri e selezione rimangono."
+
+[text.pt]
+summary = "Após uma decisão na página de moderação, permanece no mesmo sítio; os filtros e a seleção mantêm-se."
+
+[text.nl]
+summary = "Na een beslissing op de moderatiepagina blijf je op dezelfde plek; filters en selectie blijven behouden."

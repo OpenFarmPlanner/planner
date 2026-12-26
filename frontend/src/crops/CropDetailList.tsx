@@ -16,6 +16,60 @@ export function CropDetailList({ children }: { children: ReactNode }) {
   </Box>;
 }
 
+export interface CropDetailRowAction {
+  key: string;
+  label: string;
+  /** Names the row too, since several rows offer the same action. */
+  ariaLabel: string;
+  icon: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  destructive?: boolean;
+}
+
+/** The "more actions" menu of one entry in a crop detail list. */
+export function CropDetailRowMenu({ name, actions, disabled }: {
+  name: string; actions: CropDetailRowAction[]; disabled?: boolean;
+}) {
+  const { t } = useTranslation('common');
+  const menuId = useId();
+  const buttonId = useId();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const label = t('actions.moreActions');
+  return <>
+    <AppTooltip title={label}>
+      <span>
+        <IconButton
+          id={buttonId}
+          aria-label={`${label} — ${name}`}
+          aria-haspopup="menu"
+          aria-expanded={Boolean(anchor)}
+          aria-controls={anchor ? menuId : undefined}
+          disabled={disabled}
+          onClick={event => {
+            event.currentTarget.focus({ preventScroll: true });
+            setAnchor(event.currentTarget);
+          }}
+          sx={{ width: 44, height: 44 }}
+        >
+          <MoreVertIcon fontSize="small" />
+        </IconButton>
+      </span>
+    </AppTooltip>
+    <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}
+      slotProps={{ list: { id: menuId, 'aria-labelledby': buttonId } }}>
+      {actions.map(action => (
+        <MenuItem key={action.key} aria-label={action.ariaLabel} disabled={action.disabled}
+          onClick={() => { setAnchor(null); action.onClick(); }}
+          sx={action.destructive ? { color: 'error.main' } : undefined}>
+          <ListItemIcon sx={action.destructive ? { color: 'inherit' } : undefined}>{action.icon}</ListItemIcon>
+          <ListItemText>{action.label}</ListItemText>
+        </MenuItem>
+      ))}
+    </Menu>
+  </>;
+}
+
 interface CropDetailListRowProps {
   name: string;
   metadata: ReactNode;
@@ -31,10 +85,6 @@ export function CropDetailListRow({
   name, metadata, description, editLabel, deleteLabel, onEdit, onDelete, disabled,
 }: CropDetailListRowProps) {
   const { t } = useTranslation('common');
-  const menuId = useId();
-  const buttonId = useId();
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const actions = t('actions.moreActions');
   const showDescription = Boolean(description?.trim());
   return (
     <Box component="li" sx={{
@@ -66,36 +116,10 @@ export function CropDetailListRow({
         {metadata}
       </Box>
       <Box sx={{ gridArea: 'actions' }}>
-        <AppTooltip title={actions}>
-          <span>
-            <IconButton
-              id={buttonId}
-              aria-label={`${actions} — ${name}`}
-              aria-haspopup="menu"
-              aria-expanded={Boolean(anchor)}
-              aria-controls={anchor ? menuId : undefined}
-              disabled={disabled}
-              onClick={event => {
-                event.currentTarget.focus({ preventScroll: true });
-                setAnchor(event.currentTarget);
-              }}
-              sx={{ width: 44, height: 44 }}
-            >
-              <MoreVertIcon fontSize="small" />
-            </IconButton>
-          </span>
-        </AppTooltip>
-        <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}
-          slotProps={{ list: { id: menuId, 'aria-labelledby': buttonId } }}>
-          <MenuItem aria-label={editLabel} onClick={() => { setAnchor(null); onEdit(); }}>
-            <ListItemIcon><EditOutlinedIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{t('actions.edit')}</ListItemText>
-          </MenuItem>
-          <MenuItem aria-label={deleteLabel} onClick={() => { setAnchor(null); onDelete(); }} sx={{ color: 'error.main' }}>
-            <ListItemIcon sx={{ color: 'inherit' }}><DeleteOutlineIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{t('actions.delete')}</ListItemText>
-          </MenuItem>
-        </Menu>
+        <CropDetailRowMenu name={name} disabled={disabled} actions={[
+          { key: 'edit', label: t('actions.edit'), ariaLabel: editLabel, icon: <EditOutlinedIcon fontSize="small" />, onClick: onEdit },
+          { key: 'delete', label: t('actions.delete'), ariaLabel: deleteLabel, icon: <DeleteOutlineIcon fontSize="small" />, onClick: onDelete, destructive: true },
+        ]} />
       </Box>
     </Box>
   );

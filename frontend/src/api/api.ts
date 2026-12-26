@@ -33,6 +33,7 @@ import type {
   NotificationListResponse,
   Crop,
   CropColorResetEntry,
+  CropGrowingMethod,
   CropLoss,
   CropLossWrite,
   CropDeletePreview,
@@ -72,6 +73,7 @@ import type {
   YieldCalendarWeek,
   NoteAttachment,
   CropHistoryEntry,
+  ImportUndoPreview,
   ProjectRestorePreview,
   CropDuplicateCheckResponse,
   CropPublicSyncPreview,
@@ -102,6 +104,7 @@ import type {
   CropLibraryContributionStatusFilter,
   ContributorMessageThread,
   ModeratorMessageThread,
+  PublicCropChangePackage,
   PublicCropChangeProposal,
   PublicCropChangeProposalQueuePage,
   PublicCropChangeProposalQueueStatus,
@@ -126,8 +129,11 @@ import type {
   SharedScientificNameReview,
   CropSpeciesTranslation,
   PlantFamily,
+  PublicLibraryModeratorInvitation,
+  PublicLibraryModeratorOverview,
   PublicLibraryModeratorRequest,
   PublicLibraryModeratorRequestMine,
+  PublicLibraryModeratorRoleEvent,
   PublishPublicCropPreview,
   PublishPublicCropResponse,
   CoPublishedVariety,
@@ -254,6 +260,8 @@ export const cropAPI = {
     http.post<Crop>(`/crops/${id}/plant-health/mappings/`, data),
   updateSupplierData: (id: number, rows: CropSupplierDataInput[]) =>
     http.patch<Crop>(`/crops/${id}/`, { supplier_data_input: rows }),
+  updateGrowingMethods: (id: number, methods: CropGrowingMethod[]) =>
+    http.patch<Crop>(`/crops/${id}/`, { growing_methods: methods }),
   deletePreview: (id: number) => http.get<CropDeletePreview>(`/crops/${id}/delete-preview/`),
   bulkDeletePreview: (selection: CropBulkDeleteSelection, signal: AbortSignal) =>
     http.post<CropBulkDeletePreview>('/crops/bulk-delete/preview/', selection, { signal }),
@@ -275,7 +283,17 @@ export const cropAPI = {
     http.post<{ updated_count: number; undo_token: string | null }>('/crops/reset-colors/', { expected_project_id, crops }),
   undoVarietyColorReset: (expected_project_id: number, undo_token: string) =>
     http.post<{ updated_count: number }>('/crops/undo-color-reset/', { expected_project_id, undo_token }),
-  delete: (id: number) => http.delete(`/crops/${id}/`),
+  delete: (id: number, options?: { previewToken?: string; expectedCropIds?: number[] }) => {
+    const params: Record<string, string> = {};
+    if (options?.previewToken) {
+      params.preview_token = options.previewToken;
+    } else if (options?.expectedCropIds?.length) {
+      params.expected_crop_ids = options.expectedCropIds.join(',');
+    }
+    return Object.keys(params).length > 0
+      ? http.delete(`/crops/${id}/`, { params })
+      : http.delete(`/crops/${id}/`);
+  },
   history: (id: number) => http.get<CropHistoryEntry[]>(`/crops/${id}/history/`),
   restore: (id: number, history_id: number) => http.post<Crop>(`/crops/${id}/restore/`, { history_id }),
   undelete: (id: number) => http.post<Crop>(`/crops/${id}/undelete/`, {}),
@@ -286,12 +304,13 @@ export const cropAPI = {
     http.get<ProjectRestorePreview>('/history/project/restore-preview/', { params: { history_id }, signal }),
   projectRestore: (history_id: number, preview_token?: string) =>
     http.post<{ detail: string }>('/history/project/restore/', { history_id, preview_token }),
-  revertBatch: (batch_id: number) =>
-    http.post<{ detail: string; batch_id?: number }>(`/history/batch/${batch_id}/revert/`, {}),
-  importUndoPreview: (batchId: number) => http.post<{
-    created_count: number; updated_count: number;
-    conflicts: Array<{ code: string; object_type: string; object_id: number; object_display_name?: string }>;
-  }>(`/history/batch/${batchId}/undo-preview/`, {}),
+  // An import undo also needs the crops of its preview's warnings confirmed (#2904).
+  revertBatch: (batch_id: number, confirmedInheritanceCropIds: number[] = []) =>
+    http.post<{ detail: string; batch_id?: number }>(
+      `/history/batch/${batch_id}/revert/`,
+      confirmedInheritanceCropIds.length ? { confirmed_inheritance_crop_ids: confirmedInheritanceCropIds } : {},
+    ),
+  importUndoPreview: (batchId: number) => http.post<ImportUndoPreview>(`/history/batch/${batchId}/undo-preview/`, {}),
   // Legacy import flow split into preview/apply endpoints.
   importPreview: (
     data: Record<string, unknown>[], companionNoteLanguage?: string, knownCropNames?: string[],
@@ -485,6 +504,19 @@ export const publicLibraryModeratorRequestAPI = {
     http.post<PublicLibraryModeratorRequest>(`/public-library/moderator-requests/${id}/reject/`, { review_note: reviewNote }),
 };
 
+export const publicLibraryModeratorAPI = {
+  overview: () => http.get<PublicLibraryModeratorOverview>('/public-library/moderators/'),
+  remove: (userId: number) => http.post<void>(`/public-library/moderators/${userId}/remove/`, {}),
+  giveUp: () => http.post<void>('/public-library/moderators/give-up/', {}),
+  invite: (email: string) =>
+    http.post<PublicLibraryModeratorInvitation>('/public-library/moderator-invitations/', { email }),
+  withdrawInvitation: (id: number) => http.post<void>(`/public-library/moderator-invitations/${id}/withdraw/`, {}),
+  acceptInvitation: (id: number) => http.post<void>(`/public-library/moderator-invitations/${id}/accept/`, {}),
+  declineInvitation: (id: number) => http.post<void>(`/public-library/moderator-invitations/${id}/decline/`, {}),
+  roleEvents: (page: number) =>
+    http.get<PaginatedResponse<PublicLibraryModeratorRoleEvent>>('/public-library/moderator-role-events/', { params: { page } }),
+};
+
 
 type PublicCropListFilters = { q?: string; name?: string; variety?: string; crop_species?: number; status?: 'removed' };
 
@@ -595,6 +627,8 @@ export const publicCropAPI = {
     page?: number;
     page_size?: number;
     status?: PublicCropChangeProposalQueueStatus;
+    /** Leaves out prepared changes, which the queue lists in their package (#2931). */
+    without_packages?: 1;
   }) =>
     http.get<PublicCropChangeProposalQueuePage>('/public-crops/pending-change-proposals/', { params }),
   // A contribution's conversation between the moderators and its contributor (#2753).
@@ -612,8 +646,16 @@ export const publicCropAPI = {
     http.get<PublicCropBulkApprovalPreview>('/public-crops/pending-change-proposals/bulk-review/', {
       params: { ids: proposalIds.join(',') },
     }),
-  bulkApproveChangeProposals: (items: PublicCropBulkApprovalItem[]) =>
-    http.post<PublicCropBulkApprovalResult>('/public-crops/pending-change-proposals/bulk-approve/', { items }),
+  bulkApproveChangeProposals: (items: PublicCropBulkApprovalItem[], completePackage?: number) =>
+    http.post<PublicCropBulkApprovalResult>('/public-crops/pending-change-proposals/bulk-approve/', {
+      items,
+      ...(completePackage ? { complete_package: completePackage } : {}),
+    }),
+  // Packages of changes moderators' tokens prepared, with their pending changes (#2931).
+  changePackages: () =>
+    http.get<{ results: PublicCropChangePackage[] }>('/public-crops/change-packages/'),
+  discardChangePackage: (packageId: number) =>
+    http.post<{ withdrawn: number }>(`/public-crops/change-packages/${packageId}/discard/`, {}),
   // Totals of the last 90 days of decisions on AI suggestions, without names (#2751).
   moderationSuggestionEvaluation: () =>
     http.get<PublicCropModerationSuggestionEvaluation>(
@@ -918,7 +960,8 @@ export const plantingPlanAPI = {
     }),
   create: (data: PlantingPlan & { request_id?: string }) => http.post<PlantingPlan>('/planting-plans/', withActiveProject(data)),
   createIndividual: (data: Pick<PlantingPlan, 'crop' | 'parcel' | 'planting_date' | 'cultivation_type' | 'placement_mode'>
-    & Partial<Pick<PlantingPlan, 'bed' | 'site' | 'quantity' | 'notes' | 'planned_propagation_start_date' | 'planned_sowing_date'>>
+    & Partial<Pick<PlantingPlan, 'bed' | 'site' | 'quantity' | 'notes' | 'planned_propagation_start_date' | 'planned_sowing_date'
+      | 'growing_method'>>
     & import('./types').IndividualPlacementInput) =>
     http.post<PlantingPlan>('/planting-plans/', data),
   saveIndividualPlacement: (id: number, placement_updated_at: string, data: import('./types').IndividualPlacementInput) =>
@@ -1024,6 +1067,8 @@ export const plantingPlanAPI = {
     cultivation_type?: PlantingPlan['cultivation_type'];
     exclude_plan_id?: number;
     area_sqm?: number;
+    /** The plan's growing method, blank for none; omitted, an edited plan keeps its own (#2912). */
+    growing_method_id?: number | '';
   }, sourceSeason?: number) =>
     http.get<RemainingAreaResponse>('/planting-plans/remaining-area/', { params, ...seasonRequestConfig(sourceSeason) }),
   rotationCheck: (params: RotationQueryParams & { bed_id: number }) =>
@@ -1041,6 +1086,8 @@ export const plantingPlanAPI = {
     /** The planned bed or parcel: its parcel's growing environment selects the windows. */
     bed_id?: number;
     parcel_id?: number;
+    /** The plan's growing method: its windows and propagation replace the crop's (#2912). */
+    growing_method_id?: number;
   }) =>
     http.get<{ timing_window_findings: TimingWindowFinding[] } & Pick<PlantingPlan, 'germination_findings' | 'expected_emergence'>>('/planting-plans/timing-window-check/', { params }),
 };

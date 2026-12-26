@@ -539,6 +539,88 @@ class PublicLibraryModeratorRequest(models.Model):
         return f'{self.user_id}: {self.status}'
 
 
+class PublicLibraryModeratorInvitation(models.Model):
+    """An open invitation to moderate the public crop library (#2923).
+
+    Only open invitations are stored: accepting, declining and withdrawing
+    delete the row and are recorded as ``PublicLibraryModeratorRoleEvent``.
+    A stale tab therefore can never act on an invitation that is no longer
+    open. The role itself is granted only on acceptance.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='public_library_moderator_invitation',
+    )
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='sent_public_library_moderator_invitations',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        verbose_name = 'Public library moderator invitation'
+        verbose_name_plural = 'Public library moderator invitations'
+
+    def __str__(self) -> str:
+        return f'{self.user_id}: invited'
+
+
+class PublicLibraryModeratorRoleEvent(models.Model):
+    """Who changed an account's moderator role or invitation, and when (#2923).
+
+    Visible to library admins only. A record that a newer one of the same
+    account superseded expires with the retention of moderation data, see
+    docs/account-trust-levels.md#retention-of-trust-and-moderation-data.
+    """
+
+    ACTION_INVITED = 'invited'
+    ACTION_ACCEPTED = 'accepted'
+    ACTION_DECLINED = 'declined'
+    ACTION_WITHDRAWN = 'withdrawn'
+    ACTION_APPROVED = 'approved'
+    ACTION_REMOVED = 'removed'
+    ACTION_GIVEN_UP = 'given_up'
+    ACTION_CHOICES = [
+        (ACTION_INVITED, 'Invited'),
+        (ACTION_ACCEPTED, 'Accepted the invitation'),
+        (ACTION_DECLINED, 'Declined the invitation'),
+        (ACTION_WITHDRAWN, 'Withdrew the invitation'),
+        (ACTION_APPROVED, 'Approved the application'),
+        (ACTION_REMOVED, 'Removed the role'),
+        (ACTION_GIVEN_UP, 'Gave up the role'),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='public_library_moderator_role_events',
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='acted_public_library_moderator_role_events',
+    )
+    action = models.CharField(max_length=20, choices=ACTION_CHOICES)
+    created_at = models.DateTimeField(auto_now_add=True)
+    superseded_at = models.DateTimeField(null=True, blank=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        verbose_name = 'Public library moderator role event'
+        verbose_name_plural = 'Public library moderator role events'
+
+    def __str__(self) -> str:
+        return f'{self.user_id}: {self.action}'
+
+
 # Prefix on every issued crop-library token. Deliberately distinct from
 # `farm.models.agent_api.API_TOKEN_PREFIX` (`ofp_pat_`) so the two credential
 # types are never confused at a glance, in logs, or by the detection helpers

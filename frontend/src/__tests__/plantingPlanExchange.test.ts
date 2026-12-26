@@ -41,6 +41,8 @@ const SAMPLE_RECORDS: PlantingPlanImportRowInput[] = [
     variety: 'Napoli',
     crop_id: 21,
     cultivation_type: 'direct_sowing',
+    // The growing method round-trips by name (#2912).
+    growing_method: 'Early bunching',
     planning_type: 'single_cycle',
     planned_planting_date: '2026-04-10',
     planned_harvest_start: '2026-06-20',
@@ -131,6 +133,7 @@ describe('plantingPlanExchange', () => {
       expect(first.variety, format).toBe('Napoli');
       expect(first.crop_id, format).toBe(21);
       expect(first.cultivation_type, format).toBe('direct_sowing');
+      expect(first.growing_method, format).toBe('Early bunching');
       expect(first.planning_type, format).toBe('single_cycle');
       expect(first.planned_planting_date, format).toBe('2026-04-10');
       expect(first.planned_harvest_start, format).toBe('2026-06-20');
@@ -142,6 +145,7 @@ describe('plantingPlanExchange', () => {
       expect(second.season, format).toBe('2025');
       expect(second.parcel, format).toBe('Parcel B');
       expect(second.cultivation_type, format).toBe('purchased_transplant');
+      expect(second.growing_method ?? null, format).toBeNull();
       expect(second.planning_type, format).toBe('perennial');
       expect(second.planned_planting_date ?? null, format).toBeNull();
       expect(second.actual_planting_date, format).toBe('2025-05-01');

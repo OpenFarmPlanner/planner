@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { createTheme } from '@mui/material/styles';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { cropSpeciesAPI, plantFamilyAPI } from '../api/api';
 import { CropForm } from '../crops/CropForm';
 import type { Crop, PublicCrop } from '../api/types';
 import type { PublicCropSpeciesOption } from '../crops/publicCropNameSuggestions';
@@ -14,6 +15,7 @@ vi.mock('../i18n', async () => {
   const translations: Record<string, string> = {
     'auth:error.messages.invalid': auth.error.messages.invalid,
     'form.cropNameConflict': crops.form.cropNameConflict,
+    'crops:form.cropNameConflict': crops.form.cropNameConflict,
     'suppliers:duplicateName': suppliers.duplicateName,
     'common:errors.generic': 'Please try again.',
     'common:errors.unresolvedSave': "Saving failed. This shouldn't have happened – we've been notified automatically.",
@@ -537,6 +539,48 @@ describe('CropForm', () => {
     expect(screen.getByText('form.noSuppliers')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'form.createSuppliers' }));
     expect(await screen.findByRole('heading', { name: 'form.createSuppliers' })).toBeInTheDocument();
+  });
+
+  it('hides the empty state and create-supplier button while suppliers are still loading (#2186)', async () => {
+    let resolveSuppliers: (value: { data: { results: { id: number; name: string }[] } }) => void = () => {};
+    supplierListMock.mockReturnValueOnce(new Promise((resolve) => { resolveSuppliers = resolve; }));
+
+    render(
+      <CropForm section="supplierData"
+        crop={{ ...CROP_A, supplier_data: [{ packaging_sizes: [] }] }}
+        onSave={vi.fn().mockResolvedValue(undefined)}
+        onCancel={() => {}}
+      />,
+    );
+
+    expect(screen.queryByText('form.noSuppliers')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'form.createSuppliers' })).not.toBeInTheDocument();
+
+    resolveSuppliers({ data: { results: [{ id: 1, name: 'Samenhof' }] } });
+
+    await waitFor(() => expect(screen.getByRole('combobox')).toBeEnabled());
+    expect(screen.queryByText('form.noSuppliers')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'form.createSuppliers' })).not.toBeInTheDocument();
+  });
+
+  it('exits supplier loading state when loading suppliers fails (#2186)', async () => {
+    let rejectSuppliers: (reason?: unknown) => void = () => {};
+    supplierListMock.mockReturnValueOnce(new Promise((_resolve, reject) => { rejectSuppliers = reject; }));
+
+    render(
+      <CropForm section="supplierData"
+        crop={{ ...CROP_A, supplier_data: [{ packaging_sizes: [] }] }}
+        onSave={vi.fn().mockResolvedValue(undefined)}
+        onCancel={() => {}}
+      />,
+    );
+
+    expect(screen.queryByText('form.noSuppliers')).not.toBeInTheDocument();
+
+    rejectSuppliers(new Error('network error'));
+
+    expect(await screen.findByText('form.noSuppliers')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'form.createSuppliers' })).toBeInTheDocument();
   });
 
   it('opens supplier creation without navigation and preserves the supplier editor on cancel', async () => {
@@ -3019,5 +3063,93 @@ describe('CropForm', () => {
         ],
       })],
     }), undefined));
+  });
+
+  it('saves a neighbour name typed in the library form as the species group while the field has focus (#2933)', async () => {
+    const species = vi.spyOn(cropSpeciesAPI, 'list').mockResolvedValue({ data: { results: [{
+      id: 90, name: 'Lauch', display_name: 'Lauch', family: '', is_species_group: true,
+    }] } } as unknown as Awaited<ReturnType<typeof cropSpeciesAPI.list>>);
+    const families = vi.spyOn(plantFamilyAPI, 'list')
+      .mockResolvedValue({ data: [] } as unknown as Awaited<ReturnType<typeof plantFamilyAPI.list>>);
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <CropForm crop={{ ...CROP_A, id: 10, variety: '', crop_species: 7 }} variant="publicLibrary" onSave={onSave} onCancel={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'companions.form.addGood' }));
+    const input = screen.getByRole('combobox', { name: /companions\.form\.neighbor/ });
+    fireEvent.mouseDown(input);
+    await screen.findByRole('option', { name: 'companions.speciesGroupLabel' });
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value: 'Lauch' } });
+
+    fireEvent.keyDown(input, { key: 's', ctrlKey: true });
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.anything(), undefined, [
+      expect.objectContaining({ target: expect.objectContaining({ type: 'species', speciesId: 90 }) }),
+    ]));
+    species.mockRestore();
+    families.mockRestore();
+  });
+
+  describe('CropForm harvest windows (#3096)', () => {
+    const kinds = () => screen.getAllByRole('group', { name: /^timingWindows\.kinds\./ })
+      .map((group) => group.getAttribute('aria-label')?.replace('timingWindows.kinds.', ''));
+    const crop: Crop = { id: 5, name: 'Buschbohne', variety: '', life_cycle: 'annual', cultivation_types: ['direct_sowing'] };
+
+    it('lists the harvest last among the seasonal windows when the form has no planning tabs', () => {
+      render(<CropForm crop={crop} formKind="crop" onSave={vi.fn()} onCancel={vi.fn()} />);
+      expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+      expect(kinds()).toEqual(['pre_cultivation', 'direct_sowing', 'planting', 'harvest']);
+      expect(screen.queryByText('timingWindows.harvestTabHeading')).not.toBeInTheDocument();
+    });
+
+    it('keeps the harvest once, inside the single-cycle tab, when the form has planning tabs', () => {
+      render(<CropForm crop={{ ...crop, life_cycle: 'perennial' }} formKind="crop" onSave={vi.fn()} onCancel={vi.fn()} />);
+      const harvest = within(screen.getByRole('tabpanel')).getByRole('group', { name: 'timingWindows.kinds.harvest' });
+      expect(within(harvest).getByText('timingWindows.harvestTabHeading')).toBeInTheDocument();
+      expect(kinds()).toEqual(['harvest', 'pre_cultivation', 'direct_sowing', 'planting']);
+    });
+  });
+
+  describe('CropForm growing methods (#3096)', () => {
+    const ONION: Crop = {
+      id: 5, name: 'Zwiebel', variety: '', cultivation_type: 'direct_sowing',
+      cultivation_types: ['direct_sowing', 'pre_cultivation'], growth_duration_days: 100, harvest_duration_days: 10,
+      growing_methods: [
+        { id: 51, name: 'Saatzwiebel', cultivation_type: 'direct_sowing', growth_duration_days: 140,
+          harvest_duration_days: null, propagation_duration_days: null, row_spacing_cm: 25,
+          distance_within_row_cm: null, timing_windows: [] },
+      ],
+    };
+
+    it('shows no growing methods, which are managed on the crop page', () => {
+      render(<CropForm crop={ONION} formKind="crop" onSave={vi.fn()} onCancel={vi.fn()} />);
+      expect(screen.queryByText(/growingMethods\./)).not.toBeInTheDocument();
+      expect(screen.queryByDisplayValue('Saatzwiebel')).not.toBeInTheDocument();
+    });
+
+    it('refuses to drop a cultivation type one of the methods uses', async () => {
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      render(<CropForm crop={ONION} formKind="crop" onSave={onSave} onCancel={vi.fn()} />);
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: 'form.cultivationType' }));
+      fireEvent.click(await screen.findByRole('option', { name: 'form.cultivationTypeDirectSowing' }));
+      expect(await screen.findByText('growingMethods.errors.cultivationTypeInUse')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'form.save', hidden: true }));
+      await waitFor(() => expect(onSave).not.toHaveBeenCalled());
+    });
+
+    it('shows a localized message when the server refuses the save because of a method', async () => {
+      const onSave = vi.fn().mockRejectedValue({
+        isAxiosError: true,
+        response: { status: 400, data: {
+          code: 'validation_error', growing_methods: ['raw'],
+          field_errors: { growing_methods: [{ code: 'growing_methods_on_variety' }] },
+        } },
+      });
+      render(<CropForm crop={ONION} formKind="crop" onSave={onSave} onCancel={vi.fn()} />);
+      fireEvent.change(screen.getByLabelText('row-spacing-input'), { target: { value: '30' } });
+      fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+      expect(await screen.findByText('crops:growingMethods.errors.onVariety')).toBeVisible();
+    });
   });
 });

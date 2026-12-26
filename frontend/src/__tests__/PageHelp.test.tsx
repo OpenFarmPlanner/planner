@@ -121,6 +121,8 @@ describe('PageHelp', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hilfe anzeigen' }));
 
     expect(await screen.findByText(/Hier siehst du, wie viel Saatgut du für die Anbaupläne der aktiven Saison brauchst/)).toBeInTheDocument();
+    expect(screen.getByText(/Korn\/Pflanze/)).toBeInTheDocument();
+    expect(screen.getByText(/die Anzuchtansicht zeigt nur die eigene Anzucht/)).toBeInTheDocument();
 
     expect(screen.queryByText('Bedienung')).not.toBeInTheDocument();
     expect(screen.queryByText('Zusammenhang mit anderen Seiten')).not.toBeInTheDocument();
@@ -128,6 +130,26 @@ describe('PageHelp', () => {
     expect(screen.queryByText('Lieferant pro Kultur festlegen')).not.toBeInTheDocument();
     expect(screen.queryByText('Empfohlene Packungskombinationen prüfen')).not.toBeInTheDocument();
     expect(screen.queryByText(/•/)).not.toBeInTheDocument();
+  });
+
+  it('keeps seed demand help aligned across all 7 locales for workflows and rate units (#1098)', async () => {
+    const expectations: Record<string, RegExp[]> = {
+      de: [/Direktsaat/, /eigener Anzucht/, /Jungpflanzenbedarf/, /g\/m²/, /Korn\/lfm/, /Korn\/Pflanze/, /Anzuchtansicht zeigt nur/],
+      en: [/direct sowing/, /raise yourself/, /young plant demand/, /g\/m²/, /seeds\/running m/, /seeds\/plant/, /propagation view shows only/],
+      fr: [/semis direct/, /autoproduits/, /besoin en plants/, /g\/m²/, /graines\/m linéaire/, /graines\/plant/, /vue Pépinière ne concerne que/],
+      es: [/siembra directa/, /plantel propio/, /necesidad de plantel/, /g\/m²/, /semillas\/m lineal/, /semillas\/planta/, /vista Semillero muestra solo/],
+      it: [/semina diretta/, /autoprodotte/, /fabbisogno di piantine/, /g\/m²/, /semi\/m lineare/, /semi\/pianta/, /vista vivaio mostra solo/],
+      nl: [/directe zaai/, /zelf opkweekt/, /plantgoedbehoefte/, /g\/m²/, /zaden\/strekkende m/, /zaden\/plant/, /opkweekweergave toont alleen/],
+      pt: [/sementeira direta/, /viveiro próprio/, /plantas de viveiro/, /g\/m²/, /sementes\/m linear/, /sementes\/planta/, /vista de viveiro mostra apenas/],
+    };
+
+    for (const [lang, patterns] of Object.entries(expectations)) {
+      const bundle = await import(`../i18n/locales/${lang}/help.json`);
+      const intro: string = bundle.default.pages.seedDemand.intro;
+      for (const pattern of patterns) {
+        expect(intro, `${lang} missing ${pattern}`).toMatch(pattern);
+      }
+    }
   });
 
   it('renders compact suppliers help without icon guidance', async () => {

@@ -327,6 +327,18 @@ describe('getHistoryChangeFieldLabel', () => {
   );
 });
 
+describe('growing methods in the history (#2912)', () => {
+  it('labels the crop list and a plan choice and shows method names instead of raw objects', () => {
+    expect(getHistoryChangeFieldLabel({ field: 'growing_methods' }, t)).toBe('Anbauverfahren');
+    expect(getHistoryChangeFieldLabel({ field: 'growing_method_id' }, t)).toBe('Anbauverfahren');
+    expect(formatHistoryChangeValue([
+      { id: 1, name: 'Saatzwiebel', timing_windows: [] },
+      { id: 2, name: 'Perlzwiebel', timing_windows: [] },
+    ], 'growing_methods', t)).toBe('Saatzwiebel; Perlzwiebel');
+    expect(formatHistoryChangeValue([], 'growing_methods', t)).toBe(t('history.emptyValue'));
+  });
+});
+
 describe('getHistoryActorLabel', () => {
   it('skips a blank value at every level rather than rendering whitespace', () => {
     const blank = buildEntry({ actor_label: '  ', history_user: '  ' });

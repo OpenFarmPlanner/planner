@@ -294,7 +294,6 @@
   "disabledReasons": {
     "busy": "A ação está a ser processada.",
     "noChanges": "Não existem alterações não guardadas.",
-    "requiredFields": "Preencha todos os campos obrigatórios.",
     "selectFile": "Selecione primeiro um ficheiro.",
     "cameraNotReady": "A câmara ainda não está pronta.",
     "copyRowUnavailable": "Não existem dados copiáveis nesta linha.",

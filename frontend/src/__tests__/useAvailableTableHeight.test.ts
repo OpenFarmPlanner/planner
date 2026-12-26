@@ -123,6 +123,41 @@ describe('useAvailableTableHeight', () => {
     expect(result.current).toBe(700 - 300 - TABLE_BOTTOM_MARGIN_PX);
   });
 
+  it('keeps the same height when re-measured on a scrolled page', () => {
+    const originalScrollY = window.scrollY;
+    const setScrollY = (value: number) => Object.defineProperty(window, 'scrollY', {
+      writable: true,
+      configurable: true,
+      value,
+    });
+    try {
+      setViewportHeight(700);
+      setScrollY(0);
+      const tableWrapperRef = { current: document.createElement('div') };
+      const documentTop = 200;
+      tableWrapperRef.current.getBoundingClientRect = () => ({
+        top: documentTop - window.scrollY,
+      }) as DOMRect;
+
+      const { result } = renderHook(() => useAvailableTableHeight({
+        enabled: true,
+        tableWrapperRef,
+        pageContentRef: { current: document.createElement('div') },
+      }));
+      const unscrolled = result.current;
+      expect(unscrolled).toBe(700 - documentTop - TABLE_BOTTOM_MARGIN_PX);
+
+      setScrollY(120);
+      act(() => { window.dispatchEvent(new Event('resize')); });
+      expect(result.current).toBe(unscrolled);
+
+      act(() => { observerCallbacks[0](); });
+      expect(result.current).toBe(unscrolled);
+    } finally {
+      setScrollY(originalScrollY);
+    }
+  });
+
   it('stops listening once unmounted', () => {
     const removeListener = vi.spyOn(window, 'removeEventListener');
 

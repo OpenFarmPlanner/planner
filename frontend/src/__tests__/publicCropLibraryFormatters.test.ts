@@ -718,7 +718,8 @@ function getBackendComparablePublicCropFields(): string[] {
       fields.add(modelField);
     }
   }
-  const backendFile = path.resolve(__dirname, '../../../backend/farm/services/public_crops.py');
+  const repoRoot = __dirname.replace(/\/frontend(?:\/\.stryker-tmp\/sandbox-[^/]+)?\/src\/__tests__$/, '');
+  const backendFile = path.resolve(repoRoot, 'backend/farm/services/public_crops.py');
   if (existsSync(backendFile)) {
     const source = readFileSync(backendFile, 'utf8');
     const editable = parsePythonStringList(source, 'PUBLIC_CROP_EDITABLE_FIELDS');

@@ -34,12 +34,12 @@ import type { CropLayoutMoveInput, GraphicPlacementScene, IndividualMoveReassign
 import { GROWING_AREA_UNDONE_EVENT, useHierarchyData } from "../components/hierarchy/hooks/useHierarchyData";
 import { useBedOperations } from "../components/hierarchy/hooks/useBedOperations";
 import { useFieldDuplication } from "../components/hierarchy/hooks/useFieldDuplication";
-import { nextFreeName } from "../components/hierarchy/utils/bedNaming";
+import { extractTakenBedNames, nextFreeName } from "../components/hierarchy/utils/bedNaming";
 import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog";
 import type { HierarchyRowAction } from "../components/hierarchy/growingAreaActions";
 import { bedAPI, fieldAPI, growingAreaGeometryAPI, locationAPI, plantingPlanAPI } from "../api/api";
 import { normalizeAreaValue, parseAreaValue } from "../components/hierarchy/utils/hierarchyAreaParsing";
-import { explainGraphicSaveError, extractApiErrorCode } from "../api/errors";
+import { explainGraphicSaveError, extractApiErrorCode, isAreaNameTakenError } from "../api/errors";
 import { graphicConflictMessage, readGraphicConflict } from '../utils/graphicConflicts';
 import type { AreaRemovalGraphicLayout, AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types";
 import { dismissActionSnackbar, removeGlobalSnackbarAction, showGlobalSnackbar, type GlobalSnackbarAction } from "../utils/globalSnackbar";
@@ -188,7 +188,7 @@ import {
 } from './graphicalNameTargets';
 import { createGraphicPlacementContext, createParentLocalPlacement, parcelLayoutScene, type GraphicPlacementContext, type GraphicPlacementResolution } from "./graphicalPlantPlacement";
 import { GraphicalGeometryWarnings } from "./GraphicalGeometryWarnings";
-import { GraphicalScaleIndicator, QUALIFIED_SCALE_INDICATOR_CLEARANCE, SCALE_INDICATOR_CLEARANCE } from './GraphicalScaleIndicator';
+import { GraphicalScaleIndicator, SCALE_INDICATOR_CLEARANCE, SCALE_INDICATOR_MIN_CANVAS_HEIGHT } from './GraphicalScaleIndicator';
 import { GraphicalPlantDistanceGuide, GraphicalSnapGuides } from "./GraphicalSnapGuides";
 import { analyzeGraphicalGeometry, getBedWorldRect, getGeometryOutlines, getGraphicalBedLayout, getGraphicalFreeRects, getParcelPlaceholderState, getSchematicLocationLayout, previewPosition, readParcelPackingSize, type GeometryPreview, type GraphicalParcel, type OutlineKind } from "./graphicalAreaGeometry";
 import ModeToggle from "../components/ModeToggle";
@@ -1002,8 +1002,8 @@ export default function GraphicalFields({
   });
   // The first-use note sits above the drawing area (#1778): the canvas is that much shorter,
   // for layout and fit alike, until the note is closed.
-  const [optionalHintHeight, optionalHintRef] = useGraphicControlHeight();
-  const [individualSheetHeight, individualSheetRef] = useGraphicControlHeight();
+  const [optionalHintHeight, optionalHintRef, syncOptionalHintHeight] = useGraphicControlHeight();
+  const [individualSheetHeight, individualSheetRef, syncIndividualSheetHeight] = useGraphicControlHeight();
   const compactPlanting = useMediaQuery(theme.breakpoints.down('md'));
   // The contextual sidebar (#1993) docks to the right on wide layouts and is a bottom sheet below.
   const wideSidebar = !compactPlanting;
@@ -1017,7 +1017,7 @@ export default function GraphicalFields({
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [inspectorTarget, setInspectorTarget] = useState<HTMLDivElement | null>(null);
   const [sidebarHeaderTarget, setSidebarHeaderTarget] = useState<HTMLDivElement | null>(null);
-  const [sidebarSheetHeight, sidebarSheetRef] = useGraphicControlHeight();
+  const [sidebarSheetHeight, sidebarSheetRef, syncSidebarSheetHeight] = useGraphicControlHeight();
   const stageHeight = Math.max(1, measuredStageHeight - optionalHintHeight
     - (compactPlanting ? individualSheetHeight + sidebarSheetHeight : 0));
   useEffect(() => {
@@ -1069,6 +1069,7 @@ export default function GraphicalFields({
     });
   };
 
+  const locationLayoutSeq = useRef(0);
   const applyLocationLayouts = useCallback((locationId: number, data: LocationLayoutsResponse) => {
     if (data.move_revision) layoutMoveRevisions.current.set(locationId, data.move_revision);
     setLayoutsByBed(previous => ({
@@ -1084,12 +1085,15 @@ export default function GraphicalFields({
 
   const refreshLocationAfterMove = async (locationId: number) => {
     const refresh = hierarchy.fetchData({ showLoading: false });
+    const seq = ++locationLayoutSeq.current;
     try {
       const { data } = await layoutAPI.listByLocation(locationId);
       // Apply positions with the areas they belong to: an area restored by Undo must not
       // appear before its saved position, nor the others repack before it is back (#2128).
       await refresh;
-      if (activeLocationRef.current === locationId) applyLocationLayouts(locationId, data);
+      if (activeLocationRef.current === locationId && locationLayoutSeq.current === seq) {
+        applyLocationLayouts(locationId, data);
+      }
       return data;
     } catch { return null; }
     finally { await refresh; }
@@ -1108,10 +1112,11 @@ export default function GraphicalFields({
       try {
         await waitForLocationLayoutSaves(activeLocationId);
         if (!active) return;
+        const seq = ++locationLayoutSeq.current;
         const { data } = await layoutAPI.listByLocation(activeLocationId);
         if (!active) return;
 
-        applyLocationLayouts(activeLocationId, data);
+        if (locationLayoutSeq.current === seq) applyLocationLayouts(activeLocationId, data);
         setLayoutLoad({ locationId: activeLocationId, attempt: layoutAttempt, error: false });
       } catch (layoutError) {
         if (!active) return;
@@ -1378,14 +1383,13 @@ export default function GraphicalFields({
     });
   }, [activeLayout, activeLocationId, activeSeasonId, areaDraft, dimensionPreview, layoutReady, layoutsByBed,
     layoutsByField, loading, layoutFailed, movedArea, moveSaving, moveSelection.moved]);
-  const hasMetricGeometry = Boolean(activeLayout?.boundary || activeScene?.parcels.some(parcel => parcel.layout.pixelsPerMeter));
-  const hasApproximateGeometry = !activeLayout?.boundary || Boolean(activeScene?.parcels.some(({ layout }) =>
-    !layout.pixelsPerMeter || layout.bedRects.some(bed => !bed.supportsMetricSpacing)));
-  const scaleClearance = hasMetricGeometry && hasApproximateGeometry ? QUALIFIED_SCALE_INDICATOR_CLEARANCE : SCALE_INDICATOR_CLEARANCE;
+  // Any measured area is drawn at metric scale, including a bed inside an unmeasured parcel (#2372).
+  const hasMetricGeometry = Boolean(activeLayout?.boundary || activeScene?.parcels.some(({ layout }) =>
+    layout.pixelsPerMeter || layout.bedRects.some(bed => bed.supportsMetricSpacing)));
   const zoomCeiling = hasMetricGeometry ? GRAPHICAL_MAX_SCALE : GRAPHICAL_APPROXIMATE_MAX_SCALE;
   const canvasSize = { width: stageWidth, height: stageHeight };
   const stagePadding = getFitViewportPadding(stageWidth, stageHeight);
-  const fitPadding = { ...stagePadding, bottom: Math.max(stagePadding.bottom, scaleClearance) };
+  const fitPadding = { ...stagePadding, bottom: Math.max(stagePadding.bottom, SCALE_INDICATOR_CLEARANCE) };
   const fitCanvas = (bounds: ContentBounds) => fitBoundsToStage(bounds, canvasSize, fitPadding, zoomCeiling);
   const readViewport = (saved: ViewportState | undefined, overview: ViewportState) =>
     isValidViewport(saved) && saved.scale <= zoomCeiling ? saved : overview;
@@ -2103,6 +2107,7 @@ export default function GraphicalFields({
         }));
         const payload = groups.length === 1 ? { ...groups[0], revision } : { revision, groups };
         const { data } = await layoutAPI.moveByLocation(locationId, payload);
+        locationLayoutSeq.current += 1;
         applyLocationLayouts(locationId, data);
         if (activeLocationRef.current === locationId) {
           recordCommittedWrite(data.batch_id, true, true);
@@ -2595,6 +2600,33 @@ export default function GraphicalFields({
   const revealedDuplicate = useRef<string | null>(null);
   // After a save, focus returns to the edited area once the reload has replaced its target.
   const focusAfterReload = useRef<string | null>(null);
+  // Tracks bed names rejected as taken before the background hierarchy reload completes (#3028).
+  const rejectedTakenBedNamesRef = useRef<Map<number, Set<string>>>(new Map());
+  const knownTakenBedNames = (fieldId: number): string[] => {
+    const names = beds.filter(bed => bed.field === fieldId).map(bed => bed.name);
+    const rejected = rejectedTakenBedNamesRef.current.get(fieldId);
+    if (rejected) names.push(...rejected);
+    return names;
+  };
+  const rememberTakenBedNames = (
+    fieldId: number,
+    failure: unknown,
+    attemptedNames: readonly string[],
+  ): void => {
+    const taken = extractTakenBedNames(failure, attemptedNames);
+    if (!taken) return;
+    let bucket = rejectedTakenBedNamesRef.current.get(fieldId);
+    if (!bucket) {
+      bucket = new Set();
+      rejectedTakenBedNamesRef.current.set(fieldId, bucket);
+    }
+    taken.forEach(name => bucket.add(name));
+    void Promise.resolve(hierarchy.fetchData({ showLoading: false }))
+      .then(() => {
+        rejectedTakenBedNamesRef.current.delete(fieldId);
+      })
+      .catch(() => {});
+  };
   useEffect(() => {
     const key = focusAfterReload.current;
     if (!key || !layoutReady || !areaObjects.has(key)) return;
@@ -2619,14 +2651,15 @@ export default function GraphicalFields({
   const duplicateBedInPlace = async (bedId: number) => {
     const source = beds.find(bed => bed.id === bedId);
     if (!source) return;
-    const siblings = beds.filter(bed => bed.field === source.field).map(bed => bed.name);
+    const attemptedName = nextFreeName(source.name, knownTakenBedNames(source.field));
     try {
-      const created = await duplicateBed(source, nextFreeName(source.name, siblings));
+      const created = await duplicateBed(source, attemptedName);
       if (created?.id === undefined) return;
       revealedDuplicate.current = `bed:${created.id}`;
       setLayoutAttempt(attempt => attempt + 1);
       showGlobalSnackbar({ severity: 'success', message: t('fields:graphical.duplicated', { name: created.name }) });
     } catch (failure) {
+      rememberTakenBedNames(source.field, failure, [attemptedName]);
       hierarchy.setError(explainGraphicSaveError(failure, tHierarchy, {
         fallback: tHierarchy('errors.saveBed'),
         unconfirmedFallback: t('fields:graphical.draft.saveUnconfirmed'),
@@ -2667,7 +2700,7 @@ export default function GraphicalFields({
       showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.duplicateSelection.unmeasured') });
       return;
     }
-    const taken = beds.filter(bed => bed.field === sources[0].field).map(bed => bed.name);
+    const taken = knownTakenBedNames(sources[0].field);
     const copies = sources.map(source => {
       const name = nextFreeName(source.name, taken);
       taken.push(name);
@@ -2677,12 +2710,14 @@ export default function GraphicalFields({
         irrigation: source.irrigation ?? null, soil_type: source.soil_type ?? null,
       };
     });
+    const attemptedNames = copies.map(copy => copy.name);
     try {
       const created = await bulkCreateBeds({ field: sources[0].field, beds: copies });
       if (moveSelection.selection && !moveSelection.moved) moveSelection.clear();
       setAreaSelection({ scope: selectionScope, keys: created.map(bed => graphicalObjectKey('bed', bed.id!)), mode: false });
       setLayoutAttempt(attempt => attempt + 1);
     } catch (failure) {
+      rememberTakenBedNames(sources[0].field, failure, attemptedNames);
       showGlobalSnackbar({
         severity: 'error',
         message: explainGraphicSaveError(failure, tHierarchy, {
@@ -2748,6 +2783,8 @@ export default function GraphicalFields({
 
   // Creating a parcel or bed in Graphic (#1635, #2486): a draft placed or drawn directly in the layout, saved explicitly.
   const [draftError, setDraftError] = useState<string | null>(null);
+  /** The server's rejection of a taken name; it applies only while the draft still has that name. */
+  const [draftNameError, setDraftNameError] = useState<{ name: string; message: string } | null>(null);
   const stopDraftDraw = useEventCallback(() => {
     const cancel = cancelDraftDrawMouse.current;
     cancelDraftDrawMouse.current = null;
@@ -2762,6 +2799,7 @@ export default function GraphicalFields({
     clearAreaSelection();
     holdCamera(activeLocationId);
     setDraftError(null);
+    setDraftNameError(null);
     stopDraftDraw();
     setDimensionEdit(null);
     if (kind === 'field') {
@@ -2876,6 +2914,7 @@ export default function GraphicalFields({
     draftSavingRef.current = true;
     setDraftSaving(true);
     setDraftError(null);
+    setDraftNameError(null);
     const values = { name: areaDraft.name.trim(), length_m: areaDraft.lengthM, width_m: areaDraft.widthM, layout: position };
     const locationBoundary = activeLayout.unsavedBoundaryOrigin
       ?? (boundaryOriginByLocation[areaDraft.locationId] ? null : pinnedBoundaryOrigin);
@@ -2892,11 +2931,13 @@ export default function GraphicalFields({
       refreshAreas();
       showGlobalSnackbar({ severity: 'success', message: t('fields:graphical.draft.created', { name: created.name }) });
     } catch (failure) {
-      setDraftError(explainGraphicSaveError(failure, tHierarchy, {
+      const { message } = explainGraphicSaveError(failure, tHierarchy, {
         fallback: t('fields:graphical.draft.saveError'),
         unconfirmedFallback: t('fields:graphical.draft.saveUnconfirmed'),
         operation: 'area_save',
-      }).message);
+      });
+      if (isAreaNameTakenError(failure)) setDraftNameError({ name: values.name, message });
+      else setDraftError(message);
     } finally {
       draftSavingRef.current = false;
       setDraftSaving(false);
@@ -3766,8 +3807,35 @@ export default function GraphicalFields({
       });
     }
   };
+  const pendingAreaRemovalSyncs = useRef(new Set<Promise<void>>());
+  const trackAreaRemovalSync = (promise: Promise<unknown>): Promise<void> => {
+    const tracked = promise.then(() => undefined, () => undefined).finally(() => {
+      pendingAreaRemovalSyncs.current.delete(tracked);
+    });
+    pendingAreaRemovalSyncs.current.add(tracked);
+    return tracked;
+  };
+  const waitForAreaRemovalSync = async (signal?: AbortSignal): Promise<void> => {
+    while (pendingAreaRemovalSyncs.current.size) {
+      signal?.throwIfAborted();
+      const pending = Promise.all([...pendingAreaRemovalSyncs.current]);
+      if (!signal) {
+        await pending;
+        continue;
+      }
+      await new Promise<void>((resolve, reject) => {
+        const onAbort = () => reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+        if (signal.aborted) { onAbort(); return; }
+        signal.addEventListener('abort', onAbort, { once: true });
+        void pending.finally(() => {
+          signal.removeEventListener('abort', onAbort);
+          resolve();
+        });
+      });
+    }
+  };
   /** Resolves once the refreshed areas are shown, so a recheck reads their new layout (#2128). */
-  const reconcileAreaRemoval = useEventCallback(async () => {
+  const reconcileAreaRemoval = useEventCallback(() => trackAreaRemovalSync((async () => {
     let refreshed: Promise<unknown> | undefined;
     if (activeLocationId === null) refreshAreas();
     else {
@@ -3778,7 +3846,7 @@ export default function GraphicalFields({
     bedTasks.refresh();
     await refreshed;
     await afterCommit();
-  });
+  })()));
   const refreshAfterListUndo = useEventCallback(() => {
     if (activeLocationId !== null) holdCamera(activeLocationId);
     setLayoutAttempt(attempt => attempt + 1);
@@ -3838,14 +3906,16 @@ export default function GraphicalFields({
       ...(undo ? { actionLabel: tHierarchy('common:actions.undo'), onAction: undo } : {}),
     });
   };
-  const undoPhysicalRemoval = useEventCallback(async (batchId: number) => {
+  const undoPhysicalRemoval = useEventCallback((batchId: number) => {
     areaRemovalUndoAction.current = undefined;
-    // The same checked revert as Ctrl/⌘+Z, so the removal is never undone twice (#1780).
-    const outcome = await committedUndo.revert(batchId, true);
-    if (outcome === 'busy') return;
-    if (outcome === 'conflict') showGlobalSnackbar({ severity: 'error', message: tHierarchy('removal.undoFailed') });
-    else showCommittedUndoOutcome(outcome);
-    void reconcileAreaRemoval();
+    return trackAreaRemovalSync((async () => {
+      // The same checked revert as Ctrl/⌘+Z, so the removal is never undone twice (#1780).
+      const outcome = await committedUndo.revert(batchId, true);
+      if (outcome === 'busy') return;
+      if (outcome === 'conflict') showGlobalSnackbar({ severity: 'error', message: tHierarchy('removal.undoFailed') });
+      else showCommittedUndoOutcome(outcome);
+      await reconcileAreaRemoval();
+    })());
   });
   const stepCommittedHistory = useEventCallback((direction: 'undo' | 'redo') => {
     if (activeLocationId === null || movePending.current || moveKeys.current || moveDrag.current
@@ -3955,7 +4025,11 @@ export default function GraphicalFields({
     }
     const requests: AreaRemovalRequest[] = [...kinds].map(([kind, areas]) => ({
       kind, targets: areas.map(area => ({ id: area.id, name: area.name })), season: activeSeasonId ?? null, graphicHistory: true,
-      onReconcile: reconcileAreaRemoval, graphicLayout: () => removalGraphicLayout(kind, areas.map(area => area.id)),
+      onReconcile: reconcileAreaRemoval,
+      graphicLayout: async signal => {
+        await waitForAreaRemovalSync(signal);
+        return removalGraphicLayout(kind, areas.map(area => area.id));
+      },
     }));
     setMixedAreaRemoval(requests.length > 1 ? { requests, checked: [] } : null);
     setAreaRemoval(requests[0]);
@@ -4448,13 +4522,35 @@ export default function GraphicalFields({
 
   // The dimension toolbar (#1776) takes its height from the drawing area, never from the page,
   // so layouts and the fitted overview keep the measured stage size.
-  const [measuredToolbarHeight, contextToolbarRef] = useGraphicControlHeight();
+  const [measuredToolbarHeight, contextToolbarRef, syncToolbarHeight] = useGraphicControlHeight();
   // On wide layouts the contextual editors sit in the sidebar (#1993) and leave the drawing's height alone.
   const contextToolbarHeight = wideSidebar ? 0 : measuredToolbarHeight;
   const editorToolbarRef = wideSidebar ? undefined : contextToolbarRef;
   // A placement still fits its bed when it opens in the sidebar, as it did when it shortened the drawing.
   const placementSignal = wideSidebar ? (explicitCropEdit || layoutMoveSelection?.group ? 1 : 0) : contextToolbarHeight;
   const drawingHeight = Math.max(1, stageHeight - contextToolbarHeight);
+  const scaleBesideLegend = drawingHeight < SCALE_INDICATOR_MIN_CANVAS_HEIGHT;
+  // Re-measure control and phone sheet heights synchronously before paint so
+  // rotation, keyboard changes, hint dismissal and sheet toggles never paint
+  // a frame using the previous ResizeObserver measurement (#3026).
+  useLayoutEffect(() => {
+    syncOptionalHintHeight();
+    if (!compactPlanting) return;
+    syncSidebarSheetHeight();
+    syncIndividualSheetHeight();
+    syncToolbarHeight();
+  }, [
+    compactPlanting,
+    measuredStageHeight,
+    stageWidth,
+    sheetExpanded,
+    optionalPlanningHint.show,
+    inspectedKey,
+    syncOptionalHintHeight,
+    syncSidebarSheetHeight,
+    syncIndividualSheetHeight,
+    syncToolbarHeight,
+  ]);
   // While the toolbar is open the drawing starts lower. The camera follows, so the picture
   // stays where it was, except that a selected area near the top moves down just enough to
   // stay uncovered. Closing the toolbar undoes the same shift.
@@ -4567,6 +4663,7 @@ export default function GraphicalFields({
     }
     const key = target === stage ? null : graphicalObjectAt(event);
     if (key && pressDragsSavedStem(plantObjects.get(key), 'touches' in event.evt)) return false;
+    if (target !== stage && (target as Konva.Node).getAttr('data-draft-stem') && target.getParent()?.draggable()) return false;
     if (target !== stage && selectionGroups(layoutMoveSelection).some(group => group.items.some(
       item => item.id === (target as Konva.Node).getAttr('data-crop-layout-plan'),
     ))) return false;
@@ -6791,6 +6888,7 @@ export default function GraphicalFields({
               activeDragKey={movingStem?.key}
               shouldCancelDrag={() => activePinches.current.has(locationId)}
               claimDrag={claimSavedStemDrag}
+              onDraftDragStart={() => endPanSession(locationId)}
               canDragDraft={boxToolLocation !== locationId && !individualPlants.editor.saving && !placingStems && !moveSaving}
               onDragPreview={previewStemDrag}
               onDragReapply={apply => { plantDragReapply.current = apply; }}
@@ -7020,6 +7118,7 @@ export default function GraphicalFields({
                       blockedReason={draftBlockedReason} placementIssue={draftPlacementIssue}
                       hasPreview={Boolean(draftViewRect())} canDraw={canDrawAreaDraft(locationId)}
                       saving={draftSaving} error={draftError}
+                      nameError={draftNameError?.name === areaDraft.name.trim() ? draftNameError.message : null}
                       onChange={resizeAreaDraft}
                       onNudge={(dxM, dyM) => {
                         const position = draftStoredPosition(dxM, dyM);
@@ -7183,7 +7282,7 @@ export default function GraphicalFields({
                         setBedPlanningScope(null);
                         onDisplayModeChange(mode);
                       }} />}
-                    bottomInset={scaleClearance} atZoomLimit={{ in: viewport.scale >= zoomLimits.max, out: viewport.scale <= zoomLimits.min }}
+                    bottomInset={hasMetricGeometry && !scaleBesideLegend ? SCALE_INDICATOR_CLEARANCE : undefined} atZoomLimit={{ in: viewport.scale >= zoomLimits.max, out: viewport.scale <= zoomLimits.min }}
                     onTriggerChange={button => { canvasToolsRefs.current[locationId] = button; }}
                     onZoom={direction => handleZoom(locationId, direction === 1 ? ZOOM_STEP : 1 / ZOOM_STEP)}
                     onFit={() => resetViewport(locationId)}
@@ -7541,7 +7640,7 @@ export default function GraphicalFields({
                     hasCropLayouts={[...cropLayoutsByParent.values()].some(entries => entries.length > 0)}
                     timeRange={cropTimeRange}
                     scaleIndicator={<GraphicalScaleIndicator scale={viewport.scale} compact={stageWidth < 600}
-                      measured={hasMetricGeometry} approximate={hasApproximateGeometry} />}
+                      visible={hasMetricGeometry} besideLegend={scaleBesideLegend} />}
                     canvasHint={!cropDraftActive && !optionalPlanningHint.show && device && !inspectedKey && (device === 'touch' ? showTouchContextMenuHint : showContextMenuHint) && (
                         <GraphicalObjectHint device={device} onClose={device === 'touch' ? closeTouchContextMenuHint : closeContextMenuHint} />
                       )}

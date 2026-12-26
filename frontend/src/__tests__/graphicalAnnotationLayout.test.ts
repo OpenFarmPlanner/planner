@@ -204,4 +204,46 @@ describe('growing-area annotations', () => {
     expect(chipLabel.rect.width).toBeGreaterThan(plainLabel.rect.width + 60);
     expect(chipLabel.subject.badge?.text).toBe('ohne Maße');
   });
+
+  it('steps English crop labels through full name, crop only and hidden at effective fonts (#2426)', () => {
+    const texts = cropTexts('Beetroot (Tondo di Chioggia)', 'Beetroot');
+    const crop = (scale: number) => subject({ x: 40, y: 80, width: 48 * scale, height: 14 * scale }, {
+      key: 'layout:11', kind: 'layout', texts,
+    });
+    const shown = (scale: number) => layoutAreaAnnotations([crop(scale)], [], viewport).map(label => label.text);
+    // Full label area is (28 * 6 + 13) * 20 = 3620 px²; crop-only is (8 * 6 + 13) * 20 = 1220 px².
+    expect(shown(3)).toEqual(['Beetroot (Tondo di Chioggia)']);
+    expect(shown(1.6)).toEqual(['Beetroot']);
+    expect(shown(0.8)).toEqual([]);
+    expect(shown(1.6)).toEqual(['Beetroot']);
+    expect(shown(3)).toEqual(['Beetroot (Tondo di Chioggia)']);
+  });
+
+  it('keeps selected layout labels inside a 375px phone viewport without overlap (#2426)', () => {
+    const phoneViewport = { width: 375, height: 667 };
+    const left = subject({ x: 8, y: 120, width: 170, height: 54 }, {
+      key: 'layout:21', kind: 'layout', selected: true,
+      texts: cropTexts('Beetroot (Tondo di Chioggia)', 'Beetroot'),
+    });
+    const right = subject({ x: 186, y: 120, width: 170, height: 54 }, {
+      key: 'layout:22', kind: 'layout',
+      texts: cropTexts('Carrot (Nantaise)', 'Carrot'),
+    });
+    const obstacles = [
+      { rect: left.footprint, owner: left.key },
+      { rect: right.footprint, owner: right.key },
+    ];
+    const labels = layoutAreaAnnotations([left, right], obstacles, phoneViewport);
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels[0].subject.key).toBe('layout:21');
+    for (const label of labels) {
+      expect(label.rect.x).toBeGreaterThanOrEqual(0);
+      expect(label.rect.y).toBeGreaterThanOrEqual(0);
+      expect(label.rect.x + label.rect.width).toBeLessThanOrEqual(phoneViewport.width);
+      expect(label.rect.y + label.rect.height).toBeLessThanOrEqual(phoneViewport.height);
+    }
+    for (const [index, label] of labels.entries()) {
+      for (const other of labels.slice(index + 1)) expect(rectsOverlap(label.rect, other.rect)).toBe(false);
+    }
+  });
 });

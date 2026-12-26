@@ -11,9 +11,10 @@
  *     registry's title/description in the URL's language;
  *   - every private/auth/app route switches to `robots: noindex, nofollow`.
  *
- * It renders nothing and only mutates the document <head>. It complements — does
- * not replace — robots.txt: robots.txt stops crawling of private paths, while
- * this guards crawlers that render JS and ignore robots.txt.
+ * It renders nothing and only mutates the document <head>. `robots.txt` blocks
+ * `/api/` and `/cdn-cgi/`; private SPA routes stay crawlable and rely on
+ * `noindex, nofollow` in `app-shell.html` (pre-JS) and here (at runtime) so
+ * crawlers drop them from the index instead of keeping bare blocked URLs.
  */
 
 import { useEffect } from 'react';

@@ -101,7 +101,7 @@ describe('selective import undo', () => {
     expect(api.revertBatch).not.toHaveBeenCalled();
     expect(result.current.importUndoPreview?.created_count).toBe(2);
     await act(async () => { await result.current.confirmImportUndo(); });
-    expect(api.revertBatch).toHaveBeenCalledWith(10);
+    expect(api.revertBatch).toHaveBeenCalledWith(10, []);
     expect(showSnackbar).toHaveBeenCalledWith('crops:history.import.undone', 'success');
     expect(reload).toHaveBeenCalledOnce();
     expect(result.current.pendingImportUndo).toBeNull();
@@ -130,6 +130,46 @@ describe('selective import undo', () => {
     await act(async () => { await result.current.requestImportUndo(filePlans); });
     await act(async () => { await result.current.confirmImportUndo(); });
     expect(showSnackbar).toHaveBeenLastCalledWith('crops:history.import.undone', 'success');
+  });
+
+  it('confirms the crops of the preview warnings with the undo', async () => {
+    const warning = { code: 'inherited_values', object_type: 'crop', object_display_name: 'Salat (Neu)' };
+    api.importUndoPreview.mockResolvedValue({ data: {
+      created_count: 0, updated_count: 1, conflicts: [],
+      warnings: [{ ...warning, object_id: 7 }, { ...warning, object_id: 8 }],
+    } });
+    api.revertBatch.mockResolvedValue({ data: {} });
+    const { result } = setup();
+    await act(async () => { await result.current.requestImportUndo(ENTRIES[0]); });
+    expect(api.revertBatch).not.toHaveBeenCalled();
+    await act(async () => { await result.current.confirmImportUndo(); });
+    expect(api.revertBatch).toHaveBeenCalledWith(10, [7, 8]);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('says the list changed when the server refuses for crops the shown preview lacked', async () => {
+    const warning = { code: 'inherited_values', object_type: 'crop', object_id: 7, object_display_name: 'Salat (Neu)' };
+    api.importUndoPreview.mockResolvedValueOnce({ data: { created_count: 0, updated_count: 1, conflicts: [], warnings: [] } })
+      .mockResolvedValueOnce({ data: { created_count: 0, updated_count: 1, conflicts: [], warnings: [warning] } });
+    api.revertBatch.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 409, data: { code: 'crop_import_undo_unconfirmed', warnings: [warning] } },
+    });
+    const { result } = setup();
+    await act(async () => { await result.current.requestImportUndo(ENTRIES[0]); });
+    expect(result.current.importUndoListChanged).toBe(false);
+
+    await act(async () => { await result.current.confirmImportUndo(); });
+
+    expect(api.revertBatch).toHaveBeenCalledWith(10, []);
+    expect(result.current.importUndoPreview?.warnings).toEqual([warning]);
+    expect(result.current.importUndoListChanged).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
+
+    api.revertBatch.mockResolvedValueOnce({ data: {} });
+    await act(async () => { await result.current.confirmImportUndo(); });
+    expect(api.revertBatch).toHaveBeenLastCalledWith(10, [7]);
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('keeps a conflicting import untouched', async () => {
@@ -165,6 +205,7 @@ describe('selective import undo', () => {
     await act(async () => { await result.current.confirmImportUndo(); });
     expect(api.revertBatch).toHaveBeenCalledOnce();
     expect(result.current.importUndoPreview?.conflicts[0].code).toBe('dependent_data');
+    expect(result.current.importUndoListChanged).toBe(false);
     expect(reload).not.toHaveBeenCalled();
   });
 });

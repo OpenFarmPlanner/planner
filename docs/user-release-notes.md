@@ -48,6 +48,7 @@ link = "/app/fields-beds"         # optional: where in the app to try it
 # audience = "moderators"         # optional, see "Audience" below
 # legal = true                    # optional: privacy policy or terms change, see "Legal notices" below
 # legal_document = "privacy"      # required with legal = true: privacy | terms
+# consent_version = "2027-01-31"  # only for a change that needs renewed consent
 
 [text.de]
 title = "Fruchtfolge-Warnung bei der Beetplanung"  # optional: short title, max. 80 characters, all languages or none
@@ -141,13 +142,11 @@ legal_document = "privacy"   # or "terms"
   `Release note: none - <reason>` it passes **as long as the version stamp of
   that document is unchanged**; a changed stamp always needs the fragment.
   Prefer the fragment: it costs one file and tells every account.
-- **Whether renewed consent is needed stays a separate decision** per change
-  (`REQUIRED_DOCUMENTS`, see [`account-trust-levels.md`](./account-trust-levels.md#version-stamp-and-consent)).
+- **Whether renewed consent is needed stays a separate decision** per change,
+  taken by the owner (see [Changes that need renewed consent](#changes-that-need-renewed-consent)).
   The overview only informs. Mention consent in the entry or a release summary
   **only when renewed consent is required**; otherwise leave it out (no "you do
-  not need to accept again"). Record the consent decision in the PR or issue,
-  not in the user-facing text. When consent is required, the app's consent flow
-  asks for it anyway.
+  not need to accept again"). Record the consent decision in the PR or issue.
 - Do not edit a legal entry that already reached production to change its
   content: write a new one. The overview shows an entry once per account, so a
   corrected text under the old ID would never reach the accounts that saw it.
@@ -155,6 +154,45 @@ legal_document = "privacy"   # or "terms"
   (for example removing a consent remark that should not have been there): it
   may edit the shipped entry in place, under the same ID and without
   `replaces`, so accounts that already saw it are not shown it again.
+
+### Changes that need renewed consent
+
+For a document in `REQUIRED_DOCUMENTS` (`backend/accounts/consent.py`; today
+only the terms) the change and the announcement are decided by the version
+stamp (#2925):
+
+| Change | Stamp and consent version | Consent page | What's New |
+|---|---|---|---|
+| Substantial change to the terms | both get the same new date | yes, with the entry's text | history only, never announced |
+| Minor clarification of the terms | both unchanged | no | announced as above |
+| Privacy policy | stamp may change | no | announced as above |
+
+- **A new stamp always asks every user to accept again**, so give a new date
+  only to a change that alters rights or duties. A minor clarification (clearer
+  wording, a corrected reference, no change of rights or duties) keeps the old
+  stamp and consent version.
+- **One PR** changes `legal.terms.version` (all seven languages),
+  `CURRENT_VERSIONS[DOCUMENT_TERMS]` to the same date and adds the legal entry
+  with `consent_version = "<that date>"`. `consent_version` is a quoted
+  `YYYY-MM-DD` date and needs `legal = true`.
+- **The entry is the summary on the consent page.** The page shows its title,
+  `summary` and `details` above the link, under "Version of <date>", for every
+  version newer than the one the user accepted, newest first. Write it for
+  someone deciding whether to accept: name each change in `details`, and keep
+  it short. The next terms version also has to name two earlier changes; they
+  are listed next to `CURRENT_VERSIONS`.
+- **Corrections** that replace the entry (`replaces`) keep its
+  `legal_document` and `consent_version`; `check` enforces it.
+- **CI (`pr-check`)** compares only what the PR changes and fails when the
+  date of the German stamp and the consent version do not change together to
+  the same date, when both change without a `consent_version` entry for that
+  date, or when an entry newly gets `consent_version` without such a new
+  version (or for a document that is not required). Rewording a shipped
+  consent entry stays possible; it announces nothing, so it does not count as
+  the note for a further text change.
+
+The label `2026-07-15` of the current terms consent version differs from their
+stamp (17 July 2026). It stays: aligning it would ask everyone to accept again.
 
 ## Release summaries
 
@@ -280,6 +318,7 @@ workflow are not gated; a hotfix without a summary falls back to its entries.
 | More than three visible unshipped entries have a summary | `release-gate` (release only) | writing it |
 | Every unshipped highlight is covered (a `legal = true` entry is exempt) | `release-gate` (release only) | choosing `covers` |
 | A privacy or terms text change has a `legal = true` entry | CI `pr-check` | - |
+| A new terms stamp, consent version and `consent_version` entry belong together | CI `pr-check` | - |
 | A `legal = true` entry is visible to everyone and only replaced by another one | CI `check` | never put one into `replaces` of an ordinary entry |
 | One feature, one entry; no duplicates | no check | `replaces` |
 | No intermediate state users never saw | no check | folding it into the feature entry |
@@ -301,7 +340,9 @@ metadata-only ones included, and on pushes to `main`:
    release-triggering title without a new or updated fragment and without a
    no-note reason fails with instructions, and a changed privacy or terms text
    without a `legal = true` fragment fails naming the changed keys (see
-   [Legal notices](#legal-notices)). Editing the PR description re-runs
+   [Legal notices](#legal-notices)), as does a mismatch between stamp, consent
+   version and `consent_version` (see
+   [Changes that need renewed consent](#changes-that-need-renewed-consent)). Editing the PR description re-runs
    CI, so adding the reason is enough;
 4. `build` of the exact commit twice and a byte comparison of both outputs.
    The manifest is part of the `quality-reports` artifact.
@@ -374,6 +415,9 @@ is never committed or carried by the version PR.
   `"terms"`) only for a legal notice, so manifests and hashes without one are
   unchanged. A consumer must reject one field without the other, an unknown
   document and a legal notice with an `audience`; `highlight` is `true` for it.
+- A legal notice carries `consent_version` only when its fragment sets it; a
+  consumer must reject it on any other entry or when it is not a `YYYY-MM-DD`
+  date.
 - `summaries` is optional and omitted when the revision has no summary file,
   so a manifest without summaries is byte-identical to one built before
   summaries existed (the golden `expected-manifest.json` still passes). It
@@ -557,7 +601,18 @@ to retry.
   showing the overview leaves it unread in the history until the history is
   opened. A legal notice is never one of the three highlights, never needs a
   summary area and never counts towards the closing sentence or the "N more
-  updates" label. Renewed consent is unrelated: the overview only informs.
+  updates" label. The overview only informs.
+- **Notices that need consent** (`consent_version`, document in
+  `REQUIRED_DOCUMENTS`) are never in the overview, never open one and never
+  count as unread, whether the user accepted before or after the activation.
+  The history lists them with their link.
+- **Consent page.** `GET /api/auth/consent/changes/?language=` returns, per
+  document the signed-in user still has to accept, the `id`, `version`,
+  `title`, `summary` and `details` of the activated consent notices newer than
+  the accepted version (all of them without a recorded acceptance), newest
+  first. The page renders them above the link to the full text. Without any,
+  for example before the activation, or when the request fails, the page is
+  unchanged; accepting and signing out never wait for it.
 - **Audience.** Entries with `audience = "moderators"` exist only for accounts
   with crop-library moderator rights; for every other account they are left
   out of the history, the unread count, the menu indicator and the overview,
@@ -680,7 +735,8 @@ to retry.
   fixture (`whats_new_publish` with an optional synthetic `version`, which the
   manifest and the simulated running release share, optional `summaries`
   (`key`, `covers`, `areas`), an entry `audience` and an entry
-  `legal` (`"privacy"` or `"terms"`); only with `DEBUG=True` and `E2E_TEST_TOKEN`) with two accounts and two
+  `legal` (`"privacy"` or `"terms"`) with an optional `consent_version`, and
+  `outdate_terms_consent`; only with `DEBUG=True` and `E2E_TEST_TOKEN`) with two accounts and two
   browser contexts. It covers the title and metadata line of a single update,
   an unchanged-version hotfix in its own section, one overview for two missed
   publications, a language switch, rollback, redeploy, a new version and the

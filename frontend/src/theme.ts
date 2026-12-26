@@ -1,5 +1,6 @@
 // Central MUI theme configuration
 // Controls colors, shapes, and component style overrides.
+import { Fade } from '@mui/material';
 import { alpha, createTheme } from '@mui/material/styles';
 import type { Theme } from '@mui/material/styles';
 import type {} from '@mui/x-data-grid/themeAugmentation';
@@ -324,6 +325,11 @@ const theme = createTheme({
     MuiSelect: {
       defaultProps: { size: 'small' },
     },
+    // Opacity-only Fade keeps menu items at their final coordinates from frame 0,
+    // avoiding mis-taps during MUI's default Grow scale animation (#3027).
+    MuiMenu: {
+      defaultProps: { slots: { transition: Fade } },
+    },
     MuiAutocomplete: {
       defaultProps: { size: 'small' },
     },
@@ -586,6 +592,24 @@ const theme = createTheme({
         ),
         style,
       })),
+    },
+    // MUI removes the outline of table rows, and cells with their own background
+    // paint over one. A moderation row that receives the focus after a decision
+    // must show where it is, so its cells draw the ring.
+    MuiTableRow: {
+      styleOverrides: {
+        root: ({ theme }) => {
+          const ring = theme.palette.primary.main;
+          const edges = `inset 0 2px 0 ${ring}, inset 0 -2px 0 ${ring}`;
+          return {
+            '&[data-decision-row]:focus-visible': {
+              '& > *': { boxShadow: edges },
+              '& > :first-of-type': { boxShadow: `${edges}, inset 2px 0 0 ${ring}` },
+              '& > :last-of-type': { boxShadow: `${edges}, inset -2px 0 0 ${ring}` },
+            },
+          };
+        },
+      },
     },
     MuiTableCell: {
       styleOverrides: {

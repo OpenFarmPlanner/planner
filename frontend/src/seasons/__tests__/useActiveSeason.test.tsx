@@ -233,6 +233,22 @@ describe('useActiveSeason — loading', () => {
     expect(result.current.dueSuggestion).toMatchObject({ due: true });
     expect(result.current.seasonCreationOptions).toMatchObject({ transition: expect.anything() });
   });
+
+  it('does not reload seasons when another i18n bundle finishes loading (#2136)', async () => {
+    const { default: i18n } = await import('../../i18n/config');
+    const { result } = renderHook(() => useActiveSeason());
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(listMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      i18n.emit('loaded', { en: { common: true } });
+      await Promise.resolve();
+    });
+
+    expect(listMock).toHaveBeenCalledTimes(1);
+    expect(result.current.loaded).toBe(true);
+    expect(result.current.loading).toBe(false);
+  });
 });
 
 describe('useActiveSeason — active season resolution', () => {
@@ -252,6 +268,61 @@ describe('useActiveSeason — active season resolution', () => {
 
     await waitFor(() => expect(result.current.activeSeason?.id).toBe(3));
     expect(window.localStorage.getItem('activeSeasonId:1')).toBe('3');
+  });
+
+  it('keeps a season stored while the list was loading, even when the list does not have it yet', async () => {
+    // Another tab created season 4 and switched to it after this tab's list was answered.
+    let answer!: (value: unknown) => void;
+    listMock.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    const { result } = renderHook(() => useActiveSeason());
+    window.localStorage.setItem('activeSeasonId:1', '4');
+
+    await act(async () => answer({ data: { results: seasons } }));
+
+    expect(result.current.loaded).toBe(true);
+    expect(window.localStorage.getItem('activeSeasonId:1')).toBe('4');
+  });
+
+  it('repairs a stored id that was cleared while the list was loading', async () => {
+    window.localStorage.setItem('activeSeasonId:1', '2');
+    let answer!: (value: unknown) => void;
+    listMock.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    const { result } = renderHook(() => useActiveSeason());
+    window.localStorage.removeItem('activeSeasonId:1');
+
+    await act(async () => answer({ data: { results: seasons } }));
+
+    expect(result.current.loaded).toBe(true);
+    expect(window.localStorage.getItem('activeSeasonId:1')).toBe('3');
+  });
+
+  it('ignores an older load that fails after a newer one succeeded', async () => {
+    let failStale!: (reason: unknown) => void;
+    listMock.mockReturnValueOnce(new Promise((_, reject) => { failStale = reject; }));
+    const { result } = renderHook(() => useActiveSeason());
+    await act(() => result.current.reload());
+
+    await act(async () => failStale(new Error('offline')));
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.seasons.map(({ id }) => id)).toEqual([3, 2, 1]);
+    expect(result.current.loaded).toBe(true);
+  });
+
+  it('ignores a season list answered before a newer load', async () => {
+    window.localStorage.setItem('activeSeasonId:1', '4');
+    let answerStale!: (value: unknown) => void;
+    listMock.mockReturnValueOnce(new Promise((resolve) => { answerStale = resolve; }));
+    const { result } = renderHook(() => useActiveSeason());
+    const current = [season(4, '2027-09-01', '2028-08-31'), ...seasons];
+    listMock.mockResolvedValueOnce({ data: { results: current } });
+    await act(() => result.current.reload());
+
+    await act(async () => answerStale({ data: { results: seasons } }));
+
+    expect(result.current.seasons.map(({ id }) => id)).toEqual([4, 3, 2, 1]);
+    expect(result.current.activeSeason?.id).toBe(4);
+    expect(window.localStorage.getItem('activeSeasonId:1')).toBe('4');
   });
 
   it('leaves the stored id untouched when the project has no seasons at all', async () => {
@@ -317,6 +388,18 @@ describe('useActiveSeason — holding pages back until the season is known', () 
 
     expect(window.localStorage.getItem('activeSeasonId:2')).toBeNull();
     expect(result.current.isResolvingActiveSeason).toBe(false);
+  });
+
+  it('stops loading when the project goes away during a load', async () => {
+    listMock.mockReturnValueOnce(new Promise(() => {}));
+    const { result, rerender } = renderHook(() => useActiveSeason());
+    expect(result.current.loading).toBe(true);
+
+    activeProjectIdRef.current = null;
+    rerender();
+
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(result.current.loading).toBe(false);
   });
 
   it('never resolves without an active project', () => {

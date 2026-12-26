@@ -215,9 +215,7 @@
     "zoomToArea": "Ingrandisci l’area",
     "planBed": "Pianifica l’aiuola",
     "scaleBar": {
-      "label": "Scala metrica",
-      "measuredOnly": "Solo aree con misure",
-      "approximate": "Schema approssimativo"
+      "label": "Scala metrica"
     },
     "rotateLeft": "Ruota la vista di 90° a sinistra",
     "rotateRight": "Ruota la vista di 90° a destra",
@@ -802,6 +800,14 @@
       "previewOutside": "Fuori dall’area di destinazione",
       "previewChildArea": "Sovrappone un’area interna"
     },
-    "positionLimit": "Sono consentite al massimo 1.000 posizioni per piano di piante singole. Crea un piano di coltivazione aggiuntivo per altre piante."
+    "positionLimit": "Sono consentite al massimo 1.000 posizioni per piano di piante singole. Crea un piano di coltivazione aggiuntivo per altre piante.",
+    "cropRequired": "Scegli una coltura.",
+    "dateOutOfSeason": "Inserisci una data tra {{start}} e {{end}}.",
+    "cultivationRequired": "Scegli un tipo di coltivazione.",
+    "countOrPlantRequired": "Inserisci un numero di piante o posizionane almeno una.",
+    "planChoiceRequired": "Scegli una serie.",
+    "coordinateError": "Inserisci un valore da 0 a {{max}} m.",
+    "positiveMetres": "Inserisci un valore superiore a 0 m.",
+    "nonNegativeMetres": "Inserisci un valore di almeno 0 m."
   }
 }

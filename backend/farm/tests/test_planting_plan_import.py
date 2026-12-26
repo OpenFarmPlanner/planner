@@ -200,6 +200,44 @@ class PlantingPlanImportTests(APITestCase):
                 item = self._preview_area(self.bed_a1, raw)
                 self.assertIn('invalid_area', [i['code'] for i in item['errors']])
 
+    def test_area_that_rounds_below_the_smallest_stored_area_is_refused(self) -> None:
+        """Rounding never stores a zero area: the serializer's rule and code (#1252, L2)."""
+        for raw in ('0.004', 0.001):
+            with self.subTest(raw=raw):
+                item = self._preview_area(self.bed_a1, raw)
+                issue = next(i for i in item['errors'] if i['code'] == 'min_value')
+                self.assertEqual(
+                    (issue['field'], issue['params']), ('area_usage_sqm', {'limit': '0.01'}),
+                )
+        rounded_up = self._preview_area(self.bed_a1, '0.006')
+        self.assertNotIn('min_value', [i['code'] for i in rounded_up['errors']])
+
+    def test_bed_share_that_rounds_below_the_smallest_stored_area_is_refused(self) -> None:
+        plan = {
+            'location': 'Main Site', 'parcel': 'Parcel A', 'bed': 'Bed 1', 'crop': 'Karotte',
+            'variety': 'Nantaise', 'cultivation_type': 'direct_sowing',
+            'planned_planting_date': '2026-12-16', 'bed_share': '0.0001',
+        }
+        headers = self._headers(season=self.season_2026)
+
+        preview = self.client.post(PREVIEW_URL, {'plans': [plan]}, format='json', **headers)
+        applied = self.client.post(APPLY_URL, {'plans': [plan]}, format='json', **headers)
+
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        self.assertIn(
+            ('min_value', 'bed_share'),
+            [(i['code'], i.get('field')) for i in preview.data['items'][0]['errors']],
+        )
+        self.assertFalse(PlantingPlan.objects.filter(project=self.project).exists(), applied.data)
+
+    def test_a_harvest_estimate_beyond_the_calendar_is_unknown_not_a_server_error(self) -> None:
+        """An oversized stored duration leaves the estimate unset (#1252, L4)."""
+        Crop.all_objects.filter(pk=self.carrot.pk).update(growth_duration_days=3_000_000)
+
+        item = self._preview_area(self.bed_a1, 5)
+
+        self.assertEqual(item['crop_id'], self.carrot.pk)
+
     def test_area_beyond_the_stored_column_is_a_row_error_not_a_server_error(self) -> None:
         for raw in (10 ** 9, '1e40'):
             with self.subTest(raw=raw):
@@ -1287,3 +1325,128 @@ class PlantingPlanImportTokenTests(PlantingPlanTokenTestBase):
         self.assertEqual(first.status_code, status.HTTP_200_OK, first.data)
         self.assertEqual(second.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
         self.assertEqual(self._plans().count(), 1)
+
+
+class PlantingPlanImportOpenAssignmentTests(APITestCase):
+    """Rows that only lack a crop or bed are open, not faulty (#2939)."""
+
+    def setUp(self) -> None:
+        self.user = User.objects.create_user(
+            username='open_importer', password='pw', email='open_importer@example.org',
+        )
+        self.project = Project.objects.create(name='Open Farm', slug='open-farm-import')
+        ProjectMembership.objects.create(
+            project=self.project, user=self.user, role=ProjectMembership.ROLE_ADMIN,
+        )
+        self.season = Season.objects.create(
+            project=self.project, start_date=date(2030, 1, 1), end_date=date(2030, 12, 31),
+        )
+        location = Location.objects.create(project=self.project, name='Main Site')
+        field = Field.objects.create(project=self.project, location=location, name='Parcel A')
+        self.bed = Bed.objects.create(
+            project=self.project, field=field, name='Bed 1', area_sqm=Decimal('12.0'),
+        )
+        self.bed_without_area = Bed.objects.create(
+            project=self.project, field=field, name='Bed 2',
+        )
+        self.crop = Crop.objects.create(
+            project=self.project, name='Tomato', cultivation_types=['pre_cultivation'],
+        )
+        self.client.force_authenticate(self.user)
+
+    def _preview(self, *plans: dict, resolutions: dict | None = None) -> dict:
+        response = self.client.post(
+            PREVIEW_URL,
+            {'plans': list(plans), 'resolutions': resolutions or {}},
+            format='json',
+            HTTP_X_PROJECT_ID=str(self.project.pk),
+            HTTP_X_SEASON_ID=str(self.season.pk),
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return response.data
+
+    def _row(self, **overrides: object) -> dict:
+        return {
+            'parcel': 'Parcel A', 'bed': 'Nowhere', 'crop': 'Unknown crop',
+            'planned_planting_date': '2030-05-01', **overrides,
+        }
+
+    def test_unassigned_row_is_open_and_counted_separately(self) -> None:
+        data = self._preview(
+            self._row(), self._row(season='2031', planned_planting_date='2031-05-01'),
+        )
+
+        self.assertEqual([item['status'] for item in data['items']], ['error', 'error'])
+        self.assertTrue(all(item['assignment_open'] for item in data['items']))
+        self.assertEqual(data['summary']['error'], 2)
+        self.assertEqual(data['summary']['open_assignment_rows'], 2)
+        self.assertEqual(
+            [(s['error_count'], s['open_assignment_count']) for s in data['seasons']],
+            [(1, 1), (1, 1)],
+        )
+        self.assertFalse(data['can_apply'])
+        self.assertEqual(data['missing_seasons'], [])
+
+    def test_row_with_open_assignment_and_real_error_is_an_error(self) -> None:
+        data = self._preview(self._row(planned_planting_date='not-a-date'))
+
+        self.assertFalse(data['items'][0]['assignment_open'])
+        self.assertIn('invalid_date', [e['code'] for e in data['items'][0]['errors']])
+        self.assertEqual(data['summary']['open_assignment_rows'], 0)
+
+    def test_bed_share_message_waits_for_the_bed(self) -> None:
+        row = self._row(crop='Tomato', bed_share='50%')
+        source_key = 'bed:|parcel a|nowhere'
+
+        data = self._preview(row)
+        self.assertEqual([e['code'] for e in data['items'][0]['errors']], ['unknown_bed'])
+        self.assertTrue(data['items'][0]['assignment_open'])
+
+        data = self._preview(row, resolutions={'beds': {source_key: self.bed.pk}})
+        self.assertEqual(data['items'][0]['status'], 'create')
+        self.assertFalse(data['items'][0]['assignment_open'])
+        self.assertEqual(data['items'][0]['area_usage_sqm'], 6.0)
+
+        data = self._preview(row, resolutions={'beds': {source_key: self.bed_without_area.pk}})
+        self.assertEqual(
+            [e['code'] for e in data['items'][0]['errors']], ['bed_share_requires_bed_area'],
+        )
+        self.assertFalse(data['items'][0]['assignment_open'])
+
+    def test_bed_share_without_any_bed_stays_an_error(self) -> None:
+        data = self._preview({
+            'crop': 'Tomato', 'bed_share': '50%', 'planned_planting_date': '2030-05-01',
+        })
+
+        self.assertIn(
+            'bed_share_requires_bed_area', [e['code'] for e in data['items'][0]['errors']],
+        )
+        self.assertFalse(data['items'][0]['assignment_open'])
+
+    def test_open_row_established_before_its_new_season_stays_open(self) -> None:
+        Season.objects.all().delete()
+        data = self._preview({
+            'season': '2024', 'parcel': 'Parcel A', 'bed': 'Nowhere', 'crop': 'Unknown crop',
+            'actual_planting_date': '2023-04-01',
+        })
+
+        self.assertTrue(data['items'][0]['assignment_open'], data['items'][0]['errors'])
+
+    def test_open_row_is_never_imported(self) -> None:
+        data = self._preview(self._row(), self._row(bed='Bed 1', crop='Tomato'))
+        self.assertEqual(data['summary']['create'], 1)
+
+        response = self.client.post(
+            APPLY_URL,
+            {
+                'plans': [self._row(), self._row(bed='Bed 1', crop='Tomato')],
+                'request_id': str(uuid4()),
+            },
+            format='json',
+            HTTP_X_PROJECT_ID=str(self.project.pk),
+            HTTP_X_SEASON_ID=str(self.season.pk),
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['created_count'], 1)
+        self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 1)

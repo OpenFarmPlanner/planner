@@ -9,8 +9,6 @@ import frNavigation from '../src/i18n/locales/fr/navigation.json' with { type: '
 import esNavigation from '../src/i18n/locales/es/navigation.json' with { type: 'json' };
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
-test.use({ serviceWorkers: 'block' });
-
 const languages = {
   de: { text: de, navigation: deNavigation }, en: { text: en, navigation: enNavigation },
   fr: { text: fr, navigation: frNavigation }, es: { text: es, navigation: esNavigation },

@@ -11,8 +11,10 @@ from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Coalesce
 
+from farm.harvest_window import validate_month_day
+
 from .base import TimestampedModel
-from .crops import Crop
+from .crops import Crop, CropGrowingMethod
 from .projects import Project
 from .seasons import Season
 from .structure import Bed, Field, Location
@@ -141,6 +143,17 @@ class PlantingPlan(TimestampedModel):
         help_text=(
             "Cultivation type used for this plan: direct sowing, transplanting "
             "from own propagation, or transplanting bought-in young plants"
+        ),
+    )
+    growing_method = models.ForeignKey(
+        CropGrowingMethod,
+        on_delete=models.SET_NULL,
+        related_name='planting_plans',
+        null=True,
+        blank=True,
+        help_text=(
+            "Growing method of the plan's crop (or of its general Kultur) whose windows, "
+            "durations and spacing the plan uses (#2912); empty uses the crop's own values."
         ),
     )
     planning_type = models.CharField(
@@ -329,15 +342,15 @@ class PlantingPlan(TimestampedModel):
         field: str,
         general_crop_index: dict[int, Crop] | None = None,
     ) -> int | None:
-        """A crop timing value, resolved through the Sorte -> Kultur fallback.
+        """A crop timing value: the chosen growing method's, else the Sorte -> Kultur fallback.
 
         Imported here rather than at module level: the resolver lives in the
         services layer and imports `farm.models`, so a top-level import would
         close the cycle.
         """
-        from farm.services.crop_inheritance import resolve_crop_field
+        from farm.services.growing_methods import resolve_plan_crop_field
 
-        return resolve_crop_field(self.crop, field, general_crop_index)
+        return resolve_plan_crop_field(self, field, general_crop_index)
 
     def calculate_effective_harvest_dates(
         self,
@@ -364,15 +377,23 @@ class PlantingPlan(TimestampedModel):
         if growth_duration_days is None:
             return None, None
 
-        harvest_date = start + timedelta(days=growth_duration_days)
+        # A date outside the supported range reads as unknown, like the
+        # timing-window check: an oversized stored duration must not fail the
+        # request (#1252).
+        try:
+            harvest_date = start + timedelta(days=growth_duration_days)
+        except OverflowError:
+            return None, None
         harvest_duration_days = self._effective_crop_days(
             'harvest_duration_days',
             general_crop_index,
         )
         if harvest_duration_days is None:
             return harvest_date, None
-
-        return harvest_date, harvest_date + timedelta(days=harvest_duration_days)
+        try:
+            return harvest_date, harvest_date + timedelta(days=harvest_duration_days)
+        except OverflowError:
+            return harvest_date, None
 
     def planned_harvest_dates(
         self, general_crop_index: dict[int, Crop] | None = None,
@@ -535,6 +556,7 @@ class PlantingPlan(TimestampedModel):
                 if (
                     prev.planting_date != self.planting_date or prev.crop_id != self.crop_id
                     or prev.planning_type != self.planning_type
+                    or prev.growing_method_id != self.growing_method_id
                 ):
                     should_recalculate = True
             except PlantingPlan.DoesNotExist:
@@ -740,7 +762,7 @@ class CropTaskTemplate(TimestampedModel):
     EVENT_CHOICES = [
         ('propagation_start', 'Propagation start'), ('sowing', 'Direct sowing'),
         ('planting', 'Transplanting'), ('harvest_start', 'Harvest start'),
-        ('harvest_end', 'Harvest end'),
+        ('harvest_end', 'Harvest end'), ('calendar_date', 'Date in the year'),
     ]
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='task_templates')
     crop = models.ForeignKey(Crop, on_delete=models.CASCADE, related_name='task_templates')
@@ -748,6 +770,16 @@ class CropTaskTemplate(TimestampedModel):
     description = models.TextField(blank=True)
     reference_event = models.CharField(max_length=30, choices=EVENT_CHOICES)
     day_offset = models.IntegerField(default=0, help_text='Calendar days relative to the event.')
+    repeat_yearly = models.BooleanField(
+        default=False, help_text='Repeat once per year for perennial plantings.',
+    )
+    calendar_month_day = models.CharField(
+        max_length=5,
+        blank=True,
+        default='',
+        validators=[validate_month_day],
+        help_text='Calendar month and day as MM-DD when reference_event is calendar_date.',
+    )
     repeat_interval_days = models.PositiveIntegerField(null=True, blank=True)
     repeat_until = models.CharField(max_length=20, blank=True, default='', choices=[
         ('count', 'Occurrence count'), ('harvest_start', 'Harvest start'),
@@ -768,6 +800,21 @@ class CropTaskTemplate(TimestampedModel):
                 condition=models.Q(repeat_count__isnull=True)
                 | models.Q(repeat_count__gte=1, repeat_count__lte=1000),
                 name='task_template_repeat_count_range',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(repeat_yearly=False)
+                | models.Q(repeat_interval_days__isnull=True),
+                name='task_template_repeat_mode_exclusive',
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(reference_event='calendar_date')
+                | (models.Q(repeat_yearly=True) & ~models.Q(calendar_month_day='')),
+                name='task_template_calendar_date_yearly',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(reference_event='calendar_date')
+                | models.Q(calendar_month_day=''),
+                name='task_template_calendar_month_day_only_for_calendar_date',
             ),
         ]
 

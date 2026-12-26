@@ -306,6 +306,41 @@ Disabling recurrence retains index zero and cancels surplus open rows. Migration
 while preserving task occurrences and their history. Migration 0134 also enforces
 positive bounded intervals and counts at database level.
 
+### Yearly perennial task templates (#3072)
+
+`CropTaskTemplate` adds `repeat_yearly` (boolean, default `False`),
+`calendar_month_day` (`MM-DD`, validated against a leap year) and the
+`calendar_date` reference event. The Repeat selector in crop details replaces the
+checkbox with **Once**, **Every year** and **Every … days**. **Every year** is
+offered when the crop's effective `planning_type` is `perennial` or it carries
+effective perennial values (annual harvest window, standing time or first-harvest
+delay, including inherited values), preselected for perennial-by-default crops,
+and preserved when editing a saved yearly template after a crop changes to
+single-cycle only.
+
+- **Harvest events** (`harvest_start` / `harvest_end`) use each eligible annual
+  window's start or end plus the signed day offset, including yearly overrides,
+  first-harvest delay and clearing date. One-time and interval templates on plans
+  with an annual harvest window also resolve against the first eligible window and
+  belong to the season containing the due date.
+- **Establishment events** (`propagation_start`, `sowing`, `planting`) repeat on
+  the anniversary of the first due date (Feb 29 clamps to Feb 28 in non-leap
+  years).
+- **Date in the year** (`calendar_date`) uses the chosen `MM-DD` without an
+  offset, valid only with `repeat_yearly=True`.
+
+Yearly occurrences store the occurrence year in `Task.occurrence_index` (separate
+from interval indices `0..999`) and belong to the active season containing the due
+date; missing seasons skip generation until created. Single-cycle plans create at
+most one occurrence for a yearly template. Creating or editing a template—and later plan updates such as editing `notes`—never
+generates overdue tasks for past dates for yearly templates or one-time templates on
+the annual harvest window (non-annual one-time and interval templates keep their prior
+behavior). Creating a season adds its yearly occurrences in bulk with a constant
+query count independent of template count. Switching between `once`, `yearly` and
+`interval` adopts matching rows in place without duplicating completed, overridden,
+cancelled or deleted tasks. Migration `0225_crop_task_template_repeat_yearly` is
+schema-only and reversible.
+
 ## Completing and reopening tasks in Graphic and growing-area details (#2710)
 
 The Graphic selection sidebar (for beds, planting layouts and individual plants)

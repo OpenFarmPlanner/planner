@@ -37,7 +37,23 @@
     "motivationLabel": "Why would you like to moderate?",
     "submit": "Send request",
     "sending": "Sending…",
-    "success": "Your request has been sent."
+    "success": "Your request has been sent.",
+    "invitation": {
+      "invited": "You have been invited to moderate the crop library.",
+      "role": "As a moderator you review other users’ contributions, see what they propose and are notified about new work. The role only applies once you accept.",
+      "accept": "Accept invitation",
+      "decline": "Decline",
+      "accepted": "You are now a moderator of the crop library.",
+      "declined": "You declined the invitation.",
+      "notOpen": "This invitation is no longer open."
+    },
+    "giveUp": {
+      "action": "Give up moderator role",
+      "title": "Give up the moderator role?",
+      "message": "You lose moderator rights immediately. Your contributions and decisions stay.",
+      "done": "You gave up the moderator role."
+    },
+    "motivationRequired": "Say why you want to moderate."
   },
   "actions": {
     "saveProfile": "Save profile",
@@ -57,7 +73,13 @@
     "repeatNewPassword": "Repeat new password",
     "noPasswordHint": "This account signs in with Google or Microsoft and has no password. You can set one via \"Forgot password\" on the sign in page.",
     "emailConfirmationSent": "We sent a confirmation link to your new email address. Keep using your current address to sign in until you confirm the change.",
-    "passwordChanged": "Your password was changed."
+    "passwordChanged": "Your password was changed.",
+    "errors": {
+      "newEmailRequired": "Enter the new email address.",
+      "currentPasswordRequired": "Enter your current password.",
+      "newPasswordRequired": "Enter a new password.",
+      "repeatPasswordRequired": "Repeat the new password."
+    }
   },
   "loginMethods": {
     "title": "Login methods",
@@ -100,9 +122,6 @@
   "developer": {
     "title": "Developer",
     "showOnboardingAction": "Show onboarding again"
-  },
-  "language": {
-    "description": "The interface language belongs to your account, not to a project. Other members of the same project can use OpenFarmPlanner in a different language at the same time. Content you type yourself — project, location and bed names — is never translated."
   },
   "apiTokens": {
     "title": "API tokens for external tools",
@@ -166,7 +185,12 @@
       "libraryModerationRead": "Read moderation queue",
       "libraryModerationReadHelper": "This token may read the crop library moderation queue (read-only, no decisions).",
       "libraryModerationSuggest": "Add suggested decisions",
-      "libraryModerationSuggestHelper": "This token may add a suggestion to pending contributions. Only you can approve or reject them in the app."
+      "libraryModerationSuggestHelper": "This token may add a suggestion to pending contributions. Only you can approve or reject them in the app.",
+      "libraryPrepareChanges": "Prepare changes to the crop library",
+      "libraryPrepareChangesHelper": "Changes made with this token are collected in moderation. They only go live once they are confirmed there.",
+      "expiresAtPrepareHelper": "Required for prepared changes: {{date}} at the latest.",
+      "expiresAtPrepareRequired": "Prepared changes need an expiry date no later than {{date}}.",
+      "nameRequired": "Enter a name."
     },
     "created": {
       "title": "Your new API token",
@@ -178,7 +202,8 @@
     },
     "libraryDirectEdit": "Library direct",
     "libraryModerationRead": "Moderation (read)",
-    "libraryModerationSuggest": "Moderation (suggestions)"
+    "libraryModerationSuggest": "Moderation (suggestions)",
+    "libraryPrepareChanges": "Library prepared"
   },
   "cropLibraryToken": {
     "title": "Crop library API token",
@@ -217,7 +242,8 @@
       "name": "Name",
       "scope": "Rights",
       "expiresAt": "Expiry date (optional)",
-      "expiresAtHelper": "Leave empty for a token with no expiry date. At most one year in the future."
+      "expiresAtHelper": "Leave empty for a token with no expiry date. At most one year in the future.",
+      "nameRequired": "Enter a name."
     },
     "created": {
       "title": "Your new crop library token",
@@ -247,7 +273,8 @@
       "dataTransferNotice": "If you approve, data from the selected projects will be transferred to this external AI client within the chosen permissions. You can revoke access at any time in account settings.",
       "noProjects": "You are currently not a member of any active project.",
       "deny": "Deny",
-      "approve": "Allow access"
+      "approve": "Allow access",
+      "selectionRequired": "Select at least one project."
     },
     "selection": {
       "title": "Select projects",

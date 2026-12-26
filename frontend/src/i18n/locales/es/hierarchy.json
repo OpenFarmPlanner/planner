@@ -634,6 +634,10 @@
     "moveFirst": "Elige primero una zona"
   },
   "import": {
+    "plantingPlanFile": {
+      "title": "Este archivo contiene planes de cultivo, no superficies de cultivo.",
+      "hint": "Impórtalo en la página «{{page}}»."
+    },
     "action": "Importar superficies de cultivo",
     "title": "Importar superficies de cultivo",
     "targetContextWithSeason": "Proyecto de destino: {{project}} · Temporada efectiva: {{season}}",
@@ -645,13 +649,6 @@
     "chooseAnotherFile": "Elegir otro archivo",
     "chooseAnotherFileShort": "Otro archivo",
     "submit": "Importar",
-    "templatesHint": "Descargar plantillas con ejemplos:",
-    "templates": {
-      "ods": "Plantilla (ODS)",
-      "xlsx": "XLSX",
-      "csv": "CSV",
-      "json": "JSON"
-    },
     "templateError": "No se pudo crear la plantilla.",
     "formatHelpToggle": "Notas sobre el formato",
     "formatHelpBody": "Un archivo puede incluir ubicaciones, parcelas y bancales en cualquier orden. Las condiciones vacías se heredan en lugar de sobrescribirse. Las superficies ya existentes sin cambios se omiten; las diferencias se muestran como conflictos.",

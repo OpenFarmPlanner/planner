@@ -17,6 +17,7 @@
     "bedMetres": "Metri di aiuola",
     "notes": "Note",
     "cultivationType": "Tipo di coltivazione",
+    "growingMethod": "Metodo di coltivazione",
     "planningType": "Tipo di pianificazione"
   },
   "planningTypes": {
@@ -129,7 +130,12 @@
     "perennialHarvestSeasonal": "Le date di raccolta delle colture perenni si fissano per stagione.",
     "activeSeasonRequired": "Crea prima una stagione.",
     "rowsNeedRowCount": "Inserisci il numero di file per pianificare le file.",
-    "rowsNotForIndividualPlants": "Le piante singole si contano una per una; le file valgono solo per i piani a superficie."
+    "rowsNotForIndividualPlants": "Le piante singole si contano una per una; le file valgono solo per i piani a superficie.",
+    "growingMethodNotOffered": "Questo metodo di coltivazione non appartiene alla coltura selezionata.",
+    "growingMethodCultivationTypeMismatch": "Il tipo di coltivazione non corrisponde al metodo di coltivazione selezionato."
+  },
+  "growingMethod": {
+    "without": "senza metodo"
   },
   "confirmDelete": "Vuoi davvero eliminare questa serie?",
   "addButton": "Aggiungi serie",
@@ -567,6 +573,7 @@
     "harvestErrors": {
       "order": "La fine della raccolta deve coincidere con l’inizio o essere successiva.",
       "occupancy": "Inserisci una data in cui la coltura occupa l’aiuola.",
+      "afterRecordedHarvest": "Inserisci una data uguale o precedente alla raccolta registrata.",
       "occurrence": "Inserisci una data per la raccolta selezionata.",
       "overlap": "Le raccolte registrate devono essere in ordine e non possono sovrapporsi.",
       "season": "Seleziona una raccolta di questa stagione."
@@ -803,17 +810,21 @@
     "capacityFallback": "La superficie non basta per tutte le serie in questo periodo."
   },
   "import": {
+    "growingAreaFile": {
+      "title": "Questo file contiene superfici coltivate, non piani colturali.",
+      "hint": "Importalo nella pagina «{{page}}»."
+    },
     "action": "Importa piani colturali",
     "dialogTitle": "Importa piani colturali",
     "exportScopeAllSeasons": "Tutte le stagioni di questo progetto",
     "targetProject": "Progetto: {{project}}",
     "activeSeason": "Stagione attiva: {{season}}",
+    "requirementHint": "Aiuole e colture devono già esistere nel progetto. Sostituisci le righe di esempio del modello con i tuoi dati.",
     "oldestFirstHint": "Consiglio: importa prima le stagioni più vecchie così la rotazione e l’occupazione delle aiuole considerano gli anni precedenti.",
     "dropzoneAria": "Seleziona o trascina un file da importare",
     "dropzoneTitle": "Seleziona un file o trascinalo qui",
     "dropzoneFormats": "Formati supportati: OpenDocument (.ods), Excel (.xlsx), CSV (.csv) e JSON (.json)",
     "parseErrorHeading": "Impossibile leggere tutte le righe del file:",
-    "templateHeading": "Scarica modello con esempi",
     "preparing": "Verifica di «{{file}}» …",
     "applying": "Importazione dei piani colturali …",
     "entryPosition": "Voce {{index}}",
@@ -830,6 +841,7 @@
     "missingSeasonsTitle_other": "{{count}} stagioni non esistono ancora",
     "missingSeasonsList": "Le seguenti stagioni verranno create secondo lo schema stagionale del progetto: {{seasons}}",
     "confirmCreateSeasons": "Crea le stagioni mancanti durante l’importazione",
+    "confirmCreateSeasonsRequired": "Conferma la creazione delle stagioni mancanti.",
     "firstSeasonNotice_one": "{{count}} riga con data effettiva precedente alla prima stagione viene assegnata alla prima stagione, {{season}}; la data effettiva resta invariata.",
     "firstSeasonNotice_many": "{{count}} righe con date effettive precedenti alla prima stagione vengono assegnate alla prima stagione, {{season}}; le date effettive restano invariate.",
     "firstSeasonNotice_other": "{{count}} righe con date effettive precedenti alla prima stagione vengono assegnate alla prima stagione, {{season}}; le date effettive restano invariate.",
@@ -843,6 +855,9 @@
     "partialImportSkipped_one": "{{count}} riga con errori verrà saltata",
     "partialImportSkipped_many": "{{count}} righe con errori verranno saltate",
     "partialImportSkipped_other": "{{count}} righe con errori verranno saltate",
+    "partialImportOpen_one": "Senza assegnazione verrà saltata anche {{count}} riga in sospeso.",
+    "partialImportOpen_many": "Senza assegnazione verranno saltate anche {{count}} righe in sospeso.",
+    "partialImportOpen_other": "Senza assegnazione verranno saltate anche {{count}} righe in sospeso.",
     "noValidRowsNotice": "Nessuna riga valida pronta per l’importazione.",
     "showErrors_one": "Mostra {{count}} errore",
     "showErrors_many": "Mostra {{count}} errori",
@@ -873,7 +888,8 @@
       "skipped_other": "{{count}} saltati",
       "error_one": "{{count}} errore",
       "error_many": "{{count}} errori",
-      "error_other": "{{count}} errori"
+      "error_other": "{{count}} errori",
+      "open": "Assegnazione in sospeso: {{count}}"
     },
     "columns": {
       "season": "Stagione",
@@ -895,7 +911,7 @@
       "ambiguous": "Ambiguo",
       "unknown": "Sconosciuto",
       "chooseTarget": "Scegli destinazione",
-      "unresolvedOption": "Non risolto (errore)",
+      "unresolvedOption": "Non risolto",
       "skipRows": "Salta righe",
       "affectedRows_one": "{{count}} riga interessata",
       "affectedRows_many": "{{count}} righe interessate",
@@ -903,16 +919,6 @@
     },
     "template": {
       "filenameBase": "Piano_colturale_Modello",
-      "locationName": "Sito principale",
-      "parcelA": "Appezzamento A",
-      "parcelB": "Appezzamento B",
-      "bed1": "Aiuola 1",
-      "bed2": "Aiuola 2",
-      "cropCarrot": "Carota",
-      "varietyCarrot": "Nantese",
-      "cropTomato": "Pomodoro",
-      "varietyTomato": "San Marzano",
-      "cropLettuce": "Lattuga",
       "historyNote": "Esempio storico dell’anno precedente",
       "plannedNote": "Esempio pianificato per la prossima stagione"
     },
@@ -929,8 +935,7 @@
     "parseErrors": {
       "unsupported_format": "Formato file non supportato ({{value}}).",
       "invalid_json": "Il file JSON non è valido.",
-      "unsupported_json_format": "Formato JSON non supportato ({{value}}).",
-      "missing_plans_array": "Il file JSON non contiene l’elenco «plans».",
+      "unsupported_json_format": "Questo file JSON non è un’esportazione valida di piani colturali.",
       "unreadable_spreadsheet": "Impossibile leggere il foglio di calcolo.",
       "no_recognized_columns": "Nessuna intestazione di colonna riconosciuta.",
       "empty_file": "Il file non contiene righe di dati.",
@@ -945,11 +950,14 @@
       "invalid_id": "ID non valido in «{{field}}».",
       "invalid_date": "Data non valida in «{{field}}».",
       "invalid_area": "La superficie deve essere maggiore di 0.",
+      "min_value": "La superficie deve essere di almeno 0,01 m².",
       "area_too_large": "La superficie è troppo grande.",
       "invalid_bed_share": "La quota aiuola deve essere compresa tra 0 e 1 (o 0% e 100%).",
       "invalid_cultivation_type": "Tipo di coltivazione sconosciuto «{{value}}».",
       "invalid_planning_type": "Tipo di pianificazione sconosciuto «{{value}}».",
       "disallowed_cultivation_type": "Questo tipo di coltivazione non è attivo per la coltura.",
+      "unknown_growing_method": "La coltura non ha un metodo di coltivazione «{{value}}».",
+      "growing_method_cultivation_type_mismatch": "Il tipo di coltivazione non corrisponde al metodo di coltivazione.",
       "season_required": "Nessuna stagione indicata e nessuna stagione attiva.",
       "invalid_season": "Impossibile riconoscere la stagione «{{value}}».",
       "season_archived_conflict": "La stagione «{{value}}» coincide con una stagione archiviata.",

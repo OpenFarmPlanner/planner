@@ -12,13 +12,15 @@ Con el clic derecho duplicas una serie, por ejemplo para una siembra escalonada.
 
 Cada serie tiene su propio **Tipo de planificación**, al principio el de su cultivo. Muestra la columna **Tipo de planificación** desde **Columnas** para cambiarlo o filtrar por él; en el móvil lo eliges en el formulario de la serie. Solo puedes cambiarlo en la temporada en la que se creó la serie y mientras no haya cosechas registradas.
 
+Si el cultivo ofrece [métodos de cultivo](manual:crops), elige uno en **Tipo de cultivo**, en la tabla o en el formulario de la serie, por ejemplo «Siembra directa · Cebolla de siembra». La serie usa entonces el tipo de cultivo, las duraciones, las distancias y los periodos estacionales del método; las fechas calculadas se recalculan y las fechas de cosecha que introdujiste se mantienen. Una entrada «sin método» usa los valores del cultivo. Si cambias a un cultivo que no tiene el método, se quita.
+
 ## Fechas
 
 - La fecha de siembra y la de trasplante están vinculadas: si cambias una, la otra la sigue.
 - Con plantel propio, tiene prioridad un inicio de semillero indicado expresamente. Si no, la fecha de siembra resulta de la fecha de trasplante y la duración en semillero.
 - En siembra directa, la fecha de trasplante es también la fecha de siembra.
 - Las fechas de trasplante quedan dentro de la temporada activa.
-- Si una fecha de siembra o trasplante queda fuera de los periodos estacionales aplicables del cultivo (para el entorno de cultivo de la parcela, o en su defecto los generales), aparece una advertencia naranja con el periodo recomendado. Puedes guardar igualmente sin confirmación adicional.
+- Si una fecha de siembra o trasplante queda fuera de los periodos estacionales aplicables del cultivo (para el entorno de cultivo de la parcela, o en su defecto los generales), aparece una advertencia naranja con el periodo recomendado. Con un método de cultivo se aplican sus periodos. Puedes guardar igualmente sin confirmación adicional.
 
 ## Superficie y número de plantas
 

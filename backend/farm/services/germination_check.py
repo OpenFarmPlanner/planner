@@ -5,6 +5,7 @@ from typing import Any
 
 from farm.models import PlantingPlan
 from farm.services.crop_inheritance import resolve_crop_field
+from farm.services.growing_methods import resolve_plan_crop_field
 from farm.services.timing_window_check import TimingWindowChecker, plan_uses_own_propagation
 from farm.services.timing_windows import any_window_contains
 
@@ -25,7 +26,7 @@ def check_germination(plan: PlantingPlan, checker: TimingWindowChecker) -> dict[
     if crop is None or plan.cultivation_type == PlantingPlan.CULTIVATION_TYPE_PURCHASED_TRANSPLANT:
         return result
     index = checker.general_crop_index
-    propagation = resolve_crop_field(crop, "propagation_duration_days", index)
+    propagation = resolve_plan_crop_field(plan, "propagation_duration_days", index)
     maximum = resolve_crop_field(crop, "germination_days_max", index)
     own_propagation = plan_uses_own_propagation(plan, crop, index)
     explicit_sowing = (

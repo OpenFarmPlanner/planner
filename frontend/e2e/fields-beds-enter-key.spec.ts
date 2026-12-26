@@ -152,6 +152,7 @@ test.describe('fields-beds Enter key behavior', () => {
   const showLightColumn = async (page: Page): Promise<void> => {
     await page.evaluate(() => window.localStorage.setItem('tableColumns.fieldsBedsHierarchy', '{"light_condition":true}'));
     await page.reload();
+    await expect(page.locator('[role="row"][data-id] [data-field="light_condition"]').first()).toBeVisible();
   };
 
   const collectGrowingAreaWrites = (page: Page): { bodies: Record<string, unknown>[] } => {
@@ -167,9 +168,17 @@ test.describe('fields-beds Enter key behavior', () => {
   // Enter opens the list, ArrowDown highlights an option, Ctrl+Enter accepts it and saves the row.
   const ctrlEnterFromOpenList = async (page: Page): Promise<void> => {
     const select = page.locator('.MuiDataGrid-row--editing [role="combobox"]').first();
-    await select.focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('listbox')).toBeVisible();
+    await expect(select).toBeVisible();
+    const listbox = page.getByRole('listbox');
+    await expect(async () => {
+      await select.focus();
+      await expect(select).toBeFocused({ timeout: 1000 });
+      if (!(await listbox.isVisible())) {
+        await page.keyboard.press('Enter');
+      }
+      await expect(listbox).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 10_000 });
+    await expect(listbox.locator('[role="option"]:focus')).toBeVisible();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.down('Control');
     // Ctrl stays held, as when the shortcut is pressed twice in a row.

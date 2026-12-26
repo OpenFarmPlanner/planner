@@ -1,3 +1,4 @@
+import { formatCropDisplayName } from './cropDisplay';
 import type { Crop } from '../api/api';
 import type { PublicCropImportCandidateMatchType, PublicCropSyncFieldChange } from '../api/types';
 
@@ -25,6 +26,12 @@ export function isOfficialNameCanonicalization(
     && !change.pinnable
     && change.pin_blocked_reason === 'identity',
   );
+}
+
+/** The project crops a review question names: the one match, or all of them. */
+export function batchImportReviewReasonValues(candidates: readonly CropLinkCandidate[]): { name: string; names: string } {
+  const names = candidates.map(formatCropDisplayName);
+  return { name: names[0] ?? '', names: names.join(', ') };
 }
 
 /**

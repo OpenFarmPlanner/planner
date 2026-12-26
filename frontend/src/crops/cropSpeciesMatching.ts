@@ -353,9 +353,12 @@ export const getSpeciesTranslation = (
   return translation && translation.common_name.trim() ? translation : null;
 };
 
-export const isSpeciesApprovalComplete = (translations: SpeciesApprovalTranslations): boolean => (
-  REQUIRED_SPECIES_LANGUAGES.every((code) => translations[code].commonName.trim())
-);
+/** One entry per required language, in field order. */
+export const mapRequiredSpeciesLanguages = <T>(
+  valueFor: (languageCode: RequiredSpeciesLanguage) => T,
+): Record<RequiredSpeciesLanguage, T> => Object.fromEntries(
+  REQUIRED_SPECIES_LANGUAGES.map((code) => [code, valueFor(code)]),
+) as Record<RequiredSpeciesLanguage, T>;
 
 /**
  * The `translations` payload for the approve endpoint. Every language is sent

@@ -101,13 +101,43 @@ class CropDeletePreviewVarietySerializer(serializers.Serializer):
 class CropDeletePreviewSerializer(serializers.Serializer):
     """``CropViewSet._delete_preview_payload``."""
 
-    crop_ids = serializers.ListField(child=serializers.IntegerField())
+    crop_ids = serializers.ListField(
+        child=serializers.IntegerField(), help_text='Every crop row the deletion archives.',
+    )
     varieties = CropDeletePreviewVarietySerializer(many=True)
     variety_count = serializers.IntegerField()
+    kept_variety_count = serializers.IntegerField(
+        help_text=(
+            'Varieties of the group that stay because another general crop of the '
+            'same crop species remains. 0 unless a general crop is deleted.'
+        ),
+    )
+    inheritance_source = CropDeletePreviewVarietySerializer(
+        allow_null=True,
+        help_text=(
+            'The general crop (stored name) the kept varieties inherit from after '
+            'the deletion, when that changes; null otherwise.'
+        ),
+    )
+    inherited_values_change = serializers.BooleanField(
+        help_text='Whether effective inherited values of the kept varieties change.',
+    )
     planning_data_count = serializers.IntegerField()
     deletes_general_crop = serializers.BooleanField()
     group_without_general = serializers.BooleanField()
-    ambiguous_general_group = serializers.BooleanField()
+    ambiguous_general_group = serializers.BooleanField(
+        help_text=(
+            'The group holds several general crops (legacy data). Deleting one of '
+            'them archives only that row; deletion is not blocked.'
+        ),
+    )
+    preview_token = serializers.CharField(
+        read_only=True,
+        help_text=(
+            'Signed token binding the previewed deletion set so DELETE can reject '
+            'a confirm when the affected rows changed (#3029).'
+        ),
+    )
 
 
 class VarietyParentPublicationSerializer(serializers.Serializer):
@@ -244,6 +274,13 @@ class PlantingPlanImportRowSerializer(serializers.Serializer):
             "years with a yearly harvest); defaults to the crop's default planning type."
         ),
     )
+    growing_method = serializers.CharField(
+        required=False,
+        help_text=(
+            "Name of one of the crop's growing methods (a variety offers its general crop's); "
+            "its durations and windows replace the crop's and it sets the cultivation type."
+        ),
+    )
     planned_planting_date = serializers.DateField(
         help_text='Planned sowing or planting date in the bed (required).',
     )
@@ -303,7 +340,12 @@ class PlantingPlanImportPreviewSerializer(serializers.Serializer):
 
     project = serializers.DictField()
     active_season = serializers.DictField(allow_null=True)
-    summary = serializers.DictField(help_text='Row counts: create, duplicate, skipped, error.')
+    summary = serializers.DictField(
+        help_text=(
+            'Row counts: create, duplicate, skipped, error, open_assignment_rows (the error '
+            'rows that only lack a crop or bed assignment).'
+        ),
+    )
     can_apply = serializers.BooleanField()
     seasons = serializers.ListField(child=serializers.DictField())
     missing_seasons = serializers.ListField(child=serializers.DictField())
@@ -319,7 +361,10 @@ class PlantingPlanImportPreviewSerializer(serializers.Serializer):
     )
     items = serializers.ListField(
         child=serializers.DictField(),
-        help_text='Per row: status, resolved crop and bed, errors and warnings.',
+        help_text=(
+            'Per row: status, assignment_open (an error row that only needs a crop or bed '
+            'from unresolved_references), resolved crop and bed, errors and warnings.'
+        ),
     )
 
 

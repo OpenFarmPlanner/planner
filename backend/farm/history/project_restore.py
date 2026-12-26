@@ -19,7 +19,9 @@ from django.utils.crypto import constant_time_compare
 from django.utils.dateparse import parse_datetime
 
 from farm.models import (
+    BatchOperation,
     Crop,
+    CropGrowingMethod,
     CropSupplierData,
     CropTaskTemplate,
     EntityRevision,
@@ -35,6 +37,7 @@ from farm.models import (
     SeedPackage,
     Supplier,
     Task,
+    format_crop_display_name,
 )
 from farm.services.crop_inheritance import lock_crop_project
 from farm.services.crop_media import reconcile_media_orphans
@@ -49,7 +52,6 @@ from farm.services.growing_area_geometry import (
 )
 from farm.services.timing_windows import (
     TimingWindow,
-    load_timing_window_index,
     sort_windows,
     validate_timing_window,
 )
@@ -64,9 +66,13 @@ from .project_restore_impact import (
 from .records import (
     _ENTITY_TYPE_LABELS,
     _RESTORABLE_ENTITY_TYPES,
+    _add_crop_children,
     _canonical_entity_type,
+    _diff_changed_fields,
+    _serialize_instances_bulk,
     internal_project_versions,
     record_entity_revision,
+    record_entity_revisions_bulk,
 )
 from .restore import (
     _model_manager,
@@ -139,11 +145,7 @@ def capture_project_state(project: Project, *, lock: bool = False) -> ProjectSta
             queryset = queryset.select_for_update()
         rows = list(queryset.values())
         if model is Crop:
-            windows = load_timing_window_index([row["id"] for row in rows])
-            for row in rows:
-                row["timing_windows"] = [
-                    window.snapshot_dict() for window in windows.get(row["id"], [])
-                ]
+            _add_crop_children(rows)
         state[label] = {str(row["id"]): row for row in rows}
     return json.loads(json.dumps(state, cls=ProjectStateEncoder))
 
@@ -176,6 +178,56 @@ def record_project_checkpoint(
     )
     if restore_from is not None:
         observe_restored_state(revision, restore_from, state)
+
+
+def _without_timestamps(row: dict[str, Any] | None) -> dict[str, Any] | None:
+    return None if row is None else {
+        key: value for key, value in row.items() if key not in _TIMESTAMPS
+    }
+
+
+def _restored_crop_action(old: dict[str, Any] | None, new: dict[str, Any]) -> str:
+    was_live = old is not None and old.get("deleted_at") is None
+    if new.get("deleted_at") is not None:
+        # A crop that stays deleted but changed is an update, not a second deletion.
+        return EntityRevision.ACTION_DELETED if was_live else EntityRevision.ACTION_UPDATED
+    return EntityRevision.ACTION_UPDATED if was_live else EntityRevision.ACTION_RESTORED
+
+
+def record_restored_crops(
+    project: Project, before: ProjectState, after: ProjectState, *,
+    user_name: str = "", batch_operation: BatchOperation | None = None,
+) -> None:
+    """Give each crop a state write changed a revision of its own history (#2903, #2911).
+
+    Restores and undos write crop rows without ``Crop.save``. Without these
+    revisions a crop's history would still end in the overwritten state. They
+    are internal: the action's closing checkpoint is the selectable version.
+    """
+    changed = sorted(
+        int(pk) for pk in after["crop"]
+        if _without_timestamps(before["crop"].get(pk)) != _without_timestamps(after["crop"][pk])
+    )
+    if not changed:
+        return
+    snapshots = _serialize_instances_bulk(Crop, changed, project=project)
+    entries = []
+    for pk in changed:
+        old, new = before["crop"].get(str(pk)), after["crop"][str(pk)]
+        entries.append({
+            "entity_type": "crop",
+            "object_id": pk,
+            "action": _restored_crop_action(old, new),
+            "snapshot": snapshots[pk],
+            "display_name": format_crop_display_name(new.get("name"), new.get("variety")) or "",
+            # A row recreated with its old id has no before-image to compare with.
+            "changed_fields": [] if old is None else _diff_changed_fields(old, new),
+        })
+    with internal_project_versions():
+        record_entity_revisions_bulk(
+            project=project, entries=entries, user_name=user_name,
+            batch_operation=batch_operation, measure_usage=False,
+        )
 
 
 def ensure_project_checkpoint(project: Project, *, user_name: str = "") -> None:
@@ -456,16 +508,24 @@ def _validated_rows(project: Project, state: ProjectState) -> dict[type, dict[in
                 row["name_normalized"] = normalize_text(row["name"]) or ""
                 row["variety_normalized"] = normalize_text(row.get("variety"))
             result[model][int(key)] = row
-    _validate_relations(result)
+    _validate_relations(result, _snapshot_growing_method_ids(state))
     return result
 
 
-def _validate_relations(result: dict[type, dict[int, dict[str, Any]]]) -> None:
+def _validate_relations(
+    result: dict[type, dict[int, dict[str, Any]]], restored_method_ids: set[int],
+) -> None:
     external, media = _external_reference_indexes(result)
     for model, rows in result.items():
         for row in rows.values():
             for field in model._meta.concrete_fields:
                 if field.remote_field is None or row.get(field.attname) is None:
+                    continue
+                # A plan's growing method comes back with its crop's snapshot.
+                if (
+                    field.remote_field.model is CropGrowingMethod
+                    and row[field.attname] in restored_method_ids
+                ):
                     continue
                 _validate_reference(field, row, result, external, media)
 
@@ -852,8 +912,40 @@ def _effective_target(
                 if any(validate_timing_window(window) for window in windows):
                     raise ProjectRestoreConflict("invalid historical crop timing window")
                 row["timing_windows"] = [window.snapshot_dict() for window in sort_windows(windows)]
+            if model is Crop and "growing_methods" in state[label][key]:
+                row["growing_methods"] = _validated_growing_methods(
+                    state[label][key]["growing_methods"] or [],
+                )
             effective[label][key] = row
     return effective
+
+
+def _validated_growing_methods(methods: list[Any]) -> list[dict[str, Any]]:
+    """A crop snapshot's growing methods with canonical windows, or a conflict."""
+    validated = []
+    for method in methods:
+        if not isinstance(method, dict) or not method.get("name") or method.get(
+            "cultivation_type",
+        ) not in Crop.CULTIVATION_TYPE_VALUES:
+            raise ProjectRestoreConflict("invalid historical crop growing method")
+        windows = [TimingWindow.from_dict(window) for window in method.get("timing_windows") or []]
+        if any(validate_timing_window(window) for window in windows):
+            raise ProjectRestoreConflict("invalid historical crop timing window")
+        validated.append({
+            **method,
+            "timing_windows": [window.snapshot_dict() for window in sort_windows(windows)],
+        })
+    return validated
+
+
+def _snapshot_growing_method_ids(state: ProjectState) -> set[int]:
+    """Ids of the growing methods the crop snapshots of ``state`` hold."""
+    return {
+        method["id"]
+        for row in state.get("crop", {}).values() if isinstance(row, dict)
+        for method in row.get("growing_methods") or []
+        if isinstance(method, dict) and isinstance(method.get("id"), int)
+    }
 
 
 def _validate_preview_removals_and_identities(
@@ -874,6 +966,15 @@ def project_restore_revisions(project: Project) -> models.QuerySet[EntityRevisio
     return EntityRevision.objects.filter(project=project).only("created_at", "project_id").annotate(
         is_internal=KeyTransform("_project_version_internal", "snapshot"),
     )
+
+
+def _is_internal_revision(revision: EntityRevision) -> bool:
+    """Whether an intermediate revision is selected; ``project_restore_revisions`` annotates it."""
+    if hasattr(revision, "is_internal"):
+        return bool(revision.is_internal)
+    return EntityRevision.objects.filter(
+        pk=revision.pk, snapshot__has_key="_project_version_internal",
+    ).exists()
 
 
 def _locked_preview_revision(project: Project, revision_id: int) -> EntityRevision:
@@ -984,6 +1085,8 @@ def restore_project_version(
         preview_token, project.pk, revision.pk,
     ):
         raise ProjectRestorePreviewChanged("preview does not match the selected version")
+    if preview_token is None and _is_internal_revision(revision):
+        raise ProjectRestoreConflict("internal revisions are not project versions")
     try:
         with transaction.atomic():
             lock_crop_project(project.pk)
@@ -1003,8 +1106,10 @@ def restore_project_version(
                 action=EntityRevision.ACTION_UPDATED, automatic_backup=True,
             )
             apply_project_state(project, state, current, validated_target=target)
+            result = capture_project_state(project)
+            record_restored_crops(project, current, result, user_name=user_name)
             record_project_checkpoint(
-                project, capture_project_state(project), user_name=user_name, restore_from=current,
+                project, result, user_name=user_name, restore_from=current,
             )
     except (IntegrityError, ValueError, TypeError, KeyError, AttributeError) as exc:
         raise ProjectRestoreConflict("incompatible historical state") from exc

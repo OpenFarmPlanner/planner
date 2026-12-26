@@ -1,0 +1,31 @@
+id = "2921-translated-page-crash"
+category = "fixed"
+highlight = true
+
+[text.de]
+summary = "Mit der Übersetzungsfunktion des Browsers führt das Speichern und Bearbeiten nicht mehr zur Fehlerseite."
+details = "Betroffen waren unter anderem das Anlegen von Standorten und Beeten."
+
+[text.en]
+summary = "Saving and editing no longer end on the error page when your browser is translating the app."
+details = "This affected, among others, adding locations and beds."
+
+[text.fr]
+summary = "Enregistrer et modifier ne mènent plus à la page d'erreur quand le navigateur traduit l'application."
+details = "Cela concernait notamment l'ajout de sites et de planches."
+
+[text.es]
+summary = "Guardar y editar ya no terminan en la página de error cuando el navegador traduce la aplicación."
+details = "Afectaba, entre otras cosas, a la creación de ubicaciones y bancales."
+
+[text.it]
+summary = "Salvare e modificare non portano più alla pagina di errore quando il browser traduce l'applicazione."
+details = "Il problema riguardava, tra l'altro, l'aggiunta di siti e aiuole."
+
+[text.pt]
+summary = "Guardar e editar já não levam à página de erro quando o navegador está a traduzir a aplicação."
+details = "Afetava, entre outras coisas, a criação de locais e canteiros."
+
+[text.nl]
+summary = "Opslaan en bewerken leiden niet meer tot de foutpagina als je browser de app vertaalt."
+details = "Dit gebeurde onder meer bij het toevoegen van locaties en bedden."

@@ -13,6 +13,7 @@ import { collectKinds, type KindWindows } from './timingWindowKinds';
 import {
   TIMING_WINDOW_LANE_COLORS,
   computedHarvestSegmentSx,
+  timingWindowDetailGridSx,
   timingWindowLaneGridSx,
   timingWindowTrackSx,
 } from './timingWindowStyles';
@@ -21,13 +22,6 @@ import { varietySpecificValueHighlightSx } from './varietyValueAccent';
 
 const MONTH_KEYS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'] as const;
 
-const detailGridSx = {
-  display: 'grid',
-  gridTemplateColumns: { xs: '1fr', sm: 'repeat(auto-fit, minmax(180px, 260px))' },
-  gap: 2,
-  justifyContent: 'start',
-  mb: 2,
-} as const;
 
 interface CropTimingWindowsDetailProps {
   crop: Crop;
@@ -47,7 +41,7 @@ const segmentPosition = (segment: YearSegment) => ({
  * Year bar, January to December of `year`: one labelled lane per kind with
  * windows, plus the calculated harvest, hatched as derived.
  */
-function TimingWindowYearBar({ kinds, harvest, year }: { kinds: KindWindows[]; harvest: YearSegment[]; year: number }) {
+export function TimingWindowYearBar({ kinds, harvest, year }: { kinds: KindWindows[]; harvest: YearSegment[]; year: number }) {
   const { t } = useTranslation(['crops', 'common']);
   return (
     <Box role="img" aria-label={t('crops:timingWindows.yearBarLabel', { year })} sx={timingWindowLaneGridSx}>
@@ -125,7 +119,7 @@ export function CropTimingWindowsDetail({ crop, isVarietyView }: CropTimingWindo
       <Typography variant="h6" gutterBottom>
         {t('crops:timingWindows.sectionTitle')}
       </Typography>
-      <Box sx={detailGridSx}>
+      <Box sx={timingWindowDetailGridSx}>
         {kinds.map(({ kind, windows }) => (
           <Box key={kind}>
             <Typography variant="body2" color="text.secondary">

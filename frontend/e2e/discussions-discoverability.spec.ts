@@ -8,8 +8,6 @@ const viewports = [
   { width: 1440, height: 900 },
 ];
 
-test.use({ serviceWorkers: 'block' });
-
 async function checkDiscussionLink(link: Locator, width: number) {
   await expect(link).toHaveAttribute('href', discussionsUrl);
   await expect(link).toHaveAttribute('target', '_blank');

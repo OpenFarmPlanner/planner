@@ -37,7 +37,23 @@
     "motivationLabel": "Warum möchtest du moderieren?",
     "submit": "Anfrage senden",
     "sending": "Sende…",
-    "success": "Deine Anfrage wurde gesendet."
+    "success": "Deine Anfrage wurde gesendet.",
+    "invitation": {
+      "invited": "Du wurdest eingeladen, die Kulturbibliothek zu moderieren.",
+      "role": "Als Moderator prüfst du Beiträge anderer Nutzer, siehst dabei deren Vorschläge und wirst über neue Aufgaben benachrichtigt. Die Rolle gilt erst, wenn du annimmst.",
+      "accept": "Einladung annehmen",
+      "decline": "Ablehnen",
+      "accepted": "Du moderierst jetzt die Kulturbibliothek.",
+      "declined": "Du hast die Einladung abgelehnt.",
+      "notOpen": "Diese Einladung ist nicht mehr offen."
+    },
+    "giveUp": {
+      "action": "Moderatorrolle abgeben",
+      "title": "Moderatorrolle abgeben?",
+      "message": "Du verlierst sofort die Moderationsrechte. Deine Beiträge und Entscheidungen bleiben erhalten.",
+      "done": "Du hast die Moderatorrolle abgegeben."
+    },
+    "motivationRequired": "Schreib, warum du moderieren möchtest."
   },
   "actions": {
     "saveProfile": "Profil speichern",
@@ -57,7 +73,13 @@
     "repeatNewPassword": "Neues Passwort wiederholen",
     "noPasswordHint": "Dieses Konto meldet sich über Google oder Microsoft an und hat kein Passwort. Über „Passwort vergessen“ auf der Anmeldeseite kannst du eines festlegen.",
     "emailConfirmationSent": "Wir haben einen Bestätigungslink an die neue E-Mail-Adresse gesendet. Bis du ihn bestätigst, meldest du dich mit der bisherigen Adresse an.",
-    "passwordChanged": "Dein Passwort wurde geändert."
+    "passwordChanged": "Dein Passwort wurde geändert.",
+    "errors": {
+      "newEmailRequired": "Gib die neue E-Mail-Adresse ein.",
+      "currentPasswordRequired": "Gib dein aktuelles Passwort ein.",
+      "newPasswordRequired": "Gib ein neues Passwort ein.",
+      "repeatPasswordRequired": "Wiederhole das neue Passwort."
+    }
   },
   "loginMethods": {
     "title": "Anmeldemethoden",
@@ -100,9 +122,6 @@
   "developer": {
     "title": "Entwickler",
     "showOnboardingAction": "Onboarding erneut anzeigen"
-  },
-  "language": {
-    "description": "Die Sprache der Oberfläche gehört zu deinem Konto, nicht zum Projekt. Andere Mitglieder desselben Projekts können OpenFarmPlanner gleichzeitig in einer anderen Sprache verwenden. Frei eingegebene Inhalte wie Projekt-, Standort- und Beetnamen werden nie übersetzt."
   },
   "apiTokens": {
     "title": "API-Tokens für externe Tools",
@@ -166,7 +185,12 @@
       "libraryModerationRead": "Moderationswarteschlange lesen",
       "libraryModerationReadHelper": "Dieses Token darf die Moderationswarteschlange der Kulturbibliothek nur lesend abrufen (ohne Entscheidungen).",
       "libraryModerationSuggest": "Entscheidungsvorschläge eintragen",
-      "libraryModerationSuggestHelper": "Dieses Token darf zu offenen Beiträgen einen Vorschlag hinterlegen. Annehmen und ablehnen kannst nur du in der App."
+      "libraryModerationSuggestHelper": "Dieses Token darf zu offenen Beiträgen einen Vorschlag hinterlegen. Annehmen und ablehnen kannst nur du in der App.",
+      "libraryPrepareChanges": "Änderungen an der Kulturbibliothek vorbereiten",
+      "libraryPrepareChangesHelper": "Änderungen über dieses Token landen gesammelt in der Moderation. Live gehen sie erst, wenn sie dort bestätigt werden.",
+      "expiresAtPrepareHelper": "Pflicht für vorbereitete Änderungen: spätestens {{date}}.",
+      "expiresAtPrepareRequired": "Vorbereitete Änderungen brauchen ein Ablaufdatum bis spätestens {{date}}.",
+      "nameRequired": "Gib einen Namen ein."
     },
     "created": {
       "title": "Dein neues API-Token",
@@ -178,7 +202,8 @@
     },
     "libraryDirectEdit": "Bibliothek direkt",
     "libraryModerationRead": "Moderation (lesen)",
-    "libraryModerationSuggest": "Moderation (Vorschläge)"
+    "libraryModerationSuggest": "Moderation (Vorschläge)",
+    "libraryPrepareChanges": "Bibliothek vorbereitet"
   },
   "cropLibraryToken": {
     "title": "API-Token für die Kulturbibliothek",
@@ -217,7 +242,8 @@
       "name": "Name",
       "scope": "Berechtigungen",
       "expiresAt": "Ablaufdatum (optional)",
-      "expiresAtHelper": "Leer lassen für ein Token ohne Ablaufdatum. Höchstens ein Jahr in der Zukunft."
+      "expiresAtHelper": "Leer lassen für ein Token ohne Ablaufdatum. Höchstens ein Jahr in der Zukunft.",
+      "nameRequired": "Gib einen Namen ein."
     },
     "created": {
       "title": "Dein neues Kulturbibliothek-Token",
@@ -247,7 +273,8 @@
       "dataTransferNotice": "Wenn du zustimmst, werden Daten der ausgewählten Projekte im Rahmen der gewählten Berechtigungen an diesen externen KI-Client übertragen. Du kannst den Zugriff jederzeit in den Kontoeinstellungen widerrufen.",
       "noProjects": "Du bist derzeit keinem aktiven Projekt zugeordnet.",
       "deny": "Ablehnen",
-      "approve": "Zugriff erlauben"
+      "approve": "Zugriff erlauben",
+      "selectionRequired": "Wähle mindestens ein Projekt aus."
     },
     "selection": {
       "title": "Projekte auswählen",

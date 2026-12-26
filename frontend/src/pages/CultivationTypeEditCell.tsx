@@ -1,28 +1,32 @@
-import { memo } from "react";
 import { Box, MenuItem, TextField } from "@mui/material";
 import type { GridRenderEditCellParams } from "@mui/x-data-grid";
 import { useSingleSelectEditCell } from "../components/data-grid/useSingleSelectEditCell";
 import { useGridEditCellError } from "../components/data-grid/GridEditErrorContext";
-import { normalizeCultivationType } from "./plantingPlansUtils";
-import type { CultivationTypeSelectOption } from "./usePlantingPlanHierarchy";
+import { parsePlanCultivationValue, type PlanCultivationOption } from "../planting-plans/planGrowingMethod";
+import type { PlantingPlanRow } from "./plantingPlansUtils";
 
-interface CultivationTypeEditCellProps extends GridRenderEditCellParams {
-  options: CultivationTypeSelectOption[];
+interface CultivationTypeEditCellProps extends GridRenderEditCellParams<PlantingPlanRow> {
+  /** The options of the row as currently edited, so a crop chosen in the same edit counts (#2912). */
+  getOptions: (row: PlantingPlanRow) => PlanCultivationOption[];
   placeholder: string;
 }
 
-export const CultivationTypeEditCell = memo(function CultivationTypeEditCell({
+/** The planting-plan table's cultivation type with the crop's growing methods, as one choice. */
+export function CultivationTypeEditCell({
   id,
   field,
   value,
   hasFocus,
   api,
-  options,
+  getOptions,
   placeholder,
 }: CultivationTypeEditCellProps) {
   const cellError = useGridEditCellError(id, field);
-  const selectedValue = normalizeCultivationType(value) ?? "";
-  const selectedOption = options.find((option) => option.value === selectedValue);
+  const options = getOptions(api.getRowWithUpdatedValues(id, field) as PlantingPlanRow);
+  // A method the crop no longer offers falls back to its cultivation type, as on save.
+  const selectedOption = options.find((option) => option.value === value)
+    ?? options.find((option) => option.value === parsePlanCultivationValue(value).cultivationType);
+  const selectedValue = selectedOption?.value ?? "";
   const { open, handleOpen, handleClose, handleSelectKeyDown, handleMenuKeyDown } =
     useSingleSelectEditCell<string>({
       id,
@@ -61,19 +65,21 @@ export const CultivationTypeEditCell = memo(function CultivationTypeEditCell({
           },
           // The closed select sits in the narrow table column and shows the
           // short label; the menu lists the full labels and may be wider.
-          renderValue: () => selectedOption?.shortLabel ?? (
+          // The grid lays the select out as flex, so a long text needs its own
+          // block to end in an ellipsis instead of running under the arrow.
+          renderValue: () => (
             <Box
               component="span"
               sx={{
                 display: "block",
                 minWidth: 0,
                 overflow: "hidden",
-                color: "text.disabled",
+                color: selectedOption ? undefined : "text.disabled",
                 textOverflow: "ellipsis",
                 whiteSpace: "nowrap",
               }}
             >
-              {placeholder}
+              {selectedOption?.shortLabel ?? placeholder}
             </Box>
           ),
         },
@@ -101,11 +107,4 @@ export const CultivationTypeEditCell = memo(function CultivationTypeEditCell({
       ))}
     </TextField>
   );
-}, (previous, next) => (
-  previous.id === next.id
-  && previous.field === next.field
-  && previous.value === next.value
-  && previous.hasFocus === next.hasFocus
-  && previous.options === next.options
-  && previous.placeholder === next.placeholder
-));
+}

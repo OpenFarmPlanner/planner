@@ -40,11 +40,14 @@ QUEUE_KIND_NEW_PUBLISH = 'new_publish'
 QUEUE_KIND_EDIT = 'edit'
 QUEUE_KIND_SYNC_PUSH = 'sync_push'
 QUEUE_KIND_RESTORE = 'restore'
+# A crop species correction a moderator's token prepared (#2931).
+QUEUE_KIND_SPECIES_CORRECTION = PublicCropChangeProposal.KIND_SPECIES_CORRECTION
 QUEUE_KIND_CHOICES = (
     QUEUE_KIND_NEW_PUBLISH,
     QUEUE_KIND_EDIT,
     QUEUE_KIND_SYNC_PUSH,
     QUEUE_KIND_RESTORE,
+    QUEUE_KIND_SPECIES_CORRECTION,
 )
 
 # Status filter choices (`decided` groups every non-pending terminal status).
@@ -96,6 +99,8 @@ def classify_contribution_kind(proposal: PublicCropChangeProposal) -> str:
     """Map a stored ``PublicCropChangeProposal`` to its moderation-queue kind."""
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
         return QUEUE_KIND_NEW_PUBLISH
+    if proposal.kind == PublicCropChangeProposal.KIND_SPECIES_CORRECTION:
+        return QUEUE_KIND_SPECIES_CORRECTION
     if public_crop_proposed_restore_version(proposal) is not None:
         return QUEUE_KIND_RESTORE
     if (proposal.summary or '').startswith(_SYNC_PUSH_SUMMARY_PREFIX):
@@ -149,6 +154,8 @@ def apply_kind_filter(
         return queryset
     if kind_filter == QUEUE_KIND_NEW_PUBLISH:
         return queryset.filter(kind=PublicCropChangeProposal.KIND_NEW_PUBLISH)
+    if kind_filter == QUEUE_KIND_SPECIES_CORRECTION:
+        return queryset.filter(kind=PublicCropChangeProposal.KIND_SPECIES_CORRECTION)
     if kind_filter == QUEUE_KIND_RESTORE:
         return queryset.filter(
             kind=PublicCropChangeProposal.KIND_EDIT,
@@ -272,10 +279,13 @@ def _can_approve_fields_from_review(
         return False
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
         return True
-    acceptable_groups = [
-        group for group in open_groups if group.status != public_crop_proposals.GROUP_CONFLICT
-    ]
-    return len(open_groups) >= 2 and bool(acceptable_groups)
+    resolvable = any(group.conflict_token for group in open_groups)
+    acceptable = resolvable or any(
+        group.status != public_crop_proposals.GROUP_CONFLICT for group in open_groups
+    )
+    # One open group is decided with the whole proposal, unless it is a
+    # conflict, which only a field decision can take over (#2936).
+    return (resolvable or len(open_groups) >= 2) and acceptable
 
 
 def _prefetch_published_parent_ids(
@@ -368,12 +378,15 @@ def _list_edit_available_actions(
             decidable_statuses.append(group_status)
 
     has_conflict = public_crop_proposals.GROUP_CONFLICT in decidable_statuses
-    has_acceptable = any(s != public_crop_proposals.GROUP_CONFLICT for s in decidable_statuses)
+    resolvable = has_conflict and not context_changed
+    has_acceptable = resolvable or any(
+        s != public_crop_proposals.GROUP_CONFLICT for s in decidable_statuses
+    )
 
     actions: list[str] = []
     if not has_conflict:
         actions.append(ACTION_APPROVE)
-    if len(decidable_statuses) >= 2 and has_acceptable:
+    if (resolvable or len(decidable_statuses) >= 2) and has_acceptable:
         actions.append(ACTION_APPROVE_FIELDS)
     actions.append(ACTION_REJECT)
     return actions
@@ -420,6 +433,12 @@ def available_actions_for_list_page(
         elif proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
             result[proposal.pk] = _list_new_publish_available_actions(
                 proposal, published_parent_ids,
+            )
+        elif proposal.kind == PublicCropChangeProposal.KIND_SPECIES_CORRECTION:
+            result[proposal.pk] = (
+                [ACTION_APPROVE, ACTION_REJECT]
+                if public_crop_proposals.species_correction_base_holds(proposal)
+                else [ACTION_REJECT]
             )
         else:
             result[proposal.pk] = _list_edit_available_actions(proposal, species_entries)
@@ -523,6 +542,7 @@ def _serialize_merge_candidate(
     *,
     match_reason: str,
     can_merge: bool,
+    blocks_bulk_approval: bool = True,
     language_code: str | None = None,
 ) -> dict[str, Any]:
     """Return strictly privacy-safe candidate metadata (no project, crop, email, or username)."""
@@ -537,9 +557,53 @@ def _serialize_merge_candidate(
         'fields': public_crop_proposals.proposed_fields(other.proposed_data or {}),
         'match_reason': match_reason,
         'can_merge': can_merge,
+        'blocks_bulk_approval': blocks_bulk_approval,
         'created_at': other.created_at.isoformat(),
         'updated_at': other.updated_at.isoformat(),
     }
+
+
+def _species_correction_candidates(
+    proposal: PublicCropChangeProposal,
+    *,
+    language_code: str | None,
+) -> list[dict[str, Any]]:
+    """Other pending crop species corrections of the same entry (#2931); never merged."""
+    others = (
+        PublicCropChangeProposal.objects
+        .filter(
+            public_crop_id=proposal.public_crop_id,
+            status=PublicCropChangeProposal.STATUS_PENDING,
+            kind=PublicCropChangeProposal.KIND_SPECIES_CORRECTION,
+        )
+        .exclude(pk=proposal.pk)
+        .select_related(
+            'public_crop',
+            'public_crop__crop_species',
+            'proposed_by__public_profile',
+            'proposed_by__trust_profile',
+        )
+        .prefetch_related('public_crop__crop_species__translations')
+        .order_by('created_at', 'id')[:10]
+    )
+    return [
+        _serialize_merge_candidate(
+            other,
+            match_reason=(
+                'same_contributor_duplicate'
+                if other.proposed_by_id == proposal.proposed_by_id
+                else 'same_entry_other_contributor'
+            ),
+            can_merge=False,
+            language_code=language_code,
+        )
+        for other in others
+    ]
+
+
+def _proposed_group_keys(proposal: PublicCropChangeProposal) -> set[str]:
+    fields = public_crop_proposals.proposed_fields(proposal.proposed_data or {})
+    return {key for key, _ in public_crop_proposals.proposal_field_groups(fields)}
 
 
 def merge_candidates_for_proposal(
@@ -553,6 +617,8 @@ def merge_candidates_for_proposal(
     - Other-contributor pending edits on the same entry or pending exact-identity drafts
       are surfaced with ``can_merge=False`` so moderators never miss overlapping work
       and never merge across contributors.
+    - ``blocks_bulk_approval`` is false only for another edit of the same entry
+      that touches none of this edit's field groups (#2936).
     """
     if proposal.status != PublicCropChangeProposal.STATUS_PENDING:
         return []
@@ -560,6 +626,8 @@ def merge_candidates_for_proposal(
         return []
 
     candidates: list[dict[str, Any]] = []
+    if proposal.kind == PublicCropChangeProposal.KIND_SPECIES_CORRECTION:
+        return _species_correction_candidates(proposal, language_code=language_code)
     if proposal.kind == PublicCropChangeProposal.KIND_EDIT:
         others = (
             PublicCropChangeProposal.objects
@@ -577,8 +645,10 @@ def merge_candidates_for_proposal(
                 'proposed_by__trust_profile',
             )
             .prefetch_related('public_crop__crop_species__translations')
-            .order_by('created_at', 'id')[:10]
+            # All of them: an overlap left out would not block a bulk approval.
+            .order_by('created_at', 'id')
         )
+        own_groups = _proposed_group_keys(proposal)
         for other in others:
             same_contributor = (
                 proposal.proposed_by_id is not None
@@ -590,7 +660,13 @@ def merge_candidates_for_proposal(
                     'same_contributor_duplicate'
                     if same_contributor else 'same_entry_other_contributor'
                 ),
-                can_merge=same_contributor,
+                # A prepared change stays in its own package (#2931).
+                can_merge=(
+                    same_contributor
+                    and proposal.package_id is None
+                    and other.package_id is None
+                ),
+                blocks_bulk_approval=bool(own_groups & _proposed_group_keys(other)),
                 language_code=language_code,
             ))
         return candidates

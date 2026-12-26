@@ -22,7 +22,7 @@ import {
   TextField,
 } from "@mui/material";
 
-import type { PlanCultivationType } from "../../api/types";
+import type { Crop, PlanCultivationType } from "../../api/types";
 import type { PlanningType } from "../../crops/siteHealth";
 import { useTranslation } from "../../i18n";
 import {
@@ -56,6 +56,14 @@ import {
 import { TimingWindowAlert } from "./TimingWindowInfo";
 import { HarvestOverlapAlert } from "./HarvestOverlapInfo";
 import { type PlacementParent, readIndividualPlacementChoice } from '../../pages/individualPlantGeometry';
+import {
+  keptGrowingMethodId,
+  parsePlanCultivationValue,
+  planCultivationOptions,
+  planCultivationValue,
+  planGrowingMethod,
+  toGrowingMethodId,
+} from "../../planting-plans/planGrowingMethod";
 
 export interface MobilePlanRotationProps {
   /** The edited plan, excluded from its own bed history; null when creating. */
@@ -84,6 +92,8 @@ interface MobilePlanFormDialogProps {
   /** Incremented on invalid submit to scroll and focus the first invalid field (#2711). */
   invalidFocusSeq?: number;
   cropOptions: SearchableSelectOption[];
+  /** The chosen crop, whose growing methods the form offers (#2912). */
+  findCrop?: (cropId: string) => Crop | undefined;
   cropHelperText?: string;
   /** A suffix marks the edited plan's own removed bed: its current value, not selectable (#2130). */
   bedOptions: { value: string | number; label: string; historicalSuffix?: string }[];
@@ -97,7 +107,7 @@ interface MobilePlanFormDialogProps {
   plantingDateHelperText?: string;
   /** Replaces the planting date label, e.g. once the date is recorded as an actual one (#2772). */
   plantingDateLabel?: string;
-  getPlantsPerSqm: (cropId: string) => number | null;
+  getPlantsPerSqm: (cropId: string, growingMethod?: string) => number | null;
   cultivationForCrop?: (cropId: string, value: MobileCreateFormState['cultivation_type']) => MobileCreateFormState['cultivation_type'];
   onCultivationChange?: (method: PlanCultivationType) => void;
   /**
@@ -161,6 +171,7 @@ export function MobilePlanFormDialog({
   fieldErrors = {},
   invalidFocusSeq = 0,
   cropOptions,
+  findCrop,
   cropHelperText,
   bedOptions,
   hideBed = false,
@@ -243,8 +254,18 @@ export function MobilePlanFormDialog({
       setIsSuggestionsOpen(false);
     }
   }
+  const selectedCrop = findCrop?.(form.crop);
+  const growingMethodId = toGrowingMethodId(form.growing_method);
+  // A crop's methods are part of its cultivation-type choice, as in the table (#2912).
+  const cultivationOptions = planCultivationOptions(
+    selectedCrop, cultivationTypeOptions, cultivationTypeOptions, t("plantingPlans:growingMethod.without"),
+  );
+  const cultivationValue = planCultivationValue(
+    form.cultivation_type, planGrowingMethod(selectedCrop, form.growing_method)?.id ?? null,
+  );
   const rotationInput = {
     cropId: Number(form.crop) || null,
+    growingMethodId,
     bedId: Number(form.bed) || null,
     plantingDate: toIsoDateString(parseGermanDateText(form.planting_date)),
     planId: rotation?.planId ?? null,
@@ -268,6 +289,7 @@ export function MobilePlanFormDialog({
       planned_sowing_date: form.planned_sowing_date,
     },
     timingWindowCheckTarget(rotationInput.bedId, individualChoice),
+    growingMethodId,
   );
 
   const pickerValue = toIsoDateString(parseGermanDateText(form.planting_date)) ?? "";
@@ -392,11 +414,14 @@ export function MobilePlanFormDialog({
               onChange={(event) =>
                 setForm((previous) => {
                   const crop = String(event.target.value);
+                  const cultivationType = cultivationForCrop?.(crop, previous.cultivation_type) ?? previous.cultivation_type;
                   const next = {
                     ...previous,
                     ...(crop !== previous.crop ? clearSupplementalPlannedDates : {}),
                     crop,
-                    cultivation_type: cultivationForCrop?.(crop, previous.cultivation_type) ?? previous.cultivation_type,
+                    cultivation_type: cultivationType,
+                    // A method the new crop does not offer is cleared (#2912).
+                    growing_method: String(keptGrowingMethodId(findCrop?.(crop), previous.growing_method, cultivationType) ?? ""),
                     // Another crop brings its own default planning type.
                     ...(crop !== previous.crop ? { planning_type: "" as const } : {}),
                   };
@@ -481,22 +506,24 @@ export function MobilePlanFormDialog({
                 "aria-describedby": fieldErrors.cultivation_type ? cultivationTypeErrorId : undefined,
               }}
               autoFocus={focusField === 'cultivation_type'}
-              value={form.cultivation_type}
+              value={cultivationOptions.some((option) => option.value === cultivationValue) ? cultivationValue : ""}
               label={t("plantingPlans:columns.cultivationType")}
               onChange={(event) => {
-                const cultivationType = event.target.value as PlanCultivationType;
-                onCultivationChange?.(cultivationType);
+                const chosen = parsePlanCultivationValue(event.target.value);
+                const cultivationType = chosen.cultivationType as PlanCultivationType;
+                if (cultivationType !== form.cultivation_type) onCultivationChange?.(cultivationType);
                 setForm((previous) => {
                   const next = {
                     ...previous,
                     ...(cultivationType !== previous.cultivation_type ? clearSupplementalPlannedDates : {}),
                     cultivation_type: cultivationType,
+                    growing_method: String(chosen.methodId ?? ""),
                   };
                   return withLinkedSowingDate(next);
                 });
               }}
             >
-              {cultivationTypeOptions.map((option) => (
+              {cultivationOptions.map((option) => (
                 <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
               ))}
             </Select>
@@ -656,7 +683,7 @@ export function MobilePlanFormDialog({
                 error={Boolean(fieldErrors.area_m2)}
                 onChange={(event) => {
                   const nextArea = event.target.value;
-                  const plantsPerSqm = getPlantsPerSqm(form.crop);
+                  const plantsPerSqm = getPlantsPerSqm(form.crop, form.growing_method);
                   const normalizedArea = nextArea.trim().toLowerCase();
                   const maxKeyword = t("plantingPlans:placeholders.maxKeyword").toLowerCase();
                   const parsedArea = normalizedArea === maxKeyword ? null : parseLocalizedNumber(nextArea, numberLocale);
@@ -703,7 +730,7 @@ export function MobilePlanFormDialog({
               helperText={fieldErrors.plants_count ?? (plantsFromRows && !individual ? t('plantingPlans:rows.countFromRows') : undefined)}
               onChange={(event) => {
                 const nextPlants = event.target.value;
-                const plantsPerSqm = getPlantsPerSqm(form.crop);
+                const plantsPerSqm = getPlantsPerSqm(form.crop, form.growing_method);
                 const parsedPlants = parseLocalizedNumber(nextPlants, numberLocale);
                 setForm((previous) => ({
                   ...previous,
@@ -774,7 +801,9 @@ export function MobilePlanFormDialog({
             variant="contained"
             startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
           >
-            {submitLabel ?? (isEdit ? t("common:actions.save") : t("common:actions.add"))}
+            <span>
+              {submitLabel ?? (isEdit ? t("common:actions.save") : t("common:actions.add"))}
+            </span>
           </Button>
         </DisabledActionTooltip>
       </DialogActions>

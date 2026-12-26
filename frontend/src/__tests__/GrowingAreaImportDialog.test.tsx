@@ -17,6 +17,13 @@ vi.mock('../api/api', async () => {
   };
 });
 
+function textFile(name: string, content: string): File {
+  const file = new File([content], name);
+  Object.defineProperty(file, 'arrayBuffer', { value: async () => new TextEncoder().encode(content).buffer });
+  Object.defineProperty(file, 'text', { value: async () => content });
+  return file;
+}
+
 describe('GrowingAreaImportDialog', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -109,9 +116,10 @@ describe('GrowingAreaImportDialog', () => {
 
     expect(screen.getByText(/Hof Sonnenacker/)).toBeInTheDocument();
     expect(screen.getByText(/2026/)).toBeInTheDocument();
-    const odsBtn = screen.getByRole('button', { name: 'Vorlage (ODS)' });
-    const xlsxBtn = screen.getByRole('button', { name: 'XLSX' });
-    expect(odsBtn.compareDocumentPosition(xlsxBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const templates = screen.getAllByRole('button', { name: /Vorlage mit Beispielen herunterladen$/ });
+    expect(templates.map(button => button.textContent)).toEqual(['ODS', 'Excel', 'CSV', 'JSON']);
+    for (const button of templates) expect(button).toHaveClass('MuiButton-text', 'MuiButton-sizeMedium');
+    expect(screen.getByRole('button', { name: 'ODS: Vorlage mit Beispielen herunterladen' })).toBe(templates[0]);
 
     const t = i18n.getFixedT('de', ['hierarchy', 'locations', 'plantingPlans', 'crops', 'common']);
     const { content, filename } = buildGrowingAreaTemplateFile(t, 'json');
@@ -354,5 +362,45 @@ describe('GrowingAreaImportDialog', () => {
 
     expect(screen.getByTestId('import-preview-file-name')).toHaveTextContent('flaechen-zweite-datei.json');
     expect(screen.getByText(/Beet 99/)).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'anbauplaene.json',
+      '{"format":"openfarmplanner.planting_plans","plans":[]}',
+      'Diese Datei enthält Anbaupläne, keine Anbauflächen.',
+      'Importiere sie auf der Seite „Anbaupläne“.',
+    ],
+    [
+      'anbauplaene.csv',
+      'Saison,Beet,Kultur\n2026,Beet 1,Karotte\n',
+      'Diese Datei enthält Anbaupläne, keine Anbauflächen.',
+      'Importiere sie auf der Seite „Anbaupläne“.',
+    ],
+    [
+      'projekt.csv',
+      'Tabellenblatt,Bereichsschlüssel,Spalte,Überschrift,Feldschlüssel\nx,project,1,ID,id\ny,planting_plan,1,ID,id\n',
+      'Diese Datei ist ein Projektexport und kann nicht importiert werden.',
+      'Exportiere stattdessen Anbauflächen, Kulturen oder Anbaupläne einzeln.',
+    ],
+  ])('explains %s from elsewhere and clears the message for the next file', async (name, content, title, hint) => {
+    const user = userEvent.setup();
+    vi.mocked(growingAreaImportAPI.preview).mockReturnValue(new Promise(() => {}));
+    const { container } = render(
+      <GrowingAreaImportDialog open projectId={5} onClose={vi.fn()} onImported={vi.fn()} />,
+    );
+    const input = container.ownerDocument.querySelector('input[type="file"]') as HTMLInputElement;
+
+    await user.upload(input, textFile(name, content));
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    expect(screen.queryByText(/openfarmplanner\./)).not.toBeInTheDocument();
+    expect(screen.queryByText(/nicht vollständig/)).not.toBeInTheDocument();
+    expect(growingAreaImportAPI.preview).not.toHaveBeenCalled();
+
+    const corrected = container.ownerDocument.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(corrected, textFile('flaechen.csv', 'Standort\nHof Nord\n'));
+    await waitFor(() => expect(growingAreaImportAPI.preview).toHaveBeenCalled());
+    expect(screen.queryByText(title)).not.toBeInTheDocument();
   });
 });

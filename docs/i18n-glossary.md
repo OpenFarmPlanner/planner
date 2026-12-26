@@ -157,6 +157,7 @@ FR/ES/IT: `_one`, `_many`, `_other`. French treats **0 as singular**
 | Tag (eigenes Tag einer Kultur, code: tag) | Tag | Étiquette | Etiqueta | etichetta | etiqueta | tag | Tagg |
 | Lieferant | Supplier | Fournisseur | Proveedor | fornitore | fornecedor | leverancier | Leverantör |
 | Anbauart | Cultivation type | Mode de culture | Tipo de cultivo | tipo di coltivazione | tipo de cultivo | teeltwijze | Odlingsmetod |
+| Anbauverfahren (benanntes Verfahren einer Kultur, #2912) | Growing method | Méthode de culture | Método de cultivo | metodo di coltivazione | método de cultivo | teeltmethode | Odlingssätt |
 | Direktsaat | Direct sowing | Semis direct | Siembra directa | semina diretta | sementeira direta | directe zaai | Direktsådd |
 | Pflanzung (Anbauart) | Transplanting | Plantation | Trasplante | trapianto | transplantação | uitplanten | Utplantering |
 | Pflanzung (eigene Anzucht) | Transplant (home-raised) | Plantation (plants autoproduits) | Trasplante (plantel propio) | trapianto di piantine autoprodotte | transplantação de plantas de viveiro próprias | uitplanten van eigen opkweek | Utplantering av egna plantor |
@@ -267,7 +268,7 @@ aliases ([timing windows](timing-windows.md#kinds-and-terms)).
 | Pflanzungen (Anbaupläne eines Beets in der Grafik) | Plantings | Séries | Series | serie | séries | teelten | Planteringar |
 | Anbaupläne (Seite, Gesamtplanung) | Planting plans | Plan de culture | Plan de cultivos | piano colturale | plano de cultivo | teeltplan | Odlingsplaner |
 | Anbaukalender | Crop calendar | Calendrier de culture | Calendario de cultivos | calendario colturale | calendário de cultivo | teeltkalender | Odlingskalender |
-| Saison | Season | Saison | Temporada | stagione | época † | seizoen | Säsong |
+| Saison (pl. Saisonen) | Season | Saison | Temporada | stagione | época † | seizoen | Säsong |
 | Saison-Muster | Season pattern | Modèle de saison | Patrón de temporada | modello di stagione | modelo de época | seizoenspatroon | Säsongsmönster |
 | Pflanztermin | Planting date | Date de plantation | Fecha de plantación | data di trapianto | data de transplantação | plantdatum | Planteringsdatum |
 | Aussaat / Aussaattermin | Sowing / sowing date | Semis / date de semis | Siembra / fecha de siembra | semina / data di semina | sementeira / data de sementeira | zaai / zaaidatum | Sådd / sådatum |

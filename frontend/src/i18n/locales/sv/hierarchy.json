@@ -601,6 +601,10 @@
     "moveFirst": "Välj först en yta"
   },
   "import": {
+    "plantingPlanFile": {
+      "title": "Den här filen innehåller odlingsplaner, inte odlingsytor.",
+      "hint": "Importera den på sidan ”{{page}}”."
+    },
     "action": "Importera odlingsytor",
     "title": "Importera odlingsytor",
     "targetContextWithSeason": "Målprojekt: {{project}} · Gäller från säsongen {{season}}",
@@ -612,13 +616,6 @@
     "chooseAnotherFile": "Välj en annan fil",
     "chooseAnotherFileShort": "Annan fil",
     "submit": "Importera",
-    "templatesHint": "Hämta mallar med exempel:",
-    "templates": {
-      "ods": "Mall (ODS)",
-      "xlsx": "XLSX",
-      "csv": "CSV",
-      "json": "JSON"
-    },
     "templateError": "Det gick inte att skapa mallfilen.",
     "formatHelpToggle": "Om formatet",
     "formatHelpBody": "En fil kan innehålla odlingsplatser, skiften och bäddar i valfri radordning. Tomma fält för växtplatsförhållanden behåller ärvda värden. Befintliga ytor utan ändringar hoppas över och skillnader rapporteras som konflikter.",

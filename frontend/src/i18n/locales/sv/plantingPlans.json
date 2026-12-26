@@ -17,6 +17,7 @@
     "bedMetres": "Bäddmeter",
     "notes": "Anteckningar",
     "cultivationType": "Odlingsmetod",
+    "growingMethod": "Odlingssätt",
     "planningType": "Planeringstyp"
   },
   "planningTypes": {
@@ -128,7 +129,12 @@
     "perennialHarvestSeasonal": "Skördedatum för fleråriga grödor anges per säsong.",
     "activeSeasonRequired": "Skapa först en säsong.",
     "rowsNeedRowCount": "Ange antalet rader för att planera rader.",
-    "rowsNotForIndividualPlants": "Enskilda plantor räknas en och en. Rader används bara vid ytplanering."
+    "rowsNotForIndividualPlants": "Enskilda plantor räknas en och en. Rader används bara vid ytplanering.",
+    "growingMethodNotOffered": "Det här odlingssättet hör inte till den valda grödan.",
+    "growingMethodCultivationTypeMismatch": "Odlingsmetoden passar inte med det valda odlingssättet."
+  },
+  "growingMethod": {
+    "without": "inget odlingssätt"
   },
   "confirmDelete": "Vill du ta bort den här odlingsplanen?",
   "addButton": "Lägg till odlingsplan",
@@ -554,6 +560,7 @@
     "harvestErrors": {
       "order": "Skörden får inte sluta före skördestarten.",
       "occupancy": "Ange ett datum då grödan finns i bädden.",
+      "afterRecordedHarvest": "Ange ett datum på eller före den registrerade skörden.",
       "occurrence": "Ange ett datum för det valda skördetillfället.",
       "overlap": "Registrerade skördar måste ligga i tidsordning och får inte överlappa varandra.",
       "season": "Välj ett skördetillfälle under den här säsongen."
@@ -784,17 +791,21 @@
     "capacityFallback": "Ytan räcker inte för alla odlingsplaner under perioden."
   },
   "import": {
+    "growingAreaFile": {
+      "title": "Den här filen innehåller odlingsytor, inte odlingsplaner.",
+      "hint": "Importera den på sidan ”{{page}}”."
+    },
     "action": "Importera odlingsplaner",
     "dialogTitle": "Importera odlingsplaner",
     "exportScopeAllSeasons": "Alla säsonger i projektet",
     "targetProject": "Projekt: {{project}}",
     "activeSeason": "Aktiv säsong: {{season}}",
+    "requirementHint": "Bäddar och grödor måste redan finnas i projektet. Ersätt mallens exempelrader med dina egna uppgifter.",
     "oldestFirstHint": "Tips: Importera äldre säsonger först eller sortera från äldst till nyast. Då kan tidigare år beaktas när växtföljd och bäddbeläggning kontrolleras.",
     "dropzoneAria": "Välj eller släpp en fil att importera",
     "dropzoneTitle": "Välj en fil eller släpp den här",
     "dropzoneFormats": "Format som stöds: OpenDocument (.ods), Excel (.xlsx), CSV (.csv) och JSON (.json)",
     "parseErrorHeading": "Det gick inte att läsa alla rader i filen:",
-    "templateHeading": "Hämta mall med exempel",
     "preparing": "Kontrollerar ”{{file}}” …",
     "applying": "Importerar odlingsplaner …",
     "entryPosition": "Post {{index}}",
@@ -810,6 +821,7 @@
     "missingSeasonsTitle_other": "{{count}} säsonger finns inte än",
     "missingSeasonsList": "Följande säsonger skapas enligt projektets säsongsmönster: {{seasons}}",
     "confirmCreateSeasons": "Skapa säsonger som saknas vid import",
+    "confirmCreateSeasonsRequired": "Bekräfta att de saknade säsongerna ska skapas.",
     "firstSeasonNotice_one": "{{count}} rad med ett faktiskt datum före första säsongen tilldelas den första säsongen, {{season}}. Det faktiska datumet behålls.",
     "firstSeasonNotice_other": "{{count}} rader med faktiska datum före första säsongen tilldelas den första säsongen, {{season}}. De faktiska datumen behålls.",
     "standingTimeExpiredNotice_one": "{{count}} flerårig gröda har passerat sin normala produktiva livslängd. Ange röjningsdatum efter importen om grödan står kvar.",
@@ -819,6 +831,8 @@
     "partialImportValid_other": "{{count}} giltiga rader kan importeras",
     "partialImportSkipped_one": "{{count}} rad med fel hoppas över",
     "partialImportSkipped_other": "{{count}} rader med fel hoppas över",
+    "partialImportOpen_one": "{{count}} rad med öppen tilldelning hoppas också över om den inte tilldelas.",
+    "partialImportOpen_other": "{{count}} rader med öppen tilldelning hoppas också över om de inte tilldelas.",
     "noValidRowsNotice": "Det finns inga giltiga rader att importera.",
     "showErrors_one": "Visa {{count}} fel",
     "showErrors_other": "Visa {{count}} fel",
@@ -840,7 +854,8 @@
       "skipped_one": "{{count}} hoppades över",
       "skipped_other": "{{count}} hoppades över",
       "error_one": "{{count}} fel",
-      "error_other": "{{count}} fel"
+      "error_other": "{{count}} fel",
+      "open": "Öppen tilldelning: {{count}}"
     },
     "columns": {
       "season": "Säsong",
@@ -862,23 +877,13 @@
       "ambiguous": "Tvetydig",
       "unknown": "Okänd",
       "chooseTarget": "Välj mål",
-      "unresolvedOption": "Ej löst (fel)",
+      "unresolvedOption": "Olöst",
       "skipRows": "Hoppa över rader",
       "affectedRows_one": "{{count}} rad berörs",
       "affectedRows_other": "{{count}} rader berörs"
     },
     "template": {
       "filenameBase": "Mall_för_odlingsplaner",
-      "locationName": "Huvudodling",
-      "parcelA": "Skifte A",
-      "parcelB": "Skifte B",
-      "bed1": "Bädd 1",
-      "bed2": "Bädd 2",
-      "cropCarrot": "Morot",
-      "varietyCarrot": "Nantes",
-      "cropTomato": "Tomat",
-      "varietyTomato": "Harzfeuer",
-      "cropLettuce": "Sallat",
       "historyNote": "Historiskt exempel från föregående år",
       "plannedNote": "Planerat exempel för nästa säsong"
     },
@@ -895,8 +900,7 @@
     "parseErrors": {
       "unsupported_format": "Filformatet stöds inte ({{value}}).",
       "invalid_json": "JSON-filen är ogiltig.",
-      "unsupported_json_format": "JSON-formatet stöds inte ({{value}}).",
-      "missing_plans_array": "JSON-filen innehåller ingen lista med namnet ”plans”.",
+      "unsupported_json_format": "Den här JSON-filen är ingen giltig export av odlingsplaner.",
       "unreadable_spreadsheet": "Det gick inte att läsa kalkylbladsfilen.",
       "no_recognized_columns": "Inga kända kolumnrubriker hittades.",
       "empty_file": "Filen saknar datarader.",
@@ -911,11 +915,14 @@
       "invalid_id": "Ogiltigt ID i ”{{field}}”.",
       "invalid_date": "Ogiltigt datum i ”{{field}}”.",
       "invalid_area": "Ytan måste vara större än 0.",
+      "min_value": "Ytan måste vara minst 0,01 m².",
       "area_too_large": "Ytan är för stor.",
       "invalid_bed_share": "Andelen av bädden måste vara mellan 0 och 1 (eller 0 % till 100 %).",
       "invalid_cultivation_type": "Okänd odlingsmetod ”{{value}}”.",
       "invalid_planning_type": "Okänd planeringstyp ”{{value}}”.",
       "disallowed_cultivation_type": "Den här odlingsmetoden är inte aktiverad för grödan.",
+      "unknown_growing_method": "Grödan har inget odlingssätt ”{{value}}”.",
+      "growing_method_cultivation_type_mismatch": "Odlingsmetoden passar inte med odlingssättet.",
       "season_required": "Ingen säsong har angetts och ingen aktiv säsong har valts.",
       "invalid_season": "Det gick inte att matcha eller tolka säsongen ”{{value}}”.",
       "season_archived_conflict": "Säsongen ”{{value}}” krockar med en arkiverad säsong.",

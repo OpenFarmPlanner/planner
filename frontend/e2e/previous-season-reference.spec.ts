@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
-test.use({ serviceWorkers: 'block' });
-
 test('opens a read-only reference in the desktop drawer and follows its source season', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'copied-plan-reference-drawer', {

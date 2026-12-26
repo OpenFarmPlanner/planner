@@ -154,6 +154,9 @@ export function buildCropSavePayload(crop: Crop): CropSavePayload {
   const payload: CropSavePayload = {
     ...crop,
     seed_packages: undefined,
+    // Methods are managed on the crop page (#3096); omitted, the stored ones stay.
+    growing_methods: undefined,
+    effective_growing_methods: undefined,
     seed_rate_unit: seedRateFallbackFields.seed_rate_unit,
     seed_rate_direct_unit: seedRateDirectUnit,
     seed_rate_pre_cultivation_unit: seedRatePreCultivationUnit,

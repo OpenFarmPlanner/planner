@@ -16,6 +16,7 @@ import {
 import { parseGermanDateText, toIsoDateString, formatDateAsGerman } from "../components/data-grid/dateEditCellUtils";
 import { useHarvestOverlapCheck, useTimingWindowCheck } from "../components/planting-plans/rotation/useRotationQueries";
 import { useTranslation } from "../i18n";
+import { translatePage } from "../test-utils/translatePage";
 
 vi.mock("../components/planting-plans/rotation/useRotationQueries", async (importOriginal) => {
   const original = await importOriginal<typeof import("../components/planting-plans/rotation/useRotationQueries")>();
@@ -29,7 +30,18 @@ vi.mock("../components/planting-plans/rotation/useRotationQueries", async (impor
 const anzuchtCrop: Crop = { id: 1, name: "Tomate", cultivation_types: ["pre_cultivation"], propagation_duration_days: 20 };
 const anzuchtCropWithoutDuration: Crop = { id: 2, name: "Mystery", cultivation_types: ["pre_cultivation"] };
 const directCrop: Crop = { id: 3, name: "Karotte", cultivation_types: ["direct_sowing"] };
-const crops: Crop[] = [anzuchtCrop, anzuchtCropWithoutDuration, directCrop];
+const methodFields = {
+  growth_duration_days: null, harvest_duration_days: null, propagation_duration_days: null,
+  row_spacing_cm: null, distance_within_row_cm: null, timing_windows: [], inherited: false,
+};
+const onionCrop: Crop = {
+  id: 4, name: "Zwiebel", cultivation_types: ["pre_cultivation", "direct_sowing"], propagation_duration_days: 30,
+  effective_growing_methods: [
+    { ...methodFields, id: 41, name: "Säzwiebel", cultivation_type: "direct_sowing", growth_duration_days: 140 },
+    { ...methodFields, id: 42, name: "Pflanzzwiebel", cultivation_type: "pre_cultivation", propagation_duration_days: 50 },
+  ],
+};
+const crops: Crop[] = [anzuchtCrop, anzuchtCropWithoutDuration, directCrop, onionCrop];
 
 const findCrop = (form: MobileCreateFormState): Crop | undefined =>
   crops.find((item) => item.id === Number(form.crop));
@@ -147,7 +159,9 @@ function renderDialog(
           { value: "1", label: "Tomate (Moneymaker)" },
           { value: "2", label: "Mystery" },
           { value: "3", label: "Karotte" },
+          { value: "4", label: "Zwiebel" },
         ]}
+        findCrop={(cropId) => crops.find((item) => item.id === Number(cropId))}
         cropHelperText={options.cropHelperText}
         bedOptions={options.bedOptions ?? [{ value: "101", label: "Parzelle | Beet" }]}
         cultivationTypeOptions={[
@@ -176,10 +190,60 @@ function renderDialog(
     );
   }
 
-  return { ...render(<Wrapper />), onSubmitSpy };
+  const view = render(<Wrapper />);
+  const setSubmitting = (submitting: boolean): void => {
+    options.submitting = submitting;
+    view.rerender(<Wrapper />);
+  };
+  return { ...view, onSubmitSpy, setSubmitting };
 }
 
 describe("MobilePlanFormDialog", () => {
+  it("offers plain cultivation types for a crop without methods (#2912)", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    await user.click(screen.getByRole("combobox", { name: "Anbauart" }));
+    expect(screen.getAllByRole("option").some((option) => option.textContent?.includes("·"))).toBe(false);
+  });
+
+  it("chooses cultivation type and growing method in one field (#2912)", async () => {
+    const user = userEvent.setup();
+    renderDialog({ ...initialForm, crop: "4", sowing_date: "" });
+
+    expect(screen.queryByRole("combobox", { name: "Anbauverfahren" })).not.toBeInTheDocument();
+    const cultivationType = screen.getByRole("combobox", { name: "Anbauart" });
+    const sowingDate = screen.getByRole("textbox", { name: "Aussaattermin" });
+    await user.click(cultivationType);
+    await user.click(screen.getByRole("option", { name: /· Säzwiebel$/ }));
+    expect(cultivationType).toHaveTextContent("Säzwiebel");
+    expect(vi.mocked(useTimingWindowCheck).mock.lastCall?.[2]).toBe("direct_sowing");
+    expect(vi.mocked(useTimingWindowCheck).mock.lastCall?.[5]).toBe(41);
+    expect(vi.mocked(useHarvestOverlapCheck)).toHaveBeenLastCalledWith(expect.objectContaining({ growingMethodId: 41 }));
+
+    await user.click(cultivationType);
+    await user.click(screen.getAllByRole("option", { name: /· Pflanzzwiebel$/ })[0]);
+    // The method's 50 days of propagation, not the crop's 30.
+    expect(sowingDate).toHaveValue("12.06.2026");
+
+    await user.click(cultivationType);
+    await user.click(screen.getAllByRole("option", { name: /· ohne Verfahren$/ })[0]);
+    expect(cultivationType).not.toHaveTextContent("Pflanzzwiebel");
+    expect(vi.mocked(useTimingWindowCheck).mock.lastCall?.[5]).toBeNull();
+  });
+
+  it("clears the growing method with a crop that does not offer it (#2912)", async () => {
+    const user = userEvent.setup();
+    renderDialog({ ...initialForm, crop: "4", cultivation_type: "direct_sowing", growing_method: "41" });
+
+    const cultivationType = screen.getByRole("combobox", { name: "Anbauart" });
+    expect(cultivationType).toHaveTextContent("Säzwiebel");
+    const crop = screen.getAllByRole("combobox").find((select) => select.textContent === "Zwiebel");
+    await user.click(crop!);
+    await user.click(screen.getByRole("option", { name: "Karotte" }));
+    expect(cultivationType).not.toHaveTextContent("Säzwiebel");
+    expect(vi.mocked(useTimingWindowCheck).mock.lastCall?.[5]).toBeNull();
+  });
+
   it("checks bed capacity with the placement's area when the placement decides the quantities", () => {
     renderDialog({ ...initialForm, area_m2: "" }, { placementAreaSqm: 3.6 });
 
@@ -420,5 +484,14 @@ describe("MobilePlanFormDialog", () => {
 
     fireEvent.change(nativePicker!, { target: { value: "2026-06-20" } });
     expect(plantingInput).toHaveValue("20.06.2026");
+  });
+
+  it("shows the saving spinner on a page translated by the browser (#2921)", () => {
+    const { setSubmitting } = renderDialog();
+    translatePage();
+
+    setSubmitting(true);
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
   });
 });

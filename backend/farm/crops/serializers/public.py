@@ -25,16 +25,25 @@ from crops.serializers import (
 from crops.species_groups import get_request_species_group_index
 from crops.specific_properties import crop_specific_property_errors
 from farm.agent_api.permissions import is_ordinary_api_credential
-from farm.common.serializer_fields import CentimetersField, CropLightField, LocalizedDecimalField
+from farm.common.serializer_fields import (
+    CentimetersField,
+    CropLightField,
+    KeepStoredValuesMixin,
+    LocalizedDecimalField,
+    merge_field_kwargs,
+    text_length_kwargs,
+)
 from farm.companion_notes import (
     localize_companions,
     note_language,
     validate_notes,
 )
+from farm.crop_number_ranges import CROP_NUMBER_RANGES
 from farm.germination import complete_germination_write, germination_errors
 from farm.models import (
     CropCompanion,
     PublicCrop,
+    PublicCropChangePackage,
     PublicCropChangeProposal,
     PublicCropDiscussionComment,
     PublicCropDiscussionTopic,
@@ -654,7 +663,15 @@ class PublicCropSerializer(serializers.ModelSerializer):
         return data
 
 
-class PublicCropUpdateSerializer(serializers.ModelSerializer):
+# The same text limits as project crops, so a published crop always fits.
+LIBRARY_TEXT_LIMITS = text_length_kwargs(
+    notes=('notes',), texts=('germination_pretreatment', 'pests_diseases'),
+)
+
+
+class PublicCropUpdateSerializer(KeepStoredValuesMixin, serializers.ModelSerializer):
+    # The project crops' ranges and text limits (#1252); stored values still pass.
+    stored_value_fields = (*CROP_NUMBER_RANGES, *LIBRARY_TEXT_LIMITS)
     base_version = serializers.IntegerField(required=False, min_value=1, write_only=True)
     field_provenance = serializers.JSONField(required=False, write_only=True)
     seed_packages = PublicCropSeedPackageSerializer(many=True, required=False)
@@ -665,7 +682,7 @@ class PublicCropUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = PublicCrop
         fields = [*PUBLIC_CROP_EDITABLE_FIELDS, 'base_version', 'field_provenance']
-        extra_kwargs = {
+        extra_kwargs = merge_field_kwargs({
             'notes': {'required': False, 'allow_blank': True},
             'nutrient_demand': {'required': False, 'allow_blank': True},
             'seed_type': {'required': False, 'allow_blank': True},
@@ -679,7 +696,7 @@ class PublicCropUpdateSerializer(serializers.ModelSerializer):
             'seed_rate_unit': {'required': False, 'allow_null': True, 'allow_blank': True},
             'seeding_requirement_type': {'required': False, 'allow_blank': True},
             'display_color': {'read_only': True},
-        }
+        }, CROP_NUMBER_RANGES, LIBRARY_TEXT_LIMITS)
 
     def validate_field_provenance(self, value: Any) -> dict[str, dict[str, Any] | None]:
         from farm.services.public_crop_provenance import validate_moderator_provenance_updates
@@ -994,13 +1011,15 @@ class PublicCropRevisionSerializer(serializers.ModelSerializer):
     """Expects ``anonymous_numbers`` (see ``public_pseudonyms``) in the context.
 
     ``show_api_token_prefix`` in the context reveals which API token wrote a
-    version (#2761); without it the prefix is ``None``.
+    version (#2761) and who prepared a change a moderator confirmed (#2931);
+    without it both are ``None``. The confirming moderator is ``created_by``.
     """
 
     created_by_label = serializers.SerializerMethodField()
     created_by_anonymous_number = serializers.SerializerMethodField()
     field_provenance = serializers.SerializerMethodField()
     origin_api_token_prefix = serializers.SerializerMethodField()
+    prepared_by_label = serializers.SerializerMethodField()
 
     class Meta:
         model = PublicCropRevision
@@ -1018,12 +1037,18 @@ class PublicCropRevisionSerializer(serializers.ModelSerializer):
             'origin_api',
             'origin_declared_agent',
             'origin_api_token_prefix',
+            'prepared_by_label',
             'created_at',
         ]
         read_only_fields = fields
 
     def get_created_by_label(self, obj: PublicCropRevision) -> str:
         return get_public_user_label(obj.created_by)
+
+    def get_prepared_by_label(self, obj: PublicCropRevision) -> str | None:
+        if not self.context.get('show_api_token_prefix') or obj.prepared_by_id is None:
+            return None
+        return get_public_user_label(obj.prepared_by)
 
     def get_origin_api_token_prefix(self, obj: PublicCropRevision) -> str | None:
         if not self.context.get('show_api_token_prefix'):
@@ -1089,6 +1114,13 @@ class PublicCropDiscussionCommentSerializer(serializers.ModelSerializer):
             'can_delete',
             'can_moderate',
         ]
+
+    def get_fields(self) -> dict[str, serializers.Field]:
+        fields = super().get_fields()
+        if self.instance is not None:
+            # A reply keeps its place: an edit changes the body only (#1252).
+            fields['parent'] = serializers.PrimaryKeyRelatedField(read_only=True)
+        return fields
 
     def to_representation(self, instance: PublicCropDiscussionComment) -> dict[str, Any]:
         data = super().to_representation(instance)
@@ -1228,11 +1260,18 @@ class PublicCropChangeProposalBulkApprovalItemSerializer(serializers.Serializer)
 
 
 class PublicCropChangeProposalBulkApprovalSerializer(serializers.Serializer):
-    """The explicitly selected proposals of a bulk approval (#2394)."""
+    """The explicitly selected proposals of a bulk approval (#2394).
+
+    ``complete_package`` names the change package a moderator confirmed
+    (#2931): every item must be a change of that package. A package closes
+    once none of its changes waits, after this batch or a later decision, so
+    the token's next change starts a new one.
+    """
 
     items = serializers.ListField(
         child=PublicCropChangeProposalBulkApprovalItemSerializer(), allow_empty=False,
     )
+    complete_package = serializers.IntegerField(min_value=1, required=False)
 
     def validate_items(self, value: list[dict[str, Any]]) -> list[dict[str, Any]]:
         ids = [item['proposal'] for item in value]
@@ -1286,6 +1325,11 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
     contributor_id = serializers.SerializerMethodField()
     paired_contribution = serializers.PrimaryKeyRelatedField(read_only=True)
     routing = serializers.JSONField(read_only=True)
+    # The change package of a change a moderator's token prepared (#2931).
+    package = serializers.PrimaryKeyRelatedField(read_only=True)
+    # A prepared crop species correction: target species and its name, the
+    # variety it sets (absent: unchanged) and the note; ``None`` otherwise.
+    species_correction = serializers.SerializerMethodField()
 
     class Meta:
         model = PublicCropChangeProposal
@@ -1318,6 +1362,8 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             'contributor_id',
             'paired_contribution',
             'routing',
+            'package',
+            'species_correction',
             'created_at',
             'updated_at',
         ]
@@ -1444,6 +1490,14 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
     def get_reviewed_by_label(self, obj: PublicCropChangeProposal) -> str:
         return get_public_user_label(obj.reviewed_by)
 
+    def get_species_correction(self, obj: PublicCropChangeProposal) -> dict[str, Any] | None:
+        if obj.kind != PublicCropChangeProposal.KIND_SPECIES_CORRECTION:
+            return None
+        from farm.services.change_packages import SPECIES_CORRECTION_KEY
+
+        correction = (obj.proposed_data or {}).get(SPECIES_CORRECTION_KEY)
+        return dict(correction) if isinstance(correction, dict) else None
+
     def to_representation(self, instance: PublicCropChangeProposal) -> dict[str, Any]:
         data = super().to_representation(instance)
         # Only the moderators' session queue shows whether a question is open
@@ -1461,6 +1515,51 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
 
             data['ai_suggestion'] = queue_marker(instance)
         return data
+
+
+class PublicCropChangePackageSerializer(serializers.ModelSerializer):
+    """A package of prepared changes in the moderation queue (#2931).
+
+    Expects ``pending_proposals`` (``packages_with_pending_changes``) and the
+    proposal serializer's context.
+    """
+
+    prepared_by_label = serializers.SerializerMethodField()
+    # Only the preparer may discard the remaining changes.
+    is_mine = serializers.SerializerMethodField()
+    pending_count = serializers.IntegerField(read_only=True)
+    confirmed_count = serializers.IntegerField(read_only=True)
+    proposals = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PublicCropChangePackage
+        fields = [
+            'id',
+            'token_name',
+            'token_prefix',
+            'status',
+            'prepared_by_label',
+            'is_mine',
+            'pending_count',
+            'confirmed_count',
+            'proposals',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = fields
+
+    def get_prepared_by_label(self, obj: PublicCropChangePackage) -> str:
+        return get_public_user_label(obj.prepared_by)
+
+    def get_is_mine(self, obj: PublicCropChangePackage) -> bool:
+        request = self.context.get('request')
+        user_id = getattr(getattr(request, 'user', None), 'pk', None)
+        return user_id is not None and obj.prepared_by_id == user_id
+
+    def get_proposals(self, obj: PublicCropChangePackage) -> list[dict[str, Any]]:
+        return PublicCropChangeProposalSerializer(
+            obj.pending_proposals, many=True, context=self.context,
+        ).data
 
 
 class PublicCropImportDecisionSerializer(serializers.Serializer):

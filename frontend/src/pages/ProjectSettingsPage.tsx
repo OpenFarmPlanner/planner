@@ -63,6 +63,7 @@ export default function ProjectSettingsPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [invitations, setInvitations] = useState<ProjectInvitationPayload[]>([]);
   const [members, setMembers] = useState<ProjectMemberPayload[]>([]);
+  const [membersLoaded, setMembersLoaded] = useState(false);
   const [pendingRemovalMember, setPendingRemovalMember] = useState<ProjectMemberPayload | null>(null);
   const [memberLoadError, setMemberLoadError] = useState<string | null>(null);
   const [invitationLoadError, setInvitationLoadError] = useState<string | null>(null);
@@ -157,8 +158,14 @@ export default function ProjectSettingsPage() {
     } catch {
       setMembers([]);
       setMemberLoadError(t('memberListLoadFailed'));
+    } finally {
+      setMembersLoaded(true);
     }
   }, [activeMembership, setMembers, setMemberLoadError, t]);
+
+  useEffect(() => {
+    setMembersLoaded(false);
+  }, [resolvedActiveProjectId]);
 
   useEffect(() => {
     window.setTimeout(() => {
@@ -507,6 +514,7 @@ export default function ProjectSettingsPage() {
           currentUserId={user?.id}
           canManageMembers={canManageMembers}
           members={members}
+          membersLoading={!membersLoaded}
           memberLoadError={memberLoadError}
           invitations={invitations}
           invitationLoadError={invitationLoadError}

@@ -5,8 +5,6 @@ import { activateCanvasTool, apiRequest, loginWithDeterministicProject } from '.
 // the rows decide its count, the table shows it exactly and read-only, and an
 // ordinary area plan on the same bed keeps its estimate (#961).
 
-test.use({ serviceWorkers: 'block' });
-
 type Plan = { id: number; plants_count: number | null; plant_count_method: string; planned_row_metres: number | null };
 
 async function seedPlans(page: Page) {

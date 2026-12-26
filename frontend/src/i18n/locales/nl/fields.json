@@ -207,9 +207,7 @@
     "zoomToArea": "Inzoomen op selectie",
     "planBed": "Bed plannen",
     "scaleBar": {
-      "label": "Metrische schaal",
-      "measuredOnly": "Alleen met maten",
-      "approximate": "Schematische weergave"
+      "label": "Metrische schaal"
     },
     "rotateLeft": "Weergave 90° naar links draaien",
     "rotateRight": "Weergave 90° naar rechts draaien",
@@ -776,6 +774,14 @@
       "previewOutside": "Buiten het doelgebied",
       "previewChildArea": "Overlapt onderliggend gebied"
     },
-    "positionLimit": "Per enkelplantplan zijn maximaal 1.000 posities toegestaan. Maak een extra teeltplan aan voor meer planten."
+    "positionLimit": "Per enkelplantplan zijn maximaal 1.000 posities toegestaan. Maak een extra teeltplan aan voor meer planten.",
+    "cropRequired": "Kies een gewas.",
+    "dateOutOfSeason": "Vul een datum van {{start}} tot en met {{end}} in.",
+    "cultivationRequired": "Kies een teeltwijze.",
+    "countOrPlantRequired": "Vul een aantal planten in of plaats minstens één plant.",
+    "planChoiceRequired": "Kies een teelt.",
+    "coordinateError": "Vul een waarde van 0 tot {{max}} m in.",
+    "positiveMetres": "Vul een waarde boven 0 m in.",
+    "nonNegativeMetres": "Vul een waarde van minstens 0 m in."
   }
 }

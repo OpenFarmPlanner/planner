@@ -47,6 +47,9 @@ selection in a portable export still clears it. Template plant health names
 are private entries. Their source cell can express inheritance or an explicit
 empty selection, as in exports. Single-sheet crop files remain supported.
 
+A whole-project export (project settings) is not a crop file: the import refuses
+it with a message naming the separate exports.
+
 ## Multi-value cells
 
 Inside a CSV, XLSX or ODS culture cell, `;` is the one separator between
@@ -114,6 +117,17 @@ selection, so a file restores them in another project.
   The formula guard of the CSV writer is undone on import.
 - **JSON** (`schemaVersion: 2`) nests `supplier_offers` with their `packages`
   in each crop and adds `selected_supplier_name`. It is unchanged by #2135.
+
+## Growing methods (#2912)
+
+A crop's own growing methods travel as a **Growing methods** table (one row
+per method: crop, variety, method name, cultivation type, the durations, the
+spacings and one readable window cell per kind) and as `growing_methods` in
+JSON (without ids). The table exists only when an exported crop has methods;
+the spreadsheet `schema_version` stays 3 because older files simply have no
+such table. A row needs a method name, and a name appears once per culture.
+Import merges by method name and never removes or reorders methods; see
+[growing-methods.md](./growing-methods.md#history-restore-and-exports).
 
 ### Readable rows and the manifest
 

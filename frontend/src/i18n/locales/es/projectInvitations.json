@@ -183,6 +183,7 @@
       "crop_supplier_data": "Ofertas de proveedores",
       "harvest_record": "Cosechas",
       "harvest_allocation": "Asignaciones de cosecha",
+      "growing_method": "Métodos de cultivo",
       "timing_window": "Periodos estacionales",
       "geometry_version": "Geometría de superficies"
     },

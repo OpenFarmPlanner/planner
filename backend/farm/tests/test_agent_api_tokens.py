@@ -261,6 +261,21 @@ class ApiTokenScopeTests(ApiTokenTestBase):
         self.crop.refresh_from_db()
         self.assertIsNone(self.crop.deleted_at)
 
+    def test_write_token_cannot_soft_delete_through_a_patch(self):
+        """`deleted_at` is read-only, so PATCH cannot stand in for DELETE (#1252)."""
+        _, raw_token = self.issue_token(scope=ProjectApiToken.SCOPE_WRITE)
+        response = self.bearer_client(raw_token).patch(
+            f'/api/crops/{self.crop.id}/',
+            {'deleted_at': '2026-01-01T00:00:00Z', 'notes': 'still here'},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.data['deleted_at'])
+        self.crop.refresh_from_db()
+        self.assertIsNone(self.crop.deleted_at)
+        self.assertEqual(self.crop.notes, 'still here')
+
     def test_write_token_cannot_undelete(self):
         self.crop.deleted_at = timezone.now()
         self.crop.save(update_fields=['deleted_at'])

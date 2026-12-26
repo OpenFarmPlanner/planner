@@ -102,6 +102,7 @@
     "sowing": "Direktsådd",
     "planting": "Plantera ut",
     "harvest_start": "Börja skörda",
-    "harvest_end": "Avsluta skörden"
+    "harvest_end": "Avsluta skörden",
+    "calendar_date": "Datum på året"
   }
 }

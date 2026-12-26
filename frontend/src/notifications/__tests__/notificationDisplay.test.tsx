@@ -211,6 +211,45 @@ describe('crop library contribution policy notifications (#2419)', () => {
     expect(getNotificationLink(summary)).toBe('/app/public-library-moderation');
   });
 
+  it('names a package of prepared changes with its token, preparer and size (#2931)', () => {
+    const prepared = {
+      id: 32,
+      notification_type: 'crop_library_change_package',
+      message: '3 prepared crop library changes await confirmation.',
+      context: { package: 5, count: 3, token_name: 'Library sync', prepared_by: 'Ada' },
+      target_type: 'public_library_moderation',
+      target_id: 5,
+      is_read: false,
+      created_at: new Date().toISOString(),
+    } as unknown as AppNotification;
+
+    render(<NotificationItemContent notification={prepared} />);
+
+    expect(screen.getByText(
+      '3 vorbereitete Änderungen an der Kulturbibliothek über das Token „Library sync“ von Ada warten auf Bestätigung.',
+    )).toBeInTheDocument();
+    expect(getNotificationLink(prepared)).toBe('/app/public-library-moderation');
+  });
+
+  it('names a preparer without a public name like the queue row does (#2931)', () => {
+    const prepared = {
+      id: 33,
+      notification_type: 'crop_library_change_package',
+      message: '1 prepared crop library change awaits confirmation.',
+      context: { package: 6, count: 1, token_name: 'Library sync', prepared_by: '' },
+      target_type: 'public_library_moderation',
+      target_id: 6,
+      is_read: false,
+      created_at: new Date().toISOString(),
+    } as unknown as AppNotification;
+
+    render(<NotificationItemContent notification={prepared} />);
+
+    expect(screen.getByText(
+      '1 vorbereitete Änderung an der Kulturbibliothek über das Token „Library sync“ von Anonym wartet auf Bestätigung.',
+    )).toBeInTheDocument();
+  });
+
   it('tells a contributor that a direct publication was reverted, not reviewed', () => {
     const reverted = {
       id: 31,
@@ -431,5 +470,37 @@ describe('crop library species change notification (#2762)', () => {
       + 'warten auf deine Prüfung.',
     )).toBeInTheDocument();
     expect(getNotificationLink(partly)).toBe('/app/crops?speciesReview=1');
+  });
+});
+
+describe('notification targets on the moderation page (#2935)', () => {
+  const moderation = (notificationType: string) => ({
+    ...REASSIGNMENT, notification_type: notificationType, target_type: 'public_library_moderation', payload: {},
+  }) as typeof REASSIGNMENT;
+
+  it.each([
+    ['crop_species_proposal_submitted', '/app/public-library-moderation?tab=species'],
+    ['moderator_request_submitted', '/app/public-library-moderation?tab=contributors'],
+    ['public_crop_change_proposal_submitted', '/app/public-library-moderation'],
+    ['crop_library_moderation_summary', '/app/public-library-moderation'],
+  ])('opens the matching tab for %s', (type, link) => {
+    expect(getNotificationLink(moderation(type))).toBe(link);
+  });
+});
+
+describe('moderator role notifications (#2923)', () => {
+  const notification = (type: string) => ({
+    notification_type: type, context: {}, target_type: '', target_id: null,
+  }) as unknown as Parameters<typeof getNotificationLink>[0];
+
+  it.each([
+    ['moderator_invitation', '/app/account-settings#moderator-role'],
+    ['moderator_request_rejected', '/app/account-settings#moderator-role'],
+    ['moderator_role_removed', '/app/account-settings#moderator-role'],
+    ['moderator_request_approved', '/app/public-library-moderation'],
+    ['moderator_invitation_accepted', '/app/public-library-moderation?tab=contributors'],
+    ['moderator_invitation_declined', '/app/public-library-moderation?tab=contributors'],
+  ])('%s opens %s', (type, path) => {
+    expect(getNotificationLink(notification(type))).toBe(path);
   });
 });

@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
-test.use({ serviceWorkers: 'block', timezoneId: 'America/Los_Angeles' });
+test.use({ timezoneId: 'America/Los_Angeles' });
 
 const table = '/app/planting-plans';
 
@@ -155,7 +155,8 @@ test('the grid sorts, filters and edits the displayed dates without writing plan
 
   await cell(first.id).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Zeile kopieren' }).click();
-  const copiedDates = await page.evaluate(() => sessionStorage.getItem('copiedPlan')?.split('\t').slice(4, 6));
+  // Crop, cultivation type, growing method (#2912), bed, sowing date, then the two dates.
+  const copiedDates = await page.evaluate(() => sessionStorage.getItem('copiedPlan')?.split('\t').slice(5, 7));
   expect(copiedDates).toEqual(['11.7.2026', '7.9.2026']);
 
   await page.getByRole('button', { name: 'Filter', exact: true }).click();

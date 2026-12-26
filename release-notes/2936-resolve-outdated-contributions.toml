@@ -1,0 +1,26 @@
+id = "2936-resolve-outdated-contributions"
+category = "improved"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Moderation: Veraltete Beiträge lassen sich feldweise übernehmen, gesammelt annehmen geht öfter, und aus der Zusammenfassung öffnet Prüfen den Einzelbeitrag."
+
+[text.en]
+summary = "Moderation: outdated contributions can be taken over field by field, more can be approved together, and Review opens one from the summary."
+
+[text.fr]
+summary = "Modération : reprenez champ par champ des contributions dépassées, approuvez-en plus ensemble et examinez-en une depuis le résumé."
+
+[text.es]
+summary = "Moderación: adopta contribuciones desfasadas campo por campo, aprueba más en conjunto y revisa una desde el resumen."
+
+[text.it]
+summary = "Moderazione: accogli campo per campo i contributi superati, approvane di più insieme ed esaminane uno dal riepilogo."
+
+[text.pt]
+summary = "Moderação: aceite campo a campo contribuições desatualizadas, aprove mais em conjunto e reveja uma a partir do resumo."
+
+[text.nl]
+summary = "Moderatie: neem verouderde bijdragen per veld over, keur er meer samen goed en beoordeel er één vanuit de samenvatting."

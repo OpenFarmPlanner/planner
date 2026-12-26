@@ -1,0 +1,25 @@
+id = "2186-supplier-editor-loading-state"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Beim Öffnen des Lieferanten-Editors erscheint während des Ladens der Lieferantenliste nicht mehr kurz der Hinweis, dass noch keine Lieferanten vorhanden sind."
+
+[text.en]
+summary = "Opening the supplier editor no longer briefly shows the empty-suppliers message while the supplier list is still loading."
+
+[text.fr]
+summary = "L’ouverture de l’éditeur de fournisseurs n’affiche plus brièvement le message d’absence de fournisseurs pendant le chargement de la liste."
+
+[text.es]
+summary = "Al abrir el editor de proveedores ya no aparece brevemente el aviso de que no hay proveedores mientras se carga la lista."
+
+[text.it]
+summary = "Aprendo l’editor dei fornitori non compare più brevemente l’avviso di assenza di fornitori mentre l’elenco è ancora in caricamento."
+
+[text.pt]
+summary = "Ao abrir o editor de fornecedores deixa de aparecer brevemente o aviso de falta de fornecedores enquanto a lista ainda está a carregar."
+
+[text.nl]
+summary = "Bij het openen van de leverancierseditor verschijnt tijdens het laden van de leverancierslijst niet meer kort de melding dat er nog geen leveranciers zijn."

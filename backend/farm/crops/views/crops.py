@@ -1,16 +1,19 @@
 """API endpoints for crops (CRUD, history, publish, undelete)."""
 
+import json
 from collections import ChainMap
 from collections.abc import Mapping
 from datetime import timedelta
+from hashlib import sha256
 from typing import Any
 
 from django.core.exceptions import ValidationError as ModelValidationError
+from django.core.signing import BadSignature, Signer
 from django.db import transaction
 from django.db.models import BooleanField, Exists, OuterRef, Prefetch, Q, QuerySet, Value
-from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 from django.utils.dateparse import parse_datetime
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
@@ -75,7 +78,13 @@ from farm.services.crop_colors import (
     undo_variety_color_reset,
 )
 from farm.services.crop_companions import KINDS, link_free_text_companions
-from farm.services.crop_deletion import MAX_BULK_CROPS, crop_group_query, crops_affected_by_delete
+from farm.services.crop_deletion import (
+    MAX_BULK_CROPS,
+    crop_group_query,
+    crops_affected_by_delete,
+    inherited_values_change,
+    successor_general_crop,
+)
 from farm.services.crop_display import format_public_crop_label, resolve_crop_display_name
 from farm.services.crop_import.field_specs import seed_rate_unit_constraints_payload
 from farm.services.crop_import.limits import (
@@ -372,8 +381,29 @@ class CropViewSet(
     def _crops_affected_by_delete(self, crop: Crop) -> list[Crop]:
         return crops_affected_by_delete(crop, list(self._active_crop_group(crop)))
 
+    _SINGLE_DELETE_TOKEN_SALT = 'farm.crop_single_delete.preview'
+
+    @classmethod
+    def _single_delete_preview_token(
+        cls,
+        project_id: int,
+        actor_id: int,
+        crop_id: int,
+        affected_ids: list[int],
+    ) -> str:
+        payload = [project_id, actor_id, crop_id, sorted(affected_ids)]
+        digest = sha256(
+            json.dumps(payload, separators=(',', ':')).encode(),
+        ).hexdigest()
+        return Signer(salt=cls._SINGLE_DELETE_TOKEN_SALT).sign(digest)
+
+    def _delete_preview_actor_id(self, request: Request) -> int:
+        user = getattr(request, 'user', None)
+        return int(user.pk) if user is not None and getattr(user, 'pk', None) else 0
+
     def _delete_preview_payload(self, crop: Crop) -> dict[str, object]:
-        affected_crops = self._crops_affected_by_delete(crop)
+        group = list(self._active_crop_group(crop))
+        affected_crops = crops_affected_by_delete(crop, group)
         affected_ids = [affected.id for affected in affected_crops]
         varieties = [
             {
@@ -383,23 +413,36 @@ class CropViewSet(
             for affected in affected_crops
             if affected.variety_normalized is not None
         ]
-        has_general_entry = any(
-            candidate.variety_normalized is None
-            for candidate in self._active_crop_group(crop)
-        )
+        general_count = sum(candidate.variety_normalized is None for candidate in group)
+        kept_varieties = [
+            candidate for candidate in group
+            if candidate.variety_normalized is not None and candidate.id not in affected_ids
+        ]
+        successor = successor_general_crop(crop, group) if kept_varieties else None
         planning_data_count = (
             PlantingPlan.objects
             .filter(project_id=crop.project_id, crop_id__in=affected_ids)
             .count()
         )
+        actor_id = self._delete_preview_actor_id(self.request)
         return {
             'crop_ids': affected_ids,
-            'ambiguous_general_group': self._has_ambiguous_general_group(crop),
+            'ambiguous_general_group': general_count > 1,
             'varieties': varieties,
             'variety_count': len(varieties),
+            'kept_variety_count': len(kept_varieties) if crop.variety_normalized is None else 0,
+            'inheritance_source': (
+                {'id': successor.id, 'name': successor.name} if successor is not None else None
+            ),
+            'inherited_values_change': successor is not None and inherited_values_change(
+                crop, successor, kept_varieties,
+            ),
             'planning_data_count': planning_data_count,
             'deletes_general_crop': crop.variety_normalized is None,
-            'group_without_general': crop.variety_normalized is not None and not has_general_entry,
+            'group_without_general': crop.variety_normalized is not None and not general_count,
+            'preview_token': self._single_delete_preview_token(
+                crop.project_id, actor_id, crop.id, affected_ids,
+            ),
         }
 
     def is_library_write(self, request: Request) -> bool:
@@ -732,19 +775,65 @@ class CropViewSet(
                 )
         return None
 
+    def _single_delete_guard_error(
+        self,
+        request: Request,
+        crop: Crop,
+        affected_ids: list[int],
+    ) -> Response | None:
+        raw_token = request.query_params.get('preview_token')
+        if raw_token is not None:
+            try:
+                Signer(salt=self._SINGLE_DELETE_TOKEN_SALT).unsign(raw_token)
+            except BadSignature:
+                return self._delete_preview_changed_response(crop)
+            actor_id = self._delete_preview_actor_id(request)
+            expected_token = self._single_delete_preview_token(
+                crop.project_id, actor_id, crop.id, affected_ids,
+            )
+            if not constant_time_compare(expected_token, raw_token):
+                return self._delete_preview_changed_response(crop)
+            return None
+
+        raw_expected_ids = request.query_params.get('expected_crop_ids')
+        if raw_expected_ids is None:
+            return None
+        try:
+            expected_ids = {
+                int(part.strip())
+                for part in raw_expected_ids.split(',')
+                if part.strip()
+            }
+        except ValueError:
+            return self._delete_preview_changed_response(crop)
+        if not expected_ids or not set(affected_ids).issubset(expected_ids):
+            return self._delete_preview_changed_response(crop)
+        return None
+
+    def _delete_preview_changed_response(self, crop: Crop) -> Response:
+        return api_error_response(
+            code='crop_delete_preview_changed',
+            detail=(
+                'The crops affected by this deletion changed since the preview. '
+                'Review the updated preview before confirming.'
+            ),
+            status_code=status.HTTP_409_CONFLICT,
+            preview=self._delete_preview_payload(crop),
+        )
+
     def destroy(self, request, *args, **kwargs):
         with crop_identity_write(request.active_project.pk):
             crop = self.get_object()
             if crop.deleted_at is not None:
                 return Response(status=status.HTTP_204_NO_CONTENT)
-            if self._has_ambiguous_general_group(crop):
-                return api_error_response(
-                    code='duplicate_general_crop',
-                    detail='Multiple general crops make deletion ambiguous.',
-                    status_code=status.HTTP_409_CONFLICT,
-                )
+            affected_crops = self._crops_affected_by_delete(crop)
+            affected_ids = [affected.id for affected in affected_crops]
+            if (guard_error := self._single_delete_guard_error(
+                request, crop, affected_ids,
+            )) is not None:
+                return guard_error
             deleted_at = timezone.now()
-            for affected_crop in self._crops_affected_by_delete(crop):
+            for affected_crop in affected_crops:
                 affected_crop.deleted_at = deleted_at
                 affected_crop._history_action = EntityRevision.ACTION_DELETED
                 affected_crop.save(update_fields=['deleted_at', 'updated_at'])
@@ -776,7 +865,7 @@ class CropViewSet(
                 )
             for restored_crop in crops_to_restore:
                 restored_crop.deleted_at = None
-                validate_crop_identity(restored_crop)
+                validate_crop_identity(restored_crop, restored_from=deleted_at)
                 restored_crop._history_action = EntityRevision.ACTION_RESTORED
                 restored_crop.save(update_fields=['deleted_at', 'updated_at'])
                 self._set_latest_revision_actor(restored_crop)
@@ -1536,24 +1625,27 @@ class CropViewSet(
                 detail='A valid public crop ID is required.',
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
+        # One lookup over what the caller may learn about, so a missing id and
+        # a hidden entry get the same 404 (#3000): published entries, plus the
+        # crop's own kept link once withdrawn or removed.
         public_crop = get_object_or_404(
-            PublicCrop.objects.select_related('crop_species'), pk=public_crop_id,
+            PublicCrop.objects.select_related('crop_species').filter(
+                Q(status=PublicCrop.STATUS_PUBLISHED)
+                | Q(
+                    pk=crop.source_public_crop_id,
+                    status__in=(PublicCrop.STATUS_WITHDRAWN, PublicCrop.STATUS_REMOVED),
+                ),
+            ),
+            pk=public_crop_id,
         )
         if public_crop.status != PublicCrop.STATUS_PUBLISHED:
-            # The kept link of a withdrawn/removed entry gets a stable code;
-            # any other unpublished entry stays invisible (404). The reason
-            # comes from `public_crop` itself (just fetched above), not from
-            # `crop.source_public_crop` (possibly loaded earlier in this
-            # request, via `get_object()`'s `select_related`) — reading the
-            # stale copy could report the wrong reason for the narrow window
-            # where the entry's status changed between the two fetches. A
-            # status this mapping doesn't know (`draft`) can't reach here:
-            # `crop.source_public_crop_id != public_crop.id` above already
-            # guards every id that is not this crop's own kept link, and a
-            # kept link is never a draft.
+            # The kept link of a withdrawn/removed entry gets a stable code.
+            # The reason comes from `public_crop` itself (just fetched above),
+            # not from `crop.source_public_crop` (possibly loaded earlier in
+            # this request, via `get_object()`'s `select_related`) — reading
+            # the stale copy could report the wrong reason for the narrow
+            # window where the entry's status changed between the two fetches.
             reason = unpublished_reason_for_status(public_crop.status)
-            if crop.source_public_crop_id != public_crop.id or reason is None:
-                raise Http404
             return self._link_unavailable_response(PublicCropLinkUnavailableError(reason=reason))
         if not require_link:
             return public_crop
@@ -1683,6 +1775,7 @@ class CropViewSet(
                     'pinned': change.pinned,
                     'pinnable': change.pinnable,
                     'pin_blocked_reason': change.pin_blocked_reason,
+                    'pull_blocked_reason': change.pull_blocked_reason,
                     'local_inherited': change.local_inherited,
                     'protected': change.protected,
                     'protected_inherited': change.protected_inherited,
@@ -1809,6 +1902,7 @@ class CropViewSet(
                     'can_keep_local': change.can_keep_local,
                     'pinnable': change.pinnable,
                     'pin_blocked_reason': change.pin_blocked_reason,
+                    'pull_blocked_reason': change.pull_blocked_reason,
                 }
                 for change in update_status.changes
             ],

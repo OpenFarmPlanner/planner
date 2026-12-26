@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { getSortedRowIds } from '../components/data-grid/dataGridUtils';
+import i18n from '../i18n';
+import { cultivationTypeSelectOptions } from '../pages/usePlantingPlanHierarchy';
 import { createPlantingPlanSortValueReader } from '../planting-plans/plantingPlanSortValue';
+import type { PlanCultivationType } from '../api/types';
 
 interface Row extends Record<string, unknown> {
   id: number;
@@ -18,7 +21,7 @@ const getValue = createPlantingPlanSortValueReader<Row>({
   getDisplayedDate: (row) => row.start ?? null,
   getBedLabel: (row) => row.bedLabel,
   getCropLabel: (row) => row.cropLabel,
-  getCultivationTypeLabel: (row) => row.typeLabel,
+  getCultivationLabel: (row) => row.typeLabel,
   getPlanningTypeLabel: () => '',
   getSeasonStatusLabel: () => '',
 });
@@ -54,5 +57,44 @@ describe('planting-plan sort values (#2862)', () => {
   it('leaves other fields on their raw row value', () => {
     expect(getValue(rows[0], 'id')).toBe(1);
     expect(getValue({ ...rows[0], start: '2026-03-01' }, 'sowing_date')).toBe('2026-03-01');
+  });
+});
+
+// #2926: the order follows the short label the cell shows, not the long menu label.
+describe('planting-plan Cultivation type sort with the locale labels (#2926)', () => {
+  type TypeRow = Record<string, unknown> & { id: PlanCultivationType };
+  const typeRows: TypeRow[] = [
+    { id: 'direct_sowing' }, { id: 'pre_cultivation' }, { id: 'purchased_transplant' },
+  ];
+
+  it.each([
+    ['de', ['Direktsaat', 'Pfl. Zukauf', 'Pflanzung']],
+    ['en', ['Bought-in', 'Direct sowing', 'Transplant']],
+    ['fr', ['Plant. achat', 'Plantation', 'Semis direct']],
+    ['es', ['Siembra directa', 'Trasp. compra', 'Trasplante']],
+    ['it', ['Piantine acquistate', 'Semina diretta', 'Trapianto']],
+    ['pt', ['Compradas', 'Sementeira direta', 'Transplantação']],
+    ['nl', ['Directe zaai', 'Ingekocht', 'Uitplanten']],
+    ['sv', ['Direktsådd', 'Inköpta', 'Utplantering']],
+  ])('sorts the shown labels in order (%s)', async (language, expected) => {
+    await i18n.loadLanguages(language);
+    const options = cultivationTypeSelectOptions(i18n.getFixedT(language, 'plantingPlans'));
+    const findOption = (row: TypeRow) => options.find((option) => option.value === row.id);
+    const readValue = createPlantingPlanSortValueReader<TypeRow>({
+      getPlantingPatternLabel: () => null,
+      getBedMetres: () => null,
+      getDisplayedDate: () => null,
+      getBedLabel: () => '',
+      getCropLabel: () => '',
+      getCultivationLabel: (row) => findOption(row)?.shortLabel ?? '',
+      getPlanningTypeLabel: () => '',
+      getSeasonStatusLabel: () => '',
+    });
+    const shown = (direction: 'asc' | 'desc') => getSortedRowIds(
+      typeRows, [{ field: 'cultivation_type', sort: direction }], readValue, language,
+    ).map((id) => findOption({ id: id as PlanCultivationType })?.shortLabel);
+
+    expect(shown('asc')).toEqual(expected);
+    expect(shown('desc')).toEqual([...expected].reverse());
   });
 });

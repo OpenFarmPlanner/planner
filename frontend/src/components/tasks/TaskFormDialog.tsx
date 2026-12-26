@@ -7,7 +7,7 @@ import {
 import type { Bed, Crop, Field, PlantingPlan, PlantingPlanDetail, Task, TaskWritePayload } from '../../api/types';
 import { projectAPI, type ProjectMemberPayload } from '../../api/api';
 import { useTranslation } from '../../i18n';
-import { focusFirstInvalidField } from '../../utils/formValidation';
+import { exceedsFreeTextLimit, focusFirstInvalidField, MAX_FREE_TEXT_LENGTH } from '../../utils/formValidation';
 import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { formatCropDisplayName } from '../../crops/cropDisplay';
 import { formGridSx, formGridFieldSx, formGridFullRowSx } from '../forms/formLayout';
@@ -79,14 +79,21 @@ export default function TaskFormDialog(props: Props) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
   const [titleError, setTitleError] = useState<'required' | 'maxLength' | null>(null);
+  const [descriptionTooLong, setDescriptionTooLong] = useState(false);
   const [invalidFocusSeq, setInvalidFocusSeq] = useState(0);
   const savingRef = useRef(false);
   const titleFieldRef = useRef<HTMLDivElement | null>(null);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
+  const descriptionInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     if (invalidFocusSeq === 0) return;
-    focusFirstInvalidField([{ focusTarget: titleInputRef.current, scrollTarget: titleFieldRef.current }]);
+    focusFirstInvalidField([
+      titleError !== null && { focusTarget: titleInputRef.current, scrollTarget: titleFieldRef.current },
+      descriptionTooLong && descriptionInputRef.current,
+    ]);
+    // Only a new submit attempt moves focus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invalidFocusSeq]);
 
   const selectedPlan = planContext ? planContext.plan : props.plans.find((plan) => plan.id === draft.planting_plan);
@@ -106,6 +113,11 @@ export default function TaskFormDialog(props: Props) {
     }
     if (Array.from(trimmedTitle).length > 200) {
       setTitleError('maxLength');
+      setInvalidFocusSeq((seq) => seq + 1);
+      return;
+    }
+    if (exceedsFreeTextLimit(draft.description)) {
+      setDescriptionTooLong(true);
       setInvalidFocusSeq((seq) => seq + 1);
       return;
     }
@@ -156,7 +168,12 @@ export default function TaskFormDialog(props: Props) {
               else if (titleError === 'maxLength' && Array.from(value.trim()).length <= 200) setTitleError(null);
             }} />
           <TextField multiline minRows={3} label={t('dashboard:form.description')} value={draft.description}
-            disabled={saving} sx={formGridFullRowSx} onChange={(event) => update('description', event.target.value)} />
+            disabled={saving} sx={formGridFullRowSx} inputRef={descriptionInputRef} error={descriptionTooLong}
+            helperText={descriptionTooLong ? t('auth:error.messages.maxLength', { count: MAX_FREE_TEXT_LENGTH }) : undefined}
+            onChange={(event) => {
+              update('description', event.target.value);
+              if (descriptionTooLong && !exceedsFreeTextLimit(event.target.value)) setDescriptionTooLong(false);
+            }} />
           <TextField type="date" label={t('dashboard:form.date')} value={draft.due_date ?? ''} disabled={saving}
             sx={formGridFieldSx} slotProps={{ inputLabel: { shrink: true } }}
             onChange={(event) => update('due_date', event.target.value || null)} />
@@ -229,7 +246,9 @@ export default function TaskFormDialog(props: Props) {
         <DisabledActionTooltip title={busyTooltip}>
           <Button type="submit" variant="contained" disabled={saving}
             startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}>
-            {t('common:actions.save')}
+            <span>
+              {t('common:actions.save')}
+            </span>
           </Button>
         </DisabledActionTooltip>
       </DialogActions>

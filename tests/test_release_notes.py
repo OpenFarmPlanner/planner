@@ -5,6 +5,7 @@ from __future__ import annotations
 import http.client
 import json
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -575,6 +576,40 @@ class AssemblyTests(unittest.TestCase):
         self.assertIn('"category" is required', ''.join(call.args[0] for call in stderr.write.call_args_list))
 
 
+class ConsentNoticeValidationTests(unittest.TestCase):
+    def collect(self, **files: str) -> tuple[list[notes.Entry], dict[str, str]]:
+        return notes.collect_entries({f'release-notes/{name}.toml': text.encode() for name, text in files.items()})
+
+    def assert_problem(self, expected: str, **files: str) -> None:
+        with self.assertRaises(notes.ReleaseNotesError) as raised:
+            self.collect(**files)
+        self.assertTrue(any(expected in problem for problem in raised.exception.problems), raised.exception.problems)
+
+    def test_only_a_consent_notice_carries_the_version_in_the_manifest(self) -> None:
+        (plain, consent), _ = self.collect(**{
+            'a': entry_toml('a', legal='terms'), 'b': entry_toml('b', legal='terms', consent='2027-01-31')})
+        self.assertNotIn('consent_version', plain.as_manifest())
+        self.assertEqual(consent.as_manifest()['consent_version'], '2027-01-31')
+
+    def test_the_consent_version_is_a_date_on_a_legal_notice(self) -> None:
+        self.assert_problem('consent_version needs legal = true', x=entry_toml('x', consent='2027-01-31'))
+        notice = entry_toml('x', legal='terms', consent='2027-01-31')
+        for value in ('2027-01-31', '"31.01.2027"', '"2027-02-30"', '"20270131"', 'true'):
+            with self.subTest(value=value):
+                self.assert_problem('consent_version must be a quoted date',
+                                    x=notice.replace('"2027-01-31"', value))
+
+    def test_a_replacement_keeps_the_explained_version(self) -> None:
+        old = entry_toml('old', legal='terms', consent='2027-01-31')
+        for replacement in (entry_toml('new', legal='terms', replaces=('old',)),
+                            entry_toml('new', legal='terms', consent='2027-05-01', replaces=('old',))):
+            self.assert_problem('needs the same legal_document and consent_version = "2027-01-31"',
+                                old=old, new=replacement)
+        _, replaced = self.collect(old=old, new=entry_toml('new', legal='terms', consent='2027-01-31',
+                                                           replaces=('old',)))
+        self.assertEqual(replaced, {'old': 'new'})
+
+
 class PullRequestPolicyTests(unittest.TestCase):
     def check(self, title: str, body: str = '', *, added: tuple[str, ...] = (), modified: tuple[str, ...] = (),
               deleted: tuple[str, ...] = (), replaced: tuple[str, ...] = (),
@@ -757,12 +792,14 @@ class LegalTextPolicyTests(unittest.TestCase):
 
 
 def entry_toml(entry_id: str, *, highlight: bool = False, audience: str | None = None,
-               replaces: tuple[str, ...] = (), legal: str | None = None) -> str:
+               replaces: tuple[str, ...] = (), legal: str | None = None, consent: str | None = None) -> str:
     header = f'id = "{entry_id}"\ncategory = "improved"\nhighlight = {str(highlight).lower()}\n'
     if audience:
         header += f'audience = "{audience}"\n'
     if legal:
         header += f'legal = true\nlegal_document = "{legal}"\n'
+    if consent:
+        header += f'consent_version = "{consent}"\n'
     if replaces:
         header += f'replaces = [{", ".join(json.dumps(item) for item in replaces)}]\n'
     texts = ''.join(f'\n[text.{language}]\nsummary = "Entry {entry_id} in {language}."\n'
@@ -773,6 +810,156 @@ def entry_toml(entry_id: str, *, highlight: bool = False, audience: str | None =
 def summary_toml(summary_id: str, covers: tuple[str, ...]) -> str:
     areas = ''.join(f'{language} = {{ label = "Area", text = "Summary text." }}\n' for language in notes.LANGUAGES)
     return f'id = "{summary_id}"\ncovers = [{", ".join(json.dumps(item) for item in covers)}]\n\n[[areas]]\n{areas}'
+
+
+class ConsentPolicyTests(unittest.TestCase):
+    """A new terms stamp, the consent version and the notice the consent page shows belong together."""
+
+    OLD_STAMP, NEW_STAMP = 'Stand: 17. Juli 2026', 'Stand: 31. Januar 2027'
+    OLD_VERSION, NEW_VERSION = '2026-07-15', '2027-01-31'
+
+    def setUp(self) -> None:
+        self._directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self._directory.cleanup)
+        self.repo = SyntheticRepo(self._directory.name)
+        # Stamp and consent version differ on the base, as they do for the July 2026 terms.
+        self.write(self.OLD_STAMP, self.OLD_VERSION)
+        self.base = self.repo.commit('chore: add legal texts')
+
+    def write(self, stamp: str, version: str, *, body: str = 'Text', privacy: str = '2026-12-22',
+              privacy_stamp: str = 'Stand: 22. Dezember 2026', required: str = 'DocumentConsent.DOCUMENT_TERMS'
+              ) -> None:
+        legal = {'terms': {'version': stamp, 'body': body}, 'privacy': {'version': privacy_stamp}}
+        self.repo.write('frontend/src/i18n/locales/de/home.json', json.dumps({'legal': legal}, ensure_ascii=False))
+        self.repo.write('backend/accounts/consent.py', (
+            'CURRENT_VERSIONS: dict[str, str] = {\n'
+            f"    DocumentConsent.DOCUMENT_TERMS: '{version}',\n"
+            f"    DocumentConsent.DOCUMENT_PRIVACY: '{privacy}',\n"
+            '}\n'
+            f'REQUIRED_DOCUMENTS: list[str] = [{required}]\n'))
+
+    def note(self, name: str = 'terms-change', **fields: object) -> None:
+        self.repo.write(f'release-notes/{name}.toml', entry_toml(name, **{'legal': 'terms', **fields}))
+
+    def pr_check(self, body: str = '') -> list[str]:
+        self.repo.commit('feat: terms')
+        args = ['--repo', str(self.repo.path), 'pr-check', '--base', self.base, '--head', 'HEAD', '--title',
+                'docs: terms', '--body', body]
+        with patch('sys.stdout'), patch('sys.stderr') as stderr:
+            code = notes.main(args)
+        errors = ''.join(call.args[0] for call in stderr.write.call_args_list).split('error: ')
+        problems = [error.strip() for error in errors if error.strip()]
+        self.assertEqual(code, 1 if problems else 0)
+        return problems
+
+    def assert_rejected(self, *expected: str) -> None:
+        problems = self.pr_check()
+        for text in expected:
+            self.assertTrue(any(text in problem for problem in problems), problems)
+
+    def test_a_consistent_terms_change_passes(self) -> None:
+        self.write(self.NEW_STAMP, self.NEW_VERSION, body='New')
+        self.note(consent=self.NEW_VERSION)
+        self.assertEqual(self.pr_check(), [])
+
+    def test_a_new_stamp_without_a_new_consent_version_fails(self) -> None:
+        self.write(self.NEW_STAMP, self.OLD_VERSION)
+        self.note()
+        self.assert_rejected('must change together to the same date', 'the consent version is 2026-07-15 (unchanged)')
+
+    def test_a_new_consent_version_without_a_new_stamp_fails(self) -> None:
+        self.write(self.OLD_STAMP, self.NEW_VERSION)
+        self.note(consent=self.NEW_VERSION)
+        self.assert_rejected('the stamp names 2026-07-17 (unchanged)')
+
+    def test_different_dates_fail(self) -> None:
+        self.write(self.NEW_STAMP, '2027-02-01', body='New')
+        self.note(consent='2027-02-01')
+        self.assert_rejected('the stamp names 2027-01-31, the consent version is 2027-02-01.')
+
+    def test_aligning_the_old_label_is_a_stamp_change(self) -> None:
+        self.write('Stand: 15. Juli 2026', self.OLD_VERSION)
+        self.note()
+        self.assert_rejected('must change together')
+
+    def test_a_new_version_needs_a_marked_notice(self) -> None:
+        self.write(self.NEW_STAMP, self.NEW_VERSION, body='New')
+        self.note()
+        self.assert_rejected('consent_version = "2027-01-31"', 'every user is asked')
+
+    def test_a_marked_notice_needs_a_new_version(self) -> None:
+        self.write(self.OLD_STAMP, self.OLD_VERSION, body='Clarified')
+        self.note(consent=self.NEW_VERSION)
+        self.assert_rejected('introduces no terms of use version of that date')
+        self.repo.git('reset', '-q', '--hard', self.base)
+        self.note(consent=self.OLD_VERSION)
+        self.assert_rejected('introduces no terms of use version of that date')
+
+    def test_a_privacy_mismatch_names_the_privacy_policy(self) -> None:
+        required = 'DocumentConsent.DOCUMENT_TERMS, DocumentConsent.DOCUMENT_PRIVACY'
+        self.write(self.OLD_STAMP, self.OLD_VERSION, required=required)
+        self.note(legal='privacy', consent=self.NEW_VERSION)
+        self.assert_rejected('introduces no privacy policy version of that date')
+
+    def test_document_constants_map_to_their_stored_values(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        constants = re.findall(r"^    DOCUMENT_([A-Z_]+) = '([a-z_]+)'$",
+                               (root / 'backend/accounts/models.py').read_text(encoding='utf-8'), re.MULTILINE)
+        self.assertIn(('PUBLIC_LIBRARY', 'public_library_terms'), constants)
+        for name, value in constants:
+            source = (f'CURRENT_VERSIONS = {{DocumentConsent.DOCUMENT_{name}: "2027-01-31"}}\n'
+                      f'REQUIRED_DOCUMENTS = [DocumentConsent.DOCUMENT_{name}]\n')
+            self.assertEqual(notes.consent_declarations(source), (frozenset({value}), {value: '2027-01-31'}))
+
+    def test_a_privacy_notice_cannot_require_consent(self) -> None:
+        self.write(self.OLD_STAMP, self.OLD_VERSION, privacy='2027-01-31', privacy_stamp=self.NEW_STAMP)
+        self.note(legal='privacy', consent=self.NEW_VERSION)
+        self.assert_rejected('the privacy policy is not in REQUIRED_DOCUMENTS')
+
+    def test_the_rule_follows_required_documents(self) -> None:
+        self.write(self.OLD_STAMP, self.OLD_VERSION, privacy='2027-01-31', privacy_stamp=self.NEW_STAMP,
+                   required='DocumentConsent.DOCUMENT_TERMS, DocumentConsent.DOCUMENT_PRIVACY')
+        self.note(legal='privacy')
+        self.assert_rejected('accept the privacy policy again')
+        self.note(legal='privacy', consent=self.NEW_VERSION)
+        self.assertEqual(self.pr_check(), [])
+
+    def test_a_clarification_and_a_privacy_change_need_no_consent(self) -> None:
+        self.write(self.OLD_STAMP, self.OLD_VERSION, body='Clarified', privacy='2027-01-31',
+                   privacy_stamp=self.NEW_STAMP)
+        self.note()
+        self.note('privacy-change', legal='privacy')
+        self.assertEqual(self.pr_check(), [])
+
+    def test_a_shipped_consent_notice_may_be_reworded_but_announces_nothing(self) -> None:
+        self.write(self.NEW_STAMP, self.NEW_VERSION, body='New')
+        self.note(consent=self.NEW_VERSION)
+        self.base = self.repo.commit('feat: new terms')
+        notice = self.repo.path / 'release-notes/terms-change.toml'
+        notice.write_text(notice.read_text().replace('Entry', 'Reworded entry'))
+        self.assertEqual(self.pr_check(), [])
+        self.write(self.NEW_STAMP, self.NEW_VERSION, body='Clarified')
+        self.assert_rejected('This PR changes the text of the terms of use')
+        self.note('clarification')
+        self.assertEqual(self.pr_check(), [])
+
+    def test_a_correction_under_a_new_id_keeps_the_version(self) -> None:
+        self.write(self.NEW_STAMP, self.NEW_VERSION, body='New')
+        self.note(consent=self.NEW_VERSION)
+        self.base = self.repo.commit('feat: new terms')
+        (self.repo.path / 'release-notes/terms-change.toml').unlink()
+        self.note('corrected', consent=self.NEW_VERSION, replaces=('terms-change',))
+        self.assertEqual(self.pr_check(), [])
+
+    def test_the_repository_declarations_are_readable(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        required, versions = notes.consent_declarations((root / notes.CONSENT_FILE).read_text(encoding='utf-8'))
+        self.assertIn('terms', required)
+        self.assertNotIn('privacy', required)
+        stamps = json.loads((root / notes.STAMP_LOCALE_FILE).read_text(encoding='utf-8'))['legal']
+        for document in notes.LEGAL_DOCUMENTS:
+            self.assertIn(document, versions)
+            self.assertRegex(notes.stamp_date(stamps[document]['version'], document), r'^\d{4}-\d{2}-\d{2}$')
 
 
 class UnshippedTests(unittest.TestCase):

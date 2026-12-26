@@ -102,6 +102,7 @@
     "sowing": "Sementeira direta",
     "planting": "Transplantação",
     "harvest_start": "Iniciar colheita",
-    "harvest_end": "Terminar colheita"
+    "harvest_end": "Terminar colheita",
+    "calendar_date": "Data no ano"
   }
 }

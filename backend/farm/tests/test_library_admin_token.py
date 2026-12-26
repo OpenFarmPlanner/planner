@@ -18,6 +18,7 @@ from crops.models import CropSpecies
 from farm.agent_api.permissions import DECLARED_AGENT_CLIENT_TYPE
 from farm.agent_api.throttling import ApiTokenReadRateThrottle
 from farm.crops.views.public import PublicCropViewSet
+from farm.mcp.registry import get_compiled_tool_schemas
 from farm.models import (
     Crop,
     EntityRevision,
@@ -32,6 +33,7 @@ from farm.services.public_crops import ensure_public_crop_revision
 from farm.tests.api_base import User
 
 PUBLIC_CROPS = '/openfarmplanner/api/public-crops/'
+MCP_URL = '/openfarmplanner/api/mcp/'
 
 
 class LibraryAdminTokenTestCase(APITestCase):
@@ -265,6 +267,59 @@ class LibraryAdminTokenProjectCropTests(LibraryAdminTokenTestCase):
         revision = self.entry.revisions.get(version=self.entry.version)
         self.assertTrue(revision.origin_api)
         self.assertEqual([change['field'] for change in revision.changed_fields], ['notes'])
+
+    def _preview_over_mcp(self, client: APIClient, **arguments: int) -> dict:
+        response = client.post(
+            MCP_URL,
+            {
+                'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
+                'params': {'name': 'preview_crop_public_sync', 'arguments': arguments},
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        return response.json()['result']
+
+    def test_mcp_sync_preview_matches_the_rest_preview(self) -> None:
+        client = self._token_client(direct=True)
+        schema = get_compiled_tool_schemas()['preview_crop_public_sync']
+
+        result = self._preview_over_mcp(client, id=self.crop.id, public_crop_id=self.entry.id)
+        rest = client.get(
+            f'/api/crops/{self.crop.id}/public-sync/', {'public_crop_id': self.entry.id},
+        )
+
+        self.assertIn('public_crop_id', schema['required'])
+        self.assertFalse(result['isError'], result)
+        preview = dict(result['structuredContent'])
+        self.assertEqual(preview.pop('selected_project')['id'], self.project.id)
+        self.assertEqual(preview, rest.json())
+        self.assertIn('notes', [change['field'] for change in rest.json()['changes']])
+
+    def test_mcp_sync_preview_rejects_foreign_crops_and_unpublished_entries(self) -> None:
+        other_project = Project.objects.create(name='Elsewhere', slug='elsewhere')
+        ProjectMembership.objects.create(user=self.admin, project=other_project, role='admin')
+        foreign_crop = Crop.objects.create(
+            project=other_project, name='Spinat', variety='', growth_duration_days=55,
+            source_public_crop=self.entry,
+        )
+        unpublished = PublicCrop.objects.create(
+            name='Spinat', variety='Draft', status=PublicCrop.STATUS_DRAFT,
+            crop_species=self.species, created_by=self.author,
+        )
+        client = self._token_client(direct=True)
+
+        for crop, entry in ((foreign_crop, self.entry), (self.crop, unpublished)):
+            result = self._preview_over_mcp(client, id=crop.id, public_crop_id=entry.id)
+
+            self.assertTrue(result['isError'], result)
+            self.assertEqual(result['structuredContent']['status'], status.HTTP_404_NOT_FOUND)
+
+        hidden = self._preview_over_mcp(client, id=self.crop.id, public_crop_id=unpublished.id)
+        missing = self._preview_over_mcp(
+            client, id=self.crop.id, public_crop_id=unpublished.id + 1000,
+        )
+        self.assertEqual(hidden, missing)
 
     def test_ordinary_tokens_cannot_reach_the_sync(self) -> None:
         client = self._token_client(direct=False)

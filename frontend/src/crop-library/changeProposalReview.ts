@@ -29,7 +29,7 @@ export function openGroups(review: PublicCropProposalReview): PublicCropProposal
   return review.groups.filter((group) => group.decidable);
 }
 
-/** Every open group starts accepted, except a conflict, which can only be rejected. */
+/** Every open group starts accepted, except a conflict, which keeps the current value. */
 export function initialGroupDecisions(review: PublicCropProposalReview): GroupDecisionDrafts {
   return Object.fromEntries(openGroups(review).map((group) => [
     group.key,
@@ -53,14 +53,27 @@ export function suggestedGroupDecisions(
   suggestion.group_decisions.forEach((item) => {
     const group = groups.get(item.group);
     if (!group) return;
-    const allowed = item.decision === 'accept' ? canAcceptGroup(group) : canRejectGroup(group);
+    // Only the moderator takes over a conflicting value, never a suggestion.
+    const allowed = item.decision === 'accept' ? group.status !== 'conflict' : canRejectGroup(group);
     if (allowed) drafts[group.key] = { decision: item.decision, note: item.note ?? '' };
   });
   return drafts;
 }
 
 export function canAcceptGroup(group: PublicCropProposalGroupReview): boolean {
-  return group.status !== 'conflict';
+  return group.status !== 'conflict' || isResolvableConflict(group);
+}
+
+/** A conflict the moderator may resolve towards the proposed value (#2936). */
+export function isResolvableConflict(group: PublicCropProposalGroupReview): boolean {
+  return group.status === 'conflict' && Boolean(group.conflict_token);
+}
+
+export function hasRejectedGroup(
+  review: PublicCropProposalReview,
+  decisions: GroupDecisionDrafts,
+): boolean {
+  return openGroups(review).some((group) => decisions[group.key]?.decision === 'reject');
 }
 
 export function canRejectGroup(group: PublicCropProposalGroupReview): boolean {
@@ -89,19 +102,25 @@ export function countGroupDecisions(
 
 /**
  * The group decisions to send, or `undefined` when every open group is
- * accepted: the proposal is then approved as a whole, as before.
+ * accepted and none conflicts: the proposal is then approved as a whole.
+ * An accepted conflict echoes the reviewed token (#2936).
  */
 export function groupDecisionsPayload(
   review: PublicCropProposalReview,
   decisions: GroupDecisionDrafts,
 ): PublicCropProposalGroupDecision[] | undefined {
   const open = openGroups(review);
-  if (!open.some((group) => decisions[group.key]?.decision === 'reject')) return undefined;
-  return open.map((group) => ({
-    group: group.key,
-    decision: decisions[group.key]?.decision ?? 'accept',
-    note: (decisions[group.key]?.note ?? '').trim(),
-  }));
+  const decided = open.map((group): PublicCropProposalGroupDecision => {
+    const decision = decisions[group.key]?.decision ?? 'accept';
+    return {
+      group: group.key,
+      decision,
+      note: (decisions[group.key]?.note ?? '').trim(),
+      ...(decision === 'accept' && group.status === 'conflict' && group.conflict_token
+        ? { conflict_token: group.conflict_token } : {}),
+    };
+  });
+  return decided.some((item) => item.decision === 'reject' || item.conflict_token) ? decided : undefined;
 }
 
 /** Why the review cannot be approved with these decisions, or `null` when it can. */

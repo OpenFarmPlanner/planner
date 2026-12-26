@@ -143,7 +143,7 @@ test('public crop library supports quick import, moderator edit, versions, discu
     await expect(page).toHaveURL(/\/app\/crop-library/);
 
     await page.goto('/app/crop-library');
-    await expect(page.getByRole('heading', { name: 'Kulturbibliothek' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Kulturbibliothek', exact: true })).toBeVisible();
     await expect(page.getByText('Die Kulturbibliothek wächst mit der Community')).toBeVisible();
     await expect(page.getByText('Teile deine bewährten Kulturen mit anderen.')).toBeVisible();
     await page.getByLabel('Kulturen suchen').fill(publicCrop.variety);
@@ -234,7 +234,7 @@ test('public crop library supports quick import, moderator edit, versions, discu
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Kulturbibliothek' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Kulturbibliothek', exact: true })).toBeVisible();
     await expect(page.getByLabel('Kulturen suchen')).not.toBeVisible();
     await page.getByRole('button', { name: 'Kultur auswählen' }).click();
     const mobileSelector = page.getByRole('dialog', { name: 'Kultur auswählen' });
@@ -591,7 +591,7 @@ test('an ordinary user cannot open or call the direct library editor', async ({ 
 
     await page.setViewportSize({ width: 375, height: 800 });
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Kulturbibliothek' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Kulturbibliothek', exact: true })).toBeVisible();
     await expect(page.getByText('Nur Moderatoren können Bibliothekseinträge direkt bearbeiten.')).toHaveCount(0);
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(scrollWidth).toBeLessThanOrEqual(375);
@@ -1141,14 +1141,39 @@ test('a moderator approves several reviewed contributions at once and keeps a st
     await page.screenshot({ path: testInfo.outputPath('bulk-queue-375x800.png'), animations: 'disabled', fullPage: true });
     await page.getByRole('checkbox', { name: `„${staleLabel}“ auswählen` }).check();
     await page.getByRole('button', { name: '1 ausgewählten Beitrag annehmen' }).click();
-    await expect(dialog.getByTestId(`bulk-preview-${staleProposal?.id}`)).toContainText('Einzeln prüfen');
+    const reviewStale = dialog.getByRole('button', { name: `Prüfen: ${staleLabel}` });
+    await expect(reviewStale).toBeInViewport();
     await expect(dialog.getByRole('button', { name: '0 annehmen', exact: true })).toBeDisabled();
     await expectNoHorizontalPageOverflow(page);
     await page.screenshot({ path: testInfo.outputPath('bulk-preview-375x800.png'), animations: 'disabled' });
     await page.setViewportSize({ width: 800, height: 375 });
     await expectNoHorizontalPageOverflow(page);
     await page.screenshot({ path: testInfo.outputPath('bulk-preview-800x375.png'), animations: 'disabled' });
-    await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+
+    // 7. The single review opens above the summary; closing it returns to the row (#2936).
+    await page.setViewportSize({ width: 375, height: 800 });
+    const single = page.getByRole('dialog', { name: 'Beitrag prüfen' });
+    await reviewStale.click();
+    await expect(single.getByRole('button', { name: 'Aktuellen Wert behalten' })).toHaveAttribute('aria-pressed', 'true');
+    await page.screenshot({ path: testInfo.outputPath('conflict-review-375x800.png'), animations: 'disabled' });
+    await page.setViewportSize({ width: 800, height: 375 });
+    await single.getByRole('button', { name: 'Vorschlag übernehmen' }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath('conflict-review-800x375.png'), animations: 'disabled' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.screenshot({ path: testInfo.outputPath('conflict-review-1440x900.png'), animations: 'disabled' });
+    await single.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(single).toBeHidden();
+    await expect(reviewStale).toBeFocused();
+    await page.screenshot({ path: testInfo.outputPath('bulk-preview-back-1440x900.png'), animations: 'disabled' });
+
+    // 8. Taking the proposed value decides the last contribution, so the summary closes.
+    await reviewStale.click();
+    await single.getByRole('button', { name: 'Vorschlag übernehmen' }).click();
+    await single.getByRole('button', { name: 'Annehmen', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('tr', { hasText: staleLabel })).toHaveCount(0);
+    const taken = await apiRequest<{ growth_duration_days: number }>(page, 'GET', `/public-crops/${stale.id}/`);
+    expect(taken.growth_duration_days).not.toBe(47);
   } finally {
     await memberContext.close();
     await resetE2EScenario(request, scenarioId);
@@ -1259,7 +1284,7 @@ test('a moderator filters by an AI suggestion, takes it over into the form and s
     await expect(panel.getByRole('link')).toHaveAttribute('href', 'https://example.org/katalog');
     const note = dialog.getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ });
     await expect(note).toHaveValue('');
-    await panel.getByRole('button', { name: 'Vorschlag übernehmen' }).click();
+    await panel.getByRole('button', { name: 'KI-Vorschlag übernehmen' }).click();
     await expect(dialog.getByText(/Vorschlag übernommen/)).toBeVisible();
     await expect(note).toHaveValue('Danke, passt zum Katalog.');
     const stillPending = await apiRequest<{ results: Array<{ id: number }> }>(
@@ -1358,12 +1383,15 @@ test('a fresh account publishes a new variety directly, its override waits, and 
     await memberPage.screenshot({ path: testInfo.outputPath('live-my-contributions-1440x900.png'), animations: 'disabled' });
 
     // 4. The moderator sees the direct publication outside the queue and grants trust from it.
-    await page.goto('/app/public-library-moderation');
+    await page.goto('/app/public-library-moderation?tab=published');
     await waitForPageStable(page);
     const feed = page.getByTestId('live-contributions-panel');
     const row = feed.locator('li', { hasText: variety });
     await expect(row).toBeVisible();
+    await page.getByRole('tab', { name: /^Mitwirkende/ }).click();
     await expect(page.getByTestId('contribution-stat-partial_submissions')).not.toHaveText('0');
+    await page.goBack();
+    await expect(row).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('live-moderation-1440x900.png'), animations: 'disabled', fullPage: true });
     await row.getByRole('button', { name: 'Stufe verwalten' }).click();
     const dialog = page.getByRole('dialog', { name: /^Beitragsstufe von / });
@@ -1400,6 +1428,84 @@ test('a fresh account publishes a new variety directly, its override waits, and 
     await memberPage.screenshot({ path: testInfo.outputPath('live-my-contributions-375x800.png'), animations: 'disabled', fullPage: true });
   } finally {
     await memberContext.close();
+    await resetE2EScenario(request, scenarioId);
+  }
+});
+
+test('a moderator token prepares changes as a package that a moderator confirms in one step (#2931)', async ({ page, request }, testInfo) => {
+  test.setTimeout(150_000);
+  const scenarioId = `prepared-package-${Date.now()}`;
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginWithDeterministicProject(page, request, scenarioId, {
+      loginAsAdmin: true, languageCode: 'de', libraryModerator: true,
+    });
+    const stamp = Date.now();
+    const first = await publishUniquePublicCrop(page, `E2E Paket A ${stamp}`);
+    const second = await publishUniquePublicCrop(page, `E2E Paket B ${stamp}`);
+
+    // 1. A token with the prepare option changes two entries; nothing goes live.
+    const projectId = Number(await page.evaluate(() => window.localStorage.getItem('activeProjectId')));
+    const expires = new Date(Date.now() + 6 * 86_400_000).toISOString();
+    const token = await apiRequest<{ token: string; library_changes: string }>(page, 'POST', '/api-tokens/', {
+      name: `E2E Paket ${stamp}`,
+      project: projectId,
+      scope: 'write',
+      expires_at: expires,
+      library_prepare_changes: true,
+    });
+    expect(token.library_changes).toBe('prepare');
+    for (const entry of [first, second]) {
+      const answer = await page.evaluate(async ({ id, bearer }) => {
+        const response = await fetch(`/api/public-crops/${id}/`, {
+          method: 'PATCH',
+          credentials: 'omit',
+          headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ base_version: 1, growth_duration_days: 51 }),
+        });
+        return { status: response.status, body: await response.json() };
+      }, { id: entry.id, bearer: token.token });
+      expect(answer.status).toBe(202);
+      expect(answer.body.prepared_change.status).toBe('awaiting_confirmation');
+      const live = await apiRequest<{ growth_duration_days: number }>(page, 'GET', `/public-crops/${entry.id}/`);
+      expect(live.growth_duration_days).toBe(42);
+    }
+
+    // 2. The queue shows one package row; the moderator reviews and confirms it.
+    await page.goto('/app/public-library-moderation');
+    await waitForPageStable(page);
+    const row = page.getByRole('region', { name: `Paket „E2E Paket ${stamp}“` });
+    await expect(row).toBeVisible();
+    await expect(row).toContainText('2 Änderungen');
+    await row.getByRole('button', { name: 'Änderungen anzeigen' }).click();
+    await expect(row.getByText(`(E2E Paket A ${stamp})`, { exact: false })).toBeVisible();
+    for (const [width, height] of [[1440, 900], [800, 375], [375, 800]] as const) {
+      await page.setViewportSize({ width, height });
+      await expectNoHorizontalPageOverflow(page);
+      await page.screenshot({
+        path: testInfo.outputPath(`prepared-package-row-${width}x${height}.png`),
+        animations: 'disabled',
+      });
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await row.getByRole('button', { name: 'Alle prüfen' }).click();
+    const review = page.getByRole('dialog', { name: `Paket „E2E Paket ${stamp}“ prüfen` });
+    const confirm = review.getByRole('button', { name: 'Alle bestätigen (2)' });
+    await expect(confirm).toBeEnabled();
+    await page.screenshot({
+      path: testInfo.outputPath('prepared-package-review-1440x900.png'),
+      animations: 'disabled',
+    });
+    await confirm.click();
+    await expect(review.getByText('Angenommen: 2 · Übersprungen: 0 · Fehlgeschlagen: 0')).toBeVisible();
+    await review.getByRole('button', { name: 'Schließen' }).last().click();
+    await expect(row).toHaveCount(0);
+
+    for (const entry of [first, second]) {
+      const live = await apiRequest<{ growth_duration_days: number }>(page, 'GET', `/public-crops/${entry.id}/`);
+      expect(live.growth_duration_days).toBe(51);
+    }
+  } finally {
     await resetE2EScenario(request, scenarioId);
   }
 });

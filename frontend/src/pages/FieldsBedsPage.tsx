@@ -1,11 +1,8 @@
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import { useBeforeUnloadProtection } from '../hooks/useBeforeUnloadProtection';
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, useMediaQuery } from '@mui/material';
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useBlocker, useLocation, useNavigate, useNavigationType, useOutletContext } from 'react-router';
-import FieldsBedsHierarchy from './FieldsBedsHierarchy';
-import FieldsBedsHierarchyMobile from './FieldsBedsHierarchyMobile';
-import GraphicalFields from './GraphicalFields';
 import { GraphicalSettingsControl } from './GraphicalSettingsControl';
 import { GraphicalModeSelector } from './GraphicalModeSelector';
 import { GraphicalSaveStatus } from './GraphicalSaveStatus';
@@ -41,7 +38,6 @@ import type { RootLayoutOutletContext, TopbarContextAction } from '../navigation
 import { useTheme, type SxProps, type Theme } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
 import FileUploadOutlinedIcon from '@mui/icons-material/FileUploadOutlined';
-import { GrowingAreaImportDialog } from '../components/hierarchy/GrowingAreaImportDialog';
 import {
   forgetRemovedLocation,
   graphicalCameraStorageKey,
@@ -62,6 +58,13 @@ import { indexPlantingPlanHierarchy } from '../components/hierarchy/utils/planti
 import { consumeIndividualCreation, getIndividualCreation, requestIndividualCreation } from '../planting-plans/individualPlantRoutes';
 import { focusFirstInvalidField } from '../utils/formValidation';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
+
+const FieldsBedsHierarchy = lazy(() => import('./FieldsBedsHierarchy'));
+const FieldsBedsHierarchyMobile = lazy(() => import('./FieldsBedsHierarchyMobile'));
+const GraphicalFields = lazy(() => import('./GraphicalFields'));
+const GrowingAreaImportDialog = lazy(() => import('../components/hierarchy/GrowingAreaImportDialog').then((module) => ({
+  default: module.GrowingAreaImportDialog,
+})));
 
 const CROP_TIME_SWITCH_KEY = 'growingAreasCropTime';
 const ADD_PARCEL_ACTION = 'add-parcel';
@@ -332,11 +335,23 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   const [parcelDraftRequest, setParcelDraftRequest] = useState(0);
   const [removedGraphicLocation, setRemovedGraphicLocation] = useState<{ id: number; season: number | undefined } | null>(null);
   const [cropDraftActive, setCropDraftActive] = useState(false);
+  const cropDraftActiveRef = useRef(cropDraftActive);
   const [discardedDrafts, setDiscardedDrafts] = useState(0);
   const [dimensionDraftStatus, setDimensionDraftStatus] = useState<DimensionDraftStatus>('clean');
+  const queuedSavingNavigationRef = useRef<(() => void) | null>(null);
   const [historyToolbarTarget, setHistoryToolbarTarget] = useState<HTMLDivElement | null>(null);
   const [saveStatus, setSaveStatus] = useState<GraphicSaveStatus | null>(null);
   const [pendingMeasurementNavigation, setPendingMeasurementNavigation] = useState<(() => void) | null>(null);
+  useEffect(() => { cropDraftActiveRef.current = cropDraftActive; }, [cropDraftActive]);
+  useEffect(() => () => { queuedSavingNavigationRef.current = null; }, []);
+  const handleDimensionDraftChange = useCallback((status: DimensionDraftStatus) => {
+    setDimensionDraftStatus(status);
+    if (status === 'saving' || !queuedSavingNavigationRef.current) return;
+    const nextAction = queuedSavingNavigationRef.current;
+    queuedSavingNavigationRef.current = null;
+    if (status === 'dirty') setPendingMeasurementNavigation(() => nextAction);
+    else nextAction();
+  }, [setPendingMeasurementNavigation]);
   const graphicalLocations = useMemo(() => locations.filter(item => typeof item.id === 'number' && item.id > 0), [locations]);
   const selectedLocation = graphicalLocations.find(item => item.id === locationSelection.id) ?? graphicalLocations[0];
   // Retain the actual selected ID when new/renamed/removed locations change order.
@@ -368,7 +383,10 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   }, [effectiveViewMode, hierarchyData.hasCurrentSeasonData, projectId, selectedLocation?.id]);
   const switchToTable = useCallback(() => { void navigate(GROWING_AREAS_PATH); }, [navigate]);
   const leaveMeasurementDraft = useCallback((action: () => void) => {
-    if (dimensionDraftStatus === 'saving') return;
+    if (dimensionDraftStatus === 'saving') {
+      queuedSavingNavigationRef.current = action;
+      return;
+    }
     if (dimensionDraftStatus === 'dirty') setPendingMeasurementNavigation(() => action);
     else action();
   }, [dimensionDraftStatus, setPendingMeasurementNavigation]);
@@ -568,8 +586,15 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   // action is how plots are added.
   const hasHierarchyRows = locations.length > 0 || fields.length > 0 || beds.length > 0;
   const shouldShowAreasEmptyState = hasAreaDataLoaded && !isAreaDataLoading && !areaDataError && !hasLocations;
-  const toggleGraphicEditing = useCallback(() => {
-    if (canEditGraphic && !cropDraftActive) leaveMeasurementDraft(() => setIsEditingGraphic(value => !value));
+  const selectGraphicMode = useCallback((mode: 'areas' | 'planning') => {
+    if (mode === 'areas') {
+      if (!canEditGraphic || cropDraftActive) return;
+      leaveMeasurementDraft(() => {
+        if (!cropDraftActiveRef.current) setIsEditingGraphic(true);
+      });
+      return;
+    }
+    leaveMeasurementDraft(() => setIsEditingGraphic(false));
   }, [canEditGraphic, cropDraftActive, leaveMeasurementDraft, setIsEditingGraphic]);
   const shouldShowMissingFieldsState = hasLocations
     && (effectiveViewMode === 'graphical' ? !hasSelectedGraphicalFields : !hasFields)
@@ -671,11 +696,16 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
           '& .MuiButton-contained': { border: '1px solid transparent' } }}>
         {showAreaActions && <GraphicalModeSelector mode={graphicEditing ? 'areas' : 'planning'}
           areasDisabledReason={cropDraftActive ? t('fields:graphical.mode.draftOpen') : null}
-          onChange={mode => { if ((mode === 'areas') !== graphicEditing) toggleGraphicEditing(); }} />}
+          onChange={mode => {
+            if ((mode === 'areas') === graphicEditing) {
+              queuedSavingNavigationRef.current = null;
+              return;
+            }
+            selectGraphicMode(mode);
+          }} />}
         {/* A single location needs no control here: it is selected and the canvas names it (#2352). */}
         {hasLocationChoice && selectedLocation && (
           <TextField select label={locationLabel} value={selectedLocation.id}
-            disabled={dimensionDraftStatus === 'saving'}
             onChange={event => {
               const id = Number(event.target.value);
               leaveMeasurementDraft(() => selectLocation(id));
@@ -873,92 +903,98 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
             )}
             {!graphicFullscreen && graphicToolbar}
             <GraphicNavigationGuard status={dimensionDraftStatus} />
-            <GraphicalFields key={discardedDrafts} projectId={projectId}
-              requestedParcelDraft={parcelDraftRequest}
-              requestedAreaKey={previousGraphic ? (previousGraphic.locationId === selectedLocation.id ? previousGraphic.editTarget : null)
-                : query.get('mode') === 'areas' && selectedLocation.id === Number(query.get('locationId')) ? query.get('area') : null}
-              selectedLocationId={locationSelection.id ?? selectedLocation?.id}
-              onLocationRemovedWithHistory={keepRemovedGraphicLocation}
-              cameraState={cameraState}
-              onCameraStateChange={setCameraState}
-              interactionMode={graphicEditing ? 'edit' : 'view'}
-              onInteractionModeChange={mode => leaveMeasurementDraft(() => setIsEditingGraphic(canEditGraphic && mode === 'edit'))}
-              showTitle={false}
-              showModeToggle={false}
-              activeSeasonId={activeSeason?.id}
-              individualSeason={activeSeason}
-              displayMode={displayMode}
-              onDisplayModeChange={setDisplayMode}
-              cropReference={projectedCropReference}
-              fullscreenWorkspaceControls={graphicToolbar}
-              historyToolbarTarget={historyToolbarTarget}
-              onFullscreenChange={setGraphicFullscreen}
-              onSaveStatusChange={setSaveStatus}
-              onCropDraftChange={setCropDraftActive}
-              onDimensionDraftChange={setDimensionDraftStatus}
-              onTemporaryPlantingDetailsChange={onTemporaryPlantingDetailsChange}
-              canEditIndividualPlants={Boolean(activeProjectMembership)}
-              canEditAreas={Boolean(activeProjectMembership)}
-              canRevertHistory={activeProjectMembership?.role === 'admin'}
-              bedDefaults={bedDefaults}
-              requestedIndividualPlan={requestedIndividualPlan}
-              editRequestedIndividualPlan={editRequestedIndividualPlan}
-              requestedCropLayout={requestedCropLayoutPlan && requestedPlanLocation ? {
-                planId: requestedCropLayoutPlan, locationId: requestedPlanLocation, requestKey: location.key,
-              } : undefined}
-              individualCreationTarget={individualCreationTarget}
-              individualPlantsInWorkspaceToolbar
-              onIndividualCreationHandled={finishIndividualCreationRequest}
-              onOpenDetails={openGraphicalDetails}
-              onOpenIndividualPlan={id => void navigate(plantingPlanDetailPath(id))}
-              onEditPlantingPlan={id => void navigate(`/app/planting-plans?planId=${id}&edit=true`)}
-              onOpenIndividualCrop={id => void navigate(`/app/crops?cropId=${id}`)}
-              canCompleteTasks={Boolean(activeProjectMembership)}
-              hierarchyData={hierarchyData}
-            />
+            <Suspense fallback={<Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress size={24} /></Box>}>
+              <GraphicalFields key={discardedDrafts} projectId={projectId}
+                requestedParcelDraft={parcelDraftRequest}
+                requestedAreaKey={previousGraphic ? (previousGraphic.locationId === selectedLocation.id ? previousGraphic.editTarget : null)
+                  : query.get('mode') === 'areas' && selectedLocation.id === Number(query.get('locationId')) ? query.get('area') : null}
+                selectedLocationId={locationSelection.id ?? selectedLocation?.id}
+                onLocationRemovedWithHistory={keepRemovedGraphicLocation}
+                cameraState={cameraState}
+                onCameraStateChange={setCameraState}
+                interactionMode={graphicEditing ? 'edit' : 'view'}
+                onInteractionModeChange={mode => leaveMeasurementDraft(() => setIsEditingGraphic(canEditGraphic && mode === 'edit'))}
+                showTitle={false}
+                showModeToggle={false}
+                activeSeasonId={activeSeason?.id}
+                individualSeason={activeSeason}
+                displayMode={displayMode}
+                onDisplayModeChange={setDisplayMode}
+                cropReference={projectedCropReference}
+                fullscreenWorkspaceControls={graphicToolbar}
+                historyToolbarTarget={historyToolbarTarget}
+                onFullscreenChange={setGraphicFullscreen}
+                onSaveStatusChange={setSaveStatus}
+                onCropDraftChange={setCropDraftActive}
+                onDimensionDraftChange={handleDimensionDraftChange}
+                onTemporaryPlantingDetailsChange={onTemporaryPlantingDetailsChange}
+                canEditIndividualPlants={Boolean(activeProjectMembership)}
+                canEditAreas={Boolean(activeProjectMembership)}
+                canRevertHistory={activeProjectMembership?.role === 'admin'}
+                bedDefaults={bedDefaults}
+                requestedIndividualPlan={requestedIndividualPlan}
+                editRequestedIndividualPlan={editRequestedIndividualPlan}
+                requestedCropLayout={requestedCropLayoutPlan && requestedPlanLocation ? {
+                  planId: requestedCropLayoutPlan, locationId: requestedPlanLocation, requestKey: location.key,
+                } : undefined}
+                individualCreationTarget={individualCreationTarget}
+                individualPlantsInWorkspaceToolbar
+                onIndividualCreationHandled={finishIndividualCreationRequest}
+                onOpenDetails={openGraphicalDetails}
+                onOpenIndividualPlan={id => void navigate(plantingPlanDetailPath(id))}
+                onEditPlantingPlan={id => void navigate(`/app/planting-plans?planId=${id}&edit=true`)}
+                onOpenIndividualCrop={id => void navigate(`/app/crops?cropId=${id}`)}
+                canCompleteTasks={Boolean(activeProjectMembership)}
+                hierarchyData={hierarchyData}
+              />
+            </Suspense>
           </>
         ) : null}
         {!shouldShowProjectRequiredState && !isAreaDataLoading && shouldRenderHierarchy && effectiveViewMode !== 'graphical' ? (
-          <PageContainer variant="workspacePage">{isMobileHierarchyLayout ? (
-            <FieldsBedsHierarchyMobile
-              showTitle={false}
-              createFieldRequest={createFieldRequest}
-              onCreateFieldRequestHandled={() => setCreateFieldRequest(0)}
-              hierarchyData={hierarchyData}
-              projectId={projectId}
-              bedDefaults={bedDefaults}
-              graphicalRotations={cameraState.rotations}
-              onOpenDetails={openListDetails}
-              listPositionRef={listPositionRef}
-              restoredPosition={restoredListPosition}
-              onAddIndividualPlants={onAddIndividualPlants}
-              plantingPlanHierarchy={plantingPlanHierarchy}
-              plantingPlanHierarchyLoading={growingAreaPlans.loading}
-              onOpenImport={canCreatePhysicalAreas ? openImportDialog : undefined}
-            />
-          ) : (
-            <FieldsBedsHierarchy
-              showTitle={false}
-              createFieldRequest={createFieldRequest}
-              onCreateFieldRequestHandled={() => setCreateFieldRequest(0)}
-              hierarchyData={hierarchyData}
-              suppressContextMenuHint={shouldShowMissingBedsHint}
-              projectId={projectId}
-              canEdit={Boolean(activeProjectMembership)}
-              bedDefaults={bedDefaults}
-              graphicalRotation={selectedLocation?.id ? cameraState.rotations[selectedLocation.id] : undefined}
-              graphicalRotations={cameraState.rotations}
-              onOpenDetails={openListDetails}
-              listPositionRef={listPositionRef}
-              restoredPosition={restoredListPosition}
-              userId={userId}
-              onAddIndividualPlants={onAddIndividualPlants}
-              plantingPlanHierarchy={plantingPlanHierarchy}
-              plantingPlanHierarchyLoading={growingAreaPlans.loading}
-              activeSeasonId={activeSeason?.id}
-              onOpenImport={canCreatePhysicalAreas ? openImportDialog : undefined}
-            />
-          )}</PageContainer>
+          <PageContainer variant="workspacePage">
+            <Suspense fallback={<Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress size={24} /></Box>}>
+              {isMobileHierarchyLayout ? (
+                <FieldsBedsHierarchyMobile
+                  showTitle={false}
+                  createFieldRequest={createFieldRequest}
+                  onCreateFieldRequestHandled={() => setCreateFieldRequest(0)}
+                  hierarchyData={hierarchyData}
+                  projectId={projectId}
+                  bedDefaults={bedDefaults}
+                  graphicalRotations={cameraState.rotations}
+                  onOpenDetails={openListDetails}
+                  listPositionRef={listPositionRef}
+                  restoredPosition={restoredListPosition}
+                  onAddIndividualPlants={onAddIndividualPlants}
+                  plantingPlanHierarchy={plantingPlanHierarchy}
+                  plantingPlanHierarchyLoading={growingAreaPlans.loading}
+                  onOpenImport={canCreatePhysicalAreas ? openImportDialog : undefined}
+                />
+              ) : (
+                <FieldsBedsHierarchy
+                  showTitle={false}
+                  createFieldRequest={createFieldRequest}
+                  onCreateFieldRequestHandled={() => setCreateFieldRequest(0)}
+                  hierarchyData={hierarchyData}
+                  suppressContextMenuHint={shouldShowMissingBedsHint}
+                  projectId={projectId}
+                  canEdit={Boolean(activeProjectMembership)}
+                  bedDefaults={bedDefaults}
+                  graphicalRotation={selectedLocation?.id ? cameraState.rotations[selectedLocation.id] : undefined}
+                  graphicalRotations={cameraState.rotations}
+                  onOpenDetails={openListDetails}
+                  listPositionRef={listPositionRef}
+                  restoredPosition={restoredListPosition}
+                  userId={userId}
+                  onAddIndividualPlants={onAddIndividualPlants}
+                  plantingPlanHierarchy={plantingPlanHierarchy}
+                  plantingPlanHierarchyLoading={growingAreaPlans.loading}
+                  activeSeasonId={activeSeason?.id}
+                  onOpenImport={canCreatePhysicalAreas ? openImportDialog : undefined}
+                />
+              )}
+            </Suspense>
+          </PageContainer>
         ) : null}
       </Box>
       </Box>
@@ -1010,25 +1046,31 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
                 disabled={creatingLocation}
                 startIcon={creatingLocation ? <CircularProgress size={16} color="inherit" /> : undefined}
               >
-                {t('hierarchy:dialogs.addAdditionalLocation.submit')}
+                <span>
+                  {t('hierarchy:dialogs.addAdditionalLocation.submit')}
+                </span>
               </Button>
             </DisabledActionTooltip>
           </DialogActions>
         </Box>
       </Dialog>
-      <GrowingAreaImportDialog
-        open={importDialogOpen}
-        projectId={projectId}
-        projectName={outletContext?.activeProject?.project_name}
-        season={activeSeason ? {
-          id: activeSeason.id,
-          label: activeSeason.label,
-          start_date: activeSeason.start_date,
-          end_date: activeSeason.end_date,
-        } : null}
-        onClose={() => setImportDialogOpen(false)}
-        onImported={handleAreasImported}
-      />
+      {importDialogOpen ? (
+        <Suspense fallback={null}>
+          <GrowingAreaImportDialog
+            open={importDialogOpen}
+            projectId={projectId}
+            projectName={outletContext?.activeProject?.project_name}
+            season={activeSeason ? {
+              id: activeSeason.id,
+              label: activeSeason.label,
+              start_date: activeSeason.start_date,
+              end_date: activeSeason.end_date,
+            } : null}
+            onClose={() => setImportDialogOpen(false)}
+            onImported={handleAreasImported}
+          />
+        </Suspense>
+      ) : null}
       {rotationDialog}
     </ParcelRotationContext.Provider>
   );

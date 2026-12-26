@@ -230,9 +230,34 @@ badge. **Undo only this import** is an additional overflow-menu action, includin
 on the current import group; ordinary revisions do not expose it.
 
 `POST /api/history/batch/{id}/undo-preview/` checks a project-admin's selected
-import and returns created/updated counts and localized-by-code conflicts. The
-execution endpoint `POST /api/history/batch/{id}/revert/` recomputes those checks
-under project/row locks. It refuses changed after-images, interleaved same-row
+import and returns created/updated counts, localized-by-code conflicts and
+warnings. A conflict blocks the undo. A warning (`inherited_values`, #2904) names
+each active variety of the project, outside the group, that
+
+- sits on a crop species whose general crop the group created, deleted, or
+  changed in a field varieties inherit (any `CROP_INHERITABLE_FIELDS` field,
+  the colour, timing windows, its crop species, variety or deletion; a change
+  of notes alone does not count), and
+- was added **or edited in any way** after the group started (its
+  `updated_at`, the only trace of a later edit, so even a variety's own notes
+  edit names it).
+
+Such a variety *can* inherit other values after the undo; one whose own values
+override the changed field keeps them. A variety unchanged since the group
+simply inherits what it did before the group, which is what the undo promises,
+so it is not named. The check is one query
+(`crops_beside_import`, shared with the automatic undo's broader guard). The
+undo still runs, but only once the request names every warned crop in
+`confirmed_inheritance_crop_ids`; otherwise the revert answers 409
+`crop_import_undo_unconfirmed` with the fresh preview, which names only crops
+of the same project. The history dialog shows conflicts and warnings before the
+counts, and confirming the dialog confirms the named varieties; when the server
+refuses because the list changed meanwhile, the dialog reloads it and says so.
+The crops page's Undo right after a crop species review, which a member who
+applied it may use without the admin-only preview, opens a confirmation
+dialog with the varieties from that 409 and sends them on confirmation.
+The execution endpoint `POST /api/history/batch/{id}/revert/`
+recomputes those checks under project/row locks. It refuses changed after-images, interleaved same-row
 edits and dependencies from other records, including nullable references that a
 normal delete would silently clear. It never cascades away later plans/tasks or
 silently overwrites newer work. An accepted inverse applies only recorded
@@ -302,9 +327,10 @@ history steps never overlap.
 The project crop list previews a selected set or all active crops through
 `POST /api/crops/bulk-delete/preview/`. The preview expands groups according
 to the same rules as single-crop deletion and counts each affected row once.
-It has no project writes. When any affected crop has a planting plan, when a
-group is ambiguous, or when excluding varieties would leave an incomplete
-group, the preview blocks the batch.
+It has no project writes. When any affected crop has a planting plan, or when
+excluding varieties would leave an incomplete group, the preview blocks the
+batch. A legacy group with several general crops ends only when all of them are
+selected; otherwise only the selected rows are archived (#3013).
 
 The same preview returns all affected display names in the active language
 and project region, their culture and variety
@@ -324,7 +350,11 @@ relationships survive the archive. Each deletion or recovery produces one
 history group with the actor and the affected rows.
 
 Undo uses the original batch's crop IDs and deletion timestamp. It restores
-the archived rows together and revalidates identities under the project lock.
+the archived rows together and revalidates identities under the project lock;
+a legacy duplicate general crop comes back only beside the general crops whose
+history shows them active with it at the deletion time. If such a crop has
+revisions but none before the deletion (pruned history), the undo is refused; a
+crop with no revision at all never changed and counts from its creation time.
 If an intervening change prevents safe recovery, the batch is refused. The
 individual trash and recovery API remains available.
 
@@ -408,6 +438,18 @@ consume the budget. A reconstruction beyond these limits returns
    backup entries.
 5. Record the resulting state as a new complete checkpoint. Both this result and
    the preceding backup can be selected later; old historical entries remain.
+   Just before it, each crop the restore changed (including crops it removes,
+   brings back or recreates) gets a revision in its own history, attributed
+   like the restore, so the crop's history ends in its restored state (#2911).
+   These crop revisions are internal: they cannot be selected as project
+   versions, and since a restore has no group, the project history does not
+   list them. A recreated crop's revision lists no changed fields, and a crop
+   that stays deleted but changed is recorded as updated. The selection
+   compatibility helper and the restore itself also refuse an internal
+   revision. Import undos write their crop revisions with the same function
+   (`record_restored_crops` in `history/project_restore.py`), into the undo
+   group, so the project history lists them as children of that
+   `batch_reverted` group.
    Full restores, legacy batch reverts and import undos mark their before-state
    entries as automatic backups. History displays the label in the list and in
    the confirmation dialog using that marker. Older import-undo groups expose
@@ -428,9 +470,11 @@ crop's after-image is internal and the completed variety revision records its
 final stored values. A variety update also lists the fields it changed on the
 general crop. Restoring that entry from crop history restores those values on
 the same general crop and refuses if the recorded parent is no longer linked.
-Suppliers created by name are recorded before the crop
-revision in the same transaction. Import preview, skipped rows and rejected
-rows leave no new suppliers behind.
+Suppliers created by name, on the crop or in one of
+its Supplier data rows, are recorded before the crop revision (or, on
+`/api/crop-supplier-data/`, the row's revision) in the same transaction.
+Serializer validation never creates them. Import preview, skipped rows and
+rejected rows leave no new suppliers behind.
 Nested supplier rows and seed packages also record their after-images/deletions
 before a final crop revision. Neighbours taken from the crop library on import,
 link, sync or a library update follow the same rule: each created, updated or

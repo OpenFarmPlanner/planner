@@ -9,6 +9,7 @@ import {
   NON_INDEXABLE_PATH_PREFIXES,
   PUBLIC_PAGE_VARIANTS,
   PUBLIC_PAGES,
+  ROBOTS_DISALLOW_PREFIXES,
   SEO_LANGUAGES,
   buildCanonicalUrl,
   buildHreflangAlternates,
@@ -25,9 +26,12 @@ describe('buildRobotsTxt (indexable production)', () => {
     expect(robots).toMatch(/^Allow:\s*\/$/m);
   });
 
-  it('disallows every private prefix', () => {
-    for (const prefix of NON_INDEXABLE_PATH_PREFIXES) {
+  it('disallows API and Cloudflare prefixes only, leaving private SPA routes crawlable for noindex (#2028)', () => {
+    for (const prefix of ROBOTS_DISALLOW_PREFIXES) {
       expect(robots).toContain(`Disallow: ${prefix}`);
+    }
+    for (const prefix of NON_INDEXABLE_PATH_PREFIXES) {
+      expect(robots).not.toContain(`Disallow: ${prefix}`);
     }
   });
 

@@ -147,7 +147,7 @@ export function MeasurementFields({
  * and can be dragged, resized or moved with the arrow keys.
  */
 export function GraphicalAreaDraftPanel({
-  title, values, blockedReason, placementIssue = null, hasPreview, canDraw = false, saving, error,
+  title, values, blockedReason, placementIssue = null, hasPreview, canDraw = false, saving, error, nameError = null,
   onChange, onNudge, onSave, onCancel, inline = false,
 }: {
   title: string;
@@ -164,6 +164,8 @@ export function GraphicalAreaDraftPanel({
   canDraw?: boolean;
   saving: boolean;
   error: string | null;
+  /** Why the server rejected the current name (already taken), shown at the name field. */
+  nameError?: string | null;
   onChange: (values: AreaMeasurements) => void;
   /** Move the draft on screen, in meters. */
   onNudge: (dxM: number, dyM: number) => void;
@@ -210,7 +212,7 @@ export function GraphicalAreaDraftPanel({
     : blockedReason ?? '';
 
   const showPlacementError = Boolean(placementIssue) && placementSubmitted;
-  const nameErrorText = submitted && nameEmpty ? t('graphical.draft.nameRequired') : undefined;
+  const nameErrorText = submitted && nameEmpty ? t('graphical.draft.nameRequired') : nameError ?? undefined;
   const lengthErrorText = !submitted ? undefined
     : lengthInvalid ? t('hierarchy:dialogs.bulkCreateBeds.positiveNumber')
       : lengthEmpty ? t('hierarchy:dialogs.bulkCreateBeds.lengthRequired')
@@ -230,6 +232,13 @@ export function GraphicalAreaDraftPanel({
       invalidFocusRequest.target === 'width' && { focusTarget: widthInputRef.current, scrollTarget: widthFieldRef.current },
     ]);
   }, [invalidFocusRequest]);
+
+  // A rejected name takes the focus, like any other field error.
+  useEffect(() => {
+    if (nameError) {
+      focusFirstInvalidField([{ focusTarget: nameInputRef.current, scrollTarget: nameFieldRef.current }]);
+    }
+  }, [nameError]);
 
   const update = (changed: Partial<AreaMeasurements>) => onChange({ name: values.name, lengthM, widthM, ...changed });
   const nudge = (event: KeyboardEvent<HTMLElement>) => {
@@ -331,7 +340,9 @@ export function GraphicalAreaDraftPanel({
               startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
               sx={{ minHeight: 44 }}
             >
-              {t('common:actions.save')}
+              <span>
+                {t('common:actions.save')}
+              </span>
             </Button>
           </DisabledActionTooltip>
         </Stack>
@@ -511,7 +522,9 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
               startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
               sx={{ minHeight: 44, px: { xs: 1, sm: 2 } }}
             >
-              {t('common:actions.save')}
+              <span>
+                {t('common:actions.save')}
+              </span>
             </Button>
           </DisabledActionTooltip>
         )}

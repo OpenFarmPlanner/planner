@@ -15,8 +15,8 @@ Puedes exportar, entre otros, el plan de cultivos, las superficies de cultivo, l
 En la página **Superficies de cultivo** puedes exportar ubicaciones, parcelas y bancales en **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** o **JSON**, y volver a importarlos:
 
 1. Elige **Importar superficies de cultivo** junto a la tabla (o en el menú del espacio de trabajo en el móvil).
-2. Si lo necesitas, descarga una plantilla con ejemplos (**ODS**, **XLSX**, **CSV** o **JSON**) y edítala en LibreOffice, Excel o un editor de texto.
-3. Elige el archivo. Ubicaciones, parcelas y bancales pueden aparecer en cualquier orden; las condiciones de sitio vacías siguen heredándose.
+2. Si lo necesitas, descarga una plantilla con ejemplos (**ODS**, **Excel**, **CSV** o **JSON**) y edítala en LibreOffice, Excel o un editor de texto.
+3. Elige el archivo. Ubicaciones, parcelas y bancales pueden aparecer en cualquier orden; las condiciones de sitio vacías siguen heredándose. Los archivos de planes de cultivo y las exportaciones del proyecto se reconocen y se rechazan con una indicación.
 4. La vista previa muestra el proyecto de destino, la temporada efectiva, las nuevas superficies, los registros sin cambios omitidos y cualquier conflicto o error. Confirma con **Importar**.
 
 Las superficies existentes sin cambios se omiten; las diferencias se muestran como conflictos y nunca se sobrescriben. Una importación completada puede deshacerse en un solo paso desde el **Historial de versiones**.
@@ -28,13 +28,13 @@ Un proyecto nuevo trae una ubicación vacía con el nombre del proyecto. Si tu a
 En la página **Planes de cultivo** puedes exportar la vista actual, la temporada activa o todas las temporadas en **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** o **JSON**, y volver a importarlas:
 
 1. Elige **Importar planes de cultivo** junto a la tabla (o directamente desde el estado vacío).
-2. Si lo necesitas, descarga una plantilla con ejemplos (**ODS**, **XLSX**, **CSV** o **JSON**) y edítala en LibreOffice, Excel o un editor de texto. Los encabezados se reconocen en todos los idiomas compatibles.
-3. Elige el archivo. Sin indicación de temporada, todas las filas van a la temporada activa. Para importar varias temporadas a la vez, usa una columna **Temporada** o una hoja por temporada (véase más abajo). Las temporadas que faltan solo se crean tras tu confirmación explícita. Importa primero la **temporada más antigua**.
-4. Resuelve los cultivos o bancales desconocidos o ambiguos directamente en la vista previa (elige un destino u omite esas filas); cada elección se reutiliza en todas las filas con el mismo valor de origen. Los errores solo bloquean su propia fila.
+2. Si lo necesitas, descarga una plantilla con ejemplos (**ODS**, **Excel**, **CSV** o **JSON**) y edítala en LibreOffice, Excel o un editor de texto. Los encabezados se reconocen en todos los idiomas compatibles. Los bancales y los cultivos ya deben existir en el proyecto. Las filas de ejemplo usan las superficies y los cultivos de las plantillas de superficies y de cultivos; sustitúyelas por tus propios datos.
+3. Elige el archivo. Sin indicación de temporada, todas las filas van a la temporada activa. Para importar varias temporadas a la vez, usa una columna **Temporada** o una hoja por temporada (véase más abajo). Las temporadas que faltan solo se crean tras tu confirmación explícita. Importa primero la **temporada más antigua**. Los archivos de superficies de cultivo y las exportaciones del proyecto se reconocen y se rechazan con una indicación.
+4. Resuelve los cultivos o bancales desconocidos o ambiguos directamente en la vista previa (elige un destino u omite esas filas); cada elección se reutiliza en todas las filas con el mismo valor de origen. Las filas a las que solo les falta esta elección cuentan como **Asignación pendiente**, no como errores, y solo se importan una vez asignadas. Los errores solo bloquean su propia fila.
 
 ### Qué necesita el archivo
 
-- **Por fila:** un bancal (o **ID bancal**), un cultivo (o **ID cultivo**) y al menos una fecha de siembra/trasplante, prevista (**Fecha prevista de siembra/trasplante**) o real (**Fecha real de siembra/trasplante**). Ubicación, parcela, variedad, tipo de cultivo, superficie, porcentaje del bancal, fechas de cosecha y notas son opcionales.
+- **Por fila:** un bancal (o **ID bancal**), un cultivo (o **ID cultivo**) y al menos una fecha de siembra/trasplante, prevista (**Fecha prevista de siembra/trasplante**) o real (**Fecha real de siembra/trasplante**). Ubicación, parcela, variedad, tipo de cultivo, método de cultivo, superficie, porcentaje del bancal, fechas de cosecha y notas son opcionales.
 - **Varias temporadas, opción 1:** una columna **Temporada** con la temporada en cada fila.
 - **Varias temporadas, opción 2:** en un libro ODS o XLSX, una hoja por temporada, con el nombre de la temporada, por ejemplo `2025` o `2025/26`. El nombre de la hoja solo cuenta si el archivo no tiene columna de temporada; las hojas con otro nombre van a la temporada activa.
 - **Formato de temporada:** el año (`2025`), el nombre de una temporada existente o, para temporadas que cruzan el cambio de año, `2025/26`, `2025-2026` o `25/26`.
@@ -65,12 +65,14 @@ En **Cultivos → Importación/Exportación** exportas el cultivo actual o todos
 
 1. Abre **Cultivos → Importación/Exportación** y elige **Importar desde archivo**.
 2. Si lo necesitas, descarga la plantilla, sustituye las filas de ejemplo y rellénala en LibreOffice, Excel u otra hoja de cálculo.
-3. Elige el archivo. Se admiten OpenDocument (.ods), Excel (.xlsx), CSV (.csv o .zip) y JSON.
+3. Elige el archivo. Se admiten OpenDocument (.ods), Excel (.xlsx), CSV (.csv o .zip) y JSON. Una exportación del proyecto no se puede importar.
 4. La vista previa muestra cómo se ha reconocido cada valor. Después inicia la importación con **Iniciar importación**.
 
 Las filas duplicadas con el mismo nombre y la misma variedad se omiten; solo cuenta la primera.
 
 Si una fila nueva nombra una especie de cultivo fusionada o sustituida, la importación crea el cultivo con la especie de cultivo que la ha reemplazado; la vista previa lo indica con un aviso.
+
+Los **Métodos de cultivo** propios de un cultivo están en una tabla aparte del archivo. La importación los asocia por su nombre: cambia los métodos con el mismo nombre, añade los nuevos y deja sin cambios los que el archivo no nombra.
 
 ## Descargar todos tus datos
 

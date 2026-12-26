@@ -1,11 +1,13 @@
 from unittest.mock import AsyncMock, patch
 
-from django.db import transaction
-from redis.exceptions import ConnectionError as RedisConnectionError
 from asgiref.sync import async_to_sync, sync_to_async
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth import get_user_model
+from django.contrib.sessions.backends.db import SessionStore
+from django.contrib.sessions.models import Session
+from django.db import transaction
 from django.test import Client, TransactionTestCase
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from config.asgi import application
 from notifications.models import Notification
@@ -99,6 +101,23 @@ class NotificationWebSocketTests(TransactionTestCase):
 
     async def _assert_rejected(self) -> None:
         communicator = self._communicator(authenticated=False)
+        connected, close_code = await communicator.connect()
+        self.assertFalse(connected)
+        self.assertEqual(close_code, 4401)
+
+    def test_retired_agent_login_session_is_rejected_and_deleted(self) -> None:
+        session_key = self.cookie_header[1].decode().split('=', 1)[1]
+        session = SessionStore(session_key=session_key)
+        session['agent_mode'] = True
+        session['agent_project_id'] = 1
+        session.save()
+
+        async_to_sync(self._assert_rejected_with_cookie)()
+
+        self.assertFalse(Session.objects.filter(session_key=session_key).exists())
+
+    async def _assert_rejected_with_cookie(self) -> None:
+        communicator = self._communicator(authenticated=True)
         connected, close_code = await communicator.connect()
         self.assertFalse(connected)
         self.assertEqual(close_code, 4401)

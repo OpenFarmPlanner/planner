@@ -86,6 +86,7 @@ import {
 import { getHistoryEntryTitle } from '../pages/cropsHistoryUtils';
 import {
   GLOBAL_SNACKBAR_EVENT, GLOBAL_SNACKBAR_REMOVE_ACTION_EVENT, GLOBAL_SNACKBAR_DISMISS_ACTION_EVENT,
+  registerGlobalSnackbarHost,
   type GlobalSnackbarAction, type GlobalSnackbarDetail,
 } from '../utils/globalSnackbar';
 import { createDemoProjectAndSwitch } from '../projects/demoProjectFlow';
@@ -358,7 +359,11 @@ function RootLayout() {
     window.addEventListener(GLOBAL_SNACKBAR_EVENT, handleGlobalSnackbar);
     window.addEventListener(GLOBAL_SNACKBAR_REMOVE_ACTION_EVENT, updateAction);
     window.addEventListener(GLOBAL_SNACKBAR_DISMISS_ACTION_EVENT, updateAction);
+    const unregisterHost = registerGlobalSnackbarHost((detail) => {
+      showSnackbar(detail.message, detail.severity ?? 'success', detail.actionLabel, detail.onAction, detail.autoHideDuration);
+    });
     return () => {
+      unregisterHost();
       window.removeEventListener(GLOBAL_SNACKBAR_DISMISS_ACTION_EVENT, updateAction);
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, handleGlobalSnackbar);
       window.removeEventListener(GLOBAL_SNACKBAR_REMOVE_ACTION_EVENT, updateAction);
@@ -955,7 +960,7 @@ function RootLayout() {
                   startIcon={!isPhone ? <AddIcon fontSize="small" /> : undefined}
                   sx={{ textTransform: 'none', whiteSpace: 'nowrap', minWidth: isPhone ? 44 : 'auto', minHeight: isPhone ? 44 : 'auto', px: isPhone ? 0.75 : 1.25, flexShrink: 0 }}
                 >
-                  {isPhone ? <AddIcon fontSize="small" /> : topbarPrimaryAction.label}
+                  {isPhone ? <AddIcon fontSize="small" /> : <span>{topbarPrimaryAction.label}</span>}
                 </Button>
                 )}
               </AppTooltip>
@@ -1211,7 +1216,7 @@ function RootLayout() {
                 })}
               style={!isHierarchyCreateLocationAction && isMobile ? { minWidth: 0, paddingLeft: 8, paddingRight: 8, fontSize: '0.74rem' } : undefined}
             >
-              {isHierarchyCreateLocationAction && isPhone ? <AddIcon fontSize="small" /> : action.label}
+              {isHierarchyCreateLocationAction && isPhone ? <AddIcon fontSize="small" /> : <span>{action.label}</span>}
             </Button>
             );
             return action.tooltip ? (
@@ -2079,7 +2084,7 @@ function RootLayout() {
                             px: 1,
                           }}
                       >
-                        {isHierarchyCreateLocationAction && isPhone ? <AddIcon fontSize="small" /> : action.label}
+                        {isHierarchyCreateLocationAction && isPhone ? <AddIcon fontSize="small" /> : <span>{action.label}</span>}
                       </Button>
                     );
                   });

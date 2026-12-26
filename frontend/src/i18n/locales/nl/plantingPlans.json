@@ -17,6 +17,7 @@
     "bedMetres": "Bedmeters",
     "notes": "Notities",
     "cultivationType": "Teeltwijze",
+    "growingMethod": "Teeltmethode",
     "planningType": "Planningstype"
   },
   "planningTypes": {
@@ -128,7 +129,12 @@
     "perennialHarvestSeasonal": "Oogstdata van meerjarige gewassen worden per seizoen vastgelegd.",
     "activeSeasonRequired": "Maak eerst een seizoen aan.",
     "rowsNeedRowCount": "Voer het aantal rijen in om rijen te plannen.",
-    "rowsNotForIndividualPlants": "Losse planten worden één voor één geteld; rijen gelden alleen voor oppervlakteplannen."
+    "rowsNotForIndividualPlants": "Losse planten worden één voor één geteld; rijen gelden alleen voor oppervlakteplannen.",
+    "growingMethodNotOffered": "Deze teeltmethode hoort niet bij het geselecteerde gewas.",
+    "growingMethodCultivationTypeMismatch": "De teeltwijze past niet bij de geselecteerde teeltmethode."
+  },
+  "growingMethod": {
+    "without": "zonder methode"
   },
   "confirmDelete": "Wil je deze teelt echt verwijderen?",
   "addButton": "Teelt toevoegen",
@@ -554,6 +560,7 @@
     "harvestErrors": {
       "order": "De oogst moet op of na de begindatum eindigen.",
       "occupancy": "Voer een datum in waarop het gewas op het bed staat.",
+      "afterRecordedHarvest": "Voer een datum in op of vóór de geregistreerde oogst.",
       "occurrence": "Voer een datum in voor de gekozen oogst.",
       "overlap": "De geregistreerde oogsten moeten op volgorde staan en mogen elkaar niet overlappen.",
       "season": "Kies een oogst in dit seizoen."
@@ -784,17 +791,21 @@
     "capacityFallback": "De ruimte is in deze periode niet voldoende voor alle teelten."
   },
   "import": {
+    "growingAreaFile": {
+      "title": "Dit bestand bevat teeltoppervlakken, geen teeltplannen.",
+      "hint": "Importeer het op de pagina ‘{{page}}’."
+    },
     "action": "Teeltplannen importeren",
     "dialogTitle": "Teeltplannen importeren",
     "exportScopeAllSeasons": "Alle seizoenen van dit project",
     "targetProject": "Project: {{project}}",
     "activeSeason": "Actief seizoen: {{season}}",
+    "requirementHint": "Bedden en gewassen moeten al in het project bestaan. Vervang de voorbeeldregels van het sjabloon door je eigen gegevens.",
     "oldestFirstHint": "Aanbeveling: importeer oudere seizoenen eerst zodat vruchtwisseling en bedbezetting eerdere jaren kunnen meenemen.",
     "dropzoneAria": "Bestand kiezen of slepen om te importeren",
     "dropzoneTitle": "Kies een bestand of sleep het hierheen",
     "dropzoneFormats": "Ondersteunde formaten: OpenDocument (.ods), Excel (.xlsx), CSV (.csv) en JSON (.json)",
     "parseErrorHeading": "Niet alle rijen konden uit het bestand worden gelezen:",
-    "templateHeading": "Sjabloon met voorbeelden downloaden",
     "preparing": "‘{{file}}’ wordt gecontroleerd …",
     "applying": "Teeltplannen worden geïmporteerd …",
     "entryPosition": "Invoer {{index}}",
@@ -810,6 +821,7 @@
     "missingSeasonsTitle_other": "{{count}} seizoenen bestaan nog niet",
     "missingSeasonsList": "De volgende seizoenen worden aangemaakt volgens het seizoenspatroon van het project: {{seasons}}",
     "confirmCreateSeasons": "Ontbrekende seizoenen aanmaken bij het importeren",
+    "confirmCreateSeasonsRequired": "Bevestig dat de ontbrekende seizoenen moeten worden aangemaakt.",
     "firstSeasonNotice_one": "{{count}} rij met een werkelijke datum vóór het eerste seizoen wordt toegewezen aan het eerste seizoen, {{season}}; de werkelijke datum blijft behouden.",
     "firstSeasonNotice_other": "{{count}} rijen met werkelijke datums vóór het eerste seizoen worden toegewezen aan het eerste seizoen, {{season}}; de werkelijke datums blijven behouden.",
     "standingTimeExpiredNotice_one": "Bij {{count}} meerjarige teelt is de gebruikelijke productieve levensduur voorbij: staat die er nog, vul dan na het importeren de einddatum van de teelt in.",
@@ -819,6 +831,8 @@
     "partialImportValid_other": "{{count}} geldige rijen kunnen worden geïmporteerd",
     "partialImportSkipped_one": "{{count}} rij met fouten wordt overgeslagen",
     "partialImportSkipped_other": "{{count}} rijen met fouten worden overgeslagen",
+    "partialImportOpen_one": "{{count}} rij met een open toewijzing wordt zonder toewijzing ook overgeslagen.",
+    "partialImportOpen_other": "{{count}} rijen met een open toewijzing worden zonder toewijzing ook overgeslagen.",
     "noValidRowsNotice": "Geen geldige rijen klaar om te importeren.",
     "showErrors_one": "{{count}} fout tonen",
     "showErrors_other": "{{count}} fouten tonen",
@@ -840,7 +854,8 @@
       "skipped_one": "{{count}} overgeslagen",
       "skipped_other": "{{count}} overgeslagen",
       "error_one": "{{count}} fout",
-      "error_other": "{{count}} fouten"
+      "error_other": "{{count}} fouten",
+      "open": "Toewijzing open: {{count}}"
     },
     "columns": {
       "season": "Seizoen",
@@ -862,23 +877,13 @@
       "ambiguous": "Dubbelzinnig",
       "unknown": "Onbekend",
       "chooseTarget": "Doel kiezen",
-      "unresolvedOption": "Niet opgelost (fout)",
+      "unresolvedOption": "Niet opgelost",
       "skipRows": "Rijen overslaan",
       "affectedRows_one": "{{count}} rij betrokken",
       "affectedRows_other": "{{count}} rijen betrokken"
     },
     "template": {
       "filenameBase": "Teeltplan_Sjabloon",
-      "locationName": "Hoofdlocatie",
-      "parcelA": "Perceel A",
-      "parcelB": "Perceel B",
-      "bed1": "Bed 1",
-      "bed2": "Bed 2",
-      "cropCarrot": "Wortel",
-      "varietyCarrot": "Nantes",
-      "cropTomato": "Tomaat",
-      "varietyTomato": "Moneymaker",
-      "cropLettuce": "Kropsla",
       "historyNote": "Historisch voorbeeld van vorig jaar",
       "plannedNote": "Gepland voorbeeld voor volgend seizoen"
     },
@@ -895,8 +900,7 @@
     "parseErrors": {
       "unsupported_format": "Bestandsformaat wordt niet ondersteund ({{value}}).",
       "invalid_json": "Het JSON-bestand is ongeldig.",
-      "unsupported_json_format": "Niet-ondersteund JSON-formaat ({{value}}).",
-      "missing_plans_array": "Het JSON-bestand bevat geen lijst ‘plans’.",
+      "unsupported_json_format": "Dit JSON-bestand is geen geldige export van teeltplannen.",
       "unreadable_spreadsheet": "Het spreadsheetbestand kon niet worden gelezen.",
       "no_recognized_columns": "Geen herkende kolomkoppen gevonden.",
       "empty_file": "Het bestand bevat geen gegevensrijen.",
@@ -911,11 +915,14 @@
       "invalid_id": "Ongeldige ID in ‘{{field}}’.",
       "invalid_date": "Ongeldige datum in ‘{{field}}’.",
       "invalid_area": "Oppervlakte moet groter dan 0 zijn.",
+      "min_value": "Oppervlakte moet minstens 0,01 m² zijn.",
       "area_too_large": "Oppervlakte is te groot.",
       "invalid_bed_share": "Bedaandeel moet tussen 0 en 1 (of 0% en 100%) liggen.",
       "invalid_cultivation_type": "Onbekende teeltwijze ‘{{value}}’.",
       "invalid_planning_type": "Onbekend planningstype ‘{{value}}’.",
       "disallowed_cultivation_type": "Deze teeltwijze is niet ingeschakeld voor dit gewas.",
+      "unknown_growing_method": "Het gewas heeft geen teeltmethode ‘{{value}}’.",
+      "growing_method_cultivation_type_mismatch": "De teeltwijze past niet bij de teeltmethode.",
       "season_required": "Geen seizoen opgegeven en geen actief seizoen gekozen.",
       "invalid_season": "Seizoen ‘{{value}}’ kon niet worden herkend.",
       "season_archived_conflict": "Seizoen ‘{{value}}’ botst met een gearchiveerd seizoen.",

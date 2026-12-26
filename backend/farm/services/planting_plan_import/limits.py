@@ -8,7 +8,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Literal
 
-from farm.models import PlantingPlan
+from farm.models import CropGrowingMethod, PlantingPlan
 from farm.services.area_containment import decimal_column_max
 
 ItemStatus = Literal['create', 'duplicate', 'skipped', 'error']
@@ -16,6 +16,8 @@ IssueSeverity = Literal['error', 'warning', 'info']
 
 # Not a size limit: the largest value the column stores. The bed's capacity check bounds a plan.
 AREA_USAGE_COLUMN_MAX = decimal_column_max(PlantingPlan._meta.get_field('area_usage_sqm'))
+# The smallest stored area, as the planting-plan serializer refuses below it (#1252).
+MIN_AREA_USAGE_SQM = Decimal('0.01')
 MAX_IMPORT_PLANS = 5000
 MAX_NAME_LENGTH = 200
 MAX_TEXT_LENGTH = 10_000
@@ -35,6 +37,15 @@ class ImportIssue:
     field: str | None = None
     detail: str = ''
     params: dict[str, Any] = dataclass_field(default_factory=dict)
+
+    @classmethod
+    def area_below_minimum(cls, field: str) -> ImportIssue:
+        """An area that rounds below the smallest stored one, coded as the serializer's refusal."""
+        return cls(
+            code='min_value', severity='error', field=field,
+            detail=f'Ensure this value is greater than or equal to {MIN_AREA_USAGE_SQM}.',
+            params={'limit': str(MIN_AREA_USAGE_SQM)},
+        )
 
     def as_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -137,7 +148,15 @@ class ParsedPlanRow:
     source_row: int | None = None
     # Blank uses the crop's default planning type (#2395).
     planning_type: str = ''
+    # Name of one of the crop's growing methods; blank for none (#2912).
+    growing_method: str = ''
     errors: list[ImportIssue] = dataclass_field(default_factory=list)
+
+
+# Errors that only say a reference still needs a target; the preview can resolve them.
+ASSIGNMENT_ISSUE_CODES = frozenset({
+    'unknown_crop', 'ambiguous_crop', 'unknown_bed', 'ambiguous_bed',
+})
 
 
 @dataclass
@@ -153,6 +172,7 @@ class ResolvedPlanRow:
     bed_label: str = ''
     effective_cultivation_type: str = ''
     effective_planning_type: str = ''
+    growing_method: CropGrowingMethod | None = None
     resolved_area_sqm: Decimal | None = None
     is_history: bool = False
     effective_start_date: date | None = None
@@ -163,10 +183,20 @@ class ResolvedPlanRow:
     errors: list[ImportIssue] = dataclass_field(default_factory=list)
     warnings: list[ImportIssue] = dataclass_field(default_factory=list)
 
+    @property
+    def assignment_open(self) -> bool:
+        """An ``error`` row whose only problem is a crop or bed still to be assigned."""
+        return (
+            self.status == 'error'
+            and bool(self.errors)
+            and all(issue.code in ASSIGNMENT_ISSUE_CODES for issue in self.errors)
+        )
+
     def as_dict(self) -> dict[str, Any]:
         return {
             'index': self.parsed.index,
             'status': self.status,
+            'assignment_open': self.assignment_open,
             'source_sheet': self.parsed.source_sheet,
             'source_row': self.parsed.source_row,
             'season': self.season_info.label if self.season_info else (self.parsed.season or None),
@@ -178,6 +208,7 @@ class ResolvedPlanRow:
             'bed': self.bed_label or self.parsed.bed or None,
             'cultivation_type': self.effective_cultivation_type or None,
             'planning_type': self.effective_planning_type or None,
+            'growing_method': self.growing_method.name if self.growing_method else None,
             'area_usage_sqm': (
                 float(self.resolved_area_sqm) if self.resolved_area_sqm is not None else None
             ),

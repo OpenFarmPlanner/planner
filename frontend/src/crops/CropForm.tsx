@@ -68,6 +68,8 @@ import { BasicInfoSection } from './sections/BasicInfoSection';
 import { TimingSection, type PlanningTypeFieldMode } from './sections/TimingSection';
 import { YieldSection } from './sections/YieldSection';
 import { SpacingSection } from './sections/SpacingSection';
+import { GROWING_METHODS_FIELD } from './growingMethods';
+import { growingMethodServerErrors } from './growingMethodServerErrors';
 import { SeedingSection } from './sections/SeedingSection';
 import { ColorSection } from './sections/ColorSection';
 import { getCropDisplayColor } from './displayColor';
@@ -75,7 +77,8 @@ import { NotesSection } from './sections/NotesSection';
 import { CompanionsSection } from './sections/CompanionsSection';
 import { CropCompanionsSection } from './CropCompanionsSection';
 import { TimingWindowsSection } from './sections/TimingWindowsSection';
-import { HARVEST_TIMING_WINDOW_KINDS } from './timingWindows';
+import { shouldShowPlanningTypeTabs } from './planningTypeTabs';
+import { HARVEST_TIMING_WINDOW_KINDS, SEASONAL_TIMING_WINDOW_KINDS, TIMING_WINDOW_KINDS } from './timingWindows';
 import { collectProjectTags } from './cropTags';
 import { useCompanionFormRows } from './useCompanionFormRows';
 import type { CompanionFormRow } from './companions';
@@ -518,7 +521,7 @@ export function CropForm({
       }
       : undefined;
     if (companionRows.dirty) {
-      await onSave(dataToSave, firstVariety, companionRows.rows);
+      await onSave(dataToSave, firstVariety, companionRows.resolvedRows);
     } else {
       await onSave(dataToSave, firstVariety);
     }
@@ -634,6 +637,7 @@ export function CropForm({
   });
   const [isSaving, setIsSaving] = useState(false);
   const [supplierOptions, setSupplierOptions] = useState<Supplier[]>([]);
+  const [suppliersLoaded, setSuppliersLoaded] = useState(false);
   const [seedRateUnitConstraints, setSeedRateUnitConstraints] = useState<SeedRateUnitConstraints | null>(null);
   const [isDirty, setIsDirty] = useState(false);
   const [isValid, setIsValid] = useState(true);
@@ -735,6 +739,8 @@ export function CropForm({
       supplierOptionsRef.current = [];
       setSupplierOptions([]);
       return [];
+    } finally {
+      setSuppliersLoaded(true);
     }
   }, []);
 
@@ -780,11 +786,17 @@ export function CropForm({
   useEffect(() => {
     if (!showSupplierDataSection) {
       supplierOptionsRef.current = [];
-      queueMicrotask(() => setSupplierOptions([]));
+      queueMicrotask(() => {
+        setSupplierOptions([]);
+        setSuppliersLoaded(false);
+      });
       return undefined;
     }
 
     queueMicrotask(() => {
+      if (supplierOptionsRef.current.length === 0) {
+        setSuppliersLoaded(false);
+      }
       void loadSuppliers();
     });
 
@@ -1025,8 +1037,9 @@ export function CropForm({
   /**
    * Copies a public-library entry into the private draft using the very same
    * shape the "Import from library" button produces (`source_public_crop` /
-   * `source_public_version` / `origin_type: 'imported'`), so the backend's
-   * existing re-import/update model applies to these crops unchanged.
+   * `source_public_version` / `origin_type: 'imported'`). The markers only
+   * drive the draft's display: the backend derives them from
+   * `source_public_crop` when the crop is saved (#1252).
    *
    * `preserveVariety` keeps the variety the user already typed — species-level
    * ("general crop") entries carry an empty variety and must never clear it.
@@ -1475,12 +1488,10 @@ export function CropForm({
       // sync, so harvest windows edited in the single-cycle tab are always kept.
       const timingWindowBaseline = isEdit ? buildInheritedTimingWindows(crop) : initialDraft?.timing_windows ?? [];
       const windows = formData.timing_windows ?? [];
-      const dataToSave = isProjectForm
-        ? {
-          ...strippedData,
-          timing_windows: stripTimingWindowsMatchingBaseline(windows, timingWindowBaseline),
-        }
-        : strippedData;
+      const dataToSave: Partial<Crop> = {
+        ...strippedData,
+        ...(isProjectForm ? { timing_windows: stripTimingWindowsMatchingBaseline(windows, timingWindowBaseline) } : {}),
+      };
       if (showSupplierDataSection) {
         await onSave({ ...crop, ...formData } as Crop, undefined);
         setSaveError('');
@@ -1505,10 +1516,14 @@ export function CropForm({
         setServerFieldErrors({});
         setSaveError(libraryPinError);
       } else {
+        const methodErrors = growingMethodServerErrors(error, t);
         let resolvedFields: Record<string, string> = {};
-        const message = extractApiErrorMessage(error, t, t('messages.updateError'), 'crop_save', (fields) => {
-          resolvedFields = fields;
-        });
+        // The form has no methods of its own, so what they refuse shows as the save error.
+        const message = methodErrors.remaining === null
+          ? methodErrors.fields[GROWING_METHODS_FIELD] ?? t('crops:growingMethods.errors.invalid')
+          : extractApiErrorMessage(methodErrors.remaining, t, t('messages.updateError'), 'crop_save', (fields) => {
+            resolvedFields = fields;
+          });
         setServerFieldErrors(resolvedFields);
         setSaveError(message);
         if (Object.keys(resolvedFields).length > 0) {
@@ -1677,6 +1692,10 @@ export function CropForm({
     getFieldPinProps,
   };
   const isPerennial = (formData.planning_type || inheritedPlanningType) === 'perennial';
+  const showPlanningTypeTabs = useMemo(
+    () => shouldShowPlanningTypeTabs(formData, mergedErrors, isPerennial, inheritedLifecycle, inheritedStandingTime),
+    [formData, inheritedLifecycle, inheritedStandingTime, isPerennial, mergedErrors],
+  );
   const cancelAction = (
     <Button type="button" variant="outlined" onClick={requestClose} disabled={isSaving}
       sx={isPhoneOfferEditor ? phoneOfferActionSx : undefined}>
@@ -1920,15 +1939,17 @@ export function CropForm({
               planningTypeMode={planningTypeMode}
               inheritedPlanningType={inheritedPlanningType}
               inheritedLifecycle={inheritedLifecycle}
+              showPlanningTypeTabs={showPlanningTypeTabs}
               activePlanningTab={activePlanningTab}
               onActivePlanningTabChange={handlePlanningTabChange}
-              harvestWindowsSection={isProjectForm ? (
+              harvestWindowsSection={isProjectForm && showPlanningTypeTabs ? (
                 <TimingWindowsSection
                   windows={formData.timing_windows ?? []}
                   errors={mergedErrors}
                   onChange={(windows) => handleChange('timing_windows', windows)}
                   t={t}
                   kinds={HARVEST_TIMING_WINDOW_KINDS}
+                  headings={{ harvest: t('timingWindows.harvestTabHeading') }}
                   showTitle={false}
                   getKindHighlightSx={getTimingWindowKindHighlightSx}
                 />
@@ -1940,6 +1961,7 @@ export function CropForm({
                 errors={mergedErrors}
                 onChange={(windows) => handleChange('timing_windows', windows)}
                 t={t}
+                kinds={showPlanningTypeTabs ? SEASONAL_TIMING_WINDOW_KINDS : TIMING_WINDOW_KINDS}
                 getKindHighlightSx={getTimingWindowKindHighlightSx}
               />
             ) : null}
@@ -1995,6 +2017,7 @@ export function CropForm({
                 onRowsChange={(rows) => handleChange('supplier_data', rows)}
                 entries={supplierEntries}
                 supplierOptions={supplierOptions}
+                suppliersLoading={!suppliersLoaded}
                 defaultOfferCurrency={defaultOfferCurrency}
                 showIssues={hasSubmitted}
                 onCreateSupplier={handleCreateSupplierClick}

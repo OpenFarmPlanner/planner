@@ -7,7 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 from unittest import mock
 
-from django.db import connection
+from django.db import IntegrityError, connection
 from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 from rest_framework.test import APITestCase as DRFAPITestCase
@@ -16,6 +16,7 @@ from farm.models import (
     Bed,
     BedLayout,
     Crop,
+    CropTaskTemplate,
     EntityRevision,
     Field,
     FieldLayout,
@@ -26,6 +27,7 @@ from farm.models import (
     ProjectMembership,
     Season,
     Supplier,
+    Task,
 )
 from farm.structure.serializers import LocationSerializer
 from farm.tests.api_base import ProjectApiTestCase, User
@@ -425,6 +427,71 @@ class StructureApiTest(ProjectApiTestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
 
 
+class FreeTextLimitApiTest(ProjectApiTestCase):
+    """Notes stop at 50,000 characters, other free texts at 10,000 (#1252).
+
+    Coordinator decision 2026-12-24. A text stored before the limit may be
+    sent back unchanged, so an older record stays editable.
+    """
+
+    def _cases(self):
+        task = Task.objects.create(project=self.project, title='Weed')
+        template = CropTaskTemplate.objects.create(
+            project=self.project, crop=self.crop, title='Weed', reference_event='planting',
+        )
+        api = '/openfarmplanner/api'
+        location_url = f'{api}/locations/{self.location.pk}/'
+        return [
+            (Location, self.location.pk, location_url, 'notes', 50_000),
+            (Location, self.location.pk, location_url, 'address', 10_000),
+            (Location, self.location.pk, location_url, 'water_supply', 10_000),
+            (Field, self.field.pk, f'{api}/fields/{self.field.pk}/', 'notes', 50_000),
+            (Field, self.field.pk, f'{api}/fields/{self.field.pk}/', 'soil_description', 10_000),
+            (Bed, self.bed.pk, f'{api}/beds/{self.bed.pk}/', 'notes', 50_000),
+            (Bed, self.bed.pk, f'{api}/beds/{self.bed.pk}/', 'wind_exposure', 10_000),
+            (Crop, self.crop.pk, f'{api}/crops/{self.crop.pk}/', 'notes', 50_000),
+            (Crop, self.crop.pk, f'{api}/crops/{self.crop.pk}/', 'pests_diseases', 10_000),
+            (Task, task.pk, f'{api}/tasks/{task.pk}/', 'description', 10_000),
+            (
+                CropTaskTemplate, template.pk, f'{api}/crop-task-templates/{template.pk}/',
+                'description', 10_000,
+            ),
+            (Project, self.project.pk, f'{api}/projects/{self.project.pk}/', 'description', 10_000),
+        ]
+
+    def test_a_longer_text_is_refused_and_leaves_the_record_unchanged(self):
+        for model, pk, url, field, limit in self._cases():
+            with self.subTest(url=url, field=field):
+                model._default_manager.filter(pk=pk).update(**{field: 'kept'})
+
+                response = self.client.patch(url, {field: 'x' * (limit + 1)}, format='json')
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+                self.assertEqual(response.data[field][0].code, 'max_length')
+                self.assertIn(f'{limit} characters', str(response.data[field][0]))
+                if 'field_errors' in response.data:
+                    self.assertEqual(
+                        response.data['field_errors'][field],
+                        [{'code': 'max_length', 'limit': limit}],
+                    )
+                self.assertEqual(getattr(model._default_manager.get(pk=pk), field), 'kept')
+                at_limit = self.client.patch(url, {field: 'x' * limit}, format='json')
+                self.assertEqual(at_limit.status_code, status.HTTP_200_OK, at_limit.data)
+
+    def test_a_stored_longer_text_may_be_sent_back_unchanged(self):
+        for model, pk, url, field, limit in self._cases():
+            with self.subTest(url=url, field=field):
+                stored = 'y' * (limit + 1)
+                model._default_manager.filter(pk=pk).update(**{field: stored})
+
+                repeated = self.client.patch(url, {field: stored}, format='json')
+                changed = self.client.patch(url, {field: stored + 'z'}, format='json')
+
+                self.assertEqual(repeated.status_code, status.HTTP_200_OK, repeated.data)
+                self.assertEqual(changed.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(getattr(model._default_manager.get(pk=pk), field), stored)
+
+
 class AreaContainmentApiTest(ProjectApiTestCase):
     """There is no fixed size limit; a bed fits its parcel and a parcel its location (#2593)."""
 
@@ -653,6 +720,80 @@ class AreaContainmentApiTest(ProjectApiTestCase):
 
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
                 self.assertIn('length_m', response.data)
+
+
+class DuplicateAreaNameApiTest(ProjectApiTestCase):
+    """A taken parcel or bed name is coded at the name field and alerts nobody (#3011)."""
+
+    fields_url = '/openfarmplanner/api/fields/'
+    beds_url = '/openfarmplanner/api/beds/'
+    field_message = 'Eine Parzelle mit diesem Namen existiert in diesem Standort bereits.'
+    bed_message = 'Ein Beet mit diesem Namen existiert in dieser Parzelle bereits.'
+
+    def setUp(self):
+        super().setUp()
+        self.other_field = Field.objects.create(
+            name='Other parcel', location=self.location, project=self.project,
+        )
+        self.other_bed = Bed.objects.create(
+            name='Other bed', field=self.field, project=self.project,
+        )
+        patcher = mock.patch('farm.common.validation_codes.report_rejected_save')
+        self.report = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def writes(self):
+        """Every create and update that can hit a taken name."""
+        field = {'name': self.field.name, 'location': self.location.id}
+        bed = {'name': self.bed.name, 'field': self.field.id}
+        other_field_url = f'{self.fields_url}{self.other_field.id}/'
+        other_bed_url = f'{self.beds_url}{self.other_bed.id}/'
+        field_taken = ('field_name_taken', self.field_message)
+        bed_taken = ('bed_name_taken', self.bed_message)
+        yield from (
+            (self.client.post, self.fields_url, field, *field_taken),
+            (self.client.put, other_field_url, field, *field_taken),
+            (self.client.patch, other_field_url, {'name': self.field.name}, *field_taken),
+            (self.client.post, self.beds_url, bed, *bed_taken),
+            (self.client.put, other_bed_url, bed, *bed_taken),
+            (self.client.patch, other_bed_url, {'name': self.bed.name}, *bed_taken),
+        )
+
+    def assertNameTaken(self, response, code, message):
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertEqual(response.data['name'], [message])
+        self.assertEqual(response.data['code'], 'validation_error')
+        self.assertEqual(response.data['field_errors'], {'name': [{'code': code}]})
+        self.assertTrue(response['X-Save-Validation'].endswith(f' name:{code}'))
+
+    def test_a_taken_name_is_coded_and_keeps_its_readable_message(self):
+        for method, url, payload, code, message in self.writes():
+            with self.subTest(method=method.__name__, url=url):
+                self.assertNameTaken(method(url, payload, format='json'), code, message)
+
+        self.report.assert_not_called()
+
+    def test_a_bulk_series_with_a_taken_name_is_coded_at_the_beds(self):
+        response = self.client.post(f'{self.beds_url}bulk-create/', {
+            'field': self.field.id,
+            'beds': [{'name': self.bed.name, 'length_m': 1, 'width_m': 1}],
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertEqual(response.data['field_errors']['beds'], [{'code': 'bed_name_taken'}])
+        self.assertEqual(response.data['taken_names'], [self.bed.name])
+        self.report.assert_not_called()
+
+    def test_a_name_taken_at_write_time_is_coded_too(self):
+        # The database constraint, for a name another request took after validation.
+        with mock.patch.object(Field, 'save', side_effect=IntegrityError), \
+                mock.patch.object(Bed, 'save', side_effect=IntegrityError):
+            for method, url, payload, code, message in self.writes():
+                payload = {**payload, 'name': 'Free name'}
+                with self.subTest(method=method.__name__, url=url):
+                    self.assertNameTaken(method(url, payload, format='json'), code, message)
+
+        self.report.assert_not_called()
 
 
 class GraphicCreationApiTest(ProjectApiTestCase):

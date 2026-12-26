@@ -15,8 +15,8 @@ Du kan bland annat exportera odlingsplaner, odlingsytor, odlingsplatser, grödor
 På sidan **Odlingsytor** kan du exportera odlingsplatser, skiften och bäddar som **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** eller **JSON**. Så här importerar du dem igen.
 
 1. Välj **Importera odlingsytor** bredvid tabellen eller i arbetsytans meny på telefonen.
-2. Hämta vid behov en mall med exempel (**ODS**, **XLSX**, **CSV** eller **JSON**) och redigera den i LibreOffice, Excel eller en textredigerare.
-3. Välj filen. Rader med odlingsplatser, skiften och bäddar kan stå i valfri ordning. Om fälten för odlingsförhållanden är tomma ärvs värdena även fortsättningsvis.
+2. Hämta vid behov en mall med exempel (**ODS**, **Excel**, **CSV** eller **JSON**) och redigera den i LibreOffice, Excel eller en textredigerare.
+3. Välj filen. Rader med odlingsplatser, skiften och bäddar kan stå i valfri ordning. Om fälten för odlingsförhållanden är tomma ärvs värdena även fortsättningsvis. Filer med odlingsplaner och projektexporter känns igen och avvisas med en hänvisning.
 4. Förhandsgranskningen visar målprojektet, vilken säsong som gäller, nya ytor, oförändrade poster som hoppas över samt eventuella konflikter och fel. Bekräfta med **Importera**.
 
 Oförändrade befintliga ytor hoppas över. Befintliga ytor med avvikande uppgifter visas som konflikter och skrivs aldrig över. Du kan ångra en slutförd import i ett steg via **Versionshistorik**.
@@ -28,13 +28,13 @@ Ett nytt projekt har en tom odlingsplats med samma namn som projektet. Om filen 
 På sidan **Odlingsplaner** kan du exportera den aktuella vyn, den aktiva säsongen eller alla säsonger som **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** eller **JSON**. Så här importerar du dem igen.
 
 1. Välj **Importera odlingsplaner** bredvid tabellen eller direkt i den tomma vyn.
-2. Hämta vid behov en mall med exempel (**ODS**, **XLSX**, **CSV** eller **JSON**) och redigera den i LibreOffice, Excel eller en textredigerare. Kolumnrubriker känns igen på alla språk som gränssnittet stöder.
-3. Välj filen. Utan uppgifter om säsong hamnar alla rader i den aktiva säsongen. För att importera flera säsonger samtidigt använder du kolumnen **Säsong** eller ett blad per säsong (se nedan). Saknade säsonger skapas bara om du uttryckligen bekräftar det. Importera **den äldsta säsongen först**.
-4. Hantera okända eller tvetydiga grödor och bäddar direkt i förhandsgranskningen. Välj vad de ska motsvara eller hoppa över raderna. Varje val gäller alla rader med samma källvärde. Ett radfel blockerar bara den berörda raden.
+2. Hämta vid behov en mall med exempel (**ODS**, **Excel**, **CSV** eller **JSON**) och redigera den i LibreOffice, Excel eller en textredigerare. Kolumnrubriker känns igen på alla språk som gränssnittet stöder. Bäddar och grödor måste redan finnas i projektet. Exempelraderna använder ytorna och grödorna från mallarna för odlingsytor och grödor; ersätt dem med dina egna uppgifter.
+3. Välj filen. Utan uppgifter om säsong hamnar alla rader i den aktiva säsongen. För att importera flera säsonger samtidigt använder du kolumnen **Säsong** eller ett blad per säsong (se nedan). Saknade säsonger skapas bara om du uttryckligen bekräftar det. Importera **den äldsta säsongen först**. Filer med odlingsytor och projektexporter känns igen och avvisas med en hänvisning.
+4. Hantera okända eller tvetydiga grödor och bäddar direkt i förhandsgranskningen. Välj vad de ska motsvara eller hoppa över raderna. Varje val gäller alla rader med samma källvärde. Rader som bara saknar det här valet räknas som **Öppen tilldelning**, inte som fel, och importeras först när de har tilldelats. Ett radfel blockerar bara den berörda raden.
 
 ### Vad filen måste innehålla
 
-- **Varje rad** behöver en bädd (eller **Bädd-ID**), en gröda (eller **Gröd-ID**) och minst ett datum för sådd eller plantering, antingen **Planerat så- eller planteringsdatum** eller **Faktiskt så- eller planteringsdatum**. Odlingsplats, skifte, sort, odlingsmetod, yta, andel av bädden, skördedatum och anteckningar är valfria.
+- **Varje rad** behöver en bädd (eller **Bädd-ID**), en gröda (eller **Gröd-ID**) och minst ett datum för sådd eller plantering, antingen **Planerat så- eller planteringsdatum** eller **Faktiskt så- eller planteringsdatum**. Odlingsplats, skifte, sort, odlingsmetod, odlingssätt, yta, andel av bädden, skördedatum och anteckningar är valfria.
 - **Flera säsonger, alternativ 1**. Använd kolumnen **Säsong** och ange säsong på varje rad.
 - **Flera säsonger, alternativ 2**. Använd ett blad per säsong i en ODS- eller XLSX-arbetsbok. Ge bladet samma namn som säsongen, till exempel `2025` eller `2025/26`. Bladnamnet används bara när filen saknar säsongskolumn. Blad med andra namn förs till den aktiva säsongen.
 - **Säsongen** kan anges som årtal (`2025`), namnet på en befintlig säsong eller, för säsonger som sträcker sig över årsskiftet, `2025/26`, `2025-2026` eller `25/26`.
@@ -65,12 +65,14 @@ Under **Mina grödor → Import/export** kan du exportera den aktuella grödan e
 
 1. Öppna **Mina grödor → Import/export** och välj **Importera från fil**.
 2. Hämta vid behov mallen, ersätt exempelraderna och fyll i den med LibreOffice, Excel eller ett annat kalkylprogram.
-3. Välj filen. OpenDocument (.ods), Excel (.xlsx), CSV (.csv eller .zip) och JSON stöds.
+3. Välj filen. OpenDocument (.ods), Excel (.xlsx), CSV (.csv eller .zip) och JSON stöds. En projektexport kan inte importeras.
 4. Förhandsgranskningen visar hur varje värde tolkades. Välj sedan **Starta import**.
 
 Dubblettrader med samma namn och sort hoppas över. Bara den första raden används.
 
 Om en ny rad anger en växtart som har slagits ihop med en annan eller ersatts får grödan den nya växtarten vid importen. Du ser ett meddelande om det i förhandsgranskningen.
+
+En grödas egna **Odlingssätt** ligger i en egen tabell i filen. Importen matchar dem efter namn: den ändrar odlingssätt med samma namn, lägger till nya och lämnar odlingssätt som inte nämns i filen oförändrade.
 
 ## Hämta alla dina uppgifter
 

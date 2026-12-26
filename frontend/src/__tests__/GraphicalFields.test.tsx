@@ -19,6 +19,7 @@ interface LayoutData {
 }
 
 const mockUseHierarchyData = vi.fn();
+const createFieldMock = vi.hoisted(() => vi.fn());
 const listAreaPlansMock = vi.hoisted(() => vi.fn());
 const { listByLocationMock, moveByLocationMock } = vi.hoisted(() => ({
   listByLocationMock: vi.fn(async (): Promise<{ data: LayoutData }> => ({
@@ -174,6 +175,7 @@ vi.mock("../api/api", async () => {
     await vi.importActual<typeof import("../api/api")>("../api/api");
   return {
     ...actual,
+    fieldAPI: { ...actual.fieldAPI, create: createFieldMock },
     plantingPlanAPI: { ...actual.plantingPlanAPI, listForArea: listAreaPlansMock },
     layoutAPI: {
       ...actual.layoutAPI,
@@ -232,7 +234,8 @@ vi.mock("react-konva", async () => {
         y: Number(y ?? 0),
       });
 
-      React.useEffect(() => {
+      // react-konva applies node props during the commit, so the position must not lag behind it (#2932).
+      React.useLayoutEffect(() => {
         positionRef.current = { x: Number(x ?? 0), y: Number(y ?? 0) };
       }, [x, y]);
 
@@ -1104,6 +1107,62 @@ describe("GraphicalFields", async () => {
     expect(Number(screen.getByTestId("konva-stage").getAttribute("data-y"))).toBe(startY);
   }, 15000);
 
+  it("does not pan on mouse or touch drags starting on a draggable draft stem (#2938, #2996)", async () => {
+    await renderGraphic(<GraphicalFields canEditAreas />);
+
+    const stage = screen.getByTestId("konva-stage");
+    const startX = Number(stage.getAttribute("data-x"));
+    const startY = Number(stage.getAttribute("data-y"));
+    const stageObject = { container: () => ({ style: {} }) };
+    const draftStemTarget = {
+      getStage: () => stageObject,
+      hasName: () => false,
+      draggable: () => false,
+      getAttr: (name: string) => (name === "data-draft-stem" ? true : undefined),
+      getAttrs: () => ({ "data-graphical-object-key": "plant:stem-1", "data-draft-stem": true }),
+      getParent: () => ({ draggable: () => true, getAttrs: () => ({}) }),
+    };
+
+    act(() => {
+      mockStageApi.setPointer(120, 140);
+      mockStageApi.handlers.onMouseDown?.({
+        evt: new MouseEvent("mousedown", { button: 0, buttons: 1 }),
+        target: draftStemTarget,
+      });
+      mockStageApi.setPointer(190, 240);
+      mockStageApi.handlers.onMouseMove?.({
+        evt: new MouseEvent("mousemove", { button: 0, buttons: 1 }),
+        target: draftStemTarget,
+      });
+      mockStageApi.handlers.onMouseUp?.({
+        evt: new MouseEvent("mouseup", { button: 0 }),
+        target: draftStemTarget,
+      });
+    });
+
+    expect(Number(screen.getByTestId("konva-stage").getAttribute("data-x"))).toBe(startX);
+    expect(Number(screen.getByTestId("konva-stage").getAttribute("data-y"))).toBe(startY);
+
+    act(() => {
+      mockStageApi.setPointer(120, 140);
+      mockStageApi.handlers.onTouchStart?.({
+        evt: createTouchLikeEvent("touchstart", [{ clientX: 120, clientY: 140 }]),
+        target: draftStemTarget,
+      });
+      mockStageApi.setPointer(190, 240);
+      mockStageApi.handlers.onTouchMove?.({
+        evt: createTouchLikeEvent("touchmove", [{ clientX: 190, clientY: 240 }]),
+        target: draftStemTarget,
+      });
+      mockStageApi.handlers.onTouchEnd?.({
+        evt: createTouchLikeEvent("touchend", []),
+      });
+    });
+
+    expect(Number(screen.getByTestId("konva-stage").getAttribute("data-x"))).toBe(startX);
+    expect(Number(screen.getByTestId("konva-stage").getAttribute("data-y"))).toBe(startY);
+  }, 15000);
+
   it("supports one-finger touch panning on empty canvas in edit mode", async () => {
     await renderGraphic(<GraphicalFields canEditAreas />);
     act(() => {
@@ -1600,6 +1659,55 @@ describe("GraphicalFields", async () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Neue Parzelle' })).not.toBeInTheDocument());
     expect(screen.queryByTestId('field-rect--1')).not.toBeInTheDocument();
+  });
+
+  it('keeps the parcel draft and explains a taken name at the name field until it changes (#3011)', async () => {
+    const data = mockUseHierarchyData();
+    mockUseHierarchyData.mockReturnValue({
+      ...data,
+      locations: [{ id: 1, name: 'Hof Nord', length_m: 20, width_m: 15 }],
+      fields: [],
+      beds: [],
+    });
+    listByLocationMock.mockResolvedValueOnce({
+      data: { field_layouts: [], bed_layouts: [], location_boundary: { x: 10000, y: 10000 } },
+    });
+    createFieldMock.mockRejectedValueOnce(Object.assign(new Error('Request failed'), {
+      isAxiosError: true,
+      response: {
+        status: 400, headers: {},
+        data: { code: 'validation_error', field_errors: { name: [{ code: 'field_name_taken' }] } },
+      },
+    }));
+    createFieldMock.mockResolvedValueOnce({ data: { id: 11, name: 'B' } });
+    await renderGraphic(<GraphicalFields canEditAreas interactionMode="edit" />);
+    await screen.findByTestId('location-boundary-1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Parzelle hinzufügen' }));
+    const panel = await screen.findByRole('region', { name: 'Neue Parzelle' });
+    const name = within(panel).getByRole('textbox', { name: 'Name' });
+    fireEvent.change(name, { target: { value: 'A' } });
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Länge (m)' }), { target: { value: '10' } });
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Breite (m)' }), { target: { value: '4' } });
+    const save = within(panel).getByRole('button', { name: 'Speichern' });
+    await screen.findByTestId('field-rect--1');
+    fireEvent.click(save);
+
+    await waitFor(() => expect(name).toHaveAccessibleDescription(
+      'Eine Parzelle mit diesem Namen existiert in diesem Standort bereits.',
+    ));
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
+    expect(save).toBeEnabled();
+
+    fireEvent.change(name, { target: { value: 'B' } });
+    expect(name).toHaveAttribute('aria-invalid', 'false');
+    fireEvent.click(save);
+
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Neue Parzelle' })).not.toBeInTheDocument());
+    const [rejected, saved] = createFieldMock.mock.calls.map(call => call[0]);
+    expect(saved).toEqual({ ...rejected, name: 'B' });
   });
 
   it('shows placeholder parcel notice in Planning mode and jumps into Edit areas focusing the first missing input (#2631)', async () => {

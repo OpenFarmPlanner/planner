@@ -1,0 +1,25 @@
+id = "2712-replace-default-location-after-undo"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Wird ein Anbauflächen-Import rückgängig gemacht, bietet der nächste Import wieder an, den leeren Start-Standort zu ersetzen."
+
+[text.en]
+summary = "After undoing a growing-area import, the next import again offers to replace the empty starter location."
+
+[text.fr]
+summary = "Après l’annulation d’un import de surfaces de culture, l’import suivant propose à nouveau de remplacer le site vide de départ."
+
+[text.es]
+summary = "Tras deshacer una importación de superficies de cultivo, la siguiente importación vuelve a ofrecer sustituir la ubicación vacía inicial."
+
+[text.it]
+summary = "Dopo aver annullato un’importazione di superfici coltivate, la successiva torna a proporre di sostituire il sito iniziale vuoto."
+
+[text.pt]
+summary = "Depois de desfazer uma importação de áreas de cultivo, a importação seguinte volta a propor substituir a exploração inicial vazia."
+
+[text.nl]
+summary = "Na het ongedaan maken van een import van teeltoppervlakken biedt de volgende import weer aan om de lege startlocatie te vervangen."

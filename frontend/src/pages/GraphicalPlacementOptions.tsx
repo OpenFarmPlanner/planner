@@ -34,7 +34,7 @@ export function GraphicalPlacementSpacing({ spacing, singleRow, disabled, onSpac
 
 /** A blank limit is unlimited, and a blank edge margin uses its automatic clearance. */
 export function GraphicalPlacementOptions({
-  disabled, limit, onLimitChange, margins, effectiveMargins, onMarginChange, onMarginsReset,
+  disabled, limit, onLimitChange, margins, effectiveMargins, onMarginChange, onMarginsReset, errorTexts,
 }: {
   disabled: boolean;
   limit: OptionalNumber;
@@ -43,11 +43,14 @@ export function GraphicalPlacementOptions({
   effectiveMargins: EdgeMargins;
   onMarginChange: (field: keyof EdgeMargins, value: OptionalNumber) => void;
   onMarginsReset: () => void;
+  /** Shown under invalid entries once a save was rejected. */
+  errorTexts?: { limit: string; margin: string };
 }) {
   const { t } = useTranslation('fields');
   return <Stack spacing={1.5}>
     <LocalizedDecimalField size="small" inputMode="numeric" label={t('individualPlants.tools.limit')}
       disabled={disabled} value={limit} error={limit === null}
+      helperText={limit === null ? errorTexts?.limit : undefined}
       onValueChange={value => onLimitChange(value === null ? undefined
         : Number.isInteger(value) && value > 0 && value <= 2147483647 ? value : null)}
       onInvalidValue={() => onLimitChange(null)} />
@@ -56,6 +59,7 @@ export function GraphicalPlacementOptions({
         <LocalizedDecimalField key={field} size="small" fullWidth disabled={disabled}
           label={t(`individualPlants.generation.${field}`)} value={effectiveMargins[field]}
           error={margins[field] === null} formatOptions={metres}
+          helperText={margins[field] === null ? errorTexts?.margin : undefined}
           onValueChange={value => onMarginChange(field, marginValue(value))}
           onInvalidValue={() => onMarginChange(field, null)} />
       ))}

@@ -1,5 +1,9 @@
 # CLAUDE.md
 
+These are the rules every task needs. A section that points to a document or
+skill keeps only the essentials of its area; the linked text holds the full,
+binding rules for that area.
+
 ## Language Rules
 - All code must be written in English.
 - All comments and docstrings must be in English.
@@ -86,31 +90,27 @@ exactly one section below; don't restate rules here.
 
 1. Read [`docs/index.md`](docs/index.md) and the deep-dive doc for the area
    you're touching. Those docs record *why* things work the way they do —
-   re-deriving that from the code risks redoing a decision that was already
-   made deliberately.
+   re-deriving that from the code risks redoing a deliberate decision.
 2. Preserve existing UX behavior unless the task explicitly asks to change
    it — see "Engineering Safety Rules" and "Frontend and UX Rules".
-3. Update affected documentation in the same change — see "Documentation
-   Rules".
-4. Don't fold unrelated refactors into the change — see "Engineering Safety
-   Rules".
-5. Run the relevant tests/lint before considering the task done — see
-   "Testing Rules".
+3. Update affected documentation in the same change — see "Documentation Rules".
+4. Don't fold unrelated refactors into the change — see "Engineering Safety Rules".
+5. Run the relevant tests/lint before considering the task done — see "Testing Rules".
 
 Recurring procedures (migration, release/deploy, user-facing release note, public page,
 UI text in all supported languages, QA sweep, QA refresh, security review, visual review,
-test-coverage campaign)
-are canonical skills under `.claude/skills/`, shared with Codex through relative
-directory symlinks in `.agents/skills/`; they apply the rules below step by step
-and never replace them. Discovery and environment requirements are documented in
+test-coverage campaign) are canonical skills under `.claude/skills/`, shared with
+Codex through relative directory symlinks in `.agents/skills/`; they apply the
+rules below and in the linked docs step by step and never replace them.
+Discovery and environment requirements are documented in
 [`docs/agent-skills.md`](docs/agent-skills.md). A rule changes here or in `docs/`,
 then the skill that applies it.
 
 ## Testing Rules
-- Write or update appropriate tests for functional changes.
-- New features should include tests for expected behavior.
-- Bug fixes should include regression tests where possible.
-- Behavior changes must update affected frontend, backend, or end-to-end tests where the repository already has coverage patterns.
+- Write or update appropriate tests for functional changes. New features
+  should include tests for expected behavior, bug fixes regression tests where
+  possible; behavior changes must update affected frontend, backend, or
+  end-to-end tests where the repository already has coverage patterns.
 - New or changed API endpoints, ViewSets, or serializers with relational fields
   (FK/M2M, reverse relations, nested serializers, or a `SerializerMethodField`
   that reads a relation) must come with an `assertNumQueries` test for the
@@ -126,22 +126,19 @@ then the skill that applies it.
   [risky PRs](docs/testing-and-ci.md#risky-prs-that-still-need-a-full-release-e2e-before-merge)
   (Graphic, the planting-plan table, shared E2E or build infrastructure,
   frontend dependency updates).
-- A PR runs the production backend combination (Python 3.13, PostgreSQL 15).
-  The PostgreSQL migration tests (check `postgres-migration-tests`, which
-  reports on every PR) run on a PR that changes a migration, a migration test
-  or what they depend on; Python 3.12/3.14 and PostgreSQL 16 run on a PR that
-  changes backend dependencies or the CI version setup. All of them run nightly
-  on `main` and for the release commit. Details:
-  [testing and CI](docs/testing-and-ci.md#backend-checks-that-run-only-when-relevant-2768).
-- Prefer extending existing test files before creating new test structures.
+- A PR runs the production backend combination (Python 3.13, PostgreSQL 15);
+  the other backend checks run only where they can matter, and nightly on
+  `main` and for the release commit
+  ([which and when](docs/testing-and-ci.md#backend-checks-that-run-only-when-relevant-2768)).
+- Prefer extending existing test files and following existing test patterns
+  before creating new test structures.
 - A data-migration test goes in its own `test_migrations_<name>.py` file and
   is deleted once its migration runs in production; a scheduled workflow opens
   that PR (see [`docs/testing-and-ci.md`](docs/testing-and-ci.md#retiring-migration-tests)).
-- Follow existing test patterns used in the repository.
-- Run targeted tests when appropriate unless the user explicitly says not to run tests.
-- Locally, run only the tests relevant to the change (plus lint and typecheck
-  for the touched code); leave the full suite to CI instead of running it
-  before every push.
+- Run targeted tests when appropriate unless the user explicitly says not to
+  run tests. Locally, run only the tests relevant to the change (plus lint and
+  typecheck for the touched code); leave the full suite to CI instead of
+  running it before every push.
 - Typical commands:
   - Backend: `cd backend && pdm run test` (plus `pdm run makemigrations` / `pdm run migrate` if models changed).
   - Frontend: `cd frontend && npm run lint && npm run test` (add `npm run test:e2e` for user-facing flows with existing E2E coverage).
@@ -153,29 +150,28 @@ then the skill that applies it.
 
 ## Playwright Layout Tests and Visual Review
 
-- Application PRs run the reviewed real-Django smoke journeys in
-  `scripts/ci/pr-smoke/` under the three existing required E2E contexts.
-  Full production-build Chromium regression runs on `main` on a schedule
-  (skipped for a commit that already passed), before the merge of the risky PRs
-  listed in [testing and CI](docs/testing-and-ci.md#risky-prs-that-still-need-a-full-release-e2e-before-merge),
-  and manually at each release tag. It is not a condition for every merge;
-  a failed scheduled run on `main` is fixed or reverted before new merges and no
-  release is made from that state. Production preflight requires the exact
-  commit's passing manual run. See [testing and CI](docs/testing-and-ci.md#required-pr-smoke-journeys).
+- Application PRs run the reviewed PR smoke journeys. The full
+  production-build Chromium regression is not a condition for every merge: it
+  runs on `main` on a schedule, before the merge of the risky PRs and manually
+  at each release tag; a failed scheduled run on `main` is fixed or reverted
+  before new merges and no release is made from that state. Production
+  preflight requires the exact commit's passing manual run. See
+  [testing and CI](docs/testing-and-ci.md#required-pr-smoke-journeys) and
+  [full release regressions](docs/testing-and-ci.md#full-release-and-nightly-browser-regressions).
 - CI uses functional assertions and deterministic responsive/layout checks;
   screenshot pixel comparisons and rebaseline approval are not merge gates.
-- Preserve screenshots and traces on failure for debugging.
-- Prefer standard Playwright assertions for behavior, overflow, viewport
-  bounds and reachable controls; extend existing coverage without duplicates.
+  Preserve screenshots and traces on failure for debugging. Prefer standard
+  Playwright assertions for behavior, overflow, viewport bounds and reachable
+  controls; extend existing coverage without duplicates.
 - For rendered UI changes, run the responsive suite at 375x800, 768x900,
   1024x900 and 1440x900 when main routes are affected; otherwise capture the
   affected view at 375px and the changed desktop breakpoint. Include phone
   landscape when the view has a compact mobile variant.
 - Visually inspect the captured images for overlap, clipping, truncation,
-  misalignment and unintended reflow. Images are review artifacts, not pixel
-  comparison baselines. See `.claude/skills/visual-review/SKILL.md`.
-- Fix obvious low-risk layout problems and recapture. If a fix requires a
-  design decision, report the finding with its screenshot evidence.
+  misalignment and unintended reflow; they are review artifacts, not pixel
+  baselines. Fix obvious low-risk layout problems and recapture; report a
+  finding that needs a design decision with its screenshot evidence. See
+  `.claude/skills/visual-review/SKILL.md`.
 
 ## Documentation Rules
 - Keep the root README focused on product discovery, contribution, and quick
@@ -294,110 +290,51 @@ Deploy scripts, cron/scheduling config, and infra are **not** in this repo — t
   links.
 
 ### Responsive UI and Mobile Regression Protection
-- Treat desktop, tablet, and mobile layouts as separate UI states that must be
-  considered deliberately.
+Desktop, tablet and mobile layouts are separate UI states that must be
+considered deliberately. The full rules and the required review checklist for
+every UI component or style change are in
+[responsive UI](docs/design-system.md#10-responsive-ui-and-mobile-regression-protection).
 - Do not interpret a desktop change as an intended mobile change unless the
   task explicitly says so or the mobile impact is functionally necessary.
-- Preserve existing mobile behavior and layout by default when the task does
-  not ask for mobile changes.
+  Preserve existing mobile behavior and layout, and intentional desktop/mobile
+  differences, by default. If a mobile change is not clearly required, do not
+  redesign mobile silently. Keep the existing mobile version, or explicitly
+  call out the uncertainty in the final summary. Redesign mobile only when it
+  is explicitly requested or functionally necessary.
 - Check changes to shared components, styles, buttons, action menus, headers,
   toolbars, breakpoints, or layout containers for mobile impact before treating
-  them as safe.
-- Avoid broad style or component changes that accidentally alter mobile
-  variants. Use explicit responsive props, breakpoint-specific styles,
-  separated layout branches, or scoped component variants when needed.
-- Avoid technical duplication, but never at the cost of distinct desktop and
-  mobile requirements.
-- Preserve intentional differences between desktop and mobile. Do not align a
-  working mobile view to desktop purely for consistency.
-- When a change also affects mobile for product reasons, design the mobile
-  interaction intentionally instead of deriving it mechanically from the
-  desktop solution.
-- Account for mobile constraints: narrow width, touch target size, absent hover
-  states, long-press instead of right-click, browser Back behavior, fullscreen
-  dialogs or drawers instead of popovers, text truncation, portrait and
-  landscape orientation, and the position and priority of primary and secondary
-  actions.
-- Use width as the primary responsive signal, but verify short-height phone
-  landscape separately. A compact portrait mobile UI must not silently switch
-  to tablet or desktop controls only because the device is rotated.
-
-### Required UI Change Review
-For every UI component or style change, check:
-
-1. Which views and breakpoints use the changed component or style?
-2. Is the task intended for desktop, mobile, or both?
-3. Does behavior on unaffected breakpoints remain unchanged?
-4. Are there existing intentional desktop/mobile variants?
-5. Do action buttons, menus, and title areas still work at narrow widths?
-6. Are there overlaps, clipped text, hidden controls, or displaced actions?
-7. Does the view work in mobile portrait and landscape orientation?
-8. Are hover-based interactions excluded from mobile or replaced appropriately?
-9. Were relevant automated tests, visual checks, or screenshots added or run
-   where the project workflow calls for them?
-
-Decision rule:
-- If the task asks only for a desktop change, treat mobile as regression
-  protection and keep it as unchanged as possible.
-- If a mobile change is not clearly required, do not redesign mobile silently.
-  Keep the existing mobile version, or explicitly call out the uncertainty in
-  the final summary.
-- Redesign mobile only when it is explicitly requested or functionally
-  necessary.
-
-Final summaries for UI changes must briefly state which breakpoints were
-checked, whether mobile stayed unchanged or was intentionally changed, how
-responsive regressions were avoided for shared components, and which relevant
-tests, screenshots, or manual checks were performed.
+  them as safe; scope them with responsive props, breakpoint-specific styles,
+  separated layout branches or component variants.
+- Account for mobile constraints (touch targets, no hover, long-press instead
+  of right-click, browser Back, fullscreen dialogs or drawers) and verify
+  short-height phone landscape separately: a compact portrait mobile UI must
+  not silently switch to tablet or desktop controls only because the device
+  is rotated.
+- Final summaries for UI changes must briefly state which breakpoints were
+  checked, whether mobile stayed unchanged or was intentionally changed, how
+  responsive regressions were avoided for shared components, and which relevant
+  tests, screenshots, or manual checks were performed.
 
 ## Public pages and SEO
 Public marketing pages (landing, about, legal) must stay indexable by Google
-in German, English, French, Spanish, Italian, Portuguese and Dutch. Full rules and rationale:
-[`docs/seo-and-indexing.md`](docs/seo-and-indexing.md). Checklist for adding
-or changing a public page:
-
-1. Register it in `PUBLIC_PAGES` in `frontend/src/seo/seoConfig.ts` with a
-   German path (root, no prefix) and an English, French, Spanish, Italian, Portuguese and Dutch path
-   (under `/en`, `/fr`, `/es`, `/it`, `/pt`, `/nl`, with slugs in that language), sitemap `changefreq`/`priority`, and `titleKey`/`descriptionKey`.
-   Map its id to the component in `PUBLIC_PAGE_ELEMENTS` (`App.tsx`). The
-   router, prerendering, sitemap, canonical, hreflang, switcher links and
-   internal links all derive from the registry.
-2. Provide all supported translations, German first, through the locale files
-   (`seo.titles.*`, `seo.descriptions.*` and the page content); the page is
-   prerendered fully translated per language. Legal pages: the clause on
-   which language version prevails lives in the terms and privacy policy texts; don't
-   contradict it on the page.
-3. URLs are slashless (`/ueber`, never `/ueber/`) on the apex host
-   (`openfarmplanner.org`, never `www`). The canonical is the URL served with
-   200; hreflang carries `de`, `en`, `fr`, `es`, `it`, `pt`, `nl` and `x-default` (German).
-4. Never hardcode a public path, canonical, hreflang or sitemap entry; link
-   with `usePublicPagePath(id)`.
-5. Every URL renders its own language. Visitors (never crawlers) landing on
-   the other language version are redirected once, on page load, by
-   `publicPageLanguageRedirect.ts` / the `index.html` preboot: stored choice,
-   otherwise browser language (German, French, Spanish, Italian, Portuguese and Dutch → their version,
-   anything else → English).
-   No server-side `Accept-Language` or geolocation redirect.
-6. App-only routes are never public pages; add their prefixes (and any
-   `/en`, `/fr`, `/es`, `/it`, `/pt` or `/nl` twin) to `NON_INDEXABLE_PATH_PREFIXES` so `robots.txt` disallows them.
-7. Run the SEO guard: `cd frontend && npx vitest run src/seo build` and
-   `npm run build` (the build fails on guard errors); add
-   `npx playwright test e2e/public-page-prerendering.spec.ts` for the
-   prerendered output.
+in all seven languages. Adding or changing one follows the binding
+[checklist](docs/seo-and-indexing.md#checklist-for-adding-or-changing-a-public-page)
+and the `public-page` skill. Never hardcode a public path, canonical, hreflang
+or sitemap entry: register the page in `PUBLIC_PAGES` and link with
+`usePublicPagePath(id)`. App-only routes are never public pages. The API
+(`/api/`) and `/cdn-cgi/` are blocked in `robots.txt` and never crawled
+(including authenticated `/api/agent/openapi.json`; `/api/schema/` is the
+public schema endpoint). Private SPA routes (`/app`, `/demo`, auth and account
+pages) stay crawlable and are excluded via `noindex, nofollow` (pre-JS in
+`app-shell.html` and at runtime in `RouteSeo`, plus `X-Robots-Tag` in `ops`),
+never via `robots.txt` (#2028). The SEO guard
+(`cd frontend && npx vitest run src/seo build` and `npm run build`) must pass.
 
 ## Registration Bot Protection
-- Cloudflare Turnstile is active on the registration form only (not login or
-  other forms), on top of the honeypot and registration throttles. Details:
-  [`docs/account-trust-levels.md`](docs/account-trust-levels.md#cloudflare-turnstile).
-- Backend `.env`: `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (the check is
-  enforced only when the secret is set). Frontend build:
-  `VITE_TURNSTILE_SITE_KEY`, which must match the backend's site key.
-- Staging (`staging.openfarmplanner.org`) and production use separate
-  Turnstile widgets with separate key pairs. Roll changes out on staging first.
-- Registration failures that are not the visitor's fault (server errors,
-  activation email delivery, Turnstile misconfiguration or outage) are emailed
-  to `REGISTRATION_ALERT_EMAILS`; other 500s go to `ADMINS`. Details:
-  [`docs/account-trust-levels.md`](docs/account-trust-levels.md#registration-failure-alerts).
+Cloudflare Turnstile is active on the registration form only. Staging and
+production use separate key pairs; roll changes out on staging first. Keys,
+enforcement and failure alerts:
+[`docs/account-trust-levels.md`](docs/account-trust-levels.md#cloudflare-turnstile).
 
 ## Backend Rules
 - Backend packages are managed with PDM. Use `pdm` commands and do not introduce `pip install`, `requirements.txt`, or `setup.py`.
@@ -416,53 +353,31 @@ or changing a public page:
 - Document physical units in model `help_text`, docstrings, or API/schema descriptions where units are not obvious.
 
 ## Crop Data Rules
+These invariants hold everywhere; the linked documents hold the full rules.
 - `crop_family` (on `Crop` and `PublicCrop`) references the curated, global
-  plant-family list `crops.PlantFamily` by botanical name. The list is seeded
-  by migration; structural edits stay in the Django admin. Platform admins may
-  maintain language labels through the translation-only family API action.
-  Never reintroduce free text for crop-family references.
-  It stays a species-invariant field (Kultur-level, locked on linked Sorten).
-- `rotation_break_years` is the number of calendar years **without** that plant
-  family on the same bed in between: a family grown last in year Y may be grown
-  again from year Y + break + 1 ("every 4 years" = a break of 3). The effective
-  break is the crop's own value, otherwise the family's
-  `default_rotation_break_years`, otherwise none.
-- The rotation check itself (bed scope, year occupancy, stricter break wins,
-  the `conflict`/`accepted`/`hint`/`info`/`ok` statuses) lives in one service,
-  `farm/services/crop_rotation.py`; never re-implement a rule in a view or the
-  frontend. Details: [`docs/crop-rotation.md`](docs/crop-rotation.md).
-- Companion planting (good/bad neighbours, `CropCompanion`) belongs to the
-  Kultur; a relation between two Kulturen is one shared pair, and the crop
-  library stores neighbours only as crop species or plant family. The rules
-  (Kultur lookup, name resolution, same-bed planning check, library mapping)
-  live in `farm/services/crop_companions.py`. Details:
-  [`docs/crop-companions.md`](docs/crop-companions.md).
-- The seeded family defaults are initial reference values still to be verified
-  against LfL Bayern / Bio Austria via the crop-data workflow. Details:
-  [`docs/crop-library-architecture.md`](docs/crop-library-architecture.md#plant-families-pflanzenfamilien).
-- Timing windows (`CropTimingWindow`: Anzucht, Direktsaat, Pflanzung and,
-  for crops planned as single-cycle crops, general Ernte windows; perennial
-  plantings use the annual harvest window and the first-bearing delay instead)
-  are stored in their unit (thirds of a month or ISO weeks 1–52, never as
-  dates) and resolved per year only in `farm/services/timing_windows.py`;
-  import, planning hints and the sowing-month filter all go through it, the
-  frontend twin `crops/timingWindows.ts` is pinned to it by
-  `tests/fixtures/timing_windows.json`. They are project data: never
-  published, synced or diffed with the crop library. Details:
-  [`docs/timing-windows.md`](docs/timing-windows.md).
-- `PlantingPlan.cultivation_type` also accepts the plan-only
-  `purchased_transplant` (bought-in young plants): never add it to a crop's
-  `cultivation_types`; it is selectable whenever `pre_cultivation` is. Such
-  plans have no Anzucht, no sowing date and no seed demand and feed the
-  young-plant demand. Details:
-  [`docs/young-plant-demand.md`](docs/young-plant-demand.md).
-- The database (`CropSpecies`, `CropSpeciesTranslation`) is the only source of
-  crop-species names, synonyms, regional names and languages. Maintain them
-  through the crop-species API only — never via a seed file or a new data
-  migration. `backend/crops/migrations/data/species_bootstrap_v1.json` is a
-  frozen starter snapshot read only by historical migrations; never edit it or
-  read it from application code. Naming rules:
-  [`docs/crop-taxonomy-guidelines.md`](docs/crop-taxonomy-guidelines.md).
+  `crops.PlantFamily` list by botanical name; never reintroduce free text. It
+  stays species-invariant (Kultur-level, locked on linked Sorten). Structural
+  edits stay in the Django admin
+  ([plant families](docs/crop-library-architecture.md#plant-families-pflanzenfamilien)).
+- `rotation_break_years` counts the calendar years **without** that family on
+  the same bed in between ("every 4 years" = a break of 3). The rotation check
+  lives in one service, `farm/services/crop_rotation.py`; never re-implement a
+  rule in a view or the frontend ([crop rotation](docs/crop-rotation.md)).
+- Companion planting belongs to the Kultur; its rules live in
+  `farm/services/crop_companions.py` ([companions](docs/crop-companions.md)).
+- Timing windows are stored in their unit (never as dates) and resolved per
+  year only in `farm/services/timing_windows.py`, whose frontend twin
+  `crops/timingWindows.ts` is pinned to it by `tests/fixtures/timing_windows.json`.
+  They are project data: never published, synced or diffed with the crop
+  library ([timing windows](docs/timing-windows.md)).
+- Never add the plan-only `purchased_transplant` to a crop's
+  `cultivation_types` ([young-plant demand](docs/young-plant-demand.md)).
+- The database is the only source of crop-species names, synonyms, regional
+  names and languages: maintain them through the crop-species API only, never
+  via a seed file or a new data migration.
+  `backend/crops/migrations/data/species_bootstrap_v1.json` is a frozen starter
+  snapshot read only by historical migrations; never edit it or read it from
+  application code ([naming rules](docs/crop-taxonomy-guidelines.md)).
 
 ## Git and PR Workflow
 - This repository should use the SSH GitHub remote:
@@ -483,27 +398,21 @@ or changing a public page:
 - Keep commit and PR titles concise.
 - There is no long-lived `develop` branch. `main` is the integration branch:
   merge a PR, deploy its release tag to staging, test there, then deploy the
-  same tag to production (see the next section).
+  same tag to production (see "Release and Production Deploy Workflow").
 
 ### Testing several open PRs together
-When the user wants to try several unmerged PRs at once before merging them,
-build a throwaway local integration branch; never a shared branch:
-
-1. Create it in its own worktree from the current `main`, so the main checkout
-   and its running dev servers stay untouched:
-   `git fetch origin && git worktree add -b test/<topic> ../worktrees/test-<topic> origin/main`.
-2. Merge each PR branch into it (`git merge --no-edit origin/<branch>`). A
-   conflict, or two migrations with the same number, is a finding about those
-   PRs: resolve it only well enough to test, and report it so the fix lands on
-   the PR branch.
-3. Run it with `DB_ENGINE=sqlite` (a database of the worktree's own) and on
-   ports other than the dev servers'. Use the local PostgreSQL database only
-   when the user asks for their own data, and say which migrations it
-   applies: a PR's migration may still be renumbered before it merges.
-4. Never push the branch, open a PR from it or deploy it. Remove the worktree
-   and the branch once the user is done testing.
+To try several unmerged PRs at once, follow
+[testing several open PRs together](docs/testing-and-ci.md#testing-several-open-prs-together):
+a throwaway local integration branch in its own worktree, never a shared
+branch, never pushed, opened as a PR or deployed. Run it with `DB_ENGINE=sqlite`
+(a database of the worktree's own); use the local PostgreSQL database only when
+the user asks for their own data, and say which migrations it applies.
 
 ## Release and Production Deploy Workflow
+Procedure: the `release-deploy` skill. Release flow (the batched
+`automation/release` version PR, `make bump-version`), credentials, rollout,
+recovery and protected backports: [`docs/releases.md`](docs/releases.md).
+These rules always hold:
 - Production deploys must use an exact release tag in the `planner`
   checkout. Before deploying production, run
   `git describe --tags --exact-match HEAD` from this repo and confirm it
@@ -515,29 +424,13 @@ build a throwaway local integration branch; never a shared branch:
 - The ops **Deploy** GitHub Actions workflow deploys an exact tag unattended,
   with the same gates and without overrides; it checks out the tag itself.
   Dispatching it for production is a production deploy and needs the owner's
-  explicit go-ahead. See the `release-deploy` skill.
-- Use the existing version bump tooling for manual release preparation:
-  `make bump-version TYPE={feat|fix|breaking}`. This updates the central
-  backend version via `scripts/bump_version.py`; do not edit version files by
-  hand when the script applies.
-- The normal GitHub release flow uses `.github/workflows/release.yml` and
-  `scripts/ci/release_pr.py`: calculate the Conventional Commit version with
-  semantic release and keep one `automation/release` version PR current on
-  every main push. It stays open, batching application merges, until a Release
-  run with `merge=true` enables squash auto-merge behind normal CI/review; then
-  tag that exact merge SHA as `v{version}` and publish release notes. Release
-  a batch before a deploy, not after every merge. Never push version commits
-  directly to main or use `--admin`. Main protection must apply to admins too;
-  repository auto-merge stays enabled. An app merge remains untagged until its
-  batch is released.
-  See `docs/releases.md` for credentials, rollout and recovery. Fix release
-  failures through that workflow, not by bypassing checks or moving tags.
-- Protected backports use a reviewed plan on main and the **Publish protected
-  hotfix** workflow. Run `stage_hotfix.sh deploy` in Ops, test on public staging
-  with the isolated database, and promote the same exact tag. Restore and verify
-  regular staging after successful production verification. Follow
-  `docs/releases.md` and the `release-deploy` skill. Protected hotfixes use zero
-  deployment overrides.
+  explicit go-ahead.
+- Never push version commits directly to main or use `--admin`. Main
+  protection must apply to admins too; repository auto-merge stays enabled.
+  Fix release failures through the release workflow, not by bypassing checks
+  or moving tags. Do not edit version files by hand when
+  `make bump-version` applies. Protected hotfixes use zero deployment
+  overrides.
 - Use `--allow-untagged` for production only when the user explicitly asks for
   an emergency untagged deploy and the final summary calls out the exact commit
   that was deployed.
@@ -555,7 +448,9 @@ build a throwaway local integration branch; never a shared branch:
   coordinator (including an owner-authorized successor) owns assignments and
   serialized merges; delegated workers follow the
   [ownership and isolation procedure](docs/work-execution-queue.md#assignment-ownership-and-isolation)
-  instead of independently consuming or editing #1058.
+  instead of independently consuming or editing #1058. The live mode in #1058
+  controls the worker route ([optional API worker](docs/work-execution-queue.md#cloud-worker));
+  subscription execution does not enable the API controller.
 - Review independence: the authoring session's own review never counts, not
   even as a fallback. A fresh session of the implementer's own provider counts
   only as the last fallback, after the other providers with allowance;
@@ -570,6 +465,11 @@ build a throwaway local integration branch; never a shared branch:
   invocation commissions evidence review and issue/queue capture by default.
   Use `report-only` for zero GitHub writes. This skill ends after the report or
   capture; ordinary QA follows its own issue and queue authorization.
+- During commissioned queue execution the coordinator settles open product
+  decisions itself after comparing how other software and domain sources solve
+  them, and records decision and sources in the issue or PR; owner-only steps
+  stay with the owner. See
+  [product decisions](docs/work-execution-queue.md#product-decisions-during-commissioned-execution).
 - Prepare [guarded local test data and handoff](docs/work-execution-queue.md#local-test-data-handoff)
   with implemented user-facing flows when needed.
 - When discussing how to approach a non-trivial task (architecture redesign, risky refactor, planning work), proactively recommend a reasoning-effort/model level (e.g. low/medium/high/xhigh, or a specific model) with a short rationale, before being asked.
@@ -582,8 +482,9 @@ build a throwaway local integration branch; never a shared branch:
   to the implementer.
 - When changing the privacy policy or related legal texts, decide case by case whether the change only requires informing users or whether it requires renewed active consent from existing users. If renewed consent is necessary, implement the corresponding consent/version bump flow in the same change; if it is not necessary, state that explicitly in the summary.
   Either way, a change to the text of the privacy policy or the terms (`legal.privacy.*`, `legal.terms.*`) needs a
-  release-note fragment with `legal = true` so the What's New overview tells every existing user; CI enforces it
-  ([legal notices](docs/user-release-notes.md#legal-notices)).
+  release-note fragment with `legal = true` ([legal notices](docs/user-release-notes.md#legal-notices)), and a new
+  terms version stamp always requires renewed consent
+  ([rules](docs/user-release-notes.md#changes-that-need-renewed-consent)).
 
 ## QA / Exploratory Testing
 The owner's local `ofp-qa refresh` workflow includes acceptance cleanup before
@@ -591,56 +492,34 @@ the QA refresh. Follow the standing verification and pre-authorization for
 that cleanup in [`docs/testing-and-ci.md`](docs/testing-and-ci.md#keeping-a-local-acceptance-dashboard-on-main);
 the subsequent QA phase stays read-only on GitHub.
 
-When asked to search for bugs, run exploratory tests, or do a QA sweep:
-1. Read `docs/qa-strategy.md` first — it defines when to do a full vs. targeted sweep and contains Playwright setup details.
-2. Read `docs/qa-coverage-*.md` (most recent date) — it lists which areas were last tested, at which git commit, and known UI patterns that look like bugs but are by design. Only the most recent coverage file stays in `docs/`; older reports, fix logs, and coverage snapshots are archived under `docs/qa-archive/` and are historical only.
-3. Read `docs/qa-excluded-issues.md` — do not re-report these won't-fix items.
-4. After the session, update `docs/qa-coverage-*.md` with the new git commit reference and any newly confirmed areas. If you write a new dated coverage file instead, move the previous one to `docs/qa-archive/` and update the reference in `docs/index.md`.
+A bug search, exploratory test or QA sweep follows the `qa-sweep` skill: read
+`docs/qa-strategy.md`, the most recent `docs/qa-coverage-*.md` (older ones in
+`docs/qa-archive/` are historical only) and `docs/qa-excluded-issues.md` (never
+re-report those) first, and update the coverage file afterwards.
 
 ## Security Review Protocol
-Claude and Codex alternate security reviews of this repository, so each tool
-has to be able to see what the other already covered. Results are recorded
-where they can be acted on, never in a log file committed to the PR branch
-(fix commits for actual findings are fine; a review without findings
-commits nothing):
+Claude and Codex alternate security reviews, so each tool records what it
+covered where the other can find it. The binding protocol, including the steps
+before a review, is the
+[security review protocol](docs/security-automation.md#security-review-protocol);
+the order of work is the `security-review-protocol` skill. Its reporting rules:
 
-- **Per-PR reviews** (automated or manual) are documented in a PR comment that
-  states the exact reviewed commit SHA, the scope (changed files) and the
-  result ("No issues" or the findings). Findings go as inline review comments
-  on the affected lines, otherwise in that comment with `path:line`.
+- **Per-PR reviews** are documented in a PR comment that states the exact
+  reviewed commit SHA, the scope (changed files) and the result, "No issues"
+  included — never in a log file committed to the PR branch. A review without
+  findings commits nothing.
 - **Findings not fixed within the PR** are tracked as GitHub issues labeled
-  `security`.
-- **Durable decisions** (accepted risks, deliberate exceptions, recurring
-  patterns) live in the "Security decisions" section of
-  `docs/security-automation.md`.
-- **Full sweeps** keep their narrative in a dated `docs/security-review-*.md`.
+  `security`; durable decisions go in the "Security decisions" section of
+  `docs/security-automation.md`; full sweeps keep their narrative in a dated
+  `docs/security-review-*.md`.
 - `docs/security-review-log.md` is frozen history: read it, never add to it.
-
-When you are about to perform a security review — a full sweep, a targeted
-review of a boundary, or the security part of a larger change:
-
-1. Read the "Security decisions" section of `docs/security-automation.md`,
-   the open `security` issues, and, for older context, the frozen
-   `docs/security-review-log.md` (an OPEN finding there that has no issue yet
-   is still open).
-2. Check who last reviewed your scope (latest security PR comments, issues,
-   dated reviews). If it was the other tool, do a real cross-review:
-   independently re-derive the findings from the code rather than accepting
-   them. If it was the same tool with nothing changed since, verify the prior
-   findings still hold instead of re-flagging them. Never-covered scope gets
-   reviewed and called out as such.
-3. For every open finding in your scope, check whether the code has since
-   fixed it; if so, close its issue naming the fixing commit or PR instead of
-   reporting it again.
-4. Report the result as described above. A review with no findings still
-   states that, with the reviewed SHA: "nothing found here, at this commit, by
-   this tool" is exactly what the other tool needs.
 
 ### Private security findings
 
 For a sensitive, unfixed vulnerability, this private handoff takes precedence
-over the public issue, PR-comment and committed-report steps above and in the
-shared skills. Keep the full reproduction and evidence in an owner-accessible
+over the public issue, PR-comment and committed-report steps above, in the
+linked protocol and in the shared skills. Keep the full reproduction and
+evidence in an owner-accessible
 private report outside version control, identified by a stable report ID and
 the reviewed commit/scope. Notify the owner in the current commissioned private
 chat and deliver the private report there; do not upload it to public GitHub
@@ -660,96 +539,36 @@ artifact would expose confidential details, keep the gate blocked and notify
 the owner privately; the existing review/signing requirements still apply.
 
 ## Automated Claude PR Review
-`.github/workflows/claude-pr.yml` runs on `opened`, `synchronize`,
-`ready_for_review` and `labeled`. A deterministic triage job decides whether
-Claude runs a code review, a security review, or both; the exact path and
-content patterns live, commented, in the triage step's `env` block.
-
-- **Never runs** for drafts, fork PRs, Dependabot PRs, PRs labeled
-  `skip-claude`, or pushes whose latest commit is one of Claude's own fix
-  commits (detected from the commit's author and `claude-review:`/
-  `claude-security:` message prefix, not the GitHub push actor — those
-  commits are pushed with the default `GITHUB_TOKEN`, so GitHub always
-  reports the actor as `github-actions[bot]`), or pushes that change only
-  Playwright screenshot baselines (`frontend/e2e*/<spec>-snapshots/*.png`).
-- **Code review** when the PR changes ≥ 300 lines or ≥ 15 files (not counting
-  auto-generated migrations, lockfiles, snapshots, locale files, `docs/**`,
-  `*.md`), touches core domain logic (`crop_inheritance.py`,
-  `public_crops.py`, `services/seasons.py`), adds a hand-written migration
-  (`RunPython`/`RunSQL`), changes models, or carries the `claude-review` label.
-- **Security review** when it touches security-relevant paths (tenancy
-  context, views/serializers/permissions/urls, auth and API tokens, settings,
-  moderation/trust levels, personal data, Channels, workflows, Docker), adds a
-  new dependency, adds a line matching a risky pattern (`.raw(`,
-  `csrf_exempt`, `dangerouslySetInnerHTML`, `X-Project-Id`, …), or carries the
-  `claude-security` label. It runs after the code review, never in parallel.
-- **Fix rules:** every finding is fixed on the PR branch, one commit per
-  finding prefixed `claude-review:` or `claude-security:`, with migrations,
-  docs and i18n in the same commit per the rules above. The affected tests
-  (plus `tsc` and ESLint for frontend changes) run before each push; a fix
-  that cannot be made to pass is dropped and reported as not fixed. A review
-  without findings commits nothing, so it neither moves the head SHA nor
-  re-triggers CI. Each job ends with one summary comment listing fixes by
-  commit SHA and flagging behavior, API, data or migration changes and
-  uncertain fixes.
-- **Security review reporting:** no log file. The summary comment states the
-  reviewed commit SHA, the changed files and the result; unfixed findings get
-  an inline comment and a `security` issue (see "Security Review Protocol").
+`.github/workflows/claude-pr.yml` (triaged code and security review, fixes in
+`claude-review:`/`claude-security:` commits) and `.github/workflows/gemini-pr.yml`
+(on the coordinator's `gemini-review` label) are described in
+[Automated Claude PR review](docs/security-automation.md#automated-claude-pr-review).
+The gate rules:
 - **Completion gate:** an isolated job loads review policy from the immutable
   PR base without running PR code; the required `quality` job explicitly fails
   unless it passes. It requires validated final-head/scope completion
   evidence (Claude, Codex or the Gemini review), an owner-reported
   Antigravity security review, an intentional triage exemption, or an
   explicitly approved human contingency. Gemini security findings for the head
-  block it. A skipped
-  triage is not a clean scan; authoring-agent self-review is not independent
-  approval. Workflow self-change/own-fix guards do not certify
-  a required review. First installation needs explicit human bootstrap approval.
-  See `docs/security-automation.md` for exact commands and recovery.
-- **Gemini reviewer:** `.github/workflows/gemini-pr.yml` reviews the current
-  head only when the coordinator adds the `gemini-review` label because Gemini
-  is next in the review order (the same exemptions, plus `skip-gemini`), with
-  the `GEMINI_API_KEY` secret and `gemini-4-hydrogen` by default
-  (`GEMINI_REVIEW_MODEL` selects another model, such as the paid-only
-  `gemini-4-neon`). It loads its code and prompt from the
-  base, checks out and runs no PR code, gives the model no tools, posts and
-  fixes nothing, and uploads deterministically validated evidence
-  (`gemini_completed`). See `docs/security-automation.md` ("Automatic Gemini
-  review").
-- **Subscription fallback:** if Claude's security review reports an exhausted
-  usage allowance, its incomplete job stays failed and a separate job requests
-  native Codex Security Review via
-  `@codex security review`, using the linked user's GitHub token. Other errors
-  still fail the job. The request uses the ChatGPT/Codex allowance, without an
-  OpenAI API key. It runs asynchronously and reports findings; it does not
-  apply Claude's automatic fixes. A green delivery job confirms delivery only,
-  not a completed or clean review. Claude completion also needs a validated
-  structured terminal report naming the final SHA and changed files.
-  Setup and follow-up expectations live in
-  `docs/security-automation.md`.
-- **Native completion:** a completed clean native Codex Security Review needs no
-  additional human confirmation when the base-policy reader authenticates the
-  pinned GitHub app/bot, exact PR/full head, matching recent clean receipt,
-  last-editor provenance and trusted event-bound base/scope context. Code-review comments, reactions and request delivery
-  remain insufficient. See `docs/security-automation.md` for accepted evidence.
+  block it. A skipped triage is not a clean scan; authoring-agent self-review
+  is not independent approval. Workflow self-change/own-fix guards do not
+  certify a required review. First installation needs explicit human
+  bootstrap approval.
+- A green Codex delivery job confirms delivery only, not a completed or clean
+  review. Code-review comments, reactions and request delivery remain
+  insufficient. Claude completion also needs a validated structured terminal
+  report naming the final SHA and changed files.
+- **Native completion:** a completed clean native Codex Security Review needs
+  no additional human confirmation when the base-policy reader authenticates
+  the pinned GitHub app/bot, exact PR/full head, matching recent clean receipt,
+  last-editor provenance and trusted event-bound base/scope context.
 - **Local fallback:** when cloud providers cannot complete a review, prepare a
   signed result with the trusted `scripts/ci/run_codex_review.cjs` launcher.
   Validated fresh independent Codex execution covering the exact head/base and
   all changed files with no findings or coverage gaps satisfies the gate
-  automatically, without per-PR human approval. The key and launcher hashes
-  are authenticated against the immutable base policy. Never fabricate a
-  receipt, reuse an authoring session or substitute unsigned JSON. An
-  independent human can still use `scripts/ci/local_security_review.py` when
-  all model budgets are exhausted; unsigned reports need explicit approval.
-  Installing/changing this trust policy requires one deliberate human approval.
-  Setup, key protection and recovery live in `docs/security-automation.md`.
+  automatically, without per-PR human approval.
+- Never fabricate a receipt, reuse an authoring session or substitute
+  unsigned JSON; unsigned reports need explicit approval, and installing or
+  changing the signing trust policy requires one deliberate human approval.
 - The action refuses to run on a PR that changes `claude-pr.yml` itself until
   that change is on the default branch.
-
-## Cloud work queue
-
-The live execution mode in [#1058](https://github.com/OpenFarmPlanner/planner/issues/1058)
-controls the worker route. Follow the canonical
-[execution procedure](docs/work-execution-queue.md#execution-and-authorization)
-and its [optional API worker](docs/work-execution-queue.md#cloud-worker)
-documentation. Subscription execution does not enable the API controller.

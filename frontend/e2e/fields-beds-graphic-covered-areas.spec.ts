@@ -3,10 +3,8 @@ import type Konva from 'konva';
 import { openPlanningDestination } from './planning-navigation';
 import {
   activateCanvasTool, apiRequest, canvasInteractionPoint, graphicSelectionKeys,
-  loginWithDeterministicProject, selectGraphicDisplay, toggleGraphicEdit,
+  loginWithDeterministicProject, selectGraphicDisplay, toggleGraphicEdit, waitForGraphicWriteIdle,
 } from './utils';
-
-test.use({ serviceWorkers: 'block' });
 
 interface CanvasNodeBox {
   id: string;
@@ -236,12 +234,12 @@ test('covered parcel in Edit areas: select and drag by outside name, selected-pa
   expect(Math.abs((bedAfter.x - parcelAfter.x) - (bedBefore.x - parcelBefore.x))).toBeLessThan(2);
   expect(Math.abs((bedAfter.y - parcelAfter.y) - (bedBefore.y - parcelBefore.y))).toBeLessThan(2);
 
-  // Undo restores the parcel position in one step.
+  // Undo restores the parcel position in one step. Ctrl+Z is ignored until the save has finished.
+  await waitForGraphicWriteIdle(page, 'undo');
   await page.keyboard.press('Control+z');
   await expect.poll(async () => Math.abs(((await nodeBox(page, `field-rect-${coveredParcel.id}`))!).x - parcelBefore.x)).toBeLessThan(2);
-  // The checked undo keeps the workspace busy until its refreshes finish; Redo is enabled again only then,
-  // and a click on the next parcel name before that is ignored (#2873).
-  await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
+  // The checked undo keeps the workspace busy until its refreshes finish (#2873).
+  await waitForGraphicWriteIdle(page, 'redo');
 
   // Partly filled parcel: select parcel -> drag starting on its bed moves parcel; plain click selects bed, next drag moves bed.
   const partialLabel = (await nodeBox(page, `field-label-${partialParcel.id}`))!;
@@ -258,6 +256,8 @@ test('covered parcel in Edit areas: select and drag by outside name, selected-pa
   expect((await parcelMoveByBed).ok()).toBe(true);
   const partialParcelAfter = (await nodeBox(page, `field-rect-${partialParcel.id}`))!;
   expect(partialParcelAfter.y - partialParcelBefore.y).toBeGreaterThan(15);
+  // The area is in place before the save has finished, and until then a click on an area is ignored.
+  await waitForGraphicWriteIdle(page, 'undo');
 
   // Plain click on bed inside selected parcel selects the bed and shows the parent parcel link.
   const partialBedNow = await canvasInteractionPoint(page, `bed-rect-${partialBed.id}`);
@@ -280,6 +280,23 @@ test('parcel + bed selected together dragged by bed moves 1:1 without double-mov
   await toggleGraphicEdit(page, 'mouse');
 
   const checkJointDrag = async (dx: number, dy: number) => {
+    let lastTargets: { lx: number; ly: number; bx: number; by: number } | null = null;
+    await expect.poll(async () => {
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      const curLabel = await nodeBox(page, `field-label-${partialParcel.id}`);
+      const curBedPt = await canvasInteractionPoint(page, `bed-rect-${partialBed.id}`).catch(() => null);
+      if (!curLabel || !curBedPt) {
+        lastTargets = null;
+        return false;
+      }
+      const stable = lastTargets !== null
+        && Math.abs(lastTargets.lx - curLabel.screenX) <= 0.5
+        && Math.abs(lastTargets.ly - curLabel.screenY) <= 0.5
+        && Math.abs(lastTargets.bx - curBedPt.x) <= 0.5
+        && Math.abs(lastTargets.by - curBedPt.y) <= 0.5;
+      lastTargets = { lx: curLabel.screenX, ly: curLabel.screenY, bx: curBedPt.x, by: curBedPt.y };
+      return stable;
+    }).toBe(true);
     const label = (await nodeBox(page, `field-label-${partialParcel.id}`))!;
     const bedPt = await canvasInteractionPoint(page, `bed-rect-${partialBed.id}`);
     await page.mouse.click(label.screenX, label.screenY);
@@ -291,6 +308,26 @@ test('parcel + bed selected together dragged by bed moves 1:1 without double-mov
       expect.arrayContaining([`field:${partialParcel.id}`, `bed:${partialBed.id}`]),
     );
 
+    let lastDrag: { px: number; py: number; bx: number; by: number; sx: number; sy: number } | null = null;
+    await expect.poll(async () => {
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      const curParcel = await nodeBox(page, `field-rect-${partialParcel.id}`);
+      const curBed = await nodeBox(page, `bed-rect-${partialBed.id}`);
+      const curFrom = await canvasInteractionPoint(page, `bed-rect-${partialBed.id}`).catch(() => null);
+      if (!curParcel || !curBed || !curFrom) {
+        lastDrag = null;
+        return false;
+      }
+      const stable = lastDrag !== null
+        && Math.abs(lastDrag.px - curParcel.x) <= 0.5
+        && Math.abs(lastDrag.py - curParcel.y) <= 0.5
+        && Math.abs(lastDrag.bx - curBed.x) <= 0.5
+        && Math.abs(lastDrag.by - curBed.y) <= 0.5
+        && Math.abs(lastDrag.sx - curFrom.x) <= 0.5
+        && Math.abs(lastDrag.sy - curFrom.y) <= 0.5;
+      lastDrag = { px: curParcel.x, py: curParcel.y, bx: curBed.x, by: curBed.y, sx: curFrom.x, sy: curFrom.y };
+      return stable;
+    }).toBe(true);
     const parcelStart = (await nodeBox(page, `field-rect-${partialParcel.id}`))!;
     const bedStart = (await nodeBox(page, `bed-rect-${partialBed.id}`))!;
     const dragFrom = await canvasInteractionPoint(page, `bed-rect-${partialBed.id}`);
@@ -300,23 +337,28 @@ test('parcel + bed selected together dragged by bed moves 1:1 without double-mov
     await page.mouse.down();
     await page.mouse.move(dragFrom.x + dx, dragFrom.y + dy, { steps: 12 });
 
-    const parcelDuring = (await nodeBox(page, `field-rect-${partialParcel.id}`))!;
-    const bedDuring = (await nodeBox(page, `bed-rect-${partialBed.id}`))!;
-    expect(Math.abs((parcelDuring.x - parcelStart.x) - dx)).toBeLessThan(6);
-    expect(Math.abs((parcelDuring.y - parcelStart.y) - dy)).toBeLessThan(6);
-    expect(Math.abs((bedDuring.x - parcelDuring.x) - (bedStart.x - parcelStart.x))).toBeLessThan(2);
-    expect(Math.abs((bedDuring.y - parcelDuring.y) - (bedStart.y - parcelStart.y))).toBeLessThan(2);
-    expect(await graphicSelectionKeys(page)).toEqual(
+    await expect.poll(async () => {
+      const parcelDuring = await nodeBox(page, `field-rect-${partialParcel.id}`);
+      const bedDuring = await nodeBox(page, `bed-rect-${partialBed.id}`);
+      if (!parcelDuring || !bedDuring) return false;
+      return Math.abs((parcelDuring.x - parcelStart.x) - dx) < 6
+        && Math.abs((parcelDuring.y - parcelStart.y) - dy) < 6
+        && Math.abs((bedDuring.x - parcelDuring.x) - (bedStart.x - parcelStart.x)) < 2
+        && Math.abs((bedDuring.y - parcelDuring.y) - (bedStart.y - parcelStart.y)) < 2;
+    }).toBe(true);
+    await expect.poll(() => graphicSelectionKeys(page)).toEqual(
       expect.arrayContaining([`field:${partialParcel.id}`, `bed:${partialBed.id}`]),
     );
 
     // Escape cancels cleanly and restores both rectangles.
     await page.keyboard.press('Escape');
     await page.mouse.up();
-    const parcelEscaped = (await nodeBox(page, `field-rect-${partialParcel.id}`))!;
-    const bedEscaped = (await nodeBox(page, `bed-rect-${partialBed.id}`))!;
-    expect(Math.abs(parcelEscaped.x - parcelStart.x)).toBeLessThan(2);
-    expect(Math.abs(bedEscaped.x - bedStart.x)).toBeLessThan(2);
+    await expect.poll(async () => {
+      const parcelEscaped = await nodeBox(page, `field-rect-${partialParcel.id}`);
+      const bedEscaped = await nodeBox(page, `bed-rect-${partialBed.id}`);
+      if (!parcelEscaped || !bedEscaped) return false;
+      return Math.abs(parcelEscaped.x - parcelStart.x) < 2 && Math.abs(bedEscaped.x - bedStart.x) < 2;
+    }).toBe(true);
 
     // Repeat and drop to save: saved position matches drop, and Undo restores in one step.
     const saved = waitForLayoutPatch(page, location.id);
@@ -326,13 +368,20 @@ test('parcel + bed selected together dragged by bed moves 1:1 without double-mov
     await page.mouse.up();
     expect((await saved).ok()).toBe(true);
 
-    const parcelDropped = (await nodeBox(page, `field-rect-${partialParcel.id}`))!;
-    const bedDropped = (await nodeBox(page, `bed-rect-${partialBed.id}`))!;
-    expect(Math.abs((parcelDropped.x - parcelStart.x) - dx)).toBeLessThan(6);
-    expect(Math.abs((bedDropped.x - parcelDropped.x) - (bedStart.x - parcelStart.x))).toBeLessThan(2);
+    await expect.poll(async () => {
+      const parcelDropped = await nodeBox(page, `field-rect-${partialParcel.id}`);
+      const bedDropped = await nodeBox(page, `bed-rect-${partialBed.id}`);
+      if (!parcelDropped || !bedDropped) return false;
+      return Math.abs((parcelDropped.x - parcelStart.x) - dx) < 6
+        && Math.abs((bedDropped.x - parcelDropped.x) - (bedStart.x - parcelStart.x)) < 2;
+    }).toBe(true);
 
+    // Ctrl+Z is ignored until the save has finished.
+    await waitForGraphicWriteIdle(page, 'undo');
     await page.keyboard.press('Control+z');
     await expect.poll(async () => Math.abs(((await nodeBox(page, `field-rect-${partialParcel.id}`))!).x - parcelStart.x)).toBeLessThan(3);
+    // The area is back before the undo has finished, and until then clicks and drags on areas are ignored.
+    await waitForGraphicWriteIdle(page, 'redo');
   };
 
   await checkJointDrag(0, 42);
@@ -459,6 +508,8 @@ test.describe('touch phone covered areas (#2742)', () => {
     const bedAfter = (await nodeBox(page, `bed-rect-${fullBed.id}`))!;
     expect(parcelAfter.x - parcelBefore.x).toBeGreaterThan(15);
     expect(Math.abs((bedAfter.x - parcelAfter.x) - (bedBefore.x - parcelBefore.x))).toBeLessThan(2);
+    // A drag is refused until the save has finished.
+    await waitForGraphicWriteIdle(page);
 
     // With the parcel selected, dragging starting on its covering bed moves the parcel 1:1 (no double move).
     const bedPt = await canvasInteractionPoint(page, `bed-rect-${fullBed.id}`);

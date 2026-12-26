@@ -37,7 +37,23 @@
     "motivationLabel": "Waarom wil je modereren?",
     "submit": "Aanvraag versturen",
     "sending": "Versturen…",
-    "success": "Je aanvraag is verstuurd."
+    "success": "Je aanvraag is verstuurd.",
+    "invitation": {
+      "invited": "Je bent uitgenodigd om de gewassenbibliotheek te modereren.",
+      "role": "Als moderator beoordeel je bijdragen van anderen, zie je wat zij voorstellen en krijg je meldingen over nieuw werk. De rol geldt pas als je accepteert.",
+      "accept": "Uitnodiging accepteren",
+      "decline": "Afwijzen",
+      "accepted": "Je modereert nu de gewassenbibliotheek.",
+      "declined": "Je hebt de uitnodiging afgewezen.",
+      "notOpen": "Deze uitnodiging staat niet meer open."
+    },
+    "giveUp": {
+      "action": "Moderatorrol neerleggen",
+      "title": "Moderatorrol neerleggen?",
+      "message": "Je verliest meteen de moderatorrechten. Je bijdragen en beslissingen blijven bestaan.",
+      "done": "Je hebt de moderatorrol neergelegd."
+    },
+    "motivationRequired": "Schrijf waarom je wilt modereren."
   },
   "actions": {
     "saveProfile": "Profiel opslaan",
@@ -57,7 +73,13 @@
     "repeatNewPassword": "Nieuw wachtwoord herhalen",
     "noPasswordHint": "Dit account meldt zich aan met Google of Microsoft en heeft geen wachtwoord. Je kunt er een instellen via ‘Wachtwoord vergeten’ op de aanmeldpagina.",
     "emailConfirmationSent": "We hebben een bevestigingslink naar je nieuwe e-mailadres gestuurd. Blijf je huidige adres gebruiken om in te loggen totdat je de wijziging bevestigt.",
-    "passwordChanged": "Je wachtwoord is gewijzigd."
+    "passwordChanged": "Je wachtwoord is gewijzigd.",
+    "errors": {
+      "newEmailRequired": "Vul het nieuwe e-mailadres in.",
+      "currentPasswordRequired": "Vul je huidige wachtwoord in.",
+      "newPasswordRequired": "Vul een nieuw wachtwoord in.",
+      "repeatPasswordRequired": "Herhaal het nieuwe wachtwoord."
+    }
   },
   "loginMethods": {
     "title": "Aanmeldmethoden",
@@ -100,9 +122,6 @@
   "developer": {
     "title": "Ontwikkelaar",
     "showOnboardingAction": "Introductie opnieuw tonen"
-  },
-  "language": {
-    "description": "De interfacetaal hoort bij je account, niet bij een project. Andere leden van hetzelfde project kunnen OpenFarmPlanner tegelijkertijd in een andere taal gebruiken. Zelf ingevoerde inhoud, zoals project-, locatie- en bednamen, wordt nooit vertaald."
   },
   "apiTokens": {
     "title": "API-tokens voor externe hulpmiddelen",
@@ -166,7 +185,12 @@
       "libraryModerationRead": "Moderatiewachtrij lezen",
       "libraryModerationReadHelper": "Dit token mag de moderatiewachtrij van de gewassenbibliotheek alleen-lezen opvragen (zonder beslissingen).",
       "libraryModerationSuggest": "Beslissingssuggesties toevoegen",
-      "libraryModerationSuggestHelper": "Dit token mag bij openstaande bijdragen een suggestie toevoegen. Alleen jij kunt ze in de app goedkeuren of afwijzen."
+      "libraryModerationSuggestHelper": "Dit token mag bij openstaande bijdragen een suggestie toevoegen. Alleen jij kunt ze in de app goedkeuren of afwijzen.",
+      "libraryPrepareChanges": "Wijzigingen aan de gewassenbibliotheek voorbereiden",
+      "libraryPrepareChangesHelper": "Wijzigingen via dit token worden in de moderatie verzameld. Ze gaan pas live als ze daar worden bevestigd.",
+      "expiresAtPrepareHelper": "Verplicht voor voorbereide wijzigingen: uiterlijk {{date}}.",
+      "expiresAtPrepareRequired": "Voorbereide wijzigingen vereisen een vervaldatum van uiterlijk {{date}}.",
+      "nameRequired": "Vul een naam in."
     },
     "created": {
       "title": "Je nieuwe API-token",
@@ -178,7 +202,8 @@
     },
     "libraryDirectEdit": "Bibliotheek direct",
     "libraryModerationRead": "Moderatie (lezen)",
-    "libraryModerationSuggest": "Moderatie (suggesties)"
+    "libraryModerationSuggest": "Moderatie (suggesties)",
+    "libraryPrepareChanges": "Bibliotheek voorbereid"
   },
   "cropLibraryToken": {
     "title": "API-token voor de gewassenbibliotheek",
@@ -217,7 +242,8 @@
       "name": "Naam",
       "scope": "Rechten",
       "expiresAt": "Vervaldatum (optioneel)",
-      "expiresAtHelper": "Laat dit leeg voor een token zonder vervaldatum. Maximaal één jaar vooruit."
+      "expiresAtHelper": "Laat dit leeg voor een token zonder vervaldatum. Maximaal één jaar vooruit.",
+      "nameRequired": "Vul een naam in."
     },
     "created": {
       "title": "Je nieuwe bibliotheektoken",
@@ -247,7 +273,8 @@
       "dataTransferNotice": "Als je akkoord gaat, worden gegevens van de gekozen projecten binnen de geselecteerde rechten doorgestuurd naar deze externe AI-client. Je kunt de toegang op elk moment intrekken in de accountinstellingen.",
       "noProjects": "Je bent momenteel geen lid van een actief project.",
       "deny": "Weigeren",
-      "approve": "Toegang toestaan"
+      "approve": "Toegang toestaan",
+      "selectionRequired": "Selecteer minstens één project."
     },
     "selection": {
       "title": "Projecten selecteren",

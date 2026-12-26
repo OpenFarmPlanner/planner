@@ -1,3 +1,11 @@
+/** Server limit of descriptions and other short free texts (`MAX_FREE_TEXT_LENGTH`, #1252). */
+export const MAX_FREE_TEXT_LENGTH = 10_000;
+
+/** Whether a free text exceeds the server limit, counted in code points like the backend. */
+export function exceedsFreeTextLimit(value: string | null | undefined): boolean {
+  return Array.from(value ?? '').length > MAX_FREE_TEXT_LENGTH;
+}
+
 export interface InvalidFieldTarget {
   /** Interactive control that receives keyboard focus. */
   focusTarget: HTMLElement | null;

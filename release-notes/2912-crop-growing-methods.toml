@@ -1,0 +1,39 @@
+id = "2912-crop-growing-methods"
+category = "new"
+highlight = true
+link = "/app/crops"
+
+[text.de]
+title = "Anbauverfahren für Kulturen"
+summary = "Beschreibe pro Kultur mehrere Anbauverfahren, etwa Saat- und Steckzwiebeln, und wähle im Anbauplan, nach welchem Verfahren du anbaust."
+details = "Du legst die Verfahren auf der Seite der Kultur an, jeweils mit eigener Anbauart, eigenen Dauern, Abständen und saisonalen Zeiträumen. Sorten übernehmen die Verfahren ihrer Kultur. Im Anbauplan wählst du das Verfahren in der Tabelle oder im Formular; Erntetermine, Pflanzenanzahl und der Hinweis auf saisonale Zeiträume richten sich dann danach. Die Seite der Kultur zeigt jedes Verfahren mit seinen Zeiträumen, und der Austausch von Kulturen und Anbauplänen als Tabelle oder JSON nimmt die Verfahren mit."
+
+[text.en]
+title = "Growing methods for crops"
+summary = "Describe several growing methods per crop, such as onions from seed and from sets, and choose in the planting plan which one you grow by."
+details = "You add the methods on the crop's page, each with its own cultivation type, durations, spacings and seasonal time windows. Varieties use the methods of their crop. In a planting plan you choose the method in the table or the form; harvest dates, plant count and the seasonal time window hint then follow it. The crop's page shows each method with its time windows, and spreadsheet and JSON exchange of crops and planting plans carries the methods."
+
+[text.fr]
+title = "Méthodes de culture"
+summary = "Décrivez plusieurs méthodes de culture par culture, comme des oignons semés ou en bulbilles, et choisissez dans la série celle que vous suivez."
+details = "Vous ajoutez les méthodes sur la page de la culture, chacune avec son mode de culture, ses durées, espacements et périodes saisonnières. Les variétés reprennent les méthodes de leur culture. Dans une série, vous choisissez la méthode dans le tableau ou le formulaire ; les dates de récolte, le nombre de plants et l’avertissement sur les périodes saisonnières la suivent alors. La page de la culture montre chaque méthode avec ses périodes, et les échanges de cultures et de séries par tableur et JSON incluent les méthodes."
+
+[text.es]
+title = "Métodos de cultivo"
+summary = "Describe varios métodos de cultivo por cultivo, como cebollas de semilla y de bulbillo, y elige en la serie cuál sigues."
+details = "Añades los métodos en la página del cultivo, cada uno con su tipo de cultivo, sus duraciones, distancias y periodos estacionales. Las variedades usan los métodos de su cultivo. En una serie eliges el método en la tabla o en el formulario; las fechas de cosecha, el número de plantas y el aviso sobre los periodos estacionales se basan entonces en él. La página del cultivo muestra cada método con sus periodos, y el intercambio de cultivos y series por hoja de cálculo y JSON incluye los métodos."
+
+[text.it]
+title = "Metodi di coltivazione"
+summary = "Descrivi più metodi di coltivazione per coltura, come cipolle da seme e da bulbilli, e scegli nella serie quale segui."
+details = "Aggiungi i metodi nella pagina della coltura, ognuno con tipo di coltivazione, durate, distanze e periodi stagionali propri. Le varietà usano i metodi della loro coltura. In una serie scegli il metodo nella tabella o nel modulo; le date di raccolta, il numero di piante e l’avviso sui periodi stagionali seguono poi quel metodo. La pagina della coltura mostra ogni metodo con i suoi periodi, e lo scambio di colture e serie tramite foglio di calcolo e JSON include i metodi."
+
+[text.pt]
+title = "Métodos de cultivo"
+summary = "Descreva vários métodos de cultivo por cultura, como cebolas de semente e de bolbilho, e escolha na série qual deles segue."
+details = "Os métodos são adicionados na página da cultura, cada um com o seu tipo de cultivo, as suas durações, distâncias e períodos sazonais. As variedades usam os métodos da sua cultura. Numa série, o método é escolhido na tabela ou no formulário; as datas de colheita, o número de plantas e o aviso sobre os períodos sazonais seguem então esse método. A página da cultura mostra cada método com os seus períodos, e a troca de culturas e séries por folha de cálculo e JSON inclui os métodos."
+
+[text.nl]
+title = "Teeltmethoden voor gewassen"
+summary = "Beschrijf per gewas meerdere teeltmethoden, zoals uien uit zaad en uit plantuien, en kies in de teelt welke methode je volgt."
+details = "Je voegt de methoden toe op de pagina van het gewas, elk met een eigen teeltwijze, teeltduren, afstanden en seizoensperioden. Rassen gebruiken de methoden van hun gewas. In een teelt kies je de methode in de tabel of in het formulier; oogstdatums, aantal planten en de waarschuwing over seizoensperioden volgen dan die methode. De pagina van het gewas toont elke methode met haar perioden, en de uitwisseling van gewassen en teelten via spreadsheet en JSON neemt de methoden mee."

@@ -15,6 +15,7 @@ const apiMocks = vi.hoisted(() => ({
 const captured = vi.hoisted(() => ({
   columns: [] as GridColDef[],
   columnVisibilityModel: {} as Record<string, boolean>,
+  resolveReadOnlyReason: undefined as ((row: unknown, field: string) => string | null) | undefined,
 }));
 
 vi.mock("../hooks/useProjectRequirement", () => ({
@@ -60,8 +61,10 @@ vi.mock("@mui/x-data-grid", async () => {
       rows: Array<{ id: number; [key: string]: unknown }>;
       columns: GridColDef[];
       columnVisibilityModel?: Record<string, boolean>;
+      slotProps?: { cell?: { resolveReadOnlyReason?: (row: unknown, field: string) => string | null } };
     }) => {
       captured.columns = props.columns;
+      captured.resolveReadOnlyReason = props.slotProps?.cell?.resolveReadOnlyReason;
       captured.columnVisibilityModel = props.columnVisibilityModel ?? {};
       const col = props.columns.find((c) => c.field === "cultivation_type");
       return (
@@ -237,5 +240,90 @@ describe("PlantingPlans planning_type column (#2395)", () => {
     expect(setter("single_cycle", withOtherCrop, undefined, apiRefFor(saved))).toBe(withOtherCrop);
     // An explicit choice is kept.
     expect(setter("perennial", saved, undefined, apiRefFor(saved))).toMatchObject({ planning_type: "perennial" });
+  });
+});
+
+describe("PlantingPlans growing methods in the cultivation-type column (#2912)", () => {
+  const methodFields = {
+    growth_duration_days: null, harvest_duration_days: null, propagation_duration_days: null,
+    row_spacing_cm: null, distance_within_row_cm: null, timing_windows: [], inherited: false,
+  };
+  const onion = {
+    id: 5, name: "Zwiebel", cultivation_types: ["pre_cultivation", "direct_sowing"],
+    effective_growing_methods: [
+      { ...methodFields, id: 51, name: "Säzwiebel", cultivation_type: "direct_sowing" },
+      { ...methodFields, id: 52, name: "Steckzwiebel", cultivation_type: "pre_cultivation" },
+    ],
+  };
+  const carrot = { id: 6, name: "Karotte", cultivation_types: ["direct_sowing"], effective_growing_methods: [] };
+
+  type Setter = (value: unknown, row: Record<string, unknown>, column: unknown, apiRef: unknown) => Record<string, unknown>;
+  type Formatter = (value: unknown, row: Record<string, unknown>) => string;
+  const column = (field: string) => captured.columns.find((item) => item.field === field)!;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    captured.columns = [];
+    apiMocks.locationList.mockResolvedValue({ data: { results: [{ id: 1, name: "Hof" }] } });
+    apiMocks.fieldList.mockResolvedValue({ data: { results: [{ id: 11, name: "Feld", location: 1 }] } });
+    apiMocks.bedList.mockResolvedValue({
+      data: { results: [{ id: 101, name: "Beet 1", field: 11, field_name: "Feld", area_sqm: 10 }] },
+    });
+    apiMocks.planList.mockResolvedValue({
+      data: {
+        results: [{
+          id: 10, bed: 101, crop: 5, cultivation_type: "direct_sowing", growing_method: 51,
+          planting_date: "2026-04-01", harvest_date: "2026-05-01", area_usage_sqm: 3, notes: "",
+        }],
+      },
+    });
+  });
+
+  it("shows type and method in one cell and splits a choice into the two fields", async () => {
+    apiMocks.cropList.mockResolvedValue({ data: { results: [onion, carrot] } });
+    render(<MemoryRouter><PlantingPlans /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByTestId("cultivation-cell-10")).toHaveTextContent("Direktsaat · Säzwiebel"));
+    expect(captured.columns.some((item) => item.field === "growing_method")).toBe(false);
+
+    const cultivation = column("cultivation_type");
+    const saved = { id: 10, crop: 5, cultivation_type: "direct_sowing", growing_method: 51 };
+    expect((cultivation.valueGetter as unknown as Formatter)(undefined, saved)).toBe("direct_sowing:51");
+    const optionsOf = (row: Record<string, unknown>) => (typeof cultivation.valueOptions === "function"
+      ? cultivation.valueOptions({ id: 10, field: "cultivation_type", row } as never) as { value: string; label: string }[] : []);
+    expect(optionsOf(saved).map(({ value, label }) => [value, label])).toEqual([
+      ["direct_sowing:51", "Direktsaat · Säzwiebel"],
+      ["pre_cultivation:52", "Pflanzung · Steckzwiebel"],
+      ["purchased_transplant:52", "Pfl. Zukauf · Steckzwiebel"],
+      ["direct_sowing", "Direktsaat · ohne Verfahren"],
+      ["pre_cultivation", "Pflanzung · ohne Verfahren"],
+      ["purchased_transplant", "Pfl. Zukauf · ohne Verfahren"],
+    ]);
+    expect(optionsOf({ id: 11, crop: 6 }).map(({ label }) => label)).toEqual(["Direktsaat"]);
+
+    const setter = cultivation.valueSetter as unknown as Setter;
+    const set = (value: string, row: Record<string, unknown> = saved) => setter(value, row, undefined, undefined);
+    expect(set("purchased_transplant:52")).toMatchObject({ cultivation_type: "purchased_transplant", growing_method: 52 });
+    expect(set("direct_sowing")).toMatchObject({ cultivation_type: "direct_sowing", growing_method: null });
+    // A method never pairs with a cultivation type it is not grown as.
+    expect(set("pre_cultivation:51")).toMatchObject({ cultivation_type: "pre_cultivation", growing_method: null });
+
+    // Another crop in the same edit: the cell's old choice keeps the type, not the method.
+    const cropSetter = column("crop").valueSetter as unknown as Setter;
+    expect(set("direct_sowing:51", cropSetter(6, saved, undefined, undefined)))
+      .toMatchObject({ crop: 6, cultivation_type: "direct_sowing", growing_method: null });
+    expect(set("pre_cultivation:52", cropSetter(6, saved, undefined, undefined)))
+      .toMatchObject({ crop: 6, cultivation_type: "", growing_method: null });
+  });
+
+  it("finds a plan by the name of its growing method", async () => {
+    apiMocks.cropList.mockResolvedValue({ data: { results: [onion, carrot] } });
+    render(<MemoryRouter><PlantingPlans /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByTestId("cultivation-cell-10")).toBeInTheDocument());
+    const search = screen.getByRole("searchbox", { name: "Anbaupläne durchsuchen" });
+    fireEvent.change(search, { target: { value: "Säzwiebel" } });
+    await waitFor(() => expect(screen.getByTestId("cultivation-cell-10").querySelector("mark")).toHaveTextContent("Säzwiebel"));
+    fireEvent.change(search, { target: { value: "Winterzwiebel" } });
+    await waitFor(() => expect(screen.queryByTestId("cultivation-cell-10")).not.toBeInTheDocument());
   });
 });

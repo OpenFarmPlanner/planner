@@ -19,7 +19,8 @@ For a local version bump, `make bump-version TYPE=fix` uses
 patch to zero, `fix` increments the patch, and `breaking` increments the major
 version and resets minor and patch to zero. The script validates the semantic
 version and its single `VERSION` definition before replacing the version file
-atomically. The merge-based release flow below handles repository releases.
+atomically. Do not edit version files by hand when the script applies. The
+merge-based release flow below handles repository releases.
 
 The [automatic label workflow](../.github/workflows/auto-release-label.yml)
 runs when a PR is opened, edited, or updated with commits. It leaves existing
@@ -96,8 +97,9 @@ other merge: with strict up-to-date checks every open application PR then needs
 an update and fresh checks, so merging it after each application PR
 doubled that cost (owner decision, 2026-12-09).
 
-To release the batch, for example before a staging deploy, start **Release**
-on main with `merge=true`:
+Release a batch before a deploy, not after every merge. To release the batch,
+for example before a staging deploy, start **Release** on main with
+`merge=true`:
 
 ```bash
 gh workflow run release.yml --repo OpenFarmPlanner/planner --ref main -f merge=true
@@ -206,6 +208,12 @@ gh run list --repo OpenFarmPlanner/planner --workflow release-e2e.yml \
 For a failure, inspect the failing job and download its release-results artifact,
 then dispatch a fresh full run for the candidate. Verify all four Chromium jobs
 and the aggregate's four checkout receipts from the same run, attempt and SHA.
+Production evidence stays single-attempt (owner decision 2026-12-23, #2984):
+re-running only the failed jobs of a release run leaves its **Full release E2E
+result** red, because that job accepts receipts from its own attempt only. The
+cross-attempt check for a re-run shard (`scripts/ci/release_e2e_receipts.py`)
+applies to [risky-PR merges](testing-and-ci.md#re-running-a-failed-shard-of-a-risky-pr-run)
+only and is never release or protected-hotfix evidence.
 For an older tag with a reviewed three-shard workflow, the Ops preflight requires
 its original three jobs and three-checkout aggregate. Nightly runs diagnose
 regressions on main. Production evidence requires a successful manual dispatch on the release SHA.
@@ -324,6 +332,7 @@ dry-run before reporting the tag, commit, test result and readiness to the
 release owner. The owner runs `./deploy/deploy_all.sh --env production`, or
 dispatches the Ops **Deploy** workflow for the tag (Ops
 `docs/github-actions-deploy.md`), which applies the same gates.
+Protected hotfixes use zero deployment overrides.
 After production verification, run `./deploy/stage_hotfix.sh restore` to bring
 back and verify regular staging. The Ops hotfix runbook covers rollback and
 interrupted deploys. After the release and staging restoration, remove the

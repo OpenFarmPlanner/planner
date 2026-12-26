@@ -197,9 +197,11 @@ Only project admins can change it, like the other general project settings.
   bed occupancies (with species translations for the crop labels) are loaded
   with a constant number of queries, pinned in
   `farm/tests/test_api_query_counts.py`.
-- `GET /planting-plans/remaining-area/?bed_id&start_date[&end_date][&clearing_date][&harvest_start_date][&crop_id][&exclude_plan_id][&area_sqm]`
+- `GET /planting-plans/remaining-area/?bed_id&start_date[&end_date][&clearing_date][&harvest_start_date][&crop_id][&growing_method_id][&exclude_plan_id][&area_sqm]`
   is the save check. Without `end_date`/`harvest_start_date` the backend
-  derives them from the crop's timing. Perennials use `clearing_date` for a
+  derives them from the crop's timing, or from the
+  [growing method](growing-methods.md#planting-plans) given as
+  `growing_method_id` (omitted, an edited plan keeps its own). Perennials use `clearing_date` for a
   proposed removal date, then the matching plan's saved removal date or the
   date suggested by its lifespan. `end_date` remains the annual harvest
   boundary. The response includes the free area in the plan's
@@ -207,7 +209,8 @@ Only project admins can change it, like the other general project settings.
   `area_sqm`) and `succession_limit` — the previous crop's label, harvest
   start, the minimum gap and the earliest follow-up date — for the error
   message; `succession_limit` is null when the project setting is off or the
-  previous crop has no harvest start.
+  previous crop has no harvest start, or the earliest follow-up date would
+  fall past the end of the calendar.
 - `PUT`/`PATCH /planting-plans/{id}/?check_bed_area=true` (#1519) enforces
   the bed's area on that write. Inside the write's transaction and project
   lock, after the derived harvest dates are recalculated, the plan's full firm

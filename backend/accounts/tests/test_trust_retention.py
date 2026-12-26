@@ -432,6 +432,57 @@ class TrustHistoryRetentionTests(TestCase):
         self.assertEqual((profile.trust_level, profile.established_at), (ESTABLISHED, self.now))
         self.assertIsNone(profile.automatic_trust_revoked_at)
 
+    # Default resets (#2638)
+
+    def test_resets_to_new_expire_six_calendar_months_after_reset(self) -> None:
+        kept_user = User.objects.create_user(username='kept-new', email='kept-new@example.com')
+        expired_user = User.objects.create_user(
+            username='expired-new', email='expired-new@example.com',
+        )
+        self._decide(REVIEW, 'Earlier', subject=kept_user)
+        recent_reset = self._decide(NEW, 'Cleared recently', subject=kept_user)
+        self._age(recent_reset, created=utc(2026, 9, 26, 9, 0))
+
+        self._decide(REVIEW, 'Earlier', subject=expired_user)
+        old_reset = self._decide(NEW, 'Cleared long ago', subject=expired_user)
+        self._age(old_reset, created=utc(2026, 8, 31, 9, 0))
+        AccountTrustTransition.objects.exclude(pk__in=(recent_reset.pk, old_reset.pk)).delete()
+
+        # Just before 6 calendar months minus 2-day cleanup lead (2027-02-26 09:00 UTC).
+        before = expire_trust_history(now=utc(2027, 2, 26, 8, 59))
+        self.assertEqual(before.deleted_decisions, 0)
+        self.assertTrue(AccountTrustTransition.objects.filter(pk=old_reset.pk).exists())
+
+        dry = expire_trust_history(now=utc(2027, 2, 26, 9, 0), dry_run=True)
+        self.assertEqual(dry.deleted_decisions, 1)
+        self.assertTrue(AccountTrustTransition.objects.filter(pk=old_reset.pk).exists())
+
+        result = expire_trust_history(now=utc(2027, 2, 26, 9, 0))
+        self.assertEqual(result.deleted_decisions, 1)
+        self.assertFalse(AccountTrustTransition.objects.filter(pk=old_reset.pk).exists())
+        self.assertTrue(AccountTrustTransition.objects.filter(pk=recent_reset.pk).exists())
+        self.assertEqual(resolve_trust_level(expired_user), NEW)
+
+        # Idempotent second run.
+        self.assertEqual(expire_trust_history(now=utc(2027, 2, 26, 9, 0)).deleted_decisions, 0)
+
+    def test_active_non_default_decisions_do_not_expire_after_six_months(self) -> None:
+        established_user = User.objects.create_user(username='est-u', email='est@example.com')
+        review_user = User.objects.create_user(username='rev-u', email='rev@example.com')
+        disabled_user = User.objects.create_user(username='dis-u', email='dis@example.com')
+        decisions = [
+            self._decide(ESTABLISHED, 'Trusted long ago', subject=established_user),
+            self._decide(REVIEW, 'Still under review', subject=review_user),
+            self._decide(DISABLED, 'Still restricted', subject=disabled_user),
+        ]
+        for decision in decisions:
+            self._age(decision, created=self._months_ago(12))
+
+        result = expire_trust_history(now=self.now)
+
+        self.assertEqual(result.deleted_decisions, 0)
+        self.assertEqual(AccountTrustTransition.objects.count(), 3)
+
     # Final account deletion (#2307)
 
     def _finalize(self, account: User) -> None:

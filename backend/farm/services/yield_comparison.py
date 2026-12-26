@@ -25,6 +25,7 @@ from farm.services.crop_inheritance import (
     build_general_crop_index,
     resolve_crop_field,
 )
+from farm.services.growing_methods import resolve_plan_crop_field
 from farm.services.harvests import (
     HarvestTotals,
     estimated_weight_kg,
@@ -249,6 +250,16 @@ def _crop_timing(crop: Crop | None, crop_index: GeneralCropIndex) -> dict:
     } if crop is not None else {}
 
 
+def _plan_timing(plan: PlantingPlan, crop_index: GeneralCropIndex) -> dict:
+    """The crop timing a plan uses: its growing method's values first (#2912)."""
+    if plan.crop is None:
+        return {}
+    return {
+        f'crop_{name}': resolve_plan_crop_field(plan, name, crop_index)
+        for name in _CROP_TIMING_FIELDS
+    }
+
+
 def _activity_dates(
     plan: PlantingPlan, *, original: bool, crop_index: GeneralCropIndex, language_code: str,
 ) -> dict:
@@ -258,7 +269,7 @@ def _activity_dates(
         'site_name': plan.site.name if plan.site_id else '',
         'cultivation_type': plan.cultivation_type,
         'crop_label': format_crop_label(plan.crop, language_code, plan.crop.project.region),
-        **_crop_timing(plan.crop, crop_index),
+        **_plan_timing(plan, crop_index),
         **{name: getattr(plan, name) if original else None for name in _ACTIVITY_DATE_FIELDS},
     }
 
@@ -558,7 +569,7 @@ def build_yield_comparison(
             Q(season__project=project, season__deleted_at__isnull=True) | Q(season__isnull=True),
         ).select_related(
             'bed__field__location', 'parcel__location', 'site',
-            'crop__project', 'crop__crop_species',
+            'crop__project', 'crop__crop_species', 'growing_method',
         )
         .prefetch_related('crop__crop_species__translations').order_by('pk')
     }

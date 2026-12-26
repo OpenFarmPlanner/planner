@@ -5,8 +5,6 @@ import type { Crop, PublicCrop } from '../src/api/types';
 import type { PlantHealthEntry } from '../src/crop-library/plant-health/types';
 import de from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 
-test.use({ serviceWorkers: 'block' });
-
 async function openFilters(page: Page, publicLibrary = false) {
   const advanced = page.getByRole('button', { name: de.filters.openAdvanced, exact: true });
   const selector = page.getByRole('button', { name: de.selectCrop, exact: true });
@@ -146,7 +144,8 @@ for (const [width, height] of [[375, 800], [768, 900], [1024, 900], [1440, 900],
       await expect(relationships.getByText(/Sortenbezogener Beleg: Synthetic qualified variety/)).toBeVisible();
       await expect(relationships.getByRole('link', { name: 'Synthetic host source' })).toHaveCount(2);
       await expect(relationships.getByRole('button', { name: 'Schließen', exact: true })).toBeInViewport();
-      expect(await relationships.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+      await page.evaluate(() => document.fonts.ready);
+      await expect.poll(() => relationships.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
       await page.screenshot({ path: info.outputPath(`public-hosts-${width}.png`), animations: 'disabled' });
       await relationships.getByRole('button', { name: 'Schließen', exact: true }).click();
       await page.goto(`/app/crops?cropId=${parent.id}`);

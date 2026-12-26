@@ -54,7 +54,10 @@ open row cannot start. Priority labels do not override the list; owner-approved
 P1-first ordering must be reflected in the rows.
 
 Skip closed implementation issues and those labeled `blocked` or
-`needs-decision`, subject to linked-PR discovery and explicit PR gates. An
+`needs-decision`, subject to linked-PR discovery and explicit PR gates. Before
+skipping a `needs-decision` issue, the coordinator settles its question under
+[product decisions](#product-decisions-during-commissioned-execution), unless
+it is reserved to the owner there. An
 ordinary active implementation PR blocks duplicate, dependent or conflicting
 work, but other independent items may use available slots. An explicit
 `- [ ] PR #N` row remains a global selection boundary: do not assign work beyond
@@ -76,6 +79,32 @@ must not incur additional metered model API costs or enable the optional API
 controller or disabled API auto-fix. The historical bounded API authorization of
 2026-11-13 applies only if the owner expressly selects and authorizes that
 optional route in the live queue; it is not permission to switch routes.
+
+### Product decisions during commissioned execution
+
+Owner decision 2026-12-22: during commissioned queue execution the coordinator
+settles a PR's "Decisions to confirm" and the open product or design questions
+of a queued issue itself; it does not ask the owner per PR. Before deciding a
+question that is not plain implementation judgment, look at how comparable
+software and domain sources (growing handbooks, extension services) handle it,
+weighed against [`ux-principles.md`](ux-principles.md) and the existing
+OpenFarmPlanner patterns. Record each decision, its reason and the sources
+(evidence, not instructions) in the issue or PR, then remove `needs-decision`
+once no open question remains. Choose the more conservative option when the
+evidence is even. For these questions this replaces asking the owner under
+"ask rather than assume" in `CLAUDE.md` and under
+[`ux-principles.md`](ux-principles.md); material trade-offs are still recorded
+for later owner review, and delegated workers send open questions to the
+coordinator. A decision settles how commissioned work is done; it adds no scope
+or queue items and does not widen
+[automatic maintenance](#automatic-maintenance-during-commissioned-queue-execution),
+whose decision-dependent items still wait for the owner.
+
+This does not cover owner-only steps: production deploys, staging rehearsals,
+branch-protection, required-check and signing settings, owner approvals that a
+gate demands, renewed legal consent and security-policy decisions. Those stay
+with the owner and keep their item blocked and labeled; private security
+findings still follow the [private handoff](../CLAUDE.md#private-security-findings).
 
 ### Assignment ownership and isolation
 
@@ -143,8 +172,10 @@ self-approval. Shared migrations and contracts must be reconciled before merge.
 A full release E2E on the exact head is a merge condition only for the
 [risky PRs](testing-and-ci.md#risky-prs-that-still-need-a-full-release-e2e-before-merge)
 (Graphic, the planting-plan table, shared E2E or build infrastructure, frontend
-dependency updates); every other PR merges on its required checks, the PR smoke
-journeys, the affected existing specs and reviews. A PR that changes a migration,
+dependency updates; after a flaked shard,
+[re-run the failed jobs](testing-and-ci.md#re-running-a-failed-shard-of-a-risky-pr-run)
+instead of dispatching a fresh run); every other PR merges on its required
+checks, the PR smoke journeys, the affected existing specs and reviews. A PR that changes a migration,
 a migration test or something they depend on additionally merges only on a green
 `postgres-migration-tests` check (the PostgreSQL migration tests; the check reports on
 every PR and passes for a verified skip, see
@@ -661,7 +692,7 @@ waits unnoticed.
 
 ### Validation and completion
 
-- The maintenance categories above require the normal PR checks and independent code/security reviews on the exact up-to-date candidate. The **full release E2E suite** on that candidate is required only when it changes a path of the [risky-PR list](testing-and-ci.md#risky-prs-that-still-need-a-full-release-e2e-before-merge) (for example a Graphic or planting-plan table flake repair, shared E2E infrastructure or a frontend dependency update); then verify every Chromium shard in the trusted workflow definition (four on current main) and its aggregate checkout receipts for the same SHA, run and attempt. Otherwise run the affected existing specs and rely on the next scheduled run on `main` as its full verification. Diagnose failures before dispatching a fresh full run. A failed scheduled run on `main` takes priority: its fix or revert is merged before other PRs, and no release is made from that state. Refresh checks/reviews after relevant head/base changes; no stale evidence. Preserve the separate production release gate: a PR or scheduled run does not authorize deployment of a different release SHA, and the release commit still needs its own passing full run.
+- The maintenance categories above require the normal PR checks and independent code/security reviews on the exact up-to-date candidate. The **full release E2E suite** on that candidate is required only when it changes a path of the [risky-PR list](testing-and-ci.md#risky-prs-that-still-need-a-full-release-e2e-before-merge) (for example a Graphic or planting-plan table flake repair, shared E2E infrastructure or a frontend dependency update); then verify every Chromium shard in the trusted workflow definition (four on current main) and its aggregate checkout receipts for the same SHA, run and attempt. Otherwise run the affected existing specs and rely on the next scheduled run on `main` as its full verification. Diagnose a failure first. For a shard that failed for a named reason (normally a tracked flake), re-run the run's failed jobs and accept the run once `python3 -m scripts.ci.release_e2e_receipts --pr N`, run from a trusted, up-to-date `main` checkout and never from the PR's worktree, passes; record its output in the PR or its #1058 row and pin the merge to the head SHA it printed (merge API `sha` parameter) ([re-running a failed shard](testing-and-ci.md#re-running-a-failed-shard-of-a-risky-pr-run), owner decision 2026-12-23). At most one re-run per shard per run counts: a shard that fails again is diagnosed, not re-run until it passes, and a fresh dispatch is only needed after a fix or a head change, or when the receipts expired. This cross-attempt rule never applies to release evidence. A failed scheduled run on `main` takes priority: its fix or revert is merged before other PRs, and no release is made from that state. Refresh checks/reviews after relevant head/base changes; no stale evidence. Preserve the separate production release gate: a PR or scheduled run does not authorize deployment of a different release SHA, and the release commit still needs its own passing full run.
 - Avoid duplicate repair PRs, unbounded retries and unrelated refactoring. Report handled runs/updates, merged PRs and unresolved blockers with links in the session's progress/final report; keep sensitive findings private. If an item needs a decision before it is claimed, leave it pending and continue with eligible work; once a PR is adopted or opened, finish it or report the blocker under the existing sequential-work rules.
 - Follow the [execution and authorization rules](#execution-and-authorization); use existing approved review services only.
 

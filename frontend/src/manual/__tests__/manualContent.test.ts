@@ -190,7 +190,7 @@ describe('manual search', () => {
         MANUAL_CHAPTER_IDS.map((chapter) => [chapter, chapterText(language, chapter)]),
       ) as Record<ManualChapterId, string>;
       const langIndex = buildManualSearchIndex(langChapters, (chapter) => chapter);
-      const expectedAnchor = manualHeadingId(headings(chapterText(language, 'crops'))[6]);
+      const expectedAnchor = manualHeadingId(headings(chapterText(language, 'crops'))[7]);
       const singularLevelTerm: Record<ManualLanguage, string> = {
         de: 'Beitragsstufe',
         en: 'Contribution level',

@@ -13,6 +13,7 @@ import { PublicLibraryTermsConsent } from './PublicLibraryTermsConsent';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import {
   BATCH_IMPORT_REVIEW_REASON_KEYS,
+  batchImportReviewReasonValues,
   isOfficialNameCanonicalization,
   preselectedImportTarget,
   type BatchImportReviewReason,
@@ -30,12 +31,25 @@ import { findFirstInvalidControl, focusFirstInvalidField } from '../utils/formVa
 
 export type { CropLinkCandidate };
 
+/** The values chosen in a values-only batch comparison, with the comparison they were made on. */
+export interface ChosenImportValues {
+  target: { id: number; updatedAt: string };
+  publicVersion: number;
+  changes: PublicCropSyncFieldChange[];
+  libraryFields: string[];
+}
+
 export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLinked, termsAlreadyAccepted = false, onTermsAccepted, onDecision, decisionProgress, allowSharing = true, batchReview }: {
   decisionProgress?: string;
   batchReview?: {
     decision?: PublicCropImportDecision | null;
     reviewReason?: BatchImportReviewReason | null;
-    onSkip: () => void;
+    onSkip?: () => void;
+    /** Only the values of the saved decision's target and action are chosen. */
+    valuesOnly?: {
+      onApply: (values: ChosenImportValues) => void;
+      onReset: () => void;
+    };
   };
   onDecision?: (decision: PublicCropImportDecision, acceptedTerms: boolean, changes?: PublicCropSyncFieldChange[]) => void;
   publicCrop: PublicCrop;
@@ -47,6 +61,7 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
   allowSharing?: boolean;
 }) {
   const { t, i18n } = useTranslation(['crops', 'common']);
+  const valuesOnly = batchReview?.valuesOnly;
   const canCreate = Boolean(publicCrop.variety?.trim() || !candidates.some(candidate => candidate.species_match));
   const savedDecision = batchReview?.decision;
   const [initialTarget] = useState<number | 'new' | undefined>(() => {
@@ -79,6 +94,8 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
   const targetId = typeof target === 'number' ? target : undefined;
   const preview = usePublicCropSyncPreview(targetId, publicCrop.id, Boolean(targetId), true);
   const snapshot = preview.preview ? `${targetId}:${preview.preview.public_version}:${preview.preview.crop_updated_at}` : '';
+  // The dialog re-centres when the preview arrives, so a mode click before that could be lost.
+  const previewPending = targetId !== undefined && !preview.preview && !preview.loadError;
   const directSharingAllowed = allowSharing && !preview.preview?.requires_moderation;
   const changes = preview.preview?.changes.map(change => ({
     ...change, pushable: mode === 'copy' || (change.pushable && directSharingAllowed),
@@ -199,7 +216,15 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
     setSubmitting(true);
     setFailed(null);
     try {
-      if (onDecision) {
+      if (valuesOnly) {
+        if (!targetId || !preview.preview?.crop_updated_at) return;
+        valuesOnly.onApply({
+          target: { id: targetId, updatedAt: preview.preview.crop_updated_at },
+          publicVersion: preview.preview.public_version,
+          changes: preview.preview.changes,
+          libraryFields: (changes ?? []).filter(change => choices[change.field] === 'library').map(change => change.field),
+        });
+      } else if (onDecision) {
         onDecision({
           public_crop_id: publicCrop.id,
           base_version: targetId && preview.preview ? preview.preview.public_version : publicCrop.version,
@@ -269,8 +294,8 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
           <Stack spacing={2}>
             {decisionProgress ? <Typography role="status">{decisionProgress}</Typography> : null}
             <Typography variant="subtitle2">{getPublicCropTitle(publicCrop, i18n.resolvedLanguage ?? i18n.language, t('library.translation.missingName'))}</Typography>
-            {intro ? <Typography variant="body2">{t(intro)}</Typography> : null}
-            {candidates.length ? <TextField
+            {intro ? <Typography variant="body2">{t(intro, batchImportReviewReasonValues(candidates))}</Typography> : null}
+            {candidates.length && !valuesOnly ? <TextField
               select
               fullWidth
               required={canSelectAnyTarget}
@@ -298,7 +323,7 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
               {canCreate ? <MenuItem value="new">{t('library.importConflictDialog.importAsNew')}</MenuItem> : null}
             </TextField> : null}
             {candidates.length && !hasSelectable ? <Alert severity="info">{t('library.importDecision.alreadyLinked')}</Alert> : null}
-            <RadioGroup value={mode} aria-label={t('library.importDecision.mode')} onChange={event => {
+            {!valuesOnly && <RadioGroup value={mode} aria-label={t('library.importDecision.mode')} onChange={event => {
               setMode(event.target.value as 'copy' | 'link');
               setShowUnresolvedErrors(false);
               setBatchChoices(null);
@@ -308,9 +333,9 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
               setSourceState(createEmptyContributorSourcesState());
               setShowSourceErrors(false);
             }}>
-              <FormControlLabel disabled={submitting} value="link" control={<Radio />} label={t(batchReview ? 'library.batchImport.link' : 'library.importDecision.link')} />
-              <FormControlLabel disabled={submitting} value="copy" control={<Radio />} label={t(batchReview ? 'library.batchImport.copy' : 'library.importDecision.copy')} />
-            </RadioGroup>
+              <FormControlLabel disabled={submitting || previewPending} value="link" control={<Radio />} label={t(batchReview ? 'library.batchImport.link' : 'library.importDecision.link')} />
+              <FormControlLabel disabled={submitting || previewPending} value="copy" control={<Radio />} label={t(batchReview ? 'library.batchImport.copy' : 'library.importDecision.copy')} />
+            </RadioGroup>}
             {modeHelpKey ? <Alert severity="info">{t(modeHelpKey)}</Alert> : null}
             {targetId && mode === 'link' && allowSharing && !directSharingAllowed ? <Alert severity="info">{t('library.importDecision.shareUnavailable')}</Alert> : null}
             {Boolean(unresolvedFields?.size) && <Alert severity="info">{t('library.batchImport.chooseConflicts')}</Alert>}
@@ -347,7 +372,10 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
         </DialogContent>
         <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
           <Button type="button" disabled={submitting} onClick={onClose}>{t('common:actions.cancel')}</Button>
-          {batchReview && <Button type="button" disabled={submitting} onClick={batchReview.onSkip}>{t('library.batchImport.skip')}</Button>}
+          {batchReview?.onSkip && <Button type="button" disabled={submitting} onClick={batchReview.onSkip}>{t('library.batchImport.skip')}</Button>}
+          {valuesOnly && <Button type="button" disabled={submitting} onClick={valuesOnly.onReset}>
+            {t('library.batchImport.resetSelection')}
+          </Button>}
           <DisabledActionTooltip title={nonCorrectableDisabledReason}>
             <Button type="submit" variant="contained" disabled={Boolean(nonCorrectableDisabledReason)}>
               {t(batchReview ? 'library.batchImport.applySelection' : onDecision ? 'library.varietyImport.continue' : mode === 'copy' ? 'library.importDecision.copy' : 'library.importDecision.link')}

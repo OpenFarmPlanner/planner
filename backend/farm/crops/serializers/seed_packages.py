@@ -1,10 +1,12 @@
 """Serializer for seed packages."""
 
+from decimal import Decimal
 
 from rest_framework import serializers
 
 from farm.common.serializer_fields import (
     _resolve_active_project_from_serializer,
+    repeats_stored_value,
 )
 from farm.models import (
     SeedPackage,
@@ -28,10 +30,12 @@ class SeedPackageSerializer(serializers.ModelSerializer):
         validators = []
         extra_kwargs = {'crop': {'required': False}, 'size_unit': {'default': SeedPackage.UNIT_GRAMS}}
 
-
-
-
-
+    def validate_size_value(self, value: Decimal) -> Decimal:
+        # The same rule as the packages nested in a crop write; a stored legacy
+        # size the request repeats unchanged still passes (#1252).
+        if value <= 0 and not repeats_stored_value(self, 'size_value', value):
+            raise serializers.ValidationError('size_value must be > 0')
+        return value
 
     def validate(self, attrs):
         attrs = super().validate(attrs)

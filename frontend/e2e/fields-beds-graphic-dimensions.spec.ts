@@ -6,8 +6,6 @@ import { apiRequest, loginWithDeterministicProject, toggleGraphicEdit } from './
 // preview and one explicit save; a used area goes through the season
 // preview/confirm dialog like the List (#1636).
 
-test.use({ serviceWorkers: 'block' });
-
 const LOCATION = 'Maßhof';
 
 async function openGraphic(page: Page, locationId: number) {
@@ -159,15 +157,21 @@ test('explicit Graphic correction previews consequences and preserves a stale dr
     name: 'Genutztes Beet', field: field.id, length_m: 10, width_m: 1,
   });
   await apiRequest(page, 'POST', '/planting-plans/', { bed: bed.id, season: season.id });
+  await page.waitForLoadState('networkidle');
   await page.evaluate(id => {
     localStorage.setItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`, String(id));
   }, season.id);
+  await expect.poll(() => page.evaluate(() => (
+    localStorage.getItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`)
+  ))).toBe(String(season.id));
   await openGraphic(page, location.id);
 
   await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
   await page.getByRole('menuitem', { name: 'Falsche Maße berichtigen' }).click();
   const panel = page.getByRole('region', { name: 'Falsche Maße berichtigen' });
+  await expect(panel.getByRole('textbox', { name: 'Länge (m)' })).toBeFocused();
   await panel.getByRole('textbox', { name: 'Breite (m)' }).fill('1,5');
+  await expect(panel.getByRole('textbox', { name: 'Breite (m)' })).toHaveValue('1,5');
   await panel.getByRole('button', { name: 'Speichern' }).click();
   const dialog = page.getByRole('dialog', { name: 'Falsche Maße berichtigen' });
   await expect(dialog).toContainText('Neu: 10 × 1,5 m (15 m²)');
@@ -195,6 +199,7 @@ test('explicit Graphic correction previews consequences and preserves a stale dr
   await panel.getByRole('button', { name: 'Aktuelle Maße prüfen' }).click();
   await expect(panel.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('11');
   await expect(panel.getByRole('textbox', { name: 'Breite (m)' })).toHaveValue('1,5');
+  await expect(panel.getByRole('button', { name: 'Speichern' })).toBeEnabled();
   await panel.getByRole('button', { name: 'Speichern' }).click();
   await dialog.getByRole('button', { name: 'Maße speichern' }).click();
   await expect(panel).toBeHidden();

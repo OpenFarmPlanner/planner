@@ -9,6 +9,8 @@
 import type { TFunction } from 'i18next';
 import type { AppNotification, PublicCropFieldChange } from '../api/types';
 import { formatPublicCropFieldChanges } from '../crop-library/components/publicCropLibrary/formatters';
+import { MODERATION_PAGE_PATH, moderationTabPath } from '../crop-library/moderationTabs';
+import { MODERATOR_ROLE_SETTINGS_PATH } from '../crop-library/moderatorRole';
 import { getCropFieldLabel } from '../pages/cropsHistoryUtils';
 import { SPECIES_REVIEW_PARAM } from '../crops/speciesReview/speciesReviewModel';
 
@@ -24,7 +26,7 @@ function buildMessageContext(
   notification: AppNotification,
   tCrops: TFunction,
 ): Record<string, unknown> {
-  const context = notification.context ?? {};
+  const context = withAnonymousPreparer(notification, tCrops);
   const changedFields = (context as { changed_fields?: unknown }).changed_fields;
   if (!Array.isArray(changedFields) || changedFields.length === 0) {
     return context;
@@ -33,6 +35,21 @@ function buildMessageContext(
     ...context,
     changes: formatPublicCropFieldChanges(changedFields as PublicCropFieldChange[], tCrops),
   };
+}
+
+/**
+ * A package of prepared changes names its preparer only by a chosen public
+ * name (#2931); without one it reads like the queue row, "Anonym".
+ */
+function withAnonymousPreparer(
+  notification: AppNotification,
+  tCrops: TFunction,
+): Record<string, unknown> {
+  const context = notification.context ?? {};
+  if (notification.notification_type !== 'crop_library_change_package' || context.prepared_by) {
+    return context;
+  }
+  return { ...context, prepared_by: tCrops('library.anonymousAuthor') };
 }
 
 export function getNotificationMessage(
@@ -191,12 +208,34 @@ export function getNotificationLink(notification: AppNotification): string | nul
   if (notification.notification_type === 'public_crop_contribution_reply') {
     const contributionId = contributionIdOf(notification);
     return contributionId
-      ? `/app/public-library-moderation?contributionId=${contributionId}`
-      : '/app/public-library-moderation';
+      ? `${MODERATION_PAGE_PATH}?contributionId=${contributionId}`
+      : MODERATION_PAGE_PATH;
   }
   // One summary per moderator, about the queue as a whole: it has no target row (#2419).
   if (notification.notification_type === 'crop_library_moderation_summary') {
-    return '/app/public-library-moderation';
+    return MODERATION_PAGE_PATH;
+  }
+  // Proposals and access requests each have their own tab there (#2935).
+  if (notification.notification_type === 'crop_species_proposal_submitted') {
+    return moderationTabPath('species');
+  }
+  if (
+    notification.notification_type === 'moderator_request_submitted'
+    || notification.notification_type === 'moderator_invitation_accepted'
+    || notification.notification_type === 'moderator_invitation_declined'
+  ) {
+    return moderationTabPath('contributors');
+  }
+  if (notification.notification_type === 'moderator_request_approved') {
+    return MODERATION_PAGE_PATH;
+  }
+  // The invitation is answered, and the role shown, in the account settings (#2923).
+  if (
+    notification.notification_type === 'moderator_invitation'
+    || notification.notification_type === 'moderator_request_rejected'
+    || notification.notification_type === 'moderator_role_removed'
+  ) {
+    return MODERATOR_ROLE_SETTINGS_PATH;
   }
   // A library species change opens the project's crop species review (#2762); a
   // change linked to a single crop also selects that crop. A swap the project
@@ -225,7 +264,7 @@ export function getNotificationLink(notification: AppNotification): string | nul
       // closest place the decision is visible.
       return '/app/crop-library';
     case 'public_library_moderation':
-      return '/app/public-library-moderation';
+      return MODERATION_PAGE_PATH;
     default:
       return null;
   }

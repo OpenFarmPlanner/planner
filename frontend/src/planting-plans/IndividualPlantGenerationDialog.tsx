@@ -5,9 +5,10 @@ import {
 import { useTheme } from '@mui/material/styles';
 import type { StemCoordinates } from '../api/types';
 import { LocalizedDecimalField } from '../components/inputs/LocalizedDecimalField';
+import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { useTranslation } from '../i18n';
 import {
-  defaultEdgeMargins, generateRegularPlants, MAX_INDIVIDUAL_POSITIONS, type RegularPlantInputs,
+  centimetres, defaultEdgeMargins, generateRegularPlants, MAX_INDIVIDUAL_POSITIONS, type RegularPlantInputs,
 } from '../pages/individualPlantGeneration';
 import type { RectSize } from '../pages/graphicalLayoutUtils';
 import type { PlantGenerationGeometry } from '../pages/graphicalPlantPlacement';
@@ -111,6 +112,29 @@ export function IndividualPlantGenerationDialog({
     max: number(preview.maxAdditional), cap: number(Math.min(MAX_INDIVIDUAL_POSITIONS, countLimit ?? MAX_INDIVIDUAL_POSITIONS)),
     free: number(preview.freeSlots),
   });
+  // Each problem is shown at the field that can solve it; a target without dimensions has none.
+  const invalid = (value: number | null) => centimetres(value) === null;
+  const problem = preview.problem;
+  const countProblem = problem === 'count' || problem === 'cap' || problem === 'notEnough';
+  const countShown = mode === 'exact';
+  const fields = useSubmitFieldErrors({
+    count: countProblem && countShown ? message || '' : '',
+    plantSpacing: (problem === 'spacing' && (!inputs.plantSpacing || invalid(inputs.plantSpacing)))
+      || problem === 'noFit' || (countProblem && !countShown) ? message || '' : '',
+    rowSpacing: problem === 'spacing' && (!inputs.rowSpacing || invalid(inputs.rowSpacing)) ? message || '' : '',
+    marginWidth: problem === 'margin' && invalid(marginWidth) ? message || '' : '',
+    marginLength: problem === 'margin' && invalid(marginLength) ? message || '' : '',
+  });
+  const fieldProps = (field: Parameters<typeof fields.messageFor>[0]) => ({
+    inputRef: fields.inputRefFor(field),
+    error: Boolean(fields.messageFor(field)),
+    helperText: fields.messageFor(field) || undefined,
+  });
+  const shownAtField = (['count', 'plantSpacing', 'rowSpacing', 'marginWidth', 'marginLength'] as const)
+    .some(field => fields.messageFor(field));
+  const confirm = () => {
+    if (fields.validate() && preview.positions.length) onConfirm(preview.positions);
+  };
   const belowRecommendation = preview.positions.length > 0 && (
     (inputs.plantSpacing ?? 0) < (suggestedSpacing.plantSpacing ?? 0)
     || (inputs.rowSpacing ?? 0) < (suggestedSpacing.rowSpacing ?? 0)
@@ -128,7 +152,7 @@ export function IndividualPlantGenerationDialog({
               <MenuItem value="max">{tr('max')}</MenuItem>
             </TextField>
             {mode === 'exact' && <LocalizedDecimalField fullWidth size="small" inputMode="numeric"
-              label={tr('extraCount')} value={inputs.count} onValueChange={count => update({ count })}
+              {...fieldProps('count')} label={tr('extraCount')} value={inputs.count} onValueChange={count => update({ count })}
               onInvalidValue={() => update({ count: null })} />}
           </Stack>
           <TextField select slotProps={{ select: { MenuProps: { container } } }} fullWidth size="small" label={tr('orientation')} value={inputs.along}
@@ -137,18 +161,18 @@ export function IndividualPlantGenerationDialog({
             <MenuItem value="width">{tr('width')}</MenuItem>
           </TextField>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-            <LocalizedDecimalField fullWidth size="small" label={tr('plantSpacing')} value={inputs.plantSpacing}
+            <LocalizedDecimalField fullWidth size="small" {...fieldProps('plantSpacing')} label={tr('plantSpacing')} value={inputs.plantSpacing}
               onValueChange={plantSpacing => update({ plantSpacing })}
               onInvalidValue={() => update({ plantSpacing: null })} />
-            <LocalizedDecimalField fullWidth size="small" label={tr('rowSpacing')} value={inputs.rowSpacing}
+            <LocalizedDecimalField fullWidth size="small" {...fieldProps('rowSpacing')} label={tr('rowSpacing')} value={inputs.rowSpacing}
               onValueChange={rowSpacing => update({ rowSpacing })}
               onInvalidValue={() => update({ rowSpacing: null })} />
           </Stack>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-            <LocalizedDecimalField fullWidth size="small" label={tr('marginWidth')} value={marginWidth}
+            <LocalizedDecimalField fullWidth size="small" {...fieldProps('marginWidth')} label={tr('marginWidth')} value={marginWidth}
               onValueChange={marginWidth => update({ marginWidth })}
               onInvalidValue={() => update({ marginWidth: null })} />
-            <LocalizedDecimalField fullWidth size="small" label={tr('marginLength')} value={marginLength}
+            <LocalizedDecimalField fullWidth size="small" {...fieldProps('marginLength')} label={tr('marginLength')} value={marginLength}
               onValueChange={marginLength => update({ marginLength })}
               onInvalidValue={() => update({ marginLength: null })} />
           </Stack>
@@ -160,13 +184,12 @@ export function IndividualPlantGenerationDialog({
             })}</Typography>
           )}
           {belowRecommendation && <Alert severity="warning">{tr('belowRecommendation')}</Alert>}
-          {message && <Alert severity="info">{message}</Alert>}
+          {message && !shownAtField && <Alert severity="info">{message}</Alert>}
         </Stack>
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap' }}>
         <Button onClick={onClose}>{t('common:actions.cancel')}</Button>
-        <Button variant="contained" disabled={!preview.positions.length}
-          onClick={() => onConfirm(preview.positions)}>{confirmLabel ?? tr('apply')}</Button>
+        <Button variant="contained" disabled={problem === 'dimensions'} onClick={confirm}>{confirmLabel ?? tr('apply')}</Button>
       </DialogActions>
     </Dialog>
   );

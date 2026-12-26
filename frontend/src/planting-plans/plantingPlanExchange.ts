@@ -17,6 +17,7 @@ import {
   type SpreadsheetCell,
 } from '../crops/spreadsheetFile';
 import { downloadJsonFile } from '../crops/exportUtils';
+import { FOREIGN_FILE_CODES, growingAreaOnlyColumns, isProjectExport } from '../export/foreignImportFile';
 import {
   downloadTabularFile,
   restoreCsvFormulaText,
@@ -45,6 +46,7 @@ export type PlantingPlanCanonicalField =
   | 'crop'
   | 'variety'
   | 'cultivation_type'
+  | 'growing_method'
   | 'planning_type'
   | 'planned_planting_date'
   | 'planned_harvest_start'
@@ -66,6 +68,7 @@ export const PLANTING_PLAN_TEMPLATE_COLUMNS: readonly PlantingPlanCanonicalField
   'crop',
   'variety',
   'cultivation_type',
+  'growing_method',
   'planning_type',
   'planned_planting_date',
   'planned_harvest_start',
@@ -83,6 +86,16 @@ export const PLANTING_PLAN_EXPORT_COLUMNS: readonly PlantingPlanCanonicalField[]
   'crop_id',
   'bed_id',
 ];
+
+/** A JSON `format` of the growing-area exchange, whose files belong to that import. */
+const GROWING_AREA_JSON_FORMAT_NAME = 'openfarmplanner.growing_areas';
+
+/** Columns a planting plan shares with a growing-area list; every other one marks a planting-plan file. */
+const AREA_SHARED_FIELDS: ReadonlySet<PlantingPlanCanonicalField> = new Set([
+  'location', 'parcel', 'bed', 'crop', 'area_usage_sqm', 'notes',
+]);
+
+export const isPlanOnlyField = (field: PlantingPlanCanonicalField): boolean => !AREA_SHARED_FIELDS.has(field);
 
 export interface PlantingPlanExportContext {
   seasonsById: ReadonlyMap<number, Season>;
@@ -153,6 +166,7 @@ export function getPlantingPlanColumnHeader(t: TFunction, field: PlantingPlanCan
     case 'crop': return t('plantingPlans:import.columns.crop');
     case 'variety': return t('plantingPlans:import.columns.variety');
     case 'cultivation_type': return t('plantingPlans:columns.cultivationType');
+    case 'growing_method': return t('plantingPlans:columns.growingMethod');
     case 'planning_type': return t('plantingPlans:columns.planningType');
     case 'planned_planting_date': return t('plantingPlans:import.columns.plannedPlantingDate');
     case 'planned_harvest_start': return t('plantingPlans:import.columns.plannedHarvestStart');
@@ -213,6 +227,7 @@ export function planToExchangeRecord(
     variety: variety || null,
     crop_id: plan.crop ?? null,
     cultivation_type: plan.cultivation_type || null,
+    growing_method: plan.growing_method_name || null,
     planning_type: planPlanningType(plan),
     planned_planting_date: plan.planting_date ?? null,
     planned_harvest_start: plan.harvest_date ?? null,
@@ -240,6 +255,7 @@ function recordToTabularRow(
       case 'crop': return record.crop ?? null;
       case 'variety': return record.variety ?? null;
       case 'cultivation_type': return cultivationTypeLabel(t, record.cultivation_type);
+      case 'growing_method': return record.growing_method ?? null;
       case 'planning_type': return planningTypeLabel(t, record.planning_type);
       case 'planned_planting_date': return parseIsoDate(record.planned_planting_date);
       case 'planned_harvest_start': return parseIsoDate(record.planned_harvest_start);
@@ -288,19 +304,23 @@ export function buildPlantingPlanTemplateRows(t: TFunction): PlantingPlanImportR
   const year = new Date().getFullYear();
   const prevYear = String(year - 1);
   const nextYear = String(year + 1);
-  const loc = t('plantingPlans:import.template.locationName');
-  const parcelA = t('plantingPlans:import.template.parcelA');
-  const parcelB = t('plantingPlans:import.template.parcelB');
-  const bed1 = t('plantingPlans:import.template.bed1');
-  const bed2 = t('plantingPlans:import.template.bed2');
+  // Areas and crops of the growing-area and crop import templates, read from
+  // their own keys so the three templates always fit together.
+  const loc = t('hierarchy:import.template.locationName');
+  const parcelA = t('hierarchy:import.template.parcelA');
+  const tunnel = t('hierarchy:import.template.parcelB');
+  const bed1 = t('hierarchy:import.template.bed1');
+  const carrot = t('crops:import.template.directSownName');
+  const carrotVariety = t('crops:import.template.varietyName');
+  const tomato = t('crops:import.template.speciesName');
   return [
     {
       season: prevYear,
       location: loc,
       parcel: parcelA,
       bed: bed1,
-      crop: t('plantingPlans:import.template.cropCarrot'),
-      variety: t('plantingPlans:import.template.varietyCarrot'),
+      crop: carrot,
+      variety: carrotVariety,
       cultivation_type: 'direct_sowing',
       planned_planting_date: null,
       planned_harvest_start: null,
@@ -315,10 +335,10 @@ export function buildPlantingPlanTemplateRows(t: TFunction): PlantingPlanImportR
     {
       season: nextYear,
       location: loc,
-      parcel: parcelA,
-      bed: bed2,
-      crop: t('plantingPlans:import.template.cropTomato'),
-      variety: t('plantingPlans:import.template.varietyTomato'),
+      parcel: tunnel,
+      bed: bed1,
+      crop: tomato,
+      variety: '',
       cultivation_type: 'pre_cultivation',
       planned_planting_date: `${nextYear}-05-15`,
       planned_harvest_start: `${nextYear}-07-25`,
@@ -333,9 +353,9 @@ export function buildPlantingPlanTemplateRows(t: TFunction): PlantingPlanImportR
     {
       season: nextYear,
       location: loc,
-      parcel: parcelB,
+      parcel: parcelA,
       bed: bed1,
-      crop: t('plantingPlans:import.template.cropLettuce'),
+      crop: tomato,
       variety: '',
       cultivation_type: 'purchased_transplant',
       planned_planting_date: `${nextYear}-04-20`,
@@ -387,7 +407,7 @@ export function downloadPlantingPlanTemplate(
   downloadTabularFile([sheet], format, filename);
 }
 
-interface LookupTables {
+export interface PlantingPlanLookupTables {
   headers: Map<string, PlantingPlanCanonicalField>;
   cultivationTypes: Map<string, PlanCultivationType>;
   planningTypes: Map<string, PlanningType>;
@@ -402,6 +422,7 @@ const CANONICAL_HEADER_ALIASES: Record<PlantingPlanCanonicalField, readonly stri
   variety: ['variety', 'sorte', 'variété', 'variete', 'variedad', 'varietà', 'variedade', 'ras'],
   cultivation_type: ['cultivation_type', 'cultivation type', 'anbauart', 'mode de culture', 'tipo de cultivo', 'tipo di coltivazione', 'teeltwijze'],
   planning_type: ['planning_type', 'planning type', 'planungsart'],
+  growing_method: ['growing_method', 'growing method', 'method'],
   planned_planting_date: [
     'planned_planting_date', 'planned planting date', 'planned sowing/planting date',
     'planting_date', 'planting date', 'pflanztermin',
@@ -451,7 +472,7 @@ const CANONICAL_CULTIVATION_ALIASES: Record<PlanCultivationType, readonly string
   ],
 };
 
-async function buildLookupTables(): Promise<LookupTables> {
+export async function buildPlantingPlanLookupTables(): Promise<PlantingPlanLookupTables> {
   const languageCodes = SUPPORTED_LANGUAGES.map(entry => entry.code);
   await loadLanguages(languageCodes);
   const headers = new Map<string, PlantingPlanCanonicalField>();
@@ -566,6 +587,37 @@ function isRowEmpty(row: readonly SpreadsheetCell[]): boolean {
   return row.every(cell => cell === null || cell === undefined || String(cell).trim() === '');
 }
 
+function rejectedFile(format: PlantingPlanExportFormat, code: string): ParsedPlantingPlanFileResult {
+  return {
+    format,
+    sourceProjectId: null,
+    plans: [],
+    recognizedColumns: [],
+    ignoredColumns: [],
+    parseErrors: [{ code }],
+  };
+}
+
+/**
+ * A growing-area list has no planting-plan column and, without a crop column, any
+ * growing-area column. A crop column marks a planting plan, unless Type comes with
+ * a parent ID or dimensions, as in a growing-area export.
+ */
+function isGrowingAreaList(
+  headers: readonly string[],
+  lookups: PlantingPlanLookupTables,
+): boolean {
+  const fields = headers.map(header => lookups.headers.get(normalizeToken(header)));
+  if (fields.some(field => field !== undefined && isPlanOnlyField(field))) return false;
+  const languageCodes = SUPPORTED_LANGUAGES.map(entry => entry.code);
+  const areaColumn = growingAreaOnlyColumns(
+    languageCodes.map(code => i18n.getFixedT(code, ['hierarchy'])),
+  );
+  const areaColumns = headers.map(areaColumn).filter(column => column !== null);
+  if (!fields.includes('crop')) return areaColumns.length > 0;
+  return areaColumns.includes('type') && areaColumns.some(column => column !== 'type');
+}
+
 function parseJsonImportContent(text: string): ParsedPlantingPlanFileResult {
   let parsed: unknown;
   try {
@@ -587,14 +639,9 @@ function parseJsonImportContent(text: string): ParsedPlantingPlanFileResult {
   } else if (parsed && typeof parsed === 'object') {
     const obj = parsed as Record<string, unknown>;
     if (obj.format !== undefined && obj.format !== PLANTING_PLAN_JSON_FORMAT) {
-      return {
-        format: 'json',
-        sourceProjectId: null,
-        plans: [],
-        recognizedColumns: [],
-        ignoredColumns: [],
-        parseErrors: [{ code: 'unsupported_json_format', detail: String(obj.format) }],
-      };
+      return rejectedFile('json', obj.format === GROWING_AREA_JSON_FORMAT_NAME
+        ? FOREIGN_FILE_CODES.growingAreas
+        : 'unsupported_json_format');
     }
     if (typeof obj.source_project_id === 'number' && Number.isInteger(obj.source_project_id)) {
       sourceProjectId = obj.source_project_id;
@@ -604,14 +651,7 @@ function parseJsonImportContent(text: string): ParsedPlantingPlanFileResult {
     }
   }
   if (!rawPlans) {
-    return {
-      format: 'json',
-      sourceProjectId,
-      plans: [],
-      recognizedColumns: [],
-      ignoredColumns: [],
-      parseErrors: [{ code: 'missing_plans_array' }],
-    };
+    return rejectedFile('json', 'unsupported_json_format');
   }
   const plans: PlantingPlanImportRowInput[] = rawPlans.map((entry, idx) => {
     if (!entry || typeof entry !== 'object') {
@@ -666,8 +706,11 @@ export async function parsePlantingPlanImportFile(
     };
   }
 
-  const lookups = await buildLookupTables();
+  if (isProjectExport(tables)) return rejectedFile(format, FOREIGN_FILE_CODES.projectExport);
+  const lookups = await buildPlantingPlanLookupTables();
   const isCsv = format === 'csv';
+  const headerTexts = tables.flatMap(table => (table.rows[0] ?? []).map(cell => normalizeCellString(cell, isCsv)));
+  if (isGrowingAreaList(headerTexts, lookups)) return rejectedFile(format, FOREIGN_FILE_CODES.growingAreas);
   const plans: PlantingPlanImportRowInput[] = [];
   const recognizedColumns: PlantingPlanColumnMapping[] = [];
   const recognizedSet = new Set<string>();

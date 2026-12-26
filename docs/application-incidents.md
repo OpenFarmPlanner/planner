@@ -42,9 +42,10 @@ parcel and bed) create, update and partial-update requests the API therefore che
 each HTTP 400 validation error itself. It reports the rejection when an error has no
 stable rule that the browser can localize:
 
-- `unknown_message`: uncoded prose, unless the shared
-  [registry](../backend/farm/common/save_diagnostics.json) lists it under
-  `localized_messages`, the legacy texts the browser still translates by their text;
+- `unknown_message`: uncoded prose or tokens, unless the shared
+  [registry](../backend/farm/common/save_diagnostics.json) maps it under
+  `localized_messages` (read by both `backend/farm/common/save_diagnostics.py` and
+  `frontend/src/api/errors.ts`, so the two sides cannot drift);
 - `unknown_code`: a code outside the registry's `rules`.
 
 Registered rules, the fields' own DRF messages and structured `{code, detail}`
@@ -120,9 +121,10 @@ The separate supplier-offer PATCH uses a different editor and endpoint.
 
 ## Interpreting a route failure
 
-For `route_render`, the area and frontend release comparison describe **only the
-event that triggered the email**. Neither value enters the grouping key. The
-occurrence count can include other areas, releases and clients.
+For `route_render`, the area, frontend release comparison and error class
+describe **only the event that triggered the email**. None of these values
+enters the grouping key. The occurrence count can include other areas,
+releases and clients.
 
 - **Sampled route area** comes from the matched leaf route's static
   [registration](../frontend/src/App.tsx). A wildcard, missing registration or
@@ -131,12 +133,23 @@ occurrence count can include other areas, releases and clients.
   boundary or the outer root boundary. Shared layouts and loaders can also
   fail there. There is no stable application-owned error-site ID in either
   boundary, so it sends no script or stack location.
+- **Sampled error class** is the JavaScript error's `name` from a fixed list.
+  Any other name is `other`; reports from old clients give `unknown`. No message
+  or stack is sent. `NotFoundError` points to React failing to insert or remove a
+  DOM node that something else replaced, typically browser translation or an
+  extension (see [translated pages](i18n.md#browser-translation)).
 - **Sampled frontend release vs API** compares the version embedded by
   [Vite](../frontend/vite.config.ts) from `backend/config/version.py` at build
   time with the serving API release. Check for an old tab or cached assets on
   `older`, or a deployment mismatch on `newer`. The comparison is a client
   hint. `same` means equal release numbers and cannot distinguish rebuilds of
   that release. Missing information gives `unknown`.
+
+Production's web server access log (Uberspace, `~/logs/webserver/access_log`,
+local time, kept 7 days; enabled 2026-12-22) adds what a report leaves out: the
+`POST /api/client-errors/application/` line carries the browser and operating
+system, its referrer the site origin, and the reload after the error page logs
+the page path. The privacy policy's hosting section covers this log.
 
 The December 8 and 10, 2026 reports on API 1.348.0 predate these diagnostics.
 Both reports were accepted (HTTP 204). Neither identified a route or bundle.
@@ -166,8 +179,9 @@ captures DRF codes before JSON rendering without changing either API body.
 The header is exposed to already allowed CORS origins. The browser forwards
 only the matched sample, never the header itself.
 
-Only `route_render` accepts the optional `area` and `client_release`.
-The browser sends only registered areas or `unknown`. Django checks the area
+Only `route_render` accepts the optional `area`, `client_release` and
+`error_class`. The browser sends only registered areas or `unknown`, and only an
+allowlisted error name or `other`. Django checks the area
 allowlist, accepts only `unknown` or three bounded decimal version components,
 then discards the raw version. Only `missing_translation` with operation
 `app_runtime` (emitted by i18next in production builds once the namespace's
@@ -230,3 +244,51 @@ For the browser journey set `DJANGO_ENV=development`, `DEPLOYMENT_ENVIRONMENT=de
 4. From `backend/`, run `pdm run pytest -o addopts= accounts/tests/test_operator_alerts.py accounts/tests/test_registration_alerts.py farm/tests/test_validation_codes.py`. The in-memory transport checks the first alert, repeated events, cooldown, later-release recurrence, mail exceptions and zero sends. The registration suite also exercises the existing independent generic 500 mail path.
 
 The data these reports and emails contain, and the short-lived counters behind deduplication and rate limiting, are disclosed in the privacy policy (`legal.privacy.sections.hosting.legalBasis`); change both together.
+
+## Sustained authentication abuse alerts
+
+`backend/accounts/auth_abuse_alerts.py` emits bounded operator emails when sustained abnormal authentication patterns occur (#2021). It complements, and does not replace, the existing operational alerts:
+
+- `accounts/registration_alerts.py` keeps Turnstile configuration/outage alerts and activation-email delivery alerts.
+- `config/logging_filters.py` (`SkipDisallowedHostEmails`) keeps suppressing `DisallowedHost` email noise (#1054).
+- `config/throttle_log.py` keeps structured 429 logging and daily per-account counts (#2379).
+- `accounts/operator_alerts.py` keeps browser/API save-validation incidents and transactional mail failures.
+
+### Rules and default thresholds
+
+All rules evaluate fixed-window counters (`AUTH_ABUSE_WINDOW_SECONDS`, default `900` s; cache counter TTL `window_seconds * 2`, i.e. 30 minutes at default so hashed peer counters expire within the existing one-hour disclosure). Client identity uses only `request.META['REMOTE_ADDR']` populated by `TrustedProxyMiddleware` (#880); `X-Forwarded-For` and `Forwarded` headers are never read directly. Peers are mapped via `salted_hmac('auth_abuse:peer', ip).hexdigest()[:2]` into 256 fixed buckets, and distinct buckets are tracked inside a single 256-bit integer cache key per window.
+
+| Rule | Signal hooks | Default trigger threshold | Known false positives | What it cannot establish |
+| --- | --- | --- | --- | --- |
+| `sustained_login_failures` | Invalid credentials on login (`401`) and account restore (`400`) | Global `>= 40` (`AUTH_ABUSE_LOGIN_FAILURE_GLOBAL_THRESHOLD`) with `>= 3` distinct peer buckets (`AUTH_ABUSE_MIN_DISTINCT_BUCKETS`), **or** single peer bucket `>= 25` (`AUTH_ABUSE_LOGIN_FAILURE_PEER_THRESHOLD`) corroborated by `>= 3` `auth_login` 429s (`AUTH_ABUSE_CORROBORATING_THROTTLE_THRESHOLD`) | Large shared-NAT office/school retrying a mistyped password, password-manager outage | Whether any login succeeded or an account was compromised |
+| `sustained_auth_rate_limits` | 429 responses from `ThrottledRequestLogMiddleware` for allowlisted scopes (`auth_login`, `auth_register`, `auth_register_domain`, `auth_activation`, `auth_resend_activation`, `auth_password_reset_request`, `auth_password_reset_confirm`) | `>= 15` (`AUTH_ABUSE_THROTTLE_THRESHOLD`) auth 429s in window | Legitimate traffic burst behind a shared proxy or misbehaving client retry loop | Which client or account triggered the throttle, or whether requests were malicious |
+| `sustained_token_failures` | Invalid or expired UID/token on activation, password-reset confirm, and email-change confirm | `>= 15` (`AUTH_ABUSE_TOKEN_FAILURE_THRESHOLD`) in window | Users clicking expired email links after a delayed mail delivery or broken link rewriting by a mail scanner | Whether a real token was guessed or leaked |
+| `sustained_registration_abuse` | Honeypot hits, `turnstile_failed` rejections (never config/outage), and per-IP registration-success cap hits | `>= 15` (`AUTH_ABUSE_REGISTRATION_ABUSE_THRESHOLD`) in window | Automated accessibility/link checks hitting hidden fields, corporate NAT onboarding many users from one IP | Whether spam accounts were created outside the guarded paths |
+
+Normal isolated failed logins, routine 401/403 responses, expired sessions, malformed input, and routine registration validation errors never trigger these alerts.
+
+### Email safety, deduplication and limits
+
+- Recipients reuse `OPERATOR_ALERT_EMAILS` (empty in staging/development/test unless explicitly configured).
+- Each rule has an independent cooldown (`AUTH_ABUSE_ALERT_COOLDOWN_SECONDS`, default `1800` s) and a 24-hour non-personal follow-up counter (`auth_abuse:rule:<rule>:count`). Suppressed triggers are reported in the next alert as `Occurrences since previous alert`.
+- A dedicated hourly quota (`incident:mail:quota:auth_abuse`, `AUTH_ABUSE_ALERT_HOURLY_QUOTA`, default `6`) prevents authentication bursts from starving application-incident or transactional-mail alerts.
+- Subject: `[OpenFarmPlanner] Security signal: suspected authentication abuse`.
+- Body contains only allowlisted metadata: UTC timestamp, environment, API release, category (`auth_abuse`), rule, allowlisted operation/scope, severity (`suspected_abuse (unconfirmed)`), window seconds, window event count, follow-up count, corroboration label, explicit limitation notice, recommended next action, and this runbook path. No IPs, emails, usernames, account IDs, tokens, cookies, URLs, headers, or request payloads are included in cache keys, logs, or emails.
+- Alerting fails closed on cache or SMTP errors: HTTP status codes, bodies, anti-enumeration responses, and existing throttles never change.
+
+### Operator next actions
+
+1. Treat the signal as suspected abnormal traffic, not confirmed compromise; silence alone does not prove an account is safe or an incident is resolved.
+2. Check aggregate counts by rule/scope in application logs and, if warranted, inspect web server access logs on the host (`~/logs/webserver/access_log`) under the normal access-log retention policy.
+3. Confirm existing throttles, Turnstile verification, and email delivery alerts remain healthy. If a single misbehaving source continues, handle mitigation at the proxy/host boundary rather than weakening authentication controls.
+
+### Synthetic local verification
+
+Use a disposable local SQLite test run with captured mail (`EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend` or console backend and `OPERATOR_ALERT_EMAILS=capture@example.invalid`). Do not test against staging or production accounts.
+
+From `backend/`, run:
+
+```bash
+pdm run pytest -o addopts= accounts/tests/test_auth_abuse_alerts.py accounts/tests/test_operator_alerts.py accounts/tests/test_registration_alerts.py
+```
+

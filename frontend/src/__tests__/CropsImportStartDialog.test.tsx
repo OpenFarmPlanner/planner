@@ -308,8 +308,8 @@ describe('CropsImportStartDialog', () => {
       let finishDownload = () => {};
       vi.mocked(downloadCropImportTemplate).mockReturnValueOnce(new Promise<void>(resolve => { finishDownload = resolve; }));
       renderDialog();
-      const ods = screen.getByRole('button', { name: 'Vorlage herunterladen (.ods)' });
-      const xlsx = screen.getByRole('button', { name: 'oder als Excel (.xlsx)' });
+      const ods = screen.getByRole('button', { name: 'ODS: Vorlage mit Beispielen herunterladen' });
+      const xlsx = screen.getByRole('button', { name: 'Excel: Vorlage mit Beispielen herunterladen' });
       await userEvent.click(ods);
       expect(ods).toBeDisabled();
       expect(xlsx).toBeDisabled();
@@ -321,7 +321,7 @@ describe('CropsImportStartDialog', () => {
     it('shows a localized download error and retries the requested format', async () => {
       vi.mocked(downloadCropImportTemplate).mockRejectedValueOnce(new Error('network details')).mockResolvedValueOnce(undefined);
       renderDialog();
-      await userEvent.click(screen.getByRole('button', { name: 'oder als Excel (.xlsx)' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Excel: Vorlage mit Beispielen herunterladen' }));
       expect(await screen.findByRole('alert')).toHaveTextContent('Die Vorlage konnte nicht geladen werden.');
       expect(screen.queryByText('network details')).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: i18n.getFixedT('de', 'common')('runtime.retryAction') }));
@@ -332,8 +332,8 @@ describe('CropsImportStartDialog', () => {
     it('downloads the template as OpenDocument, or as Excel on request', async () => {
       renderDialog();
 
-      await userEvent.click(screen.getByRole('button', { name: 'Vorlage herunterladen (.ods)' }));
-      await userEvent.click(screen.getByRole('button', { name: 'oder als Excel (.xlsx)' }));
+      await userEvent.click(screen.getByRole('button', { name: 'ODS: Vorlage mit Beispielen herunterladen' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Excel: Vorlage mit Beispielen herunterladen' }));
 
       expect(downloadCropImportTemplate).toHaveBeenNthCalledWith(1, t, 'ods');
       expect(downloadCropImportTemplate).toHaveBeenNthCalledWith(2, t, 'xlsx');

@@ -10,6 +10,12 @@ Frost-relative windows are tracked in #872 and #1707.
 
 ## Kinds and terms
 
+In the project crop form, the harvest windows come last among the windows. When
+the form splits its timing into single-cycle and perennial tabs
+(`shouldShowPlanningTypeTabs`, `crops/planningTypeTabs.ts`), they sit in the
+single-cycle tab instead, headed "Saisonale Erntefenster", because perennial
+plantings do not use them (#3096).
+
 The section is **Saisonale Zeiträume** / **Seasonal time windows** in the
 editor, the read-only crop and variety details, the import help, the history
 and the project export (#2133). Inside it the categories, the detail summary
@@ -200,6 +206,26 @@ resolved after inheritance, on the effective windows.
 
 The crop list loads every window of the project in one query
 (`load_timing_window_index`), pinned in the list query-count tests.
+`months_covered` resolves each window once per year (and keeps the months of a
+window it has seen), instead of once per month: the list asks it for every crop
+and growing method, once for `sowing_months` and once per environment, and the
+per-month resolution was the largest cost of a full crop list (#3012).
+`MonthsCoveredTest` pins it to the per-month `window_overlaps_month` check for
+every decade and week window.
+
+## Growing methods
+
+A crop's growing methods (#2912) have windows of their own: `CropTimingWindow`
+rows with `method` set, never part of the crop's `timing_windows`. Per kind, a
+plan with a method uses the method's windows when it has any of that kind,
+otherwise the crop's effective ones (`method_timing_windows`, frontend
+`methodTimingWindows`, pinned by the fixture's `method` cases); environment
+applicability follows. `sowing_months` and `sowing_months_by_environment` also
+cover the windows of the offered methods, each only of the kinds its
+cultivation type uses (`METHOD_WINDOW_KINDS`). The plan form and the
+planting-plan table send the chosen method to the live check as
+`growing_method_id`, so the hint checks only that method's windows.
+Details: [growing-methods.md](./growing-methods.md#planting-plans).
 
 ## History and undo
 
@@ -210,7 +236,8 @@ other crop field. A snapshot from before windows existed has no such key and
 leaves the current windows alone. A general window's snapshot has no
 `environment` key (`TimingWindow.snapshot_dict`), so revisions written before
 #2361 do not read as changed; an environment window carries it. The project
-export's `timing_window` table has an `environment` column.
+export's `timing_window` table has an `environment` column and a `method_id`
+column for a growing method's windows.
 
 ## Crop library
 
@@ -379,8 +406,9 @@ The JSON export carries the structured `timing_windows` list instead.
 ## Planning hints
 
 Never blocking (`farm/services/timing_window_check.py`). The windows are the
-crop's effective windows that apply in the plan's growing environment (see
-[Growing environments](#growing-environments)). A date is checked only when
+crop's effective windows, per kind replaced by the plan's growing method's
+(see [Growing methods](#growing-methods)), that apply in the plan's growing
+environment (see [Growing environments](#growing-environments)). A date is checked only when
 such windows of the matching kind exist:
 
 - direct sowing: the planting date (= sowing date) against Direktsaat;
