@@ -1,15 +1,19 @@
 """API endpoints for crops (CRUD, history, publish, undelete)."""
 
+import json
 from collections import ChainMap
 from collections.abc import Mapping
 from datetime import timedelta
+from hashlib import sha256
 from typing import Any
 
 from django.core.exceptions import ValidationError as ModelValidationError
+from django.core.signing import BadSignature, Signer
 from django.db import transaction
 from django.db.models import BooleanField, Exists, OuterRef, Prefetch, Q, QuerySet, Value
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 from django.utils.dateparse import parse_datetime
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
@@ -377,6 +381,26 @@ class CropViewSet(
     def _crops_affected_by_delete(self, crop: Crop) -> list[Crop]:
         return crops_affected_by_delete(crop, list(self._active_crop_group(crop)))
 
+    _SINGLE_DELETE_TOKEN_SALT = 'farm.crop_single_delete.preview'
+
+    @classmethod
+    def _single_delete_preview_token(
+        cls,
+        project_id: int,
+        actor_id: int,
+        crop_id: int,
+        affected_ids: list[int],
+    ) -> str:
+        payload = [project_id, actor_id, crop_id, sorted(affected_ids)]
+        digest = sha256(
+            json.dumps(payload, separators=(',', ':')).encode(),
+        ).hexdigest()
+        return Signer(salt=cls._SINGLE_DELETE_TOKEN_SALT).sign(digest)
+
+    def _delete_preview_actor_id(self, request: Request) -> int:
+        user = getattr(request, 'user', None)
+        return int(user.pk) if user is not None and getattr(user, 'pk', None) else 0
+
     def _delete_preview_payload(self, crop: Crop) -> dict[str, object]:
         group = list(self._active_crop_group(crop))
         affected_crops = crops_affected_by_delete(crop, group)
@@ -400,6 +424,7 @@ class CropViewSet(
             .filter(project_id=crop.project_id, crop_id__in=affected_ids)
             .count()
         )
+        actor_id = self._delete_preview_actor_id(self.request)
         return {
             'crop_ids': affected_ids,
             'ambiguous_general_group': general_count > 1,
@@ -415,6 +440,9 @@ class CropViewSet(
             'planning_data_count': planning_data_count,
             'deletes_general_crop': crop.variety_normalized is None,
             'group_without_general': crop.variety_normalized is not None and not general_count,
+            'preview_token': self._single_delete_preview_token(
+                crop.project_id, actor_id, crop.id, affected_ids,
+            ),
         }
 
     def is_library_write(self, request: Request) -> bool:
@@ -747,13 +775,65 @@ class CropViewSet(
                 )
         return None
 
+    def _single_delete_guard_error(
+        self,
+        request: Request,
+        crop: Crop,
+        affected_ids: list[int],
+    ) -> Response | None:
+        raw_token = request.query_params.get('preview_token')
+        if raw_token is not None:
+            try:
+                Signer(salt=self._SINGLE_DELETE_TOKEN_SALT).unsign(raw_token)
+            except BadSignature:
+                return self._delete_preview_changed_response(crop)
+            actor_id = self._delete_preview_actor_id(request)
+            expected_token = self._single_delete_preview_token(
+                crop.project_id, actor_id, crop.id, affected_ids,
+            )
+            if not constant_time_compare(expected_token, raw_token):
+                return self._delete_preview_changed_response(crop)
+            return None
+
+        raw_expected_ids = request.query_params.get('expected_crop_ids')
+        if raw_expected_ids is None:
+            return None
+        try:
+            expected_ids = {
+                int(part.strip())
+                for part in raw_expected_ids.split(',')
+                if part.strip()
+            }
+        except ValueError:
+            return self._delete_preview_changed_response(crop)
+        if not expected_ids or not set(affected_ids).issubset(expected_ids):
+            return self._delete_preview_changed_response(crop)
+        return None
+
+    def _delete_preview_changed_response(self, crop: Crop) -> Response:
+        return api_error_response(
+            code='crop_delete_preview_changed',
+            detail=(
+                'The crops affected by this deletion changed since the preview. '
+                'Review the updated preview before confirming.'
+            ),
+            status_code=status.HTTP_409_CONFLICT,
+            preview=self._delete_preview_payload(crop),
+        )
+
     def destroy(self, request, *args, **kwargs):
         with crop_identity_write(request.active_project.pk):
             crop = self.get_object()
             if crop.deleted_at is not None:
                 return Response(status=status.HTTP_204_NO_CONTENT)
+            affected_crops = self._crops_affected_by_delete(crop)
+            affected_ids = [affected.id for affected in affected_crops]
+            if (guard_error := self._single_delete_guard_error(
+                request, crop, affected_ids,
+            )) is not None:
+                return guard_error
             deleted_at = timezone.now()
-            for affected_crop in self._crops_affected_by_delete(crop):
+            for affected_crop in affected_crops:
                 affected_crop.deleted_at = deleted_at
                 affected_crop._history_action = EntityRevision.ACTION_DELETED
                 affected_crop.save(update_fields=['deleted_at', 'updated_at'])

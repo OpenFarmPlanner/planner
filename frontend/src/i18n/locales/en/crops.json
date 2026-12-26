@@ -398,7 +398,8 @@
     "varietyDeleted": "Variety deleted",
     "varietiesDeleted": "Varieties deleted",
     "restoreSuccess": "Version restored",
-    "restoreError": "Version could not be restored"
+    "restoreError": "Version could not be restored",
+    "deletePreviewChanged": "The affected crops changed since the preview. Please review the updated preview and confirm again."
   },
   "deleteDialog": {
     "title": "Delete project crop?",

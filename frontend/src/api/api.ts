@@ -280,7 +280,17 @@ export const cropAPI = {
     http.post<{ updated_count: number; undo_token: string | null }>('/crops/reset-colors/', { expected_project_id, crops }),
   undoVarietyColorReset: (expected_project_id: number, undo_token: string) =>
     http.post<{ updated_count: number }>('/crops/undo-color-reset/', { expected_project_id, undo_token }),
-  delete: (id: number) => http.delete(`/crops/${id}/`),
+  delete: (id: number, options?: { previewToken?: string; expectedCropIds?: number[] }) => {
+    const params: Record<string, string> = {};
+    if (options?.previewToken) {
+      params.preview_token = options.previewToken;
+    } else if (options?.expectedCropIds?.length) {
+      params.expected_crop_ids = options.expectedCropIds.join(',');
+    }
+    return Object.keys(params).length > 0
+      ? http.delete(`/crops/${id}/`, { params })
+      : http.delete(`/crops/${id}/`);
+  },
   history: (id: number) => http.get<CropHistoryEntry[]>(`/crops/${id}/history/`),
   restore: (id: number, history_id: number) => http.post<Crop>(`/crops/${id}/restore/`, { history_id }),
   undelete: (id: number) => http.post<Crop>(`/crops/${id}/undelete/`, {}),
