@@ -1,0 +1,25 @@
+id = "3111-dashboard-checklist-continuing-plans"
+category = "fixed"
+highlight = false
+link = "/app/dashboard"
+
+[text.de]
+summary = "Die Checkliste „Projektstart“ in der Übersicht erscheint nicht mehr, wenn mehrjährige Anbaupläne in die neue Saison weiterlaufen."
+
+[text.en]
+summary = "The \"Project start\" checklist on the Overview no longer reappears when perennial planting plans continue into the new season."
+
+[text.fr]
+summary = "La liste « Démarrage du projet » de la vue d'ensemble ne réapparaît plus lorsque des cultures pérennes se poursuivent dans la nouvelle saison."
+
+[text.es]
+summary = "La lista «Inicio del proyecto» del resumen ya no reaparece cuando hay cultivos plurianuales que continúan en la nueva temporada."
+
+[text.it]
+summary = "L'elenco \"Avvio del progetto\" nella panoramica non ricompare più quando delle colture poliennali proseguono nella nuova stagione."
+
+[text.pt]
+summary = "A lista \"Início do projeto\" na visão geral deixa de reaparecer quando há culturas plurianuais que continuam na nova época."
+
+[text.nl]
+summary = "De checklist 'Projectstart' in het overzicht verschijnt niet meer wanneer meerjarige teelten doorlopen in het nieuwe seizoen."
