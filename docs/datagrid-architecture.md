@@ -626,8 +626,8 @@ MUI's stock edit cells didn't fit a few OpenFarmPlanner-specific needs:
 - **`GermanDateEditCell.tsx`** no longer exports an edit-cell component —
   the component itself was confirmed unused as a `renderEditCell` anywhere
   and removed. The file now only holds the shared
-  `parseGermanDateText`/`formatDateAsGerman` helpers that `DateEditCell`
-  imports.
+  `parseEditableDateText`/`formatEditableDate` helpers (language-aware
+  separator: `.` de/en, `/` fr/es/it/pt, `-` nl) that `DateEditCell` imports.
 - **`SearchableSelectEditCell`** wraps an MUI Autocomplete for single-select
   columns with large option lists (crops, suppliers) that a plain
   `singleSelect` dropdown wouldn't make browsable; `columns.tsx` also
