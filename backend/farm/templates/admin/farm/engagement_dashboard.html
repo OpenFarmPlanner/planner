@@ -1,5 +1,9 @@
 {% extends "admin/base_site.html" %}
-{% load i18n tz %}
+{% load i18n static tz %}
+
+{% block extrahead %}{{ block.super }}
+<script src="{% static 'farm/admin/engagement_dashboard.js' %}" defer></script>
+{% endblock %}
 
 {% block extrastyle %}{{ block.super }}
 <style>
@@ -11,6 +15,58 @@
   #history-storage table { width: 100%; max-width: 42rem; }
   .usage-filters { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: baseline; }
   .usage-filters [aria-current="true"] { font-weight: 700; }
+  .usage-project-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem 1.25rem;
+    align-items: center;
+    padding: .75rem;
+    border-bottom: 1px solid var(--hairline-color, var(--border-color));
+  }
+  .usage-search { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; max-width: 100%; }
+  .usage-search input[type="search"] {
+    min-width: 0;
+    width: min(16rem, 100%);
+    padding: .3rem .5rem;
+    color: var(--body-fg);
+    background: var(--body-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+  }
+  .usage-search button.button { padding: .35rem .75rem; }
+  .usage-search-clear { color: var(--link-fg); }
+  .usage-status-filters { gap: .4rem; }
+  .usage-status-filters a {
+    display: inline-block;
+    padding: .25rem .6rem;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    background: var(--darkened-bg);
+    color: var(--link-fg);
+    text-decoration: none;
+  }
+  .usage-status-filters a:hover,
+  .usage-status-filters a:focus-visible {
+    border-color: var(--primary);
+    color: var(--link-hover-color, var(--link-fg));
+  }
+  .usage-status-filters a[aria-current="true"] {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--button-fg);
+  }
+  .usage-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  #projects th.num, #projects td.num { text-align: right; font-variant-numeric: tabular-nums; }
   .usage-trends .usage-filters, .usage-chart { margin: .75rem 0; padding-inline: .75rem; }
   .usage-kpis {
     display: grid;
@@ -55,10 +111,10 @@
   <p class="help">
     {% if dashboard.show_all %}
       {% translate "Alle Projekte werden in den Projektkennzahlen berücksichtigt." %}
-      <a href="{{ show_all_toggle_url }}">{% translate "Filter wieder aktivieren" %}</a>
+      <a href="{{ show_all_toggle_url }}" data-usage-control="show-all-toggle">{% translate "Filter wieder aktivieren" %}</a>
     {% else %}
       {% blocktranslate count counter=dashboard.hidden_projects_count %}{{ counter }} Gast-, Demo- oder Superuser-Projekt aus den Projektkennzahlen ausgeblendet.{% plural %}{{ counter }} Gast-, Demo- oder Superuser-Projekte aus den Projektkennzahlen ausgeblendet.{% endblocktranslate %}
-      <a href="{{ show_all_toggle_url }}">{% translate "Alle anzeigen" %}</a>
+      <a href="{{ show_all_toggle_url }}" data-usage-control="show-all-toggle">{% translate "Alle anzeigen" %}</a>
     {% endif %}
   </p>
 
@@ -125,24 +181,37 @@
     <p class="help">{% translate "Die Gast-Demo wird über den öffentlichen Demo-Link ohne Konto gestartet und nach Sitzungsende gelöscht; sie wird nur als anonyme Tagessumme gezählt, eine spätere Registrierung lässt sich ihr daher nicht zuordnen. „Eigenes Projekt danach angelegt“ bezieht sich nur auf Demo-Projekte im eigenen Konto. Gast-Demos vor Einführung dieser Zählung sind nicht erfasst." %}</p>
   </div>
 
-  <div class="module">
-    <nav class="usage-filters" aria-label="{% translate 'Projekte nach letzter Aktivität filtern' %}">
-      {% for label, url, selected in activity_filter %}
-        <a href="{{ url }}"{% if selected %} aria-current="true"{% endif %}>{{ label }}</a>
-      {% endfor %}
-    </nav>
+  <div class="module" id="projects">
+    <div class="usage-project-toolbar">
+      <form method="get" action="#projects" class="usage-search" role="search" data-usage-control="search-form" data-usage-control-input="search-input">
+        {% for key, value in search_hidden_params %}
+          <input type="hidden" name="{{ key }}" value="{{ value }}">
+        {% endfor %}
+        <label for="project-search" class="usage-sr-only">{% translate "Projekt suchen" %}</label>
+        <input id="project-search" type="search" name="q" value="{{ search_query }}" placeholder="{% translate 'Projekt suchen' %}" data-usage-control="search-input">
+        <button type="submit" class="button" data-usage-control="search-submit" data-usage-fallback="search-input">{% translate "Suchen" %}</button>
+        {% if search_query %}
+          <a href="{{ search_clear_url }}" class="usage-search-clear" data-usage-control="search-clear" data-usage-fallback="search-input">{% translate "Zurücksetzen" %}</a>
+        {% endif %}
+      </form>
+      <nav class="usage-filters usage-status-filters" aria-label="{% translate 'Projekte nach Status filtern' %}">
+        {% for item in status_filter %}
+          <a href="{{ item.url }}"{% if item.selected %} aria-current="true"{% endif %} data-usage-control="{{ item.control_id }}">{{ item.label }}</a>
+        {% endfor %}
+      </nav>
+    </div>
     <table>
       <caption>{% translate "Projekte" %}</caption>
       <thead><tr>
         {% for column in project_columns %}
-        <th scope="col"{% if column.is_sorted %} class="sorted {{ column.ascending|yesno:'ascending,descending' }}" aria-sort="{{ column.ascending|yesno:'ascending,descending' }}"{% endif %}>
+        <th scope="col" class="{% if column.key == 'parcel_area' or column.key == 'member_count' or column.key == 'planting_plan_count' %}num {% endif %}{% if column.is_sorted %}sorted {{ column.ascending|yesno:'ascending,descending' }}{% endif %}"{% if column.is_sorted %} aria-sort="{{ column.ascending|yesno:'ascending,descending' }}"{% endif %}>
           {% if column.is_sorted %}
           <div class="sortoptions">
-            <a class="sortremove" href="{{ column.url_remove }}" title="{% translate 'Sortierung entfernen' %}"></a>
-            <a class="toggle {{ column.ascending|yesno:'ascending,descending' }}" href="{{ column.url_toggle }}" title="{% translate 'Sortierung umkehren' %}"></a>
+            <a class="sortremove" href="{{ column.url_remove }}" title="{% translate 'Sortierung entfernen' %}" data-usage-control="sort-remove-{{ column.key }}" data-usage-fallback="sort-primary-{{ column.key }}"></a>
+            <a class="toggle {{ column.ascending|yesno:'ascending,descending' }}" href="{{ column.url_toggle }}" title="{% translate 'Sortierung umkehren' %}" data-usage-control="sort-toggle-{{ column.key }}" data-usage-fallback="sort-primary-{{ column.key }}"></a>
           </div>
           {% endif %}
-          <div class="text"><a href="{{ column.url_primary }}">{{ column.label }}</a></div>
+          <div class="text"><a href="{{ column.url_primary }}" data-usage-control="sort-primary-{{ column.key }}">{{ column.label }}</a></div>
           <div class="clear"></div>
         </th>
         {% endfor %}
@@ -151,7 +220,8 @@
       {% for row in project_rows %}
         <tr>
           <th scope="row"><a href="{% url 'admin:farm_project_change' row.project.pk %}">{{ row.project.name }}</a></th>
-          <td>
+          <td>{{ row.project.created_at|date:"SHORT_DATE_FORMAT" }}</td>
+          <td class="num">
             {% if row.parcels_with_area %}
               {{ row.parcel_area_display|floatformat:"-2" }} {{ row.parcel_area_unit }}
               {% if row.parcel_area_is_partial %}({% translate "unvollständig" %}){% endif %}
@@ -159,16 +229,25 @@
               {% translate "Fläche unbekannt" %}
             {% endif %}
           </td>
-          <td>{{ row.member_count }}</td>
-          <td>{{ row.planting_plan_count }}</td>
-          <td>{{ row.last_active|date:"SHORT_DATETIME_FORMAT"|default:"–" }}</td>
+          <td class="num">{{ row.member_count }}</td>
+          <td class="num">{{ row.planting_plan_count }}</td>
+          <td>
+            {% if row.last_active %}
+              {{ row.last_active|date:"SHORT_DATETIME_FORMAT" }}
+            {% elif row.last_active_unknown %}
+              {% translate "unbekannt" %}
+            {% else %}
+              {% translate "noch nie" %}
+            {% endif %}
+          </td>
           <td>{{ row.status }}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="6">{% translate "Keine Projekte vorhanden." %}</td></tr>
+        <tr><td colspan="7">{% translate "Keine Projekte vorhanden." %}</td></tr>
       {% endfor %}
       </tbody>
     </table>
+    <p class="help">{% translate "Zuletzt aktiv: letzte Änderung durch eine Person. Updates der Software und automatische Vorgänge zählen nicht." %}</p>
   </div>
 
   <div class="module">
@@ -222,7 +301,7 @@
         <th>{% translate "Neue Projekte" %}</th>
         <th>{% translate "Davon aktiviert" %}</th>
         <th>{% translate "Anteil aktiviert" %}</th>
-        <th>{% translate "Ø Tage bis Aktivierung" %}</th>
+        <th>{% translate "Median Tage bis zum ersten Anbauplan" %}</th>
       </tr></thead>
       <tbody>
       {% for row in dashboard.monthly_growth %}
@@ -231,14 +310,14 @@
           <td>{{ row.new_projects }}</td>
           <td>{{ row.activated_projects }}</td>
           <td>{{ row.activation.percent }} %</td>
-          <td>{{ row.average_days_to_activation|default_if_none:"–" }}</td>
+          <td>{{ row.median_days_to_activation|default_if_none:"–" }}</td>
         </tr>
       {% empty %}
         <tr><td colspan="5">{% translate "Keine Projekte vorhanden." %}</td></tr>
       {% endfor %}
       </tbody>
     </table>
-    <p class="help">{% translate "Aktiviert bedeutet: das Projekt hat nach der Anlage einen ersten Standort oder eine erste Anbauplanung erstellt." %}</p>
+    <p class="help">{% translate "Aktiviert heißt: Das Projekt hat mindestens einen Anbauplan. Der automatisch angelegte erste Standort zählt nicht." %}</p>
   </div>
 
   <div class="module">

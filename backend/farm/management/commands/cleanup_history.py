@@ -20,6 +20,7 @@ from farm.models import (
 )
 from farm.services.change_packages import purge_empty_packages as purge_empty_change_packages
 from farm.services.crop_library_usage import WINDOW_DAYS
+from farm.services.engagement_dashboard import human_entity_revision_filter
 from farm.services.moderation_suggestions import purge_expired as purge_moderation_suggestions
 from farm.services.usage_capture import ACTIVITY_RETENTION_DAYS
 
@@ -27,7 +28,8 @@ from farm.services.usage_capture import ACTIVITY_RETENTION_DAYS
 class Command(BaseCommand):
     help = (
         "Delete history entries older than 30 days, retaining the latest pre-cutoff "
-        "revision per entity and latest complete project checkpoint as restore anchors. "
+        "revision per entity, latest complete project checkpoint as restore anchors, "
+        "and latest human revision per project for usage analytics. "
         "CropRevision/ProjectRevision are legacy "
         "tables with a flat cutoff, draining until empty."
     )
@@ -63,9 +65,21 @@ class Command(BaseCommand):
             .filter(position=1)
             .values_list("id", flat=True)
         )
+        human_ids = (
+            older.filter(human_entity_revision_filter())
+            .annotate(
+                position=Window(
+                    expression=RowNumber(),
+                    partition_by=["project_id"],
+                    order_by=[F("created_at").desc(), F("id").desc()],
+                )
+            )
+            .filter(position=1)
+            .values_list("id", flat=True)
+        )
         deleted_entity, _ = (
             EntityRevision.objects.filter(created_at__lt=cutoff)
-            .exclude(id__in=set(latest_ids) | set(checkpoint_ids))
+            .exclude(id__in=set(latest_ids) | set(checkpoint_ids) | set(human_ids))
             .delete()
         )
 

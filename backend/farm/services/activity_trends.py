@@ -194,6 +194,7 @@ def build_activity_trends(
     series: str,
     include_hidden: bool,
     excluded_project_ids: set[int],
+    active_projects_override: int | None = None,
 ) -> ActivityTrends:
     """Summarize the retained UTC window, treating pre-collection days as unknown."""
     end = now.astimezone(UTC).date()
@@ -242,7 +243,11 @@ def build_activity_trends(
         action_categories=action_categories,
         active_users=activity.aggregate(users=Count('user_id', distinct=True))['users']
         if measured else None,
-        active_projects=totals.get('projects'),
+        active_projects=(
+            active_projects_override
+            if active_projects_override is not None
+            else totals.get('projects')
+        ),
         object_changes=totals.get('changes'),
         registrations=registrations.count(),
         new_projects=projects.count(),
