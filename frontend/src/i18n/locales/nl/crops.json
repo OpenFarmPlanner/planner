@@ -3358,7 +3358,7 @@
   },
   "timingWindows": {
     "sectionTitle": "Seizoensperioden",
-    "harvestTabHeading": "Seizoensperioden voor de oogst",
+    "harvestTabHeading": "Seizoensgebonden oogstperioden",
     "done": "Gereed",
     "categoryHeadings": {
       "pre_cultivation": "Opkweek",

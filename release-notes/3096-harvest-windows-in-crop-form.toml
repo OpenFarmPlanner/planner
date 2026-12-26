@@ -4,7 +4,7 @@ highlight = false
 link = "/app/crops"
 
 [text.de]
-summary = "Im Formular einer Kultur stehen die Erntezeiträume jetzt bei den anderen saisonalen Zeiträumen."
+summary = "Im Formular einer Kultur stehen die Erntefenster jetzt bei den anderen saisonalen Zeiträumen."
 details = "Du findest sie nach Anzucht, Direktsaat und Pflanzung. Bei Kulturen mit den Tabs „Satzkultur“ und „Dauerkultur“ bleiben sie im Tab „Satzkultur“."
 
 [text.en]
