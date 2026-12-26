@@ -284,5 +284,27 @@ describe("PlantingPlans coupled-field live link", () => {
       expect(cellOf("planting_date")?.textContent).toBe(new Date(2026, 4, 1).toLocaleDateString("de-DE"));
       expect(cellOf("sowing_date")?.textContent).toBe(new Date(2026, 3, 11).toLocaleDateString("de-DE"));
     });
+
+    it("rejects an ambiguous slash date in English without crashing or saving", async () => {
+      const { default: i18n } = await import("../i18n");
+      await i18n.changeLanguage("en");
+      try {
+        const user = userEvent.setup();
+        await renderPlantingPlans();
+        await user.click(screen.getByRole("button", { name: /^Date view / }));
+        await user.click(screen.getByRole("menuitemradio", { name: "Planned", exact: true }));
+
+        await user.dblClick(cellOf("planting_date")!);
+        await waitFor(() => expect(document.querySelector(".MuiDataGrid-row--editing")).toBeTruthy());
+        const plantingInput = within(cellOf("planting_date")!).getByRole("textbox");
+        fireEvent.change(plantingInput, { target: { value: "1/2/2006" } });
+        await user.keyboard("{Enter}");
+
+        expect(await screen.findByText("Enter a valid date.")).toBeInTheDocument();
+        expect(apiMocks.planUpdate).not.toHaveBeenCalled();
+      } finally {
+        await i18n.changeLanguage("de");
+      }
+    });
   });
 });

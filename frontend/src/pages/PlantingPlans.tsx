@@ -377,8 +377,15 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const uiLanguage = i18n.resolvedLanguage ?? i18n.language;
   const dateLocale = resolveSeasonDateLocale(i18n);
   const formatGridDate = useCallback(
-    (date: Date | null | undefined) => (date ? formatCalendarDate(date, dateLocale) : ""),
-    [dateLocale],
+    (date: Date | string | null | undefined) => {
+      if (!date) return "";
+      if (date instanceof Date) {
+        return Number.isNaN(date.getTime()) ? "" : formatCalendarDate(date, dateLocale);
+      }
+      const parsed = toGridDateValue(date, uiLanguage);
+      return parsed ? formatCalendarDate(parsed, dateLocale) : String(date);
+    },
+    [dateLocale, uiLanguage],
   );
   const outletContext = useOutletContext<RootLayoutOutletContext | null>();
   const activeSeason = outletContext?.activeSeason ?? null;
