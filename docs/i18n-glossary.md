@@ -69,7 +69,7 @@ and English currently use the same text for both.
 | Ernten | Récoltes / Récoltes | Cosechas / Cosechas | Raccolte / Raccolte | Colheitas / Colheitas | Oogsten / Oogsten | Skördar / Skördar |
 | Saatgutbedarf | Semences / Besoin en semences | Semillas / Necesidad de semillas | Sementi / Fabbisogno di sementi | Sementes / Necessidades de sementes | Zaad / Zaadbehoefte | Utsäde / Utsädesbehov |
 | Jungpflanzenbedarf | Plants / Besoin en plants | Plantel / Necesidad de plantel | Piantine / Fabbisogno di piantine | Plantas / Necessidades de plantas de viveiro | Plantgoed / Plantgoedbehoefte | Plantor / Plantbehov |
-| Feldbelegung (Kalender-Modus) | Occupation / Occupation des parcelles | Ocupación / Ocupación de parcelas | Occupazione / Occupazione degli appezzamenti | Ocupação / Ocupação das parcelas | Bezetting / Perceelbezetting | Skiftesbeläggning / Skiftesbeläggning |
+| Feldbelegung (Kalender-Modus) | Occupation / Occupation des parcelles | Ocupación / Ocupación de parcelas | Occupazione / Occupazione degli appezzamenti | Ocupação / Ocupação das parcelas | Bezetting / Perceelbezetting | Beläggning / Skiftesbeläggning |
 | Anzucht (Kalender-Modus) | Pépinière / Pépinière | Semillero / Semillero | Vivaio / Vivaio | Viveiro / Viveiro | Opkweek / Opkweek | Förkultivering / Förkultivering |
 
 The sidebar and the phone drawer group these destinations under four section
