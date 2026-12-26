@@ -1,16 +1,20 @@
 import type {
-  Crop, CropGrowingMethod, CropTimingWindow, CultivationType, EffectiveCropGrowingMethod, TimingWindowKind,
+  Crop, CropGrowingMethod, CropTimingWindow, CultivationType, TimingWindowKind,
 } from '../api/types';
 import { isTimingWindowComplete, toTimingWindowPayload } from './timingWindows';
 
 /**
- * Growing methods (Anbauverfahren, #2912) in the crop form, detail and
+ * Growing methods (Anbauverfahren, #2912) on the crop page and in the
  * exchange. A method belongs to a Kultur or to a crop without one; a linked
  * Sorte offers its Kultur's. See docs/growing-methods.md.
  */
 type T = (key: string, options?: Record<string, unknown>) => string;
 
 export const GROWING_METHODS_FIELD = 'growing_methods';
+export const CULTIVATION_TYPE_LABEL_KEYS = {
+  pre_cultivation: 'crops:form.cultivationTypePreCultivation',
+  direct_sowing: 'crops:form.cultivationTypeDirectSowing',
+} as const satisfies Record<CultivationType, string>;
 /** Same caps as the API (`MAX_GROWING_METHODS_PER_CROP`). */
 export const MAX_GROWING_METHODS = 20;
 export const MAX_GROWING_METHOD_NAME_LENGTH = 100;
@@ -73,19 +77,48 @@ export function toGrowingMethodPayload(method: CropGrowingMethod, keepId = true)
   };
 }
 
-const comparable = (methods: readonly CropGrowingMethod[] | undefined): string => JSON.stringify(
-  (methods ?? []).map((method) => toGrowingMethodPayload(method)),
+/** Whether the editor changed the method; unchanged, it closes without asking. */
+export const growingMethodChanged = (before: CropGrowingMethod, after: CropGrowingMethod): boolean => (
+  JSON.stringify(toGrowingMethodPayload(before)) !== JSON.stringify(toGrowingMethodPayload(after))
 );
 
-/** Whether the form changed the methods; an unchanged list is not written back. */
-export const growingMethodsChanged = (
-  before: readonly CropGrowingMethod[] | undefined, after: readonly CropGrowingMethod[] | undefined,
-): boolean => comparable(before) !== comparable(after);
+/** A copy of the method without its id, under a name the crop does not use yet. */
+export function duplicateGrowingMethod(
+  method: CropGrowingMethod, methods: readonly CropGrowingMethod[], t: T,
+): CropGrowingMethod {
+  const taken = new Set(methods.map(({ name }) => nameKey(name)));
+  const candidate = (number: number): string => {
+    const suffix = number === 1 ? t('growingMethods.copySuffix') : t('growingMethods.copySuffixNumbered', { number });
+    return `${method.name.trim().slice(0, MAX_GROWING_METHOD_NAME_LENGTH - suffix.length - 1)} ${suffix}`;
+  };
+  let number = 1;
+  while (taken.has(nameKey(candidate(number)))) number += 1;
+  return {
+    ...method, id: undefined, name: candidate(number), timing_windows: method.timing_windows.map((window) => ({ ...window })),
+  };
+}
 
-/** The methods a Sorte offers from its Kultur, for the read-only list. */
-export const inheritedGrowingMethods = (crop: Crop | null | undefined): EffectiveCropGrowingMethod[] => (
-  (crop?.effective_growing_methods ?? []).filter((method) => method.inherited)
-);
+/**
+ * One change to a crop's methods, applied to the list as it is stored now, so
+ * a method someone else added or changed since the page loaded stays. Null
+ * when the method no longer exists.
+ */
+export type GrowingMethodChange =
+  | { type: 'save'; method: CropGrowingMethod }
+  | { type: 'move'; id: number; to: 'up' | 'down' }
+  | { type: 'delete'; id: number };
+
+export function applyGrowingMethodChange(
+  stored: readonly CropGrowingMethod[], change: GrowingMethodChange,
+): { methods: CropGrowingMethod[]; index: number } | null {
+  const id = change.type === 'save' ? change.method.id : change.id;
+  if (change.type === 'save' && id == null) return { methods: [...stored, change.method], index: stored.length };
+  const index = stored.findIndex((method) => method.id === id);
+  if (index === -1) return null;
+  if (change.type === 'save') return { methods: stored.map((method, at) => (at === index ? change.method : method)), index };
+  if (change.type === 'delete') return { methods: stored.filter((_, at) => at !== index), index };
+  return { methods: moveGrowingMethod(stored, index, change.to === 'up' ? index - 1 : index + 1), index };
+}
 
 /** The methods a crop offers: its own, or its Kultur's for a linked Sorte. */
 export const offeredGrowingMethods = (crop: Crop | null | undefined): CropGrowingMethod[] => (
@@ -102,15 +135,11 @@ export function growingMethodErrors(errors: Readonly<Record<string, string>>, in
     .map(([key, message]) => [key.slice(prefix.length), message]));
 }
 
-export const hasGrowingMethodError = (errors: Readonly<Record<string, string>>): boolean => (
-  Object.keys(errors).some((key) => key === GROWING_METHODS_FIELD || key.startsWith(`${GROWING_METHODS_FIELD}.`))
-);
-
 const DAY_FIELDS = ['growth_duration_days', 'harvest_duration_days', 'propagation_duration_days'] as const;
 const SPACING_FIELDS = ['row_spacing_cm', 'distance_within_row_cm'] as const;
 const MAX_DAYS = 3650;
 
-/** Field errors of the form's methods, under `growing_methods.<index>.<field>`. */
+/** Field errors of a crop's methods, under `growing_methods.<index>.<field>`. */
 export function validateGrowingMethods(
   methods: readonly CropGrowingMethod[] | undefined,
   cultivationTypes: readonly CultivationType[],

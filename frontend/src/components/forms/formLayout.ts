@@ -81,6 +81,17 @@ export const formGridSx: SxProps<Theme> = (theme) => ({
   },
 });
 
+/** `formGridSx` with two columns, for small dialogs whose fields need more room. */
+export const formTwoColumnGridSx: SxProps<Theme> = (theme) => ({
+  display: 'grid',
+  gap: theme.spacing(1.5),
+  alignItems: 'start',
+  gridTemplateColumns: 'minmax(0, 1fr)',
+  [theme.breakpoints.up('sm')]: {
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+  },
+});
+
 /** A field inside `formGridSx`: fills its cell. */
 export const formGridFieldSx = {
   width: '100%',

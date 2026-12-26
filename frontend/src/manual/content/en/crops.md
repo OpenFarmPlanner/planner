@@ -12,18 +12,19 @@ The crop's menu offers further actions such as versions, export or deleting.
 
 The time windows for **propagation**, **direct sowing** and **transplanting** give the usual thirds of a month or calendar weeks of the year. They serve as planning hints in the planting plans.
 
+- Time windows for the **Harvest** come last in the form. If it has the tabs **Single-cycle crop** and **Perennial planting**, they are in the **Single-cycle crop** tab.
 - You can limit a time window to one cultivation environment: open field, polytunnel or greenhouse. Planting plans on fields with that environment then use these windows, otherwise the general ones.
 - The **harvest duration** counts the days from harvest start to harvest end of one planting plan.
 
 ## Growing methods
 
-If you grow a crop in different ways, such as onions from seed and from sets, add one method each in the crop's form under **Growing methods** with **Add growing method**.
+If you grow a crop in different ways, such as onions from seed and from sets, add one method each on the crop's page in the **Growing methods** section with **Add growing method**.
 
-- Each method has a name, a **Cultivation type** and its own durations, spacings and seasonal time windows. An empty field takes the crop's value, shown as its placeholder.
-- The arrows change the order and the bin removes a method. Planting plans with a removed method then use the crop's values again.
+- Each method has a name, a **Cultivation type** and its own durations, spacings and seasonal time windows. An empty field takes the crop's value, shown in grey in the field.
+- **Edit** changes a method. The menu next to it lets you **Duplicate** it, for example as the starting point for a similar method, move it or **Delete** it. Planting plans with a deleted method then use the crop's values again.
 - Varieties use the growing methods of their crop; you edit them in the crop.
 - In a [planting plan](manual:planting-plans) you choose the method whose values it uses.
-- The crop details show each method with its values and its time windows in the year.
+- The section shows each method with its values and its time windows in the year.
 
 ## Crop rotation and companion planting
 

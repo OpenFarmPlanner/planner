@@ -56,6 +56,10 @@ interface TimingWindowsSectionProps {
   showTitle?: boolean;
   /** Variety highlight per kind (own windows vs. the Kultur's), like the other fields. */
   getKindHighlightSx?: (kind: TimingWindowKind) => SxProps<Theme> | undefined;
+  /** Heading of a kind where the short activity name lacks its context. */
+  headings?: Partial<Record<TimingWindowKind, string>>;
+  /** What applies to a kind without windows, shown below its heading. */
+  getKindFallback?: (kind: TimingWindowKind) => string | undefined;
 }
 
 const selectSx = {
@@ -276,6 +280,8 @@ export function TimingWindowsSection({
   kinds = SEASONAL_TIMING_WINDOW_KINDS,
   showTitle = true,
   getKindHighlightSx,
+  getKindFallback,
+  headings,
 }: TimingWindowsSectionProps) {
   const [rowState, setRowState] = useState<TimingWindowRows>(() => ({
     rows: windows.map((window, id) => ({ id, window })),
@@ -332,6 +338,7 @@ export function TimingWindowsSection({
       <Box sx={{ width: '100%', maxWidth: (theme) => theme.spacing(80) }}>
         {kinds.map((kind) => {
           const highlightSx = getKindHighlightSx?.(kind);
+          const fallback = getKindFallback?.(kind);
           const kindRows = rows
             .map((row, index) => ({ ...row, index }))
             .filter(({ window }) => window.kind === kind);
@@ -339,7 +346,7 @@ export function TimingWindowsSection({
             <Box key={kind} role="group" aria-label={t(`timingWindows.kinds.${kind}`)} sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
               <Box sx={actionBarSx}>
                 <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
-                  {t(`timingWindows.categoryHeadings.${kind}`)}
+                  {headings?.[kind] ?? t(`timingWindows.categoryHeadings.${kind}`)}
                 </Typography>
                 <Button
                   type="button"
@@ -354,6 +361,9 @@ export function TimingWindowsSection({
                   {kindRows.length === 0 && <span>{t('common:actions.add')}</span>}
                 </Button>
               </Box>
+              {kindRows.length === 0 && fallback ? (
+                <Typography variant="body2" color="text.secondary">{fallback}</Typography>
+              ) : null}
               {kindRows.length > 0 ? (
                 <Box sx={[{ display: 'flex', flexDirection: 'column', gap: 1 }, ...(highlightSx ? [highlightSx].flat() : [])] as SxProps<Theme>}>
                   {kindRows.map(({ id, window, index }, kindIndex) => (

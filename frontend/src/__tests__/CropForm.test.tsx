@@ -3091,147 +3091,65 @@ describe('CropForm', () => {
     families.mockRestore();
   });
 
-  describe('CropForm growing methods (#2912)', () => {
+  describe('CropForm harvest windows (#3096)', () => {
+    const kinds = () => screen.getAllByRole('group', { name: /^timingWindows\.kinds\./ })
+      .map((group) => group.getAttribute('aria-label')?.replace('timingWindows.kinds.', ''));
+    const crop: Crop = { id: 5, name: 'Buschbohne', variety: '', life_cycle: 'annual', cultivation_types: ['direct_sowing'] };
+
+    it('lists the harvest last among the seasonal windows when the form has no planning tabs', () => {
+      render(<CropForm crop={crop} formKind="crop" onSave={vi.fn()} onCancel={vi.fn()} />);
+      expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+      expect(kinds()).toEqual(['pre_cultivation', 'direct_sowing', 'planting', 'harvest']);
+      expect(screen.queryByText('timingWindows.harvestTabHeading')).not.toBeInTheDocument();
+    });
+
+    it('keeps the harvest once, inside the single-cycle tab, when the form has planning tabs', () => {
+      render(<CropForm crop={{ ...crop, life_cycle: 'perennial' }} formKind="crop" onSave={vi.fn()} onCancel={vi.fn()} />);
+      const harvest = within(screen.getByRole('tabpanel')).getByRole('group', { name: 'timingWindows.kinds.harvest' });
+      expect(within(harvest).getByText('timingWindows.harvestTabHeading')).toBeInTheDocument();
+      expect(kinds()).toEqual(['harvest', 'pre_cultivation', 'direct_sowing', 'planting']);
+    });
+  });
+
+  describe('CropForm growing methods (#3096)', () => {
     const ONION: Crop = {
       id: 5, name: 'Zwiebel', variety: '', cultivation_type: 'direct_sowing',
-      cultivation_types: ['direct_sowing'], growth_duration_days: 100, harvest_duration_days: 10,
+      cultivation_types: ['direct_sowing', 'pre_cultivation'], growth_duration_days: 100, harvest_duration_days: 10,
       growing_methods: [
         { id: 51, name: 'Saatzwiebel', cultivation_type: 'direct_sowing', growth_duration_days: 140,
           harvest_duration_days: null, propagation_duration_days: null, row_spacing_cm: 25,
           distance_within_row_cm: null, timing_windows: [] },
-        { id: 52, name: 'Perlzwiebel', cultivation_type: 'direct_sowing', growth_duration_days: 80,
-          harvest_duration_days: null, propagation_duration_days: null, row_spacing_cm: null,
-          distance_within_row_cm: null, timing_windows: [] },
       ],
     };
-    const card = (name: string) => screen.getByRole('group', { name });
-    const save = async (onSave: ReturnType<typeof vi.fn>) => {
-      fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
-      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-      return onSave.mock.calls[0][0] as Crop;
-    };
 
-    it('shows only the add button for a crop without methods and never writes them', async () => {
-      const onSave = vi.fn().mockResolvedValue(undefined);
-      render(<CropForm crop={{ ...ONION, growing_methods: [] }} formKind="crop" onSave={onSave} onCancel={vi.fn()} />);
-      expect(screen.queryByText('growingMethods.sectionTitle')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'growingMethods.add' })).toBeVisible();
-
-      fireEvent.change(screen.getByLabelText('row-spacing-input'), { target: { value: '30' } });
-      expect(await save(onSave)).not.toHaveProperty('growing_methods');
+    it('shows no growing methods, which are managed on the crop page', () => {
+      render(<CropForm crop={ONION} formKind="crop" onSave={vi.fn()} onCancel={vi.fn()} />);
+      expect(screen.queryByText(/growingMethods\./)).not.toBeInTheDocument();
+      expect(screen.queryByDisplayValue('Saatzwiebel')).not.toBeInTheDocument();
     });
 
-    it('adds a method with its own values and windows', async () => {
-      const onSave = vi.fn().mockResolvedValue(undefined);
-      render(<CropForm crop={{ ...ONION, growing_methods: [] }} formKind="crop" onSave={onSave} onCancel={vi.fn()} />);
-      fireEvent.click(screen.getByRole('button', { name: 'growingMethods.add' }));
-      const name = within(screen.getByTestId('growing-method-card')).getByRole('textbox', { name: 'form.name' });
-      expect(name).toHaveFocus();
-      fireEvent.change(name, { target: { value: 'Winterzwiebel' } });
-      const method = card('Winterzwiebel');
-      fireEvent.change(within(method).getByRole('spinbutton', { name: 'form.growthDurationDays' }), { target: { value: '270' } });
-      expect(within(method).getByRole('spinbutton', { name: 'form.harvestDurationDays' })).toHaveAttribute('placeholder', 'growingMethods.cropValue');
-      const sowing = within(method).getByRole('group', { name: 'timingWindows.kinds.direct_sowing' });
-      expect(within(method).queryByRole('group', { name: 'timingWindows.kinds.planting' })).not.toBeInTheDocument();
-      fireEvent.click(within(sowing).getByRole('button', { name: /common:actions\.add/ }));
-      fireEvent.change(within(sowing).getByLabelText('timingWindows.from: timingWindows.decade'), { target: { value: 'early' } });
-      fireEvent.change(within(sowing).getByLabelText('timingWindows.from: timingWindows.month'), { target: { value: '8' } });
-      fireEvent.change(within(sowing).getByLabelText('timingWindows.to: timingWindows.decade'), { target: { value: 'late' } });
-      fireEvent.change(within(sowing).getByLabelText('timingWindows.to: timingWindows.month'), { target: { value: '9' } });
-
-      expect((await save(onSave)).growing_methods).toEqual([expect.objectContaining({
-        name: 'Winterzwiebel', cultivation_type: 'direct_sowing', growth_duration_days: 270,
-        timing_windows: [expect.objectContaining({ kind: 'direct_sowing', start_month: 8, end_month: 9 })],
-      })]);
-    });
-
-    it('reorders and removes methods and keeps the ids of the others', async () => {
+    it('refuses to drop a cultivation type one of the methods uses', async () => {
       const onSave = vi.fn().mockResolvedValue(undefined);
       render(<CropForm crop={ONION} formKind="crop" onSave={onSave} onCancel={vi.fn()} />);
-      expect(screen.getByText('growingMethods.sectionTitle')).toBeVisible();
-      fireEvent.click(screen.getAllByRole('button', { name: 'growingMethods.moveDown' })[0]);
-      expect(screen.getAllByTestId('growing-method-card')
-        .map(card => (within(card).getByRole('textbox', { name: 'form.name' }) as HTMLInputElement).value))
-        .toEqual(['Perlzwiebel', 'Saatzwiebel']);
-      fireEvent.click(within(card('Saatzwiebel')).getByRole('button', { name: 'growingMethods.remove' }));
-      expect(screen.getByRole('button', { name: 'growingMethods.add' })).toHaveFocus();
-
-      expect((await save(onSave)).growing_methods).toEqual([
-        expect.objectContaining({ id: 52, name: 'Perlzwiebel' }),
-      ]);
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: 'form.cultivationType' }));
+      fireEvent.click(await screen.findByRole('option', { name: 'form.cultivationTypeDirectSowing' }));
+      expect(await screen.findByText('growingMethods.errors.cultivationTypeInUse')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'form.save', hidden: true }));
+      await waitFor(() => expect(onSave).not.toHaveBeenCalled());
     });
 
-    it('keeps the keyboard focus on a method moved to the first or last place', () => {
-      const third = { ...ONION.growing_methods![1], id: 53, name: 'Lauchzwiebel' };
-      render(<CropForm crop={{ ...ONION, growing_methods: [...ONION.growing_methods!, third] }} formKind="crop"
-        onSave={vi.fn()} onCancel={vi.fn()} />);
-      const cards = () => screen.getAllByTestId('growing-method-card');
-      const middleDown = within(cards()[1]).getByRole('button', { name: 'growingMethods.moveDown' });
-      middleDown.focus();
-      fireEvent.click(middleDown);
-      // The moved method is last: its down arrow is disabled, so its up arrow takes the focus.
-      expect(within(cards()[2]).getByRole('textbox', { name: 'form.name' })).toHaveValue('Perlzwiebel');
-      expect(within(cards()[2]).getByRole('button', { name: 'growingMethods.moveUp' })).toHaveFocus();
-
-      const middleUp = within(cards()[1]).getByRole('button', { name: 'growingMethods.moveUp' });
-      middleUp.focus();
-      fireEvent.click(middleUp);
-      expect(within(cards()[0]).getByRole('textbox', { name: 'form.name' })).toHaveValue('Lauchzwiebel');
-      expect(within(cards()[0]).getByRole('button', { name: 'growingMethods.moveDown' })).toHaveFocus();
-    });
-
-    it('does not write unchanged methods', async () => {
-      const onSave = vi.fn().mockResolvedValue(undefined);
-      render(<CropForm crop={ONION} formKind="crop" onSave={onSave} onCancel={vi.fn()} />);
-      fireEvent.change(screen.getByLabelText('row-spacing-input'), { target: { value: '30' } });
-      expect(await save(onSave)).not.toHaveProperty('growing_methods');
-    });
-
-    it('refuses a missing or duplicate name at the method', async () => {
-      const onSave = vi.fn().mockResolvedValue(undefined);
-      render(<CropForm crop={ONION} formKind="crop" onSave={onSave} onCancel={vi.fn()} />);
-      fireEvent.change(within(card('Perlzwiebel')).getByRole('textbox', { name: 'form.name' }), {
-        target: { value: ' saatzwiebel ' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'growingMethods.add' }));
-      fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
-      expect(await screen.findByText('growingMethods.errors.nameDuplicate')).toBeVisible();
-      expect(screen.getByText('growingMethods.errors.nameRequired')).toBeVisible();
-      expect(onSave).not.toHaveBeenCalled();
-    });
-
-    it('shows a rejected method value at the method, not at the crop', async () => {
+    it('shows a localized message when the server refuses the save because of a method', async () => {
       const onSave = vi.fn().mockRejectedValue({
         isAxiosError: true,
         response: { status: 400, data: {
-          growing_methods: { 1: { name: ['This field may not be blank.'] } },
-          code: 'validation_error',
-          field_errors: { growing_methods: { 1: { name: [{ code: 'blank' }] } } },
+          code: 'validation_error', growing_methods: ['raw'],
+          field_errors: { growing_methods: [{ code: 'growing_methods_on_variety' }] },
         } },
       });
       render(<CropForm crop={ONION} formKind="crop" onSave={onSave} onCancel={vi.fn()} />);
-      fireEvent.change(within(card('Perlzwiebel')).getByRole('spinbutton', { name: 'form.growthDurationDays' }), {
-        target: { value: '90' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
-      const method = card('Perlzwiebel');
-      expect(await within(method).findByText('crops:growingMethods.errors.nameRequired')).toBeVisible();
-      expect(screen.getAllByText('crops:growingMethods.errors.nameRequired')).toHaveLength(1);
-    });
-
-    it('shows the inherited methods of a linked Sorte read-only and never writes them', async () => {
-      const onSave = vi.fn().mockResolvedValue(undefined);
-      const sorte: Crop = {
-        id: 6, name: 'Zwiebel', variety: 'Rote', crop_species: 9, cultivation_types: ['direct_sowing'],
-        growing_methods: [],
-        effective_growing_methods: ONION.growing_methods!.map(method => ({ ...method, id: method.id!, inherited: true })),
-      };
-      render(<CropForm crop={sorte} formKind="variety" onSave={onSave} onCancel={vi.fn()} />);
-      const inherited = screen.getByTestId('inherited-growing-methods');
-      expect(within(inherited).getByText(/Saatzwiebel/)).toBeVisible();
-      expect(screen.queryByRole('button', { name: 'growingMethods.add' })).not.toBeInTheDocument();
       fireEvent.change(screen.getByLabelText('row-spacing-input'), { target: { value: '30' } });
-      expect(await save(onSave)).not.toHaveProperty('growing_methods');
+      fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+      expect(await screen.findByText('crops:growingMethods.errors.onVariety')).toBeVisible();
     });
   });
 });

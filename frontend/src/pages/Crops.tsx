@@ -888,8 +888,6 @@ function Crops() {
               display_color: undefined,
               display_color_override: null,
               copy_values_to_crop: firstVariety.copyValuesToCrop,
-              // The methods went to the new Kultur, which the Sorte offers them from.
-              growing_methods: undefined,
             });
             const varietyResponse = await cropAPI.create(varietyPayload as Crop);
             savedCrop = varietyResponse.data;
@@ -1076,6 +1074,11 @@ function Crops() {
           }}
           onEditCrop={handleEdit}
           onEditCompanions={setCompanionOwner}
+          onGrowingMethodsSaved={(saved) => {
+            // The Sorten offer the methods too, so the whole list is refreshed.
+            replaceSavedCrop(saved);
+            void fetchCrops(saved);
+          }}
           onAddVariety={handleAddVariety}
           onCreatePlan={handleCreatePlantingPlan}
           onOpenHistory={handleOpenHistory}

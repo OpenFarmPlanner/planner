@@ -12,18 +12,19 @@ Il menu della coltura offre altre azioni, come versioni, esportazione o eliminaz
 
 I periodi di **vivaio**, **semina diretta** e **trapianto** indicano le decadi del mese o le settimane abituali dell’anno. Servono da indicazione per la pianificazione delle serie.
 
+- I periodi di **Raccolta** sono gli ultimi nel modulo. Se ha le schede **Coltura a ciclo unico** e **Coltura permanente**, si trovano nella scheda **Coltura a ciclo unico**.
 - Puoi limitare un periodo a un ambiente di coltivazione: pieno campo, tunnel o serra. Le serie sugli appezzamenti con quell’ambiente usano allora questi periodi, altrimenti quelli generali.
 - La **durata della raccolta** conta i giorni dall’inizio alla fine della raccolta di una serie.
 
 ## Metodi di coltivazione
 
-Se coltivi una coltura in modi diversi, per esempio cipolle da seme e da bulbilli, aggiungi un metodo per ciascuno nel modulo della coltura, in **Metodi di coltivazione**, con **Aggiungi metodo di coltivazione**.
+Se coltivi una coltura in modi diversi, per esempio cipolle da seme e da bulbilli, aggiungi un metodo per ciascuno nella pagina della coltura, nella sezione **Metodi di coltivazione**, con **Aggiungi metodo di coltivazione**.
 
-- Ogni metodo ha un nome, un **Tipo di coltivazione** e durate, distanze e periodi stagionali propri. Un campo vuoto usa il valore della coltura, mostrato come segnaposto.
-- Le frecce cambiano l’ordine e il cestino rimuove un metodo. Le serie con un metodo rimosso tornano a usare i valori della coltura.
+- Ogni metodo ha un nome, un **Tipo di coltivazione** e durate, distanze e periodi stagionali propri. Un campo vuoto usa il valore della coltura, mostrato in grigio nel campo.
+- Con **Modifica** cambi un metodo. Nel menu accanto puoi scegliere **Duplica**, per esempio come base per un metodo simile, spostarlo o scegliere **Elimina**. Le serie con un metodo eliminato tornano a usare i valori della coltura.
 - Le varietà usano i metodi di coltivazione della loro coltura; li modifichi nella coltura.
 - In una [serie](manual:planting-plans) scegli il metodo di cui usa i valori.
-- I dettagli della coltura mostrano ogni metodo con i suoi valori e i suoi periodi nell’anno.
+- La sezione mostra ogni metodo con i suoi valori e i suoi periodi nell’anno.
 
 ## Rotazione colturale e consociazione
 

@@ -1,0 +1,32 @@
+id = "3096-harvest-windows-in-crop-form"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Im Formular einer Kultur stehen die Erntefenster jetzt bei den anderen saisonalen Zeiträumen."
+details = "Du findest sie nach Anzucht, Direktsaat und Pflanzung. Bei Kulturen mit den Tabs „Satzkultur“ und „Dauerkultur“ bleiben sie im Tab „Satzkultur“."
+
+[text.en]
+summary = "In a crop's form, the harvest windows now sit with the other seasonal time windows."
+details = "You find them after propagation, direct sowing and transplanting. For crops with the tabs “Single-cycle crop” and “Perennial planting” they stay in the “Single-cycle crop” tab."
+
+[text.fr]
+summary = "Dans le formulaire d’une culture, les périodes de récolte se trouvent désormais avec les autres périodes saisonnières."
+details = "Vous les trouvez après la pépinière, le semis direct et la plantation. Pour les cultures avec les onglets « Culture à cycle unique » et « Culture permanente », elles restent dans l’onglet « Culture à cycle unique »."
+
+[text.es]
+summary = "En el formulario de un cultivo, los periodos de cosecha están ahora junto a los demás periodos estacionales."
+details = "Los encuentras después de semillero, siembra directa y trasplante. En los cultivos con las pestañas «Cultivo de ciclo único» y «Cultivo permanente» siguen en la pestaña «Cultivo de ciclo único»."
+
+[text.it]
+summary = "Nel modulo di una coltura, i periodi di raccolta si trovano ora insieme agli altri periodi stagionali."
+details = "Li trovi dopo vivaio, semina diretta e trapianto. Per le colture con le schede «Coltura a ciclo unico» e «Coltura permanente» restano nella scheda «Coltura a ciclo unico»."
+
+[text.pt]
+summary = "No formulário de uma cultura, os períodos de colheita estão agora junto dos outros períodos sazonais."
+details = "Encontra-os depois de viveiro, sementeira direta e transplantação. Nas culturas com os separadores «Cultura de ciclo único» e «Cultura permanente», continuam no separador «Cultura de ciclo único»."
+
+[text.nl]
+summary = "In het formulier van een gewas staan de oogstperioden nu bij de andere seizoensperioden."
+details = "Je vindt ze na opkweek, directe zaai en uitplanten. Bij gewassen met de tabbladen ‘Eenmalige teelt’ en ‘Blijvende teelt’ blijven ze op het tabblad ‘Eenmalige teelt’."

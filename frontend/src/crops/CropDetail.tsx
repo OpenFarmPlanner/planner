@@ -111,6 +111,7 @@ interface CropDetailProps {
   onImportFile?: () => void;
   onEditCrop?: (crop: Crop) => void;
   onEditCompanions?: (crop: Crop) => void;
+  onGrowingMethodsSaved?: (crop: Crop) => void;
   onAddVariety?: (speciesCrop: Crop) => void;
   onCreatePlan?: () => void;
   onOpenHistory?: () => void;
@@ -141,7 +142,7 @@ import {
 } from './cropDetailFormatters';
 import { usePersistedCropFilters } from './usePersistedCropFilters';
 import { CropTimingWindowsDetail } from './CropTimingWindowsDetail';
-import { CropGrowingMethodsDetail } from './CropGrowingMethodsDetail';
+import { CropGrowingMethodsSection } from './CropGrowingMethodsSection';
 import { hasAnyDetailValue, hasDetailValue } from './cropDetailFieldVisibility';
 import { canBeSownInMonth } from './timingWindows';
 import { usePlantFamilies } from './plantFamilies';
@@ -160,6 +161,7 @@ export function CropDetail({
   onImportFile,
   onEditCrop,
   onEditCompanions,
+  onGrowingMethodsSaved,
   onAddVariety,
   onCreatePlan,
   onOpenHistory,
@@ -1494,7 +1496,8 @@ const detailSectionGridSx = {
             ) : null}
 
             <CropTimingWindowsDetail crop={selectedCrop} isVarietyView={!isSpeciesView && Boolean(selectedCrop.variety)} />
-            <CropGrowingMethodsDetail crop={selectedCrop} />
+            <CropGrowingMethodsSection key={`growing-methods:${selectedCrop.id ?? selectedCrop.name}`} crop={selectedCrop}
+              onSaved={onGrowingMethodsSaved} />
 
             {germinationRows.length > 0 ? (
               <CropGerminationDetails rows={germinationRows} source={getCropValueSource}

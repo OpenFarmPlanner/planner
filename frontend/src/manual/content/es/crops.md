@@ -12,18 +12,19 @@ El menú del cultivo ofrece más acciones, como versiones, exportación o elimin
 
 Los periodos de **semillero**, **siembra directa** y **trasplante** indican las decenas del mes o las semanas habituales del año. Sirven como indicación al planificar las series.
 
+- Los periodos de **Cosecha** aparecen al final en el formulario. Si tiene las pestañas **Cultivo de ciclo único** y **Cultivo permanente**, están en la pestaña **Cultivo de ciclo único**.
 - Puedes limitar un periodo a un entorno de cultivo: campo abierto, túnel o invernadero. Las series en parcelas con ese entorno usan entonces esos periodos; si no, los generales.
 - La **duración de la cosecha** cuenta los días entre el inicio y el fin de la cosecha de una serie.
 
 ## Métodos de cultivo
 
-Si cultivas un cultivo de varias maneras, por ejemplo cebollas de semilla y de bulbillo, añade un método para cada una en el formulario del cultivo, en **Métodos de cultivo**, con **Añadir método de cultivo**.
+Si cultivas un cultivo de varias maneras, por ejemplo cebollas de semilla y de bulbillo, añade un método para cada una en la página del cultivo, en la sección **Métodos de cultivo**, con **Añadir método de cultivo**.
 
-- Cada método tiene un nombre, un **Tipo de cultivo** y sus propias duraciones, distancias y periodos estacionales. Un campo vacío toma el valor del cultivo, que se muestra como texto de ejemplo.
-- Las flechas cambian el orden y la papelera elimina un método. Las series con un método eliminado vuelven a usar los valores del cultivo.
+- Cada método tiene un nombre, un **Tipo de cultivo** y sus propias duraciones, distancias y periodos estacionales. Un campo vacío toma el valor del cultivo, que se muestra en gris en el campo.
+- Con **Editar** cambias un método. En el menú de al lado puedes **Duplicar** el método, por ejemplo como punto de partida para otro parecido, moverlo o **Eliminar**lo. Las series con un método eliminado vuelven a usar los valores del cultivo.
 - Las variedades usan los métodos de cultivo de su cultivo; los editas en el cultivo.
 - En una [serie](manual:planting-plans) eliges el método cuyos valores usa.
-- Los detalles del cultivo muestran cada método con sus valores y sus periodos en el año.
+- La sección muestra cada método con sus valores y sus periodos en el año.
 
 ## Rotación y asociación de cultivos
 
