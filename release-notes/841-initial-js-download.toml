@@ -3,22 +3,22 @@ category = "improved"
 highlight = false
 
 [text.de]
-summary = "Öffentliche Seiten und Anbauflächen laden weniger JavaScript beim ersten Aufruf, da Layout und Unteransichten erst bei Bedarf geladen werden."
+summary = "Die öffentlichen Seiten und die Anbauflächen laden beim ersten Aufruf schneller, vor allem bei langsamer Verbindung."
 
 [text.en]
-summary = "Public pages and the growing-areas view download less JavaScript on first load by loading the app shell and subviews on demand."
+summary = "The public pages and the growing areas load faster on the first visit, especially on slow connections."
 
 [text.fr]
-summary = "Les pages publiques et les surfaces téléchargent moins de JavaScript au premier chargement en chargeant la coque et les vues à la demande."
+summary = "Les pages publiques et les surfaces de culture se chargent plus vite à la première visite, surtout avec une connexion lente."
 
 [text.es]
-summary = "Las páginas públicas y las superficies descargan menos JavaScript al abrirse al cargar la interfaz y las subvistas bajo demanda."
+summary = "Las páginas públicas y las superficies de cultivo cargan más rápido en la primera visita, sobre todo con conexiones lentas."
 
 [text.it]
-summary = "Le pagine pubbliche e le superfici scaricano meno JavaScript al primo avvio caricando shell dell'app e viste secondarie su richiesta."
+summary = "Le pagine pubbliche e le superfici coltivate si caricano più velocemente alla prima visita, soprattutto con connessioni lente."
 
 [text.pt]
-summary = "As páginas públicas e as áreas descarregam menos JavaScript no primeiro acesso ao carregar a interface e as subvistas sob pedido."
+summary = "As páginas públicas e as áreas de cultivo carregam mais depressa na primeira visita, sobretudo com ligações lentas."
 
 [text.nl]
-summary = "Openbare pagina's en teeltvlakken downloaden minder JavaScript bij het eerste bezoek door de schil en subweergaven op aanvraag te laden."
+summary = "De openbare pagina's en de teeltoppervlakken laden sneller bij het eerste bezoek, vooral met een trage verbinding."

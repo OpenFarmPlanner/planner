@@ -38,7 +38,7 @@ for (const { width, height } of [{ width: 375, height: 800 }, { width: 800, heig
         // Only the first proposal is complete, so it has the one enabled row checkbox.
         const species = await apiRequest<{ id: number }>(page, 'POST', '/crop-species/', {
           name,
-          translations: index === 0 ? ['de', 'en', 'fr', 'es', 'it', 'pt', 'nl']
+          translations: index === 0 ? ['de', 'en', 'fr', 'es', 'it', 'pt', 'nl', 'sv']
             .map((code) => ({ language_code: code, common_name: `${name} ${code}` })) : [],
         });
         created.push(species.id);

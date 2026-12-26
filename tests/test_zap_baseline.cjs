@@ -9,8 +9,8 @@ function fixture() {
   return {
     status: { stage: 'scan', exit: 2, image: IMAGE, target: TARGET },
     coverage: { target: TARGET, passive_remaining: 0,
-      public_pages: { '/': 'de', '/en': 'en', '/fr': 'fr', '/es': 'es', '/it': 'it', '/pt': 'pt', '/nl': 'nl' }, requests: [
-      ...['/', '/en', '/fr', '/es', '/it', '/pt', '/nl', '/api/schema/', '/__zap_fixture__/']
+      public_pages: { '/': 'de', '/en': 'en', '/fr': 'fr', '/es': 'es', '/it': 'it', '/pt': 'pt', '/nl': 'nl', '/sv': 'sv' }, requests: [
+      ...['/', '/en', '/fr', '/es', '/it', '/pt', '/nl', '/sv', '/api/schema/', '/__zap_fixture__/']
         .map(route => ({ method: 'GET', path: route, status: 200 })),
       { method: 'GET', path: '/api/crops/', status: 401 },
     ] },
@@ -58,6 +58,9 @@ for (const change of [
   f => { f.coverage.requests = f.coverage.requests.filter(row => row.path !== '/nl'); },
   f => { delete f.coverage.public_pages['/nl']; },
   f => { f.coverage.public_pages['/nl'] = 'en'; },
+  f => { f.coverage.requests = f.coverage.requests.filter(row => row.path !== '/sv'); },
+  f => { delete f.coverage.public_pages['/sv']; },
+  f => { f.coverage.public_pages['/sv'] = 'en'; },
   f => { f.coverage.public_pages['/it'] = 'en'; },
   f => { f.coverage.public_pages['/fr'] = 'de'; },
   f => { delete f.coverage.public_pages; },
@@ -90,7 +93,7 @@ test('unanswered optional crawler records are explicit coverage gaps, never comp
   const f = fixture();
   f.coverage.requests.push({ method: 'GET', path: '/unanswered', status: 0 });
   const result = evaluate(f);
-  assert.equal(result.requestCount, 10);
+  assert.equal(result.requestCount, 11);
   assert.deepEqual(result.coverageGaps, ['/unanswered']);
   f.coverage.requests[0].status = 0;
   assert.throws(() => evaluate(f), /Required anonymous route/);

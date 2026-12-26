@@ -201,7 +201,7 @@ export default function PublicTopbar({
           component="nav"
           aria-label={navAriaLabel}
           sx={{
-            // Seven languages and five links need the full desktop width; below
+            // Eight languages and five links need the full desktop width; below
             // it the links move into the menu instead of overlapping.
             display: { xs: 'none', lg: 'flex' },
             alignItems: 'center',

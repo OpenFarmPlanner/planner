@@ -1,0 +1,108 @@
+{
+  "title": "Översikt",
+  "errors": {
+    "load": "Det gick inte att läsa in uppgifterna för översikten"
+  },
+  "emptyState": {
+    "title": "Börja planera din odling",
+    "description": "Öppna Odlingsytor och lägg till ett skifte. Sedan kan du registrera grödor och odlingsplaner.",
+    "shortDescription": "Lägg till ett skifte på sidan Odlingsytor.",
+    "action": "Lägg till skifte"
+  },
+  "tasks": {
+    "title": "Kommande uppgifter",
+    "empty": "Inga kommande uppgifter",
+    "emptyTitle": "Inga kommande uppgifter",
+    "emptyDescription": "Det finns inga kommande uppgifter för det här projektet just nu."
+  },
+  "checklist": {
+    "title": "Projektstart",
+    "intro": "Med OpenFarmPlanner kan du planera odlingsytor, grödor och odlingsomgångar. Börja med ditt första skifte.",
+    "field": "Lägg till skifte",
+    "bed": "Lägg till bädd",
+    "crop": "Lägg till gröda",
+    "plan": "Lägg till odlingsplan"
+  },
+  "board": {
+    "title": "Uppgifter",
+    "status": {
+      "pending": "Öppna",
+      "in_progress": "Pågående",
+      "completed": "Slutförda"
+    },
+    "origin": {
+      "manual": "Manuell",
+      "automatic": "Automatisk",
+      "template": "Mall"
+    },
+    "metrics": {
+      "overdue": "Försenade",
+      "today": "I dag",
+      "week": "Den här veckan"
+    },
+    "filters": {
+      "title": "Filtrera uppgifter",
+      "period": "Period",
+      "crop": "Gröda",
+      "field": "Skifte",
+      "person": "Ansvarig",
+      "from": "Från",
+      "to": "Till"
+    },
+    "period": {
+      "all": "Alla datum",
+      "overdue": "Försenade",
+      "today": "I dag",
+      "week": "Den här veckan",
+      "custom": "Egen period"
+    },
+    "all": "Alla",
+    "unassigned": "Ej tilldelade",
+    "noDate": "Inget förfallodatum",
+    "dateOverride": "Datumet har ändrats manuellt",
+    "changeStatus": "Ändra status för {{title}}",
+    "dragInstructions": "Dra uppgiftskortet till en annan kolumn. Du kan också ändra status med tangentbordet via statusmenyn.",
+    "dragStarted": "Flyttar {{title}}.",
+    "dragOver": "Mål: {{status}}.",
+    "dragEnded": "Flyttade {{title}} till {{status}}.",
+    "dragCancelled": "Flytten avbröts.",
+    "resetFilters": "Återställ filter",
+    "invalidRange": "Slutdatumet måste infalla efter startdatumet.",
+    "noMatches": "Inga uppgifter matchar filtren. Återställ filtren för att visa alla uppgifter.",
+    "empty": "Inga uppgifter den här säsongen ännu. Här kan du hålla reda på kommande arbete.",
+    "emptyColumn": "Inga uppgifter",
+    "showMore": "Visa fler uppgifter",
+    "saveError": "Det gick inte att spara statusen. Ändringen ångrades. Försök igen.",
+    "dragHint": {
+      "desktop": "Dra ett uppgiftskort till en annan kolumn. På en pekskärm håller du först ned fingret på kortet. Du kan också ändra status via uppgiftsmenyn.",
+      "mobile": "Ändra status via uppgiftens meny. På större skärmar kan du också dra uppgifterna.",
+      "saveError": "Det gick inte att dölja det här tipset permanent. Försök igen."
+    }
+  },
+  "form": {
+    "add": "Lägg till uppgift",
+    "edit": "Redigera uppgift",
+    "delete": "Ta bort uppgift",
+    "createSeason": "Skapa säsong",
+    "title": "Rubrik",
+    "description": "Beskrivning",
+    "date": "Förfallodatum",
+    "status": "Status",
+    "origin": "Ursprung",
+    "plan": "Odlingsplan (valfritt)",
+    "none": "Ingen koppling",
+    "saveError": "Det gick inte att spara uppgiften. Kontrollera det du har angett och försök igen.",
+    "deleteConfirm": "Vill du ta bort ”{{title}}” permanent?",
+    "deleteError": "Det gick inte att ta bort uppgiften. Försök igen.",
+    "titleRequired": "Ange en rubrik."
+  },
+  "events": {
+    "generic_sowing": "Sådd",
+    "propagation_start": "Börja förkultivera",
+    "sowing": "Direktsådd",
+    "planting": "Plantera ut",
+    "harvest_start": "Börja skörda",
+    "harvest_end": "Avsluta skörden",
+    "calendar_date": "Datum på året"
+  }
+}

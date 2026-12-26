@@ -1,0 +1,667 @@
+{
+  "landing": {
+    "title": "OpenFarmPlanner",
+    "heroImageAlt": "Grönsaksbäddar framför en skogklädd bergssluttning",
+    "subtitle": "Odlingsplanering med öppen källkod för grönsaksodling.",
+    "description": "Särskilt utvecklad för småskalig grönsaksodling till försäljning, andelsjordbruk och andra gårdar som odlar många olika grödor.",
+    "statusLine": "Gratis att använda. Tanken är att frivilliga gåvor ska finansiera projektet.",
+    "actions": {
+      "openApp": "Logga in",
+      "register": "Registrera dig",
+      "installApp": "Installera appen",
+      "demo": "Visa demo",
+      "demoWithoutRegistration": "Visa demo utan registrering",
+      "demoShort": "Demo",
+      "startingDemo": "Startar demon …",
+      "demoStartError": "Det gick inte att starta demon. Försök igen.",
+      "demoRateLimited": "Demon startades nyligen. Försök igen senare.",
+      "demoRateLimitedWithTime": "Demon startades nyligen. Försök igen {{time}}.",
+      "demoNetworkError": "Det går inte att nå demon just nu. Kontrollera internetanslutningen och försök igen senare.",
+      "demoServerError": "Demon kunde inte startas på grund av ett serverfel. Försök igen senare.",
+      "demoUnexpectedResponse": "Servern gav ett oväntat svar och demon kunde inte startas. Försök igen.",
+      "demoAvailableIn": "Demon är tillgänglig igen om {{time}}"
+    },
+    "installManual": {
+      "title": "Installera OpenFarmPlanner som app",
+      "firefoxAndroid": "Tryck på menyn (⋮) uppe till höger och välj ”Installera” eller ”Lägg till på startskärmen”.",
+      "ios": "Tryck på delningssymbolen och välj ”Lägg till på hemskärmen”. I Chrome och Firefox på iPhone finns delningssymbolen i adressfältet eller menyn.",
+      "dismiss": "Jag förstår"
+    },
+    "retryTime": {
+      "lessThanMinute": "om mindre än en minut",
+      "minutes_one": "om cirka {{count}} minut",
+      "minutes_other": "om cirka {{count}} minuter",
+      "hours_one": "om cirka {{count}} timme",
+      "hours_other": "om cirka {{count}} timmar",
+      "hoursAndMinutes": "om cirka {{hours}} timmar och {{minutes}} minuter",
+      "compact": {
+        "lessThanMinute": "< 1 min",
+        "minutes_one": "{{count}} min",
+        "minutes_other": "{{count}} min",
+        "hours_one": "{{count}} tim",
+        "hours_other": "{{count}} tim",
+        "hoursAndMinutes": "{{hours}} tim {{minutes}} min"
+      }
+    }
+  },
+  "demoPage": {
+    "title": "Prova demon",
+    "subtitle": "Prova OpenFarmPlanner direkt i ett tillfälligt exempelprojekt.",
+    "description": "Du kan dela länken direkt. En arbetsyta för demon skapas först när du själv startar den.",
+    "startAction": "Starta demon nu",
+    "backToLanding": "Tillbaka till startsidan",
+    "safetyNote": "Demon kräver ingen registrering. Ändringar raderas automatiskt, så använd inte verkliga produktionsuppgifter."
+  },
+  "github": {
+    "url": "https://github.com/OpenFarmPlanner/openfarmplanner"
+  },
+  "topbar": {
+    "brandAriaLabel": "Till sidans början",
+    "navAriaLabel": "Huvudnavigering",
+    "menuAriaLabel": "Öppna menyn",
+    "signIn": "Logga in",
+    "nav": {
+      "features": "Funktioner",
+      "cropLibrary": "Grödbibliotek",
+      "openSource": "Öppen källkod",
+      "about": "Om projektet",
+      "manual": "Handbok"
+    }
+  },
+  "features": {
+    "eyebrow": "Det här utmärker OpenFarmPlanner",
+    "title": "Redigera som i ett kalkylblad där allt hänger ihop.",
+    "description": "Du fyller i skiften, grödor och odlingsplaner direkt i tabellerna utan formulär eller sidbyten. Allt finns i en gemensam databas, så kalendern, utsädesbehovet och avkastningsöversikten räknas genast om.",
+    "points": {
+      "typing": "Redigera värden direkt i tabellen och flytta mellan celler med tangentbordet",
+      "oneSource": "Ändra en uppgift på ett ställe så uppdateras den överallt. Du slipper jämföra separata listor",
+      "validation": "Upptäck fel direkt, till exempel när en bädd är dubbelbokad"
+    },
+    "illustration": {
+      "ariaLabel": "Exempel på en odlingsplan i demoprojektet med gröda, skifte och bädd, sådatum, planteringsdatum och yta. På raden för gurka ser du hur sådatumet följer med automatiskt när planteringsdatumet ändras. Nedanför finns två kopplade vyer, odlingskalendern och avkastningen, som också räknas om automatiskt.",
+      "rows": {
+        "lettuce": {
+          "crop": "Sallat (Lollo Bionda)",
+          "field": "Norra tidigbäddarna",
+          "bed": "Sallat 2"
+        },
+        "tomato": {
+          "crop": "Tomat (Roma)",
+          "field": "Södra odlingstunneln",
+          "bed": "Tomatrad 1"
+        },
+        "cucumber": {
+          "crop": "Gurka (Arola)",
+          "field": "Södra odlingstunneln",
+          "bed": "Gurkrad"
+        }
+      },
+      "linkedCaption": "Kopplade vyer räknas om automatiskt",
+      "cards": {
+        "calendar": {
+          "title": "Odlingskalender",
+          "detail": "Gurkrad från vecka 19"
+        },
+        "yield": {
+          "title": "Avkastning",
+          "detail": "Skördestarten flyttas också"
+        }
+      }
+    }
+  },
+  "cropLibrary": {
+    "eyebrow": "Grödbibliotek",
+    "title": "Kunskapen om grödorna växer när fler bidrar.",
+    "description": "Hämta avstånd, odlingstider och avkastning från det öppna biblioteket så slipper du börja från noll. Dela egna erfarenheter med ett klick. Varje gård som bidrar gör biblioteket bättre.",
+    "illustration": {
+      "ariaLabel": "Diagram över hur gröduppgifter överförs i båda riktningarna mellan ett projekt och grödbiblioteket. Du kan dela en gröda eller en förbättring, importera en gröda och hämta en uppdatering.",
+      "libraryTitle": "Grödbibliotek",
+      "librarySubtitle": "Många gårdar håller biblioteket aktuellt tillsammans",
+      "arrows": {
+        "share": "Dela en gröda",
+        "shareUpdate": "Dela en förbättring",
+        "import": "Importera en gröda",
+        "pullUpdate": "Hämta en uppdatering"
+      },
+      "yourCropsTitle": "Dina grödor"
+    }
+  },
+  "graphicalPlanning": {
+    "eyebrow": "Grafisk ytplanering",
+    "title": "Planera odlingsytorna så som de ligger i verkligheten.",
+    "description": "Rita en skalenlig plan över odlingsplatser, skiften och bäddar utan att behöva en karta. Mått, avstånd och placering förblir kopplade till dina odlingsplaner.",
+    "points": {
+      "layout": "Flytta och rotera bäddar på ett skifte och lägg dem i rader",
+      "paths": "Ta hänsyn till gångbredder och se direkt hur mycket yta som är ledig",
+      "individualPlants": "Placera träd och buskar som enskilda plantor med angiven krondiameter"
+    },
+    "illustration": {
+      "ariaLabel": "Schematisk plan över en odlingsplats med ett skifte, fyra bäddar och ett fruktträd som enskild planta.",
+      "location": "Odlingsplats",
+      "parcel": "Skifte",
+      "bed": "Bädd {{number}}",
+      "tree": "Fruktträd"
+    }
+  },
+  "seasonFeatures": {
+    "title": "Allt för odlingssäsongen",
+    "groups": {
+      "plan": "Planera din odling",
+      "crops": "Grödor och utsäde",
+      "track": "Följ upp och utvärdera",
+      "collaborate": "Arbeta flexibelt tillsammans"
+    },
+    "items": {
+      "calendar": {
+        "title": "Odlingskalender",
+        "description": "Se direkt vilken gröda som växer i vilken bädd och när. Upptäck överlappningar i tid."
+      },
+      "graphicalPlanning": {
+        "title": "Grafisk ytplanering",
+        "description": "Odlingsplatser, skiften och bäddar med gångbredder i en schematisk plan."
+      },
+      "seasonsRotation": {
+        "title": "Säsonger och växtföljd",
+        "description": "Kopiera odlingsplaner från tidigare säsonger, kontrollera växtföljden och rotera skiften."
+      },
+      "perennials": {
+        "title": "Fleråriga grödor",
+        "description": "Planera fleråriga grödor över flera säsonger, med träd och buskar som enskilda plantor."
+      },
+      "cropsVarieties": {
+        "title": "Grödor och sorter",
+        "description": "Hantera dina egna grödor och sorter med uppgifter om avstånd, odlingstid och avkastning."
+      },
+      "seedDemand": {
+        "title": "Beräkna utsädesbehovet",
+        "description": "Mängder och lämpliga förpackningsstorlekar tas fram utifrån planer, gröduppgifter och leverantörer."
+      },
+      "companionHealth": {
+        "title": "Samodling och växthälsa",
+        "description": "Se vilka grödor som trivs ihop i en bädd och vilka som inte gör det. Registrera förluster till följd av skadedjur och sjukdomar."
+      },
+      "suppliers": {
+        "title": "Leverantörer och utsädeserbjudanden",
+        "description": "Spara leverantörer med förpackningsstorlekar och priser och jämför dem."
+      },
+      "tasks": {
+        "title": "Uppgiftsplanering",
+        "description": "Sådd, plantering och skörd blir uppgifter som du kan bocka av."
+      },
+      "plannedActual": {
+        "title": "Planerade och faktiska datum",
+        "description": "Registrera de faktiska datumen vid sidan av de planerade och dra lärdom av dem inför nästa säsong."
+      },
+      "yieldPlanning": {
+        "title": "Skördeplanering och skördejournal",
+        "description": "Planera förväntade skördar, registrera utfallet och jämför säsonger."
+      },
+      "notesPhotos": {
+        "title": "Anteckningar och foton",
+        "description": "Spara iakttagelser med foton direkt i odlingsplanen."
+      },
+      "collaboration": {
+        "title": "Samarbete",
+        "description": "Bjud in ditt team och arbeta tillsammans i ett eller flera projekt."
+      },
+      "history": {
+        "title": "Versionshistorik och papperskorg",
+        "description": "Alla ändringar går att spåra och du kan återställa tidigare versioner."
+      },
+      "importExport": {
+        "title": "Import och export",
+        "description": "Importera gröduppgifter från kalkylblad och exportera dem när du vill."
+      },
+      "mobileLanguages": {
+        "title": "Mobilt och flerspråkigt",
+        "description": "Fungerar i webbläsaren, kan installeras som app och finns på åtta språk."
+      }
+    }
+  },
+  "openSource": {
+    "eyebrow": "Öppen källkod",
+    "title": "Dina data tillhör dig.",
+    "description": "OpenFarmPlanner är fri programvara under AGPL. Vi visar ingen reklam och säljer inte gårdsdata vidare.",
+    "sourceButton": "Källkod på GitHub",
+    "communityButton": "Gemenskap och idéer",
+    "boxes": {
+      "agpl": {
+        "title": "AGPL-3.0",
+        "description": "Källkoden är öppen för alla att granska."
+      },
+      "gdpr": {
+        "title": "GDPR",
+        "description": "Drivs i Tyskland med minimal insamling av uppgifter."
+      },
+      "api": {
+        "title": "Dokumenterat API",
+        "description": "Med egen åtkomsttoken för skript, automatisering och AI-agenter."
+      },
+      "practice": {
+        "title": "Från verkligheten",
+        "description": "Utvecklat tillsammans med ett andelsjordbruk (GeLaWi) i Kärnten."
+      }
+    }
+  },
+  "closing": {
+    "title": "Prova på en exempelgård.",
+    "startDemo": "Starta demo",
+    "aboutLink": "Mer om OpenFarmPlanner och vem som står bakom projektet"
+  },
+  "about": {
+    "eyebrow": "Om projektet",
+    "title": "Så kom OpenFarmPlanner till",
+    "intro1": "För en tid sedan bad vår odlare på <zwiebelzopf>GeLaWi Zwiebelzopf</zwiebelzopf> mig att titta på ett program för odlingsplanering. Varken det eller de många andra program jag sedan provade övertygade mig. Ofta behövde jag först läsa handboken bara för att förstå hur något fungerade, och det var omständligt att lägga in och ändra uppgifter.",
+    "intro2": "Som elektroingenjör och student i datavetenskap började jag därför i december 2025 att bygga ett eget program. Grunden i OpenFarmPlanner är tabeller som du kan redigera som kalkylblad och ett gränssnitt som du förstår utan att läsa en handbok.",
+    "photoCaption": "Utvecklaren kopplar av med att så bönor på GeLaWi Zwiebelzopf.",
+    "photoAlt": "Martin ligger skrattande på en åker och sår bönor",
+    "openSection": {
+      "title": "Öppet för samarbete",
+      "text": "Det finns flera skäl till att OpenFarmPlanner har öppen källkod. Källkoden finns kvar för framtiden och kan vidareutvecklas även utan mig. Vem som helst kan granska hur uppgifterna hanteras. Vi kan diskutera önskemål och fel öppet och alla som vill kan själva bidra med förbättringar. Det stämmer också väl med tanken bakom andelsjordbruk, där vi delar både ansvaret och resultatet."
+    },
+    "freeSection": {
+      "title": "Gratis att använda, finansieras med gåvor",
+      "text": "OpenFarmPlanner är gratis att använda. Tanken är att frivilliga gåvor ska finansiera utveckling och drift. Snart blir det möjligt att ge en gåva."
+    },
+    "contributeSection": {
+      "title": "Var med och bidra",
+      "text": "Det enklaste sättet att bidra är att dela dina gröduppgifter i grödbiblioteket. Varje gröda som delas sparar andra gårdar arbetet med att leta upp information och gör biblioteket bättre. Vi tar gärna emot synpunkter, idéer och hjälp med utvecklingen.",
+      "communityLink": "Diskutera idéer och bidra",
+      "privateContact": "Om du vill lämna synpunkter privat kan du mejla"
+    },
+    "closing": {
+      "name": "Martin Stipsitz, Villach"
+    }
+  },
+  "footer": {
+    "imprint": "Juridisk information",
+    "privacy": "Integritetspolicy",
+    "terms": "Användarvillkor",
+    "apiDocs": "API för utvecklare",
+    "community": "Gemenskap",
+    "contactLabel": "Kontakt: {{email}}",
+    "contactEmail": "info@openfarmplanner.org"
+  },
+  "legal": {
+    "imprint": {
+      "title": "Juridisk information",
+      "sections": {
+        "provider": {
+          "title": "Information enligt § 5 ECG (Österrikes lag om elektronisk handel)",
+          "content": "Martin Stipsitz\nBurgenlandstraße 44A / 9\n9500 Villach\nÖsterrike"
+        },
+        "contact": {
+          "title": "Kontakt",
+          "content": "E-post: info@openfarmplanner.org"
+        },
+        "responsiblePerson": {
+          "title": "Ansvarig för innehållet",
+          "content": "Martin Stipsitz\nBurgenlandstraße 44A / 9\n9500 Villach\nÖsterrike"
+        },
+        "mediaDisclosure": {
+          "title": "Upplysningar enligt § 25 MedienG (Österrikes medielag)",
+          "content": "Medieägare: Martin Stipsitz\nVerksamhetens syfte: utveckling och drift av webbapplikationen OpenFarmPlanner med öppen källkod för odlingsplanering inom grönsaksodling\nBostadsort: Villach, Österrike"
+        }
+      }
+    },
+    "privacy": {
+      "title": "Integritetspolicy",
+      "version": "Senast uppdaterad den 23 december 2026",
+      "sections": {
+        "controller": {
+          "title": "Personuppgiftsansvarig",
+          "content": "Personuppgiftsansvarig för behandlingen av personuppgifter på denna webbplats enligt den allmänna dataskyddsförordningen (GDPR):\n\nMartin Stipsitz\nBurgenlandstraße 44A / 9\n9500 Villach\nÖsterrike\n\nE-post: info@openfarmplanner.org"
+        },
+        "generalNotice": {
+          "title": "Allmän information",
+          "content": "Vi behandlar dina personuppgifter konfidentiellt, i enlighet med gällande dataskyddslagstiftning och denna integritetspolicy. Integritetspolicyn kompletterar OpenFarmPlanners användarvillkor. I frågor som rör behandling av personuppgifter gäller enbart denna integritetspolicy.\n\nDu kan besöka OpenFarmPlanners startsida utan att lämna några personuppgifter. När du skapar ett användarkonto och använder applikationen behandlar vi de uppgifter som beskrivs i följande avsnitt. För varje behandling gäller den rättsliga grund enligt Art. 6(1) GDPR som anges i respektive avsnitt."
+        },
+        "hosting": {
+          "title": "Webbhotell",
+          "content": "Applikationen finns hos följande leverantör, som är vårt personuppgiftsbiträde:\n\nUberspace GmbH\nKaiserstraße 15\n55116 Mainz\nTyskland\n\nNär du öppnar applikationen behandlar webbservern följande tekniska åtkomstuppgifter:",
+          "bullets": {
+            "ipAddress": "Förkortad IP-adress (för IPv4 lagras bara de första 16 bitarna och för IPv6 bara de första 32 bitarna)",
+            "requestTime": "Datum och tid för begäran",
+            "requestedResource": "Begärd sida eller resurs",
+            "browser": "Webbläsartyp och version",
+            "operatingSystem": "Operativsystem",
+            "referrerUrl": "Adressen till den hänvisande sidan, om den överförs"
+          },
+          "legalBasis": "Webbserverns loggfiler raderas automatiskt efter 7 dagar. Vi behandlar också tekniska applikationsloggar, till exempel felloggar från Django eller Gunicorn. De innehåller främst teknisk information som felmeddelanden, tidsstämplar och berörda förfrågningar. Vid enstaka fel som gäller hantering av konton, inloggningar eller inbjudningar kan de även innehålla den berörda e-postadressen, användarnamnet eller ett internt användar-ID. Loggarna används enbart för felsökning och för att säkerställa en säker och stabil drift av applikationen. Om ett fel uppstår som gränssnittet inte kan förklara (till exempel om en sparåtgärd avvisas eller misslyckas, ett oväntat programfel uppstår eller en sida inte kan läsas in) skickar webbläsaren en felrapport till vår server. Vid programfel och inläsningsfel sker det även om du inte är inloggad. Servern upptäcker dessutom själv avvisade sparåtgärder och meddelar oss om sådana fel via e-post. Rapporten och e-postmeddelandet innehåller bara värden från en fast lista (felkategori, åtgärd eller del av sidan, fältnamn, språk, appversion och feltyp). De innehåller inga inmatade värden, ID:n eller webbadresser. Rapporter om saknade översättningar innehåller dessutom den tekniska identifieraren för den berörda texten (namnrymd och nyckel), som kontrolleras mot ett fast mönster och inte innehåller några personuppgifter. För att förhindra dubbla rapporter och missbruk lagrar servern tillfälligt räknare som använder antingen ett hashvärde av det interna användar-ID:t, skapat med en nyckel som bara servern känner till (HMAC), eller en grupp (en av 256) som härleds från den hashade IP-adressen. Själva användar-ID:t och IP-adressen lagras inte. Räknarna raderas automatiskt efter 5 minuter respektive 1 timme.\n\nRättslig grund: Art. 6(1)(f) GDPR (berättigat intresse av säker och stabil drift av applikationen, se även skäl 49 i GDPR om nät- och informationssäkerhet)."
+        },
+        "cloudflare": {
+          "title": "Cloudflare (DNS, CDN och säkerhet)",
+          "content": "Vi använder följande leverantör för uppslagning av vårt domännamn (DNS), som nätverk för innehållsleverans (CDN) och för säkerhetsfunktioner som skydd mot DDoS-attacker:\n\nCloudflare, Inc.\n101 Townsend St.\nSan Francisco, CA 94107\nUSA\n\nNär Cloudflare är konfigurerat som omvänd proxy framför vår server hos Uberspace går förfrågningar till applikationen först via Cloudflares servrar. Cloudflare behandlar då din IP-adress och tekniska anslutningsuppgifter (till exempel tidpunkten för begäran, den begärda resursen samt uppgifter om webbläsaren och enheten) för att säkerställa webbplatsens tillgänglighet, prestanda och säkerhet och blockera skadliga förfrågningar.",
+          "legalBasis": "Rättslig grund: Art. 6(1)(f) GDPR (berättigat intresse av att plattformen är säker och tillgänglig). Cloudflare, Inc. har sitt säte i USA. Överföringen grundar sig på EU:s standardavtalsklausuler (se avsnittet ”Överföringar till tredjeland”). Mer information finns i Cloudflares integritetspolicy (https://www.cloudflare.com/privacypolicy/)."
+        },
+        "registration": {
+          "title": "Registrering och användarkonto",
+          "content": "För att använda OpenFarmPlanner kan du skapa ett användarkonto med e-postadress och lösenord eller via ditt Google-konto (se avsnittet ”Logga in med Google”). Om du registrerar dig med e-postadress och lösenord kan följande uppgifter behandlas:",
+          "bullets": {
+            "emailAddress": "E-postadress (synlig i medlemslistan för andra medlemmar i samma projekt, publiceras aldrig öppet)",
+            "nameOptional": "Visningsnamn (valfritt)",
+            "encryptedPassword": "Lösenord (lagras som ett säkert hashvärde och kan inte läsas i klartext av oss)"
+          },
+          "legalBasis": "Rättslig grund: Art. 6(1)(b) GDPR (fullgörande av användaravtalet genom att tillhandahålla ett användarkonto)."
+        },
+        "turnstile": {
+          "title": "Skydd mot botar vid registrering (Cloudflare Turnstile)",
+          "content": "För att förhindra missbruk och automatiserade massregistreringar använder vi Cloudflare Turnstile i registreringsformuläret. Tjänsten tillhandahålls av Cloudflare, Inc. (se avsnittet ”Cloudflare”). Turnstile använder en beteendebaserad kontroll som vanligtvis är osynlig för dig för att avgöra om registreringen görs av en människa eller ett automatiserat program (en bot). Du behöver inte lösa traditionella bilduppgifter. Under registreringen skickas tekniska signaler om enheten och användarbeteendet från webbläsaren till Cloudflare för utvärdering.\n\nTurnstile används enbart som skydd mot automatiserat missbruk. Det används inte för spårning, analys eller marknadsföring. Eftersom det är en tekniskt nödvändig säkerhetsåtgärd behövs inget separat samtycke.",
+          "legalBasis": "Rättslig grund: Art. 6(1)(f) GDPR (berättigat intresse av att skydda plattformen och dess användare mot automatiserat missbruk). Eftersom även Turnstile drivs av Cloudflare, Inc., med säte i USA, grundar sig överföringen på EU:s standardavtalsklausuler (se avsnittet ”Överföringar till tredjeland”). Mer information finns i Cloudflares integritetspolicy (https://www.cloudflare.com/privacypolicy/). Denna rättsliga grund gäller själva behandlingen av de överförda uppgifterna. Om den tillhörande tekniska åtkomsten till lagring i din webbläsare (till exempel en kortlivad token som Turnstile skapar) kräver separat samtycke regleras av § 165(3) i Österrikes telekommunikationslag (TKG), som genomför direktivet om integritet och elektronisk kommunikation. Turnstile omfattas av lagens undantag för tekniskt nödvändiga åtgärder eftersom tjänsten enbart används för den säkerhetskontroll som du begär genom att skicka formuläret."
+        },
+        "socialLogin": {
+          "title": "Logga in med Google",
+          "content": "Förutom att registrera dig med e-postadress och lösenord kan du registrera dig och logga in på OpenFarmPlanner med ditt Google-konto (Google Sign-In). När du klickar på ”Logga in med Google” skickas du till Google. När du har loggat in hos Google skickas du tillbaka till OpenFarmPlanner.",
+          "bullets": {
+            "receivedData": "Från Google får vi din e-postadress, ditt för- och efternamn, en beständig identifierare för ditt Google-konto och, om Google överför dem, en webbadress till din profilbild och din språkinställning hos Google.",
+            "storedData": "Enbart din e-postadress och ditt förnamn kopieras till ditt OpenFarmPlanner-konto. För att känna igen dig vid framtida inloggningar via Google lagrar vi också hela inloggningssvaret från Google i en separat teknisk post för hantering av inloggningar. Där ingår Google-kontots identifierare samt profilbildens adress och språkinställningen om de överförs.",
+            "purpose": "Uppgifterna används enbart för att skapa kontot och logga in. OpenFarmPlanner anropar inga API:er hos Google efter inloggningen och lagrar inga åtkomsttoken från Google.",
+            "disconnect": "Du kan när som helst koppla från ditt Google-konto under ”Inloggningsmetoder” i kontoinställningarna, förutsatt att du har ett annat sätt att logga in (lösenord eller en annan ansluten leverantör)."
+          },
+          "legalBasis": "Rättslig grund: Art. 6(1)(b) GDPR (fullgörande av användaravtalet genom att erbjuda en alternativ inloggningsmetod). För överföringen till Google, se avsnittet ”Överföringar till tredjeland”."
+        },
+        "projectData": {
+          "title": "Projekt- och applikationsdata",
+          "content": "I dina projekt behandlar vi de projektrelaterade uppgifter som du och andra projektmedlemmar anger. Det gäller framför allt projektets grunduppgifter (till exempel projektnamn, medlemskap och odlingsplatser), planerings- och driftsuppgifter för de funktioner ni använder (till exempel skiften, grödor, odlingsplanering och uppgifter) samt kompletterande information som anteckningar, uppladdade filer och ändringshistorik, inklusive visningsnamnet på den som gjorde ändringen. Normalt är uppgifterna bara synliga för dig och övriga medlemmar i respektive projekt.",
+          "legalBasis": "Rättslig grund: Art. 6(1)(b) GDPR (fullgörande av användaravtalet genom att tillhandahålla planeringsfunktionerna)."
+        },
+        "serviceUsage": {
+          "title": "Intern användningsstatistik",
+          "content": "För att förbättra OpenFarmPlanner räknar vi de ändringar som inloggade användare slutför per dag och arbetsflöde. För att räkna unika aktiva användare lagrar vi internt konto-ID, projekt-ID och datum enligt UTC en gång per projekt och dag. Bara superanvändare har tillgång till översikten, som visar sammanställda siffror. Statistiken omfattar inga klick, sidbesök, navigeringshistorik eller innehåll i redigerade poster. Vi raderar dagsuppgifterna efter 90 dagar och tar bort tillhörande konto-ID:n när ett konto raderas permanent.",
+          "legalBasis": "Den rättsliga grunden är Art. 6(1)(f) GDPR. Vårt berättigade intresse är att förstå hur planeringsfunktionerna används för att kunna förbättra applikationen."
+        },
+        "publicLibrary": {
+          "title": "Offentligt grödbibliotek",
+          "content": "Du kan själv publicera enskilda grödposter (till exempel odlingsuppgifter om en grönsakssort) från ett privat projekt i ett offentligt grödbibliotek. Tanken är att biblioteket ska vara en kunskapsbas som byggs upp gemensamt och förvaltas långsiktigt. Andra användare kan se publicerade poster och importera dem till sina egna projekt. I framtiden kan de även återanvända posterna genom funktioner som versionshistorik, gemensam redigering, kommentarer, betyg, offentliga API:er eller dataexport. Publiceringen är frivillig och krävs inte för att använda OpenFarmPlanner. Användarvillkoren, i synnerhet avsnittet ”Öppen licens för publicerade gröduppgifter”, reglerar vilka nyttjanderätter du därigenom ger allmänheten och OpenFarmPlanner.",
+          "bullets": {
+            "publicContent": "Enbart odlingsuppgifter om grödan publiceras (till exempel namn, sort, tillväxttid, skördens längd, plantavstånd och utsädesmängd). Anteckningar från det privata projektet och projektinterna uppgifter som utsädesleverantörer publiceras inte.",
+            "attribution": "Författaren till en publicerad post visas med det offentliga visningsnamn som du själv kan välja i kontoinställningarna. Namnet hör till ditt konto och gäller alla poster. När du anger eller ändrar namnet visas det automatiskt som författarnamn för alla grödor du redan har publicerat. Om du tar bort namnet visas posterna åter anonymt. Tidigare namn lagras inte i de enskilda posterna. Om du inte har angett ett offentligt visningsnamn sker publiceringen anonymt, utan namn. Visningsnamnet måste vara unikt. När du anger det kontrollerar systemet om ett annat konto redan använder det. Ditt användarnamn och din e-postadress ingår aldrig i en offentlig post. E-postadressen används enbart för att hantera ditt konto och för vår kommunikation med dig (se avsnittet ”Kommunikation via e-post”).",
+            "moderation": "Bidrag till det offentliga grödbiblioteket kan publiceras direkt, helt eller delvis, eller först skickas för moderering. Det beror på typen av ändring och vilka bidragsregler som gäller för ditt konto. Även bidrag som publicerats direkt kan vi granska i efterhand. Vi kan ångra ändringar eller ta bort innehåll ur biblioteket. Vid missbruk kan vi kräva förhandsgranskning av fortsatta bidrag från kontot eller stänga av möjligheten att lämna bidrag till det offentliga grödbiblioteket.",
+            "moderationMessages": "Du och moderatorerna kan utbyta korta meddelanden om ett bidrag du har skickat in, till exempel en fråga före beslutet eller ditt svar i efterhand. Vi lagrar texten, tidpunkten och vem som skrev meddelandet. Bara du och moderatorerna kan se meddelandena. De visas aldrig offentligt och översätts inte. De raderas tillsammans med bidraget. När ett konto raderas permanent tar vi bort de meddelanden som skrivits från kontot i egenskap av bidragsgivare. Meddelanden som skrivits vid moderering finns kvar med bidraget, men utan koppling till kontot. Dina egna meddelanden ingår i dataexporten. Rättslig grund: Art. 6(1)(b) GDPR. Lagringen av modereringsmeddelanden, som gör att modereringsbeslut kan spåras, grundar sig på Art. 6(1)(f) GDPR.",
+            "moderatorRole": "Moderatorroll: Om du ansöker om moderatorrollen eller en administratör för grödbiblioteket bjuder in dig lagrar vi ansökan med din text och beslutet med tillhörande motivering, eller den öppna inbjudan, ditt svar och senare ändringar av rollen (godkännande, återkallande, avsägelse) med tidpunkt och uppgift om vem som utförde åtgärden. Uppgifterna används för att bedriva modereringen av grödbiblioteket. Bara administratörer för grödbiblioteket kan se dem. Du kan se din egen ansökan och din öppna inbjudan. Uppgifterna visas aldrig offentligt. En öppen inbjudan sparas tills du accepterar eller avböjer den, den dras tillbaka, din ansökan godkänns eller ditt konto raderas. Vi raderar inaktuella historikposter senast sex månader efter att en nyare post har ersatt dem. Ansökan och den senaste posten raderar vi när ditt konto raderas permanent. Dina uppgifter ingår i dataexporten. Rättslig grund: Art. 6(1)(b) GDPR för rollen. Lagringen av historiken, som gör att rolländringar kan spåras, grundar sig på Art. 6(1)(f) GDPR.",
+            "persistence": "En publicerad post blir i regel en permanent del av det offentliga biblioteket, även om du senare ändrar eller tar bort den ursprungliga grödan i ditt privata projekt.",
+            "removal": "Som användare har du normalt ingen funktion för att ta bort en publicerad post. Borttagning övervägs bara i undantagsfall, exempelvis vid lagöverträdelser, personuppgifter i den publicerade posten, skräppost, uppenbart missbruk eller ett modereringsbeslut.",
+            "futureOutlook": "På sikt ska grödbiblioteket utvecklas gemensamt. I framtiden ska synpunkter på poster lämnas via funktioner i applikationen, såsom kommentarer, betyg, versionshistorik, offentliga API:er eller dataexport. Andra användares personliga kontaktuppgifter ska inte användas för detta."
+          },
+          "legalBasis": "Rättslig grund: Art. 6(1)(b) GDPR i den mån vi tillgängliggör ditt bidrag i det offentliga grödbiblioteket i enlighet med användarvillkoren och ditt uttryckliga beslut att publicera det. Om publicerade bidrag fortfarande har koppling till en person, till exempel genom det offentliga visningsnamnet, och vi behåller dem permanent för att bevara den gemensamma kunskapsbasens integritet och spårbarhet, stöder vi oss dessutom på Art. 6(1)(f) GDPR. Vårt berättigade intresse är att bygga upp och underhålla en tillförlitlig, öppen databas över grödor. Renodlade sakuppgifter om grödor och anonymiserade gröduppgifter omfattas inte av GDPR.",
+          "trustHeading": "Intern förtroendenivå och modereringshistorik",
+          "trust": "För att upprätthålla kvaliteten i det offentliga grödbiblioteket och skydda mot missbruk lagrar vi en intern förtroendenivå som är kopplad till ditt konto. Våra moderatorer gör ändringar i klassificeringen. Vi registrerar tidigare och ny nivå, tidpunkt, skäl och vilken moderator som gjorde ändringen. Uppgifterna gör det även möjligt att spåra och granska modereringsbeslut. De visas inte offentligt och är bara tillgängliga internt för personer med särskild behörighet. Den rättsliga grunden är Art. 6(1)(f) GDPR. Våra berättigade intressen är att upprätthålla ett tillförlitligt grödbibliotek, skydda mot missbruk av bidragsfunktionen och säkerställa att modereringen kan följas upp.",
+          "objectionHeading": "Rätt att göra invändningar",
+          "objection": "Du kan invända mot denna behandling av skäl som rör din särskilda situation. Kontakta i så fall info@openfarmplanner.org. Vi prövar din invändning enligt Art. 21 GDPR."
+        },
+        "emailCommunication": {
+          "title": "Kommunikation via e-post",
+          "content": "Vi använder din e-postadress för följande ändamål:",
+          "bullets": {
+            "registration": "Registrering",
+            "accountActivation": "Aktivering av konto",
+            "passwordReset": "Återställning av lösenord",
+            "projectInvitations": "Projektinbjudningar",
+            "systemNotifications": "Annan kommunikation som rör ditt användarkonto, till exempel systemaviseringar"
+          },
+          "legalBasis": "Rättslig grund: Art. 6(1)(b) GDPR (fullgörande av användaravtalet)."
+        },
+        "cookies": {
+          "title": "Kakor",
+          "content": "OpenFarmPlanner använder bara tekniskt nödvändiga kakor. Vi använder inga kakor för analys, spårning eller marknadsföring. Kakorna gör det möjligt att använda applikationen som inloggad och ger förfrågningar tekniskt skydd. Den exakta lagringstiden beror på serverns sessions- och säkerhetsinställningar. Sessionskakor raderas senast när de löper ut eller när du tar bort dem i webbläsaren.",
+          "bullets": {
+            "sessionCookies": "Sessionskaka för att hålla dig inloggad (rättslig grund: Art. 6(1)(b) GDPR – utan denna kaka går det inte att erbjuda inloggad användning av applikationen)",
+            "securityCookies": "Säkerhetskaka för att skydda mot förfalskade förfrågningar mellan webbplatser, så kallad CSRF (rättslig grund: Art. 6(1)(f) GDPR, berättigat intresse av att skydda applikationen, se även skäl 49 i GDPR)"
+          }
+        },
+        "localStorage": {
+          "title": "Lokal lagring (Local Storage och Session Storage)",
+          "content": "Utöver kakor sparar applikationen vissa tekniska inställningar i webbläsarens lokala lagringsutrymme (Local Storage och Session Storage). Det gäller framför allt senast öppnade projekt, visningsalternativ, sidopanelens och tabellernas läge, sortering och filter, redan visade tips samt tillfälligt sparade omdirigeringar och token för projektinbjudningar. Uppgifterna stannar på din enhet, är osynliga för oss och innehåller inga inloggningsuppgifter. Uppgifter i Local Storage finns kvar i webbläsaren tills applikationen ersätter dem, du återställer dem i applikationen eller du tar bort dem med webbläsarens funktioner. Uppgifter i Session Storage raderas vanligtvis när du stänger webbläsarfliken. Eftersom vi inte behandlar dessa uppgifter i våra system utgör det ingen behandling av personuppgifter från vår sida enligt Art. 4(2) GDPR. Någon separat rättslig grund är därför inte tillämplig."
+        },
+        "dataSharing": {
+          "title": "Delning av uppgifter",
+          "content": "Utöver samarbetet med vårt webbhotell som personuppgiftsbiträde (se avsnittet ”Webbhotell”) delar vi bara dina personuppgifter i följande fall:\n\n- När det är tekniskt nödvändigt för att skicka e-post som rör ditt konto eller projektinbjudningar. För utskicken används Uberspaces e-postinfrastruktur.\n- När du loggar in eller registrerar dig med ditt Google-konto. Google får då de tekniska uppgifter som krävs för inloggningen (se avsnitten ”Logga in med Google” och ”Överföringar till tredjeland”).\n- När du öppnar applikationen eller använder registreringsformuläret. Cloudflare behandlar då de tekniska uppgifter som krävs för leverans, säkerhet och skydd mot botar (se avsnitten ”Cloudflare”, ”Skydd mot botar vid registrering” och ”Överföringar till tredjeland”).\n- När du eller andra projektmedlemmar ansluter en extern applikation till projektet, till exempel en AI-assistent eller ett program med en API-token. Applikationen och dess leverantör får då de begärda projektuppgifterna, inklusive projektmedlemmarnas visningsnamn (se avsnittet ”Överföringar till tredjeland”).\n- När du själv publicerar en gröda i det offentliga grödbiblioteket och därmed väljer att göra den synlig för alla inloggade användare, tillsammans med ditt offentliga visningsnamn om du har angett ett sådant (se avsnittet ”Offentligt grödbibliotek”).\n- När vi är skyldiga enligt lag att lämna ut uppgifterna, till exempel till myndigheter.\n\nDet är frivilligt att ansluta en extern applikation. Den som skapade anslutningen kan när som helst återkalla den under ”API-åtkomst” i kontoinställningarna. Leverantören behandlar uppgifterna enligt sin egen integritetspolicy. Rättslig grund: Art. 6(1)(b) GDPR och, för andra projektmedlemmars uppgifter, Art. 6(1)(f) GDPR. Vårt berättigade intresse är att projekten ska kunna använda sina data med verktyg de själva väljer."
+        },
+        "thirdCountryTransfers": {
+          "title": "Överföringar till tredjeland",
+          "content": "Om du loggar in eller registrerar dig med ditt Google-konto (se avsnittet ”Logga in med Google”) överförs personuppgifter till Google LLC med säte i USA. Såvitt vi för närvarande känner till är Google LLC certifierat enligt ramen för dataskydd mellan EU och USA (DPF). Europeiska kommissionen har fastställt att uppgifter som överförs till certifierade företag har en adekvat skyddsnivå (beslut om adekvat skyddsnivå enligt Art. 45 GDPR av den 10 juli 2023). Du kan när som helst kontrollera aktuell certifieringsstatus i den officiella deltagarförteckningen för DPF (https://www.dataprivacyframework.gov/list).\n\nNär du använder applikationen via Cloudflare och vid botkontrollen med Cloudflare Turnstile under registreringen (se avsnitten ”Cloudflare” och ”Skydd mot botar vid registrering”) överförs personuppgifter, i synnerhet din IP-adress, till Cloudflare, Inc. med säte i USA. Överföringen grundar sig på de standardavtalsklausuler som Europeiska kommissionen antagit (Art. 46(2)(c) GDPR).\n\nOm du eller andra projektmedlemmar ansluter en extern applikation till projektet (se avsnittet ”Delning av uppgifter”) kan leverantören ha sitt säte utanför Europeiska unionen eller Europeiska ekonomiska samarbetsområdet, till exempel i USA. Det beror på vilken applikation ni väljer. Leverantörens integritetspolicy gäller.\n\nI övrigt överförs enligt vår nuvarande bedömning inga personuppgifter till mottagare utanför Europeiska unionen eller Europeiska ekonomiska samarbetsområdet. Stöd för inloggning med Microsoft-konto är förberett i OpenFarmPlanners källkod men är för närvarande inte aktiverat. Det blir en del av denna integritetspolicy först när det aktiveras."
+        },
+        "mandatoryProvision": {
+          "title": "Tillhandahållande av personuppgifter",
+          "content": "Om du bara besöker den offentliga startsidan är du varken enligt lag eller avtal skyldig att lämna personuppgifter. För registrering och användning av applikationen krävs din e-postadress, ditt lösenord och tekniskt nödvändiga kakor. Utan dessa uppgifter kan vi inte tillhandahålla ett användarkonto eller möjliggöra inloggning. Du lämnar frivilligt projekt- och applikationsdata när du vill använda de berörda funktionerna. Utan uppgifterna kan motsvarande planeringsfunktioner bara användas i begränsad omfattning eller inte alls. Det är frivilligt att publicera i det offentliga grödbiblioteket och det krävs inte för att använda resten av applikationen."
+        },
+        "storageDuration": {
+          "title": "Lagringstid",
+          "content": "Vi lagrar dina kontouppgifter så länge ditt användarkonto finns kvar. Konton som inte aktiveras raderas när aktiveringstiden har löpt ut. Aktiveringslänkar är för närvarande giltiga i 7 dagar. Länkar för återställning av lösenord är för närvarande giltiga i 3 dagar och länkar för byte av e-postadress i 24 timmar. Projektinbjudningar är för närvarande giltiga i 14 dagar. Därefter finns inbjudan kvar men går inte längre att acceptera. Om du använder demon utan inloggning (”Prova demon”) raderas de uppgifter som skapas under sessionen automatiskt senast 8 timmar efter att sessionen startade.\n\nOm du begär att ditt konto ska raderas inaktiverar vi det direkt och markerar det för radering i 14 dagar. Under den tiden kan du ångra raderingen. Därefter raderar vi ditt användarkonto permanent, inklusive e-postadress, användarnamn, namn, offentligt visningsnamn, lösenord, anslutna inloggningsmetoder (till exempel Google), åtkomstnycklar, inställningar och projektmedlemskap, om inte lagstadgade skyldigheter eller andra tvingande skäl hindrar detta. Innehåll som finns kvar (se nästa stycke) är då inte längre kopplat till ditt konto. Namn som har sparats utan kontokoppling i ändringshistoriken för ett delat projekt som finns kvar kan fortfarande vara synliga för projektmedlemmarna. Det gäller särskilt äldre ändringar.\n\nProjekt finns kvar så länge de har minst en medlem. Om ett projekt saknar medlemmar efter kontoraderingen raderar vi projektet och dess projektspecifika data. Publicerade poster i det offentliga grödbiblioteket påverkas inte utan förblir en del av den offentliga kunskapsbasen (se avsnitten ”Projekt- och applikationsdata” och ”Offentligt grödbibliotek”). Webbhotellets serverloggar raderas efter 7 dagar. Uberspace lagrar IP-adresser i förkortad form. Vi raderar automatiskt våra egna loggar för schemalagt underhåll (cron-jobb) senast 14 dagar efter att de skapats. Applikationens egna felmeddelanden (Django/Gunicorn) sparas inte i loggfiler som vi själva hanterar. De fångas upp av webbhotellets processhantering, vars tekniska inställningar avgör hur länge de sparas. Det finns för närvarande inga ytterligare lagstadgade krav på bevarande av uppgifterna vi behandlar, eftersom OpenFarmPlanner inte behandlar uppgifter som är relevanta för fakturering eller beskattning.",
+          "storageHeading": "Lagring av förtroende- och modereringsuppgifter",
+          "storage": "Vi behåller den aktuella förtroendenivån och motiveringen till den så länge kontot finns kvar eller tills ett nytt beslut ersätter klassificeringen. Vi raderar tidigare klassificeringar och motiveringar senast 6 månader efter att de ersatts med en ny klassificering eller motivering. Om ändamålet upphör tidigare raderar vi dem tidigare. När kontot raderas permanent efter återställningsperioden på 14 dagar tar vi också bort förtroendeuppgifter som är knutna till kontot och tillhörande motiveringar till modereringsbeslut. Ur eventuell kvarvarande modereringshistorik tar vi bort hänvisningar till kontot och alla e-postadresser som hör till det."
+        },
+        "rights": {
+          "title": "Dina rättigheter",
+          "content": "Som registrerad har du följande rättigheter enligt GDPR:",
+          "bullets": {
+            "access": "Tillgång till de uppgifter som finns lagrade om dig (Art. 15 GDPR)",
+            "rectification": "Rättelse av felaktiga uppgifter (Art. 16 GDPR)",
+            "deletion": "Radering av dina uppgifter (Art. 17 GDPR)",
+            "restriction": "Begränsning av behandlingen (Art. 18 GDPR)",
+            "portability": "Dataportabilitet (Art. 20 GDPR)",
+            "objection": "Invändning mot behandling som grundar sig på berättigat intresse (Art. 21 GDPR)",
+            "consentWithdrawal": "Återkallelse av ett samtycke för framtiden, utan att det påverkar lagligheten av den behandling som utförts fram till återkallelsen (Art. 7(3) GDPR)"
+          },
+          "contact": "I kontoinställningarna kan du själv rätta dina kontouppgifter, exportera dina data och begära att kontot raderas. I undantagsfall som inte omfattas av dessa självbetjäningsfunktioner kan du fortfarande nå den personuppgiftsansvarige på info@openfarmplanner.org."
+        },
+        "complaint": {
+          "title": "Rätt att lämna in klagomål",
+          "content": "Utöver rättigheterna ovan har du rätt att lämna in ett klagomål till en tillsynsmyndighet för dataskydd om du anser att behandlingen av dina personuppgifter strider mot GDPR (Art. 77 GDPR). Du kan särskilt vända dig till tillsynsmyndigheten där du har din hemvist, där du arbetar eller där den påstådda överträdelsen ägde rum.\n\nI Österrike är den österrikiska dataskyddsmyndigheten behörig tillsynsmyndighet för OpenFarmPlanner:\n\nÖsterreichische Datenschutzbehörde\nBarichgasse 40-42\n1030 Wien\nhttps://www.dsb.gv.at"
+        },
+        "changes": {
+          "title": "Ändringar av denna integritetspolicy",
+          "content": "Vi uppdaterar integritetspolicyn när behandlingen av personuppgifter ändras till följd av nya funktioner eller ändrade rättsliga krav. Den version som publicerats i applikationen gäller. Datumet för den senaste ändringen står sist i integritetspolicyn. Vi informerar aktiva användare om väsentliga ändringar på lämpligt sätt, till exempel via e-post eller ett meddelande i applikationen."
+        },
+        "languageVersions": {
+          "title": "Språkversioner",
+          "content": "Det här dokumentet finns på tyska, engelska, franska, spanska, italienska, portugisiska, nederländska och svenska. Vid avvikelser eller oklarheter mellan språkversionerna har den engelska versionen företräde."
+        }
+      }
+    },
+    "terms": {
+      "title": "Användarvillkor",
+      "print": "Skriv ut eller spara som PDF",
+      "version": "Senast uppdaterad den 17 juli 2026",
+      "sections": {
+        "provider": {
+          "title": "Leverantör och kontaktuppgifter",
+          "content": "Applikationen på openfarmplanner.org tillhandahålls av:\n\nMartin Stipsitz\nBurgenlandstraße 44A / 9\n9500 Villach\nÖsterrike\n\nE-post: info@openfarmplanner.org\n\nFör närvarande finns inget momsregistreringsnummer."
+        },
+        "scope": {
+          "title": "Tillämpningsområde och användning av plattformen",
+          "content": "Dessa användarvillkor gäller för användningen av OpenFarmPlanner, en webbapplikation för odlingsplanering inom jordbruk och trädgårdsodling. Genom att registrera ett användarkonto eller använda applikationen godkänner du dessa användarvillkor.\n\nOpenFarmPlanner vänder sig till både privatpersoner och jordbruks- och trädgårdsföretag som vill planera sin odling digitalt. Information om hur vi behandlar personuppgifter finns i integritetspolicyn."
+        },
+        "serviceAndCosts": {
+          "title": "Tjänstens omfattning",
+          "content": "OpenFarmPlanner tillhandahåller digitala planeringsfunktioner i en webbapplikation som vi sköter driften av."
+        },
+        "accounts": {
+          "title": "Användarkonton",
+          "content": "Du behöver ett användarkonto för att använda applikationen. Du är skyldig att lämna sanningsenliga uppgifter när du registrerar dig och att hålla ditt lösenord hemligt.\n\nDu ansvarar för allt som görs via ditt användarkonto. Kontakta oss omedelbart på info@openfarmplanner.org om du misstänker att någon obehörig har fått tillgång till ditt konto. Användarkontot är personligt och får inte överlåtas."
+        },
+        "userContent": {
+          "title": "Ditt innehåll i OpenFarmPlanner",
+          "content": "I dina projekt kan du skapa egna data, till exempel uppgifter om odlingsplatser, skiften och grödor, odlingsplaner, uppgifter, anteckningar och foton. Du ansvarar för att innehållet är korrekt, fullständigt och lagligt.\n\nLadda inte upp innehåll som du saknar nödvändiga rättigheter till, till exempel andras upphovsrättsskyddade foton."
+        },
+        "publicLibrary": {
+          "title": "Offentligt grödbibliotek",
+          "content": "Du kan själv välja att publicera enskilda grödposter från ett privat projekt i det offentliga grödbiblioteket. Biblioteket är tänkt som en kunskapsbas för gröduppgifter inom jordbruk och trädgårdsodling som användarna bygger upp tillsammans och som underhålls löpande. Andra användare kan se publicerade poster och importera dem till sina egna projekt. På sikt kan posterna också återanvändas genom funktioner som versionshistorik, gemensam redigering, kommentarer, betyg, offentliga API:er eller dataexport.\n\nGenom att publicera uppgifterna bekräftar du att de såvitt du vet är korrekta och inte innehåller några personuppgifter om andra samt att du har rätt att publicera dem permanent enligt den öppna licens som anges i dessa användarvillkor."
+        },
+        "contributionLicense": {
+          "title": "Öppen licens för publicerade gröduppgifter",
+          "content": "När du publicerar en grödpost i det offentliga grödbiblioteket gör du de publicerade gröduppgifterna tillgängliga under licensen Creative Commons Erkännande-DelaLika 4.0 Internationell (CC BY-SA 4.0). Licensen tillåter bland annat att andra kopierar, sprider och bearbetar de publicerade gröduppgifterna, kombinerar dem med andra uppgifter och använder dem kommersiellt, förutsatt att de följer licensvillkoren. Villkoren innebär bland annat att de ska ange upphovspersonen på lämpligt sätt, hänvisa till licensen och dela ändrade versioner på samma eller förenliga villkor.\n\nNär licensen väl har beviljats på giltigt sätt kan den enligt villkoren inte återkallas. OpenFarmPlanner får lagra och visa de publicerade gröduppgifterna permanent, ta med dem i sök- och importfunktioner, tillgängliggöra dem via offentliga dataexporter eller API:er, bearbeta dem tekniskt och vidareutveckla dem som en del av det gemensamma grödbiblioteket."
+        },
+        "prohibitedContent": {
+          "title": "Förbjudet innehåll och beteende",
+          "content": "När du använder OpenFarmPlanner, särskilt när du publicerar innehåll i det offentliga grödbiblioteket, får du inte",
+          "bullets": {
+            "illegalContent": "publicera innehåll som är olagligt, vilseledande eller gör intrång i andras rättigheter (till exempel upphovsrätt eller personlighetsrätt),",
+            "malware": "sprida skadlig programvara eller kringgå applikationens säkerhetsåtgärder,",
+            "abuse": "missbruka applikationen på automatiserad väg, till exempel genom massregistreringar eller skräppost,",
+            "misrepresentation": "utge dig för att vara någon annan eller medvetet publicera felaktiga uppgifter."
+          }
+        },
+        "copyright": {
+          "title": "Upphovsrätt",
+          "content": "Programvaran OpenFarmPlanner är upphovsrättsskyddad och omfattas av licensen som anges i avsnittet ”Programvara med öppen källkod”. Du behåller äganderätten till det innehåll du lägger in, till exempel gröduppgifter och anteckningar.\n\nOm du anser att en publicerad post i det offentliga grödbiblioteket gör intrång i din upphovsrätt eller andra rättigheter kan du kontakta info@openfarmplanner.org. Vi utreder välgrundade anmälningar (se avsnittet ”Borttagning av innehåll”)."
+        },
+        "contentRemoval": {
+          "title": "Borttagning av innehåll",
+          "content": "Publicerade poster i grödbiblioteket är som regel avsedda att finnas kvar permanent. Det ingår därför inte i de vanliga användarfunktionerna att få en post borttagen på begäran. Vid konkreta tecken på att dessa användarvillkor eller gällande lag har överträtts förbehåller vi oss dock rätten att helt eller delvis ta bort, blockera eller anonymisera publicerat innehåll eller att framöver rätta det med hjälp av modererings- eller versionshanteringsfunktioner. Det gäller särskilt vid lagöverträdelser, personuppgifter i den publicerade posten, skräppost, uppenbart missbruk, vilseledande uppgifter eller ett modereringsbeslut.\n\nDu kan när som helst anmäla misstänkt olagligt eller problematiskt innehåll till info@openfarmplanner.org. Vi har ingen allmän skyldighet att på eget initiativ övervaka publicerat innehåll."
+        },
+        "accountSuspension": {
+          "title": "Avstängning av användarkonton",
+          "content": "Vid allvarliga eller upprepade överträdelser av dessa användarvillkor kan vi tillfälligt begränsa åtkomsten till ditt användarkonto eller stänga av kontot. Vi vidtar proportionerliga åtgärder och tar hänsyn till hur allvarlig överträdelsen är och om det rör sig om en engångshändelse eller upprepade överträdelser.\n\nOm vi stänger av ditt konto informerar vi dig om skälet när det är möjligt. Du kan när som helst kontakta info@openfarmplanner.org om detta."
+        },
+        "liability": {
+          "title": "Ansvar",
+          "content": "Vi utvecklar och driver OpenFarmPlanner med stor omsorg. Vi kan ändå inte garantera att tjänsten alltid fungerar felfritt eller utan avbrott, till exempel vid underhåll, tekniska störningar eller händelser utanför vår kontroll.\n\nDet offentliga grödbiblioteket innehåller material som användarna själva har skapat. Ansvaret för att uppgifterna är korrekta ligger hos den användare som publicerat dem och inte hos OpenFarmPlanner (se avsnittet ”Ditt innehåll i OpenFarmPlanner”).\n\nUppgifterna om jordbruk och trädgårdsodling i OpenFarmPlanner, till exempel tillväxt- och skördeperioder, plantavstånd och utsädesmängder, är endast ett stöd för din egen odlingsplanering och ersätter inte professionell rådgivning.\n\nVårt ansvar är begränsat för skador som beror på att vi av ringa oaktsamhet har åsidosatt våra skyldigheter. Begränsningen påverkar inte vårt ansvar vid uppsåt eller grov oaktsamhet eller vid dödsfall, kroppsskada eller annan hälsoskada. Övriga tvingande lagregler om ansvar gäller också oförändrade."
+        },
+        "openSource": {
+          "title": "Programvara med öppen källkod",
+          "content": "Källkoden till OpenFarmPlanner är publicerad som öppen källkod under GNU Affero General Public License Version 3 (AGPLv3). Du kan granska, återanvända och ändra den i OpenFarmPlanners kodarkiv på GitHub (https://github.com/OpenFarmPlanner/planner). Licensen reglerar endast rättigheterna till själva programvaran och utesluter, som brukligt är för programvara med öppen källkod, alla garantier för programvaran.\n\nAnvändningen av applikationen som vi driver på openfarmplanner.org regleras separat av dessa användarvillkor."
+        },
+        "futureFeatures": {
+          "title": "Vidareutveckling av plattformen",
+          "content": "OpenFarmPlanner utvecklas kontinuerligt. På sikt är det meningen att det offentliga grödbiblioteket ska stödja funktioner som versionshistorik, gemensam redigering, kommentarer, betyg, offentliga API:er och dataexport. Dessa användarvillkor gäller i tillämpliga delar även för sådana framtida funktioner för publicerade gröduppgifter och användarnas innehåll. Om vi inför betydande nya funktioner av det här slaget uppdaterar vi vid behov användarvillkoren (se avsnittet ”Ändringar av dessa användarvillkor”)."
+        },
+        "changes": {
+          "title": "Ändringar av dessa användarvillkor",
+          "content": "Vi uppdaterar dessa användarvillkor om de funktioner vi erbjuder eller de rättsliga förutsättningarna ändras. Den version som är publicerad i applikationen när du använder den gäller. Datumet för den senaste ändringen står sist på den här sidan. Vi informerar aktiva användare om väsentliga ändringar på lämpligt sätt, till exempel via e-post eller ett meddelande i applikationen."
+        },
+        "languageVersions": {
+          "title": "Språkversioner",
+          "content": "Det här dokumentet finns på tyska, engelska, franska, spanska, italienska, portugisiska, nederländska och svenska. Vid avvikelser eller oklarheter mellan språkversionerna har den engelska versionen företräde."
+        }
+      }
+    }
+  },
+  "seo": {
+    "titles": {
+      "landing": "OpenFarmPlanner – odlingsplanering för grönsaksodlare",
+      "about": "Om OpenFarmPlanner",
+      "demo": "Prova demon – OpenFarmPlanner",
+      "imprint": "Juridisk information – OpenFarmPlanner",
+      "privacy": "Integritetspolicy – OpenFarmPlanner",
+      "terms": "Användarvillkor – OpenFarmPlanner",
+      "login": "Logga in – OpenFarmPlanner",
+      "register": "Registrera dig – OpenFarmPlanner"
+    },
+    "descriptions": {
+      "landing": "OpenFarmPlanner är ett verktyg med öppen källkod för grönsaksodlare. Redigera skiften, grödor och odlingsplaner direkt i tabeller och använd det öppna grödbiblioteket.",
+      "about": "Så kom OpenFarmPlanner till. Läs om varför källkoden är öppen, hur donationer finansierar projektet och hur du kan bidra.",
+      "imprint": "Juridisk information om OpenFarmPlanner med uppgifter om leverantören, kontaktuppgifter och ansvarig person enligt § 5 ECG (Österrikes lag om elektronisk handel).",
+      "privacy": "OpenFarmPlanners integritetspolicy med information om drift, registrering, projektdata, kakor och dina rättigheter enligt GDPR.",
+      "terms": "OpenFarmPlanners användarvillkor med regler om konton, innehåll, det offentliga grödbiblioteket och ansvar."
+    }
+  },
+  "manual": {
+    "navLabel": "Handbokens kapitel",
+    "contents": "Innehåll",
+    "searchPlaceholder": "Sök i handboken",
+    "searchLabel": "Sök i handboken",
+    "searchClear": "Rensa sökningen",
+    "searchResultsTitle": "Sökresultat",
+    "searchResultCount": "Antal träffar: {{count}}",
+    "searchEmpty": "Inga träffar på ”{{query}}”. Prova ett annat ord eller en del av ett ord.",
+    "searchLoading": "Söker i handboken …",
+    "previous": "Föregående kapitel",
+    "next": "Nästa kapitel",
+    "pagerLabel": "Fler kapitel",
+    "loadError": "Det gick inte att läsa in kapitlet. Ladda om sidan.",
+    "chaptersTitle": "Kapitel",
+    "chapters": {
+      "overview": {
+        "title": "Användarhandbok",
+        "metaTitle": "Användarhandbok – OpenFarmPlanner",
+        "description": "Användarhandboken för OpenFarmPlanner tar dig steg för steg från odlingsytor och grödor till odlingsplaner, grafisk planering, skördar och utsädesbehov."
+      },
+      "gettingStarted": {
+        "title": "Kom igång",
+        "metaTitle": "Kom igång – Användarhandbok – OpenFarmPlanner",
+        "description": "Skapa ett konto eller starta demon, lägg upp ditt första projekt och gör din första odlingsplan i några få steg."
+      },
+      "seasonCycle": {
+        "title": "En säsong med OpenFarmPlanner",
+        "metaTitle": "En säsong med OpenFarmPlanner – Handbok – OpenFarmPlanner",
+        "description": "Följ en fiktiv grönsaksodling genom en hel säsong. Planera, beställ, odla, skörda, utvärdera och ta med dig lärdomarna till nästa säsong."
+      },
+      "movingFromSpreadsheets": {
+        "title": "Byt från kalkylblad",
+        "metaTitle": "Byt från kalkylblad – Handbok – OpenFarmPlanner",
+        "description": "Flytta uppgifter från Excel eller LibreOffice i rätt ordning. Börja med odlingsytorna, fortsätt med grödorna och importera sist odlingsplanerna med den äldsta säsongen först. Du kan förhandsgranska och ångra."
+      },
+      "terms": {
+        "title": "Viktiga begrepp",
+        "metaTitle": "Viktiga begrepp – Handbok – OpenFarmPlanner",
+        "description": "Läs om grödarter, grödor och sorter, hur du länkar till grödbiblioteket och låser en version, vad en säsong är och hur planerade datum skiljer sig från faktiska."
+      },
+      "entryByRole": {
+        "title": "Kom igång utifrån ditt ansvarsområde",
+        "metaTitle": "Kom igång utifrån ditt ansvarsområde – Handbok – OpenFarmPlanner",
+        "description": "Korta introduktioner för dig som arbetar med odlingsplanering, skörd och avkastning eller det dagliga arbetet i gruppen, oavsett vilka behörigheter du har i projektet."
+      },
+      "workingAsATeam": {
+        "title": "Arbeta tillsammans",
+        "metaTitle": "Arbeta tillsammans – Handbok – OpenFarmPlanner",
+        "description": "Vem fyller i vad? Läs om behörigheter för medlemmar och administratörer, versionshistorik och praktiska rutiner när ni använder OpenFarmPlanner tillsammans."
+      },
+      "projectsAndSeasons": {
+        "title": "Projekt och säsonger",
+        "metaTitle": "Projekt och säsonger – Användarhandbok – OpenFarmPlanner",
+        "description": "Skapa och växla mellan projekt, bjud in medlemmar, hantera säsonger och återställ tidigare versioner från versionshistoriken."
+      },
+      "growingAreas": {
+        "title": "Odlingsytor",
+        "metaTitle": "Odlingsytor – Användarhandbok – OpenFarmPlanner",
+        "description": "Skapa odlingsplatser, skiften och bäddar, redigera dem direkt i tabellen, duplicera dem och ta bort dem."
+      },
+      "crops": {
+        "title": "Grödor och grödbibliotek",
+        "metaTitle": "Grödor och grödbibliotek – Användarhandbok – OpenFarmPlanner",
+        "description": "Hantera grödor och sorter, ange avstånd och tidsperioder och dela och hämta grödor i det öppna grödbiblioteket."
+      },
+      "plantingPlans": {
+        "title": "Odlingsplaner och kalender",
+        "metaTitle": "Odlingsplaner och kalender – Användarhandbok – OpenFarmPlanner",
+        "description": "Planera vad som ska växa på varje bädd och när. Läs om datum, ytor, växtföljd, planerade och faktiska datum och odlingskalendern."
+      },
+      "graphic": {
+        "title": "Grafisk odlingsplanering",
+        "metaTitle": "Grafisk odlingsplanering – Användarhandbok – OpenFarmPlanner",
+        "description": "Ordna odlingsytorna skalenligt och placera plantor i rader, över en yta eller en och en. Läs om hur du markerar, redigerar och anpassar vyn."
+      },
+      "harvestAndYield": {
+        "title": "Skörd och avkastning",
+        "metaTitle": "Skörd och avkastning – Användarhandbok – OpenFarmPlanner",
+        "description": "Planera förväntade skördemängder, registrera skördar och jämför säsonger i avkastningsöversikten."
+      },
+      "purchasing": {
+        "title": "Utsäde, plantor och leverantörer",
+        "metaTitle": "Utsäde, plantor och leverantörer – Användarhandbok – OpenFarmPlanner",
+        "description": "Se behovet av utsäde och plantor utifrån dina odlingsplaner och registrera leverantörer med förpackningsstorlekar."
+      },
+      "importAndExport": {
+        "title": "Import och export",
+        "metaTitle": "Import och export – Användarhandbok – OpenFarmPlanner",
+        "description": "Importera grödor från kalkylblad, exportera dem som kalkylblad eller JSON och exportera dina kontouppgifter."
+      },
+      "aiAssistants": {
+        "title": "Anslut AI-assistenter",
+        "metaTitle": "Anslut AI-assistenter – Användarhandbok – OpenFarmPlanner",
+        "description": "Anslut Claude, ChatGPT och andra AI-assistenter till ett projekt via MCP. Läs om inloggning, behörigheter och hur du kopplar från en assistent. Här finns även exempel på frågor."
+      },
+      "shortcutsAndGestures": {
+        "title": "Kortkommandon och gester",
+        "metaTitle": "Kortkommandon och gester – Användarhandbok – OpenFarmPlanner",
+        "description": "Översikt över alla kortkommandon, musgester och pekgester i OpenFarmPlanner, grupperade efter arbetsyta."
+      },
+      "faq": {
+        "title": "Vanliga frågor",
+        "metaTitle": "Vanliga frågor – Användarhandbok – OpenFarmPlanner",
+        "description": "Svar på vanliga frågor och hjälp när något inte fungerar som du tänkt dig."
+      }
+    }
+  }
+}

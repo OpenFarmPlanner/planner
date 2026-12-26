@@ -1,7 +1,7 @@
 id = "3026-steady-graphic-phone-sheet"
 category = "fixed"
 highlight = false
-link = "/app/fields-beds"
+link = "/app/graphic-planning"
 
 [text.de]
 title = "Detailblatt in der Grafik am Handy ruhig beim Scrollen"

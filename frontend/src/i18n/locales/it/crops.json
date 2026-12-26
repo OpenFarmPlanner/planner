@@ -2442,7 +2442,8 @@
           "es": "spagnolo",
           "it": "italiano",
           "pt": "portoghese",
-          "nl": "olandese"
+          "nl": "olandese",
+          "sv": "svedese"
         }
       },
       "reasonLabel": "Perché è una varietà distinta? (facoltativo)",
@@ -3809,7 +3810,7 @@
     "removeRegion": "Rimuovi nome regionale",
     "scientificFallback": "Usa il nome scientifico per questa lingua",
     "fallbackReason": "Motivo dell’uso del nome scientifico",
-    "approvalHint": "L’approvazione richiede nomi in tutte e sette le lingue e fonti sull’identità. Se non esiste un nome comune consolidato, usa il nome scientifico e documenta il motivo; non inventare una traduzione.",
+    "approvalHint": "L’approvazione richiede nomi in tutte e otto le lingue e fonti sull’identità. Se non esiste un nome comune consolidato, usa il nome scientifico e documenta il motivo; non inventare una traduzione.",
     "proposalHint": "Per proporre una voce basta una lingua. Gli altri nomi possono essere completati durante la verifica.",
     "saveError": "Impossibile salvare la modifica. Controlla nomi, fonti e identità; potrebbe già esistere un duplicato.",
     "confirmArchive": "Archiviare «{{name}}»? Identità e cronologia restano disponibili; la voce non sarà più proposta per nuove selezioni.",

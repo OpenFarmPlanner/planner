@@ -40,7 +40,7 @@ from .models import (
     ReleaseNoteSummary,
     UserProjectSettings,
 )
-from .release_note_manifest import CATEGORIES, LANGUAGES, is_entry_id
+from .release_note_manifest import CATEGORIES, TRANSLATION_LANGUAGES, is_entry_id
 
 SUMMARY_LIMIT = 3
 MAX_ACKNOWLEDGED_IDS = 1000
@@ -51,7 +51,7 @@ class WhatsNewAccountSerializer(serializers.Serializer):
 
 
 class WhatsNewFeedQuerySerializer(WhatsNewAccountSerializer):
-    language = serializers.ChoiceField(choices=LANGUAGES)
+    language = serializers.ChoiceField(choices=TRANSLATION_LANGUAGES)
 
 
 class WhatsNewClaimSerializer(WhatsNewAccountSerializer):
@@ -381,7 +381,7 @@ def _entry_payload(
         'link': entry.link or None,
         'available': entry.available,
         'unread': view.is_unread(entry, acknowledged),
-        'text': {language: entry.text[language] for language in languages},
+        'text': {language: entry.text.get(language, entry.text['en']) for language in languages},
     }
 
 
@@ -389,7 +389,10 @@ def _summary_payload(summary: ReleaseNoteSummary, languages: tuple[str, ...]) ->
     return {
         'id': summary.summary_id,
         'release': summary.introduced_by_id,
-        'areas': [{language: area[language] for language in languages} for area in summary.areas],
+        'areas': [
+            {language: area.get(language, area['en']) for language in languages}
+            for area in summary.areas
+        ],
     }
 
 
@@ -523,7 +526,7 @@ def _overview_payload(
     acknowledged = view.acknowledged
     summaries = [
         {
-            **_summary_payload(summary, LANGUAGES),
+            **_summary_payload(summary, TRANSLATION_LANGUAGES),
             'more': _has_more_unread(summary, view, content.entries),
         }
         for summary in overview.summaries
@@ -540,13 +543,17 @@ def _overview_payload(
     return {
         'shown': True,
         'entries': [
-            _entry_payload(entry, view, acknowledged, LANGUAGES) for entry in overview.highlights
+            _entry_payload(entry, view, acknowledged, TRANSLATION_LANGUAGES)
+            for entry in overview.highlights
         ],
         'summaries': summaries,
         # Deprecated alias of the newest summary for clients that predate ``summaries``;
         # remove together with the claim's ``summaries`` request flag.
         'summary': summaries[0] if summaries else None,
-        'legal': [_entry_payload(entry, view, acknowledged, LANGUAGES) for entry in overview.legal],
+        'legal': [
+            _entry_payload(entry, view, acknowledged, TRANSLATION_LANGUAGES)
+            for entry in overview.legal
+        ],
         'releases': releases,
     }
 

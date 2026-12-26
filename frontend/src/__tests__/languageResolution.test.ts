@@ -70,6 +70,13 @@ describe('normalizeLanguageTag', () => {
     expect(getLanguageLabel('pt')).toBe('Português');
   });
 
+  it('maps Swedish regional tags to the single sv-SE bundle', () => {
+    for (const tag of ['sv', 'sv-SE', 'sv-FI', 'SV_fi']) expect(normalizeLanguageTag(tag)).toBe('sv');
+    expect(detectBrowserLanguage(navigatorWith(['sv-FI']))).toBe('sv');
+    expect(normalizeLanguagePreference('sv')).toBe('sv');
+    expect(getLanguageLabel('sv')).toBe('Svenska');
+  });
+
   it('maps Dutch regional tags to the single nl-NL bundle', () => {
     for (const tag of ['nl', 'nl-NL', 'nl-BE', 'NL_nl']) expect(normalizeLanguageTag(tag)).toBe('nl');
     expect(detectBrowserLanguage(navigatorWith(['nl-BE']))).toBe('nl');

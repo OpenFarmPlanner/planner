@@ -17,6 +17,7 @@ const FORMATTING_LOCALES: Record<string, string> = {
   it: "it-IT",
   pt: "pt-PT",
   nl: "nl-NL",
+  sv: "sv-SE",
 };
 
 export function resolveLocaleFromLanguage(language: string | undefined): string {

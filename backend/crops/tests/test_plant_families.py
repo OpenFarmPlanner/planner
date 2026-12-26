@@ -192,7 +192,7 @@ class PlantFamilySeedTest(TestCase):
         self.assertEqual(montiaceae.localized_name('pt'), ('Montiaceae', ''))
         # Family without any translations returns scientific name in every locale.
         acanthaceae = PlantFamily.objects.prefetch_related('translations').get(pk='Acanthaceae')
-        for code in ('de', 'en', 'fr', 'es', 'it', 'pt', 'nl'):
+        for code in ('de', 'en', 'fr', 'es', 'it', 'pt', 'nl', 'sv'):
             self.assertEqual(acanthaceae.localized_name(code), ('Acanthaceae', ''))
         # Family with only an English label still displays scientific name in Dutch.
         custom = PlantFamily.objects.create(botanical_name='Testonlyaceae')

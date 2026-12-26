@@ -34,7 +34,7 @@ export type ManualChapterId = (typeof MANUAL_CHAPTER_IDS)[number];
 /** The public page id of a manual chapter, as registered in `PUBLIC_PAGES`. */
 export type ManualPageId = 'manual' | `manual-${Exclude<ManualChapterId, 'overview'>}`;
 
-export const MANUAL_LANGUAGES = ['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'] as const;
+export const MANUAL_LANGUAGES = ['de', 'en', 'fr', 'es', 'it', 'pt', 'nl', 'sv'] as const;
 export type ManualLanguage = (typeof MANUAL_LANGUAGES)[number];
 
 /** The manual's root path per language; chapters live one segment below it. */
@@ -46,77 +46,78 @@ export const MANUAL_ROOT_PATHS: Readonly<Record<ManualLanguage, string>> = {
   it: '/it/manuale',
   pt: '/pt/manual',
   nl: '/nl/handleiding',
+  sv: '/sv/handbok',
 };
 
 /** Chapter slugs per language: plain ASCII, lowercase, hyphen-separated. */
 const CHAPTER_SLUGS: Readonly<Record<Exclude<ManualChapterId, 'overview'>, Readonly<Record<ManualLanguage, string>>>> = {
   'getting-started': {
     de: 'erste-schritte', en: 'getting-started', fr: 'premiers-pas', es: 'primeros-pasos',
-    it: 'primi-passi', pt: 'primeiros-passos', nl: 'aan-de-slag',
+    it: 'primi-passi', pt: 'primeiros-passos', nl: 'aan-de-slag', sv: 'kom-igang',
   },
   'season-cycle': {
     de: 'saisonkreislauf', en: 'season-cycle', fr: 'cycle-de-saison', es: 'ciclo-de-temporada',
-    it: 'ciclo-stagionale', pt: 'ciclo-da-epoca', nl: 'seizoenscyclus',
+    it: 'ciclo-stagionale', pt: 'ciclo-da-epoca', nl: 'seizoenscyclus', sv: 'sasongens-gang',
   },
   'moving-from-spreadsheets': {
     de: 'umzug-aus-tabellen', en: 'moving-from-spreadsheets', fr: 'migrer-depuis-des-tableurs', es: 'migrar-desde-hojas-de-calculo',
-    it: 'passare-dai-fogli-di-calcolo', pt: 'migrar-de-folhas-de-calculo', nl: 'overstappen-van-spreadsheets',
+    it: 'passare-dai-fogli-di-calcolo', pt: 'migrar-de-folhas-de-calculo', nl: 'overstappen-van-spreadsheets', sv: 'fran-kalkylblad',
   },
   terms: {
     de: 'begriffe', en: 'terms', fr: 'termes', es: 'terminos-clave',
-    it: 'termini-chiave', pt: 'termos-chave', nl: 'begrippen',
+    it: 'termini-chiave', pt: 'termos-chave', nl: 'begrippen', sv: 'begrepp',
   },
   'entry-by-role': {
     de: 'einstieg-nach-aufgabenbereich', en: 'entry-by-role', fr: 'demarrer-par-role', es: 'empezar-por-funcion',
-    it: 'iniziare-per-ruolo', pt: 'comecar-por-funcao', nl: 'starten-per-taakgebied',
+    it: 'iniziare-per-ruolo', pt: 'comecar-por-funcao', nl: 'starten-per-taakgebied', sv: 'efter-roll',
   },
   'working-as-a-team': {
     de: 'im-team-arbeiten', en: 'working-as-a-team', fr: 'travailler-en-equipe', es: 'trabajar-en-equipo',
-    it: 'lavorare-in-squadra', pt: 'trabalhar-em-equipa', nl: 'samenwerken-in-een-team',
+    it: 'lavorare-in-squadra', pt: 'trabalhar-em-equipa', nl: 'samenwerken-in-een-team', sv: 'samarbete',
   },
   'projects-and-seasons': {
     de: 'projekte-und-saisonen', en: 'projects-and-seasons', fr: 'projets-et-saisons', es: 'proyectos-y-temporadas',
-    it: 'progetti-e-stagioni', pt: 'projetos-e-epocas', nl: 'projecten-en-seizoenen',
+    it: 'progetti-e-stagioni', pt: 'projetos-e-epocas', nl: 'projecten-en-seizoenen', sv: 'projekt-och-sasonger',
   },
   'growing-areas': {
     de: 'anbauflaechen', en: 'growing-areas', fr: 'surfaces-de-culture', es: 'superficies-de-cultivo',
-    it: 'superfici-coltivate', pt: 'areas-de-cultivo', nl: 'teeltoppervlakken',
+    it: 'superfici-coltivate', pt: 'areas-de-cultivo', nl: 'teeltoppervlakken', sv: 'odlingsytor',
   },
   crops: {
     de: 'kulturen', en: 'crops', fr: 'cultures', es: 'cultivos',
-    it: 'colture', pt: 'culturas', nl: 'gewassen',
+    it: 'colture', pt: 'culturas', nl: 'gewassen', sv: 'grodor',
   },
   'planting-plans': {
     de: 'anbauplaene', en: 'planting-plans', fr: 'plan-de-culture', es: 'plan-de-cultivos',
-    it: 'piano-colturale', pt: 'plano-de-cultivo', nl: 'teeltplan',
+    it: 'piano-colturale', pt: 'plano-de-cultivo', nl: 'teeltplan', sv: 'odlingsplaner',
   },
   graphic: {
     de: 'grafik', en: 'graphic', fr: 'graphique', es: 'grafico',
-    it: 'grafica', pt: 'grafico', nl: 'grafisch',
+    it: 'grafica', pt: 'grafico', nl: 'grafisch', sv: 'grafik',
   },
   'harvest-and-yield': {
     de: 'ernte-und-ertrag', en: 'harvest-and-yield', fr: 'recolte-et-rendement', es: 'cosecha-y-rendimiento',
-    it: 'raccolta-e-resa', pt: 'colheita-e-rendimento', nl: 'oogst-en-opbrengst',
+    it: 'raccolta-e-resa', pt: 'colheita-e-rendimento', nl: 'oogst-en-opbrengst', sv: 'skord-och-avkastning',
   },
   purchasing: {
     de: 'beschaffung', en: 'purchasing', fr: 'approvisionnement', es: 'aprovisionamiento',
-    it: 'approvvigionamento', pt: 'aprovisionamento', nl: 'inkoop',
+    it: 'approvvigionamento', pt: 'aprovisionamento', nl: 'inkoop', sv: 'inkop',
   },
   'import-and-export': {
     de: 'import-und-export', en: 'import-and-export', fr: 'import-et-export', es: 'importacion-y-exportacion',
-    it: 'importazione-ed-esportazione', pt: 'importacao-e-exportacao', nl: 'import-en-export',
+    it: 'importazione-ed-esportazione', pt: 'importacao-e-exportacao', nl: 'import-en-export', sv: 'import-och-export',
   },
   'ai-assistants': {
     de: 'ki-assistenten', en: 'ai-assistants', fr: 'assistants-ia', es: 'asistentes-de-ia',
-    it: 'assistenti-ia', pt: 'assistentes-de-ia', nl: 'ai-assistenten',
+    it: 'assistenti-ia', pt: 'assistentes-de-ia', nl: 'ai-assistenten', sv: 'ai-assistenter',
   },
   'shortcuts-and-gestures': {
     de: 'tastenkuerzel-und-gesten', en: 'shortcuts-and-gestures', fr: 'raccourcis-et-gestes', es: 'atajos-y-gestos',
-    it: 'scorciatoie-e-gesti', pt: 'atalhos-e-gestos', nl: 'sneltoetsen-en-gebaren',
+    it: 'scorciatoie-e-gesti', pt: 'atalhos-e-gestos', nl: 'sneltoetsen-en-gebaren', sv: 'kortkommandon-och-gester',
   },
   faq: {
     de: 'haeufige-fragen', en: 'faq', fr: 'questions-frequentes', es: 'preguntas-frecuentes',
-    it: 'domande-frequenti', pt: 'perguntas-frequentes', nl: 'veelgestelde-vragen',
+    it: 'domande-frequenti', pt: 'perguntas-frequentes', nl: 'veelgestelde-vragen', sv: 'vanliga-fragor',
   },
 };
 

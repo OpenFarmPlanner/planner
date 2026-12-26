@@ -1,0 +1,952 @@
+{
+  "title": "Odlingsplaner",
+  "columns": {
+    "plantingPattern": "Planteringsmönster",
+    "crop": "Gröda (sort)",
+    "location": "Odlingsplats",
+    "field": "Skifte",
+    "bed": "Bädd",
+    "fieldBed": "Skifte{{separator}}Bädd",
+    "sowingDate": "Sådatum",
+    "plantingDate": "Planteringsdatum",
+    "harvestDate": "Skördedatum",
+    "harvestStartDate": "Skördestart",
+    "harvestEndDate": "Skördeslut",
+    "areaM2": "Yta (m²)",
+    "plantsCount": "Plantor (≈)",
+    "bedMetres": "Bäddmeter",
+    "notes": "Anteckningar",
+    "cultivationType": "Odlingsmetod",
+    "growingMethod": "Odlingssätt",
+    "planningType": "Planeringstyp"
+  },
+  "planningTypes": {
+    "single_cycle": "Omgångsodling",
+    "perennial": "Flerårig odling"
+  },
+  "labels": {
+    "coupled": "kopplad"
+  },
+  "actions": {
+    "useAvailableArea": "Använd återstående yta",
+    "useBedArea": "Använd bäddens yta",
+    "copyPlantingPlan": "Kopiera odlingsplan",
+    "createPlantingPlan": "Skapa odlingsplan",
+    "recordHarvest": "Registrera skörd",
+    "harvestUnavailableInSeason": "Det går inte att registrera skördar för den här odlingsplanen under den här säsongen."
+  },
+  "feedback": {
+    "areaAutoFilled": "Den återstående lediga ytan fylldes i automatiskt: {{area}}"
+  },
+  "dateEditor": {
+    "openCalendar": "Öppna kalendern"
+  },
+  "areaValidation": {
+    "maxAreaApplied": "Största tillgängliga yta har fyllts i: {{area}}",
+    "maxAreaUnknown": "Ange en yta. Bädden innehåller enskilda plantor, så det går inte att avgöra exakt hur stor yta som är ledig.",
+    "remainingLimitTitle": "Den angivna ytan är större än den lediga ytan i bädden.",
+    "noRemainingTitle": "Det finns ingen ledig yta i bädden under den valda perioden.",
+    "bedLimitTitle": "Den angivna ytan är större än bädden.",
+    "availableArea": "Återstående ledig yta: {{area}}",
+    "bedArea": "Bäddens yta: {{area}}",
+    "occupiedArea": "Redan upptaget: {{area}}",
+    "requestedArea": "Begärd yta: {{area}}",
+    "acceptedArea": "Använd yta: {{area}}",
+    "applyRemainingArea": "Använd återstående yta",
+    "applyBedArea": "Använd bäddens yta",
+    "successionLimit_one": "Bäddens yta överskrids. Efter {{crop}} kan du odla nästa gröda tidigast {{count}} dag efter skördestarten ({{date}}).",
+    "successionLimit_other": "Bäddens yta överskrids. Efter {{crop}} kan du odla nästa gröda tidigast {{count}} dagar efter skördestarten ({{date}}).",
+    "reductionBlocked": {
+      "rows": "Ytan beräknas utifrån raderna i odlingsplanen och kan inte minskas här. Ändra raderna i odlingsplanen.",
+      "layout": "Odlingsplanen har placerats i grafikvyn och ytan kan därför inte minskas här. Ändra den i grafikvyn.",
+      "individual": "Odlingsplanen består av enskilda plantor och ytan kan därför inte minskas här.",
+      "recorded_work": "Datum, skördar eller bortfall har redan registrerats i odlingsplanen. Därför minskas inte ytan automatiskt.",
+      "unsupported": "Odlingsplanens yta kan inte minskas här."
+    }
+  },
+  "placeholders": {
+    "selectCrop": "Välj gröda",
+    "selectCultivationType": "Välj odlingsmetod",
+    "selectArea": "Välj odlingsyta",
+    "plantsCount": "Ange mängd",
+    "maxKeyword": "max"
+  },
+  "tooltips": {
+    "areaAutoMax": "Lämna tomt eller ange ”max” för att använda hela den återstående lediga ytan.",
+    "estimatedPlantCount": "≈ anger ett uppskattat antal plantor.",
+    "bedMetres": "Ytan delad med bäddens bredd ger längden på en helt utnyttjad bädd med denna yta. Måttet anger varken den upptagna längden i en delvis utnyttjad bädd eller den sammanlagda radlängden. Om du anger ett värde ändras ytan.",
+    "calculatedHarvestStartDate": "Beräknas automatiskt utifrån planteringsdatumet och grödans tillväxttid. För fleråriga grödor med årlig skördeperiod visas datumen för den valda säsongen.",
+    "calculatedHarvestEndDate": "Beräknas automatiskt utifrån skördestarten och skördens längd för grödan. För fleråriga grödor med årlig skördeperiod visas datumen för den valda säsongen.",
+    "noPlannedPlantingDate": "Det finns inget planerat planteringsdatum och därför inget planerat skördedatum.",
+    "missingGrowthDuration": "Kan inte beräknas eftersom grödans tillväxttid saknas.",
+    "missingHarvestDuration": "Kan inte beräknas eftersom skördens längd saknas för grödan.",
+    "missingGrowthAndHarvestDuration": "Kan inte beräknas eftersom både tillväxttid och skördens längd saknas för grödan.",
+    "missingPropagationDuration": "Kan inte beräknas eftersom ingen förkultiveringstid har angetts för grödan.",
+    "noOwnPropagation": "Ingen egen förkultivering, plantorna köps in."
+  },
+  "hints": {
+    "plantingDateSeasonRange": "Inom säsongen: {{start}} – {{end}}"
+  },
+  "errors": {
+    "load": "Det gick inte att läsa in odlingsplanerna",
+    "save": "Det gick inte att spara odlingsplanen",
+    "delete": "Det gick inte att ta bort odlingsplanen",
+    "editCropSpacing": "Redigera gröda"
+  },
+  "messages": {
+    "deleted": "Odlingsplanen har tagits bort",
+    "plantingPlanCopied": "Odlingsplanen har kopierats.",
+    "harvestRecorded": "Skörden har registrerats.",
+    "lossRecorded": "Bortfallet har registrerats."
+  },
+  "validation": {
+    "plantingDateRequired": "Ange ett planteringsdatum",
+    "sowingDateRequired": "Ange ett giltigt sådatum.",
+    "cropRequired": "Välj en gröda",
+    "bedRequired": "Välj en bädd",
+    "cultivationTypeRequired": "Välj en odlingsmetod",
+    "plantingDateOutsideSeason": "Planteringsdatumet måste ligga inom säsongen ({{start}} – {{end}}).",
+    "plannedStartBeforeSeason": {
+      "sowing": "Det planerade sådatumet ligger före säsongen {{season}}. Finns grödan redan i bädden? Ange i så fall datumet som faktiskt sådatum.",
+      "transplanting": "Det planerade planteringsdatumet ligger före säsongen {{season}}. Finns grödan redan i bädden? Ange i så fall datumet som faktiskt planteringsdatum."
+    },
+    "requiredFields": "Fyll i följande obligatoriska fält: {{fields}}",
+    "cropOrBedRequired": "Välj en gröda eller en bädd",
+    "areaExceedsRemaining": "Den angivna ytan är större än den lediga ytan i bädden.",
+    "areaExceedsBedArea": "Den angivna ytan är större än bädden.",
+    "bedArea": "Bäddens yta",
+    "alreadyAllocated": "Upptagen yta",
+    "requestedArea": "Begärd yta",
+    "availableArea": "Återstående ledig yta",
+    "noAvailableArea": "Det finns inte längre någon ledig yta i bädden under den valda perioden.",
+    "perennialPlantingDateRequired": "En flerårig gröda måste ha ett planteringsdatum.",
+    "planningTypeOriginSeasonRequired": "Ändra planeringstypen i den säsong då odlingsplanen skapades.",
+    "planningTypeChangeRecordedHarvest": "Registrerade skördar hör till den aktuella planeringstypen. Ta bort dem innan du ändrar den.",
+    "clearingDateRequired": "En flerårig gröda måste ha ett röjningsdatum.",
+    "clearingDateOutOfRange": "Ange ett tidigare röjningsdatum.",
+    "productiveLifespanMissing": "Ange först grödans produktiva livslängd eller ett röjningsdatum.",
+    "harvestNeedsCropAndPlanting": "Välj först en gröda och ett planteringsdatum.",
+    "perennialHarvestSeasonal": "Skördedatum för fleråriga grödor anges per säsong.",
+    "activeSeasonRequired": "Skapa först en säsong.",
+    "rowsNeedRowCount": "Ange antalet rader för att planera rader.",
+    "rowsNotForIndividualPlants": "Enskilda plantor räknas en och en. Rader används bara vid ytplanering.",
+    "growingMethodNotOffered": "Det här odlingssättet hör inte till den valda grödan.",
+    "growingMethodCultivationTypeMismatch": "Odlingsmetoden passar inte med det valda odlingssättet."
+  },
+  "growingMethod": {
+    "without": "inget odlingssätt"
+  },
+  "confirmDelete": "Vill du ta bort den här odlingsplanen?",
+  "addButton": "Lägg till odlingsplan",
+  "cultivationTypes": {
+    "directSowing": "Direktsådd",
+    "preCultivation": "Utplantering",
+    "purchasedTransplant": "Inköpta"
+  },
+  "cultivationTypesLong": {
+    "directSowing": "Direktsådd",
+    "preCultivation": "Utplantering av egna plantor",
+    "purchasedTransplant": "Utplantering av inköpta plantor"
+  },
+  "bedPicker": {
+    "emptyTitle": "Inga odlingsytor tillgängliga",
+    "openGrowingAreas": "Gå till Odlingsytor",
+    "search": "Sök bland odlingsplatser, skiften och bäddar",
+    "searchWithin": "Sök här",
+    "results": "Odlingsytor",
+    "removeFilter": "Ta bort filtret {{name}}",
+    "noScopedMatches": "Inga träffar i {{name}}",
+    "noMatches": "Inga odlingsytor matchar din sökning",
+    "showOutside_one": "Visa {{count}} träff på annat håll",
+    "showOutside_other": "Visa {{count}} träffar på annat håll",
+    "searchAll": "Sök på alla odlingsplatser",
+    "keyboardMove": "↑ ↓ Flytta",
+    "keyboardScope": "Retur Begränsa sökningen",
+    "keyboardAssign": "Retur Tilldela bädd",
+    "keyboardKeep": "Retur Behåll aktuell bädd",
+    "keyboardCancel": "Esc Avbryt",
+    "keyboardRemoveScope": "Backsteg Ta bort avgränsning",
+    "insufficientArea": "{{free}} m² ledigt · {{needed}} m² behövs",
+    "occupiedUntil": "{{culture}} till {{date}}",
+    "conflictReason": "{{family}}, tidigast {{year}}",
+    "showOccupancy": "Visa beläggning för {{bed}}",
+    "hideOccupancy": "Dölj beläggning för {{bed}}",
+    "rotation": {
+      "conflict": "Visa växtföljdskonflikt",
+      "accepted": "Visa godkänd växtföljdskonflikt",
+      "info": "Varför växtföljden inte kunde kontrolleras"
+    }
+  },
+  "historicalAreaSuffix": {
+    "bed": "(borttagen)",
+    "field": "(borttagen)",
+    "location": "(borttagen)"
+  },
+  "mobile": {
+    "showDetails": "Visa detaljer",
+    "hideDetails": "Dölj detaljer",
+    "fabLabel": "Lägg till odlingsplan",
+    "fabAria": "Lägg till odlingsplan",
+    "emptyTitle": "Inga odlingsplaner än",
+    "emptyDescription": "Skapa din första odlingsplan för att få en tydlig överblick över grödor, odlingsmetoder och perioder i mobilen.",
+    "emptyCta": "Lägg till odlingsplan",
+    "createTitle": "Lägg till odlingsplan",
+    "editTitle": "Redigera odlingsplan",
+    "editAria": "Redigera odlingsplan",
+    "actionsAria": "Åtgärder för odlingsplanen {{plan}}",
+    "notesPhotos": "Foton",
+    "notesPhotosAria": "Öppna anteckningar och foton"
+  },
+  "emptyStates": {
+    "createBlockedTooltip": "Lägg till bäddar i skiften på sidan Odlingsytor.",
+    "states": {
+      "fields": {
+        "title": "Du kan inte lägga till en odlingsplan än.",
+        "description": "Öppna Odlingsytor och lägg till ett skifte på rätt odlingsplats."
+      },
+      "beds": {
+        "title": "Du har inte skapat några bäddar än.",
+        "description": "Bäddarna är grunden för odlingsplanerna. Öppna Odlingsytor och lägg till en bädd i ett skifte."
+      },
+      "crops": {
+        "title": "Du har inte skapat några grödor än.",
+        "description": "Du behöver grödor för att skapa odlingsplaner."
+      },
+      "seasons": {
+        "title": "Ingen säsong har skapats än",
+        "description": "Skapa en säsong innan du lägger till odlingsplaner."
+      },
+      "plans": {
+        "title": "Du har inte skapat någon odlingsplan än.",
+        "description": "Skapa din första odlingsplan nu."
+      }
+    },
+    "actions": {
+      "createField": "Lägg till skifte",
+      "createAreas": "Gå till Odlingsytor",
+      "openCropLibrary": "Öppna grödbiblioteket",
+      "addCrop": "Lägg till gröda",
+      "createSeason": "Skapa säsong"
+    }
+  },
+  "commands": {
+    "edit": "Redigera odlingsplan (Alt+E)",
+    "delete": "Ta bort odlingsplan (Delete)",
+    "keywords": {
+      "edit": "odlingsplan, redigera",
+      "delete": "odlingsplan, ta bort",
+      "search": "odlingsplan, sök, hitta, filtrera"
+    },
+    "focusSearch": "Gå till sökfältet för odlingsplaner (/)"
+  },
+  "loadingPlans": "Läser in odlingsplaner …",
+  "search": {
+    "placeholderDesktop": "Sök bland odlingsplaner",
+    "placeholderMobile": "Sök",
+    "ariaLabel": "Sök bland odlingsplaner",
+    "clear": "Rensa sökning",
+    "shortcutHintAria": "Tryck på / för att gå till sökfältet",
+    "filterButton": "Filtrera",
+    "filterButtonActiveAria_one": "Filtrera, {{count}} aktivt filter",
+    "filterButtonActiveAria_other": "Filtrera, {{count}} aktiva filter",
+    "columnsButton": "Kolumner",
+    "panelTitle": "Filtrera",
+    "sheetTitle": "Filtrera och sortera",
+    "fields": {
+      "sort": "Sortera efter",
+      "location": "Odlingsplats",
+      "field": "Skifte",
+      "cultivationType": "Odlingsmetod",
+      "crop": "Gröda",
+      "plantingDate": "Planteringsperiod",
+      "harvestStartDate": "Skördestart",
+      "harvestEndDate": "Skördeslut",
+      "rotation": "Växtföljd",
+      "occupancy": "Bäddbeläggning",
+      "timing": "Perioder"
+    },
+    "monthFrom": "Från",
+    "monthTo": "Till",
+    "monthRangeSeparator": "till",
+    "fieldHint": "Tips: Välj först en odlingsplats för att bara visa dess skiften.",
+    "sortOptions": {
+      "plantingDateAsc": "Planteringsdatum, stigande",
+      "plantingDateDesc": "Planteringsdatum, fallande",
+      "cropAsc": "Gröda, A–Ö",
+      "harvestStartAsc": "Skördestart, stigande"
+    },
+    "count_one": "{{count}} odlingsplan",
+    "count_other": "{{count}} odlingsplaner",
+    "filteredCountDesktop": "{{shown}} av {{total}} odlingsplaner",
+    "filteredCountMobile": "{{shown}} av {{total}}",
+    "reset": "Återställ",
+    "matches_one": "{{count}} träff",
+    "matches_other": "{{count}} träffar",
+    "showResults_one": "Visa {{count}} odlingsplan",
+    "showResults_other": "Visa {{count}} odlingsplaner",
+    "chip": "{{filter}}: {{values}}",
+    "chipDateLabels": {
+      "plantingDate": "Planteringsdatum",
+      "harvestStartDate": "Skördestart",
+      "harvestEndDate": "Skördeslut"
+    },
+    "chipMonthRange": {
+      "range": "{{filter}}: {{from}} till {{to}}",
+      "from": "{{filter}}: från {{from}}",
+      "to": "{{filter}}: till {{to}}"
+    },
+    "removeChip": "Ta bort filtret {{filter}}",
+    "resetAll": "Återställ alla",
+    "activeFiltersAria": "Aktiva filter",
+    "synonymHint": "Synonym: {{name}}",
+    "notesMatchAria": "Träff i anteckningarna",
+    "empty": {
+      "titleWithQuery": "Inga odlingsplaner hittades för ”{{query}}”",
+      "title": "Inga odlingsplaner hittades",
+      "hintWithFilters_one": "Utan de aktiva filtren skulle du få {{count}} träff.",
+      "hintWithFilters_other": "Utan de aktiva filtren skulle du få {{count}} träffar.",
+      "hint": "Kontrollera stavningen eller sök efter en gröda, sort eller bädd.",
+      "clearSearch": "Rensa sökning",
+      "resetFilters": "Återställ filter"
+    },
+    "rotationOptions": {
+      "conflict": "Konflikt",
+      "accepted": "Godkänd",
+      "info": "Kan inte kontrolleras"
+    },
+    "occupancyOptions": {
+      "harvestOverlap": "Överlappande skördeperioder",
+      "continued": "Grödor från föregående säsong"
+    },
+    "timingOptions": {
+      "outsideWindow": "Utanför perioderna"
+    }
+  },
+  "siteSuitability": {
+    "title": "Växtplatsens lämplighet",
+    "lightMismatch": "Grödan trivs i {{crop}}. Angivna ljusförhållanden för bädden: {{bed}}.",
+    "parcelLightMismatch": "Grödan trivs i {{crop}}. Angivna förhållanden för skiftet: {{bed}}.",
+    "locationLightMismatch": "Grödan trivs i {{crop}}. Angivna ljusförhållanden för odlingsplatsen: {{bed}}.",
+    "waterMismatch": "Grödan har ett stort vattenbehov. Angiven markfuktighet: {{moisture}}. Bevattning: {{irrigation}}."
+  },
+  "rotation": {
+    "status": {
+      "conflict": "Konflikt",
+      "accepted": "Konflikten är godkänd",
+      "hint": "Tips",
+      "info": "Kan inte kontrolleras",
+      "ok": "Passar"
+    },
+    "checking": "Kontrollerar växtföljden …",
+    "checkError": "Det gick inte att kontrollera växtföljden just nu. Du kan ändå spara.",
+    "conflict": {
+      "title": "Växtföljd: för tidigt för {{family}} i den här bädden",
+      "textCrop_one": "{{previousCulture}} ({{family}}) odlades i {{bed}} år {{year}}. Efter ett odlingsuppehåll på {{count}} år kan {{culture}} odlas tidigast {{earliestYear}}.",
+      "textCrop_other": "{{previousCulture}} ({{family}}) odlades i {{bed}} år {{year}}. Efter ett odlingsuppehåll på {{count}} år kan {{culture}} odlas tidigast {{earliestYear}}.",
+      "textFamily_one": "{{previousCulture}} ({{family}}) odlades i {{bed}} år {{year}}. För {{family}} är odlingsuppehållet normalt {{count}} år. Nästa odling är möjlig tidigast {{earliestYear}}.",
+      "textFamily_other": "{{previousCulture}} ({{family}}) odlades i {{bed}} år {{year}}. För {{family}} är odlingsuppehållet normalt {{count}} år. Nästa odling är möjlig tidigast {{earliestYear}}.",
+      "showSuggestions": "Visa lämpliga bäddar",
+      "showBedHistory": "Visa historik för {{bed}}",
+      "hideBedHistory": "Dölj historik för {{bed}}",
+      "changeBreak": "Ändra odlingsuppehåll för {{culture}}",
+      "setBreak": "Ange odlingsuppehåll för {{culture}}",
+      "acceptLabel": "Planera så här ändå (godkänn konflikten)",
+      "saveNote": "Du kan ändå spara. Godkända konflikter förblir markerade som godkända i tabellen."
+    },
+    "accepted": {
+      "title": "För tidigt för {{family}}, medvetet godkänt",
+      "text": "{{previousCulture}} odlades i den här bädden år {{year}}. Godkändes av {{user}} den {{date}}.",
+      "textWithoutUser": "{{previousCulture}} odlades i den här bädden år {{year}}. Godkändes den {{date}}.",
+      "revoke": "Återkalla godkännande"
+    },
+    "hint": {
+      "title": "Två näringskrävande grödor i följd",
+      "text": "{{previousCulture}} odlades här år {{year}}. Planera in tillräckligt med kompost eller odla en gröngödslingsgröda emellan."
+    },
+    "info": {
+      "title": "Växtföljden kan inte kontrolleras",
+      "noFamily": "{{culture}} saknar växtfamilj. Utan den kan vi inte kontrollera odlingsuppehållet.",
+      "addFamily": "Ange en växtfamilj för {{culture}}",
+      "noBreak": "Varken {{family}} eller {{culture}} har något angivet odlingsuppehåll. Därför kan vi inte kontrollera växtföljden.",
+      "incomplete": "Välj gröda, bädd och planteringsdatum så att vi kan kontrollera växtföljden.",
+      "missingData": {
+        "heading": "Växtföljden kan inte kontrolleras:",
+        "noFamily": "Ingen växtfamilj har angetts för {{crop}}.",
+        "noBreak": "Inget odlingsuppehåll har angetts för {{crop}}.",
+        "previousNoFamily": "Ingen växtfamilj har angetts för förfrukten {{crop}} ({{year}}).",
+        "closing": "Du kan lägga till uppgifterna som saknas i grödbiblioteket."
+      }
+    },
+    "ok": {
+      "text": "Växtföljden passar: {{reason}}",
+      "reasons": {
+        "lastFamily": "{{family}} odlades senast {{year}}, förfrukt {{previousCulture}}.",
+        "lastFamilyWithoutPrevious": "{{family}} odlades senast {{year}}.",
+        "noFamilyOnBed": "ingen gröda i familjen {{family}} har registrerats i den här bädden.",
+        "noHistory": "inga tidigare odlingsplaner har registrerats i den här bädden."
+      }
+    },
+    "bedHistory": {
+      "title": "Historik för {{bed}}",
+      "empty": "Ingen odlingshistorik har registrerats för den här bädden.",
+      "entry": "{{years}}: {{culture}}",
+      "entryWithFamily": "{{years}}: {{culture}} ({{family}})"
+    },
+    "suggestions": {
+      "title": "Lämpliga bäddar för {{culture}}",
+      "periodTitle": "Matchande bäddar som är lediga från {{start}} till {{end}}",
+      "subtitle": "Sorterat efter odlingsuppehåll, grödornas näringsbehov i följd och antal år sedan samma växtfamilj odlades. Endast bäddar med tillräcklig ledig yta under perioden visas.",
+      "categories": {
+        "good": "Passar bra",
+        "fits": "Passar",
+        "hint": "Tips",
+        "no_data": "Uppgifter saknas",
+        "conflict": "Konflikt"
+      },
+      "apply": "Använd",
+      "applyAria": "Använd {{bed}}",
+      "current": "vald nu",
+      "showAll": "Visa alla {{count}} bäddar",
+      "showAllMatching": "Visa alla {{count}} matchande bäddar",
+      "showLess": "Visa färre bäddar",
+      "empty": "Ingen bädd är ledig på planteringsdagen. Kontrollera planteringsdatumet eller lägg till en bädd.",
+      "emptyMatching": "Ingen bädd har tillräckligt med ledig yta utan en växtföljdskonflikt under perioden. Kontrollera planteringsdatumet och ytan eller lägg till en bädd.",
+      "loading": "Kontrollerar bäddar …",
+      "error": "Det gick inte att läsa in bäddförslag.",
+      "needsInput": "Välj gröda och planteringsdatum för att se lämpliga bäddar.",
+      "show": "Visa lämpliga bäddar",
+      "hide": "Dölj förslag",
+      "reasons": {
+        "neverOnBed": "Ingen gröda i familjen {{family}} registrerad",
+        "neverOnBedWithPrevious": "Ingen gröda i familjen {{family}} registrerad, förfrukt {{previousCulture}}",
+        "lastFamily": "{{family}} odlades senast {{year}}",
+        "soilImproverBefore": "Förfrukten {{previousCulture}} lämnar kvar kväve åt {{culture}}.",
+        "hint": "Här odlades {{previousCulture}} år {{year}}, också en näringskrävande gröda.",
+        "noHistory": "Inga tidigare odlingsplaner registrerade",
+        "noFamily": "{{culture}} saknar växtfamilj.",
+        "noBreak": "{{family}} saknar odlingsuppehåll.",
+        "conflict": "{{previousCulture}} ({{family}}) odlades här år {{year}}. Nästa odling är möjlig tidigast {{earliestYear}}."
+      }
+    },
+    "capacity": {
+      "partial": "{{free}} av {{total}} m² ledigt under perioden",
+      "insufficient": "Bara {{free}} m² ledigt under perioden ({{blockingCulture}} till {{date}}), {{needed}} m² behövs",
+      "insufficientWithoutBlocker": "Bara {{free}} m² ledigt under perioden, {{needed}} m² behövs",
+      "unknownIndividual": "Okänd ledig yta (enskilda plantor i bädden)"
+    }
+  },
+  "harvestOverlap": {
+    "predecessor": "Från {{date}} ska {{crop}} odlas i bädden. Då måste skörden vara avslutad.",
+    "successor": "Börjar före planerat skördeslut för {{crop}} ({{date}}).",
+    "iconAria": "Överlappande skördeperioder"
+  },
+  "timingWindow": {
+    "direct_sowing": "Sådatumet ligger utanför perioderna för direktsådd ({{windows}}).",
+    "pre_cultivation": "Sådatumet ligger utanför perioderna för förkultivering ({{windows}}).",
+    "planting": "Planteringsdatumet ligger utanför perioderna för utplantering ({{windows}}).",
+    "iconAria": "Datum utanför perioderna"
+  },
+  "germination": {
+    "cold_period_required": "Fröet behöver en köldperiod.",
+    "propagation_shorter_than_germination": "Förkultiveringstiden är kortare än groningstiden.",
+    "emergence": "Groddplantor synliga omkring {{from}}–{{to}}",
+    "emergenceWithBasis_one": "Groddplantor synliga omkring {{from}}–{{to}} (sådd {{sowing}} + {{days}} dags groningstid)",
+    "emergenceWithBasis_other": "Groddplantor synliga omkring {{from}}–{{to}} (sådd {{sowing}} + {{days}} dagars groningstid)"
+  },
+  "tableHeaders": {
+    "plantsCount": "Plantor",
+    "sowingDate": "Sådd",
+    "plantingDate": "Plantering",
+    "harvestStartDate": "Skördestart",
+    "harvestEndDate": "Skördeslut"
+  },
+  "details": {
+    "title": "Uppgifter om odlingsplanen",
+    "openNamed": "Uppgifter om odlingsplanen för {{name}}",
+    "openCrop": "Öppna gröda",
+    "openBed": "Öppna bädd",
+    "missingCrop": "Grödan saknas eller har tagits bort.",
+    "missingBed": "Bädden saknas eller har tagits bort.",
+    "saveFirst": "Spara odlingsplanen först.",
+    "back": "Tillbaka till tabellen",
+    "expand": "Öppna hela sidan",
+    "notFound": "Odlingsplanen är inte tillgänglig.",
+    "context": "Odlingsyta och säsong",
+    "season": "Säsong",
+    "openSeason": "Öppna ursprunglig säsong",
+    "planned": "Planerade datum",
+    "notesAndPhotos": "Anteckningar och foton",
+    "addNoteOrPhoto": "Lägg till anteckning eller foto",
+    "editNotesAndPhotos": "Redigera anteckningar och foton",
+    "photosLoadFailed": "Det gick inte att läsa in fotona.",
+    "tasks": "Uppgifter",
+    "tasksLoadFailed": "Det gick inte att läsa in uppgifterna.",
+    "taskCancelled": "Avbruten",
+    "bedArea": "Bäddens totala yta (m²)",
+    "originReadOnly": "Odlingsplan från {{season}} · Uppgifterna kan bara läsas",
+    "plantingDates": "Sådd och plantering",
+    "seasonalRecords": "Säsongsuppgifter",
+    "recordSeason": "Säsong att visa",
+    "harvestDates": "Skördedatum",
+    "noPlannedHarvest": "Ingen skörd är planerad under den här säsongen.",
+    "observedFirstHarvest": "Första registrerade skörd den {{date}}"
+  },
+  "previousSeason": {
+    "title": "Föregående säsong: {{season}}",
+    "titleWithoutSeason": "Föregående säsong",
+    "reference": "Referens",
+    "empty": "Inga faktiska utfall har registrerats i den ursprungliga odlingsplanen.",
+    "unavailable": "Referensen från föregående säsong är inte tillgänglig.",
+    "openSource": "Öppna ursprunglig odlingsplan"
+  },
+  "cropLosses": {
+    "title": "Bortfall",
+    "historyType": "Bortfall",
+    "add": "Registrera bortfall",
+    "edit": "Redigera bortfall",
+    "delete": "Ta bort bortfall",
+    "date": "Datum för bortfall",
+    "type": "Typ av bortfall",
+    "cause": "Orsak",
+    "extent": "Omfattning (valfritt)",
+    "unit": "Enhet",
+    "note": "Anteckning (valfritt)",
+    "empty": "Inga bortfall registrerade.",
+    "loading": "Läser in bortfall",
+    "actionsFor": "Åtgärder för bortfall den {{date}} ({{cause}})",
+    "confirmDelete": "Ta bort bortfallet som registrerades den {{date}}?",
+    "types": {
+      "partial": "Partiellt bortfall",
+      "total": "Totalt bortfall"
+    },
+    "causes": {
+      "frost": "Frost",
+      "drought": "Torka",
+      "waterlogging": "Vattenmättad jord",
+      "pests": "Skadegörare",
+      "disease": "Sjukdom",
+      "other": "Annat"
+    },
+    "units": {
+      "percent": "Procent (%)",
+      "plants": "Plantor",
+      "sqm": "Yta (m²)"
+    },
+    "incidentCount_one": "{{count}} händelse",
+    "incidentCount_other": "{{count}} händelser",
+    "extentPlants_one": "{{value}} planta",
+    "extentPlants_other": "{{value}} plantor",
+    "extentArea": "{{value}} m²",
+    "errors": {
+      "load": "Det gick inte att läsa in bortfallen.",
+      "save": "Det gick inte att spara bortfallet.",
+      "delete": "Det gick inte att ta bort bortfallet.",
+      "date": "Ange ett giltigt datum.",
+      "cause": "Välj en orsak.",
+      "percent": "Ange 0 till 100 procent med högst tre decimaler.",
+      "plants": "Ange antalet plantor som ett heltal som är minst 0.",
+      "sqm": "Ange en yta som är minst 0 med högst tre decimaler."
+    },
+    "applySelectedPlants_one": "Använd {{count}} markerad planta som omfattning",
+    "applySelectedPlants_other": "Använd {{count}} markerade plantor som omfattning"
+  },
+  "fields": {
+    "start_date": "Faktisk skördestart",
+    "end_date": "Faktiskt skördeslut",
+    "year": "Skördeår"
+  },
+  "actualDates": {
+    "harvestOccurrence": "Skördedatum {{year}}",
+    "harvestErrors": {
+      "order": "Skörden får inte sluta före skördestarten.",
+      "occupancy": "Ange ett datum då grödan finns i bädden.",
+      "afterRecordedHarvest": "Ange ett datum på eller före den registrerade skörden.",
+      "occurrence": "Ange ett datum för det valda skördetillfället.",
+      "overlap": "Registrerade skördar måste ligga i tidsordning och får inte överlappa varandra.",
+      "season": "Välj ett skördetillfälle under den här säsongen."
+    },
+    "plannedCardLabels": {
+      "sowing": "Planerat sådatum",
+      "transplanting": "Planerat utplanteringsdatum"
+    },
+    "invalidDate": "Ange ett giltigt datum.",
+    "clear": "Rensa datum",
+    "title": "Planerade och faktiska datum",
+    "modeLabel": "Datumvy",
+    "displayModes": {
+      "planned": "Planerade",
+      "actual": "Faktiska",
+      "combined": "Faktiska eller planerade"
+    },
+    "modeDescriptions": {
+      "planned": "Visa och redigera planerade datum",
+      "actual": "Visa och redigera faktiska datum, även på nya rader utan planerat datum",
+      "combined": "Redigera faktiska datum, även på nya rader. Om faktiskt datum saknas visas planerat datum eller förväntad skörd."
+    },
+    "readOnlyReasons": {
+      "originSeason": "Redigera datumet i den ursprungliga säsongen.",
+      "calculated": "Det planerade skördedatumet beräknas automatiskt.",
+      "noHarvestOccurrence": "Inget skördetillfälle kan redigeras under den här säsongen.",
+      "afterSaving": "Spara raden innan du registrerar datumet."
+    },
+    "edit": "Registrera faktiska datum",
+    "saveError": "Det gick inte att spara de faktiska datumen.",
+    "unsaved": "Om du lämnar sidan förlorar du osparade datumändringar.",
+    "missing": "Inget datum",
+    "onlyActualHint": "Registrerat som faktiskt datum. Visas i datumvyerna ”{{actual}}” och ”{{combined}}”.",
+    "recordedActualOnly": "Faktiskt datum registrerat",
+    "recordPlannedStart": "Använd som faktiskt datum",
+    "same": "På planerat datum",
+    "early_one": "{{count}} dag tidigare",
+    "early_other": "{{count}} dagar tidigare",
+    "late_one": "{{count}} dag senare",
+    "late_other": "{{count}} dagar senare",
+    "modes": {
+      "planned": "Planerade",
+      "actual": "Faktiska",
+      "expected": "Förväntat"
+    },
+    "expectedHarvest": {
+      "fromTransplanting": "Förväntat datum: {{date}}, beräknat utifrån det faktiska planteringsdatumet ({{basisDate}}).",
+      "fromSowing": "Förväntat datum: {{date}}, beräknat utifrån det faktiska sådatumet ({{basisDate}}).",
+      "fromHarvestStart": "Förväntat datum: {{date}}, beräknat utifrån den faktiska skördestarten ({{basisDate}}).",
+      "withoutBasis": "Förväntat datum: {{date}}."
+    },
+    "activities": {
+      "propagation": "Förkultiveringsstart",
+      "sowing": "Sådatum",
+      "transplanting": "Utplanteringsdatum",
+      "harvestStart": "Skördestart",
+      "harvestEnd": "Skördeslut"
+    },
+    "actualLabels": {
+      "propagation": "Faktisk förkultiveringsstart",
+      "sowing": "Faktiskt sådatum",
+      "transplanting": "Faktiskt utplanteringsdatum",
+      "harvestStart": "Faktisk skördestart",
+      "harvestEnd": "Faktiskt skördeslut"
+    }
+  },
+  "carriedOver": {
+    "description": "Fortsätter från säsongen {{season}}. Kan bara läsas här.",
+    "unknownDescription": "Fortsätter från en tidigare plantering. Kan bara läsas här.",
+    "otherSeasonDescription": "Odlingsplan från säsongen {{season}}. Kan bara läsas här.",
+    "openOrigin": "Öppna i ursprunglig säsong",
+    "count_one": "{{own}} planterade den här säsongen · {{count}} fortsätter",
+    "count_other": "{{own}} planterade den här säsongen · {{count}} fortsätter"
+  },
+  "harvestWindows": {
+    "previousYears": "Tidigare år",
+    "nextYears": "Senare år",
+    "title": "Skördeperioder per år",
+    "year": "Skördeår",
+    "yearWithConflict": "{{year}} (konflikt)",
+    "default": "Beräknad utifrån grödans eller sortens skördeperiod",
+    "override": "Anpassad skördeperiod",
+    "edit": "Redigera detta år",
+    "reset": "Återställ till beräknat standardvärde",
+    "empty": "Odlingsplanen saknar ännu en beräknad skördeperiod.",
+    "conflict": "De sparade datumen passar inte längre för detta skördetillfälle. Prognosen använder beräknade datum när de finns.",
+    "startRequired": "Ange ett startdatum för skörden.",
+    "endRequired": "Ange ett slutdatum för skörden.",
+    "invalidOrder": "Skördeslutet får inte infalla före skördestarten.",
+    "invalidWindow": "Välj datum inom årets möjliga skördeperiod utan att överlappa någon annan skördeperiod.",
+    "saveFailed": "Det gick inte att spara skördeperioden.",
+    "unsaved": "Det finns osparade ändringar av skördeperioden."
+  },
+  "plannedHarvest": {
+    "title": "Planerade skördedatum",
+    "edit": "Redigera skördedatum",
+    "automatic": "Om du lämnar fält tomma beräknas datumen utifrån grödans tidsuppgifter.",
+    "invalidStart": "Skörden får inte börja före planteringsdatumet.",
+    "invalidEnd": "Ange en skördestart som infaller senast på skördens slutdatum.",
+    "saveFailed": "Det gick inte att spara de planerade skördedatumen.",
+    "unsaved": "Det finns osparade planerade skördedatum."
+  },
+  "perennial": {
+    "title": "Flerårig odling",
+    "productiveLifespan": "Produktiv livslängd",
+    "clearingDate": "Röjningsdatum",
+    "clearingDateHelp": "Bädden är upptagen till och med detta datum.",
+    "editClearingDate": "Redigera röjningsdatum",
+    "invalidDate": "Ange ett datum tidigast på planteringsdagen.",
+    "plantingDateRequired": "Ange först planteringsdatumet.",
+    "saveFailed": "Det gick inte att spara röjningsdatumet.",
+    "years_one": "{{count, number}} år",
+    "years_other": "{{count, number}} år",
+    "insufficientArea": "Det finns inte tillräckligt med ledig yta i bädden fram till och med röjningsdatumet.",
+    "unsaved": "Ändringen av röjningsdatumet har inte sparats.",
+    "standingTimeExpired": "Den normala produktiva livslängden löpte ut den {{date}}, före denna säsong. Ange förväntat röjningsdatum om grödan står kvar.",
+    "clearingDateBeforeSeason": "Röjningsdatumet saknas eller ligger före denna säsong. Ange förväntat röjningsdatum om grödan står kvar.",
+    "standingTimeExpiredHint": "Den produktiva livslängden löpte ut den {{date}}. Om grödan står kvar anger du röjningsdatum i Uppgifter om odlingsplanen.",
+    "clearingDateBeforeSeasonHint": "Röjningsdatumet saknas eller ligger före denna säsong. Om grödan står kvar anger du datumet i Uppgifter om odlingsplanen."
+  },
+  "seasonStatus": {
+    "column": "Säsongsstatus",
+    "labels": {
+      "only": "Bara denna säsong",
+      "starts": "Börjar",
+      "continues": "Fortsätter",
+      "ends": "Slutar"
+    },
+    "descriptions": {
+      "only": "Växer här bara under denna säsong.",
+      "starts": "Börjar växa denna säsong och fortsätter efter den.",
+      "continues": "Växer före, under och efter denna säsong.",
+      "ends": "Började före denna säsong och slutar under säsongen."
+    }
+  },
+  "rows": {
+    "title": "Antal plantor",
+    "method": "Beräkning",
+    "methods": {
+      "area": "Uppskattning utifrån yta",
+      "rows": "Rader"
+    },
+    "layout": "Rader",
+    "layoutValue": "{{rows}} × {{length}} m",
+    "rowMetres": "Sammanlagd radlängd",
+    "metres": "{{value}} m",
+    "centimetres": "{{value}} cm",
+    "inRowSpacing": "Plantavstånd",
+    "rowSpacing": "Radavstånd",
+    "autoMarker": "auto",
+    "autoDescription": "Beräknas automatiskt",
+    "suggestionsArea": "Förslagen utgår från bäddens uppmätta mått och den tilldelade ytan.",
+    "suggestionsBed": "Radlängden utgår från den uppmätta sidan av bädden.",
+    "inheritedSpacing": "Ärvda avstånd följer grödans inställningar.",
+    "noFullRow": "Ingen hel rad får plats. Korta raden eller justera radavståndet.",
+    "restoreDefaults": "Återställ standardvärden",
+    "placed": "Ta bort placeringen i grafikvyn innan du ändrar rader här.",
+    "plants": "Plantor",
+    "estimate": "≈ {{value}}",
+    "missing": {
+      "inRowSpacing": "Saknas: plantavstånd",
+      "rowLength": "Saknas: radlängd"
+    },
+    "add": "Ange rader",
+    "positionDimensions": "Placering och mått",
+    "reuse": "Återanvänd radinställningar ({{source}})",
+    "edit": "Redigera rader",
+    "remove": "Ta bort rader",
+    "fields": {
+      "rowCount": "Antal rader",
+      "rowLength": "Radlängd (m)",
+      "inRowSpacing": "Plantavstånd (cm)",
+      "rowSpacing": "Radavstånd (cm)"
+    },
+    "required": "Behövs för att beräkna antalet plantor",
+    "invalid": {
+      "rowCount": "Heltal från 1",
+      "positive": "Värde över 0"
+    },
+    "previewMetres": "{{value}} radmeter",
+    "previewPlants_one": "{{formatted}} planta",
+    "previewPlants_other": "{{formatted}} plantor",
+    "previewPrevious": "tidigare {{value}}",
+    "removeTitle": "Ta bort rader?",
+    "removeMessage": "Antalet plantor uppskattas åter utifrån ytan: ≈ {{estimate}} i stället för {{current}}.",
+    "removeMessageNoEstimate": "Antalet plantor uppskattas åter utifrån ytan. För detta behövs uppgifter om yta eller plantavstånd som ännu saknas.",
+    "saveFailed": "Det gick inte att spara raderna.",
+    "unsaved": "Dina ändringar av raderna har inte sparats än.",
+    "countFromRows": "Beräknas utifrån raderna. Ändra dem i odlingsplanens uppgifter."
+  },
+  "plantingPattern": {
+    "allocation": "Ytfördelning",
+    "rectangle": "Rektangel"
+  },
+  "placement": {
+    "rows": "Rader",
+    "direction": {
+      "existingAngle": "Befintlig vinkel",
+      "label": "Radriktning",
+      "alongLength": "På längden",
+      "acrossWidth": "På tvären"
+    },
+    "rowsPreview_one": "{{rows}} rad à {{length}} m · {{plants}} plantor",
+    "rowsPreview_other": "{{rows}} rader à {{length}} m · {{plants}} plantor",
+    "needsSpacing": "För rader krävs uppgifter om grödans rad- och plantavstånd.",
+    "noFit": "Med dessa avstånd ryms ingen rad i bädden."
+  },
+  "bedMetres": {
+    "width": {
+      "assumed": "Ingen bädd: standardbredden för bäddar i projektinställningarna används ({{width}} m)"
+    },
+    "unavailable": {
+      "bedWithoutWidth": "Bäddens bredd har inte angetts.",
+      "noWidth": "Tilldela en bädd eller ange en standardbredd för bäddar i projektinställningarna."
+    }
+  },
+  "seasonChoice": {
+    "title": "Välj säsong",
+    "message": "Det faktiska datumet ligger i säsongen {{season}}. Var ska odlingsplanen sparas?",
+    "beforeFirstMessage": "Det faktiska datumet ligger före den första säsongen. Befintliga planteringar hör till den första säsongen, {{season}}. Var ska odlingsplanen sparas?",
+    "keepIn": "Behåll i {{season}}",
+    "keep": "Behåll i aktuell säsong",
+    "saveIn": "Spara i {{season}}",
+    "saved": "Sparades i säsongen {{season}}."
+  },
+  "recordedStart": {
+    "capacityWarning": "Sparat. De faktiska datumen visar en konflikt: {{reason}} Justera ytan eller datumen vid behov.",
+    "capacityFallback": "Ytan räcker inte för alla odlingsplaner under perioden."
+  },
+  "import": {
+    "growingAreaFile": {
+      "title": "Den här filen innehåller odlingsytor, inte odlingsplaner.",
+      "hint": "Importera den på sidan ”{{page}}”."
+    },
+    "action": "Importera odlingsplaner",
+    "dialogTitle": "Importera odlingsplaner",
+    "exportScopeAllSeasons": "Alla säsonger i projektet",
+    "targetProject": "Projekt: {{project}}",
+    "activeSeason": "Aktiv säsong: {{season}}",
+    "requirementHint": "Bäddar och grödor måste redan finnas i projektet. Ersätt mallens exempelrader med dina egna uppgifter.",
+    "oldestFirstHint": "Tips: Importera äldre säsonger först eller sortera från äldst till nyast. Då kan tidigare år beaktas när växtföljd och bäddbeläggning kontrolleras.",
+    "dropzoneAria": "Välj eller släpp en fil att importera",
+    "dropzoneTitle": "Välj en fil eller släpp den här",
+    "dropzoneFormats": "Format som stöds: OpenDocument (.ods), Excel (.xlsx), CSV (.csv) och JSON (.json)",
+    "parseErrorHeading": "Det gick inte att läsa alla rader i filen:",
+    "preparing": "Kontrollerar ”{{file}}” …",
+    "applying": "Importerar odlingsplaner …",
+    "entryPosition": "Post {{index}}",
+    "sheetRowPosition": "Blad ”{{sheet}}”, rad {{row}}",
+    "rowPosition": "Rad {{row}}",
+    "seasonsHeading": "Säsonger i importen",
+    "seasonExists": "Finns",
+    "seasonNew": "Kommer att skapas",
+    "seasonRowCounts": "{{create}} nya · {{duplicate}} dubbletter · {{error}} fel",
+    "seasonRowCountsWithHistory": "{{create}} nya ({{history}} <history>historiska</history>) · {{duplicate}} dubbletter · {{error}} fel",
+    "seasonRowHistoryTooltip": "Inga öppna uppgifter och inget utsädes- eller plantbehov.",
+    "missingSeasonsTitle_one": "{{count}} säsong finns inte än",
+    "missingSeasonsTitle_other": "{{count}} säsonger finns inte än",
+    "missingSeasonsList": "Följande säsonger skapas enligt projektets säsongsmönster: {{seasons}}",
+    "confirmCreateSeasons": "Skapa säsonger som saknas vid import",
+    "confirmCreateSeasonsRequired": "Bekräfta att de saknade säsongerna ska skapas.",
+    "firstSeasonNotice_one": "{{count}} rad med ett faktiskt datum före första säsongen tilldelas den första säsongen, {{season}}. Det faktiska datumet behålls.",
+    "firstSeasonNotice_other": "{{count}} rader med faktiska datum före första säsongen tilldelas den första säsongen, {{season}}. De faktiska datumen behålls.",
+    "standingTimeExpiredNotice_one": "{{count}} flerårig gröda har passerat sin normala produktiva livslängd. Ange röjningsdatum efter importen om grödan står kvar.",
+    "standingTimeExpiredNotice_other": "{{count}} fleråriga grödor har passerat sin normala produktiva livslängd. Ange röjningsdatum efter importen om grödorna står kvar.",
+    "partialImportNotice": "{{valid}}. {{skipped}}.",
+    "partialImportValid_one": "{{count}} giltig rad kan importeras",
+    "partialImportValid_other": "{{count}} giltiga rader kan importeras",
+    "partialImportSkipped_one": "{{count}} rad med fel hoppas över",
+    "partialImportSkipped_other": "{{count}} rader med fel hoppas över",
+    "partialImportOpen_one": "{{count}} rad med öppen tilldelning hoppas också över om den inte tilldelas.",
+    "partialImportOpen_other": "{{count}} rader med öppen tilldelning hoppas också över om de inte tilldelas.",
+    "noValidRowsNotice": "Det finns inga giltiga rader att importera.",
+    "showErrors_one": "Visa {{count}} fel",
+    "showErrors_other": "Visa {{count}} fel",
+    "showWarnings_one": "Visa {{count}} meddelande",
+    "showWarnings_other": "Visa {{count}} meddelanden",
+    "chooseAnotherFile": "Välj en annan fil",
+    "chooseAnotherFileShort": "Annan fil",
+    "confirmImport_one": "Importera {{count}}",
+    "confirmImport_other": "Importera {{count}}",
+    "success_one": "{{count}} odlingsplan importerades.",
+    "success_other": "{{count}} odlingsplaner importerades.",
+    "successWithSeasons_one": "{{count}} odlingsplan importerades. Antal nya säsonger: {{seasons}}.",
+    "successWithSeasons_other": "{{count}} odlingsplaner importerades. Antal nya säsonger: {{seasons}}.",
+    "summary": {
+      "create_one": "Klara för import: {{count}}",
+      "create_other": "Klara för import: {{count}}",
+      "duplicate_one": "{{count}} dubblett hoppades över",
+      "duplicate_other": "{{count}} dubbletter hoppades över",
+      "skipped_one": "{{count}} hoppades över",
+      "skipped_other": "{{count}} hoppades över",
+      "error_one": "{{count}} fel",
+      "error_other": "{{count}} fel",
+      "open": "Öppen tilldelning: {{count}}"
+    },
+    "columns": {
+      "season": "Säsong",
+      "crop": "Gröda",
+      "variety": "Sort",
+      "plannedPlantingDate": "Planerat så- eller planteringsdatum",
+      "plannedHarvestStart": "Planerad skördestart",
+      "plannedHarvestEnd": "Planerat skördeslut",
+      "bedShare": "Andel av bädden",
+      "actualPlantingDate": "Faktiskt så- eller planteringsdatum",
+      "actualHarvestStart": "Faktisk skördestart",
+      "actualHarvestEnd": "Faktiskt skördeslut",
+      "cropId": "Gröd-ID",
+      "bedId": "Bädd-ID"
+    },
+    "resolution": {
+      "heading": "Klargör okända eller tvetydiga hänvisningar",
+      "subtitle": "Välj motsvarande post i projektet eller hoppa över berörda rader. Varje val gäller alla rader med samma värde.",
+      "ambiguous": "Tvetydig",
+      "unknown": "Okänd",
+      "chooseTarget": "Välj mål",
+      "unresolvedOption": "Olöst",
+      "skipRows": "Hoppa över rader",
+      "affectedRows_one": "{{count}} rad berörs",
+      "affectedRows_other": "{{count}} rader berörs"
+    },
+    "template": {
+      "filenameBase": "Mall_för_odlingsplaner",
+      "historyNote": "Historiskt exempel från föregående år",
+      "plannedNote": "Planerat exempel för nästa säsong"
+    },
+    "errors": {
+      "noProject": "Välj först ett aktivt projekt.",
+      "projectChanged": "Det aktiva projektet har ändrats. Kontrollera filen igen.",
+      "seasonChanged": "Den aktiva säsongen har ändrats. Kontrollera filen igen.",
+      "tooLarge": "Du kan importera högst {{max}} odlingsplaner åt gången. Dela upp filen per år.",
+      "seasonsUnconfirmed": "Bekräfta att säsongerna som saknas ska skapas före importen.",
+      "previewFailed": "Det gick inte att förhandsvisa importen.",
+      "applyFailed": "Importen misslyckades. Inga ändringar sparades.",
+      "templateFailed": "Det gick inte att skapa mallen."
+    },
+    "parseErrors": {
+      "unsupported_format": "Filformatet stöds inte ({{value}}).",
+      "invalid_json": "JSON-filen är ogiltig.",
+      "unsupported_json_format": "Den här JSON-filen är ingen giltig export av odlingsplaner.",
+      "unreadable_spreadsheet": "Det gick inte att läsa kalkylbladsfilen.",
+      "no_recognized_columns": "Inga kända kolumnrubriker hittades.",
+      "empty_file": "Filen saknar datarader.",
+      "formula_not_allowed": "Kalkylbladsformler är inte tillåtna i ”{{field}}”.",
+      "fallback": "Det gick inte att läsa raden."
+    },
+    "issueCodes": {
+      "invalid_row": "Ogiltig post på raden.",
+      "invalid_text": "Ogiltig text i ”{{field}}”.",
+      "formula_not_allowed": "Kalkylbladsformler är inte tillåtna i ”{{field}}”.",
+      "text_too_long": "Texten i ”{{field}}” är för lång.",
+      "invalid_id": "Ogiltigt ID i ”{{field}}”.",
+      "invalid_date": "Ogiltigt datum i ”{{field}}”.",
+      "invalid_area": "Ytan måste vara större än 0.",
+      "min_value": "Ytan måste vara minst 0,01 m².",
+      "area_too_large": "Ytan är för stor.",
+      "invalid_bed_share": "Andelen av bädden måste vara mellan 0 och 1 (eller 0 % till 100 %).",
+      "invalid_cultivation_type": "Okänd odlingsmetod ”{{value}}”.",
+      "invalid_planning_type": "Okänd planeringstyp ”{{value}}”.",
+      "disallowed_cultivation_type": "Den här odlingsmetoden är inte aktiverad för grödan.",
+      "unknown_growing_method": "Grödan har inget odlingssätt ”{{value}}”.",
+      "growing_method_cultivation_type_mismatch": "Odlingsmetoden passar inte med odlingssättet.",
+      "season_required": "Ingen säsong har angetts och ingen aktiv säsong har valts.",
+      "invalid_season": "Det gick inte att matcha eller tolka säsongen ”{{value}}”.",
+      "season_archived_conflict": "Säsongen ”{{value}}” krockar med en arkiverad säsong.",
+      "season_overlap_conflict": "Säsongen ”{{value}}” överlappar den befintliga säsongen ”{{existing}}”.",
+      "unknown_crop": "Grödan ”{{value}}” hittades inte i projektet.",
+      "ambiguous_crop": "Grödan ”{{value}}” är tvetydig. Klargör vilken gröda som avses ovan.",
+      "invalid_crop_resolution": "Den valda grödan hör inte till det aktiva projektet.",
+      "unknown_bed": "Bädden ”{{value}}” hittades inte i projektet.",
+      "ambiguous_bed": "Bädden ”{{value}}” är tvetydig. Klargör vilken bädd som avses ovan.",
+      "invalid_bed_resolution": "Den valda bädden hör inte till det aktiva projektet.",
+      "crop_or_bed_required": "Ange åtminstone en gröda eller en bädd.",
+      "harvest_before_planting": "Skördedatumet får inte ligga före planteringsdatumet.",
+      "harvest_end_before_start": "Skörden får inte sluta före skördestarten.",
+      "date_outside_season": "Datumet {{date}} ligger utanför säsongen {{season}} ({{start}} – {{end}}).",
+      "bed_share_requires_bed_area": "För att ange en andel av bädden måste bäddens yta vara angiven.",
+      "conflicting_area_and_bed_share": "Ytan och andelen av bädden stämmer inte överens med bäddens storlek.",
+      "duplicate_existing": "En motsvarande odlingsplan finns redan i säsongen (hoppas över).",
+      "duplicate_in_file": "Dubblettrad i filen (hoppas över).",
+      "rotation_conflict": "Växtföljd: {{family}} kan odlas igen tidigast {{earliest_year}}.",
+      "rotation_hint": "Växtföljd: två näringskrävande grödor i följd.",
+      "bed_capacity_exceeded": "Bäddens yta överskrids ({{requested_area}} m² begärd yta, {{used_area}} av {{bed_area}} m² upptaget).",
+      "assigned_first_season": "Det faktiska datumet {{date}} ligger före den första säsongen. Planen har tilldelats den första säsongen, {{season}}.",
+      "standing_time_expired": "Den normala produktiva livslängden löpte ut den {{date}}. Ange röjningsdatum efter importen om grödan står kvar.",
+      "fallback": "Ogiltigt värde."
+    }
+  }
+}

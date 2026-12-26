@@ -24,8 +24,8 @@ EPPO code and every translated name, synonym and regional name. Search folding
 never changes displayed names or the stricter whitespace/case-only identity keys,
 and never performs fuzzy or semantic identity merges.
 
-Approval requires identity sources and names in all seven supported languages
-(de/en/fr/es/it/pt/nl). An explicit scientific-name fallback is allowed per
+Approval requires identity sources and names in all supported languages
+(de/en/fr/es/it/pt/nl/sv). An explicit scientific-name fallback is allowed per
 language only with its documented reason and the exact scientific name.
 Published specific identities additionally require a scientific name; normalized
 published scientific names and nonblank EPPO codes have database uniqueness
@@ -287,7 +287,7 @@ are not agronomic claims. Stable fixture UUIDs make repeated runs preserve local
 manual edits. An identity ownership collision aborts the transaction.
 
 Open `/app/public-library-moderation?tab=plant-health`, and search for `Synthetic`. Review the pending proposal:
-one language is enough to propose, but approval needs all seven names and identity
+one language is enough to propose, but approval needs all eight names and identity
 sources. Scroll to the bottom and approve the incomplete proposal: the persistent
 error must be visible and focused above the requirements notice. Scroll down and
 retry unchanged, then correct the names and sources. A failed server request must
