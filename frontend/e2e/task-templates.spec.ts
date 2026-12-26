@@ -265,8 +265,8 @@ test('perennial yearly calendar-date templates appear in each future season', as
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
   try {
     const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
-      name: 'Brombeere', planning_type: 'perennial', cultivation_type: 'purchased_transplant',
-      cultivation_types: ['purchased_transplant'], annual_harvest_window: '07-01/08-31', standing_time_years: 10,
+      name: 'Brombeere', planning_type: 'perennial', cultivation_type: 'pre_cultivation',
+      cultivation_types: ['pre_cultivation'], annual_harvest_window: '07-01/08-31', standing_time_years: 10,
     });
     const nextYear = new Date().getUTCFullYear() + 1;
     const seasonA = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
@@ -277,7 +277,7 @@ test('perennial yearly calendar-date templates appear in each future season', as
     });
     const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
       crop: crop.id, season: seasonA.id, planning_type: 'perennial',
-      planting_date: `${nextYear}-01-01`, clearing_date: `${nextYear + 3}-12-31`, cultivation_type: 'purchased_transplant',
+      planting_date: `${nextYear}-01-01`, clearing_date: `${nextYear + 3}-12-31`, cultivation_type: 'pre_cultivation',
     });
 
     await page.goto(`/app/crops?cropId=${crop.id}`);
@@ -298,10 +298,10 @@ test('perennial yearly calendar-date templates appear in each future season', as
     await expect(page.getByText('Jedes Jahr', { exact: true })).toBeVisible();
 
     const tasksA = await apiRequest<{ results: { title: string; due_date: string; season: number }[] }>(
-      page, 'GET', `/tasks/?planting_plan=${plan.id}&season=${seasonA.id}&origin=template`,
+      page, 'GET', `/tasks/?planting_plan=${plan.id}&season=${seasonA.id}&across_seasons=true&origin=template`,
     );
     const tasksB = await apiRequest<{ results: { title: string; due_date: string; season: number }[] }>(
-      page, 'GET', `/tasks/?planting_plan=${plan.id}&season=${seasonB.id}&origin=template`,
+      page, 'GET', `/tasks/?planting_plan=${plan.id}&season=${seasonB.id}&across_seasons=true&origin=template`,
     );
     expect(tasksA.results.find((task) => task.title === 'Winterschnitt')).toMatchObject({
       due_date: `${nextYear}-02-15`, season: seasonA.id,
