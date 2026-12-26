@@ -1,12 +1,13 @@
 """Aggregated, privacy-minimal project engagement metrics for the admin.
 
-Every value here is derived from existing `created_at`/`updated_at` timestamps
-and existing relations on farm data. The dashboard never reads or stores
-per-user behavioral data (clicks, views, sessions, navigation); adding such
-tracking needs a separate privacy review first, see the README section
+Every value here is derived from existing timestamps, human-attributed revision
+history, and existing relations on farm data. The dashboard never reads or
+stores per-user behavioral data (clicks, views, sessions, navigation); adding
+such tracking needs a separate privacy review first, see the README section
 "Aggregated Usage Insight and Privacy".
 """
 
+import statistics
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -19,11 +20,13 @@ from django.db.models import Count, Exists, F, Max, Min, Model, OuterRef, Q, Que
 from django.utils import timezone
 
 from accounts.models import GuestDemoSession, GuestDemoUsageDay
+from farm.history.project_restore import CHECKPOINT_KEY
 from farm.models import (
     Bed,
     BedLayout,
     Crop,
     CropSupplierData,
+    EntityRevision,
     Feedback,
     Field,
     FieldLayout,
@@ -58,13 +61,49 @@ ENGAGEMENT_MODELS = (
     NoteAttachment,
 )
 
+INTERNAL_VERSION_KEY = '_project_version_internal'
+
 STATUS_ACTIVE = 'Aktiv'
 STATUS_QUIET = 'Ruhig'
 STATUS_INACTIVE = 'Inaktiv'
-STATUS_REGISTERED_ONLY = 'Nur registriert'
+STATUS_CREATED_ONLY = 'Nur angelegt'
 
-# A project counts as activated once it owns its first real planning object.
-ACTIVATION_MODELS = (Location, PlantingPlan)
+STATUS_ACTIVE_KEY = 'active'
+STATUS_QUIET_KEY = 'quiet'
+STATUS_INACTIVE_KEY = 'inactive'
+STATUS_CREATED_ONLY_KEY = 'created_only'
+
+STATUS_LABELS: dict[str, str] = {
+    STATUS_ACTIVE_KEY: STATUS_ACTIVE,
+    STATUS_QUIET_KEY: STATUS_QUIET,
+    STATUS_INACTIVE_KEY: STATUS_INACTIVE,
+    STATUS_CREATED_ONLY_KEY: STATUS_CREATED_ONLY,
+}
+STATUS_SORT_RANK: dict[str, int] = {
+    STATUS_ACTIVE: 0,
+    STATUS_QUIET: 1,
+    STATUS_INACTIVE: 2,
+    STATUS_CREATED_ONLY: 3,
+}
+
+# A project counts as activated once it owns its first planting plan;
+# the default location created alongside a new project does not count.
+ACTIVATION_MODELS = (PlantingPlan,)
+
+
+def human_entity_revision_filter() -> Q:
+    """Return the `EntityRevision` filter matching reliable human changes.
+
+    Accepts either an actor account or a legacy non-empty `user_name`, excludes
+    restore checkpoints and internal bookkeeping snapshots, and ignores
+    revisions written while seeding a demo project.
+    """
+    return (
+        (Q(actor_account__isnull=False) | ~Q(user_name=''))
+        & ~Q(snapshot__has_key=CHECKPOINT_KEY)
+        & ~Q(snapshot__has_key=INTERNAL_VERSION_KEY)
+        & (Q(project__demo_seeded_at__isnull=True) | Q(created_at__gt=F('project__demo_seeded_at')))
+    )
 
 
 def _model_key(model: type[Model]) -> str:
@@ -121,13 +160,16 @@ class ProjectEngagement:
     parcel_area: Decimal | None = None
     parcels_with_area: int = 0
     last_active: datetime | None = None
+    last_active_unknown: bool = False
     created_last_7_days: int = 0
     created_last_30_days: int = 0
     active_users_last_30_days: int = 0
     member_count: int = 0
     feedback_count: int = 0
+    season_count: int = 0
     object_counts: dict[str, int] = field(default_factory=dict)
     first_created: dict[str, datetime] = field(default_factory=dict)
+    latest_created: dict[str, datetime] = field(default_factory=dict)
 
     def count_of(self, model: type[Model]) -> int:
         """Return how many rows of `model` this project owns."""
@@ -173,7 +215,7 @@ class ProjectEngagement:
 
     @property
     def activated_at(self) -> datetime | None:
-        """Return when this project first created a location or planting plan."""
+        """Return when this project created its first planting plan."""
         timestamps = [
             self.first_created[_model_key(model)]
             for model in ACTIVATION_MODELS
@@ -183,22 +225,27 @@ class ProjectEngagement:
 
     @property
     def days_to_activation(self) -> int | None:
-        """Return the days between project creation and its first planning object."""
+        """Return the days between project creation and its first planting plan."""
         activated_at = self.activated_at
         if activated_at is None:
             return None
         return max((activated_at - self.project.created_at).days, 0)
 
     @property
+    def status_key(self) -> str:
+        """Return the stable URL filter key matching `self.status`."""
+        if self.last_active is None:
+            return STATUS_INACTIVE_KEY if self.last_active_unknown else STATUS_CREATED_ONLY_KEY
+        if self.last_active >= self.as_of - timedelta(days=7):
+            return STATUS_ACTIVE_KEY
+        if self.last_active >= self.as_of - timedelta(days=30):
+            return STATUS_QUIET_KEY
+        return STATUS_INACTIVE_KEY
+
+    @property
     def status(self) -> str:
         """Return the German activity label for this project."""
-        if self.last_active is None:
-            return STATUS_REGISTERED_ONLY
-        if self.last_active >= self.as_of - timedelta(days=7):
-            return STATUS_ACTIVE
-        if self.last_active >= self.as_of - timedelta(days=30):
-            return STATUS_QUIET
-        return STATUS_INACTIVE
+        return STATUS_LABELS[self.status_key]
 
 
 # Sort keys the "Projekte" usage table can be ordered by, keyed by the same
@@ -207,6 +254,7 @@ class ProjectEngagement:
 # `None`) sort consistently without comparing `None` to a real value.
 PROJECT_SORT_FIELDS: dict[str, Callable[['ProjectEngagement'], Any]] = {
     'name': lambda row: (False, row.project.name.casefold()),
+    'created_at': lambda row: (False, row.project.created_at),
     'last_active': lambda row: (row.last_active is None, row.last_active or datetime.min),
     'created_last_7_days': lambda row: (False, row.created_last_7_days),
     'created_last_30_days': lambda row: (False, row.created_last_30_days),
@@ -214,7 +262,7 @@ PROJECT_SORT_FIELDS: dict[str, Callable[['ProjectEngagement'], Any]] = {
     'planting_plan_count': lambda row: (False, row.planting_plan_count),
     'member_count': lambda row: (False, row.member_count),
     'active_users_last_30_days': lambda row: (False, row.active_users_last_30_days),
-    'status': lambda row: (False, row.status),
+    'status': lambda row: (False, STATUS_SORT_RANK.get(row.status, len(STATUS_SORT_RANK))),
 }
 
 
@@ -228,6 +276,17 @@ def sort_project_rows(
     key_func = PROJECT_SORT_FIELDS.get(sort_key)
     if key_func is None:
         return rows
+    if sort_key == 'status':
+        return sorted(
+            rows,
+            key=lambda row: (
+                -STATUS_SORT_RANK.get(row.status, len(STATUS_SORT_RANK))
+                if descending
+                else STATUS_SORT_RANK.get(row.status, len(STATUS_SORT_RANK)),
+                -row.planting_plan_count,
+                row.project.name.casefold(),
+            ),
+        )
     known = [row for row in rows if not key_func(row)[0]]
     unknown = [row for row in rows if key_func(row)[0]]
     return sorted(known, key=key_func, reverse=descending) + unknown
@@ -252,7 +311,7 @@ class MonthlyGrowth:
     month: date
     new_projects: int
     activated_projects: int
-    average_days_to_activation: float | None
+    median_days_to_activation: float | None
 
     @property
     def activation(self) -> Share:
@@ -332,6 +391,21 @@ class EngagementDashboard:
     crop_library: CropLibraryEngagement
     hidden_projects_count: int
     show_all: bool
+    as_of: datetime = field(default_factory=timezone.now)
+
+    def active_projects_in_days(self, days: int) -> int:
+        """Count projects with reliable human activity in the trailing window."""
+        cutoff = self.as_of - timedelta(days=days)
+        return sum(
+            row.last_active is not None and row.last_active >= cutoff
+            for row in self.projects
+        )
+
+
+def _update_last_active(row: ProjectEngagement, candidate: datetime | None) -> None:
+    """Advance `row.last_active` when `candidate` is a newer human timestamp."""
+    if candidate is not None and (row.last_active is None or candidate > row.last_active):
+        row.last_active = candidate
 
 
 def _collect_project_rows(
@@ -339,7 +413,12 @@ def _collect_project_rows(
     cutoff_7_days: datetime,
     cutoff_30_days: datetime,
 ) -> dict[int, ProjectEngagement]:
-    """Aggregate every engagement model into one row per project."""
+    """Aggregate every engagement model into one row per project.
+
+    Timestamps on `ENGAGEMENT_MODELS` never feed `last_active` directly (since
+    migrations and background jobs touch `updated_at`); only `NoteAttachment`
+    rows attributed via `created_by` contribute here.
+    """
     rows = {
         project.pk: ProjectEngagement(project=project, as_of=as_of)
         for project in Project.objects.all()
@@ -351,7 +430,6 @@ def _collect_project_rows(
             total=Count('pk'),
             earliest_created=Min('created_at'),
             latest_created=Max('created_at'),
-            latest_updated=Max('updated_at'),
             created_7_days=Count('pk', filter=Q(created_at__gte=cutoff_7_days)),
             created_30_days=Count('pk', filter=Q(created_at__gte=cutoff_30_days)),
         )
@@ -359,21 +437,20 @@ def _collect_project_rows(
             aggregates = aggregates.annotate(
                 parcel_area=Sum('area_sqm'), parcels_with_area=Count('area_sqm'),
             )
+        elif model is NoteAttachment:
+            aggregates = aggregates.annotate(
+                latest_human=Max('created_at', filter=Q(created_by__isnull=False)),
+            )
         for aggregate in aggregates:
             row = rows.get(aggregate['project_id'])
             if row is None:
                 continue
-            timestamps = [
-                value
-                for value in (aggregate['latest_created'], aggregate['latest_updated'])
-                if value is not None
-            ]
-            if timestamps:
-                latest = max(timestamps)
-                if row.last_active is None or latest > row.last_active:
-                    row.last_active = latest
+            if model is NoteAttachment:
+                _update_last_active(row, aggregate['latest_human'])
             if aggregate['earliest_created'] is not None:
                 row.first_created[key] = aggregate['earliest_created']
+            if aggregate['latest_created'] is not None:
+                row.latest_created[key] = aggregate['latest_created']
             row.object_counts[key] = aggregate['total']
             if model is Field:
                 row.parcel_area = aggregate['parcel_area']
@@ -384,11 +461,24 @@ def _collect_project_rows(
     return rows
 
 
-def _add_membership_and_feedback(
+def _add_human_activity(rows: dict[int, ProjectEngagement]) -> None:
+    """Populate `last_active` from reliable human `EntityRevision` entries."""
+    human_revisions = (
+        EntityRevision.objects.filter(human_entity_revision_filter())
+        .values('project_id')
+        .annotate(latest=Max('created_at'))
+    )
+    for entry in human_revisions:
+        row = rows.get(entry['project_id'])
+        if row is not None:
+            _update_last_active(row, entry['latest'])
+
+
+def _add_membership_feedback_and_seasons(
     rows: dict[int, ProjectEngagement],
     cutoff_30_days: datetime,
 ) -> None:
-    """Fill in member counts, recently active members, and feedback counts."""
+    """Fill in member counts, recently active members, feedback, and seasons."""
     memberships = ProjectMembership.objects.values('project_id').annotate(
         member_count=Count('user_id', distinct=True),
         active_count=Count(
@@ -403,13 +493,55 @@ def _add_membership_and_feedback(
             row.member_count = membership['member_count']
             row.active_users_last_30_days = membership['active_count']
 
-    feedback_counts = Feedback.objects.filter(project__isnull=False).values(
-        'project_id',
-    ).annotate(total=Count('pk'))
-    for entry in feedback_counts:
+    feedback_stats = (
+        Feedback.objects.filter(project__isnull=False)
+        .values('project_id')
+        .annotate(
+            total=Count('pk'),
+            latest_created=Max('created_at'),
+            latest_human=Max('created_at', filter=Q(user__isnull=False)),
+        )
+    )
+    for entry in feedback_stats:
         row = rows.get(entry['project_id'])
         if row is not None:
             row.feedback_count = entry['total']
+            if entry['latest_created'] is not None:
+                row.latest_created['feedback'] = entry['latest_created']
+            _update_last_active(row, entry['latest_human'])
+
+    season_stats = Season.objects.values('project_id').annotate(
+        total=Count('pk'),
+        latest_created=Max('created_at'),
+    )
+    for entry in season_stats:
+        row = rows.get(entry['project_id'])
+        if row is not None:
+            row.season_count = entry['total']
+            if entry['latest_created'] is not None:
+                row.latest_created['season'] = entry['latest_created']
+
+
+def _has_user_created_data(row: ProjectEngagement) -> bool:
+    """Return whether a project holds user data beyond automatic project setup."""
+    project = row.project
+    if project.demo_seeded_at is not None:
+        return any(
+            timestamp > project.demo_seeded_at
+            for timestamp in row.latest_created.values()
+        )
+    if project.description in DEMO_PROJECT_DESCRIPTIONS:
+        return False
+    if any(row.count_of(model) > 0 for model in ENGAGEMENT_MODELS if model is not Location):
+        return True
+    return row.location_count > 1 or row.feedback_count > 0 or row.season_count > 0
+
+
+def _mark_unknown_last_active(rows: dict[int, ProjectEngagement]) -> None:
+    """Flag projects that have user data but no surviving human activity timestamp."""
+    for row in rows.values():
+        if row.last_active is None and _has_user_created_data(row):
+            row.last_active_unknown = True
 
 
 def _build_adoption(projects: list[ProjectEngagement]) -> FeatureAdoption:
@@ -449,8 +581,8 @@ def _build_monthly_growth(projects: list[ProjectEngagement]) -> list[MonthlyGrow
                 month=month,
                 new_projects=len(month_rows),
                 activated_projects=len(durations),
-                average_days_to_activation=(
-                    round(sum(durations) / len(durations), 1) if durations else None
+                median_days_to_activation=(
+                    round(float(statistics.median(durations)), 1) if durations else None
                 ),
             ),
         )
@@ -474,9 +606,10 @@ def _build_layout_usage(projects: list[ProjectEngagement]) -> LayoutUsage:
     )
 
 
-def _build_season_usage(total_projects: int, excluded_ids: set[int]) -> SeasonUsage:
+def _build_season_usage(projects: list[ProjectEngagement], excluded_ids: set[int]) -> SeasonUsage:
     """Measure how many seasons projects keep and how many define a pattern."""
-    season_count = Season.objects.exclude(project_id__in=excluded_ids).count()
+    total_projects = len(projects)
+    season_count = sum(row.season_count for row in projects)
     pattern_count = SeasonPattern.objects.exclude(project_id__in=excluded_ids).count()
     return SeasonUsage(
         average_seasons_per_project=(
@@ -601,7 +734,9 @@ def build_engagement_dashboard(
     cutoff_30_days = current_time - timedelta(days=30)
 
     all_rows = _collect_project_rows(current_time, cutoff_7_days, cutoff_30_days)
-    _add_membership_and_feedback(all_rows, cutoff_30_days)
+    _add_human_activity(all_rows)
+    _add_membership_feedback_and_seasons(all_rows, cutoff_30_days)
+    _mark_unknown_last_active(all_rows)
     demo_ids = set(_demo_projects().values_list('pk', flat=True))
     guests = set(GuestDemoSession.objects.values_list('project_id', flat=True))
     members = ProjectMembership.objects.filter(project_id=OuterRef('pk'))
@@ -635,7 +770,7 @@ def build_engagement_dashboard(
         users_logged_in_30_days=user_qs.filter(last_login__gte=cutoff_30_days).count(),
         adoption=_build_adoption(projects),
         monthly_growth=_build_monthly_growth(projects),
-        season_usage=_build_season_usage(total_projects, applied_exclusions),
+        season_usage=_build_season_usage(projects, applied_exclusions),
         layout_usage=_build_layout_usage(projects),
         average_distinct_crops_per_project=_average_distinct_crops(
             total_projects, applied_exclusions,
@@ -645,6 +780,7 @@ def build_engagement_dashboard(
         crop_library=_build_crop_library(all_rows, applied_exclusions),
         hidden_projects_count=len(excluded),
         show_all=include_hidden,
+        as_of=current_time,
     )
 
 

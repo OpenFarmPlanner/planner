@@ -641,6 +641,28 @@ describe('selectItem', () => {
 
     expect(document.activeElement).toBe(row(3));
   });
+
+  it('advances synchronously across rapid ArrowDown presses without waiting for animation frames', () => {
+    render(<Harness selectedId={1} />);
+    row(1).focus();
+
+    press(row(1), 'ArrowDown');
+    expect(document.activeElement).toBe(row(2));
+
+    press(document.activeElement as HTMLElement, 'ArrowDown');
+    expect(document.activeElement).toBe(row(3));
+  });
+
+  it('ignores a deferred focus retry once a newer focusItem runs', async () => {
+    const { rerender } = render(<Harness selectedId={1} hiddenIds={[3]} />);
+
+    act(() => navigation().selectItem(ROWS[2]));
+    act(() => navigation().focusItem(2));
+    rerender(<Harness selectedId={2} hiddenIds={[]} />);
+    await flushFrames();
+
+    expect(document.activeElement).toBe(row(2));
+  });
 });
 
 describe('the ref registry', () => {

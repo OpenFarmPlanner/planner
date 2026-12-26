@@ -17,7 +17,7 @@ import { TaskCardMouseSensor, TaskCardTouchSensor } from './taskDragSensors';
 import { useTaskDragHint } from './useTaskDragHint';
 import { formatCropDisplayName } from '../../crops/cropDisplay';
 import {
-  BOARD_STATUSES, EMPTY_TASK_FILTERS, isBoardStatus, recordedTaskField, taskDateBounds, taskMatchesFilters,
+  BOARD_STATUS_COLOR, BOARD_STATUSES, EMPTY_TASK_FILTERS, isBoardStatus, recordedTaskField, taskDateBounds, taskMatchesFilters,
   taskMetrics, type BoardStatus, type TaskFilters, type TaskPeriod,
 } from './taskBoard';
 
@@ -39,8 +39,6 @@ interface Props {
   onDelete: (task: Task) => void;
 }
 
-const STATUS_COLOR = { pending: 'info.main', in_progress: 'warning.main', completed: 'success.main' };
-
 function TaskColumn({ status, count, compact, children }: {
   status: BoardStatus; count: number; compact: boolean; children: ReactNode;
 }) {
@@ -52,7 +50,7 @@ function TaskColumn({ status, count, compact, children }: {
       sx={{ p: 1.5, minWidth: 0, bgcolor: isOver ? 'action.hover' : 'surface.surfaceBackground',
         borderColor: isOver ? 'primary.main' : 'divider', minHeight: compact ? 0 : 200 }}>
       <Stack direction="row" spacing={1} sx={{ mb: 1.5, alignItems: 'center' }}>
-        <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: STATUS_COLOR[status] }} />
+        <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: BOARD_STATUS_COLOR[status] }} />
         <Typography component="h2" variant="subtitle1" sx={{ flex: 1 }}>
           {t(`board.status.${status}`)}
         </Typography>
