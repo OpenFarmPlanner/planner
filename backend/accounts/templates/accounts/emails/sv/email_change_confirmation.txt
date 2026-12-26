@@ -1,0 +1,11 @@
+{% autoescape off %}Hej!
+
+Bekräfta att du vill ändra din e-postadress till
+{{ new_email }}
+
+Klicka på länken nedan för att bekräfta ändringen.
+
+{{ confirmation_link }}
+
+Om du inte har begärt någon ändring kan du bortse från det här mejlet.
+{% endautoescape %}

@@ -1,0 +1,36 @@
+id = "3118-delete-template-preserve-past"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Aufgabenvorlagen: Löschen erzeugt keine überfälligen Aufgaben anderer Vorlagen"
+summary = "Beim Löschen einer Aufgabenvorlage einer Kultur werden keine überfälligen Aufgaben aus den übrigen Vorlagen dieser Kultur mehr neu erzeugt."
+
+[text.en]
+title = "Task templates: deleting no longer adds overdue tasks from other templates"
+summary = "Deleting a crop task template no longer recreates overdue tasks from the crop's remaining templates."
+
+[text.fr]
+title = "Modèles de tâches : la suppression n'ajoute plus de tâches en retard"
+summary = "Supprimer un modèle de tâche d'une culture ne crée plus de tâches en retard issues des autres modèles de cette culture."
+
+[text.es]
+title = "Plantillas de tareas: eliminar no añade tareas vencidas de otras plantillas"
+summary = "Al eliminar una plantilla de tareas de un cultivo ya no se vuelven a crear tareas vencidas de las demás plantillas del cultivo."
+
+[text.it]
+title = "Modelli di attività: l'eliminazione non crea attività scadute di altri modelli"
+summary = "Eliminare un modello di attività di una coltura non crea più attività scadute dagli altri modelli della stessa coltura."
+
+[text.pt]
+title = "Modelos de tarefas: eliminar não cria tarefas em atraso de outros modelos"
+summary = "Eliminar um modelo de tarefas de uma cultura deixa de criar tarefas em atraso a partir dos restantes modelos dessa cultura."
+
+[text.nl]
+title = "Taaksjablonen: verwijderen voegt geen achterstallige taken meer toe"
+summary = "Het verwijderen van een taaksjabloon van een gewas maakt geen achterstallige taken meer aan vanuit de overige sjablonen van dat gewas."
+
+[text.sv]
+title = "Uppgiftsmallar: borttagning skapar inga försenade uppgifter från andra mallar"
+summary = "Att ta bort en uppgiftsmall för en gröda skapar inte längre försenade uppgifter från grödans övriga mallar."

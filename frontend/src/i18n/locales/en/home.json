@@ -214,7 +214,7 @@
       },
       "mobileLanguages": {
         "title": "Mobile and multilingual",
-        "description": "Runs in the browser, installs as an app and speaks seven languages."
+        "description": "Runs in the browser, installs as an app and speaks eight languages."
       }
     }
   },
@@ -455,7 +455,7 @@
         },
         "languageVersions": {
           "title": "Language versions",
-          "content": "This document is provided in German, English, French, Spanish, Italian, Portuguese and Dutch. In the event of any discrepancy or ambiguity between the language versions, the English version shall prevail."
+          "content": "This document is provided in German, English, French, Spanish, Italian, Portuguese, Dutch and Swedish. In the event of any discrepancy or ambiguity between the language versions, the English version shall prevail."
         }
       }
     },
@@ -532,7 +532,7 @@
         },
         "languageVersions": {
           "title": "Language versions",
-          "content": "This document is provided in German, English, French, Spanish, Italian, Portuguese and Dutch. In the event of any discrepancy or ambiguity between the language versions, the English version shall prevail."
+          "content": "This document is provided in German, English, French, Spanish, Italian, Portuguese, Dutch and Swedish. In the event of any discrepancy or ambiguity between the language versions, the English version shall prevail."
         }
       }
     }

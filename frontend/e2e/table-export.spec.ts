@@ -258,3 +258,74 @@ test('season tables export harvest weights, task details and location data', asy
     await expect(dialog.getByRole('alert')).toContainText('keine Datensätze');
   }
 });
+
+test('export dialog stacks actions on 320px phones and keeps row layout at 375px', async ({ page, request }) => {
+  await loginWithDeterministicProject(page, request, 'narrow-phone-export-dialog', { loginAsAdmin: true });
+  await apiRequest(page, 'POST', '/crops/', { name: 'Karotte' });
+
+  const expectButtonsInsideDialog = async (
+    dialog: ReturnType<Page['getByRole']>,
+    layout: 'stacked' | 'row',
+  ) => {
+    const actions = dialog.getByTestId('import-dialog-actions');
+    await expect(actions).toHaveAttribute('data-layout', layout);
+    const cancelBtn = dialog.getByRole('button', { name: crops.export.cancel, exact: true });
+    const exportBtn = dialog.getByRole('button', { name: crops.export.submit, exact: true });
+    await expect(cancelBtn).toBeVisible();
+    await expect(exportBtn).toBeVisible();
+
+    const [dialogBox, cancelBox, exportBox] = await Promise.all([
+      dialog.boundingBox(),
+      cancelBtn.boundingBox(),
+      exportBtn.boundingBox(),
+    ]);
+    expect(dialogBox).not.toBeNull();
+    expect(cancelBox).not.toBeNull();
+    expect(exportBox).not.toBeNull();
+
+    for (const box of [cancelBox!, exportBox!]) {
+      expect(box.x).toBeGreaterThanOrEqual(dialogBox!.x - 0.5);
+      expect(box.x + box.width).toBeLessThanOrEqual(dialogBox!.x + dialogBox!.width + 0.5);
+    }
+
+    if (layout === 'stacked') {
+      expect(exportBox!.y + exportBox!.height).toBeLessThanOrEqual(cancelBox!.y + 0.5);
+    } else {
+      expect(cancelBox!.x + cancelBox!.width).toBeLessThanOrEqual(exportBox!.x + 0.5);
+      expect(Math.abs(cancelBox!.y - exportBox!.y)).toBeLessThan(4);
+      const cancelBeforeExport = await cancelBtn.evaluate(
+        (el, other) => Boolean(el.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING),
+        await exportBtn.elementHandle(),
+      );
+      expect(cancelBeforeExport).toBe(true);
+    }
+  };
+
+  // Planting plans: 320px stacked + Escape returns focus; 375px row + Cancel returns focus.
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/app/planting-plans');
+  const planTrigger = page.getByRole('button', { name: exportLabel, exact: true });
+  const planDialog = await openExport(page);
+  await expectButtonsInsideDialog(planDialog, 'stacked');
+  await page.keyboard.press('Escape');
+  await expect(planDialog).toBeHidden();
+  await expect(planTrigger).toBeFocused();
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  await openExport(page);
+  await expectButtonsInsideDialog(planDialog, 'row');
+  await planDialog.getByRole('button', { name: crops.export.cancel, exact: true }).click();
+  await expect(planDialog).toBeHidden();
+  await expect(planTrigger).toBeFocused();
+
+  // Crops export dialog: 320px stacked, resize to 375px switches back to row.
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/app/crops');
+  await page.getByRole('button', { name: navigation.cropActions.openImportExport, exact: true }).click();
+  await page.getByRole('menuitem', { name: navigation.commandPalette.allPageShortcuts.crops.exportAll }).click();
+  const cropsDialog = page.getByRole('dialog', { name: crops.export.dialogTitle });
+  await expectButtonsInsideDialog(cropsDialog, 'stacked');
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expectButtonsInsideDialog(cropsDialog, 'row');
+});

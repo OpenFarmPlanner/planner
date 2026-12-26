@@ -1,0 +1,17 @@
+{% autoescape off %}Hej!
+
+Du har skapat ett konto hos OpenFarmPlanner.
+
+Bekräfta din registrering via länken nedan.
+
+{{ activation_link }}
+
+OpenFarmPlanner är en webbapp med öppen källkod för att planera grönsaksodling.
+
+Om du inte har skapat något konto kan du bortse från det här mejlet.
+
+Kontakt
+{{ contact_email }}
+
+{{ project_website }}
+{% endautoescape %}

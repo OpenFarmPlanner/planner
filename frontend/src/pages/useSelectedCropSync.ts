@@ -37,6 +37,11 @@ export function useSelectedCropSync(): UseSelectedCropSyncResult {
   const selectedCropIdFromQuery = parseCropId(selectedCropParam);
 
   const selectionSyncSourceRef = useRef<SelectionSyncSource>(null);
+  // Tracks the latest internal selection until the router's query param catches
+  // up. Prevents Effect 1 from reverting selectedCropId (and localStorage) back
+  // to a stale URL parameter when React Router's location update lags behind
+  // window.location (e.g. async transition or useOverlayHistory swallowing popstate).
+  const pendingInternalSelectionRef = useRef<{ id: number | undefined } | null>(null);
   const pendingNavigationModeRef = useRef<NavigationMode>('replace');
   // Whether the state->URL effect below has already run once. Its very
   // first run is special: it may need to push `selectedCropId` (seeded
@@ -62,6 +67,7 @@ export function useSelectedCropSync(): UseSelectedCropSyncResult {
     navigationMode: NavigationMode = 'replace',
   ) => {
     selectionSyncSourceRef.current = source;
+    pendingInternalSelectionRef.current = source === 'internal' ? { id } : null;
     pendingNavigationModeRef.current = navigationMode;
     setSelectedCropId((currentId) => (currentId === id ? currentId : id));
   }, []);
@@ -110,6 +116,22 @@ export function useSelectedCropSync(): UseSelectedCropSyncResult {
       return;
     }
 
+    const pendingInternal = pendingInternalSelectionRef.current;
+    if (pendingInternal !== null) {
+      if (selectedCropIdFromQuery === pendingInternal.id) {
+        pendingInternalSelectionRef.current = null;
+        return;
+      }
+      const expectedParam = pendingInternal.id === undefined ? null : String(pendingInternal.id);
+      const browserCropParam = typeof window !== 'undefined' && window.location.pathname === location.pathname
+        ? readCropIdParam(new URLSearchParams(window.location.search))
+        : null;
+      if (browserCropParam === expectedParam) {
+        return;
+      }
+      pendingInternalSelectionRef.current = null;
+    }
+
     if (selectedCropIdFromQuery !== selectedCropId) {
       const timeoutId = window.setTimeout(() => {
         updateSelectedCropId(selectedCropIdFromQuery, 'query');
@@ -118,7 +140,7 @@ export function useSelectedCropSync(): UseSelectedCropSyncResult {
     }
 
     return undefined;
-  }, [selectedCropIdFromQuery, selectedCropId, selectedCropParam, updateSelectedCropId]);
+  }, [location.pathname, selectedCropIdFromQuery, selectedCropId, selectedCropParam, updateSelectedCropId]);
 
   useEffect(() => {
     const isFirstSync = !hasSyncedToUrlRef.current;
@@ -137,6 +159,9 @@ export function useSelectedCropSync(): UseSelectedCropSyncResult {
       }
 
       if (!selectedCropParam || isExternalUrlChange) {
+        if (!selectedCropParam) {
+          pendingInternalSelectionRef.current = null;
+        }
         selectionSyncSourceRef.current = null;
         return;
       }
@@ -162,6 +187,9 @@ export function useSelectedCropSync(): UseSelectedCropSyncResult {
     }
 
     if (selectedCropParam === String(selectedCropId) || isExternalUrlChange) {
+      if (selectedCropParam === String(selectedCropId)) {
+        pendingInternalSelectionRef.current = null;
+      }
       selectionSyncSourceRef.current = null;
       return;
     }

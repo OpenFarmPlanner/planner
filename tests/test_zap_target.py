@@ -29,7 +29,7 @@ class ScanHookTests(unittest.TestCase):
         self.assertEqual(calls[0], (hooks.TARGET + '__zap_fixture__/', False))
         self.assertEqual({url for url, _ in calls}, {
             hooks.TARGET.rstrip('/') + path for path in (
-                '/__zap_fixture__/', '/', '/en', '/fr', '/es', '/it', '/pt', '/nl',
+                '/__zap_fixture__/', '/', '/en', '/fr', '/es', '/it', '/pt', '/nl', '/sv',
                 '/api/schema/', '/api/crops/',
             )
         })

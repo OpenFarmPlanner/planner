@@ -61,6 +61,7 @@
     "noDate": "Ohne Termin",
     "dateOverride": "Termin manuell geändert",
     "changeStatus": "Status ändern: {{title}}",
+    "moveTo": "Verschieben nach",
     "dragInstructions": "Ziehe die Aufgabenkarte in eine andere Spalte. Über das Statusmenü kannst du den Status auch mit der Tastatur ändern.",
     "dragStarted": "{{title}} wird verschoben.",
     "dragOver": "Ziel: {{status}}.",

@@ -75,6 +75,7 @@ describe('planting-plan Cultivation type sort with the locale labels (#2926)', (
     ['it', ['Piantine acquistate', 'Semina diretta', 'Trapianto']],
     ['pt', ['Compradas', 'Sementeira direta', 'Transplantação']],
     ['nl', ['Directe zaai', 'Ingekocht', 'Uitplanten']],
+    ['sv', ['Direktsådd', 'Inköpta', 'Utplantering']],
   ])('sorts the shown labels in order (%s)', async (language, expected) => {
     await i18n.loadLanguages(language);
     const options = cultivationTypeSelectOptions(i18n.getFixedT(language, 'plantingPlans'));

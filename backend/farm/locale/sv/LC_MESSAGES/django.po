@@ -1,0 +1,84 @@
+# OpenFarmPlanner history storage dashboard.
+msgid ""
+msgstr ""
+"Project-Id-Version: OpenFarmPlanner\n"
+"Language: sv\n"
+"Language-Team: Swedish\n"
+"Last-Translator: Jonatan Nyberg <84130654+NickWick13@users.noreply.github.com>\n"
+"PO-Revision-Date: 2026-12-21 08:26+0200\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Nicht verfügbar"
+msgstr "Ej tillgängligt"
+
+msgid "Speicherbedarf des Versionsverlaufs"
+msgstr "Lagringsutrymme för versionshistorik"
+
+msgid "Datenbankgröße"
+msgstr "Databasstorlek"
+
+msgid "Verlaufstabelle (inkl. Indizes)"
+msgstr "Historiktabell (inklusive index)"
+
+msgid "Ältester Verlaufseintrag"
+msgstr "Äldsta historikpost"
+
+msgid "Aufbewahrte Anker (älter als 30 Tage)"
+msgstr "Sparade ankare (äldre än 30 dagar)"
+
+msgid "Die Größen der gespeicherten Momentaufnahmen berücksichtigen die Datenbankkomprimierung. Speichergrößen sind nur mit PostgreSQL verfügbar."
+msgstr "Vid beräkningen av ögonblicksbildernas storlek tas hänsyn till databaskomprimeringen. Lagringsstorlekar visas bara för PostgreSQL."
+
+msgid "Gespeicherte Momentaufnahmen"
+msgstr "Sparade ögonblicksbilder"
+
+msgid "Verlauf"
+msgstr "Historik"
+
+msgid "Einträge"
+msgstr "Poster"
+
+msgid "Gespeicherte Größe"
+msgstr "Storlek på disk"
+
+msgid "Alle Verlaufseinträge"
+msgstr "Alla historikposter"
+
+msgid "Davon vollständige Projektversionen"
+msgstr "Varav fullständiga projektversioner"
+
+msgid "Projekte mit den meisten Verlaufseinträgen"
+msgstr "Projekt med flest historikposter"
+
+msgid "Projekte mit dem höchsten Speicherbedarf"
+msgstr "Projekt som tar mest lagringsutrymme"
+
+msgid "Projekt-ID"
+msgstr "Projekt-ID"
+
+msgid "Vollständige Versionen"
+msgstr "Fullständiga versioner"
+
+msgid "Keine Verlaufseinträge vorhanden."
+msgstr "Det finns inga historikposter."
+
+msgid "Projekte mit den meisten Datensätzen"
+msgstr "Projekt med flest rader"
+
+msgid "Datensätze"
+msgstr "Rader"
+
+msgid "Kulturen"
+msgstr "Grödor"
+
+msgid "Verlaufseinträge"
+msgstr "Historikposter"
+
+msgid "Keine Projektdaten vorhanden."
+msgstr "Det finns inga projektdata."
+
+msgid "Datensätze zählt alle Zeilen eines Projekts außerhalb des Versionsverlaufs. Obergrenze: %(limit)s Kulturen pro Projekt."
+msgstr "Antalet rader omfattar alla poster i projektet utom versionshistoriken. Gränsen är %(limit)s grödor per projekt."

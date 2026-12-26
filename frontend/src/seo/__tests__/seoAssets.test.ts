@@ -64,7 +64,7 @@ describe('buildSitemapXml', () => {
     expect(sitemap).toContain('</urlset>');
   });
 
-  it('contains every public page in all seven languages, slashless', () => {
+  it('contains every public page in all supported languages, slashless', () => {
     const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
     expect(locs).toEqual([
       `${SITE}/`,
@@ -74,6 +74,7 @@ describe('buildSitemapXml', () => {
       `${SITE}/it`,
       `${SITE}/pt`,
       `${SITE}/nl`,
+      `${SITE}/sv`,
       `${SITE}/ueber`,
       `${SITE}/en/about`,
       `${SITE}/fr/a-propos`,
@@ -81,6 +82,7 @@ describe('buildSitemapXml', () => {
       `${SITE}/it/chi-siamo`,
       `${SITE}/pt/sobre`,
       `${SITE}/nl/over`,
+      `${SITE}/sv/om`,
       `${SITE}/impressum`,
       `${SITE}/en/legal-notice`,
       `${SITE}/fr/mentions-legales`,
@@ -88,6 +90,7 @@ describe('buildSitemapXml', () => {
       `${SITE}/it/note-legali`,
       `${SITE}/pt/aviso-legal`,
       `${SITE}/nl/juridische-informatie`,
+      `${SITE}/sv/juridisk-information`,
       `${SITE}/datenschutz`,
       `${SITE}/en/privacy`,
       `${SITE}/fr/confidentialite`,
@@ -95,6 +98,7 @@ describe('buildSitemapXml', () => {
       `${SITE}/it/privacy`,
       `${SITE}/pt/privacidade`,
       `${SITE}/nl/privacy`,
+      `${SITE}/sv/integritetspolicy`,
       `${SITE}/nutzungsbedingungen`,
       `${SITE}/en/terms`,
       `${SITE}/fr/conditions-utilisation`,
@@ -102,6 +106,7 @@ describe('buildSitemapXml', () => {
       `${SITE}/it/termini`,
       `${SITE}/pt/termos`,
       `${SITE}/nl/voorwaarden`,
+      `${SITE}/sv/anvandarvillkor`,
       ...MANUAL_CHAPTER_IDS.flatMap((chapter) => SEO_LANGUAGES.map((language) => (
         `${SITE}${manualChapterPath(chapter, language)}`
       ))),
@@ -111,7 +116,7 @@ describe('buildSitemapXml', () => {
     expect(locs).toHaveLength(PUBLIC_PAGE_VARIANTS.length);
   });
 
-  it('lists de, en, fr, es, it, pt, nl and x-default alternates on every url entry', () => {
+  it('lists de, en, fr, es, it, pt, nl, sv and x-default alternates on every url entry', () => {
     const blocks = sitemap.match(/<url>[\s\S]*?<\/url>/g) ?? [];
     expect(blocks).toHaveLength(PUBLIC_PAGE_VARIANTS.length);
     const about = blocks.find((block) => block.includes(`<loc>${SITE}/en/about</loc>`))!;
@@ -119,6 +124,7 @@ describe('buildSitemapXml', () => {
     expect(about).toContain(`<xhtml:link rel="alternate" hreflang="en" href="${SITE}/en/about" />`);
     expect(about).toContain(`<xhtml:link rel="alternate" hreflang="fr" href="${SITE}/fr/a-propos" />`);
     expect(about).toContain(`<xhtml:link rel="alternate" hreflang="es" href="${SITE}/es/acerca-de" />`);
+    expect(about).toContain(`<xhtml:link rel="alternate" hreflang="sv" href="${SITE}/sv/om" />`);
     expect(about).toContain(`<xhtml:link rel="alternate" hreflang="x-default" href="${SITE}/ueber" />`);
   });
 
@@ -129,7 +135,7 @@ describe('buildSitemapXml', () => {
         const block = blocks.find((candidate) => candidate.includes(`<loc>${buildCanonicalUrl(SITE, path)}</loc>`))!;
         return [...block.matchAll(/<xhtml:link [^>]+>/g)].map((m) => m[0]).sort();
       });
-      expect(alternateSets[0]).toHaveLength(8);
+      expect(alternateSets[0]).toHaveLength(SEO_LANGUAGES.length + 1);
       for (const set of alternateSets) {
         expect(set).toEqual(alternateSets[0]);
       }

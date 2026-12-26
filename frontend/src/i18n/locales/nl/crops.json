@@ -2379,7 +2379,8 @@
           "es": "Spaanse",
           "it": "Italiaanse",
           "pt": "Portugese",
-          "nl": "Nederlandse"
+          "nl": "Nederlandse",
+          "sv": "Zweedse"
         }
       },
       "reasonLabel": "Waarom is dit een apart ras? (optioneel)",
@@ -3677,7 +3678,7 @@
     "removeRegion": "Regionale naam verwijderen",
     "scientificFallback": "De wetenschappelijke naam voor deze taal gebruiken",
     "fallbackReason": "Reden voor het terugvallen op de wetenschappelijke naam",
-    "approvalHint": "Goedkeuring vereist namen in alle zeven talen en bronnen over de identiteit. Is er geen gevestigde gewone naam, gebruik dan de wetenschappelijke naam en leg de reden vast; verzin geen vertaling.",
+    "approvalHint": "Goedkeuring vereist namen in alle acht talen en bronnen over de identiteit. Is er geen gevestigde gewone naam, gebruik dan de wetenschappelijke naam en leg de reden vast; verzin geen vertaling.",
     "proposalHint": "Eén taal is voldoende om een item voor te stellen. Andere namen kunnen tijdens de beoordeling worden aangevuld.",
     "saveError": "De wijziging kon niet worden opgeslagen. Controleer de namen, bronnen en identiteit; mogelijk bestaat er al een duplicaat.",
     "confirmArchive": "‘{{name}}’ archiveren? De identiteit en geschiedenis blijven beschikbaar; het item wordt niet meer aangeboden voor nieuwe selecties.",

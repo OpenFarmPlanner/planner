@@ -61,6 +61,7 @@
     "noDate": "Senza scadenza",
     "dateOverride": "Data modificata manualmente",
     "changeStatus": "Cambia stato: {{title}}",
+    "moveTo": "Sposta in",
     "dragInstructions": "Trascina la scheda dell'attività in un'altra colonna. Puoi anche cambiarne lo stato da tastiera usando il menu dello stato.",
     "dragStarted": "Spostamento di {{title}}.",
     "dragOver": "Destinazione: {{status}}.",

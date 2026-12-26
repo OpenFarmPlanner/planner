@@ -8,7 +8,7 @@ export function whatsNewLanguage(language: string | undefined): SupportedLanguag
   return isSupportedLanguage(base) ? base : 'de';
 }
 
-/** The manifest carries all seven languages; the German reference text is the safety net. */
+/** The feed includes available translations. The German reference text is the safety net. */
 export function entryText(entry: WhatsNewEntry, language: SupportedLanguage): WhatsNewText {
   return entry.text[language] ?? entry.text.de ?? Object.values(entry.text)[0] ?? { summary: '', details: null };
 }

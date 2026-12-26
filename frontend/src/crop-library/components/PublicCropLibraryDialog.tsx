@@ -583,37 +583,89 @@ export function PublicCropLibraryDialog({
           ) : null}
         </Box>
       </DialogContent>
-      <DialogActions disableSpacing={compactUpdateActions} sx={[
-        { px: isMobile ? 1.25 : useMobileFilterLayout ? 1.5 : 3, py: isMobile ? 1 : 1.5, flexShrink: 0, bgcolor: 'background.paper', gap: 1, flexWrap: 'wrap' },
-        compactUpdateActions && { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', alignItems: 'stretch' },
-      ]}>
-        <Button component={RouterLink} to={FULL_LIBRARY_PATH} onClick={openFullLibrary}
-          sx={compactUpdateActions ? { justifySelf: 'start', minWidth: 0 } : { mr: 'auto' }}>
-          {t('library.openFullPage')}
-        </Button>
-        <Button onClick={closeDialog} sx={compactUpdateActions ? { justifySelf: 'end' } : undefined}>{t('form.cancel')}</Button>
-        {hasSeparateUpdate && selectedCrop ? <Button
-          disabled={importingId !== null}
-          onClick={() => onImport(selectedCrop)}
-        >
-          {importingId === selectedCrop.id ? t('library.importing') : t(PUBLIC_CROP_IMPORT_LABELS.update)}
-        </Button> : null}
-        {primaryImport || !selectedCrop ? <DisabledActionTooltip
-          title={!selectedCrop
-            ? t('disabledReasons.selectEntry')
-            : importingId !== null || isCheckingVarieties ? t('common:disabledReasons.busy') : ''}
-        >
+      {(() => {
+        const openFullLibraryButton = (
           <Button
-            variant="contained"
-            fullWidth={compactUpdateActions}
-            onClick={importPrimary}
-            disabled={!selectedCrop || importingId !== null || isCheckingVarieties}
+            component={RouterLink}
+            to={FULL_LIBRARY_PATH}
+            onClick={openFullLibrary}
+            sx={isMobile ? { justifySelf: 'start', minWidth: 0, px: 1.5 } : { mr: 'auto' }}
           >
-            {importingId === selectedCrop?.id && !hasSeparateUpdate ? t('library.importing')
-              : t(primaryImport ? PUBLIC_CROP_IMPORT_LABELS[primaryImport] : 'library.importButton')}
+            {t('library.openFullPage')}
           </Button>
-        </DisabledActionTooltip> : null}
-      </DialogActions>
+        );
+        const cancelButton = (
+          <Button
+            onClick={closeDialog}
+            sx={isMobile ? { justifySelf: 'end', px: 1.5, whiteSpace: 'nowrap' } : undefined}
+          >
+            {t('form.cancel')}
+          </Button>
+        );
+        const updateButton = hasSeparateUpdate && selectedCrop ? (
+          <Button
+            fullWidth={compactUpdateActions}
+            disabled={importingId !== null}
+            onClick={() => onImport(selectedCrop)}
+            sx={compactUpdateActions ? { minWidth: 0 } : undefined}
+          >
+            {importingId === selectedCrop.id ? t('library.importing') : t(PUBLIC_CROP_IMPORT_LABELS.update)}
+          </Button>
+        ) : null;
+        const primaryImportButton = primaryImport || !selectedCrop ? (
+          <DisabledActionTooltip
+            fullWidth={isMobile}
+            title={!selectedCrop
+              ? t('disabledReasons.selectEntry')
+              : importingId !== null || isCheckingVarieties ? t('common:disabledReasons.busy') : ''}
+          >
+            <Button
+              variant="contained"
+              fullWidth={isMobile}
+              onClick={importPrimary}
+              disabled={!selectedCrop || importingId !== null || isCheckingVarieties}
+            >
+              {importingId === selectedCrop?.id && !hasSeparateUpdate ? t('library.importing')
+                : t(primaryImport ? PUBLIC_CROP_IMPORT_LABELS[primaryImport] : 'library.importButton')}
+            </Button>
+          </DisabledActionTooltip>
+        ) : null;
+
+        return (
+          <DialogActions
+            disableSpacing={isMobile}
+            sx={[
+              { px: isMobile ? 1.25 : useMobileFilterLayout ? 1.5 : 3, py: isMobile ? 1 : 1.5, flexShrink: 0, bgcolor: 'background.paper', gap: 1, flexWrap: 'wrap' },
+              isMobile && { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center' },
+            ]}
+          >
+            {isMobile ? (
+              <>
+                {compactUpdateActions ? (
+                  <Box sx={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1, alignItems: 'stretch' }}>
+                    {updateButton}
+                    {primaryImportButton}
+                  </Box>
+                ) : (updateButton || primaryImportButton) ? (
+                  <Box sx={{ gridColumn: '1 / -1' }}>
+                    {updateButton}
+                    {primaryImportButton}
+                  </Box>
+                ) : null}
+                {openFullLibraryButton}
+                {cancelButton}
+              </>
+            ) : (
+              <>
+                {openFullLibraryButton}
+                {cancelButton}
+                {updateButton}
+                {primaryImportButton}
+              </>
+            )}
+          </DialogActions>
+        );
+      })()}
     </Dialog>
     {batch.preview && onBatchComplete && <PublicCropBatchImportDialog open={open && batch.preview.open}
       projectId={batch.preview.projectId} initialParents={batch.preview.parents} onComplete={onBatchComplete}

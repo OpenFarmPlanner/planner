@@ -59,6 +59,7 @@ const LANGUAGE_BUNDLES: Record<SupportedLanguage, () => Promise<{ default: Langu
   it: () => import('./locales/it/index'),
   pt: () => import('./locales/pt/index'),
   nl: () => import('./locales/nl/index'),
+  sv: () => import('./locales/sv/index'),
 };
 
 const bundleRequests = new Map<string, Promise<LanguageBundle>>();

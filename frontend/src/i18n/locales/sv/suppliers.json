@@ -1,0 +1,48 @@
+{
+  "title": "Leverantörer",
+  "create": "Lägg till leverantör",
+  "edit": "Redigera leverantör",
+  "name": "Namn",
+  "homepage": "Webbplats",
+  "allowedDomains": "Tillåtna domäner",
+  "active": "Aktiv",
+  "actions": "Åtgärder",
+  "save": "Spara",
+  "cancel": "Avbryt",
+  "addDomain": "Lägg till domän",
+  "add": "Lägg till",
+  "duplicateName": "Det finns redan en leverantör med det här namnet.",
+  "saveError": "Det gick inte att spara leverantören.",
+  "loadError": "Det gick inte att läsa in leverantörerna.",
+  "yes": "Ja",
+  "no": "Nej",
+  "editAction": "Redigera",
+  "deleteAction": "Ta bort",
+  "deleteError": "Det gick inte att ta bort leverantören.",
+  "restoreDeleteError": "Det gick inte att återställa leverantören.",
+  "messages": {
+    "deleted": "Leverantören har tagits bort.",
+    "deletedWithUnlinkedCrops_one": "Leverantören har tagits bort. Kopplingen till leverantören togs bort för {{count}} gröda.",
+    "deletedWithUnlinkedCrops_other": "Leverantören har tagits bort. Kopplingen till leverantören togs bort för {{count}} grödor."
+  },
+  "deleteUsageDialog": {
+    "title": "Leverantören används fortfarande",
+    "summary_one": "Leverantören används fortfarande för {{count}} gröda.",
+    "summary_other": "Leverantören används fortfarande för {{count}} grödor.",
+    "cropUsage_one": "{{count}} gröda använder leverantören direkt.",
+    "cropUsage_other": "{{count}} grödor använder leverantören direkt.",
+    "supplierDataUsage": "{{cropCount}} grödor har uppgifter om utsäde eller leverantörer i {{rowCount}} poster.",
+    "seedDemandUsage_one": "Leverantören används vid planering av utsädesbehovet för {{count}} gröda.",
+    "seedDemandUsage_other": "Leverantören används vid planering av utsädesbehovet för {{count}} grödor.",
+    "unlinkExplanation": "Grödorna finns kvar. Innan leverantören tas bort bryts bara kopplingen mellan grödorna och leverantören.",
+    "openAffectedCrops": "Gå till berörda grödor",
+    "unlinkAndDelete": "Ta bort leverantör"
+  },
+  "invalidDomain": "Ogiltig domän: {{domain}}. Ange ett giltigt värdnamn utan protokoll eller sökväg (t.ex. example.com).",
+  "invalidUrl": "Ange en giltig webbadress (t.ex. https://example.com).",
+  "emptyState": {
+    "title": "Inga leverantörer ännu",
+    "description": "Leverantörer hjälper dig att planera utsädesbehovet och jämföra förpackningar. Du kan också börja utan leverantörer."
+  },
+  "nameRequired": "Ange ett namn."
+}

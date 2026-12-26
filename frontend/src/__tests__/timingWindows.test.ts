@@ -19,7 +19,7 @@ import cases from '../../../tests/fixtures/timing_windows.json';
 import { growingMethodWindowKinds } from '../crops/growingMethods';
 
 type FixtureWindow = Omit<CropTimingWindow, 'kind'>;
-const LANGUAGES = ['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'] as const;
+const LANGUAGES = ['de', 'en', 'fr', 'es', 'it', 'pt', 'nl', 'sv'] as const;
 
 const toWindow = (window: FixtureWindow): CropTimingWindow => ({ kind: 'direct_sowing', ...window } as CropTimingWindow);
 

@@ -1,0 +1,35 @@
+{
+  "dialog": {
+    "title": "Skicka synpunkter",
+    "community": {
+      "text": "Ställ frågor och dela idéer offentligt. Du behöver ett GitHub-konto för att skriva inlägg.",
+      "link": "Öppna GitHub Discussions"
+    },
+    "privateTitle": "Privat återkoppling",
+    "subtitle": "Vi läser själva varje meddelande. Tack för att du hjälper oss att utveckla OpenFarmPlanner!",
+    "categoryLabel": "Kategori (valfritt)",
+    "categoryAriaLabel": "Kategori för återkopplingen",
+    "categories": {
+      "bug": "Fel",
+      "idea": "Idé",
+      "question": "Fråga",
+      "other": "Annat"
+    },
+    "messageLabel": "Meddelande",
+    "messagePlaceholder": "Vad vill du berätta för oss?",
+    "messageRequired": "Skriv ett meddelande.",
+    "context": "Projektet ”{{project}}”, vyn ”{{route}}” och information om webbläsaren skickas automatiskt.",
+    "contextNoProject": "inget projekt",
+    "contactConsent": "Ni får kontakta mig för att ställa följdfrågor",
+    "contactConsentHint": "Vi pratar också gärna direkt med dig. Vi uppskattar att få utbyta erfarenheter med dig som arbetar på en gård.",
+    "contactEmail": "{{email}} (från ditt konto)",
+    "cancel": "Avbryt",
+    "submit": "Skicka",
+    "error": "Det gick inte att skicka din återkoppling. Försök igen."
+  },
+  "success": {
+    "title": "Tack för dina synpunkter!",
+    "text": "Vi har fått ditt meddelande. Om du har godkänt att vi kontaktar dig hör vi av oss direkt till dig.",
+    "close": "Stäng"
+  }
+}

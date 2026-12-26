@@ -61,6 +61,7 @@
     "noDate": "Sem prazo",
     "dateOverride": "Data alterada manualmente",
     "changeStatus": "Alterar estado: {{title}}",
+    "moveTo": "Mover para",
     "dragInstructions": "Arraste o cartão da tarefa para outra coluna. Também é possível alterar o estado com o teclado através do menu de estado.",
     "dragStarted": "A mover {{title}}.",
     "dragOver": "Destino: {{status}}.",

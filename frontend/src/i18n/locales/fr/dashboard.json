@@ -61,6 +61,7 @@
     "noDate": "Sans échéance",
     "dateOverride": "Date modifiée manuellement",
     "changeStatus": "Modifier le statut : {{title}}",
+    "moveTo": "Déplacer vers",
     "dragInstructions": "Faites glisser la carte de la tâche vers une autre colonne. Vous pouvez aussi modifier son statut au clavier dans le menu de statut.",
     "dragStarted": "Déplacement de {{title}}.",
     "dragOver": "Destination : {{status}}.",

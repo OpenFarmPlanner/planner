@@ -1,25 +1,25 @@
 id = "2711-planning-graphic-field-errors"
 category = "improved"
 highlight = false
-link = "/app/planting-plans"
+replaces = ["2711-account-task-template-field-errors", "2711-crop-library-dialogs-field-errors"]
 
 [text.de]
-summary = "In Plan-Details, Grafik und Plan-Import bleiben Speichern und Importieren aktiv und führen zur fehlenden oder ungültigen Angabe."
+summary = "Speichern und andere Schaltflächen bleiben in Formularen und Dialogen aktiv und führen dich direkt zum Feld, in dem etwas fehlt oder nicht stimmt."
 
 [text.en]
-summary = "In plan details, the Graphic and plan import, Save and Import stay enabled and take you to the missing or invalid input."
+summary = "Save and other buttons in forms and dialogs stay enabled and take you straight to the field where something is missing or wrong."
 
 [text.fr]
-summary = "Détails, graphique et import des séries : enregistrer et importer restent actifs et mènent à la saisie manquante ou invalide."
+summary = "Dans les formulaires et les fenêtres, les boutons restent actifs et vous mènent directement au champ incomplet ou incorrect."
 
 [text.es]
-summary = "En detalles, gráfico e importación de series, guardar e importar siguen activos y llevan al dato que falta o no es válido."
+summary = "En formularios y diálogos, los botones siguen activos y te llevan directamente al campo donde falta algo o hay un error."
 
 [text.it]
-summary = "In dettagli, grafico e import delle serie, salva e importa restano attivi e portano al dato mancante o non valido."
+summary = "Nei moduli e nelle finestre i pulsanti restano attivi e ti portano direttamente al campo incompleto o errato."
 
 [text.pt]
-summary = "Nos detalhes, gráfico e importação de séries, guardar e importar ficam ativos e levam ao dado em falta ou inválido."
+summary = "Nos formulários e diálogos, os botões ficam ativos e levam diretamente ao campo incompleto ou incorreto."
 
 [text.nl]
-summary = "In teeltdetails, grafiek en import blijven opslaan en importeren actief en leiden ze naar ontbrekende of ongeldige invoer."
+summary = "In formulieren en dialogen blijven knoppen actief en brengen ze je direct naar het veld waar iets ontbreekt of niet klopt."

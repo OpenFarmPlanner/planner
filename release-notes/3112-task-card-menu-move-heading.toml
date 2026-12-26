@@ -1,0 +1,27 @@
+id = "3112-task-card-menu-move-heading"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Im Aufgabenkarten-Menü steht „Verschieben nach“ über den beiden anderen Spalten mit Farbpunkten; die aktuelle Spalte wird ausgeblendet."
+
+[text.en]
+summary = "The task card menu now shows a “Move to” heading above the two other columns with colored dots instead of listing the current column as disabled."
+
+[text.fr]
+summary = "Le menu d’une carte de tâche affiche « Déplacer vers » au-dessus des deux autres colonnes avec des pastilles de couleur assorties."
+
+[text.es]
+summary = "El menú de una tarjeta de tarea muestra «Mover a» sobre las otras dos columnas con puntos de color en lugar de la columna actual."
+
+[text.it]
+summary = "Il menu delle schede attività mostra «Sposta in» sopra le altre due colonne con pallini colorati invece della colonna attuale disattivata."
+
+[text.pt]
+summary = "O menu do cartão de tarefa mostra «Mover para» acima das outras duas colunas com pontos coloridos em vez da coluna atual desativada."
+
+[text.nl]
+summary = "Het menu van een taakkaart toont ‘Verplaatsen naar’ boven de twee andere kolommen met gekleurde stippen in plaats van de huidige kolom."
+
+[text.sv]
+summary = "Menyn på ett uppgiftskort visar ”Flytta till” ovanför de andra två kolumnerna med färgprickar i stället för den aktuella kolumnen."

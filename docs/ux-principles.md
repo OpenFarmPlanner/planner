@@ -20,7 +20,7 @@ These principles apply when drafting/reviewing issues and implementing user-faci
 
 7. **Design for both phone and desktop, plus keyboard and touch.** Preserve intentional differences. Never rely exclusively on hover; provide tap/focus access to useful explanations. Check overflow, long translations, menus and reachable controls at the repository's required breakpoints. Favor responsive patterns already implemented.
 
-8. **Keep all seven languages consistent.** All new or revised UI strings must cover de, en, fr, es, it, pt-PT and nl, matching the current i18n resources and glossary. An issue that mentions only an older subset of locales does not override the project-wide rule. Ensure copy is short and domain-specific, not developer jargon.
+8. **Keep all eight languages consistent.** All new or revised UI strings must cover de, en, fr, es, it, pt-PT, nl and sv, matching the current i18n resources and glossary. An issue that mentions only an older subset of locales does not override the project-wide rule. Ensure copy is short and domain-specific, not developer jargon.
 
 9. **Keep complexity proportional to user benefit.** Every new field, preference, menu, toggle and confirmation needs a concrete user scenario. Prefer defaults and optional advanced capability over comprehensive upfront configuration. Accessibility, data integrity and informed consent take precedence over shaving off clicks.
 
@@ -60,7 +60,7 @@ Clear labels and compact facts usually explain enough. Every sentence of explana
 - **A short tooltip on what is already there.** When a detail is genuinely not obvious, put a short explanatory tooltip on the existing label, column header or control. Do not add a separate info icon or persistent space for it. A header tooltip keeps the column's measured width, sorting, column menu, resizing and keyboard navigation; the same explanation stays reachable on touch and keyboard through page help, without an extra header icon.
 - **Full explanations in page help.** Formulas, examples, background and workflow instructions belong in the existing page help (the question mark beside the page title), not in a new help system. A record's details show its own facts, at most a short source of a calculated value, not the general theory repeated for every record.
 - **Essentials stay visible.** Errors, required inputs, actionable warnings, destructive or high-impact consequences and informed consent stay visible and concise at the decision they concern; never move them into a tooltip. An intentional short first-use hint can be right ([#1582](https://github.com/OpenFarmPlanner/planner/issues/1582)); keep approved onboarding.
-- **Narrow exceptions.** Keep an explicit contextual control where no existing element can carry the explanation and a concrete accessibility need justifies it. Never remove essential action icons, data previews, meaningful affordances or accessible names in the name of brevity. There is no character limit and no license to delete useful content wholesale; the [tooltip roles](#tooltip-roles) and all seven languages still apply.
+- **Narrow exceptions.** Keep an explicit contextual control where no existing element can carry the explanation and a concrete accessibility need justifies it. Never remove essential action icons, data previews, meaningful affordances or accessible names in the name of brevity. There is no character limit and no license to delete useful content wholesale; the [tooltip roles](#tooltip-roles) and all eight languages still apply.
 
 Examples:
 
