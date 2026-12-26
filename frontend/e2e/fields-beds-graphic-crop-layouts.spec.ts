@@ -1506,6 +1506,101 @@ test('hides crop labels at overview zoom and shows only complete names as space 
   expect(await shapes(page, 'crop-layout-region-')).toHaveLength(3);
 });
 
+test('keeps crop labels complete and collision-free in English, selected, phone, fullscreen and read-only views (#2426)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-crop-labels-2426', { loginAsAdmin: true, languageCode: 'en' });
+  await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'en' });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: 'Label Yard', width_m: 80, length_m: 50,
+  });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Label Plot', location: location.id, length_m: 6, width_m: 5,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Label Bed', field: field.id, length_m: 3, width_m: 2.4,
+  });
+  await apiRequest(page, 'PUT', `/locations/${location.id}/layouts/`, {
+    location_boundary: { x: 0, y: 0 }, field_layouts: [{ field: field.id, x: 37 * 18, y: 22 * 18 }], bed_layouts: [],
+  });
+  const plans = new Map<number, readonly [string, string]>();
+  for (const [index, [name, variety]] of ([['Carrot', 'Nantaise'], ['Beetroot', 'Tondo di Chioggia']] as const).entries()) {
+    const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+      name, variety, cultivation_type: 'direct_sowing', growth_duration_days: 300,
+      row_spacing_m: 0.3, distance_within_row_m: 0.1,
+    });
+    const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+      season: season.id, bed: bed.id, crop: crop.id, planting_date: `${year}-01-02`, cultivation_type: 'direct_sowing',
+      layout: { kind: 'rows', x_m: index * 1.2, y_m: 0, width_m: 1.2, length_m: 2.5 },
+    });
+    plans.set(plan.id, [`${name} (${variety})`, name]);
+  }
+  const assertLabelsValid = async () => {
+    for (const label of await renderedCropLabels(page)) {
+      expect(plans.get(label.id)).toContain(label.text);
+      expect(label.lines).toEqual([label.text]);
+      expect(label.coversBedName).toBe(false);
+    }
+  };
+
+  await page.clock.setFixedTime(new Date(year, 3, 1, 12));
+  await page.goto('/app/graphic-planning');
+  await page.getByRole('combobox', { name: /^Location(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: 'Label Yard', exact: true }).click();
+  await page.getByRole('button', { name: /^Layers · / }).press('Enter');
+  await page.getByRole('menuitemradio', { name: 'Crops', exact: true }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Layers · Crops' })).toBeVisible();
+  await expect.poll(async () => (await shapes(page, 'crop-layout-region-')).length).toBe(2);
+  await expect.poll(() => renderedCropLabels(page)).toEqual([]);
+
+  const beetroot = [...plans].find(([, [, name]]) => name === 'Beetroot')![0];
+  const seen = new Set<string>();
+  for (let step = 0; step < 40 && !seen.has('Beetroot (Tondo di Chioggia)'); step += 1) {
+    const centre = await canvasInteractionPoint(page, `crop-layout-region-${beetroot}`);
+    await page.mouse.move(centre.x, centre.y);
+    const before = await graphicZoom(page);
+    await page.mouse.wheel(0, -100);
+    await expect.poll(() => graphicZoom(page)).not.toBe(before);
+    await page.waitForTimeout(50);
+    await assertLabelsValid();
+    const current = (await renderedCropLabels(page)).find(label => label.id === beetroot);
+    if (current) seen.add(current.text);
+  }
+  expect([...seen]).toEqual(['Beetroot', 'Beetroot (Tondo di Chioggia)']);
+
+  // Selected layout keeps its full name in the toolbar and never forces overlap or clipping.
+  const beetrootCentre = await canvasInteractionPoint(page, `crop-layout-region-${beetroot}`);
+  await page.mouse.click(beetrootCentre.x, beetrootCentre.y);
+  await expect(page.getByTestId('graphical-crop-layout')).toContainText('Beetroot (Tondo di Chioggia)');
+  await assertLabelsValid();
+
+  // Fullscreen and representative phone viewport keep labels whole and collision-free.
+  await activateCanvasTool(page, 'Enter fullscreen', 'mouse');
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await assertLabelsValid();
+  await activateCanvasTool(page, 'Exit fullscreen', 'mouse');
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await assertLabelsValid();
+
+  // Read-only view hides edit controls and preserves the same label visibility contract.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route('**/api/auth/me/', async route => {
+    const response = await route.fetch();
+    const user = await response.json();
+    const memberships = user.memberships.map((membership: { project_id: number }) => ({ ...membership, project_id: -1 }));
+    await route.fulfill({ response, json: { ...user, memberships } });
+  });
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Edit areas' })).toHaveCount(0);
+  await expect.poll(async () => (await shapes(page, 'crop-layout-region-')).length).toBe(2);
+  await assertLabelsValid();
+});
+
 function proceduralPoints(page: Page, planId: number) {
   return page.evaluate(id => {
     const stage = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva.stages
