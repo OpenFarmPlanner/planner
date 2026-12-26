@@ -10,6 +10,12 @@ Frost-relative windows are tracked in #872 and #1707.
 
 ## Kinds and terms
 
+In the project crop form, the harvest windows come last among the windows. When
+the form splits its timing into single-cycle and perennial tabs
+(`shouldShowPlanningTypeTabs`, `crops/planningTypeTabs.ts`), they sit in the
+single-cycle tab instead, headed "Saisonale Erntefenster", because perennial
+plantings do not use them (#3096).
+
 The section is **Saisonale Zeiträume** / **Seasonal time windows** in the
 editor, the read-only crop and variety details, the import help, the history
 and the project export (#2133). Inside it the categories, the detail summary

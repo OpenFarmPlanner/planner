@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { CropGrowingMethod } from '../api/types';
 import {
+  applyGrowingMethodChange,
+  duplicateGrowingMethod,
   emptyGrowingMethod,
+  growingMethodChanged,
   growingMethodErrors,
-  growingMethodsChanged,
   methodCultivationTypes,
   moveGrowingMethod,
   toGrowingMethodPayload,
@@ -47,10 +49,35 @@ describe('growing method helpers (#2912)', () => {
   });
 
   it('sees a change only when a written value changed', () => {
-    const before = [method({ id: 1, name: 'A' })];
-    expect(growingMethodsChanged(before, [method({ id: 1, name: ' A ' })])).toBe(false);
-    expect(growingMethodsChanged(before, [method({ id: 1, name: 'A', row_spacing_cm: 30 })])).toBe(true);
-    expect(growingMethodsChanged(undefined, [])).toBe(false);
+    const before = method({ id: 1, name: 'A' });
+    expect(growingMethodChanged(before, method({ id: 1, name: ' A ' }))).toBe(false);
+    expect(growingMethodChanged(before, method({ id: 1, name: 'A', row_spacing_cm: 30 }))).toBe(true);
+  });
+
+  it('duplicates a method without its id under a name the crop does not use', () => {
+    const names = (key: string, options?: Record<string, unknown>) => (options ? `(copy ${options.number})` : '(copy)');
+    const own = method({ id: 4, name: 'Seed onion', timing_windows: [emptyTimingWindow('harvest', 'decade')] });
+    const copy = duplicateGrowingMethod(own, [own], names);
+    expect(copy).toMatchObject({ id: undefined, name: 'Seed onion (copy)' });
+    expect(copy.timing_windows).toEqual(own.timing_windows);
+    expect(copy.timing_windows[0]).not.toBe(own.timing_windows[0]);
+    expect(duplicateGrowingMethod(own, [own, method({ name: 'seed onion (COPY)' })], names).name).toBe('Seed onion (copy 2)');
+    const long = method({ id: 5, name: 'x'.repeat(100) });
+    expect(duplicateGrowingMethod(long, [long], names).name).toHaveLength(100);
+  });
+
+  it('applies one change to the stored list and leaves the other methods alone', () => {
+    const stored = [method({ id: 1, name: 'A' }), method({ id: 2, name: 'B' }), method({ id: 3, name: 'C' })];
+    const ids = (change: Parameters<typeof applyGrowingMethodChange>[1]) => (
+      applyGrowingMethodChange(stored, change)?.methods.map(({ id, name }) => `${id ?? 'new'}:${name}`));
+    expect(ids({ type: 'save', method: method({ id: 2, name: 'B2' }) })).toEqual(['1:A', '2:B2', '3:C']);
+    expect(ids({ type: 'save', method: method({ name: 'D' }) })).toEqual(['1:A', '2:B', '3:C', 'new:D']);
+    expect(ids({ type: 'move', id: 3, to: 'up' })).toEqual(['1:A', '3:C', '2:B']);
+    expect(ids({ type: 'move', id: 3, to: 'down' })).toEqual(['1:A', '2:B', '3:C']);
+    expect(ids({ type: 'delete', id: 1 })).toEqual(['2:B', '3:C']);
+    // Deleted elsewhere since the page loaded: never recreated silently.
+    expect(applyGrowingMethodChange(stored, { type: 'save', method: method({ id: 9, name: 'X' }) })).toBeNull();
+    expect(applyGrowingMethodChange(stored, { type: 'delete', id: 9 })).toBeNull();
   });
 
   it('offers the crop types with the default first, and both when the crop names none', () => {

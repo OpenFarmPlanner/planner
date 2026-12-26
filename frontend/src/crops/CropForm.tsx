@@ -68,8 +68,7 @@ import { BasicInfoSection } from './sections/BasicInfoSection';
 import { TimingSection, type PlanningTypeFieldMode } from './sections/TimingSection';
 import { YieldSection } from './sections/YieldSection';
 import { SpacingSection } from './sections/SpacingSection';
-import { GrowingMethodsSection, InheritedGrowingMethods } from './sections/GrowingMethodsSection';
-import { GROWING_METHODS_FIELD, growingMethodsChanged, methodCultivationTypes } from './growingMethods';
+import { GROWING_METHODS_FIELD } from './growingMethods';
 import { growingMethodServerErrors } from './growingMethodServerErrors';
 import { SeedingSection } from './sections/SeedingSection';
 import { ColorSection } from './sections/ColorSection';
@@ -78,7 +77,8 @@ import { NotesSection } from './sections/NotesSection';
 import { CompanionsSection } from './sections/CompanionsSection';
 import { CropCompanionsSection } from './CropCompanionsSection';
 import { TimingWindowsSection } from './sections/TimingWindowsSection';
-import { HARVEST_TIMING_WINDOW_KINDS } from './timingWindows';
+import { shouldShowPlanningTypeTabs } from './planningTypeTabs';
+import { HARVEST_TIMING_WINDOW_KINDS, SEASONAL_TIMING_WINDOW_KINDS, TIMING_WINDOW_KINDS } from './timingWindows';
 import { collectProjectTags } from './cropTags';
 import { useCompanionFormRows } from './useCompanionFormRows';
 import type { CompanionFormRow } from './companions';
@@ -978,9 +978,7 @@ export function CropForm({
       setUserInteracted(true);
       setSaveError('');
       setServerFieldErrors((prevErrors) => {
-        const keysToClear = name === GROWING_METHODS_FIELD
-          ? Object.keys(prevErrors).filter((key) => key.split('.')[0] === GROWING_METHODS_FIELD)
-          : RELATED_SERVER_ERROR_FIELDS[name] ?? [String(name)];
+        const keysToClear = RELATED_SERVER_ERROR_FIELDS[name] ?? [String(name)];
         if (!keysToClear.some((key) => key in prevErrors)) return prevErrors;
         const nextErrors = { ...prevErrors };
         for (const key of keysToClear) delete nextErrors[key];
@@ -1490,15 +1488,9 @@ export function CropForm({
       // sync, so harvest windows edited in the single-cycle tab are always kept.
       const timingWindowBaseline = isEdit ? buildInheritedTimingWindows(crop) : initialDraft?.timing_windows ?? [];
       const windows = formData.timing_windows ?? [];
-      // Methods are written only when edited, so a save never overwrites a
-      // change made elsewhere since the form opened; a linked Sorte has none.
-      const writesMethods = !isSpeciesLinkedVariety
-        && growingMethodsChanged(buildInitialFormData(crop, initialDraft).growing_methods, formData.growing_methods);
-      const { growing_methods: editedMethods, ...withoutMethods } = strippedData;
       const dataToSave: Partial<Crop> = {
-        ...withoutMethods,
+        ...strippedData,
         ...(isProjectForm ? { timing_windows: stripTimingWindowsMatchingBaseline(windows, timingWindowBaseline) } : {}),
-        ...(writesMethods ? { growing_methods: editedMethods } : {}),
       };
       if (showSupplierDataSection) {
         await onSave({ ...crop, ...formData } as Crop, undefined);
@@ -1526,12 +1518,12 @@ export function CropForm({
       } else {
         const methodErrors = growingMethodServerErrors(error, t);
         let resolvedFields: Record<string, string> = {};
+        // The form has no methods of its own, so what they refuse shows as the save error.
         const message = methodErrors.remaining === null
-          ? t('messages.fixErrors')
+          ? methodErrors.fields[GROWING_METHODS_FIELD] ?? t('crops:growingMethods.errors.invalid')
           : extractApiErrorMessage(methodErrors.remaining, t, t('messages.updateError'), 'crop_save', (fields) => {
             resolvedFields = fields;
           });
-        resolvedFields = { ...resolvedFields, ...methodErrors.fields };
         setServerFieldErrors(resolvedFields);
         setSaveError(message);
         if (Object.keys(resolvedFields).length > 0) {
@@ -1700,6 +1692,10 @@ export function CropForm({
     getFieldPinProps,
   };
   const isPerennial = (formData.planning_type || inheritedPlanningType) === 'perennial';
+  const showPlanningTypeTabs = useMemo(
+    () => shouldShowPlanningTypeTabs(formData, mergedErrors, isPerennial, inheritedLifecycle, inheritedStandingTime),
+    [formData, inheritedLifecycle, inheritedStandingTime, isPerennial, mergedErrors],
+  );
   const cancelAction = (
     <Button type="button" variant="outlined" onClick={requestClose} disabled={isSaving}
       sx={isPhoneOfferEditor ? phoneOfferActionSx : undefined}>
@@ -1943,15 +1939,17 @@ export function CropForm({
               planningTypeMode={planningTypeMode}
               inheritedPlanningType={inheritedPlanningType}
               inheritedLifecycle={inheritedLifecycle}
+              showPlanningTypeTabs={showPlanningTypeTabs}
               activePlanningTab={activePlanningTab}
               onActivePlanningTabChange={handlePlanningTabChange}
-              harvestWindowsSection={isProjectForm ? (
+              harvestWindowsSection={isProjectForm && showPlanningTypeTabs ? (
                 <TimingWindowsSection
                   windows={formData.timing_windows ?? []}
                   errors={mergedErrors}
                   onChange={(windows) => handleChange('timing_windows', windows)}
                   t={t}
                   kinds={HARVEST_TIMING_WINDOW_KINDS}
+                  headings={{ harvest: t('timingWindows.harvestTabHeading') }}
                   showTitle={false}
                   getKindHighlightSx={getTimingWindowKindHighlightSx}
                 />
@@ -1963,6 +1961,7 @@ export function CropForm({
                 errors={mergedErrors}
                 onChange={(windows) => handleChange('timing_windows', windows)}
                 t={t}
+                kinds={showPlanningTypeTabs ? SEASONAL_TIMING_WINDOW_KINDS : TIMING_WINDOW_KINDS}
                 getKindHighlightSx={getTimingWindowKindHighlightSx}
               />
             ) : null}
@@ -1971,22 +1970,6 @@ export function CropForm({
               showEstimatedCanopy={isProjectForm}
               inheritedCanopy={isSpeciesLinkedVariety ? selectedSpeciesCrop?.estimated_canopy_diameter_m : undefined}
             />
-            {isProjectForm && !isSpeciesLinkedVariety ? (
-              <GrowingMethodsSection
-                methods={formData.growing_methods ?? []}
-                onChange={(methods) => handleChange('growing_methods', methods)}
-                errors={mergedErrors}
-                t={t}
-                cultivationTypes={methodCultivationTypes(formData)}
-                cropValues={formData}
-              />
-            ) : null}
-            {isProjectForm && isSpeciesLinkedVariety ? (
-              <InheritedGrowingMethods
-                methods={(crop?.effective_growing_methods ?? selectedSpeciesCrop?.effective_growing_methods ?? [])}
-                t={t}
-              />
-            ) : null}
             <YieldSection {...sectionProps} showDefaultHarvestUnit={isProjectForm} />
             <SeedingSection
               {...sectionProps}

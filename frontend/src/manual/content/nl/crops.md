@@ -12,18 +12,19 @@ Het menu van het gewas biedt meer acties, zoals versies, exporteren of verwijder
 
 De perioden voor **opkweek**, **directe zaai** en **uitplanten** geven de gebruikelijke decaden of kalenderweken van het jaar aan. Ze dienen als planningshulp bij de teelten.
 
+- De perioden voor de **Oogst** staan als laatste in het formulier. Heeft het de tabbladen **Eenmalige teelt** en **Blijvende teelt**, dan staan ze op het tabblad **Eenmalige teelt**.
 - Je kunt een periode beperken tot één teeltomgeving: vollegrond, foliekas of kas. Teelten op percelen met die omgeving gebruiken dan deze perioden, andere teelten de algemene.
 - De **oogstduur** telt de dagen van begin tot einde van de oogst van één teelt.
 
 ## Teeltmethoden
 
-Teel je een gewas op verschillende manieren, bijvoorbeeld uien uit zaad en uit plantuien, voeg dan in het formulier van het gewas onder **Teeltmethoden** met **Teeltmethode toevoegen** voor elke manier een methode toe.
+Teel je een gewas op verschillende manieren, bijvoorbeeld uien uit zaad en uit plantuien, voeg dan op de pagina van het gewas in de sectie **Teeltmethoden** met **Teeltmethode toevoegen** voor elke manier een methode toe.
 
-- Elke methode heeft een naam, een **Teeltwijze** en eigen teeltduren, afstanden en seizoensperioden. Een leeg veld neemt de waarde van het gewas over, die als voorbeeldtekst in het veld staat.
-- Met de pijlen verander je de volgorde, met de prullenbak verwijder je een methode. Teelten met een verwijderde methode rekenen daarna weer met de waarden van het gewas.
+- Elke methode heeft een naam, een **Teeltwijze** en eigen teeltduren, afstanden en seizoensperioden. Een leeg veld neemt de waarde van het gewas over, die grijs in het veld staat.
+- Met **Bewerken** wijzig je een methode. In het menu ernaast kun je haar **Dupliceren**, bijvoorbeeld als uitgangspunt voor een vergelijkbare methode, verplaatsen of **Verwijderen**. Teelten met een verwijderde methode rekenen daarna weer met de waarden van het gewas.
 - Rassen gebruiken de teeltmethoden van hun gewas; je bewerkt ze in het gewas.
 - In een [teelt](manual:planting-plans) kies je de methode met welke waarden ze rekent.
-- De details van het gewas tonen elke methode met haar waarden en haar perioden in het jaar.
+- De sectie toont elke methode met haar waarden en haar perioden in het jaar.
 
 ## Vruchtwisseling en combinatieteelt
 

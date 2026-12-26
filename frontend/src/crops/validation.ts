@@ -1,4 +1,3 @@
-import { methodCultivationTypes, validateGrowingMethods } from './growingMethods';
 import { invalidSpecificPropertyKeys } from './specificProperties';
 import { GERMINATION_NUMBER_FIELDS } from './germination';
 /**
@@ -355,11 +354,12 @@ export function validateCrop(
     });
   }
 
-  // A linked Sorte has no methods of its own; its list is never written.
-  if (!(draft.crop_species != null && (draft.variety ?? '').trim())) {
-    Object.assign(errors, validateGrowingMethods(
-      draft.growing_methods, methodCultivationTypes(draft), t, mode === 'submit' ? 'submit' : 'change',
-    ));
+  // The API refuses to drop a cultivation type one of the crop's methods uses.
+  const methodWithDroppedType = draft.cultivation_types?.length
+    ? (draft.growing_methods ?? []).find((method) => !draft.cultivation_types?.includes(method.cultivation_type))
+    : undefined;
+  if (methodWithDroppedType) {
+    errors.cultivation_types = t('growingMethods.errors.cultivationTypeInUse', { name: methodWithDroppedType.name });
   }
 
   // Display color validation

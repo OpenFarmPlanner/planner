@@ -159,20 +159,14 @@ describe('crop form draft calculations', () => {
     });
   });
 
-  it('writes growing methods only for a crop of its own, and without ids for a new crop (#2912)', () => {
+  it('never writes growing methods, which the crop page manages (#3096)', () => {
     const methods = [{
-      id: 7, name: ' Steckzwiebel ', cultivation_type: 'pre_cultivation' as const, growth_duration_days: 90,
-      harvest_duration_days: null, propagation_duration_days: null, row_spacing_cm: null, distance_within_row_cm: null,
-      timing_windows: [],
+      id: 7, name: 'Saatzwiebel', cultivation_type: 'direct_sowing' as const, growth_duration_days: 120, harvest_duration_days: null,
+      propagation_duration_days: null, row_spacing_cm: null, distance_within_row_cm: null, timing_windows: [],
     }];
-    expect(buildCropSavePayload({ id: 3, name: 'Zwiebel', growing_methods: methods }).growing_methods)
-      .toEqual([expect.objectContaining({ id: 7, name: 'Steckzwiebel' })]);
-    expect(buildCropSavePayload({ name: 'Zwiebel', growing_methods: methods }).growing_methods?.[0])
-      .not.toHaveProperty('id');
-    expect(buildCropSavePayload({ id: 3, name: 'Zwiebel' }).growing_methods).toBeUndefined();
-    expect(buildCropSavePayload({ id: 4, name: 'Zwiebel', variety: 'Rote', crop_species: 2, growing_methods: methods })
-      .growing_methods).toBeUndefined();
-    expect(buildGeneralCropDraftForFirstVariety({ name: 'Zwiebel', variety: 'Rote', growing_methods: methods })
-      .growing_methods).toBe(methods);
+    const payload = JSON.parse(JSON.stringify(buildCropSavePayload({ id: 3, name: 'Zwiebel', growing_methods: methods })));
+    expect(payload).not.toHaveProperty('growing_methods');
+    expect(buildGeneralCropDraftForFirstVariety({ name: 'Zwiebel', variety: 'Rote', growing_methods: methods }))
+      .not.toHaveProperty('growing_methods');
   });
 });
