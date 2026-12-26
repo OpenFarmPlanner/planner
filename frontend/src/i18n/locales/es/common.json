@@ -290,7 +290,7 @@
     "planned_harvest_start_date": "Inicio de cosecha",
     "notes": "Notas"
   },
-  "dateFormatPlaceholder": "DD.MM.AAAA",
+  "dateFormatPlaceholder": "DD/MM/AAAA",
   "disabledReasons": {
     "busy": "La acción se está procesando.",
     "noChanges": "No hay cambios sin guardar.",

@@ -288,7 +288,7 @@
     "planned_harvest_start_date": "Begin oogst",
     "notes": "Notities"
   },
-  "dateFormatPlaceholder": "DD.MM.JJJJ",
+  "dateFormatPlaceholder": "DD-MM-JJJJ",
   "disabledReasons": {
     "busy": "De actie wordt momenteel verwerkt.",
     "noChanges": "Er zijn geen niet-opgeslagen wijzigingen.",

@@ -4,7 +4,12 @@ import type { GridSortModel } from '@mui/x-data-grid';
 import { handleEditableCellClick, handleRowEditStop } from '../components/data-grid/handlers';
 import { getPlainExcerpt, stripMarkdown } from '../components/data-grid/markdown';
 import { buildDefaultClipboardColumns, getSortedRowIds, orderRowsByStableIds, prepareDataGridColumn } from '../components/data-grid/dataGridUtils';
-import { formatDateAsGerman, parseGermanDateText, toGridDateValue } from '../components/data-grid/dateEditCellUtils';
+import {
+  formatEditableDate,
+  getDateInputSeparator,
+  parseEditableDateText,
+  toGridDateValue,
+} from '../components/data-grid/dateEditCellUtils';
 import type { GridColDef } from '@mui/x-data-grid';
 import type { EditableRow } from '../components/data-grid/types';
 
@@ -188,12 +193,16 @@ describe('toGridDateValue', () => {
     expect(toGridDateValue('')).toBeNull();
   });
 
-  it('parses ISO calendar dates as local dates for the grid', () => {
+  it('parses ISO calendar dates and ISO timestamps as dates for the grid', () => {
     expect(toGridDateValue('2026-04-10')).toEqual(new Date(2026, 3, 10));
+    expect(toGridDateValue('2026-04-10T12:00:00Z')).toBeInstanceOf(Date);
   });
 
-  it('parses the German text a date editor produces', () => {
-    expect(toGridDateValue('10.04.2026')).toEqual(new Date(2026, 3, 10));
+  it('parses localized editable date text and never falls back to US Date parsing for English slashes', () => {
+    expect(toGridDateValue('10.04.2026', 'de')).toEqual(new Date(2026, 3, 10));
+    expect(toGridDateValue('31-1-2026', 'nl')).toEqual(new Date(2026, 0, 31));
+    expect(toGridDateValue('31/1/2026', 'fr')).toEqual(new Date(2026, 0, 31));
+    expect(toGridDateValue('1/2/2006', 'en')).toBeNull();
   });
 
   it('passes a valid Date through unchanged', () => {
@@ -208,28 +217,76 @@ describe('toGridDateValue', () => {
   });
 });
 
-describe('parseGermanDateText', () => {
-  it('parses valid dd.MM.yyyy text into a local Date', () => {
-    expect(parseGermanDateText('10.04.2026')).toEqual(new Date(2026, 3, 10));
-    expect(parseGermanDateText('  5.1.2026 ')).toEqual(new Date(2026, 0, 5));
-  });
-
-  it('rejects malformed or non-existent dates', () => {
-    expect(parseGermanDateText('2026-04-10')).toBeNull();
-    expect(parseGermanDateText('31.02.2026')).toBeNull();
-    expect(parseGermanDateText('nope')).toBeNull();
+describe('getDateInputSeparator', () => {
+  it.each([
+    ['de', '.'],
+    ['de-AT', '.'],
+    ['en', '.'],
+    ['en-US', '.'],
+    ['nl', '-'],
+    ['nl_BE', '-'],
+    ['fr', '/'],
+    ['fr-FR', '/'],
+    ['es', '/'],
+    ['it', '/'],
+    ['pt', '/'],
+    ['pt-PT', '/'],
+  ])('returns %s -> %s', (language, expected) => {
+    expect(getDateInputSeparator(language)).toBe(expected);
   });
 });
 
-describe('formatDateAsGerman', () => {
-  it('formats a Date as zero-padded dd.MM.yyyy', () => {
-    expect(formatDateAsGerman(new Date(2026, 3, 5))).toBe('05.04.2026');
+describe('parseEditableDateText', () => {
+  it.each(['de', 'en', 'nl', 'fr', 'es', 'it', 'pt'])(
+    'accepts day-first dots and dashes in %s',
+    (language) => {
+      expect(parseEditableDateText('31.1.2006', language)).toEqual(new Date(2006, 0, 31));
+      expect(parseEditableDateText('31-1-2006', language)).toEqual(new Date(2006, 0, 31));
+      expect(parseEditableDateText('  5-01-2026 ', language)).toEqual(new Date(2026, 0, 5));
+    },
+  );
+
+  it.each(['de', 'nl', 'fr', 'es', 'it', 'pt'])(
+    'accepts day-first slashes in %s',
+    (language) => {
+      expect(parseEditableDateText('31/1/2006', language)).toEqual(new Date(2006, 0, 31));
+    },
+  );
+
+  it('rejects slashes in English (ambiguous M/D vs D/M)', () => {
+    expect(parseEditableDateText('1/2/2006', 'en')).toBeNull();
+    expect(parseEditableDateText('31/1/2006', 'en-US')).toBeNull();
+    expect(parseEditableDateText('31/1/2006', 'en-GB')).toBeNull();
+  });
+
+  it('rejects mixed separators, 2-digit years, ISO dates and impossible dates', () => {
+    expect(parseEditableDateText('2026-04-10', 'de')).toBeNull();
+    expect(parseEditableDateText('31-1.2006', 'nl')).toBeNull();
+    expect(parseEditableDateText('31/1-2006', 'fr')).toBeNull();
+    expect(parseEditableDateText('31.1.06', 'de')).toBeNull();
+    expect(parseEditableDateText('31.02.2026', 'de')).toBeNull();
+    expect(parseEditableDateText('31-2-2006', 'nl')).toBeNull();
+    expect(parseEditableDateText('nope', 'fr')).toBeNull();
+  });
+});
+
+describe('formatEditableDate', () => {
+  it.each([
+    ['de', '05.04.2026'],
+    ['en', '05.04.2026'],
+    ['nl', '05-04-2026'],
+    ['fr', '05/04/2026'],
+    ['es', '05/04/2026'],
+    ['it', '05/04/2026'],
+    ['pt', '05/04/2026'],
+  ])('formats a Date as zero-padded 10-char text in %s', (language, expected) => {
+    expect(formatEditableDate(new Date(2026, 3, 5), language)).toBe(expected);
   });
 
   it('returns an empty string for empty or invalid input', () => {
-    expect(formatDateAsGerman(null)).toBe('');
-    expect(formatDateAsGerman(undefined)).toBe('');
-    expect(formatDateAsGerman(new Date('nope'))).toBe('');
+    expect(formatEditableDate(null, 'nl')).toBe('');
+    expect(formatEditableDate(undefined, 'fr')).toBe('');
+    expect(formatEditableDate(new Date('nope'), 'en')).toBe('');
   });
 });
 

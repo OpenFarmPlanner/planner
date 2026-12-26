@@ -13,7 +13,7 @@ import {
   getPlanSowingSchedule,
   getPlantingDateFromSowingDate as resolvePlantingDateFromSowingDate,
 } from "../pages/planSowingDate";
-import { parseGermanDateText, toIsoDateString, formatDateAsGerman } from "../components/data-grid/dateEditCellUtils";
+import { parseEditableDateText, toIsoDateString, formatEditableDate } from "../components/data-grid/dateEditCellUtils";
 import { useHarvestOverlapCheck, useTimingWindowCheck } from "../components/planting-plans/rotation/useRotationQueries";
 import { useTranslation } from "../i18n";
 import { translatePage } from "../test-utils/translatePage";
@@ -57,20 +57,20 @@ const getSowingDateDisabledReason = (form: MobileCreateFormState): string | null
 };
 
 const getSowingDateFromPlantingDate = (form: MobileCreateFormState): string => {
-  const plantingDateIso = toIsoDateString(parseGermanDateText(form.planting_date));
+  const plantingDateIso = toIsoDateString(parseEditableDateText(form.planting_date));
   if (!plantingDateIso) {
     return "";
   }
   const schedule = getPlanSowingSchedule({ ...form, planting_date: plantingDateIso }, findCrop(form));
-  return formatDateAsGerman(schedule?.sowingDate ?? null);
+  return formatEditableDate(schedule?.sowingDate ?? null);
 };
 
 const getPlantingDateFromSowingDate = (form: MobileCreateFormState): string => {
-  const sowingDateIso = toIsoDateString(parseGermanDateText(form.sowing_date));
+  const sowingDateIso = toIsoDateString(parseEditableDateText(form.sowing_date));
   if (!sowingDateIso) {
     return form.planting_date;
   }
-  return formatDateAsGerman(resolvePlantingDateFromSowingDate(sowingDateIso, form, findCrop(form)));
+  return formatEditableDate(resolvePlantingDateFromSowingDate(sowingDateIso, form, findCrop(form)));
 };
 
 const initialForm: MobileCreateFormState = {
@@ -493,5 +493,29 @@ describe("MobilePlanFormDialog", () => {
     setSubmitting(true);
 
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
+  });
+
+  it("formats native picker dates and placeholders in the active UI language (#3073)", async () => {
+    const { default: i18n } = await import("../i18n");
+    await i18n.changeLanguage("nl");
+    try {
+      const { unmount } = renderDialog({ ...initialForm, sowing_date: "", planting_date: "" });
+      const plantingInput = screen.getByRole("textbox", { name: "Plantdatum" });
+      expect(plantingInput).toHaveAttribute("placeholder", "DD-MM-JJJJ");
+      const nativePicker = plantingInput.closest(".MuiFormControl-root")!.nextElementSibling as HTMLInputElement;
+      fireEvent.change(nativePicker, { target: { value: "2026-01-31" } });
+      expect(plantingInput).toHaveValue("31-01-2026");
+      unmount();
+
+      await i18n.changeLanguage("fr");
+      renderDialog({ ...initialForm, sowing_date: "", planting_date: "" });
+      const frInput = screen.getByRole("textbox", { name: "Date de plantation" });
+      expect(frInput).toHaveAttribute("placeholder", "JJ/MM/AAAA");
+      const frPicker = frInput.closest(".MuiFormControl-root")!.nextElementSibling as HTMLInputElement;
+      fireEvent.change(frPicker, { target: { value: "2026-01-31" } });
+      expect(frInput).toHaveValue("31/01/2026");
+    } finally {
+      await i18n.changeLanguage("de");
+    }
   });
 });

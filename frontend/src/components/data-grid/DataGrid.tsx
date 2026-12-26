@@ -1194,8 +1194,9 @@ export function EditableDataGrid<T extends EditableRow>({
       columns,
       rowId,
       draftRow,
+      sortLocale,
     )
-  ), [columns, gridApiRef]);
+  ), [columns, gridApiRef, sortLocale]);
 
   /** Whether the grid currently offers an inline editor for this cell. */
   const isEditableCell = useCallback((rowId: GridRowId, field: string): boolean => {
@@ -1219,9 +1220,9 @@ export function EditableDataGrid<T extends EditableRow>({
   const toEditCellValue = useCallback((field: string, value: unknown): unknown => {
     const columnType = columns.find((column) => column.field === field)?.type;
     return columnType === 'date' || columnType === 'dateTime'
-      ? toGridDateValue(value)
+      ? toGridDateValue(value, sortLocale)
       : value;
-  }, [columns]);
+  }, [columns, sortLocale]);
 
   const applyDraftValues = useCallback(async (rowId: GridRowId, values: Partial<T>): Promise<void> => {
     const rowKey = String(rowId);

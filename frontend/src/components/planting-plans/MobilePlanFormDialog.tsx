@@ -31,7 +31,7 @@ import {
 } from "../../utils/numberLocalization";
 import { findFirstInvalidControl, focusFirstInvalidField } from "../../utils/formValidation";
 import type { SearchableSelectOption } from "../data-grid";
-import { formatDateAsGerman, parseGermanDateText } from "../data-grid/dateEditCellUtils";
+import { formatEditableDate, parseEditableDateText } from "../data-grid/dateEditCellUtils";
 import { toIsoDateString } from "../data-grid/dateEditCellUtils";
 import { DisabledActionTooltip } from "../DisabledActionTooltip";
 import type { PlanFormFieldErrors } from "../../pages/planFormRules";
@@ -209,7 +209,8 @@ export function MobilePlanFormDialog({
   const plantingDateHintId = useId();
   const areaErrorId = useId();
   const areaHintId = useId();
-  const { t } = useTranslation(["plantingPlans", "common", "fields"]);
+  const { t, i18n } = useTranslation(["plantingPlans", "common", "fields"]);
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const plantingDatePickerRef = useRef<HTMLInputElement | null>(null);
   const sowingDatePickerRef = useRef<HTMLInputElement | null>(null);
   const errorAlertRef = useRef<HTMLDivElement | null>(null);
@@ -261,7 +262,7 @@ export function MobilePlanFormDialog({
     cropId: Number(form.crop) || null,
     growingMethodId,
     bedId: Number(form.bed) || null,
-    plantingDate: toIsoDateString(parseGermanDateText(form.planting_date)),
+    plantingDate: toIsoDateString(parseEditableDateText(form.planting_date, language)),
     planId: rotation?.planId ?? null,
     cultivationType: form.cultivation_type,
     areaSqm: placementAreaSqm ?? toAreaNumericValue(form.area_m2, numberLocale),
@@ -271,7 +272,7 @@ export function MobilePlanFormDialog({
   const removedBed = bedOptions.find((option) => option.historicalSuffix && String(option.value) === form.bed);
   const showSuggestions = Boolean(rotation) && !individual && isSuggestionsOpen;
   const harvestOverlapCheck = useHarvestOverlapCheck(rotationInput);
-  const sowingPickerValue = toIsoDateString(parseGermanDateText(form.sowing_date)) ?? "";
+  const sowingPickerValue = toIsoDateString(parseEditableDateText(form.sowing_date, language)) ?? "";
   const timingWindowCheck = useTimingWindowCheck(
     rotationInput.cropId,
     rotationInput.plantingDate,
@@ -286,7 +287,7 @@ export function MobilePlanFormDialog({
     growingMethodId,
   );
 
-  const pickerValue = toIsoDateString(parseGermanDateText(form.planting_date)) ?? "";
+  const pickerValue = toIsoDateString(parseEditableDateText(form.planting_date, language)) ?? "";
   const openPlantingDatePicker = (): void => {
     const pickerInput = plantingDatePickerRef.current;
     if (!pickerInput) {
@@ -621,7 +622,7 @@ export function MobilePlanFormDialog({
               onChange={(event) => {
                 const nextValue = event.target.value ? new Date(`${event.target.value}T00:00:00`) : null;
                 setForm((previous) => {
-                  const next = { ...previous, sowing_date: formatDateAsGerman(nextValue) };
+                  const next = { ...previous, sowing_date: formatEditableDate(nextValue, language) };
                   return { ...next, planting_date: getPlantingDateFromSowingDate(next) };
                 });
               }}
@@ -675,7 +676,7 @@ export function MobilePlanFormDialog({
                 value={pickerValue}
                 onChange={(event) => {
                   const nextValue = event.target.value ? new Date(`${event.target.value}T00:00:00`) : null;
-                  setForm((previous) => withLinkedSowingDate({ ...previous, planting_date: formatDateAsGerman(nextValue) }));
+                  setForm((previous) => withLinkedSowingDate({ ...previous, planting_date: formatEditableDate(nextValue, language) }));
                 }}
                 style={{
                   position: "absolute",
