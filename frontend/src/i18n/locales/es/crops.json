@@ -405,7 +405,8 @@
     "varietyDeleted": "Variedad eliminada",
     "varietiesDeleted": "Variedades eliminadas",
     "restoreSuccess": "Versión restaurada",
-    "restoreError": "No se ha podido restaurar la versión"
+    "restoreError": "No se ha podido restaurar la versión",
+    "deletePreviewChanged": "Los cultivos afectados han cambiado desde la vista previa. Revisa la vista previa actualizada y confirma de nuevo."
   },
   "deleteDialog": {
     "title": "¿Eliminar el cultivo del proyecto?",

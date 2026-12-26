@@ -398,7 +398,8 @@
     "varietyDeleted": "Sorte gelöscht",
     "varietiesDeleted": "Sorten gelöscht",
     "restoreSuccess": "Version wiederhergestellt",
-    "restoreError": "Version konnte nicht wiederhergestellt werden"
+    "restoreError": "Version konnte nicht wiederhergestellt werden",
+    "deletePreviewChanged": "Die betroffenen Kulturen haben sich seit der Vorschau geändert. Bitte prüfe die aktualisierte Vorschau und bestätige erneut."
   },
   "deleteDialog": {
     "title": "Projektkultur löschen?",
