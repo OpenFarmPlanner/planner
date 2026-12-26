@@ -1,0 +1,25 @@
+id = "3073-localized-planting-plan-dates"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Anbaupläne zeigen und akzeptieren Daten jetzt in der Schreibweise deiner Sprache, mit Punkten, Bindestrichen oder Schrägstrichen statt nur mit Punkten."
+
+[text.en]
+summary = "Planting plans now show and accept dates in your language's notation, using dots or dashes (and slashes outside English) instead of dots only."
+
+[text.fr]
+summary = "Les séries affichent et acceptent désormais les dates dans la notation de votre langue, avec points, tirets ou barres obliques."
+
+[text.es]
+summary = "Las series muestran y aceptan ahora las fechas en la notación de tu idioma, con puntos, guiones o barras."
+
+[text.it]
+summary = "Le serie mostrano e accettano ora le date nella notazione della tua lingua, con punti, trattini o barre."
+
+[text.pt]
+summary = "As séries mostram e aceitam agora as datas na notação do idioma escolhido, com pontos, hífenes ou barras."
+
+[text.nl]
+summary = "Teelten tonen en accepteren datums nu in de notatie van je taal, met punten, streepjes of schuine strepen."

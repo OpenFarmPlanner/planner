@@ -103,8 +103,8 @@ import {
   getPlainExcerpt,
   toIsoDateString,
   toGridDateValue,
-  parseGermanDateText,
-  formatDateAsGerman,
+  parseEditableDateText,
+  formatEditableDate,
   FullCellTooltip,
   FULL_CELL_TOOLTIP_CELL_CLASS,
   stripMarkdown,
@@ -307,7 +307,7 @@ const PLAN_NOTES = {
   }],
 };
 
-const formatGridDate = (date: Date | null | undefined) => date ? formatCalendarDate(date) : "";
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const isCarriedOverPlan = (row: PlantingPlanRow): boolean => Boolean(row.carried_over);
 /** The plan's area: the entered value, otherwise derived from the plant count. */
@@ -359,6 +359,19 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 } = {}) {
   const { t, i18n } = useTranslation(["plantingPlans", "common", "fields"]);
   const { t: tHarvest } = useTranslation("harvests");
+  const uiLanguage = i18n.resolvedLanguage ?? i18n.language;
+  const dateLocale = resolveSeasonDateLocale(i18n);
+  const formatGridDate = useCallback(
+    (date: Date | string | null | undefined) => {
+      if (!date) return "";
+      if (date instanceof Date) {
+        return Number.isNaN(date.getTime()) ? "" : formatCalendarDate(date, dateLocale);
+      }
+      const parsed = toGridDateValue(date, uiLanguage);
+      return parsed ? formatCalendarDate(parsed, dateLocale) : String(date);
+    },
+    [dateLocale, uiLanguage],
+  );
   const outletContext = useOutletContext<RootLayoutOutletContext | null>();
   const activeSeason = outletContext?.activeSeason ?? null;
   const activeSeasonId = activeSeason?.id;
@@ -368,14 +381,13 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (!activeSeason) {
       return null;
     }
-    const locale = resolveSeasonDateLocale(i18n);
     return {
       minDate: activeSeason.start_date,
       maxDate: activeSeason.end_date,
-      startLabel: formatSeasonDate(activeSeason.start_date, locale),
-      endLabel: formatSeasonDate(activeSeason.end_date, locale),
+      startLabel: formatSeasonDate(activeSeason.start_date, dateLocale),
+      endLabel: formatSeasonDate(activeSeason.end_date, dateLocale),
     };
-  }, [activeSeason, i18n]);
+  }, [activeSeason, dateLocale]);
   const isPlantingDateWithinSeason = useCallback(
     (isoDate: string | null | undefined): boolean => {
       if (!seasonBounds || !isoDate) {
@@ -1519,7 +1531,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           <TruncatedTextWithTooltip text={t("plantingPlans:tableHeaders.sowingDate")}
             sx={dataGridHeaderLabelSx} focusWithinColumnHeader />
         ),
-        valueGetter: (_value, row) => toGridDateValue(getRowSowingSchedule(row as PlantingPlanRow)?.sowingDate ?? null),
+        valueGetter: (_value, row) => toGridDateValue(getRowSowingSchedule(row as PlantingPlanRow)?.sowingDate ?? null, uiLanguage),
         valueFormatter: formatGridDate,
         cellClassName: (params) => [
           (displayDateMode !== 'planned' || getDateReadOnlyReason(params.row, 'sowing_date') || getColumnDates(params.row, 'sowing_date').actual)
@@ -1548,8 +1560,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           if (params.hasChanged && !linkedPartnerUpdateInProgressRef.current) {
             lastEditedDateFieldRef.current = "sowing_date";
           }
-          const isoValue = toIsoDateString(params.props.value);
-          if (!isoValue) {
+          const isoValue = toIsoDateString(toGridDateValue(params.props.value, uiLanguage));
+          if (!isoValue || !ISO_DATE_RE.test(isoValue)) {
             return { ...params.props, error: true };
           }
           const crop = crops.find((item) => item.id === row.crop);
@@ -1573,7 +1585,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           <TruncatedTextWithTooltip text={t("plantingPlans:tableHeaders.plantingDate")}
             sx={dataGridHeaderLabelSx} focusWithinColumnHeader />
         ),
-        valueGetter: (value) => toGridDateValue(value),
+        valueGetter: (value) => toGridDateValue(value, uiLanguage),
         valueFormatter: formatGridDate,
         cellClassName: (params) => [
           (displayDateMode !== 'planned' || getDateReadOnlyReason(params.row, 'planting_date') || getColumnDates(params.row, 'planting_date').actual)
@@ -1597,9 +1609,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           if (params.hasChanged && !linkedPartnerUpdateInProgressRef.current) {
             lastEditedDateFieldRef.current = "planting_date";
           }
-          const isoValue = toIsoDateString(params.props.value);
+          const isoValue = toIsoDateString(toGridDateValue(params.props.value, uiLanguage));
           const hasError =
-            !params.props.value || !isPlantingDateWithinSeason(isoValue);
+            !isoValue || !ISO_DATE_RE.test(isoValue) || !isPlantingDateWithinSeason(isoValue);
           return { ...params.props, error: hasError };
         },
       },
@@ -1613,7 +1625,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           description={t("plantingPlans:tooltips.calculatedHarvestStartDate")} />,
         editable: false,
         type: "date",
-        valueGetter: (_value, row) => toGridDateValue(getColumnDates(row, 'harvest_date').planned),
+        valueGetter: (_value, row) => toGridDateValue(getColumnDates(row, 'harvest_date').planned, uiLanguage),
         valueFormatter: formatGridDate,
         cellClassName: FULL_CELL_TOOLTIP_CELL_CLASS,
         renderCell: renderCalculatedHarvestDateCell,
@@ -1628,7 +1640,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           description={t("plantingPlans:tooltips.calculatedHarvestEndDate")} />,
         editable: false,
         type: "date",
-        valueGetter: (_value, row) => toGridDateValue(getColumnDates(row, 'harvest_end_date').planned),
+        valueGetter: (_value, row) => toGridDateValue(getColumnDates(row, 'harvest_end_date').planned, uiLanguage),
         valueFormatter: formatGridDate,
         cellClassName: FULL_CELL_TOOLTIP_CELL_CLASS,
         renderCell: renderCalculatedHarvestDateCell,
@@ -1884,6 +1896,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       isAreaPartnerVisible,
       isPlantsPartnerVisible,
       linkedPartnerHighlight,
+      formatGridDate,
+      uiLanguage,
       t,
       tHarvest,
     ],
@@ -2089,7 +2103,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       await params.api.setEditCellValue({
         id: params.id,
         field: partnerField,
-        value: toGridDateValue(partnerValue),
+        value: toGridDateValue(partnerValue, uiLanguage),
       });
     } finally {
       linkedPartnerUpdateInProgressRef.current = false;
@@ -2100,11 +2114,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const getMobileSowingDateDisabledReason = (form: MobileCreateFormState): string | null =>
     sowingDateDisabledReason(form, findPlanCrop(crops, form.crop), t);
   const getMobileSowingDateFromPlantingDate = (form: MobileCreateFormState): string =>
-    sowingDateFromPlantingDate(form, findPlanCrop(crops, form.crop));
+    sowingDateFromPlantingDate(form, findPlanCrop(crops, form.crop), uiLanguage);
   const getMobilePlantingDateFromSowingDate = (form: MobileCreateFormState): string =>
-    plantingDateFromSowingDate(form, findPlanCrop(crops, form.crop));
+    plantingDateFromSowingDate(form, findPlanCrop(crops, form.crop), uiLanguage);
   const getMobilePropagationChange = (form: MobileCreateFormState): Partial<PlantingPlan> =>
-    propagationChange(form, findPlanCrop(crops, form.crop));
+    propagationChange(form, findPlanCrop(crops, form.crop), uiLanguage);
   // A recorded start has no planned dates to send along (#2772).
   const getMobilePlannedSchedule = (form: MobileCreateFormState): Partial<PlantingPlan> =>
     form.records_actual_start ? {} : { ...getSupplementalPlannedDates(form), ...getMobilePropagationChange(form) };
@@ -2808,6 +2822,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         requiresBed: !mobileDirectArea,
         hideAreaAndPlants: Boolean(mobileDirectArea?.layout),
         plantsFromRows: mobileFormRows !== null,
+        language: uiLanguage,
       },
     );
   };
@@ -2885,7 +2900,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (parent) {
       const cropId = Number(mobileCreateForm.crop);
       const crop = cropById.get(cropId);
-      const date = toIsoDateString(parseGermanDateText(mobileCreateForm.planting_date));
+      const date = toIsoDateString(parseEditableDateText(mobileCreateForm.planting_date, uiLanguage));
       if (!date || !crop || !mobileCreateForm.cultivation_type || !activeSeasonId) {
         setMobileCreateError(t('fields:individualPlants.completePlanBeforeGeneration'));
         return;
@@ -2941,7 +2956,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       const response = await plantingPlanGridAPI.create({
         crop: Number(mobileCreateForm.crop),
         bed: Number(mobileCreateForm.bed),
-        ...planFormStartDates(mobileCreateForm, findPlanCrop(crops, mobileCreateForm.crop)),
+        ...planFormStartDates(mobileCreateForm, findPlanCrop(crops, mobileCreateForm.crop), uiLanguage),
         ...getMobilePlannedSchedule(mobileCreateForm),
         cultivation_type: mobileCreateForm.cultivation_type,
         growing_method: toGrowingMethodId(mobileCreateForm.growing_method),
@@ -2980,7 +2995,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     setMobileFormRows(explicitRowFields(row));
     resetRotationAcceptance(
       row,
-      buildRotationKey(String(row.crop ?? ""), String(row.bed ?? ""), formatDateAsGerman(row.planting_date)),
+      buildRotationKey(String(row.crop ?? ""), String(row.bed ?? ""), formatEditableDate(row.planting_date, uiLanguage)),
     );
     setMobileCreateForm({
       crop: String(row.crop ?? ""),
@@ -2988,9 +3003,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       cultivation_type: (row.cultivation_type as PlanCultivationType) || "",
       growing_method: String(toGrowingMethodId(row.growing_method) ?? ""),
       planning_type: isPlanningType(row.planning_type) ? row.planning_type : "",
-      sowing_date: formatDateAsGerman(getRowSowingSchedule(row)?.sowingDate ?? null),
+      sowing_date: formatEditableDate(getRowSowingSchedule(row)?.sowingDate ?? null, uiLanguage),
       ...getSupplementalPlannedDates(row),
-      planting_date: formatDateAsGerman(row.planting_date),
+      planting_date: formatEditableDate(row.planting_date, uiLanguage),
       area_m2:
         derivedArea !== null
           ? formatLocalizedNumberForInput(derivedArea, numberLocale, { maximumFractionDigits: 2 })
@@ -3089,9 +3104,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       cultivation_type: (row.cultivation_type as PlanCultivationType) || "",
       growing_method: String(toGrowingMethodId(row.growing_method) ?? ""),
       planning_type: isPlanningType(row.planning_type) ? row.planning_type : "",
-      sowing_date: formatDateAsGerman(getRowSowingSchedule(row)?.sowingDate ?? null),
+      sowing_date: formatEditableDate(getRowSowingSchedule(row)?.sowingDate ?? null, uiLanguage),
       ...getSupplementalPlannedDates(row),
-      planting_date: formatDateAsGerman(row.planting_date),
+      planting_date: formatEditableDate(row.planting_date, uiLanguage),
       area_m2:
         derivedArea !== null
           ? formatLocalizedNumberForInput(derivedArea, numberLocale, { maximumFractionDigits: 2 })
@@ -3135,7 +3150,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       const { data: savedPlan } = await plantingPlanGridAPI.update(mobileEditId, {
         crop: Number(mobileCreateForm.crop),
         bed: mobileDirectArea ? undefined : Number(mobileCreateForm.bed),
-        ...planFormStartDates(mobileCreateForm, findPlanCrop(crops, mobileCreateForm.crop)),
+        ...planFormStartDates(mobileCreateForm, findPlanCrop(crops, mobileCreateForm.crop), uiLanguage),
         ...(mobileCreateForm.records_actual_start ? {} : getMobilePropagationChange(mobileCreateForm)),
         cultivation_type: mobileCreateForm.cultivation_type,
         growing_method: toGrowingMethodId(mobileCreateForm.growing_method),
@@ -3753,22 +3768,39 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             if (!hasCrop && !hasGrowingArea) {
               return t("plantingPlans:validation.cropOrBedRequired");
             }
+            const plantingDateIso = toIsoDateString(toGridDateValue(row.planting_date, uiLanguage));
+            if (row.planting_date && (!plantingDateIso || !ISO_DATE_RE.test(plantingDateIso))) {
+              return t("plantingPlans:actualDates.invalidDate");
+            }
+            const sowingDateIso = toIsoDateString(toGridDateValue(row.sowing_date, uiLanguage));
+            if (row.sowing_date && row.cultivation_type !== PURCHASED_TRANSPLANT
+              && (!sowingDateIso || !ISO_DATE_RE.test(sowingDateIso))) {
+              return t("plantingPlans:validation.sowingDateRequired");
+            }
 
             return null;
           }}
           getRowValidationErrors={(row) => {
             const errors: Record<string, string> = {};
-            const plantingDateIso = toIsoDateString(row.planting_date);
+            const plantingDateIso = toIsoDateString(toGridDateValue(row.planting_date, uiLanguage));
+            const isValidPlantingDate = Boolean(plantingDateIso && ISO_DATE_RE.test(plantingDateIso));
             // A recorded field start makes a row complete without a planned date (#2371, #2772).
             const hasRecordedStart = Boolean(getColumnDates(row, "planting_date").actual);
             if (!row.planting_date) {
               if (!hasRecordedStart) errors.planting_date = t("plantingPlans:validation.plantingDateRequired");
+            } else if (!isValidPlantingDate) {
+              errors.planting_date = t("plantingPlans:actualDates.invalidDate");
             } else if (seasonBounds && !isPlantingDateWithinSeason(plantingDateIso)
               && !rejectedPlannedStartRowsRef.current.has(row.id)) {
               errors.planting_date = t("plantingPlans:validation.plantingDateOutsideSeason", {
                 start: seasonBounds.startLabel,
                 end: seasonBounds.endLabel,
               });
+            }
+            const sowingDateIso = toIsoDateString(toGridDateValue(row.sowing_date, uiLanguage));
+            if (row.sowing_date && row.cultivation_type !== PURCHASED_TRANSPLANT
+              && (!sowingDateIso || !ISO_DATE_RE.test(sowingDateIso))) {
+              errors.sowing_date = t("plantingPlans:validation.sowingDateRequired");
             }
             if (!row.crop || row.crop === 0) {
               errors.crop = t("plantingPlans:validation.cropRequired");
@@ -3823,6 +3855,15 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             const maxKeywordBeforeCheck = t("plantingPlans:placeholders.maxKeyword");
             if (requestedAreaBeforeCheck === null && !isAutoAreaRequest(row.area_m2, maxKeywordBeforeCheck)) {
               // No area to check: skip the request entirely.
+              return true;
+            }
+            const plantingIsoBeforeCapacity = toIsoDateString(toGridDateValue(row.planting_date, uiLanguage));
+            const sowingIsoBeforeCapacity = toIsoDateString(toGridDateValue(row.sowing_date, uiLanguage));
+            if (
+              (row.planting_date && (!plantingIsoBeforeCapacity || !ISO_DATE_RE.test(plantingIsoBeforeCapacity)))
+              || (row.sowing_date && row.cultivation_type !== PURCHASED_TRANSPLANT
+                && (!sowingIsoBeforeCapacity || !ISO_DATE_RE.test(sowingIsoBeforeCapacity)))
+            ) {
               return true;
             }
             if (isIndividualPlacement(row)) return true;

@@ -99,6 +99,41 @@ describe('mergeVisibleDateEditInputValues', () => {
 
     expect(draft.sownAt).toBe('unchanged');
   });
+
+  it('parses localized separators according to the UI language and keeps ambiguous EN slashes raw', () => {
+    const nlRoot = document.createElement('div');
+    nlRoot.innerHTML = `
+      <div role="row" data-id="1">
+        <div data-field="sownAt" class="MuiDataGrid-cell--editing">
+          <input value="31-1-2026" />
+        </div>
+      </div>
+    `;
+    expect(mergeVisibleDateEditInputValues(nlRoot, columns, 1, { id: 1, name: 'x' }, 'nl').sownAt)
+      .toEqual(new Date(2026, 0, 31));
+
+    const frRoot = document.createElement('div');
+    frRoot.innerHTML = `
+      <div role="row" data-id="1">
+        <div data-field="sownAt" class="MuiDataGrid-cell--editing">
+          <input value="31/1/2026" />
+        </div>
+      </div>
+    `;
+    expect(mergeVisibleDateEditInputValues(frRoot, columns, 1, { id: 1, name: 'x' }, 'fr').sownAt)
+      .toEqual(new Date(2026, 0, 31));
+
+    const enRoot = document.createElement('div');
+    enRoot.innerHTML = `
+      <div role="row" data-id="1">
+        <div data-field="sownAt" class="MuiDataGrid-cell--editing">
+          <input value="1/2/2006" />
+        </div>
+      </div>
+    `;
+    expect(mergeVisibleDateEditInputValues(enRoot, columns, 1, { id: 1, name: 'x' }, 'en').sownAt)
+      .toBe('1/2/2006');
+  });
 });
 
 describe('areRowDraftValuesEqual', () => {

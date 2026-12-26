@@ -418,7 +418,7 @@ test.describe('touch and French actual date labels', () => {
     await expect(tabletCell.getByRole('textbox')).toHaveCount(0);
     await tabletCell.tap();
     const tabletInput = tabletCell.getByRole('textbox', { name: 'Date réelle de plantation', exact: true });
-    await expect(tabletInput).toHaveValue('11.07.2026');
+    await expect(tabletInput).toHaveValue('11/07/2026');
     expect((await tabletCell.boundingBox())!.height).toBe(cellHeight);
     const editorFitsCell = await tabletInput.evaluate(input => {
       const editor = input.closest('.MuiOutlinedInput-root')!.getBoundingClientRect();

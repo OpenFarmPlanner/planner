@@ -17,7 +17,7 @@ import {
   type MouseEvent,
 } from 'react';
 import { useTranslation } from '../../i18n';
-import { formatDateAsGerman, parseGermanDateText, toGridDateValue, toIsoDateString } from './dateEditCellUtils';
+import { formatEditableDate, parseEditableDateText, toGridDateValue, toIsoDateString } from './dateEditCellUtils';
 import { useEditCellNavigation } from './EditCellNavigationContext';
 import { useEditCellTabNavigation } from './useEditCellTabNavigation';
 import { useGridEditCellError } from './GridEditErrorContext';
@@ -95,25 +95,29 @@ export interface DateEditCellBoundsProps {
 }
 
 function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBoundsProps) {
-  const { t } = useTranslation(['plantingPlans', 'common']);
+  const { t, i18n } = useTranslation(['plantingPlans', 'common']);
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const editCellNavigation = useEditCellNavigation();
   const cellError = useGridEditCellError(params.id, params.field);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const pickerInputRef = useRef<HTMLInputElement | null>(null);
   const isProgrammaticFocusRef = useRef(false);
-  const formattedPropValue = formatDateAsGerman(params.value as Date | string | null);
-  const [text, setText] = useState(() => params.standalone?.initialText ?? formattedPropValue);
-  const [syncedPropValue, setSyncedPropValue] = useState(formattedPropValue);
-  if (!params.standalone && !params.hasFocus && formattedPropValue !== syncedPropValue) {
-    setSyncedPropValue(formattedPropValue);
-    setText(formattedPropValue);
+  const formattedPropValue = formatEditableDate(params.value as Date | string | null, language);
+  const rawPropText = typeof params.value === 'string' && !toGridDateValue(params.value, language)
+    ? params.value
+    : formattedPropValue;
+  const [text, setText] = useState(() => params.standalone?.initialText ?? rawPropText);
+  const [syncedPropValue, setSyncedPropValue] = useState(rawPropText);
+  if (!params.standalone && !params.hasFocus && rawPropText !== syncedPropValue) {
+    setSyncedPropValue(rawPropText);
+    setText(rawPropText);
   }
   const [activeSegment, setActiveSegment] = useState<DateSegment | null>(
     () => params.standalone?.initialText === undefined ? 'day' : null,
   );
   const displayedText = params.hasFocus || params.standalone
     ? text
-    : formattedPropValue;
+    : rawPropText;
 
   const navigateEditCell = params.standalone ? null : editCellNavigation;
   useEditCellTabNavigation(inputRef, navigateEditCell, params.id, params.field);
@@ -149,7 +153,7 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
 
   const { api, field, id, onCommitted, standalone } = params;
   const commitDate = useCallback(async (nextValue: Date | null): Promise<void> => {
-    const nextText = formatDateAsGerman(nextValue);
+    const nextText = formatEditableDate(nextValue, language);
     setText(nextText);
     if (standalone) {
       standalone.onChange(nextText);
@@ -157,7 +161,7 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
     }
     await api.setEditCellValue({ id, field, value: nextValue });
     onCommitted?.(nextValue);
-  }, [api, field, id, onCommitted, standalone]);
+  }, [api, field, id, language, onCommitted, standalone]);
 
   const handleTextChange = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
     const nextText = event.target.value;
@@ -176,7 +180,7 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
       return;
     }
 
-    const parsedDate = parseGermanDateText(nextText);
+    const parsedDate = parseEditableDateText(nextText, language);
     if (parsedDate) {
       await params.api.setEditCellValue({
         id: params.id,
@@ -184,6 +188,12 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
         value: parsedDate,
       });
       params.onCommitted?.(parsedDate);
+    } else {
+      await params.api.setEditCellValue({
+        id: params.id,
+        field: params.field,
+        value: nextText,
+      });
     }
   };
 
@@ -229,7 +239,7 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
       return;
     }
 
-    const currentDate = parseGermanDateText(displayedText) ?? toGridDateValue(params.value) ?? new Date();
+    const currentDate = parseEditableDateText(displayedText, language) ?? toGridDateValue(params.value, language) ?? new Date();
     const nextDate = adjustDateSegment(currentDate, currentSegment, event.key === 'ArrowUp' ? 1 : -1);
     await commitDate(nextDate);
     selectSegment(currentSegment);
@@ -249,7 +259,7 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
     pickerInput.click();
   };
 
-  const pickerValue = toIsoDateString(parseGermanDateText(displayedText) ?? params.value) ?? '';
+  const pickerValue = toIsoDateString(parseEditableDateText(displayedText, language) ?? params.value) ?? '';
   const pickerMin = params.minDate != null ? toIsoDateString(params.minDate) ?? undefined : undefined;
   const pickerMax = params.maxDate != null ? toIsoDateString(params.maxDate) ?? undefined : undefined;
 
