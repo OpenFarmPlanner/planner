@@ -26,6 +26,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from '../i18n';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { widthForHeaderTitles } from '../components/data-grid/columnHeaderWidth';
+import { planGrowingMethodOptions } from '../planting-plans/planGrowingMethod';
 
 export interface CultivationTypeSelectOption {
   value: PlanCultivationType;
@@ -91,14 +92,20 @@ const countLabelWidthUnits = (label: string): number => (
 /**
  * Width of the cultivation-type column: driven by the header and the longest
  * short label of the active language. Long labels only appear in the
- * dropdown menu and tooltips, which may be wider than the column.
+ * dropdown menu and tooltips, which may be wider than the column. Growing
+ * methods (#2912) add their name to the cell, so the column may then grow
+ * further.
  */
-export const estimateCultivationTypeColumnWidth = (headerName: string, shortLabels: string[]): number => {
-  const longest = [headerName, ...shortLabels].reduce(
-    (units, value) => Math.max(units, countLabelWidthUnits(value)),
-    0,
+export const estimateCultivationTypeColumnWidth = (
+  headerName: string, shortLabels: string[], methodNames: string[] = [],
+): number => {
+  const longestOf = (values: string[]): number => (
+    values.reduce((units, value) => Math.max(units, countLabelWidthUnits(value)), 0)
   );
-  return Math.max(110, Math.min(150, longest * 8 + 52));
+  const typeUnits = longestOf(shortLabels);
+  const width = Math.max(110, Math.min(150, Math.max(countLabelWidthUnits(headerName), typeUnits) * 8 + 52));
+  if (methodNames.length === 0) return width;
+  return Math.max(width, Math.min(240, (typeUnits + 2 + longestOf(methodNames)) * 7 + 24));
 };
 
 const estimateDateColumnWidth = (headerName: string): number => (
@@ -290,6 +297,7 @@ export function usePlantingPlanHierarchy(shouldShowProjectRequiredState: boolean
       cultivationType: estimateCultivationTypeColumnWidth(
         t('plantingPlans:columns.cultivationType'),
         cultivationTypeOptions.map((option) => option.shortLabel),
+        crops.flatMap((crop) => planGrowingMethodOptions(crop).map((method) => method.name)),
       ),
       sowingDate: estimateDateColumnWidth(t('plantingPlans:tableHeaders.sowingDate')),
       plantingDate: estimateDateColumnWidth(t('plantingPlans:tableHeaders.plantingDate')),
@@ -308,7 +316,7 @@ export function usePlantingPlanHierarchy(shouldShowProjectRequiredState: boolean
       plants: estimateColumnWidth([t('plantingPlans:tableHeaders.plantsCount'), '≈ 9999'], 96, 122),
       notes: 220,
     };
-  }, [bedColumnLabel, beds, cultivationTypeOptions, cropOptions, numberLocale, t, typography]);
+  }, [bedColumnLabel, beds, crops, cultivationTypeOptions, cropOptions, numberLocale, t, typography]);
 
   return {
     crops,

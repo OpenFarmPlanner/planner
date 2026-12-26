@@ -12,7 +12,7 @@ Per Rechtsklick duplizierst du einen Anbauplan, zum Beispiel für eine Folgesaat
 
 Jeder Anbauplan hat seine eigene **Planungsart**, anfangs die seiner Kultur. Blende die Spalte **Planungsart** über **Spalten** ein, um sie zu ändern oder danach zu filtern; auf dem Handy wählst du sie im Formular des Anbauplans. Ändern kannst du sie nur in der Saison, in der der Anbauplan angelegt wurde, und solange keine Ernte erfasst ist.
 
-Bietet die Kultur [Anbauverfahren](manual:crops) an, wählst du eines in der Spalte **Anbauverfahren** oder im Formular des Anbauplans. Der Anbauplan übernimmt dessen Anbauart, Kulturdauern, Abstände und saisonale Zeiträume; berechnete Termine werden neu berechnet, eingetragene Erntetermine bleiben. Die Spalte ist eingeblendet, sobald eine Kultur des Projekts Anbauverfahren hat. Wechselst du zu einer Kultur oder Anbauart, die nicht zum Verfahren passt, wird es entfernt.
+Bietet die Kultur [Anbauverfahren](manual:crops) an, wählst du eines unter **Anbauart**, in der Tabelle oder im Formular des Anbauplans, zum Beispiel „Direktsaat · Säzwiebel“. Der Anbauplan übernimmt dessen Anbauart, Kulturdauern, Abstände und saisonale Zeiträume; berechnete Termine werden neu berechnet, eingetragene Erntetermine bleiben. Mit einem Eintrag „ohne Verfahren“ gelten die Werte der Kultur. Wechselst du zu einer Kultur, die das Verfahren nicht hat, wird es entfernt.
 
 ## Termine
 
