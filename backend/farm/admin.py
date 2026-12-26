@@ -45,12 +45,16 @@ from .services.activity_trends import (
 from .services.crop_library_usage import build_crop_library_operations
 from .services.engagement_dashboard import (
     PROJECT_SORT_FIELDS,
+    STATUS_ACTIVE_KEY,
+    STATUS_LABELS,
     build_demo_usage_summary,
     build_engagement_dashboard,
     sort_project_rows,
 )
 from .services.history_storage import build_history_storage
 from .services.project_data_usage import build_data_usage
+
+ASCENDING_FIRST_SORT_KEYS = frozenset({'name', 'status'})
 
 
 @admin.register(Project)
@@ -83,36 +87,82 @@ class ProjectAdmin(admin.ModelAdmin):
         demo_usage = build_demo_usage_summary(
             now, current_user_id=request.user.pk, include_hidden=show_all,
         )
-        activity = request.GET.get('activity', '')
-        activity = activity if activity in ('7', '30') else ''
+        search_query = request.GET.get('q', '').strip()
+        status = request.GET.get('status', '')
+        status = status if status in STATUS_LABELS else ''
+        legacy_activity = request.GET.get('activity', '')
+        if not status and legacy_activity == '7':
+            status = STATUS_ACTIVE_KEY
+            legacy_activity = ''
+        elif status or legacy_activity != '30':
+            legacy_activity = ''
         order = request.GET.get('o', '')
         order = order if order.removeprefix('-') in PROJECT_SORT_FIELDS else ''
         period, series = self._trend_options(request)
         params = {
-            'o': order, 'activity': activity, 'show_all': '1' if show_all else '',
-            'period': request.GET.get('period') if 'period' in request.GET else '',
-            'series': request.GET.get('series') if 'series' in request.GET else '',
+            'o': order,
+            'q': search_query,
+            'status': status,
+            'activity': legacy_activity,
+            'show_all': '1' if show_all else '',
+            'period': str(period) if 'period' in request.GET else '',
+            'series': series if 'series' in request.GET else '',
         }
-        if params['period']:
-            params['period'] = str(period)
-        if params['series']:
-            params['series'] = series
-        rows = dashboard.projects
-        if activity:
-            cutoff = now - timedelta(days=int(activity))
-            rows = [row for row in rows if row.last_active and row.last_active >= cutoff]
+        searched_rows = dashboard.projects
+        if search_query:
+            needle = search_query.casefold()
+            searched_rows = [
+                row for row in searched_rows if needle in row.project.name.casefold()
+            ]
+        status_counts = {key: 0 for key in STATUS_LABELS}
+        for row in searched_rows:
+            status_counts[row.status_key] += 1
+        if status:
+            rows = [row for row in searched_rows if row.status_key == status]
+        elif legacy_activity == '30':
+            cutoff = now - timedelta(days=30)
+            rows = [row for row in searched_rows if row.last_active and row.last_active >= cutoff]
+        else:
+            rows = searched_rows
         if order:
             rows = sort_project_rows(
                 rows, order.removeprefix('-'), descending=order.startswith('-'),
             )
+        status_filter = [
+            {
+                'key': 'all',
+                'label': f"{_('Alle')} ({len(searched_rows)})",
+                'url': self._dashboard_url(params, fragment='projects', status='', activity=''),
+                'selected': not status and not legacy_activity,
+                'control_id': 'status-filter-all',
+            },
+            *[
+                {
+                    'key': key,
+                    'label': f'{label} ({status_counts[key]})',
+                    'url': self._dashboard_url(
+                        params, fragment='projects', status=key, activity='',
+                    ),
+                    'selected': status == key,
+                    'control_id': f'status-filter-{key}',
+                }
+                for key, label in STATUS_LABELS.items()
+            ],
+        ]
         context = {
             **self.admin_site.each_context(request),
             'title': _('Nutzungsübersicht'),
             'dashboard': dashboard,
             'project_rows': rows,
+            'search_query': search_query,
+            'search_clear_url': self._dashboard_url(params, fragment='projects', q=''),
+            'search_hidden_params': [
+                (key, value) for key, value in params.items() if key != 'q' and value
+            ],
             'trends': build_activity_trends(
                 now, days=period, series=series, include_hidden=show_all,
                 excluded_project_ids=dashboard.excluded_project_ids,
+                active_projects_override=dashboard.active_projects_in_days(period),
             ),
             'trend_series_label': SERIES[series],
             'trend_periods': [
@@ -120,7 +170,7 @@ class ProjectAdmin(admin.ModelAdmin):
                 for days in PERIODS
             ],
             'trend_series': [
-                (label, self._dashboard_url(params, series=key), key == series)
+                (key, label, self._dashboard_url(params, series=key), key == series)
                 for key, label in SERIES.items()
             ],
             'demo_usage': demo_usage,
@@ -130,14 +180,7 @@ class ProjectAdmin(admin.ModelAdmin):
                 now, excluded_project_ids=dashboard.excluded_project_ids,
             ),
             'project_columns': self._project_column_headers(params),
-            'activity_filter': [
-                (label, self._dashboard_url(params, activity=value), activity == value)
-                for value, label in (
-                    ('', _('Alle Zeiträume')),
-                    ('7', _('Letzte 7 Tage')),
-                    ('30', _('Letzte 30 Tage')),
-                )
-            ],
+            'status_filter': status_filter,
             'show_all_toggle_url': self._dashboard_url(params, show_all='' if show_all else '1'),
             'opts': self.model._meta,
         }
@@ -151,31 +194,42 @@ class ProjectAdmin(admin.ModelAdmin):
         return period, series if series in SERIES else DEFAULT_SERIES
 
     @staticmethod
-    def _dashboard_url(params: dict[str, str], **updates: str) -> str:
-        return '?' + urlencode({key: value for key, value in (params | updates).items() if value})
+    def _dashboard_url(
+        params: dict[str, str],
+        *,
+        fragment: str = '',
+        **updates: str,
+    ) -> str:
+        query = urlencode({key: value for key, value in (params | updates).items() if value})
+        url = f'?{query}'
+        return f'{url}#{fragment}' if fragment else url
 
     @classmethod
     def _project_column_headers(cls, params: dict[str, str]) -> list[dict[str, object]]:
         order = params['o']
         columns = (
             ('name', gettext_lazy('Projektname')),
+            ('created_at', gettext_lazy('Angelegt')),
             ('parcel_area', gettext_lazy('Gesamte Parzellenfläche')),
             ('member_count', gettext_lazy('Mitglieder')),
             ('planting_plan_count', gettext_lazy('Anbauplanungen')),
             ('last_active', gettext_lazy('Zuletzt aktiv')),
             ('status', gettext_lazy('Status')),
         )
-        return [
-            {
+        headers: list[dict[str, object]] = []
+        for key, label in columns:
+            first_order = key if key in ASCENDING_FIRST_SORT_KEYS else f'-{key}'
+            toggle_order = f'-{key}' if order == key else key
+            headers.append({
+                'key': key,
                 'label': label,
                 'is_sorted': key == order.removeprefix('-'),
                 'ascending': key == order,
-                'url_primary': cls._dashboard_url(params, o=key),
-                'url_toggle': cls._dashboard_url(params, o=f'-{key}' if order == key else key),
-                'url_remove': cls._dashboard_url(params, o=''),
-            }
-            for key, label in columns
-        ]
+                'url_primary': cls._dashboard_url(params, fragment='projects', o=first_order),
+                'url_toggle': cls._dashboard_url(params, fragment='projects', o=toggle_order),
+                'url_remove': cls._dashboard_url(params, fragment='projects', o=''),
+            })
+        return headers
 
 
 @admin.register(ProjectMembership)

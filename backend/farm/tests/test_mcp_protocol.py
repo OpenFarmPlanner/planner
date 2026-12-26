@@ -1181,14 +1181,14 @@ REALISTIC_NOTES = (
     'drei Tage pfluecken, damit die Pflanze weitertraegt. Reife Fruechte halten sich bei '
     'Zimmertemperatur etwa eine Woche und duerfen nicht im Kuehlschrank gelagert werden.\n'
 ) * 2
-LANGUAGES = ('de', 'en', 'fr', 'es', 'it', 'pt', 'nl')
+LANGUAGES = ('de', 'en', 'fr', 'es', 'it', 'pt', 'nl', 'sv')
 
 
 class McpCompactListTests(McpProtocolTestBase):
     """Compact list records, page numbers instead of REST links and the public origin (#2747)."""
 
     def _species(self) -> list[CropSpecies]:
-        """Species with a name, synonyms and a regional name in all seven languages."""
+        """Species with a name, synonyms and a regional name in all eight languages."""
         species_list = []
         for index in range(SPECIES_COUNT):
             species, created = CropSpecies.objects.get_or_create(

@@ -12,7 +12,7 @@ Con el clic derecho duplicas una serie, por ejemplo para una siembra escalonada.
 
 Cada serie tiene su propio **Tipo de planificación**, al principio el de su cultivo. Muestra la columna **Tipo de planificación** desde **Columnas** para cambiarlo o filtrar por él; en el móvil lo eliges en el formulario de la serie. Solo puedes cambiarlo en la temporada en la que se creó la serie y mientras no haya cosechas registradas.
 
-Si el cultivo ofrece [métodos de cultivo](manual:crops), elige uno en la columna **Método de cultivo** o en el formulario de la serie. La serie usa entonces el tipo de cultivo, las duraciones, las distancias y los periodos estacionales del método; las fechas calculadas se recalculan y las fechas de cosecha que introdujiste se mantienen. La columna se muestra en cuanto un cultivo del proyecto tiene métodos de cultivo. Si cambias a un cultivo o a un tipo de cultivo que no encaja con el método, se quita.
+Si el cultivo ofrece [métodos de cultivo](manual:crops), elige uno en **Tipo de cultivo**, en la tabla o en el formulario de la serie, por ejemplo «Siembra directa · Cebolla de siembra». La serie usa entonces el tipo de cultivo, las duraciones, las distancias y los periodos estacionales del método; las fechas calculadas se recalculan y las fechas de cosecha que introdujiste se mantienen. Una entrada «sin método» usa los valores del cultivo. Si cambias a un cultivo que no tiene el método, se quita.
 
 ## Fechas
 

@@ -290,6 +290,7 @@ export function EditableDataGrid<T extends EditableRow>({
   isStandaloneEditCell,
   getCellReadOnlyReason,
   focusableReadOnlyFields,
+  companionFields,
   commandApiRef,
   onSelectedRowChange,
   suspendRouteNavigationGuard = false,
@@ -1185,8 +1186,8 @@ export function EditableDataGrid<T extends EditableRow>({
     if (!baseRow) {
       return null;
     }
-    return readDraftRow(api, columns, baseRow, rowId);
-  }, [columns, gridApiRef, rowsById]);
+    return readDraftRow(api, columns, baseRow, rowId, companionFields);
+  }, [columns, companionFields, gridApiRef, rowsById]);
 
   const mergeVisibleEditInputValues = useCallback((rowId: GridRowId, draftRow: T): T => (
     mergeVisibleDateEditInputValues(
@@ -1309,8 +1310,8 @@ export function EditableDataGrid<T extends EditableRow>({
     if (!currentRow) {
       return false;
     }
-    return areRowDraftValuesEqual(columns, currentRow, rejected.row, gridApiRef, dialogEditFields);
-  }, [columns, dialogEditFields, error, getCurrentEditableRow, gridApiRef, showsLoadError]);
+    return areRowDraftValuesEqual(columns, currentRow, rejected.row, gridApiRef, dialogEditFields, companionFields);
+  }, [columns, companionFields, dialogEditFields, error, getCurrentEditableRow, gridApiRef, showsLoadError]);
 
   const focusEditErrorAlertAction = useCallback((): boolean => {
     notesPreview.close();
@@ -1864,7 +1865,7 @@ export function EditableDataGrid<T extends EditableRow>({
         currentRow
         && originalRow
         && !isUnsavedDraftRow(currentRow)
-        && areEditableRowFieldsUnchanged(columns, currentRow, originalRow as T, gridApiRef),
+        && areEditableRowFieldsUnchanged(columns, currentRow, originalRow as T, gridApiRef, companionFields),
       );
       if (!hasRowSaveError && (isUntouchedNewRow || isUnchangedExistingRow)) {
         handleDiscardRowChanges(rowId);
@@ -1882,6 +1883,7 @@ export function EditableDataGrid<T extends EditableRow>({
     void handleSaveRow(rowId);
   }, [
     columns,
+    companionFields,
     error,
     getCurrentEditableRow,
     gridApiRef,

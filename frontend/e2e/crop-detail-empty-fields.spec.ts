@@ -63,6 +63,7 @@ test('hides empty crop details on the crops page at every viewport', async ({ pa
       'Sorten',
       'Fruchtfolge-Eigenschaften',
       'Zeitplanung',
+      'Anbauverfahren',
       'Mischkultur',
       'Aufgabenvorlagen',
       'Lieferantendaten',

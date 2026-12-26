@@ -1,4 +1,4 @@
-"""Prepare isolated local proposals for seven-language moderation acceptance."""
+"""Prepare isolated local proposals for multilingual moderation acceptance."""
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import CommandError, CommandParser
@@ -30,9 +30,14 @@ class Command(LocalFixtureCommand):
             )
         self.stdout.write(f'Target: {engine}, host={host or "local file"}, database={database}.')
         if not options['apply']:
-            self.stdout.write('Preview only: one private marker project and three proposed species '
-                              '(7/7, 5/7 with required names, 5/7 missing a required name). '
-                              'Existing library records remain unchanged.')
+            total = len(SUPPORTED_LANGUAGE_CODES)
+            partial = total - 2
+            self.stdout.write(
+                'Preview only: one private marker project and three proposed species '
+                f'({total}/{total}, {partial}/{total} with required names, '
+                f'{partial}/{total} missing a required name). '
+                'Existing library records remain unchanged.'
+            )
             return
         with transaction.atomic():
             project, created = Project.objects.get_or_create(

@@ -1,7 +1,7 @@
 id = "graphic-wait-for-layout-after-removal-undo"
 category = "fixed"
 highlight = false
-link = "/app/fields-beds"
+link = "/app/graphic-planning"
 
 [text.de]
 title = "Entfernen wartet nach Löschen und Rückgängig auf das Layout"

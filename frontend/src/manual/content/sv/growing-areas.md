@@ -1,0 +1,36 @@
+Gårdens odlingsytor är indelade i tre nivåer.
+
+- En **odlingsplats** är en plats på gården, till exempel gårdsplanen eller en arrenderad åker. Ett projekt har minst en odlingsplats.
+- Ett **skifte** är en del av en odlingsplats, till exempel en åker eller en plasttunnel.
+- En **bädd** är den minsta ytan där grödor odlas. Odlingsplaner kopplas till bäddar.
+
+Du hittar allt under **Odlingsytor** i menyn. Listvyn visar strukturen som ett träd och [grafiken](manual:graphic) visar en skalenlig ritning. Båda vyerna använder samma uppgifter.
+
+## Lägga till skiften och bäddar
+
+1. Öppna **Odlingsytor**.
+2. Håll pekaren över en odlingsplats eller ett skifte och välj plustecknet för att lägga till ett skifte eller en bädd där.
+3. Ange namn, längd och bredd direkt i tabellen.
+
+### Flera bäddar samtidigt
+
+Med **Lägg till flera bäddar** i skiftets snabbmeny skapar du flera lika stora bäddar på en gång. **Duplicera skifte** kopierar ett skifte med alla dess bäddar.
+
+### Fler odlingsplatser
+
+Om du odlar på flera platser kan du lägga till fler under **Odlingsplatser** och ange adress, koordinater, jordart eller beskrivning. Koppla sedan skiftena till rätt odlingsplats.
+
+## Redigera och ta bort
+
+- Redigera poster direkt i tabellen.
+- Det finns ingen fast övre storleksgräns. En bädd får inte vara större än sitt skifte och ett skifte får inte vara större än sin odlingsplats. Om en yta inte ryms får du ett meddelande med den överordnade ytans storlek.
+- Om påbörjad odling eller utförda uppgifter hindrar en måttändring under den valda säsongen förklarar dialogrutan varför och vad du kan göra. Du kan välja en senare säsong, skapa nästa säsong eller registrera ett saknat skördeslut eller röjningsdatum. Om måtten helt enkelt skrevs in fel kan du växla direkt till **Korrigera mått** i samma dialogruta utan att skriva in värdena igen.
+- Med ikonen **Lägg till odlingsplan** planerar du direkt i en bädd.
+- Högerklicka för att öppna snabbmenyn där du bland annat kan byta namn och ta bort ytor.
+- När du tar bort en yta väljer du om du vill behålla dess poster. Om du behåller dem finns ytan kvar för registrerat arbete. Kopplingar som bara gäller planerat arbete tas bort.
+
+## Odlingsmiljö och växtföljd
+
+Välj **friland**, **plasttunnel** eller **växthus** som odlingsmiljö för ett skifte. Visa den valfria kolumnen **Odlingsmiljö** via **Kolumner** i tabellen eller ändra miljön under **Förhållanden på växtplatsen** i skiftets detaljvy. Bäddarna visar skiftets odlingsmiljö, men den kan inte ändras på bäddnivå. Grödor kan ha egna perioder för olika odlingsmiljöer. Läs mer under [Grödor](manual:crops#perioder-under-odlingssasongen).
+
+Växtföljden kontrolleras för varje bädd så snart du kopplar den till en odlingsplan. Läs mer under [Odlingsplaner](manual:planting-plans#vaxtfoljd-och-lampliga-baddar).

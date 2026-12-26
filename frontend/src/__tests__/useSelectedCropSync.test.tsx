@@ -5,8 +5,9 @@ import type { ReactNode } from 'react';
 import { SELECTED_CROP_STORAGE_KEY } from '../pages/cropsPageUtils';
 import { useSelectedCropSync } from '../pages/useSelectedCropSync';
 
-const { navigations } = vi.hoisted(() => ({
+const { navigations, navigateControl } = vi.hoisted(() => ({
   navigations: [] as Array<{ to: unknown; options: { replace?: boolean } | undefined }>,
+  navigateControl: { deferCommit: false },
 }));
 
 /**
@@ -30,6 +31,9 @@ vi.mock('react-router', async (importOriginal) => {
       const navigate = actual.useNavigate();
       return React.useCallback((to: never, options: never) => {
         navigations.push({ to, options });
+        if (navigateControl.deferCommit) {
+          return undefined;
+        }
         return navigate(to, options);
       }, [navigate]);
     },
@@ -85,11 +89,13 @@ const lastNavigation = () => navigations[navigations.length - 1];
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   navigations.length = 0;
+  navigateControl.deferCommit = false;
   window.localStorage.clear();
   window.history.replaceState({}, '', CROPS_PATH);
 });
 
 afterEach(() => {
+  navigateControl.deferCommit = false;
   vi.useRealTimers();
   window.localStorage.clear();
 });
@@ -515,6 +521,36 @@ describe('following the URL', () => {
     act(() => result.current.updateSelectedCropId(44, 'internal'));
 
     await waitFor(() => expect(search(result)).toBe('?cropId=44'));
+  });
+
+  it('does not revert an internal selection or localStorage to a stale router cropId while window.location has the new cropId (#2944)', async () => {
+    const { result } = setup({ initialEntries: [`${CROPS_PATH}?cropId=1902`] });
+    await waitFor(() => expect(result.current.selectedCropId).toBe(1902));
+
+    // Simulate Effect 2 writing window.location and localStorage before the
+    // router's own location commits (or after useOverlayHistory swallows popstate).
+    navigateControl.deferCommit = true;
+    window.history.replaceState({}, '', `${CROPS_PATH}?cropId=1904`);
+    act(() => result.current.updateSelectedCropId(1904, 'internal'));
+    await settle();
+    expect(result.current.selectedCropId).toBe(1904);
+    expect(window.localStorage.getItem(SELECTED_CROP_STORAGE_KEY)).toBe('1904');
+
+    // A stale location commit carrying ?cropId=1902 (different search string
+    // so Effect 1 re-runs while window.location still holds ?cropId=1904) must
+    // not overwrite selectedCropId or localStorage back to 1902.
+    navigateControl.deferCommit = false;
+    await changeUrlExternally(result.current.navigate, `${CROPS_PATH}?cropId=1902&stale=1`);
+    expect(result.current.selectedCropId).toBe(1904);
+    expect(window.localStorage.getItem(SELECTED_CROP_STORAGE_KEY)).toBe('1904');
+
+    // Once the router URL catches up to the internal selection, a later real
+    // external navigation to another crop still works.
+    await changeUrlExternally(result.current.navigate, `${CROPS_PATH}?cropId=1904`);
+    window.history.replaceState({}, '', `${CROPS_PATH}?cropId=1902`);
+    await changeUrlExternally(result.current.navigate, `${CROPS_PATH}?cropId=1902`);
+    expect(result.current.selectedCropId).toBe(1902);
+    expect(window.localStorage.getItem(SELECTED_CROP_STORAGE_KEY)).toBe('1902');
   });
 });
 

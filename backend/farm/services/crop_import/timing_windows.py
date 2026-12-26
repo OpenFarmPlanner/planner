@@ -1,6 +1,6 @@
 """Parse a spreadsheet cell of timing windows ("Anfang März bis Ende April; KW 30").
 
-The vocabulary of all seven app languages is accepted whatever the UI
+The vocabulary of all eight app languages is accepted whatever the UI
 language, case-insensitively and with any spacing: month names and their
 common abbreviations, the thirds of a month
 (Anfang/Mitte/Ende, early/mid/late, début/mi/fin, principios/mediados/finales)
@@ -10,7 +10,7 @@ separated by ";", a line break or the word "or" ("oder", "o.", "or", "ou":
 as one range ("Mitte März und April").
 
 A window limited to one growing environment starts with that environment and
-a colon, in any of the seven languages: "Folientunnel: März bis April". The
+a colon, in any of the eight languages: "Folientunnel: März bis April". The
 prefix belongs to its own window only; one without a prefix is general.
 
 Nothing is guessed: a cell that is not exactly one of the supported forms is
@@ -86,10 +86,10 @@ def _month_words() -> dict[str, int]:
         3: ('märz', 'maerz', 'mär', 'mrz', 'march', 'mar', 'mars', 'marzo', 'março', 'marco',
             'maart', 'mrt'),
         4: ('april', 'apr', 'avril', 'avr', 'abril', 'abr', 'aprile'),
-        5: ('mai', 'may', 'mayo', 'maggio', 'mag', 'maio', 'mei'),
+        5: ('mai', 'may', 'mayo', 'maggio', 'mag', 'maio', 'mei', 'maj'),
         6: ('juni', 'jun', 'june', 'juin', 'junio', 'giugno', 'giu', 'junho'),
         7: ('juli', 'jul', 'july', 'juillet', 'juil', 'julio', 'luglio', 'lug', 'julho'),
-        8: ('august', 'aug', 'août', 'aout', 'agosto', 'ago', 'augustus'),
+        8: ('august', 'aug', 'août', 'aout', 'agosto', 'ago', 'augustus', 'augusti'),
         9: ('september', 'sept', 'sep', 'septembre', 'septiembre', 'setiembre',
             'set', 'settembre', 'setembro'),
         10: ('oktober', 'okt', 'october', 'oct', 'octobre', 'octubre',
@@ -106,22 +106,24 @@ MONTH_WORDS = _month_words()
 DECADE_WORDS: dict[str, str] = {
     **dict.fromkeys(
         ('anfang', 'early', 'beginning', 'start', 'début', 'debut', 'principios', 'principio',
-         'inicios', 'inicio', 'comienzos', 'inizio', 'início', 'begin'),
+         'inicios', 'inicio', 'comienzos', 'inizio', 'início', 'begin', 'början'),
         DECADE_EARLY,
     ),
     **dict.fromkeys(
         ('mitte', 'mid', 'middle', 'mi', 'mediados', 'mitad', 'metà', 'meta', 'meados',
-         'half', 'midden'),
+         'half', 'midden', 'mitten'),
         DECADE_MID,
     ),
     **dict.fromkeys(
-        ('ende', 'late', 'end', 'fin', 'finales', 'final', 'fines', 'fine', 'fim', 'eind'),
+        ('ende', 'late', 'end', 'fin', 'finales', 'final', 'fines', 'fine', 'fim',
+         'eind', 'slutet'),
         DECADE_LATE,
     ),
 }
 
 WEEK_WORDS = frozenset({
     'kw', 'kalenderwoche', 'woche', 'wochen', 'cw', 'wk', 'week', 'weeks', 'weken', 'w',
+    'vecka', 'veckor', 'kalendervecka',
     'semaine', 'semaines', 'sem', 's', 'semana', 'semanas', 'settimana', 'settimane', 'sett',
 })
 
@@ -164,12 +166,12 @@ ENVIRONMENT_WORDS = _environment_words()
 # "from": a filler before a start, but alone it leaves the window open.
 FROM_WORDS = frozenset({
     'von', 'vom', 'ab', 'from', 'since', 'starting', 'du', 'dès', 'depuis', 'desde', 'da', 'dal',
-    'van',
+    'van', 'från',
 })
 
 FILLER_WORDS = frozenset({
     'de', 'del', 'of', 'the', 'in', 'im', 'en', 'le', 'la', 'el', 'di',
-    'des', 'calendar', 'kalender',
+    'des', 'calendar', 'kalender', 'av',
 })
 
 _NUMERIC_DATE = re.compile(
@@ -179,7 +181,9 @@ _NUMERIC_DATE = re.compile(
 )
 # Between two windows, like ";". Whole words only; "o." needs its dot, since a
 # bare letter is too easy to misread.
-_WINDOW_SEPARATOR = re.compile(r'[;\n\r]+|\s+(?:oder|or|ou|oppure|of)\s+|\s+o\.\s*', re.IGNORECASE)
+_WINDOW_SEPARATOR = re.compile(
+    r'[;\n\r]+|\s+(?:oder|or|ou|oppure|of|eller)\s+|\s+o\.\s*', re.IGNORECASE,
+)
 _ORDINAL = re.compile(r'^\d+(?:er|e|st|nd|rd|th|º|ª)$')
 _DASHES = str.maketrans({'–': '-', '—': '-', '‑': '-', '−': '-', '’': "'"})
 

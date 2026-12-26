@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Crop, EffectiveCropGrowingMethod } from '../api/types';
 import {
-  compatibleGrowingMethods,
-  cultivationTypeForMethod,
   keptGrowingMethodId,
+  parsePlanCultivationValue,
   planCropDuration,
+  planCultivationOptions,
+  planCultivationValue,
   planGrowingMethod,
   planPlantsPerSqm,
 } from '../planting-plans/planGrowingMethod';
@@ -54,13 +55,32 @@ describe('planGrowingMethod (#2912)', () => {
     // A transplanting method also covers bought-in young plants.
     expect(keptGrowingMethodId(sorte, 3, 'purchased_transplant')).toBe(3);
     expect(keptGrowingMethodId({ id: 9, name: 'Carrot' }, 2, 'direct_sowing')).toBeNull();
-    expect(compatibleGrowingMethods(sorte, 'purchased_transplant').map((item) => item.id)).toEqual([3]);
   });
 
-  it('takes the method cultivation type unless the current one already fits', () => {
-    expect(cultivationTypeForMethod(pickling, 'pre_cultivation')).toBe('direct_sowing');
-    expect(cultivationTypeForMethod(pickling, '')).toBe('direct_sowing');
-    expect(cultivationTypeForMethod(transplant, 'purchased_transplant')).toBe('purchased_transplant');
-    expect(cultivationTypeForMethod(null, 'pre_cultivation')).toBe('pre_cultivation');
+  it('holds cultivation type and method in one value', () => {
+    expect(planCultivationValue('direct_sowing', 2)).toBe('direct_sowing:2');
+    expect(planCultivationValue('direct_sowing', null)).toBe('direct_sowing');
+    expect(planCultivationValue('', 2)).toBe('');
+    expect(parsePlanCultivationValue('purchased_transplant:3')).toEqual({ cultivationType: 'purchased_transplant', methodId: 3 });
+    expect(parsePlanCultivationValue('direct_sowing')).toEqual({ cultivationType: 'direct_sowing', methodId: null });
+    expect(parsePlanCultivationValue(undefined)).toEqual({ cultivationType: '', methodId: null });
+  });
+
+  it('offers each method with the cultivation types it can be grown as, then the types without a method', () => {
+    const types = [
+      { value: 'direct_sowing' as const, label: 'Direct sowing', shortLabel: 'Direct' },
+      { value: 'pre_cultivation' as const, label: 'Own propagation', shortLabel: 'Own' },
+      { value: 'purchased_transplant' as const, label: 'Bought plants', shortLabel: 'Bought' },
+    ];
+    expect(planCultivationOptions(sorte, types, types, 'no method').map(({ value, label, shortLabel }) => [value, label, shortLabel])).toEqual([
+      ['direct_sowing:2', 'Direct · Pickling onion', 'Direct · Pickling onion'],
+      ['pre_cultivation:3', 'Own · Transplant onion', 'Own · Transplant onion'],
+      ['purchased_transplant:3', 'Bought · Transplant onion', 'Bought · Transplant onion'],
+      ['direct_sowing', 'Direct · no method', 'Direct'],
+      ['pre_cultivation', 'Own · no method', 'Own'],
+      ['purchased_transplant', 'Bought · no method', 'Bought'],
+    ]);
+    // A crop without methods keeps its cultivation types as they are.
+    expect(planCultivationOptions({ id: 8, name: 'Leek' }, types.slice(0, 1), types, 'no method')).toEqual(types.slice(0, 1));
   });
 });

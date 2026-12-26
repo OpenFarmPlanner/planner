@@ -1,6 +1,6 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useId, useState } from 'react';
 import { Link as RouterLink } from 'react-router';
-import { Box, Card, CardContent, Chip, Divider, IconButton, Link, Menu, MenuItem, Stack, Typography } from '@mui/material';
+import { Box, Card, CardContent, Chip, Divider, IconButton, Link, ListSubheader, Menu, MenuItem, Stack, Typography } from '@mui/material';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { useDraggable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
@@ -8,7 +8,7 @@ import type { Task } from '../../api/types';
 import { useTranslation } from '../../i18n';
 import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { taskDisplayTitle } from './taskTitles';
-import { BOARD_STATUSES, type BoardStatus } from './taskBoard';
+import { BOARD_STATUS_COLOR, BOARD_STATUSES, type BoardStatus } from './taskBoard';
 
 interface TaskCardProps {
   task: Task;
@@ -28,6 +28,8 @@ export default function TaskCard({
 }: TaskCardProps) {
   const { t, i18n } = useTranslation('dashboard');
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const moveHeadingId = useId();
+  const targetStatuses = BOARD_STATUSES.filter((status) => status !== task.status);
   const dragDisabled = compact || saving;
   const { listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: task.id, disabled: dragDisabled,
@@ -75,11 +77,20 @@ export default function TaskCard({
           sx={{ display: 'block', mt: 0.5, overflowWrap: 'anywhere' }}>{personName}</Typography>}
       </CardContent>
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
-        {BOARD_STATUSES.map((status) => <MenuItem key={status} selected={task.status === status}
-          disabled={saving || task.status === status} onClick={() => {
+        <ListSubheader id={moveHeadingId} component="li" disableSticky
+          sx={{ lineHeight: 1.4, py: 0.75, fontSize: '0.75rem', fontWeight: 600,
+            color: 'text.secondary', pointerEvents: 'none', userSelect: 'none' }}>
+          {t('board.moveTo')}
+        </ListSubheader>
+        {targetStatuses.map((status) => <MenuItem key={status} disabled={saving}
+          aria-describedby={moveHeadingId} sx={{ gap: 1 }} onClick={() => {
             setAnchor(null);
             onStatusChange(task.id, status);
-          }}>{t(`board.status.${status}`)}</MenuItem>)}
+          }}>
+          <Box component="span" aria-hidden="true"
+            sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: BOARD_STATUS_COLOR[status], flexShrink: 0 }} />
+          {t(`board.status.${status}`)}
+        </MenuItem>)}
         <Divider />
         <MenuItem onClick={() => { setAnchor(null); onEdit(task); }}>{t('form.edit')}</MenuItem>
         <MenuItem onClick={() => { setAnchor(null); onDelete(task); }} sx={{ color: 'error.main' }}>{t('form.delete')}</MenuItem>

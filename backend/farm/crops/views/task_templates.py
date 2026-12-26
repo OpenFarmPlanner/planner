@@ -34,7 +34,7 @@ class CropTaskTemplateViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets
         return queryset
 
     def _synchronize(
-        self, template: CropTaskTemplate, *, preserve_past_templates: bool = False,
+        self, template: CropTaskTemplate, *, preserve_past_templates: bool = True,
     ) -> None:
         for plan in PlantingPlan.objects.filter(
             project_id=template.project_id, crop_id=template.crop_id,
@@ -62,7 +62,7 @@ class CropTaskTemplateViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets
         snapshot = _serialize_instance(instance)
         instance.deleted_at = timezone.now()
         instance.save(update_fields=['deleted_at', 'updated_at'])
-        self._synchronize(instance, preserve_past_templates=False)
+        self._synchronize(instance, preserve_past_templates=True)
         self.record_revision(
             instance, EntityRevision.ACTION_DELETED, previous_snapshot=snapshot,
             display_name=instance.title, changed_fields=['deleted_at'],

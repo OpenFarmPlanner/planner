@@ -96,6 +96,14 @@ class FragmentValidationTests(unittest.TestCase):
                          ['bed-rotation-hint', 'seed-export-columns', 'seed-export-date-fix'])
         self.assertEqual(replaced, {})
 
+    def test_swedish_text_is_optional_for_older_entries_and_validated_when_present(self) -> None:
+        base = fixture('seed-export-date-fix')
+        content = base + '\n[text.sv]\nsummary = "Datum visas korrekt."\n'
+        item, problems = notes.parse_fragment('seed-export-date-fix.toml', content.encode())
+        self.assertEqual(problems, [])
+        self.assertEqual(item.as_manifest()['text']['sv']['summary'], 'Datum visas korrekt.')
+        self.assert_problem(content.replace('Datum visas korrekt.', ''), 'text.sv.summary')
+
     def test_every_language_and_required_field_is_reported(self) -> None:
         content = fixture('seed-export-date-fix').split('[text.nl]')[0].replace('category = "fixed"\n', '')
         self.assert_problem(content, 'text.nl is missing')

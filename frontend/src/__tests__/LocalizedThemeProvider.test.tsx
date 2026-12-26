@@ -64,3 +64,22 @@ describe('Dutch built-in controls and formatting', () => {
     }
   });
 });
+
+describe('Swedish built-in controls and formatting', () => {
+  it('uses the sv-SE MUI core and DataGrid translations', async () => {
+    await i18n.changeLanguage('sv');
+    render(<LocalizedThemeProvider><Pagination count={3} /></LocalizedThemeProvider>);
+    expect(screen.getByRole('button', { name: 'Gå till nästa sida' })).toBeEnabled();
+    expect(getDataGridLocaleText().columnMenuSortAsc).toBe('Sortera stigande');
+    await act(async () => { await i18n.changeLanguage('en'); });
+  });
+
+  it('formats sv and sv-FI with the canonical sv-SE variant', () => {
+    for (const language of ['sv', 'sv-SE', 'sv-FI']) {
+      const locale = resolveLocaleFromLanguage(language);
+      expect(locale).toBe('sv-SE');
+      expect(new Intl.NumberFormat(locale).format(12345.5)).toBe('12\u00a0345,5');
+      expect(new Intl.DateTimeFormat(locale, { month: 'long' }).format(new Date(2026, 2, 1))).toBe('mars');
+    }
+  });
+});

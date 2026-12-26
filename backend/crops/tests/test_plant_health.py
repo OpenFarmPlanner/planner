@@ -123,7 +123,7 @@ class PlantHealthApiTests(TestCase):
         response = self.approve(entry_id, translations=translations())
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data["status"], "published")
-        self.assertEqual(len(response.data["translations"]), 7)
+        self.assertEqual(len(response.data["translations"]), len(SUPPORTED_LANGUAGE_CODES))
         self.assertEqual(PlantHealthEntry.objects.get(pk=entry_id).revisions.count(), 2)
         self.assertEqual(self.approve(entry_id).status_code, 400)
 

@@ -7,7 +7,7 @@ const languages = [
     menuLabel: 'Apri menu', cropSelectorLabel: 'Seleziona coltura', dialogTitle: 'Modifica traduzione', saveLabel: 'Salva',
     translationAction: /Aggiungi traduzione in italiano/i, editorLabel: /italiano – Traduzione/i,
     description: 'Note colturali italiane di esempio.',
-    languageClause: 'tedesco, inglese, francese, spagnolo, italiano, portoghese e olandese',
+    languageClause: 'tedesco, inglese, francese, spagnolo, italiano, portoghese, olandese e svedese',
     authoritativeClause: 'prevale la versione inglese',
     publicPaths: ['/it', '/it/chi-siamo', '/it/note-legali', '/it/privacy', '/it/termini'],
     routes: {
@@ -22,7 +22,7 @@ const languages = [
     menuLabel: 'Abrir menu', cropSelectorLabel: 'Selecionar cultura', dialogTitle: 'Editar tradução', saveLabel: 'Guardar',
     translationAction: /Adicionar tradução em português/i, editorLabel: /português – Tradução/i,
     description: 'Notas de cultivo portuguesas de exemplo.',
-    languageClause: 'alemão, inglês, francês, espanhol, italiano, português e neerlandês',
+    languageClause: 'alemão, inglês, francês, espanhol, italiano, português, neerlandês e sueco',
     authoritativeClause: 'prevalece a versão inglesa',
     publicPaths: ['/pt', '/pt/sobre', '/pt/aviso-legal', '/pt/privacidade', '/pt/termos'],
     routes: {
@@ -37,7 +37,7 @@ const languages = [
     menuLabel: 'Menu openen', cropSelectorLabel: 'Gewas kiezen', dialogTitle: 'Vertaling bewerken', saveLabel: 'Opslaan',
     translationAction: /Vertaling in het Nederlands toevoegen/i, editorLabel: /Nederlands – Vertaling/i,
     description: 'Nederlandse voorbeeldnotities over de teelt.',
-    languageClause: 'Duits, Engels, Frans, Spaans, Italiaans, Portugees en Nederlands',
+    languageClause: 'Duits, Engels, Frans, Spaans, Italiaans, Portugees, Nederlands en Zweeds',
     authoritativeClause: 'de Engelse versie doorslaggevend',
     publicPaths: ['/nl', '/nl/over', '/nl/juridische-informatie', '/nl/privacy', '/nl/voorwaarden'],
     routes: {
@@ -45,6 +45,21 @@ const languages = [
       anbauplaene: 'Teeltplan', 'gantt-chart': 'Teeltkalender',
       'yield-overview': 'Opbrengstoverzicht', 'seed-demand': 'Zaadbehoefte',
       'young-plant-demand': 'Plantgoedbehoefte', suppliers: 'Leveranciers',
+    },
+  },
+  {
+    code: 'sv', name: 'Swedish', label: 'Svenska', browserLocale: 'sv-FI', accountLabel: 'Språk',
+    menuLabel: 'Öppna menyn', cropSelectorLabel: 'Välj gröda', dialogTitle: 'Redigera översättning', saveLabel: 'Spara',
+    translationAction: /Lägg till översättning till svenska/i, editorLabel: /svenska – översättning/i,
+    description: 'Exempel på odlingsanteckningar på svenska.',
+    languageClause: 'tyska, engelska, franska, spanska, italienska, portugisiska, nederländska och svenska',
+    authoritativeClause: 'har den engelska versionen företräde',
+    publicPaths: ['/sv', '/sv/om', '/sv/juridisk-information', '/sv/integritetspolicy', '/sv/anvandarvillkor'],
+    routes: {
+      dashboard: 'Översikt', 'fields-beds': 'Odlingsytor', crops: 'Mina grödor',
+      anbauplaene: 'Odlingsplaner', 'gantt-chart': 'Odlingskalender',
+      'yield-overview': 'Avkastningsöversikt', 'seed-demand': 'Utsädesbehov',
+      'young-plant-demand': 'Plantbehov', suppliers: 'Leverantörer',
     },
   },
 ] as const;
@@ -205,8 +220,8 @@ for (const language of languages) {
 // The shared language-version sentence also grows in existing legal translations.
 test('existing legal clauses fit on phones after adding languages', async ({ browser }, testInfo) => {
   for (const language of [
-    { code: 'fr', clause: 'allemand, anglais, français, espagnol, italien, portugais et néerlandais', paths: ['/fr/confidentialite', '/fr/conditions-utilisation'] },
-    { code: 'es', clause: 'alemán, inglés, francés, español, italiano, portugués y neerlandés', paths: ['/es/privacidad', '/es/terminos'] },
+    { code: 'fr', clause: 'allemand, anglais, français, espagnol, italien, portugais, néerlandais et suédois', paths: ['/fr/confidentialite', '/fr/conditions-utilisation'] },
+    { code: 'es', clause: 'alemán, inglés, francés, español, italiano, portugués, neerlandés y sueco', paths: ['/es/privacidad', '/es/terminos'] },
   ]) {
     const context = await browser.newContext({ locale: language.code, viewport: { width: 375, height: 800 } });
     const page = await context.newPage();

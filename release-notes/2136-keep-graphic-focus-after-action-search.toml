@@ -1,7 +1,7 @@
 id = "2136-keep-graphic-focus-after-action-search"
 category = "fixed"
 highlight = false
-link = "/app/fields-beds"
+link = "/app/graphic-planning"
 
 [text.de]
 title = "Fokus in der Grafik bleibt nach der Aktionssuche erhalten"

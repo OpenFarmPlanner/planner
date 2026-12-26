@@ -134,9 +134,7 @@
     "growingMethodCultivationTypeMismatch": "De teeltwijze past niet bij de geselecteerde teeltmethode."
   },
   "growingMethod": {
-    "none": "Geen teeltmethode",
-    "noneOffered": "Het gewas heeft geen teeltmethoden.",
-    "cropRequired": "Kies eerst een gewas."
+    "without": "zonder methode"
   },
   "confirmDelete": "Wil je deze teelt echt verwijderen?",
   "addButton": "Teelt toevoegen",

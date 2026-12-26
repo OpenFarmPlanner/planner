@@ -12,7 +12,7 @@ Right-click to duplicate a planting plan, for example for a succession sowing. T
 
 Each planting plan has its own **Planning type**, initially that of its crop. Show the **Planning type** column through **Columns** to change it or filter by it; on a phone you choose it in the plan form. You can change it only in the season the plan was created in and as long as no harvest is recorded.
 
-If the crop offers [growing methods](manual:crops), choose one in the **Growing method** column or in the plan form. The plan then uses the method's cultivation type, durations, spacings and seasonal time windows; calculated dates are recalculated, harvest dates you entered stay. The column is shown once a crop of the project has growing methods. Switching to a crop or cultivation type the method does not fit removes it.
+If the crop offers [growing methods](manual:crops), choose one under **Cultivation type**, in the table or in the plan form, for example “Direct sowing · Seed onion”. The plan then uses the method's cultivation type, durations, spacings and seasonal time windows; calculated dates are recalculated, harvest dates you entered stay. An entry with “no method” uses the crop's values. Switching to a crop that does not have the method removes it.
 
 ## Dates
 

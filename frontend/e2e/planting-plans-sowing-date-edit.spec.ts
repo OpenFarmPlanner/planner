@@ -344,42 +344,43 @@ test.describe('planting plan growing method (#2912)', () => {
     await selectPlannedDates(page);
 
     const row = page.locator(`[role="row"][data-id="${fixture.onionPlanId}"]`);
-    const methodCell = row.locator('[data-field="growing_method"]');
+    const cultivationCell = row.locator('[data-field="cultivation_type"]');
     const sowingCell = row.locator('[data-field="sowing_date"]');
-    await expect(page.getByRole('columnheader', { name: 'Anbauverfahren' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Anbauverfahren' })).toHaveCount(0);
     await expect(sowingCell).toContainText('11.4.2026');
 
-    await methodCell.dblclick();
-    await expect(page.getByRole('option')).toHaveText(['Kein Anbauverfahren', 'Saatzwiebel', 'Steckzwiebel']);
-    await page.getByRole('option', { name: 'Steckzwiebel' }).click();
+    const choose = async (option: string): Promise<void> => {
+      await cultivationCell.dblclick();
+      await page.getByRole('option', { name: option, exact: true }).click();
+      await page.getByRole('heading', { name: 'Anbaupläne' }).click();
+    };
+    const savedPlan = async () => {
+      const plan = await fixture.getOnionPlan();
+      return [plan.growing_method, plan.cultivation_type, plan.harvest_date];
+    };
+
+    await cultivationCell.dblclick();
+    await expect(page.getByRole('option')).toHaveText([
+      'Direktsaat · Saatzwiebel', 'Pflanzung · Steckzwiebel', 'Pfl. Zukauf · Steckzwiebel',
+      'Direktsaat · ohne Verfahren', 'Pflanzung · ohne Verfahren', 'Pfl. Zukauf · ohne Verfahren',
+    ]);
+    await page.getByRole('option', { name: 'Pflanzung · Steckzwiebel' }).click();
     await page.getByRole('heading', { name: 'Anbaupläne' }).click();
-    await expect(methodCell).toHaveText('Steckzwiebel');
+    await expect(cultivationCell).toHaveText('Pflanzung · Steckzwiebel');
     // The method's 40 days of propagation instead of the crop's 20.
     await expect(sowingCell).toContainText('22.3.2026');
-    await expect.poll(async () => {
-      const plan = await fixture.getOnionPlan();
-      return [plan.growing_method, plan.cultivation_type, plan.harvest_date];
-    }).toEqual([fixture.methodIds.Steckzwiebel, 'pre_cultivation', '2026-06-30']);
+    await expect.poll(savedPlan).toEqual([fixture.methodIds.Steckzwiebel, 'pre_cultivation', '2026-06-30']);
 
-    await methodCell.dblclick();
-    await page.getByRole('option', { name: 'Saatzwiebel' }).click();
-    await expect(row.locator('[data-field="cultivation_type"]')).toContainText('Direktsaat');
-    await page.getByRole('heading', { name: 'Anbaupläne' }).click();
-    await expect(methodCell).toHaveText('Saatzwiebel');
-    await expect.poll(async () => {
-      const plan = await fixture.getOnionPlan();
-      return [plan.growing_method, plan.cultivation_type, plan.harvest_date];
-    }).toEqual([fixture.methodIds.Saatzwiebel, 'direct_sowing', '2026-08-29']);
+    await choose('Pfl. Zukauf · Steckzwiebel');
+    await expect.poll(savedPlan).toEqual([fixture.methodIds.Steckzwiebel, 'purchased_transplant', '2026-06-30']);
 
-    // Another cultivation type clears the method in the same edit: the last change wins.
-    await row.locator('[data-field="cultivation_type"]').dblclick();
-    await page.getByRole('option', { name: 'Pflanzung (eigene Anzucht)' }).click();
-    await expect(methodCell).not.toContainText('Saatzwiebel');
-    await page.getByRole('heading', { name: 'Anbaupläne' }).click();
-    await expect.poll(async () => {
-      const plan = await fixture.getOnionPlan();
-      return [plan.growing_method, plan.cultivation_type, plan.harvest_date];
-    }).toEqual([null, 'pre_cultivation', '2026-07-30']);
+    await choose('Direktsaat · Saatzwiebel');
+    await expect(cultivationCell).toHaveText('Direktsaat · Saatzwiebel');
+    await expect.poll(savedPlan).toEqual([fixture.methodIds.Saatzwiebel, 'direct_sowing', '2026-08-29']);
+
+    await choose('Pflanzung · ohne Verfahren');
+    await expect(cultivationCell).toHaveText('Pflanzung');
+    await expect.poll(savedPlan).toEqual([null, 'pre_cultivation', '2026-07-30']);
   });
 
   test('chooses a method by keyboard in the phone form', async ({ page, request }) => {
@@ -391,18 +392,18 @@ test.describe('planting plan growing method (#2912)', () => {
     await card.getByRole('button', { name: /Aktionen für Anbauplan/ }).click();
     await page.getByRole('menuitem', { name: 'Duplizieren' }).click();
     const dialog = page.getByRole('dialog', { name: 'Anbauplan hinzufügen' });
-    const method = dialog.getByRole('combobox', { name: 'Anbauverfahren' });
-    // Empty: the label is the placeholder, as for other optional selects.
-    await expect(method).not.toHaveText(/zwiebel/);
+    const cultivation = dialog.getByRole('combobox', { name: 'Anbauart' });
+    await expect(dialog.getByRole('combobox', { name: 'Anbauverfahren' })).toHaveCount(0);
+    await expect(cultivation).toHaveText('Pflanzung · ohne Verfahren');
 
-    await method.focus();
+    await cultivation.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('option', { name: 'Kein Anbauverfahren' })).toBeFocused();
-    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('option', { name: 'Pflanzung · ohne Verfahren' })).toBeFocused();
+    await page.keyboard.press('Home');
+    await expect(page.getByRole('option', { name: 'Direktsaat · Saatzwiebel' })).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(method).toHaveText('Saatzwiebel');
-    await expect(method).toBeFocused();
-    await expect(dialog.getByRole('combobox', { name: 'Anbauart' })).toHaveText('Direktsaat');
+    await expect(cultivation).toHaveText('Direktsaat · Saatzwiebel');
+    await expect(cultivation).toBeFocused();
 
     const created = page.waitForResponse(response =>
       new URL(response.url()).pathname === '/api/planting-plans/' && response.request().method() === 'POST'

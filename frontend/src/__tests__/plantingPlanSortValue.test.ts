@@ -21,8 +21,7 @@ const getValue = createPlantingPlanSortValueReader<Row>({
   getDisplayedDate: (row) => row.start ?? null,
   getBedLabel: (row) => row.bedLabel,
   getCropLabel: (row) => row.cropLabel,
-  getCultivationTypeOption: (row) => ({ value: 'direct_sowing', label: '', shortLabel: row.typeLabel }),
-  getGrowingMethodLabel: () => '',
+  getCultivationLabel: (row) => row.typeLabel,
   getPlanningTypeLabel: () => '',
   getSeasonStatusLabel: () => '',
 });
@@ -76,6 +75,7 @@ describe('planting-plan Cultivation type sort with the locale labels (#2926)', (
     ['it', ['Piantine acquistate', 'Semina diretta', 'Trapianto']],
     ['pt', ['Compradas', 'Sementeira direta', 'Transplantação']],
     ['nl', ['Directe zaai', 'Ingekocht', 'Uitplanten']],
+    ['sv', ['Direktsådd', 'Inköpta', 'Utplantering']],
   ])('sorts the shown labels in order (%s)', async (language, expected) => {
     await i18n.loadLanguages(language);
     const options = cultivationTypeSelectOptions(i18n.getFixedT(language, 'plantingPlans'));
@@ -86,8 +86,7 @@ describe('planting-plan Cultivation type sort with the locale labels (#2926)', (
       getDisplayedDate: () => null,
       getBedLabel: () => '',
       getCropLabel: () => '',
-      getCultivationTypeOption: findOption,
-      getGrowingMethodLabel: () => '',
+      getCultivationLabel: (row) => findOption(row)?.shortLabel ?? '',
       getPlanningTypeLabel: () => '',
       getSeasonStatusLabel: () => '',
     });

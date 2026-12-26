@@ -16,6 +16,7 @@ import homeFR from '../i18n/locales/fr/home.json';
 import homeIT from '../i18n/locales/it/home.json';
 import homePT from '../i18n/locales/pt/home.json';
 import homeNL from '../i18n/locales/nl/home.json';
+import homeSV from '../i18n/locales/sv/home.json';
 
 type Tree = { [key: string]: string | Tree };
 
@@ -42,6 +43,7 @@ const LEGAL = {
   it: flatten(homeIT.legal as Tree),
   pt: flatten(homePT.legal as Tree),
   nl: flatten(homeNL.legal as Tree),
+  sv: flatten(homeSV.legal as Tree),
 };
 
 const citations = (text: string): string[] =>
@@ -51,11 +53,11 @@ const links = (text: string): string[] =>
   [...text.matchAll(/https?:\/\/[^\s)]+|[\w.+-]+@[\w.-]+\.\w+/g)].map((m) => m[0]).sort();
 
 describe('legal texts say the same in every language', () => {
-  it.each(['fr', 'es', 'de', 'it', 'pt', 'nl'] as const)('%s has every English paragraph and no extra one', (language) => {
+  it.each(['fr', 'es', 'de', 'it', 'pt', 'nl', 'sv'] as const)('%s has every English paragraph and no extra one', (language) => {
     expect([...LEGAL[language].keys()].sort()).toEqual([...LEGAL.en.keys()].sort());
   });
 
-  it.each(['de', 'fr', 'es', 'it', 'pt', 'nl'] as const)('%s cites the same articles, numbers and links as English', (language) => {
+  it.each(['de', 'fr', 'es', 'it', 'pt', 'nl', 'sv'] as const)('%s cites the same articles, numbers and links as English', (language) => {
     for (const [key, english] of LEGAL.en) {
       const text = LEGAL[language].get(key) ?? '';
       expect(citations(text), `citations in ${language}:${key}`).toEqual(citations(english));

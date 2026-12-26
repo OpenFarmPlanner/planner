@@ -135,9 +135,7 @@
     "growingMethodCultivationTypeMismatch": "El tipo de cultivo no coincide con el método de cultivo seleccionado."
   },
   "growingMethod": {
-    "none": "Sin método de cultivo",
-    "noneOffered": "El cultivo no tiene métodos de cultivo.",
-    "cropRequired": "Elige primero un cultivo."
+    "without": "sin método"
   },
   "confirmDelete": "¿Seguro que quieres eliminar esta serie?",
   "addButton": "Añadir serie",

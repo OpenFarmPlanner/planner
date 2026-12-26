@@ -13,6 +13,7 @@ import PrerenderLanguageVisibilityGate from './startup/PrerenderLanguageVisibili
 import { registerServiceWorker } from './pwa/registerServiceWorker'
 import { redirectToPreferredLanguageVersion } from './i18n/publicPageLanguageRedirect'
 import { handleTranslationLoadFailure } from './startup/translationLoadFailure'
+import { installOverlayHistoryPopstateGuard } from './hooks/overlayHistoryPopstate'
 
 // A visitor landing on a public page in the other language is sent to their
 // language version before anything renders (see publicPageLanguageRedirect).
@@ -25,6 +26,8 @@ if (!redirectToPreferredLanguageVersion()) {
 }
 
 function renderApp() {
+  // Must run before BrowserRouter registers its window popstate listener.
+  installOverlayHistoryPopstateGuard()
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <PrerenderLanguageVisibilityGate>

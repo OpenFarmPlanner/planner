@@ -12,7 +12,7 @@ Un clic droit duplique une série, par exemple pour un semis échelonné. Le cha
 
 Chaque série a son propre **Type de planification**, au départ celui de sa culture. Affichez la colonne **Type de planification** via **Colonnes** pour le modifier ou filtrer ; sur mobile, vous le choisissez dans le formulaire de la série. Vous ne pouvez le modifier que dans la saison où la série a été créée et tant qu’aucune récolte n’est enregistrée.
 
-Si la culture propose des [méthodes de culture](manual:crops), choisissez-en une dans la colonne **Méthode de culture** ou dans le formulaire de la série. La série reprend alors le mode de culture, les durées, les espacements et les périodes saisonnières de la méthode ; les dates calculées sont recalculées, les dates de récolte saisies restent. La colonne est affichée dès qu’une culture du projet a des méthodes de culture. Si vous passez à une culture ou à un mode de culture qui ne convient pas à la méthode, elle est retirée.
+Si la culture propose des [méthodes de culture](manual:crops), choisissez-en une sous **Mode de culture**, dans le tableau ou dans le formulaire de la série, par exemple « Semis direct · Oignon de semis ». La série reprend alors le mode de culture, les durées, les espacements et les périodes saisonnières de la méthode ; les dates calculées sont recalculées, les dates de récolte saisies restent. Une entrée « sans méthode » utilise les valeurs de la culture. Si vous passez à une culture qui n’a pas cette méthode, elle est retirée.
 
 ## Dates
 

@@ -1,0 +1,36 @@
+id = "3123-export-dialog-narrow-phone-actions"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+title = "Export-Dialog: Buttons auf sehr schmalen Smartphones gestapelt"
+summary = "Im Export-Dialog stehen Exportieren und Abbrechen auf sehr schmalen Displays untereinander, sodass Abbrechen nicht mehr abgeschnitten wird."
+
+[text.en]
+title = "Export dialog: stack buttons on very narrow phones"
+summary = "In the export dialog, Export and Cancel now stack on very narrow screens so Cancel is no longer clipped."
+
+[text.fr]
+title = "Boîte d'export : boutons empilés sur les écrans très étroits"
+summary = "Dans la boîte d'export, Exporter et Annuler s'empilent désormais sur les écrans très étroits afin qu'Annuler ne soit plus coupé."
+
+[text.es]
+title = "Diálogo de exportación: botones apilados en móviles muy estrechos"
+summary = "En el diálogo de exportación, Exportar y Cancelar ahora se apilan en pantallas muy estrechas para que Cancelar no se recorte."
+
+[text.it]
+title = "Finestra di esportazione: pulsanti impilati su telefoni molto stretti"
+summary = "Nella finestra di esportazione, Esporta e Annulla si dispongono ora uno sopra l'altro sugli schermi molto stretti così Annulla non viene più tagliato."
+
+[text.pt]
+title = "Diálogo de exportação: botões empilhados em ecrãs muito estreitos"
+summary = "No diálogo de exportação, Exportar e Cancelar passam a ficar empilhados em ecrãs muito estreitos para que Cancelar não fique cortado."
+
+[text.nl]
+title = "Exportvenster: knoppen gestapeld op zeer smalle telefoons"
+summary = "In het exportvenster staan Exporteren en Annuleren op zeer smalle schermen nu onder elkaar, zodat Annuleren niet meer wordt afgesneden."
+
+[text.sv]
+title = "Exportdialog: knapparna staplas på mycket smala telefoner"
+summary = "I exportdialogen läggs Exportera och Avbryt nu under varandra på mycket smala skärmar så att Avbryt inte längre kapas."

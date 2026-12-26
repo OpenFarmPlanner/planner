@@ -384,6 +384,10 @@ _MONTH_NAMES: dict[str, tuple[str, ...]] = {
         'januari', 'februari', 'maart', 'april', 'mei', 'juni',
         'juli', 'augustus', 'september', 'oktober', 'november', 'december',
     ),
+    'sv': (
+        'januari', 'februari', 'mars', 'april', 'maj', 'juni',
+        'juli', 'augusti', 'september', 'oktober', 'november', 'december',
+    ),
     'pt': (
         'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
         'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
@@ -446,6 +450,15 @@ _TEXT_FORMS: dict[str, _TextForms] = {
         range='{start} tot {end}',
         week='week {week}',
         week_range='week {start} tot {end}',
+    ),
+    'sv': _TextForms(
+        decade_month={
+            DECADE_EARLY: 'början av {month}', DECADE_MID: 'mitten av {month}',
+            DECADE_LATE: 'slutet av {month}',
+        },
+        range='{start} till {end}',
+        week='vecka {week}',
+        week_range='vecka {start} till {end}',
     ),
     'pt': _TextForms(
         decade_month={
@@ -510,6 +523,11 @@ ENVIRONMENT_LABELS: dict[str, dict[str, str]] = {
         ENVIRONMENT_OPEN_FIELD: 'Ar livre',
         ENVIRONMENT_POLYTUNNEL: 'Túnel',
         ENVIRONMENT_GREENHOUSE: 'Estufa',
+    },
+    'sv': {
+        ENVIRONMENT_OPEN_FIELD: 'Friland',
+        ENVIRONMENT_POLYTUNNEL: 'Plasttunnel',
+        ENVIRONMENT_GREENHOUSE: 'Växthus',
     },
     'nl': {
         ENVIRONMENT_OPEN_FIELD: 'Vollegrond',

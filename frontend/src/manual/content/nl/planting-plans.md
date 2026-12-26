@@ -12,7 +12,7 @@ Met de rechtermuisknop dupliceer je een teelt, bijvoorbeeld voor een opeenvolgen
 
 Elke teelt heeft een eigen **Planningstype**, eerst dat van het gewas. Toon de kolom **Planningstype** via **Kolommen** om het te wijzigen of erop te filteren; op een telefoon kies je het in het formulier van de teelt. Je kunt het alleen wijzigen in het seizoen waarin de teelt is aangemaakt en zolang er geen oogst is geregistreerd.
 
-Biedt het gewas [teeltmethoden](manual:crops), kies er dan een in de kolom **Teeltmethode** of in het formulier van de teelt. De teelt gebruikt dan de teeltwijze, teeltduren, afstanden en seizoensperioden van die methode; berekende datums worden opnieuw berekend, ingevoerde oogstdatums blijven staan. De kolom wordt getoond zodra een gewas van het project teeltmethoden heeft. Kies je een gewas of teeltwijze die niet bij de methode past, dan wordt ze verwijderd.
+Biedt het gewas [teeltmethoden](manual:crops), kies er dan een onder **Teeltwijze**, in de tabel of in het formulier van de teelt, bijvoorbeeld ‘Directe zaai · Zaaiui’. De teelt gebruikt dan de teeltwijze, teeltduren, afstanden en seizoensperioden van die methode; berekende datums worden opnieuw berekend, ingevoerde oogstdatums blijven staan. Een keuze ‘zonder methode’ gebruikt de waarden van het gewas. Kies je een gewas dat de methode niet heeft, dan wordt ze verwijderd.
 
 ## Datums
 

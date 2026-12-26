@@ -243,7 +243,7 @@ describe("PlantingPlans planning_type column (#2395)", () => {
   });
 });
 
-describe("PlantingPlans growing_method column (#2912)", () => {
+describe("PlantingPlans growing methods in the cultivation-type column (#2912)", () => {
   const methodFields = {
     growth_duration_days: null, harvest_duration_days: null, propagation_duration_days: null,
     row_spacing_cm: null, distance_within_row_cm: null, timing_windows: [], inherited: false,
@@ -260,7 +260,6 @@ describe("PlantingPlans growing_method column (#2912)", () => {
   type Setter = (value: unknown, row: Record<string, unknown>, column: unknown, apiRef: unknown) => Record<string, unknown>;
   type Formatter = (value: unknown, row: Record<string, unknown>) => string;
   const column = (field: string) => captured.columns.find((item) => item.field === field)!;
-  const apiRefFor = (original: Record<string, unknown>) => ({ current: { getRow: () => original } });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -281,47 +280,50 @@ describe("PlantingPlans growing_method column (#2912)", () => {
     });
   });
 
-  it("stays hidden in a project whose crops offer no methods", async () => {
-    apiMocks.cropList.mockResolvedValue({ data: { results: [carrot] } });
-    render(<MemoryRouter><PlantingPlans /></MemoryRouter>);
-    await waitFor(() => expect(captured.columns.some((item) => item.field === "growing_method")).toBe(true));
-    expect(captured.columnVisibilityModel.growing_method).toBe(false);
-  });
-
-  it("shows the method, switches the cultivation type with it and is cleared by an unfitting change", async () => {
+  it("shows type and method in one cell and splits a choice into the two fields", async () => {
     apiMocks.cropList.mockResolvedValue({ data: { results: [onion, carrot] } });
     render(<MemoryRouter><PlantingPlans /></MemoryRouter>);
-    await waitFor(() => expect(captured.columnVisibilityModel.growing_method).not.toBe(false));
+    await waitFor(() => expect(screen.getByTestId("cultivation-cell-10")).toHaveTextContent("Direktsaat · Säzwiebel"));
+    expect(captured.columns.some((item) => item.field === "growing_method")).toBe(false);
 
-    const method = column("growing_method");
-    expect(method).toMatchObject({ headerName: "Anbauverfahren", type: "singleSelect", editable: true });
+    const cultivation = column("cultivation_type");
     const saved = { id: 10, crop: 5, cultivation_type: "direct_sowing", growing_method: 51 };
-    expect((method.valueFormatter as unknown as Formatter)(51, saved)).toBe("Säzwiebel");
-    expect(typeof method.valueOptions === "function"
-      ? method.valueOptions({ id: 10, field: "growing_method", row: saved } as never) : [])
-      .toEqual([
-        { value: "", label: "Kein Anbauverfahren" },
-        { value: 51, label: "Säzwiebel" },
-        { value: 52, label: "Steckzwiebel" },
-      ]);
+    expect((cultivation.valueGetter as unknown as Formatter)(undefined, saved)).toBe("direct_sowing:51");
+    const optionsOf = (row: Record<string, unknown>) => (typeof cultivation.valueOptions === "function"
+      ? cultivation.valueOptions({ id: 10, field: "cultivation_type", row } as never) as { value: string; label: string }[] : []);
+    expect(optionsOf(saved).map(({ value, label }) => [value, label])).toEqual([
+      ["direct_sowing:51", "Direktsaat · Säzwiebel"],
+      ["pre_cultivation:52", "Pflanzung · Steckzwiebel"],
+      ["purchased_transplant:52", "Pfl. Zukauf · Steckzwiebel"],
+      ["direct_sowing", "Direktsaat · ohne Verfahren"],
+      ["pre_cultivation", "Pflanzung · ohne Verfahren"],
+      ["purchased_transplant", "Pfl. Zukauf · ohne Verfahren"],
+    ]);
+    expect(optionsOf({ id: 11, crop: 6 }).map(({ label }) => label)).toEqual(["Direktsaat"]);
 
-    const setter = method.valueSetter as unknown as Setter;
-    // An untouched cell leaves the row alone.
-    expect(setter(51, saved, undefined, apiRefFor(saved))).toBe(saved);
-    expect(setter(52, saved, undefined, apiRefFor(saved)))
-      .toMatchObject({ growing_method: 52, cultivation_type: "pre_cultivation" });
-    expect(setter("", saved, undefined, apiRefFor(saved)))
-      .toMatchObject({ growing_method: null, cultivation_type: "direct_sowing" });
+    const setter = cultivation.valueSetter as unknown as Setter;
+    const set = (value: string, row: Record<string, unknown> = saved) => setter(value, row, undefined, undefined);
+    expect(set("purchased_transplant:52")).toMatchObject({ cultivation_type: "purchased_transplant", growing_method: 52 });
+    expect(set("direct_sowing")).toMatchObject({ cultivation_type: "direct_sowing", growing_method: null });
+    // A method never pairs with a cultivation type it is not grown as.
+    expect(set("pre_cultivation:51")).toMatchObject({ cultivation_type: "pre_cultivation", growing_method: null });
 
-    const cultivationSetter = column("cultivation_type").valueSetter as unknown as Setter;
-    expect(cultivationSetter("pre_cultivation", saved, undefined, undefined)).toMatchObject({ growing_method: null });
+    // Another crop in the same edit: the cell's old choice keeps the type, not the method.
     const cropSetter = column("crop").valueSetter as unknown as Setter;
-    expect(cropSetter(6, saved, undefined, undefined)).toMatchObject({ growing_method: null });
-    expect(cropSetter(5, saved, undefined, undefined)).toMatchObject({ growing_method: 51 });
+    expect(set("direct_sowing:51", cropSetter(6, saved, undefined, undefined)))
+      .toMatchObject({ crop: 6, cultivation_type: "direct_sowing", growing_method: null });
+    expect(set("pre_cultivation:52", cropSetter(6, saved, undefined, undefined)))
+      .toMatchObject({ crop: 6, cultivation_type: "", growing_method: null });
+  });
 
-    const reason = (row: Record<string, unknown>) => captured.resolveReadOnlyReason?.(row, "growing_method");
-    expect(reason(saved)).toBeNull();
-    expect(reason({ id: 11, crop: 6 })).toBe("Die Kultur hat keine Anbauverfahren.");
-    expect(reason({ id: -1, isNew: true })).toBe("Wähle zuerst eine Kultur.");
+  it("finds a plan by the name of its growing method", async () => {
+    apiMocks.cropList.mockResolvedValue({ data: { results: [onion, carrot] } });
+    render(<MemoryRouter><PlantingPlans /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByTestId("cultivation-cell-10")).toBeInTheDocument());
+    const search = screen.getByRole("searchbox", { name: "Anbaupläne durchsuchen" });
+    fireEvent.change(search, { target: { value: "Säzwiebel" } });
+    await waitFor(() => expect(screen.getByTestId("cultivation-cell-10").querySelector("mark")).toHaveTextContent("Säzwiebel"));
+    fireEvent.change(search, { target: { value: "Winterzwiebel" } });
+    await waitFor(() => expect(screen.queryByTestId("cultivation-cell-10")).not.toBeInTheDocument());
   });
 });

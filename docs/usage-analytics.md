@@ -2,25 +2,59 @@
 
 The superuser-only Django admin includes a **Nutzungsübersicht** (engagement
 dashboard) for internal product-development decisions, reachable from the Farm
-section of the admin navigation. It derives project activity from the existing
-`created_at` and `updated_at` timestamps on farm data (suppliers, crops and
-supplier data, seed packages, locations, fields, beds and layouts, planting
-plans, tasks, and note attachments). The project table shows members,
-planting plans, last activity and status. Its 7- and 30-day activity filters
-affect only the table. Total parcel area adds each parcel’s stored
-`Field.area_sqm` once. It displays a partial sum when only some parcels have
-recorded areas, and an unknown value when none do. A recorded zero displays
-as zero.
+section of the admin navigation. It derives a project's **Zuletzt aktiv**
+timestamp exclusively from reliable human changes:
+
+- `EntityRevision` entries with either an `actor_account` or a legacy non-empty
+  `user_name`, excluding restore checkpoints (`project_state_v1`), internal
+  bookkeeping snapshots (`_project_version_internal`), and revisions written
+  during demo seeding (`created_at <= demo_seeded_at`).
+- `Feedback` entries linked to the project with a non-null `user`.
+- `NoteAttachment` uploads with a non-null `created_by`.
+
+Automatic writes, migrations (including `updated_at` bumps), and system
+revisions without a human actor never count as activity. `cleanup_history`
+retains the latest pre-cutoff human `EntityRevision` per project alongside its
+entity and checkpoint anchors so retention never erases the last known human
+activity timestamp. When no reliable timestamp survives for a project that holds
+user-created data beyond initial setup (anything beyond the single default
+location, excluding seeded demo content), **Zuletzt aktiv** displays
+**unbekannt** and the status is **Inaktiv**. Untouched projects with only
+automatic setup records display **noch nie** and **Nur angelegt** (replacing
+*Nur registriert*).
+
+All active-project figures on the page (**Gesamtübersicht**, the status filter
+counts, and the **Plattformaktivität** KPI for the selected period) share this
+one human-activity definition.
+
+The **Projekte** table (`#projects`) shows creation date (**Angelegt**), total
+parcel area, members, planting plans, last activity, and status. It supports
+URL-persisted search (`?q=`, case-insensitive substring match on project name),
+status filters with counts matching the current search and visibility scope
+(`?status=active|quiet|inactive|created_only` — **Alle**, **Aktiv**, **Ruhig**,
+**Inaktiv**, **Nur angelegt**; legacy `?activity=7` and `?activity=30` links
+continue to work when no `status` is set), and column sorting (`?o=`). Text
+columns (**Projektname**, **Status**) sort ascending on first click; numeric
+and date columns start descending. **Status** sorts semantically (*Aktiv*,
+*Ruhig*, *Inaktiv*, *Nur angelegt*) with ties broken by planting plans
+descending (and project name ascending for determinism) in both directions.
+Missing values sort last in both directions. A small external script
+(`farm/admin/engagement_dashboard.js`, no inline scripts) preserves scroll
+position and keyboard focus across sorting, search, status, period, series, and
+visibility controls; without JavaScript, project-table controls jump to
+`#projects`. Total parcel area adds each parcel’s stored `Field.area_sqm` once.
+It displays a partial sum when only some parcels have recorded areas, and an
+unknown value when none do. A recorded zero displays as zero.
 
 The project table and aggregate project metrics use the same population.
 By default, this excludes temporary guest workspaces, demo/template projects,
 and projects whose memberships are all superusers. Demo/template projects
 are identified by the seeding timestamp or a known template description.
 **Alle anzeigen** (`?show_all=1`) includes those projects and preserves the
-table’s sort and activity filter. Registration and login totals exclude
-temporary guest accounts in both views and include staff and superusers in
-the expanded view. The template-origin figure and **Demo-Nutzung** have
-their own populations.
+table’s sort, search, status filter, period, and series. Registration and login
+totals exclude temporary guest accounts in both views and include staff and
+superusers in the expanded view. The template-origin figure and **Demo-Nutzung**
+have their own populations.
 
 A **Demo-Nutzung** block, placed between the Gesamtübersicht and the
 "Projekte" table, reports how often the demo is used and whether it leads to
@@ -68,7 +102,8 @@ behavior:
   are not shown).
 - **Growth and activation:** new projects per calendar month derived from the
   project `created_at` timestamp, and how many of them later created their first
-  location or planting plan, including the average number of days that took.
+  planting plan (the automatically created default location does not count),
+  including the median number of days that took.
 - **Seasons:** the average number of seasons per project and the share of
   projects with a configured Saison-Muster (`SeasonPattern`).
 - **Layouts:** the share of projects with at least one bed layout or field

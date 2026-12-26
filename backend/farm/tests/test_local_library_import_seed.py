@@ -12,6 +12,7 @@ from django.core.management.base import CommandError
 from django.db import connection
 from django.test import TestCase, override_settings
 
+from config.languages import SUPPORTED_LANGUAGE_CODES
 from crops.models import CropSpecies
 from farm.history.project_restore import CHECKPOINT_KEY, MAX_PREVIEW_HISTORY_BYTES
 from farm.models import (
@@ -1008,6 +1009,13 @@ class SpeciesModerationLocalSeedTests(TestCase):
     def test_preview_repeat_and_manual_decisions_preserve_existing_data(self):
         existing = CropSpecies.objects.filter(pk=self.published.pk).values().get()
         self.seed()
+        supported = set(SUPPORTED_LANGUAGE_CODES)
+        total = len(supported)
+        self.assertIn(
+            f'({total}/{total}, {total - 2}/{total} with required names, '
+            f'{total - 2}/{total} missing a required name)',
+            self.options['stdout'].getvalue(),
+        )
         self.assertEqual(list(CropSpecies.objects.order_by('pk').values()), self.existing_species)
         self.assertEqual(Project.objects.count(), self.projects_before)
         self.seed(apply=True)
@@ -1019,12 +1027,17 @@ class SpeciesModerationLocalSeedTests(TestCase):
         self.assertEqual(
             CropSpecies.objects.filter(proposed_by=self.user, status='proposed').count(), 3,
         )
-        counts = {}
+        named_languages = {}
         for species in CropSpecies.objects.filter(proposed_by=self.user):
-            counts[species.name.rsplit(' ', 1)[-1]] = sum(
-                bool(row.common_name.strip()) for row in species.translations.all()
-            )
-        self.assertEqual(counts, {'complete': 7, 'optional-missing': 5, 'required-missing': 5})
+            scenario = species.name.rsplit(' ', 1)[-1]
+            named_languages[scenario] = {
+                row.language_code for row in species.translations.all() if row.common_name.strip()
+            }
+        self.assertEqual(named_languages, {
+            'complete': supported,
+            'optional-missing': supported - {'nl', 'pt'},
+            'required-missing': supported - {'nl', 'en'},
+        })
         proposal = CropSpecies.objects.filter(proposed_by=self.user).first()
         proposal.status = 'published'
         proposal.name = 'Manual local decision and rename'

@@ -12,7 +12,7 @@ Com o botão direito, duplica uma série, por exemplo para uma sementeira escalo
 
 Cada série tem o seu próprio **Tipo de planeamento**, inicialmente o da sua cultura. A coluna **Tipo de planeamento** é apresentada através de **Colunas** para o alterar ou filtrar; no telemóvel, é escolhido no formulário da série. Só pode ser alterado na época em que a série foi criada e enquanto não houver colheitas registadas.
 
-Se a cultura oferecer [métodos de cultivo](manual:crops), é escolhido um na coluna **Método de cultivo** ou no formulário da série. A série usa então o tipo de cultivo, as durações, os espaçamentos e os períodos sazonais do método; as datas calculadas são recalculadas e as datas de colheita introduzidas mantêm-se. A coluna é apresentada assim que uma cultura do projeto tiver métodos de cultivo. Ao mudar para uma cultura ou um tipo de cultivo que não se adequa ao método, este é removido.
+Se a cultura oferecer [métodos de cultivo](manual:crops), é escolhido um em **Tipo de cultivo**, na tabela ou no formulário da série, por exemplo «Sementeira direta · Cebola de semente». A série usa então o tipo de cultivo, as durações, os espaçamentos e os períodos sazonais do método; as datas calculadas são recalculadas e as datas de colheita introduzidas mantêm-se. Uma entrada «sem método» usa os valores da cultura. Ao mudar para uma cultura que não tem o método, este é removido.
 
 ## Datas
 

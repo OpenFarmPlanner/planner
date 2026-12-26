@@ -34,7 +34,7 @@ class NormalizeLanguageTagTest(SimpleTestCase):
             self.assertEqual(normalize_language_tag(tag), 'es', tag)
 
     def test_supported_codes_are_ordered_english_german_french_spanish(self):
-        self.assertEqual(SUPPORTED_LANGUAGE_CODES, ('en', 'de', 'fr', 'es', 'it', 'pt', 'nl'))
+        self.assertEqual(SUPPORTED_LANGUAGE_CODES, ('en', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'sv'))
 
     def test_italian_regional_tags_normalize_to_it(self):
         for tag in ('it', 'it-IT', 'it-CH', 'IT_it'):
@@ -44,6 +44,11 @@ class NormalizeLanguageTagTest(SimpleTestCase):
         for tag in ('pt', 'pt-PT', 'pt-BR', 'PT_pt'):
             self.assertEqual(normalize_language_tag(tag), 'pt', tag)
         self.assertEqual(parse_accept_language('pt-BR,pt;q=0.9,en;q=0.8'), 'pt')
+
+    def test_swedish_regional_tags_normalize_to_sv(self):
+        for tag in ('sv', 'sv-SE', 'sv-FI', 'SV_fi'):
+            self.assertEqual(normalize_language_tag(tag), 'sv', tag)
+        self.assertEqual(parse_accept_language('sv-FI,sv;q=0.9,en;q=0.8'), 'sv')
 
     def test_dutch_regional_tags_normalize_to_nl(self):
         for tag in ('nl', 'nl-NL', 'nl-BE', 'NL_nl'):
@@ -98,10 +103,16 @@ class UiLanguagePreferenceTest(SimpleTestCase):
 
 class FallbackChainTest(SimpleTestCase):
     def test_requested_language_comes_first_then_english_then_the_rest(self):
-        self.assertEqual(build_fallback_chain('de'), ('de', 'en', 'fr', 'es', 'it', 'pt', 'nl'))
-        self.assertEqual(build_fallback_chain('en'), ('en', 'de', 'fr', 'es', 'it', 'pt', 'nl'))
-        self.assertEqual(build_fallback_chain('fr'), ('fr', 'en', 'de', 'es', 'it', 'pt', 'nl'))
-        self.assertEqual(build_fallback_chain('es-419'), ('es', 'en', 'de', 'fr', 'it', 'pt', 'nl'))
+        expected = {
+            'de': ('de', 'en', 'fr', 'es', 'it', 'pt', 'nl', 'sv'),
+            'en': ('en', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'sv'),
+            'fr': ('fr', 'en', 'de', 'es', 'it', 'pt', 'nl', 'sv'),
+            'es-419': ('es', 'en', 'de', 'fr', 'it', 'pt', 'nl', 'sv'),
+            'sv-FI': ('sv', 'en', 'de', 'fr', 'es', 'it', 'pt', 'nl'),
+        }
+        for tag, chain in expected.items():
+            with self.subTest(tag=tag):
+                self.assertEqual(build_fallback_chain(tag), chain)
 
     def test_unsupported_request_falls_back_to_english_first(self):
         self.assertEqual(build_fallback_chain('ja')[0], DEFAULT_LANGUAGE_CODE)

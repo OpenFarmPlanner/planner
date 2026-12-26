@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { GridApi, GridColDef } from '@mui/x-data-grid';
 import {
+  areEditableRowFieldsUnchanged,
   areRowDraftValuesEqual,
   mergeVisibleDateEditInputValues,
   readDraftRow,
@@ -124,5 +125,29 @@ describe('areRowDraftValuesEqual', () => {
     expect(
       areRowDraftValuesEqual(extendedColumns, { ...base, bed: 4 }, base, undefined, ['bed']),
     ).toBe(false);
+  });
+});
+
+describe('columns whose editor writes companion fields', () => {
+  const typeColumn: GridColDef[] = [{
+    field: 'type', editable: true, valueGetter: (_value, row: TestRow) => `${String(row.type)}:${String(row.method)}`,
+  }];
+  const companions = { type: ['method'] };
+  const saved: TestRow = { id: 1, name: 'plan', type: 'direct', method: null };
+
+  it('keeps a companion change that leaves the column field as it was', () => {
+    const api = {
+      getRowWithUpdatedValues: () => ({ ...saved, type: 'direct', method: 51 }),
+    } as unknown as GridApi;
+    expect(readDraftRow(api, typeColumn, saved, 1, companions)).toMatchObject({ type: 'direct', method: 51 });
+    expect(readDraftRow(api, typeColumn, saved, 1)).toMatchObject({ method: null });
+  });
+
+  it('compares the stored fields, so only a real change counts', () => {
+    const changed = { ...saved, method: 51 };
+    expect(areEditableRowFieldsUnchanged(typeColumn, { ...saved }, saved, undefined, companions)).toBe(true);
+    expect(areEditableRowFieldsUnchanged(typeColumn, changed, saved, undefined, companions)).toBe(false);
+    expect(areRowDraftValuesEqual(typeColumn, { ...saved }, saved, undefined, [], companions)).toBe(true);
+    expect(areRowDraftValuesEqual(typeColumn, changed, saved, undefined, [], companions)).toBe(false);
   });
 });

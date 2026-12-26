@@ -50,6 +50,7 @@ export default function Dashboard() {
   const [beds, setBeds] = useState<Bed[]>([]);
   const [crops, setCrops] = useState<Crop[]>([]);
   const [plans, setPlans] = useState<PlantingPlan[]>([]);
+  const [hasAnyPlans, setHasAnyPlans] = useState(false);
   const newTaskPlanId = (location.state as { newTaskPlantingPlanId?: number } | null)?.newTaskPlantingPlanId;
   const initialTaskPlan = newTaskPlanId && seasonId
     ? plans.find(plan => plan.id === newTaskPlanId && plan.season === seasonId) : undefined;
@@ -95,6 +96,7 @@ export default function Dashboard() {
         setBeds(bedsRes.results);
         setCrops(cropsRes.results);
         setPlans(plansRes.results.filter(plan => !plan.carried_over || plan.id === linkedTask?.planting_plan));
+        setHasAnyPlans(plansRes.results.length > 0);
         if (linkedTask) setEditor(linkedTask);
         setError(false);
       } catch {
@@ -179,14 +181,14 @@ export default function Dashboard() {
     hasFields: fields.length > 0,
     hasBeds: beds.length > 0,
     hasCrops: crops.length > 0,
-    hasPlans: plans.length > 0,
+    hasPlans: hasAnyPlans,
   });
 
   const checklistItems = [
     { key: 'fields', label: t('dashboard:checklist.field'), done: fields.length > 0 },
     { key: 'beds', label: t('dashboard:checklist.bed'), done: beds.length > 0 },
     { key: 'crops', label: t('dashboard:checklist.crop'), done: crops.length > 0 },
-    { key: 'plans', label: t('dashboard:checklist.plan'), done: plans.length > 0 },
+    { key: 'plans', label: t('dashboard:checklist.plan'), done: hasAnyPlans },
   ] as const;
 
   if (loading) return <PageContainer mobileInset><PageSurface variant="contentFit"><Typography>{t('common:messages.loading')}</Typography></PageSurface></PageContainer>;

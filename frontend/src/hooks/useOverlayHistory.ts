@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 import { createTransientId } from '../utils/transientId';
+import { registerOverlayPopstateInterceptor } from './overlayHistoryPopstate';
 
 interface UseOverlayHistoryOptions {
   open: boolean;
@@ -150,12 +151,16 @@ function leaveEntries(consumed: OverlayEntry[], afterLeaving: () => void): void 
     }
     : null;
 
+  let unregisterCarry = () => {};
   const finishLeaving = (): void => {
-    window.removeEventListener('popstate', carryLatestState, { capture: true });
+    unregisterCarry();
     window.removeEventListener('popstate', finishLeaving);
     queueMicrotask(afterLeaving);
   };
-  // Capture listeners on window run before the router's own popstate listener.
+  // `installOverlayHistoryPopstateGuard()` registers its window listener before
+  // React Router mounts, so AT_TARGET popstate registration order runs
+  // `carryLatestState` first in real browsers (capture alone does not reorder
+  // target-phase listeners on `window`).
   const carryLatestState = (event: PopStateEvent): void => {
     if (carried === null || consumed.some(isCurrentEntry)) {
       return;
@@ -164,7 +169,7 @@ function leaveEntries(consumed: OverlayEntry[], afterLeaving: () => void): void 
     window.history.replaceState(carried.state, '', carried.url);
     finishLeaving();
   };
-  window.addEventListener('popstate', carryLatestState, { capture: true });
+  unregisterCarry = registerOverlayPopstateInterceptor(carryLatestState);
   window.addEventListener('popstate', finishLeaving);
 
   if (consumed.length === 1) {

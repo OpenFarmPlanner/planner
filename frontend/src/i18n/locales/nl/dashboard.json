@@ -61,6 +61,7 @@
     "noDate": "Geen uiterste datum",
     "dateOverride": "Datum handmatig gewijzigd",
     "changeStatus": "Status wijzigen: {{title}}",
+    "moveTo": "Verplaatsen naar",
     "dragInstructions": "Sleep de taakkaart naar een andere kolom. Je kunt de status ook met het toetsenbord wijzigen via het statusmenu.",
     "dragStarted": "{{title}} verplaatsen.",
     "dragOver": "Doel: {{status}}.",

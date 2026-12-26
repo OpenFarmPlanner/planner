@@ -29,6 +29,7 @@ describe('Intl plural categories', () => {
     expect(categories('it-IT')).toEqual(['other', 'one', 'other', 'many']);
     expect(categories('pt-PT')).toEqual(['other', 'one', 'other', 'many']);
     expect(categories('nl-NL')).toEqual(['other', 'one', 'other', 'other']);
+    expect(categories('sv-SE')).toEqual(['other', 'one', 'other', 'other']);
   });
 
   it('uses pt-PT rules for the pt bundle, including zero and fractional counts', () => {
@@ -49,6 +50,7 @@ describe('plural texts', () => {
     ['it', ['0 serie', '1 serie', '2 serie', '1000000 serie']],
     ['pt', ['0 séries', '1 série', '2 séries', '1000000 séries']],
     ['nl', ['0 teelten', '1 teelt', '2 teelten', '1000000 teelten']],
+    ['sv', ['0 odlingsplaner', '1 odlingsplan', '2 odlingsplaner', '1000000 odlingsplaner']],
   ])('renders search.count in %s for 0, 1, 2 and 1000000', (language, expected) => {
     expect(COUNTS.map((count) => render(language, 'search.count', count))).toEqual(expected);
   });
@@ -66,6 +68,7 @@ describe('plural texts', () => {
     ['it', '1 aiuola proposta', '2 aiuole proposte'],
     ['pt', '1 canteiro proposto', '2 canteiros propostos'],
     ['nl', '1 voorgesteld bed', '2 voorgestelde bedden'],
+    ['sv', '1 föreslagen bädd', '2 föreslagna bäddar'],
   ])('pluralizes the accessible bed layout label in %s', (language, one, other) => {
     const t = i18n.getFixedT(language, 'hierarchy');
     expect(t('dialogs.bulkCreateBeds.layoutGraphic', { count: 1 }).endsWith(one)).toBe(true);

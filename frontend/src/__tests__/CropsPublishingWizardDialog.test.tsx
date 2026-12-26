@@ -1569,7 +1569,7 @@ describe('CropsPublishingWizardDialog', () => {
     expect(screen.getAllByRole('combobox')).toHaveLength(1);
   });
 
-  it.each(['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'])('uses UI language %s for a new species proposal and publication', async (language) => {
+  it.each(['de', 'en', 'fr', 'es', 'it', 'pt', 'nl', 'sv'])('uses UI language %s for a new species proposal and publication', async (language) => {
     await i18n.changeLanguage(language);
     cropSpeciesListMock.mockResolvedValue({ data: { count: 0, results: [] } });
     const onPublish = vi.fn();
