@@ -25,7 +25,7 @@ const createEditCellParams = (
   field: 'crop',
   value: 1,
   hasFocus: true,
-  api: { setEditCellValue: vi.fn() },
+  api: { setEditCellValue: vi.fn(), getRowWithUpdatedValues: vi.fn(() => ({ id: 1 })) },
   ...overrides,
 } as unknown as GridRenderEditCellParams);
 
@@ -105,9 +105,9 @@ describe('select edit cell open requests', () => {
       buildSelectEditCellKey(params.id, params.field),
       <CultivationTypeEditCell
         {...params}
-        options={[
-          { value: 'direct_sowing', label: 'Direktsaat' },
-          { value: 'transplanting', label: 'Vorkultur' },
+        getOptions={() => [
+          { value: 'direct_sowing', label: 'Direktsaat', shortLabel: 'Direktsaat' },
+          { value: 'pre_cultivation', label: 'Vorkultur', shortLabel: 'Vorkultur' },
         ]}
         placeholder="Kulturtyp wählen"
       />,

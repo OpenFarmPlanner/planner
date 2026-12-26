@@ -48,7 +48,7 @@ Under **Task templates** on a crop, you define recurring or one-off care steps t
 3. Choose the **Reference event** (**Start propagation**, **Direct sowing**, **Transplant**, **Start harvesting** or **Finish harvesting**) and the **Offset in days** (negative values fall before the event, positive values after, from −3650 to 3650 days). With **Every year**, you can also pick **Date in the year** (day and month without an offset, e.g. for winter pruning).
 4. With **Every … days**, enter the **Interval in days** and choose under **Repeat until** whether to generate a fixed **Number of tasks** (up to 1000 per template and planting plan) or repeat until **Start harvesting** or **Finish harvesting**.
 
-Each occurrence is created as its own task in the season containing its due date and can be checked off or rescheduled independently. For perennial plantings, yearly templates follow each season's harvest window, the anniversary, or the chosen date in the year until the clearing date. Creating or editing a template never adds overdue tasks for past dates. Deleting a template later keeps already completed tasks and manually edited dates.
+Each occurrence is created as its own task in the season containing its due date and can be checked off or rescheduled independently. For perennial plantings, yearly templates follow each season's harvest window, the anniversary, or the chosen date in the year until the clearing date. For existing perennial plantings, yearly templates and one-time templates on the annual harvest window do not add overdue tasks for past dates when creating or editing a template or updating the plan. Deleting a template later keeps already completed tasks and manually edited dates.
 
 ## Crop library
 

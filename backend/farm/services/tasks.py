@@ -1052,10 +1052,12 @@ def _adopt_yearly_leftovers_for_non_yearly(
     *,
     sync_existing: bool,
     active_indices: set[int],
+    reopen_floor: date = date.min,
+    fill_past_season_id: int | None = None,
 ) -> set[int]:
     yearly_leftovers = {idx: task for idx, task in stored.items() if idx >= 1000}
     skip_indices: set[int] = set()
-    for index, (due, _season_id) in list(expected_non_yearly.items()):
+    for index, (due, season_id) in list(expected_non_yearly.items()):
         if index in stored:
             continue
         matched_idx = _matching_template_index(
@@ -1068,6 +1070,7 @@ def _adopt_yearly_leftovers_for_non_yearly(
             sync_existing
             and index in active_indices
             and _is_system_cancelled_template_task(matched_task)
+            and (due >= reopen_floor or season_id == fill_past_season_id)
         )
         if _is_protected_template_task(matched_task) and not reopenable:
             # Keep the protected row untouched and avoid creating a duplicate at `index`.
@@ -1078,6 +1081,42 @@ def _adopt_yearly_leftovers_for_non_yearly(
             stored[index] = stored.pop(matched_idx)
         yearly_leftovers.pop(matched_idx, None)
     return skip_indices
+
+
+def _expected_non_yearly_dates(
+    plan: PlantingPlan,
+    template: Any,
+    template_events: dict[str, date],
+    seasons: list[tuple[int, date, date]],
+    *,
+    uses_annual_window: bool,
+) -> dict[int, tuple[date, int]]:
+    expected: dict[int, tuple[date, int]] = {}
+    for index, due in enumerate(template_occurrence_dates(template, template_events)):
+        season_id = _season_for_date(due, seasons) if uses_annual_window else plan.season_id
+        if season_id is not None:
+            expected[index] = (due, season_id)
+    return expected
+
+
+def _non_yearly_reschedule_allowed(
+    existing: Task,
+    due: date,
+    season_id: int,
+    *,
+    skip_past_annual: bool,
+    preserve_before: date | None,
+    create_floor: date,
+    fill_past_season_id: int | None,
+) -> bool:
+    if not skip_past_annual:
+        return True
+    return _can_reschedule_yearly_task(
+        existing, due, season_id,
+        preserve_before=preserve_before,
+        yearly_create_floor=create_floor,
+        fill_past_season_id=fill_past_season_id,
+    )
 
 
 def _reconcile_non_yearly_template(
@@ -1092,15 +1131,16 @@ def _reconcile_non_yearly_template(
     new_season_id: int | None,
     pending_creates: list[Task] | None,
     pending_revisions: list[tuple[Task, Project]] | None,
+    preserve_before: date | None = None,
+    create_floor: date = date.min,
+    fill_past_season_id: int | None = None,
 ) -> None:
     uses_annual_window = template.reference_event in annual_harvest_events
-    dates = template_occurrence_dates(template, template_events)
-    expected_non_yearly: dict[int, tuple[date, int]] = {}
-    for index, due in enumerate(dates):
-        season_id = _season_for_date(due, seasons) if uses_annual_window else plan.season_id
-        if season_id is not None:
-            expected_non_yearly[index] = (due, season_id)
-
+    skip_past_annual = uses_annual_window and template.repeat_interval_days is None
+    annual_floor = create_floor if skip_past_annual else date.min
+    expected_non_yearly = _expected_non_yearly_dates(
+        plan, template, template_events, seasons, uses_annual_window=uses_annual_window,
+    )
     active_non_yearly = (
         {idx: pair for idx, pair in expected_non_yearly.items() if pair[1] == new_season_id}
         if new_season_id is not None
@@ -1111,19 +1151,29 @@ def _reconcile_non_yearly_template(
         plan, stored, expected_non_yearly,
         sync_existing=sync_existing,
         active_indices=set(active_non_yearly),
+        reopen_floor=annual_floor,
+        fill_past_season_id=fill_past_season_id,
     )
     for index, (due, season_id) in active_non_yearly.items():
         if index in skip_indices:
             continue
         existing = stored.pop(index, None)
         if existing is None:
-            _create_template_task(
-                plan, template, due, season_id, index,
-                pending_creates=pending_creates,
-                pending_revisions=pending_revisions,
-            )
+            if due >= annual_floor or season_id == fill_past_season_id:
+                _create_template_task(
+                    plan, template, due, season_id, index,
+                    pending_creates=pending_creates,
+                    pending_revisions=pending_revisions,
+                )
         elif sync_existing:
-            _sync_template_task_dates(existing, plan, due, season_id, can_reschedule=True)
+            can_reschedule = _non_yearly_reschedule_allowed(
+                existing, due, season_id,
+                skip_past_annual=skip_past_annual,
+                preserve_before=preserve_before,
+                create_floor=create_floor,
+                fill_past_season_id=fill_past_season_id,
+            )
+            _sync_template_task_dates(existing, plan, due, season_id, can_reschedule=can_reschedule)
 
     if sync_existing and new_season_id is None:
         for leftover in stored.values():
@@ -1218,6 +1268,9 @@ def _reconcile_plan_templates(
                 new_season_id=new_season_id,
                 pending_creates=pending_creates,
                 pending_revisions=pending_revisions,
+                preserve_before=preserve_before,
+                create_floor=yearly_create_floor,
+                fill_past_season_id=fill_past_season_id,
             )
 
     if sync_existing and new_season_id is None:

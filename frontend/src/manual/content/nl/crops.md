@@ -48,7 +48,7 @@ Onder **Taaksjablonen** bij een gewas leg je losse of terugkerende verzorgingsst
 3. Kies de **Referentiegebeurtenis** (**Opkweek starten**, **Directe zaai**, **Uitplanten**, **Begin oogst** of **Einde oogst**) en de **Verschuiving in dagen** (negatieve waarden liggen vóór de gebeurtenis, positieve erna, van −3650 tot 3650 dagen). Bij **Elk jaar** kun je ook **Datum in het jaar** kiezen (dag en maand zonder verschuiving, bijv. voor wintersnoei).
 4. Vul bij **Elke … dagen** het **Interval in dagen** in en kies onder **Herhalen tot** een vast **Aantal taken** (maximaal 1000 per sjabloon en teelt) of herhaling tot **Begin oogst** of **Einde oogst**.
 
-Elke herhaling wordt als eigen taak aangemaakt in het seizoen van de vervaldatum en kan los worden afgevinkt of verplaatst. Bij meerjarige teelten volgen jaarlijkse sjablonen het oogstvenster van elk seizoen, de verjaardag of de gekozen datum in het jaar tot aan de rooidatum. Het aanmaken of wijzigen van een sjabloon voegt nooit achterstallige taken voor verlopen datums toe. Verwijder je een sjabloon later, dan blijven voltooide taken en handmatig gewijzigde datums behouden.
+Elke herhaling wordt als eigen taak aangemaakt in het seizoen van de vervaldatum en kan los worden afgevinkt of verplaatst. Bij meerjarige teelten volgen jaarlijkse sjablonen het oogstvenster van elk seizoen, de verjaardag of de gekozen datum in het jaar tot aan de rooidatum. Bij bestaande meerjarige teelten voegen jaarlijkse sjablonen en eenmalige sjablonen op het jaarlijkse oogstvenster geen achterstallige taken voor verlopen datums toe wanneer je een sjabloon aanmaakt of wijzigt of de teelt bijwerkt. Verwijder je een sjabloon later, dan blijven voltooide taken en handmatig gewijzigde datums behouden.
 
 ## Gewassenbibliotheek
 
