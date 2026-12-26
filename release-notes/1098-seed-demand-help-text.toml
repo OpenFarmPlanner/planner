@@ -1,0 +1,25 @@
+id = "1098-seed-demand-help-text"
+category = "fixed"
+highlight = false
+link = "/app/seed-demand"
+
+[text.de]
+summary = "Die Hilfe zum Saatgutbedarf trennt Direktsaat, eigene Anzucht und gekaufte Jungpflanzen und nennt Fläche, Reihenlänge und Pflanzenzahl."
+
+[text.en]
+summary = "Seed-demand help now separates direct sowing, home-raised and bought-in plants, and covers area, row-length and plant-count rates."
+
+[text.fr]
+summary = "L’aide du besoin en semences distingue semis direct, plants autoproduits et achetés, et cite surface, longueur de rang et nombre de plants."
+
+[text.es]
+summary = "La ayuda de necesidad de semillas separa siembra directa, plantel propio y comprado, y cita superficie, longitud de hilera y plantas."
+
+[text.it]
+summary = "La guida del fabbisogno di sementi distingue semina diretta, piantine autoprodotte e acquistate, e cita superficie, file e numero di piante."
+
+[text.pt]
+summary = "A ajuda de sementes separa sementeira direta, viveiro próprio e plantas compradas, e cita área, comprimento de linha e plantas."
+
+[text.nl]
+summary = "De hulp bij zaadbehoefte onderscheidt directe zaai, eigen opkweek en ingekochte planten en noemt oppervlakte, rijlengte en aantal planten."

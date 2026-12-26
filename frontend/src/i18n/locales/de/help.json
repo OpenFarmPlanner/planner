@@ -242,7 +242,7 @@
     },
     "seedDemand": {
       "title": "Hilfe: Saatgutbedarf",
-      "intro": "Hier siehst du, wie viel Saatgut du für die Anbaupläne der aktiven Saison brauchst: für Direktsaat und für Pflanzungen aus eigener Anzucht. Die Menge ergibt sich aus der Aussaatmenge der Kultur und der geplanten Fläche. Bei Plänen mit Reihen zählt für Mengen pro Meter die geplante Reihenlänge.\n\nPflanzungen mit gekauften Pflanzen sind hier nicht enthalten, sie findest du im Jungpflanzenbedarf. Wann du aussäen musst, zeigt die Anzuchtansicht im Anbaukalender.",
+      "intro": "Hier siehst du, wie viel Saatgut du für die Anbaupläne der aktiven Saison brauchst: für Direktsaat und für Pflanzungen aus eigener Anzucht. Je nach Einheit der Aussaatmenge zählt dafür die geplante Fläche (z. B. g/m²), die geplante Reihenlänge bzw. der Reihenabstand (z. B. Korn/lfm) oder die Ziel-Pflanzenzahl (z. B. Korn/Pflanze).\n\nPflanzungen mit gekauften Pflanzen sind hier nicht enthalten, sie findest du im Jungpflanzenbedarf. Das Aussaatdatum von Direktsaaten steht am jeweiligen Anbauplan im Anbaukalender; die Anzuchtansicht zeigt nur die eigene Anzucht.",
       "symbolsTitle": "Symbole und Bedienelemente",
       "symbols": {
         "supplierSelect": "Lieferant pro Kultur festlegen",

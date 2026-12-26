@@ -242,7 +242,7 @@
     },
     "seedDemand": {
       "title": "Ajuda: necessidades de sementes",
-      "intro": "Veja aqui a quantidade de sementes necessária para as séries da época ativa, para sementeira direta e transplantações de viveiro próprio. A quantidade é calculada a partir da dose de sementeira da cultura e da área planeada. Nos planos com linhas, as doses por metro usam o comprimento de linha planeado.\n\nAs transplantações com plantas compradas não são incluídas aqui, mas nas necessidades de plantas de viveiro. A altura de semear é apresentada na vista de viveiro do calendário de cultivo.",
+      "intro": "Veja aqui a quantidade de sementes necessária para as séries da época ativa: para sementeira direta e para transplantações de viveiro próprio. Consoante a unidade da dose de sementeira, o cálculo usa a área planeada (por ex., g/m²), o comprimento ou o espaçamento entre linhas (por ex., sementes/m linear) ou o número de plantas previsto (por ex., sementes/planta).\n\nAs transplantações com plantas compradas não são incluídas aqui, mas nas necessidades de plantas de viveiro. A data da sementeira direta aparece na própria série no calendário de cultivo; a vista de viveiro mostra apenas as plantas de viveiro próprio.",
       "symbolsTitle": "Ícones e controlos",
       "symbols": {
         "supplierSelect": "Definir fornecedor por cultura",

@@ -242,7 +242,7 @@
     },
     "seedDemand": {
       "title": "Aide : Besoin en semences",
-      "intro": "Vous voyez ici la quantité de semences nécessaire aux plans de culture de la saison active : pour le semis direct et pour les plantations de plants autoproduits. La quantité découle de la dose de semis de la culture et de la surface prévue. Pour les plans avec rangs, les doses par mètre utilisent la longueur de rang prévue.\n\nLes plantations de plants achetés n'y figurent pas : vous les trouverez dans le besoin en plants. Le moment du semis est indiqué dans la vue Pépinière du calendrier de culture.",
+      "intro": "Vous voyez ici la quantité de semences nécessaire aux plans de culture de la saison active : pour le semis direct et pour les plantations de plants autoproduits. Selon l’unité de la dose de semis, le calcul utilise la surface prévue (p. ex. g/m²), la longueur ou l’écartement des rangs (p. ex. graines/m linéaire) ou le nombre de plants visé (p. ex. graines/plant).\n\nLes plantations de plants achetés n’y figurent pas : vous les trouverez dans le besoin en plants. La date du semis direct figure sur le plan de culture dans le calendrier de culture ; la vue Pépinière ne concerne que les plants autoproduits.",
       "symbolsTitle": "Icônes et commandes",
       "symbols": {
         "supplierSelect": "Définir le fournisseur par culture",

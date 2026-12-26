@@ -596,6 +596,32 @@ OPERATOR_ALERT_EMAILS = (
     if DEPLOYMENT_ENVIRONMENT == 'production' else []
 )
 
+# Bounded operator alerts for sustained authentication abuse (#2021).
+AUTH_ABUSE_WINDOW_SECONDS = int(_env_str('AUTH_ABUSE_WINDOW_SECONDS', '900') or '900')
+AUTH_ABUSE_ALERT_COOLDOWN_SECONDS = int(
+    _env_str('AUTH_ABUSE_ALERT_COOLDOWN_SECONDS', '1800') or '1800'
+)
+AUTH_ABUSE_ALERT_HOURLY_QUOTA = int(_env_str('AUTH_ABUSE_ALERT_HOURLY_QUOTA', '6') or '6')
+AUTH_ABUSE_LOGIN_FAILURE_GLOBAL_THRESHOLD = int(
+    _env_str('AUTH_ABUSE_LOGIN_FAILURE_GLOBAL_THRESHOLD', '40') or '40'
+)
+AUTH_ABUSE_MIN_DISTINCT_BUCKETS = int(
+    _env_str('AUTH_ABUSE_MIN_DISTINCT_BUCKETS', '3') or '3'
+)
+AUTH_ABUSE_LOGIN_FAILURE_PEER_THRESHOLD = int(
+    _env_str('AUTH_ABUSE_LOGIN_FAILURE_PEER_THRESHOLD', '25') or '25'
+)
+AUTH_ABUSE_CORROBORATING_THROTTLE_THRESHOLD = int(
+    _env_str('AUTH_ABUSE_CORROBORATING_THROTTLE_THRESHOLD', '3') or '3'
+)
+AUTH_ABUSE_THROTTLE_THRESHOLD = int(_env_str('AUTH_ABUSE_THROTTLE_THRESHOLD', '15') or '15')
+AUTH_ABUSE_TOKEN_FAILURE_THRESHOLD = int(
+    _env_str('AUTH_ABUSE_TOKEN_FAILURE_THRESHOLD', '15') or '15'
+)
+AUTH_ABUSE_REGISTRATION_ABUSE_THRESHOLD = int(
+    _env_str('AUTH_ABUSE_REGISTRATION_ABUSE_THRESHOLD', '15') or '15'
+)
+
 # Data-growth guard rails (docs/account-trust-levels.md#data-growth-guard-rails).
 # Far above any real use; they bound abuse, they are not plan limits.
 MAX_CROPS_PER_PROJECT = int(_env_str('MAX_CROPS_PER_PROJECT', '20000') or '20000')

@@ -242,7 +242,7 @@
     },
     "seedDemand": {
       "title": "Ayuda: Necesidad de semillas",
-      "intro": "Aquí ves cuánta semilla necesitan los planes de cultivo de la temporada activa: para la siembra directa y para los trasplantes de plantel propio. La cantidad resulta de la dosis de siembra del cultivo y de la superficie prevista. En los planes con filas, las dosis por metro usan la longitud de fila prevista.\n\nLos trasplantes de plantel comprado no se incluyen aquí; los encontrarás en la necesidad de plantel. Cuándo sembrar lo muestra la vista Semillero del calendario de cultivos.",
+      "intro": "Aquí ves cuánta semilla necesitan los planes de cultivo de la temporada activa: para la siembra directa y para los trasplantes de plantel propio. Según la unidad de la dosis de siembra, el cálculo usa la superficie prevista (p. ej., g/m²), la longitud o la separación entre hileras (p. ej., semillas/m lineal) o el número de plantas objetivo (p. ej., semillas/planta).\n\nLos trasplantes de plantel comprado no se incluyen aquí; los encontrarás en la necesidad de plantel. La fecha de siembra directa aparece en el propio plan de cultivo dentro del calendario de cultivos; la vista Semillero muestra solo el plantel propio.",
       "symbolsTitle": "Iconos y controles",
       "symbols": {
         "supplierSelect": "Definir el proveedor por cultivo",
