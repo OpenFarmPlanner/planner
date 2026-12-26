@@ -866,6 +866,21 @@ def _is_protected_template_task(task: Task) -> bool:
     )
 
 
+def _is_system_cancelled_template_task(task: Task) -> bool:
+    """Whether a template task was cancelled by sync rather than by a user action.
+
+    Sync clears ``calculated_due_date`` when cancelling; user cancellations via the
+    read-only API keep it populated.
+    """
+    return (
+        task.origin == 'template'
+        and task.deleted_at is None
+        and not task.due_date_overridden
+        and task.status == 'cancelled'
+        and task.calculated_due_date is None
+    )
+
+
 def _is_hidden_season(task: Task) -> bool:
     return task.season is not None and task.season.deleted_at is not None
 
@@ -879,14 +894,19 @@ def _cancel_task_if_open_visible(task: Task) -> None:
 def _sync_template_task_dates(
     task: Task, plan: PlantingPlan, due: date, season_id: int, *, can_reschedule: bool,
 ) -> None:
-    """Refresh an open template task; a manually overridden date keeps its due date."""
-    if task.deleted_at is not None or task.status in ('completed', 'cancelled'):
+    """Refresh an open or system-cancelled template task; keep manual overrides."""
+    system_cancelled = _is_system_cancelled_template_task(task)
+    if task.deleted_at is not None or (
+        task.status in ('completed', 'cancelled') and not system_cancelled
+    ):
         return
     changes: dict[str, Any] = {'season_id': season_id, 'crop_id': plan.crop_id, 'field_id': None}
     if task.due_date_overridden:
         changes['calculated_due_date'] = due
     elif can_reschedule:
         changes.update({'due_date': due, 'calculated_due_date': due})
+        if system_cancelled:
+            changes['status'] = 'pending'
     else:
         return
     _save_synchronized_task(task, changes)
@@ -903,21 +923,60 @@ def _adopt_occurrence_index(
     )
 
 
-def _adopt_legacy_yearly_task(
+def _matching_template_index(
+    candidates: dict[int, Task], due: date, *, match_either_date: bool = False,
+) -> int | None:
+    """Find a candidate matching `due`, preferring non-system-cancelled rows."""
+    fallback: int | None = None
+    for idx in sorted(candidates):
+        task = candidates[idx]
+        matches = (
+            (task.calculated_due_date == due or task.due_date == due)
+            if match_either_date
+            else (task.calculated_due_date or task.due_date) == due
+        )
+        if not matches:
+            continue
+        if not _is_system_cancelled_template_task(task):
+            return idx
+        if fallback is None:
+            fallback = idx
+    return fallback
+
+
+def _adopt_non_yearly_yearly_tasks(
     plan: PlantingPlan, stored: dict[int, Task], expected: dict[int, tuple[date, int]],
 ) -> None:
-    legacy = stored.get(0)
-    if legacy is None:
+    """Adopt non-yearly tasks (index < 1000) whose date matches an expected year."""
+    non_yearly = {idx: task for idx, task in stored.items() if idx < 1000}
+    if not non_yearly:
         return
-    legacy_date = legacy.calculated_due_date or legacy.due_date
-    matched_year = next(
-        (year for year, (due, _) in expected.items() if year not in stored and legacy_date == due),
-        None,
+    for year, (due, _) in expected.items():
+        if year in stored:
+            continue
+        matched_idx = _matching_template_index(non_yearly, due)
+        if matched_idx is None:
+            continue
+        task = non_yearly.pop(matched_idx)
+        _adopt_occurrence_index(task, plan, year)
+        stored[year] = stored.pop(matched_idx)
+
+
+def _can_reschedule_yearly_task(
+    existing: Task,
+    due: date,
+    season_id: int,
+    *,
+    preserve_before: date | None,
+    yearly_create_floor: date,
+    fill_past_season_id: int | None,
+) -> bool:
+    if _is_system_cancelled_template_task(existing):
+        return due >= yearly_create_floor or season_id == fill_past_season_id
+    return (
+        preserve_before is None
+        or (existing.due_date is not None and existing.due_date >= preserve_before)
     )
-    if matched_year is None:
-        return
-    _adopt_occurrence_index(legacy, plan, matched_year)
-    stored[matched_year] = stored.pop(0)
 
 
 def _reconcile_yearly_template(
@@ -939,8 +998,8 @@ def _reconcile_yearly_template(
     pending_revisions: list[tuple[Task, Project]] | None,
 ) -> None:
     expected = _yearly_template_dates(plan, template, events, schedule, seasons, crop_index)
-    # Adopt a legacy single-occurrence task (index 0) whose date matches an expected year.
-    _adopt_legacy_yearly_task(plan, stored, expected)
+    # Adopt non-yearly tasks (index < 1000) whose date matches an expected year.
+    _adopt_non_yearly_yearly_tasks(plan, stored, expected)
 
     active_expected = (
         {year: pair for year, pair in expected.items() if pair[1] == new_season_id}
@@ -957,9 +1016,11 @@ def _reconcile_yearly_template(
                     pending_revisions=pending_revisions,
                 )
         elif sync_existing:
-            can_reschedule = (
-                preserve_before is None
-                or (existing.due_date is not None and existing.due_date >= preserve_before)
+            can_reschedule = _can_reschedule_yearly_task(
+                existing, due, season_id,
+                preserve_before=preserve_before,
+                yearly_create_floor=yearly_create_floor,
+                fill_past_season_id=fill_past_season_id,
             )
             _sync_template_task_dates(
                 existing, plan, due, season_id, can_reschedule=can_reschedule,
@@ -973,9 +1034,11 @@ def _reconcile_yearly_template(
             and leftover.due_date is not None
             and leftover.due_date > occupied_until
         )
+        non_yearly_leftover = leftover.occurrence_index < 1000
         can_cancel = (
             preserve_before is None
             or past_clearing
+            or non_yearly_leftover
             or (leftover.due_date is not None and leftover.due_date >= preserve_before)
         )
         if can_cancel:
@@ -986,23 +1049,27 @@ def _adopt_yearly_leftovers_for_non_yearly(
     plan: PlantingPlan,
     stored: dict[int, Task],
     expected_non_yearly: dict[int, tuple[date, int]],
+    *,
+    sync_existing: bool,
+    active_indices: set[int],
 ) -> set[int]:
     yearly_leftovers = {idx: task for idx, task in stored.items() if idx >= 1000}
     skip_indices: set[int] = set()
     for index, (due, _season_id) in list(expected_non_yearly.items()):
         if index in stored:
             continue
-        matched_idx = next(
-            (
-                y_idx for y_idx, y_task in yearly_leftovers.items()
-                if (y_task.calculated_due_date == due or y_task.due_date == due)
-            ),
-            None,
+        matched_idx = _matching_template_index(
+            yearly_leftovers, due, match_either_date=True,
         )
         if matched_idx is None:
             continue
         matched_task = stored[matched_idx]
-        if _is_protected_template_task(matched_task):
+        reopenable = (
+            sync_existing
+            and index in active_indices
+            and _is_system_cancelled_template_task(matched_task)
+        )
+        if _is_protected_template_task(matched_task) and not reopenable:
             # Keep the protected row untouched and avoid creating a duplicate at `index`.
             skip_indices.add(index)
             stored.pop(matched_idx, None)
@@ -1034,12 +1101,16 @@ def _reconcile_non_yearly_template(
         if season_id is not None:
             expected_non_yearly[index] = (due, season_id)
 
-    # Preserve completed/overridden/open tasks when switching from yearly mode.
-    skip_indices = _adopt_yearly_leftovers_for_non_yearly(plan, stored, expected_non_yearly)
     active_non_yearly = (
         {idx: pair for idx, pair in expected_non_yearly.items() if pair[1] == new_season_id}
         if new_season_id is not None
         else expected_non_yearly
+    )
+    # Preserve completed/overridden/open tasks when switching from yearly mode.
+    skip_indices = _adopt_yearly_leftovers_for_non_yearly(
+        plan, stored, expected_non_yearly,
+        sync_existing=sync_existing,
+        active_indices=set(active_non_yearly),
     )
     for index, (due, season_id) in active_non_yearly.items():
         if index in skip_indices:
