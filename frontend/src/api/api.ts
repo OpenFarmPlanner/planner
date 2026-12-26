@@ -33,6 +33,7 @@ import type {
   NotificationListResponse,
   Crop,
   CropColorResetEntry,
+  CropGrowingMethod,
   CropLoss,
   CropLossWrite,
   CropDeletePreview,
@@ -259,6 +260,8 @@ export const cropAPI = {
     http.post<Crop>(`/crops/${id}/plant-health/mappings/`, data),
   updateSupplierData: (id: number, rows: CropSupplierDataInput[]) =>
     http.patch<Crop>(`/crops/${id}/`, { supplier_data_input: rows }),
+  updateGrowingMethods: (id: number, methods: CropGrowingMethod[]) =>
+    http.patch<Crop>(`/crops/${id}/`, { growing_methods: methods }),
   deletePreview: (id: number) => http.get<CropDeletePreview>(`/crops/${id}/delete-preview/`),
   bulkDeletePreview: (selection: CropBulkDeleteSelection, signal: AbortSignal) =>
     http.post<CropBulkDeletePreview>('/crops/bulk-delete/preview/', selection, { signal }),

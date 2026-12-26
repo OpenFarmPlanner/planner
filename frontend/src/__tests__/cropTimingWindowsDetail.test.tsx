@@ -4,7 +4,6 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Crop, EffectiveCropTimingWindow, TimingWindowKind } from '../api/types';
 import { CropTimingWindowsDetail } from '../crops/CropTimingWindowsDetail';
-import { CropGrowingMethodsDetail } from '../crops/CropGrowingMethodsDetail';
 import { emptyTimingWindow, TIMING_WINDOW_KINDS } from '../crops/timingWindows';
 import i18n, { loadLanguages } from '../i18n/config';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
@@ -262,53 +261,5 @@ describe('seasonal time window terminology (#2133)', () => {
     expect(t('timingWindows.computedHarvest')).not.toBe(t('timingWindows.categoryHeadings.harvest'));
     expect(screen.queryByTestId('timing-window-lane-harvest')).toBeNull();
     expect(screen.getAllByText(t('timingWindows.categoryHeadings.direct_sowing'), { exact: true })).toHaveLength(2);
-  });
-});
-
-describe('CropGrowingMethodsDetail (#2912)', () => {
-  const METHODS = [
-    { id: 1, name: 'Saatzwiebel', cultivation_type: 'direct_sowing', growth_duration_days: 140, harvest_duration_days: null,
-      propagation_duration_days: null, row_spacing_cm: 25, distance_within_row_cm: null,
-      timing_windows: [window({ kind: 'direct_sowing', unit: 'decade', start_month: 3, start_decade: 'early', end_month: 4, end_decade: 'late' })] },
-    { id: 2, name: 'Steckzwiebel', cultivation_type: 'pre_cultivation', growth_duration_days: null, harvest_duration_days: null,
-      propagation_duration_days: null, row_spacing_cm: null, distance_within_row_cm: null, timing_windows: [] },
-  ] as Crop['growing_methods'];
-
-  it('shows nothing for a crop without methods', () => {
-    render(<CropGrowingMethodsDetail crop={{ id: 1, name: 'Karotte', growing_methods: [] } as Crop} />);
-    expect(screen.queryByTestId('crop-growing-methods-detail')).toBeNull();
-  });
-
-  it('lists each method with its values, its own windows and the crop windows it falls back to', () => {
-    const crop = {
-      id: 1, name: 'Zwiebel', growing_methods: METHODS,
-      effective_timing_windows: [
-        window({ kind: 'planting', unit: 'decade', start_month: 5, start_decade: 'early', end_month: 5, end_decade: 'late' }),
-      ],
-    } as Crop;
-    render(<CropGrowingMethodsDetail crop={crop} />);
-
-    const [sowing, sets] = screen.getAllByTestId('crop-growing-method-detail');
-    expect(within(sowing).getByRole('heading', { name: /Saatzwiebel/ })).toBeInTheDocument();
-    expect(within(sowing).getByText('140 Tage')).toBeInTheDocument();
-    expect(within(sowing).getByText('25 cm')).toBeInTheDocument();
-    expect(within(sowing).getByText('März bis April')).toBeInTheDocument();
-    // A direct-sowing method never plans with the crop's planting window.
-    expect(within(sowing).queryByTestId('timing-window-lane-planting')).toBeNull();
-    expect(within(sowing).queryAllByText(i18n.t('crops:timingWindows.categoryHeadings.planting'))).toEqual([]);
-    // A pre-cultivation method without windows shows the crop's planting window.
-    expect(within(sets).getAllByText(i18n.t('crops:timingWindows.categoryHeadings.planting')).length).toBeGreaterThan(0);
-    expect(within(sets).getByTestId('timing-window-lane-planting')).toBeInTheDocument();
-    expect(screen.queryByText(i18n.t('crops:growingMethods.inheritedHint'))).toBeNull();
-  });
-
-  it('marks the methods a Sorte inherits from its Kultur', () => {
-    const crop = {
-      id: 2, name: 'Zwiebel', variety: 'Rote', growing_methods: [],
-      effective_growing_methods: METHODS!.map(method => ({ ...method, id: method.id!, inherited: true })),
-    } as Crop;
-    render(<CropGrowingMethodsDetail crop={crop} />);
-    expect(screen.getAllByTestId('crop-growing-method-detail')).toHaveLength(2);
-    expect(screen.getByText(i18n.t('crops:growingMethods.inheritedHint'))).toBeInTheDocument();
   });
 });

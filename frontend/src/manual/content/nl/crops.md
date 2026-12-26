@@ -17,13 +17,13 @@ De perioden voor **opkweek**, **directe zaai** en **uitplanten** geven de gebrui
 
 ## Teeltmethoden
 
-Teel je een gewas op verschillende manieren, bijvoorbeeld uien uit zaad en uit plantuien, voeg dan in het formulier van het gewas onder **Teeltmethoden** met **Teeltmethode toevoegen** voor elke manier een methode toe.
+Teel je een gewas op verschillende manieren, bijvoorbeeld uien uit zaad en uit plantuien, voeg dan op de pagina van het gewas in de sectie **Teeltmethoden** met **Teeltmethode toevoegen** voor elke manier een methode toe.
 
-- Elke methode heeft een naam, een **Teeltwijze** en eigen teeltduren, afstanden en seizoensperioden. Een leeg veld neemt de waarde van het gewas over, die als voorbeeldtekst in het veld staat.
-- Met de pijlen verander je de volgorde, met de prullenbak verwijder je een methode. Teelten met een verwijderde methode rekenen daarna weer met de waarden van het gewas.
+- Elke methode heeft een naam, een **Teeltwijze** en eigen teeltduren, afstanden en seizoensperioden. Een leeg veld neemt de waarde van het gewas over, die grijs in het veld staat.
+- Met **Bewerken** wijzig je een methode. In het menu ernaast kun je haar **Dupliceren**, bijvoorbeeld als uitgangspunt voor een vergelijkbare methode, verplaatsen of **Verwijderen**. Teelten met een verwijderde methode rekenen daarna weer met de waarden van het gewas.
 - Rassen gebruiken de teeltmethoden van hun gewas; je bewerkt ze in het gewas.
 - In een [teelt](manual:planting-plans) kies je de methode met welke waarden ze rekent.
-- De details van het gewas tonen elke methode met haar waarden en haar perioden in het jaar.
+- De sectie toont elke methode met haar waarden en haar perioden in het jaar.
 
 ## Vruchtwisseling en combinatieteelt
 

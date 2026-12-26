@@ -362,6 +362,7 @@ export function TimingSection({
       <Box sx={formGridSx}>
         <FormControl
           data-demand-field="cultivation_types"
+          error={Boolean(errors.cultivation_types)}
           sx={mergeVarietyFieldSx(
             formGridFieldSx,
             getFieldHighlightSx?.(['cultivation_types', 'cultivation_type']),
@@ -400,6 +401,7 @@ export function TimingSection({
               <ListItemText primary={t('form.cultivationTypeDirectSowing')} />
             </MenuItem>
           </Select>
+          {errors.cultivation_types ? <FormHelperText>{errors.cultivation_types}</FormHelperText> : null}
         </FormControl>
         <TextField
           sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('propagation_duration_days'), propagationDurationPin?.fieldSx)}

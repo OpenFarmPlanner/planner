@@ -17,13 +17,13 @@ Die Zeiträume für **Anzucht**, **Direktsaat** und **Pflanzung** geben die übl
 
 ## Anbauverfahren
 
-Baust du eine Kultur auf verschiedene Arten an, etwa Zwiebeln als Saat- und als Steckzwiebeln, legst du im Formular der Kultur unter **Anbauverfahren** mit **Anbauverfahren hinzufügen** je ein Verfahren an.
+Baust du eine Kultur auf verschiedene Arten an, etwa Zwiebeln als Saat- und als Steckzwiebeln, legst du auf der Seite der Kultur im Abschnitt **Anbauverfahren** mit **Anbauverfahren hinzufügen** je ein Verfahren an.
 
-- Jedes Verfahren hat einen Namen, eine **Anbauart** und eigene Kulturdauern, Abstände und saisonale Zeiträume. Ein leeres Feld übernimmt den Wert der Kultur, der als Platzhalter im Feld steht.
-- Mit den Pfeilen änderst du die Reihenfolge, mit dem Papierkorb entfernst du ein Verfahren. Anbaupläne mit einem entfernten Verfahren rechnen danach wieder mit den Werten der Kultur.
+- Jedes Verfahren hat einen Namen, eine **Anbauart** und eigene Kulturdauern, Abstände und saisonale Zeiträume. Ein leeres Feld übernimmt den Wert der Kultur, der grau im Feld steht.
+- Mit **Bearbeiten** änderst du ein Verfahren. Im Menü daneben kannst du es **Duplizieren**, etwa als Ausgangspunkt für ein ähnliches Verfahren, verschieben oder **Löschen**. Anbaupläne mit einem gelöschten Verfahren rechnen danach wieder mit den Werten der Kultur.
 - Sorten übernehmen die Anbauverfahren ihrer Kultur; du bearbeitest sie in der Kultur.
 - Im [Anbauplan](manual:planting-plans) wählst du das Verfahren, mit dessen Werten er rechnet.
-- Die Details der Kultur zeigen jedes Verfahren mit seinen Werten und seinen Zeiträumen im Jahr.
+- Der Abschnitt zeigt jedes Verfahren mit seinen Werten und seinen Zeiträumen im Jahr.
 
 ## Fruchtfolge und Mischkultur
 
