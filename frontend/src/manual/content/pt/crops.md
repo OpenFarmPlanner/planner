@@ -43,10 +43,11 @@ O planeamento usa os bons e maus vizinhos de uma cultura para verificar a consoc
 Em **Modelos de tarefas** numa cultura define operações culturais pontuais ou periódicas que são criadas automaticamente como tarefas individuais na **Visão geral** para cada série dessa cultura:
 
 1. Escolha **Adicionar modelo** na cultura e introduza um **Título** e uma descrição opcional.
-2. Escolha o **Evento de referência** (**Iniciar viveiro**, **Sementeira direta**, **Transplantação**, **Iniciar colheita** ou **Terminar colheita**) e o **Desfasamento em dias** (valores negativos ficam antes do evento, positivos depois, de −3650 a 3650 dias).
-3. Para trabalhos repetidos — como monda ou desladroamento semanal — ative **Repetir**, indique o **Intervalo em dias** e escolha em **Repetir até** se gera um **Número de tarefas** fixo (até 1000 por modelo e série) ou se repete até **Iniciar colheita** ou **Terminar colheita**.
+2. Em **Repetir**, escolha **Uma vez**, **Todos os anos** (em culturas plurianuais ou com valores plurianuais) ou **A cada … dias**.
+3. Escolha o **Evento de referência** (**Iniciar viveiro**, **Sementeira direta**, **Transplantação**, **Iniciar colheita** ou **Terminar colheita**) e o **Desfasamento em dias** (valores negativos ficam antes do evento, positivos depois, de −3650 a 3650 dias). Com **Todos os anos**, pode também selecionar **Data no ano** (dia e mês sem desfasamento, p. ex. para a poda de inverno).
+4. Com **A cada … dias**, indique o **Intervalo em dias** e escolha em **Repetir até** se gera um **Número de tarefas** fixo (até 1000 por modelo e série) ou se repete até **Iniciar colheita** ou **Terminar colheita**.
 
-Cada repetição é criada como uma tarefa separada que pode marcar ou reagendar de forma independente. Se eliminar um modelo mais tarde, as tarefas já concluídas e as datas alteradas manualmente mantêm-se.
+Cada repetição é criada como uma tarefa separada na época da sua data limite e pode ser marcada ou reagendada de forma independente. Nas culturas plurianuais, os modelos anuais seguem a janela de colheita de cada época, o aniversário ou a data escolhida no ano até à data de remoção. Criar ou editar um modelo nunca adiciona tarefas em atraso para datas passadas. Se eliminar um modelo mais tarde, as tarefas já concluídas e as datas alteradas manualmente mantêm-se.
 
 ## Biblioteca de culturas
 

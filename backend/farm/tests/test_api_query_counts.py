@@ -3309,3 +3309,72 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             # Two new neighbours per Kultur, one per Sorte; every other Kultur re-notes basil.
             self.assertEqual(len(notes), count * 3 + count // 2)
         self.assertEqual(overheads, [COMPANION_PREVIEW_QUERIES, COMPANION_PREVIEW_QUERIES])
+
+    def test_season_creation_yearly_task_templates_query_count(self):
+        """Creating a season with 1 vs 15 yearly task templates executes the
+        same number of queries because templates, existing tasks, new tasks and
+        their revisions are batched (#3072)."""
+        from datetime import date
+
+        from farm.models import Crop, PlantingPlan, Season, Task
+
+        s2026 = Season.objects.create(
+            project=self.project, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+        )
+        blackberry = Crop.objects.create(
+            project=self.project,
+            name='Blackberry QC',
+            planning_type='perennial',
+            cultivation_type='purchased_transplant',
+            cultivation_types=['purchased_transplant'],
+            annual_harvest_window='07-01/08-31',
+            standing_time_years=10,
+        )
+        PlantingPlan.objects.create(
+            project=self.project,
+            season=s2026,
+            crop=blackberry,
+            planning_type='perennial',
+            cultivation_type='purchased_transplant',
+            planting_date=date(2026, 1, 1),
+            clearing_date=date(2035, 12, 31),
+        )
+
+        created = self.client.post('/openfarmplanner/api/crop-task-templates/', {
+            'crop': blackberry.pk,
+            'title': 'Yearly task 0',
+            'reference_event': 'calendar_date',
+            'calendar_month_day': '02-15',
+            'repeat_yearly': True,
+        }, format='json')
+        self.assertEqual(created.status_code, 201, created.data)
+
+        with CaptureQueriesContext(connection) as first_run:
+            resp = self.client.post('/openfarmplanner/api/seasons/', {
+                'start_date': '2027-01-01', 'end_date': '2027-12-31',
+            }, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual(
+            Task.objects.filter(season_id=resp.data['id'], origin='template').count(), 1,
+        )
+
+        for idx in range(1, 15):
+            extra = self.client.post('/openfarmplanner/api/crop-task-templates/', {
+                'crop': blackberry.pk,
+                'title': f'Yearly task {idx}',
+                'reference_event': 'calendar_date',
+                'calendar_month_day': f'0{(idx % 9) + 1}-15',
+                'repeat_yearly': True,
+            }, format='json')
+            self.assertEqual(extra.status_code, 201, extra.data)
+
+        with CaptureQueriesContext(connection) as many_run:
+            resp2 = self.client.post('/openfarmplanner/api/seasons/', {
+                'start_date': '2028-01-01', 'end_date': '2028-12-31',
+            }, format='json')
+        self.assertEqual(resp2.status_code, 201, resp2.data)
+        self.assertEqual(
+            Task.objects.filter(season_id=resp2.data['id'], origin='template').count(), 15,
+        )
+        self.assertEqual(len(many_run), len(first_run))
+

@@ -118,8 +118,8 @@ DOMAINS = (
         "id crop_id project_id size_value size_unit evidence_text last_seen_at"
     ).split()),
     ("crop_task_template", CropTaskTemplate, (
-        "id project_id crop_id title description reference_event day_offset repeat_interval_days "
-        "repeat_until repeat_count deleted_at"
+        "id project_id crop_id title description reference_event day_offset repeat_yearly "
+        "calendar_month_day repeat_interval_days repeat_until repeat_count deleted_at"
     ).split()),
     ("crop_companion", CropCompanion, (
         "id project_id crop_id companion_crop_id companion_species_id companion_family_id "

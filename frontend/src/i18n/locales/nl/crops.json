@@ -3570,7 +3570,15 @@
     "repeatUntilEvent": "Tot {{event}}",
     "offsetInvalid": "Vul een geheel getal van −3650 tot 3650 in.",
     "intervalInvalid": "Vul een geheel getal van 1 tot 3650 in.",
-    "countInvalid": "Vul een geheel getal van 1 tot 1000 in."
+    "countInvalid": "Vul een geheel getal van 1 tot 1000 in.",
+    "repeatModes": {
+      "once": "Eenmalig",
+      "yearly": "Elk jaar",
+      "interval": "Elke … dagen"
+    },
+    "calendarDate": "Datum in het jaar",
+    "openCalendarDatePicker": "Datum in het jaar kiezen",
+    "calendarDateRequired": "Vul een datum in het jaar in."
   },
   "supplierData": {
     "germination": "Kiemkracht {{rate}}%",

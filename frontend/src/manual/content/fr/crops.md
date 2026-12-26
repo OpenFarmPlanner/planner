@@ -43,10 +43,11 @@ La planification utilise les bons et mauvais voisins d’une culture pour vérif
 Sous **Modèles de tâches** sur une culture, vous définissez les opérations d’entretien qui seront générées automatiquement comme tâches individuelles dans la **Vue d’ensemble** pour chaque série de cette culture :
 
 1. Choisissez **Ajouter un modèle** sur la culture et saisissez un **Titre** ainsi qu’une description facultative.
-2. Choisissez l’**Événement de référence** (**Commencer les semis en pépinière**, **Semis direct**, **Repiquer**, **Commencer la récolte** ou **Terminer la récolte**) et le **Décalage en jours** (les valeurs négatives se placent avant l’événement, les positives après, de −3650 à 3650 jours).
-3. Pour des travaux répétés — comme un binage ou un égourmandage hebdomadaire — cochez **Répéter**, saisissez l’**Intervalle en jours** et choisissez sous **Répéter jusqu’à** soit un **Nombre de tâches** fixe (jusqu’à 1000 par modèle et par série), soit une répétition jusqu’à **Commencer la récolte** ou **Terminer la récolte**.
+2. Sous **Répéter**, choisissez **Une fois**, **Chaque année** (pour les cultures pérennes ou disposant de paramètres pérennes) ou **Tous les … jours**.
+3. Choisissez l’**Événement de référence** (**Commencer les semis en pépinière**, **Semis direct**, **Repiquer**, **Commencer la récolte** ou **Terminer la récolte**) et le **Décalage en jours** (les valeurs négatives se placent avant l’événement, les positives après, de −3650 à 3650 jours). Avec **Chaque année**, vous pouvez aussi choisir **Date dans l'année** (jour et mois sans décalage, p. ex. pour la taille d’hiver).
+4. Avec **Tous les … jours**, saisissez l’**Intervalle en jours** et choisissez sous **Répéter jusqu’à** soit un **Nombre de tâches** fixe (jusqu’à 1000 par modèle et par série), soit une répétition jusqu’à **Commencer la récolte** ou **Terminer la récolte**.
 
-Chaque occurrence est créée comme une tâche distincte que vous pouvez cocher ou décaler indépendamment. Si vous supprimez un modèle par la suite, les tâches déjà terminées et les dates modifiées manuellement sont conservées.
+Chaque occurrence est créée comme une tâche distincte dans la saison correspondant à sa date d’échéance et peut être cochée ou décalée indépendamment. Pour les plantations pérennes, les modèles annuels suivent la période de récolte de chaque saison, la date anniversaire ou la date choisie dans l’année jusqu’à la date d’arrachage. Créer ou modifier un modèle n’ajoute jamais de tâches en retard pour des dates passées. Si vous supprimez un modèle par la suite, les tâches déjà terminées et les dates modifiées manuellement sont conservées.
 
 ## Bibliothèque de cultures
 

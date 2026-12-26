@@ -43,10 +43,11 @@ Gute und schlechte Nachbarn einer Kultur nutzt die Planung, um Mischkultur auf d
 Unter **Aufgabenvorlagen** direkt an einer Kultur legst du Pflege- und Arbeitsgänge fest, die für alle Anbaupläne dieser Kultur automatisch als einzelne Aufgaben in der **Übersicht** entstehen:
 
 1. Wähle bei der Kultur **Vorlage hinzufügen** und gib **Titel** sowie optional eine Beschreibung ein.
-2. Wähle das **Referenzereignis** (**Anzucht beginnen**, **Direktsaat**, **Pflanzen**, **Ernte beginnen** oder **Ernte abschließen**) und den **Abstand in Tagen** (negative Werte liegen vor dem Ereignis, positive danach, von −3650 bis 3650 Tagen).
-3. Für wiederkehrende Arbeiten – etwa regelmäßiges Hacken oder Ausgeizen – aktiviere **Wiederholen**, trage das **Intervall in Tagen** ein und wähle unter **Wiederholen bis**, ob eine feste **Anzahl Aufgaben** (bis zu 1000 pro Vorlage und Anbauplan) entsteht oder die Serie bis **Ernte beginnen** bzw. **Ernte abschließen** läuft.
+2. Wähle unter **Wiederholen** zwischen **Einmalig**, **Jedes Jahr** (bei mehrjährigen Kulturen oder Kulturen mit mehrjährigen Werten) und **Alle … Tage**.
+3. Wähle das **Referenzereignis** (**Anzucht beginnen**, **Direktsaat**, **Pflanzen**, **Ernte beginnen** oder **Ernte abschließen**) und den **Abstand in Tagen** (negative Werte liegen vor dem Ereignis, positive danach, von −3650 bis 3650 Tagen). Bei **Jedes Jahr** steht zusätzlich **Datum im Jahr** (Tag und Monat ohne Abstand, z. B. für Winterschnitt) zur Verfügung.
+4. Bei **Alle … Tage** trage das **Intervall in Tagen** ein und wähle unter **Wiederholen bis**, ob eine feste **Anzahl Aufgaben** (bis zu 1000 pro Vorlage und Anbauplan) entsteht oder die Serie bis **Ernte beginnen** bzw. **Ernte abschließen** läuft.
 
-Jede Wiederholung wird als eigene Aufgabe erzeugt und lässt sich unabhängig abhaken oder verschieben. Löschst du eine Vorlage später, bleiben bereits erledigte Aufgaben und manuell geänderte Daten erhalten.
+Jede Wiederholung wird als eigene Aufgabe in der Saison ihres Fälligkeitsdatums erzeugt und lässt sich unabhängig abhaken oder verschieben. Bei mehrjährigen Pflanzungen folgen jährliche Vorlagen dem jeweiligen Erntefenster, dem Jahrestag oder dem gewählten Datum im Jahr bis zum Räumungsdatum. Das Anlegen oder Ändern einer Vorlage legt keine überfälligen Aufgaben für vergangene Termine an. Löschst du eine Vorlage später, bleiben bereits erledigte Aufgaben und manuell geänderte Daten erhalten.
 
 ## Kulturbibliothek
 
