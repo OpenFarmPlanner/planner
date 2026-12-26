@@ -1990,8 +1990,10 @@ describe("GraphicalFields", async () => {
         await reloadPromise;
       });
 
-      // The error stays visible after the background hierarchy reload completes.
+      // The error stays visible after the background hierarchy reload completes,
+      // and the graphic remains interactive (selection/dimensions panel stays open).
       expect(screen.getByRole('alert')).toHaveTextContent(duplicateMessage);
+      expect(screen.getByTestId('graphical-area-dimensions')).toBeInTheDocument();
 
       // Retrying Ctrl+D picks the next free name (#3028) and removes the error on success.
       fireEvent.keyDown(workspace, { key: 'd', ctrlKey: true });
