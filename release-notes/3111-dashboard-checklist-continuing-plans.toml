@@ -23,3 +23,6 @@ summary = "A lista \"Início do projeto\" na visão geral deixa de reaparecer qu
 
 [text.nl]
 summary = "De checklist 'Projectstart' in het overzicht verschijnt niet meer wanneer meerjarige teelten doorlopen in het nieuwe seizoen."
+
+[text.sv]
+summary = "Checklistan \"Projektstart\" i översikten visas inte längre när fleråriga odlingsplaner fortsätter in i den nya säsongen."
