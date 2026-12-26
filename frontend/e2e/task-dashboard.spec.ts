@@ -117,6 +117,8 @@ test('mobile list supports status changes with the keyboard and filters', async 
   const menu = page.getByRole('button', { name: 'Status ändern: Jäten' });
   await menu.focus();
   await page.keyboard.press('Enter');
+  await expect(page.getByText('Verschieben nach', { exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Offen', exact: true })).toHaveCount(0);
   await page.getByRole('menuitem', { name: 'In Arbeit', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('region', { name: 'In Arbeit', exact: true }).getByRole('article', { name: 'Jäten', exact: true })).toBeVisible();

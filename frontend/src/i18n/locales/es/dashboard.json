@@ -61,6 +61,7 @@
     "noDate": "Sin fecha límite",
     "dateOverride": "Fecha modificada manualmente",
     "changeStatus": "Cambiar estado: {{title}}",
+    "moveTo": "Mover a",
     "dragInstructions": "Arrastra la tarjeta de la tarea a otra columna. También puedes cambiar su estado con el teclado desde el menú de estado.",
     "dragStarted": "Moviendo {{title}}.",
     "dragOver": "Destino: {{status}}.",

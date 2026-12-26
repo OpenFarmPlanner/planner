@@ -61,6 +61,7 @@
     "noDate": "Inget förfallodatum",
     "dateOverride": "Datumet har ändrats manuellt",
     "changeStatus": "Ändra status för {{title}}",
+    "moveTo": "Flytta till",
     "dragInstructions": "Dra uppgiftskortet till en annan kolumn. Du kan också ändra status med tangentbordet via statusmenyn.",
     "dragStarted": "Flyttar {{title}}.",
     "dragOver": "Mål: {{status}}.",

@@ -391,4 +391,102 @@ describe('Dashboard', () => {
     expect(within(screen.getByRole('region', { name: 'Erledigt', exact: true })).getByRole('article', { name: 'Wässern', exact: true })).toBeInTheDocument();
   });
 
+  it('hides the project start checklist when only continuing plans exist and keeps task form and board filters unchanged', async () => {
+    mocks.locationList.mockResolvedValue({ data: { results: [{ id: 1, name: 'Hof' }] } });
+    mocks.fieldList.mockResolvedValue({ data: { results: [{ id: 2, name: 'Nord', location: 1 }] } });
+    mocks.bedList.mockResolvedValue({ data: { results: [{ id: 3, name: 'Beet A', field: 2 }] } });
+    mocks.cropList.mockResolvedValue({ data: { results: [{ id: 4, name: 'Spargel' }] } });
+    mocks.planList.mockResolvedValue({ data: { results: [
+      { id: 5, crop: 4, bed: 3, planting_date: '2026-03-01', crop_name: 'Spargel', carried_over: true },
+    ] } });
+    mocks.taskList.mockResolvedValue({ results: [task({ id: 1, title: 'Mulchen', planting_plan: 5, crop: 4 })] });
+
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+
+    expect(await screen.findByRole('heading', { name: 'Aufgaben', level: 1 })).toBeInTheDocument();
+    expect(screen.queryByText('Projektstart')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Anbauplan hinzufügen' })).not.toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'Mulchen' })).toBeInTheDocument();
+
+    // Continuing plans remain excluded from board parcel filtering (same as before)
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Parzelle' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Nord' }));
+    await waitFor(() => expect(screen.queryByRole('article', { name: 'Mulchen' })).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+    expect(await screen.findByRole('article', { name: 'Mulchen' })).toBeInTheDocument();
+
+    // Continuing plans remain excluded from the task form plan choices
+    fireEvent.click(screen.getByRole('button', { name: 'Aufgabe hinzufügen' }));
+    const dialog = screen.getByRole('dialog', { name: 'Aufgabe hinzufügen' });
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Anbauplan (optional)' }));
+    const listbox = await screen.findByRole('listbox');
+    expect(within(listbox).queryByRole('option', { name: /Spargel/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps own plans in task form choices and board filters while hiding continuing plans alongside them', async () => {
+    mocks.locationList.mockResolvedValue({ data: { results: [{ id: 1, name: 'Hof' }] } });
+    mocks.fieldList.mockResolvedValue({ data: { results: [{ id: 2, name: 'Nord', location: 1 }] } });
+    mocks.bedList.mockResolvedValue({ data: { results: [{ id: 3, name: 'Beet A', field: 2 }] } });
+    mocks.cropList.mockResolvedValue({ data: { results: [{ id: 4, name: 'Spargel' }, { id: 6, name: 'Salat' }] } });
+    mocks.planList.mockResolvedValue({ data: { results: [
+      { id: 5, crop: 4, bed: 3, planting_date: '2026-03-01', crop_name: 'Spargel', carried_over: true },
+      { id: 7, crop: 6, bed: 3, planting_date: '2027-04-01', crop_name: 'Salat', carried_over: false },
+    ] } });
+    mocks.taskList.mockResolvedValue({ results: [
+      task({ id: 1, title: 'Mulchen', planting_plan: 5, crop: 4 }),
+      task({ id: 2, title: 'Ernten', planting_plan: 7, crop: 6 }),
+    ] });
+
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+
+    expect(await screen.findByRole('article', { name: 'Ernten' })).toBeInTheDocument();
+    expect(screen.queryByText('Projektstart')).not.toBeInTheDocument();
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Parzelle' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Nord' }));
+    await waitFor(() => expect(screen.queryByRole('article', { name: 'Mulchen' })).not.toBeInTheDocument());
+    expect(screen.getByRole('article', { name: 'Ernten' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aufgabe hinzufügen' }));
+    const dialog = screen.getByRole('dialog', { name: 'Aufgabe hinzufügen' });
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Anbauplan (optional)' }));
+    const listbox = await screen.findByRole('listbox');
+    expect(within(listbox).getByRole('option', { name: /Salat/ })).toBeInTheDocument();
+    expect(within(listbox).queryByRole('option', { name: /Spargel/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the project start checklist when a season has neither own nor continuing plans', async () => {
+    mocks.locationList.mockResolvedValue({ data: { results: [{ id: 1, name: 'Hof' }] } });
+    mocks.fieldList.mockResolvedValue({ data: { results: [{ id: 2, name: 'Nord', location: 1 }] } });
+    mocks.bedList.mockResolvedValue({ data: { results: [{ id: 3, name: 'Beet A', field: 2 }] } });
+    mocks.cropList.mockResolvedValue({ data: { results: [{ id: 4, name: 'Spargel' }] } });
+    mocks.planList.mockResolvedValue({ data: { results: [] } });
+
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+
+    expect(await screen.findByText('Projektstart')).toBeInTheDocument();
+    const createPlanLink = screen.getByRole('link', { name: 'Anbauplan hinzufügen' });
+    expect(createPlanLink).toHaveAttribute('href', '/app/planting-plans?create=true');
+    expect(createPlanLink.className).toContain('MuiButton-contained');
+  });
+
+  it.each([
+    { missing: 'parcels', fields: [], beds: [{ id: 3, name: 'Beet A', field: 2 }], crops: [{ id: 4, name: 'Spargel' }], linkName: 'Parzelle hinzufügen', href: '/app/fields-beds?action=add-parcel' },
+    { missing: 'beds', fields: [{ id: 2, name: 'Nord', location: 1 }], beds: [], crops: [{ id: 4, name: 'Spargel' }], linkName: 'Anbauflächen öffnen', href: '/app/fields-beds' },
+    { missing: 'crops', fields: [{ id: 2, name: 'Nord', location: 1 }], beds: [{ id: 3, name: 'Beet A', field: 2 }], crops: [], linkName: 'Kulturbibliothek öffnen', href: '/app/crops?library=true' },
+  ])('keeps the same open checklist step when $missing are missing even if a continuing plan exists', async ({ fields, beds, crops, linkName, href }) => {
+    mocks.locationList.mockResolvedValue({ data: { results: [{ id: 1, name: 'Hof' }] } });
+    mocks.fieldList.mockResolvedValue({ data: { results: fields } });
+    mocks.bedList.mockResolvedValue({ data: { results: beds } });
+    mocks.cropList.mockResolvedValue({ data: { results: crops } });
+    mocks.planList.mockResolvedValue({ data: { results: [
+      { id: 5, crop: 4, bed: 3, planting_date: '2026-03-01', crop_name: 'Spargel', carried_over: true },
+    ] } });
+
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+
+    expect(await screen.findByText('Projektstart')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: linkName })).toHaveAttribute('href', href);
+  });
+
 });

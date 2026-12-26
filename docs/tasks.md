@@ -158,7 +158,10 @@ individual planting can have tasks in the seasons where it is visible.
 Migration `0129_add_task_field` is schema-only and reversible; rolling it back
 removes field assignments while preserving tasks.
 
-The card menu exposes edit and delete actions as well as status changes.
+The card menu shows a non-interactive **Move to** heading above the two other
+board columns (each with a decorative dot matching its column heading color;
+the current column is omitted), followed by a divider and the edit and delete
+actions.
 Successful creates appear on the board (filters reset so the new task is not
 hidden); edits retain active filters. Save failures leave the draft open.
 Editing a generated task sends `due_date` only when it changed, preserving an
@@ -332,10 +335,10 @@ single-cycle only.
 Yearly occurrences store the occurrence year in `Task.occurrence_index` (separate
 from interval indices `0..999`) and belong to the active season containing the due
 date; missing seasons skip generation until created. Single-cycle plans create at
-most one occurrence for a yearly template. Creating or editing a template—and later plan updates such as editing `notes`—never
+most one occurrence for a yearly template. Creating, editing or deleting a template—and later plan updates such as editing `notes`—never
 generates overdue tasks for past dates for yearly templates or one-time templates on
 the annual harvest window (non-annual one-time and interval templates keep their prior
-behavior). Creating a season adds its yearly occurrences in bulk with a constant
+behavior; deleting a template still cancels its own open, non-overridden tasks, including past dates). Creating a season adds its yearly occurrences in bulk with a constant
 query count independent of template count. Switching between `once`, `yearly` and
 `interval` adopts matching rows in place without duplicating completed, overridden,
 cancelled or deleted tasks. Migration `0225_crop_task_template_repeat_yearly` is
