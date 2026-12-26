@@ -131,6 +131,13 @@ class CropDeletePreviewSerializer(serializers.Serializer):
             'them archives only that row; deletion is not blocked.'
         ),
     )
+    preview_token = serializers.CharField(
+        read_only=True,
+        help_text=(
+            'Signed token binding the previewed deletion set so DELETE can reject '
+            'a confirm when the affected rows changed (#3029).'
+        ),
+    )
 
 
 class VarietyParentPublicationSerializer(serializers.Serializer):

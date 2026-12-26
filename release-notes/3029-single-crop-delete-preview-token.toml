@@ -1,0 +1,25 @@
+id = "3029-single-crop-delete-preview-token"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Beim Löschen einer Kultur wird nun geprüft, ob sich die betroffenen Zeilen seit der Vorschau geändert haben, damit keine Sorten unerwartet mitgelöscht werden."
+
+[text.en]
+summary = "Deleting a crop now checks whether the affected rows changed since the preview so varieties are not unexpectedly removed along with it."
+
+[text.fr]
+summary = "La suppression d’une culture vérifie désormais si les lignes concernées ont changé depuis l’aperçu afin d’éviter toute suppression imprévue de variétés."
+
+[text.es]
+summary = "Al eliminar un cultivo ahora se comprueba si las filas afectadas cambiaron desde la vista previa para evitar eliminar variedades inesperadamente."
+
+[text.it]
+summary = "L’eliminazione di una coltura ora verifica se le righe interessate sono cambiate rispetto all’anteprima, evitando eliminazioni impreviste di varietà."
+
+[text.pt]
+summary = "A eliminação de uma cultura verifica agora se as linhas afetadas mudaram desde a pré-visualização, evitando eliminar variedades inesperadamente."
+
+[text.nl]
+summary = "Bij het verwijderen van een gewas wordt nu gecontroleerd of de betrokken rijen sinds het voorbeeld zijn gewijzigd om onverwacht verwijderen te voorkomen."

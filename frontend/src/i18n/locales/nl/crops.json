@@ -398,7 +398,8 @@
     "varietyDeleted": "Ras verwijderd",
     "varietiesDeleted": "Rassen verwijderd",
     "restoreSuccess": "Versie hersteld",
-    "restoreError": "De versie kon niet worden hersteld"
+    "restoreError": "De versie kon niet worden hersteld",
+    "deletePreviewChanged": "De betrokken gewassen zijn gewijzigd sinds het voorbeeld. Controleer het bijgewerkte voorbeeld en bevestig opnieuw."
   },
   "deleteDialog": {
     "title": "Projectgewas verwijderen?",

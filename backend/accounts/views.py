@@ -8,8 +8,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model, login, logout, update_session_auth_hash
 from django.contrib.auth.tokens import default_token_generator
 from django.db import IntegrityError, transaction
-from django.http import JsonResponse
-from django.shortcuts import get_object_or_404
+from django.http import Http404, JsonResponse
 from django.utils import timezone, translation
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
@@ -30,6 +29,11 @@ from config.responses import api_error_response
 from farm.services.demo_project import DEMO_LANGUAGE_DEFAULT
 
 from .activation_resend import activation_sender_address, register_resend_attempt
+from .auth_abuse_alerts import (
+    record_login_failure,
+    record_registration_abuse,
+    record_token_failure,
+)
 from .consent import get_pending_consent_changes, record_acceptance
 from .data_export import build_personal_data_export
 from .demo_access import guest_demo_forbidden_response, is_active_guest_demo_user
@@ -210,6 +214,7 @@ def _turnstile_error_response(request: Request, client_ip: str | None) -> Respon
             detail=TURNSTILE_UNAVAILABLE_MESSAGE,
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
+    record_registration_abuse(request, operation='turnstile_failed')
     return api_error_response(
         code='turnstile_failed',
         detail=TURNSTILE_FAILED_MESSAGE,
@@ -238,10 +243,12 @@ class RegisterView(RegistrationAlertMixin, AccountAPIView):
         honeypot_value = request.data.get('website', '') if isinstance(request.data, Mapping) else ''
         if str(honeypot_value).strip():
             logger.info('Discarded honeypot-triggered registration attempt')
+            record_registration_abuse(request, operation='honeypot')
             return Response({'detail': _registration_success_message()}, status=status.HTTP_201_CREATED)
 
         client_ip = request.META.get('REMOTE_ADDR')
         if client_ip and registration_ip_limit_exceeded(client_ip):
+            record_registration_abuse(request, operation='ip_registration_cap')
             raise Throttled()
 
         turnstile_error = _turnstile_error_response(request, client_ip)
@@ -289,16 +296,21 @@ class ActivateView(RegistrationAlertMixin, AccountAPIView):
         self.validate_serializer(serializer)
         uid = _decode_uid(serializer.validated_data['uid'])
         if uid is None:
+            record_token_failure(request, operation='activation_token')
             return api_error_response(
                 code='invalid_activation_link',
                 detail=_de(_('Invalid activation link.')),
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
-        user = get_object_or_404(User, pk=uid)
+        user = User.objects.filter(pk=uid).first()
+        if user is None:
+            record_token_failure(request, operation='activation_token')
+            raise Http404
         pending = PendingActivation.objects.filter(user=user).first()
         if pending is not None and pending.activation_expires_at < timezone.now():
             user.delete()
+            record_token_failure(request, operation='activation_token')
             return api_error_response(
                 code='invalid_activation_token',
                 detail=_de(_('Invalid or expired activation token.')),
@@ -307,6 +319,7 @@ class ActivateView(RegistrationAlertMixin, AccountAPIView):
 
         token = serializer.validated_data['token']
         if not default_token_generator.check_token(user, token):
+            record_token_failure(request, operation='activation_token')
             return api_error_response(
                 code='invalid_activation_token',
                 detail=_de(_('Invalid or expired activation token.')),
@@ -372,6 +385,7 @@ class LoginView(AccountAPIView):
 
         user = User.objects.filter(email__iexact=email).first()
         if user is None or not user.check_password(password):
+            record_login_failure(request, operation='login')
             return api_error_response(
                 code='invalid_credentials',
                 detail=_de(_('Invalid credentials.')),
@@ -570,6 +584,7 @@ class AccountEmailChangeConfirmView(AccountAPIView):
 
         uid = _decode_uid(serializer.validated_data['uid'])
         if uid is None:
+            record_token_failure(request, operation='email_change_token')
             return api_error_response(
                 code='invalid_email_change_link',
                 detail=EMAIL_CHANGE_INVALID_LINK_MESSAGE,
@@ -578,6 +593,7 @@ class AccountEmailChangeConfirmView(AccountAPIView):
 
         user = User.objects.filter(pk=uid, is_active=True).first()
         if user is None:
+            record_token_failure(request, operation='email_change_token')
             return api_error_response(
                 code='invalid_email_change_link',
                 detail=EMAIL_CHANGE_INVALID_LINK_MESSAGE,
@@ -590,6 +606,7 @@ class AccountEmailChangeConfirmView(AccountAPIView):
             confirmed_at__isnull=True,
         ).first()
         if request_obj is None or request_obj.expires_at <= timezone.now():
+            record_token_failure(request, operation='email_change_token')
             return api_error_response(
                 code='invalid_email_change_link',
                 detail=EMAIL_CHANGE_INVALID_LINK_MESSAGE,
@@ -597,6 +614,7 @@ class AccountEmailChangeConfirmView(AccountAPIView):
             )
 
         if not default_token_generator.check_token(user, serializer.validated_data['token']):
+            record_token_failure(request, operation='email_change_token')
             return api_error_response(
                 code='invalid_email_change_link',
                 detail=EMAIL_CHANGE_INVALID_LINK_MESSAGE,
@@ -706,6 +724,7 @@ class AccountRestoreView(AccountAPIView):
 
         user = User.objects.filter(email__iexact=email).first()
         if user is None or not user.check_password(password):
+            record_login_failure(request, operation='account_restore')
             return api_error_response(
                 code='invalid_restore_credentials',
                 detail=_de(_('Invalid credentials.')),
@@ -869,6 +888,7 @@ class PasswordResetConfirmView(AccountAPIView):
         self.validate_serializer(serializer)
         uid = _decode_uid(serializer.validated_data['uid'])
         if uid is None:
+            record_token_failure(request, operation='password_reset_token')
             return api_error_response(
                 code='invalid_password_reset_link',
                 detail=_de(_('Invalid reset link.')),
@@ -877,6 +897,7 @@ class PasswordResetConfirmView(AccountAPIView):
 
         user = User.objects.filter(pk=uid, is_active=True).first()
         if user is None:
+            record_token_failure(request, operation='password_reset_token')
             return api_error_response(
                 code='invalid_password_reset_link',
                 detail=_de(_('Invalid reset link.')),
@@ -885,6 +906,7 @@ class PasswordResetConfirmView(AccountAPIView):
 
         token = serializer.validated_data['token']
         if not default_token_generator.check_token(user, token):
+            record_token_failure(request, operation='password_reset_token')
             return api_error_response(
                 code='invalid_password_reset_token',
                 detail=_de(_('Invalid or expired reset token.')),

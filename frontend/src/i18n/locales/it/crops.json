@@ -405,7 +405,8 @@
     "varietyDeleted": "Varietà eliminata",
     "varietiesDeleted": "Varietà eliminate",
     "restoreSuccess": "Versione ripristinata",
-    "restoreError": "Impossibile ripristinare la versione"
+    "restoreError": "Impossibile ripristinare la versione",
+    "deletePreviewChanged": "Le colture interessate sono cambiate rispetto all’anteprima. Controlla l’anteprima aggiornata e conferma di nuovo."
   },
   "deleteDialog": {
     "title": "Eliminare la coltura del progetto?",

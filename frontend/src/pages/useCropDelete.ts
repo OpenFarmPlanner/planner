@@ -260,12 +260,46 @@ export function useCropDelete({
       visible: true,
     };
 
+    const dialogCrop = deleteDialogCrop;
+    const previewToken = deleteDialogImpact?.preview_token;
+    const deleteOptions = previewToken
+      ? { previewToken }
+      : deleteDialogImpact?.crop_ids.length
+        ? { expectedCropIds: deleteDialogImpact.crop_ids }
+        : undefined;
+
     setDeleteDialogCrop(null);
     setDeleteDialogImpact(null);
 
     try {
-      await cropAPI.delete(cropId);
+      await (deleteOptions ? cropAPI.delete(cropId, deleteOptions) : cropAPI.delete(cropId));
     } catch (error) {
+      const responseData = (error as { response?: { status?: number; data?: { code?: string; preview?: CropDeletePreview } } })?.response;
+      if (responseData?.status === 409 && responseData.data?.code === 'crop_delete_preview_changed') {
+        const refreshedPreview = responseData.data.preview;
+        setDeleteDialogCrop(dialogCrop);
+        if (refreshedPreview) {
+          setDeleteDialogImpact({ ...refreshedPreview, loading: false });
+        } else {
+          setDeleteDialogImpact(buildLocalDeleteImpact(dialogCrop));
+          void cropAPI.deletePreview(cropId)
+            .then((response) => {
+              setDeleteDialogImpact((currentImpact) => (
+                currentImpact && currentImpact.crop_ids.includes(cropId)
+                  ? { ...response.data, loading: false }
+                  : currentImpact
+              ));
+            })
+            .catch(() => {
+              setDeleteDialogImpact((currentImpact) => (
+                currentImpact ? { ...currentImpact, loading: false } : currentImpact
+              ));
+            });
+        }
+        void reloadCrops?.();
+        showSnackbar(t('messages.deletePreviewChanged'), 'error');
+        return;
+      }
       console.error('Error deleting crop:', error);
       showSnackbar(extractApiErrorMessage(error, t, t('messages.deleteError')), 'error');
       return;

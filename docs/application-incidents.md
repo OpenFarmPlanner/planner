@@ -244,3 +244,51 @@ For the browser journey set `DJANGO_ENV=development`, `DEPLOYMENT_ENVIRONMENT=de
 4. From `backend/`, run `pdm run pytest -o addopts= accounts/tests/test_operator_alerts.py accounts/tests/test_registration_alerts.py farm/tests/test_validation_codes.py`. The in-memory transport checks the first alert, repeated events, cooldown, later-release recurrence, mail exceptions and zero sends. The registration suite also exercises the existing independent generic 500 mail path.
 
 The data these reports and emails contain, and the short-lived counters behind deduplication and rate limiting, are disclosed in the privacy policy (`legal.privacy.sections.hosting.legalBasis`); change both together.
+
+## Sustained authentication abuse alerts
+
+`backend/accounts/auth_abuse_alerts.py` emits bounded operator emails when sustained abnormal authentication patterns occur (#2021). It complements, and does not replace, the existing operational alerts:
+
+- `accounts/registration_alerts.py` keeps Turnstile configuration/outage alerts and activation-email delivery alerts.
+- `config/logging_filters.py` (`SkipDisallowedHostEmails`) keeps suppressing `DisallowedHost` email noise (#1054).
+- `config/throttle_log.py` keeps structured 429 logging and daily per-account counts (#2379).
+- `accounts/operator_alerts.py` keeps browser/API save-validation incidents and transactional mail failures.
+
+### Rules and default thresholds
+
+All rules evaluate fixed-window counters (`AUTH_ABUSE_WINDOW_SECONDS`, default `900` s; cache counter TTL `window_seconds * 2`, i.e. 30 minutes at default so hashed peer counters expire within the existing one-hour disclosure). Client identity uses only `request.META['REMOTE_ADDR']` populated by `TrustedProxyMiddleware` (#880); `X-Forwarded-For` and `Forwarded` headers are never read directly. Peers are mapped via `salted_hmac('auth_abuse:peer', ip).hexdigest()[:2]` into 256 fixed buckets, and distinct buckets are tracked inside a single 256-bit integer cache key per window.
+
+| Rule | Signal hooks | Default trigger threshold | Known false positives | What it cannot establish |
+| --- | --- | --- | --- | --- |
+| `sustained_login_failures` | Invalid credentials on login (`401`) and account restore (`400`) | Global `>= 40` (`AUTH_ABUSE_LOGIN_FAILURE_GLOBAL_THRESHOLD`) with `>= 3` distinct peer buckets (`AUTH_ABUSE_MIN_DISTINCT_BUCKETS`), **or** single peer bucket `>= 25` (`AUTH_ABUSE_LOGIN_FAILURE_PEER_THRESHOLD`) corroborated by `>= 3` `auth_login` 429s (`AUTH_ABUSE_CORROBORATING_THROTTLE_THRESHOLD`) | Large shared-NAT office/school retrying a mistyped password, password-manager outage | Whether any login succeeded or an account was compromised |
+| `sustained_auth_rate_limits` | 429 responses from `ThrottledRequestLogMiddleware` for allowlisted scopes (`auth_login`, `auth_register`, `auth_register_domain`, `auth_activation`, `auth_resend_activation`, `auth_password_reset_request`, `auth_password_reset_confirm`) | `>= 15` (`AUTH_ABUSE_THROTTLE_THRESHOLD`) auth 429s in window | Legitimate traffic burst behind a shared proxy or misbehaving client retry loop | Which client or account triggered the throttle, or whether requests were malicious |
+| `sustained_token_failures` | Invalid or expired UID/token on activation, password-reset confirm, and email-change confirm | `>= 15` (`AUTH_ABUSE_TOKEN_FAILURE_THRESHOLD`) in window | Users clicking expired email links after a delayed mail delivery or broken link rewriting by a mail scanner | Whether a real token was guessed or leaked |
+| `sustained_registration_abuse` | Honeypot hits, `turnstile_failed` rejections (never config/outage), and per-IP registration-success cap hits | `>= 15` (`AUTH_ABUSE_REGISTRATION_ABUSE_THRESHOLD`) in window | Automated accessibility/link checks hitting hidden fields, corporate NAT onboarding many users from one IP | Whether spam accounts were created outside the guarded paths |
+
+Normal isolated failed logins, routine 401/403 responses, expired sessions, malformed input, and routine registration validation errors never trigger these alerts.
+
+### Email safety, deduplication and limits
+
+- Recipients reuse `OPERATOR_ALERT_EMAILS` (empty in staging/development/test unless explicitly configured).
+- Each rule has an independent cooldown (`AUTH_ABUSE_ALERT_COOLDOWN_SECONDS`, default `1800` s) and a 24-hour non-personal follow-up counter (`auth_abuse:rule:<rule>:count`). Suppressed triggers are reported in the next alert as `Occurrences since previous alert`.
+- A dedicated hourly quota (`incident:mail:quota:auth_abuse`, `AUTH_ABUSE_ALERT_HOURLY_QUOTA`, default `6`) prevents authentication bursts from starving application-incident or transactional-mail alerts.
+- Subject: `[OpenFarmPlanner] Security signal: suspected authentication abuse`.
+- Body contains only allowlisted metadata: UTC timestamp, environment, API release, category (`auth_abuse`), rule, allowlisted operation/scope, severity (`suspected_abuse (unconfirmed)`), window seconds, window event count, follow-up count, corroboration label, explicit limitation notice, recommended next action, and this runbook path. No IPs, emails, usernames, account IDs, tokens, cookies, URLs, headers, or request payloads are included in cache keys, logs, or emails.
+- Alerting fails closed on cache or SMTP errors: HTTP status codes, bodies, anti-enumeration responses, and existing throttles never change.
+
+### Operator next actions
+
+1. Treat the signal as suspected abnormal traffic, not confirmed compromise; silence alone does not prove an account is safe or an incident is resolved.
+2. Check aggregate counts by rule/scope in application logs and, if warranted, inspect web server access logs on the host (`~/logs/webserver/access_log`) under the normal access-log retention policy.
+3. Confirm existing throttles, Turnstile verification, and email delivery alerts remain healthy. If a single misbehaving source continues, handle mitigation at the proxy/host boundary rather than weakening authentication controls.
+
+### Synthetic local verification
+
+Use a disposable local SQLite test run with captured mail (`EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend` or console backend and `OPERATOR_ALERT_EMAILS=capture@example.invalid`). Do not test against staging or production accounts.
+
+From `backend/`, run:
+
+```bash
+pdm run pytest -o addopts= accounts/tests/test_auth_abuse_alerts.py accounts/tests/test_operator_alerts.py accounts/tests/test_registration_alerts.py
+```
+
