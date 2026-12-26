@@ -14,6 +14,7 @@ import homeFR from '../i18n/locales/fr/home.json' with { type: 'json' };
 import homeIT from '../i18n/locales/it/home.json' with { type: 'json' };
 import homePT from '../i18n/locales/pt/home.json' with { type: 'json' };
 import homeNL from '../i18n/locales/nl/home.json' with { type: 'json' };
+import homeSV from '../i18n/locales/sv/home.json' with { type: 'json' };
 import type { PublicPage, SeoLanguage } from './seoConfig.ts';
 
 const HOME_BUNDLES: Readonly<Record<SeoLanguage, unknown>> = {
@@ -24,6 +25,7 @@ const HOME_BUNDLES: Readonly<Record<SeoLanguage, unknown>> = {
   it: homeIT,
   pt: homePT,
   nl: homeNL,
+  sv: homeSV,
 };
 
 function lookupKey(bundle: unknown, key: string): string | null {

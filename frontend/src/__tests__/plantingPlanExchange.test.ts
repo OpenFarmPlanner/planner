@@ -83,7 +83,7 @@ describe('plantingPlanExchange', () => {
     expect(PLANTING_PLAN_EXPORT_FORMATS).toEqual(['ods', 'xlsx', 'csv', 'json']);
   });
 
-  it('generates and re-parses templates in all 7 supported languages across all 4 formats', async () => {
+  it('generates and re-parses templates in all supported languages across all 4 formats', async () => {
     for (const { code: lng } of SUPPORTED_LANGUAGES) {
       const t = await getTranslator(lng);
       for (const format of PLANTING_PLAN_EXPORT_FORMATS) {

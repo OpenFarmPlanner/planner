@@ -20,6 +20,8 @@ from typing import Any
 MANIFEST_FORMAT = 'openfarmplanner.user-release-notes'
 SUPPORTED_SCHEMA_VERSION = 1
 LANGUAGES = ('de', 'en', 'fr', 'es', 'it', 'pt', 'nl')
+# Older publications have no Swedish text. Preserve their content and validation rules.
+TRANSLATION_LANGUAGES = (*LANGUAGES, 'sv')
 CATEGORIES = ('new', 'improved', 'fixed')
 MAX_MANIFEST_BYTES = 5 * 1024 * 1024
 MAX_ENTRIES = 5000
@@ -124,7 +126,9 @@ def _entry_text(data: object, where: str) -> tuple[dict[str, dict[str, str | Non
         return {}, [f'{where}.text must be an object']
     problems: list[str] = []
     text: dict[str, dict[str, str | None]] = {}
-    for language in LANGUAGES:
+    for language in TRANSLATION_LANGUAGES:
+        if language not in LANGUAGES and language not in data:
+            continue
         values = data.get(language)
         place = f'{where}.text.{language}'
         if not isinstance(values, Mapping):
@@ -235,7 +239,9 @@ def _area(data: object, where: str) -> tuple[dict[str, dict[str, str]], list[str
         return {}, [f'{where} must be an object']
     problems: list[str] = []
     area: dict[str, dict[str, str]] = {}
-    for language in LANGUAGES:
+    for language in TRANSLATION_LANGUAGES:
+        if language not in LANGUAGES and language not in data:
+            continue
         values = data.get(language)
         place = f'{where}.{language}'
         if not isinstance(values, Mapping):

@@ -127,6 +127,7 @@ class GuestDemoApiTests(TestCase):
             ('', 'it-CH,it;q=0.9', 'it'),
             ('nl', 'en', 'nl'),
             ('', 'nl-BE,nl;q=0.9', 'nl'),
+            ('', 'sv-FI,sv;q=0.9', 'sv'),
         ):
             with self.subTest(query=query, header=header):
                 client = APIClient()
@@ -144,7 +145,7 @@ class GuestDemoApiTests(TestCase):
                 )
 
     def test_guest_demo_service_normalizes_ui_independently_of_content(self) -> None:
-        for tag, expected in (('pt-BR', 'pt'), ('it-CH', 'it'), ('nl-BE', 'nl')):
+        for tag, expected in (('pt-BR', 'pt'), ('it-CH', 'it'), ('nl-BE', 'nl'), ('sv-SE', 'sv')):
             with self.subTest(tag=tag):
                 session = create_guest_demo_session(language_code=tag)
                 self.assertEqual(session.user.project_settings.ui_language, expected)

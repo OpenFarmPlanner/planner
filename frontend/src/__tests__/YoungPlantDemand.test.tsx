@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import { formatPlantingWeekRange } from '../pages/youngPlantDemandFormat';
 import YoungPlantDemandPage from '../pages/YoungPlantDemand';
 import { CommandProvider } from '../commands/CommandProvider';
 import { FocusManagerProvider } from '../focus/FocusManager';
@@ -73,6 +74,18 @@ const renderPage = () => render(
     </FocusManagerProvider>
   </MemoryRouter>,
 );
+
+describe('Swedish planting weeks', () => {
+  it('uses a single date format within a week', () => {
+    expect(formatPlantingWeekRange(lettuceRow.planting_week, 'sv-SE', i18n.t)).toBe('6–12 april 2026');
+    expect(formatPlantingWeekRange(null, 'sv-SE', i18n.t)).toBe('');
+  });
+
+  it('shows both years for weeks spanning New Year', () => {
+    const week = { iso_year: 2026, iso_week: 1, start_date: '2025-12-29', end_date: '2026-01-04' };
+    expect(formatPlantingWeekRange(week, 'sv-SE', i18n.t)).toBe('29 december 2025–4 januari 2026');
+  });
+});
 
 describe('YoungPlantDemandPage', () => {
   beforeEach(async () => {

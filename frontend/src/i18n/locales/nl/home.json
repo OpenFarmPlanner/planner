@@ -214,7 +214,7 @@
       },
       "mobileLanguages": {
         "title": "Mobiel en meertalig",
-        "description": "Werkt in de browser, is als app te installeren en spreekt zeven talen."
+        "description": "Werkt in de browser, is als app te installeren en spreekt acht talen."
       }
     }
   },
@@ -455,7 +455,7 @@
         },
         "languageVersions": {
           "title": "Taalversies",
-          "content": "Dit document is beschikbaar in het Duits, Engels, Frans, Spaans, Italiaans, Portugees en Nederlands. Bij verschillen of onduidelijkheden tussen de taalversies is de Engelse versie doorslaggevend."
+          "content": "Dit document is beschikbaar in het Duits, Engels, Frans, Spaans, Italiaans, Portugees, Nederlands en Zweeds. Bij verschillen of onduidelijkheden tussen de taalversies is de Engelse versie doorslaggevend."
         }
       }
     },
@@ -532,7 +532,7 @@
         },
         "languageVersions": {
           "title": "Taalversies",
-          "content": "Dit document is beschikbaar in het Duits, Engels, Frans, Spaans, Italiaans, Portugees en Nederlands. Bij verschillen of onduidelijkheden tussen de taalversies is de Engelse versie doorslaggevend."
+          "content": "Dit document is beschikbaar in het Duits, Engels, Frans, Spaans, Italiaans, Portugees, Nederlands en Zweeds. Bij verschillen of onduidelijkheden tussen de taalversies is de Engelse versie doorslaggevend."
         }
       }
     }

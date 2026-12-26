@@ -1,0 +1,57 @@
+{
+  "title": "Odlingsplatser",
+  "errors": {
+    "load": "Det gick inte att läsa in odlingsplatserna",
+    "save": "Det gick inte att spara odlingsplatsen",
+    "delete": "Det gick inte att ta bort odlingsplatsen"
+  },
+  "validation": {
+    "nameRequired": "Ange ett namn",
+    "latitudeRange": "Latituden måste vara mellan −90 och 90.",
+    "longitudeRange": "Longituden måste vara mellan −180 och 180.",
+    "coordinateFormat": "Ange koordinaterna i formatet ”latitud, longitud”."
+  },
+  "addButton": "Lägg till odlingsplats",
+  "editTitle": "Redigera odlingsplats",
+  "emptyState": {
+    "title": "Inga odlingsplatser ännu.",
+    "description": "Med odlingsplatser kan du dela in dina odlingsytor i till exempel olika trädgårdar eller skiften."
+  },
+  "openInGoogleMaps": "Öppna i Google Maps",
+  "upcomingTasks": "Kommande uppgifter",
+  "noUpcomingTasks": "Inga kommande uppgifter",
+  "taskTitles": {
+    "sowing": "Sådd",
+    "planting": "Plantering",
+    "propagationStart": "Börja förkultivera",
+    "harvestStart": "Skörden börjar"
+  },
+  "columns": {
+    "coordinates": "Koordinater",
+    "latitude": "Latitud",
+    "longitude": "Longitud",
+    "address": "Adress",
+    "description": "Beskrivning",
+    "soilType": "Jordart",
+    "exposure": "Sluttningens väderstreck"
+  },
+  "helpers": {
+    "optionalField": "Valfritt",
+    "coordinatesExample": "Exempel: 46.6473, 13.8688"
+  },
+  "soilType": {
+    "sand": "Sand",
+    "loam": "Lättlera",
+    "clay": "Lera"
+  },
+  "exposure": {
+    "north": "Norr",
+    "south": "Söder",
+    "east": "Öster",
+    "west": "Väster",
+    "flat": "Plan mark"
+  },
+  "placeholders": {
+    "coordinates": "t.ex. 46.6473, 13.8688"
+  }
+}

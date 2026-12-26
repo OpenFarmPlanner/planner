@@ -2444,7 +2444,8 @@
           "es": "espagnol",
           "it": "italien",
           "pt": "portugais",
-          "nl": "néerlandais"
+          "nl": "néerlandais",
+          "sv": "suédois"
         }
       },
       "reasonLabel": "Pourquoi s'agit-il d'une variété distincte ? (facultatif)",
@@ -3809,7 +3810,7 @@
     "removeRegion": "Retirer le nom régional",
     "scientificFallback": "Utiliser le nom scientifique pour cette langue",
     "fallbackReason": "Motif du recours au nom scientifique",
-    "approvalHint": "L’approbation exige des noms dans les sept langues et des sources confirmant l’identité. Si aucun nom vernaculaire établi n’existe, utilisez le nom scientifique et justifiez ce choix ; n’inventez pas de traduction.",
+    "approvalHint": "L’approbation exige des noms dans les huit langues et des sources confirmant l’identité. Si aucun nom vernaculaire établi n’existe, utilisez le nom scientifique et justifiez ce choix ; n’inventez pas de traduction.",
     "proposalHint": "Une seule langue suffit pour proposer une entrée. Les autres noms peuvent être complétés lors de l’examen.",
     "saveError": "La modification n’a pas pu être enregistrée. Vérifiez les noms, les sources et l’identité ; un doublon existe peut-être déjà.",
     "confirmArchive": "Archiver « {{name}} » ? Son identité et son historique sont conservés ; l’entrée ne sera plus proposée pour de nouvelles sélections.",

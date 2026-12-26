@@ -1,0 +1,21 @@
+{
+  "title": "Bäddar",
+  "columns": {
+    "name": "Namn",
+    "field": "Skifte",
+    "area": "Yta (m²)",
+    "notes": "Anteckningar"
+  },
+  "errors": {
+    "load": "Det gick inte att läsa in bäddarna",
+    "save": "Det gick inte att spara bädden",
+    "delete": "Det gick inte att ta bort bädden",
+    "loadFields": "Det gick inte att läsa in skiftena"
+  },
+  "validation": {
+    "nameRequired": "Ange ett namn",
+    "fieldRequired": "Välj ett skifte"
+  },
+  "addButton": "Lägg till bädd",
+  "selectField": "Välj skifte"
+}

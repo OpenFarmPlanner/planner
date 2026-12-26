@@ -1,0 +1,27 @@
+id = "swedish-interface"
+category = "new"
+highlight = false
+
+[text.de]
+summary = "Du kannst OpenFarmPlanner und das Handbuch jetzt auf Schwedisch nutzen."
+
+[text.en]
+summary = "You can now use OpenFarmPlanner and read the manual in Swedish."
+
+[text.fr]
+summary = "Vous pouvez désormais utiliser OpenFarmPlanner et lire le manuel en suédois."
+
+[text.es]
+summary = "Ya puedes usar OpenFarmPlanner y leer el manual en sueco."
+
+[text.it]
+summary = "Ora puoi usare OpenFarmPlanner e leggere il manuale in svedese."
+
+[text.pt]
+summary = "Agora pode utilizar o OpenFarmPlanner e ler o manual em sueco."
+
+[text.nl]
+summary = "Je kunt OpenFarmPlanner nu in het Zweeds gebruiken en de handleiding in het Zweeds lezen."
+
+[text.sv]
+summary = "Nu kan du använda OpenFarmPlanner och läsa handboken på svenska."

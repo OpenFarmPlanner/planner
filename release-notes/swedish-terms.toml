@@ -1,0 +1,29 @@
+id = "swedish-terms"
+category = "improved"
+highlight = false
+legal = true
+legal_document = "terms"
+
+[text.de]
+summary = "Die Nutzungsbedingungen sind jetzt auch auf Schwedisch verfügbar."
+
+[text.en]
+summary = "The terms of use are now also available in Swedish."
+
+[text.fr]
+summary = "Les conditions d’utilisation sont désormais aussi disponibles en suédois."
+
+[text.es]
+summary = "Las condiciones de uso ya están disponibles también en sueco."
+
+[text.it]
+summary = "Le condizioni d’uso sono ora disponibili anche in svedese."
+
+[text.pt]
+summary = "Os termos de utilização estão agora também disponíveis em sueco."
+
+[text.nl]
+summary = "De gebruiksvoorwaarden zijn nu ook beschikbaar in het Zweeds."
+
+[text.sv]
+summary = "Användarvillkoren finns nu även på svenska."

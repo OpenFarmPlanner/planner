@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
 import i18n from '../i18n';
+import { SUPPORTED_LANGUAGES } from '../i18n/languages';
 import { loadLanguages } from '../i18n/config';
 import { writeCsvArchive, writeTabularFile } from '../export/tabularFile';
 import type { TabularSheet } from '../export/tabularSheet';
@@ -10,7 +11,7 @@ import { projectValueLabels } from '../projects/projectExportValues';
 import http from '../api/httpClient';
 import schema from '../../../tests/fixtures/project_export_schema.json';
 
-const LANGUAGES = ['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'] as const;
+const LANGUAGES = SUPPORTED_LANGUAGES.map(({ code }) => code);
 type SchemaColumn = ProjectDataset['domains'][string]['columns'][number] & { choices?: string[] };
 const SCHEMA = schema as Record<string, SchemaColumn[]>;
 
@@ -72,7 +73,7 @@ const fixture: ProjectDataset = {
 };
 
 describe('whole-project spreadsheets', () => {
-  it.each(['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'])('localizes sheets in %s and retains neutral keys, relationships and nested data', async language => {
+  it.each(LANGUAGES)('localizes sheets in %s and retains neutral keys, relationships and nested data', async language => {
     await loadLanguages([language]);
     const t = i18n.getFixedT(language);
     const files = unzipSync(writeCsvArchive(projectSheets(fixture, 'csv', t)));
