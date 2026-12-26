@@ -1,4 +1,4 @@
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 
 type CropListItemId = number | string;
 
@@ -47,10 +47,15 @@ export function useCropListKeyboardNavigation<TItem>({
   const listDomId = useId().replace(/[^a-zA-Z0-9_-]/g, '-');
   const itemRefs = useRef<Map<CropListItemId, HTMLElement>>(new Map());
   const pendingFocusIdRef = useRef<CropListItemId | null>(null);
+  const selectionSeqRef = useRef(0);
   const [focusedPickerRow, setFocusedPickerRow] = useState<{
     id: CropListItemId;
     selectedId: typeof selectedId;
   }>();
+
+  useEffect(() => () => {
+    selectionSeqRef.current += 1;
+  }, []);
 
   const fallbackFocusId = useMemo(() => {
     if (!onSelect && focusedPickerRow && focusedPickerRow.selectedId === selectedId
@@ -65,6 +70,7 @@ export function useCropListKeyboardNavigation<TItem>({
   }, [focusedPickerRow, getId, items, onSelect, selectedId]);
 
   const focusItem = useCallback((id: CropListItemId): void => {
+    selectionSeqRef.current += 1;
     const element = itemRefs.current.get(id);
     element?.scrollIntoView?.({ block: 'nearest' });
     element?.focus?.({ preventScroll: true });
@@ -109,9 +115,21 @@ export function useCropListKeyboardNavigation<TItem>({
     if (id === null || id === undefined) {
       return;
     }
+    const seq = ++selectionSeqRef.current;
     onSelect?.(item);
+    const immediateElement = itemRefs.current.get(id);
+    if (immediateElement) {
+      immediateElement.scrollIntoView?.({ block: 'nearest' });
+      if (focusAfterSelect) {
+        immediateElement.focus?.({ preventScroll: true });
+      }
+      return;
+    }
     const schedule = window.requestAnimationFrame ?? ((callback: FrameRequestCallback) => window.setTimeout(() => callback(performance.now()), 0));
     schedule(() => {
+      if (selectionSeqRef.current !== seq) {
+        return;
+      }
       const element = itemRefs.current.get(id);
       if (element) {
         element.scrollIntoView?.({ block: 'nearest' });
@@ -126,6 +144,9 @@ export function useCropListKeyboardNavigation<TItem>({
       // silently dropping focus (see the mount-focus effect for the same
       // pattern).
       schedule(() => {
+        if (selectionSeqRef.current !== seq) {
+          return;
+        }
         const retryElement = itemRefs.current.get(id);
         retryElement?.scrollIntoView?.({ block: 'nearest' });
         if (focusAfterSelect) {
