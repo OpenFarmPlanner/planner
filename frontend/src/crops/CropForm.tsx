@@ -1692,8 +1692,9 @@ export function CropForm({
     getFieldPinProps,
   };
   const isPerennial = (formData.planning_type || inheritedPlanningType) === 'perennial';
-  const showPlanningTypeTabs = shouldShowPlanningTypeTabs(
-    formData, mergedErrors, isPerennial, inheritedLifecycle, inheritedStandingTime,
+  const showPlanningTypeTabs = useMemo(
+    () => shouldShowPlanningTypeTabs(formData, mergedErrors, isPerennial, inheritedLifecycle, inheritedStandingTime),
+    [formData, inheritedLifecycle, inheritedStandingTime, isPerennial, mergedErrors],
   );
   const cancelAction = (
     <Button type="button" variant="outlined" onClick={requestClose} disabled={isSaving}
