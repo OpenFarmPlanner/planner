@@ -425,11 +425,12 @@ function Crops() {
   });
 
   const onPublicLibraryImportSuccess = useCallback(async (crop: Crop) => {
-    await fetchCrops(crop);
+    replaceSavedCrop(crop);
     if (crop.id !== undefined) {
       updateSelectedCropId(crop.id, 'internal');
     }
-  }, [fetchCrops, updateSelectedCropId]);
+    await fetchCrops(crop);
+  }, [fetchCrops, replaceSavedCrop, updateSelectedCropId]);
 
   const onClearFormForLibrary = useCallback(() => {
     setShowForm(false);
