@@ -103,18 +103,21 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
   const pickerInputRef = useRef<HTMLInputElement | null>(null);
   const isProgrammaticFocusRef = useRef(false);
   const formattedPropValue = formatEditableDate(params.value as Date | string | null, language);
-  const [text, setText] = useState(() => params.standalone?.initialText ?? formattedPropValue);
-  const [syncedPropValue, setSyncedPropValue] = useState(formattedPropValue);
-  if (!params.standalone && !params.hasFocus && formattedPropValue !== syncedPropValue) {
-    setSyncedPropValue(formattedPropValue);
-    setText(formattedPropValue);
+  const rawPropText = typeof params.value === 'string' && !toGridDateValue(params.value, language)
+    ? params.value
+    : formattedPropValue;
+  const [text, setText] = useState(() => params.standalone?.initialText ?? rawPropText);
+  const [syncedPropValue, setSyncedPropValue] = useState(rawPropText);
+  if (!params.standalone && !params.hasFocus && rawPropText !== syncedPropValue) {
+    setSyncedPropValue(rawPropText);
+    setText(rawPropText);
   }
   const [activeSegment, setActiveSegment] = useState<DateSegment | null>(
     () => params.standalone?.initialText === undefined ? 'day' : null,
   );
   const displayedText = params.hasFocus || params.standalone
     ? text
-    : formattedPropValue;
+    : rawPropText;
 
   const navigateEditCell = params.standalone ? null : editCellNavigation;
   useEditCellTabNavigation(inputRef, navigateEditCell, params.id, params.field);
@@ -185,6 +188,12 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
         value: parsedDate,
       });
       params.onCommitted?.(parsedDate);
+    } else {
+      await params.api.setEditCellValue({
+        id: params.id,
+        field: params.field,
+        value: nextText,
+      });
     }
   };
 

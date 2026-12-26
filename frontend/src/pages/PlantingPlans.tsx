@@ -3831,6 +3831,15 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             if (!hasCrop && !hasGrowingArea) {
               return t("plantingPlans:validation.cropOrBedRequired");
             }
+            const plantingDateIso = toIsoDateString(row.planting_date);
+            if (row.planting_date && (!plantingDateIso || !ISO_DATE_RE.test(plantingDateIso))) {
+              return t("plantingPlans:actualDates.invalidDate");
+            }
+            const sowingDateIso = toIsoDateString(row.sowing_date);
+            if (row.sowing_date && row.cultivation_type !== PURCHASED_TRANSPLANT
+              && (!sowingDateIso || !ISO_DATE_RE.test(sowingDateIso))) {
+              return t("plantingPlans:validation.sowingDateRequired");
+            }
 
             return null;
           }}
@@ -3843,7 +3852,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             if (!row.planting_date) {
               if (!hasRecordedStart) errors.planting_date = t("plantingPlans:validation.plantingDateRequired");
             } else if (!isValidPlantingDate) {
-              errors.planting_date = t("plantingPlans:validation.plantingDateRequired");
+              errors.planting_date = t("plantingPlans:actualDates.invalidDate");
             } else if (seasonBounds && !isPlantingDateWithinSeason(plantingDateIso)
               && !rejectedPlannedStartRowsRef.current.has(row.id)) {
               errors.planting_date = t("plantingPlans:validation.plantingDateOutsideSeason", {
@@ -3909,6 +3918,15 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             const maxKeywordBeforeCheck = t("plantingPlans:placeholders.maxKeyword");
             if (requestedAreaBeforeCheck === null && !isAutoAreaRequest(row.area_m2, maxKeywordBeforeCheck)) {
               // No area to check: skip the request entirely.
+              return true;
+            }
+            const plantingIsoBeforeCapacity = toIsoDateString(row.planting_date);
+            const sowingIsoBeforeCapacity = toIsoDateString(row.sowing_date);
+            if (
+              (row.planting_date && (!plantingIsoBeforeCapacity || !ISO_DATE_RE.test(plantingIsoBeforeCapacity)))
+              || (row.sowing_date && row.cultivation_type !== PURCHASED_TRANSPLANT
+                && (!sowingIsoBeforeCapacity || !ISO_DATE_RE.test(sowingIsoBeforeCapacity)))
+            ) {
               return true;
             }
             if (isIndividualPlacement(row)) return true;

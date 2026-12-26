@@ -73,6 +73,11 @@ async function createLocalizedDateFixture(
 test.describe('planting plans localized dates (#3073)', () => {
   test('Dutch UI displays Dutch notation, accepts dashes and dots, and uses DD-MM-JJJJ on mobile', async ({ browser, request }) => {
     const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1400, height: 900 } });
+    await context.addInitScript(() => {
+      if (!window.localStorage.getItem('ui.language')) {
+        window.localStorage.setItem('ui.language', 'de');
+      }
+    });
     const page = await context.newPage();
     try {
       const fixture = await createLocalizedDateFixture(page, request, `localized-dates-nl-${Date.now()}`, 'nl');
@@ -159,7 +164,7 @@ test.describe('planting plans localized dates (#3073)', () => {
     await input.fill('1/2/2006');
     await input.press('Enter');
 
-    await expect(page.getByText('Planting date is required')).toBeVisible();
+    await expect(page.getByText('Enter a valid date.')).toBeVisible();
     expect(puts).toEqual([]);
     expect((await fixture.getPlan()).planting_date).toBe('2026-05-01');
   });

@@ -128,13 +128,19 @@ describe('DateEditCell', () => {
     expect(onCommitted).toHaveBeenCalledWith(new Date('2026-05-12T00:00:00'));
   });
 
-  it('does not commit invalid directly typed dates', () => {
+  it('passes invalid directly typed dates for validation without committing', async () => {
     const { input, setEditCellValue, onCommitted } = renderDateEditCell();
 
     fireEvent.change(input, { target: { value: '32.13.2026' } });
 
     expect(input).toHaveDisplayValue('32.13.2026');
-    expect(setEditCellValue).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(setEditCellValue).toHaveBeenCalledWith({
+        id: 1,
+        field: 'planting_date',
+        value: '32.13.2026',
+      });
+    });
     expect(onCommitted).not.toHaveBeenCalled();
   });
 
@@ -304,7 +310,13 @@ describe('DateEditCell', () => {
 
       fireEvent.change(input, { target: { value: '1/2/2006' } });
       expect(input).toHaveDisplayValue('1/2/2006');
-      expect(setEditCellValue).not.toHaveBeenCalled();
+      await waitFor(() => {
+        expect(setEditCellValue).toHaveBeenCalledWith({
+          id: 1,
+          field: 'planting_date',
+          value: '1/2/2006',
+        });
+      });
       expect(onCommitted).not.toHaveBeenCalled();
     } finally {
       await i18n.changeLanguage('de');
