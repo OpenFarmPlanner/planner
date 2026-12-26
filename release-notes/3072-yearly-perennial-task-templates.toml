@@ -1,0 +1,25 @@
+id = "3072-yearly-perennial-task-templates"
+category = "new"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Aufgabenvorlagen für mehrjährige Kulturen wiederholen sich jetzt jedes Jahr — auch nach einem festen Datum im Jahr."
+
+[text.en]
+summary = "Task templates for perennial crops now repeat every year, including on a fixed date in the year."
+
+[text.fr]
+summary = "Les modèles de tâches des cultures pérennes se répètent désormais chaque année, y compris à une date fixe de l'année."
+
+[text.es]
+summary = "Las plantillas de tareas de cultivos plurianuales ahora se repiten cada año, incluso en una fecha fija del año."
+
+[text.it]
+summary = "I modelli di attività per le colture poliennali ora si ripetono ogni anno, anche a una data fissa dell'anno."
+
+[text.pt]
+summary = "Os modelos de tarefas de culturas plurianuais repetem-se agora todos os anos, incluindo numa data fixa do ano."
+
+[text.nl]
+summary = "Taaksjablonen voor meerjarige gewassen herhalen zich nu elk jaar, ook op een vaste datum in het jaar."

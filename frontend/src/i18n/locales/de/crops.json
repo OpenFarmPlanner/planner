@@ -3570,7 +3570,15 @@
     "repeatUntilEvent": "Bis {{event}}",
     "offsetInvalid": "Gib eine ganze Zahl von −3650 bis 3650 ein.",
     "intervalInvalid": "Gib eine ganze Zahl von 1 bis 3650 ein.",
-    "countInvalid": "Gib eine ganze Zahl von 1 bis 1000 ein."
+    "countInvalid": "Gib eine ganze Zahl von 1 bis 1000 ein.",
+    "repeatModes": {
+      "once": "Einmalig",
+      "yearly": "Jedes Jahr",
+      "interval": "Alle … Tage"
+    },
+    "calendarDate": "Datum im Jahr",
+    "openCalendarDatePicker": "Datum im Jahr auswählen",
+    "calendarDateRequired": "Gib ein Datum im Jahr an."
   },
   "supplierData": {
     "germination": "Keimfähigkeit {{rate}} %",

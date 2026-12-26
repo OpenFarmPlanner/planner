@@ -224,6 +224,28 @@ class RecurringHarvestSchedule:
                 expected.setdefault(year, (due, season_id))
         return expected
 
+    def first_eligible_window(self) -> tuple[int, tuple[date, date]] | None:
+        """Return the first eligible occurrence year and its effective window."""
+        for year in self._eligible_years():
+            window = self.effective_override(year) or self.eligible_window(year)
+            if window is not None:
+                return year, window
+        return None
+
+    def eligible_windows_for_range(
+        self, min_year: int, max_year: int,
+    ) -> Iterator[tuple[int, tuple[date, date]]]:
+        """Yield eligible occurrence years and effective windows overlapping [min_year, max_year]."""
+        eligible = self._eligible_years()
+        if not eligible:
+            return
+        start = max(eligible.start, max(date.min.year, min_year))
+        stop = min(eligible.stop, min(date.max.year, max_year) + 1)
+        for year in range(start, stop):
+            window = self.effective_override(year) or self.eligible_window(year)
+            if window is not None:
+                yield year, window
+
     def legacy_harvest_year(self, due: date | None) -> int | None:
         if due is None:
             return None
@@ -443,6 +465,11 @@ def _period(interval: tuple[date, date] | None) -> SeasonalHarvestPeriod | None:
 def _day_in_year(year: int, month_day: tuple[int, int]) -> date:
     month, day = month_day
     return date(year, month, min(day, monthrange(year, month)[1]))
+
+
+def day_in_year(year: int, month_day: tuple[int, int]) -> date:
+    """Resolve a (month, day) pair in `year`, clamping Feb 29 to Feb 28 in non-leap years."""
+    return _day_in_year(year, month_day)
 
 
 def _first_eligible_day(planted: date | None, delay: int) -> date | None:

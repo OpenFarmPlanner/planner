@@ -102,6 +102,7 @@
     "sowing": "Direktsaat",
     "planting": "Pflanzen",
     "harvest_start": "Ernte beginnen",
-    "harvest_end": "Ernte abschließen"
+    "harvest_end": "Ernte abschließen",
+    "calendar_date": "Datum im Jahr"
   }
 }

@@ -102,6 +102,7 @@
     "sowing": "Semis direct",
     "planting": "Repiquer",
     "harvest_start": "Commencer la récolte",
-    "harvest_end": "Terminer la récolte"
+    "harvest_end": "Terminer la récolte",
+    "calendar_date": "Date dans l'année"
   }
 }

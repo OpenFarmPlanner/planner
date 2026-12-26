@@ -43,10 +43,11 @@ De planning gebruikt de goede en slechte buren van een gewas om de combinatietee
 Onder **Taaksjablonen** bij een gewas leg je losse of terugkerende verzorgingsstappen vast die voor elke teelt van dat gewas automatisch als afzonderlijke taken in het **Overzicht** ontstaan:
 
 1. Kies **Sjabloon toevoegen** bij het gewas en vul een **Titel** en optioneel een beschrijving in.
-2. Kies de **Referentiegebeurtenis** (**Opkweek starten**, **Directe zaai**, **Uitplanten**, **Begin oogst** of **Einde oogst**) en de **Verschuiving in dagen** (negatieve waarden liggen vóór de gebeurtenis, positieve erna, van −3650 tot 3650 dagen).
-3. Schakel voor herhalend werk — zoals wekelijks schoffelen of dieven — **Herhalen** in, vul het **Interval in dagen** in en kies onder **Herhalen tot** een vast **Aantal taken** (maximaal 1000 per sjabloon en teelt) of herhaling tot **Begin oogst** of **Einde oogst**.
+2. Kies onder **Herhalen** tussen **Eenmalig**, **Elk jaar** (bij meerjarige gewassen of gewassen met meerjarige waarden) en **Elke … dagen**.
+3. Kies de **Referentiegebeurtenis** (**Opkweek starten**, **Directe zaai**, **Uitplanten**, **Begin oogst** of **Einde oogst**) en de **Verschuiving in dagen** (negatieve waarden liggen vóór de gebeurtenis, positieve erna, van −3650 tot 3650 dagen). Bij **Elk jaar** kun je ook **Datum in het jaar** kiezen (dag en maand zonder verschuiving, bijv. voor wintersnoei).
+4. Vul bij **Elke … dagen** het **Interval in dagen** in en kies onder **Herhalen tot** een vast **Aantal taken** (maximaal 1000 per sjabloon en teelt) of herhaling tot **Begin oogst** of **Einde oogst**.
 
-Elke herhaling wordt als eigen taak aangemaakt en kan los worden afgevinkt of verplaatst. Verwijder je een sjabloon later, dan blijven voltooide taken en handmatig gewijzigde datums behouden.
+Elke herhaling wordt als eigen taak aangemaakt in het seizoen van de vervaldatum en kan los worden afgevinkt of verplaatst. Bij meerjarige teelten volgen jaarlijkse sjablonen het oogstvenster van elk seizoen, de verjaardag of de gekozen datum in het jaar tot aan de rooidatum. Het aanmaken of wijzigen van een sjabloon voegt nooit achterstallige taken voor verlopen datums toe. Verwijder je een sjabloon later, dan blijven voltooide taken en handmatig gewijzigde datums behouden.
 
 ## Gewassenbibliotheek
 

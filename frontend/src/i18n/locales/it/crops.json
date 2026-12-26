@@ -3702,7 +3702,15 @@
     "occurrences_many": "{{count}} attività",
     "offsetInvalid": "Inserisci un numero intero da −3650 a 3650.",
     "intervalInvalid": "Inserisci un numero intero da 1 a 3650.",
-    "countInvalid": "Inserisci un numero intero da 1 a 1000."
+    "countInvalid": "Inserisci un numero intero da 1 a 1000.",
+    "repeatModes": {
+      "once": "Una volta",
+      "yearly": "Ogni anno",
+      "interval": "Ogni … giorni"
+    },
+    "calendarDate": "Data nell'anno",
+    "openCalendarDatePicker": "Seleziona data nell'anno",
+    "calendarDateRequired": "Inserisci una data nell'anno."
   },
   "supplierData": {
     "germination": "Germinazione {{rate}} %",

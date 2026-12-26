@@ -3570,7 +3570,15 @@
     "repeatUntilEvent": "Until {{event}}",
     "offsetInvalid": "Enter a whole number from −3650 to 3650.",
     "intervalInvalid": "Enter a whole number from 1 to 3650.",
-    "countInvalid": "Enter a whole number from 1 to 1000."
+    "countInvalid": "Enter a whole number from 1 to 1000.",
+    "repeatModes": {
+      "once": "Once",
+      "yearly": "Every year",
+      "interval": "Every … days"
+    },
+    "calendarDate": "Date in the year",
+    "openCalendarDatePicker": "Pick date in the year",
+    "calendarDateRequired": "Enter a date in the year."
   },
   "supplierData": {
     "germination": "Germination {{rate}}%",

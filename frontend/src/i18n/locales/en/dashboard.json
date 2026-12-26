@@ -102,6 +102,7 @@
     "sowing": "Direct sowing",
     "planting": "Transplant",
     "harvest_start": "Start harvesting",
-    "harvest_end": "Finish harvesting"
+    "harvest_end": "Finish harvesting",
+    "calendar_date": "Date in the year"
   }
 }

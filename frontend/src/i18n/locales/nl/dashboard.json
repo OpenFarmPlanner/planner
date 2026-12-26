@@ -102,6 +102,7 @@
     "sowing": "Directe zaai",
     "planting": "Uitplanten",
     "harvest_start": "Begin oogst",
-    "harvest_end": "Einde oogst"
+    "harvest_end": "Einde oogst",
+    "calendar_date": "Datum in het jaar"
   }
 }

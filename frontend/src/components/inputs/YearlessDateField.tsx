@@ -1,7 +1,7 @@
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import { Box, Button, IconButton, InputAdornment, Popover, TextField } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { createMonthDayFormat, daysInMonth, MONTH_DAY_REFERENCE_YEAR, parseMonthDay, toMonthDay } from '../../utils/monthDay';
 
 const DAYS_PER_ROW = 7;
@@ -22,11 +22,12 @@ interface YearlessDateFieldProps {
   required?: boolean;
   size?: 'small' | 'medium';
   actions?: ReactNode;
+  inputRef?: Ref<HTMLInputElement>;
   sx?: SxProps<Theme>;
 }
 
 export function YearlessDateField({
-  label, pickerLabel, monthLabel, daysLabel, locale, value, invalidText, onChange, error, disabled = false, required = false, size, actions, sx,
+  label, pickerLabel, monthLabel, daysLabel, locale, value, invalidText, onChange, error, disabled = false, required = false, size, actions, inputRef, sx,
 }: YearlessDateFieldProps) {
   const pickerId = useId();
   const [draft, setDraft] = useState<{ value: string | null; text: string } | null>(null);
@@ -74,6 +75,7 @@ export function YearlessDateField({
         label={label}
         placeholder={format.example}
         value={text}
+        inputRef={inputRef}
         onChange={event => {
           const next = format.parse(event.target.value);
           setDraft({ value: next, text: event.target.value });

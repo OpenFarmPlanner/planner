@@ -3702,7 +3702,15 @@
     "repeatUntilEvent": "Jusqu’à {{event}}",
     "offsetInvalid": "Saisissez un nombre entier de −3650 à 3650.",
     "intervalInvalid": "Saisissez un nombre entier de 1 à 3650.",
-    "countInvalid": "Saisissez un nombre entier de 1 à 1000."
+    "countInvalid": "Saisissez un nombre entier de 1 à 1000.",
+    "repeatModes": {
+      "once": "Une fois",
+      "yearly": "Chaque année",
+      "interval": "Tous les … jours"
+    },
+    "calendarDate": "Date dans l'année",
+    "openCalendarDatePicker": "Choisir la date dans l'année",
+    "calendarDateRequired": "Indiquez une date dans l'année."
   },
   "supplierData": {
     "germination": "Germination {{rate}} %",

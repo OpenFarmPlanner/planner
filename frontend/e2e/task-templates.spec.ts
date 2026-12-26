@@ -232,7 +232,8 @@ test('recurring templates create independently completable occurrences', async (
   await dialog.getByRole('textbox', { name: 'Titel' }).fill('Gießen');
   await dialog.getByRole('combobox', { name: 'Referenzereignis' }).click();
   await page.getByRole('option', { name: 'Direktsaat', exact: true }).click();
-  await dialog.getByRole('checkbox', { name: 'Wiederholen' }).check();
+  await dialog.getByRole('combobox', { name: 'Wiederholen' }).click();
+  await page.getByRole('option', { name: 'Alle … Tage', exact: true }).click();
   await dialog.getByRole('spinbutton', { name: 'Intervall in Tagen' }).fill('5');
   await dialog.getByRole('spinbutton', { name: 'Anzahl Aufgaben' }).fill('3');
   for (const size of [{ width: 375, height: 800 }, { width: 800, height: 375 }, { width: 1440, height: 900 }]) {
@@ -257,4 +258,58 @@ test('recurring templates create independently completable occurrences', async (
   expect(changed.results.map((task) => task.id).sort()).toEqual(initial.results.map((task) => task.id).sort());
   expect(changed.results.find((task) => task.id === first.id)).toMatchObject({ status: 'completed', due_date: '2026-05-01' });
   expect(changed.results.find((task) => task.occurrence_index === 2)).toMatchObject({ status: 'pending', due_date: '2026-06-11' });
+});
+
+test('perennial yearly calendar-date templates appear in each future season', async ({ page, request }, testInfo) => {
+  const scenario = `task-yearly-${testInfo.workerIndex}-${Date.now()}`;
+  await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+  try {
+    const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+      name: 'Brombeere', planning_type: 'perennial', cultivation_type: 'purchased_transplant',
+      cultivation_types: ['purchased_transplant'], annual_harvest_window: '07-01/08-31', standing_time_years: 10,
+    });
+    const nextYear = new Date().getUTCFullYear() + 1;
+    const seasonA = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+      start_date: `${nextYear}-01-01`, end_date: `${nextYear}-12-31`,
+    });
+    const seasonB = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+      start_date: `${nextYear + 1}-01-01`, end_date: `${nextYear + 1}-12-31`,
+    });
+    const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+      crop: crop.id, season: seasonA.id, planning_type: 'perennial',
+      planting_date: `${nextYear}-01-01`, clearing_date: `${nextYear + 3}-12-31`, cultivation_type: 'purchased_transplant',
+    });
+
+    await page.goto(`/app/crops?cropId=${crop.id}`);
+    await page.getByRole('button', { name: 'Vorlage hinzufügen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Vorlage hinzufügen' });
+    await expect(dialog.getByRole('combobox', { name: 'Wiederholen' })).toHaveText('Jedes Jahr');
+    await dialog.getByRole('textbox', { name: 'Titel' }).fill('Winterschnitt');
+    await dialog.getByRole('combobox', { name: 'Referenzereignis' }).click();
+    await page.getByRole('option', { name: 'Datum im Jahr', exact: true }).click();
+    await dialog.getByRole('textbox', { name: 'Datum im Jahr' }).fill('15.02.');
+    for (const size of [{ width: 375, height: 800 }, { width: 800, height: 375 }, { width: 1440, height: 900 }]) {
+      await page.setViewportSize(size);
+      expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    }
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(page.getByText('Winterschnitt', { exact: true })).toBeVisible();
+    await expect(page.getByText('Jedes Jahr', { exact: true })).toBeVisible();
+
+    const tasksA = await apiRequest<{ results: { title: string; due_date: string; season: number }[] }>(
+      page, 'GET', `/tasks/?planting_plan=${plan.id}&season=${seasonA.id}&origin=template`,
+    );
+    const tasksB = await apiRequest<{ results: { title: string; due_date: string; season: number }[] }>(
+      page, 'GET', `/tasks/?planting_plan=${plan.id}&season=${seasonB.id}&origin=template`,
+    );
+    expect(tasksA.results.find((task) => task.title === 'Winterschnitt')).toMatchObject({
+      due_date: `${nextYear}-02-15`, season: seasonA.id,
+    });
+    expect(tasksB.results.find((task) => task.title === 'Winterschnitt')).toMatchObject({
+      due_date: `${nextYear + 1}-02-15`, season: seasonB.id,
+    });
+  } finally {
+    await resetE2EScenario(request, scenario);
+  }
 });

@@ -1218,8 +1218,13 @@ signed calendar-day offset and a deletion tombstone. Task.template is nullable
 with SET_NULL so task history survives template removal.
 
 CropTaskTemplate optionally stores repeat_interval_days, repeat_until
-(count/harvest_start/harvest_end), and repeat_count. Task.occurrence_index
-identifies each independently completable row regardless of its calculated date.
+(count/harvest_start/harvest_end), and repeat_count, or repeat_yearly (#3072)
+with the optional `calendar_date` reference event and `calendar_month_day`
+(`MM-DD`, validated against a leap year). Check constraints enforce mutual
+exclusion between yearly and interval modes and restrict `calendar_date` /
+`calendar_month_day` to yearly templates. Task.occurrence_index identifies each
+independently completable row regardless of its calculated date; yearly template
+occurrences store their occurrence year.
 Perennial harvest starts store the canonical harvest-window year in
 `Task.occurrence_index`. The task links to the source planting plan, and its
 season is assigned by the start date of its effective annual window.

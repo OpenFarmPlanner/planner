@@ -3702,7 +3702,15 @@
     "occurrences_many": "{{count}} tarefas",
     "offsetInvalid": "Introduza um número inteiro de −3650 a 3650.",
     "intervalInvalid": "Introduza um número inteiro de 1 a 3650.",
-    "countInvalid": "Introduza um número inteiro de 1 a 1000."
+    "countInvalid": "Introduza um número inteiro de 1 a 1000.",
+    "repeatModes": {
+      "once": "Uma vez",
+      "yearly": "Todos os anos",
+      "interval": "A cada … dias"
+    },
+    "calendarDate": "Data no ano",
+    "openCalendarDatePicker": "Selecionar data no ano",
+    "calendarDateRequired": "Indique uma data no ano."
   },
   "supplierData": {
     "germination": "Germinação {{rate}} %",
