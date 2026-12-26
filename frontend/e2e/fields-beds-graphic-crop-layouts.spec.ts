@@ -1574,7 +1574,7 @@ test('keeps crop labels complete and collision-free in English, selected, phone,
   // Selected layout keeps its full name in the toolbar and never forces overlap or clipping.
   const beetrootCentre = await canvasInteractionPoint(page, `crop-layout-region-${beetroot}`);
   await page.mouse.click(beetrootCentre.x, beetrootCentre.y);
-  await expect(page.getByTestId('graphical-crop-layout')).toContainText('Beetroot (Tondo di Chioggia)');
+  await expect(page.getByTestId('graphical-object-preview')).toContainText('Beetroot (Tondo di Chioggia)');
   await assertLabelsValid();
 
   // Fullscreen and representative phone viewport keep labels whole and collision-free.
