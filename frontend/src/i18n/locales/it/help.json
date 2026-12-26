@@ -242,7 +242,7 @@
     },
     "seedDemand": {
       "title": "Guida: fabbisogno di sementi",
-      "intro": "Qui vedi quante sementi servono per le serie della stagione attiva: per la semina diretta e per i trapianti di piantine autoprodotte. La quantità dipende dalla dose di semina della coltura e dalla superficie pianificata. Per i piani con file, le dosi per metro usano la lunghezza delle file pianificata.\n\nI trapianti di piantine acquistate non sono inclusi qui: li trovi nel fabbisogno di piantine. Le date di semina sono mostrate nella vista vivaio del calendario colturale.",
+      "intro": "Qui vedi quante sementi servono per le serie della stagione attiva: per la semina diretta e per i trapianti di piantine autoprodotte. In base all’unità della dose di semina, il calcolo usa la superficie pianificata (es. g/m²), la lunghezza o la distanza tra le file (es. semi/m lineare) oppure il numero di piante previsto (es. semi/pianta).\n\nI trapianti di piantine acquistate non sono inclusi qui: li trovi nel fabbisogno di piantine. La data della semina diretta compare nella serie del calendario colturale; la vista vivaio mostra solo le piantine autoprodotte.",
       "symbolsTitle": "Icone e comandi",
       "symbols": {
         "supplierSelect": "Imposta il fornitore per coltura",

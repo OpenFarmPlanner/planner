@@ -242,7 +242,7 @@
     },
     "seedDemand": {
       "title": "Hulp: Zaadbehoefte",
-      "intro": "Hier zie je hoeveel zaad de teelten van het actieve seizoen nodig hebben: voor directe zaai en voor planten die je zelf opkweekt. De hoeveelheid volgt uit de zaaihoeveelheid van het gewas en de geplande oppervlakte. Bij plannen met rijen gebruiken hoeveelheden per meter de geplande rijlengte.\n\nUitplanten met ingekochte planten valt hier niet onder. Dat vind je bij de plantgoedbehoefte. Wanneer je moet zaaien, zie je in de opkweekweergave van de teeltkalender.",
+      "intro": "Hier zie je hoeveel zaad de teelten van het actieve seizoen nodig hebben: voor directe zaai en voor planten die je zelf opkweekt. Afhankelijk van de eenheid van de zaaihoeveelheid gebruikt de berekening de geplande oppervlakte (bijv. g/m²), de geplande rijlengte of rijafstand (bijv. zaden/strekkende m) of het gewenste aantal planten (bijv. zaden/plant).\n\nUitplanten met ingekochte planten valt hier niet onder; dat vind je bij de plantgoedbehoefte. De zaaidatum van directe zaai staat bij de teelt zelf in de teeltkalender; de opkweekweergave toont alleen eigen opkweek.",
       "symbolsTitle": "Pictogrammen en bediening",
       "symbols": {
         "supplierSelect": "Leverancier per gewas instellen",
