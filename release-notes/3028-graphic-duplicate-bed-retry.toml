@@ -1,0 +1,25 @@
+id = "3028-graphic-duplicate-bed-retry"
+category = "fixed"
+highlight = false
+link = "/app/areas"
+
+[text.de]
+summary = "Nach einem bereits vergebenen Beetnamen beim Duplizieren in der Grafik (Strg/⌘+D) wählt der nächste Versuch automatisch einen freien Namen."
+
+[text.en]
+summary = "After a taken bed name error when duplicating in the Graphic (Ctrl/⌘+D), retrying automatically picks a free name."
+
+[text.fr]
+summary = "Après un nom de planche déjà utilisé lors de la duplication dans le graphique (Ctrl/⌘+D), un nouvel essai choisit un nom libre."
+
+[text.es]
+summary = "Tras un nombre de bancal ya ocupado al duplicar en el gráfico (Ctrl/⌘+D), reintentar elige automáticamente un nombre libre."
+
+[text.it]
+summary = "Dopo un errore per nome aiuola già usato duplicando nella grafica (Ctrl/⌘+D), il tentativo successivo sceglie un nome libero."
+
+[text.pt]
+summary = "Após um erro de nome de canteiro já usado ao duplicar no gráfico (Ctrl/⌘+D), tentar novamente escolhe um nome livre."
+
+[text.nl]
+summary = "Na een foutmelding over een bezette bednaam bij dupliceren in de grafiek (Ctrl/⌘+D) kiest een nieuwe poging automatisch een vrije naam."

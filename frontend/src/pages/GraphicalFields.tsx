@@ -34,7 +34,7 @@ import type { CropLayoutMoveInput, GraphicPlacementScene, IndividualMoveReassign
 import { GROWING_AREA_UNDONE_EVENT, useHierarchyData } from "../components/hierarchy/hooks/useHierarchyData";
 import { useBedOperations } from "../components/hierarchy/hooks/useBedOperations";
 import { useFieldDuplication } from "../components/hierarchy/hooks/useFieldDuplication";
-import { nextFreeName } from "../components/hierarchy/utils/bedNaming";
+import { extractTakenBedNames, nextFreeName } from "../components/hierarchy/utils/bedNaming";
 import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog";
 import type { HierarchyRowAction } from "../components/hierarchy/growingAreaActions";
 import { bedAPI, fieldAPI, growingAreaGeometryAPI, locationAPI, plantingPlanAPI } from "../api/api";
@@ -2600,6 +2600,33 @@ export default function GraphicalFields({
   const revealedDuplicate = useRef<string | null>(null);
   // After a save, focus returns to the edited area once the reload has replaced its target.
   const focusAfterReload = useRef<string | null>(null);
+  // Tracks bed names rejected as taken before the background hierarchy reload completes (#3028).
+  const rejectedTakenBedNamesRef = useRef<Map<number, Set<string>>>(new Map());
+  const knownTakenBedNames = (fieldId: number): string[] => {
+    const names = beds.filter(bed => bed.field === fieldId).map(bed => bed.name);
+    const rejected = rejectedTakenBedNamesRef.current.get(fieldId);
+    if (rejected) names.push(...rejected);
+    return names;
+  };
+  const rememberTakenBedNames = (
+    fieldId: number,
+    failure: unknown,
+    attemptedNames: readonly string[],
+  ): void => {
+    const taken = extractTakenBedNames(failure, attemptedNames);
+    if (!taken) return;
+    let bucket = rejectedTakenBedNamesRef.current.get(fieldId);
+    if (!bucket) {
+      bucket = new Set();
+      rejectedTakenBedNamesRef.current.set(fieldId, bucket);
+    }
+    taken.forEach(name => bucket.add(name));
+    void Promise.resolve(hierarchy.fetchData({ showLoading: false }))
+      .then(() => {
+        rejectedTakenBedNamesRef.current.delete(fieldId);
+      })
+      .catch(() => {});
+  };
   useEffect(() => {
     const key = focusAfterReload.current;
     if (!key || !layoutReady || !areaObjects.has(key)) return;
@@ -2624,14 +2651,15 @@ export default function GraphicalFields({
   const duplicateBedInPlace = async (bedId: number) => {
     const source = beds.find(bed => bed.id === bedId);
     if (!source) return;
-    const siblings = beds.filter(bed => bed.field === source.field).map(bed => bed.name);
+    const attemptedName = nextFreeName(source.name, knownTakenBedNames(source.field));
     try {
-      const created = await duplicateBed(source, nextFreeName(source.name, siblings));
+      const created = await duplicateBed(source, attemptedName);
       if (created?.id === undefined) return;
       revealedDuplicate.current = `bed:${created.id}`;
       setLayoutAttempt(attempt => attempt + 1);
       showGlobalSnackbar({ severity: 'success', message: t('fields:graphical.duplicated', { name: created.name }) });
     } catch (failure) {
+      rememberTakenBedNames(source.field, failure, [attemptedName]);
       hierarchy.setError(explainGraphicSaveError(failure, tHierarchy, {
         fallback: tHierarchy('errors.saveBed'),
         unconfirmedFallback: t('fields:graphical.draft.saveUnconfirmed'),
@@ -2672,7 +2700,7 @@ export default function GraphicalFields({
       showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.duplicateSelection.unmeasured') });
       return;
     }
-    const taken = beds.filter(bed => bed.field === sources[0].field).map(bed => bed.name);
+    const taken = knownTakenBedNames(sources[0].field);
     const copies = sources.map(source => {
       const name = nextFreeName(source.name, taken);
       taken.push(name);
@@ -2682,12 +2710,14 @@ export default function GraphicalFields({
         irrigation: source.irrigation ?? null, soil_type: source.soil_type ?? null,
       };
     });
+    const attemptedNames = copies.map(copy => copy.name);
     try {
       const created = await bulkCreateBeds({ field: sources[0].field, beds: copies });
       if (moveSelection.selection && !moveSelection.moved) moveSelection.clear();
       setAreaSelection({ scope: selectionScope, keys: created.map(bed => graphicalObjectKey('bed', bed.id!)), mode: false });
       setLayoutAttempt(attempt => attempt + 1);
     } catch (failure) {
+      rememberTakenBedNames(sources[0].field, failure, attemptedNames);
       showGlobalSnackbar({
         severity: 'error',
         message: explainGraphicSaveError(failure, tHierarchy, {
