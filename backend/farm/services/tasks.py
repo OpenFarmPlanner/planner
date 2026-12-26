@@ -323,15 +323,49 @@ def _reconcile_one_time_harvest(
             _save_synchronized_task(task, {'suppressed_by_harvest_configuration': True})
 
 
+def _load_recurring_sync_chunk_context(
+    chunk: list[PlantingPlan],
+    indexes: dict[int, dict[int, Any]],
+    seasons_by_project: dict[int, list[tuple[int, date, date]]],
+) -> tuple[dict[tuple[int, int], list[Any]], dict[int, list[Task]]]:
+    from farm.models import CropTaskTemplate
+
+    project_ids = {plan.project_id for plan in chunk}
+    crop_ids = {plan.crop_id for plan in chunk if plan.crop_id is not None}
+    plan_ids = [plan.pk for plan in chunk]
+
+    for project_id in project_ids:
+        if project_id not in indexes:
+            indexes[project_id] = build_general_crop_index(project_id)
+        if project_id not in seasons_by_project:
+            seasons_by_project[project_id] = _project_seasons(project_id)
+
+    templates_by_crop: dict[tuple[int, int], list[Any]] = {}
+    if crop_ids:
+        for template in CropTaskTemplate.objects.filter(
+            project_id__in=project_ids, crop_id__in=crop_ids, deleted_at__isnull=True,
+        ):
+            templates_by_crop.setdefault(
+                (template.project_id, template.crop_id), [],
+            ).append(template)
+
+    stored_by_plan: dict[int, list[Task]] = {}
+    for task in Task.objects.select_related('season', 'template').filter(
+        project_id__in=project_ids, planting_plan_id__in=plan_ids, origin='template',
+    ).select_for_update(of=('self',)):
+        if task.planting_plan_id is not None:
+            stored_by_plan.setdefault(task.planting_plan_id, []).append(task)
+
+    return templates_by_crop, stored_by_plan
+
+
 @transaction.atomic
 def synchronize_recurring_harvest_tasks(
     plans: QuerySet[PlantingPlan], *, new_season_id: int | None = None,
     cancel_obsolete: bool = False, fill_past_occurrences: bool = False,
     fill_past_season_id: int | None = None,
 ) -> None:
-    """Reconcile harvest starts and recurring template tasks when a season, crop default or override changes."""
-    from farm.models import CropTaskTemplate
-
+    """Reconcile harvest starts and recurring template tasks on schedule or season changes."""
     indexes: dict[int, dict[int, Any]] = {}
     seasons_by_project: dict[int, list[tuple[int, date, date]]] = {}
     preserve_before = timezone.localdate()
@@ -346,30 +380,9 @@ def synchronize_recurring_harvest_tasks(
     plan_ids_and_rows = list(plans)
     for offset in range(0, len(plan_ids_and_rows), 100):
         chunk = plan_ids_and_rows[offset:offset + 100]
-        project_ids = {plan.project_id for plan in chunk}
-        crop_ids = {plan.crop_id for plan in chunk if plan.crop_id is not None}
-        plan_ids = [plan.pk for plan in chunk]
-
-        for project_id in project_ids:
-            if project_id not in indexes:
-                indexes[project_id] = build_general_crop_index(project_id)
-            if project_id not in seasons_by_project:
-                seasons_by_project[project_id] = _project_seasons(project_id)
-
-        templates_by_crop: dict[tuple[int, int], list[CropTaskTemplate]] = {}
-        if crop_ids:
-            for template in CropTaskTemplate.objects.filter(
-                project_id__in=project_ids, crop_id__in=crop_ids, deleted_at__isnull=True,
-            ):
-                templates_by_crop.setdefault((template.project_id, template.crop_id), []).append(template)
-
-        stored_by_plan: dict[int, list[Task]] = {}
-        for task in Task.objects.select_related('season', 'template').filter(
-            project_id__in=project_ids, planting_plan_id__in=plan_ids, origin='template',
-        ).select_for_update(of=('self',)):
-            if task.planting_plan_id is not None:
-                stored_by_plan.setdefault(task.planting_plan_id, []).append(task)
-
+        templates_by_crop, stored_by_plan = _load_recurring_sync_chunk_context(
+            chunk, indexes, seasons_by_project,
+        )
         pending_creates: list[Task] = []
         pending_revisions: list[tuple[Task, Project]] = []
         for plan in chunk:
@@ -563,6 +576,131 @@ def _template_events_for_plan(
     return template_events, annual_harvest_events
 
 
+def _single_cycle_yearly_template_dates(
+    plan: PlantingPlan,
+    template: Any,
+    events: dict[str, date],
+    occupied_from: date | None,
+    occupied_until: date | None,
+    seasons: list[tuple[int, date, date]],
+) -> dict[int, tuple[date, int]]:
+    if template.reference_event == 'calendar_date':
+        month_day = _parse_calendar_month_day(template.calendar_month_day)
+        if (
+            month_day is None
+            or occupied_from is None
+            or occupied_until is None
+            or occupied_from > occupied_until
+        ):
+            return {}
+        for year in range(occupied_from.year, occupied_until.year + 1):
+            due = day_in_year(year, month_day)
+            if occupied_from <= due <= occupied_until:
+                sid = _season_for_date(due, seasons) or plan.season_id
+                return {due.year: (due, sid)} if sid is not None else {}
+        return {}
+    due = _template_due_date(template, events)
+    if due is None:
+        return {}
+    sid = _season_for_date(due, seasons) or plan.season_id
+    return {due.year: (due, sid)} if sid is not None else {}
+
+
+def _yearly_harvest_template_dates(
+    template: Any,
+    events: dict[str, date],
+    schedule: RecurringHarvestSchedule | None,
+    occupied_from: date,
+    occupied_until: date,
+    seasons: list[tuple[int, date, date]],
+    min_s: int,
+    max_s: int,
+) -> dict[int, tuple[date, int]]:
+    expected: dict[int, tuple[date, int]] = {}
+    if schedule is None:
+        due = _template_due_date(template, events)
+        if due is not None and occupied_from <= due <= occupied_until:
+            sid = _season_for_date(due, seasons)
+            if sid is not None:
+                expected[due.year] = (due, sid)
+        return expected
+
+    for year, (w_start, w_end) in schedule.eligible_windows_for_range(min_s - 11, max_s + 11):
+        base = w_start if template.reference_event == 'harvest_start' else w_end
+        try:
+            due = base + timedelta(days=template.day_offset)
+        except OverflowError:
+            continue
+        if occupied_from <= due <= occupied_until:
+            sid = _season_for_date(due, seasons)
+            if sid is not None:
+                expected[year] = (due, sid)
+    return expected
+
+
+def _yearly_calendar_template_dates(
+    template: Any,
+    occupied_from: date,
+    occupied_until: date,
+    seasons: list[tuple[int, date, date]],
+    min_s: int,
+    max_s: int,
+) -> dict[int, tuple[date, int]]:
+    month_day = _parse_calendar_month_day(template.calendar_month_day)
+    if month_day is None:
+        return {}
+    expected: dict[int, tuple[date, int]] = {}
+    first_year = max(occupied_from.year, min_s)
+    last_year = min(occupied_until.year, max_s)
+    for year in range(first_year, last_year + 1):
+        due = day_in_year(year, month_day)
+        if occupied_from <= due <= occupied_until:
+            sid = _season_for_date(due, seasons)
+            if sid is not None:
+                expected[year] = (due, sid)
+    return expected
+
+
+def _yearly_anchor_template_dates(
+    plan: PlantingPlan,
+    template: Any,
+    events: dict[str, date],
+    occupied_until: date,
+    seasons: list[tuple[int, date, date]],
+    crop_index: dict[int, Any] | None,
+    min_s: int,
+    max_s: int,
+) -> dict[int, tuple[date, int]]:
+    event = template.reference_event
+    first_base = events.get(event)
+    if first_base is None and event in ('sowing', 'planting'):
+        cultivation_type = plan_cultivation_type(plan, crop_index)
+        matches_sowing = event == 'sowing' and cultivation_type == 'direct_sowing'
+        matches_planting = (
+            event == 'planting'
+            and cultivation_type in ('pre_cultivation', 'purchased_transplant')
+        )
+        if matches_sowing or matches_planting:
+            first_base = recorded_field_start(plan, crop_index)
+    if first_base is None:
+        return {}
+    try:
+        first_due = first_base + timedelta(days=template.day_offset)
+    except OverflowError:
+        return {}
+    month_day = (first_due.month, first_due.day)
+    expected: dict[int, tuple[date, int]] = {}
+    first_year = max(first_due.year, min_s)
+    last_year = min(occupied_until.year, max_s)
+    for year in range(first_year, last_year + 1):
+        due = first_due if year == first_due.year else day_in_year(year, month_day)
+        if due <= occupied_until:
+            sid = _season_for_date(due, seasons)
+            if sid is not None:
+                expected[year] = (due, sid)
+    return expected
+
+
 def _yearly_template_dates(
     plan: PlantingPlan,
     template: Any,
@@ -579,90 +717,27 @@ def _yearly_template_dates(
         else (recorded_field_start(plan, crop_index) or plan.planting_date)
     )
     occupied_until = schedule.occupied_until if schedule is not None else plan.occupancy_end_date
-    event = template.reference_event
-
     if not plan.is_perennial_planting:
-        if event == 'calendar_date':
-            month_day = _parse_calendar_month_day(template.calendar_month_day)
-            if month_day is None or occupied_from is None or occupied_until is None or occupied_from > occupied_until:
-                return {}
-            for year in range(occupied_from.year, occupied_until.year + 1):
-                due = day_in_year(year, month_day)
-                if occupied_from <= due <= occupied_until:
-                    sid = _season_for_date(due, seasons) or plan.season_id
-                    return {due.year: (due, sid)} if sid is not None else {}
-            return {}
-        due = _template_due_date(template, events)
-        if due is None:
-            return {}
-        sid = _season_for_date(due, seasons) or plan.season_id
-        return {due.year: (due, sid)} if sid is not None else {}
-
+        return _single_cycle_yearly_template_dates(
+            plan, template, events, occupied_from, occupied_until, seasons,
+        )
     if occupied_from is None or occupied_until is None or occupied_from > occupied_until:
         return {}
     min_s = seasons[0][1].year
     max_s = max(end.year for _, _, end in seasons)
-    expected: dict[int, tuple[date, int]] = {}
-
+    event = template.reference_event
     if event in ('harvest_start', 'harvest_end'):
-        if schedule is not None:
-            for year, (w_start, w_end) in schedule.eligible_windows_for_range(min_s - 11, max_s + 11):
-                base = w_start if event == 'harvest_start' else w_end
-                try:
-                    due = base + timedelta(days=template.day_offset)
-                except OverflowError:
-                    continue
-                if occupied_from <= due <= occupied_until:
-                    sid = _season_for_date(due, seasons)
-                    if sid is not None:
-                        expected[year] = (due, sid)
-        else:
-            due = _template_due_date(template, events)
-            if due is not None and occupied_from <= due <= occupied_until:
-                sid = _season_for_date(due, seasons)
-                if sid is not None:
-                    expected[due.year] = (due, sid)
-        return expected
-
+        return _yearly_harvest_template_dates(
+            template, events, schedule, occupied_from, occupied_until, seasons, min_s, max_s,
+        )
     if event == 'calendar_date':
-        month_day = _parse_calendar_month_day(template.calendar_month_day)
-        if month_day is None:
-            return {}
-        first_year = max(occupied_from.year, min_s)
-        last_year = min(occupied_until.year, max_s)
-        for year in range(first_year, last_year + 1):
-            due = day_in_year(year, month_day)
-            if occupied_from <= due <= occupied_until:
-                sid = _season_for_date(due, seasons)
-                if sid is not None:
-                    expected[year] = (due, sid)
-        return expected
-
+        return _yearly_calendar_template_dates(
+            template, occupied_from, occupied_until, seasons, min_s, max_s,
+        )
     if event in ('propagation_start', 'sowing', 'planting'):
-        first_base = events.get(event)
-        if first_base is None and event in ('sowing', 'planting'):
-            cultivation_type = plan_cultivation_type(plan, crop_index)
-            if (event == 'sowing' and cultivation_type == 'direct_sowing') or (
-                event == 'planting' and cultivation_type in ('pre_cultivation', 'purchased_transplant')
-            ):
-                first_base = recorded_field_start(plan, crop_index)
-        if first_base is None:
-            return {}
-        try:
-            first_due = first_base + timedelta(days=template.day_offset)
-        except OverflowError:
-            return {}
-        month_day = (first_due.month, first_due.day)
-        first_year = max(first_due.year, min_s)
-        last_year = min(occupied_until.year, max_s)
-        for year in range(first_year, last_year + 1):
-            due = first_due if year == first_due.year else day_in_year(year, month_day)
-            if due <= occupied_until:
-                sid = _season_for_date(due, seasons)
-                if sid is not None:
-                    expected[year] = (due, sid)
-        return expected
-
+        return _yearly_anchor_template_dates(
+            plan, template, events, occupied_until, seasons, crop_index, min_s, max_s,
+        )
     return {}
 
 
@@ -717,7 +792,9 @@ def _flush_bulk_task_creates(
     Task.objects.bulk_create(pending_creates)
     by_project: dict[int, tuple[Project, list[dict[str, Any]]]] = {}
     for task, project in pending_revisions:
-        values = {field.attname: getattr(task, field.attname) for field in task._meta.concrete_fields}
+        values = {
+            field.attname: getattr(task, field.attname) for field in task._meta.concrete_fields
+        }
         values['_project_version_internal'] = True
         _, entries = by_project.setdefault(project.pk, (project, []))
         entries.append({
@@ -789,6 +866,16 @@ def _is_protected_template_task(task: Task) -> bool:
     )
 
 
+def _is_hidden_season(task: Task) -> bool:
+    return task.season is not None and task.season.deleted_at is not None
+
+
+def _cancel_task_if_open_visible(task: Task) -> None:
+    if _is_protected_template_task(task) or _is_hidden_season(task):
+        return
+    _save_synchronized_task(task, {'status': 'cancelled', 'calculated_due_date': None})
+
+
 def _sync_template_task_dates(
     task: Task, plan: PlantingPlan, due: date, season_id: int, *, can_reschedule: bool,
 ) -> None:
@@ -803,6 +890,211 @@ def _sync_template_task_dates(
     else:
         return
     _save_synchronized_task(task, changes)
+
+
+def _adopt_occurrence_index(
+    task: Task, plan: PlantingPlan, new_index: int,
+) -> None:
+    Task.objects.filter(pk=task.pk).update(occurrence_index=new_index)
+    task.occurrence_index = new_index
+    _record_task_revision(
+        task, plan.project, action=EntityRevision.ACTION_UPDATED,
+        changed_fields=['occurrence_index'],
+    )
+
+
+def _adopt_legacy_yearly_task(
+    plan: PlantingPlan, stored: dict[int, Task], expected: dict[int, tuple[date, int]],
+) -> None:
+    legacy = stored.get(0)
+    if legacy is None:
+        return
+    legacy_date = legacy.calculated_due_date or legacy.due_date
+    matched_year = next(
+        (year for year, (due, _) in expected.items() if year not in stored and legacy_date == due),
+        None,
+    )
+    if matched_year is None:
+        return
+    _adopt_occurrence_index(legacy, plan, matched_year)
+    stored[matched_year] = stored.pop(0)
+
+
+def _reconcile_yearly_template(
+    plan: PlantingPlan,
+    template: Any,
+    stored: dict[int, Task],
+    events: dict[str, date],
+    schedule: RecurringHarvestSchedule | None,
+    seasons: list[tuple[int, date, date]],
+    crop_index: dict[int, Any] | None,
+    *,
+    occupied_until: date | None,
+    yearly_create_floor: date,
+    sync_existing: bool,
+    preserve_before: date | None,
+    new_season_id: int | None,
+    fill_past_season_id: int | None,
+    pending_creates: list[Task] | None,
+    pending_revisions: list[tuple[Task, Project]] | None,
+) -> None:
+    expected = _yearly_template_dates(plan, template, events, schedule, seasons, crop_index)
+    # Adopt a legacy single-occurrence task (index 0) whose date matches an expected year.
+    _adopt_legacy_yearly_task(plan, stored, expected)
+
+    active_expected = (
+        {year: pair for year, pair in expected.items() if pair[1] == new_season_id}
+        if new_season_id is not None
+        else expected
+    )
+    for year, (due, season_id) in active_expected.items():
+        existing = stored.pop(year, None)
+        if existing is None:
+            if due >= yearly_create_floor or season_id == fill_past_season_id:
+                _create_template_task(
+                    plan, template, due, season_id, year,
+                    pending_creates=pending_creates,
+                    pending_revisions=pending_revisions,
+                )
+        elif sync_existing:
+            can_reschedule = (
+                preserve_before is None
+                or (existing.due_date is not None and existing.due_date >= preserve_before)
+            )
+            _sync_template_task_dates(
+                existing, plan, due, season_id, can_reschedule=can_reschedule,
+            )
+
+    if not (sync_existing and new_season_id is None):
+        return
+    for leftover in stored.values():
+        past_clearing = (
+            occupied_until is not None
+            and leftover.due_date is not None
+            and leftover.due_date > occupied_until
+        )
+        can_cancel = (
+            preserve_before is None
+            or past_clearing
+            or (leftover.due_date is not None and leftover.due_date >= preserve_before)
+        )
+        if can_cancel:
+            _cancel_task_if_open_visible(leftover)
+
+
+def _adopt_yearly_leftovers_for_non_yearly(
+    plan: PlantingPlan,
+    stored: dict[int, Task],
+    expected_non_yearly: dict[int, tuple[date, int]],
+) -> set[int]:
+    yearly_leftovers = {idx: task for idx, task in stored.items() if idx >= 1000}
+    skip_indices: set[int] = set()
+    for index, (due, _season_id) in list(expected_non_yearly.items()):
+        if index in stored:
+            continue
+        matched_idx = next(
+            (
+                y_idx for y_idx, y_task in yearly_leftovers.items()
+                if (y_task.calculated_due_date == due or y_task.due_date == due)
+            ),
+            None,
+        )
+        if matched_idx is None:
+            continue
+        matched_task = stored[matched_idx]
+        if _is_protected_template_task(matched_task):
+            # Keep the protected row untouched and avoid creating a duplicate at `index`.
+            skip_indices.add(index)
+            stored.pop(matched_idx, None)
+        else:
+            _adopt_occurrence_index(matched_task, plan, index)
+            stored[index] = stored.pop(matched_idx)
+        yearly_leftovers.pop(matched_idx, None)
+    return skip_indices
+
+
+def _reconcile_non_yearly_template(
+    plan: PlantingPlan,
+    template: Any,
+    stored: dict[int, Task],
+    template_events: dict[str, date],
+    annual_harvest_events: set[str],
+    seasons: list[tuple[int, date, date]],
+    *,
+    sync_existing: bool,
+    new_season_id: int | None,
+    pending_creates: list[Task] | None,
+    pending_revisions: list[tuple[Task, Project]] | None,
+) -> None:
+    uses_annual_window = template.reference_event in annual_harvest_events
+    dates = template_occurrence_dates(template, template_events)
+    expected_non_yearly: dict[int, tuple[date, int]] = {}
+    for index, due in enumerate(dates):
+        season_id = _season_for_date(due, seasons) if uses_annual_window else plan.season_id
+        if season_id is not None:
+            expected_non_yearly[index] = (due, season_id)
+
+    # Preserve completed/overridden/open tasks when switching from yearly mode.
+    skip_indices = _adopt_yearly_leftovers_for_non_yearly(plan, stored, expected_non_yearly)
+    active_non_yearly = (
+        {idx: pair for idx, pair in expected_non_yearly.items() if pair[1] == new_season_id}
+        if new_season_id is not None
+        else expected_non_yearly
+    )
+    for index, (due, season_id) in active_non_yearly.items():
+        if index in skip_indices:
+            continue
+        existing = stored.pop(index, None)
+        if existing is None:
+            _create_template_task(
+                plan, template, due, season_id, index,
+                pending_creates=pending_creates,
+                pending_revisions=pending_revisions,
+            )
+        elif sync_existing:
+            _sync_template_task_dates(existing, plan, due, season_id, can_reschedule=True)
+
+    if sync_existing and new_season_id is None:
+        for leftover in stored.values():
+            _cancel_task_if_open_visible(leftover)
+
+
+def _load_plan_template_state(
+    plan: PlantingPlan,
+    seasons: list[tuple[int, date, date]] | None,
+    templates: list[Any] | None,
+    stored_tasks: list[Task] | None,
+) -> tuple[list[tuple[int, date, date]], list[Any], dict[int, dict[int, Task]]]:
+    from farm.models import CropTaskTemplate
+
+    if seasons is None:
+        seasons = _project_seasons(plan.project_id)
+    if templates is None:
+        templates = list(CropTaskTemplate.objects.filter(
+            project_id=plan.project_id, crop_id=plan.crop_id, deleted_at__isnull=True,
+        ))
+    if stored_tasks is None:
+        stored_tasks = list(
+            Task.objects.select_for_update(of=('self',))
+            .select_related('season', 'template')
+            .filter(project_id=plan.project_id, planting_plan=plan, origin='template')
+        )
+    tasks_by_template: dict[int, dict[int, Task]] = {}
+    for task in stored_tasks:
+        if task.template_id is not None:
+            tasks_by_template.setdefault(task.template_id, {})[task.occurrence_index] = task
+    return seasons, templates, tasks_by_template
+
+
+def _cancel_orphan_template_tasks(
+    tasks_by_template: dict[int, dict[int, Task]], active_ids: set[int],
+) -> None:
+    """Cancel open non-overridden tasks whose template was deleted or moved off this crop."""
+    for orphan_template_id, orphan_map in tasks_by_template.items():
+        if orphan_template_id in active_ids:
+            continue
+        for task in orphan_map.values():
+            _cancel_task_if_open_visible(task)
 
 
 def _reconcile_plan_templates(
@@ -822,29 +1114,11 @@ def _reconcile_plan_templates(
     pending_creates: list[Task] | None = None,
     pending_revisions: list[tuple[Task, Project]] | None = None,
 ) -> None:
-    from farm.models import CropTaskTemplate
-
-    if seasons is None:
-        seasons = _project_seasons(plan.project_id)
-    if templates is None:
-        templates = list(CropTaskTemplate.objects.filter(
-            project_id=plan.project_id, crop_id=plan.crop_id, deleted_at__isnull=True,
-        ))
+    seasons, templates, tasks_by_template = _load_plan_template_state(
+        plan, seasons, templates, stored_tasks,
+    )
     template_events, annual_harvest_events = _template_events_for_plan(events, schedule)
-    active_by_id = {template.pk: template for template in templates}
-
-    if stored_tasks is None:
-        stored_tasks = list(
-            Task.objects.select_for_update(of=('self',))
-            .select_related('season', 'template')
-            .filter(project_id=plan.project_id, planting_plan=plan, origin='template')
-        )
-
-    tasks_by_template: dict[int, dict[int, Task]] = {}
-    for task in stored_tasks:
-        if task.template_id is not None:
-            tasks_by_template.setdefault(task.template_id, {})[task.occurrence_index] = task
-
+    active_ids = {template.pk for template in templates}
     occupied_until = schedule.occupied_until if schedule is not None else plan.occupancy_end_date
     yearly_create_floor = (
         date.min
@@ -855,157 +1129,28 @@ def _reconcile_plan_templates(
     for template in templates:
         stored = tasks_by_template.pop(template.pk, {})
         if template.repeat_yearly:
-            expected = _yearly_template_dates(plan, template, events, schedule, seasons, crop_index)
-            # Adopt a legacy single-occurrence task (index 0) whose date matches an expected year.
-            legacy = stored.get(0)
-            if legacy is not None:
-                legacy_date = legacy.calculated_due_date or legacy.due_date
-                matched_year = next(
-                    (
-                        year for year, (due, _) in expected.items()
-                        if year not in stored and legacy_date == due
-                    ),
-                    None,
-                )
-                if matched_year is not None:
-                    Task.objects.filter(pk=legacy.pk).update(occurrence_index=matched_year)
-                    legacy.occurrence_index = matched_year
-                    _record_task_revision(
-                        legacy, plan.project, action=EntityRevision.ACTION_UPDATED,
-                        changed_fields=['occurrence_index'],
-                    )
-                    stored[matched_year] = stored.pop(0)
-
-            active_expected = (
-                {year: pair for year, pair in expected.items() if pair[1] == new_season_id}
-                if new_season_id is not None
-                else expected
+            _reconcile_yearly_template(
+                plan, template, stored, events, schedule, seasons, crop_index,
+                occupied_until=occupied_until,
+                yearly_create_floor=yearly_create_floor,
+                sync_existing=sync_existing,
+                preserve_before=preserve_before,
+                new_season_id=new_season_id,
+                fill_past_season_id=fill_past_season_id,
+                pending_creates=pending_creates,
+                pending_revisions=pending_revisions,
             )
-            for year, (due, season_id) in active_expected.items():
-                existing = stored.pop(year, None)
-                if existing is None:
-                    if due >= yearly_create_floor or season_id == fill_past_season_id:
-                        _create_template_task(
-                            plan, template, due, season_id, year,
-                            pending_creates=pending_creates,
-                            pending_revisions=pending_revisions,
-                        )
-                elif sync_existing:
-                    can_reschedule = (
-                        preserve_before is None
-                        or (existing.due_date is not None and existing.due_date >= preserve_before)
-                    )
-                    _sync_template_task_dates(
-                        existing, plan, due, season_id, can_reschedule=can_reschedule,
-                    )
-
-            if sync_existing and new_season_id is None:
-                for leftover in stored.values():
-                    if _is_protected_template_task(leftover):
-                        continue
-                    hidden_season = leftover.season is not None and leftover.season.deleted_at is not None
-                    if hidden_season:
-                        continue
-                    past_clearing = (
-                        occupied_until is not None
-                        and leftover.due_date is not None
-                        and leftover.due_date > occupied_until
-                    )
-                    if (
-                        preserve_before is None
-                        or past_clearing
-                        or (leftover.due_date is not None and leftover.due_date >= preserve_before)
-                    ):
-                        _save_synchronized_task(leftover, {
-                            'status': 'cancelled', 'calculated_due_date': None,
-                        })
-            continue
-
-        # Non-yearly (once or interval) template.
-        uses_annual_window = template.reference_event in annual_harvest_events
-        dates = template_occurrence_dates(template, template_events)
-        expected_non_yearly: dict[int, tuple[date, int]] = {}
-        for index, due in enumerate(dates):
-            season_id = _season_for_date(due, seasons) if uses_annual_window else plan.season_id
-            if season_id is not None:
-                expected_non_yearly[index] = (due, season_id)
-
-        # Preserve completed/overridden/open tasks when switching from yearly mode.
-        yearly_leftovers = {
-            idx: task for idx, task in stored.items() if idx >= 1000
-        }
-        skip_indices: set[int] = set()
-        for index, (due, _season_id) in list(expected_non_yearly.items()):
-            if index in stored:
-                continue
-            matched_idx = next(
-                (
-                    y_idx for y_idx, y_task in yearly_leftovers.items()
-                    if (y_task.calculated_due_date == due or y_task.due_date == due)
-                ),
-                None,
+        else:
+            _reconcile_non_yearly_template(
+                plan, template, stored, template_events, annual_harvest_events, seasons,
+                sync_existing=sync_existing,
+                new_season_id=new_season_id,
+                pending_creates=pending_creates,
+                pending_revisions=pending_revisions,
             )
-            if matched_idx is None:
-                continue
-            matched_task = stored[matched_idx]
-            if _is_protected_template_task(matched_task):
-                # Keep the protected row untouched and avoid creating a duplicate at `index`.
-                skip_indices.add(index)
-                stored.pop(matched_idx, None)
-                yearly_leftovers.pop(matched_idx, None)
-            else:
-                Task.objects.filter(pk=matched_task.pk).update(occurrence_index=index)
-                matched_task.occurrence_index = index
-                _record_task_revision(
-                    matched_task, plan.project, action=EntityRevision.ACTION_UPDATED,
-                    changed_fields=['occurrence_index'],
-                )
-                stored[index] = stored.pop(matched_idx)
-                yearly_leftovers.pop(matched_idx, None)
-
-        active_non_yearly = (
-            {idx: pair for idx, pair in expected_non_yearly.items() if pair[1] == new_season_id}
-            if new_season_id is not None
-            else expected_non_yearly
-        )
-        for index, (due, season_id) in active_non_yearly.items():
-            if index in skip_indices:
-                continue
-            existing = stored.pop(index, None)
-            if existing is None:
-                _create_template_task(
-                    plan, template, due, season_id, index,
-                    pending_creates=pending_creates,
-                    pending_revisions=pending_revisions,
-                )
-            elif sync_existing:
-                _sync_template_task_dates(existing, plan, due, season_id, can_reschedule=True)
-
-        if sync_existing and new_season_id is None:
-            for leftover in stored.values():
-                if _is_protected_template_task(leftover):
-                    continue
-                hidden_season = leftover.season is not None and leftover.season.deleted_at is not None
-                if hidden_season:
-                    continue
-                _save_synchronized_task(leftover, {
-                    'status': 'cancelled', 'calculated_due_date': None,
-                })
 
     if sync_existing and new_season_id is None:
-        # Cancel open non-overridden tasks whose template was deleted or moved off this crop.
-        for orphan_template_id, orphan_map in tasks_by_template.items():
-            if orphan_template_id in active_by_id:
-                continue
-            for task in orphan_map.values():
-                if _is_protected_template_task(task):
-                    continue
-                hidden_season = task.season is not None and task.season.deleted_at is not None
-                if hidden_season:
-                    continue
-                _save_synchronized_task(task, {
-                    'status': 'cancelled', 'calculated_due_date': None,
-                })
+        _cancel_orphan_template_tasks(tasks_by_template, active_ids)
 
 
 def generate_template_tasks(

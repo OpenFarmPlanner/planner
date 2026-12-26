@@ -235,7 +235,7 @@ class RecurringHarvestSchedule:
     def eligible_windows_for_range(
         self, min_year: int, max_year: int,
     ) -> Iterator[tuple[int, tuple[date, date]]]:
-        """Yield eligible occurrence years and effective windows overlapping [min_year, max_year]."""
+        """Yield eligible occurrence years and windows overlapping [min_year, max_year]."""
         eligible = self._eligible_years()
         if not eligible:
             return

@@ -131,7 +131,10 @@ class YearlyTaskTemplateTest(ProjectApiTestCase):
         )
         leap_plan = self.make_plan(planting_date=date(2028, 2, 29), season=season_2028)
         generate_plan_tasks(leap_plan)
-        leap_tasks = list(Task.objects.filter(template=leap_template, planting_plan=leap_plan).order_by('due_date'))
+        leap_tasks = list(
+            Task.objects.filter(template=leap_template, planting_plan=leap_plan)
+            .order_by('due_date'),
+        )
         self.assertEqual(
             [(t.due_date, t.season_id) for t in leap_tasks],
             [(date(2028, 2, 29), season_2028.pk), (date(2029, 2, 28), season_2029.pk)],
@@ -151,7 +154,9 @@ class YearlyTaskTemplateTest(ProjectApiTestCase):
         generate_plan_tasks(plan)
         tasks = list(Task.objects.filter(template=template))
         self.assertEqual(len(tasks), 1)
-        self.assertEqual((tasks[0].due_date, tasks[0].season_id), (date(2027, 8, 31), self.season_2027.pk))
+        self.assertEqual(
+            (tasks[0].due_date, tasks[0].season_id), (date(2027, 8, 31), self.season_2027.pk),
+        )
 
     def test_single_cycle_plan_creates_at_most_one_yearly_task(self) -> None:
         template = self.make_template()
@@ -183,7 +188,9 @@ class YearlyTaskTemplateTest(ProjectApiTestCase):
         self.assertEqual([t.due_date for t in tasks], [date(2027, 2, 15)])
 
         # Editing plan notes later must not retroactively create the past 2026-02-15 task.
-        patch_resp = self.client.patch(f'{self.plans_url}{plan.pk}/', {'notes': 'Updated note'}, format='json')
+        patch_resp = self.client.patch(
+            f'{self.plans_url}{plan.pk}/', {'notes': 'Updated note'}, format='json',
+        )
         self.assertEqual(patch_resp.status_code, 200, patch_resp.data)
         tasks = list(Task.objects.filter(template_id=template_id).order_by('due_date'))
         self.assertEqual([t.due_date for t in tasks], [date(2027, 2, 15)])
@@ -215,7 +222,9 @@ class YearlyTaskTemplateTest(ProjectApiTestCase):
         t2028 = Task.objects.get(template=template, occurrence_index=2028, season=season_2028)
         self.assertEqual(t2028.status, 'pending')
 
-        resp = self.client.patch(f'{self.plans_url}{plan.pk}/', {'clearing_date': '2026-12-31'}, format='json')
+        resp = self.client.patch(
+            f'{self.plans_url}{plan.pk}/', {'clearing_date': '2026-12-31'}, format='json',
+        )
         self.assertEqual(resp.status_code, 200, resp.data)
         t2027.refresh_from_db()
         t2028.refresh_from_db()
@@ -238,7 +247,9 @@ class YearlyTaskTemplateTest(ProjectApiTestCase):
             calendar_month_day='',
             day_offset=5,
         )
-        plan = self.make_plan(season=s26_27, planting_date=date(2026, 9, 1), clearing_date=date(2028, 8, 31))
+        plan = self.make_plan(
+            season=s26_27, planting_date=date(2026, 9, 1), clearing_date=date(2028, 8, 31),
+        )
         generate_plan_tasks(plan)
         tasks = list(Task.objects.filter(template=template).order_by('due_date'))
         self.assertEqual(
@@ -263,7 +274,9 @@ class YearlyTaskTemplateTest(ProjectApiTestCase):
         first.save(update_fields=['status'])
 
         # Switch once -> yearly (adopts index 0 to 2026, adds 2027).
-        yearly = self.client.patch(f'{self.templates_url}{tid}/', {'repeat_yearly': True}, format='json')
+        yearly = self.client.patch(
+            f'{self.templates_url}{tid}/', {'repeat_yearly': True}, format='json',
+        )
         self.assertEqual(yearly.status_code, 200, yearly.data)
         tasks = list(Task.objects.filter(template_id=tid).order_by('due_date'))
         self.assertEqual([(t.due_date, t.status, t.occurrence_index) for t in tasks], [
@@ -292,20 +305,45 @@ class YearlyTaskTemplateTest(ProjectApiTestCase):
         generate_plan_tasks(plan)
         t2027 = Task.objects.get(template=template, occurrence_index=2027)
         headers_2027 = {'HTTP_X_SEASON_ID': str(self.season_2027.pk)}
-        self.assertEqual(self.client.delete(f'{self.seasons_url}{self.season_2027.pk}/').status_code, 204)
-        self.assertEqual(self.client.get(f'{self.tasks_url}{t2027.pk}/', **headers_2027).status_code, 404)
+        self.assertEqual(
+            self.client.delete(f'{self.seasons_url}{self.season_2027.pk}/').status_code, 204,
+        )
+        self.assertEqual(
+            self.client.get(f'{self.tasks_url}{t2027.pk}/', **headers_2027).status_code, 404,
+        )
         restored = self.client.post(f'{self.seasons_url}{self.season_2027.pk}/undelete/')
         self.assertEqual(restored.status_code, 200, restored.data)
-        self.assertEqual(self.client.get(f'{self.tasks_url}{t2027.pk}/', **headers_2027).status_code, 200)
+        self.assertEqual(
+            self.client.get(f'{self.tasks_url}{t2027.pk}/', **headers_2027).status_code, 200,
+        )
 
     def test_serializer_validation_and_tabular_export_fields(self) -> None:
         # Reject invalid combinations.
         bad_payloads = [
-            {'reference_event': 'calendar_date', 'repeat_yearly': False, 'calendar_month_day': '02-15'},
+            {
+                'reference_event': 'calendar_date',
+                'repeat_yearly': False,
+                'calendar_month_day': '02-15',
+            },
             {'reference_event': 'calendar_date', 'repeat_yearly': True, 'calendar_month_day': ''},
-            {'reference_event': 'calendar_date', 'repeat_yearly': True, 'calendar_month_day': '02-30'},
-            {'reference_event': 'calendar_date', 'repeat_yearly': True, 'calendar_month_day': '02-15', 'day_offset': 3},
-            {'reference_event': 'planting', 'repeat_yearly': True, 'repeat_interval_days': 7, 'repeat_until': 'count', 'repeat_count': 2},
+            {
+                'reference_event': 'calendar_date',
+                'repeat_yearly': True,
+                'calendar_month_day': '02-30',
+            },
+            {
+                'reference_event': 'calendar_date',
+                'repeat_yearly': True,
+                'calendar_month_day': '02-15',
+                'day_offset': 3,
+            },
+            {
+                'reference_event': 'planting',
+                'repeat_yearly': True,
+                'repeat_interval_days': 7,
+                'repeat_until': 'count',
+                'repeat_count': 2,
+            },
             {'reference_event': 'planting', 'repeat_yearly': True, 'calendar_month_day': '02-15'},
         ]
         for extra in bad_payloads:
@@ -317,7 +355,9 @@ class YearlyTaskTemplateTest(ProjectApiTestCase):
             self.assertEqual(resp.status_code, 400, (extra, resp.data))
 
         # Saving yearly template on a single-cycle crop stays allowed (for editability).
-        lettuce = Crop.objects.create(project=self.project, name='Lettuce', planning_type='single_cycle')
+        lettuce = Crop.objects.create(
+            project=self.project, name='Lettuce', planning_type='single_cycle',
+        )
         ok = self.client.post(self.templates_url, {
             'crop': lettuce.pk,
             'title': 'Legacy yearly',
@@ -327,6 +367,8 @@ class YearlyTaskTemplateTest(ProjectApiTestCase):
         self.assertEqual(ok.status_code, 201, ok.data)
         self.assertTrue(ok.data['repeat_yearly'])
 
-        export_fields = next(fields for name, _model, fields in DOMAINS if name == 'crop_task_template')
+        export_fields = next(
+            fields for name, _model, fields in DOMAINS if name == 'crop_task_template'
+        )
         self.assertIn('repeat_yearly', export_fields)
         self.assertIn('calendar_month_day', export_fields)

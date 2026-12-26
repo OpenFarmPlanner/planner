@@ -33,7 +33,9 @@ class CropTaskTemplateViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets
             queryset = queryset.filter(crop_id=crop_id)
         return queryset
 
-    def _synchronize(self, template: CropTaskTemplate, *, preserve_past_templates: bool = False) -> None:
+    def _synchronize(
+        self, template: CropTaskTemplate, *, preserve_past_templates: bool = False,
+    ) -> None:
         for plan in PlantingPlan.objects.filter(
             project_id=template.project_id, crop_id=template.crop_id,
             season__deleted_at__isnull=True,

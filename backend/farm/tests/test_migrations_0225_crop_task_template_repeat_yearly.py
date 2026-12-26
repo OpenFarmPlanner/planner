@@ -84,7 +84,8 @@ class TestCropTaskTemplateRepeatYearlyRollback:
             project = Project.objects.create(name='Yearly rollback', slug='yearly-rollback')
             crop = Crop.objects.create(project=project, name='Raspberry')
             legacy = OldTemplate.objects.create(
-                project=project, crop=crop, title='Keep me', reference_event='planting', day_offset=3,
+                project=project, crop=crop, title='Keep me',
+                reference_event='planting', day_offset=3,
             )
             new_apps = migrate_to_state(TO)
             NewTemplate = new_apps.get_model('farm', 'CropTaskTemplate')
