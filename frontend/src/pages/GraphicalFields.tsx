@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type SetStateAction } from "react";
 import {
   Alert,
   Box,
@@ -395,7 +395,22 @@ export default function GraphicalFields({
   const hierarchy = hierarchyData ?? internalHierarchyData;
   const { loading, error, locations, fields, beds } = hierarchy;
   const { t: tHierarchy } = useTranslation(["hierarchy", "common", "crops"]);
-  const { bulkCreateBeds, duplicateBed } = useBedOperations(hierarchy.setBeds, hierarchy.setError, tHierarchy);
+  const activeLocationId = locations.find(location => location.id === selectedLocationId)?.id
+    ?? locations.find(location => typeof location.id === 'number' && location.id > 0)?.id ?? null;
+  const bedOperationErrorScope = `${activeLocationId ?? ''}:${activeSeasonId ?? ''}`;
+  const bedOperationErrorScopeRef = useRef(bedOperationErrorScope);
+  useLayoutEffect(() => { bedOperationErrorScopeRef.current = bedOperationErrorScope; }, [bedOperationErrorScope]);
+  const [bedOperationErrorState, setBedOperationErrorState] = useState({ scope: '', message: '' });
+  const bedOperationError = bedOperationErrorState.scope === bedOperationErrorScope ? bedOperationErrorState.message : '';
+  const setBedOperationError = useCallback((next: SetStateAction<string>) => {
+    setBedOperationErrorState(current => {
+      const scope = bedOperationErrorScopeRef.current;
+      const previous = current.scope === scope ? current.message : '';
+      const message = typeof next === 'function' ? next(previous) : next;
+      return current.scope === scope && current.message === message ? current : { scope, message };
+    });
+  }, []);
+  const { bulkCreateBeds, duplicateBed } = useBedOperations(hierarchy.setBeds, setBedOperationError, tHierarchy);
   const [bulkCreateFieldId, setBulkCreateFieldId] = useState<number | null>(null);
   const [areaRemoval, setAreaRemoval] = useState<AreaRemovalRequest | null>(null);
   const [mixedAreaRemoval, setMixedAreaRemoval] = useState<{
@@ -404,8 +419,6 @@ export default function GraphicalFields({
     season?: number | null;
   } | null>(null);
   const bulkCreateField = fields.find(field => field.id === bulkCreateFieldId) ?? null;
-  const activeLocationId = locations.find(location => location.id === selectedLocationId)?.id
-    ?? locations.find(location => typeof location.id === 'number' && location.id > 0)?.id ?? null;
   // One non-blocking notice when a move split or merged plans or divided harvests (#2126).
   const showMoveNotice = useEventCallback((reassignment: IndividualMoveReassignment) => showGlobalSnackbar({
     severity: 'info', message: reassignmentNoticeKeys(reassignment).map(key => t(key)).join(' '),
@@ -2621,7 +2634,7 @@ export default function GraphicalFields({
       rejectedTakenBedNamesRef.current.set(fieldId, bucket);
     }
     taken.forEach(name => bucket.add(name));
-    void Promise.resolve(hierarchy.fetchData({ showLoading: false }))
+    void Promise.resolve(hierarchy.fetchData({ showLoading: false, preserveError: true }))
       .then(() => {
         rejectedTakenBedNamesRef.current.delete(fieldId);
       })
@@ -2660,7 +2673,7 @@ export default function GraphicalFields({
       showGlobalSnackbar({ severity: 'success', message: t('fields:graphical.duplicated', { name: created.name }) });
     } catch (failure) {
       rememberTakenBedNames(source.field, failure, [attemptedName]);
-      hierarchy.setError(explainGraphicSaveError(failure, tHierarchy, {
+      setBedOperationError(explainGraphicSaveError(failure, tHierarchy, {
         fallback: tHierarchy('errors.saveBed'),
         unconfirmedFallback: t('fields:graphical.draft.saveUnconfirmed'),
         operation: 'area_save',
@@ -5905,9 +5918,9 @@ export default function GraphicalFields({
         ) : null}
       </Stack> : null}
 
-      {error ? (
+      {error || bedOperationError ? (
         <Alert severity="error" sx={{ '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 } }}>
-          {error}
+          {error || bedOperationError}
         </Alert>
       ) : null}
 
