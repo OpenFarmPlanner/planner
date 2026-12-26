@@ -106,7 +106,7 @@ test('replays a saved bed resize quietly from desktop, shortcuts and touch, and 
   expect(await apiRequest(page, 'GET', `/beds/${bed}/`)).toMatchObject({ width_m: 4 });
 });
 
-test('applies Edit areas clicked while an Undo request is still in flight (#2390)', async ({ page, request }) => {
+test('applies Planning clicked while an Undo request is still in flight (#2390)', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-switch-while-saving', { loginAsAdmin: true });
   const { id: location } = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
@@ -135,9 +135,9 @@ test('applies Edit areas clicked while an Undo request is still in flight (#2390
   await width.press('Enter');
   await expect(undo).toBeEnabled();
   await width.press('Escape');
-  await toggleGraphicEdit(page);
   const areasMode = page.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
-  await expect(areasMode).toHaveAttribute('aria-pressed', 'false');
+  const planningMode = page.getByRole('button', { name: 'Anbauplanung', exact: true });
+  await expect(areasMode).toHaveAttribute('aria-pressed', 'true');
 
   let releaseRevert!: () => void;
   const revertHeld = new Promise<void>(resolve => { releaseRevert = resolve; });
@@ -151,11 +151,12 @@ test('applies Edit areas clicked while an Undo request is still in flight (#2390
 
   await undo.click();
   await sawRevert;
-  await areasMode.click();
+  await planningMode.click();
   // Still waiting on the in-flight undo response; mode must switch once it finishes.
-  await expect(areasMode).toHaveAttribute('aria-pressed', 'false');
+  await expect(planningMode).toHaveAttribute('aria-pressed', 'false');
   releaseRevert();
-  await expect(areasMode).toHaveAttribute('aria-pressed', 'true');
+  await expect(planningMode).toHaveAttribute('aria-pressed', 'true');
+  await expect(areasMode).toHaveAttribute('aria-pressed', 'false');
   expect(await apiRequest(page, 'GET', `/beds/${bed}/`)).toMatchObject({ width_m: 2 });
 });
 
