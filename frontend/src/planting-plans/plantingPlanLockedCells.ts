@@ -28,7 +28,7 @@ export interface ResolvePlantingPlanCellLockOptions {
   crop?: Crop;
   hasPlannedHarvestDate: (row: PlantingPlanLockRow, field: 'harvest_date' | 'harvest_end_date') => boolean;
   hasActualHarvestDate: (row: PlantingPlanLockRow, field: 'harvest_date' | 'harvest_end_date') => boolean;
-  hasPlannedHarvestDatesList: (row: PlantingPlanLockRow, field: 'harvest_date' | 'harvest_end_date') => boolean;
+  getPlannedHarvestDatesCount: (row: PlantingPlanLockRow, field: 'harvest_date' | 'harvest_end_date') => number | null;
   getMissingHarvestReasonText: (row: PlantingPlanLockRow, field: 'harvest_date' | 'harvest_end_date') => string;
   getBedMetresReadOnlyReason: (row: PlantingPlanLockRow) => string | null;
 }
@@ -77,8 +77,16 @@ function getDateReasonDetail(
         originSeasonAction: false,
       };
     }
-    if (options.hasPlannedHarvestDatesList(row, harvestField)) {
-      return { reason: t('plantingPlans:tooltips.noPlannedHarvest'), originSeasonAction: false };
+    const plannedDatesCount = options.getPlannedHarvestDatesCount(row, harvestField);
+    if (plannedDatesCount !== null) {
+      return {
+        reason: t(
+          plannedDatesCount > 0
+            ? 'plantingPlans:actualDates.readOnlyReasons.calculated'
+            : 'plantingPlans:actualDates.readOnlyReasons.noHarvestOccurrence',
+        ),
+        originSeasonAction: false,
+      };
     }
     return {
       reason: options.getMissingHarvestReasonText(row, harvestField),

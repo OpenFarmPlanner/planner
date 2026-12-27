@@ -80,7 +80,7 @@ describe('locked-cell reason completeness', () => {
       options: {
         hasPlanned?: boolean;
         hasActual?: boolean;
-        hasPlannedDates?: boolean;
+        plannedDatesCount?: number | null;
         bedMetresReason?: string | null;
         crop?: Crop;
       } = {},
@@ -93,7 +93,7 @@ describe('locked-cell reason completeness', () => {
       crop: options.crop ?? baseCrop,
       hasPlannedHarvestDate: () => Boolean(options.hasPlanned),
       hasActualHarvestDate: () => Boolean(options.hasActual),
-      hasPlannedHarvestDatesList: () => Boolean(options.hasPlannedDates),
+      getPlannedHarvestDatesCount: () => options.plannedDatesCount ?? null,
       getMissingHarvestReasonText: () => 'Missing duration reason',
       getBedMetresReadOnlyReason: () => options.bedMetresReason ?? null,
     });
@@ -145,10 +145,17 @@ describe('locked-cell reason completeness', () => {
     expect(resolve(continued, 'harvest_date', 'actual')).toBeNull();
     expect(resolve(continued, 'harvest_end_date', 'combined')).toBeNull();
 
-    // Actual-only harvest in planned mode must explain itself (never boolean true).
+    // Actual-only harvest and plannedDates list cases in planned mode must explain themselves with real keys.
     const actualOnly = resolve({ id: 4, crop: 1, planting_date: null, harvest_date: null, actual_harvest_start_date: '2026-06-05' }, 'harvest_date', 'planned', { hasActual: true });
     expect(typeof actualOnly?.reason).toBe('string');
     expect(actualOnly?.reason.length).toBeGreaterThan(0);
+    expect(actualOnly?.reason).not.toContain('plantingPlans:');
+    const plannedListNonEmpty = resolve({ id: 4, crop: 1, planting_date: '2026-04-01', harvest_date: null }, 'harvest_date', 'planned', { plannedDatesCount: 2 });
+    expect(plannedListNonEmpty?.reason).toBe(t('plantingPlans:actualDates.readOnlyReasons.calculated'));
+    expect(plannedListNonEmpty?.reason).not.toContain('plantingPlans:');
+    const plannedListEmpty = resolve({ id: 4, crop: 1, planting_date: '2026-04-01', harvest_date: null }, 'harvest_date', 'planned', { plannedDatesCount: 0 });
+    expect(plannedListEmpty?.reason).toBe(t('plantingPlans:actualDates.readOnlyReasons.noHarvestOccurrence'));
+    expect(plannedListEmpty?.reason).not.toContain('plantingPlans:');
 
     // Explicit rows, bed metres missing width, purchased transplant, missing propagation duration.
     expect(resolve({ id: 5, plant_count_method: 'rows', row_count: 3, row_length_m: '5.00' }, 'plants_count')?.reason).toBeTruthy();
@@ -158,9 +165,95 @@ describe('locked-cell reason completeness', () => {
   });
 
   it('has all locked-cell reason strings populated in all 8 supported languages', async () => {
+    const requestedKeys = new Set<string>();
+    const spyT = ((key: string) => {
+      requestedKeys.add(key);
+      return key;
+    }) as typeof t;
+    const baseCrop: Crop = {
+      id: 1,
+      name: 'Tomate',
+      cultivation_types: ['pre_cultivation'],
+      propagation_duration_days: 0,
+      growth_duration_days: 60,
+      harvest_duration_days: 30,
+    } as Crop;
+    const callPlan = (
+      row: Parameters<typeof resolvePlantingPlanCellLock>[0]['row'],
+      field: string,
+      dateMode: 'planned' | 'actual' | 'combined' = 'planned',
+      extras: { hasActual?: boolean; plannedDatesCount?: number | null } = {},
+    ) => resolvePlantingPlanCellLock({
+      row,
+      field,
+      t: spyT,
+      dateMode,
+      hasActiveSeason: true,
+      crop: baseCrop,
+      hasPlannedHarvestDate: () => false,
+      hasActualHarvestDate: () => Boolean(extras.hasActual),
+      getPlannedHarvestDatesCount: () => extras.plannedDatesCount ?? null,
+      getMissingHarvestReasonText: () => 'Missing duration reason',
+      getBedMetresReadOnlyReason: () => null,
+    });
+    for (const field of ['planting_pattern', 'season_status', 'actual_harvest', 'crop_loss_count']) {
+      callPlan({ id: 1, crop: 1 }, field);
+    }
+    callPlan({ id: 2, carried_over: true, origin_season_label: '2025' }, 'crop');
+    callPlan({ id: 2, carried_over: true, origin_season_label: '2025', actual_transplanting_date: '2024-05-01', season: 1 }, 'crop');
+    callPlan({ id: 2, carried_over: true }, 'crop');
+    callPlan({ id: 3, placement_mode: 'area', parcel: 1, layout: { kind: 'area', x_m: 0, y_m: 0, width_m: 1, length_m: 2 } }, 'bed');
+    callPlan({ id: 3, placement_mode: 'area', parcel: 1, layout: { kind: 'area', x_m: 0, y_m: 0, width_m: 1, length_m: 2 } }, 'area_m2');
+    callPlan({ id: 4, placement_mode: 'individual_parcel', parcel: 1 }, 'area_m2');
+    callPlan({ id: 4, placement_mode: 'individual_parcel', parcel: 1 }, 'bed_metres');
+    callPlan({ id: 4, placement_mode: 'individual_parcel', parcel: 1 }, 'bed');
+    callPlan({ id: 5, plant_count_method: 'rows', row_count: 3, row_length_m: '5.00' }, 'plants_count');
+    callPlan({ id: 6, crop: 1, cultivation_type: 'purchased_transplant' }, 'sowing_date');
+    callPlan({ id: 7, crop: 1, cultivation_type: 'pre_cultivation' }, 'sowing_date');
+    callPlan({ id: 8, crop: 1, actual_harvest_start_date: '2026-06-05' }, 'harvest_date', 'planned', { hasActual: true });
+    callPlan({ id: 9, crop: 1 }, 'harvest_date', 'planned', { plannedDatesCount: 2 });
+    callPlan({ id: 10, crop: 1 }, 'harvest_date', 'planned', { plannedDatesCount: 0 });
+    callPlan({ id: 11, carried_over: true, origin_season_label: '2025' }, 'planting_date', 'planned');
+    callPlan({ id: 12, carried_over: true }, 'harvest_date', 'actual');
+    callPlan({ id: 13, isNew: true }, 'harvest_date', 'actual');
+    for (const row of [
+      { id: 'plan-1', type: 'plantingPlan', name: 'Salat', level: 3, bedId: 1, field: 1, locationId: 1, isNew: false },
+      { id: 'location-1', type: 'location', name: 'Hof', level: 0, locationId: 1, isNew: false },
+      { id: 'field-1', type: 'field', name: 'Nord', level: 1, fieldId: 1, locationId: 1, isNew: false },
+      { id: 'field-new', type: 'field', name: '', level: 1, fieldId: -1, locationId: 1, isNew: true },
+      { id: 'bed-1', type: 'bed', name: 'Beet 1', level: 2, bedId: 1, field: 1, locationId: 1, isNew: false },
+    ] as HierarchyRow[]) {
+      resolveHierarchyCellLockReason(row, 'area_sqm', true, spyT);
+      resolveHierarchyCellLockReason(row, 'plannedPlantCount', true, spyT);
+      resolveHierarchyCellLockReason(row, 'rotation_group', true, spyT);
+      resolveHierarchyCellLockReason(row, CULTIVATION_ENVIRONMENT_COLUMN_FIELD, true, spyT);
+      resolveHierarchyCellLockReason(row, INLINE_SITE_CONDITION_FIELDS[0], true, spyT);
+      resolveHierarchyCellLockReason(row, 'name', false, spyT);
+    }
+
+    const lookupPath = (bundle: Record<string, unknown>, dottedKey: string): unknown => dottedKey
+      .split('.')
+      .reduce<unknown>((cur, part) => (cur && typeof cur === 'object' ? (cur as Record<string, unknown>)[part] : undefined), bundle);
+
     for (const lang of SUPPORTED_LANGUAGES) {
-      const plansBundle = (await import(`../i18n/locales/${lang}/plantingPlans.json`)).default;
-      const hierarchyBundle = (await import(`../i18n/locales/${lang}/hierarchy.json`)).default;
+      const bundles: Record<string, Record<string, unknown>> = {
+        plantingPlans: (await import(`../i18n/locales/${lang}/plantingPlans.json`)).default,
+        hierarchy: (await import(`../i18n/locales/${lang}/hierarchy.json`)).default,
+        fields: (await import(`../i18n/locales/${lang}/fields.json`)).default,
+      };
+      const plansBundle = bundles.plantingPlans as {
+        lockedCellReasons: Record<string, string>;
+        carriedOver: Record<string, string>;
+        actualDates: { readOnlyReasons: Record<string, string> };
+      };
+      const hierarchyBundle = bundles.hierarchy as { lockedCellReasons: Record<string, string> };
+
+      for (const fullKey of requestedKeys) {
+        const [ns, key] = fullKey.split(':');
+        const resolved = lookupPath(bundles[ns] ?? {}, key ?? '');
+        expect(typeof resolved, `Missing key ${fullKey} in ${lang}`).toBe('string');
+        expect((resolved as string).trim().length, `Empty key ${fullKey} in ${lang}`).toBeGreaterThan(0);
+      }
 
       for (const [key, value] of Object.entries(plansBundle.lockedCellReasons)) {
         expect(typeof value, `${lang} plantingPlans.lockedCellReasons.${key}`).toBe('string');
@@ -215,7 +308,7 @@ describe('locked-cell reason completeness', () => {
         hasActiveSeason: true,
         hasPlannedHarvestDate: () => true,
         hasActualHarvestDate: () => false,
-        hasPlannedHarvestDatesList: () => false,
+        getPlannedHarvestDatesCount: () => null,
         getMissingHarvestReasonText: () => 'Missing duration reason',
         getBedMetresReadOnlyReason: () => null,
       });

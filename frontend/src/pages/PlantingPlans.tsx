@@ -1116,7 +1116,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       crop,
       hasPlannedHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).planned),
       hasActualHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).actual),
-      hasPlannedHarvestDatesList: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).plannedDates),
+      getPlannedHarvestDatesCount: (targetRow, harvestField) => {
+        const list = getColumnDates(targetRow as PlantingPlanRow, harvestField).plannedDates;
+        return list ? list.length : null;
+      },
       getMissingHarvestReasonText: (targetRow, harvestField) => getMissingHarvestTooltipText(targetRow as PlantingPlanRow, harvestField),
       getBedMetresReadOnlyReason: () => null,
     });
@@ -3639,7 +3642,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               crop: cropById.get(row.crop ?? undefined),
               hasPlannedHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).planned),
               hasActualHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).actual),
-              hasPlannedHarvestDatesList: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).plannedDates),
+              getPlannedHarvestDatesCount: (targetRow, harvestField) => {
+        const list = getColumnDates(targetRow as PlantingPlanRow, harvestField).plannedDates;
+        return list ? list.length : null;
+      },
               getMissingHarvestReasonText: (targetRow, harvestField) => getMissingHarvestTooltipText(targetRow as PlantingPlanRow, harvestField),
               getBedMetresReadOnlyReason: (targetRow) => getBedMetresReadOnlyReason(targetRow as PlantingPlanRow),
             })?.reason ?? null}
@@ -3653,7 +3659,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 crop: cropById.get(row.crop ?? undefined),
                 hasPlannedHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).planned),
                 hasActualHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).actual),
-                hasPlannedHarvestDatesList: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).plannedDates),
+                getPlannedHarvestDatesCount: (targetRow, harvestField) => {
+        const list = getColumnDates(targetRow as PlantingPlanRow, harvestField).plannedDates;
+        return list ? list.length : null;
+      },
                 getMissingHarvestReasonText: (targetRow, harvestField) => getMissingHarvestTooltipText(targetRow as PlantingPlanRow, harvestField),
                 getBedMetresReadOnlyReason: (targetRow) => getBedMetresReadOnlyReason(targetRow as PlantingPlanRow),
               });
