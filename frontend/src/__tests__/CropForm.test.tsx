@@ -1931,6 +1931,11 @@ describe('CropForm', () => {
     // Edit perennial draft values, switch to single-cycle and change default back and forth:
     // no unsaved input is ever reset.
     fireEvent.change(standing, { target: { value: '16' } });
+    const annualGroup = screen.getByRole('group', { name: 'annualHarvest.window' });
+    expect(within(annualGroup).getByText('annualHarvest.window')).toHaveClass('MuiTypography-subtitle2');
+    expect(within(annualGroup).getByRole('textbox', { name: 'annualHarvest.start' })).toBeVisible();
+    expect(within(annualGroup).getByRole('textbox', { name: 'annualHarvest.end' })).toBeVisible();
+    expect(standing.compareDocumentPosition(annualGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.change(screen.getByRole('textbox', { name: 'annualHarvest.start' }), { target: { value: '04/15' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'annualHarvest.end' }), { target: { value: '10/20' } });
     fireEvent.change(screen.getByRole('spinbutton', { name: 'annualHarvest.delay' }), { target: { value: '1' } });
@@ -1974,6 +1979,9 @@ describe('CropForm', () => {
     expect(within(standing.closest('.MuiInputBase-root')!).getByTestId('field-info-button')).toBeEnabled();
     expect(standing).not.toHaveAccessibleDescription();
     expect(screen.getByRole('textbox', { name: 'annualHarvest.start' })).toBeVisible();
+    const annualGroup = screen.getByRole('group', { name: 'annualHarvest.window' });
+    expect(within(annualGroup).getByRole('textbox', { name: 'annualHarvest.start' })).toBeVisible();
+    expect(within(annualGroup).getByRole('textbox', { name: 'annualHarvest.end' })).toBeVisible();
     expect(screen.queryByLabelText('form.growthDurationDays')).not.toBeInTheDocument();
 
     // Override to single-cycle, then return to inherited default.

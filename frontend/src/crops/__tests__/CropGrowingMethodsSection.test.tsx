@@ -56,6 +56,35 @@ describe('CropGrowingMethodsSection (#3096)', () => {
     expect(within(sets).getByTestId('timing-window-lane-planting')).toBeInTheDocument();
   });
 
+  it('shows a perennial crop annual harvest window as a solid harvest lane on growing method year bars (#3121)', () => {
+    const methodWithPlanting = method({
+      id: 10, name: 'Frühjahrspflanzung', cultivation_type: 'pre_cultivation',
+      growth_duration_days: 40, timing_windows: [windowOf('planting', 3, 4)],
+    });
+    const methodWithoutWindows = method({
+      id: 11, name: 'Ohne Zeitfenster', cultivation_type: 'pre_cultivation',
+    });
+    const berry: Crop = {
+      id: 20, name: 'Brombeere', variety: '', life_cycle: 'perennial', planning_type: 'perennial',
+      cultivation_types: ['pre_cultivation'], cultivation_type: 'pre_cultivation',
+      annual_harvest_window: '11-01/02-28',
+      growing_methods: [methodWithPlanting, methodWithoutWindows],
+      effective_timing_windows: [],
+    };
+
+    render(<CropGrowingMethodsSection crop={berry} onSaved={vi.fn()} />);
+    const [withPlanting, withoutWindows] = entries();
+    const withPlantingLane = within(withPlanting).getByTestId('timing-window-lane-harvest');
+    expect(within(withPlantingLane).getByText('Ernte')).toBeInTheDocument();
+    expect(within(withPlantingLane).getAllByTestId('timing-window-segment')).toHaveLength(2);
+    expect(within(withPlanting).queryByTestId('timing-window-lane-computed-harvest')).toBeNull();
+    expect(within(withPlanting).getAllByText('Ernte')).toHaveLength(1);
+    expect(withPlanting).not.toHaveTextContent(/1\.?\s*Nov|28\.?\s*Feb|11-01|02-28|11\/01|02\/28/i);
+
+    const withoutWindowsLane = within(withoutWindows).getByTestId('timing-window-lane-harvest');
+    expect(within(withoutWindowsLane).getAllByTestId('timing-window-segment')).toHaveLength(2);
+  });
+
   it('offers the add button for a crop without methods, and nothing when read-only', () => {
     const empty = { ...ONION, growing_methods: [] };
     const { rerender } = render(<CropGrowingMethodsSection crop={empty} onSaved={vi.fn()} />);

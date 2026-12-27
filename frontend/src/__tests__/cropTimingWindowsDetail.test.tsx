@@ -109,6 +109,111 @@ describe('CropTimingWindowsDetail', () => {
     render(<CropTimingWindowsDetail crop={{ id: 2, name: 'Kresse' } as Crop} isVarietyView={false} />);
     expect(screen.queryByRole('img')).toBeNull();
   });
+
+  it('draws a perennial annual harvest window as a solid "Ernte" lane and omits "Ernte (berechnet)" and repeated text (#3121)', () => {
+    const crop: Crop = {
+      id: 10,
+      name: 'Brombeere',
+      life_cycle: 'perennial',
+      planning_type: 'perennial',
+      annual_harvest_window: '07-15/09-30',
+      growth_duration_days: 60,
+      harvest_duration_days: 30,
+      effective_timing_windows: [
+        window({ kind: 'planting', unit: 'decade', start_month: 3, start_decade: 'early', end_month: 4, end_decade: 'late' }),
+      ],
+    };
+
+    const { rerender } = renderWithTheme(crop);
+
+    const detail = screen.getByTestId('crop-timing-windows-detail');
+    const lane = screen.getByTestId('timing-window-lane-harvest');
+    expect(within(lane).getByText('Ernte')).toBeVisible();
+    const segments = within(lane).getAllByTestId('timing-window-segment');
+    expect(segments).toHaveLength(1);
+    expect(segments[0]).toHaveStyle({ backgroundColor: theme.palette.cropActivity.harvest });
+    expect(segments[0]).not.toHaveStyle({ borderTopStyle: 'dashed' });
+    // Suppresses calculated harvest even with planting window + growth duration.
+    expect(screen.queryByTestId('timing-window-lane-computed-harvest')).toBeNull();
+    // Dates stay in the timing section and are not repeated under "Saisonale Zeiträume".
+    expect(within(detail).getAllByText('Ernte')).toHaveLength(1);
+    expect(within(detail).queryByText(/15\.?\s*Jul|30\.?\s*Sep|07-15|09-30|07\/15|09\/30/i)).toBeNull();
+
+    // Without an annual harvest window, the calculated harvest lane still appears.
+    rerender(
+      <ThemeProvider theme={theme}>
+        <CropTimingWindowsDetail crop={{ ...crop, annual_harvest_window: '' }} isVarietyView={false} />
+      </ThemeProvider>,
+    );
+    expect(screen.queryByTestId('timing-window-lane-harvest')).toBeNull();
+    expect(screen.getByTestId('timing-window-lane-computed-harvest')).toBeVisible();
+  });
+
+  it('uses an inherited annual harvest window on a perennial variety and splits a year-end window into two pieces (#3121)', () => {
+    const variety = {
+      id: 11,
+      name: 'Brombeere',
+      variety: 'Winter',
+      general_crop: 10,
+      life_cycle: '',
+      planning_type: '',
+      annual_harvest_window: '',
+      inherited_fields: ['life_cycle', 'planning_type', 'annual_harvest_window'],
+      effective_values: {
+        life_cycle: 'perennial',
+        planning_type: 'perennial',
+        annual_harvest_window: '11-01/02-28',
+      },
+      effective_timing_windows: [],
+    } as unknown as Crop;
+
+    render(
+      <ThemeProvider theme={theme}>
+        <CropTimingWindowsDetail crop={variety} isVarietyView />
+      </ThemeProvider>,
+    );
+
+    // Shown even when the annual harvest window is the crop's only seasonal information.
+    const detail = screen.getByTestId('crop-timing-windows-detail');
+    expect(within(detail).getByRole('heading', { name: 'Saisonale Zeiträume' })).toBeVisible();
+    const lane = screen.getByTestId('timing-window-lane-harvest');
+    const segments = within(lane).getAllByTestId('timing-window-segment');
+    expect(segments).toHaveLength(2);
+    for (const segment of segments) {
+      expect(segment).toHaveStyle({ backgroundColor: theme.palette.cropActivity.harvest });
+      expect(segment).not.toHaveStyle({ borderTopStyle: 'dashed' });
+    }
+    expect(within(detail).getAllByText('Ernte')).toHaveLength(1);
+    expect(within(detail).queryByText(/1\.?\s*Nov|28\.?\s*Feb|11-01|02-28|11\/01|02\/28/i)).toBeNull();
+    expect(screen.queryByTestId('timing-window-lane-computed-harvest')).toBeNull();
+  });
+
+  it('keeps single-cycle crops unchanged even if an annual harvest window is stored (#3121)', () => {
+    const crop: Crop = {
+      id: 12,
+      name: 'Salat',
+      life_cycle: 'annual',
+      planning_type: 'single_cycle',
+      annual_harvest_window: '07-01/09-30',
+      growth_duration_days: 50,
+      harvest_duration_days: 14,
+      effective_timing_windows: [
+        window({ kind: 'direct_sowing', unit: 'decade', start_month: 3, start_decade: 'early', end_month: 4, end_decade: 'late' }),
+      ],
+    };
+
+    const { rerender } = renderWithTheme(crop);
+    expect(screen.queryByTestId('timing-window-lane-harvest')).toBeNull();
+    expect(screen.getByTestId('timing-window-lane-computed-harvest')).toBeVisible();
+
+    // No seasonal windows + annual window on a single-cycle crop stays hidden.
+    rerender(
+      <ThemeProvider theme={theme}>
+        <CropTimingWindowsDetail crop={{ ...crop, effective_timing_windows: [] }} isVarietyView={false} />
+      </ThemeProvider>,
+    );
+    expect(screen.queryByRole('img')).toBeNull();
+  });
 });
 
 // The "Timing windows full" acceptance crop: two propagation windows (one
