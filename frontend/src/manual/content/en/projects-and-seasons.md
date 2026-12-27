@@ -48,3 +48,5 @@ If the pattern does not follow on seamlessly from the last season, choose whethe
 4. If there are crop rotation conflicts, choose **Copy without a bed**, **Copy onto the same beds anyway** or **Do not copy**.
 
 Perennial planting plans continue and stay in their original season. In later seasons they are read-only; edit them in their originating season.
+
+When **Apply parcel rotation** is enabled, parcels in a group may have different numbers of beds. Beds are mapped in their configured order; area plans from excess beds are copied without a bed (with unchanged area), while individual plantings on those beds are not copied. Graphical planting layouts move unchanged whenever all parts fit in the target bed without overlapping other plans.

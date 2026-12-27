@@ -100,8 +100,10 @@ describe('ParcelRotationGroupsDialog (#2711)', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('keeps Save enabled on unequal bed counts, prevents request and focuses the error alert on submit', async () => {
+  it('saves groups with unequal bed counts without an error or warning alert', async () => {
     const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onChanged = vi.fn();
 
     render(
       <ParcelRotationGroupsDialog
@@ -109,8 +111,8 @@ describe('ParcelRotationGroupsDialog (#2711)', () => {
         fields={FIELDS}
         beds={BEDS}
         parcelId={10}
-        onClose={vi.fn()}
-        onChanged={vi.fn()}
+        onClose={onClose}
+        onChanged={onChanged}
       />,
     );
 
@@ -118,20 +120,20 @@ describe('ParcelRotationGroupsDialog (#2711)', () => {
     await user.click(screen.getByRole('combobox', { name: 'Parzelle hinzufügen' }));
     await user.click(screen.getByRole('option', { name: 'Ost' }));
 
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     const saveButton = screen.getByRole('button', { name: 'Speichern' });
     expect(saveButton).toBeEnabled();
 
     await user.click(saveButton);
-    expect(mocks.create).not.toHaveBeenCalled();
-    const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('Alle Parzellen der Gruppe Gemischt brauchen gleich viele Beete.');
-    expect(alert).toHaveFocus();
-
-    await user.click(screen.getByRole('button', { name: 'Ost entfernen' }));
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-
-    await user.click(saveButton);
-    await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledWith({
+      name: 'Gemischt',
+      parcels: [
+        { id: 10, bed_ids: [101, 102] },
+        { id: 12, bed_ids: [301] },
+      ],
+    }));
+    expect(onChanged).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('keeps Save disabled with an explanation when no parcels are available to add', async () => {

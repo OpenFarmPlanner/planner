@@ -321,7 +321,7 @@ describe('SeasonCopyDataDialog', () => {
     expect(screen.getByRole('button', { name: confirmName })).toBeDisabled();
   });
 
-  it('requires an explicit choice when the reviewed group becomes invalid', async () => {
+  it('refreshes the preview and requires confirmation again when the rotation preview changed', async () => {
     const user = userEvent.setup();
     const report: ParcelRotationSummary = {
       available: true, eligible: true, enabled: true, fingerprint: 'a'.repeat(64),
@@ -330,14 +330,16 @@ describe('SeasonCopyDataDialog', () => {
         target_parcel_id: 11, target_parcel: 'Süd',
       }],
     };
-    const invalid: ParcelRotationSummary = {
-      ...report, available: false, enabled: false, fingerprint: null, mappings: [],
-      issues: [{ code: 'unequal_bed_counts', group: 'Nord–Süd', parcels: [
-        { name: 'Nord', count: 1 }, { name: 'Süd', count: 2 },
-      ] }],
+    const refreshed: ParcelRotationSummary = {
+      ...report,
+      fingerprint: 'b'.repeat(64),
+      without_bed_plans: [{
+        source_plan_id: 77, crop: 'Karotte', source_bed_id: 7, source_bed: 'Beet 7',
+        area_sqm: 4, planting_date: '2026-04-01', planned_sowing_date: '2026-04-01',
+      }],
     };
     copyPreviewMock.mockResolvedValueOnce({ data: { ...emptyPreview, parcel_rotation: report } });
-    copyPreviewMock.mockResolvedValue({ data: { ...emptyPreview, parcel_rotation: invalid } });
+    copyPreviewMock.mockResolvedValue({ data: { ...emptyPreview, parcel_rotation: refreshed } });
     const onConfirm = vi.fn().mockRejectedValueOnce({
       isAxiosError: true,
       response: { status: 409, data: { code: 'parcel_rotation_preview_changed' } },
@@ -349,13 +351,80 @@ describe('SeasonCopyDataDialog', () => {
     expect(await screen.findByRole('checkbox', checkbox)).toBeChecked();
     const button = screen.getByRole('button', { name: confirmName });
     await user.click(button);
-    expect(await screen.findByText(/brauchen gleich viele Beete/)).toBeVisible();
-    expect(button).toBeDisabled();
+    expect(await screen.findByText(/Rotationsvorschau hat sich geändert/)).toBeVisible();
+    expect(await screen.findByText(/1 Anbauplan wird ohne Beet kopiert/)).toBeVisible();
+    expect(screen.getByTestId('season-copy-totals')).toHaveTextContent('1 davon ohne Beet');
     expect(screen.getByRole('checkbox', checkbox)).toBeChecked();
-    await user.click(screen.getByRole('checkbox', checkbox));
     expect(button).toBeEnabled();
     await user.click(button);
-    expect(onConfirm).toHaveBeenLastCalledWith(2, 1, undefined, false);
+    expect(onConfirm).toHaveBeenLastCalledWith(2, 1, undefined, false, {
+      rotate_parcels: true,
+      parcel_rotation_fingerprint: 'b'.repeat(64),
+    });
+  });
+
+  it('shows without-bed plans, skipped individual plantings, kept layout moves, and combined without-bed totals without double counting', async () => {
+    const user = userEvent.setup();
+    const report: ParcelRotationSummary = {
+      available: true, eligible: true, enabled: true, fingerprint: 'c'.repeat(64),
+      continuing_count: 0, issues: [],
+      mappings: [{
+        group: 'Nord–Süd', source_parcel_id: 10, source_parcel: 'Nord',
+        target_parcel_id: 11, target_parcel: 'Süd',
+      }],
+      moves: [{
+        source_plan_id: 1, crop: 'Salat', source_bed: 'N1', target_bed: 'S1',
+        old_area_sqm: 2, new_area_sqm: 2, old_plant_count: 10, new_plant_count: 10,
+        quantity_override: null, seed_requirement: null, seed_unit: null,
+        planting_date: '2026-04-01', planned_sowing_date: null, layout_kept: true,
+      }],
+      without_bed_plans: [{
+        source_plan_id: 7, crop: 'Karotte', source_bed_id: 107, source_bed: 'N7',
+        area_sqm: 5, planting_date: '2026-04-01', planned_sowing_date: '2026-04-01',
+      }],
+      skipped_individual_plans: [{
+        source_plan_id: 8, crop: 'Tomate', source_bed_id: 107, source_bed: 'N7',
+        individual_count: 6, planting_date: '2026-05-01',
+      }],
+      unplaced_layout_count: 1,
+    };
+    copyPreviewMock.mockResolvedValue({
+      data: {
+        ...emptyPreview,
+        total: 3,
+        conflict_count: 1,
+        conflict_free_count: 2,
+        unplaced_layout_count: 1,
+        items: [{
+          source_plan_id: 2, crop_label: 'Kohl', bed_id: 202, bed_name: 'S2',
+          status: 'conflict', findings: [],
+        }],
+        parcel_rotation: report,
+      },
+    });
+    render(<SeasonCopyDataDialog seasons={eligibleSeasons} targetSeason={targetSeason}
+      onClose={vi.fn()} onConfirm={vi.fn()} />);
+
+    const totals = await screen.findByTestId('season-copy-totals');
+    // 1 crop-rotation conflict without bed + 1 excess-bed plan without bed = 2 (no double counting).
+    expect(totals).toHaveTextContent('+ 3 neu = 3');
+    expect(totals).toHaveTextContent('2 davon ohne Beet');
+    expect(screen.getByTestId('season-copy-unplaced-layouts')).toHaveTextContent('1 Anbauplan wird ohne Platzierung kopiert');
+
+    const withoutBedToggle = screen.getByRole('button', { name: '1 Anbauplan wird ohne Beet kopiert' });
+    await user.click(withoutBedToggle);
+    expect(screen.getByText('Karotte · N7')).toBeVisible();
+    expect(screen.getByText('Belegte Fläche 5 m² (unverändert)')).toBeVisible();
+
+    const skippedToggle = screen.getByRole('button', { name: '1 Einzelpflanzung wird nicht kopiert (kein Zielbeet)' });
+    await user.click(skippedToggle);
+    expect(screen.getByText('Tomate · N7')).toBeVisible();
+
+    const moveToggle = screen.getByRole('button', { name: 'Details zu 1 verschobenen Anbauplan' });
+    await user.click(moveToggle);
+    expect(screen.getByText('Anordnung übernommen')).toBeVisible();
+    expect(screen.getByText('Belegte Fläche 2 → 2 m²')).toBeVisible();
+    expect(screen.getByText('Berechnete Pflanzenzahl 10 → 10')).toBeVisible();
   });
 
   it('loads only the latest date basis when the option changes quickly', async () => {
