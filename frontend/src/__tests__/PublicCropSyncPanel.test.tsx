@@ -14,6 +14,7 @@ import {
   syncColumnTextColor,
 } from '../crops/publicCropSyncStyles';
 import { ContributorTrustActive } from './helpers/contributorTrust';
+import i18n from '../i18n';
 
 /**
  * `-webkit-line-clamp` truncation is detected via `scrollHeight` vs.
@@ -675,6 +676,92 @@ describe('PublicCropSyncPanel', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Alle nur lokal' }));
       expect(screen.getByTestId('public-crop-sync-local-info')).toBeInTheDocument();
+    });
+  });
+
+  describe('fallback notes language choice (#3069)', () => {
+    const NOTES_CHANGES: PublicCropSyncFieldChange[] = [
+      { field: 'notes', local_value: 'Eigene Notiz', public_value: 'English fallback', pushable: true, pinnable: true },
+      { field: 'growth_duration_days', local_value: 80, public_value: 75, pushable: true, pinnable: true },
+    ];
+
+    function NotesLangHarness({
+      notesLanguageCode,
+      initialChoice = 'library',
+      initialTarget = 'de',
+    }: {
+      notesLanguageCode?: string;
+      initialChoice?: PublicCropSyncChoice;
+      initialTarget?: string;
+    }) {
+      const [choices, setChoices] = useState<PublicCropSyncChoices>({ notes: initialChoice, growth_duration_days: 'library' });
+      const [targetLang, setTargetLang] = useState(initialTarget);
+      return (
+        <PublicCropSyncPanel
+          changes={NOTES_CHANGES}
+          choices={choices}
+          onChoicesChange={setChoices}
+          requiresModeration={false}
+          allowLocal
+          notesLanguageCode={notesLanguageCode}
+          targetNotesLanguageCode={targetLang}
+          onTargetNotesLanguageCodeChange={setTargetLang}
+        />
+      );
+    }
+
+    it('shows the two options only while fallback notes are shared and preselects the UI language', () => {
+      render(<NotesLangHarness notesLanguageCode="en" />);
+      expect(screen.queryByTestId('public-crop-sync-notes-language-choice')).not.toBeInTheDocument();
+
+      const notesRow = screen.getByTestId('public-crop-sync-row-notes');
+      fireEvent.click(within(notesRow).getByRole('radio', { name: 'Aus Bibliothek übernehmen' }).closest('[data-choice="library"]') as HTMLElement);
+      expect(screen.queryByTestId('public-crop-sync-notes-language-choice')).not.toBeInTheDocument();
+
+      fireEvent.click(within(notesRow).getByRole('radio', { name: 'Meinen Wert übernehmen' }));
+      const group = screen.getByTestId('public-crop-sync-notes-language-choice');
+      const addRadio = within(group).getByRole('radio', { name: 'Als Version auf Deutsch hinzufügen' });
+      const improveRadio = within(group).getByRole('radio', { name: 'Version auf Englisch verbessern' });
+      expect(addRadio).toBeChecked();
+      expect(improveRadio).not.toBeChecked();
+
+      fireEvent.click(improveRadio);
+      expect(improveRadio).toBeChecked();
+
+      fireEvent.click(within(notesRow).getByRole('radio', { name: 'Nur lokal behalten' }));
+      expect(screen.queryByTestId('public-crop-sync-notes-language-choice')).not.toBeInTheDocument();
+    });
+
+    it('hides the choice when notes were loaded in the UI language or written by the user', () => {
+      const { rerender } = render(<NotesLangHarness notesLanguageCode="de" initialChoice="mine" />);
+      expect(screen.queryByTestId('public-crop-sync-notes-language-choice')).not.toBeInTheDocument();
+
+      rerender(<NotesLangHarness notesLanguageCode="" initialChoice="mine" />);
+      expect(screen.queryByTestId('public-crop-sync-notes-language-choice')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['de', 'en'],
+      ['en', 'de'],
+      ['fr', 'en'],
+      ['es', 'en'],
+      ['it', 'en'],
+      ['pt', 'en'],
+      ['nl', 'de'],
+      ['sv', 'en'],
+    ] as const)('renders translated notes language options in %s', async (uiLang, fallbackLang) => {
+      try {
+        await i18n.changeLanguage(uiLang);
+        render(<NotesLangHarness notesLanguageCode={fallbackLang} initialChoice="mine" initialTarget={uiLang} />);
+        const group = screen.getByTestId('public-crop-sync-notes-language-choice');
+        const radios = within(group).getAllByRole('radio');
+        expect(radios).toHaveLength(2);
+        expect(radios[0]).toBeChecked();
+        expect(radios[0]).not.toHaveAccessibleName(/notesLanguageAdd/);
+        expect(radios[1]).not.toHaveAccessibleName(/notesLanguageImprove/);
+      } finally {
+        await i18n.changeLanguage('de');
+      }
     });
   });
 });

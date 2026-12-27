@@ -2,6 +2,7 @@ id = "overlay-history-popstate-order"
 category = "fixed"
 highlight = false
 link = "/app/crops"
+replaces = ["2944-preserve-crop-selection-opening-library", "2944-quick-import-selection-and-mobile-footer"]
 
 [text.de]
 title = "Kulturen: Auswahl bleibt nach Schnellimport auf dem Smartphone erhalten"

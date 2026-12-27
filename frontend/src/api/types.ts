@@ -210,6 +210,8 @@ export interface Crop {
   crop_display_language_code?: string | null;
   /** Language imported public-library notes actually came from; null when no public description applies. */
   description_language_code?: string | null;
+  /** Stored language code of notes imported from or shared with the crop library (#3069). */
+  notes_language_code?: string;
   /** Every stored linked species name, keyed by language code. */
   crop_species_translations?: Record<string, string>;
   /** Every linked species name (translations, synonyms, regional names) — page search matches crops under these. */
@@ -780,6 +782,10 @@ export interface CropPublicSyncPreview {
   /** Every shared value of the user goes to the moderation queue. */
   requires_moderation: boolean;
   contribution_policy?: CropLibraryContributionPolicy;
+  /** Stored language of the crop's notes when imported from or shared with the library (#3069). */
+  notes_language_code?: string;
+  /** Original language of the target public entry (#3069). */
+  public_original_language_code?: string;
   changes: PublicCropSyncFieldChange[];
 }
 
@@ -871,6 +877,8 @@ export interface CropPublicSyncRequest {
   accepted_public_library_terms?: boolean;
   /** Optional contributor-supplied source/scope per field group (#2579). */
   proposed_provenance?: Record<string, PublicCropProposedProvenance>;
+  /** Target language version when sharing notes (#3069). */
+  notes_language_code?: string;
 }
 
 export type ProposalSubmissionOutcome =
@@ -1143,6 +1151,8 @@ export interface PublicCropProposalGroupReview {
   current_provenance?: PublicCropFieldProvenance | null;
   /** Unreviewed source/context supplied with this proposal for this field group (#2418). */
   proposed_provenance?: PublicCropFieldProvenance | null;
+  /** Target language version when this group modifies notes (#3069). */
+  notes_language_code?: string | null;
 }
 
 export type PublicCropProposalReviewStatus =

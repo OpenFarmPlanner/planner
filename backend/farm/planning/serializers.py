@@ -204,6 +204,7 @@ class RecordedStartSeasonChoice(APIException):
     status_code = 409
 
     def __init__(self, season: Season, *, before_first_season: bool = False) -> None:
+        self.before_first_season = before_first_season
         super().__init__({
             'code': 'recorded_start_in_other_season',
             'detail': (
@@ -211,7 +212,6 @@ class RecordedStartSeasonChoice(APIException):
                 else 'The recorded field start lies in another season.'
             ),
             'season': {'id': str(season.pk), 'label': season.label},
-            'before_first_season': before_first_season,
         })
 
 

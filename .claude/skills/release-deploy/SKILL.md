@@ -75,8 +75,9 @@ their entries).
    (the Ops deploy marker names it). The list is the only thing you may edit;
    everything else already reached production and stays unchanged.
 2. **Count.** `unshipped` prints how many entries are visible to everyone
-   (entries with `audience = "moderators"` and legal notices do not count). Up to three need no
-   summary: still do steps 3 and 4, skip step 5.
+   (entries with `audience = "moderators"`, legal notices and language-specific
+   entries with `languages` do not count and need no summary coverage). Up to
+   three need no summary: still do steps 3 and 4, skip step 5.
 3. **Merge, fold and drop (entries).** Read the German summaries and the
    `details` of every listed entry, and the code or routes when a claim is unclear.
    - Entries that describe one feature or repeat each other: keep one (the one

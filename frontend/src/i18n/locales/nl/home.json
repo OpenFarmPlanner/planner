@@ -455,7 +455,18 @@
         },
         "languageVersions": {
           "title": "Taalversies",
-          "content": "Dit document is beschikbaar in het Duits, Engels, Frans, Spaans, Italiaans, Portugees, Nederlands en Zweeds. Bij verschillen of onduidelijkheden tussen de taalversies is de Engelse versie doorslaggevend."
+          "available": "Dit document is beschikbaar in het {{languages}}.",
+          "languages": [
+            "Duits",
+            "Engels",
+            "Frans",
+            "Spaans",
+            "Italiaans",
+            "Portugees",
+            "Nederlands",
+            "Zweeds"
+          ],
+          "content": "Bij verschillen of onduidelijkheden tussen de taalversies is de Engelse versie doorslaggevend."
         }
       }
     },
@@ -532,7 +543,18 @@
         },
         "languageVersions": {
           "title": "Taalversies",
-          "content": "Dit document is beschikbaar in het Duits, Engels, Frans, Spaans, Italiaans, Portugees, Nederlands en Zweeds. Bij verschillen of onduidelijkheden tussen de taalversies is de Engelse versie doorslaggevend."
+          "available": "Dit document is beschikbaar in het {{languages}}.",
+          "languages": [
+            "Duits",
+            "Engels",
+            "Frans",
+            "Spaans",
+            "Italiaans",
+            "Portugees",
+            "Nederlands",
+            "Zweeds"
+          ],
+          "content": "Bij verschillen of onduidelijkheden tussen de taalversies is de Engelse versie doorslaggevend."
         }
       }
     }

@@ -1,0 +1,27 @@
+id = "3133-whats-new-grouped-legal-language-news"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Rechtliche Änderungen sind im Überblick jetzt pro Dokument gebündelt; Sprach-Neuigkeiten erscheinen nur für passende App- oder Browsersprachen."
+
+[text.en]
+summary = "Legal changes are now grouped by document in the overview, and language news appears only for matching app or browser languages."
+
+[text.fr]
+summary = "Les changements juridiques sont désormais regroupés par document dans l’aperçu, et les nouveautés linguistiques ne s’affichent que pour les langues concernées."
+
+[text.es]
+summary = "Los cambios legales ahora se agrupan por documento en el resumen y las novedades de idioma solo aparecen para los idiomas coincidentes."
+
+[text.it]
+summary = "Le modifiche legali sono ora raggruppate per documento nella panoramica e le novità sulla lingua appaiono solo per le lingue corrispondenti."
+
+[text.pt]
+summary = "As alterações legais estão agora agrupadas por documento no resumo e as novidades de idioma aparecem apenas para os idiomas correspondentes."
+
+[text.nl]
+summary = "Juridische wijzigingen zijn nu per document gegroepeerd in het overzicht en taalnieuws verschijnt alleen voor passende app- of browserstalen."
+
+[text.sv]
+summary = "Juridiska ändringar grupperas nu per dokument i översikten och språknyheter visas bara för matchande app- eller webbläsarspråk."

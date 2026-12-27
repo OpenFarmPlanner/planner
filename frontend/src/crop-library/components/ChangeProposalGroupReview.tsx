@@ -32,6 +32,7 @@ import {
   segmentedToggleButtonSx,
 } from '../../components/buttons/segmentedControlStyles';
 import { useTranslation } from '../../i18n';
+import { getLanguageDisplayName } from '../../i18n/languages';
 import { formatHistoryChangeValue, getCropFieldLabel } from '../../pages/cropsHistoryUtils';
 import {
   canAcceptGroup,
@@ -185,7 +186,7 @@ function GroupDecisionCard({
   onChange?: (decision: GroupDecisionDraft) => void;
   onProvenanceChange?: (draft: GroupProvenanceDraft | null) => void;
 }) {
-  const { t } = useTranslation('crops');
+  const { t, i18n } = useTranslation('crops');
   const headingId = useId();
   const fields = proposedGroupFields(group);
   const label = groupLabel(fields, t);
@@ -242,6 +243,14 @@ function GroupDecisionCard({
         >
           <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}>
             <Typography id={headingId} component="h3" variant="subtitle2">{label}</Typography>
+            {group.notes_language_code ? (
+              <Chip
+                size="small"
+                variant="outlined"
+                label={getLanguageDisplayName(group.notes_language_code, i18n.resolvedLanguage ?? i18n.language)}
+                data-testid={`proposal-group-notes-language-${group.key}`}
+              />
+            ) : null}
             {group.protected ? (
               <Chip
                 size="small"

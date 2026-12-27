@@ -256,10 +256,12 @@ The public Crop Library follows an open-data model:
   `Crop.save()` fills it from the first sync link a row gets (import, link,
   form autofill), and migration `0109_crop_derived_from_public_crop`
   backfilled it for every crop linked at the time. Provenance readers use it —
-  `CropSerializer.description_language_code` (an untouched copy's notes are the
-  library's text) and the engagement dashboard's imported/self-entered split —
-  so values taken from the library stay attributed as CC BY-SA data after an
-  unlink. `origin_type` is independent of both and never reset.
+  `CropSerializer.description_language_code` (reads `Crop.notes_language_code`
+  stored on import, pull, publish, or sync push — never derived from the
+  entry's `original_language_code`, #3069) and the engagement dashboard's
+  imported/self-entered split — so values taken from the library stay
+  attributed as CC BY-SA data after an unlink. `origin_type` is independent of
+  both and never reset.
 - **Removing a library link ("Verknüpfung aufheben").** `POST
   /api/crops/<id>/unlink-public-crop/` (`unlink_crop_from_public_entry()`,
   same permission as editing the crop) clears only the sync link fields above

@@ -2608,7 +2608,10 @@
       "summaryPushMixed_one": "{{count}} valore verrà condiviso, di cui {{review}} per l'esame",
       "summaryPushMixed_many": "{{count}} valori verranno condivisi, di cui {{review}} per l'esame",
       "summaryPushMixed_other": "{{count}} valori verranno condivisi, di cui {{review}} per l'esame",
-      "partlyPublished": "«{{name}}» è stata sincronizzata. Una parte dei tuoi valori è stata pubblicata direttamente, il resto attende l'esame della moderazione."
+      "partlyPublished": "«{{name}}» è stata sincronizzata. Una parte dei tuoi valori è stata pubblicata direttamente, il resto attende l'esame della moderazione.",
+      "notesLanguageAriaLabel": "Lingua delle note condivise",
+      "notesLanguageAdd": "Aggiungi come versione in {{language}}",
+      "notesLanguageImprove": "Migliora la versione in {{language}}"
     },
     "unlink": {
       "menuItem": "Rimuovi collegamento",

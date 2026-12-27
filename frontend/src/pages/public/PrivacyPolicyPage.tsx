@@ -3,6 +3,7 @@ import { Link as RouterLink } from 'react-router';
 import { useTranslation } from '../../i18n';
 import { usePublicPagePath } from '../../seo/usePublicPagePath';
 import LegalDocumentLayout from '../../components/legal/LegalDocumentLayout';
+import { formatLegalLanguageVersions } from '../../components/legal/formatLegalLanguageVersions';
 
 const privacySections = [
   'controller',
@@ -69,7 +70,9 @@ export default function PrivacyPolicyPage() {
           <Stack key={sectionKey} spacing={1}>
             <Typography variant="h6">{`${index + 1}. ${t(`legal.privacy.sections.${sectionKey}.title`)}`}</Typography>
             <Typography color="text.secondary" sx={{ whiteSpace: 'pre-line' }}>
-              {t(`legal.privacy.sections.${sectionKey}.content`)}
+              {sectionKey === 'languageVersions'
+                ? formatLegalLanguageVersions(t, i18n.language, 'privacy')
+                : t(`legal.privacy.sections.${sectionKey}.content`)}
             </Typography>
             {bulletKeys ? (
               <Box component="ul" sx={{ mt: 0, mb: 0, pl: 3, color: 'text.secondary' }}>
