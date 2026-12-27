@@ -159,8 +159,10 @@ export interface EditableDataGridProps<T extends EditableRow> {
   dialogEditFields?: string[];
   /** Cells whose renderer edits and saves a single value independently of the row draft. */
   isStandaloneEditCell?: (row: T, field: string) => boolean;
-  /** A locked cell stays focusable for its explanation. `true` marks it read-only without adding an aria-description; `null` marks an explicitly editable cell. */
-  getCellReadOnlyReason?: (row: T, field: string) => string | boolean | null | undefined;
+  /** A locked cell stays focusable and explains why it cannot be edited when someone tries to edit it. `null` marks an explicitly editable cell. */
+  getCellReadOnlyReason?: (row: T, field: string) => string | null | undefined;
+  /** Optional action button shown inside the locked-cell reason bubble (e.g. open a continued plan in its originating season). */
+  getCellReadOnlyAction?: (row: T, field: string) => { label: string; onClick: () => void } | undefined;
   /** Row fields a column's editor writes besides its own; keep the object stable across renders. */
   companionFields?: CompanionFields;
   /** Read-only summary columns that can receive focus by click, Tab, or arrow keys. */

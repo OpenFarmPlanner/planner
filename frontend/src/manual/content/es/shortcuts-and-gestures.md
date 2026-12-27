@@ -19,6 +19,7 @@ En Mac, usa `⌘` en lugar de `Ctrl`.
 - `Ctrl` + `Intro` guarda la fila editada desde cualquier celda, incluso cuando una lista desplegable tiene el foco o está abierta. Se aplica la opción resaltada en la lista abierta; `Intro` solo sigue abriendo la lista o confirmando la opción como antes.
 - El clic derecho abre el menú contextual de una fila.
 - En pantallas táctiles basta con tocar una celda para editarla.
+- Al intentar editar una celda bloqueada (doble clic, toque en pantallas táctiles, `Intro`, `F2` o escribir), un globo explica el motivo concreto. En las series que continúan de otra temporada, su botón te lleva directamente a la temporada original (`Tab` llega al botón). `Esc` cierra el globo y devuelve el foco a la celda sin descartar una edición de fila en curso.
 
 ## Vista gráfica con ratón y táctil
 

@@ -741,5 +741,15 @@
       "blocked": "Importen stoppades på grund av konflikter eller valideringsfel. Inga ändringar gjordes.",
       "applyFailed": "Det gick inte att slutföra importen. Inga ytor skapades."
     }
+  },
+  "lockedCellReasons": {
+    "plannedPlantCount": "Antalet plantor beräknas från odlingsplanerna.",
+    "rotationGroupField": "Rotationsgruppen ändras via ”Hantera grupper för skiftesrotation”.",
+    "rotationGroupOther": "Rotationsgrupper gäller bara skiften.",
+    "plantingPlanRow": "Odlingsplaner redigeras på sidan ”Odlingsplaner”.",
+    "availableAfterSaving": "Tillgängligt när raden har sparats.",
+    "cultivationEnvironmentLocation": "Odlingsmiljön anges på skiftet.",
+    "cultivationEnvironmentBed": "Odlingsmiljön anges på det överordnade skiftet.",
+    "projectReadOnly": "Det här projektet är skrivskyddat för dig."
   }
 }

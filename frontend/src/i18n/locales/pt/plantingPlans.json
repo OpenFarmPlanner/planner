@@ -600,7 +600,8 @@
       "originSeason": "Edite esta data na época de origem.",
       "calculated": "A data de colheita planeada é calculada.",
       "noHarvestOccurrence": "Nesta época não há nenhuma colheita que possa ser editada aqui.",
-      "afterSaving": "Registe esta data depois de guardar a linha."
+      "afterSaving": "Registe esta data depois de guardar a linha.",
+      "noPlannedHarvestActualOnly": "Sem data de colheita planeada. Edite a data real na vista «{{actual}}» ou «{{combined}}»."
     },
     "edit": "Registar datas reais",
     "saveError": "Não foi possível guardar as datas reais.",
@@ -649,7 +650,10 @@
     "openOrigin": "Abrir na época de origem",
     "count_one": "{{own}} iniciadas nesta época · {{count}} continua",
     "count_other": "{{own}} iniciadas nesta época · {{count}} continuam",
-    "count_many": "{{own}} iniciadas nesta época · {{count}} continuam"
+    "count_many": "{{own}} iniciadas nesta época · {{count}} continuam",
+    "editInOriginSeason": "Continua da época {{season}}. Pode editar este campo nessa época.",
+    "editInOriginSeasonOther": "Série da época {{season}}. Pode editar este campo nessa época.",
+    "editInOriginSeasonUnknown": "Série de um período anterior. Pode editar este campo na época original."
   },
   "harvestWindows": {
     "previousYears": "Anos anteriores",
@@ -983,5 +987,15 @@
       "standing_time_expired": "A vida útil habitual da cultura terminou a {{date}}; se a cultura ainda estiver no terreno, introduza a data de fim da cultura depois de importar.",
       "fallback": "Valor inválido."
     }
+  },
+  "lockedCellReasons": {
+    "individualArea": "As plantas individuais não têm área de cultivo. Indique o número em «Plantas».",
+    "individualBedMetres": "As plantas individuais não têm metros de canteiro. Indique o número em «Plantas».",
+    "directAreaInGraphic": "Esta série está posicionada na vista gráfica. Altere aí a área de cultivo.",
+    "directAreaValuesInGraphic": "Esta série está posicionada na vista gráfica. Altere aí a área, as plantas e os metros de canteiro.",
+    "plantingPattern": "Resulta do posicionamento da série (área, linhas, retângulo ou planta individual).",
+    "seasonStatus": "Calculado automaticamente a partir das datas de transplantação e colheita para a época selecionada.",
+    "actualHarvest": "As colheitas reais são registadas no menu da linha («Registar colheita»).",
+    "cropLosses": "As perdas são registadas no menu da linha («Registar perda»)."
   }
 }

@@ -1,0 +1,225 @@
+import { describe, expect, it, vi } from 'vitest';
+import i18n from '../i18n';
+import { createHierarchyColumns } from '../components/hierarchy/HierarchyColumns';
+import { createSiteConditionColumns } from '../components/hierarchy/SiteConditionColumns';
+import { createParcelRotationColumn } from '../components/hierarchy/rotation/parcelRotationColumn';
+import { resolveHierarchyCellLockReason } from '../components/hierarchy/utils/hierarchyLockedCells';
+import type { HierarchyRow } from '../components/hierarchy/utils/types';
+import {
+  CULTIVATION_ENVIRONMENT_COLUMN_FIELD,
+  INLINE_SITE_CONDITION_FIELDS,
+} from '../components/hierarchy/utils/siteConditions';
+import { resolvePlantingPlanCellLock } from '../planting-plans/plantingPlanLockedCells';
+import type { Crop } from '../api/types';
+
+const t = i18n.t.bind(i18n);
+
+const SUPPORTED_LANGUAGES = ['de', 'en', 'fr', 'es', 'it', 'pt', 'nl', 'sv'] as const;
+
+const isHierarchyEditable = (row: HierarchyRow, field: string, canEdit: boolean): boolean => {
+  if (!canEdit || row.type === 'plantingPlan') return false;
+  if (field === CULTIVATION_ENVIRONMENT_COLUMN_FIELD) return row.type === 'field' && !row.isNew;
+  if ((INLINE_SITE_CONDITION_FIELDS as readonly string[]).includes(field)) return !row.isNew;
+  return field === 'name' || field === 'length_m' || field === 'width_m';
+};
+
+describe('locked-cell reason completeness', () => {
+  it('explains every locked column and row state in Growing Areas without a generic fallback', () => {
+    const noop = vi.fn();
+    const columns = [
+      ...createHierarchyColumns(noop, noop, noop, noop, noop, noop, noop, noop, noop, t),
+      createParcelRotationColumn(t, new Map(), 'ready'),
+      ...createSiteConditionColumns(t),
+    ];
+
+    const rows: HierarchyRow[] = [
+      { id: 'location-1', type: 'location', name: 'Hof', level: 0, locationId: 1, isNew: false },
+      { id: 'location-new', type: 'location', name: '', level: 0, locationId: -1, isNew: true },
+      { id: 'field-1', type: 'field', name: 'Nord', level: 1, fieldId: 1, locationId: 1, isNew: false },
+      { id: 'field-new', type: 'field', name: '', level: 1, fieldId: -1, locationId: 1, isNew: true },
+      { id: 'bed-1', type: 'bed', name: 'Beet 1', level: 2, bedId: 1, field: 1, locationId: 1, isNew: false },
+      { id: 'bed-new', type: 'bed', name: '', level: 2, bedId: -1, field: 1, locationId: 1, isNew: true },
+      { id: 'plan-1', type: 'plantingPlan', name: 'Salat', level: 3, bedId: 1, field: 1, locationId: 1, isNew: false },
+    ];
+
+    for (const canEdit of [true, false]) {
+      for (const row of rows) {
+        for (const column of columns) {
+          if (column.field === 'notes' && row.type !== 'plantingPlan') {
+            expect(resolveHierarchyCellLockReason(row, column.field, canEdit, t)).toBeNull();
+            continue;
+          }
+          const locked = !column.editable || !isHierarchyEditable(row, column.field, canEdit);
+          const reason = resolveHierarchyCellLockReason(row, column.field, canEdit, t);
+          if (locked) {
+            expect(reason, `Missing reason for ${row.type} (isNew=${Boolean(row.isNew)}, canEdit=${canEdit}) field=${column.field}`).toBeTruthy();
+            expect(typeof reason).toBe('string');
+            expect(reason?.trim().length).toBeGreaterThan(0);
+          } else {
+            expect(reason, `Unexpected reason for editable ${row.type} field=${column.field}`).toBeNull();
+          }
+        }
+      }
+    }
+  });
+
+  it('explains every locked cell state in Planting Plans across all modes and keeps actual harvests editable', () => {
+    const baseCrop: Crop = {
+      id: 1,
+      name: 'Tomate',
+      cultivation_types: ['pre_cultivation'],
+      propagation_duration_days: 0,
+      growth_duration_days: 60,
+      harvest_duration_days: 30,
+    } as Crop;
+
+    const resolve = (
+      row: Parameters<typeof resolvePlantingPlanCellLock>[0]['row'],
+      field: string,
+      dateMode: 'planned' | 'actual' | 'combined' = 'planned',
+      options: {
+        hasPlanned?: boolean;
+        hasActual?: boolean;
+        hasPlannedDates?: boolean;
+        bedMetresReason?: string | null;
+        crop?: Crop;
+      } = {},
+    ) => resolvePlantingPlanCellLock({
+      row,
+      field,
+      t,
+      dateMode,
+      hasActiveSeason: true,
+      crop: options.crop ?? baseCrop,
+      hasPlannedHarvestDate: () => Boolean(options.hasPlanned),
+      hasActualHarvestDate: () => Boolean(options.hasActual),
+      hasPlannedHarvestDatesList: () => Boolean(options.hasPlannedDates),
+      getMissingHarvestReasonText: () => 'Missing duration reason',
+      getBedMetresReadOnlyReason: () => options.bedMetresReason ?? null,
+    });
+
+    const summaryFields = ['planting_pattern', 'season_status', 'actual_harvest', 'crop_loss_count'];
+    for (const field of summaryFields) {
+      const lock = resolve({ id: 1, crop: 1 }, field);
+      expect(lock?.reason, `Missing reason for summary field ${field}`).toBeTruthy();
+      expect(lock?.originSeasonAction).toBe(false);
+    }
+
+    // Individual plants (new & saved)
+    for (const isNew of [true, false]) {
+      const row = { id: isNew ? -1 : 1, isNew, placement_mode: 'individual_parcel' as const, parcel: 10 };
+      const area = resolve(row, 'area_m2');
+      expect(area?.reason).toContain('Einzelpflanzen');
+      expect(resolve(row, 'bed_metres')?.reason).toBeTruthy();
+      if (isNew) {
+        expect(resolve(row, 'bed')).toBeNull();
+      } else {
+        expect(resolve(row, 'bed')?.reason).toBeTruthy();
+      }
+      expect(resolve(row, 'plants_count')).toBeNull();
+    }
+
+    // Direct area placement drawn in Graphic
+    const directRow = { id: 2, placement_mode: 'area' as const, parcel: 10, layout: { kind: 'area', x_m: 0, y_m: 0, width_m: 1, length_m: 2 } as const };
+    for (const field of ['bed', 'area_m2', 'plants_count', 'bed_metres']) {
+      const lock = resolve(directRow, field);
+      expect(lock?.reason, `Missing reason for direct area field ${field}`).toBeTruthy();
+      expect(lock?.reason).not.toBe('Pflanzmuster bearbeiten');
+    }
+
+    // Continued plan (including overwintering annuals)
+    const continued = {
+      id: 3,
+      season: 2025,
+      carried_over: true,
+      origin_season_label: '2025',
+      harvest_actual_occurrences: [{ year: 2026, planned_start_date: '2026-05-01', planned_end_date: '2026-06-01', actual_start_date: null, actual_end_date: null }],
+    };
+    for (const field of ['crop', 'cultivation_type', 'planning_type', 'bed', 'area_m2', 'plants_count', 'bed_metres', 'sowing_date', 'planting_date']) {
+      const lock = resolve(continued, field);
+      expect(lock?.reason, `Missing reason for continued field ${field}`).toContain('2025');
+      expect(lock?.originSeasonAction).toBe(true);
+    }
+    // Notes stay open (#2057) and actual harvest dates stay editable in Actual / Combined (#1463).
+    expect(resolve(continued, 'notes')).toBeNull();
+    expect(resolve(continued, 'harvest_date', 'actual')).toBeNull();
+    expect(resolve(continued, 'harvest_end_date', 'combined')).toBeNull();
+
+    // Actual-only harvest in planned mode must explain itself (never boolean true).
+    const actualOnly = resolve({ id: 4, crop: 1, planting_date: null, harvest_date: null, actual_harvest_start_date: '2026-06-05' }, 'harvest_date', 'planned', { hasActual: true });
+    expect(typeof actualOnly?.reason).toBe('string');
+    expect(actualOnly?.reason.length).toBeGreaterThan(0);
+
+    // Explicit rows, bed metres missing width, purchased transplant, missing propagation duration.
+    expect(resolve({ id: 5, plant_count_method: 'rows', row_count: 3, row_length_m: '5.00' }, 'plants_count')?.reason).toBeTruthy();
+    expect(resolve({ id: 6 }, 'bed_metres', 'planned', { bedMetresReason: 'No width' })?.reason).toBe('No width');
+    expect(resolve({ id: 7, crop: 1, cultivation_type: 'purchased_transplant' }, 'sowing_date')?.reason).toBeTruthy();
+    expect(resolve({ id: 8, crop: 1, cultivation_type: 'pre_cultivation' }, 'sowing_date')?.reason).toBeTruthy();
+  });
+
+  it('has all locked-cell reason strings populated in all 8 supported languages', async () => {
+    for (const lang of SUPPORTED_LANGUAGES) {
+      const plansBundle = (await import(`../i18n/locales/${lang}/plantingPlans.json`)).default;
+      const hierarchyBundle = (await import(`../i18n/locales/${lang}/hierarchy.json`)).default;
+
+      for (const [key, value] of Object.entries(plansBundle.lockedCellReasons)) {
+        expect(typeof value, `${lang} plantingPlans.lockedCellReasons.${key}`).toBe('string');
+        expect((value as string).trim().length, `${lang} plantingPlans.lockedCellReasons.${key}`).toBeGreaterThan(0);
+      }
+      expect(plansBundle.carriedOver.editInOriginSeason).toContain('{{season}}');
+      expect(plansBundle.carriedOver.editInOriginSeasonOther).toContain('{{season}}');
+      expect(plansBundle.carriedOver.editInOriginSeasonUnknown.trim().length).toBeGreaterThan(0);
+      expect(plansBundle.actualDates.readOnlyReasons.noPlannedHarvestActualOnly).toContain('{{actual}}');
+      expect(plansBundle.actualDates.readOnlyReasons.noPlannedHarvestActualOnly).toContain('{{combined}}');
+
+      for (const [key, value] of Object.entries(hierarchyBundle.lockedCellReasons)) {
+        expect(typeof value, `${lang} hierarchy.lockedCellReasons.${key}`).toBe('string');
+        expect((value as string).trim().length, `${lang} hierarchy.lockedCellReasons.${key}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('covers every editable: false column declared in PlantingPlans.tsx', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const source = readFileSync(resolve(process.cwd(), 'src/pages/PlantingPlans.tsx'), 'utf8');
+    const dialogFieldsMatch = source.match(/const PLANTING_PLAN_DIALOG_EDIT_FIELDS\s*=\s*\[([^\]]+)\]/);
+    const dialogFields = new Set(
+      (dialogFieldsMatch?.[1] ?? '')
+        .split(',')
+        .map((token) => token.trim().replace(/['"]/g, ''))
+        .filter(Boolean),
+    );
+    const columnsStart = source.indexOf('field: "cultivation_type"');
+    const columnsEnd = source.indexOf('field: "notes"', columnsStart);
+    expect(columnsStart).toBeGreaterThan(-1);
+    expect(columnsEnd).toBeGreaterThan(columnsStart);
+    const columnsSource = source.slice(columnsStart, columnsEnd);
+    const fieldBlocks = columnsSource.split(/\n\s*\{\s*\n\s*(?:\/\/[^\n]*\n\s*)*field:\s*/).slice(1);
+    const lockedFields: string[] = [];
+    for (const block of fieldBlocks) {
+      const nameMatch = block.match(/^['"]([^'"]+)['"]/);
+      const field = nameMatch?.[1];
+      if (!field || dialogFields.has(field)) continue;
+      if (/editable:\s*false\b/.test(block)) {
+        lockedFields.push(field);
+      }
+    }
+    expect(lockedFields.length).toBeGreaterThan(0);
+    for (const field of lockedFields) {
+      const lock = resolvePlantingPlanCellLock({
+        row: { id: 1, crop: 1 },
+        field,
+        t,
+        dateMode: 'planned',
+        hasActiveSeason: true,
+        hasPlannedHarvestDate: () => true,
+        hasActualHarvestDate: () => false,
+        hasPlannedHarvestDatesList: () => false,
+        getMissingHarvestReasonText: () => 'Missing duration reason',
+        getBedMetresReadOnlyReason: () => null,
+      });
+      expect(lock?.reason, `Missing locked-cell reason for Planting Plans column "${field}"`).toBeTruthy();
+    }
+  });
+});

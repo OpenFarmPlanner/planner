@@ -27,6 +27,12 @@ interface ContextMenuHintProps {
   variant?: 'desktop' | 'touch' | 'info';
   /** The caller selected exactly one hint based on the active input. */
   ignorePointerAndViewport?: boolean;
+  /** Optional action rendered below the message (e.g. open a continued plan in its originating season). */
+  action?: ReactNode;
+  /** Override outer role when wrapped in or acting as a status live region. */
+  role?: string | null;
+  /** When true, marks only the message text as a polite live region so actions/close buttons aren't concatenated. */
+  liveRegion?: boolean;
 }
 
 export function ContextMenuHint({
@@ -39,6 +45,9 @@ export function ContextMenuHint({
   sx,
   variant = 'desktop',
   ignorePointerAndViewport = false,
+  action,
+  role = 'note',
+  liveRegion = false,
 }: ContextMenuHintProps) {
   const { t } = useTranslation('common');
   const isCoarsePointer = useIsCoarsePointer();
@@ -56,10 +65,10 @@ export function ContextMenuHint({
 
   return (
     <Box
-      role="note"
+      role={role ?? undefined}
       sx={{
         display: 'inline-flex',
-        alignItems: 'center',
+        alignItems: action ? 'flex-start' : 'center',
         gap: 1,
         maxWidth: '100%',
         px: compact ? 1 : 1.25,
@@ -83,6 +92,7 @@ export function ContextMenuHint({
           flex: '0 0 auto',
           width: compact ? 22 : 24,
           height: compact ? 22 : 24,
+          mt: action ? 0.125 : 0,
           borderRadius: '50%',
           color: 'success.main',
           bgcolor: prominent ? 'success.100' : 'success.50',
@@ -96,15 +106,23 @@ export function ContextMenuHint({
           <MouseOutlinedIcon sx={{ fontSize: compact ? 15 : 16 }} />
         )}
       </Box>
-      <Box sx={{ minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 0.75, flexWrap: 'wrap' }}>
-        <Typography variant="body2" sx={{ color: 'text.primary', fontWeight: prominent ? 700 : 600, lineHeight: 1.35 }}>
-          {message}
-        </Typography>
-        {secondary ? (
-          <Typography variant="caption" sx={{ color: 'text.secondary', lineHeight: 1.35 }}>
-            {secondary}
+      <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: action ? 0.75 : 0 }}>
+        <Box
+          role={liveRegion ? 'status' : undefined}
+          aria-live={liveRegion ? 'polite' : undefined}
+          aria-atomic={liveRegion ? true : undefined}
+          sx={{ minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 0.75, flexWrap: 'wrap' }}
+        >
+          <Typography variant="body2" sx={{ color: 'text.primary', fontWeight: prominent ? 700 : 600, lineHeight: 1.35 }}>
+            {message}
           </Typography>
-        ) : null}
+          {secondary ? (
+            <Typography variant="caption" sx={{ color: 'text.secondary', lineHeight: 1.35 }}>
+              {secondary}
+            </Typography>
+          ) : null}
+        </Box>
+        {action}
       </Box>
       {onClose ? (
         <IconButton

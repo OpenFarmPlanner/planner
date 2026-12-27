@@ -741,5 +741,15 @@
       "blocked": "Der Import wurde abgebrochen, weil Konflikte oder Fehler vorliegen. Es wurde nichts geändert.",
       "applyFailed": "Der Import konnte nicht abgeschlossen werden. Es wurden keine Flächen angelegt."
     }
+  },
+  "lockedCellReasons": {
+    "plannedPlantCount": "Die Pflanzenanzahl wird aus den Anbauplänen berechnet.",
+    "rotationGroupField": "Die Rotationsgruppe wird über „Rotationsgruppen verwalten“ geändert.",
+    "rotationGroupOther": "Rotationsgruppen gelten nur für Parzellen.",
+    "plantingPlanRow": "Anbaupläne werden auf der Seite „Anbaupläne“ bearbeitet.",
+    "availableAfterSaving": "Kann nach dem Speichern der Zeile eingetragen werden.",
+    "cultivationEnvironmentLocation": "Die Anbauumgebung wird auf der Parzelle festgelegt.",
+    "cultivationEnvironmentBed": "Die Anbauumgebung wird auf der übergeordneten Parzelle festgelegt.",
+    "projectReadOnly": "Dieses Projekt ist für dich schreibgeschützt."
   }
 }

@@ -781,5 +781,15 @@
       "blocked": "Importazione interrotta a causa di conflitti o errori. Nessuna modifica effettuata.",
       "applyFailed": "Impossibile completare l’importazione. Nessuna superficie creata."
     }
+  },
+  "lockedCellReasons": {
+    "plannedPlantCount": "Il numero di piante è calcolato dalle serie.",
+    "rotationGroupField": "Il gruppo di rotazione si modifica in «Gestisci i gruppi di rotazione».",
+    "rotationGroupOther": "I gruppi di rotazione si applicano solo agli appezzamenti.",
+    "plantingPlanRow": "Le serie si modificano nella pagina «Piano colturale».",
+    "availableAfterSaving": "Disponibile dopo aver salvato la riga.",
+    "cultivationEnvironmentLocation": "L’ambiente di coltivazione viene impostato sull’appezzamento.",
+    "cultivationEnvironmentBed": "L’ambiente di coltivazione viene impostato sull’appezzamento padre.",
+    "projectReadOnly": "Questo progetto è di sola lettura per te."
   }
 }

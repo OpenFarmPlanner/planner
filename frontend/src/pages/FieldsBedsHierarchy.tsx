@@ -58,6 +58,7 @@ import {
   GrowingAreaSearchToolbar,
 } from "../components/hierarchy/search/GrowingAreaSearchToolbar";
 import { createSiteConditionColumns } from "../components/hierarchy/SiteConditionColumns";
+import { resolveHierarchyCellLockReason } from "../components/hierarchy/utils/hierarchyLockedCells";
 import {
   CULTIVATION_ENVIRONMENT_COLUMN_FIELD,
   INLINE_SITE_CONDITION_FIELDS as SITE_CONDITION_COLUMN_FIELDS,
@@ -85,6 +86,7 @@ import {
 import { useAvailableTableHeight } from "./useAvailableTableHeight";
 import {
   EditHintPopper,
+  LockedCellReasonPopper,
   ContextMenuHint,
   GridCellWithEditError,
   GridEditErrorAlert,
@@ -1137,9 +1139,17 @@ function FieldsBedsHierarchy({
     return false;
   }, [canEdit]);
 
+  const getHierarchyCellLockReason = useCallback(
+    (row: HierarchyRow, field: string): string | null =>
+      resolveHierarchyCellLockReason(row, field, canEdit, t),
+    [canEdit, t],
+  );
+
   const isHierarchyCellFocusable = useCallback((row: HierarchyRow, field: string): boolean => (
-    row.type === 'plantingPlan' ? field === 'name' : field === 'notes' || isCellEditable({ row, field })
-  ), [isCellEditable]);
+    row.type === 'plantingPlan'
+      ? true
+      : field === 'notes' || isCellEditable({ row, field }) || Boolean(getHierarchyCellLockReason(row, field))
+  ), [getHierarchyCellLockReason, isCellEditable]);
 
   // Stable ref so getHierarchyFocusableField doesn't change on every expand/collapse.
   // If it did, focusRow → focusSelectedCell → useLayoutEffect would re-fire after each
@@ -1892,6 +1902,11 @@ function FieldsBedsHierarchy({
     discardRowEdit,
     gridApiRef,
     isCellFocusable: isHierarchyCellFocusable,
+    isCellEditable,
+    getLockedCellReason: (params) => {
+      const reason = getHierarchyCellLockReason(params.row, params.field);
+      return reason ? { reason } : null;
+    },
     isHierarchyCellAction,
     getViewportRowPageSize: getHierarchyViewportRowPageSize,
     runAfterRowVisible: runAfterRowVisibleOnPage,
@@ -2314,6 +2329,7 @@ function FieldsBedsHierarchy({
       </Box>
 
       <EditHintPopper {...hierarchyCellEditing.editHint} />
+      <LockedCellReasonPopper {...hierarchyCellEditing.lockedCellReason} />
 
       {/* Notes Editor Drawer */}
       <NotesDrawer

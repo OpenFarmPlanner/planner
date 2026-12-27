@@ -100,7 +100,7 @@ export const HIERARCHY_DATA_GRID_SX = {
     {
       backgroundColor: "surface.surfaceBackground",
     },
-  [`${HIERARCHY_SELECTED_VIEW_ROW_SELECTOR} .MuiDataGrid-cell.${CALCULATED_COLUMN_CELL_CLASS}`]:
+  [`${HIERARCHY_SELECTED_VIEW_ROW_SELECTOR} .MuiDataGrid-cell.${CALCULATED_COLUMN_CELL_CLASS}, ${HIERARCHY_SELECTED_VIEW_ROW_SELECTOR} .MuiDataGrid-cell[aria-readonly="true"]`]:
     {
       backgroundColor: "action.disabledBackground",
     },

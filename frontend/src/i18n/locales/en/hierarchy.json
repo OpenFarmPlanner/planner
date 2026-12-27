@@ -741,5 +741,15 @@
       "blocked": "Import was stopped because of conflicts or validation errors. Nothing was changed.",
       "applyFailed": "The import could not be completed. No areas were created."
     }
+  },
+  "lockedCellReasons": {
+    "plannedPlantCount": "The plant count is calculated from the planting plans.",
+    "rotationGroupField": "The rotation group is changed via “Manage parcel rotation groups”.",
+    "rotationGroupOther": "Rotation groups only apply to fields.",
+    "plantingPlanRow": "Planting plans are edited on the “Planting plans” page.",
+    "availableAfterSaving": "Available after saving this row.",
+    "cultivationEnvironmentLocation": "The cultivation environment is set on the field.",
+    "cultivationEnvironmentBed": "The cultivation environment is set on the parent field.",
+    "projectReadOnly": "This project is read-only for you."
   }
 }

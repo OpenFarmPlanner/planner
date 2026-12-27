@@ -3,15 +3,23 @@ import { isAnyContextMenuOpen, subscribeToContextMenuOpenState } from '../contex
 
 export function createGridTooltipScope(initialEditing: boolean) {
   let editing = initialEditing;
+  let reasonBubbleOpen = false;
   let suppressRestoredFocus = false;
   let previousPointer: Point | null = null;
   let lastHover: { point: Point; pointer: Point | null; offsets: ReadonlyMap<Element, Point> } | null = null;
   const scope = {
     isEditing: () => editing,
+    isReasonBubbleOpen: () => reasonBubbleOpen,
     isRestoringFocus: () => suppressRestoredFocus,
     setEditing(next: boolean) {
       if (editing === next) return;
       editing = next;
+      dismissGridTooltipForEdit(scope);
+    },
+    setReasonBubbleOpen(next: boolean) {
+      if (reasonBubbleOpen === next) return;
+      reasonBubbleOpen = next;
+      // Suppress both opening and restored focus tooltips immediately after closing the bubble.
       dismissGridTooltipForEdit(scope);
     },
     suppressRestoredInteraction() {
@@ -137,7 +145,7 @@ function hasForegroundOverlay(anchor: HTMLElement): boolean {
 }
 
 function canShowGridTooltip({ scope, anchor, allowedDuringEdit }: TooltipRequest): boolean {
-  if (!anchor.isConnected || isAnyContextMenuOpen() || hasForegroundOverlay(anchor)) return false;
+  if (!anchor.isConnected || isAnyContextMenuOpen() || hasForegroundOverlay(anchor) || scope.isReasonBubbleOpen()) return false;
   const grid = anchor.closest('[role="grid"]');
   return !grid || allowedDuringEdit || Boolean(anchor.closest(EDITOR))
     || (!scope.isEditing() && !grid.querySelector('[data-grid-dedicated-editor]'));

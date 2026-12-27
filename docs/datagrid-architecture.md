@@ -273,10 +273,10 @@ and page help, not per cell. Touch users
 can press and hold a comparison cell for the preview and use the rest of the row
 to open its actions. Each date cell reflects whether the active mode can edit
 that field. Locked cells have a grey background, the gridcell’s `aria-readonly`
-attribute and an explanation (or `true` from `getCellReadOnlyReason` when
-locked without a separate `aria-description`). Arrow keys can reach them. Tab and Shift+Tab
-during editing skip them. An unsaved new row uses the planned date controls
-until the plan exists.
+attribute and a specific explanation string from `getCellReadOnlyReason`
+(boolean `true` without a message is no longer permitted). Arrow keys can reach
+them. Tab and Shift+Tab during editing skip them. An unsaved new row uses the
+planned date controls until the plan exists.
 Phone cards keep a labelled planned date. Open the plan from the card to record
 or clear actual dates in its detail page.
 
@@ -752,6 +752,36 @@ hint with its button, or saw it three times. The existing flag and counter
 on `accounts.UserProjectSettings` keep these rules
 (`accounts/table_edit_hint.py`). Each display has a receipt so a retry counts
 once. The timeout, the next click, scrolling and Escape only hide the bubble.
+
+### Locked-cell explanation bubbles
+
+When a user tries to edit a locked cell in Planting Plans or Growing Areas
+(double click on mouse, single tap on tablet/touch, Enter, F2 or typing a
+printable character — including on date and select cells),
+`useSpreadsheetCellEditing` opens `LockedCellReasonPopper` with that cell's
+specific reason instead of starting an edit. Unlike `useEditHint`, its state
+(`useLockedCellReason`) is local and never retired per account: every attempt
+explains why the cell is locked. Single mouse clicks never open it, and
+controls inside a cell (expand chevrons, row actions, links) keep working
+without triggering it.
+
+`LockedCellReasonPopper` shares its popper, arrow and `ContextMenuHint`
+presentation with `EditHintPopper`. Escape closes it in capture phase and
+returns focus to the cell without discarding an active row edit. Opening it
+sets `setReasonBubbleOpen(true)` on `GridTooltipScope`, immediately dismissing
+and suppressing passive cell tooltips so the two never overlap. Bubbles without
+an action button close after 6 s, on click elsewhere, on scroll or on Escape;
+bubbles with an action button (such as a continued plan's "Open in original
+season") stay open until click elsewhere or Escape, and `Tab` from the anchored
+cell moves directly to the button (`Shift+Tab` returns to the cell).
+
+Each table resolves reasons from one module —
+`planting-plans/plantingPlanLockedCells.ts` (Planting Plans) and
+`components/hierarchy/utils/hierarchyLockedCells.ts` (Growing Areas) — with no
+generic fallback and no boolean `true` return value. Completeness tests fail
+if any locked column or cell state lacks a specific reason. In Growing Areas,
+view-mode focus and arrow keys can reach locked cells so keyboard users can
+trigger their explanation, while Tab during row editing still skips them.
 
 ## Keyboard editing/navigation inside the grid
 
@@ -1427,9 +1457,12 @@ are opt-in: a table that doesn't pass them is unaffected). The shared
 is styled like the Filter button and can be wired into any table's toolbar
 the same way. `slotProps={{ columnsManagement: { disableResetButton: true } }}`
 on the inner `<DataGrid>` hides the panel's Reset button while keeping
-"Show/hide all"; a column can also be exempted from the panel entirely with
-`hideable: false` on its `GridColDef` (used today only for Anbaupläne's
-Kultur (Sorte) column, since the row can't be identified without it).
+"Show/hide all"; a column can also be locked on with `hideable: false` on its
+`GridColDef` — it stays listed in the columns panel, checked and disabled, so
+it cannot be hidden. `hideable: false` is set on Anbaupläne's Kultur (Sorte)
+column, on the "Name" column in Growing Areas (`HierarchyColumns.tsx`), and on
+the generated `rowEditActions` column in `DataGrid.tsx` (a row cannot be
+identified without its crop or name).
 
 ## Column sizing
 

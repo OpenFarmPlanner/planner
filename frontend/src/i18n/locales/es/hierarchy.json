@@ -781,5 +781,15 @@
       "blocked": "Se detuvo la importación por conflictos o errores. No se realizó ningún cambio.",
       "applyFailed": "No se pudo completar la importación. No se creó ninguna superficie."
     }
+  },
+  "lockedCellReasons": {
+    "plannedPlantCount": "El número de plantas se calcula a partir de las series.",
+    "rotationGroupField": "El grupo de rotación se cambia en «Gestionar grupos de rotación».",
+    "rotationGroupOther": "Los grupos de rotación solo se aplican a las parcelas.",
+    "plantingPlanRow": "Las series se editan en la página «Plan de cultivos».",
+    "availableAfterSaving": "Disponible después de guardar la fila.",
+    "cultivationEnvironmentLocation": "El entorno de cultivo se define en la parcela.",
+    "cultivationEnvironmentBed": "El entorno de cultivo se define en la parcela principal.",
+    "projectReadOnly": "Este proyecto es de solo lectura para ti."
   }
 }

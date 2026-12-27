@@ -220,6 +220,7 @@ import {
 import { individualPlantGraphicPath } from "../planting-plans/individualPlantRoutes";
 import { explicitRowFields, hasExplicitRows, type ExplicitRowFields } from "../planting-plans/explicitRows";
 import { isDirectAreaPlacement } from "../planting-plans/cropLayoutPlacement";
+import { resolvePlantingPlanCellLock } from "../planting-plans/plantingPlanLockedCells";
 import { createPlantingPlanSortValueReader } from "../planting-plans/plantingPlanSortValue";
 import { getPlantingPattern, PLANTING_PATTERN_LABELS, type PlantingPattern } from "../planting-plans/plantingPattern";
 import { useIndividualPlanGeneration } from '../planting-plans/useIndividualPlanGeneration';
@@ -1102,23 +1103,24 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return t(`plantingPlans:tooltips.${key}`);
   }, [cropById, t]);
 
-  const getDateReadOnlyReason = useCallback((row: PlantingPlanRow, field: string): string | boolean | null | undefined => {
+  const getDateReadOnlyReason = useCallback((row: PlantingPlanRow, field: string): string | null | undefined => {
     if (!PLANTING_PLAN_DATE_COLUMNS.includes(field as PlantingPlanDateColumn)) return undefined;
     const dateField = field as PlantingPlanDateColumn;
     const crop = cropById.get(row.crop ?? undefined);
-    const reason = getPlanDateReadOnlyReason(row, dateField, displayDateMode, Boolean(activeSeasonId), crop);
-    if (reason === null) return null;
-    if (reason === 'noPlannedHarvest') {
-      const dates = getColumnDates(row, dateField);
-      // Keep the cell read-only (grey background, focusable) without claiming a planned
-      // harvest date is calculated (#2770).
-      if (dates.actual || dates.plannedDates) return true;
-      return getMissingHarvestTooltipText(row, dateField as 'harvest_date' | 'harvest_end_date');
-    }
-    if (reason === 'noOwnPropagation' || reason === 'missingPropagationDuration') {
-      return t(`plantingPlans:tooltips.${reason}`);
-    }
-    return t(`plantingPlans:actualDates.readOnlyReasons.${reason}`);
+    const detail = resolvePlantingPlanCellLock({
+      row,
+      field: dateField,
+      t,
+      dateMode: displayDateMode,
+      hasActiveSeason: Boolean(activeSeasonId),
+      crop,
+      hasPlannedHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).planned),
+      hasActualHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).actual),
+      hasPlannedHarvestDatesList: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).plannedDates),
+      getMissingHarvestReasonText: (targetRow, harvestField) => getMissingHarvestTooltipText(targetRow as PlantingPlanRow, harvestField),
+      getBedMetresReadOnlyReason: () => null,
+    });
+    return detail?.reason ?? null;
   }, [activeSeasonId, cropById, displayDateMode, getColumnDates, getMissingHarvestTooltipText, t]);
   const isActualDateEditor = useCallback((row: PlantingPlanRow, field: string) =>
     displayDateMode !== 'planned' && getDateReadOnlyReason(row, field) === null,
@@ -1684,7 +1686,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           );
         },
         valueFormatter: (value, row) => {
-          if (isIndividualPlacement(row as PlantingPlanRow)) return '';
+          if (isIndividualPlacement(row as PlantingPlanRow)) return '—';
           const numericValue = Number(value);
           if (!Number.isNaN(numericValue)) {
             return formatAreaM2(numericValue, numberLocale);
@@ -3628,16 +3630,46 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             api={plantingPlanGridAPI}
             dialogEditFields={PLANTING_PLAN_DIALOG_EDIT_FIELDS}
             isStandaloneEditCell={isActualDateEditor}
-            getCellReadOnlyReason={(row, field) => isDirectAreaPlacement(row) && (field === 'bed'
-              || (row.layout && (field === 'area_m2' || field === 'plants_count' || field === 'bed_metres')))
-              ? t('fields:graphical.cropLayout.editAction')
-              : isIndividualPlacement(row) && (field === 'area_m2' || field === 'bed_metres'
-              || (!row.isNew && field === 'bed'))
-              ? t('fields:individualPlants.editInGraphic')
-              : field === 'plants_count' && hasExplicitRows(row)
-                ? t('plantingPlans:rows.countFromRows')
-                : field === 'bed_metres' ? getBedMetresReadOnlyReason(row)
-                  : getDateReadOnlyReason(row, field)}
+            getCellReadOnlyReason={(row, field) => resolvePlantingPlanCellLock({
+              row,
+              field,
+              t,
+              dateMode: displayDateMode,
+              hasActiveSeason: Boolean(activeSeasonId),
+              crop: cropById.get(row.crop ?? undefined),
+              hasPlannedHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).planned),
+              hasActualHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).actual),
+              hasPlannedHarvestDatesList: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).plannedDates),
+              getMissingHarvestReasonText: (targetRow, harvestField) => getMissingHarvestTooltipText(targetRow as PlantingPlanRow, harvestField),
+              getBedMetresReadOnlyReason: (targetRow) => getBedMetresReadOnlyReason(targetRow as PlantingPlanRow),
+            })?.reason ?? null}
+            getCellReadOnlyAction={(row, field) => {
+              const lock = resolvePlantingPlanCellLock({
+                row,
+                field,
+                t,
+                dateMode: displayDateMode,
+                hasActiveSeason: Boolean(activeSeasonId),
+                crop: cropById.get(row.crop ?? undefined),
+                hasPlannedHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).planned),
+                hasActualHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).actual),
+                hasPlannedHarvestDatesList: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).plannedDates),
+                getMissingHarvestReasonText: (targetRow, harvestField) => getMissingHarvestTooltipText(targetRow as PlantingPlanRow, harvestField),
+                getBedMetresReadOnlyReason: (targetRow) => getBedMetresReadOnlyReason(targetRow as PlantingPlanRow),
+              });
+              const planId = hasPersistedPlanId(row) ? row.id : null;
+              const originSeasonId = row.carried_over ? row.season : null;
+              if (!lock?.originSeasonAction || !planId || !originSeasonId || !outletContext?.switchActiveSeason) {
+                return undefined;
+              }
+              return {
+                label: t('plantingPlans:carriedOver.openOrigin'),
+                onClick: () => outletContext.switchActiveSeason?.(
+                  originSeasonId,
+                  `${PLANTING_PLANS_PATH}?planId=${planId}`,
+                ),
+              };
+            }}
             focusableReadOnlyFields={FOCUSABLE_SUMMARY_FIELDS}
             companionFields={PLAN_COMPANION_FIELDS}
             commandApiRef={gridCommandApiRef}
