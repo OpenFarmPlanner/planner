@@ -1389,6 +1389,8 @@ export interface PublicCropChangeProposal {
   proposed_by_label?: string;
   /** Account id of the contributor; only for a moderator's own session, to open the trust controls. */
   contributor_id?: number | null;
+  /** Explicit UI language setting of the contributor; only for a moderator's own session (#3163). */
+  contributor_language?: string | null;
   /** The live record of a mixed submission's published part (#2419). */
   paired_contribution?: number | null;
   routing?: CropLibraryContributionRouting | null;

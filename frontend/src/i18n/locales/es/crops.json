@@ -1867,7 +1867,11 @@
           "confirmAll_one": "Confirmar todo ({{count}})",
           "confirmAll_many": "Confirmar todo ({{count}})",
           "confirmAll_other": "Confirmar todo ({{count}})"
-        }
+        },
+        "contributorLanguage": "Idioma configurado: {{language}}",
+        "contributorLanguageUnknown": "desconocido",
+        "reviewNoteLanguageKnownHint": "Escribe en este idioma si lo dominas; si no, en inglés.",
+        "reviewNoteLanguageUnknownHint": "Lo mejor es escribir en inglés."
       },
       "speciesList": {
         "title": "Especies de cultivo",
@@ -3204,7 +3208,8 @@
         "required": "Escribe un mensaje.",
         "tooLong": "Como máximo {{max}} caracteres.",
         "invalid": "El mensaje debe ser texto sin formato."
-      }
+      },
+      "shownAs": "Aparece como: {{name}}"
     },
     "sharedScientificName": {
       "infoSpecies": "La misma especie botánica que:",

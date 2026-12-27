@@ -1688,6 +1688,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         base_qs = PublicCropChangeProposal.objects.select_related(
             'public_crop__crop_species',
             'proposed_by__public_profile',
+            'proposed_by__project_settings',
             'reviewed_by__public_profile',
         ).prefetch_related('public_crop__crop_species__translations')
         base_qs = contribution_messages.annotate_thread_summary(base_qs)
@@ -1777,6 +1778,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             .select_related(
                 'public_crop__crop_species',
                 'proposed_by__public_profile',
+                'proposed_by__project_settings',
                 'reviewed_by__public_profile',
                 'ai_suggestion',
             )

@@ -1407,7 +1407,8 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
             'or token: list crop-library moderation queue contributions (pending by default, '
             'or decided/all) with filters for status, kind, crop_species and age (read-only). '
             'Contributors appear only as a label valid within one response (contributor_1, '
-            '...); names, trust levels and notes are never included, has_review_note says '
+            '...) with their explicit UI language setting (language, or null when unknown); '
+            'names, trust levels and notes are never included, has_review_note says '
             'that a moderator note exists in the app.'
         ),
         path='/api/public-crops/moderation-queue/',
@@ -1472,8 +1473,10 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
             'technical review: proposed and current values, field-level diff against the base '
             'revision, sources and provenance, possible duplicates, merge candidates, '
             'conflicts, bulk-approval eligibility, past decisions and available UI actions. '
-            'No names, trust levels, user IDs or notes of contributors or moderators; '
-            'has_review_note, has_note and has_contributor_note flag notes to read in the app.'
+            'Each contributor carries only a per-response label and explicit UI language '
+            'setting (language, or null when unknown). No names, trust levels, user IDs or '
+            'notes of contributors or moderators; has_review_note, has_note and '
+            'has_contributor_note flag notes to read in the app.'
         ),
         path='/api/public-crops/moderation-queue/{id}/',
         method='get',
@@ -1504,7 +1507,8 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
             'entry changes. recommendation is approve, reject or unclear; reason is a short '
             'plain-text explanation; group_decisions optionally accepts or rejects open field '
             'groups (review.groups with decidable true, not for a rejection); sources are '
-            'http(s) URLs; review_note_draft drafts the note to the contributor. All text is '
+            'http(s) URLs; review_note_draft drafts the note to the contributor (use '
+            'contributor.language when set and appropriate, otherwise English). All text is '
             'shown to moderators as plain text.'
         ),
         path='/api/public-crops/moderation-queue/{id}/suggestion/',

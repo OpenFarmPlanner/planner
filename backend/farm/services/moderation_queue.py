@@ -122,6 +122,7 @@ def moderation_queue_base_queryset() -> QuerySet[PublicCropChangeProposal]:
             'public_crop',
             'public_crop__crop_species',
             'proposed_by__public_profile',
+            'proposed_by__project_settings',
             'proposed_by__trust_profile',
             'reviewed_by__public_profile',
         )

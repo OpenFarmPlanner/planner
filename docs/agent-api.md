@@ -495,11 +495,13 @@ agreed to, so its responses (built in `farm/services/moderation_queue_privacy.py
 from allowlists) contain no display names, trust levels, user names, user IDs or
 email addresses of contributors, reviewers or other actors, in any nested part:
 
-- `contributor` is `{"label": "contributor_1"}`: a label numbered in order of
-  appearance that is meaningful only within one response (the same contributor
-  has the same label within a list page or within one detail, including its
-  `merge_candidates`); `null` when the account no longer exists. `reviewer`,
-  `moderator_comments` and the history's `reviewer` / `actor` are left out.
+- `contributor` is `{"label": "contributor_1", "language": "nl"}`: a label
+  numbered in order of appearance that is meaningful only within one response
+  (the same contributor has the same label within a list page or within one
+  detail, including its `merge_candidates`; `null` when the account no longer
+  exists), plus the contributor's explicit UI language setting (`null` when
+  `auto`, missing or deleted). `reviewer`, `moderator_comments` and the
+  history's `reviewer` / `actor` are left out.
 - Notes become flags that point the moderator to the app: `has_review_note`
   (proposal and each `proposal_decision` in the history), `has_note` (each
   entry of `group_decisions`, `review.decisions` and each `status_change`),
