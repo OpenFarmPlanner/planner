@@ -1,0 +1,28 @@
+id = "3099-graphic-duplicate-error-persists"
+category = "fixed"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Wird das Duplizieren eines Beets in der Grafik (Strg/⌘+D) wegen eines vergebenen Namens abgelehnt, bleibt die Fehlermeldung jetzt sichtbar."
+
+[text.en]
+summary = "When duplicating a bed in the Graphic (Ctrl/⌘+D) is refused because the name is taken, the error message now stays visible."
+
+[text.fr]
+summary = "Lorsqu'une duplication de planche dans le graphique (Ctrl/⌘+D) est refusée pour nom déjà utilisé, le message d'erreur reste désormais visible."
+
+[text.es]
+summary = "Cuando se rechaza duplicar un bancal en el gráfico (Ctrl/⌘+D) porque el nombre ya está en uso, el mensaje de error ahora permanece visible."
+
+[text.it]
+summary = "Quando la duplicazione di un'aiuola nella grafica (Ctrl/⌘+D) viene rifiutata per nome già in uso, il messaggio di errore resta ora visibile."
+
+[text.pt]
+summary = "Quando duplicar um canteiro no gráfico (Ctrl/⌘+D) é recusado por nome já usado, a mensagem de erro agora permanece visível."
+
+[text.nl]
+summary = "Wanneer dupliceren van een bed in de grafiek (Ctrl/⌘+D) wordt geweigerd omdat de naam al bestaat, blijft de foutmelding nu zichtbaar."
+
+[text.sv]
+summary = "När det nekas att duplicera en bädd i grafiken (Ctrl/⌘+D) eftersom namnet redan används visas felmeddelandet nu kvar."

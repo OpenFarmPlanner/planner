@@ -8,6 +8,7 @@ import GraphicalFields from "../pages/GraphicalFields";
 import type { BedLayoutEntry, FieldLayoutEntry, LocationBoundaryOrigin } from "../api/api";
 import type { GraphicAreaMovePayload } from "../api/types";
 import type { GraphicalCameraState } from "../pages/graphicalFieldsGeometry";
+import { GLOBAL_SNACKBAR_EVENT, type GlobalSnackbarDetail } from "../utils/globalSnackbar";
 
 vi.mock('../commands/useCommandContext', () => ({ useRegisterCommands: vi.fn() }));
 
@@ -20,6 +21,11 @@ interface LayoutData {
 
 const mockUseHierarchyData = vi.fn();
 const createFieldMock = vi.hoisted(() => vi.fn());
+const createBedMock = vi.hoisted(() => vi.fn());
+const bulkCreateBedMock = vi.hoisted(() => vi.fn());
+const listAllLocationsMock = vi.hoisted(() => vi.fn());
+const listAllFieldsMock = vi.hoisted(() => vi.fn());
+const listAllBedsMock = vi.hoisted(() => vi.fn());
 const listAreaPlansMock = vi.hoisted(() => vi.fn());
 const { listByLocationMock, moveByLocationMock } = vi.hoisted(() => ({
   listByLocationMock: vi.fn(async (): Promise<{ data: LayoutData }> => ({
@@ -175,7 +181,14 @@ vi.mock("../api/api", async () => {
     await vi.importActual<typeof import("../api/api")>("../api/api");
   return {
     ...actual,
-    fieldAPI: { ...actual.fieldAPI, create: createFieldMock },
+    locationAPI: { ...actual.locationAPI, listAll: listAllLocationsMock },
+    fieldAPI: { ...actual.fieldAPI, create: createFieldMock, listAll: listAllFieldsMock },
+    bedAPI: {
+      ...actual.bedAPI,
+      create: createBedMock,
+      bulkCreate: bulkCreateBedMock,
+      listAll: listAllBedsMock,
+    },
     plantingPlanAPI: { ...actual.plantingPlanAPI, listForArea: listAreaPlansMock },
     layoutAPI: {
       ...actual.layoutAPI,
@@ -450,6 +463,11 @@ describe("GraphicalFields", async () => {
     mockStageApi.setPointer(0, 0);
     mockStageApi.handlers = {};
     listByLocationMock.mockClear();
+    createBedMock.mockReset();
+    bulkCreateBedMock.mockReset();
+    listAllLocationsMock.mockReset();
+    listAllFieldsMock.mockReset();
+    listAllBedsMock.mockReset();
     listAreaPlansMock.mockReset().mockResolvedValue({ results: [] });
     storedLayouts.clear();
     moveByLocationMock.mockReset().mockImplementation(async (id, body) => ({ data: committedLayout(id, body) }));
@@ -1880,6 +1898,225 @@ describe("GraphicalFields", async () => {
       dx: 20,
       dy: -40,
     }));
+  });
+
+  it('keeps the single-bed taken-name error after the background reload finishes and clears it on retry (#3099)', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { useHierarchyData: actualUseHierarchyData } = await vi.importActual<
+      typeof import("../components/hierarchy/hooks/useHierarchyData")
+    >("../components/hierarchy/hooks/useHierarchyData");
+    const duplicateMessage = 'Ein Beet mit diesem Namen existiert in dieser Parzelle bereits.';
+
+    const locations = [{ id: 1, name: 'Hof Nord' }];
+    const fields = [{ id: 10, name: 'Parzelle A', location: 1, area_sqm: 1200, width_m: 20, length_m: 40 }];
+    const initialBeds = [{ id: 100, name: 'Beet 1', field: 10, area_sqm: 40, width_m: 4, length_m: 10 }];
+    const reloadedBeds = [
+      ...initialBeds,
+      { id: 101, name: 'Beet 2', field: 10, area_sqm: 40, width_m: 4, length_m: 10 },
+    ];
+    let resolveReload!: (value: { results: typeof reloadedBeds }) => void;
+    const reloadPromise = new Promise<{ results: typeof reloadedBeds }>((resolve) => {
+      resolveReload = resolve;
+    });
+
+    listAllLocationsMock.mockResolvedValue({ results: locations });
+    listAllFieldsMock.mockResolvedValue({ results: fields });
+    listAllBedsMock
+      .mockResolvedValueOnce({ results: initialBeds })
+      .mockReturnValueOnce(reloadPromise);
+
+    createBedMock
+      .mockRejectedValueOnce(new AxiosError(
+        'Request failed with status code 400',
+        'ERR_BAD_REQUEST',
+        undefined,
+        undefined,
+        {
+          status: 400,
+          statusText: 'Bad Request',
+          headers: {},
+          config: {} as never,
+          data: { code: 'validation_error', field_errors: { name: [{ code: 'bed_name_taken' }] } },
+        },
+      ))
+      .mockResolvedValueOnce({
+        data: { id: 102, name: 'Beet 3', field: 10, area_sqm: 40, width_m: 4, length_m: 10 },
+      });
+
+    const Harness = () => {
+      const hierarchy = actualUseHierarchyData(true);
+      return <GraphicalFields canEditAreas interactionMode="edit" hierarchyData={hierarchy} />;
+    };
+
+    try {
+      await renderGraphic(<Harness />);
+      await screen.findByTestId('bed-rect-100');
+
+      const bedHit = {
+        getStage: () => ({}),
+        getAttrs: () => ({ 'data-graphical-object-key': 'bed:100' }),
+        getAttr: (name: string) => (name === 'data-graphical-object-key' ? 'bed:100' : undefined),
+        hasName: () => false,
+        draggable: () => true,
+        getParent: () => null,
+      };
+      act(() => {
+        mockStageApi.handlers.onMouseDown?.({
+          evt: new MouseEvent('mousedown', { button: 0, clientX: 60, clientY: 60 }),
+          target: bedHit,
+        });
+        mockStageApi.handlers.onMouseUp?.({
+          evt: new MouseEvent('mouseup', { button: 0, clientX: 60, clientY: 60 }),
+          target: bedHit,
+        });
+        mockStageApi.handlers.onClick?.({
+          evt: new MouseEvent('click', { button: 0, clientX: 60, clientY: 60 }),
+          target: bedHit,
+        });
+      });
+      await screen.findByTestId('graphical-area-dimensions');
+
+      const workspace = screen.getByRole('region', { name: 'Standort: Hof Nord' });
+      workspace.focus();
+      fireEvent.keyDown(workspace, { key: 'd', ctrlKey: true });
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(duplicateMessage);
+      expect(createBedMock).toHaveBeenCalledTimes(1);
+      expect(createBedMock).toHaveBeenNthCalledWith(1, expect.objectContaining({ name: 'Beet 2', field: 10 }));
+      await waitFor(() => expect(listAllBedsMock).toHaveBeenCalledTimes(2));
+
+      await act(async () => {
+        resolveReload({ results: reloadedBeds });
+        await reloadPromise;
+      });
+
+      // The error stays visible after the background hierarchy reload completes,
+      // and the graphic remains interactive (selection/dimensions panel stays open).
+      expect(screen.getByRole('alert')).toHaveTextContent(duplicateMessage);
+      expect(screen.getByTestId('graphical-area-dimensions')).toBeInTheDocument();
+
+      // Retrying Ctrl+D picks the next free name (#3028) and removes the error on success.
+      fireEvent.keyDown(workspace, { key: 'd', ctrlKey: true });
+      await waitFor(() => expect(createBedMock).toHaveBeenCalledTimes(2));
+      expect(createBedMock).toHaveBeenNthCalledWith(2, expect.objectContaining({ name: 'Beet 3', field: 10 }));
+      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+
+  it('keeps the multi-bed taken-name error after reload with preserveError and clears it on retry (#3099)', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { useHierarchyData: actualUseHierarchyData } = await vi.importActual<
+      typeof import("../components/hierarchy/hooks/useHierarchyData")
+    >("../components/hierarchy/hooks/useHierarchyData");
+    const duplicateMessage = 'Ein Beet mit diesem Namen existiert in dieser Parzelle bereits.';
+
+    const locations = [{ id: 1, name: 'Hof Nord' }];
+    const fields = [{ id: 10, name: 'Parzelle A', location: 1, area_sqm: 1200, width_m: 20, length_m: 40 }];
+    const initialBeds = [
+      { id: 100, name: 'Beet 1', field: 10, area_sqm: 40, width_m: 4, length_m: 10 },
+      { id: 101, name: 'Beet 2', field: 10, area_sqm: 40, width_m: 4, length_m: 10 },
+    ];
+    const reloadedBeds = [
+      ...initialBeds,
+      { id: 102, name: 'Beet 3', field: 10, area_sqm: 40, width_m: 4, length_m: 10 },
+      { id: 103, name: 'Beet 4', field: 10, area_sqm: 40, width_m: 4, length_m: 10 },
+    ];
+    let resolveReload!: (value: { results: typeof reloadedBeds }) => void;
+    const reloadPromise = new Promise<{ results: typeof reloadedBeds }>((resolve) => {
+      resolveReload = resolve;
+    });
+
+    listAllLocationsMock.mockResolvedValue({ results: locations });
+    listAllFieldsMock.mockResolvedValue({ results: fields });
+    listAllBedsMock
+      .mockResolvedValueOnce({ results: initialBeds })
+      .mockReturnValueOnce(reloadPromise);
+
+    bulkCreateBedMock
+      .mockRejectedValueOnce(new AxiosError(
+        'Request failed with status code 400',
+        'ERR_BAD_REQUEST',
+        undefined,
+        undefined,
+        {
+          status: 400,
+          statusText: 'Bad Request',
+          headers: {},
+          config: {} as never,
+          data: {
+            code: 'validation_error',
+            field_errors: { beds: [{ code: 'bed_name_taken', message: 'Taken' }] },
+            taken_names: ['Beet 3', 'Beet 4'],
+          },
+        },
+      ))
+      .mockResolvedValueOnce({
+        data: [
+          { id: 104, name: 'Beet 5', field: 10, area_sqm: 40, width_m: 4, length_m: 10 },
+          { id: 105, name: 'Beet 6', field: 10, area_sqm: 40, width_m: 4, length_m: 10 },
+        ],
+        headers: {},
+      });
+
+    const snackbars: GlobalSnackbarDetail[] = [];
+    const onSnackbar = (event: Event) => {
+      snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+    };
+    window.addEventListener(GLOBAL_SNACKBAR_EVENT, onSnackbar);
+    const fetchDataSpy = vi.fn();
+
+    const Harness = () => {
+      const hierarchy = actualUseHierarchyData(true);
+      const wrappedHierarchy = {
+        ...hierarchy,
+        fetchData: async (options?: Parameters<typeof hierarchy.fetchData>[0]) => {
+          fetchDataSpy(options);
+          return hierarchy.fetchData(options);
+        },
+      };
+      return <GraphicalFields canEditAreas interactionMode="edit" hierarchyData={wrappedHierarchy} />;
+    };
+
+    try {
+      await renderGraphic(<Harness />);
+      await screen.findByTestId('bed-rect-101');
+
+      const bed1 = document.querySelector('[data-graphical-object-target="bed:100"]') as HTMLElement;
+      const bed2 = document.querySelector('[data-graphical-object-target="bed:101"]') as HTMLElement;
+      fireEvent.click(bed1, { shiftKey: true });
+      fireEvent.click(bed2, { shiftKey: true });
+
+      const workspace = screen.getByRole('region', { name: 'Standort: Hof Nord' });
+      workspace.focus();
+      fireEvent.keyDown(workspace, { key: 'd', ctrlKey: true });
+
+      await waitFor(() => expect(snackbars).toHaveLength(1));
+      expect(snackbars[0]).toMatchObject({ severity: 'error', message: duplicateMessage });
+      expect(bulkCreateBedMock).toHaveBeenCalledTimes(1);
+      expect(bulkCreateBedMock.mock.calls[0][0].beds.map((bed: { name: string }) => bed.name)).toEqual(['Beet 3', 'Beet 4']);
+      await waitFor(() => expect(fetchDataSpy).toHaveBeenCalledWith({ showLoading: false, preserveError: true }));
+
+      await act(async () => {
+        resolveReload({ results: reloadedBeds });
+        await reloadPromise;
+      });
+
+      // No snackbar replaced or dismissed the error after reload finished.
+      expect(snackbars).toHaveLength(1);
+      expect(snackbars[0]).toMatchObject({ severity: 'error', message: duplicateMessage });
+
+      // Retrying Ctrl+D uses free names (#3028) and replaces the error with the success notice.
+      fireEvent.keyDown(workspace, { key: 'd', ctrlKey: true });
+      await waitFor(() => expect(bulkCreateBedMock).toHaveBeenCalledTimes(2));
+      expect(bulkCreateBedMock.mock.calls[1][0].beds.map((bed: { name: string }) => bed.name)).toEqual(['Beet 5', 'Beet 6']);
+      await waitFor(() => expect(snackbars).toHaveLength(2));
+      expect(snackbars[1].severity).toBe('success');
+    } finally {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, onSnackbar);
+      errorLog.mockRestore();
+    }
   });
 
 });

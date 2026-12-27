@@ -213,4 +213,40 @@ describe('useHierarchyData', () => {
     expect(result.current.hasCurrentSeasonData).toBe(true);
     translateRef.current = (key: string) => (key === 'errors.load' ? 'Fehler beim Laden der Daten' : key);
   });
+
+  it('keeps an existing error when preserveError is true and still surfaces real load errors (#3099)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    locationListMock.mockResolvedValue({ data: { results: [{ id: 1, name: 'Nord' }] } });
+    fieldListMock.mockResolvedValue({ data: { results: [{ id: 10, name: 'Parzelle A', location: 1 }] } });
+    bedListMock.mockResolvedValue({ data: { results: [{ id: 100, name: 'Beet 1', field: 10 }] } });
+
+    const { result } = renderHook(() => useHierarchyData());
+    await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+
+    const duplicateError = 'Ein Beet mit diesem Namen existiert in dieser Parzelle bereits.';
+    act(() => {
+      result.current.setError(duplicateError);
+    });
+    expect(result.current.error).toBe(duplicateError);
+
+    bedListMock.mockResolvedValueOnce({
+      data: {
+        results: [
+          { id: 100, name: 'Beet 1', field: 10 },
+          { id: 101, name: 'Beet 2', field: 10 },
+        ],
+      },
+    });
+    await act(() => result.current.fetchData({ showLoading: false, preserveError: true }));
+    expect(result.current.beds.map(bed => bed.name)).toEqual(['Beet 1', 'Beet 2']);
+    expect(result.current.error).toBe(duplicateError);
+
+    locationListMock.mockRejectedValueOnce(new Error('Refresh failed'));
+    await act(() => result.current.fetchData({ showLoading: false, preserveError: true }));
+    expect(result.current.error).toBe('Fehler beim Laden der Daten');
+
+    await act(() => result.current.fetchData({ showLoading: false }));
+    expect(result.current.error).toBe('');
+  });
 });
