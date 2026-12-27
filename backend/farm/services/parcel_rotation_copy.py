@@ -15,6 +15,7 @@ from farm.services.bed_capacity import (
     BedOccupancy,
     HarvestOverlapIndex,
     build_occupancy,
+    occupancy_harvest_start,
 )
 from farm.services.crop_inheritance import GeneralCropIndex, build_general_crop_index
 from farm.services.crop_rotation import (
@@ -30,6 +31,7 @@ from farm.services.growing_area_geometry import (
 )
 from farm.services.parcel_rotation import ordered_group, rotation_group_queryset
 from farm.services.plant_count import compute_plan_plant_count
+from farm.services.plant_layouts import layout_inside, layouts_intersect
 from farm.services.seed_demand import preview_plan_seed_demand
 from farm.services.tasks import plan_event_dates
 
@@ -47,6 +49,7 @@ class AreaAllocation:
     start: date
     end: date
     units: int
+    fixed: bool = False
 
 
 @dataclass
@@ -127,7 +130,7 @@ def _allocate_area(
     totals = [sum(item.units for item in items) for items in active]
     desired = [round(sum((item.raw_units for item in items), Fraction())) for items in active]
     for item in sorted(allocations, key=lambda row: (row.units - row.raw_units, row.source.pk)):
-        if item.units == item.raw_units:
+        if item.fixed or item.units == item.raw_units:
             continue
         affected = [i for i, day in enumerate(days) if item.start <= day <= item.end]
         if all(totals[i] < limits[i] for i in affected) and any(
@@ -183,29 +186,52 @@ def _describe_move(
         'planned_sowing_date': events.get('sowing'),
         'planned_propagation_start_date': events.get('propagation_start'),
         'clearing_date': plan.clearing_date,
+        'layout_kept': bool(plan.layout),
     }
 
 
-def _map_groups(project) -> tuple[dict[int, tuple[Bed, Bed]], list[dict], list[dict]]:
-    beds: dict[int, tuple[Bed, Bed]] = {}
+def _describe_without_bed(
+    source: PlantingPlan,
+    plan: PlantingPlan,
+    crop_index: GeneralCropIndex,
+) -> dict:
+    events = plan_event_dates(plan, crop_index)
+    return {
+        'source_plan_id': source.pk,
+        'crop': str(plan.crop) if plan.crop else '',
+        'source_bed_id': source.bed_id,
+        'source_bed': source.bed.name,
+        'area_sqm': plan.area_usage_sqm,
+        'planting_date': plan.planting_date,
+        'planned_sowing_date': events.get('sowing'),
+    }
+
+
+def _describe_skipped_individual(source: PlantingPlan, plan: PlantingPlan) -> dict:
+    return {
+        'source_plan_id': source.pk,
+        'crop': str(plan.crop) if plan.crop else '',
+        'source_bed_id': source.bed_id,
+        'source_bed': source.bed.name,
+        'individual_count': source.individual_total,
+        'planting_date': plan.planting_date,
+    }
+
+
+def _map_groups(
+    project,
+) -> tuple[dict[int, tuple[Bed, Bed | None]], list[dict], list[dict], list]:
+    beds: dict[int, tuple[Bed, Bed | None]] = {}
     mappings: list[dict] = []
     issues: list[dict] = []
+    bed_orders: list = []
     for model in rotation_group_queryset(project):
         group = ordered_group(model)
-        if not group.has_equal_bed_counts:
-            issues.append(
-                {
-                    'code': 'unequal_bed_counts',
-                    'group': model.name,
-                    'parcels': [
-                        {'name': parcel.member.field.name, 'count': len(parcel.beds)}
-                        for parcel in group.parcels
-                    ],
-                }
-            )
-            continue
         if len(group.parcels) < 2:
             continue
+        bed_orders.append(
+            (model.pk, [(p.member.field_id, [bed.pk for bed in p.beds]) for p in group.parcels])
+        )
         for source, target in zip(
             group.parcels, (*group.parcels[1:], group.parcels[0]), strict=True
         ):
@@ -218,21 +244,28 @@ def _map_groups(project) -> tuple[dict[int, tuple[Bed, Bed]], list[dict], list[d
                     'target_parcel': target.member.field.name,
                 }
             )
-            beds.update({a.pk: (a, b) for a, b in zip(source.beds, target.beds, strict=True)})
-    return beds, mappings, issues
+            for position, source_bed in enumerate(source.beds):
+                target_bed = target.beds[position] if position < len(target.beds) else None
+                beds[source_bed.pk] = (source_bed, target_bed)
+    return beds, mappings, issues, bed_orders
 
 
 def _conflicting_rotated_copies(pairs, mapping, service) -> set[int]:
     """Source plans whose copy breaks the crop rotation on its rotated bed.
 
     The check only needs the rotated beds, not the scaled areas, and runs on all
-    copies together, exactly like the conflict treatment at execution.
+    copies together, exactly like the conflict treatment at execution. Plans
+    whose source bed has no counterpart are copied without a bed (or dropped if
+    individual) and cannot conflict on a rotated bed.
     """
     rotated = []
     for source, proposed in pairs:
+        match = mapping.get(source.bed_id)
+        if match is not None and match[1] is None and source.individual_bed:
+            continue
         plan = copy(proposed)
-        if source.bed_id in mapping:
-            plan.bed = mapping[source.bed_id][1]
+        if match is not None:
+            plan.bed = match[1]
         rotated.append((source, plan))
     return {
         source.pk
@@ -241,75 +274,260 @@ def _conflicting_rotated_copies(pairs, mapping, service) -> set[int]:
     }
 
 
+def _existing_bed_layouts(
+    project, target_bed_ids: set[int], index: HarvestOverlapIndex,
+) -> dict[int, list[tuple[date, date, dict]]]:
+    """Load existing placed layouts on target beds in one query for overlap checks."""
+    bed_layouts: dict[int, list[tuple[date, date, dict]]] = defaultdict(list)
+    if not target_bed_ids:
+        return bed_layouts
+    placed_rows = (
+        PlantingPlan.objects
+        .filter(
+            project_id=project.pk,
+            bed_id__in=target_bed_ids,
+            operational_start_date__isnull=False,
+            season__deleted_at__isnull=True,
+        )
+        .exclude(layout={})
+        .annotate(occupied_until=PlantingPlan.occupancy_end_expression())
+        .only(
+            'bed_id', 'layout', 'clearing_date',
+            'operational_start_date', 'operational_harvest_start_date',
+            'operational_harvest_end_date',
+        )
+    )
+    for existing in placed_rows:
+        if not existing.layout:
+            continue
+        e_start = existing.operational_start_date
+        e_end = max(e_start, existing.occupied_until or e_start)
+        e_firm_end = index.rule.firm_end(e_start, occupancy_harvest_start(existing), e_end)
+        bed_layouts[existing.bed_id].append((e_start, e_firm_end, existing.layout))
+    return bed_layouts
+
+
+def _can_keep_rotated_layout(
+    source: PlantingPlan,
+    rotated_plan: PlantingPlan,
+    target_bed: Bed,
+    target_day: date,
+    availability: AvailabilityIndex,
+    bed_layouts: dict[int, list[tuple[date, date, dict]]],
+    index: HarvestOverlapIndex,
+    crops: GeneralCropIndex,
+) -> tuple[bool, tuple[date, date] | None]:
+    if not source.layout:
+        return False, None
+    size = availability.dimensions('bed', target_bed.pk, target_day)
+    if not size or not layout_inside(source.layout, *size):
+        return False, None
+    if rotated_plan.planting_date is None:
+        return True, None
+    occupancy = _occupancy(rotated_plan, index, crops)
+    for e_start, e_firm_end, e_layout in bed_layouts.get(target_bed.pk, ()):
+        if (
+            e_start <= occupancy.firm_end
+            and occupancy.start <= e_firm_end
+            and layouts_intersect(source.layout, e_layout)
+        ):
+            return False, None
+    return True, (occupancy.start, occupancy.firm_end)
+
+
+def _queue_scaled_allocation(
+    source: PlantingPlan,
+    rotated_plan: PlantingPlan,
+    source_bed: Bed,
+    target_bed: Bed,
+    index: HarvestOverlapIndex,
+    crops: GeneralCropIndex,
+    allocations: dict[int, list[AreaAllocation]],
+    issues: list[dict],
+) -> None:
+    if not source_bed.area_sqm or not target_bed.area_sqm:
+        issues.append(
+            {'code': 'missing_bed_area', 'bed': target_bed.name, 'source_bed': source_bed.name}
+        )
+        return
+    if source.area_usage_sqm is None:
+        return
+    original_area, original_bed = _reference_area(source, source_bed)
+    ideal = Fraction(original_area) * Fraction(target_bed.area_sqm)
+    units = ideal * AREA_UNITS / Fraction(original_bed)
+    if rotated_plan.planting_date is None:
+        # Undated drafts do not reserve time on a bed.
+        if units > target_bed.area_sqm * AREA_UNITS:
+            issues.append(_bed_capacity_issue(target_bed))
+        else:
+            rounded = max(int(units > 0), round(units))
+            _move_area(rotated_plan, target_bed, rounded, original_area, original_bed)
+        return
+    occupancy = _occupancy(rotated_plan, index, crops)
+    allocations[target_bed.pk].append(
+        AreaAllocation(
+            source,
+            rotated_plan,
+            original_area,
+            original_bed,
+            units,
+            occupancy.start,
+            occupancy.firm_end,
+            int(units),
+        )
+    )
+
+
+def _queue_kept_layout_allocation(
+    source: PlantingPlan,
+    rotated_plan: PlantingPlan,
+    source_bed: Bed,
+    target_bed: Bed,
+    index: HarvestOverlapIndex,
+    crops: GeneralCropIndex,
+    allocations: dict[int, list[AreaAllocation]],
+    issues: list[dict],
+) -> None:
+    """Keep the layout's unscaled area and check bed capacity against it."""
+    rotated_plan.layout = dict(source.layout)
+    rotated_plan.parcel_rotation_basis = {}
+    if source.area_usage_sqm is None or not target_bed.area_sqm:
+        return
+    if rotated_plan.planting_date is None:
+        if source.area_usage_sqm > target_bed.area_sqm:
+            issues.append(_bed_capacity_issue(target_bed))
+        return
+    raw_units = Fraction(source.area_usage_sqm) * AREA_UNITS
+    occupancy = _occupancy(rotated_plan, index, crops)
+    allocations[target_bed.pk].append(
+        AreaAllocation(
+            source,
+            rotated_plan,
+            source.area_usage_sqm,
+            source_bed.area_sqm or target_bed.area_sqm,
+            raw_units,
+            occupancy.start,
+            occupancy.firm_end,
+            int(raw_units),
+            fixed=True,
+        )
+    )
+
+
+def _place_on_matched_bed(
+    source: PlantingPlan,
+    rotated_plan: PlantingPlan,
+    source_bed: Bed,
+    target_bed: Bed,
+    proposed: PlantingPlan,
+    availability: AvailabilityIndex,
+    bed_layouts: dict[int, list[tuple[date, date, dict]]],
+    index: HarvestOverlapIndex,
+    crops: GeneralCropIndex,
+    allocations: dict[int, list[AreaAllocation]],
+    issues: list[dict],
+) -> bool:
+    """Apply individual check, layout retention, or scaled allocation; returns True if unplaced."""
+    if source.individual_bed:
+        if not positions_fit_parent(target_bed, source.individual_positions):
+            issues.append({
+                'code': 'bed_placement_incompatible', 'bed': target_bed.name,
+                'source_bed': source_bed.name,
+            })
+        return False
+    target_day = proposed.planting_date or proposed.season.start_date
+    if source.layout:
+        kept, period = _can_keep_rotated_layout(
+            source, rotated_plan, target_bed, target_day,
+            availability, bed_layouts, index, crops,
+        )
+        if kept:
+            if period is not None:
+                bed_layouts[target_bed.pk].append((*period, source.layout))
+            _queue_kept_layout_allocation(
+                source, rotated_plan, source_bed, target_bed,
+                index, crops, allocations, issues,
+            )
+            return False
+        rotated_plan.layout = {}
+        _queue_scaled_allocation(
+            source, rotated_plan, source_bed, target_bed, index, crops, allocations, issues,
+        )
+        return True
+    _queue_scaled_allocation(
+        source, rotated_plan, source_bed, target_bed, index, crops, allocations, issues,
+    )
+    return False
+
+
 def _build_rotated_pairs(pairs, mapping, index, issues, crops, excluded=frozenset()):
     """Rotate the copies; `excluded` copies get their bed but no area or capacity check.
 
     Excluded copies are the crop-rotation conflicts the user copies without a bed
-    or skips, so they never occupy the rotated bed.
+    or skips, so they never occupy the rotated bed. Area plans whose source bed
+    has no counterpart are copied without a bed (unscaled); individual bed plans
+    without a counterpart are dropped and returned separately.
     """
     rotated = []
+    without_bed: list[PlanPair] = []
+    skipped_individuals: list[PlanPair] = []
+    unplaced_rotated_layouts = 0
     allocations: dict[int, list[AreaAllocation]] = defaultdict(list)
-    beds = {bed.pk: bed for pair in mapping.values() for bed in pair}
+    beds = {bed.pk: bed for pair in mapping.values() for bed in pair if bed is not None}
     sizes = bed_area_timelines(beds.values())
-    availability = AvailabilityIndex(
-        next(iter(beds.values())).project, beds=beds,
-    ) if beds else None
+    project = next(iter(beds.values())).project if beds else None
+    availability = AvailabilityIndex(project, beds=beds) if beds else None
+    has_placed_rotated = any(
+        source.layout
+        and not source.individual_bed
+        and source.pk not in excluded
+        and source.bed_id in mapping
+        and mapping[source.bed_id][1] is not None
+        for source, _ in pairs
+    )
+    target_bed_ids = {pair[1].pk for pair in mapping.values() if pair[1] is not None}
+    bed_layouts = (
+        _existing_bed_layouts(project, target_bed_ids, index)
+        if has_placed_rotated and project is not None
+        else {}
+    )
     for source, proposed in pairs:
         match = mapping.get(source.bed_id)
         if match is None:
             rotated.append((source, proposed))
             continue
         source_bed, target_bed = match
+        if target_bed is None:
+            if source.individual_bed:
+                skipped_individuals.append((source, proposed))
+                continue
+            unassigned = copy(proposed)
+            unassigned.bed = None
+            unassigned.layout = {}
+            unassigned.parcel_rotation_basis = {}
+            without_bed.append((source, unassigned))
+            rotated.append((source, unassigned))
+            continue
         rotated_plan = copy(proposed)
         rotated_plan.bed = target_bed
-        dated = None if source.pk in excluded else _dated_rotation_beds(
-            source, proposed, match, sizes, availability, issues,
-        )
-        if dated is None:
-            rotated.append((source, rotated_plan))
-            continue
-        source_bed, target_bed = dated
-        rotated_plan.bed = target_bed
-        if source.individual_bed:
-            if not positions_fit_parent(target_bed, source.individual_positions):
-                issues.append({
-                    'code': 'bed_placement_incompatible', 'bed': target_bed.name,
-                    'source_bed': source_bed.name,
-                })
-            rotated.append((source, rotated_plan))
-            continue
-        if not source_bed.area_sqm or not target_bed.area_sqm:
-            issues.append(
-                {'code': 'missing_bed_area', 'bed': target_bed.name, 'source_bed': source_bed.name}
+        dated = (
+            None
+            if source.pk in excluded
+            else _dated_rotation_beds(
+                source, proposed, (source_bed, target_bed), sizes, availability, issues,
             )
-        elif source.area_usage_sqm is not None:
-            original_area, original_bed = _reference_area(source, source_bed)
-            ideal = Fraction(original_area) * Fraction(target_bed.area_sqm)
-            units = ideal * AREA_UNITS / Fraction(original_bed)
-            if rotated_plan.planting_date is None:
-                # Undated drafts do not reserve time on a bed.
-                if units > target_bed.area_sqm * AREA_UNITS:
-                    issues.append(_bed_capacity_issue(target_bed))
-                else:
-                    rounded = max(int(units > 0), round(units))
-                    _move_area(rotated_plan, target_bed, rounded, original_area, original_bed)
-            else:
-                occupancy = _occupancy(rotated_plan, index, crops)
-                allocations[target_bed.pk].append(
-                    AreaAllocation(
-                        source,
-                        rotated_plan,
-                        original_area,
-                        original_bed,
-                        units,
-                        occupancy.start,
-                        occupancy.firm_end,
-                        int(units),
-                    )
-                )
+        )
+        if dated is not None:
+            source_bed, target_bed = dated
+            rotated_plan.bed = target_bed
+            unplaced = _place_on_matched_bed(
+                source, rotated_plan, source_bed, target_bed, proposed,
+                availability, bed_layouts, index, crops, allocations, issues,
+            )
+            unplaced_rotated_layouts += int(unplaced)
         rotated.append((source, rotated_plan))
     _apply_allocations(allocations, index, issues)
-    return rotated
+    return rotated, without_bed, skipped_individuals, unplaced_rotated_layouts
 
 
 def _dated_rotation_beds(
@@ -349,6 +567,8 @@ def _apply_allocations(allocations, index, issues):
             issues.append(_bed_capacity_issue(bed))
             continue
         for row in rows:
+            if row.fixed:
+                continue
             _move_area(row.plan, bed, row.units, row.original_area, row.original_bed_area)
 
 
@@ -370,7 +590,7 @@ def preview_parcel_rotation(
     copies are not placed on their rotated bed, so they take no area there and
     cause no capacity issue; they still count in the crop-rotation summary.
     """
-    mapping, mappings, issues = _map_groups(source.project)
+    mapping, mappings, issues, bed_orders = _map_groups(source.project)
     available = preceding and bool(mappings) and not issues
     summary = {
         'eligible': preceding,
@@ -379,6 +599,9 @@ def preview_parcel_rotation(
         'mappings': mappings,
         'issues': issues,
         'moves': [],
+        'without_bed_plans': [],
+        'skipped_individual_plans': [],
+        'unplaced_layout_count': 0,
         'fingerprint': None,
         'continuing_count': continuing_count,
         'unchanged_count': 0,
@@ -398,24 +621,35 @@ def preview_parcel_rotation(
         if rotation_conflicts == COPY_CONFLICTS_KEEP
         else frozenset(_conflicting_rotated_copies(pairs, mapping, rotation_service()))
     )
-    target_beds = {mapping[plan.bed_id][1].pk for plan, _ in pairs if plan.bed_id in mapping}
+    target_beds = {
+        mapping[plan.bed_id][1].pk
+        for plan, _ in pairs
+        if plan.bed_id in mapping and mapping[plan.bed_id][1] is not None
+    }
     index = HarvestOverlapIndex(source.project_id, bed_ids=target_beds, crop_label=str)
     crop_index = build_general_crop_index(source.project_id)
-    rotated = _build_rotated_pairs(pairs, mapping, index, issues, crop_index, excluded)
+    rotated, without_bed_pairs, skipped_pairs, unplaced_layouts = _build_rotated_pairs(
+        pairs, mapping, index, issues, crop_index, excluded,
+    )
     if issues:
         summary['available'] = False
         return ParcelRotationPreview(pairs, summary)
 
     retained = [(a, b) for a, b in rotated if a.pk not in excluded]
-    moved = [(a, b) for a, b in retained if a.bed_id != b.bed_id]
+    moved = [(a, b) for a, b in retained if b.bed_id is not None and a.bed_id != b.bed_id]
     demand = preview_plan_seed_demand(source.project, [plan for _, plan in moved], crop_index)
     moves = [
         _describe_move(a, b, crop_index, seeds) for (a, b), seeds in zip(moved, demand, strict=True)
     ]
+    without_bed_plans = [_describe_without_bed(a, b, crop_index) for a, b in without_bed_pairs]
+    skipped_individual_plans = [_describe_skipped_individual(a, b) for a, b in skipped_pairs]
     crop_rotation = preview_season_copy(rotation_service(), rotated)
     summary.update(
         enabled=True,
         moves=moves,
+        without_bed_plans=without_bed_plans,
+        skipped_individual_plans=skipped_individual_plans,
+        unplaced_layout_count=unplaced_layouts,
         crop_rotation=crop_rotation,
         unchanged_count=sum(
             1 for a, b in retained if b.bed_id is not None and a.bed_id == b.bed_id
@@ -426,7 +660,12 @@ def preview_parcel_rotation(
         'start': target.start_date,
         'end': target.end_date,
         'mappings': mappings,
+        'bed_orders': bed_orders,
         'moves': moves,
+        'without_bed_plans': without_bed_plans,
+        'skipped_individual_plans': skipped_individual_plans,
+        'unplaced_layout_count': unplaced_layouts,
+        'kept_layouts': [(a.pk, b.bed_id, b.layout) for a, b in retained if b.layout],
         'continuing': continuing_count,
         'copies': [
             (a.pk, b.bed_id, b.area_usage_sqm, plan_event_dates(b, crop_index)) for a, b in rotated

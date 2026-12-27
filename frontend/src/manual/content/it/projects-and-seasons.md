@@ -48,3 +48,5 @@ Se il modello non segue senza interruzioni l’ultima stagione, scegli se manten
 4. In caso di conflitti di rotazione colturale scegli **Copia senza aiuola**, **Copia comunque nelle stesse aiuole** o **Non copiare**.
 
 Le serie pluriennali proseguono e restano nella loro stagione originale. Nelle stagioni successive sono di sola lettura; modificale nella loro stagione di origine.
+
+Quando la **rotazione delle parcelle** è attiva, gli appezzamenti di un gruppo possono avere un numero diverso di aiuole. Le aiuole vengono abbinate nell’ordine impostato; le serie delle aiuole in eccesso sono copiate senza aiuola (superficie invariata) e le piante singole presenti non vengono copiate. Le disposizioni grafiche vengono mantenute invariate quando tutte le parti entrano nell’aiuola di destinazione senza sovrapporsi.

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useRef, useState, type DragEvent, type FormEvent } from 'react';
+import { useContext, useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import {
   Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton,
   MenuItem, Stack, TextField, Typography, useMediaQuery, useTheme,
@@ -52,7 +52,6 @@ export function ParcelRotationGroupsDialog({ groups, fields, beds, parcelId, onC
   const { t } = useTranslation(['hierarchy', 'common']);
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
-  const unequalAlertId = useId();
   const initialGroup = groups.find(group => group.parcels.some(parcel => parcel.id === parcelId));
   const [groupId, setGroupId] = useState<number | ''>(initialGroup?.id ?? '');
   const [name, setName] = useState(initialGroup?.name ?? '');
@@ -68,17 +67,15 @@ export function ParcelRotationGroupsDialog({ groups, fields, beds, parcelId, onC
   const [error, setError] = useState('');
   const [nameError, setNameError] = useState(false);
   const [membersError, setMembersError] = useState(false);
-  const [unequalError, setUnequalError] = useState(false);
   const [invalidFocusRequest, setInvalidFocusRequest] = useState<{
     seq: number;
-    target: 'name' | 'addParcel' | 'unequal';
+    target: 'name' | 'addParcel';
   } | null>(null);
   const dragStart = useRef<number | null>(null);
   const active = useRef(false);
   const nameFieldRef = useRef<HTMLDivElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const addParcelFieldRef = useRef<HTMLDivElement | null>(null);
-  const unequalAlertRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!invalidFocusRequest) return;
@@ -89,7 +86,6 @@ export function ParcelRotationGroupsDialog({ groups, fields, beds, parcelId, onC
     }
     focusFirstInvalidField([
       invalidFocusRequest.target === 'name' && { focusTarget: nameInputRef.current, scrollTarget: nameFieldRef.current },
-      invalidFocusRequest.target === 'unequal' && { focusTarget: unequalAlertRef.current, scrollTarget: unequalAlertRef.current },
     ]);
   }, [invalidFocusRequest]);
 
@@ -97,7 +93,6 @@ export function ParcelRotationGroupsDialog({ groups, fields, beds, parcelId, onC
   const bedById = new Map(beds.map(bed => [bed.id, bed]));
   const names = members.map(member => fieldById.get(member.id)?.name ?? groups.flatMap(group => group.parcels)
     .find(parcel => parcel.id === member.id)?.name ?? '');
-  const countMatches = new Set(members.map(member => member.bed_ids.length)).size <= 1;
   const available = fields.filter(field => (field.id ?? 0) > 0
     && !members.some(member => member.id === field.id)
     && !groups.some(group => group.id !== groupId && group.parcels.some(parcel => parcel.id === field.id)));
@@ -106,7 +101,6 @@ export function ParcelRotationGroupsDialog({ groups, fields, beds, parcelId, onC
   const saveDisabledReason = saving
     ? t('common:disabledReasons.busy')
     : noAvailableParcels ? t('parcelRotation.noAvailableParcels') : '';
-  const showUnequalError = unequalError && !countMatches;
 
   const selectGroup = (id: number | '') => {
     const current = groups.find(group => group.id === id);
@@ -117,7 +111,6 @@ export function ParcelRotationGroupsDialog({ groups, fields, beds, parcelId, onC
     setError('');
     setNameError(false);
     setMembersError(false);
-    setUnequalError(false);
   };
 
   const save = async (remove = false) => {
@@ -144,12 +137,10 @@ export function ParcelRotationGroupsDialog({ groups, fields, beds, parcelId, onC
     if (submitDisabled || active.current) return;
     const missingName = !name.trim();
     const missingMembers = members.length === 0;
-    const hasUnequal = !countMatches;
-    if (missingName || missingMembers || hasUnequal) {
+    if (missingName || missingMembers) {
       setNameError(missingName);
       setMembersError(missingMembers);
-      setUnequalError(hasUnequal);
-      const target = missingName ? 'name' : missingMembers ? 'addParcel' : 'unequal';
+      const target = missingName ? 'name' : 'addParcel';
       setInvalidFocusRequest(prev => ({ seq: (prev?.seq ?? 0) + 1, target }));
       return;
     }
@@ -201,14 +192,11 @@ export function ParcelRotationGroupsDialog({ groups, fields, beds, parcelId, onC
               disabled={saving || available.length === 0} onChange={event => {
                 setMembers(current => [...current, defaultMember(Number(event.target.value))]);
                 setMembersError(false);
-                setUnequalError(false);
               }}>
               {available.map(field => <MenuItem key={field.id} value={field.id}>{field.name}</MenuItem>)}
             </TextField>
             {members.length > 0 && (
               <Stack component="ol" aria-label={t('parcelRotation.parcelOrder')}
-                aria-invalid={showUnequalError || undefined}
-                aria-describedby={!countMatches ? unequalAlertId : undefined}
                 spacing={1} sx={{ m: 0, p: 0, listStyle: 'none' }}>
                 {members.map((member, index) => (
                   <Box component="li" key={member.id} sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}>
@@ -239,7 +227,6 @@ export function ParcelRotationGroupsDialog({ groups, fields, beds, parcelId, onC
                       <IconButton type="button" aria-label={t('parcelRotation.removeParcel', { item: names[index] })}
                         disabled={saving} onClick={() => {
                           setMembers(current => current.filter(item => item.id !== member.id));
-                          setUnequalError(false);
                         }}>
                         <CloseIcon fontSize="small" />
                       </IconButton>
@@ -272,14 +259,6 @@ export function ParcelRotationGroupsDialog({ groups, fields, beds, parcelId, onC
                   </Box>
                 ))}
               </Stack>
-            )}
-            {!countMatches && (
-              <Alert ref={unequalAlertRef} id={unequalAlertId} tabIndex={-1}
-                severity={showUnequalError ? 'error' : 'warning'}>
-                {t('parcelRotation.unequal', {
-                  group: name, counts: members.map((member, index) => `${names[index]} (${member.bed_ids.length})`).join(', '),
-                })}
-              </Alert>
             )}
             {confirmDelete && <Alert severity="warning" action={
               <Button type="button" color="inherit" onClick={() => void save(true)} disabled={saving}>{t('common:actions.delete')}</Button>

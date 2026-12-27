@@ -701,16 +701,28 @@ actual-date rules and plan history from
   The preview reports the number of parcel assignments, with the individual
   assignments available on demand, and the number of plans that stay
   on their beds, adjusted occupied area, plant counts, seed requirements and
-  conflicts. An unequal bed count, unmeasured bed or insufficient capacity
-  prevents rotation. In the existing-season dialog the preview also takes the
+  conflicts. Parcels in a group may have different numbers of beds
+  ([#3154](https://github.com/OpenFarmPlanner/planner/issues/3154)): beds map
+  in configured bed order, extra target beds receive no rotated plans, area
+  plans from excess source beds are copied without a bed (unscaled area,
+  listed on demand in `without_bed_plans`, excluded from
+  `unplaced_layout_count`), and individually placed bed plans on excess beds
+  are not copied (warned in `skipped_individual_plans`). A rotated plan keeps
+  its `PlantingPlan.layout` unchanged (with unscaled area, rows and plant
+  count) whenever the whole layout including all parts fits the target bed's
+  dated dimensions and does not conflict with other placed plans on that bed;
+  non-fitting, conflicting or unmeasured-target layouts are copied unplaced
+  and scaled (`unplaced_layout_count`). An unmeasured bed or insufficient
+  capacity prevents rotation. In the existing-season dialog the preview also takes the
   crop-rotation treatment (`rotation_conflicts` on `copy-preview` and
   `copy-from`): conflicting copies that are copied without a bed or skipped
   take no area on their rotated bed, so they never cause a capacity warning
   ([#1573](https://github.com/OpenFarmPlanner/planner/issues/1573)). All three
   treatments are offered with rotation; changing it reloads the preview. Existing and continuing plans
   take up area in the target beds. Both copy flows confirm the proposed rotation
-  with its preview fingerprint and revalidate before saving. Continuing annual
-  and perennial plans remain on their original beds.
+  with its preview fingerprint (including bed counts/order, without-bed plans,
+  skipped individual plans and kept layouts) and revalidate before saving.
+  Continuing annual and perennial plans remain on their original beds.
   Guided creation fetches option-dependent previews outside the list cache and
   aborts superseded requests, so reopening or retrying can fetch a new fingerprint.
   Parcel-direct plant placements introduced by #1015 must stay outside this

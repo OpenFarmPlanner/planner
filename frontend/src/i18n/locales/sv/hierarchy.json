@@ -17,7 +17,6 @@
     "bedCount_one": "{{count}} bädd",
     "bedCount_other": "{{count}} bäddar",
     "membership": "Rotationsgrupp {{group}}, skifte {{position}} av {{size}}",
-    "unequal": "Skiftena i {{group}} måste ha lika många bäddar. {{counts}}",
     "saveError": "Det gick inte att spara rotationsgruppen. Kontrollera skiftena och bäddordningen.",
     "loadError": "Det gick inte att läsa in rotationsgrupperna.",
     "deleteGroup": "Ta bort grupp",
@@ -48,7 +47,13 @@
     "unavailableBed": "Bädden {{bed}} är inte tillgänglig under målsäsongen.",
     "nameRequired": "Ange ett gruppnamn.",
     "parcelRequired": "Lägg till minst ett skifte.",
-    "noAvailableParcels": "Inga skiften är tillgängliga för den här rotationsgruppen."
+    "noAvailableParcels": "Inga skiften är tillgängliga för den här rotationsgruppen.",
+    "withoutBedCount_one": "{{count}} odlingsplan kopieras utan bädd",
+    "withoutBedCount_other": "{{count}} odlingsplaner kopieras utan bädd",
+    "withoutBedArea": "Upptagen yta {{area}} m² (oförändrad)",
+    "skippedIndividualCount_one": "{{count}} enskild plantering kopieras inte (ingen målbädd)",
+    "skippedIndividualCount_other": "{{count}} enskilda planteringar kopieras inte (ingen målbädd)",
+    "layoutKept": "Utformning behållen"
   },
   "title": "Odlingsytor",
   "addField": "Skifte",

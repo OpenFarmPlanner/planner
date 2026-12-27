@@ -403,11 +403,19 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
             'continuing_count': continuing_count,
             'unconfigured_perennial_count': unconfigured_count,
             # Placed crop layouts (#1582) that no longer fit their bed are copied unplaced.
-            'unplaced_layout_count': keep_fitting_layouts(retain_after_rotation_conflicts(
-                target_season, parcel_rotation.pairs,
-                rotation_conflicts=options.validated_data['rotation_conflicts'],
-                language_code=resolve_request_language(request),
-            )),
+            # Plans copied without a bed because parcel rotation has no target bed are
+            # reported separately (#3154).
+            'unplaced_layout_count': keep_fitting_layouts(
+                retain_after_rotation_conflicts(
+                    target_season, parcel_rotation.pairs,
+                    rotation_conflicts=options.validated_data['rotation_conflicts'],
+                    language_code=resolve_request_language(request),
+                ),
+                excluded_from_count={
+                    item['source_plan_id']
+                    for item in parcel_rotation.summary.get('without_bed_plans', ())
+                },
+            ),
             'source_season_id': source_season.pk,
             'source_season_label': source_season.label,
             'is_preceding_source': source_season == preceding,

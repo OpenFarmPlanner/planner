@@ -136,6 +136,7 @@ export function SeasonCopyDataDialog({ targetSeason, seasons, onClose, onConfirm
     : rotationMode === 'without_bed'
       ? preview?.items.filter(item => item.status === 'conflict' && item.requires_bed).length ?? 0
       : 0;
+  const rotationWithoutBed = rotateParcels ? (parcelRotation?.without_bed_plans?.length ?? 0) : 0;
   const copyCount = preview && preview.total - skippedConflicts;
 
   const refreshPreview = (sourceId: number, useActualDates: boolean, rotate = options.rotateParcels) => {
@@ -257,7 +258,7 @@ export function SeasonCopyDataDialog({ targetSeason, seasons, onClose, onConfirm
               <SeasonCopyTotals
                 existing={targetSeason.planting_plan_count}
                 added={copyCount}
-                withoutBed={rotationMode === 'without_bed' ? conflicts - skippedConflicts : 0}
+                withoutBed={(rotationMode === 'without_bed' ? conflicts - skippedConflicts : 0) + rotationWithoutBed}
                 skippedConflicts={skippedConflicts}
               />
             ) : null}
