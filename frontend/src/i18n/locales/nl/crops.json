@@ -1701,7 +1701,8 @@
             "question_open": "Vraag open. Wacht op het antwoord of beoordeel hem afzonderlijk.",
             "reply_unread": "Nieuw antwoord van de indiener. Beoordeel hem afzonderlijk.",
             "identity_change": "Wijzigt ook het ras. Beslis er afzonderlijk over.",
-            "deselected": "Door jou gedeselecteerd."
+            "deselected": "Door jou gedeselecteerd.",
+            "ai_suggestion_deviates": "De AI-suggestie wijkt af van alles goedkeuren."
           },
           "include": "“{{name}}” meenemen",
           "excluded": "Niet meegenomen"
@@ -1751,6 +1752,7 @@
         "aiSuggestion": {
           "filter": {
             "approve": "AI-suggestie: Goedkeuren",
+            "approve_partial": "AI-suggestie: Gedeeltelijk goedkeuren",
             "reject": "AI-suggestie: Afwijzen",
             "unclear": "AI-suggestie: Onduidelijk",
             "none": "Zonder AI-suggestie"

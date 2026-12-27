@@ -1258,6 +1258,8 @@ export interface PublicCropModerationSuggestionMarker {
   recommendation: ModerationSuggestionRecommendation;
   /** The contribution or its entry changed since the suggestion; it cannot be taken over. */
   outdated: boolean;
+  /** True when a suggested approval leaves out at least one field group (#3165). */
+  partial?: boolean;
 }
 
 /**

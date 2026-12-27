@@ -1751,7 +1751,8 @@
             "question_open": "Domanda aperta. Attendi la risposta o esaminala singolarmente.",
             "reply_unread": "Nuova risposta di chi l’ha inviato. Esaminalo singolarmente.",
             "identity_change": "Cambia anche la varietà. Decidi singolarmente.",
-            "deselected": "Deselezionata da te."
+            "deselected": "Deselezionata da te.",
+            "ai_suggestion_deviates": "Il suggerimento dell'IA è diverso dall'approvare tutto."
           },
           "include": "Includi «{{name}}»",
           "excluded": "Non inclusa"
@@ -1801,6 +1802,7 @@
         "aiSuggestion": {
           "filter": {
             "approve": "Suggerimento dell'IA: Approva",
+            "approve_partial": "Suggerimento dell'IA: Approva in parte",
             "reject": "Suggerimento dell'IA: Rifiuta",
             "unclear": "Suggerimento dell'IA: Incerto",
             "none": "Senza suggerimento dell'IA"
