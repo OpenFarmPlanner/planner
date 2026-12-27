@@ -1,0 +1,28 @@
+id = "3100-new-row-scroll-after-load"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Eine während des Ladens geöffnete neue Zeile in der Anbauplan-Tabelle wird nach dem Laden jetzt wieder in den sichtbaren Bereich gescrollt."
+
+[text.en]
+summary = "A new row opened in the planting-plan table while loading is now scrolled into view once the plans arrive, keeping focus and input."
+
+[text.fr]
+summary = "Une nouvelle ligne ouverte pendant le chargement dans le tableau des plans de culture défile désormais dans la zone visible avec sa saisie."
+
+[text.es]
+summary = "Una nueva fila abierta mientras carga la tabla de planes de cultivo ahora queda visible al llegar los planes, conservando foco y texto."
+
+[text.it]
+summary = "Una nuova riga aperta durante il caricamento nella tabella dei piani colturali ora scorre nell'area visibile mantenendo focus e testo."
+
+[text.pt]
+summary = "Uma nova linha aberta durante o carregamento na tabela de planos de cultivo agora fica visível quando os planos chegam, mantendo foco e texto."
+
+[text.nl]
+summary = "Een nieuwe rij die tijdens het laden in de teeltplantabel wordt geopend, scrolt nu in beeld zodra de plannen geladen zijn met behoud van invoer."
+
+[text.sv]
+summary = "En ny rad som öppnas medan odlingsplanstabellen laddas skrollas nu in i vy när planerna laddats, med fokus och inmatning kvar."
