@@ -961,7 +961,8 @@ export const plantingPlanAPI = {
   create: (data: PlantingPlan & { request_id?: string }) => http.post<PlantingPlan>('/planting-plans/', withActiveProject(data)),
   createIndividual: (data: Pick<PlantingPlan, 'crop' | 'parcel' | 'planting_date' | 'cultivation_type' | 'placement_mode'>
     & Partial<Pick<PlantingPlan, 'bed' | 'site' | 'quantity' | 'notes' | 'planned_propagation_start_date' | 'planned_sowing_date'
-      | 'growing_method'>>
+      | 'growing_method' | 'actual_sowing_date' | 'actual_transplanting_date' | 'season' | 'planning_type'>>
+    & { confirm_season?: boolean }
     & import('./types').IndividualPlacementInput) =>
     http.post<PlantingPlan>('/planting-plans/', data),
   saveIndividualPlacement: (id: number, placement_updated_at: string, data: import('./types').IndividualPlacementInput) =>

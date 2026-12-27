@@ -1,5 +1,6 @@
 """Validate individual plant coordinates for the planting-plan API."""
 
+from datetime import date
 from decimal import Decimal
 from math import isfinite
 from uuid import uuid4
@@ -268,7 +269,12 @@ def _validate_area_planting(attrs, plan, parents):
         attrs['direct_area'] = True
 
 
-def validate_individual_planting(attrs: dict, plan: PlantingPlan | None) -> None:
+def validate_individual_planting(
+    attrs: dict,
+    plan: PlantingPlan | None,
+    *,
+    recorded_start: date | None = None,
+) -> None:
     parcel = attrs.get('parcel', getattr(plan, 'parcel', None))
     bed = attrs.get('bed', getattr(plan, 'bed', None))
     site = attrs.get('site', getattr(plan, 'site', None))
@@ -289,7 +295,12 @@ def validate_individual_planting(attrs: dict, plan: PlantingPlan | None) -> None
             'placement_mode': 'Choose exactly the growing area required by the placement mode.',
         })
     # Existing placements without a date stay editable unless the date is cleared explicitly.
-    if (plan is None or 'planting_date' in attrs) and attrs.get('planting_date') is None:
+    # A recorded field start stands in for the planned date (#3105).
+    if (
+        (plan is None or 'planting_date' in attrs)
+        and attrs.get('planting_date') is None
+        and recorded_start is None
+    ):
         raise serializers.ValidationError({
             'planting_date': coded(
                 'Set a planting date for the individual plants.',

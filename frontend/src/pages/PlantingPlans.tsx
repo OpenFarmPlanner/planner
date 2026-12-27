@@ -108,6 +108,7 @@ import {
   FullCellTooltip,
   FULL_CELL_TOOLTIP_CELL_CLASS,
   stripMarkdown,
+  rejectSaveWithFieldErrors,
   type ExternalRowFilter,
 } from "../components/data-grid";
 import { getCoupledFieldHeaderClassName } from "../components/data-grid/coupledFieldHeader";
@@ -2810,7 +2811,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       {
         bounds: seasonBounds,
         contains: isPlantingDateWithinSeason,
-        recordable: activeSeason && !individual ? {
+        recordable: activeSeason ? {
           label: activeSeason.label,
           isRecordable: (isoDate) => isRecordablePlannedStart(isoDate, activeSeason.start_date, formatDateToAPI(new Date())),
         } : undefined,
@@ -2902,7 +2903,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       const crop = cropById.get(cropId);
       const date = toIsoDateString(parseEditableDateText(mobileCreateForm.planting_date, uiLanguage));
       if (!date || !crop || !mobileCreateForm.cultivation_type || !activeSeasonId) {
-        setMobileCreateError(t('fields:individualPlants.completePlanBeforeGeneration'));
+        if (!activeSeasonId) {
+          setMobileCreateError(t('plantingPlans:emptyStates.states.seasons.description'));
+          return;
+        }
+        validateMobileForm();
         return;
       }
       mobileSaveRef.current = true;
@@ -2920,18 +2925,19 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           setMobileInvalidFocusSeq((seq) => seq + 1);
           return;
         }
-        const { data } = await plantingPlanAPI.createIndividual({
+        const { data } = await plantingPlanGridAPI.create({
           crop: cropId, ...placementParentFields(parent),
-          planting_date: date, cultivation_type: mobileCreateForm.cultivation_type, notes: mobileCreateForm.notes,
+          ...planFormStartDates(mobileCreateForm, crop, uiLanguage),
+          cultivation_type: mobileCreateForm.cultivation_type, notes: mobileCreateForm.notes,
           growing_method: toGrowingMethodId(mobileCreateForm.growing_method),
           ...mobilePlanningTypeChange(mobileCreateForm),
           ...getSupplementalPlannedDates(mobileCreateForm), ...getMobilePropagationChange(mobileCreateForm),
-          individual_positions: positions, ...(count === null ? {} : { individual_count: count }),
-        });
+          ...(positions.length ? { generatedPositions: positions } : { individual_count: count ?? undefined }),
+        } as PlantingPlanRow);
         createdIndividualId = data.id;
         closeMobileCreateDialog();
       } catch (error) {
-        showMobileSaveError(error);
+        if (!isRecordedStartSeasonCanceled(error)) showMobileSaveError(error);
         return;
       } finally {
         mobileSaveRef.current = false;
@@ -3252,6 +3258,46 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       </PageContainer>
     );
   }
+
+  const getRowValidationErrorsForRow = (row: PlantingPlanRow): Record<string, string> => {
+    const errors: Record<string, string> = {};
+    const plantingDateIso = toIsoDateString(toGridDateValue(row.planting_date, uiLanguage));
+    const isValidPlantingDate = Boolean(plantingDateIso && ISO_DATE_RE.test(plantingDateIso));
+    // A recorded field start makes a row complete without a planned date (#2371, #2772, #3105).
+    const hasRecordedStart = Boolean(getColumnDates(row, "planting_date").actual);
+    if (!row.planting_date) {
+      if (!hasRecordedStart) errors.planting_date = t("plantingPlans:validation.plantingDateRequired");
+    } else if (!isValidPlantingDate) {
+      errors.planting_date = t("plantingPlans:actualDates.invalidDate");
+    } else if (seasonBounds && !isPlantingDateWithinSeason(plantingDateIso)
+      && !rejectedPlannedStartRowsRef.current.has(row.id)) {
+      errors.planting_date = t("plantingPlans:validation.plantingDateOutsideSeason", {
+        start: seasonBounds.startLabel,
+        end: seasonBounds.endLabel,
+      });
+    }
+    const sowingDateIso = toIsoDateString(toGridDateValue(row.sowing_date, uiLanguage));
+    if (row.sowing_date && row.cultivation_type !== PURCHASED_TRANSPLANT
+      && (!sowingDateIso || !ISO_DATE_RE.test(sowingDateIso))) {
+      errors.sowing_date = t("plantingPlans:validation.sowingDateRequired");
+    }
+    if (!row.crop || row.crop === 0) {
+      errors.crop = t("plantingPlans:validation.cropRequired");
+    }
+    if (!row.bed && !row.parcel && !row.site) {
+      errors.bed = t("plantingPlans:validation.bedRequired");
+    }
+    if (!row.cultivation_type) {
+      errors.cultivation_type = t("plantingPlans:validation.cultivationTypeRequired");
+    }
+    if (row.isNew && isIndividualPlacement(row)) {
+      const wantsGeneration = isAutoAreaRequest(row.plants_count, t('plantingPlans:placeholders.maxKeyword'));
+      if (!wantsGeneration && exactIndividualCount(row.plants_count) === null) {
+        errors.plants_count = t('fields:individualPlants.exactCountRequired');
+      }
+    }
+    return errors;
+  };
 
   return (
     <SearchHighlightContext.Provider value={search.terms}>
@@ -3780,39 +3826,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
             return null;
           }}
-          getRowValidationErrors={(row) => {
-            const errors: Record<string, string> = {};
-            const plantingDateIso = toIsoDateString(toGridDateValue(row.planting_date, uiLanguage));
-            const isValidPlantingDate = Boolean(plantingDateIso && ISO_DATE_RE.test(plantingDateIso));
-            // A recorded field start makes a row complete without a planned date (#2371, #2772).
-            const hasRecordedStart = Boolean(getColumnDates(row, "planting_date").actual);
-            if (!row.planting_date) {
-              if (!hasRecordedStart) errors.planting_date = t("plantingPlans:validation.plantingDateRequired");
-            } else if (!isValidPlantingDate) {
-              errors.planting_date = t("plantingPlans:actualDates.invalidDate");
-            } else if (seasonBounds && !isPlantingDateWithinSeason(plantingDateIso)
-              && !rejectedPlannedStartRowsRef.current.has(row.id)) {
-              errors.planting_date = t("plantingPlans:validation.plantingDateOutsideSeason", {
-                start: seasonBounds.startLabel,
-                end: seasonBounds.endLabel,
-              });
-            }
-            const sowingDateIso = toIsoDateString(toGridDateValue(row.sowing_date, uiLanguage));
-            if (row.sowing_date && row.cultivation_type !== PURCHASED_TRANSPLANT
-              && (!sowingDateIso || !ISO_DATE_RE.test(sowingDateIso))) {
-              errors.sowing_date = t("plantingPlans:validation.sowingDateRequired");
-            }
-            if (!row.crop || row.crop === 0) {
-              errors.crop = t("plantingPlans:validation.cropRequired");
-            }
-            if (!row.bed && !row.parcel && !row.site) {
-              errors.bed = t("plantingPlans:validation.bedRequired");
-            }
-            if (!row.cultivation_type) {
-              errors.cultivation_type = t("plantingPlans:validation.cultivationTypeRequired");
-            }
-            return errors;
-          }}
+          getRowValidationErrors={getRowValidationErrorsForRow}
           onBeforeSaveRow={async (row, original) => {
             if (areaValidationDialogRef.current || suppressAreaValidationSaveRef.current) {
               return false;
@@ -3820,26 +3834,61 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             if (row.isNew && isIndividualPlacement(row)) {
               const parent = planPlacementParent(row);
               const crop = cropById.get(row.crop ?? undefined);
-              const date = getPlantingDateToSave(row, crop);
-              if (!parent || !crop || !date || !seasonBounds || !isPlantingDateWithinSeason(date) || !row.cultivation_type) {
-                setAreaNotice({ severity: 'warning', message: t('fields:individualPlants.completePlanBeforeGeneration') });
-                return false;
+              const typedPlannedDate = getPlantingDateToSave(row, crop);
+              const dropsRejectedPlannedStart = rejectedPlannedStartRowsRef.current.has(row.id)
+                && !isPlantingDateWithinSeason(typedPlannedDate);
+              const plannedDate = dropsRejectedPlannedStart ? null : typedPlannedDate;
+              const actualDate = toIsoDateString(row.actual_field_start_draft)
+                ?? getColumnDates(row, "planting_date").actual;
+              const fieldErrors = getRowValidationErrorsForRow(row);
+              if (!plannedDate && !actualDate) {
+                fieldErrors.planting_date = t("plantingPlans:validation.plantingDateRequired");
+              } else if (plannedDate) {
+                if (!ISO_DATE_RE.test(plannedDate)) {
+                  fieldErrors.planting_date = t("plantingPlans:actualDates.invalidDate");
+                } else if (seasonBounds && !isPlantingDateWithinSeason(plannedDate)) {
+                  fieldErrors.planting_date = t("plantingPlans:validation.plantingDateOutsideSeason", {
+                    start: seasonBounds.startLabel,
+                    end: seasonBounds.endLabel,
+                  });
+                } else {
+                  delete fieldErrors.planting_date;
+                }
+              } else {
+                // Actual-only individual plans skip the hard planned-season check;
+                // the backend offers the season choice dialog on HTTP 409 (#2371, #3105).
+                delete fieldErrors.planting_date;
               }
-              if (isAutoAreaRequest(row.plants_count, t('plantingPlans:placeholders.maxKeyword'))) {
+              if (!parent && !fieldErrors.bed) {
+                fieldErrors.bed = t("plantingPlans:validation.bedRequired");
+              }
+              const wantsGeneration = isAutoAreaRequest(row.plants_count, t('plantingPlans:placeholders.maxKeyword'));
+              if (!wantsGeneration && exactIndividualCount(row.plants_count) === null) {
+                fieldErrors.plants_count = t('fields:individualPlants.exactCountRequired');
+              } else {
+                delete fieldErrors.plants_count;
+              }
+              if (Object.keys(fieldErrors).length > 0) {
+                return rejectSaveWithFieldErrors(fieldErrors);
+              }
+              const effectiveDate = (plannedDate ?? actualDate)!;
+              if (wantsGeneration) {
                 const generatedPositions = await generateIndividualPositions(
-                  parent, crop, date, row.plants_count, row.growing_method,
+                  parent!, crop!, effectiveDate, row.plants_count, row.growing_method,
                 );
-                return generatedPositions ? { generatedPositions, planting_date: date } : false;
+                return generatedPositions
+                  ? { generatedPositions, planting_date: plannedDate ?? null }
+                  : false;
               }
-              if (exactIndividualCount(row.plants_count) !== null) return { planting_date: date };
-              setAreaNotice({ severity: 'warning', message: t('fields:individualPlants.exactCountRequired') });
-              return false;
+              return { planting_date: plannedDate ?? null };
             }
             if (isIndividualPlacement(row) && lastEditedFieldRef.current === 'plants_count') {
               const count = exactIndividualCount(row.plants_count);
               if (count !== null && count >= (row.positioned_plants_count ?? 0)) return true;
-              setAreaNotice({ severity: 'warning', message: t('fields:individualPlants.exactCountRequired') });
-              return false;
+              return rejectSaveWithFieldErrors(
+                { plants_count: t('fields:individualPlants.exactCountRequired') },
+                'plants_count',
+              );
             }
             if (original && !row.isNew &&
               DIRECT_PLAN_EDIT_FIELDS.every(field => row[field] === original[field]) &&

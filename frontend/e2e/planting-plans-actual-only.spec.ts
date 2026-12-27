@@ -640,3 +640,188 @@ test('keeps "Use as actual date" wrapped inside the phone error alert at 375 px 
     }
   }
 });
+
+test('saves new individual plants with only an actual date on parcel, bed, location, with max, and across seasons (#3105)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { earlier, season, crop, create } = await seed(page, request, 'actual-only-individual');
+  const location = await create('/locations/', { name: 'Beeren-Hof', width_m: 20, length_m: 20 });
+  const field = await create('/fields/', { location: location.id, name: 'Beeren-Parzelle', width_m: 10, length_m: 10 });
+  const bed = await create('/beds/', { field: field.id, name: 'Beeren-Beet', width_m: 1.5, length_m: 8 });
+  const berry = await create<{ id: number }>('/crops/', {
+    name: 'Brombeere Ist', life_cycle: 'perennial', planning_type: 'perennial',
+    standing_time_years: 15, cultivation_type: 'pre_cultivation', cultivation_types: ['pre_cultivation'],
+    distance_within_row_cm: 200, row_spacing_cm: 200, estimated_canopy_diameter_m: 1,
+    growth_duration_days: 60, harvest_duration_days: 10,
+  });
+  // Seed one plan so the date-view selector in the toolbar is visible.
+  await create('/planting-plans/', {
+    season: season.id, crop: crop.id, bed: bed.id, cultivation_type: 'direct_sowing',
+    planting_date: '2026-05-01', area_usage_sqm: 1,
+  });
+
+  const openIndividualDraft = async (areaQuery: string, optionName: RegExp, dateText: string, countText: string) => {
+    await page.getByRole('button', { name: 'Anbauplan hinzufügen', exact: true }).click();
+    const draft = page.getByRole('grid').locator('[role="row"][data-id^="-"]');
+    const cell = (f: string) => draft.locator(`[data-field="${f}"]`);
+    await expect(draft).toBeVisible();
+    await cell('crop').getByRole('combobox').fill('Brombeere Ist');
+    await page.getByRole('option', { name: 'Brombeere Ist', exact: true }).click();
+    await cell('cultivation_type').getByRole('combobox').click();
+    await page.getByRole('option', { name: 'Pflanzung (eigene Anzucht)', exact: true }).click();
+    await cell('bed').dblclick();
+    await page.getByRole('combobox', { name: 'Standort, Parzelle, Beet suchen' }).fill(areaQuery);
+    await page.getByRole('option', { name: optionName }).click();
+    const start = cell('planting_date');
+    await start.focus();
+    await start.press('Enter');
+    const dateInput = start.getByRole('textbox', { name: 'Ist-Pflanztermin', exact: true });
+    await expect(dateInput).toBeFocused();
+    await dateInput.fill(dateText);
+    await dateInput.press('Enter');
+    await expect(dateInput).toHaveCount(0);
+    await cell('plants_count').dblclick();
+    const countInput = cell('plants_count').getByRole('textbox');
+    await countInput.fill(countText);
+    return { draft, cell, countInput };
+  };
+
+  await openPlans(page, season.id);
+  await selectMode(page, 'Plan mit Ist');
+
+  // 1. Parcel with count 4 in "Plan mit Ist"
+  const parcelDraft = await openIndividualDraft('Beeren-Parzelle', /Einzelpflanzen auf der Parzelle.*Beeren-Parzelle/i, '23.12.2026', '4');
+  const parcelSave = planCreate(page);
+  await parcelDraft.countInput.press('Enter');
+  const parcelResp = await parcelSave;
+  expect(parcelResp.status(), await parcelResp.text()).toBe(201);
+  expect(parcelResp.request().postDataJSON()).toMatchObject({
+    planting_date: null, actual_transplanting_date: '2026-12-23', individual_count: 4, placement_mode: 'individual_parcel',
+  });
+  const savedParcel = await parcelResp.json() as PlantingPlan & { id: number };
+  await expect(parcelDraft.draft).toHaveCount(0);
+
+  await page.reload();
+  const parcelRow = (f: string) => page.locator(`[role="row"][data-id="${savedParcel.id}"] [data-field="${f}"]`);
+  await expect(parcelRow('planting_date')).toHaveText('23.12.2026');
+  await selectMode(page, 'Geplant');
+  await expect(parcelRow('planting_date')).not.toContainText('23.12.2026');
+
+  // 2. Bed with count 4 in "Tatsächlich"
+  await selectMode(page, 'Tatsächlich');
+  const bedDraft = await openIndividualDraft('Beeren-Beet', /Einzelpflanzen im Beet.*Beeren-Beet/i, '15.04.2026', '4');
+  const bedSave = planCreate(page);
+  await bedDraft.countInput.press('Enter');
+  const bedResp = await bedSave;
+  expect(bedResp.status(), await bedResp.text()).toBe(201);
+  expect(bedResp.request().postDataJSON()).toMatchObject({
+    planting_date: null, actual_transplanting_date: '2026-04-15', individual_count: 4, placement_mode: 'individual_bed',
+  });
+  await expect(bedDraft.draft).toHaveCount(0);
+
+  // 3. Location with count 4 in "Tatsächlich"
+  const siteDraft = await openIndividualDraft('Beeren-Hof', /Einzelpflanzen am Standort.*Beeren-Hof/i, '16.04.2026', '4');
+  const siteSave = planCreate(page);
+  await siteDraft.countInput.press('Enter');
+  const siteResp = await siteSave;
+  expect(siteResp.status(), await siteResp.text()).toBe(201);
+  expect(siteResp.request().postDataJSON()).toMatchObject({
+    planting_date: null, actual_transplanting_date: '2026-04-16', individual_count: 4, placement_mode: 'individual_site',
+  });
+  await expect(siteDraft.draft).toHaveCount(0);
+
+  // 4. Actual date in another season opens the season choice dialog and saves there
+  const crossDraft = await openIndividualDraft('Beeren-Parzelle', /Einzelpflanzen auf der Parzelle.*Beeren-Parzelle/i, '05.10.2025', '4');
+  await crossDraft.countInput.press('Enter');
+  const seasonDialog = page.getByRole('dialog', { name: 'Saison wählen' });
+  await expect(seasonDialog).toBeVisible();
+  const crossSave = planCreate(page);
+  await seasonDialog.getByRole('button', { name: `In ${earlier.label} speichern` }).click();
+  const crossResp = await crossSave;
+  expect(crossResp.status(), await crossResp.text()).toBe(201);
+  expect(await crossResp.json()).toMatchObject({
+    season: earlier.id, planting_date: null, actual_transplanting_date: '2025-10-05', individual_count: 4,
+  });
+  await expect(crossDraft.draft).toHaveCount(0);
+
+  // 5. Invalid count shows per-cell error, focuses the cell, and shows NO general message
+  const incompleteDraft = await openIndividualDraft('Beeren-Parzelle', /Einzelpflanzen auf der Parzelle.*Beeren-Parzelle/i, '20.04.2026', '0');
+  await incompleteDraft.countInput.press('Enter');
+  await expect(incompleteDraft.cell('plants_count')).toHaveClass(/ofp-cell-save-error/);
+  await expect(page.getByText('Wähle eine Kultur, eine Anbauart, einen Anbauort und einen Pflanztermin innerhalb der Saison.')).toHaveCount(0);
+  await expect(incompleteDraft.cell('plants_count').getByRole('textbox')).toBeFocused();
+  await expect(page.getByRole('tooltip')).toContainText('Gib eine positive ganze Zahl ein');
+
+  // Fix count to "max" and verify generated positions save with planting_date: null
+  await incompleteDraft.cell('plants_count').dblclick();
+  const maxInput = incompleteDraft.cell('plants_count').getByRole('textbox');
+  await maxInput.fill('max');
+  await maxInput.press('Enter');
+  const genDialog = page.getByRole('dialog');
+  await expect(genDialog).toBeVisible();
+  const maxSave = planCreate(page);
+  await genDialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  const maxResp = await maxSave;
+  expect(maxResp.status(), await maxResp.text()).toBe(201);
+  const maxSaved = await maxResp.json() as PlantingPlan & { id: number };
+  expect(maxSaved.planting_date).toBeNull();
+  expect(maxSaved.actual_transplanting_date).toBe('2026-04-20');
+  expect(maxSaved.individual_positions?.length ?? 0).toBeGreaterThan(0);
+
+  await expect(berry.id).toBeGreaterThan(0);
+});
+
+test('saves actual-only individual plants from mobile form at 375 px with inline field errors (#3105)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  const { season, crop, create } = await seed(page, request, 'actual-only-individual-mobile');
+  const location = await create('/locations/', { name: 'Mobil-Hof', width_m: 20, length_m: 20 });
+  const field = await create('/fields/', { location: location.id, name: 'Mobil-Parzelle', width_m: 10, length_m: 10 });
+  const bed = await create('/beds/', { field: field.id, name: 'Mobil-Beet', width_m: 1.5, length_m: 8 });
+  await create('/planting-plans/', {
+    season: season.id, crop: crop.id, bed: bed.id, cultivation_type: 'direct_sowing',
+    planting_date: '2026-05-01', area_usage_sqm: 1,
+  });
+  await create('/crops/', {
+    name: 'Mobil-Brombeere', life_cycle: 'perennial', planning_type: 'perennial',
+    standing_time_years: 15, cultivation_type: 'pre_cultivation', cultivation_types: ['pre_cultivation'],
+    growth_duration_days: 60, harvest_duration_days: 10,
+  });
+
+  await openPlans(page, season.id);
+  await page.getByRole('button', { name: /^Anbauplan hinzufügen/ }).first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+
+  // Submitting empty form shows per-field errors instead of a general message.
+  await dialog.locator('button[type="submit"]').click();
+  await expect(dialog.getByText('Kultur ist ein Pflichtfeld')).toBeVisible();
+  await expect(dialog.getByText('Beet ist ein Pflichtfeld')).toBeVisible();
+  await expect(dialog.getByText('Pflanztermin ist ein Pflichtfeld')).toBeVisible();
+
+  const selects = dialog.getByRole('combobox');
+  await selects.nth(0).click();
+  await page.getByRole('option', { name: 'Mobil-Brombeere', exact: true }).click();
+  await selects.nth(1).click();
+  await page.getByRole('option', { name: /Einzelpflanzen auf der Parzelle.*Mobil-Parzelle/i }).click();
+  await selects.nth(2).click();
+  await page.getByRole('option', { name: 'Pflanzung (eigene Anzucht)', exact: true }).click();
+  await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill('19.12.2022');
+  await dialog.getByRole('textbox', { name: 'Anzahl oder max', exact: true }).fill('4');
+  await dialog.locator('button[type="submit"]').click();
+
+  await expect(recordButton(page)).toBeVisible();
+  await recordButton(page).click();
+
+  await dialog.locator('button[type="submit"]').click();
+  const seasonDialog = page.getByRole('dialog', { name: 'Saison wählen' });
+  await expect(seasonDialog).toBeVisible();
+  const save = planCreate(page);
+  await seasonDialog.getByRole('button', { name: `In ${season.label} behalten` }).click();
+  const response = await save;
+  expect(response.status(), await response.text()).toBe(201);
+  expect(response.request().postDataJSON()).toMatchObject({
+    planting_date: null,
+    actual_transplanting_date: '2022-12-19',
+    individual_count: 4,
+    placement_mode: 'individual_parcel',
+  });
+});

@@ -358,4 +358,38 @@ describe('useIndividualPlants moves across parents (#2126)', () => {
     });
     expect(result.current.moveError).toBe('positionLimit');
   });
+
+  it('keeps actual-only individual plans free of a synthetic planting_date when opened, translated or moved (#3105)', async () => {
+    const savedFields = {
+      crop: 1,
+      cultivation_type: 'purchased_transplant' as const,
+      individual_count: 2,
+      planting_date: null,
+      actual_transplanting_date: '2026-04-10',
+      operational_start_date: '2026-04-10',
+    };
+    const actualOnly = plan(savedFields);
+    listMock.mockResolvedValue({ results: [actualOnly] });
+    moveMock.mockResolvedValue({
+      data: {
+        plans: [plan({ ...savedFields, parcel: 12 })],
+        retired_plans: [],
+        undo_batch_id: 41,
+        reassignment: { split: true, merged: false, harvest_shares: false },
+      },
+    });
+    const { result } = renderHook(() => useIndividualPlants(5, season, true));
+    await waitFor(() => expect(result.current.plans).toHaveLength(1));
+
+    act(() => result.current.startDraft({ kind: 'field', id: 11 }, result.current.plans[0]));
+    expect(result.current.editor.draft?.date).toBe('');
+    expect(result.current.purePositionEdit).toBe(true);
+
+    await act(async () => {
+      await result.current.moveSavedStems(result.current.plans[0], ['a'], { dx_m: 0, dy_m: 0 }, points, scene);
+    });
+    expect(moveMock).toHaveBeenCalledTimes(1);
+    expect(moveMock.mock.calls[0]?.[1]).not.toHaveProperty('planting_date');
+    expect(result.current.plans[0]?.planting_date).toBeNull();
+  });
 });
