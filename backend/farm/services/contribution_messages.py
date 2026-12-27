@@ -320,7 +320,7 @@ def own_contribution(user: Any, proposal_id: int | str) -> PublicCropChangePropo
 def moderated_contribution(proposal_id: int | str) -> PublicCropChangeProposal:
     return (
         Proposal.objects
-        .select_related('reviewed_by__public_profile')
+        .select_related('proposed_by__project_settings', 'reviewed_by__public_profile')
         .get(pk=proposal_id)
     )
 

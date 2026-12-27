@@ -1811,7 +1811,11 @@
           "reviewIntro": "All ticked changes without an open decision are confirmed, each in the state shown here. The others stay in the package with their reason.",
           "confirmAll_one": "Confirm all ({{count}})",
           "confirmAll_other": "Confirm all ({{count}})"
-        }
+        },
+        "contributorLanguage": "Language setting: {{language}}",
+        "contributorLanguageUnknown": "unknown",
+        "reviewNoteLanguageKnownHint": "Write in this language if you speak it, otherwise in English.",
+        "reviewNoteLanguageUnknownHint": "English is the best choice."
       },
       "speciesList": {
         "title": "Crop species",
@@ -3100,7 +3104,8 @@
         "required": "Write a message.",
         "tooLong": "At most {{max}} characters.",
         "invalid": "The message must be plain text."
-      }
+      },
+      "shownAs": "Shown as: {{name}}"
     },
     "sharedScientificName": {
       "infoSpecies": "Same botanical species as:",

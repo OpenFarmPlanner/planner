@@ -11,6 +11,7 @@ from accounts.public_identity import get_public_user_label as get_public_user_la
 from config.languages import (
     DEFAULT_LANGUAGE_CODE,
     SUPPORTED_LANGUAGE_CODES,
+    explicit_ui_language,
     normalize_language_tag,
     resolve_request_language,
 )
@@ -1323,6 +1324,10 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
     # The account behind the proposal, for a moderator's trust decision
     # (#2419); ``None`` for everyone else and for every API token.
     contributor_id = serializers.SerializerMethodField()
+    # The contributor's explicit UI language setting, for a moderator's browser
+    # session only (#3163); ``None`` when ``auto``, missing, deleted, or for
+    # anyone else and for every API token.
+    contributor_language = serializers.SerializerMethodField()
     paired_contribution = serializers.PrimaryKeyRelatedField(read_only=True)
     routing = serializers.JSONField(read_only=True)
     # The change package of a change a moderator's token prepared (#2931).
@@ -1360,6 +1365,7 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             'group_decisions',
             'reviewed_at',
             'contributor_id',
+            'contributor_language',
             'paired_contribution',
             'routing',
             'package',
@@ -1483,6 +1489,13 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
         if not is_moderator_browser_session(self.context.get('request')):
             return None
         return obj.proposed_by_id
+
+    def get_contributor_language(self, obj: PublicCropChangeProposal) -> str | None:
+        from crops.permissions import is_moderator_browser_session
+
+        if not is_moderator_browser_session(self.context.get('request')):
+            return None
+        return explicit_ui_language(obj.proposed_by) or None
 
     def get_reviewed_by_label(self, obj: PublicCropChangeProposal) -> str:
         return get_public_user_label(obj.reviewed_by)

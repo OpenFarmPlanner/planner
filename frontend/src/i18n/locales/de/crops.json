@@ -1811,7 +1811,11 @@
           "reviewIntro": "Bestätigt werden alle angehakten Änderungen ohne eigene Entscheidung, jeweils im hier gezeigten Stand. Die übrigen bleiben mit Grund im Paket.",
           "confirmAll_one": "Alle bestätigen ({{count}})",
           "confirmAll_other": "Alle bestätigen ({{count}})"
-        }
+        },
+        "contributorLanguage": "Spracheinstellung: {{language}}",
+        "contributorLanguageUnknown": "unbekannt",
+        "reviewNoteLanguageKnownHint": "Schreib in dieser Sprache, wenn du sie beherrschst, sonst auf Englisch.",
+        "reviewNoteLanguageUnknownHint": "Schreib am besten auf Englisch."
       },
       "speciesList": {
         "title": "Kulturarten",
@@ -3100,7 +3104,8 @@
         "required": "Schreib eine Nachricht.",
         "tooLong": "Höchstens {{max}} Zeichen.",
         "invalid": "Die Nachricht muss reiner Text sein."
-      }
+      },
+      "shownAs": "Erscheint als: {{name}}"
     },
     "sharedScientificName": {
       "infoSpecies": "Gleiche botanische Art wie:",

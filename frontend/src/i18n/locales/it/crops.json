@@ -1865,7 +1865,11 @@
           "confirmAll_one": "Conferma tutto ({{count}})",
           "confirmAll_many": "Conferma tutto ({{count}})",
           "confirmAll_other": "Conferma tutto ({{count}})"
-        }
+        },
+        "contributorLanguage": "Lingua impostata: {{language}}",
+        "contributorLanguageUnknown": "sconosciuta",
+        "reviewNoteLanguageKnownHint": "Scrivi in questa lingua se la conosci, altrimenti in inglese.",
+        "reviewNoteLanguageUnknownHint": "È preferibile scrivere in inglese."
       },
       "speciesList": {
         "title": "Specie coltivate",
@@ -3204,7 +3208,8 @@
         "required": "Scrivi un messaggio.",
         "tooLong": "Al massimo {{max}} caratteri.",
         "invalid": "Il messaggio deve essere testo semplice."
-      }
+      },
+      "shownAs": "Visualizzato come: {{name}}"
     },
     "sharedScientificName": {
       "infoSpecies": "Stessa specie botanica di:",
