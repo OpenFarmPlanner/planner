@@ -1,0 +1,36 @@
+id = "3119-cultivation-type-column-width"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+title = "Anbauplan-Tabelle: Spalte Anbauart passt zum angezeigten Anbauverfahren"
+summary = "Die Spalte Anbauart richtet ihre Breite jetzt nach dem angezeigten Text samt Anbauverfahren, statt nach dem vollen Typnamen ohne Verfahren."
+
+[text.en]
+title = "Planting-plan table: Cultivation type column fits the shown growing method"
+summary = "The Cultivation type column now sizes to the text it shows including the growing method, rather than the full type label without it."
+
+[text.fr]
+title = "Tableau des séries : la colonne Mode de culture s'adapte à la méthode"
+summary = "La colonne Mode de culture s'ajuste désormais au texte affiché avec la méthode de culture, plutôt qu'au libellé complet du mode seul."
+
+[text.es]
+title = "Tabla de series: la columna Tipo de cultivo se ajusta al método mostrado"
+summary = "La columna Tipo de cultivo se ajusta ahora al texto que muestra con el método de cultivo, en lugar del nombre largo del tipo sin el método."
+
+[text.it]
+title = "Tabella delle serie: la colonna Tipo di coltivazione si adatta al metodo"
+summary = "La colonna Tipo di coltivazione si adatta ora al testo mostrato con il metodo di coltivazione, invece che al nome esteso del solo tipo."
+
+[text.pt]
+title = "Tabela de séries: a coluna Tipo de cultivo ajusta-se ao método mostrado"
+summary = "A coluna Tipo de cultivo ajusta-se agora ao texto apresentado com o método de cultivo, em vez do nome completo do tipo sem o método."
+
+[text.nl]
+title = "Teelttabel: kolom Teeltwijze past bij de getoonde teeltmethode"
+summary = "De kolom Teeltwijze past haar breedte nu aan op de getoonde tekst inclusief de teeltmethode, in plaats van de lange naam zonder methode."
+
+[text.sv]
+title = "Odlingsplanstabell: kolumnen Odlingsmetod passar för visat odlingssätt"
+summary = "Kolumnen Odlingsmetod anpassar nu sin bredd efter texten som visas inklusive odlingssättet, i stället för det fulla namnet utan det."
