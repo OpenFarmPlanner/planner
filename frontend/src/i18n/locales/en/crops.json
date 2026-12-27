@@ -2539,7 +2539,10 @@
       "ownUnusedEntryHint": "direct (own unused entry)",
       "summaryPushMixed_one": "{{count}} value will be shared, {{review}} of them for review",
       "summaryPushMixed_other": "{{count}} values will be shared, {{review}} of them for review",
-      "partlyPublished": "\"{{name}}\" was synced. Some of your values were published directly; the rest await review by the moderation team."
+      "partlyPublished": "\"{{name}}\" was synced. Some of your values were published directly; the rest await review by the moderation team.",
+      "notesLanguageAriaLabel": "Language of shared notes",
+      "notesLanguageAdd": "Add as {{language}} version",
+      "notesLanguageImprove": "Improve the {{language}} version"
     },
     "unlink": {
       "menuItem": "Remove link",

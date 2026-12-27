@@ -138,6 +138,15 @@ describe('crop form draft calculations', () => {
     expect(entry.distance_within_row_m).toBe(0.126);
   });
 
+  it('copies the localized preview description instead of the original-language notes', () => {
+    const entry = {
+      id: 22, version: 3, name: 'Tomate', variety: 'Moneymaker',
+      notes: 'Deutsche Beschreibung', description: 'Nederlandse beschrijving',
+      description_language_code: 'nl', original_language_code: 'de',
+    } as PublicCrop;
+    expect(buildDraftFromPublicCrop(entry).notes).toBe('Nederlandse beschrijving');
+  });
+
   it('preserves list-valued inheritance resets instead of sending empty strings', () => {
     expect(emptyInheritableValue('tags', ['old'])).toEqual([]);
     expect(emptyInheritableValue('notes', 'old')).toBe('');

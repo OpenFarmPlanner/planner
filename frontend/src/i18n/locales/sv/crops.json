@@ -2539,7 +2539,10 @@
       "ownUnusedEntryHint": "direkt (egen oanvänd post)",
       "summaryPushMixed_one": "{{count}} värde delas, varav {{review}} för granskning",
       "summaryPushMixed_other": "{{count}} värden delas, varav {{review}} för granskning",
-      "partlyPublished": "”{{name}}” har synkroniserats. Några av dina värden publicerades direkt. De övriga väntar på att granskas av moderatorerna."
+      "partlyPublished": "”{{name}}” har synkroniserats. Några av dina värden publicerades direkt. De övriga väntar på att granskas av moderatorerna.",
+      "notesLanguageAriaLabel": "Språk för delade anteckningar",
+      "notesLanguageAdd": "Lägg till som version på {{language}}",
+      "notesLanguageImprove": "Förbättra versionen på {{language}}"
     },
     "unlink": {
       "menuItem": "Ta bort koppling",

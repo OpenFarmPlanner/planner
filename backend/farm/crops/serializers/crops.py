@@ -689,6 +689,7 @@ class CropSerializer(serializers.ModelSerializer):
         read_only_fields = [
             'project', 'derived_from_public_crop', 'library_species_kept', 'deleted_at',
             'source_public_version', 'rejected_public_version', 'is_modified_from_source',
+            'notes_language_code',
         ]
         # Longer durations overflow the plan date calculations; the growing
         # methods' limit (#1252).
@@ -778,16 +779,16 @@ class CropSerializer(serializers.ModelSerializer):
         return self._get_localized_crop_name(obj)[1]
 
     def get_description_language_code(self, obj: Crop) -> str | None:
-        # Provenance, not the sync link: an unlinked copy's untouched notes are
-        # still the library's text in the library's language.
+        # Read the language stored on the crop itself (#3069); never derive it
+        # from the library entry's original language, which mislabels user notes
+        # and imported translations.
         if (
-            not obj.derived_from_public_crop_id
+            not (obj.notes or '').strip()
             or obj.is_modified_from_source
             or 'notes' in get_library_pinned_fields(obj)
-            or not (obj.notes or '').strip()
         ):
             return None
-        return obj.derived_from_public_crop.original_language_code or None
+        return obj.notes_language_code or None
 
     def get_eppo_code(self, obj: Crop) -> str:
         species = self._get_crop_species(obj)

@@ -1,16 +1,18 @@
-id = "release-1-365-0"
+id = "release-1-366-0"
+replaces = ["release-1-365-0"]
 covers = [
   "2912-crop-growing-methods",
   "3096-harvest-windows-in-crop-form",
   "3072-yearly-perennial-task-templates",
   "2862-planting-plan-sort-shown-value",
+  "3073-localized-planting-plan-dates",
   "2762-crop-species-changes",
   "2922-bulk-import-preview",
   "2939-import-template-fit",
   "2711-planning-graphic-field-errors",
   "2921-translated-page-crash",
   "2909-translated-demo-buttons",
-  "swedish-interface",
+  "overlay-history-popstate-order",
 ]
 
 [[areas]]
@@ -24,14 +26,14 @@ nl = { label = "Teeltmethoden", text = "Beschrijf per gewas meerdere methoden, z
 sv = { label = "Odlingssätt", text = "Beskriv flera odlingssätt per gröda, till exempel lök från frö och från sättlök, och välj i odlingsplanen vilket du använder." }
 
 [[areas]]
-de = { label = "Aufgaben und Anbaupläne", text = "Aufgabenvorlagen für mehrjährige Kulturen wiederholen sich jedes Jahr, und Anbaupläne sortieren nach dem angezeigten Wert." }
-en = { label = "Tasks and planting plans", text = "Task templates for perennial crops repeat every year, and planting plans sort by the value shown." }
-fr = { label = "Tâches et séries", text = "Les modèles de tâches des cultures pérennes se répètent chaque année et les séries se trient selon la valeur affichée." }
-es = { label = "Tareas y series", text = "Las plantillas de tareas de cultivos plurianuales se repiten cada año y las series se ordenan por el valor mostrado." }
-it = { label = "Attività e serie", text = "I modelli di attività per le colture poliennali si ripetono ogni anno e le serie si ordinano per il valore mostrato." }
-pt = { label = "Tarefas e séries", text = "Os modelos de tarefas de culturas plurianuais repetem-se todos os anos e as séries ordenam-se pelo valor apresentado." }
-nl = { label = "Taken en teelten", text = "Taaksjablonen voor meerjarige gewassen herhalen zich elk jaar en teelten sorteren op de getoonde waarde." }
-sv = { label = "Uppgifter och odlingsplaner", text = "Uppgiftsmallar för fleråriga grödor upprepas varje år, och odlingsplaner sorteras efter värdet som visas." }
+de = { label = "Aufgaben und Anbaupläne", text = "Aufgabenvorlagen für mehrjährige Kulturen wiederholen sich jedes Jahr, und Anbaupläne zeigen Daten in der Schreibweise deiner Sprache." }
+en = { label = "Tasks and planting plans", text = "Task templates for perennial crops repeat every year, and planting plans show dates in the notation of your language." }
+fr = { label = "Tâches et séries", text = "Les modèles de tâches des cultures pérennes se répètent chaque année et les séries affichent les dates dans la notation de votre langue." }
+es = { label = "Tareas y series", text = "Las plantillas de tareas de cultivos plurianuales se repiten cada año y las series muestran las fechas en la notación de tu idioma." }
+it = { label = "Attività e serie", text = "I modelli di attività per le colture poliennali si ripetono ogni anno e le serie mostrano le date nella notazione della tua lingua." }
+pt = { label = "Tarefas e séries", text = "Os modelos de tarefas de culturas plurianuais repetem-se todos os anos e as séries mostram as datas na notação do idioma escolhido." }
+nl = { label = "Taken en teelten", text = "Taaksjablonen voor meerjarige gewassen herhalen zich elk jaar en teelten tonen datums in de notatie van je taal." }
+sv = { label = "Uppgifter och odlingsplaner", text = "Uppgiftsmallar för fleråriga grödor upprepas varje år, och odlingsplaner visar datum i ditt språks format." }
 
 [[areas]]
 de = { label = "Kulturbibliothek", text = "Ändert die Bibliothek eine Kulturart, entscheidest du, ob deine Kulturen folgen. Der Sammelimport zeigt zuerst, was du entscheiden musst." }
@@ -54,11 +56,11 @@ nl = { label = "Importeren en formulieren", text = "De sjablonen voor teeltopper
 sv = { label = "Import och formulär", text = "Mallarna för odlingsytor, grödor och odlingsplaner passar ihop, och formulären leder dig direkt till fältet där något saknas." }
 
 [[areas]]
-de = { label = "Sprachen", text = "OpenFarmPlanner gibt es jetzt auch auf Schwedisch, und mit der Übersetzungsfunktion des Browsers klappt das Speichern wieder zuverlässig." }
-en = { label = "Languages", text = "OpenFarmPlanner is now available in Swedish, and saving works reliably again when your browser translates the app." }
-fr = { label = "Langues", text = "OpenFarmPlanner existe maintenant en suédois, et l’enregistrement fonctionne de nouveau quand le navigateur traduit l’application." }
-es = { label = "Idiomas", text = "OpenFarmPlanner ya está disponible en sueco, y guardar vuelve a funcionar bien cuando el navegador traduce la aplicación." }
-it = { label = "Lingue", text = "OpenFarmPlanner è ora disponibile in svedese e il salvataggio funziona di nuovo bene quando il browser traduce l’applicazione." }
-pt = { label = "Línguas", text = "O OpenFarmPlanner está agora disponível em sueco, e guardar volta a funcionar bem quando o navegador traduz a aplicação." }
-nl = { label = "Talen", text = "OpenFarmPlanner is er nu ook in het Zweeds, en opslaan werkt weer betrouwbaar als je browser de app vertaalt." }
-sv = { label = "Språk", text = "OpenFarmPlanner finns nu på svenska, och det går åter att spara utan problem när webbläsaren översätter appen." }
+de = { label = "Zuverlässiger", text = "Speichern klappt wieder, wenn dein Browser die App übersetzt, und nach dem Schnellimport am Handy bleibt die neue Kultur ausgewählt." }
+en = { label = "More reliable", text = "Saving works again when your browser translates the app, and after a quick import on your phone the new crop stays selected." }
+fr = { label = "Plus fiable", text = "L’enregistrement fonctionne de nouveau quand le navigateur traduit l’application, et la culture importée sur téléphone reste sélectionnée." }
+es = { label = "Más fiable", text = "Guardar vuelve a funcionar cuando el navegador traduce la aplicación, y el cultivo importado en el móvil sigue seleccionado." }
+it = { label = "Più affidabile", text = "Il salvataggio funziona di nuovo quando il browser traduce l’applicazione, e la coltura importata dal telefono resta selezionata." }
+pt = { label = "Mais fiável", text = "Guardar volta a funcionar quando o navegador traduz a aplicação, e a cultura importada no telemóvel mantém-se selecionada." }
+nl = { label = "Betrouwbaarder", text = "Opslaan werkt weer als je browser de app vertaalt, en na snel importeren op je telefoon blijft het nieuwe gewas geselecteerd." }
+sv = { label = "Mer tillförlitligt", text = "Det går åter att spara när webbläsaren översätter appen, och efter en snabbimport på telefonen förblir den nya grödan vald." }

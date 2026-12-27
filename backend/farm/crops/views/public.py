@@ -1276,6 +1276,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 public_crop=public_crop,
                 project=request.active_project,
                 user=request.user,
+                language_code=resolve_request_language(request),
                 **options,
             )
         except (

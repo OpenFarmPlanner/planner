@@ -1,0 +1,28 @@
+id = "3069-crop-notes-user-language"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Importierte Kulturnotizen werden in deiner Sprache übernommen und beim Teilen in der passenden Sprachfassung gespeichert, ohne andere Sprachen zu überschreiben."
+
+[text.en]
+summary = "Imported crop notes load in your language and share into the right language version without overwriting other languages."
+
+[text.fr]
+summary = "Les notes de culture importées s’affichent dans votre langue et se partagent dans la bonne version linguistique sans écraser les autres langues."
+
+[text.es]
+summary = "Las notas de cultivo importadas se cargan en tu idioma y se comparten en la versión lingüística correcta sin sobrescribir otros idiomas."
+
+[text.it]
+summary = "Le note colturali importate vengono caricate nella tua lingua e condivise nella versione linguistica corretta senza sovrascrivere le altre lingue."
+
+[text.pt]
+summary = "As notas de cultura importadas são carregadas no seu idioma e partilhadas na versão linguística correta sem substituir outros idiomas."
+
+[text.nl]
+summary = "Geïmporteerde gewasnotities worden in jouw taal geladen en in de juiste taalversie gedeeld zonder andere talen te overschrijven."
+
+[text.sv]
+summary = "Importerade grödanteckningar hämtas på ditt språk och delas i rätt språkversion utan att skriva över andra språk."
