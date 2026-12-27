@@ -41,8 +41,10 @@ The page follows this order:
    percentages. When the preceding period is not completely covered by
    collected data or falls outside the 90-day activity-row retention window
    (always true for activity figures at 90 days), the card shows **Vorperiode
-   nicht erfasst**. Registration and new-project totals read permanent
-   timestamps and remain covered at 90 days.
+   nicht erfasst**. **Aktive Projekte** also shows **Vorperiode nicht erfasst**
+   while it uses the human-activity override so it never compares different
+   definitions. Registration and new-project totals read permanent timestamps
+   and remain covered at 90 days.
 3. **Projekte** (`#projects`): search (`?q=`, case-insensitive substring match
    on project name), status filter buttons with colored dots and counts
    matching the current search and visibility scope

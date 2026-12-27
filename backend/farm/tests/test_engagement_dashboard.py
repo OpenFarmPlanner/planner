@@ -1869,6 +1869,13 @@ class EngagementDashboardShowAllViewTests(TestCase):
             self.assertEqual(trends_7.previous_registrations, 1)
             self.assertEqual(trends_7.previous_new_projects, 1)
 
+            trends_7_override = build_activity_trends(
+                now, days=7, series='user_actions', include_hidden=False,
+                excluded_project_ids=set(), active_projects_override=2,
+            )
+            self.assertIsNone(trends_7_override.previous_active_projects)
+            self.assertEqual(trends_7_override.previous_active_users, 1)
+
             # At 90 days, activity rows are retained for 90 days so previous activity is unknown.
             trends_90 = build_activity_trends(
                 now, days=90, series='user_actions', include_hidden=False,
@@ -1896,7 +1903,12 @@ class EngagementDashboardShowAllViewTests(TestCase):
         # Rendered page displays "Vorperiode: N" or "Vorperiode nicht erfasst" without %.
         self.client.force_login(self.superuser)
         with patch('farm.services.activity_trends.migration_applied_at', return_value=early):
+            resp_7 = self.client.get(reverse('admin:farm_project_engagement'), {'period': '7'})
             resp_90 = self.client.get(reverse('admin:farm_project_engagement'), {'period': '90'})
+        kpi_7 = resp_7.content.decode().split('id="key-figures"', 1)[1].split('</section>', 1)[0]
+        active_card_7 = kpi_7.split('Aktive Projekte', 1)[1].split('</div>', 1)[0]
+        self.assertIn('Vorperiode nicht erfasst', active_card_7)
+        self.assertNotIn('%', kpi_7)
         kpi_90 = resp_90.content.decode().split('id="key-figures"', 1)[1].split('</section>', 1)[0]
         self.assertEqual(kpi_90.count('Vorperiode nicht erfasst'), 3)
         self.assertEqual(kpi_90.count('Vorperiode: '), 2)
