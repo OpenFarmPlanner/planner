@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TimingSection } from '../crops/sections/TimingSection';
 import type { GetVarietyFieldHighlightSx } from '../crops/varietyValueAccent';
@@ -24,6 +24,7 @@ const translations: Record<string, string> = {
   'siteHealth.values.planning_type.perennial': 'Dauerkultur',
   'timingTabs.singleCycleHint': 'Ein Anbauzyklus, danach wird das Beet frei.',
   'timingTabs.perennialHint': 'Bleibt mehrere Jahre auf dem Beet.',
+  'annualHarvest.window': 'Jährliches Erntefenster',
   'timingTabs.defaultBadge': 'Standard',
   'timingTabs.recommendedBadge': 'Empfohlen',
   'timingTabs.defaultForNewPlans': 'Standard für neue Anbaupläne',
@@ -268,6 +269,11 @@ describe('timing section', () => {
     expect(screen.queryAllByTestId('field-info-button')).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Info zu Anzuchtdauer (Tage)' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Info zu Standzeit (Jahre)' })).toBeEnabled();
+    const annualGroup = screen.getByRole('group', { name: 'Jährliches Erntefenster' });
+    expect(within(annualGroup).getByRole('textbox', { name: 'annualHarvest.start' })).toBeVisible();
+    expect(within(annualGroup).getByRole('textbox', { name: 'annualHarvest.end' })).toBeVisible();
+    expect(within(annualGroup).getByText('Jährliches Erntefenster').tagName).toBe('H6');
+    expect(within(annualGroup).getByText('Jährliches Erntefenster')).toHaveClass('MuiTypography-subtitle2');
   });
 
   it('implements ARIA tabs above the fields with viewing separate from setting the default (#2797)', async () => {

@@ -252,8 +252,9 @@ country, so months copied from someone else's farm would mislead. See
 - The project crop and variety forms show **Seasonal time windows** immediately
   after the durations, under the same title as the detail view. Propagation,
   Direct sowing, Transplanting and Harvest stay in a single vertical list at
-  every width. Perennials show the first
-  three categories and keep their separate annual harvest controls.
+  every width. Perennials show the first three categories and keep their
+  separate annual harvest controls, with start and end grouped under the heading
+  **Jährliches Erntefenster** (`annualHarvest.window`).
 - Add a window directly in its category. Each configured window has its own
   localized range summary, edit action and remove action. Opening a summary
   or adding another window leaves other open rows and draft values in place.
@@ -266,7 +267,8 @@ country, so months copied from someone else's farm would mislead. See
 - Each open row has a **Cultivation environment** selector under its unit
   switch, defaulting to **General**; switching the unit keeps it. The
   collapsed summary names the environment ("Folientunnel: März bis April").
-- The detail view hides the section when the crop has no effective window
+- The detail view hides the section when the crop has no effective window and,
+  for perennials, no effective annual harvest window
   ([crop-detail.md](crop-detail.md)).
 - Under each kind the detail view lists one line per environment, general
   first ("April bis Mai", then "Folientunnel: Februar bis März"). For a Sorte
@@ -287,7 +289,12 @@ country, so months copied from someone else's farm would mislead. See
   intentionally widened from 96px to 128px; the desktop column and
   proportional tracks are unchanged.
 - A saved **Erntefenster** is the crop's harvest reference lane ("Ernte"),
-  drawn solid.
+  drawn solid. For perennials (by effective planning type), an effective annual
+  harvest window (own or inherited on a variety) is likewise drawn as a solid
+  "Ernte" lane in the harvest green—as two pieces when it crosses the year
+  end—both on the crop detail and on its growing methods' year bars; it
+  appears even when it is the crop's only seasonal information, and its dates
+  are not repeated as text under **Saisonale Zeiträume**.
   The **"Ernte (berechnet)"** lane, hatched with a dashed border in the same
   harvest green and labelled in italics, is the fallback
   (`computedHarvestYearSegments` in `timingWindows.ts`),
@@ -297,7 +304,9 @@ country, so months copied from someone else's farm would mislead. See
   duration, only when the crop has no Pflanzung windows. Windows are resolved
   in the previous and the current year, so a harvest reaching into January
   from last autumn's sowing shows too. Without a growth duration there is no
-  lane; without a harvest duration it shows only the harvest start.
+  lane; without a harvest duration it shows only the harvest start. When a
+  perennial has an effective annual harvest window, no **"Ernte (berechnet)"**
+  lane is shown; without one, the fallback stays unchanged.
 
 ### Local editor acceptance
 
