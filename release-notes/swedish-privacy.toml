@@ -1,8 +1,7 @@
 id = "swedish-privacy"
 category = "improved"
 highlight = false
-legal = true
-legal_document = "privacy"
+languages = ["sv"]
 
 [text.de]
 summary = "Die Datenschutzerklärung ist jetzt auch auf Schwedisch verfügbar."
