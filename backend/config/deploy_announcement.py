@@ -120,22 +120,89 @@ def withdraw() -> bool:
     return True
 
 
-def build_payload(announcement: DeployAnnouncement | None, now: datetime) -> dict[str, object]:
+def expected_duration_seconds() -> int:
+    """Configured expected duration of a deploy lock in seconds, at least one."""
+    return max(1, int(settings.DEPLOY_EXPECTED_DURATION_SECONDS))
+
+
+def update_remaining_seconds(
+    now: datetime,
+    *,
+    maintenance_locked: bool,
+    lock_started_at: datetime | None,
+    announcement: DeployAnnouncement | None,
+    duration_seconds: int,
+) -> int | None:
+    """Whole seconds left in the expected update duration, or ``None`` when unlocked."""
+    if not maintenance_locked:
+        return None
+    started_at = lock_started_at
+    if started_at is None and announcement is not None and announcement.deploy_at <= now:
+        started_at = announcement.deploy_at
+    if started_at is None:
+        return duration_seconds
+    expected_end = started_at + timedelta(seconds=duration_seconds)
+    return max(0, math.ceil((expected_end - now).total_seconds()))
+
+
+def build_payload(
+    announcement: DeployAnnouncement | None,
+    now: datetime,
+    *,
+    maintenance_locked: bool = False,
+    lock_started_at: datetime | None = None,
+    duration_seconds: int | None = None,
+    version: str | None = None,
+) -> dict[str, object]:
     """The wire format shared by the REST endpoint and the WebSocket event.
 
-    ``remaining_seconds`` is computed by the server so the client never has to
-    trust its own clock; ``version`` is how a client notices that the update it
-    was warned about has been installed.
+    ``remaining_seconds`` and ``update_remaining_seconds`` are computed by the
+    server so the client never has to trust its own clock; ``maintenance_locked``
+    prevents reporting the update as finished before writes are unlocked, and
+    ``version`` tells the client when a new build is running.
     """
+    duration = expected_duration_seconds() if duration_seconds is None else max(1, duration_seconds)
     return {
         'announcement': (
             None if announcement is None
             else {'remaining_seconds': announcement.remaining_seconds(now)}
         ),
-        'version': get_version(),
+        'version': get_version() if version is None else version,
+        'maintenance_locked': maintenance_locked,
+        'expected_duration_seconds': duration,
+        'update_remaining_seconds': update_remaining_seconds(
+            now,
+            maintenance_locked=maintenance_locked,
+            lock_started_at=lock_started_at,
+            announcement=announcement,
+            duration_seconds=duration,
+        ),
     }
 
 
-def public_payload(now: datetime | None = None) -> dict[str, object]:
+def current_snapshot(now: datetime | None = None) -> tuple[
+    DeployAnnouncement | None,
+    bool,
+    datetime | None,
+    int,
+    str,
+    datetime,
+]:
+    """Read the announcement, maintenance lock, duration and version consistently."""
     moment = now or datetime.now(UTC)
-    return build_payload(current_announcement(moment), moment)
+    announcement = current_announcement(moment)
+    locked = maintenance.current_mode() is not maintenance.Mode.NONE
+    started_at = maintenance.lock_started_at() if locked else None
+    return announcement, locked, started_at, expected_duration_seconds(), get_version(), moment
+
+
+def public_payload(now: datetime | None = None) -> dict[str, object]:
+    announcement, locked, started_at, duration, version, moment = current_snapshot(now)
+    return build_payload(
+        announcement,
+        moment,
+        maintenance_locked=locked,
+        lock_started_at=started_at,
+        duration_seconds=duration,
+        version=version,
+    )

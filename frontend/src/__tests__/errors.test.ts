@@ -1147,6 +1147,30 @@ describe('backend maintenance and unavailability', () => {
     expect(isMaintenanceRefusalError(mail)).toBe(false);
     expect(isMaintenanceRefusalError(refusal('write_locked', 'post'))).toBe(true);
   });
+
+  it('shows loadingAfterUpdate for 502/503/504 reads during a known update', async () => {
+    const { publishDeployStatus, resetDeployStatusStore } = await import(
+      '../deployAnnouncement/deployStatusStore'
+    );
+    resetDeployStatusStore();
+    publishDeployStatus({ phase: 'updating', maintenanceLocked: true });
+    try {
+      const t = i18n.getFixedT('de', 'common') as (key: string) => string;
+      for (const status of [502, 503, 504]) {
+        const readErr = { ...createAxiosError(status, {}), config: { method: 'get' } };
+        expect(extractApiErrorMessage(readErr, t, fallbackMessage)).toBe(
+          'Wird geladen, sobald die Aktualisierung fertig ist.',
+        );
+      }
+      // Writes still report the write message, never the loading-after-update text.
+      const writeErr = { ...createAxiosError(502, {}), config: { method: 'post' } };
+      expect(extractApiErrorMessage(writeErr, t, fallbackMessage)).toContain(
+        'ob die Änderung gespeichert wurde',
+      );
+    } finally {
+      resetDeployStatusStore();
+    }
+  });
 });
 
 describe('production missing-key safeguards with extractApiErrorMessage (#2833)', () => {

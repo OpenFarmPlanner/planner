@@ -43,22 +43,27 @@ while the flag is set, which today bypass Apache through
 rollback path; what the proxy does during the restart is not verifiable from
 this repository and is deliberately not asserted here. Until it exists:
 
-- **Client fallback** (shipped): a safe read (`GET`/`HEAD`) that gets the
-  proxy's 502 or 504, or the gate's 503 with the `maintenance` code, is retried
-  at most twice with a bounded delay (the `Retry-After` header capped to
-  1-10 s, otherwise 1 s then 3 s). A bare 503 without that code is not retried:
-  it can be an ordinary failure of one endpoint, which keeps its own error
-  message (for example an unavailable restore preview). A write is **never
+- **Client fallback** (shipped): outside a known update, a safe read
+  (`GET`/`HEAD`) that gets the proxy's 502 or 504, or the gate's 503 with the
+  `maintenance` code, is retried at most twice with a bounded delay (the
+  `Retry-After` header capped to 1-10 s, otherwise 1 s then 3 s). A bare 503
+  without that code is not retried: it can be an ordinary failure of one
+  endpoint, which keeps its own error message (for example an unavailable
+  restore preview). During a known update (`maintenance_locked` or countdown
+  elapsed), safe reads failing with 502, 503 or 504 keep retrying every 2-5 s
+  (up to 10 minutes, respecting `AbortSignal`) so views load automatically once
+  the backend answers; existing on-screen data stays visible and the app shows
+  `common:errors.loadingAfterUpdate` instead of an error. A write is **never
   replayed**: after a lost response it may already be stored. A failed write
   shows a localized message that the input is kept and the outcome is unknown
-  (`common:errors.unavailableSave`), a failed read one that says to try again
-  (`unavailableLoad`). Open WebSockets reconnect with their existing
-  exponential backoff.
+  (`common:errors.unavailableSave`), a failed read outside a known update one
+  that says to try again (`unavailableLoad`). Open WebSockets reconnect with
+  their existing exponential backoff.
 - The proxy's 502/504 are recognised by status alone (no body is trusted).
   A 503 counts as the gate's refusal only with one of the two gate codes; any
   other 503 keeps its own handling (for example `email_send_failed`, or a bare
-  503 of one endpoint). A proxy 503 during the restart therefore shows the
-  caller's ordinary error message.
+  503 of one endpoint). Outside a known update, a proxy 503 during the restart
+  therefore shows the caller's ordinary error message.
 
 ## The 503 contract
 
@@ -219,7 +224,7 @@ the primitives above.
 
 An announcement warns every open app tab that a deploy is coming, so people
 save before the write lock starts. It changes nothing about the lock: `ops`
-still calls `lock-writes` when the countdown ends. Issue #2653.
+still calls `lock-writes` when the countdown ends. Issues #2653 and #3155.
 
 ```text
 python manage.py maintenance announce --in-minutes 5
@@ -236,39 +241,49 @@ python manage.py maintenance withdraw
   600, i.e. 10 minutes) after `deploy_at`, so a deploy runner that vanished
   cannot leave a banner behind. The web processes only read; an expired file
   is ignored, never rewritten.
+- **Expected duration**: `DEPLOY_EXPECTED_DURATION_SECONDS` (default 240, i.e.
+  4 minutes) tells open tabs how long the update lock is expected to take. The
+  server computes `update_remaining_seconds` from the earliest active sentinel's
+  `since` timestamp (`write-lock` or `maintenance`), so adding `maintenance`
+  after `write-lock` never resets the remaining time and device clocks never
+  matter.
 - **Only operators set it.** The command is the only writer. The REST read
   (`GET /api/deploy-announcement/`) and the WebSocket event are read-only and
-  carry only the seconds left and the running version.
+  carry `announcement`, `version`, `maintenance_locked`,
+  `expected_duration_seconds`, and `update_remaining_seconds`. The three lock
+  fields are additive: older frontends ignore them, and a missing
+  `maintenance_locked` (older backend after rollback) counts as unlocked.
 - `status` shows `announced_deploy_at` and `announced_remaining_seconds`;
   `clear` withdraws it too; `unlock-writes` and `stop` leave it alone so the
   banner can still announce the finished update.
 - **Delivery**: [realtime-updates.md](./realtime-updates.md#deploy-announcement).
-  `announce` and `withdraw` also notify the open sockets through the channel
-  layer, best effort: without `CHANNEL_REDIS_URL` in the command's environment
-  the sockets pick the change up on their own within seconds, and the command
-  still succeeds.
+  `announce`, `withdraw`, `lock-writes`, `start`, `unlock-writes`, and `stop`
+  also notify the open sockets through the channel layer, best effort: without
+  `CHANNEL_REDIS_URL` in the command's environment the sockets pick the change
+  up on their own within seconds, and the command still succeeds.
 
 How the tab behaves, including how it notices that the update is finished and
 brings itself to the new version: [pwa.md](./pwa.md#new-version-after-a-deploy).
 
-**Rollout.** Tabs that stay open through the deploy that first ships the banner
-run the old frontend and cannot show a later announcement, so that one release
-is still deployed after waiting for zero open tabs. Rehearse on staging: the
-first deploy brings the banner, the second one uses it with an open tab.
+**Rollout.** Tabs that stay open through the deploy that ships this still run
+the old frontend and ignore the new lock fields. The new behavior is seen from
+the deploy after that.
 
 ## What the app shows
 
 The SPA reuses `frontend/src/api/errors.ts` (`classifyUnavailableResponse`,
 `unavailableMessage`, `extractApiErrorMessage`) and `httpClient.ts`; there is
-no second translator. The texts live in `common:errors.*` in all seven
+no second translator. The texts live in `common:errors.*` in all eight
 languages:
 
 | Situation | Key | German reference |
 | --- | --- | --- |
 | Write refused (either gate code) | `maintenanceSave` | OpenFarmPlanner wird gerade aktualisiert. Du kannst gleich wieder speichern. |
-| Read refused (maintenance) | `maintenanceLoad` | OpenFarmPlanner wird gerade aktualisiert. Versuche es gleich noch einmal. |
+| Refused save after the lock ends | `maintenanceSaveRecovered` | Du kannst jetzt speichern. |
+| Read refused (maintenance, no known update) | `maintenanceLoad` | OpenFarmPlanner wird gerade aktualisiert. Versuche es gleich noch einmal. |
+| Read failing with 502/503/504 during a known update | `loadingAfterUpdate` | Wird geladen, sobald die Aktualisierung fertig ist. |
 | Write, proxy 502/503/504, outcome unknown | `unavailableSave` | OpenFarmPlanner ist gerade nicht erreichbar. Deine Eingaben bleiben erhalten. Prüfe gleich, ob die Änderung gespeichert wurde. |
-| Read, proxy 502/503/504 | `unavailableLoad` | OpenFarmPlanner ist gerade nicht erreichbar. Versuche es gleich noch einmal. |
+| Read, proxy 502/503/504 (no known update) | `unavailableLoad` | OpenFarmPlanner ist gerade nicht erreichbar. Versuche es gleich noch einmal. |
 
 Rules every writing screen must keep:
 

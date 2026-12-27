@@ -325,6 +325,106 @@ describe('httpClient', () => {
         expect((await result).code).toBe('ERR_CANCELED');
         expect(adapter).toHaveBeenCalledTimes(1);
       });
+
+      it.each([502, 503])(
+        'keeps retrying a safe read returning %i during a known update until the backend answers',
+        async (status) => {
+          const { getDeployStatus, publishDeployStatus, resetDeployStatusStore } = await import(
+            '../deployAnnouncement/deployStatusStore'
+          );
+          const { default: httpClient } = await import('../api/httpClient');
+          resetDeployStatusStore();
+          publishDeployStatus({ phase: 'updating', maintenanceLocked: true });
+          try {
+            let calls = 0;
+            const adapter = vi.fn<AxiosAdapter>(async config => {
+              calls += 1;
+              if (calls <= 6) {
+                throw new AxiosError('Unavailable', String(status), config, undefined, {
+                  config, status, statusText: 'Unavailable', headers: { 'retry-after': '60' }, data: {},
+                });
+              }
+              return { config, status: 200, statusText: 'OK', headers: {}, data: { items: [1] } };
+            });
+            const promise = httpClient.get('/crops/', { adapter });
+            await vi.advanceTimersByTimeAsync(1_000);
+            expect(getDeployStatus().waitingReadCount).toBe(1);
+            await vi.advanceTimersByTimeAsync(35_000);
+            expect((await promise).data).toEqual({ items: [1] });
+            expect(adapter).toHaveBeenCalledTimes(7);
+            expect(getDeployStatus().waitingReadCount).toBe(0);
+          } finally {
+            resetDeployStatusStore();
+          }
+        },
+      );
+
+      it('never replays writes during a known update', async () => {
+        const { publishDeployStatus, resetDeployStatusStore } = await import(
+          '../deployAnnouncement/deployStatusStore'
+        );
+        const { default: httpClient } = await import('../api/httpClient');
+        resetDeployStatusStore();
+        publishDeployStatus({ phase: 'updating', maintenanceLocked: true });
+        try {
+          const adapter = vi.fn<AxiosAdapter>(async config => {
+            throw new AxiosError('Bad Gateway', '502', config, undefined, {
+              config, status: 502, statusText: 'Bad Gateway', headers: {}, data: {},
+            });
+          });
+          const result = httpClient.post('/crops/', { name: 'Tomate' }, { adapter }).catch(error => error);
+          await vi.advanceTimersByTimeAsync(60_000);
+          expect(adapter).toHaveBeenCalledTimes(1);
+          expect((await result).response.status).toBe(502);
+        } finally {
+          resetDeployStatusStore();
+        }
+      });
+
+      it('decrements waitingReadCount when an update-wait read is aborted', async () => {
+        const { getDeployStatus, publishDeployStatus, resetDeployStatusStore } = await import(
+          '../deployAnnouncement/deployStatusStore'
+        );
+        const { default: httpClient } = await import('../api/httpClient');
+        resetDeployStatusStore();
+        publishDeployStatus({ phase: 'updating', maintenanceLocked: true });
+        try {
+          const adapter = vi.fn<AxiosAdapter>(async config => {
+            throw new AxiosError('Bad Gateway', '502', config, undefined, {
+              config, status: 502, statusText: 'Bad Gateway', headers: {}, data: {},
+            });
+          });
+          const controller = new AbortController();
+          const result = httpClient.get('/crops/', { adapter, signal: controller.signal }).catch(e => e);
+          await vi.advanceTimersByTimeAsync(100);
+          expect(getDeployStatus().waitingReadCount).toBe(1);
+          controller.abort();
+          await vi.advanceTimersByTimeAsync(0);
+          await result;
+          expect(getDeployStatus().waitingReadCount).toBe(0);
+        } finally {
+          resetDeployStatusStore();
+        }
+      });
+
+      it('does not put /deploy-announcement/ into extended update-wait retries', async () => {
+        const { getDeployStatus, publishDeployStatus, resetDeployStatusStore } = await import(
+          '../deployAnnouncement/deployStatusStore'
+        );
+        const { default: httpClient } = await import('../api/httpClient');
+        resetDeployStatusStore();
+        publishDeployStatus({ phase: 'updating', maintenanceLocked: true });
+        try {
+          const adapter = vi.fn<AxiosAdapter>(async config => { throw refusal(config); });
+          const result = httpClient.get('/deploy-announcement/', { adapter }).catch(error => error);
+          await vi.advanceTimersByTimeAsync(60_000);
+          expect(adapter).toHaveBeenCalledTimes(3);
+          expect(getDeployStatus().waitingReadCount).toBe(0);
+          expect((await result).response.status).toBe(503);
+        } finally {
+          resetDeployStatusStore();
+        }
+      });
     });
 
     it('should have interceptors object', async () => {

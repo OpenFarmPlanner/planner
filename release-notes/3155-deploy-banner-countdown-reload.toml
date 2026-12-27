@@ -1,0 +1,27 @@
+id = "3155-deploy-banner-countdown-reload"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Der Update-Hinweis zeigt die geschätzte Restzeit, wartet mit „Neu laden“ bis Speichern wieder möglich ist und lädt offene Ansichten danach selbst neu."
+
+[text.en]
+summary = "The update banner shows the remaining time, offers Reload only once saving works again, and reloads waiting views automatically."
+
+[text.fr]
+summary = "Le bandeau de mise à jour indique le temps restant, attend la fin du blocage avant de proposer Recharger et recharge les vues en attente."
+
+[text.es]
+summary = "El aviso de actualización muestra el tiempo restante, ofrece Recargar solo al poder guardar de nuevo y recarga las vistas en espera."
+
+[text.it]
+summary = "Il banner di aggiornamento mostra il tempo rimanente, offre Ricarica solo quando si può salvare di nuovo e ricarica da solo le viste in attesa."
+
+[text.pt]
+summary = "O aviso de atualização mostra o tempo restante, só oferece Recarregar quando já é possível guardar e recarrega as vistas em espera."
+
+[text.nl]
+summary = "De updatemelding toont de verwachte resterende tijd, biedt pas Opnieuw laden zodra opslaan weer kan en laadt wachtende weergaven zelf opnieuw."
+
+[text.sv]
+summary = "Uppdateringsbanderollen visar beräknad tid kvar, erbjuder Läs in på nytt först när det går att spara igen och laddar väntande vyer automatiskt."

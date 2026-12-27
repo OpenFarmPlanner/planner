@@ -5,6 +5,7 @@ import type { SeasonSetupStatus } from '../api/types';
 import { useTranslation } from '../i18n';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { extractApiErrorMessage } from '../api/errors';
+import { SaveErrorAlert } from '../deployAnnouncement/SaveErrorAlert';
 import { computeSeasonLabel, formatSeasonPeriod, resolveSeasonDateLocale } from './formatSeasonDate';
 import { LegacySeasonPatternNote, SeasonStartMonthField } from './SeasonStartMonthField';
 
@@ -82,7 +83,7 @@ export function SeasonSetupDialog({ open, status, onApplied, onCancel }: SeasonS
           {t('navigation:seasonSetup.summary', { count: status.unassigned_planting_plan_count, label, period })}
         </Typography>
 
-        {error ? <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert> : null}
+        {error ? <SaveErrorAlert sx={{ mt: 2 }}>{error}</SaveErrorAlert> : null}
       </DialogContent>
       <DialogActions>
         <DisabledActionTooltip title={submitting ? t('common:disabledReasons.busy') : ''}>

@@ -16,6 +16,7 @@ import {
   TextField,
 } from '@mui/material';
 import axios from 'axios';
+import { SaveErrorAlert } from '../deployAnnouncement/SaveErrorAlert';
 import type {
   Season,
   SeasonPeriodEditConflict,
@@ -244,7 +245,7 @@ export function SeasonPeriodEditDialog({ open, season, onClose, onConfirm }: Sea
             </Alert>
           ) : null}
 
-          {error ? <Alert severity="error">{error}</Alert> : null}
+          {error ? <SaveErrorAlert>{error}</SaveErrorAlert> : null}
         </Stack>
       </DialogContent>
       <DialogActions>

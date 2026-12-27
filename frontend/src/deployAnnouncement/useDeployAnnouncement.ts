@@ -1,10 +1,12 @@
 /**
  * Warns about an announced deploy and brings the tab to the new version
- * afterwards (#2653, docs/realtime-updates.md#deploy-announcement).
+ * afterwards (#2653, #3155, docs/realtime-updates.md#deploy-announcement).
  *
  * The announcement arrives on the notification socket (`deploy.announcement`)
  * and by REST whenever that socket is down, on mount, on reconnect and when the
- * tab becomes visible again. Once the server runs another build:
+ * tab becomes visible again. While writes are locked the banner stays in the
+ * `updating` state even when the server already answers with the new version.
+ * Once the lock is gone AND the server runs another build:
  *
  * - a tab the user is looking at never reloads under them: the next in-app page
  *   change reloads onto the requested page, meanwhile a reload button shows;
@@ -34,8 +36,9 @@ import {
   type DeployState,
 } from './deployAnnouncementModel';
 import { claimAutomaticDeployReload } from './deployReloadGuard';
+import { publishDeployStatus, subscribeMaintenanceRefusal } from './deployStatusStore';
 
-const UPDATING_POLL_MS = 10_000;
+const UPDATING_POLL_MS = 5_000;
 const MIN_REFRESH_GAP_MS = 10_000;
 
 export interface DeployAnnouncementRealtime {
@@ -48,7 +51,11 @@ export interface DeployAnnouncementController {
   phase: DeployPhase;
   /** Countdown end on the `performance.now()` clock; `null` outside the countdown. */
   deadline: number | null;
-  /** When the server's answer behind `deadline` arrived, on the same clock. */
+  /** Expected total update lock duration in milliseconds. */
+  expectedDurationMs: number;
+  /** Expected end of the update lock on `performance.now()`; `null` outside `updating`. */
+  updateDeadline: number | null;
+  /** When the server's answer behind `deadline` / `updateDeadline` arrived, on the same clock. */
   receivedAt: number;
   reload: () => void;
   /** Handlers for the notification socket, which carries the event. */
@@ -99,7 +106,7 @@ function useReloadOnceUpdated(state: DeployState, phase: DeployPhase): void {
   const navigationType = useNavigationType();
   const previousPath = useRef(pathname);
   const serverVersion = state.serverVersion;
-  const updated = phase === 'updated' && serverVersion !== null;
+  const updated = phase === 'updated' && !state.maintenanceLocked && serverVersion !== null;
 
   // A visible tab keeps the page until the user opens another one: a link or
   // navigation (push) or Back/Forward (pop). A redirect (replace) is the app
@@ -142,11 +149,20 @@ export function useDeployAnnouncement(
   useReloadOnceUpdated(state, phase);
 
   useEffect(() => {
+    publishDeployStatus({ phase, maintenanceLocked: state.maintenanceLocked });
+  }, [phase, state.maintenanceLocked]);
+
+  useEffect(() => {
     refresh();
   }, [refresh]);
 
-  // The update is running: the socket is refused meanwhile, so look at the
-  // server on a timer until it answers with the new version.
+  // A refused write means the lock is active even before the next poll or socket tick.
+  useEffect(() => subscribeMaintenanceRefusal(() => {
+    refresh(true);
+  }), [refresh]);
+
+  // The update is running: the socket may be refused meanwhile, so look at the
+  // server every few seconds until the lock ends and any new version answers.
   useEffect(() => {
     if (phase !== 'updating') return undefined;
     const timer = window.setInterval(refresh, UPDATING_POLL_MS);
@@ -173,6 +189,8 @@ export function useDeployAnnouncement(
   return {
     phase,
     deadline: phase === 'countdown' ? state.deadline : null,
+    expectedDurationMs: state.expectedDurationMs,
+    updateDeadline: phase === 'updating' ? state.updateDeadline : null,
     receivedAt: state.receivedAt,
     reload: reloadPage,
     realtime,

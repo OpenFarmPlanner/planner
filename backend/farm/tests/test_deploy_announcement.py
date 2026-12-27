@@ -59,6 +59,10 @@ class DeployAnnouncementRestTests(StateDirectoryMixin, TestCase):
         with CaptureQueriesContext(connection) as queries:
             response = APIClient().get('/api/deploy-announcement/')
         self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertTrue(body['maintenance_locked'])
+        self.assertGreater(body['expected_duration_seconds'], 0)
+        self.assertIsNotNone(body['update_remaining_seconds'])
         statements = [query['sql'] for query in queries if 'SAVEPOINT' not in query['sql']]
         self.assertEqual(statements, [])
 
@@ -77,7 +81,7 @@ class DeployAnnouncementSocketTests(StateDirectoryMixin, TransactionTestCase):
         self.addCleanup(patcher.stop)
         self.cookies = {
             name: self._cookie(name)
-            for name in ('late', 'quiet', 'one', 'two', 'watcher', 'expiring')
+            for name in ('late', 'quiet', 'one', 'two', 'watcher', 'expiring', 'locker')
         }
 
     def _cookie(self, username: str) -> tuple[bytes, bytes]:
@@ -108,6 +112,9 @@ class DeployAnnouncementSocketTests(StateDirectoryMixin, TransactionTestCase):
         self.assertEqual(message['type'], 'deploy.announcement')
         self.assertIn(message['announcement']['remaining_seconds'], range(178, 181))
         self.assertIn('version', message)
+        self.assertFalse(message['maintenance_locked'])
+        self.assertIsNone(message['update_remaining_seconds'])
+        self.assertEqual(message['expected_duration_seconds'], 240)
 
     def test_a_socket_without_an_announcement_hears_nothing(self) -> None:
         async def scenario() -> bool:
@@ -146,6 +153,29 @@ class DeployAnnouncementSocketTests(StateDirectoryMixin, TransactionTestCase):
         self.assertEqual(shown_second['announcement'], shown_first['announcement'])
         self.assertIn(shown_first['announcement']['remaining_seconds'], range(298, 301))
         self.assertIsNone(withdrawn['announcement'])
+
+    def test_a_socket_hears_lock_start_and_end_without_any_announcement(self) -> None:
+        async def scenario() -> tuple[dict, dict]:
+            from asgiref.sync import sync_to_async
+
+            communicator = self._communicator('locker')
+            await communicator.connect()
+            with patch.object(consumers, 'DEPLOY_ANNOUNCEMENT_WATCH_SECONDS', 3600):
+                await sync_to_async(maintenance.enable_write_lock)(60, 1)
+                await sync_to_async(broadcast_deploy_announcement_changed)()
+                locked = await communicator.receive_json_from(timeout=1)
+                await sync_to_async(maintenance.disable_write_lock)()
+                await sync_to_async(broadcast_deploy_announcement_changed)()
+                unlocked = await communicator.receive_json_from(timeout=1)
+            await communicator.disconnect()
+            return locked, unlocked
+
+        locked, unlocked = async_to_sync(scenario)()
+        self.assertIsNone(locked['announcement'])
+        self.assertTrue(locked['maintenance_locked'])
+        self.assertIn(locked['update_remaining_seconds'], range(238, 241))
+        self.assertFalse(unlocked['maintenance_locked'])
+        self.assertIsNone(unlocked['update_remaining_seconds'])
 
     def test_a_socket_the_broadcast_cannot_reach_still_learns_by_watching_the_file(self) -> None:
         async def scenario() -> dict:

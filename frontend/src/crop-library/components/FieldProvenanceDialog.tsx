@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  Alert,
   Box,
   Button,
   Dialog,
@@ -23,6 +22,7 @@ import AddOutlinedIcon from '@mui/icons-material/AddOutlined';
 import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { publicCropAPI } from '../../api/api';
+import { SaveErrorAlert } from '../../deployAnnouncement/SaveErrorAlert';
 import { extractApiErrorMessage } from '../../api/errors';
 import type {
   PublicCrop,
@@ -241,7 +241,7 @@ function FieldProvenanceDialogBody({
             {t('library.provenance.dialog.intro')}
           </Typography>
 
-          {error ? <Alert severity="error">{error}</Alert> : null}
+          {error ? <SaveErrorAlert>{error}</SaveErrorAlert> : null}
 
           {availableGroups.length === 0 ? (
             <Typography variant="body2" color="text.secondary">
