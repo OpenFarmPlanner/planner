@@ -41,6 +41,8 @@ from farm.services.public_crop_proposals import (
 from farm.services.public_crops import (
     PUBLISH_BLOCKER_PARENT_ENTRY_UNAVAILABLE,
     PUBLISH_BLOCKER_PARENT_SPECIES_MISMATCH,
+    LibraryPinnedFieldsError,
+    PublicCropSyncFieldsError,
     preload_variety_parent_review_context,
 )
 
@@ -55,6 +57,7 @@ OUTCOME_FAILED = 'failed'
 
 # The proposal or the entry changed after the moderator's review.
 REASON_STALE = 'stale'
+REASON_PARENT_FIELDS_INVALID = 'parent_fields_invalid'
 REASON_UNEXPECTED_ERROR = 'unexpected_error'
 
 _PARENT_KEY = '_batch_public_parent_id'
@@ -71,6 +74,16 @@ _SKIP_REASONS: dict[str, str] = {
     'variety_parent_changed': REASON_STALE,
     PUBLISH_BLOCKER_PARENT_ENTRY_UNAVAILABLE: REASON_STALE,
     PUBLISH_BLOCKER_PARENT_SPECIES_MISMATCH: REASON_STALE,
+    'library_pin_requires_link': REASON_PARENT_FIELDS_INVALID,
+    'library_pin_field_not_allowed': REASON_PARENT_FIELDS_INVALID,
+    'library_pin_field_empty': REASON_PARENT_FIELDS_INVALID,
+    'library_unpin_field_not_pinned': REASON_PARENT_FIELDS_INVALID,
+    'library_pin_field_not_in_update': REASON_PARENT_FIELDS_INVALID,
+    'invalid_public_crop_sync_fields': REASON_PARENT_FIELDS_INVALID,
+    'public_crop_sync_field_empty': REASON_PARENT_FIELDS_INVALID,
+    'public_crop_sync_field_not_pushable': REASON_PARENT_FIELDS_INVALID,
+    'invalid_notes_language_code': REASON_PARENT_FIELDS_INVALID,
+    'invalid_contribution_values': REASON_PARENT_FIELDS_INVALID,
 }
 
 
@@ -220,6 +233,12 @@ def _approve_one(
         return BulkApprovalOutcome(item.proposal_id, OUTCOME_SKIPPED, reason)
     except ValidationError:
         return BulkApprovalOutcome(item.proposal_id, OUTCOME_SKIPPED, REVIEW_INVALID)
+    except (LibraryPinnedFieldsError, PublicCropSyncFieldsError) as error:
+        return BulkApprovalOutcome(
+            item.proposal_id,
+            OUTCOME_SKIPPED,
+            _SKIP_REASONS.get(error.code, REASON_PARENT_FIELDS_INVALID),
+        )
     except APIException as error:
         code = _error_code(error)
         reason = _SKIP_REASONS.get(code)

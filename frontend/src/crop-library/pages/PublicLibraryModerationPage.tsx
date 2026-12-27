@@ -115,6 +115,16 @@ const PROPOSAL_REVIEW_ERROR_MESSAGES: Record<string, string> = {
   variety_parent_changed: 'library.moderation.contributions.varietyParentChanged',
   linked_parent_entry_unavailable: 'library.moderation.contributions.varietyParentChanged',
   linked_parent_species_mismatch: 'library.moderation.contributions.varietyParentChanged',
+  library_pin_requires_link: 'library.moderation.contributions.varietyParentFieldsInvalid',
+  library_pin_field_not_allowed: 'library.moderation.contributions.varietyParentFieldsInvalid',
+  library_pin_field_empty: 'library.moderation.contributions.varietyParentFieldsInvalid',
+  library_unpin_field_not_pinned: 'library.moderation.contributions.varietyParentFieldsInvalid',
+  library_pin_field_not_in_update: 'library.moderation.contributions.varietyParentFieldsInvalid',
+  invalid_public_crop_sync_fields: 'library.moderation.contributions.varietyParentFieldsInvalid',
+  public_crop_sync_field_empty: 'library.moderation.contributions.varietyParentFieldsInvalid',
+  public_crop_sync_field_not_pushable: 'library.moderation.contributions.varietyParentFieldsInvalid',
+  invalid_notes_language_code: 'library.moderation.contributions.varietyParentFieldsInvalid',
+  invalid_contribution_values: 'library.moderation.contributions.varietyParentFieldsInvalid',
 };
 
 /** Codes after which the queue reloads, so the next review shows the current state. */

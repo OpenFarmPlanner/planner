@@ -4369,16 +4369,49 @@ def _confirmed_variety_parent(
     return checked, decision
 
 
+def _drop_empty_variety_parent_pins(
+    crop: Crop,
+    public_crop: PublicCrop,
+    pull_fields: Sequence[str],
+    pin_fields: Sequence[str],
+) -> list[str]:
+    """Drop valid pin fields whose local value was emptied before approval (#3160).
+
+    Emptying a pinned field already releases its pin everywhere else in the app
+    (``normalize_library_pinned_fields``). Restricting the drop to valid,
+    pinnable, non-overlapping compared fields ensures disallowed or invalid
+    fields still fail explicitly with ``LibraryPinnedFieldsError`` or
+    ``PublicCropSyncFieldsError``.
+    """
+    if not pin_fields:
+        return []
+    comparison_crop = _sync_comparison_crop(crop, public_crop)
+    pinnable = set(library_pinnable_fields(comparison_crop))
+    compared = set(_sync_compared_fields(crop, public_crop, include_pinned=True))
+    pulled = set(pull_fields)
+    candidates = [
+        field for field in pin_fields
+        if field in pinnable and field in compared and field not in pulled
+    ]
+    empty = set(_sync_unset_local_fields(crop, public_crop, candidates))
+    if not empty:
+        return list(pin_fields)
+    return [field for field in pin_fields if field not in empty]
+
+
 def _apply_variety_parent_link(
     target: VarietyPublicationParent, decision: dict[str, Any], user: User | None,
 ) -> None:
     if target.entry is None or target.crop.source_public_crop_id:
         return
+    pin_fields = _drop_empty_variety_parent_pins(
+        target.crop, target.entry, decision['pull_fields'], decision['pin_fields'],
+    )
     link_project_crop_to_public_reference(
         crop=target.crop, public_crop=target.entry,
         base_version=decision['base_version'],
         expected_updated_at=decision['expected_updated_at'],
-        pull_fields=decision['pull_fields'], pin_fields=decision['pin_fields'], user=user,
+        pull_fields=decision['pull_fields'], pin_fields=pin_fields, user=user,
     )
 
 
