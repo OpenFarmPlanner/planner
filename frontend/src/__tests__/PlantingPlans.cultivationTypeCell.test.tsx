@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { GridColDef } from "@mui/x-data-grid";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createColumnTextMeasurer, measureGridColumn } from "../components/data-grid/gridContentWidths";
 import PlantingPlans from "../pages/PlantingPlans";
 
 const apiMocks = vi.hoisted(() => ({
@@ -16,6 +17,8 @@ const captured = vi.hoisted(() => ({
   columns: [] as GridColDef[],
   columnVisibilityModel: {} as Record<string, boolean>,
   resolveReadOnlyReason: undefined as ((row: unknown, field: string) => string | null) | undefined,
+  clipboardColumns: [] as Array<{ field: string; headerName: string; getValue?: (row: Record<string, unknown>) => string }>,
+  columnSizing: undefined as { autoFit?: (field: string) => number | undefined; defaultsPending?: boolean } | undefined,
 }));
 
 vi.mock("../hooks/useProjectRequirement", () => ({
@@ -50,6 +53,18 @@ vi.mock("../api/api", async () => {
     fieldAPI: { ...actual.fieldAPI, list: apiMocks.fieldList, listAll: async () => (await apiMocks.fieldList()).data },
     bedAPI: { ...actual.bedAPI, list: apiMocks.bedList, listAll: async () => (await apiMocks.bedList()).data },
     plantingPlanAPI: { ...actual.plantingPlanAPI, list: apiMocks.planList, listAll: async () => (await apiMocks.planList()).data },
+  };
+});
+
+vi.mock("../components/data-grid/DataGrid", async () => {
+  const actual = await vi.importActual<typeof import("../components/data-grid/DataGrid")>("../components/data-grid/DataGrid");
+  return {
+    ...actual,
+    EditableDataGrid: (props: Parameters<typeof actual.EditableDataGrid>[0]) => {
+      captured.clipboardColumns = (props.clipboardColumns ?? []) as typeof captured.clipboardColumns;
+      captured.columnSizing = props.columnSizing;
+      return <actual.EditableDataGrid {...props} />;
+    },
   };
 });
 
@@ -265,6 +280,8 @@ describe("PlantingPlans growing methods in the cultivation-type column (#2912)",
     vi.clearAllMocks();
     localStorage.clear();
     captured.columns = [];
+    captured.clipboardColumns = [];
+    captured.columnSizing = undefined;
     apiMocks.locationList.mockResolvedValue({ data: { results: [{ id: 1, name: "Hof" }] } });
     apiMocks.fieldList.mockResolvedValue({ data: { results: [{ id: 11, name: "Feld", location: 1 }] } });
     apiMocks.bedList.mockResolvedValue({
@@ -325,5 +342,141 @@ describe("PlantingPlans growing methods in the cultivation-type column (#2912)",
     await waitFor(() => expect(screen.getByTestId("cultivation-cell-10").querySelector("mark")).toHaveTextContent("Säzwiebel"));
     fireEvent.change(search, { target: { value: "Winterzwiebel" } });
     await waitFor(() => expect(screen.queryByTestId("cultivation-cell-10")).not.toBeInTheDocument());
+  });
+
+  it("measures cultivation_type for the shown growing method while keeping clipboard columns separate (#3119)", async () => {
+    const onionWithPickling = {
+      ...onion,
+      effective_growing_methods: [
+        ...onion.effective_growing_methods,
+        { ...methodFields, id: 53, name: "Einlegezwiebel", cultivation_type: "direct_sowing" },
+        { ...methodFields, id: 54, name: "Sehr langes Einlegeverfahren fuer Herbstzwiebeln", cultivation_type: "direct_sowing" },
+      ],
+    };
+    apiMocks.cropList.mockResolvedValue({ data: { results: [onionWithPickling, carrot] } });
+    const plans = [
+      {
+        id: 10, bed: 101, crop: 5, cultivation_type: "direct_sowing", growing_method: 51,
+        planting_date: "2026-04-01", harvest_date: "2026-05-01", area_usage_sqm: 3, notes: "",
+      },
+      {
+        id: 11, bed: 101, crop: 5, cultivation_type: "direct_sowing", growing_method: 53,
+        planting_date: "2026-04-08", harvest_date: "2026-05-08", area_usage_sqm: 3, notes: "",
+      },
+      {
+        id: 12, bed: 101, crop: 5, cultivation_type: "purchased_transplant", growing_method: null,
+        planting_date: "2026-04-15", harvest_date: "2026-05-15", area_usage_sqm: 3, notes: "",
+      },
+    ];
+    apiMocks.planList.mockResolvedValue({ data: { results: plans } });
+
+    render(<MemoryRouter><PlantingPlans /></MemoryRouter>);
+    await waitFor(() => expect(captured.columnSizing?.defaultsPending).toBe(false));
+
+    const cultivation = column("cultivation_type");
+    const measure = createColumnTextMeasurer();
+    const expectedWithMethod = measureGridColumn(
+      cultivation,
+      [{ text: "Direktsaat · Säzwiebel" }, { text: "Direktsaat · Einlegezwiebel" }, { text: "Pfl. Zukauf" }],
+      { cell: (row: { text: string }) => ({ text: row.text }) },
+      measure,
+      true,
+    );
+    const headerOnly = measureGridColumn(cultivation, [], undefined, measure, true);
+
+    expect(expectedWithMethod).toBeGreaterThan(headerOnly);
+    expect(cultivation.width).toBe(expectedWithMethod);
+    expect(captured.columnSizing?.autoFit?.("cultivation_type")).toBe(expectedWithMethod);
+
+    // Copied rows keep cultivation type (full label) and growing method separate.
+    const clipboardType = captured.clipboardColumns.find((col) => col.field === "cultivation_type");
+    const clipboardMethod = captured.clipboardColumns.find((col) => col.field === "growing_method");
+    expect(clipboardType?.getValue?.(plans[1])).toBe("Direktsaat");
+    expect(clipboardMethod?.getValue?.(plans[1])).toBe("Einlegezwiebel");
+    expect(clipboardType?.getValue?.(plans[2])).toBe("Pflanzung mit gekauften Pflanzen");
+    expect(clipboardMethod?.getValue?.(plans[2])).toBe("");
+  });
+
+  it("caps default width for very long growing methods while auto-fit expands to the full label (#3119)", async () => {
+    const longMethodName = "Sehr langes Einlegeverfahren fuer Herbstzwiebeln";
+    const onionWithLongMethod = {
+      ...onion,
+      effective_growing_methods: [
+        { ...methodFields, id: 54, name: longMethodName, cultivation_type: "direct_sowing" },
+      ],
+    };
+    apiMocks.cropList.mockResolvedValue({ data: { results: [onionWithLongMethod] } });
+    apiMocks.planList.mockResolvedValue({
+      data: {
+        results: [{
+          id: 10, bed: 101, crop: 5, cultivation_type: "direct_sowing", growing_method: 54,
+          planting_date: "2026-04-01", harvest_date: "2026-05-01", area_usage_sqm: 3, notes: "",
+        }],
+      },
+    });
+
+    render(<MemoryRouter><PlantingPlans /></MemoryRouter>);
+    await waitFor(() => expect(captured.columnSizing?.defaultsPending).toBe(false));
+
+    const cultivation = column("cultivation_type");
+    const measure = createColumnTextMeasurer();
+    const expectedAutoFit = measureGridColumn(
+      cultivation,
+      [{ text: `Direktsaat · ${longMethodName}` }],
+      { cell: (row: { text: string }) => ({ text: row.text }) },
+      measure,
+      false,
+    );
+
+    expect(cultivation.width).toBe(250);
+    expect(expectedAutoFit).toBeGreaterThan(250);
+    expect(captured.columnSizing?.autoFit?.("cultivation_type")).toBe(expectedAutoFit);
+  });
+
+  it("measures the short label when there are no growing methods, without over-sizing for bought-in plants (#3119)", async () => {
+    apiMocks.cropList.mockResolvedValue({
+      data: {
+        results: [{
+          id: 6, name: "Salat",
+          cultivation_types: ["direct_sowing", "pre_cultivation", "purchased_transplant"],
+          effective_growing_methods: [],
+        }],
+      },
+    });
+    const boughtInPlan = {
+      id: 20, bed: 101, crop: 6, cultivation_type: "purchased_transplant", growing_method: null,
+      planting_date: "2026-04-01", harvest_date: "2026-05-01", area_usage_sqm: 3, notes: "",
+    };
+    apiMocks.planList.mockResolvedValue({ data: { results: [boughtInPlan] } });
+
+    render(<MemoryRouter><PlantingPlans /></MemoryRouter>);
+    await waitFor(() => expect(captured.columnSizing?.defaultsPending).toBe(false));
+
+    const cultivation = column("cultivation_type");
+    const measure = createColumnTextMeasurer();
+    const expectedShort = measureGridColumn(
+      cultivation,
+      [{ text: "Pfl. Zukauf" }],
+      { cell: (row: { text: string }) => ({ text: row.text }) },
+      measure,
+      true,
+    );
+    const oldLongWidth = measureGridColumn(
+      cultivation,
+      [{ text: "Pflanzung mit gekauften Pflanzen" }],
+      { cell: (row: { text: string }) => ({ text: row.text }) },
+      measure,
+      true,
+    );
+
+    expect(expectedShort).toBeLessThan(oldLongWidth);
+    expect(cultivation.width).toBe(expectedShort);
+    expect(captured.columnSizing?.autoFit?.("cultivation_type")).toBe(expectedShort);
+
+    // Clipboard export still keeps the full cultivation type label.
+    const clipboardType = captured.clipboardColumns.find((col) => col.field === "cultivation_type");
+    const clipboardMethod = captured.clipboardColumns.find((col) => col.field === "growing_method");
+    expect(clipboardType?.getValue?.(boughtInPlan)).toBe("Pflanzung mit gekauften Pflanzen");
+    expect(clipboardMethod?.getValue?.(boughtInPlan)).toBe("");
   });
 });

@@ -419,4 +419,57 @@ test.describe('planting plan growing method (#2912)', () => {
     });
     await expect(dialog).toBeHidden();
   });
+
+  test('sizes the cultivation-type column for growing methods at default width and auto-fit (#3119)', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fixture = await createSowingDateEditFixture(page, request, 'growing-method-width');
+    const onion = await fixture.api<{ id: number; growing_methods: { id: number; name: string }[] }>('/crops/', {
+      name: 'Breite-Zwiebel',
+      cultivation_type: 'direct_sowing',
+      cultivation_types: ['direct_sowing'],
+      growth_duration_days: 90,
+      harvest_duration_days: 10,
+      plants_per_m2: 40,
+      growing_methods: [
+        { name: 'Säzwiebel', cultivation_type: 'direct_sowing' },
+        { name: 'Einlegezwiebel', cultivation_type: 'direct_sowing' },
+      ],
+    });
+    const methodIds = Object.fromEntries(onion.growing_methods.map(method => [method.name, method.id]));
+    await fixture.api<{ id: number }>('/planting-plans/', {
+      bed: fixture.bedId, crop: onion.id, season: fixture.seasonId,
+      cultivation_type: 'direct_sowing', growing_method: methodIds['Säzwiebel'],
+      planting_date: '2026-05-01', area_usage_sqm: 1,
+    });
+    const picklingPlan = await fixture.api<{ id: number }>('/planting-plans/', {
+      bed: fixture.bedId, crop: onion.id, season: fixture.seasonId,
+      cultivation_type: 'direct_sowing', growing_method: methodIds['Einlegezwiebel'],
+      planting_date: '2026-05-08', area_usage_sqm: 1,
+    });
+
+    await page.goto('/app/planting-plans');
+    const grid = page.locator('.MuiDataGrid-root');
+    await expect(grid).toHaveAttribute('aria-busy', 'false');
+
+    const cell = page.locator(`[role="row"][data-id="${picklingPlan.id}"] [data-field="cultivation_type"]`);
+    await expect(cell).toHaveText('Direktsaat · Einlegezwiebel');
+    const isNotClipped = () => cell.evaluate(el => el.scrollWidth <= el.clientWidth);
+    expect(await isNotClipped()).toBe(true);
+
+    // Narrow the column first so auto-fit proves it widens back for the longest shown label.
+    const header = page.locator('[role="columnheader"][data-field="cultivation_type"]');
+    const separator = header.locator('.MuiDataGrid-columnSeparator--resizable');
+    const box = await separator.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box!.x - 80, box!.y + box!.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(isNotClipped).toBe(false);
+
+    await header.hover();
+    await header.locator('.MuiDataGrid-menuIconButton').click();
+    await page.getByRole('menuitem', { name: 'Spaltenbreite automatisch anpassen' }).click();
+    await expect.poll(isNotClipped).toBe(true);
+  });
 });
