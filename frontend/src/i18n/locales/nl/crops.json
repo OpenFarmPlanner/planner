@@ -1260,7 +1260,8 @@
         "actions": {
           "created": "Aangemaakt",
           "updated": "Bewerkt",
-          "restored": "Hersteld"
+          "restored": "Hersteld",
+          "approval_undone": "Goedkeuring ongedaan gemaakt"
         },
         "preparedBy": "Voorbereid door {{name}} via een API-token"
       },
@@ -1571,6 +1572,12 @@
         "undoRejectConflict": "De afwijzing kan niet ongedaan worden gemaakt, omdat deze bijdrage intussen al anders is behandeld.",
         "undoRejectExpired": "De tijd om deze afwijzing ongedaan te maken is verstreken.",
         "undoRejectError": "De afwijzing kon niet ongedaan worden gemaakt.",
+        "undoApprove": "Ongedaan maken",
+        "undoApproveSuccess": "De goedkeuring is ongedaan gemaakt. De bijdrage staat weer open.",
+        "undoApproveConflict": "De goedkeuring kan niet ongedaan worden gemaakt, omdat het item, de bijdrage of een gekoppeld projectgewas intussen is gewijzigd of geïmporteerd.",
+        "undoApproveExpired": "De tijd om deze goedkeuring ongedaan te maken is verstreken.",
+        "undoApproveSessionRequired": "Een goedkeuring kan alleen in de web-app ongedaan worden gemaakt.",
+        "undoApproveError": "De goedkeuring kon niet ongedaan worden gemaakt.",
         "groups": {
           "inheritedValue": "{{value}} (overgeërfd)",
           "current": "Huidig",

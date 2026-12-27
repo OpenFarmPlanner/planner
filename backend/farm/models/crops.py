@@ -2636,6 +2636,41 @@ class PublicCropChangeProposal(models.Model):
             'deletes that exact pending notification before it becomes visible (#2380).'
         ),
     )
+    approval_undo_token = models.CharField(
+        max_length=64,
+        null=True,
+        blank=True,
+        help_text=(
+            'Opaque token returned only to the approving moderator (in a browser session) '
+            'to undo a single approval during the undo window; cleared on undo or later '
+            'decisions (#3164).'
+        ),
+    )
+    approval_undo_expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text=(
+            'Deadline until which the active approval can be undone; matches the delayed '
+            'approval notification visibility timestamp (#3164).'
+        ),
+    )
+    approval_notification_id = models.IntegerField(
+        null=True,
+        blank=True,
+        help_text=(
+            'ID of the held approval notification created for this approval, so undoing '
+            'deletes that exact pending notification before it becomes visible (#3164).'
+        ),
+    )
+    approval_undo_snapshot = models.JSONField(
+        default=dict,
+        blank=True,
+        encoder=DjangoJSONEncoder,
+        help_text=(
+            'Minimal pre-approval state captured for undoing a single approval within the '
+            'undo window; cleared on undo or later decisions (#3164).'
+        ),
+    )
     package = models.ForeignKey(
         PublicCropChangePackage,
         null=True,
@@ -2857,11 +2892,13 @@ class PublicCropRevision(models.Model):
     ACTION_UPDATED = 'updated'
     ACTION_RESTORED = 'restored'
     ACTION_SPECIES_RELINKED = 'species_relinked'
+    ACTION_APPROVAL_UNDONE = 'approval_undone'
     ACTION_CHOICES = [
         (ACTION_CREATED, 'Created'),
         (ACTION_UPDATED, 'Updated'),
         (ACTION_RESTORED, 'Restored'),
         (ACTION_SPECIES_RELINKED, 'Crop species relinked'),
+        (ACTION_APPROVAL_UNDONE, 'Approval undone'),
     ]
 
     public_crop = models.ForeignKey(PublicCrop, on_delete=models.CASCADE, related_name='revisions')

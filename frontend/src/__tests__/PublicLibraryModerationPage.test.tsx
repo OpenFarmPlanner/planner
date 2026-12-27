@@ -39,6 +39,7 @@ const apiMocks = vi.hoisted(() => ({
   moderationSuggestionEvaluation: vi.fn(),
   changeProposalReview: vi.fn(),
   approveChangeProposal: vi.fn(),
+  undoApproveChangeProposal: vi.fn(),
   rejectChangeProposal: vi.fn(),
   undoRejectChangeProposal: vi.fn(),
   reopenChangeProposal: vi.fn(),
@@ -187,6 +188,7 @@ vi.mock('../api/api', () => ({
     moderationSuggestionEvaluation: apiMocks.moderationSuggestionEvaluation,
     changeProposalReview: apiMocks.changeProposalReview,
     approveChangeProposal: apiMocks.approveChangeProposal,
+    undoApproveChangeProposal: apiMocks.undoApproveChangeProposal,
     rejectChangeProposal: apiMocks.rejectChangeProposal,
     undoRejectChangeProposal: apiMocks.undoRejectChangeProposal,
     reopenChangeProposal: apiMocks.reopenChangeProposal,
@@ -316,6 +318,7 @@ describe('PublicLibraryModerationPage', () => {
         },
       },
     });
+    apiMocks.undoApproveChangeProposal.mockResolvedValue({ data: { id: 11, status: 'pending' } });
     apiMocks.undoRejectChangeProposal.mockResolvedValue({ data: { id: 11, status: 'pending' } });
     apiMocks.liveContributions.mockResolvedValue({ data: { count: 0, next: null, previous: null, results: [] } });
     apiMocks.markLiveContributionsSeen.mockResolvedValue({ data: { updated: 1 } });
@@ -586,6 +589,112 @@ describe('PublicLibraryModerationPage', () => {
       }));
     } finally {
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    }
+  });
+
+  it('undoes a single approval from the snackbar and reloads the pending queue', async () => {
+    const user = userEvent.setup();
+    apiMocks.approveChangeProposal.mockResolvedValueOnce({
+      data: {
+        id: 11,
+        status: 'approved',
+        revision: 1,
+        updated_at: '2026-07-27T09:00:00.123456Z',
+        approval_undo: {
+          token: 'approve-undo-token-11',
+          expires_at: '2026-07-27T09:00:12.123456Z',
+          window_seconds: 12,
+        },
+      },
+    });
+    const snackbars: GlobalSnackbarDetail[] = [];
+    const recordSnackbar = (event: Event) => {
+      snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+    };
+    window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    try {
+      renderPage();
+
+      await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+      await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
+
+      const snackbar = await screen.findByTestId('contribution-approve-undo-snackbar');
+      expect(within(snackbar).getByText('Der Beitrag wurde angenommen und ist jetzt in der Bibliothek.')).toBeInTheDocument();
+
+      await user.click(within(snackbar).getByRole('button', { name: /Rückgängig/ }));
+
+      await waitFor(() => expect(apiMocks.undoApproveChangeProposal).toHaveBeenCalledWith(42, 11, {
+        undo_token: 'approve-undo-token-11',
+        expected_proposal_updated_at: '2026-07-27T09:00:00.123456Z',
+        expected_proposal_revision: 1,
+      }));
+      await waitFor(() => expect(queueLoadCount()).toBe(3));
+      expect(snackbars).toContainEqual(expect.objectContaining({
+        severity: 'success',
+        message: 'Die Freigabe wurde rückgängig gemacht. Der Beitrag ist wieder offen.',
+      }));
+    } finally {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    }
+  });
+
+  it('shows localized refusal errors for approval undo conflict, expiry, and session requirement', async () => {
+    const cases = [
+      {
+        code: 'approval_undo_conflict',
+        message: 'Die Freigabe kann nicht rückgängig gemacht werden, weil der Eintrag, der Beitrag oder eine verknüpfte Projektkultur inzwischen geändert oder importiert wurde.',
+      },
+      {
+        code: 'approval_undo_expired',
+        message: 'Die Zeit zum Rückgängigmachen dieser Freigabe ist abgelaufen.',
+      },
+      {
+        code: 'session_required',
+        message: 'Eine Freigabe kann nur in der Web-App rückgängig gemacht werden.',
+      },
+    ];
+    for (const testCase of cases) {
+      const user = userEvent.setup();
+      apiMocks.approveChangeProposal.mockResolvedValueOnce({
+        data: {
+          id: 11,
+          status: 'approved',
+          revision: 1,
+          updated_at: '2026-07-27T09:00:00.123456Z',
+          approval_undo: {
+            token: `token-${testCase.code}`,
+            expires_at: '2026-07-27T09:00:12.123456Z',
+            window_seconds: 12,
+          },
+        },
+      });
+      apiMocks.undoApproveChangeProposal.mockRejectedValueOnce({
+        isAxiosError: true,
+        response: { status: testCase.code === 'session_required' ? 403 : 409, data: { code: testCase.code } },
+      });
+      const snackbars: GlobalSnackbarDetail[] = [];
+      const recordSnackbar = (event: Event) => {
+        snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+      };
+      window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+      const { unmount } = renderPage();
+      try {
+        await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+        await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
+
+        const snackbar = await screen.findByTestId('contribution-approve-undo-snackbar');
+        await user.click(within(snackbar).getByRole('button', { name: /Rückgängig/ }));
+
+        await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
+          severity: 'error',
+          message: testCase.message,
+        })));
+      } finally {
+        unmount();
+        window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+      }
     }
   });
 

@@ -1301,7 +1301,8 @@
         "actions": {
           "created": "Criado",
           "updated": "Editado",
-          "restored": "Restaurado"
+          "restored": "Restaurado",
+          "approval_undone": "Aprovação anulada"
         },
         "preparedBy": "Preparado por {{name}} através de um token de API"
       },
@@ -1619,6 +1620,12 @@
         "undoRejectConflict": "Não é possível anular a rejeição porque já houve outra ação sobre esta contribuição.",
         "undoRejectExpired": "O prazo para anular esta rejeição expirou.",
         "undoRejectError": "Não foi possível anular a rejeição.",
+        "undoApprove": "Anular",
+        "undoApproveSuccess": "A aprovação foi anulada. A contribuição está novamente pendente.",
+        "undoApproveConflict": "Não é possível anular a aprovação porque a entrada, a contribuição ou uma cultura de projeto associada já foi alterada ou importada.",
+        "undoApproveExpired": "O prazo para anular esta aprovação expirou.",
+        "undoApproveSessionRequired": "Uma aprovação só pode ser anulada na aplicação web.",
+        "undoApproveError": "Não foi possível anular a aprovação.",
         "groups": {
           "inheritedValue": "{{value}} (herdado)",
           "current": "Atual",

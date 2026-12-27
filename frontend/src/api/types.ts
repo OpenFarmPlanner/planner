@@ -1461,6 +1461,10 @@ export interface PublicCropChangeProposalRejectionUndo {
   window_seconds: number;
 }
 
+export interface PublicCropChangeProposalApprovalResponse extends PublicCropChangeProposal {
+  approval_undo?: PublicCropChangeProposalRejectionUndo;
+}
+
 export interface PublicCropChangeProposalRejectionResponse extends PublicCropChangeProposal {
   rejection_undo?: PublicCropChangeProposalRejectionUndo;
 }
@@ -1470,6 +1474,9 @@ export interface PublicCropChangeProposalUndoRejectionPayload {
   expected_proposal_updated_at?: string;
   expected_proposal_revision?: number;
 }
+
+export type PublicCropChangeProposalUndoApprovalPayload =
+  PublicCropChangeProposalUndoRejectionPayload;
 
 export interface PublicCropRevisionChange {
   field: string;
@@ -1481,7 +1488,7 @@ export interface PublicCropRevision {
   id: number;
   public_crop: number;
   version: number;
-  action: 'created' | 'updated' | 'restored' | 'species_relinked';
+  action: 'created' | 'updated' | 'restored' | 'species_relinked' | 'approval_undone';
   snapshot: Partial<PublicCrop>;
   field_provenance?: Record<string, PublicCropFieldProvenance>;
   changed_fields: PublicCropRevisionChange[];
