@@ -148,9 +148,12 @@ export function useDeployAnnouncement(
   const phase = derivePhase(state);
   useReloadOnceUpdated(state, phase);
 
+  // Republish on every server answer: a refused write marks the store locked
+  // before any answer, and an answer saying "unlocked" must end that mark even
+  // when the hook's own state did not change.
   useEffect(() => {
     publishDeployStatus({ phase, maintenanceLocked: state.maintenanceLocked });
-  }, [phase, state.maintenanceLocked]);
+  }, [phase, state.maintenanceLocked, state.receivedAt]);
 
   useEffect(() => {
     refresh();
