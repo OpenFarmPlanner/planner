@@ -11458,7 +11458,10 @@ class AutomaticTrustContainmentApiTest(DRFAPITestCase):
         proposal = PublicCropChangeProposal.objects.get(
             public_crop=entry, status=PublicCropChangeProposal.STATUS_PENDING,
         )
-        self.assertEqual(proposal.proposed_data, {'notes': 'Overwriting note'})
+        self.assertEqual(
+            proposal.proposed_data,
+            {'notes': 'Overwriting note', '_notes_language_code': 'en'},
+        )
 
 
 class VarietyInheritedValueContributionTest(DRFAPITestCase):

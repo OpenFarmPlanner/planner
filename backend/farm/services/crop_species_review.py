@@ -269,6 +269,7 @@ def _library_generals(species: Iterable[CropSpecies]) -> dict[int, PublicCrop]:
             status=PublicCrop.STATUS_PUBLISHED,
         )
         .select_related('crop_species')
+        .prefetch_related('translations')
         .order_by('-updated_at', '-id')
     )
     for row in rows:

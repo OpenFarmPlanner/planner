@@ -720,7 +720,7 @@ export function PublicCropSyncPanel({
   const { t, i18n } = useTranslation(['crops', 'common']);
   const contributorTrustEnabled = useContributorTrustEnabled();
   const locale = getActiveFormattingLocale();
-  const uiLanguage = normalizeLanguageTag(i18n.resolvedLanguage ?? i18n.language) ?? FALLBACK_LANGUAGE;
+  const uiLanguage = normalizeLanguageTag(i18n?.resolvedLanguage ?? i18n?.language) ?? FALLBACK_LANGUAGE;
   const loadedNotesLanguageCode = normalizeLanguageTag(notesLanguageCode) ?? '';
 
   if (loadError) {

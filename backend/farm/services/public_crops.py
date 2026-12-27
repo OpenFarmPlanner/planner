@@ -839,6 +839,8 @@ def build_public_crop_changed_fields(
 ) -> list[dict[str, Any]]:
     changes: list[dict[str, Any]] = []
     for field in sorted(current_snapshot):
+        if field == 'translations' and field not in previous_snapshot:
+            continue
         old_value = previous_snapshot.get(field)
         new_value = current_snapshot.get(field)
         if _same_public_field_value(field, old_value, new_value):
@@ -1312,6 +1314,28 @@ def _snapshot_translations(snapshot: Mapping[str, Any]) -> dict[str, str] | None
     return cleaned
 
 
+def _changed_translation_languages_since(
+    public_crop: PublicCrop, target_version: int,
+) -> set[str]:
+    """Languages whose translation row changed in any revision after ``target_version``."""
+    changed: set[str] = set()
+    for changed_fields in public_crop.revisions.filter(
+        version__gt=target_version,
+    ).values_list('changed_fields', flat=True):
+        if not isinstance(changed_fields, list):
+            continue
+        for entry in changed_fields:
+            if not isinstance(entry, Mapping) or entry.get('field') != 'translations':
+                continue
+            old_map = entry.get('old_value') if isinstance(entry.get('old_value'), Mapping) else {}
+            new_map = entry.get('new_value') if isinstance(entry.get('new_value'), Mapping) else {}
+            for lang in set(old_map) | set(new_map):
+                normalized = normalize_language_code(lang if isinstance(lang, str) else None)
+                if normalized and old_map.get(lang) != new_map.get(lang):
+                    changed.add(normalized)
+    return changed
+
+
 def _restore_public_crop_translations(
     public_crop: PublicCrop, target_translations: Mapping[str, str],
 ) -> None:
@@ -1364,8 +1388,19 @@ def restore_public_crop_version(
         locked, version, previous_snapshot, actors,
     )
     target_translations = _snapshot_translations(target_revision.snapshot)
+    next_translations: dict[str, str] | None = None
+    if target_translations is not None:
+        changed_langs = _changed_translation_languages_since(locked, version)
+        if changed_langs:
+            candidate = dict(previous_translations)
+            for lang in changed_langs:
+                if lang in target_translations:
+                    candidate[lang] = target_translations[lang]
+                else:
+                    candidate.pop(lang, None)
+            next_translations = candidate
     translations_changed = (
-        target_translations is not None and target_translations != previous_translations
+        next_translations is not None and next_translations != previous_translations
     )
     if proposal is not None:
         reviewed_changes = {
@@ -1415,8 +1450,8 @@ def restore_public_crop_version(
         locked.field_provenance = next_provenance
         update_field_names.append('field_provenance')
     _save_edited_public_crop(locked, update_field_names, user=user)
-    if target_translations is not None:
-        _restore_public_crop_translations(locked, target_translations)
+    if translations_changed and next_translations is not None:
+        _restore_public_crop_translations(locked, next_translations)
     create_public_crop_revision(
         public_crop=locked,
         user=user,
