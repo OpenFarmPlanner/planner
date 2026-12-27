@@ -10,6 +10,10 @@ import { useTranslation } from '../i18n';
 import { tokenizeSearchQuery } from '../search/searchText';
 import type { YieldComparisonCropGroup } from './yieldComparisonFilters';
 import { growingAreaChoices } from './growingAreaFilterChoices';
+import {
+  renderLimitedFilterTags,
+  singleLineFilterAutocompleteSx,
+} from './yieldFilterAutocomplete';
 
 interface Props {
   options: YieldComparisonFilterOptions;
@@ -214,7 +218,6 @@ function YieldComparisonMobileFilterToolbar({
             multiple
             options={groups}
             value={selected}
-            limitTags={2}
             disableCloseOnSelect
             openOnFocus
             size="small"
@@ -227,6 +230,7 @@ function YieldComparisonMobileFilterToolbar({
               return items.filter(group => terms.every(term => group.terms.some(name => name.includes(term))));
             }}
             onChange={(_, next) => changeCrops(next)}
+            renderValue={renderLimitedFilterTags(2, group => group.name)}
             renderInput={params => (
               <TextField
                 {...params}
@@ -238,7 +242,7 @@ function YieldComparisonMobileFilterToolbar({
             sx={{
               width: '100%',
               '& .MuiInputBase-root': { minHeight: 44 },
-              '& .MuiAutocomplete-clearIndicator': { visibility: 'visible' },
+              ...singleLineFilterAutocompleteSx,
             }}
           />
           <TextField
@@ -316,7 +320,7 @@ export function YieldComparisonFilterBar(props: Props) {
   return <Stack spacing={1}>
     <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
       <Autocomplete
-        id={cropInputId} multiple options={groups} value={selected} limitTags={1} disableCloseOnSelect
+        id={cropInputId} multiple options={groups} value={selected} disableCloseOnSelect
         openOnFocus size="small" clearText={t('filters.clearCrops')}
         getOptionLabel={group => group.name} getOptionKey={group => group.key}
         isOptionEqualToValue={(group, value) => group.key === value.key}
@@ -325,12 +329,13 @@ export function YieldComparisonFilterBar(props: Props) {
           return items.filter(group => terms.every(term => group.terms.some(name => name.includes(term))));
         }}
         onChange={(_, next) => changeCrops(next)}
+        renderValue={renderLimitedFilterTags(1, group => group.name)}
         renderInput={params => <TextField {...params} label={t('filters.crop')}
           placeholder={selected.length === 0 ? t('filters.allCrops') : undefined}
           slotProps={{ ...params.slotProps, inputLabel: { ...params.slotProps.inputLabel, shrink: true } }} />}
         sx={{
           flex: '2 1 13rem', maxWidth: { xs: '100%', sm: '24rem' }, minWidth: 0,
-          '& .MuiAutocomplete-clearIndicator': { visibility: 'visible' },
+          ...singleLineFilterAutocompleteSx,
         }}
       />
       <TextField select size="small" sx={selectStyles} label={t('plantingPlans:columns.location')}

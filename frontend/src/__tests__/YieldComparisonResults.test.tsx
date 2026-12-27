@@ -263,4 +263,79 @@ describe('YieldComparisonFilterBar mobile sheet (#2215)', () => {
     window.history.back();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
+
+  it('keeps comparison crop chips single-line with +N across focus and blur on desktop and mobile (#2953)', async () => {
+    const user = userEvent.setup();
+    const options: YieldComparisonFilterOptions = {
+      crops: [
+        { id: 1, culture: 'Kohlrabi', name: 'Kohlrabi', crop_species: 1, culture_label: null, variety: '', search_names: ['Kohlrabi'] },
+        { id: 2, culture: 'Pflücksalat', name: 'Pflücksalat', crop_species: 2, culture_label: null, variety: '', search_names: ['Pflücksalat'] },
+        { id: 3, culture: 'Zucchini', name: 'Zucchini', crop_species: 3, culture_label: null, variety: '', search_names: ['Zucchini'] },
+      ],
+      locations: [],
+      fields: [],
+      beds: [],
+    };
+    const groups = groupYieldComparisonCrops(options.crops, 'de');
+
+    function Harness() {
+      const [filters, setFilters] = useState<YieldComparisonFilters>(DEFAULT_YIELD_COMPARISON_FILTERS);
+      const selected = groups.filter(group => filters.cropKeys.includes(group.key));
+      return (
+        <YieldComparisonFilterBar
+          options={options}
+          groups={groups}
+          selected={selected}
+          filters={filters}
+          onChange={setFilters}
+        />
+      );
+    }
+
+    setCompactViewport(false);
+    const { unmount } = render(<Harness />);
+    const desktopCrops = screen.getByRole('combobox', { name: 'Kultur', exact: true });
+    await user.click(desktopCrops);
+    await user.click(await screen.findByRole('option', { name: 'Kohlrabi', exact: true }));
+    await user.click(await screen.findByRole('option', { name: 'Pflücksalat', exact: true }));
+    await user.keyboard('{Escape}');
+
+    const desktopRoot = desktopCrops.closest('.MuiAutocomplete-root') as HTMLElement;
+    const desktopInputRoot = desktopRoot.querySelector('.MuiAutocomplete-inputRoot') as HTMLElement;
+    expect(desktopCrops).toHaveFocus();
+    expect(desktopRoot.querySelectorAll('.MuiChip-root')).toHaveLength(1);
+    expect(desktopRoot).toHaveTextContent('+1');
+    expect(desktopInputRoot).toHaveStyle({ flexWrap: 'nowrap' });
+
+    await user.tab();
+    expect(desktopCrops).not.toHaveFocus();
+    expect(desktopRoot.querySelectorAll('.MuiChip-root')).toHaveLength(1);
+    expect(desktopRoot).toHaveTextContent('+1');
+    expect(desktopInputRoot).toHaveStyle({ flexWrap: 'nowrap' });
+    unmount();
+
+    setCompactViewport(true);
+    render(<Harness />);
+    await user.click(screen.getByRole('button', { name: 'Filter' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Filter' });
+    const mobileCrops = within(dialog).getByRole('combobox', { name: 'Kultur', exact: true });
+    await user.click(mobileCrops);
+    await user.click(await screen.findByRole('option', { name: 'Kohlrabi', exact: true }));
+    await user.click(await screen.findByRole('option', { name: 'Pflücksalat', exact: true }));
+    await user.click(await screen.findByRole('option', { name: 'Zucchini', exact: true }));
+    await user.keyboard('{Escape}');
+
+    const mobileRoot = mobileCrops.closest('.MuiAutocomplete-root') as HTMLElement;
+    const mobileInputRoot = mobileRoot.querySelector('.MuiAutocomplete-inputRoot') as HTMLElement;
+    expect(mobileCrops).toHaveFocus();
+    expect(mobileRoot.querySelectorAll('.MuiChip-root')).toHaveLength(2);
+    expect(mobileRoot).toHaveTextContent('+1');
+    expect(mobileInputRoot).toHaveStyle({ flexWrap: 'nowrap' });
+
+    await user.tab();
+    expect(mobileCrops).not.toHaveFocus();
+    expect(mobileRoot.querySelectorAll('.MuiChip-root')).toHaveLength(2);
+    expect(mobileRoot).toHaveTextContent('+1');
+    expect(mobileInputRoot).toHaveStyle({ flexWrap: 'nowrap' });
+  });
 });
