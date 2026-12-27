@@ -1301,7 +1301,8 @@
         "actions": {
           "created": "Creación",
           "updated": "Edición",
-          "restored": "Restauración"
+          "restored": "Restauración",
+          "approval_undone": "Aprobación deshecha"
         },
         "preparedBy": "Preparado por {{name}} con un token de API"
       },
@@ -1621,6 +1622,12 @@
         "undoRejectConflict": "No se puede deshacer el rechazo porque ya se ha actuado sobre esta contribución.",
         "undoRejectExpired": "Ha expirado el plazo para deshacer este rechazo.",
         "undoRejectError": "No se pudo deshacer el rechazo.",
+        "undoApprove": "Deshacer",
+        "undoApproveSuccess": "Se ha deshecho la aprobación. La contribución vuelve a estar pendiente.",
+        "undoApproveConflict": "No se puede deshacer la aprobación porque la entrada, la contribución o un cultivo de proyecto vinculado ya se ha modificado o importado.",
+        "undoApproveExpired": "Ha expirado el plazo para deshacer esta aprobación.",
+        "undoApproveSessionRequired": "Una aprobación solo puede deshacerse en la aplicación web.",
+        "undoApproveError": "No se pudo deshacer la aprobación.",
         "groups": {
           "inheritedValue": "{{value}} (heredado)",
           "current": "Actual",

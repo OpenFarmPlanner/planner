@@ -50,19 +50,28 @@ from datetime import timedelta
 from typing import Any
 
 from django.db import IntegrityError, transaction
+from django.db.models import Max
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework.exceptions import ValidationError as ApiValidationError
 
 from crops.models import CropSpecies
+from crops.plant_families import coerce_plant_family_key
+from farm.crop_light import normalize_crop_light
+from farm.history.records import _serialize_instance
 from farm.models import (
     Crop,
     PublicCrop,
     PublicCropChangeProposal,
     PublicCropRevision,
+    PublicCropTradeName,
+    PublicCropTradeNameEvent,
     format_crop_display_name,
 )
-from farm.models.crops import set_crop_field_value
+from farm.models.crops import (
+    PLANT_FAMILY_REFERENCE_FIELDS,
+    set_crop_field_value,
+)
 from farm.services import contribution_messages
 from farm.services.change_packages import (
     prepared_change_origin,
@@ -94,11 +103,18 @@ from farm.services.public_crops import (
     PublicCropStatusTransitionError,
     VarietyParentReviewContext,
     _publication_identity_is_taken,
+    _record_library_crop_revision,
+    _record_public_crop_status_event,
+    _restore_public_crop_translations,
     approve_new_publish_proposal,
     approve_public_crop_version_restore,
     build_public_crop_snapshot,
+    create_public_crop_revision,
     find_general_public_crop,
+    find_public_crop_identity_conflict,
+    get_public_user_label,
     is_species_level_entry,
+    lock_crop_project,
     normalize_language_code,
     notify_change_proposal_reviewed,
     prepare_public_crop_edit_values,
@@ -108,6 +124,7 @@ from farm.services.public_crops import (
     public_crop_revision_values,
     reject_new_publish_proposal,
     restore_rejected_new_publish_draft,
+    revision_actor,
     update_public_crop_directly,
     variety_parent_review_conflict,
     withdraw_new_publish_proposal,
@@ -184,6 +201,8 @@ REVIEW_NOTE_MAX_LENGTH = 2000
 # proposer notification is held before becoming visible (#2380). Slightly longer
 # than the 10 s snackbar so a click right before auto-hide still succeeds.
 REJECTION_UNDO_WINDOW_SECONDS = 12
+# Same grace window for undoing a single approval (#3164).
+APPROVAL_UNDO_WINDOW_SECONDS = REJECTION_UNDO_WINDOW_SECONDS
 
 
 class ChangeProposalReviewError(Exception):
@@ -1612,10 +1631,16 @@ def _record_decision(
     proposal.rejection_undo_token = None
     proposal.rejection_undo_expires_at = None
     proposal.rejection_notification_id = None
+    proposal.approval_undo_token = None
+    proposal.approval_undo_expires_at = None
+    proposal.approval_notification_id = None
+    proposal.approval_undo_snapshot = {}
     update_fields = [
         'status', 'active_dedupe_key', 'reviewed_by', 'reviewed_at',
         'review_note', 'group_decisions',
         'rejection_undo_token', 'rejection_undo_expires_at', 'rejection_notification_id',
+        'approval_undo_token', 'approval_undo_expires_at', 'approval_notification_id',
+        'approval_undo_snapshot',
         'updated_at',
     ]
     if save_proposed_data:
@@ -1661,6 +1686,133 @@ def _check_bulk_eligible(proposal: PublicCropChangeProposal, locked: PublicCrop)
         )
 
 
+def is_approval_undoable_proposal(proposal: PublicCropChangeProposal) -> bool:
+    """Only single edit or new-entry approvals outside packages are undoable (#3164)."""
+    return (
+        proposal.package_id is None
+        and proposal.kind in (
+            PublicCropChangeProposal.KIND_EDIT,
+            PublicCropChangeProposal.KIND_NEW_PUBLISH,
+        )
+        and public_crop_proposed_restore_version(proposal) is None
+    )
+
+
+def _max_revision_id(public_crop: PublicCrop) -> int | None:
+    return public_crop.revisions.aggregate(max_id=Max('id'))['max_id']
+
+
+def _max_trade_name_event_id(public_crop: PublicCrop) -> int | None:
+    return public_crop.trade_name_events.aggregate(max_id=Max('id'))['max_id']
+
+
+def _capture_trade_names(public_crop: PublicCrop) -> list[dict[str, Any]]:
+    return [
+        {
+            'language_code': row.language_code,
+            'name': row.name,
+            'source_url': row.source_url,
+            'created_by_id': row.created_by_id,
+            'updated_by_id': row.updated_by_id,
+        }
+        for row in public_crop.trade_names.order_by('language_code')
+    ]
+
+
+def _capture_edit_undo_before(locked: PublicCrop) -> dict[str, Any]:
+    return {
+        'kind': PublicCropChangeProposal.KIND_EDIT,
+        'before_version': locked.version,
+        'before_snapshot': json_safe(build_public_crop_snapshot(locked)),
+        'before_variety_normalized': locked.variety_normalized,
+        'before_field_provenance': copy.deepcopy(
+            locked.field_provenance if isinstance(locked.field_provenance, dict) else {},
+        ),
+        'before_translations': locked.descriptions_by_language(),
+        'before_trade_names': _capture_trade_names(locked),
+    }
+
+
+def _capture_new_publish_undo_before(locked: PublicCrop) -> dict[str, Any]:
+    return {
+        'kind': PublicCropChangeProposal.KIND_NEW_PUBLISH,
+        'before': {
+            'snapshot': json_safe(build_public_crop_snapshot(locked)),
+            'name': locked.name,
+            'name_normalized': locked.name_normalized,
+            'variety_normalized': locked.variety_normalized,
+            'status': locked.status,
+            'removal_reason': locked.removal_reason,
+            'status_note': locked.status_note,
+            'published_at': locked.published_at.isoformat() if locked.published_at else None,
+            'version': locked.version,
+            'field_provenance': copy.deepcopy(
+                locked.field_provenance if isinstance(locked.field_provenance, dict) else {},
+            ),
+            'translations': locked.descriptions_by_language(),
+            'species_change_entry_count': locked.species_change_entries.count(),
+            'other_proposal_count': locked.change_proposals.count(),
+            'report_count': locked.reports.count(),
+            'discussion_topic_count': locked.discussion_topics.count(),
+            'relink_request_count': locked.species_relink_requests.count(),
+        },
+    }
+
+
+def _finalize_approval_undo_snapshot(
+    *,
+    before: dict[str, Any],
+    locked: PublicCrop,
+    proposal: PublicCropChangeProposal,
+    undo_collector: dict[str, Any],
+) -> dict[str, Any]:
+    common = {
+        'proposal_updated_at': proposal.updated_at.isoformat(),
+        'proposal_reviewed_at': proposal.reviewed_at.isoformat() if proposal.reviewed_at else None,
+        'proposal_revision': proposal.revision or 1,
+        'after_version': locked.version,
+        'after_entry_updated_at': locked.updated_at.isoformat(),
+        'after_max_revision_id': _max_revision_id(locked),
+        'after_max_trade_name_event_id': _max_trade_name_event_id(locked),
+    }
+    if before['kind'] == PublicCropChangeProposal.KIND_EDIT:
+        entry_changed = locked.version != before['before_version']
+        after_translations = locked.descriptions_by_language()
+        after_trade_name_langs = set(
+            locked.trade_names.values_list('language_code', flat=True),
+        )
+        pruned_trade_names = [
+            row for row in before['before_trade_names']
+            if row['language_code'] not in after_trade_name_langs
+        ]
+        approval_snapshot = None
+        if entry_changed:
+            approval_snapshot = json_safe(build_public_crop_snapshot(locked))
+            approval_snapshot['translations'] = after_translations
+        return {
+            'kind': PublicCropChangeProposal.KIND_EDIT,
+            **common,
+            'entry_changed': entry_changed,
+            'before_version': before['before_version'],
+            'before_snapshot': before['before_snapshot'],
+            'before_variety_normalized': before['before_variety_normalized'],
+            'before_field_provenance': before['before_field_provenance'],
+            'before_translations': before['before_translations'],
+            'after_translations': after_translations,
+            'approval_snapshot': approval_snapshot,
+            'pruned_trade_names': pruned_trade_names,
+        }
+    return {
+        'kind': PublicCropChangeProposal.KIND_NEW_PUBLISH,
+        **common,
+        'before': before['before'],
+        'after_translations': locked.descriptions_by_language(),
+        'created_revision_id': undo_collector.get('created_revision_id'),
+        'general_entry': undo_collector.get('general_entry'),
+        'project_crops': undo_collector.get('project_crops') or [],
+    }
+
+
 @transaction.atomic
 def _approve_locked(
     *,
@@ -1676,6 +1828,7 @@ def _approve_locked(
     provenance_updates: Mapping[str, Any] | None = None,
     require_bulk_eligible: bool = False,
     ai_suggestion_submitted_at: Any = None,
+    enable_undo: bool = False,
 ) -> PublicCropChangeProposal:
     from farm.services import moderation_suggestions
 
@@ -1693,6 +1846,19 @@ def _approve_locked(
     suggestion = moderation_suggestions.current_suggestion(
         proposal, locked, ai_suggestion_submitted_at,
     )
+    can_undo = (
+        enable_undo
+        and not require_bulk_eligible
+        and is_approval_undoable_proposal(proposal)
+    )
+    undo_before: dict[str, Any] | None = None
+    undo_collector: dict[str, Any] | None = None
+    if can_undo:
+        if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
+            undo_before = _capture_new_publish_undo_before(locked)
+            undo_collector = {}
+        else:
+            undo_before = _capture_edit_undo_before(locked)
     records: list[dict[str, Any]] = []
     save_proposed_data = False
     with prepared_change_origin(proposal):
@@ -1701,6 +1867,7 @@ def _approve_locked(
             decisions=decisions,
             review_against_current=review_against_current,
             provenance_updates=provenance_updates,
+            undo_collector=undo_collector,
         )
     partial = any(record['decision'] == DECISION_REJECT for record in records)
     _record_decision(
@@ -1710,6 +1877,34 @@ def _approve_locked(
         user, review_note, records,
         save_proposed_data=save_proposed_data,
     )
+    if can_undo and undo_before is not None:
+        locked.refresh_from_db()
+        proposal.public_crop = locked
+        undo_expires_at = proposal.reviewed_at + timedelta(seconds=APPROVAL_UNDO_WINDOW_SECONDS)
+        undo_token = secrets.token_urlsafe(32)
+        proposal.approval_undo_token = undo_token
+        proposal.approval_undo_expires_at = undo_expires_at
+        proposal.approval_undo_snapshot = _finalize_approval_undo_snapshot(
+            before=undo_before,
+            locked=locked,
+            proposal=proposal,
+            undo_collector=undo_collector or {},
+        )
+        # Hold the approval notification until the undo window expires so the
+        # contributor never sees an approval that is undone (#3164).
+        notification = (
+            notify_change_proposal_reviewed(proposal, visible_at=undo_expires_at)
+            if should_notify_contributor(proposal, user, bulk=False) else None
+        )
+        proposal.approval_notification_id = notification.pk if notification is not None else None
+        # Omit 'updated_at' so it stays identical to snapshot['proposal_updated_at']
+        # and the HTTP response returned to the moderator.
+        proposal.save(update_fields=[
+            'approval_undo_token',
+            'approval_undo_expires_at',
+            'approval_notification_id',
+            'approval_undo_snapshot',
+        ])
     moderation_suggestions.record_decision_outcome(proposal, suggestion)
     return proposal
 
@@ -1722,6 +1917,7 @@ def _apply_approval(
     decisions: Mapping[str, GroupDecision] | None,
     review_against_current: bool,
     provenance_updates: Mapping[str, Any] | None,
+    undo_collector: dict[str, Any] | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
     """Write what an approval changes in the library; return the group decisions."""
     records: list[dict[str, Any]] = []
@@ -1779,6 +1975,7 @@ def _apply_approval(
             proposed_provenance=new_publish_provenance or None,
             proposal_author=proposal.proposed_by,
             review_against_current=review_against_current,
+            undo_collector=undo_collector,
         )
     elif public_crop_proposed_restore_version(proposal) is not None:
         if decisions is not None:
@@ -1817,6 +2014,7 @@ def approve_change_proposal(
     group_provenance: Any = None,
     require_bulk_eligible: bool = False,
     ai_suggestion_submitted_at: Any = None,
+    enable_undo: bool = False,
 ) -> PublicCropChangeProposal:
     """Approve one proposal exactly as reviewed, or raise without writing anything.
 
@@ -1831,9 +2029,11 @@ def approve_change_proposal(
     ``ai_suggestion_submitted_at`` names the AI suggestion the moderator saw;
     only that one is compared with the decision (#2751).
     ``require_bulk_eligible`` refuses, under the write locks, a proposal a
-    bulk approval has to leave to single review (#2394). The decision, the
-    entry's new version and its history are written in one transaction; the
-    contributor is notified after it.
+    bulk approval has to leave to single review (#2394). ``enable_undo`` arms
+    the 12-second approval undo window and holds the contributor notification
+    for eligible single approvals (#3164). The decision, the entry's new
+    version and its history are written in one transaction; the contributor is
+    notified after it when no undo window is active.
     """
     from farm.services.public_crops import dismiss_change_proposal_notifications
 
@@ -1855,9 +2055,13 @@ def approve_change_proposal(
         provenance_updates=validated_provenance,
         require_bulk_eligible=require_bulk_eligible,
         ai_suggestion_submitted_at=ai_suggestion_submitted_at,
+        enable_undo=enable_undo,
     )
     dismiss_change_proposal_notifications(proposal)
-    if should_notify_contributor(proposal, user, bulk=require_bulk_eligible):
+    if (
+        not proposal.approval_undo_token
+        and should_notify_contributor(proposal, user, bulk=require_bulk_eligible)
+    ):
         notify_change_proposal_reviewed(proposal)
     if not require_bulk_eligible:
         # A bulk approval settles its packages once, after the batch.
@@ -1941,6 +2145,10 @@ def _reject_locked(
     proposal.group_decisions = []
     proposal.rejection_undo_token = undo_token
     proposal.rejection_undo_expires_at = undo_expires_at
+    proposal.approval_undo_token = None
+    proposal.approval_undo_expires_at = None
+    proposal.approval_notification_id = None
+    proposal.approval_undo_snapshot = {}
     # Hold the rejection notification until the undo window expires so the
     # contributor never sees a misleading rejection that is undone (#2380).
     notification = (
@@ -1958,6 +2166,10 @@ def _reject_locked(
         'rejection_undo_token',
         'rejection_undo_expires_at',
         'rejection_notification_id',
+        'approval_undo_token',
+        'approval_undo_expires_at',
+        'approval_notification_id',
+        'approval_undo_snapshot',
         'updated_at',
     ])
     moderation_suggestions.record_decision_outcome(proposal, suggestion)
@@ -2233,6 +2445,10 @@ def _restore_rejected_proposal_to_pending(
     proposal.rejection_undo_token = None
     proposal.rejection_undo_expires_at = None
     proposal.rejection_notification_id = None
+    proposal.approval_undo_token = None
+    proposal.approval_undo_expires_at = None
+    proposal.approval_notification_id = None
+    proposal.approval_undo_snapshot = {}
     update_fields = [
         'status',
         'active_dedupe_key',
@@ -2243,6 +2459,10 @@ def _restore_rejected_proposal_to_pending(
         'rejection_undo_token',
         'rejection_undo_expires_at',
         'rejection_notification_id',
+        'approval_undo_token',
+        'approval_undo_expires_at',
+        'approval_notification_id',
+        'approval_undo_snapshot',
         'updated_at',
     ]
     try:
@@ -2430,3 +2650,517 @@ def withdraw_change_proposal(
     dismiss_change_proposal_notifications(proposal)
     settle_packages([proposal.package_id], user)
     return proposal
+
+
+_CROP_FIELDS_BY_ATTNAME = {field.attname: field for field in Crop._meta.concrete_fields}
+
+
+def _approval_undo_conflict(
+    detail: str = (
+        'This approval cannot be undone because the entry, contribution, or linked project '
+        'crop changed afterwards.'
+    ),
+) -> ChangeProposalReviewError:
+    return ChangeProposalReviewError(
+        'approval_undo_conflict',
+        detail,
+        status_code=409,
+    )
+
+
+def _restore_public_crop_snapshot_fields(
+    locked: PublicCrop,
+    snapshot: Mapping[str, Any],
+) -> None:
+    for field in PUBLIC_CROP_EDITABLE_FIELDS:
+        value = snapshot.get(field, {} if field == 'specific_properties' else None)
+        if field in PLANT_FAMILY_REFERENCE_FIELDS:
+            value = coerce_plant_family_key(value)
+        elif field == 'light_requirement':
+            value = normalize_crop_light(value)
+        elif field in {
+            'botanical_name', 'seed_type', 'pests_diseases',
+            'water_requirement', 'life_cycle', 'winter_hardiness', 'annual_harvest_window',
+            'recommended_planning_type',
+        } and value is None:
+            value = ''
+        else:
+            model_field = PublicCrop._meta.get_field(field)
+            if value is not None and not model_field.is_relation:
+                value = model_field.to_python(value)
+        set_crop_field_value(locked, field, value)
+
+
+def _restore_pruned_trade_names(
+    locked: PublicCrop,
+    pruned_trade_names: list[dict[str, Any]],
+    user: Any,
+) -> None:
+    for item in pruned_trade_names:
+        language_code = item['language_code']
+        if PublicCropTradeName.objects.filter(
+            public_crop=locked, language_code=language_code,
+        ).exists():
+            raise _approval_undo_conflict()
+        row = PublicCropTradeName.objects.create(
+            public_crop=locked,
+            language_code=language_code,
+            name=item['name'],
+            source_url=item.get('source_url') or '',
+            created_by_id=item.get('created_by_id'),
+            updated_by_id=item.get('updated_by_id'),
+        )
+        PublicCropTradeNameEvent.objects.create(
+            public_crop=locked,
+            language_code=language_code,
+            action=PublicCropTradeNameEvent.ACTION_REVERTED,
+            old_name='',
+            new_name=row.name,
+            old_source_url='',
+            new_source_url=row.source_url,
+            origin_api=False,
+            created_by=user,
+        )
+
+
+def _check_approval_undo_entry_unchanged(
+    locked: PublicCrop,
+    snapshot: Mapping[str, Any],
+) -> None:
+    if (
+        locked.status != PublicCrop.STATUS_PUBLISHED
+        or locked.version != snapshot.get('after_version')
+        or locked.updated_at.isoformat() != snapshot.get('after_entry_updated_at')
+        or _max_revision_id(locked) != snapshot.get('after_max_revision_id')
+        or _max_trade_name_event_id(locked) != snapshot.get('after_max_trade_name_event_id')
+        or locked.descriptions_by_language() != snapshot.get('after_translations')
+    ):
+        raise _approval_undo_conflict()
+
+
+def _check_approval_undo_deadline(proposal: PublicCropChangeProposal) -> None:
+    now = timezone.now()
+    if proposal.approval_undo_expires_at is None or now >= proposal.approval_undo_expires_at:
+        raise ChangeProposalReviewError(
+            'approval_undo_expired',
+            'The undo window for this approval has expired.',
+            status_code=409,
+        )
+
+
+def _validate_approval_undo_proposal(
+    proposal: PublicCropChangeProposal,
+    *,
+    user: Any,
+    undo_token: str,
+    expected_proposal_updated_at: str | None,
+    expected_proposal_revision: int | None,
+) -> dict[str, Any]:
+    if (
+        proposal.status not in (
+            PublicCropChangeProposal.STATUS_APPROVED,
+            PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED,
+        )
+        or not is_approval_undoable_proposal(proposal)
+        or proposal.reviewed_by_id != getattr(user, 'pk', None)
+        or not proposal.approval_undo_token
+        or not secrets.compare_digest(
+            proposal.approval_undo_token.encode(), undo_token.encode(),
+        )
+    ):
+        raise _approval_undo_conflict()
+
+    _check_expected_proposal_state(
+        proposal,
+        expected_proposal_updated_at=expected_proposal_updated_at,
+        expected_proposal_revision=expected_proposal_revision,
+        conflict_factory=_approval_undo_conflict,
+    )
+
+    snapshot = proposal.approval_undo_snapshot
+    if not isinstance(snapshot, dict) or snapshot.get('kind') != proposal.kind:
+        raise _approval_undo_conflict()
+
+    reviewed_at_iso = proposal.reviewed_at.isoformat() if proposal.reviewed_at else None
+    if (
+        snapshot.get('proposal_updated_at') != proposal.updated_at.isoformat()
+        or snapshot.get('proposal_revision') != (proposal.revision or 1)
+        or snapshot.get('proposal_reviewed_at') != reviewed_at_iso
+    ):
+        raise _approval_undo_conflict()
+
+    return snapshot
+
+
+def _apply_edit_approval_undo(
+    locked: PublicCrop,
+    snapshot: Mapping[str, Any],
+    *,
+    user: Any,
+) -> None:
+    if not snapshot.get('entry_changed'):
+        return
+
+    before_snapshot = snapshot['before_snapshot']
+    restored_variety = before_snapshot.get('variety') or ''
+    if restored_variety != locked.variety:
+        conflict = find_public_crop_identity_conflict(locked, variety=restored_variety)
+        if conflict is not None:
+            raise _approval_undo_conflict()
+
+    _restore_public_crop_snapshot_fields(locked, before_snapshot)
+    locked.variety_normalized = snapshot['before_variety_normalized']
+    locked.field_provenance = copy.deepcopy(snapshot.get('before_field_provenance') or {})
+    locked.version = max(locked.version, 1) + 1
+    locked.save()
+    _restore_public_crop_translations(locked, snapshot.get('before_translations') or {})
+    pruned_trade_names = snapshot.get('pruned_trade_names') or []
+    if pruned_trade_names:
+        _restore_pruned_trade_names(locked, pruned_trade_names, user)
+    create_public_crop_revision(
+        public_crop=locked,
+        user=user,
+        action=PublicCropRevision.ACTION_APPROVAL_UNDONE,
+        previous_snapshot=snapshot['approval_snapshot'],
+        restored_from_version=snapshot['before_version'],
+    )
+
+
+def _check_no_external_imports(
+    entry_ids: list[int],
+    project_crops_snapshot: list[dict[str, Any]],
+) -> None:
+    allowed_source: dict[int, set[int]] = {entry_id: set() for entry_id in entry_ids}
+    allowed_derived: dict[int, set[int]] = {entry_id: set() for entry_id in entry_ids}
+    for entry in project_crops_snapshot:
+        after = entry.get('after') or {}
+        src_id = after.get('source_public_crop_id')
+        drv_id = after.get('derived_from_public_crop_id')
+        if src_id in allowed_source:
+            allowed_source[src_id].add(entry['id'])
+        if drv_id in allowed_derived:
+            allowed_derived[drv_id].add(entry['id'])
+
+    for entry_id in entry_ids:
+        if (
+            Crop.all_objects
+            .filter(source_public_crop_id=entry_id)
+            .exclude(pk__in=allowed_source[entry_id])
+            .exists()
+        ):
+            raise _approval_undo_conflict(
+                'This approval cannot be undone because the new entry has already been imported.',
+            )
+        if (
+            Crop.all_objects
+            .filter(derived_from_public_crop_id=entry_id)
+            .exclude(pk__in=allowed_derived[entry_id])
+            .exists()
+        ):
+            raise _approval_undo_conflict(
+                'This approval cannot be undone because the new entry has already been imported.',
+            )
+
+
+def _restore_project_crop_from_snapshot(
+    entry: Mapping[str, Any],
+    *,
+    user: Any,
+    actor_label: str,
+) -> None:
+    crop_id = entry['id']
+    crop = Crop.all_objects.get(pk=crop_id)
+    before_undo = _serialize_instance(crop)
+    restore_kwargs: dict[str, Any] = {'updated_at': timezone.now()}
+    for attname in entry['changed_fields']:
+        if attname == 'id' or attname not in _CROP_FIELDS_BY_ATTNAME:
+            continue
+        field = _CROP_FIELDS_BY_ATTNAME[attname]
+        raw_val = entry['before'].get(attname)
+        if field.is_relation or raw_val is None:
+            restore_kwargs[attname] = raw_val
+        else:
+            restore_kwargs[attname] = field.to_python(raw_val)
+    Crop.all_objects.filter(pk=crop_id).update(**restore_kwargs)
+    crop.refresh_from_db()
+    with revision_actor(user, public_label=actor_label):
+        _record_library_crop_revision(crop, before_undo, force=True)
+
+
+def _check_general_entry_undo_safe(
+    general_entry: PublicCrop,
+    general_entry_meta: Mapping[str, Any],
+    *,
+    locked_pk: int,
+) -> None:
+    if (
+        general_entry.status != PublicCrop.STATUS_PUBLISHED
+        or general_entry.version != 1
+        or general_entry.updated_at.isoformat() != general_entry_meta.get('after_updated_at')
+        or general_entry.descriptions_by_language()
+        != general_entry_meta.get('after_translations')
+        or general_entry.revisions.filter(version__gt=1).exists()
+        or general_entry.change_proposals.exists()
+        or general_entry.trade_names.exists()
+        or general_entry.trade_name_events.exists()
+        or general_entry.reports.exists()
+        or general_entry.discussion_topics.exists()
+        or general_entry.species_relink_requests.exists()
+        or general_entry.species_change_entries.exists()
+        or (
+            general_entry.crop_species_id is not None
+            and PublicCrop.objects.filter(
+                crop_species_id=general_entry.crop_species_id,
+                status=PublicCrop.STATUS_PUBLISHED,
+            ).exclude(pk__in=[locked_pk, general_entry.pk]).exists()
+        )
+    ):
+        raise _approval_undo_conflict()
+
+
+def _check_project_crops_undo_safe(
+    project_crops_snapshot: list[dict[str, Any]],
+    locked_crop_rows: Mapping[int, dict[str, Any]],
+) -> None:
+    for entry in project_crops_snapshot:
+        current_row = locked_crop_rows.get(entry['id'])
+        if current_row is None or current_row.get('updated_at') != entry.get('after_updated_at'):
+            raise _approval_undo_conflict()
+        for attname in entry['changed_fields']:
+            if current_row.get(attname) != entry['after'].get(attname):
+                raise _approval_undo_conflict()
+
+
+def _check_new_publish_relations_unchanged(
+    locked: PublicCrop,
+    before: Mapping[str, Any],
+) -> None:
+    if (
+        locked.species_change_entries.count() != before.get('species_change_entry_count', 0)
+        or locked.change_proposals.count() != before.get('other_proposal_count', 1)
+        or locked.reports.count() != before.get('report_count', 0)
+        or locked.discussion_topics.count() != before.get('discussion_topic_count', 0)
+        or locked.species_relink_requests.count() != before.get('relink_request_count', 0)
+    ):
+        raise _approval_undo_conflict()
+
+
+def _validate_and_undo_new_publish_approval(
+    proposal: PublicCropChangeProposal,
+    locked: PublicCrop,
+    snapshot: Mapping[str, Any],
+    *,
+    user: Any,
+) -> None:
+    before = snapshot['before']
+    project_crops_snapshot: list[dict[str, Any]] = list(snapshot.get('project_crops') or [])
+    general_entry_meta = snapshot.get('general_entry')
+
+    # Lock projects and touched project crops in consistent PK order.
+    for project_id in sorted({entry['project_id'] for entry in project_crops_snapshot}):
+        lock_crop_project(project_id)
+    crop_ids = sorted({entry['id'] for entry in project_crops_snapshot})
+    locked_crop_rows: dict[int, dict[str, Any]] = {}
+    if crop_ids:
+        Crop.all_objects.select_for_update().filter(pk__in=crop_ids).order_by('pk').exists()
+        locked_crop_rows = {
+            row['id']: json_safe(row)
+            for row in Crop.all_objects.filter(pk__in=crop_ids).values()
+        }
+
+    general_entry: PublicCrop | None = None
+    entry_ids = [locked.pk]
+    if isinstance(general_entry_meta, dict) and general_entry_meta.get('id'):
+        general_entry = (
+            PublicCrop.objects.select_for_update().filter(pk=general_entry_meta['id']).first()
+        )
+        if general_entry is None:
+            raise _approval_undo_conflict()
+        entry_ids.append(general_entry.pk)
+
+    _check_approval_undo_entry_unchanged(locked, snapshot)
+    _check_new_publish_relations_unchanged(locked, before)
+    if general_entry is not None and isinstance(general_entry_meta, dict):
+        _check_general_entry_undo_safe(general_entry, general_entry_meta, locked_pk=locked.pk)
+    _check_no_external_imports(entry_ids, project_crops_snapshot)
+    _check_project_crops_undo_safe(project_crops_snapshot, locked_crop_rows)
+    _check_approval_undo_deadline(proposal)
+
+    actor_label = get_public_user_label(user) or ''
+    for entry in project_crops_snapshot:
+        _restore_project_crop_from_snapshot(entry, user=user, actor_label=actor_label)
+
+    if general_entry is not None:
+        general_entry.delete()
+
+    created_revision_id = snapshot.get('created_revision_id')
+    if created_revision_id is not None:
+        PublicCropRevision.objects.filter(
+            public_crop=locked, pk=created_revision_id,
+        ).delete()
+
+    _restore_public_crop_snapshot_fields(locked, before['snapshot'])
+    locked.name = before['name']
+    locked.name_normalized = before['name_normalized']
+    locked.variety_normalized = before['variety_normalized']
+    locked.field_provenance = copy.deepcopy(before.get('field_provenance') or {})
+    locked.version = before['version']
+    locked.status = PublicCrop.STATUS_DRAFT
+    locked.removal_reason = before.get('removal_reason') or ''
+    locked.status_note = before.get('status_note') or ''
+    locked.published_at = (
+        parse_datetime(before['published_at']) if before.get('published_at') else None
+    )
+    locked.status_changed_at = timezone.now()
+    locked.status_changed_by = user
+    locked.save()
+    _restore_public_crop_translations(locked, before.get('translations') or {})
+    _record_public_crop_status_event(
+        public_crop=locked,
+        from_status=PublicCrop.STATUS_PUBLISHED,
+        to_status=PublicCrop.STATUS_DRAFT,
+        user=user,
+        reason='approval_undone',
+    )
+
+
+def _restore_approved_proposal_to_pending(
+    proposal: PublicCropChangeProposal,
+    locked: PublicCrop,
+) -> PublicCropChangeProposal:
+    from farm.services.moderation_suggestions import forget_decision_outcome
+    from farm.services.public_crop_proposal_dedupe import _advance_updated_at
+    from notifications.models import Notification
+
+    # The approval no longer stands, so it no longer counts for the evaluation (#2751, #3164).
+    forget_decision_outcome(proposal)
+
+    if proposal.approval_notification_id is not None:
+        Notification.objects.filter(
+            pk=proposal.approval_notification_id,
+            recipient_id=proposal.proposed_by_id,
+            notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
+        ).delete()
+
+    save_proposed_data = False
+    if (
+        isinstance(proposal.proposed_data, dict)
+        and '_rejected_new_entry_values' in proposal.proposed_data
+    ):
+        proposal.proposed_data = {
+            key: value for key, value in proposal.proposed_data.items()
+            if key != '_rejected_new_entry_values'
+        }
+        save_proposed_data = True
+
+    previous_updated_at = proposal.updated_at
+    proposal.status = PublicCropChangeProposal.STATUS_PENDING
+    proposal.active_dedupe_key = _available_active_dedupe_key(proposal, locked)
+    proposal.reviewed_by = None
+    proposal.reviewed_at = None
+    proposal.review_note = ''
+    proposal.group_decisions = []
+    proposal.rejection_undo_token = None
+    proposal.rejection_undo_expires_at = None
+    proposal.rejection_notification_id = None
+    proposal.approval_undo_token = None
+    proposal.approval_undo_expires_at = None
+    proposal.approval_notification_id = None
+    proposal.approval_undo_snapshot = {}
+    update_fields = [
+        'status',
+        'active_dedupe_key',
+        'reviewed_by',
+        'reviewed_at',
+        'review_note',
+        'group_decisions',
+        'rejection_undo_token',
+        'rejection_undo_expires_at',
+        'rejection_notification_id',
+        'approval_undo_token',
+        'approval_undo_expires_at',
+        'approval_notification_id',
+        'approval_undo_snapshot',
+        'updated_at',
+    ]
+    if save_proposed_data:
+        update_fields.append('proposed_data')
+    try:
+        with transaction.atomic():
+            proposal.save(update_fields=update_fields)
+    except IntegrityError:
+        proposal.active_dedupe_key = None
+        proposal.save(update_fields=update_fields)
+    _advance_updated_at(proposal, previous_updated_at)
+    return proposal
+
+
+@transaction.atomic
+def _undo_approve_locked(
+    *,
+    public_crop: PublicCrop,
+    proposal_id: int | str,
+    user: Any,
+    undo_token: Any,
+    expected_proposal_updated_at: str | None = None,
+    expected_proposal_revision: int | None = None,
+) -> PublicCropChangeProposal:
+    if not isinstance(undo_token, str) or not undo_token.strip():
+        raise ChangeProposalReviewError(
+            'undo_token_required',
+            'Send the approval undo token.',
+            status_code=400,
+        )
+
+    locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
+    proposal = (
+        PublicCropChangeProposal.objects
+        .select_for_update(of=('self',))
+        .select_related('proposed_by__public_profile', 'reviewed_by__public_profile')
+        .filter(public_crop=locked, pk=proposal_id)
+        .first()
+    )
+    if proposal is None:
+        raise PublicCropChangeProposal.DoesNotExist()
+
+    snapshot = _validate_approval_undo_proposal(
+        proposal,
+        user=user,
+        undo_token=undo_token.strip(),
+        expected_proposal_updated_at=expected_proposal_updated_at,
+        expected_proposal_revision=expected_proposal_revision,
+    )
+
+    if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
+        _validate_and_undo_new_publish_approval(proposal, locked, snapshot, user=user)
+    else:
+        _check_approval_undo_entry_unchanged(locked, snapshot)
+        _check_approval_undo_deadline(proposal)
+        _apply_edit_approval_undo(locked, snapshot, user=user)
+
+    return _restore_approved_proposal_to_pending(proposal, locked)
+
+
+def undo_approve_change_proposal(
+    *,
+    public_crop: PublicCrop,
+    proposal_id: int | str,
+    user: Any,
+    undo_token: Any,
+    expected_proposal_updated_at: str | None = None,
+    expected_proposal_revision: int | None = None,
+) -> PublicCropChangeProposal:
+    """Undo a recent single approval before its contributor notification becomes visible (#3164)."""
+    from farm.services.live_contributions import refresh_moderation_summary
+
+    proposal = _undo_approve_locked(
+        public_crop=public_crop,
+        proposal_id=proposal_id,
+        user=user,
+        undo_token=undo_token,
+        expected_proposal_updated_at=expected_proposal_updated_at,
+        expected_proposal_revision=expected_proposal_revision,
+    )
+    refresh_moderation_summary(bump=False)
+    return proposal
+

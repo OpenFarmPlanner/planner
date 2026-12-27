@@ -598,7 +598,7 @@ class PublicCropProposalFeedbackTest(DRFAPITestCase):
         self.assertEqual(silent_response.status_code, status.HTTP_200_OK, silent_response.data)
         contexts = {
             item['context']['proposal']: item['context']
-            for item in self._notifications(self.contributor_client)
+            for item in self._notifications(self.contributor_client, after_undo_window=True)
         }
         self.assertEqual(
             contexts[str(noted.pk)]['review_note'], 'Thanks, checked against the catalogue.',

@@ -1260,7 +1260,8 @@
         "actions": {
           "created": "Skapad",
           "updated": "Redigerad",
-          "restored": "Återställd"
+          "restored": "Återställd",
+          "approval_undone": "Godkännande ångrat"
         },
         "preparedBy": "Förberedd av {{name}} via en API-token"
       },
@@ -1571,6 +1572,12 @@
         "undoRejectConflict": "Det går inte att ångra avvisningen eftersom bidraget redan har behandlats vidare.",
         "undoRejectExpired": "Tiden för att ångra avvisningen har gått ut.",
         "undoRejectError": "Det gick inte att ångra avvisningen.",
+        "undoApprove": "Ångra",
+        "undoApproveSuccess": "Godkännandet har ångrats. Bidraget väntar åter på granskning.",
+        "undoApproveConflict": "Det går inte att ångra godkännandet eftersom posten, bidraget eller en länkad projektgröda redan har ändrats eller importerats.",
+        "undoApproveExpired": "Tiden för att ångra godkännandet har gått ut.",
+        "undoApproveSessionRequired": "Ett godkännande kan bara ångras i webbappen.",
+        "undoApproveError": "Det gick inte att ångra godkännandet.",
         "groups": {
           "inheritedValue": "{{value}} (ärvt)",
           "current": "Nuvarande",

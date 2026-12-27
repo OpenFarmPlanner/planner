@@ -1301,7 +1301,8 @@
         "actions": {
           "created": "Création",
           "updated": "Modification",
-          "restored": "Restauration"
+          "restored": "Restauration",
+          "approval_undone": "Validation annulée"
         },
         "preparedBy": "Préparée par {{name}} via un jeton API"
       },
@@ -1621,6 +1622,12 @@
         "undoRejectConflict": "Impossible d'annuler ce refus, car cette contribution a déjà fait l'objet d'une autre action.",
         "undoRejectExpired": "Le délai pour annuler ce refus est écoulé.",
         "undoRejectError": "Impossible d'annuler le refus.",
+        "undoApprove": "Annuler",
+        "undoApproveSuccess": "La validation a été annulée. La contribution est de nouveau en attente.",
+        "undoApproveConflict": "Impossible d'annuler cette validation, car la fiche, la contribution ou une culture de projet liée a déjà été modifiée ou importée.",
+        "undoApproveExpired": "Le délai pour annuler cette validation est écoulé.",
+        "undoApproveSessionRequired": "Une validation ne peut être annulée que dans l'application web.",
+        "undoApproveError": "Impossible d'annuler la validation.",
         "groups": {
           "inheritedValue": "{{value}} (hérité)",
           "current": "Actuel",
