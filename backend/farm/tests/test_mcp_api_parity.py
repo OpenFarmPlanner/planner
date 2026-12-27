@@ -151,7 +151,7 @@ class McpApiParityContractTests(APITestCase):
         """Decisions stay in the app (#2503, #2750, #2751)."""
         for spec in MCP_TOOL_SPECS:
             with self.subTest(tool=spec.name):
-                for verb in ('approve', 'reject', 'merge', 'reopen', 'undo-reject'):
+                for verb in ('approve', 'reject', 'merge', 'reopen', 'undo-reject', 'undo-approve'):
                     self.assertNotIn(f'/{verb}', spec.path)
 
     def test_no_tool_commits_reverts_or_cancels_a_crop_species_change(self) -> None:

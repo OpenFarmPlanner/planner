@@ -72,6 +72,9 @@ export function VersionCard({
           {revision.action === 'restored' && revision.restored_from_version ? (
             <Chip size="small" label={t('library.page.versions.restoredFrom', { version: revision.restored_from_version })} variant="outlined" />
           ) : null}
+          {isCurrentVersion && revision.action === 'approval_undone' ? (
+            <Chip size="small" label={t('library.page.versions.actions.approval_undone')} variant="outlined" />
+          ) : null}
           <Chip
             size="small"
             label={isCurrentVersion ? t('library.page.versions.current') : t(`library.page.versions.actions.${revision.action}`)}

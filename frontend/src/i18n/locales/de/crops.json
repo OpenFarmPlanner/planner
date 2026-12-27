@@ -1260,7 +1260,8 @@
         "actions": {
           "created": "Erstellt",
           "updated": "Bearbeitet",
-          "restored": "Wiederhergestellt"
+          "restored": "Wiederhergestellt",
+          "approval_undone": "Freigabe rückgängig gemacht"
         },
         "preparedBy": "Vorbereitet von {{name}} über ein API-Token"
       },
@@ -1571,6 +1572,12 @@
         "undoRejectConflict": "Die Ablehnung kann nicht rückgängig gemacht werden, weil dieser Beitrag inzwischen anderweitig bearbeitet wurde.",
         "undoRejectExpired": "Die Zeit zum Rückgängigmachen dieser Ablehnung ist abgelaufen.",
         "undoRejectError": "Die Ablehnung konnte nicht rückgängig gemacht werden.",
+        "undoApprove": "Rückgängig",
+        "undoApproveSuccess": "Die Freigabe wurde rückgängig gemacht. Der Beitrag ist wieder offen.",
+        "undoApproveConflict": "Die Freigabe kann nicht rückgängig gemacht werden, weil der Eintrag, der Beitrag oder eine verknüpfte Projektkultur inzwischen geändert oder importiert wurde.",
+        "undoApproveExpired": "Die Zeit zum Rückgängigmachen dieser Freigabe ist abgelaufen.",
+        "undoApproveSessionRequired": "Eine Freigabe kann nur in der Web-App rückgängig gemacht werden.",
+        "undoApproveError": "Die Freigabe konnte nicht rückgängig gemacht werden.",
         "groups": {
           "inheritedValue": "{{value}} (geerbt)",
           "current": "Aktuell",

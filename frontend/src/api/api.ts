@@ -108,7 +108,9 @@ import type {
   PublicCropChangeProposal,
   PublicCropChangeProposalQueuePage,
   PublicCropChangeProposalQueueStatus,
+  PublicCropChangeProposalApprovalResponse,
   PublicCropChangeProposalRejectionResponse,
+  PublicCropChangeProposalUndoApprovalPayload,
   PublicCropChangeProposalReviewedState,
   PublicCropChangeProposalUndoRejectionPayload,
   PublicCropProposalGroupDecision,
@@ -669,7 +671,7 @@ export const publicCropAPI = {
     groupDecisions?: PublicCropProposalGroupDecision[],
     groupProvenance?: Record<string, PublicCropFieldProvenanceUpdate | null>,
   ) =>
-    http.post<PublicCropChangeProposal>(
+    http.post<PublicCropChangeProposalApprovalResponse>(
       `/public-crops/${id}/change-proposals/${proposalId}/approve/`,
       {
         review_note: reviewNote,
@@ -677,6 +679,15 @@ export const publicCropAPI = {
         ...(groupDecisions ? { group_decisions: groupDecisions } : {}),
         ...(groupProvenance && Object.keys(groupProvenance).length > 0 ? { group_provenance: groupProvenance } : {}),
       },
+    ),
+  undoApproveChangeProposal: (
+    id: number,
+    proposalId: number,
+    payload: PublicCropChangeProposalUndoApprovalPayload,
+  ) =>
+    http.post<PublicCropChangeProposal>(
+      `/public-crops/${id}/change-proposals/${proposalId}/undo-approve/`,
+      payload,
     ),
   rejectChangeProposal: (
     id: number,

@@ -1539,11 +1539,32 @@ The rules live in `farm/services/moderation_suggestions.py`:
   suggested rejection and then approves, or took over a suggested approval and
   then rejects, while the feedback field still holds the unchanged draft from
   the suggestion, a confirmation dialog warns first and offers *Rückmeldung
-  bearbeiten* (returning focus to the note field) or *Trotzdem senden* (undoing
-  an approval itself is tracked separately as part 2 of #3164). The bulk
-  approval lists each contribution's suggestion; its rules are unchanged. The
-  moderation page loads the evaluation totals alongside the queue, never holding
-  it up.
+  bearbeiten* (returning focus to the note field) or *Trotzdem senden*. After a
+  single whole or partial approval in a browser session (not bulk approvals,
+  confirmed change packages, version restores, crop species corrections or
+  API-token/MCP calls), the snackbar offers *Rückgängig* for 12 seconds
+  (`APPROVAL_UNDO_WINDOW_SECONDS = 12`, `POST .../undo-approve/`,
+  `approval_undo_token` / `approval_undo_expires_at` /
+  `approval_notification_id` / `approval_undo_snapshot`) and holds the
+  contributor's review notification via `visible_at` until the window expires.
+  Undoing within the window deletes the held notification, removes the AI
+  suggestion outcome via `forget_decision_outcome()` while keeping the
+  suggestion and contribution messages intact, clears the review fields and
+  restores the proposal to `pending` with its `active_dedupe_key`. For an edit
+  of an existing entry, history stays append-only: undo writes a new
+  `PublicCropRevision` with `action = 'approval_undone'` and the previous
+  values, translations and any pruned trade names. For a new entry, undo
+  returns the entry to `draft`, deletes the exact created general entry and
+  publication revision if untouched, and restores every mutated project crop
+  row (including its links and species) to its pre-approval state. Only the
+  approving moderator in a browser session can undo; concurrent calls serialize
+  on the entry and proposal row locks, and undo is refused with `409`
+  (`approval_undo_conflict` / `approval_undo_expired`) or `403`
+  (`session_required`) if the window expired, another moderator or credential
+  tried, or the entry, contribution, created general entry or any linked
+  project crop changed or was imported in the meantime. The bulk approval lists
+  each contribution's suggestion; its rules are unchanged. The moderation page
+  loads the evaluation totals alongside the queue, never holding it up.
 - **Contributors never see it.** My contributions, project contributions, the
   data export and the minimized queue responses of tokens and connections leave
   it out.

@@ -249,6 +249,7 @@ NEW_REPLIES_QUEUE = 'new_replies'
 _PROPOSAL_REVIEW_ACTIONS = frozenset({
     'change_proposal_review',
     'approve_change_proposal',
+    'undo_approve_change_proposal',
     'reject_change_proposal',
     'undo_reject_change_proposal',
     'reopen_change_proposal',
@@ -2047,6 +2048,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             return forbidden
 
         public_crop = self.get_object()
+        is_session = request.auth is None and get_request_api_token(request) is None
         try:
             proposal = public_crop_proposals.approve_change_proposal(
                 public_crop=public_crop,
@@ -2062,6 +2064,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 group_decisions=request.data.get('group_decisions'),
                 group_provenance=request.data.get('group_provenance'),
                 ai_suggestion_submitted_at=request.data.get('ai_suggestion_submitted_at'),
+                enable_undo=is_session,
             )
         except PublicCropChangeProposal.DoesNotExist:
             raise Http404('No PublicCropChangeProposal matches the given query.') from None
@@ -2073,6 +2076,51 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             PublicCropRevisionNotFoundError,
         ) as error:
             return self._version_restore_error_response(error)
+        data = dict(PublicCropChangeProposalSerializer(proposal).data)
+        if is_session and proposal.approval_undo_token and proposal.approval_undo_expires_at:
+            data['approval_undo'] = {
+                'token': proposal.approval_undo_token,
+                'expires_at': proposal.approval_undo_expires_at.isoformat(),
+                'window_seconds': public_crop_proposals.APPROVAL_UNDO_WINDOW_SECONDS,
+            }
+        return Response(data)
+
+    @action(
+        detail=True,
+        methods=['post'],
+        url_path=r'change-proposals/(?P<proposal_id>[^/.]+)/undo-approve',
+    )
+    def undo_approve_change_proposal(
+        self, request: Request, pk: int | None = None, proposal_id: str | None = None,
+    ) -> Response:
+        """Undo an accidental single approval during its short undo window (#3164)."""
+        if (forbidden := self._guest_demo_write_forbidden(request)) is not None:
+            return forbidden
+        if (forbidden := self._moderator_required_response(request)) is not None:
+            return forbidden
+        if request.auth is not None or get_request_api_token(request) is not None:
+            return api_error_response(
+                code='session_required',
+                detail='An approval can only be undone in the web app.',
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+
+        public_crop = self.get_object()
+        try:
+            proposal = public_crop_proposals.undo_approve_change_proposal(
+                public_crop=public_crop,
+                proposal_id=proposal_id,
+                user=request.user,
+                undo_token=request.data.get('undo_token'),
+                expected_proposal_updated_at=request.data.get('expected_proposal_updated_at'),
+                expected_proposal_revision=_optional_int(
+                    request.data.get('expected_proposal_revision'),
+                ),
+            )
+        except PublicCropChangeProposal.DoesNotExist:
+            raise Http404('No PublicCropChangeProposal matches the given query.') from None
+        except public_crop_proposals.ChangeProposalReviewError as error:
+            return self._proposal_review_error_response(error)
         return Response(PublicCropChangeProposalSerializer(proposal).data)
 
     @action(

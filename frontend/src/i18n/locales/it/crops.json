@@ -1301,7 +1301,8 @@
         "actions": {
           "created": "Creazione",
           "updated": "Modificata",
-          "restored": "Ripristinata"
+          "restored": "Ripristinata",
+          "approval_undone": "Approvazione annullata"
         },
         "preparedBy": "Preparata da {{name}} tramite un token API"
       },
@@ -1619,6 +1620,12 @@
         "undoRejectConflict": "Impossibile annullare il rifiuto perché questo contributo è già stato gestito in altro modo.",
         "undoRejectExpired": "Il tempo per annullare questo rifiuto è scaduto.",
         "undoRejectError": "Impossibile annullare il rifiuto.",
+        "undoApprove": "Annulla",
+        "undoApproveSuccess": "L'approvazione è stata annullata. Il contributo è di nuovo in attesa.",
+        "undoApproveConflict": "Impossibile annullare l'approvazione perché la voce, il contributo o una coltura del progetto collegata è già stata modificata o importata.",
+        "undoApproveExpired": "Il tempo per annullare questa approvazione è scaduto.",
+        "undoApproveSessionRequired": "Un'approvazione può essere annullata solo nell'app web.",
+        "undoApproveError": "Impossibile annullare l'approvazione.",
         "groups": {
           "inheritedValue": "{{value}} (ereditato)",
           "current": "Attuale",

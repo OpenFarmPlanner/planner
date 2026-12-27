@@ -1260,7 +1260,8 @@
         "actions": {
           "created": "Created",
           "updated": "Edited",
-          "restored": "Restored"
+          "restored": "Restored",
+          "approval_undone": "Approval undone"
         },
         "preparedBy": "Prepared by {{name}} via an API token"
       },
@@ -1571,6 +1572,12 @@
         "undoRejectConflict": "The rejection cannot be undone because this contribution has already been acted on.",
         "undoRejectExpired": "The time to undo this rejection has expired.",
         "undoRejectError": "The rejection could not be undone.",
+        "undoApprove": "Undo",
+        "undoApproveSuccess": "The approval was undone. The contribution is pending again.",
+        "undoApproveConflict": "The approval cannot be undone because the entry, the contribution, or a linked project crop has since been changed or imported.",
+        "undoApproveExpired": "The time to undo this approval has expired.",
+        "undoApproveSessionRequired": "An approval can only be undone in the web app.",
+        "undoApproveError": "The approval could not be undone.",
         "groups": {
           "inheritedValue": "{{value}} (inherited)",
           "current": "Current",
