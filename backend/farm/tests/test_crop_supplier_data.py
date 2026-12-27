@@ -255,6 +255,215 @@ class CropSupplierDataApiTest(APITestCase):
         self.assertEqual(offer.seed_status, 'conventional')
         self.assertEqual(offer.seed_exemption_status, 'approved')
 
+    def test_replace_offer_for_same_supplier_in_one_save(self) -> None:
+        old_offer = CropSupplierData.objects.create(
+            crop=self.crop, supplier=self.supplier, project=self.project,
+            supplier_product_name='Old product', notes='Old note', price='2.00',
+        )
+        self.crop.selected_seed_demand_supplier = self.supplier
+        self.crop.save(update_fields=['selected_seed_demand_supplier'])
+
+        baseline = self.client.patch(f'/openfarmplanner/api/crops/{self.crop.id}/', {
+            'notes': 'Before replace',
+        }, format='json')
+        self.assertEqual(baseline.status_code, status.HTTP_200_OK, baseline.data)
+        before_version = EntityRevision.objects.filter(
+            project=self.project, entity_type='crop', object_id=self.crop.id,
+        ).latest('id')
+
+        response = self.client.patch(f'/openfarmplanner/api/crops/{self.crop.id}/', {
+            'supplier_data_input': [{
+                'supplier_id': self.supplier.id,
+                'supplier_product_name': 'New product',
+                'notes': 'New note',
+                'price': '4.50',
+            }],
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        offers = list(CropSupplierData.objects.filter(crop=self.crop))
+        self.assertEqual(len(offers), 1)
+        self.assertNotEqual(offers[0].id, old_offer.id)
+        self.assertEqual(offers[0].supplier_id, self.supplier.id)
+        self.assertEqual(offers[0].supplier_product_name, 'New product')
+        self.assertEqual(str(offers[0].price), '4.50')
+        self.crop.refresh_from_db()
+        self.assertEqual(self.crop.selected_seed_demand_supplier_id, self.supplier.id)
+
+        # Undo via project history restores the previous offer and selection.
+        restored = self.client.post('/openfarmplanner/api/history/project/restore/', {
+            'history_id': before_version.id,
+        }, format='json')
+        self.assertEqual(restored.status_code, status.HTTP_200_OK, restored.data)
+        restored_offers = list(CropSupplierData.objects.filter(crop=self.crop))
+        self.assertEqual([(o.id, o.supplier_id, o.notes) for o in restored_offers], [
+            (old_offer.id, self.supplier.id, 'Old note'),
+        ])
+        self.crop.refresh_from_db()
+        self.assertEqual(self.crop.selected_seed_demand_supplier_id, self.supplier.id)
+
+    def test_swap_two_existing_offers_preserves_values_ids_and_undo(self) -> None:
+        second = Supplier.objects.create(
+            name='Second supplier', project=self.project, homepage_url='https://second.example',
+        )
+        offer_a = CropSupplierData.objects.create(
+            crop=self.crop, supplier=self.supplier, project=self.project,
+            supplier_product_name='Product A', notes='Note A', price='3.00',
+            seed_status='organic',
+        )
+        offer_b = CropSupplierData.objects.create(
+            crop=self.crop, supplier=second, project=self.project,
+            supplier_product_name='Product B', notes='Note B', price='7.50',
+            seed_status='conventional',
+        )
+        created_at_a = offer_a.created_at
+        created_at_b = offer_b.created_at
+        self.crop.selected_seed_demand_supplier = self.supplier
+        self.crop.save(update_fields=['selected_seed_demand_supplier'])
+
+        # Baseline revision right before the swap.
+        baseline = self.client.patch(f'/openfarmplanner/api/crops/{self.crop.id}/', {
+            'notes': 'Before swap',
+        }, format='json')
+        self.assertEqual(baseline.status_code, status.HTTP_200_OK, baseline.data)
+        before_swap_rev = EntityRevision.objects.filter(
+            project=self.project, entity_type='crop', object_id=self.crop.id,
+        ).latest('id')
+
+        # Partial swap: omitted fields must stay intact on both offers.
+        response = self.client.patch(f'/openfarmplanner/api/crops/{self.crop.id}/', {
+            'supplier_data_input': [
+                {'id': offer_a.id, 'supplier_id': second.id, 'notes': 'Note A swapped'},
+                {'id': offer_b.id, 'supplier_id': self.supplier.id, 'notes': 'Note B swapped'},
+            ],
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        offer_a.refresh_from_db()
+        offer_b.refresh_from_db()
+        self.assertEqual(offer_a.supplier_id, second.id)
+        self.assertEqual(offer_a.supplier_product_name, 'Product A')
+        self.assertEqual(offer_a.notes, 'Note A swapped')
+        self.assertEqual(str(offer_a.price), '3.00')
+        self.assertEqual(offer_a.seed_status, 'organic')
+        self.assertEqual(offer_a.created_at, created_at_a)
+        self.assertEqual(offer_b.supplier_id, self.supplier.id)
+        self.assertEqual(offer_b.supplier_product_name, 'Product B')
+        self.assertEqual(offer_b.notes, 'Note B swapped')
+        self.assertEqual(str(offer_b.price), '7.50')
+        self.assertEqual(offer_b.seed_status, 'conventional')
+        self.assertEqual(offer_b.created_at, created_at_b)
+        self.crop.refresh_from_db()
+        self.assertEqual(self.crop.selected_seed_demand_supplier_id, self.supplier.id)
+
+        # Undo via project history restores original supplier assignments without collision.
+        restored = self.client.post('/openfarmplanner/api/history/project/restore/', {
+            'history_id': before_swap_rev.id,
+        }, format='json')
+        self.assertEqual(restored.status_code, status.HTTP_200_OK, restored.data)
+        offer_a.refresh_from_db()
+        offer_b.refresh_from_db()
+        self.assertEqual(offer_a.supplier_id, self.supplier.id)
+        self.assertEqual(offer_a.notes, 'Note A')
+        self.assertEqual(offer_a.created_at, created_at_a)
+        self.assertEqual(offer_b.supplier_id, second.id)
+        self.assertEqual(offer_b.notes, 'Note B')
+        self.assertEqual(offer_b.created_at, created_at_b)
+
+    def test_three_way_cycle_chain_move_and_shift_with_new_offer(self) -> None:
+        second = Supplier.objects.create(name='Second', project=self.project)
+        third = Supplier.objects.create(name='Third', project=self.project)
+        offer_a = CropSupplierData.objects.create(
+            crop=self.crop, supplier=self.supplier, project=self.project, notes='A',
+        )
+        offer_b = CropSupplierData.objects.create(
+            crop=self.crop, supplier=second, project=self.project, notes='B',
+        )
+        offer_c = CropSupplierData.objects.create(
+            crop=self.crop, supplier=third, project=self.project, notes='C',
+        )
+        # 3-way rotation cycle.
+        cycle = self.client.patch(f'/openfarmplanner/api/crops/{self.crop.id}/', {
+            'supplier_data_input': [
+                {'id': offer_a.id, 'supplier_id': second.id},
+                {'id': offer_b.id, 'supplier_id': third.id},
+                {'id': offer_c.id, 'supplier_id': self.supplier.id},
+            ],
+        }, format='json')
+        self.assertEqual(cycle.status_code, status.HTTP_200_OK, cycle.data)
+        self.assertEqual(
+            {
+                o.id: (o.supplier_id, o.notes)
+                for o in CropSupplierData.objects.filter(crop=self.crop)
+            },
+            {
+                offer_a.id: (second.id, 'A'),
+                offer_b.id: (third.id, 'B'),
+                offer_c.id: (self.supplier.id, 'C'),
+            },
+        )
+
+        # Move existing offer away from supplier A and add a new offer for supplier A.
+        shift = self.client.patch(f'/openfarmplanner/api/crops/{self.crop.id}/', {
+            'supplier_data_input': [
+                {'id': offer_a.id, 'supplier_id': second.id},
+                {'id': offer_b.id, 'supplier_id': third.id},
+                {'supplier_id': self.supplier.id, 'notes': 'Fresh A'},
+            ],
+        }, format='json')
+        self.assertEqual(shift.status_code, status.HTTP_200_OK, shift.data)
+        self.assertEqual(
+            set(
+                CropSupplierData.objects.filter(crop=self.crop).values_list('supplier_id', 'notes'),
+            ),
+            {(second.id, 'A'), (third.id, 'B'), (self.supplier.id, 'Fresh A')},
+        )
+
+    def test_duplicate_supplier_in_final_state_rejected_atomically(self) -> None:
+        existing = CropSupplierData.objects.create(
+            crop=self.crop, supplier=self.supplier, project=self.project, notes='Keep offer',
+        )
+        self.crop.notes = 'Keep crop'
+        self.crop.save(update_fields=['notes'])
+        url = f'/openfarmplanner/api/crops/{self.crop.id}/'
+
+        cases = (
+            ('existing_plus_new', [
+                {'id': existing.id, 'supplier_id': self.supplier.id, 'notes': 'Changed'},
+                {'supplier_id': self.supplier.id, 'notes': 'Duplicate'},
+            ]),
+            ('two_new_same_id', [
+                {'supplier_id': self.supplier.id, 'notes': 'First'},
+                {'supplier_id': self.supplier.id, 'notes': 'Second'},
+            ]),
+            ('existing_id_plus_matching_name', [
+                {'id': existing.id, 'supplier_id': self.supplier.id},
+                {'supplier_name_input': '  reinsaat  '},
+            ]),
+            ('two_new_same_normalized_name', [
+                {'id': existing.id, 'supplier_id': self.supplier.id},
+                {'supplier_name_input': 'Brand New'},
+                {'supplier_name_input': '  brand   new '},
+            ]),
+        )
+        for label, rows in cases:
+            with self.subTest(case=label):
+                response = self.client.patch(url, {
+                    'notes': 'Must roll back',
+                    'supplier_data_input': rows,
+                }, format='json')
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+                self.assertIn('supplier_id', response.data)
+                self.assertEqual(response.data['supplier_id'], ['supplier_data_duplicate'])
+                self.crop.refresh_from_db()
+                self.assertEqual(self.crop.notes, 'Keep crop')
+                offers = list(CropSupplierData.objects.filter(crop=self.crop))
+                self.assertEqual([(o.id, o.supplier_id, o.notes) for o in offers], [
+                    (existing.id, self.supplier.id, 'Keep offer'),
+                ])
+                self.assertFalse(Supplier.objects.filter(name_normalized='brand new').exists())
+
+
 
 class CropSupplierDataReadNameWriteTest(APITestCase):
     """Writes that copy the read shape never drop supplier offers silently (#2377)."""

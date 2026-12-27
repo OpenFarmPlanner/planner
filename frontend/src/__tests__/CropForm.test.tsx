@@ -1020,6 +1020,57 @@ describe('CropForm', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  it('opens and focuses a duplicate supplier entry on submit, keeps Save enabled, and clears on change or removal', async () => {
+    supplierListMock.mockResolvedValue({
+      data: { results: [{ id: 10, name: 'Bingenheimer' }, { id: 11, name: 'Dreschflegel' }] },
+    });
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <CropForm section="supplierData" hasExternalChanges
+        crop={{
+          ...CROP_A,
+          supplier_data: [
+            { id: 1, supplier_id: 10, supplier_name: 'Bingenheimer', packaging_sizes: [] },
+            { id: 2, supplier_id: 10, supplier_name: 'Bingenheimer', packaging_sizes: [] },
+          ],
+        }}
+        onSave={onSave}
+        onCancel={() => {}}
+      />,
+    );
+
+    const [, second] = await screen.findAllByTestId('crop-supplier-data-row');
+    const secondToggle = within(within(second).getByRole('heading', { level: 3 })).getByRole('button');
+    expect(secondToggle).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(within(second).getByRole('heading', { level: 3 })).toHaveTextContent('Bingenheimer'));
+
+    // Submit stays enabled per ux-principles.md (2026-12-16).
+    const saveButton = screen.getByRole('button', { name: 'form.save' });
+    expect(saveButton).not.toBeDisabled();
+    fireEvent.click(saveButton);
+
+    expect(await within(second).findByText('errors.supplierDataDuplicate')).toBeInTheDocument();
+    expect(secondToggle).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(within(second).getByRole('combobox', { name: 'form.supplier' })).toHaveFocus());
+    expect(onSave).not.toHaveBeenCalled();
+
+    // Choosing another supplier clears the duplicate error immediately.
+    fireEvent.mouseDown(within(second).getByRole('combobox', { name: 'form.supplier' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Dreschflegel' }));
+    expect(screen.queryByText('errors.supplierDataDuplicate')).not.toBeInTheDocument();
+
+    // Re-selecting the duplicate supplier and removing the entry also clears it.
+    fireEvent.mouseDown(within(second).getByRole('combobox', { name: 'form.supplier' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Bingenheimer' }));
+    fireEvent.click(saveButton);
+    expect(await within(second).findByText('errors.supplierDataDuplicate')).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+
+    fireEvent.click(within(second).getByRole('button', { name: 'form.removeSupplierDataNamed' }));
+    expect(screen.queryByText('errors.supplierDataDuplicate')).not.toBeInTheDocument();
+  });
+
   it('adds another supplier entry expanded, collapses the others and discards it again', async () => {
     supplierListMock.mockResolvedValueOnce({ data: { results: [{ id: 10, name: 'Bingenheimer' }] } });
 

@@ -84,7 +84,7 @@ import { useCompanionFormRows } from './useCompanionFormRows';
 import type { CompanionFormRow } from './companions';
 import { hasSupplierInformation } from './supplierDataRows';
 import {
-  getSupplierEntryIssues,
+  getAllSupplierEntryIssues,
   hasSupplierEntryIssue,
   supplierEntryIndexesForSaveError,
   useSupplierOfferEntries,
@@ -829,8 +829,8 @@ export function CropForm({
   // Validate on every change
   const validateAndSet = useCallback((draft: Partial<Crop>, mode: 'live' | 'submit' = hasSubmitted ? 'submit' : 'live') => {
     if (showSupplierDataSection) {
-      const valid = !(draft.supplier_data ?? []).some((row) => (
-        hasSupplierEntryIssue(getSupplierEntryIssues(row), mode)
+      const valid = !getAllSupplierEntryIssues(draft.supplier_data ?? []).some((issues) => (
+        hasSupplierEntryIssue(issues, mode)
       ));
       setErrors({});
       setIsValid(valid);
@@ -1405,14 +1405,16 @@ export function CropForm({
     const { isValid: formValid, errors: validationErrors } = validateAndSet(formData, 'submit');
     const companionsValid = showSupplierDataSection || companionRows.validate();
     if (showSupplierDataSection) {
-      const entryIssues = (formData.supplier_data ?? []).map(getSupplierEntryIssues);
+      const entryIssues = getAllSupplierEntryIssues(formData.supplier_data ?? []);
       const affected = entryIssues.flatMap((issues, index) => (hasSupplierEntryIssue(issues, 'submit') ? [index] : []));
       if (affected.length > 0) {
         setSaveError(entryIssues.some((issues) => issues.missingSupplier)
           ? t('form.supplierDataMissingSupplier')
-          : entryIssues.some((issues) => issues.currencyRequired)
-            ? t('form.offerCurrencyRequired')
-            : t('messages.fixErrors'));
+          : entryIssues.some((issues) => issues.duplicateSupplier)
+            ? t('errors.supplierDataDuplicate')
+            : entryIssues.some((issues) => issues.currencyRequired)
+              ? t('form.offerCurrencyRequired')
+              : t('messages.fixErrors'));
         supplierEntries.reveal(affected);
         setFocusInvalidRequest((count) => count + 1);
         return;
