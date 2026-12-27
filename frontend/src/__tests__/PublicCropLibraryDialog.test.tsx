@@ -245,6 +245,7 @@ describe('PublicCropLibraryDialog', () => {
   });
   beforeEach(() => {
     mockMobileViewport();
+    window.localStorage.clear();
     window.sessionStorage.clear();
     window.history.replaceState({ page: 'crops' }, '', '/app/crops');
   });
