@@ -36,6 +36,7 @@ import type {
   TimingWindowKind,
 } from '../api/types';
 import { extractApiErrorCode, extractApiErrorMessage } from '../api/errors';
+import { SaveErrorAlert } from '../deployAnnouncement/SaveErrorAlert';
 import {
   Dialog,
   DialogTitle,
@@ -2038,9 +2039,9 @@ export function CropForm({
           },
         ]}>
           {saveErrorOverride || saveError ? (
-            <Alert severity="error" sx={{ width: '100%', ...(isPhoneOfferEditor && { overflowWrap: 'anywhere' }) }}>
+            <SaveErrorAlert sx={{ width: '100%', ...(isPhoneOfferEditor && { overflowWrap: 'anywhere' }) }}>
               {saveErrorOverride || saveError}
-            </Alert>
+            </SaveErrorAlert>
           ) : null}
           {hasUnsavedChanges && (
             <Typography variant="body2" color="text.secondary" sx={[

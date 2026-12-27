@@ -249,31 +249,43 @@ from that worker itself being the stale part.
 ## New version after a deploy
 
 Open tabs keep running the build they loaded. The
-[deploy announcement](./realtime-updates.md#deploy-announcement) (#2653) warns
-them before a deploy and brings them to the new version afterwards, without
-caching anything: the announcement is read from `GET /api/deploy-announcement/`
-(`NetworkOnly` like all API calls) and the socket.
+[deploy announcement](./realtime-updates.md#deploy-announcement) (#2653, #3155)
+warns them before a deploy and brings them to the new version afterwards,
+without caching anything: the announcement is read from
+`GET /api/deploy-announcement/` (`NetworkOnly` like all API calls) and the
+socket.
 
 Banner (`src/deployAnnouncement/`, rendered by `RootLayout` right under the
-topbar): a countdown in whole minutes (the German reference copy "wird in
-{{minutes}} Minuten aktualisiert"), then "is being updated" once the countdown
-has run out (the same wording as the refused-save message), then "new version
-available" with a reload button. It sits in the page flow, so on phones it
-pushes content down instead of covering controls, and it never blocks. Screen
-readers hear each state once, through a separate `role="status"` region; the
-visible text changes every minute but is not a live region.
+topbar): a countdown in whole minutes including the expected lock duration, then
+"is being updated" with the remaining minutes and a thin decorative bar (no
+percentage, `aria-hidden="true"`), switching to "taking a little longer than
+usual" with the bar hidden once the expected duration has elapsed, and finally
+"has been updated. You can save again." with a reload button. It sits in the
+page flow, so on phones it pushes content down instead of covering controls,
+and it never blocks. Screen readers hear each state once (including "longer
+than expected"), through a separate `role="status"` region; the visible text
+changes every minute but is not a live region.
 
 **How "the update is finished" is detected.** Every answer carries the running
-backend `version`. The tab knows its own build (`import.meta.env.CLIENT_RELEASE`,
-read from `backend/config/version.py` at build time). A server version that
-differs from it means the new build is installed; this is checked on every
-answer (socket event, mount, reconnect, the 10-second poll during the update,
-a tab becoming visible), so it works for tabs that missed the announcement and
-needs no extra signal from `ops`. While the update runs the socket and reads are
-refused (maintenance mode), so the poll simply keeps trying until the backend
-answers. A build that does not know its own version (a development checkout,
-`unknown`) cannot compare; it takes the end of an announcement whose countdown
-had run out as the signal instead.
+backend `version`, `maintenance_locked`, `expected_duration_seconds` and
+`update_remaining_seconds` (server-computed seconds, so device clocks never
+matter). While `maintenance_locked` is `true`, the tab stays in the updating
+state even if the server already answers with a new version, the announcement
+expired, or there was no announcement. Only when the lock is gone **and** the
+server version differs from `import.meta.env.CLIENT_RELEASE` does the banner
+offer **Neu laden** and allow automatic reloads. This is checked on every
+answer (socket event, mount, reconnect, the 5-second poll during the update,
+a tab becoming visible, or after a refused write). A missing
+`maintenance_locked` field (older backend after rollback) counts as unlocked.
+A build that does not know its own version (a development checkout, `unknown`)
+cannot compare; it takes the end of an active update as the signal instead.
+
+When a form, dialog, inline grid editor or snackbar displays a write-lock
+refusal (`common:errors.maintenanceSave`), it switches automatically to a
+non-error message ("You can save now.") once the lock ends, without saving
+automatically or losing input. While a known update runs, safe reads failing
+with 502/503/504 keep retrying automatically and the banner shows
+`common:errors.loadingAfterUpdate` until the backend answers again.
 
 Once the update is detected:
 

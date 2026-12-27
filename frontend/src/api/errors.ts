@@ -11,6 +11,7 @@ import saveDiagnostics from '../../../backend/farm/common/save_diagnostics.json'
 import { isExpectedTransportFailure, reportApplicationIncident, type ApiCategory, type SaveOperation } from './operatorAlerts';
 import { formatSeasonDate } from '../seasons/formatSeasonDate';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
+import { isKnownUpdateInProgress } from '../deployAnnouncement/deployStatusStore';
 
 /**
  * Translation function type from i18n.
@@ -427,6 +428,10 @@ export function extractApiErrorMessage(
   if (isGuestDemoRestrictedError(error)) return translatedOrFallback(t, 'common:guestDemo.restricted', fallbackMessage);
   if (isMissingProjectHeaderError(error)) return fallbackMessage;
   if (classifyUnavailableResponse(error)) return unavailableMessage(error, t) ?? fallbackMessage;
+  if (isKnownUpdateInProgress() && (status === 502 || status === 503 || status === 504)) {
+    const waitingMessage = unavailableMessage(error, t);
+    if (waitingMessage) return waitingMessage;
+  }
   if (status === 503 && extractApiErrorCode(error) === 'email_send_failed') {
     return translatedOrFallback(t, 'projectInvitations:error.email_send_failed', fallbackMessage);
   }
@@ -600,6 +605,13 @@ export function classifyUnavailableResponse(
  * error. For callers that show their own message for most failures.
  */
 export function unavailableMessage(error: unknown, t: TFunction): string | undefined {
+  if (isKnownUpdateInProgress() && axios.isAxiosError(error)) {
+    const status = error.response?.status;
+    const write = WRITE_METHODS.has((error.config?.method ?? 'get').toLowerCase());
+    if (!write && (status === 502 || status === 503 || status === 504)) {
+      return translateLabel(t, 'common:errors.loadingAfterUpdate');
+    }
+  }
   const unavailable = classifyUnavailableResponse(error);
   return unavailable
     ? translateLabel(t, `common:errors.${unavailable.kind}${unavailable.write ? 'Save' : 'Load'}`)

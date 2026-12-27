@@ -96,35 +96,46 @@ socket the app shell already keeps open:
 {
   "type": "deploy.announcement",
   "announcement": { "remaining_seconds": 300 },
-  "version": "1.360.1"
+  "version": "1.360.1",
+  "maintenance_locked": false,
+  "expected_duration_seconds": 240,
+  "update_remaining_seconds": null
 }
 ```
 
 `announcement` is `null` once it is withdrawn or has expired. `remaining_seconds`
-is computed by the server, so the browser never trusts its own clock; the
-client turns it into a deadline on the monotonic `performance.now()` clock.
-`version` is the version of the running backend.
+and `update_remaining_seconds` (whole seconds left in the expected update
+duration while locked, or `null` when unlocked) are computed by the server, so
+the browser never trusts its own clock; the client turns them into deadlines on
+the monotonic `performance.now()` clock. `maintenance_locked` is `true` while
+either the write lock or full maintenance mode is active, `expected_duration_seconds`
+is the configured duration (`DEPLOY_EXPECTED_DURATION_SECONDS`, default 240),
+and `version` is the version of the running backend. The lock fields are
+additive; a missing `maintenance_locked` counts as `false`.
 
 - **Own group.** The notification groups are per user, so `NotificationConsumer`
-  additionally joins the global group `deploy.announcement`. The command
-  publishes a state-less `deploy.announcement.changed` to it; each consumer
-  re-reads the sentinel and sends the event only when what it last sent differs
-  (`None` counts as sent at connect, so a quiet socket hears nothing).
+  additionally joins the global group `deploy.announcement`. The `maintenance`
+  command publishes a state-less `deploy.announcement.changed` to it on
+  `announce`, `withdraw`, `lock-writes`, `start`, `unlock-writes`, `stop` and
+  `clear`; each consumer re-reads the announcement, lock state, lock start,
+  expected duration and version, and sends the event only when that state
+  differs from what it last sent (a quiet connect with no announcement and no
+  lock sends nothing).
 - **Watcher.** Each consumer also re-reads the sentinel every 5 seconds
   (`DEPLOY_ANNOUNCEMENT_WATCH_SECONDS`). The group message is the fast path; the
   watcher bounds the delay when it cannot reach the web process (a command run
   without `CHANNEL_REDIS_URL`, a Redis outage) and makes an expired
-  announcement disappear without any event.
-- **A tab opened or reloaded during the countdown** reads
-  `GET /api/deploy-announcement/` once on mount and shows the remaining time. The
-  socket sends the current announcement right after connecting as well.
+  announcement or lock change visible without any event.
+- **A tab opened or reloaded during the countdown or update** reads
+  `GET /api/deploy-announcement/` once on mount and shows the remaining time.
+  The socket sends the current state right after connecting as well.
 - **REST fallback.** The shell registers the endpoint as the notification
   stream's fallback poll (every 60 seconds while the socket is down) and
   reconnect handler. It is also read when a tab becomes visible again (at most
-  every 10 seconds) and every 10 seconds while the update is running, because
-  maintenance mode closes the socket meanwhile. The endpoint is read-only and
-  public like `/api/version/`; it touches no database and answers
-  `Cache-Control: no-store`.
+  every 10 seconds), immediately after a write receives a 503 gate refusal, and
+  every 5 seconds while the update is running, because maintenance mode closes
+  the socket meanwhile. The endpoint is read-only and public like
+  `/api/version/`; it touches no database and answers `Cache-Control: no-store`.
 - **No state is derived from the event alone.** A missed event is repaired by
   the next REST read; nothing is replayed.
 

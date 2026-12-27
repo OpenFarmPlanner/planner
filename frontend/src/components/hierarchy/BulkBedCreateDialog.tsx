@@ -20,6 +20,7 @@ import {
 } from '@mui/material';
 import { layoutAPI } from '../../api/api';
 import { extractApiErrorMessage, isAreaContainmentError, isAreaNameTakenError } from '../../api/errors';
+import { SaveErrorAlert } from '../../deployAnnouncement/SaveErrorAlert';
 import type { Bed, BedLayoutEntry, BulkBedCreatePayload, Field, Location } from '../../api/types';
 import { useTranslation } from '../../i18n';
 import { DEFAULT_GRAPHICAL_ROTATION, type GraphicalRotation } from '../../pages/graphicalLayoutUtils';
@@ -558,7 +559,7 @@ export function BulkBedCreateDialog({
                 </Typography>
               ) : null}
             </Box>
-            {submitError ? <Alert severity="error">{submitError}</Alert> : null}
+            {submitError ? <SaveErrorAlert>{submitError}</SaveErrorAlert> : null}
           </Box>
         </DialogContent>
         <DialogActions>

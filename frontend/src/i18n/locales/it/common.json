@@ -180,14 +180,22 @@
     "selectedSupplierProjectMismatch": "Il fornitore di sementi selezionato non appartiene al progetto attivo.",
     "cropProjectMismatch": "La coltura non appartiene al progetto attivo.",
     "cropLimitReached": "Questo progetto ha raggiunto il numero massimo di colture. Elimina le colture che non ti servono più o crea un nuovo progetto.",
-    "projectLimitReached": "Hai raggiunto il numero massimo di progetti. Elimina un progetto che non ti serve più per crearne uno nuovo."
+    "projectLimitReached": "Hai raggiunto il numero massimo di progetti. Elimina un progetto che non ti serve più per crearne uno nuovo.",
+    "maintenanceSaveRecovered": "Ora puoi salvare.",
+    "loadingAfterUpdate": "Verrà caricato non appena l’aggiornamento sarà completato."
   },
   "deployAnnouncement": {
-    "countdown_one": "OpenFarmPlanner verrà aggiornato tra {{minutes}} minuto. Salva i dati inseriti.",
-    "countdown_other": "OpenFarmPlanner verrà aggiornato tra {{minutes}} minuti. Salva i dati inseriti.",
-    "countdown_many": "OpenFarmPlanner verrà aggiornato tra {{minutes}} minuti. Salva i dati inseriti.",
-    "updating": "OpenFarmPlanner è in aggiornamento. Tra poco potrai salvare di nuovo.",
-    "updated": "È disponibile una nuova versione di OpenFarmPlanner.",
+    "countdown_one": "OpenFarmPlanner verrà aggiornato tra {{minutes}} minuto. Salva i dati inseriti entro allora.",
+    "countdown_many": "OpenFarmPlanner verrà aggiornato tra {{minutes}} minuti. Salva i dati inseriti entro allora.",
+    "countdown_other": "OpenFarmPlanner verrà aggiornato tra {{minutes}} minuti. Salva i dati inseriti entro allora.",
+    "countdownDuration_one": "In seguito non sarà possibile salvare per circa {{duration}} minuto.",
+    "countdownDuration_many": "In seguito non sarà possibile salvare per circa {{duration}} minuti.",
+    "countdownDuration_other": "In seguito non sarà possibile salvare per circa {{duration}} minuti.",
+    "updating_one": "OpenFarmPlanner è in aggiornamento, manca circa {{minutes}} minuto. Nel frattempo non è possibile salvare. Lascia aperta questa scheda per conservare i dati inseriti.",
+    "updating_many": "OpenFarmPlanner è in aggiornamento, mancano circa {{minutes}} minuti. Nel frattempo non è possibile salvare. Lascia aperta questa scheda per conservare i dati inseriti.",
+    "updating_other": "OpenFarmPlanner è in aggiornamento, mancano circa {{minutes}} minuti. Nel frattempo non è possibile salvare. Lascia aperta questa scheda per conservare i dati inseriti.",
+    "updatingLonger": "L’aggiornamento sta richiedendo un po’ più del solito. I dati inseriti restano finché questa scheda rimane aperta.",
+    "updated": "OpenFarmPlanner è stato aggiornato. Puoi salvare di nuovo.",
     "reload": "Ricarica"
   },
   "validation": {

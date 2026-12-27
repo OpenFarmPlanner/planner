@@ -179,13 +179,19 @@
     "selectedSupplierProjectMismatch": "Der ausgewählte Saatgutlieferant gehört nicht zum aktiven Projekt.",
     "cropProjectMismatch": "Die Kultur gehört nicht zum aktiven Projekt.",
     "cropLimitReached": "Dieses Projekt hat die Höchstzahl an Kulturen erreicht. Lösche nicht mehr benötigte Kulturen oder lege ein neues Projekt an.",
-    "projectLimitReached": "Du hast die Höchstzahl an Projekten erreicht. Lösche ein nicht mehr benötigtes Projekt, um ein neues anzulegen."
+    "projectLimitReached": "Du hast die Höchstzahl an Projekten erreicht. Lösche ein nicht mehr benötigtes Projekt, um ein neues anzulegen.",
+    "maintenanceSaveRecovered": "Du kannst jetzt speichern.",
+    "loadingAfterUpdate": "Wird geladen, sobald die Aktualisierung fertig ist."
   },
   "deployAnnouncement": {
-    "countdown_one": "OpenFarmPlanner wird in {{minutes}} Minute aktualisiert. Bitte speichere deine Eingaben.",
-    "countdown_other": "OpenFarmPlanner wird in {{minutes}} Minuten aktualisiert. Bitte speichere deine Eingaben.",
-    "updating": "OpenFarmPlanner wird gerade aktualisiert. Du kannst gleich wieder speichern.",
-    "updated": "Eine neue Version von OpenFarmPlanner ist verfügbar.",
+    "countdown_one": "OpenFarmPlanner wird in {{minutes}} Minute aktualisiert. Bitte speichere bis dahin deine Eingaben.",
+    "countdown_other": "OpenFarmPlanner wird in {{minutes}} Minuten aktualisiert. Bitte speichere bis dahin deine Eingaben.",
+    "countdownDuration_one": "Danach ist Speichern für etwa {{duration}} Minute nicht möglich.",
+    "countdownDuration_other": "Danach ist Speichern für etwa {{duration}} Minuten nicht möglich.",
+    "updating_one": "OpenFarmPlanner wird gerade aktualisiert, noch etwa {{minutes}} Minute. Speichern ist so lange nicht möglich. Lass diesen Tab offen, dann bleiben deine Eingaben erhalten.",
+    "updating_other": "OpenFarmPlanner wird gerade aktualisiert, noch etwa {{minutes}} Minuten. Speichern ist so lange nicht möglich. Lass diesen Tab offen, dann bleiben deine Eingaben erhalten.",
+    "updatingLonger": "Die Aktualisierung dauert etwas länger als üblich. Deine Eingaben bleiben erhalten, solange dieser Tab offen ist.",
+    "updated": "OpenFarmPlanner wurde aktualisiert. Du kannst wieder speichern.",
     "reload": "Neu laden"
   },
   "validation": {

@@ -180,14 +180,22 @@
     "selectedSupplierProjectMismatch": "Le fournisseur de semences sélectionné n'appartient pas au projet actif.",
     "cropProjectMismatch": "La culture n'appartient pas au projet actif.",
     "cropLimitReached": "Ce projet a atteint le nombre maximal de cultures. Supprimez les cultures dont vous n'avez plus besoin ou créez un nouveau projet.",
-    "projectLimitReached": "Vous avez atteint le nombre maximal de projets. Supprimez un projet dont vous n'avez plus besoin pour en créer un nouveau."
+    "projectLimitReached": "Vous avez atteint le nombre maximal de projets. Supprimez un projet dont vous n'avez plus besoin pour en créer un nouveau.",
+    "maintenanceSaveRecovered": "Vous pouvez enregistrer maintenant.",
+    "loadingAfterUpdate": "Sera chargé dès la fin de la mise à jour."
   },
   "deployAnnouncement": {
-    "countdown_one": "OpenFarmPlanner sera mis à jour dans {{minutes}} minute. Veuillez enregistrer vos saisies.",
-    "countdown_other": "OpenFarmPlanner sera mis à jour dans {{minutes}} minutes. Veuillez enregistrer vos saisies.",
-    "countdown_many": "OpenFarmPlanner sera mis à jour dans {{minutes}} minutes. Veuillez enregistrer vos saisies.",
-    "updating": "OpenFarmPlanner est en cours de mise à jour. Vous pourrez bientôt enregistrer à nouveau.",
-    "updated": "Une nouvelle version d’OpenFarmPlanner est disponible.",
+    "countdown_one": "OpenFarmPlanner sera mis à jour dans {{minutes}} minute. Veuillez enregistrer vos saisies d’ici là.",
+    "countdown_many": "OpenFarmPlanner sera mis à jour dans {{minutes}} minutes. Veuillez enregistrer vos saisies d’ici là.",
+    "countdown_other": "OpenFarmPlanner sera mis à jour dans {{minutes}} minutes. Veuillez enregistrer vos saisies d’ici là.",
+    "countdownDuration_one": "Ensuite, l’enregistrement ne sera pas possible pendant environ {{duration}} minute.",
+    "countdownDuration_many": "Ensuite, l’enregistrement ne sera pas possible pendant environ {{duration}} minutes.",
+    "countdownDuration_other": "Ensuite, l’enregistrement ne sera pas possible pendant environ {{duration}} minutes.",
+    "updating_one": "OpenFarmPlanner est en cours de mise à jour, encore environ {{minutes}} minute. L’enregistrement est indisponible entre-temps. Laissez cet onglet ouvert pour conserver vos saisies.",
+    "updating_many": "OpenFarmPlanner est en cours de mise à jour, encore environ {{minutes}} minutes. L’enregistrement est indisponible entre-temps. Laissez cet onglet ouvert pour conserver vos saisies.",
+    "updating_other": "OpenFarmPlanner est en cours de mise à jour, encore environ {{minutes}} minutes. L’enregistrement est indisponible entre-temps. Laissez cet onglet ouvert pour conserver vos saisies.",
+    "updatingLonger": "La mise à jour prend un peu plus de temps que d’habitude. Vos saisies sont conservées tant que cet onglet reste ouvert.",
+    "updated": "OpenFarmPlanner a été mis à jour. Vous pouvez enregistrer à nouveau.",
     "reload": "Recharger"
   },
   "validation": {

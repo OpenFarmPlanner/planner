@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useUnsavedWorkRegistration } from '../../hooks/unsavedWorkRegistry';
+import { getDeployStatus, noteMaintenanceRefusal, resetDeployStatusStore } from '../deployStatusStore';
 import { useDeployAnnouncement } from '../useDeployAnnouncement';
 
 const { getMock, reloadPageMock } = vi.hoisted(() => ({ getMock: vi.fn(), reloadPageMock: vi.fn() }));
@@ -19,8 +20,20 @@ vi.mock('../../runtime/chunkLoadErrors', async () => {
 });
 
 const CLIENT = '1.2.3';
-const answer = (remaining: number | null, version = CLIENT) => ({
-  data: { announcement: remaining === null ? null : { remaining_seconds: remaining }, version },
+const answer = (
+  remaining: number | null,
+  version = CLIENT,
+  extra: {
+    maintenance_locked?: boolean;
+    expected_duration_seconds?: number;
+    update_remaining_seconds?: number | null;
+  } = {},
+) => ({
+  data: {
+    announcement: remaining === null ? null : { remaining_seconds: remaining },
+    version,
+    ...extra,
+  },
 });
 
 function setVisibility(state: 'visible' | 'hidden'): void {
@@ -49,6 +62,7 @@ beforeEach(() => {
   getMock.mockReset();
   reloadPageMock.mockReset();
   window.sessionStorage.clear();
+  resetDeployStatusStore();
   setVisibility('visible');
 });
 
@@ -56,6 +70,7 @@ afterEach(() => {
   // Unmount before restoring real timers and firing visibilitychange so a still-mounted
   // listener cannot run refresh(false) after a mockResolvedValueOnce mock is exhausted (#2928).
   cleanup();
+  resetDeployStatusStore();
   vi.useRealTimers();
   setVisibility('visible');
 });
@@ -70,16 +85,23 @@ describe('announcement', () => {
     expect(result.current.deploy.deadline).not.toBeNull();
   });
 
-  it('is not influenced by the device clock', async () => {
-    getMock.mockResolvedValue(answer(180));
+  it('is not influenced by the device clock during countdown or update', async () => {
+    getMock
+      .mockResolvedValueOnce(answer(null, CLIENT, {
+        maintenance_locked: true,
+        expected_duration_seconds: 240,
+        update_remaining_seconds: 120,
+      }))
+      .mockRejectedValue(new Error('503'));
     vi.setSystemTime(new Date('1999-01-01T00:00:00Z'));
     const { result } = renderDeploy();
     await settle();
-    const deadline = result.current.deploy.deadline as number;
+    const updateDeadline = result.current.deploy.updateDeadline as number;
+    expect(result.current.deploy.phase).toBe('updating');
     vi.setSystemTime(new Date('2099-01-01T00:00:00Z'));
-    await act(async () => { vi.advanceTimersByTime(60_000); });
-    expect(result.current.deploy.deadline).toBe(deadline);
-    expect(result.current.deploy.phase).toBe('countdown');
+    await act(async () => { vi.advanceTimersByTime(30_000); });
+    expect(result.current.deploy.updateDeadline).toBe(updateDeadline);
+    expect(result.current.deploy.phase).toBe('updating');
   });
 
   it('turns into the updating state when the countdown runs out', async () => {
@@ -87,6 +109,58 @@ describe('announcement', () => {
     const { result } = renderDeploy();
     await settle();
     await act(async () => { vi.advanceTimersByTime(5_100); });
+    expect(result.current.deploy.phase).toBe('updating');
+  });
+
+  it('does not show updated or reload while writes are still locked even with a new version', async () => {
+    getMock.mockResolvedValue(answer(null, '1.3.0', {
+      maintenance_locked: true,
+      expected_duration_seconds: 240,
+      update_remaining_seconds: 45,
+    }));
+    setVisibility('hidden');
+    const { result } = renderDeploy();
+    await settle();
+    expect(result.current.deploy.phase).toBe('updating');
+    expect(reloadPageMock).not.toHaveBeenCalled();
+
+    // Unlocking flips to updated and triggers the background reload.
+    getMock.mockResolvedValue(answer(null, '1.3.0', {
+      maintenance_locked: false,
+      expected_duration_seconds: 240,
+      update_remaining_seconds: null,
+    }));
+    await act(async () => { vi.advanceTimersByTime(5_000); });
+    expect(result.current.deploy.phase).toBe('updated');
+    expect(reloadPageMock).toHaveBeenCalledTimes(1);
+    expect(getDeployStatus().unlockSeq).toBe(1);
+  });
+
+  it('does not reload on navigation while locked with a new version', async () => {
+    getMock.mockResolvedValue(answer(null, '1.3.0', {
+      maintenance_locked: true,
+      expected_duration_seconds: 240,
+      update_remaining_seconds: 60,
+    }));
+    const { result } = renderDeploy();
+    await settle();
+    act(() => result.current.navigate('/app/crops'));
+    expect(reloadPageMock).not.toHaveBeenCalled();
+    expect(result.current.deploy.phase).toBe('updating');
+  });
+
+  it('refreshes immediately when a maintenance refusal is reported', async () => {
+    getMock.mockResolvedValueOnce(answer(null));
+    const { result } = renderDeploy();
+    await settle();
+    expect(result.current.deploy.phase).toBe('idle');
+    getMock.mockResolvedValueOnce(answer(null, CLIENT, {
+      maintenance_locked: true,
+      expected_duration_seconds: 240,
+      update_remaining_seconds: 200,
+    }));
+    act(() => noteMaintenanceRefusal());
+    await settle();
     expect(result.current.deploy.phase).toBe('updating');
   });
 
@@ -141,16 +215,16 @@ describe('announcement', () => {
     expect(result.current.deploy.phase).toBe('countdown');
   });
 
-  it('keeps asking the server while it is being updated, and survives refusals', async () => {
+  it('keeps asking the server every 5 seconds while it is being updated, and survives refusals', async () => {
     getMock.mockResolvedValueOnce(answer(0));
     const { result } = renderDeploy();
     await settle();
     expect(result.current.deploy.phase).toBe('updating');
     getMock.mockRejectedValueOnce(new Error('503'));
-    await act(async () => { vi.advanceTimersByTime(10_000); });
+    await act(async () => { vi.advanceTimersByTime(5_000); });
     expect(result.current.deploy.phase).toBe('updating');
     getMock.mockResolvedValueOnce(answer(null, '1.3.0'));
-    await act(async () => { vi.advanceTimersByTime(10_000); });
+    await act(async () => { vi.advanceTimersByTime(5_000); });
     expect(result.current.deploy.phase).toBe('updated');
   });
 });

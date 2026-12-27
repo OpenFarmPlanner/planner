@@ -179,13 +179,19 @@
     "selectedSupplierProjectMismatch": "Den valda utsädesleverantören tillhör inte det aktiva projektet.",
     "cropProjectMismatch": "Grödan tillhör inte det aktiva projektet.",
     "cropLimitReached": "Projektet har nått det högsta tillåtna antalet grödor. Ta bort grödor som du inte längre behöver eller skapa ett nytt projekt.",
-    "projectLimitReached": "Du har nått det högsta tillåtna antalet projekt. Ta bort ett projekt som du inte längre behöver för att skapa ett nytt."
+    "projectLimitReached": "Du har nått det högsta tillåtna antalet projekt. Ta bort ett projekt som du inte längre behöver för att skapa ett nytt.",
+    "maintenanceSaveRecovered": "Du kan spara nu.",
+    "loadingAfterUpdate": "Laddas så snart uppdateringen är klar."
   },
   "deployAnnouncement": {
-    "countdown_one": "OpenFarmPlanner uppdateras om {{minutes}} minut. Spara det du har skrivit.",
-    "countdown_other": "OpenFarmPlanner uppdateras om {{minutes}} minuter. Spara det du har skrivit.",
-    "updating": "OpenFarmPlanner uppdateras. Snart kan du spara igen.",
-    "updated": "En ny version av OpenFarmPlanner är tillgänglig.",
+    "countdown_one": "OpenFarmPlanner uppdateras om {{minutes}} minut. Spara det du har skrivit före dess.",
+    "countdown_other": "OpenFarmPlanner uppdateras om {{minutes}} minuter. Spara det du har skrivit före dess.",
+    "countdownDuration_one": "Efteråt går det inte att spara under ungefär {{duration}} minut.",
+    "countdownDuration_other": "Efteråt går det inte att spara under ungefär {{duration}} minuter.",
+    "updating_one": "OpenFarmPlanner uppdateras just nu, ungefär {{minutes}} minut kvar. Det går inte att spara under tiden. Låt den här fliken vara öppen så finns det du har skrivit kvar.",
+    "updating_other": "OpenFarmPlanner uppdateras just nu, ungefär {{minutes}} minuter kvar. Det går inte att spara under tiden. Låt den här fliken vara öppen så finns det du har skrivit kvar.",
+    "updatingLonger": "Uppdateringen tar lite längre tid än vanligt. Det du har skrivit finns kvar så länge den här fliken är öppen.",
+    "updated": "OpenFarmPlanner har uppdaterats. Du kan spara igen.",
     "reload": "Läs in på nytt"
   },
   "validation": {
