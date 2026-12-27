@@ -4856,6 +4856,9 @@ export interface AppNotification {
 export interface DeployAnnouncementPayload {
   announcement: { remaining_seconds: number } | null;
   version: string;
+  maintenance_locked?: boolean;
+  expected_duration_seconds?: number;
+  update_remaining_seconds?: number | null;
 }
 
 export interface NotificationListResponse extends PaginatedResponse<AppNotification> {

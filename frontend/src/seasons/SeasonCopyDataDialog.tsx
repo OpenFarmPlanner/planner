@@ -15,6 +15,7 @@ import { seasonAPI } from '../api/api';
 import type { ParcelRotationConfirmation, Season, SeasonCopyPreview, SeasonCopyRotationMode } from '../api/types';
 import { useTranslation } from '../i18n';
 import { extractApiErrorCode, extractApiErrorMessage } from '../api/errors';
+import { SaveErrorAlert } from '../deployAnnouncement/SaveErrorAlert';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { showGlobalSnackbar } from '../utils/globalSnackbar';
 import { SeasonCopyRotationSummary } from './SeasonCopyRotationSummary';
@@ -283,7 +284,7 @@ export function SeasonCopyDataDialog({ targetSeason, seasons, onClose, onConfirm
             )}
           </SeasonCopyPreviewSection>
         )}
-        {error ? <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert> : null}
+        {error ? <SaveErrorAlert sx={{ mt: 2 }}>{error}</SaveErrorAlert> : null}
       </DialogContent>
       <DialogActions sx={seasonCopyDialogActionsSx}>
         <DisabledActionTooltip title={submitting ? t('common:disabledReasons.busy') : ''}>

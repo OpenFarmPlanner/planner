@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { extractApiErrorMessage } from '../../api/errors';
+import { SaveErrorAlert } from '../../deployAnnouncement/SaveErrorAlert';
 import {
-  Alert,
   Box,
   Button,
   CircularProgress,
@@ -248,7 +248,7 @@ export function SupplierFormDialog({
               setFieldErrors((prev) => ({ ...prev, homepage_url: undefined }));
             }}
           />
-          {error ? <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert> : null}
+          {error ? <SaveErrorAlert sx={{ mt: 2 }}>{error}</SaveErrorAlert> : null}
         </DialogContent>
         <DialogActions>
           <DisabledActionTooltip title={isSaving ? t('common:disabledReasons.busy') : ''}>

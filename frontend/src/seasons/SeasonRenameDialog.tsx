@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material';
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material';
 import type { Season } from '../api/types';
 import { useTranslation } from '../i18n';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { extractApiErrorMessage } from '../api/errors';
+import { SaveErrorAlert } from '../deployAnnouncement/SaveErrorAlert';
 
 interface SeasonRenameDialogProps {
   open: boolean;
@@ -56,7 +57,7 @@ export function SeasonRenameDialog({ open, season, onClose, onConfirm }: SeasonR
           value={customLabel}
           onChange={(event) => setCustomLabel(event.target.value)}
         />
-        {error ? <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert> : null}
+        {error ? <SaveErrorAlert sx={{ mt: 2 }}>{error}</SaveErrorAlert> : null}
       </DialogContent>
       <DialogActions>
         <DisabledActionTooltip title={submitting ? t('common:disabledReasons.busy') : ''}>

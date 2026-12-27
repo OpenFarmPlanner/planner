@@ -75,6 +75,7 @@ class Command(BaseCommand):
         locking_writes = action == 'lock-writes'
         enable = maintenance.enable_write_lock if locking_writes else maintenance.enable_maintenance
         drained = enable(seconds, wait_timeout)
+        self._notify_sockets()
         mode = 'write lock' if locking_writes else 'maintenance mode'
         if not drained:
             raise CommandError(
@@ -92,6 +93,8 @@ class Command(BaseCommand):
             maintenance.disable_maintenance()
         if action == 'clear':
             self._withdraw()
+        else:
+            self._notify_sockets()
         state = maintenance.current_state()
         self.stdout.write(f'Mode is now: {state.mode.value}.')
 

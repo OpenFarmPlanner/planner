@@ -10,6 +10,7 @@ import {
   type Theme,
 } from '@mui/material';
 import { useFullscreenElement } from '../../hooks/useFullscreenElement';
+import { useMaintenanceSaveRecovery } from '../../deployAnnouncement/useMaintenanceSaveRecovery';
 import { useDialogActionsClearance, useHasOpenModalDialog } from './openDialogLayering';
 
 const DEFAULT_ANCHOR_ORIGIN: SnackbarOrigin = {
@@ -91,12 +92,14 @@ export function AlertSnackbar({
     return () => observer.disconnect();
   }, [open, snackbarNode]);
 
+  const recovery = useMaintenanceSaveRecovery(message);
+  const displaySeverity = recovery.recovered ? 'info' : severity;
   const effectiveAutoHideDuration = autoHideDuration === undefined
-    ? (severity === 'error' && hasOpenModalDialog ? null : DEFAULT_AUTO_HIDE_DURATION_MS)
+    ? ((severity === 'error' && hasOpenModalDialog) || recovery.recovered ? null : DEFAULT_AUTO_HIDE_DURATION_MS)
     : autoHideDuration;
 
   const handleSnackbarClose: NonNullable<SnackbarProps['onClose']> = (_event, reason) => {
-    if ((ignoreClickAway || severity === 'error') && reason === 'clickaway') return;
+    if ((ignoreClickAway || displaySeverity === 'error') && reason === 'clickaway') return;
     onClose();
   };
 
@@ -127,13 +130,13 @@ export function AlertSnackbar({
       >
         <Alert
           onClose={handleAlertClose}
-          severity={severity}
+          severity={displaySeverity}
           variant={variant}
           closeText={closeText}
           sx={mergedAlertSx}
           action={action}
         >
-          {message}
+          {recovery.message}
         </Alert>
       </Snackbar>
     </Portal>

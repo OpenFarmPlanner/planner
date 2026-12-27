@@ -1,6 +1,6 @@
 import asyncio
 import contextlib
-from datetime import UTC, datetime
+from datetime import datetime
 
 from asgiref.sync import sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
@@ -38,7 +38,7 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
     """
 
     group_name: str
-    _announcement_key: str | None = None
+    _announcement_key: tuple[str | None, bool, str | None, int, str] | None = None
     _announcement_watcher: asyncio.Task[None] | None = None
 
     async def connect(self) -> None:
@@ -86,12 +86,35 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
             await self._push_announcement()
 
     async def _push_announcement(self) -> None:
-        """Send the announcement when it differs from what this client last heard."""
-        now = datetime.now(UTC)
-        announcement = await sync_to_async(deploy_announcement.current_announcement)(now)
-        key = None if announcement is None else announcement.deploy_at.isoformat()
+        """Send deploy state when it differs from what this client last heard."""
+        (
+            announcement,
+            locked,
+            started_at,
+            duration,
+            version,
+            now,
+        ) = await sync_to_async(deploy_announcement.current_snapshot)()
+        key = (
+            None if announcement is None else announcement.deploy_at.isoformat(),
+            locked,
+            None if started_at is None else started_at.isoformat(),
+            duration,
+            version,
+        )
+        if self._announcement_key is None and announcement is None and not locked:
+            # Stay silent on a quiet connect; subsequent changes still push.
+            self._announcement_key = key
+            return
         if key == self._announcement_key:
             return
         self._announcement_key = key
-        payload = deploy_announcement.build_payload(announcement, now)
+        payload = deploy_announcement.build_payload(
+            announcement,
+            now,
+            maintenance_locked=locked,
+            lock_started_at=started_at,
+            duration_seconds=duration,
+            version=version,
+        )
         await self.send_json({'type': 'deploy.announcement', **payload})

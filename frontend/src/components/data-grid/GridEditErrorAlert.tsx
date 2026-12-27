@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 import { Alert, Box, Button } from '@mui/material';
 import { useTranslation } from '../../i18n';
+import { useMaintenanceSaveRecovery } from '../../deployAnnouncement/useMaintenanceSaveRecovery';
 
 export interface GridEditErrorAlertProps {
   /** Optional DOM id so rejected edit cells can reference the message with `aria-describedby`. */
@@ -30,13 +31,14 @@ export function GridEditErrorAlert({
   onDiscard,
 }: GridEditErrorAlertProps) {
   const { t } = useTranslation('common');
+  const recovery = useMaintenanceSaveRecovery(message);
   const hasActions = Boolean(action || onDiscard);
 
   return (
     <Alert
       ref={alertRef}
       id={id}
-      severity="error"
+      severity={recovery.recovered ? 'info' : 'error'}
       data-grid-view-control=""
       sx={{
         mb: 2,
@@ -101,7 +103,7 @@ export function GridEditErrorAlert({
         </Box>
       ) : undefined}
     >
-      {message}
+      {recovery.message}
     </Alert>
   );
 }

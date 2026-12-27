@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
 import { extractApiErrorMessage } from '../api/errors';
+import { SaveErrorAlert } from '../deployAnnouncement/SaveErrorAlert';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { useTranslation } from '../i18n';
 import { focusFirstInvalidField } from '../utils/formValidation';
@@ -74,7 +75,7 @@ export function FirstSeasonDialog({ defaultYear, defaultMonth, existingDay, onCr
             </Typography>}
             <Typography variant="body2" color="text.secondary">{t('navigation:firstSeason.recurs')}</Typography>
             <LegacySeasonPatternNote day={existingDay} month={defaultMonth} />
-            {error && <Alert severity="error">{error}</Alert>}
+            {error && <SaveErrorAlert>{error}</SaveErrorAlert>}
           </Stack>
         </DialogContent>
         <DialogActions>
