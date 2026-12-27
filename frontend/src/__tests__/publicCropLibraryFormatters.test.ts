@@ -24,6 +24,7 @@ import {
   formatMetersAsCentimeters,
   formatMetersRangeAsCentimeters,
   formatPublicCropValue,
+  formatPublicCropValueInFormUnits,
   getCommentTimestamp,
   getDeletedCommentPlaceholder,
   getHarvestMethodLabel,
@@ -597,6 +598,16 @@ describe('formatPublicCropValue', () => {
     // `false` is a real answer; treating it as unset would be wrong.
     expect(formatPublicCropValue('needs_support', false, t)).not.toBe('Nicht angegeben');
   });
+
+  it('renders the backend empty-unit placeholder as the localized empty label', () => {
+    expect(formatPublicCropValue('seed_rate_unit', '-', t)).toBe('Nicht angegeben');
+    expect(formatPublicCropValue('seeding_requirement_type', '-', t)).toBe('Nicht angegeben');
+  });
+
+  it('localizes original_language_code and annual_harvest_window in form units', () => {
+    expect(formatPublicCropValueInFormUnits('original_language_code', 'fr', t, 'de-DE')).toBe('Französisch');
+    expect(formatPublicCropValueInFormUnits('annual_harvest_window', '09-01/10-15', t, 'en-US')).toBe('Sep 1 – Oct 15');
+  });
 });
 
 describe('getRevisionValueLabel', () => {
@@ -807,6 +818,9 @@ describe('getPublicCropComparisonFieldLabel completeness and fallbacks', () => {
         life_cycle: 'siteHealth.fields.life_cycle',
         light_requirement: 'siteHealth.fields.light_requirement',
         seed_type: 'form.seedType',
+        crop_species: 'library.page.fields.cropSpecies',
+        original_language_code: 'library.page.fields.originalLanguage',
+        translations: 'library.publishWizard.steps.translations',
         specific_properties: 'specificProperties.title',
         standing_time_years: 'siteHealth.fields.standing_time_years',
         water_requirement: 'siteHealth.fields.water_requirement',

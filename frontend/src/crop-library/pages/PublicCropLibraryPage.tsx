@@ -2777,6 +2777,7 @@ export default function PublicCropLibraryPage() {
                               onRevert={handleRevertVersion}
                               revertingVersion={revertingVersion}
                               t={t}
+                              locale={locale}
                               onDiscuss={startDiscussionForVersion}
                               writeDisabledReason={guestDemoEditReason}
                             />
