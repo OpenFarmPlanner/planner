@@ -858,8 +858,7 @@ def _write_target_rows(
 ) -> None:
     for model, _label in PROJECT_STATE_MODELS:
         manager = _model_manager(model)
-        if model is ParcelRotationMember:
-            _stage_rotation_order(project, target[model], current[_label])
+        _stage_target_conflicts(model, project, target[model], current[_label])
         for pk, row in target[model].items():
             if str(pk) in current[_label]:
                 if state[_label][str(pk)] == current[_label][str(pk)]:
@@ -881,6 +880,28 @@ def _write_target_rows(
                 if creation:
                     manager.filter(project=project, pk=pk).update(**creation)
             _restore_snapshot_children(model, pk, state[_label][str(pk)])
+
+
+def _stage_target_conflicts(model: type, project: Project, target: dict, current: dict) -> None:
+    if model is ParcelRotationMember:
+        _stage_rotation_order(project, target, current)
+    elif model is CropSupplierData:
+        _stage_supplier_offers(project, target, current)
+
+
+def _stage_supplier_offers(project: Project, target: dict, current: dict) -> None:
+    """Clear supplier offers whose (crop, supplier) changes so swaps never collide."""
+    changed = [
+        pk for pk, row in target.items()
+        if str(pk) in current
+        and (row['crop_id'], row['supplier_id']) != (
+            current[str(pk)]['crop_id'], current[str(pk)]['supplier_id'],
+        )
+    ]
+    if changed:
+        CropSupplierData.objects.filter(project=project, pk__in=changed).delete()
+        for pk in changed:
+            current.pop(str(pk), None)
 
 
 def _stage_rotation_order(project: Project, target: dict, current: dict) -> None:

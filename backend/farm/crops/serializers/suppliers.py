@@ -249,6 +249,8 @@ class CropSupplierDataSerializer(serializers.ModelSerializer):
         return self.context.get('parent_crop')
 
     def _validate_unique_crop_supplier(self, attrs):
+        if self.context.get('defer_supplier_uniqueness'):
+            return
         crop = self._resolve_crop_for_validation(attrs)
         supplier = attrs.get('supplier') or (self.instance.supplier if self.instance is not None else None)
         if crop is None or supplier is None or supplier.pk is None:
