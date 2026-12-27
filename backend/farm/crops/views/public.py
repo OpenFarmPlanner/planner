@@ -2076,6 +2076,14 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             PublicCropRevisionNotFoundError,
         ) as error:
             return self._version_restore_error_response(error)
+        except (LibraryPinnedFieldsError, PublicCropSyncFieldsError) as error:
+            detail = error.message if isinstance(error, LibraryPinnedFieldsError) else str(error)
+            return api_error_response(
+                code=error.code,
+                detail=detail,
+                status_code=status.HTTP_409_CONFLICT,
+                fields=error.fields,
+            )
         data = dict(PublicCropChangeProposalSerializer(proposal).data)
         if is_session and proposal.approval_undo_token and proposal.approval_undo_expires_at:
             data['approval_undo'] = {
