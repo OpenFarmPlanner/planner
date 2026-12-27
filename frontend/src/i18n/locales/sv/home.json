@@ -455,7 +455,18 @@
         },
         "languageVersions": {
           "title": "Språkversioner",
-          "content": "Det här dokumentet finns på tyska, engelska, franska, spanska, italienska, portugisiska, nederländska och svenska. Vid avvikelser eller oklarheter mellan språkversionerna har den engelska versionen företräde."
+          "available": "Det här dokumentet finns på {{languages}}.",
+          "languages": [
+            "tyska",
+            "engelska",
+            "franska",
+            "spanska",
+            "italienska",
+            "portugisiska",
+            "nederländska",
+            "svenska"
+          ],
+          "content": "Vid avvikelser eller oklarheter mellan språkversionerna har den engelska versionen företräde."
         }
       }
     },
@@ -532,7 +543,18 @@
         },
         "languageVersions": {
           "title": "Språkversioner",
-          "content": "Det här dokumentet finns på tyska, engelska, franska, spanska, italienska, portugisiska, nederländska och svenska. Vid avvikelser eller oklarheter mellan språkversionerna har den engelska versionen företräde."
+          "available": "Det här dokumentet finns på {{languages}}.",
+          "languages": [
+            "tyska",
+            "engelska",
+            "franska",
+            "spanska",
+            "italienska",
+            "portugisiska",
+            "nederländska",
+            "svenska"
+          ],
+          "content": "Vid avvikelser eller oklarheter mellan språkversionerna har den engelska versionen företräde."
         }
       }
     }

@@ -539,6 +539,16 @@ class ReleaseNoteEntry(models.Model):
         default=AUDIENCE_EVERYONE,
         help_text='Empty for everyone; "moderators": crop-library moderators only.',
     )
+    languages = models.JSONField(
+        default=list,
+        blank=True,
+        db_default=[],
+        help_text=(
+            'Empty for everyone; otherwise base language codes (for example ["sv"]) that '
+            'determine which accounts receive the entry in the automatic overview and unread '
+            'count. The full history still shows it to everyone.'
+        ),
+    )
     legal_document = models.CharField(
         max_length=16,
         choices=LEGAL_DOCUMENT_CHOICES,

@@ -71,14 +71,10 @@ def resolve_language_tag(value: str | None, *, default: str = DEFAULT_LANGUAGE_C
     return normalize_language_tag(value) or default
 
 
-def parse_accept_language(header: str | None) -> str:
-    """First supported language in an ``Accept-Language`` header, or ''.
-
-    Quality values are honoured, so ``ja;q=0.9, de;q=0.8`` resolves to ``de``
-    rather than to the header's first (unsupported) entry.
-    """
+def _ranked_accept_languages(header: str | None) -> list[tuple[float, int, str]]:
+    """Supported base languages in an ``Accept-Language`` header with ``q > 0``, ranked."""
     if not header:
-        return ''
+        return []
     candidates: list[tuple[float, int, str]] = []
     for index, part in enumerate(header.split(',')):
         piece, _, params = part.strip().partition(';')
@@ -93,11 +89,25 @@ def parse_accept_language(header: str | None) -> str:
                     quality = float(raw_value)
                 except ValueError:
                     quality = 0.0
-        candidates.append((-quality, index, code))
-    if not candidates:
-        return ''
+        if quality > 0:
+            candidates.append((-quality, index, code))
     candidates.sort()
-    return candidates[0][2]
+    return candidates
+
+
+def parse_accept_language(header: str | None) -> str:
+    """First supported language in an ``Accept-Language`` header, or ''.
+
+    Quality values are honoured, so ``ja;q=0.9, de;q=0.8`` resolves to ``de``
+    rather than to the header's first (unsupported) entry.
+    """
+    candidates = _ranked_accept_languages(header)
+    return candidates[0][2] if candidates else ''
+
+
+def parse_accept_languages(header: str | None) -> frozenset[str]:
+    """All supported base languages accepted by an ``Accept-Language`` header (``q > 0``)."""
+    return frozenset(code for _, _, code in _ranked_accept_languages(header))
 
 
 def normalize_ui_language_preference(value: str | None) -> str:

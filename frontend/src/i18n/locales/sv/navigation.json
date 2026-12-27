@@ -596,6 +596,8 @@
     "areaLabel": "{{label}}:",
     "legal": {
       "heading": "Ändrade juridiska villkor",
+      "privacyTitle": "Integritetspolicy",
+      "termsTitle": "Användarvillkor",
       "privacyLink": "Läs integritetspolicyn",
       "termsLink": "Läs användarvillkoren"
     }

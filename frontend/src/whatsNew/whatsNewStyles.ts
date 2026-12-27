@@ -48,6 +48,14 @@ export const whatsNewStyles = {
     py: 0.75,
   } satisfies SxProps<Theme>,
 
+  legalChangeList: {
+    m: 0,
+    pl: 2.25,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 0.5,
+  } satisfies SxProps<Theme>,
+
   summaryAreas: {
     display: 'flex',
     flexDirection: 'column',
