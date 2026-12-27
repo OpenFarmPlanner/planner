@@ -1,9 +1,55 @@
-/* Preserve scroll position and keyboard focus across usage-dashboard reloads. */
+/* Preserve scroll position, focus, and open sections across usage-dashboard reloads. */
 (function () {
   "use strict";
 
   var STORAGE_KEY = "ofp-engagement-dashboard-state";
   var pendingState = null;
+
+  document.documentElement.classList.add("usage-js");
+
+  function getOpenSectionIds() {
+    var ids = [];
+    var sections = document.querySelectorAll("details.usage-section[open][id]");
+    for (var i = 0; i < sections.length; i += 1) {
+      ids.push(sections[i].id);
+    }
+    return ids;
+  }
+
+  function openSectionsById(ids) {
+    if (!Array.isArray(ids)) {
+      return;
+    }
+    for (var i = 0; i < ids.length; i += 1) {
+      var section = document.getElementById(ids[i]);
+      if (section && section.tagName === "DETAILS") {
+        section.open = true;
+      }
+    }
+  }
+
+  function openDetailsForHash(hash) {
+    if (!hash || hash.length < 2) {
+      return;
+    }
+    var targetId;
+    try {
+      targetId = decodeURIComponent(hash.slice(1));
+    } catch (_err) {
+      return;
+    }
+    var target = document.getElementById(targetId);
+    if (!target) {
+      return;
+    }
+    var current = target;
+    while (current) {
+      if (current.tagName === "DETAILS") {
+        current.open = true;
+      }
+      current = current.parentElement;
+    }
+  }
 
   function saveState(controlId, fallbackId) {
     if (!controlId) {
@@ -17,6 +63,7 @@
           scrollY: window.scrollY,
           controlId: controlId,
           fallbackId: fallbackId || "",
+          openSections: getOpenSectionIds(),
         })
       );
     } catch (_err) {
@@ -60,9 +107,11 @@
 
   function restoreState() {
     var saved = consumeState();
+    openDetailsForHash(window.location.hash);
     if (!saved) {
       return;
     }
+    openSectionsById(saved.openSections);
     var scrollY = Number(saved.scrollY);
     if (Number.isFinite(scrollY)) {
       if ("scrollRestoration" in window.history) {
@@ -95,6 +144,11 @@
       ) {
         return;
       }
+      var jumpLink = event.target.closest("a[data-usage-jump]");
+      if (jumpLink) {
+        openDetailsForHash(jumpLink.getAttribute("href"));
+        return;
+      }
       var link = event.target.closest("a[data-usage-control]");
       if (!link || (link.target && link.target !== "_self")) {
         return;
@@ -120,6 +174,26 @@
         form.getAttribute("data-usage-fallback") ||
         "";
       saveState(controlId, fallbackId);
+    });
+
+    document.addEventListener("change", function (event) {
+      var select = event.target.closest('select[data-usage-control="mobile-sort"]');
+      if (!select || !select.form) {
+        return;
+      }
+      saveState(
+        select.getAttribute("data-usage-control"),
+        select.getAttribute("data-usage-fallback")
+      );
+      if (typeof select.form.requestSubmit === "function") {
+        select.form.requestSubmit();
+      } else {
+        select.form.submit();
+      }
+    });
+
+    window.addEventListener("hashchange", function () {
+      openDetailsForHash(window.location.hash);
     });
   }
 

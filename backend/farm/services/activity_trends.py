@@ -1,19 +1,20 @@
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 
-from django.db.models import Count, F, QuerySet, Sum
+from django.db.models import Count, F, Q, QuerySet, Sum
 from django.db.models.functions import TruncDate, TruncMonth, TruncWeek
 from django.utils.translation import gettext_lazy as _
 
 from farm.models import Project, ProjectActionDay, ProjectActiveUserDay, ProjectChangeDay
 from farm.services.crop_library_usage import migration_applied_at
 from farm.services.engagement_dashboard import usage_users
+from farm.services.usage_capture import ACTIVITY_RETENTION_DAYS
 
 MEASUREMENT_MIGRATION = '0165_platform_usage_activity'
 # User actions (#1591) were collected later; their history before that is unknown.
 ACTION_MEASUREMENT_MIGRATION = '0171_user_action_activity'
 PERIODS = (7, 30, 90)
-DEFAULT_PERIOD = 30
+DEFAULT_PERIOD = 7
 DEFAULT_SERIES = 'user_actions'
 SERIES = {
     'user_actions': _('Nutzeraktionen'),
@@ -90,6 +91,11 @@ class ActivityTrends:
     partial_coverage: bool
     categories: list[ActivityCategory]
     trend: list[TrendPoint]
+    previous_user_actions: int | None = None
+    previous_active_users: int | None = None
+    previous_active_projects: int | None = None
+    previous_registrations: int = 0
+    previous_new_projects: int = 0
 
 
 def _bucket_start(day: date, days: int) -> date:
@@ -187,6 +193,15 @@ def _coverage(migration: str, now: datetime, start: date, end: date) -> Coverage
     )
 
 
+def _previous_period_covered(coverage: Coverage, prev_start: date, end: date) -> bool:
+    """Return whether the entire previous window is within retention and collection."""
+    retention_earliest = end - timedelta(days=ACTIVITY_RETENTION_DAYS - 1)
+    if prev_start < retention_earliest or not coverage.measured or coverage.started_at is None:
+        return False
+    prev_start_at = datetime.combine(prev_start, time.min, tzinfo=UTC)
+    return coverage.started_at <= prev_start_at
+
+
 def build_activity_trends(
     now: datetime,
     *,
@@ -200,6 +215,9 @@ def build_activity_trends(
     end = now.astimezone(UTC).date()
     start = end - timedelta(days=days - 1)
     start_at = datetime.combine(start, time.min, tzinfo=UTC)
+    prev_end = start - timedelta(days=1)
+    prev_start = prev_end - timedelta(days=days - 1)
+    prev_start_at = datetime.combine(prev_start, time.min, tzinfo=UTC)
     changes_coverage = _coverage(MEASUREMENT_MIGRATION, now, start, end)
     action_coverage = _coverage(ACTION_MEASUREMENT_MIGRATION, now, start, end)
     measured = changes_coverage.measured
@@ -218,6 +236,14 @@ def build_activity_trends(
     projects = Project.objects.filter(created_at__range=(start_at, now)).exclude(
         pk__in=excluded_project_ids,
     )
+    reg_totals = usage_users(include_hidden=include_hidden).aggregate(
+        current=Count('pk', filter=Q(date_joined__range=(start_at, now))),
+        previous=Count('pk', filter=Q(date_joined__gte=prev_start_at, date_joined__lt=start_at)),
+    )
+    proj_totals = Project.objects.exclude(pk__in=excluded_project_ids).aggregate(
+        current=Count('pk', filter=Q(created_at__range=(start_at, now))),
+        previous=Count('pk', filter=Q(created_at__gte=prev_start_at, created_at__lt=start_at)),
+    )
     sources = {
         'user_actions': (actions, F('day'), Sum('count'), action_coverage),
         'active_users': (activity, F('day'), Count('user_id', distinct=True), changes_coverage),
@@ -235,6 +261,28 @@ def build_activity_trends(
         projects=Count('project_id', distinct=True), changes=Sum(_CHANGES, default=0),
     ) if measured else {}
     action_categories = _action_categories(actions) if action_coverage.measured else []
+    prev_changes_covered = _previous_period_covered(changes_coverage, prev_start, end)
+    prev_actions_covered = _previous_period_covered(action_coverage, prev_start, end)
+    # The human-activity override has no previous-window equivalent, and the raw
+    # change days include automated writes, so the two would not be comparable.
+    previous_active_projects = (
+        ProjectChangeDay.objects.filter(day__range=(prev_start, prev_end))
+        .exclude(project_id__in=excluded_project_ids)
+        .aggregate(projects=Count('project_id', distinct=True))['projects']
+        if prev_changes_covered and active_projects_override is None else None
+    )
+    previous_active_users = (
+        ProjectActiveUserDay.objects.filter(day__range=(prev_start, prev_end))
+        .exclude(project_id__in=excluded_project_ids)
+        .aggregate(users=Count('user_id', distinct=True))['users']
+        if prev_changes_covered else None
+    )
+    previous_user_actions = (
+        ProjectActionDay.objects.filter(day__range=(prev_start, prev_end))
+        .exclude(project_id__in=excluded_project_ids)
+        .aggregate(total=Sum('count', default=0))['total']
+        if prev_actions_covered else None
+    )
     return ActivityTrends(
         user_actions=sum(row.actions for row in action_categories)
         if action_coverage.measured else None,
@@ -249,8 +297,8 @@ def build_activity_trends(
             else totals.get('projects')
         ),
         object_changes=totals.get('changes'),
-        registrations=registrations.count(),
-        new_projects=projects.count(),
+        registrations=reg_totals['current'],
+        new_projects=proj_totals['current'],
         coverage_started_at=changes_coverage.started_at,
         partial_coverage=changes_coverage.partial,
         categories=_categories(changes) if measured else [],
@@ -258,4 +306,9 @@ def build_activity_trends(
             start, end, days, start if coverage is None else coverage.first_day, counts,
             partial_first_day=bool(coverage and coverage.measured and coverage.partial_first_day),
         ),
+        previous_user_actions=previous_user_actions,
+        previous_active_users=previous_active_users,
+        previous_active_projects=previous_active_projects,
+        previous_registrations=reg_totals['previous'],
+        previous_new_projects=proj_totals['previous'],
     )

@@ -135,11 +135,13 @@ class EngagementDashboardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Nutzungsübersicht')
         self.assertContains(response, 'Angelegt')
-        self.assertContains(response, 'Gesamte Parzellenfläche')
+        self.assertContains(response, 'Parzellenfläche')
+        self.assertContains(response, 'Anbaupläne')
         self.assertContains(response, 'Alle (')
         self.assertContains(response, 'Nur angelegt (')
         self.assertContains(response, self.active_project.name)
         self.assertContains(response, 'engagement_dashboard.js')
+        self.assertContains(response, 'engagement_dashboard.css')
         self.assertContains(
             response,
             'Zuletzt aktiv: letzte Änderung durch eine Person. '
@@ -151,6 +153,8 @@ class EngagementDashboardTests(TestCase):
             'Der automatisch angelegte erste Standort zählt nicht.',
         )
         self.assertNotContains(response, '<script>')
+        self.assertNotContains(response, '<style>')
+        self.assertNotContains(response, ' style="')
 
     def test_the_rendered_page_shows_every_metric_block(self) -> None:
         """The template reads the dashboard through many nested attributes, and
@@ -1664,6 +1668,251 @@ class EngagementDashboardShowAllViewTests(TestCase):
         from django.contrib.staticfiles import finders
 
         self.assertIsNotNone(finders.find('farm/admin/engagement_dashboard.js'))
+        self.assertIsNotNone(finders.find('farm/admin/engagement_dashboard.css'))
+
+    def test_part3_layout_order_header_period_default_and_collapsed_sections(self) -> None:
+        self.client.force_login(self.superuser)
+        url = reverse('admin:farm_project_engagement')
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['trend_period'], 7)
+        body = response.content.decode()
+
+        # Single period selector in header, no duplicate selector inside activity trends.
+        self.assertEqual(body.count('data-usage-control="trend-period-7"'), 1)
+        self.assertEqual(body.count('data-usage-control="trend-period-30"'), 1)
+        self.assertEqual(body.count('data-usage-control="trend-period-90"'), 1)
+
+        # Jump links precede key figures, which precede projects, activation, and more sections.
+        self.assertLess(body.index('id="key-figures"'), body.index('id="projects"'))
+        self.assertLess(body.index('id="projects"'), body.index('id="activation"'))
+        self.assertLess(body.index('id="activation"'), body.index('id="more-sections"'))
+        for target in ('#key-figures', '#projects', '#activation', '#more-sections'):
+            self.assertIn(f'href="{target}" data-usage-jump', body)
+
+        # All 5 key figures appear in the exact required order.
+        kpi_html = body.split('id="key-figures"', 1)[1].split('</section>', 1)[0]
+        labels = [
+            'Aktive Projekte',
+            'Aktive Nutzer',
+            'Nutzeraktionen',
+            'Neue Registrierungen',
+            'Neue Projekte',
+        ]
+        positions = [kpi_html.index(f'<dt>{label}</dt>') for label in labels]
+        self.assertEqual(positions, sorted(positions))
+        self.assertNotIn('%', kpi_html)
+
+        # Duplicate active-project rows are removed from Gesamtübersicht.
+        overview_html = body.split('id="section-overview"', 1)[1].split('</details>', 1)[0]
+        self.assertNotIn('Aktive Projekte (letzte 7 Tage)', overview_html)
+        self.assertNotIn('Aktive Projekte (letzte 30 Tage)', overview_html)
+        self.assertIn('Projekte gesamt', overview_html)
+        self.assertIn('Registrierte Nutzer', overview_html)
+        self.assertIn('Nutzer mit Login (letzte 30 Tage)', overview_html)
+
+        # All 7 Weitere Bereiche sections exist and are collapsed by default.
+        for section_id in (
+            'section-overview',
+            'activity-trends',
+            'section-demo-usage',
+            'section-feature-usage',
+            'section-seasons-layouts',
+            'section-crop-library',
+            'section-storage',
+        ):
+            self.assertIn(f'<details class="usage-section" id="{section_id}">', body)
+            self.assertNotIn(f'<details class="usage-section" id="{section_id}" open', body)
+
+        # Compact mobile list and sort dropdown preserve active query params.
+        filtered = self.client.get(
+            url, {'q': 'Team', 'status': 'active', 'period': '30', 'series': 'registrations'},
+        )
+        filtered_body = filtered.content.decode()
+        self.assertIn('id="mobile-project-sort"', filtered_body)
+        self.assertIn('data-usage-control="mobile-sort"', filtered_body)
+        self.assertIn('class="usage-projects-mobile"', filtered_body)
+        mobile_sort_html = filtered_body.split('class="usage-mobile-sort"', 1)[1].split(
+            '</form>', 1,
+        )[0]
+        self.assertIn('action="#projects"', mobile_sort_html)
+        self.assertIn('name="q" value="Team"', mobile_sort_html)
+        self.assertIn('name="status" value="active"', mobile_sort_html)
+        self.assertIn('name="period" value="30"', mobile_sort_html)
+        self.assertIn('name="series" value="registrations"', mobile_sort_html)
+
+    def test_relative_last_active_tooltips_and_status_dots(self) -> None:
+        now = timezone.now()
+        today_dt = now
+        yesterday_dt = now - timedelta(days=1)
+        five_days_dt = now - timedelta(days=5)
+
+        other = get_user_model().objects.create_user(username='rel-user')
+        for slug, stamp in (
+            ('rel-today', today_dt),
+            ('rel-yesterday', yesterday_dt),
+            ('rel-five', five_days_dt),
+        ):
+            project = Project.objects.create(name=slug, slug=slug)
+            ProjectMembership.objects.create(user=other, project=project)
+            rev = EntityRevision.objects.create(
+                project=project, entity_type='crop', object_id=1,
+                action=EntityRevision.ACTION_UPDATED, snapshot={}, actor_account=other,
+            )
+            EntityRevision.objects.filter(pk=rev.pk).update(created_at=stamp)
+
+        self.client.force_login(self.superuser)
+        response = self.client.get(reverse('admin:farm_project_engagement'))
+        table = self._projects_table_rows(response)
+        self.assertIn('>heute</time>', table)
+        self.assertIn('>gestern</time>', table)
+        self.assertIn('>vor 5 Tagen</time>', table)
+        self.assertIn('title="', table)
+        self.assertIn('class="usage-status-dot"', table)
+
+    def test_activation_funnel_and_monthly_table_format(self) -> None:
+        # Remove the seeded migration project so funnel counts are strictly 3.
+        Project.objects.exclude(pk__in=[self.shared_project.pk, self.solo_project.pk]).delete()
+        now = timezone.now()
+        user = get_user_model().objects.create_user(username='funnel-user')
+        # 1) Active with parcel, crop, and planting plan
+        p_full = Project.objects.create(name='Full', slug='funnel-full')
+        ProjectMembership.objects.create(user=user, project=p_full)
+        loc = Location.objects.create(name='Hof', project=p_full)
+        Field.objects.create(name='Parzelle', location=loc, project=p_full, area_sqm=100)
+        Crop.objects.create(name='Tomate', project=p_full)
+        PlantingPlan.objects.create(project=p_full)
+        rev = EntityRevision.objects.create(
+            project=p_full, entity_type='crop', object_id=1,
+            action=EntityRevision.ACTION_CREATED, snapshot={}, actor_account=user,
+        )
+        EntityRevision.objects.filter(pk=rev.pk).update(created_at=now - timedelta(days=3))
+
+        # 2) Has planting plan and crop, but inactive >30 days (no parcel)
+        p_stale = Project.objects.create(name='Stale', slug='funnel-stale')
+        ProjectMembership.objects.create(user=user, project=p_stale)
+        Crop.objects.create(name='Salat', project=p_stale)
+        PlantingPlan.objects.create(project=p_stale)
+        stale_rev = EntityRevision.objects.create(
+            project=p_stale, entity_type='crop', object_id=2,
+            action=EntityRevision.ACTION_CREATED, snapshot={}, actor_account=user,
+        )
+        EntityRevision.objects.filter(pk=stale_rev.pk).update(created_at=now - timedelta(days=45))
+
+        # Align all 3 projects to the same month so the monthly row shows "2 von 3".
+        this_month_start = datetime(now.year, now.month, 1, 12, 0, tzinfo=UTC)
+        for proj in (self.shared_project, p_full, p_stale):
+            Project.objects.filter(pk=proj.pk).update(created_at=this_month_start)
+
+        dashboard = build_engagement_dashboard(now=now)
+        counts = {step.key: step.share.count for step in dashboard.activation_funnel}
+        self.assertEqual(
+            counts,
+            {'created': 3, 'parcel': 1, 'crop': 2, 'planting_plan': 2, 'active_30_days': 1},
+        )
+        self.assertEqual(
+            [step.label for step in dashboard.activation_funnel],
+            [
+                'Projekt angelegt',
+                'Parzelle angelegt',
+                'Kultur hinzugefügt',
+                'Erster Anbauplan',
+                'Davon in den letzten 30 Tagen aktiv',
+            ],
+        )
+
+        self.client.force_login(self.superuser)
+        response = self.client.get(reverse('admin:farm_project_engagement'))
+        activation_html = response.content.decode().split('id="activation"', 1)[1].split(
+            '</section>', 1,
+        )[0]
+        self.assertIn('<progress class="usage-bar"', activation_html)
+        self.assertIn('>2 von 3</td>', activation_html)
+        self.assertIn('Median Tage bis zum ersten Anbauplan', activation_html)
+        self.assertNotIn('Anteil aktiviert', activation_html)
+
+    def test_previous_period_coverage_and_90_day_retention_rule(self) -> None:
+        now = datetime(2026, 12, 26, 12, tzinfo=UTC)
+        today = now.date()
+        user = get_user_model().objects.create_user(username='prev-user')
+        ProjectMembership.objects.create(user=user, project=self.shared_project)
+        # Current 7-day window: Dec 20..Dec 26; previous 7-day window: Dec 13..Dec 19.
+        ProjectChangeDay.objects.create(
+            project=self.shared_project, day=today - timedelta(days=10), category='crop', created=1,
+        )
+        ProjectActiveUserDay.objects.create(
+            project=self.shared_project, user=user, day=today - timedelta(days=10),
+        )
+        ProjectActionDay.objects.create(
+            project=self.shared_project, day=today - timedelta(days=10), category='crop', count=5,
+        )
+        prev_user = get_user_model().objects.create_user(username='prev-reg')
+        get_user_model().objects.filter(pk=prev_user.pk).update(
+            date_joined=datetime(2026, 12, 15, 10, tzinfo=UTC),
+        )
+        prev_proj = Project.objects.create(name='Prev Proj', slug='prev-proj')
+        Project.objects.filter(pk=prev_proj.pk).update(
+            created_at=datetime(2026, 12, 15, 10, tzinfo=UTC),
+        )
+
+        # Fully covered previous 7-day window.
+        early = datetime(2026, 1, 1, 0, tzinfo=UTC)
+        with patch('farm.services.activity_trends.migration_applied_at', return_value=early):
+            trends_7 = build_activity_trends(
+                now, days=7, series='user_actions', include_hidden=False,
+                excluded_project_ids=set(),
+            )
+            self.assertEqual(trends_7.previous_active_projects, 1)
+            self.assertEqual(trends_7.previous_active_users, 1)
+            self.assertEqual(trends_7.previous_user_actions, 5)
+            self.assertEqual(trends_7.previous_registrations, 1)
+            self.assertEqual(trends_7.previous_new_projects, 1)
+
+            trends_7_override = build_activity_trends(
+                now, days=7, series='user_actions', include_hidden=False,
+                excluded_project_ids=set(), active_projects_override=2,
+            )
+            self.assertIsNone(trends_7_override.previous_active_projects)
+            self.assertEqual(trends_7_override.previous_active_users, 1)
+
+            # At 90 days, activity rows are retained for 90 days so previous activity is unknown.
+            trends_90 = build_activity_trends(
+                now, days=90, series='user_actions', include_hidden=False,
+                excluded_project_ids=set(),
+            )
+            self.assertIsNone(trends_90.previous_active_projects)
+            self.assertIsNone(trends_90.previous_active_users)
+            self.assertIsNone(trends_90.previous_user_actions)
+            self.assertEqual(trends_90.previous_registrations, 0)
+            self.assertEqual(trends_90.previous_new_projects, 0)
+
+        # Partial coverage on first day of previous 7-day window counts as not covered.
+        mid_first_day = datetime(2026, 12, 13, 8, tzinfo=UTC)
+        with patch(
+            'farm.services.activity_trends.migration_applied_at', return_value=mid_first_day,
+        ):
+            trends_partial = build_activity_trends(
+                now, days=7, series='user_actions', include_hidden=False,
+                excluded_project_ids=set(),
+            )
+            self.assertIsNone(trends_partial.previous_active_projects)
+            self.assertIsNone(trends_partial.previous_active_users)
+            self.assertIsNone(trends_partial.previous_user_actions)
+
+        # Rendered page displays "Vorperiode: N" or "Vorperiode nicht erfasst" without %.
+        self.client.force_login(self.superuser)
+        with patch('farm.services.activity_trends.migration_applied_at', return_value=early):
+            resp_7 = self.client.get(reverse('admin:farm_project_engagement'), {'period': '7'})
+            resp_90 = self.client.get(reverse('admin:farm_project_engagement'), {'period': '90'})
+        kpi_7 = resp_7.content.decode().split('id="key-figures"', 1)[1].split('</section>', 1)[0]
+        active_card_7 = kpi_7.split('Aktive Projekte', 1)[1].split('</div>', 1)[0]
+        self.assertIn('Vorperiode nicht erfasst', active_card_7)
+        self.assertNotIn('%', kpi_7)
+        kpi_90 = resp_90.content.decode().split('id="key-figures"', 1)[1].split('</section>', 1)[0]
+        self.assertEqual(kpi_90.count('Vorperiode nicht erfasst'), 3)
+        self.assertEqual(kpi_90.count('Vorperiode: '), 2)
+        self.assertNotIn('%', kpi_90)
 
 
 class DemoUsageSummaryTests(TestCase):
@@ -1979,8 +2228,8 @@ class DemoUsageSummaryTests(TestCase):
 
         default_table = self._account_demo_rows_html(default_response)
         show_all_table = self._account_demo_rows_html(show_all_response)
-        self.assertIn('<td>0</td>', default_table)
-        self.assertNotIn('<td>0</td>', show_all_table)
+        self.assertIn('>0</td>', default_table)
+        self.assertNotIn('>0</td>', show_all_table)
 
 
 class PlatformActivityTests(TestCase):
@@ -2351,7 +2600,7 @@ class PlatformActivityTests(TestCase):
 
         self.assertContains(response, 'Plattformaktivität')
         self.assertContains(response, 'Objektänderungen nach Arbeitsbereich')
-        self.assertContains(response, 'period=7&amp;series=registrations#activity-trends')
+        self.assertContains(response, 'period=7&amp;series=registrations"')
         self.assertContains(response, 'o=-parcel_area&amp;period=90&amp;series=registrations')
         self.assertContains(response, 'Die Erfassung der Aktivität begann')
 
