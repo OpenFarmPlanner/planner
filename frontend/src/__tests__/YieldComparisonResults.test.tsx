@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { YieldComparisonFilterOptions, YieldComparisonFilters, YieldComparisonSeason } from '../api/types';
+import i18n from '../i18n';
 import { YieldComparisonFilterBar } from '../pages/YieldComparisonFilterBar';
 import { YieldComparisonResults } from '../pages/YieldComparisonResults';
 import { YieldComparisonSummaryPanel } from '../pages/YieldComparisonSummary';
@@ -339,3 +340,56 @@ describe('YieldComparisonFilterBar mobile sheet (#2215)', () => {
     expect(mobileInputRoot).toHaveStyle({ flexWrap: 'nowrap' });
   });
 });
+
+describe('YieldSeasonDetails mobile header wrapping (#2181)', () => {
+  const originalLanguage = i18n.resolvedLanguage ?? i18n.language;
+
+  afterEach(async () => {
+    cleanup();
+    await i18n.changeLanguage(originalLanguage);
+  });
+
+  const collectCss = () => Array.from(document.styleSheets)
+    .flatMap(sheet => {
+      try {
+        return Array.from(sheet.cssRules, rule => rule.cssText);
+      } catch {
+        return [];
+      }
+    });
+
+  it.each([
+    ['de', 'Saison', 'Ertragsprognose', 'Erntemenge'],
+    ['en', 'Season', 'Forecast yield', 'Harvested quantity'],
+    ['es', 'Temporada', 'Rendimiento previsto', 'Cantidad cosechada'],
+    ['fr', 'Saison', 'Rendement prévisionnel', 'Quantité récoltée'],
+    ['it', 'Stagione', 'Resa prevista', 'Quantità raccolta'],
+    ['nl', 'Seizoen', 'Opbrengstprognose', 'Geoogste hoeveelheid'],
+    ['pt', 'Época', 'Rendimento previsto', 'Quantidade colhida'],
+    ['sv', 'Säsong', 'Beräknad avkastning', 'Skördad mängd'],
+  ])('keeps whole-word header wrapping and responsive phone column widths in %s', async (lang, season, forecast, recorded) => {
+    await i18n.changeLanguage(lang);
+    render(<MemoryRouter><YieldSeasonDetails cropName="All" comparison={{
+      seasons: [missing], crop_timing: {}, crop_yields: [], summary: {
+        planned_area_sqm: null, plans_without_area_count: 0, recorded_quantities: [],
+        excluded_unassigned_records: 0, crop_count: 1, recorded_crop_count: 0,
+      },
+    }} /></MemoryRouter>);
+
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers.map(th => th.textContent)).toEqual([season, forecast, recorded]);
+    for (const th of headers) {
+      const style = getComputedStyle(th);
+      expect(style.overflowWrap).toBe('break-word');
+      expect(style.hyphens).toBe('auto');
+    }
+
+    const css = collectCss().join('\n');
+    expect(css).toContain('width: 26%');
+    expect(css).toContain('width: 42%');
+    expect(css).toMatch(/@media \(max-width:\s*599\.95px\)[\s\S]*font-size:\s*0\.75rem/);
+    expect(css).toMatch(/@media \(min-width:\s*600px\)[\s\S]*width:\s*24%/);
+    expect(css).toMatch(/@media \(min-width:\s*600px\)[\s\S]*width:\s*33%/);
+  });
+});
+
