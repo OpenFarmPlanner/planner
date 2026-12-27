@@ -1,8 +1,7 @@
 id = "swedish-terms"
 category = "improved"
 highlight = false
-legal = true
-legal_document = "terms"
+languages = ["sv"]
 
 [text.de]
 summary = "Die Nutzungsbedingungen sind jetzt auch auf Schwedisch verfügbar."

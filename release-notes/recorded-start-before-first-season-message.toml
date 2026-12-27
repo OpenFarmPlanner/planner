@@ -1,0 +1,28 @@
+id = "recorded-start-before-first-season-message"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Liegt ein bereits gestarteter Anbauplan vor der ersten Saison, zeigt der Saisondialog jetzt wieder den passenden Hinweis."
+
+[text.en]
+summary = "When a recorded planting starts before the first season, the season dialog now shows the matching notice instead of the generic other-season message."
+
+[text.fr]
+summary = "Si une plantation déjà commencée précède la première saison, le dialogue de saison affiche de nouveau le message adapté."
+
+[text.es]
+summary = "Si una plantación ya iniciada empieza antes de la primera temporada, el diálogo de temporada vuelve a mostrar el aviso correcto."
+
+[text.it]
+summary = "Se una coltivazione già avviata inizia prima della prima stagione, la finestra stagione mostra di nuovo l’avviso corretto."
+
+[text.pt]
+summary = "Quando uma plantação já iniciada começa antes da primeira estação, a janela de escolha de estação volta a mostrar o aviso adequado em vez da mensagem geral."
+
+[text.nl]
+summary = "Begint een reeds gestarte teelt vóór het eerste seizoen, dan toont het seizoensvenster nu weer de juiste melding."
+
+[text.sv]
+summary = "Om en redan påbörjad odling börjar före första säsongen visar säsongsdialogen nu rätt meddelande igen."
