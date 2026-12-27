@@ -333,6 +333,123 @@ export function findFreePlacementPosition(
   return null;
 }
 
+const PACK_EPSILON = 1e-9;
+
+function uniqueSortedCoords(values: number[]): number[] {
+  values.sort((a, b) => a - b);
+  const unique: number[] = [];
+  for (const value of values) {
+    if (unique.length === 0 || value - unique[unique.length - 1] > PACK_EPSILON) {
+      unique.push(value);
+    }
+  }
+  return unique;
+}
+
+function tryCompactAutoLayout(
+  items: ReadonlyArray<{ id: number; size: RectSize }>,
+  parentSize: RectSize,
+  occupiedRects: readonly Rect[],
+  padding: number,
+  edgeMargin: number,
+): Map<number, Position> | null {
+  const output = new Map<number, Position>();
+  const placed: Rect[] = [...occupiedRects];
+  const overlapSpacing = padding > 0 ? padding - PACK_EPSILON : -PACK_EPSILON;
+
+  for (const { id, size } of items) {
+    const maxX = Math.max(0, parentSize.width - size.width);
+    const maxY = Math.max(0, parentSize.height - size.height);
+    const xCandidates = uniqueSortedCoords([
+      edgeMargin,
+      ...placed.map(rect => rect.x + rect.width + padding),
+    ]).filter(x => x >= -PACK_EPSILON && x <= maxX + PACK_EPSILON);
+    const yCandidates = uniqueSortedCoords([
+      edgeMargin,
+      ...placed.map(rect => rect.y + rect.height + padding),
+    ]).filter(y => y >= -PACK_EPSILON && y <= maxY + PACK_EPSILON);
+
+    let chosen: Position | null = null;
+    for (const rawY of yCandidates) {
+      const y = Math.min(Math.max(0, rawY), maxY);
+      for (const rawX of xCandidates) {
+        const x = Math.min(Math.max(0, rawX), maxX);
+        const candidate: Rect = { x, y, width: size.width, height: size.height };
+        if (!placed.some(rect => rectsOverlap(candidate, rect, overlapSpacing))) {
+          chosen = { x, y };
+          break;
+        }
+      }
+      if (chosen) break;
+    }
+
+    if (!chosen) return null;
+    output.set(id, chosen);
+    placed.push({ ...chosen, width: size.width, height: size.height });
+  }
+
+  return output;
+}
+
+function compactAutoLayoutFallback(
+  ids: readonly number[],
+  childSizes: Map<number, RectSize>,
+  parentSize: RectSize,
+  occupiedRects: readonly Rect[],
+  spacing: number,
+): Map<number, Position> | null {
+  const items = ids.flatMap(id => {
+    const size = childSizes.get(id);
+    return size ? [{ id, size }] : [];
+  });
+  if (items.length === 0) return null;
+  if (
+    parentSize.width < 0 || parentSize.height < 0
+    || !Number.isFinite(parentSize.width) || !Number.isFinite(parentSize.height)
+  ) {
+    return null;
+  }
+  if (items.some(({ size }) => (
+    !Number.isFinite(size.width) || !Number.isFinite(size.height)
+    || size.width < 0 || size.height < 0
+    || size.width > parentSize.width + PACK_EPSILON
+    || size.height > parentSize.height + PACK_EPSILON
+  ))) {
+    return null;
+  }
+  if (occupiedRects.length === 0) {
+    const totalArea = items.reduce((sum, { size }) => sum + size.width * size.height, 0);
+    if (totalArea > parentSize.width * parentSize.height + PACK_EPSILON) return null;
+  }
+
+  const baseSpacing = Math.max(0, Number.isFinite(spacing) ? spacing : 0);
+  const strategies: Array<{ padding: number; edgeMargin: number }> = [];
+  if (baseSpacing > 0) {
+    for (const ratio of [1, 0.75, 0.5, 0.25]) {
+      const padding = baseSpacing * ratio;
+      strategies.push({ padding, edgeMargin: padding });
+      strategies.push({ padding, edgeMargin: 0 });
+    }
+  }
+  strategies.push({ padding: 0, edgeMargin: 0 });
+
+  const byLargestFirst = [...items].sort((a, b) =>
+    b.size.height - a.size.height || b.size.width - a.size.width || a.id - b.id,
+  );
+  const orders = items.every((item, index) => item.id === byLargestFirst[index].id)
+    ? [items]
+    : [items, byLargestFirst];
+
+  for (const { padding, edgeMargin } of strategies) {
+    for (const order of orders) {
+      const packed = tryCompactAutoLayout(order, parentSize, occupiedRects, padding, edgeMargin);
+      if (packed) return packed;
+    }
+  }
+
+  return null;
+}
+
 export function initialAutoLayout(
   ids: number[],
   childSizes: Map<number, RectSize>,
@@ -346,6 +463,7 @@ export function initialAutoLayout(
   let cursorX = gap;
   let cursorY = gap;
   let rowHeight = 0;
+  let hasOverlap = false;
 
   for (const id of ids) {
     const size = childSizes.get(id);
@@ -363,17 +481,27 @@ export function initialAutoLayout(
       bounds: parentSize,
     });
     const position = free ?? preferred;
-
-    output.set(id, position);
-    placed.push({
+    const rect: Rect = {
       x: position.x,
       y: position.y,
       width: size.width,
       height: size.height,
-    });
+    };
+    if (!free && placed.some(existing => rectsOverlap(rect, existing, -PACK_EPSILON))) {
+      hasOverlap = true;
+    }
+
+    output.set(id, position);
+    placed.push(rect);
 
     cursorX += size.width + gap;
     rowHeight = Math.max(rowHeight, size.height);
+  }
+
+  if (hasOverlap) {
+    // When the legacy fixed-pixel gap causes unplaced items to stack, pack
+    // them into free space with the largest spacing that avoids overlap (#2478).
+    return compactAutoLayoutFallback(ids, childSizes, parentSize, occupiedRects, spacing) ?? output;
   }
 
   return output;
