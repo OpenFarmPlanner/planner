@@ -48,6 +48,8 @@ class Notification(models.Model):
     TYPE_CONTRIBUTION_REPLY = 'public_crop_contribution_reply'
     # One per package of prepared crop-library changes and moderator (#2931).
     TYPE_CROP_LIBRARY_CHANGE_PACKAGE = 'crop_library_change_package'
+    # Seven-day expiry reminder for project API tokens (#3161).
+    TYPE_API_TOKEN_EXPIRING = 'api_token_expiring'
     TYPE_CHOICES = [
         (TYPE_CROP_SPECIES_PROPOSAL_ACCEPTED, 'Crop species proposal accepted'),
         (TYPE_CROP_SPECIES_PROPOSAL_REJECTED, 'Crop species proposal rejected'),
@@ -72,6 +74,7 @@ class Notification(models.Model):
         (TYPE_CONTRIBUTION_MESSAGE, 'Moderator message on a contribution'),
         (TYPE_CONTRIBUTION_REPLY, 'Contributor reply on a contribution'),
         (TYPE_CROP_LIBRARY_CHANGE_PACKAGE, 'Crop library changes prepared for confirmation'),
+        (TYPE_API_TOKEN_EXPIRING, 'API token expiring soon'),
     ]
 
     TARGET_CROP = 'crop'
@@ -80,12 +83,15 @@ class Notification(models.Model):
     TARGET_PUBLIC_LIBRARY_MODERATION = 'public_library_moderation'
     # A crop-library contribution (``PublicCropChangeProposal``), #2753.
     TARGET_CONTRIBUTION = 'public_crop_contribution'
+    # API tokens section in account settings (#3161).
+    TARGET_API_TOKENS = 'api_tokens'
     TARGET_TYPE_CHOICES = [
         (TARGET_CROP, 'Project crop'),
         (TARGET_PUBLIC_CROP, 'Public crop'),
         (TARGET_CROP_SPECIES, 'Crop species'),
         (TARGET_PUBLIC_LIBRARY_MODERATION, 'Public library moderation queue'),
         (TARGET_CONTRIBUTION, 'Crop library contribution'),
+        (TARGET_API_TOKENS, 'API tokens in account settings'),
     ]
 
     recipient = models.ForeignKey(

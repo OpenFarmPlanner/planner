@@ -15,7 +15,12 @@
     "emptyDescription": "Här visas beslut om dina förslag och meddelanden från grödbiblioteket så snart det finns något nytt.",
     "pageAriaLabel": "Sida {{page}}",
     "nextPageAriaLabel": "Nästa sida",
-    "previousPageAriaLabel": "Föregående sida"
+    "previousPageAriaLabel": "Föregående sida",
+    "filter": {
+      "ariaLabel": "Filtrera aviseringar",
+      "all": "Alla",
+      "unread": "Olästa"
+    }
   },
   "markAllRead": {
     "label": "Markera alla som lästa",
@@ -63,7 +68,8 @@
     "moderator_invitation": "Du har bjudits in att moderera grödbiblioteket.",
     "moderator_invitation_accepted": "{{name}} accepterade inbjudan att moderera.",
     "moderator_invitation_declined": "{{name}} avböjde inbjudan att moderera.",
-    "moderator_role_removed": "Din moderatorroll för grödbiblioteket togs bort."
+    "moderator_role_removed": "Din moderatorroll för grödbiblioteket togs bort.",
+    "api_token_expiring": "Din API-token ”{{name}}” går ut den {{date}}. Skapa en ny i tid om du fortfarande behöver den."
   },
   "reviewFeedback": {
     "label": "Återkoppling från moderator",

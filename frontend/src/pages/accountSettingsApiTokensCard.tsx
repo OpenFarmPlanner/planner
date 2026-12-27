@@ -57,6 +57,8 @@ import {
 const SCOPES: ApiTokenScope[] = ['read', 'write', 'delete'];
 // Mirrors LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS in backend/farm/models/agent_api.py (#2761).
 const LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS = 7;
+// Preselected lifetime when switching on prepare-only library changes (#3161).
+const LIBRARY_PREPARE_CHANGES_DEFAULT_LIFETIME_DAYS = 90;
 
 function formatDateInput(value: string): string {
   return new Date(`${value}T00:00:00`).toLocaleDateString(getActiveFormattingLocale());
@@ -262,6 +264,8 @@ export default function AccountSettingsApiTokensCard() {
   const [libraryModerationSuggest, setLibraryModerationSuggest] = useState(false);
   const [expiryError, setExpiryError] = useState<string | null>(null);
   const expiresAtInputRef = useRef<HTMLInputElement | null>(null);
+  // Tracks the auto-filled 90-day date while the user has not edited it (#3161).
+  const preselectedExpiryRef = useRef<string | null>(null);
   // The whole field is scrolled into view, so its scroll margin clears the sticky top bar.
   const focusExpiryField = (): void => {
     const input = expiresAtInputRef.current;
@@ -282,8 +286,9 @@ export default function AccountSettingsApiTokensCard() {
   const preparesLibraryChanges = canPrepareLibraryChanges && libraryPrepareChanges;
   const changesLibrary = editsLibraryDirectly || preparesLibraryChanges;
   const latestDirectEditExpiry = dateInputInDays(LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS);
+  const latestPrepareExpiry = dateInputInDays(TOKEN_MAX_LIFETIME_DAYS);
   const expiryLimits = expiryDateLimits(
-    changesLibrary ? LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS : TOKEN_MAX_LIFETIME_DAYS,
+    editsLibraryDirectly ? LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS : TOKEN_MAX_LIFETIME_DAYS,
   );
 
   const loadTokens = useCallback(async () => {
@@ -328,11 +333,19 @@ export default function AccountSettingsApiTokensCard() {
     name: name.trim() ? '' : t('apiTokens.form.nameRequired'),
   });
 
+  const clearPreselectedExpiryIfUntouched = () => {
+    if (preselectedExpiryRef.current !== null && expiresAt === preselectedExpiryRef.current) {
+      setExpiresAt('');
+      preselectedExpiryRef.current = null;
+    }
+  };
+
   const resetForm = () => {
     fields.reset();
     setName('');
     setScope('read');
     setExpiresAt('');
+    preselectedExpiryRef.current = null;
     setLibraryDirectEdit(false);
     setLibraryPrepareChanges(false);
     setLibraryModerationRead(false);
@@ -341,18 +354,19 @@ export default function AccountSettingsApiTokensCard() {
     setFormError(null);
   };
 
-  /** A token that changes the crop library needs an expiry within the allowed lifetime (#2761, #2931). */
+  /** A token that changes the crop library needs an expiry within its option's lifetime (#2761, #2931, #3161). */
   const directEditExpiryError = (): string | null => {
     if (!changesLibrary) {
       return null;
     }
-    const date = formatDateInput(latestDirectEditExpiry);
+    const maxExpiry = editsLibraryDirectly ? latestDirectEditExpiry : latestPrepareExpiry;
+    const date = formatDateInput(maxExpiry);
     if (!expiresAt) {
       return editsLibraryDirectly
         ? t('apiTokens.form.expiresAtDirectEditRequired', { date })
         : t('apiTokens.form.expiresAtPrepareRequired', { date });
     }
-    if (expiresAt > latestDirectEditExpiry) {
+    if (expiresAt > maxExpiry) {
       return t('apiTokens.form.expiresAtDirectEditTooLate', { date });
     }
     return null;
@@ -545,7 +559,16 @@ export default function AccountSettingsApiTokensCard() {
                     checked={libraryPrepareChanges}
                     onChange={(_, checked) => {
                       setLibraryPrepareChanges(checked);
-                      if (checked) setLibraryDirectEdit(false);
+                      if (checked) {
+                        setLibraryDirectEdit(false);
+                        if (!expiresAt) {
+                          const suggested = dateInputInDays(LIBRARY_PREPARE_CHANGES_DEFAULT_LIFETIME_DAYS);
+                          setExpiresAt(suggested);
+                          preselectedExpiryRef.current = suggested;
+                        }
+                      } else {
+                        clearPreselectedExpiryIfUntouched();
+                      }
                       setExpiryError(null);
                     }}
                     slotProps={{ input: { 'aria-describedby': 'api-token-library-prepare-changes-helper' } }}
@@ -566,7 +589,10 @@ export default function AccountSettingsApiTokensCard() {
                     checked={libraryDirectEdit}
                     onChange={(_, checked) => {
                       setLibraryDirectEdit(checked);
-                      if (checked) setLibraryPrepareChanges(false);
+                      if (checked) {
+                        setLibraryPrepareChanges(false);
+                        clearPreselectedExpiryIfUntouched();
+                      }
                       setExpiryError(null);
                     }}
                     slotProps={{ input: { 'aria-describedby': 'api-token-library-direct-edit-helper' } }}
@@ -621,6 +647,7 @@ export default function AccountSettingsApiTokensCard() {
             value={expiresAt}
             onChange={(event) => {
               setExpiresAt(event.target.value);
+              preselectedExpiryRef.current = null;
               setExpiryError(null);
             }}
             sx={mediumStackedFieldSx}
@@ -628,7 +655,7 @@ export default function AccountSettingsApiTokensCard() {
             helperText={expiryError ?? (editsLibraryDirectly
               ? t('apiTokens.form.expiresAtDirectEditHelper', { date: formatDateInput(latestDirectEditExpiry) })
               : preparesLibraryChanges
-                ? t('apiTokens.form.expiresAtPrepareHelper', { date: formatDateInput(latestDirectEditExpiry) })
+                ? t('apiTokens.form.expiresAtPrepareHelper', { date: formatDateInput(latestPrepareExpiry) })
                 : t('apiTokens.form.expiresAtHelper'))}
             inputRef={expiresAtInputRef}
             slotProps={{ inputLabel: { shrink: true }, htmlInput: expiryLimits }}

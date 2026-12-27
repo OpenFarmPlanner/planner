@@ -1,0 +1,36 @@
+id = "prepare-token-lifetime-and-expiry-reminder"
+category = "improved"
+highlight = false
+link = "/app/account-settings#api-access"
+
+[text.de]
+title = "Längere Laufzeit für API-Tokens und Ablauferinnerung"
+summary = "Tokens, die Änderungen an der Kulturbibliothek nur vorbereiten, gelten bis zu 365 Tage (90 vorausgewählt). Sieben Tage vor dem Ablauf erscheint eine Erinnerung."
+
+[text.en]
+title = "Longer lifetime for API tokens and expiry reminders"
+summary = "Tokens that only prepare crop-library changes can now last up to 365 days (90 preselected). A reminder appears seven days before an API token expires."
+
+[text.fr]
+title = "Durée plus longue pour les jetons d'API et rappel d'expiration"
+summary = "Les jetons qui préparent la bibliothèque durent jusqu'à 365 jours (90 présélectionnés). Un rappel s'affiche sept jours avant l'expiration."
+
+[text.es]
+title = "Mayor duración para los tokens de API y recordatorio de caducidad"
+summary = "Los tokens que preparan cambios en la biblioteca duran hasta 365 días (90 preseleccionados). Aparece un aviso siete días antes de caducar."
+
+[text.it]
+title = "Durata più lunga per i token API e promemoria di scadenza"
+summary = "I token che preparano modifiche alla biblioteca durano fino a 365 giorni (90 preselezionati). Un avviso compare sette giorni prima della scadenza."
+
+[text.pt]
+title = "Validade mais longa para tokens de API e aviso de expiração"
+summary = "Os tokens que apenas preparam alterações à biblioteca de culturas podem durar até 365 dias (90 pré-selecionados). Surge um aviso sete dias antes de expirarem."
+
+[text.nl]
+title = "Langere geldigheid voor API-tokens en vervalherinnering"
+summary = "Tokens die bibliotheekwijzigingen alleen voorbereiden, zijn tot 365 dagen geldig (90 voorgeselecteerd). Zeven dagen vooraf verschijnt een melding."
+
+[text.sv]
+title = "Längre giltighetstid för API-tokens och påminnelse"
+summary = "Tokens som bara förbereder ändringar i grödbiblioteket kan gälla i upp till 365 dagar (90 förvalda). En påminnelse visas sju dagar innan en API-token går ut."

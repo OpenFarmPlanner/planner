@@ -15,7 +15,12 @@
     "emptyDescription": "Hier erscheinen Entscheidungen zu deinen Vorschlägen und Hinweise aus der Kulturbibliothek, sobald es etwas zu berichten gibt.",
     "pageAriaLabel": "Seite {{page}}",
     "nextPageAriaLabel": "Nächste Seite",
-    "previousPageAriaLabel": "Vorherige Seite"
+    "previousPageAriaLabel": "Vorherige Seite",
+    "filter": {
+      "ariaLabel": "Benachrichtigungen filtern",
+      "all": "Alle",
+      "unread": "Ungelesen"
+    }
   },
   "markAllRead": {
     "label": "Alle als gelesen markieren",
@@ -63,7 +68,8 @@
     "moderator_invitation": "Du wurdest eingeladen, die Kulturbibliothek zu moderieren.",
     "moderator_invitation_accepted": "{{name}} hat die Einladung zur Moderation angenommen.",
     "moderator_invitation_declined": "{{name}} hat die Einladung zur Moderation abgelehnt.",
-    "moderator_role_removed": "Deine Moderatorrolle für die Kulturbibliothek wurde entzogen."
+    "moderator_role_removed": "Deine Moderatorrolle für die Kulturbibliothek wurde entzogen.",
+    "api_token_expiring": "Dein API-Token „{{name}}“ läuft am {{date}} ab. Erstelle bei Bedarf rechtzeitig ein neues."
   },
   "reviewFeedback": {
     "label": "Rückmeldung der Moderation",

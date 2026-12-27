@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
+import { MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router';
 import { useEffect } from 'react';
 import NotificationHistoryPage from '../notifications/pages/NotificationHistoryPage';
 import { useNotifications, type NotificationsController } from '../notifications/useNotifications';
@@ -237,5 +237,104 @@ describe('NotificationHistoryPage', () => {
 
     expect(kuerbis).toHaveStyle({ fontWeight: 400 });
     expect(screen.queryByText(/ungelesen/)).not.toBeInTheDocument();
+  });
+
+  it('defaults to "Alle" and switches to account-wide "Ungelesen" filter using is_read=false', async () => {
+    notificationListMock.mockResolvedValue(page([notification()], 1, 1));
+
+    renderPage();
+
+    const allButton = await screen.findByRole('button', { name: 'Alle' });
+    const unreadButton = screen.getByRole('button', { name: 'Ungelesen' });
+    expect(allButton).toHaveAttribute('aria-pressed', 'true');
+    expect(unreadButton).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(unreadButton);
+
+    await waitFor(() => expect(notificationListMock).toHaveBeenCalledWith({
+      page: 1, page_size: 20, is_read: false,
+    }));
+    expect(unreadButton).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('starts on "Ungelesen" when opened with ?filter=unread and keeps older unread notifications on page 1', async () => {
+    const olderUnread = notification({ id: 99, context: { name: 'Pastinake' } });
+    notificationListMock.mockResolvedValue(page([olderUnread], 1, 1));
+
+    renderPage({ entry: '/app/notifications?filter=unread' });
+
+    expect(await screen.findByText('Dein Vorschlag für die Kulturart „Pastinake“ wurde angenommen.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ungelesen' })).toHaveAttribute('aria-pressed', 'true');
+    expect(notificationListMock).toHaveBeenCalledWith({
+      page: 1, page_size: 20, is_read: false,
+    });
+  });
+
+  it('resets to page 1 when switching filter from page 2', async () => {
+    notificationListMock.mockResolvedValue(page([notification()], 25, 1));
+
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Seite 2' }));
+    await waitFor(() => expect(notificationListMock).toHaveBeenCalledWith({ page: 2, page_size: 20 }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ungelesen' }));
+
+    await waitFor(() => expect(notificationListMock).toHaveBeenCalledWith({
+      page: 1, page_size: 20, is_read: false,
+    }));
+  });
+
+  it('shows "Keine neuen Benachrichtigungen" and keeps the filter visible when unread is empty', async () => {
+    notificationListMock.mockResolvedValue(page([], 0, 0));
+
+    renderPage({ entry: '/app/notifications?filter=unread' });
+
+    expect(await screen.findByText('Keine neuen Benachrichtigungen')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Alle' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ungelesen' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps rows marked read in place in read style while "Ungelesen" is active', async () => {
+    notificationListMock.mockResolvedValue(page([notification()], 1, 1));
+
+    renderPage({ entry: '/app/notifications?filter=unread' });
+
+    const kuerbis = await screen.findByText('Dein Vorschlag für die Kulturart „Kürbis“ wurde angenommen.');
+    expect(kuerbis).toHaveStyle({ fontWeight: 600 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alle als gelesen markieren' }));
+
+    await waitFor(() => expect(kuerbis).toHaveStyle({ fontWeight: 400 }));
+    expect(screen.getByText('Dein Vorschlag für die Kulturart „Kürbis“ wurde angenommen.')).toBeInTheDocument();
+    expect(screen.queryByText('Keine neuen Benachrichtigungen')).not.toBeInTheDocument();
+  });
+
+  it('stores the active filter in the URL search params so Back preserves it', async () => {
+    notificationListMock.mockResolvedValue(page([notification()], 1, 1));
+
+    function LocationProbe() {
+      const { search } = useLocation();
+      return <span data-testid="location-search">{search}</span>;
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/app/notifications']}>
+        <Routes>
+          <Route element={<LayoutHarness />}>
+            <Route path="/app/notifications" element={<><LocationProbe /><NotificationHistoryPage /></>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const unreadButton = await screen.findByRole('button', { name: 'Ungelesen' });
+    expect(screen.getByTestId('location-search')).toHaveTextContent('');
+
+    fireEvent.click(unreadButton);
+    await waitFor(() => expect(screen.getByTestId('location-search')).toHaveTextContent('?filter=unread'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alle' }));
+    await waitFor(() => expect(screen.getByTestId('location-search')).toHaveTextContent(''));
   });
 });

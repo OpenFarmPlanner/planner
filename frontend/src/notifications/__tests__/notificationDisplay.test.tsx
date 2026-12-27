@@ -54,6 +54,35 @@ describe('crop species reassignment notification', () => {
   });
 });
 
+describe('API token expiry reminder notification (#3161)', () => {
+  it('formats the expiry date in the active locale and links to API access settings', () => {
+    const expiresAt = '2027-03-15T22:59:59Z';
+    const expectedDate = new Date(expiresAt).toLocaleDateString('de-DE');
+    const reminder = {
+      id: 99,
+      notification_type: 'api_token_expiring',
+      message: 'Your API token "Library helper" expires on 2027-03-15. Create a new one in time if you still need it.',
+      context: {
+        name: 'Library helper',
+        expires_at: expiresAt,
+      },
+      target_type: 'api_tokens',
+      target_id: 12,
+      is_read: false,
+      created_at: new Date().toISOString(),
+    } as unknown as AppNotification;
+
+    render(<NotificationItemContent notification={reminder} />);
+
+    expect(
+      screen.getByText(
+        `Dein API-Token „Library helper“ läuft am ${expectedDate} ab. Erstelle bei Bedarf rechtzeitig ein neues.`,
+      ),
+    ).toBeInTheDocument();
+    expect(getNotificationLink(reminder)).toBe('/app/account-settings#api-access');
+  });
+});
+
 describe('crop library review decision notification (#2422)', () => {
   const NOTE = 'Bitte nenne eine Quelle.\n<b>Danke</b> <script>alert(1)</script>';
   const REJECTED_EDIT = {
