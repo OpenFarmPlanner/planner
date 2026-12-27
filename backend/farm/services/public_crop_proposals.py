@@ -2764,7 +2764,9 @@ def _validate_approval_undo_proposal(
         or not is_approval_undoable_proposal(proposal)
         or proposal.reviewed_by_id != getattr(user, 'pk', None)
         or not proposal.approval_undo_token
-        or not secrets.compare_digest(proposal.approval_undo_token, undo_token)
+        or not secrets.compare_digest(
+            proposal.approval_undo_token.encode(), undo_token.encode(),
+        )
     ):
         raise _approval_undo_conflict()
 
