@@ -1925,6 +1925,60 @@ describe("YieldFilterBar", () => {
       expect(screen.getByRole('button', { name: 'Nach Sorte' })).toHaveAttribute('aria-pressed', 'true');
       expect(screen.getByRole('button', { name: 'Weitere Filter' })).toBeVisible();
     });
+
+    it('keeps crop and variety filter chips on one line with +N across focus and blur (#2953)', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await screen.findByRole('button', { name: 'Salat 12 kg' });
+
+      const crops = screen.getByRole('combobox', { name: 'Kultur', exact: true });
+      await user.click(crops);
+      await user.click(await screen.findByRole('option', { name: 'Salat', exact: true }));
+      await user.click(await screen.findByRole('option', { name: 'Karotte', exact: true }));
+      await user.keyboard('{Escape}');
+
+      const cropRoot = selectionOf('Kultur');
+      const cropInputRoot = cropRoot.querySelector('.MuiAutocomplete-inputRoot') as HTMLElement;
+      expect(crops).toHaveFocus();
+      expect(cropRoot.querySelectorAll('.MuiChip-root')).toHaveLength(1);
+      expect(cropRoot).toHaveTextContent('+1');
+      expect(cropInputRoot).toHaveStyle({ flexWrap: 'nowrap' });
+      expect(cropRoot.querySelector('.MuiChip-root')).toHaveStyle({ minWidth: '0px', flexShrink: '1' });
+      expect(cropRoot.querySelector('span.MuiAutocomplete-tag')).toHaveStyle({ flexShrink: '0', whiteSpace: 'nowrap' });
+
+      await user.tab();
+      expect(crops).not.toHaveFocus();
+      expect(cropRoot.querySelectorAll('.MuiChip-root')).toHaveLength(1);
+      expect(cropRoot).toHaveTextContent('+1');
+      expect(cropInputRoot).toHaveStyle({ flexWrap: 'nowrap' });
+
+      // Backspace while focused still removes the hidden trailing selection (Salat after Karotte).
+      await user.click(crops);
+      await user.keyboard('{Escape}{Backspace}');
+      expect(cropRoot.querySelectorAll('.MuiChip-root')).toHaveLength(1);
+      expect(cropRoot).toHaveTextContent('Karotte');
+      expect(cropRoot).not.toHaveTextContent('+1');
+      await user.click(screen.getByRole('button', { name: 'Kulturauswahl leeren' }));
+
+      const varieties = screen.getByRole('combobox', { name: 'Sorte', exact: true });
+      await user.click(varieties);
+      await user.click(await screen.findByRole('option', { name: 'Salat (Lollo Bionda)', exact: true }));
+      await user.click(await screen.findByRole('option', { name: 'Salat (Maikönig)', exact: true }));
+      await user.keyboard('{Escape}');
+
+      const varietyRoot = selectionOf('Sorte');
+      const varietyInputRoot = varietyRoot.querySelector('.MuiAutocomplete-inputRoot') as HTMLElement;
+      expect(varieties).toHaveFocus();
+      expect(varietyRoot.querySelectorAll('.MuiChip-root')).toHaveLength(1);
+      expect(varietyRoot).toHaveTextContent('+1');
+      expect(varietyInputRoot).toHaveStyle({ flexWrap: 'nowrap' });
+
+      await user.tab();
+      expect(varieties).not.toHaveFocus();
+      expect(varietyRoot.querySelectorAll('.MuiChip-root')).toHaveLength(1);
+      expect(varietyRoot).toHaveTextContent('+1');
+      expect(varietyInputRoot).toHaveStyle({ flexWrap: 'nowrap' });
+    });
   });
 
   describe('growing area and harvest period', () => {
