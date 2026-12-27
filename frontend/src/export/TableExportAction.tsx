@@ -9,6 +9,7 @@ import { assertActiveProject } from '../api/projectRequestScope';
 import { fetchAllPaginated } from '../api/api';
 import type { RootLayoutOutletContext } from '../navigation/topbarTypes';
 import { buildProjectDownloadFilename } from '../utils/downloadFilename';
+import { resolveExportSeasonId } from './exportSeason';
 import { ExportDialog } from './ExportDialog';
 import type { TabularCell } from './tabularSheet';
 import { DEFAULT_TABULAR_FORMAT, readExportFormat, saveExportFormat, TABULAR_FORMATS, type TabularFormat } from './tabularFormats';
@@ -33,7 +34,7 @@ const saveFormat = (format: TabularFormat) => saveExportFormat(formatKey, format
 export function TableExportAction({ projectId, title, load, renderTrigger }: Props) {
   const { t } = useTranslation('common');
   const context = useOutletContext<RootLayoutOutletContext | null>();
-  const season = context?.activeSeason?.id ?? null;
+  const season = resolveExportSeasonId(projectId, context);
   const [open, setOpen] = useState(false);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), [projectId, season]);
