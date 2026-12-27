@@ -432,6 +432,7 @@ export function EditableDataGrid<T extends EditableRow>({
   const initialRowProcessedRef = useRef<boolean>(false);
   const initialFetchDoneRef = useRef<boolean>(false);
   const pendingNewRowFocusRef = useRef<GridRowId | null>(null);
+  const pendingNewRowScrollRef = useRef<string | null>(null);
   const fetchRequestIdRef = useRef<number>(0);
   const unsavedNewRowIdsRef = useRef<Set<string>>(new Set());
   const scrollDrivenRowWindowRef = useRef<ReturnType<typeof useScrollDrivenRowWindow> | null>(null);
@@ -1041,8 +1042,10 @@ export function EditableDataGrid<T extends EditableRow>({
         return changed ? nextModel : prevModel;
       });
       orderLoadedRows(dataRows);
-      const pendingCount = unsavedNewRowIdsRef.current.size;
+      const pendingIds = Array.from(unsavedNewRowIdsRef.current);
+      const pendingCount = pendingIds.length;
       if (pendingCount > 0) {
+        pendingNewRowScrollRef.current = pendingIds[pendingIds.length - 1] ?? null;
         const lastIndex = dataRows.length + pendingCount - 1;
         if (isContinuousScroll) {
           scrollDrivenRowWindowRef.current?.ensureRowIndexVisible(lastIndex, { forRowCount: dataRows.length + pendingCount });
@@ -1154,6 +1157,52 @@ export function EditableDataGrid<T extends EditableRow>({
     });
     return () => cancelAnimationFrame(frame);
   }, [focusKeyboardNavigableCell, rowModesModel]);
+
+  useEffect(() => {
+    if (loading) return;
+    const pendingRowKey = pendingNewRowScrollRef.current;
+    if (pendingRowKey === null) return;
+    if (!unsavedNewRowIdsRef.current.has(pendingRowKey)) {
+      pendingNewRowScrollRef.current = null;
+      return;
+    }
+    const targetRowIndex = rowsForGrid.findIndex((row) => String(row.id) === pendingRowKey);
+    if (targetRowIndex < 0) {
+      pendingNewRowScrollRef.current = null;
+      return;
+    }
+    const targetRow = rowsForGrid[targetRowIndex];
+    if (isContinuousScroll || showPaginationControls) {
+      const targetPage = Math.floor(targetRowIndex / activePaginationModel.pageSize);
+      if (targetPage !== activePaginationModel.page) {
+        return;
+      }
+    }
+
+    // Loaded rows can push an already-focused new row below the visible area
+    // without changing the page or re-running new-row focus. Scroll it back
+    // into view once layout settles without stealing focus or typed input.
+    const frame = requestAnimationFrame(() => {
+      pendingNewRowScrollRef.current = null;
+      const api = gridApiRef.current;
+      if (!api?.scrollToIndexes) {
+        return;
+      }
+      const rowIndex = api.getRowIndexRelativeToVisibleRows?.(targetRow.id);
+      if (typeof rowIndex === 'number' && rowIndex >= 0) {
+        api.scrollToIndexes({ rowIndex });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [
+    activePaginationModel.page,
+    activePaginationModel.pageSize,
+    gridApiRef,
+    isContinuousScroll,
+    loading,
+    rowsForGrid,
+    showPaginationControls,
+  ]);
 
   const clearRejectedSaveForRow = useCallback((rowKey?: string): void => {
     if (!rowKey || rejectedSaveRowRef.current?.rowKey === rowKey) {
