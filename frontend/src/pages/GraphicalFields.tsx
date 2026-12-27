@@ -256,6 +256,7 @@ import { formatLocalizedNumber, getActiveFormattingLocale } from "../utils/numbe
 import { useBedCapacityNotices } from "./useBedCapacityNotices";
 import LoadRetryButton from '../components/LoadRetryButton';
 import { hasPendingFieldLayout, saveTrackedFieldLayout, waitForLocationLayoutSaves } from './graphicalLayoutRequests';
+import { readStoredViewState, writeStoredViewState } from '../utils/viewStateStorage';
 
 /** Space kept between the dimension toolbar and an area selected near the top of the canvas (#1776). */
 const TOOLBAR_SELECTION_MARGIN = 8;
@@ -263,9 +264,13 @@ const TOOLBAR_SELECTION_MARGIN = 8;
 const PARCEL_EDGE_GRIP_PX = 12;
 const SIDEBAR_STORAGE_KEY = 'graphicalSidebar';
 
-/** Expanded on first use; afterwards the grower's explicit choice for this browser session. */
+const validateSidebarState = (value: unknown): 'expanded' | 'collapsed' | undefined => (
+  value === 'expanded' || value === 'collapsed' ? value : undefined
+);
+
+/** Expanded on first use; afterwards the grower's explicit choice for this browser. */
 function readSidebarExpanded(): boolean {
-  try { return sessionStorage.getItem(SIDEBAR_STORAGE_KEY) !== 'collapsed'; } catch { return true; }
+  return readStoredViewState(SIDEBAR_STORAGE_KEY, validateSidebarState) !== 'collapsed';
 }
 
 type AreaMoveDragOptions = Pick<AreaDragOptions, 'area' | 'neighbors' | 'snapping' | 'offset' | 'onGuides'>;
@@ -1025,7 +1030,7 @@ export default function GraphicalFields({
   const [sidebarExpanded, setSidebarExpandedState] = useState(readSidebarExpanded);
   const setSidebarExpanded = useCallback((expanded: boolean) => {
     setSidebarExpandedState(expanded);
-    try { sessionStorage.setItem(SIDEBAR_STORAGE_KEY, expanded ? 'expanded' : 'collapsed'); } catch { /* Storage may be disabled. */ }
+    writeStoredViewState(SIDEBAR_STORAGE_KEY, expanded ? 'expanded' : 'collapsed');
   }, []);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [inspectorTarget, setInspectorTarget] = useState<HTMLDivElement | null>(null);

@@ -1,6 +1,13 @@
 import { EXPANDED_STORAGE_PREFIX } from './hooks/useExpandedState';
+import {
+  getStoredViewStateKeys,
+  readStoredViewState,
+  removeStoredViewState,
+  updateStoredViewState,
+} from '../../utils/viewStateStorage';
 
 export const graphicalLocationStorageKey = (projectId: number | null): string => `graphicalLocation.${projectId}`;
+export const graphicalRotationStorageKey = (projectId: number | null): string => `graphicalRotation.${projectId}`;
 export const graphicalCameraStorageKey = (projectId: number | null): string => `graphicalCamera.${projectId}`;
 const GROWING_AREA_SEARCH_PREFIX = 'growingAreaSearch.';
 const GROWING_AREA_DETAIL_ORIGIN_PREFIX = 'growingAreaDetailOrigin.';
@@ -14,7 +21,7 @@ function sessionKeys(prefix: string): string[] {
   return keys;
 }
 
-function rewriteJson(key: string, update: (value: unknown) => unknown): void {
+function rewriteSessionJson(key: string, update: (value: unknown) => unknown): void {
   const raw = sessionStorage.getItem(key);
   if (raw === null) return;
   sessionStorage.setItem(key, JSON.stringify(update(JSON.parse(raw))));
@@ -27,8 +34,17 @@ const withoutKeys = (record: unknown, id: number): unknown => {
 
 function forgetInGraphic(projectId: number | null, locationId: number): void {
   const selectedKey = graphicalLocationStorageKey(projectId);
+  const storedLocation = readStoredViewState(selectedKey, value => (
+    typeof value === 'number' || typeof value === 'string' ? Number(value) : undefined
+  ));
+  if (storedLocation === locationId) removeStoredViewState(selectedKey);
   if (Number(sessionStorage.getItem(selectedKey)) === locationId) sessionStorage.removeItem(selectedKey);
-  rewriteJson(graphicalCameraStorageKey(projectId), value => {
+
+  updateStoredViewState(graphicalRotationStorageKey(projectId), value => (
+    value && typeof value === 'object' ? withoutKeys(value, locationId) : value
+  ));
+
+  rewriteSessionJson(graphicalCameraStorageKey(projectId), value => {
     const camera = value as { viewports?: unknown; rotations?: unknown };
     return { ...camera, viewports: withoutKeys(camera.viewports, locationId), rotations: withoutKeys(camera.rotations, locationId) };
   });
@@ -36,13 +52,15 @@ function forgetInGraphic(projectId: number | null, locationId: number): void {
 
 function forgetInExpandedRows(locationId: number): void {
   const rowIds = new Set([`location-${locationId}`, `individual-location-${locationId}`]);
-  sessionKeys(EXPANDED_STORAGE_PREFIX).forEach(key => rewriteJson(key, value => (
+  const stripLocation = (value: unknown): unknown => (
     Array.isArray(value) ? value.filter(row => !rowIds.has(String(row))) : value
-  )));
+  );
+  getStoredViewStateKeys(EXPANDED_STORAGE_PREFIX).forEach(key => updateStoredViewState(key, stripLocation));
+  sessionKeys(EXPANDED_STORAGE_PREFIX).forEach(key => rewriteSessionJson(key, stripLocation));
 }
 
 function forgetInSearchFilters(projectId: number | null, locationId: number): void {
-  rewriteJson(`${GROWING_AREA_SEARCH_PREFIX}${projectId}`, value => {
+  rewriteSessionJson(`${GROWING_AREA_SEARCH_PREFIX}${projectId}`, value => {
     const state = value as { filters?: { locationIds?: unknown } };
     const ids = state.filters?.locationIds;
     if (!state.filters || !Array.isArray(ids)) return value;
@@ -51,14 +69,14 @@ function forgetInSearchFilters(projectId: number | null, locationId: number): vo
 }
 
 function forgetInDetailOrigins(projectId: number | null, locationId: number): void {
-  sessionKeys(`${GROWING_AREA_DETAIL_ORIGIN_PREFIX}${projectId}.`).forEach(key => rewriteJson(key, value => {
+  sessionKeys(`${GROWING_AREA_DETAIL_ORIGIN_PREFIX}${projectId}.`).forEach(key => rewriteSessionJson(key, value => {
     const workspace = value as { locationId?: number };
     if (workspace?.locationId !== locationId) return value;
     return Object.fromEntries(Object.entries(workspace).filter(([key]) => key !== 'locationId'));
   }));
 }
 
-/** Drops every session-persisted reference to a location that was removed, so no view restores it. */
+/** Drops every persisted reference to a location that was removed, so no view restores it. */
 export function forgetRemovedLocation(projectId: number | null, locationId: number): void {
   for (const forget of [forgetInGraphic, forgetInSearchFilters, forgetInDetailOrigins]) {
     try { forget(projectId, locationId); } catch { /* Storage may be disabled or hold foreign data. */ }

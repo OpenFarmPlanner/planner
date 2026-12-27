@@ -1,8 +1,11 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useContext, useMemo, useState } from 'react';
 import type { GridFilterModel, GridSortDirection, GridSortModel } from '@mui/x-data-grid';
+import { AuthContext } from '../auth/authContextShared';
+import { projectViewStateKey, readStoredViewState, writeStoredViewState } from '../utils/viewStateStorage';
 
 interface UsePersistentSortModelOptions {
   tableKey: string;
+  projectId?: number | null;
   defaultSortModel?: GridSortModel;
   allowedFields?: string[];
   persistInUrl?: boolean;
@@ -11,6 +14,10 @@ interface UsePersistentSortModelOptions {
 const SORT_STORAGE_PREFIX = 'tableSort.';
 const FILTER_STORAGE_PREFIX = 'tableFilter.';
 const EMPTY_FILTER_MODEL: GridFilterModel = { items: [] };
+
+const getSortStorageKey = (tableKey: string, projectId: number | null | undefined): string => (
+  projectViewStateKey(`${SORT_STORAGE_PREFIX}${tableKey}`, projectId) ?? `${SORT_STORAGE_PREFIX}${tableKey}`
+);
 
 const normalizeSortDirection = (direction: string | null): GridSortDirection | null => {
   if (direction === 'asc' || direction === 'desc') {
@@ -51,37 +58,28 @@ const getSortModelFromUrl = (tableKey: string, allowedFields?: string[]): GridSo
   return [{ field: sortField, sort: sortDirection }];
 };
 
-const getSortModelFromStorage = (tableKey: string, allowedFields?: string[]): GridSortModel | null => {
-  const rawData = window.sessionStorage.getItem(`${SORT_STORAGE_PREFIX}${tableKey}`);
-  if (!rawData) {
-    return null;
+const validateSortModel = (value: unknown, allowedFields?: string[]): GridSortModel | undefined => {
+  if (!Array.isArray(value)) {
+    return undefined;
   }
-
-  try {
-    const parsed = JSON.parse(rawData) as GridSortModel;
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      return null;
-    }
-
-    const [firstSort] = parsed;
-    if (!firstSort) {
-      return null;
-    }
-
-    if (!isValidField(firstSort.field, allowedFields) || !normalizeSortDirection(firstSort.sort ?? null)) {
-      return null;
-    }
-
-    return [
-      {
-        field: firstSort.field,
-        sort: firstSort.sort,
-      },
-    ];
-  } catch {
-    return null;
+  if (value.length === 0) {
+    return [];
   }
+  const [firstSort] = value as Array<{ field?: unknown; sort?: unknown }>;
+  if (!firstSort || typeof firstSort !== 'object') {
+    return undefined;
+  }
+  const field = typeof firstSort.field === 'string' ? firstSort.field : null;
+  const sort = typeof firstSort.sort === 'string' ? normalizeSortDirection(firstSort.sort) : null;
+  if (!isValidField(field, allowedFields) || !sort) {
+    return undefined;
+  }
+  return [{ field, sort }];
 };
+
+const getSortModelFromStorage = (storageKey: string, allowedFields?: string[]): GridSortModel | null => (
+  readStoredViewState(storageKey, (value) => validateSortModel(value, allowedFields)) ?? null
+);
 
 const normalizeFilterModel = (
   model: GridFilterModel | null | undefined,
@@ -130,12 +128,12 @@ const getFilterModelFromUrl = (tableKey: string, allowedFields?: string[]): Grid
 };
 
 const getFilterModelFromStorage = (tableKey: string, allowedFields?: string[]): GridFilterModel | null => {
-  const rawData = window.sessionStorage.getItem(`${FILTER_STORAGE_PREFIX}${tableKey}`);
-  if (!rawData) {
-    return null;
-  }
-
   try {
+    const rawData = window.sessionStorage.getItem(`${FILTER_STORAGE_PREFIX}${tableKey}`);
+    if (!rawData) {
+      return null;
+    }
+
     const parsed = JSON.parse(rawData) as GridFilterModel;
     const normalized = normalizeFilterModel(parsed, allowedFields);
     return hasActiveFilters(normalized) ? normalized : null;
@@ -146,6 +144,7 @@ const getFilterModelFromStorage = (tableKey: string, allowedFields?: string[]): 
 
 export function usePersistentSortModel({
   tableKey,
+  projectId,
   defaultSortModel = [],
   allowedFields,
   persistInUrl = true,
@@ -155,19 +154,32 @@ export function usePersistentSortModel({
   filterModel: GridFilterModel;
   setFilterModel: (model: GridFilterModel) => void;
 } {
-  const initialSortModel = useMemo(() => {
-    const urlSortModel = persistInUrl ? getSortModelFromUrl(tableKey, allowedFields) : null;
-    if (urlSortModel) {
-      return urlSortModel;
-    }
+  const authContext = useContext(AuthContext);
+  const resolvedProjectId = projectId !== undefined ? projectId : authContext?.activeProjectId ?? null;
+  const sortStorageKey = getSortStorageKey(tableKey, resolvedProjectId);
 
-    const storageSortModel = getSortModelFromStorage(tableKey, allowedFields);
-    if (storageSortModel) {
+  const readSortModel = (preferUrl: boolean): GridSortModel => {
+    if (preferUrl && persistInUrl) {
+      const urlSortModel = getSortModelFromUrl(tableKey, allowedFields);
+      if (urlSortModel) {
+        return urlSortModel;
+      }
+    }
+    const storageSortModel = getSortModelFromStorage(sortStorageKey, allowedFields);
+    if (storageSortModel !== null) {
       return storageSortModel;
     }
-
     return defaultSortModel;
-  }, [allowedFields, defaultSortModel, persistInUrl, tableKey]);
+  };
+
+  const [sortState, setSortState] = useState<{ key: string; model: GridSortModel }>(() => ({
+    key: sortStorageKey,
+    model: readSortModel(true),
+  }));
+  if (sortState.key !== sortStorageKey) {
+    setSortState({ key: sortStorageKey, model: readSortModel(false) });
+  }
+  const sortModel = sortState.model;
 
   const initialFilterModel = useMemo(() => {
     const urlFilterModel = persistInUrl ? getFilterModelFromUrl(tableKey, allowedFields) : null;
@@ -183,14 +195,13 @@ export function usePersistentSortModel({
     return EMPTY_FILTER_MODEL;
   }, [allowedFields, persistInUrl, tableKey]);
 
-  const [sortModel, setSortModelState] = useState<GridSortModel>(initialSortModel);
   const [filterModel, setFilterModelState] = useState<GridFilterModel>(initialFilterModel);
 
   const setSortModel = useCallback((model: GridSortModel) => {
     const nextModel = model.length > 0 ? [model[0]] : [];
 
-    setSortModelState(nextModel);
-    window.sessionStorage.setItem(`${SORT_STORAGE_PREFIX}${tableKey}`, JSON.stringify(nextModel));
+    setSortState({ key: sortStorageKey, model: nextModel });
+    writeStoredViewState(sortStorageKey, nextModel);
 
     if (!persistInUrl) {
       return;
@@ -216,7 +227,7 @@ export function usePersistentSortModel({
 
     window.history.replaceState(window.history.state, '', nextUrl);
     window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
-  }, [persistInUrl, tableKey]);
+  }, [persistInUrl, sortStorageKey, tableKey]);
 
   const setFilterModel = useCallback((model: GridFilterModel) => {
     const nextModel = normalizeFilterModel(model, allowedFields);
@@ -225,7 +236,11 @@ export function usePersistentSortModel({
     setFilterModelState((previousModel) =>
       JSON.stringify(previousModel) === nextSerializedModel ? previousModel : nextModel,
     );
-    window.sessionStorage.setItem(`${FILTER_STORAGE_PREFIX}${tableKey}`, nextSerializedModel);
+    try {
+      window.sessionStorage.setItem(`${FILTER_STORAGE_PREFIX}${tableKey}`, nextSerializedModel);
+    } catch {
+      // Storage may be unavailable.
+    }
 
     if (!persistInUrl) {
       return;
