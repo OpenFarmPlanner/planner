@@ -791,4 +791,3 @@ class RemainingAreaActualStartTest(ProjectApiTestCase):
         self.assertEqual(response.data['start_date'], saved_start.isoformat())
         self.assertEqual(response.data['end_date'], saved_end.isoformat())
         self.assertIsNone(response.data['harvest_start_date'])
-
