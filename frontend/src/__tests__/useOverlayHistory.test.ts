@@ -124,17 +124,25 @@ describe('useOverlayHistory', () => {
     window.removeEventListener('popstate', routerListener);
   });
 
-  it('closes on Back after the page replaced the URL, returning to the earlier URL', async () => {
+  it('closes on Back after the page replaced the URL, keeping the replaced URL and state', async () => {
     const onClose = vi.fn();
-    renderHook(() => useOverlayHistory({ open: true, onClose, historyKey: 'testOverlay' }));
+    const routerListener = vi.fn();
+    window.addEventListener('popstate', routerListener);
+    try {
+      renderHook(() => useOverlayHistory({ open: true, onClose, historyKey: 'testOverlay' }));
 
-    replaceLikeRouter('/app/crops?cropId=9');
-    act(() => {
-      window.history.back();
-    });
+      replaceLikeRouter('/app/crops?cropId=9');
+      act(() => {
+        window.history.back();
+      });
 
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(currentUrl()).toBe('/app/crops');
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+      expect(currentUrl()).toBe('/app/crops?cropId=9');
+      expect(window.history.state).toEqual(ROUTER_STATE);
+      expect(routerListener).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('popstate', routerListener);
+    }
   });
 
   it('leaves nested overlays that close together in one traversal', async () => {
@@ -167,25 +175,58 @@ describe('useOverlayHistory', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('steps through nested overlays on Back after the page replaced the URL in the step', async () => {
+  it('steps through nested overlays on Back after the page replaced the URL in the step, keeping it', async () => {
     const onClose = vi.fn();
-    renderNestedOverlays(onClose);
+    const routerListener = vi.fn();
+    window.addEventListener('popstate', routerListener);
+    try {
+      renderNestedOverlays(onClose);
 
-    replaceLikeRouter('/app/crops?cropId=9');
-    act(() => {
-      window.history.back();
-    });
+      replaceLikeRouter('/app/crops?cropId=9');
+      act(() => {
+        window.history.back();
+      });
 
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(window.history.state).toMatchObject({ dialog: expect.any(String) });
-    expect(window.history.state).not.toHaveProperty('step');
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+      expect(currentUrl()).toBe('/app/crops?cropId=9');
+      expect(window.history.state).toMatchObject({ ...ROUTER_STATE, dialog: expect.any(String) });
+      expect(window.history.state).not.toHaveProperty('step');
+      expect(routerListener).not.toHaveBeenCalled();
 
-    act(() => {
-      window.history.back();
-    });
+      act(() => {
+        window.history.back();
+      });
 
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
-    expect(window.history.state).toEqual({ page: 'crops' });
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
+      expect(currentUrl()).toBe('/app/crops?cropId=9');
+      expect(window.history.state).toEqual(ROUTER_STATE);
+      expect(routerListener).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('popstate', routerListener);
+    }
+  });
+
+  it('closes overlays without overwriting the target URL when Back jumps past baseUrl', async () => {
+    const onClose = vi.fn();
+    const routerListener = vi.fn();
+    window.history.replaceState({ page: 'suppliers' }, '', '/app/suppliers');
+    window.history.pushState({ page: 'crops' }, '', '/app/crops');
+    window.addEventListener('popstate', routerListener);
+    try {
+      renderNestedOverlays(onClose);
+
+      replaceLikeRouter('/app/crops?cropId=9');
+      act(() => {
+        window.history.go(-3);
+      });
+
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
+      expect(currentUrl()).toBe('/app/suppliers');
+      expect(window.history.state).toEqual({ page: 'suppliers' });
+      expect(routerListener).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener('popstate', routerListener);
+    }
   });
 
   it('never steps back over an entry the page pushed on top of its own', async () => {
