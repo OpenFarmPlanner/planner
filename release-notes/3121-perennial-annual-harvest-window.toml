@@ -1,0 +1,28 @@
+id = "3121-perennial-annual-harvest-window"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Bei Dauerkulturen steht „Jährliches Erntefenster“ im Formular über Beginn und Ende, und der Jahresbalken auf der Kulturseite zeigt es als Erntebalken."
+
+[text.en]
+summary = "For perennials, the annual harvest window is headed in the crop form and shown as a solid harvest bar on the crop page."
+
+[text.fr]
+summary = "Pour les cultures pérennes, la période annuelle de récolte porte un titre dans le formulaire et apparaît dans la barre annuelle de la fiche culture."
+
+[text.es]
+summary = "En los cultivos perennes, el periodo anual de cosecha lleva título en el formulario y aparece como barra de cosecha en la ficha del cultivo."
+
+[text.it]
+summary = "Per le colture perenni, il periodo annuale di raccolta ha un'intestazione nel modulo e compare come barra di raccolta nella scheda della coltura."
+
+[text.pt]
+summary = "Nas culturas perenes, o período anual de colheita tem título no formulário e aparece como barra de colheita na página da cultura."
+
+[text.nl]
+summary = "Bij meerjarige gewassen staat ‘Jaarlijkse oogstperiode’ boven begin en einde in het formulier en verschijnt deze als oogstbalk op de gewaspagina."
+
+[text.sv]
+summary = "För fleråriga grödor har den årliga skördeperioden en rubrik i formuläret och visas som ett skördefält i årsfältet på grödsidan."

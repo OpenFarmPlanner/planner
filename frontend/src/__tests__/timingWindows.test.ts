@@ -1,6 +1,7 @@
 import i18n from '../i18n/config';
 import type { CropTimingWindow, CultivationEnvironment, CultivationType } from '../api/types';
 import {
+  annualHarvestYearSegments,
   applicableTimingWindows,
   canBeSownInMonth,
   computedHarvestYearSegments,
@@ -202,5 +203,52 @@ describe('growing environments', () => {
     expect(formatTimingWindowEnvironmentGroup(null, windows, t)).toBe('Februar bis März; KW 40 bis 42');
     expect(formatTimingWindowEnvironmentGroup('polytunnel', windows, i18n.getFixedT('fr')))
       .toBe('Tunnel\u202f: février à mars; semaines 40 à 42');
+  });
+});
+
+describe('annualHarvestYearSegments (#3121)', () => {
+  const YEAR = 2026;
+  const DAYS = 365;
+  const at = (isoDate: string): number => (Date.parse(isoDate) - Date.UTC(YEAR, 0, 1)) / (DAYS * 86_400_000);
+  const after = (isoDate: string): number => at(isoDate) + 1 / DAYS;
+  const expectSegments = (actual: Array<{ start: number; end: number }>, expected: Array<[number, number]>): void => {
+    expect(actual).toHaveLength(expected.length);
+    actual.forEach((segment, index) => {
+      expect(segment.start).toBeCloseTo(expected[index][0], 9);
+      expect(segment.end).toBeCloseTo(expected[index][1], 9);
+    });
+  };
+
+  it('returns one segment within the year and two across the year end', () => {
+    expectSegments(annualHarvestYearSegments('07-15/09-30', YEAR), [[at('2026-07-15'), after('2026-09-30')]]);
+    expectSegments(annualHarvestYearSegments('11-01/02-28', YEAR), [
+      [0, after('2026-02-28')],
+      [at('2026-11-01'), 1],
+    ]);
+  });
+
+  it('clamps February 29 to February 28 in non-leap years and keeps it in leap years', () => {
+    expectSegments(annualHarvestYearSegments('12-15/02-29', 2026), [
+      [0, after('2026-02-28')],
+      [at('2026-12-15'), 1],
+    ]);
+    const leapYearStart = Date.UTC(2024, 0, 1);
+    const leapYearLength = Date.UTC(2025, 0, 1) - leapYearStart;
+    const leapFeb29End = (Date.UTC(2024, 1, 29) + 86_400_000 - leapYearStart) / leapYearLength;
+    const leapDec15Start = (Date.UTC(2024, 11, 15) - leapYearStart) / leapYearLength;
+    expectSegments(annualHarvestYearSegments('12-15/02-29', 2024), [
+      [0, leapFeb29End],
+      [leapDec15Start, 1],
+    ]);
+  });
+
+  it('handles single-day windows and ignores empty or malformed values', () => {
+    expectSegments(annualHarvestYearSegments('06-15/06-15', YEAR), [[at('2026-06-15'), after('2026-06-15')]]);
+    expect(annualHarvestYearSegments('', YEAR)).toEqual([]);
+    expect(annualHarvestYearSegments(null, YEAR)).toEqual([]);
+    expect(annualHarvestYearSegments('09-01/', YEAR)).toEqual([]);
+    expect(annualHarvestYearSegments('/10-15', YEAR)).toEqual([]);
+    expect(annualHarvestYearSegments('13-01/02-01', YEAR)).toEqual([]);
+    expect(annualHarvestYearSegments('02-30/03-01', YEAR)).toEqual([]);
   });
 });

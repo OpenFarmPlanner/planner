@@ -1,6 +1,12 @@
 import type { Crop, EffectiveCropTimingWindow, TimingWindowKind } from '../api/types';
-import { TIMING_WINDOW_KINDS, windowsOfKind } from './timingWindows';
+import {
+  TIMING_WINDOW_KINDS,
+  annualHarvestYearSegments,
+  windowsOfKind,
+  type YearSegment,
+} from './timingWindows';
 import { effectiveCropPlanningType } from './planningType';
+import { getEffectiveCropValue } from './varietyValueSource';
 
 export interface KindWindows {
   kind: TimingWindowKind;
@@ -20,4 +26,12 @@ export function collectKinds(crop: Crop): KindWindows[] {
       return { kind, windows, inherited: windows.length > 0 && windows.every((window) => window.inherited) };
     })
     .filter((entry) => entry.windows.length > 0);
+}
+
+/** The year-bar segments of a perennial crop's effective annual harvest window, or empty otherwise. */
+export function perennialAnnualHarvestYearSegments(crop: Crop, year: number): YearSegment[] {
+  if (effectiveCropPlanningType(crop) !== 'perennial') {
+    return [];
+  }
+  return annualHarvestYearSegments(getEffectiveCropValue(crop, 'annual_harvest_window'), year);
 }

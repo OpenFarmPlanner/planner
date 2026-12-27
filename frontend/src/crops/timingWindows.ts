@@ -14,6 +14,8 @@ import type {
   TimingWindowKind,
   TimingWindowUnit,
 } from '../api/types';
+import { parseMonthDay } from '../utils/monthDay';
+import { splitAnnualHarvestWindow } from './annualHarvestWindow';
 
 export const TIMING_WINDOW_KINDS: readonly TimingWindowKind[] = [
   'pre_cultivation',
@@ -279,6 +281,32 @@ export function computedHarvestYearSegments(
     [year - 1, year].flatMap((resolveYear) => resolveTimingWindow(window, resolveYear))
       .map(([start, end]): IsoDateRange => [shiftIsoDate(start, offset), shiftIsoDate(end, offset + harvest)])
   ));
+  return rangesToYearSegments(ranges, year);
+}
+
+const monthDayInYear = (year: number, [month, day]: [number, number]): string => (
+  toIso(utcDate(year, month, Math.min(day, daysInMonth(year, month))))
+);
+
+/**
+ * The parts of a perennial's annual harvest window (`MM-DD/MM-DD`) that fall
+ * into calendar year `year`, as fractions of the year for the year bar. A
+ * window across the year end yields its January and its December part; Feb 29
+ * clamps to Feb 28 in non-leap years. Invalid or incomplete values yield [].
+ */
+export function annualHarvestYearSegments(value: string | null | undefined, year: number): YearSegment[] {
+  const [start, end] = splitAnnualHarvestWindow((value ?? '').trim());
+  const startDate = parseMonthDay(start);
+  const endDate = parseMonthDay(end);
+  if (!startDate || !endDate) {
+    return [];
+  }
+  const ranges: IsoDateRange[] = start > end
+    ? [
+        [monthDayInYear(year - 1, startDate), monthDayInYear(year, endDate)],
+        [monthDayInYear(year, startDate), monthDayInYear(year + 1, endDate)],
+      ]
+    : [[monthDayInYear(year, startDate), monthDayInYear(year, endDate)]];
   return rangesToYearSegments(ranges, year);
 }
 
