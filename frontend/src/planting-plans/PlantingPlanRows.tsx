@@ -1,16 +1,20 @@
+import { isAxiosError } from 'axios';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Alert, Box, Button, Checkbox, FormControlLabel, IconButton, Stack, TextField, Typography } from '@mui/material';
 import Rotate90DegreesCcwIcon from '@mui/icons-material/Rotate90DegreesCcw';
 import { plantingPlanAPI } from '../api/api';
-import type { PlantingPlan, PlantingPlanDetail } from '../api/types';
+import type { BedCapacityConflict, PlantingPlan, PlantingPlanDetail } from '../api/types';
 import { AppTooltip } from '../components/AppTooltip';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { LocalizedDecimalField } from '../components/inputs/LocalizedDecimalField';
 import { DetailGrid, DetailRow, DetailSection } from '../components/layout/DetailPrimitives';
 import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { useTranslation } from '../i18n';
+import { formatAreaM2 } from '../pages/plantingPlansUtils';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
-import { hasExplicitRows, plantsInRows, suggestNumericRows, toPositiveNumber } from './explicitRows';
+import {
+  hasExplicitRows, plantsInRows, roundAreaSqm, rowsAreaSqm, suggestNumericRows, toPositiveNumber,
+} from './explicitRows';
 import { ReuseRowSettings } from './ReuseRowSettings';
 import { preferredRowDirection, type RowDirection } from './plantLayouts';
 
@@ -31,6 +35,7 @@ interface RowDraft {
   rowLength: number | null;
   inRowSpacingCm: number | null;
   rowSpacingCm: number | null;
+  areaSqm: number | null;
 }
 
 type SpacingField = 'inRowSpacingCm' | 'rowSpacingCm';
@@ -55,6 +60,7 @@ const draftOf = (plan: PlantingPlan): RowDraft => ({
   rowLength: toPositiveNumber(plan.row_length_m),
   inRowSpacingCm: toCentimetres(toPositiveNumber(plan.in_row_spacing_m)),
   rowSpacingCm: toCentimetres(toPositiveNumber(plan.row_spacing_m)),
+  areaSqm: roundAreaSqm(plan.area_usage_sqm),
 });
 
 const parseRowCount = (value: string): number | null => {
@@ -101,6 +107,7 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   const cropRowCm = toCentimetres(cropRowM);
   const bedLength = toPositiveNumber(plan.bed_dimensions?.length_m);
   const bedWidth = toPositiveNumber(plan.bed_dimensions?.width_m);
+  const bedArea = toPositiveNumber(plan.bed_area_sqm);
   const allocation = toPositiveNumber(plan.area_usage_sqm);
   const defaultDirection = preferredRowDirection(bedLength, bedWidth);
   const canSwitch = bedLength !== null && bedWidth !== null;
@@ -115,6 +122,15 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
     setEditor(next);
     if (next === null && demandField) onCloseDemandField?.();
     onDirtyChange(next !== null && JSON.stringify(next.values) !== JSON.stringify(initial));
+  };
+  const withCalculatedArea = (values: RowDraft, direction: RowDirection): RowDraft => {
+    const count = parseRowCount(values.rowCount);
+    const length = values.rowLength == null ? null : toPositiveNumber(Number(values.rowLength.toFixed(3)));
+    const effectiveRowM = toPositiveNumber(toMetres(values.rowSpacingCm) ?? cropRowM);
+    const calculated = rowsAreaSqm(count, length, effectiveRowM, {
+      bedLengthM: bedLength, bedWidthM: bedWidth, bedAreaSqm: bedArea, direction,
+    });
+    return calculated === null ? values : { ...values, areaSqm: calculated };
   };
   const rowSuggestion = (direction: RowDirection, rowSpacingCm: number | null) => suggestNumericRows(
     bedLength, bedWidth, direction, allocation, toPositiveNumber(toMetres(rowSpacingCm) ?? cropRowM),
@@ -141,15 +157,18 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   const defaults = suggestedDraft({ ...initial,
     inRowSpacingCm: cropInRowCm === null ? initial.inRowSpacingCm : null,
     rowSpacingCm: cropRowCm === null ? initial.rowSpacingCm : null,
+    areaSqm: initial.areaSqm,
   }, defaultDirection, true);
   const restoreDefaults = () => changeEditor({ values: defaults, direction: defaultDirection,
     inherited: { inRowSpacingCm: defaults.inRowSpacingCm === null, rowSpacingCm: defaults.rowSpacingCm === null } });
   const changeSpacing = (field: SpacingField, value: number | null, cropValue: number | null) => {
     if (!editor) return;
     const inherits = value === null || editor.inherited[field];
-    changeEditor({ ...editor,
+    const nextValues = { ...editor.values, [field]: inherits && value === cropValue ? null : value };
+    changeEditor({
+      ...editor,
       inherited: { ...editor.inherited, [field]: inherits },
-      values: { ...editor.values, [field]: inherits && value === cropValue ? null : value },
+      values: field === 'rowSpacingCm' ? withCalculatedArea(nextValues, editor.direction) : nextValues,
     });
   };
   const close = () => {
@@ -158,15 +177,45 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
     setSaveError('');
     focusAction.current = true;
   };
-  const patch = async (payload: Partial<PlantingPlan>) => {
+  const formatSaveError = (error: unknown): string => {
+    if (isAxiosError(error) && error.response?.status === 409) {
+      const data: unknown = error.response.data;
+      if (data && typeof data === 'object') {
+        const { code, capacity } = data as { code?: unknown; capacity?: BedCapacityConflict };
+        if (code === 'bed_capacity_exceeded' && capacity && typeof capacity === 'object') {
+          const available = Math.max(0, Number(capacity.remaining_area_sqm ?? 0));
+          const requested = Number(capacity.requested_area_sqm ?? 0);
+          const message = t('rows.areaExceedsCapacity', {
+            available: formatAreaM2(available, locale),
+            requested: formatAreaM2(requested, locale),
+          });
+          if (capacity.succession_limit) {
+            const limit = t('areaValidation.successionLimit', {
+              count: capacity.succession_limit.min_days_after_harvest_start,
+              crop: capacity.succession_limit.crop_label,
+              date: new Date(`${capacity.succession_limit.harvest_start_date}T00:00:00`).toLocaleDateString(locale),
+            });
+            return `${message} ${limit}`;
+          }
+          return message;
+        }
+      }
+    }
+    return t('rows.saveFailed');
+  };
+  const patch = async (payload: Partial<PlantingPlan>, checkBedArea = false) => {
     setSaving(true);
     setSaveError('');
     try {
-      await plantingPlanAPI.patch(plan.id, payload, sourceSeasonId);
+      if (checkBedArea) {
+        await plantingPlanAPI.patch(plan.id, payload, sourceSeasonId, { checkBedArea: true });
+      } else {
+        await plantingPlanAPI.patch(plan.id, payload, sourceSeasonId);
+      }
       onSaved();
       return true;
-    } catch {
-      setSaveError(t('rows.saveFailed'));
+    } catch (error) {
+      setSaveError(formatSaveError(error));
       return false;
     } finally {
       setSaving(false);
@@ -182,24 +231,49 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   const canReset = bedLength !== null || bedWidth !== null || cropInRowCm !== null || cropRowCm !== null;
   const ownInRowM = toMetres(draft?.inRowSpacingCm ?? null);
   const ownRowM = toMetres(draft?.rowSpacingCm ?? null);
+  const normalizedDraftArea = draft ? roundAreaSqm(draft.areaSqm) : null;
+  const areaChanged = draft !== null && normalizedDraftArea !== initial.areaSqm;
+  const areaEnlarged = areaChanged && normalizedDraftArea !== null
+    && (initial.areaSqm === null || normalizedDraftArea > initial.areaSqm);
   // An incomplete draft is something to correct, even while it still equals the plan.
   const nothingToSave = JSON.stringify(draft) === JSON.stringify(initial) && rowCount !== null && rowLength !== null;
+
+  // Saved plans whose stored area differs from the rows rule show a neutral suggestion (#3177).
+  const savedRowCount = parseRowCount(initial.rowCount);
+  const savedRowSpacingM = toPositiveNumber(toMetres(initial.rowSpacingCm) ?? cropRowM);
+  const expectedSavedArea = rows && !plan.layout && savedRowCount !== null && initial.rowLength !== null
+    ? rowsAreaSqm(savedRowCount, initial.rowLength, savedRowSpacingM, {
+      bedLengthM: bedLength, bedWidthM: bedWidth, bedAreaSqm: bedArea,
+    })
+    : null;
+  const showAreaMismatch = editable && !draft && rows && !plan.layout
+    && initial.areaSqm !== null && expectedSavedArea !== null && expectedSavedArea !== initial.areaSqm;
 
   // Entries that do not parse are red while typing; missing ones only after a save attempt (#2711).
   const rowCountError = draft !== null && rowCount === null ? t('rows.invalid.rowCount') : '';
   const rowLengthError = draft !== null && rowLength === null ? t('rows.invalid.positive') : '';
   const positive = (value: number | null) => value !== null && value <= 0 ? t('rows.invalid.positive') : '';
   const fields = useSubmitFieldErrors({
-    rowCount: rowCountError, rowLength: rowLengthError, inRow: positive(ownInRowM), rowSpacing: positive(ownRowM),
+    rowCount: rowCountError,
+    rowLength: rowLengthError,
+    inRow: positive(ownInRowM),
+    rowSpacing: positive(ownRowM),
+    areaSqm: positive(draft?.areaSqm ?? null),
   });
   if (plan.plant_count_method === 'individual') return null;
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!draft || nothingToSave || saving || plan.layout || !fields.validate() || rowCount === null || rowLength === null) return;
-    if (await patch({
+    const payload: Partial<PlantingPlan> = {
       row_count: rowCount, row_length_m: rowLength, in_row_spacing_m: ownInRowM, row_spacing_m: ownRowM,
-    })) close();
+      ...(areaChanged ? { area_usage_sqm: normalizedDraftArea } : {}),
+    };
+    if (await patch(payload, areaEnlarged)) close();
+  };
+  const adjustArea = async () => {
+    if (!showAreaMismatch || expectedSavedArea === null || initial.areaSqm === null || saving) return;
+    await patch({ area_usage_sqm: expectedSavedArea }, expectedSavedArea > initial.areaSqm);
   };
   const remove = async () => {
     setConfirmRemove(false);
@@ -232,6 +306,10 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
     usesCropSpacing ? t('rows.inheritedSpacing') : '',
   ].filter(Boolean).join(' ');
   const positiveError = (value: number | null) => value !== null && value <= 0;
+  const areaHelperText = positiveError(draft?.areaSqm ?? null) ? t('rows.invalid.positive')
+    : areaChanged && initial.areaSqm !== null && normalizedDraftArea !== null
+      ? t('rows.areaChange', { from: number(initial.areaSqm), to: number(normalizedDraftArea) })
+      : undefined;
 
   return (
     <DetailSection title={t('rows.title')} outlined>
@@ -251,6 +329,18 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
             <DetailRow label={t('rows.plants')} value={plantsLabel(plan.plants_count)} testId="plan-plants-count" />
           </DetailGrid>
         </Box>
+        {showAreaMismatch && initial.areaSqm !== null && expectedSavedArea !== null && (
+          <Alert severity="info" sx={{ width: '100%' }} data-testid="rows-area-mismatch-notice">
+            <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
+              <Typography variant="body2">{t('rows.areaMismatch')}</Typography>
+              <Button size="small" variant="outlined" color="info" disabled={saving}
+                sx={{ minHeight: { xs: 44, sm: 32 }, justifyContent: 'flex-start', textAlign: 'left' }}
+                onClick={() => { void adjustArea(); }}>
+                {t('rows.adjustArea', { from: number(initial.areaSqm), to: number(expectedSavedArea) })}
+              </Button>
+            </Stack>
+          </Alert>
+        )}
         {editable && !plan.layout && <FormControlLabel
           control={<Checkbox checked={rows || Boolean(editor)} disabled={saving}
             slotProps={{ input: { ref: actionRef } }}
@@ -268,14 +358,22 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
                 disabled={saving} inputRef={fields.inputRefFor('rowCount')}
                 error={Boolean(fields.messageFor('rowCount')) || (draft.rowCount.trim() !== '' && rowCount === null)}
                 helperText={fields.messageFor('rowCount') || (draft.rowCount.trim() !== '' ? rowCountError : '') || undefined}
-                onChange={event => changeDraft({ ...draft, rowCount: event.target.value })}
+                onChange={event => {
+                  if (editor) {
+                    changeEditor({ ...editor, values: withCalculatedArea({ ...draft, rowCount: event.target.value }, editor.direction) });
+                  }
+                }}
                 slotProps={{ htmlInput: { inputMode: 'numeric' } }} />
               <Stack direction="row" spacing={0.5} sx={{ alignItems: 'flex-start', minWidth: 0 }}>
                 <LocalizedDecimalField autoFocus={demandField === 'row_length_m'} size="small" fullWidth required label={t('rows.fields.rowLength')} value={draft.rowLength}
                   disabled={saving} inputRef={fields.inputRefFor('rowLength')}
                   error={Boolean(fields.messageFor('rowLength')) || (draft.rowLength !== null && rowLength === null)}
                   helperText={fields.messageFor('rowLength') || (draft.rowLength !== null ? rowLengthError : '') || undefined}
-                  onValueChange={value => changeDraft({ ...draft, rowLength: value })} />
+                  onValueChange={value => {
+                    if (editor) {
+                      changeEditor({ ...editor, values: withCalculatedArea({ ...draft, rowLength: value }, editor.direction) });
+                    }
+                  }} />
                 {canSwitch && <AppTooltip title={t('fields:graphical.cropLayout.switchDirection')} describeChild>
                   <span>
                     <IconButton aria-label={t('fields:graphical.cropLayout.switchDirection')} disabled={saving}
@@ -292,15 +390,21 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
                 onValueChange={value => changeSpacing('inRowSpacingCm', value, cropInRowCm)} />
               <LocalizedDecimalField autoFocus={demandField === 'row_spacing_m'} size="small" label={t('rows.fields.rowSpacing')} value={rowSpacingCm}
                 disabled={saving} error={positiveError(ownRowM)} inputRef={fields.inputRefFor('rowSpacing')}
-                helperText={positiveError(ownRowM) ? t('rows.invalid.positive') : undefined}
+                helperText={positiveError(ownRowM) ? t('rows.invalid.positive')
+                  : rowSpacingCm === null ? t('rows.rowSpacingForArea') : undefined}
                 onValueChange={value => changeSpacing('rowSpacingCm', value, cropRowCm)} />
+              <LocalizedDecimalField size="small" label={t('rows.fields.areaSqm')} value={draft.areaSqm}
+                disabled={saving} error={positiveError(draft.areaSqm)} inputRef={fields.inputRefFor('areaSqm')}
+                helperText={areaHelperText}
+                onValueChange={value => changeDraft({ ...draft, areaSqm: value })} />
             </Box>
             {!rows && editor && projectId && <ReuseRowSettings plan={plan} projectId={projectId} disabled={saving}
               target={{ length: bedLength, width: bedWidth, area: allocation, direction: editor.direction,
                 cropRowSpacing: cropRowM, cropPlantSpacing: cropInRowM }}
               onApply={source => changeEditor({ direction: source.direction,
                 values: { rowCount: String(source.count), rowLength: source.length,
-                  inRowSpacingCm: toCentimetres(source.ownPlantSpacing), rowSpacingCm: toCentimetres(source.ownRowSpacing) },
+                  inRowSpacingCm: toCentimetres(source.ownPlantSpacing), rowSpacingCm: toCentimetres(source.ownRowSpacing),
+                  areaSqm: initial.areaSqm },
                 inherited: { inRowSpacingCm: source.ownPlantSpacing === null, rowSpacingCm: source.ownRowSpacing === null } })} />}
             {hint && <Typography variant="body2" color="text.secondary">{hint}</Typography>}
             {noRowsFit && <Alert severity="info">{t('rows.noFullRow')}</Alert>}

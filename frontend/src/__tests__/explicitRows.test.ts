@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import cases from '../../../tests/fixtures/explicit_rows.json';
-import { compatibleRowSettings, hasExplicitRows, plantsInRows, suggestNumericRows, toPositiveNumber } from '../planting-plans/explicitRows';
+import {
+  compatibleRowSettings, hasExplicitRows, plantsInRows, roundAreaSqm, rowsAreaSqm, suggestNumericRows, toPositiveNumber,
+} from '../planting-plans/explicitRows';
 
 describe('explicit rows (shared fixture)', () => {
   it.each(cases.plantsInRows)('counts $row_count × $row_length_m m at $in_row_spacing_m m like the backend', (item) => {
@@ -68,5 +70,43 @@ describe('suggesting rows for an allocation', () => {
     expect(bed('along_length', null, 0.15)).toEqual({ length: 30, count: null });
     expect(bed('along_length', 1.8, null)).toEqual({ length: 2, count: null });
     expect(bed('across_width', 1.8, 0.15, 30, null)).toEqual({ length: null, count: null });
+  });
+});
+
+describe('occupied area from explicit rows (#3177)', () => {
+  it('calculates rows × length × row spacing rounded to 0.01 m²', () => {
+    expect(rowsAreaSqm(2, 20, 0.3, { bedLengthM: 20, bedWidthM: 1.2 })).toBe(12);
+    expect(rowsAreaSqm(2, 2.015, 0.2)).toBe(0.81);
+    expect(rowsAreaSqm(3, 20, 0.3, { bedLengthM: 20, bedWidthM: 1.2 })).toBe(18);
+    expect(roundAreaSqm('12.345')).toBe(12.35);
+    expect(roundAreaSqm(0)).toBeNull();
+  });
+
+  it('treats the across side as full when the leftover strip is narrower than one row spacing', () => {
+    // 7 × 0.25 = 1.75 m in a 1.88 m wide bed leaves 0.13 m < 0.25 m -> full width.
+    expect(rowsAreaSqm(7, 10, 0.25, { bedLengthM: 10, bedWidthM: 1.88, direction: 'along_length' })).toBe(18.8);
+    expect(rowsAreaSqm(7, 8.51, 0.25, { bedLengthM: 10, bedWidthM: 1.88, direction: 'along_length' })).toBe(16);
+    // 6 × 0.25 = 1.50 m leaves 0.38 m >= 0.25 m -> not full width.
+    expect(rowsAreaSqm(6, 10, 0.25, { bedLengthM: 10, bedWidthM: 1.88, direction: 'along_length' })).toBe(15);
+    // Across the width: 33 × 0.3 = 9.9 m in a 10 m long bed leaves 0.1 m < 0.3 m -> full length.
+    expect(rowsAreaSqm(33, 1.2, 0.3, { bedLengthM: 10, bedWidthM: 1.2, direction: 'across_width' })).toBe(12);
+    expect(rowsAreaSqm(33, 1.2, 0.3, { bedLengthM: 10, bedWidthM: 1.2 })).toBe(12);
+    // 13 × 0.15 = 1.95 m across a 30 m bed is a partial bed, not full length.
+    expect(rowsAreaSqm(13, 0.9, 0.15, { bedLengthM: 30, bedWidthM: 0.9, direction: 'across_width' })).toBe(1.76);
+  });
+
+  it('infers across_width for short saved rows matching the bed width', () => {
+    // 7 × 0.25 = 1.75 m along a 10 m bed leaves 8.25 m, not a full 1.88 m side.
+    expect(rowsAreaSqm(7, 1.88, 0.25, { bedLengthM: 10, bedWidthM: 1.88 })).toBe(3.29);
+    expect(rowsAreaSqm(4, 1.2, 0.3, { bedLengthM: 10, bedWidthM: 1.2 })).toBe(1.44);
+  });
+
+  it('never exceeds the measured bed area and returns null without positive inputs', () => {
+    expect(rowsAreaSqm(5, 20, 0.3, { bedLengthM: 20, bedWidthM: 1.2 })).toBe(24);
+    expect(rowsAreaSqm(4, 20, 0.3, { bedLengthM: 20, bedWidthM: 1.2, bedAreaSqm: 22.5 })).toBe(22.5);
+    expect(rowsAreaSqm(4, 20, 0.3, { bedAreaSqm: 1.875 })).toBe(1.875);
+    expect(rowsAreaSqm(2, 20, null)).toBeNull();
+    expect(rowsAreaSqm(null, 20, 0.3)).toBeNull();
+    expect(rowsAreaSqm(2, null, 0.3)).toBeNull();
   });
 });
