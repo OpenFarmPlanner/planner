@@ -290,7 +290,7 @@
     "planned_harvest_start_date": "Début de récolte",
     "notes": "Notes"
   },
-  "dateFormatPlaceholder": "JJ.MM.AAAA",
+  "dateFormatPlaceholder": "JJ/MM/AAAA",
   "disabledReasons": {
     "busy": "L'action est en cours de traitement.",
     "noChanges": "Il n'y a aucune modification non enregistrée.",

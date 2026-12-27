@@ -92,6 +92,7 @@ export function TimingSection({
   const theme = useTheme();
   const isCompact = useMediaQuery(theme.breakpoints.down('sm'));
   const tabsIdPrefix = useId();
+  const annualWindowHeadingId = useId();
   const isRecommendation = planningTypeMode === 'recommendation';
   const ownPlanningType: PlanningType | '' = isPlanningType(formData.planning_type) ? formData.planning_type : '';
   const effectiveMarkedTab: PlanningType | null = isRecommendation
@@ -229,32 +230,41 @@ export function TimingSection({
           }}
         />
       </Box>
-      <Box sx={formGridSx}>
-        <YearlessDateField
-          {...yearlessDateProps}
-          label={t('annualHarvest.start')}
-          pickerLabel={t('annualHarvest.openStartPicker')}
-          value={start === INVALID_HARVEST_DATE_DRAFT ? null : start}
-          invalidText={start === INVALID_HARVEST_DATE_DRAFT ? invalidDateText.start : undefined}
-          onChange={(value, rawText) => {
-            setInvalidDateText((prev) => ({ ...prev, start: value === null ? (rawText ?? '') : '' }));
-            updateAnnualWindow(value ?? INVALID_HARVEST_DATE_DRAFT, end);
-          }}
-          error={errors['annual_harvest_window.start'] || errors.annual_harvest_window}
-          actions={annualWindowPin?.button}
-        />
-        <YearlessDateField
-          {...yearlessDateProps}
-          label={t('annualHarvest.end')}
-          pickerLabel={t('annualHarvest.openEndPicker')}
-          value={end === INVALID_HARVEST_DATE_DRAFT ? null : end}
-          invalidText={end === INVALID_HARVEST_DATE_DRAFT ? invalidDateText.end : undefined}
-          onChange={(value, rawText) => {
-            setInvalidDateText((prev) => ({ ...prev, end: value === null ? (rawText ?? '') : '' }));
-            updateAnnualWindow(start, value ?? INVALID_HARVEST_DATE_DRAFT);
-          }}
-          error={errors['annual_harvest_window.end']}
-        />
+      <Box
+        role="group"
+        aria-labelledby={annualWindowHeadingId}
+        sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}
+      >
+        <Typography id={annualWindowHeadingId} variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
+          {t('annualHarvest.window')}
+        </Typography>
+        <Box sx={formGridSx}>
+          <YearlessDateField
+            {...yearlessDateProps}
+            label={t('annualHarvest.start')}
+            pickerLabel={t('annualHarvest.openStartPicker')}
+            value={start === INVALID_HARVEST_DATE_DRAFT ? null : start}
+            invalidText={start === INVALID_HARVEST_DATE_DRAFT ? invalidDateText.start : undefined}
+            onChange={(value, rawText) => {
+              setInvalidDateText((prev) => ({ ...prev, start: value === null ? (rawText ?? '') : '' }));
+              updateAnnualWindow(value ?? INVALID_HARVEST_DATE_DRAFT, end);
+            }}
+            error={errors['annual_harvest_window.start'] || errors.annual_harvest_window}
+            actions={annualWindowPin?.button}
+          />
+          <YearlessDateField
+            {...yearlessDateProps}
+            label={t('annualHarvest.end')}
+            pickerLabel={t('annualHarvest.openEndPicker')}
+            value={end === INVALID_HARVEST_DATE_DRAFT ? null : end}
+            invalidText={end === INVALID_HARVEST_DATE_DRAFT ? invalidDateText.end : undefined}
+            onChange={(value, rawText) => {
+              setInvalidDateText((prev) => ({ ...prev, end: value === null ? (rawText ?? '') : '' }));
+              updateAnnualWindow(start, value ?? INVALID_HARVEST_DATE_DRAFT);
+            }}
+            error={errors['annual_harvest_window.end']}
+          />
+        </Box>
       </Box>
     </Box>
   );

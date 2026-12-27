@@ -1,101 +1,12 @@
 {% extends "admin/base_site.html" %}
-{% load i18n static tz %}
+{% load i18n l10n static tz %}
 
 {% block extrahead %}{{ block.super }}
 <script src="{% static 'farm/admin/engagement_dashboard.js' %}" defer></script>
 {% endblock %}
 
 {% block extrastyle %}{{ block.super }}
-<style>
-  /* The count tables are wider than a phone viewport. `min-width: 0` lets the
-     flex item shrink below its content so each module can scroll on its own,
-     instead of putting the whole admin page into horizontal scroll. */
-  #content-main { min-width: 0; }
-  #content-main .module { overflow-x: auto; }
-  #history-storage table { width: 100%; max-width: 42rem; }
-  .usage-filters { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: baseline; }
-  .usage-filters [aria-current="true"] { font-weight: 700; }
-  .usage-project-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .75rem 1.25rem;
-    align-items: center;
-    padding: .75rem;
-    border-bottom: 1px solid var(--hairline-color, var(--border-color));
-  }
-  .usage-search { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; max-width: 100%; }
-  .usage-search input[type="search"] {
-    min-width: 0;
-    width: min(16rem, 100%);
-    padding: .3rem .5rem;
-    color: var(--body-fg);
-    background: var(--body-bg);
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
-  }
-  .usage-search button.button { padding: .35rem .75rem; }
-  .usage-search-clear { color: var(--link-fg); }
-  .usage-status-filters { gap: .4rem; }
-  .usage-status-filters a {
-    display: inline-block;
-    padding: .25rem .6rem;
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
-    background: var(--darkened-bg);
-    color: var(--link-fg);
-    text-decoration: none;
-  }
-  .usage-status-filters a:hover,
-  .usage-status-filters a:focus-visible {
-    border-color: var(--primary);
-    color: var(--link-hover-color, var(--link-fg));
-  }
-  .usage-status-filters a[aria-current="true"] {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: var(--button-fg);
-  }
-  .usage-sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-  #projects th.num, #projects td.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .usage-trends .usage-filters, .usage-chart { margin: .75rem 0; padding-inline: .75rem; }
-  .usage-kpis {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
-    gap: .5rem;
-    margin: .75rem;
-  }
-  .usage-kpis div { padding: .5rem; background: var(--darkened-bg); }
-  .usage-kpis dd { margin: .25rem 0 0; font-size: 1.2rem; font-weight: 700; }
-  .usage-chart figcaption { font-weight: 700; }
-  .usage-chart ol {
-    display: grid;
-    grid-template-columns: max-content minmax(1rem, 1fr) max-content;
-    gap: .35rem .5rem;
-    padding: 0;
-    margin: .5rem 0;
-  }
-  .usage-chart li {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: subgrid;
-    align-items: center;
-    margin: 0;
-    font-variant-numeric: tabular-nums;
-  }
-  .usage-workflows { overflow-x: auto; }
-  .usage-track { background: var(--darkened-bg); height: .75rem; }
-  .usage-track span { display: block; height: 100%; background: var(--primary); }
-</style>
+<link rel="stylesheet" href="{% static 'farm/admin/engagement_dashboard.css' %}">
 {% endblock %}
 
 {% block breadcrumbs %}
@@ -108,80 +19,56 @@
 
 {% block content %}
 <div id="content-main">
-  <p class="help">
-    {% if dashboard.show_all %}
-      {% translate "Alle Projekte werden in den Projektkennzahlen berücksichtigt." %}
-      <a href="{{ show_all_toggle_url }}" data-usage-control="show-all-toggle">{% translate "Filter wieder aktivieren" %}</a>
-    {% else %}
-      {% blocktranslate count counter=dashboard.hidden_projects_count %}{{ counter }} Gast-, Demo- oder Superuser-Projekt aus den Projektkennzahlen ausgeblendet.{% plural %}{{ counter }} Gast-, Demo- oder Superuser-Projekte aus den Projektkennzahlen ausgeblendet.{% endblocktranslate %}
-      <a href="{{ show_all_toggle_url }}" data-usage-control="show-all-toggle">{% translate "Alle anzeigen" %}</a>
-    {% endif %}
-  </p>
+  {% translate "Keine Daten" as unknown %}
 
-  {% include "admin/farm/activity_trends.html" %}
-  {% include "admin/farm/history_storage.html" %}
-  {% include "admin/farm/project_data_usage.html" %}
+  <header class="usage-header">
+    <div class="usage-header-top">
+      <p class="help usage-header-note">
+        {% if dashboard.show_all %}
+          {% translate "Alle Projekte werden in den Projektkennzahlen berücksichtigt." %}
+          <a href="{{ show_all_toggle_url }}" data-usage-control="show-all-toggle">{% translate "Filter wieder aktivieren" %}</a>
+        {% else %}
+          {% blocktranslate count counter=dashboard.hidden_projects_count %}{{ counter }} Gast-, Demo- oder Superuser-Projekt aus den Projektkennzahlen ausgeblendet.{% plural %}{{ counter }} Gast-, Demo- oder Superuser-Projekte aus den Projektkennzahlen ausgeblendet.{% endblocktranslate %}
+          <a href="{{ show_all_toggle_url }}" data-usage-control="show-all-toggle">{% translate "Alle anzeigen" %}</a>
+        {% endif %}
+      </p>
+      <nav class="usage-filters usage-pill-group" aria-label="{% translate 'Zeitraum der Kennzahlen und Aktivität' %}">
+        {% for days, url, selected in trend_periods %}
+          <a href="{{ url }}"{% if selected %} aria-current="true"{% endif %} data-usage-control="trend-period-{{ days }}">
+            {% blocktranslate %}{{ days }} Tage{% endblocktranslate %}
+          </a>
+        {% endfor %}
+      </nav>
+    </div>
+    <nav class="usage-jump-links" aria-label="{% translate 'Bereiche auf dieser Seite' %}">
+      <a href="#key-figures" data-usage-jump>{% translate "Kennzahlen" %}</a>
+      <a href="#projects" data-usage-jump>{% translate "Projekte" %}</a>
+      <a href="#activation" data-usage-jump>{% translate "Aktivierung" %}</a>
+      <a href="#more-sections" data-usage-jump>{% translate "Weitere Bereiche" %}</a>
+    </nav>
+  </header>
 
-  <div class="module">
-    <table>
-      <caption>{% translate "Gesamtübersicht" %}</caption>
-      <tbody>
-        <tr><th>{% translate "Projekte gesamt" %}</th><td>{{ dashboard.total_projects }}</td></tr>
-        <tr><th>{% translate "Aktive Projekte (letzte 7 Tage)" %}</th><td>{{ dashboard.active_projects_7_days }}</td></tr>
-        <tr><th>{% translate "Aktive Projekte (letzte 30 Tage)" %}</th><td>{{ dashboard.active_projects_30_days }}</td></tr>
-        <tr><th>{% translate "Registrierte Nutzer" %}</th><td>{{ dashboard.total_users }}</td></tr>
-        <tr><th>{% translate "Nutzer mit Login (letzte 30 Tage)" %}</th><td>{{ dashboard.users_logged_in_30_days }}</td></tr>
-      </tbody>
-    </table>
-  </div>
+  <section id="key-figures" aria-labelledby="key-figures-title">
+    <h2 id="key-figures-title" class="usage-sr-only">{% translate "Kennzahlen" %}</h2>
+    <dl class="usage-kpis">
+      {% for figure in key_figures %}
+        <div class="usage-kpi-card">
+          <dt>{{ figure.label }}</dt>
+          <dd>{{ figure.value|default_if_none:unknown }}</dd>
+          <dd class="usage-kpi-previous">
+            {% if figure.previous is not None %}
+              {% blocktranslate with prev=figure.previous %}Vorperiode: {{ prev }}{% endblocktranslate %}
+            {% else %}
+              {% translate "Vorperiode nicht erfasst" %}
+            {% endif %}
+          </dd>
+        </div>
+      {% endfor %}
+    </dl>
+  </section>
 
-  <div class="module">
-    <table>
-      <caption>{% translate "Demo-Nutzung" %}</caption>
-      <thead><tr>
-        <th>{% translate "Kennzahl" %}</th>
-        <th>{% translate "Letzte 7 Tage" %}</th>
-        <th>{% translate "Letzte 30 Tage" %}</th>
-        <th>{% translate "Gesamt" %}</th>
-      </tr></thead>
-      <tbody>
-        <tr>
-          <th>{% translate "Gast-Demo gestartet (öffentlicher Link)" %}</th>
-          <td>{{ demo_usage.last_7_days.guest_started }}</td>
-          <td>{{ demo_usage.last_30_days.guest_started }}</td>
-          <td>{{ demo_usage.all_time.guest_started }}</td>
-        </tr>
-        <tr>
-          <th>{% translate "Gast-Demo genutzt" %}</th>
-          <td>{{ demo_usage.last_7_days.guest_used }}</td>
-          <td>{{ demo_usage.last_30_days.guest_used }}</td>
-          <td>{{ demo_usage.all_time.guest_used }}</td>
-        </tr>
-        <tr>
-          <th>{% translate "Demo-Projekt im eigenen Konto angelegt" %}</th>
-          <td>{{ demo_usage.last_7_days.created }}</td>
-          <td>{{ demo_usage.last_30_days.created }}</td>
-          <td>{{ demo_usage.all_time.created }}</td>
-        </tr>
-        <tr>
-          <th>{% translate "Demo-Projekt im eigenen Konto genutzt" %}</th>
-          <td>{{ demo_usage.last_7_days.used }}</td>
-          <td>{{ demo_usage.last_30_days.used }}</td>
-          <td>{{ demo_usage.all_time.used }}</td>
-        </tr>
-        <tr>
-          <th>{% translate "Eigenes Projekt danach angelegt" %}</th>
-          <td>{{ demo_usage.last_7_days.converted_to_own_project.count }} ({{ demo_usage.last_7_days.converted_to_own_project.percent }} %)</td>
-          <td>{{ demo_usage.last_30_days.converted_to_own_project.count }} ({{ demo_usage.last_30_days.converted_to_own_project.percent }} %)</td>
-          <td>{{ demo_usage.all_time.converted_to_own_project.count }} ({{ demo_usage.all_time.converted_to_own_project.percent }} %)</td>
-        </tr>
-      </tbody>
-    </table>
-    <p class="help">{% translate "„Genutzt“ zählt Demo-Projekte mit mindestens einer Änderung durch die Nutzerin oder den Nutzer nach der Anlage; von der Demo-Vorlage selbst angelegte Daten zählen nicht mit." %}</p>
-    <p class="help">{% translate "Die Gast-Demo wird über den öffentlichen Demo-Link ohne Konto gestartet und nach Sitzungsende gelöscht; sie wird nur als anonyme Tagessumme gezählt, eine spätere Registrierung lässt sich ihr daher nicht zuordnen. „Eigenes Projekt danach angelegt“ bezieht sich nur auf Demo-Projekte im eigenen Konto. Gast-Demos vor Einführung dieser Zählung sind nicht erfasst." %}</p>
-  </div>
-
-  <div class="module" id="projects">
+  <section class="module" id="projects" aria-labelledby="projects-title">
+    <h2 id="projects-title" class="usage-sr-only">{% translate "Projekte" %}</h2>
     <div class="usage-project-toolbar">
       <form method="get" action="#projects" class="usage-search" role="search" data-usage-control="search-form" data-usage-control-input="search-input">
         {% for key, value in search_hidden_params %}
@@ -194,260 +81,478 @@
           <a href="{{ search_clear_url }}" class="usage-search-clear" data-usage-control="search-clear" data-usage-fallback="search-input">{% translate "Zurücksetzen" %}</a>
         {% endif %}
       </form>
-      <nav class="usage-filters usage-status-filters" aria-label="{% translate 'Projekte nach Status filtern' %}">
+      <nav class="usage-filters usage-pill-group usage-status-filters" aria-label="{% translate 'Projekte nach Status filtern' %}">
         {% for item in status_filter %}
-          <a href="{{ item.url }}"{% if item.selected %} aria-current="true"{% endif %} data-usage-control="{{ item.control_id }}">{{ item.label }}</a>
+          <a href="{{ item.url }}"{% if item.selected %} aria-current="true"{% endif %} data-usage-control="{{ item.control_id }}">
+            {% if item.key != "all" %}<span class="usage-status-dot usage-status-dot--{{ item.key }}" aria-hidden="true"></span>{% endif %}{{ item.label }}
+          </a>
         {% endfor %}
       </nav>
     </div>
-    <table>
-      <caption>{% translate "Projekte" %}</caption>
-      <thead><tr>
-        {% for column in project_columns %}
-        <th scope="col" class="{% if column.key == 'parcel_area' or column.key == 'member_count' or column.key == 'planting_plan_count' %}num {% endif %}{% if column.is_sorted %}sorted {{ column.ascending|yesno:'ascending,descending' }}{% endif %}"{% if column.is_sorted %} aria-sort="{{ column.ascending|yesno:'ascending,descending' }}"{% endif %}>
-          {% if column.is_sorted %}
-          <div class="sortoptions">
-            <a class="sortremove" href="{{ column.url_remove }}" title="{% translate 'Sortierung entfernen' %}" data-usage-control="sort-remove-{{ column.key }}" data-usage-fallback="sort-primary-{{ column.key }}"></a>
-            <a class="toggle {{ column.ascending|yesno:'ascending,descending' }}" href="{{ column.url_toggle }}" title="{% translate 'Sortierung umkehren' %}" data-usage-control="sort-toggle-{{ column.key }}" data-usage-fallback="sort-primary-{{ column.key }}"></a>
-          </div>
-          {% endif %}
-          <div class="text"><a href="{{ column.url_primary }}" data-usage-control="sort-primary-{{ column.key }}">{{ column.label }}</a></div>
-          <div class="clear"></div>
-        </th>
+
+    <div class="usage-mobile-sort">
+      <form method="get" action="#projects" class="usage-mobile-sort-form" data-usage-control="mobile-sort-form" data-usage-control-input="mobile-sort">
+        {% for key, value in sort_hidden_params %}
+          <input type="hidden" name="{{ key }}" value="{{ value }}">
         {% endfor %}
-      </tr></thead>
-      <tbody>
+        <label for="mobile-project-sort">{% translate "Sortierung" %}</label>
+        <select id="mobile-project-sort" name="o" data-usage-control="mobile-sort">
+          {% for value, label in mobile_sort_options %}
+            <option value="{{ value }}"{% if value == mobile_sort_value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="button usage-mobile-sort-submit" data-usage-control="mobile-sort-submit" data-usage-fallback="mobile-sort">{% translate "Anwenden" %}</button>
+      </form>
+    </div>
+
+    <ul class="usage-projects-mobile" aria-label="{% translate 'Projekte' %}">
       {% for row in project_rows %}
-        <tr>
-          <th scope="row"><a href="{% url 'admin:farm_project_change' row.project.pk %}">{{ row.project.name }}</a></th>
-          <td>{{ row.project.created_at|date:"SHORT_DATE_FORMAT" }}</td>
-          <td class="num">
-            {% if row.parcels_with_area %}
-              {{ row.parcel_area_display|floatformat:"-2" }} {{ row.parcel_area_unit }}
-              {% if row.parcel_area_is_partial %}({% translate "unvollständig" %}){% endif %}
-            {% else %}
-              {% translate "Fläche unbekannt" %}
+        <li class="usage-project-item">
+          <div class="usage-project-item-top">
+            <a href="{% url 'admin:farm_project_change' row.project.pk %}" class="usage-project-name">{{ row.project.name }}</a>
+            <span class="usage-status usage-status--{{ row.status_key }}">
+              <span class="usage-status-dot" aria-hidden="true"></span>{{ row.status }}
+            </span>
+          </div>
+          <div class="usage-project-item-meta">
+            <span>
+              {% blocktranslate count counter=row.planting_plan_count %}{{ counter }} Anbauplan{% plural %}{{ counter }} Anbaupläne{% endblocktranslate %}
+            </span>
+            <span>
+              {% if row.parcels_with_area %}
+                {{ row.parcel_area_display|floatformat:"-2" }} {{ row.parcel_area_unit }}
+                {% if row.parcel_area_is_partial %}({% translate "unvollständig" %}){% endif %}
+              {% else %}
+                {% translate "Fläche unbekannt" %}
+              {% endif %}
+            </span>
+            <span>
+              {% if row.last_active %}
+                <time datetime="{{ row.last_active|date:'c' }}" title="{{ row.last_active|date:'SHORT_DATETIME_FORMAT' }}">{{ row.last_active_relative }}</time>
+              {% elif row.last_active_unknown %}
+                {% translate "unbekannt" %}
+              {% else %}
+                {% translate "noch nie" %}
+              {% endif %}
+            </span>
+          </div>
+        </li>
+      {% empty %}
+        <li class="usage-project-item">{% translate "Keine Projekte vorhanden." %}</li>
+      {% endfor %}
+    </ul>
+
+    <div class="usage-projects-table-wrap usage-table-scroll">
+      <table class="usage-projects-table">
+        <caption>{% translate "Projekte" %}</caption>
+        <thead><tr>
+          {% for column in project_columns %}
+          <th scope="col" class="{% if column.key == 'parcel_area' or column.key == 'member_count' or column.key == 'planting_plan_count' %}num {% endif %}{% if column.is_sorted %}sorted {{ column.ascending|yesno:'ascending,descending' }}{% endif %}"{% if column.is_sorted %} aria-sort="{{ column.ascending|yesno:'ascending,descending' }}"{% endif %}>
+            {% if column.is_sorted %}
+            <div class="sortoptions">
+              <a class="sortremove" href="{{ column.url_remove }}" title="{% translate 'Sortierung entfernen' %}" data-usage-control="sort-remove-{{ column.key }}" data-usage-fallback="sort-primary-{{ column.key }}"></a>
+              <a class="toggle {{ column.ascending|yesno:'ascending,descending' }}" href="{{ column.url_toggle }}" title="{% translate 'Sortierung umkehren' %}" data-usage-control="sort-toggle-{{ column.key }}" data-usage-fallback="sort-primary-{{ column.key }}"></a>
+            </div>
             {% endif %}
-          </td>
-          <td class="num">{{ row.member_count }}</td>
-          <td class="num">{{ row.planting_plan_count }}</td>
-          <td>
-            {% if row.last_active %}
-              {{ row.last_active|date:"SHORT_DATETIME_FORMAT" }}
-            {% elif row.last_active_unknown %}
-              {% translate "unbekannt" %}
-            {% else %}
-              {% translate "noch nie" %}
-            {% endif %}
-          </td>
-          <td>{{ row.status }}</td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="7">{% translate "Keine Projekte vorhanden." %}</td></tr>
+            <div class="text"><a href="{{ column.url_primary }}" data-usage-control="sort-primary-{{ column.key }}">{{ column.label }}</a></div>
+            <div class="clear"></div>
+          </th>
+          {% endfor %}
+        </tr></thead>
+        <tbody>
+        {% for row in project_rows %}
+          <tr>
+            <th scope="row"><a href="{% url 'admin:farm_project_change' row.project.pk %}">{{ row.project.name }}</a></th>
+            <td>{{ row.project.created_at|date:"SHORT_DATE_FORMAT" }}</td>
+            <td class="num">
+              {% if row.parcels_with_area %}
+                {{ row.parcel_area_display|floatformat:"-2" }} {{ row.parcel_area_unit }}
+                {% if row.parcel_area_is_partial %}({% translate "unvollständig" %}){% endif %}
+              {% else %}
+                {% translate "Fläche unbekannt" %}
+              {% endif %}
+            </td>
+            <td class="num">{{ row.member_count }}</td>
+            <td class="num">{{ row.planting_plan_count }}</td>
+            <td>
+              {% if row.last_active %}
+                <time datetime="{{ row.last_active|date:'c' }}" title="{{ row.last_active|date:'SHORT_DATETIME_FORMAT' }}">{{ row.last_active_relative }}</time>
+              {% elif row.last_active_unknown %}
+                {% translate "unbekannt" %}
+              {% else %}
+                {% translate "noch nie" %}
+              {% endif %}
+            </td>
+            <td>
+              <span class="usage-status usage-status--{{ row.status_key }}">
+                <span class="usage-status-dot" aria-hidden="true"></span>{{ row.status }}
+              </span>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7">{% translate "Keine Projekte vorhanden." %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="help usage-help">{% translate "Zuletzt aktiv: letzte Änderung durch eine Person. Updates der Software und automatische Vorgänge zählen nicht." %}</p>
+  </section>
+
+  <section class="module" id="activation" aria-labelledby="activation-title">
+    <h2 id="activation-title" class="usage-block-heading">{% translate "Aktivierung" %}</h2>
+    <ol class="usage-funnel" aria-label="{% translate 'Aktivierungs-Trichter' %}">
+      {% for step in dashboard.activation_funnel %}
+        <li>
+          <span class="usage-funnel-label">{{ step.label }}</span>
+          <span class="usage-funnel-bar" aria-hidden="true">
+            <progress class="usage-bar" max="100" value="{{ step.share.percent|unlocalize }}"></progress>
+          </span>
+          <span class="usage-funnel-count">{{ step.share.count }}</span>
+        </li>
       {% endfor %}
-      </tbody>
-    </table>
-    <p class="help">{% translate "Zuletzt aktiv: letzte Änderung durch eine Person. Updates der Software und automatische Vorgänge zählen nicht." %}</p>
-  </div>
+    </ol>
+    <div class="usage-table-scroll">
+      <table>
+        <caption>{% translate "Wachstum und Aktivierung" %}</caption>
+        <thead><tr>
+          <th scope="col">{% translate "Monat" %}</th>
+          <th scope="col" class="usage-num">{% translate "Neue Projekte" %}</th>
+          <th scope="col" class="usage-num">{% translate "Aktiviert" %}</th>
+          <th scope="col" class="usage-num">{% translate "Median Tage bis zum ersten Anbauplan" %}</th>
+        </tr></thead>
+        <tbody>
+        {% for row in dashboard.monthly_growth %}
+          <tr>
+            <th scope="row">{{ row.month|date:"m/Y" }}</th>
+            <td class="usage-num">{{ row.new_projects }}</td>
+            <td class="usage-num">{% blocktranslate with activated=row.activated_projects total=row.new_projects %}{{ activated }} von {{ total }}{% endblocktranslate %}</td>
+            <td class="usage-num">{{ row.median_days_to_activation|default_if_none:"–" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4">{% translate "Keine Projekte vorhanden." %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="help usage-help">{% translate "Aktiviert heißt: Das Projekt hat mindestens einen Anbauplan. Der automatisch angelegte erste Standort zählt nicht." %}</p>
+  </section>
 
-  <div class="module">
-    <table>
-      <caption>{% translate "Feature-Nutzung" %}</caption>
-      <thead><tr>
-        <th>{% translate "Funktion" %}</th>
-        <th>{% translate "Projekte" %}</th>
-        <th>{% translate "Anteil" %}</th>
-      </tr></thead>
-      <tbody>
-        <tr>
-          <th>{% translate "Mehr als ein Standort" %}</th>
-          <td>{{ dashboard.adoption.multiple_locations.count }}</td>
-          <td>{{ dashboard.adoption.multiple_locations.percent }} %</td>
-        </tr>
-        <tr>
-          <th>{% translate "Mindestens ein Notizfoto" %}</th>
-          <td>{{ dashboard.adoption.planting_plan_photos.count }}</td>
-          <td>{{ dashboard.adoption.planting_plan_photos.percent }} %</td>
-        </tr>
-        <tr>
-          <th>{% translate "Saatgut-Gebinde" %}</th>
-          <td>{{ dashboard.adoption.seed_packages.count }}</td>
-          <td>{{ dashboard.adoption.seed_packages.percent }} %</td>
-        </tr>
-        <tr>
-          <th>{% translate "Lieferanten" %}</th>
-          <td>{{ dashboard.adoption.suppliers.count }}</td>
-          <td>{{ dashboard.adoption.suppliers.percent }} %</td>
-        </tr>
-        <tr>
-          <th>{% translate "Aufgaben" %}</th>
-          <td>{{ dashboard.adoption.tasks.count }}</td>
-          <td>{{ dashboard.adoption.tasks.percent }} %</td>
-        </tr>
-        <tr>
-          <th>{% translate "Feedback abgesendet" %}</th>
-          <td>{{ dashboard.adoption.feedback.count }}</td>
-          <td>{{ dashboard.adoption.feedback.percent }} %</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  <section id="more-sections" aria-labelledby="more-sections-title">
+    <h2 id="more-sections-title" class="usage-more-heading">{% translate "Weitere Bereiche" %}</h2>
 
-  <div class="module">
-    <table>
-      <caption>{% translate "Wachstum und Aktivierung" %}</caption>
-      <thead><tr>
-        <th>{% translate "Monat" %}</th>
-        <th>{% translate "Neue Projekte" %}</th>
-        <th>{% translate "Davon aktiviert" %}</th>
-        <th>{% translate "Anteil aktiviert" %}</th>
-        <th>{% translate "Median Tage bis zum ersten Anbauplan" %}</th>
-      </tr></thead>
-      <tbody>
-      {% for row in dashboard.monthly_growth %}
-        <tr>
-          <th>{{ row.month|date:"m/Y" }}</th>
-          <td>{{ row.new_projects }}</td>
-          <td>{{ row.activated_projects }}</td>
-          <td>{{ row.activation.percent }} %</td>
-          <td>{{ row.median_days_to_activation|default_if_none:"–" }}</td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="5">{% translate "Keine Projekte vorhanden." %}</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    <p class="help">{% translate "Aktiviert heißt: Das Projekt hat mindestens einen Anbauplan. Der automatisch angelegte erste Standort zählt nicht." %}</p>
-  </div>
+    <details class="usage-section" id="section-overview">
+      <summary>
+        <span class="usage-section-title">{% translate "Gesamtübersicht" %}</span>
+        <span class="usage-section-summary">
+          {% blocktranslate with projects=dashboard.total_projects users=dashboard.total_users logins=dashboard.users_logged_in_30_days %}{{ projects }} Projekte · {{ users }} Nutzer · {{ logins }} Logins (30 Tage){% endblocktranslate %}
+        </span>
+      </summary>
+      <div class="usage-section-body">
+        <div class="module usage-table-scroll">
+          <table>
+            <caption>{% translate "Gesamtübersicht" %}</caption>
+            <tbody>
+              <tr><th scope="row">{% translate "Projekte gesamt" %}</th><td class="usage-num">{{ dashboard.total_projects }}</td></tr>
+              <tr><th scope="row">{% translate "Registrierte Nutzer" %}</th><td class="usage-num">{{ dashboard.total_users }}</td></tr>
+              <tr><th scope="row">{% translate "Nutzer mit Login (letzte 30 Tage)" %}</th><td class="usage-num">{{ dashboard.users_logged_in_30_days }}</td></tr>
+              {# Place reserved for SSO rows (#1563). #}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
 
-  <div class="module">
-    <table>
-      <caption>{% translate "Saisonen, Layouts und Kulturen" %}</caption>
-      <tbody>
-        <tr>
-          <th>{% translate "Ø Saisonen je Projekt" %}</th>
-          <td>{{ dashboard.season_usage.average_seasons_per_project }}</td>
-        </tr>
-        <tr>
-          <th>{% translate "Projekte mit Saison-Muster" %}</th>
-          <td>{{ dashboard.season_usage.projects_with_pattern.count }} ({{ dashboard.season_usage.projects_with_pattern.percent }} %)</td>
-        </tr>
-        <tr>
-          <th>{% translate "Projekte mit Beet-Layout" %}</th>
-          <td>{{ dashboard.layout_usage.projects_with_bed_layout.count }} ({{ dashboard.layout_usage.projects_with_bed_layout.percent }} %)</td>
-        </tr>
-        <tr>
-          <th>{% translate "Projekte mit Flächen-Layout" %}</th>
-          <td>{{ dashboard.layout_usage.projects_with_field_layout.count }} ({{ dashboard.layout_usage.projects_with_field_layout.percent }} %)</td>
-        </tr>
-        <tr>
-          <th>{% translate "Projekte mit mindestens einem Layout" %}</th>
-          <td>{{ dashboard.layout_usage.projects_with_any_layout.count }} ({{ dashboard.layout_usage.projects_with_any_layout.percent }} %)</td>
-        </tr>
-        <tr>
-          <th>{% translate "Ø verschiedene Kulturen je Projekt" %}</th>
-          <td>{{ dashboard.average_distinct_crops_per_project }}</td>
-        </tr>
-        <tr>
-          <th>{% translate "Aufgaben angelegt" %}</th>
-          <td>{{ dashboard.task_usage.created }}</td>
-        </tr>
-        <tr>
-          <th>{% translate "Aufgaben erledigt" %}</th>
-          <td>{{ dashboard.task_usage.completed }} ({{ dashboard.task_usage.completion.percent }} %)</td>
-        </tr>
-        <tr>
-          <th>{% translate "Projekte aus Demo-Vorlage" %}</th>
-          <td>{{ dashboard.projects_from_template.count }} ({{ dashboard.projects_from_template.percent }} %)</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+    <details class="usage-section" id="activity-trends">
+      <summary>
+        <span class="usage-section-title">{% translate "Aktivitätsverlauf und Arbeitsbereiche" %}</span>
+        <span class="usage-section-summary">
+          {% if trends.object_changes is not None %}
+            {% blocktranslate with label=trend_series_label days=trend_period changes=trends.object_changes %}{{ label }} ({{ days }} Tage) · {{ changes }} Objektänderungen{% endblocktranslate %}
+          {% else %}
+            {% blocktranslate with label=trend_series_label days=trend_period %}{{ label }} ({{ days }} Tage) · Keine Daten{% endblocktranslate %}
+          {% endif %}
+        </span>
+      </summary>
+      <div class="usage-section-body">
+        {% include "admin/farm/activity_trends.html" %}
+      </div>
+    </details>
 
-  <div class="module">
-    <table>
-      <caption>{% translate "Kulturen-Bibliothek" %}</caption>
-      <tbody>
-        <tr>
-          <th>{% translate "Veröffentlichte Einträge" %}</th>
-          <td>{{ dashboard.crop_library.published_entries }}</td>
-        </tr>
-        <tr>
-          <th>{% translate "Kulturen aus der Bibliothek übernommen" %}</th>
-          <td>{{ dashboard.crop_library.imported_crops }}</td>
-        </tr>
-        <tr>
-          <th>{% translate "Selbst angelegte Kulturen" %}</th>
-          <td>{{ dashboard.crop_library.self_entered_crops }}</td>
-        </tr>
-        <tr>
-          <th>{% translate "Kulturen mit offener Bibliotheks-Aktualisierung" %}</th>
-          <td>{{ dashboard.crop_library.crops_with_pending_update }}</td>
-        </tr>
-        <tr>
-          <th>{% translate "Diskussionsbeiträge" %}</th>
-          <td>{{ dashboard.crop_library.discussion_comments }}</td>
-        </tr>
-        <tr>
-          <th>{% translate "Versionen öffentlicher Einträge" %}</th>
-          <td>{{ dashboard.crop_library.revisions }}</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+    <details class="usage-section" id="section-demo-usage">
+      <summary>
+        <span class="usage-section-title">{% translate "Demo-Nutzung" %}</span>
+        <span class="usage-section-summary">
+          {% blocktranslate with g7=demo_usage.last_7_days.guest_started c7=demo_usage.last_7_days.created all_guest=demo_usage.all_time.guest_started all_created=demo_usage.all_time.created %}{{ g7 }} Gast-Demos (7 Tage) · {{ c7 }} Konto-Demos (7 Tage) · gesamt {{ all_guest }} / {{ all_created }}{% endblocktranslate %}
+        </span>
+      </summary>
+      <div class="usage-section-body">
+        <div class="module usage-table-scroll">
+          <table>
+            <caption>{% translate "Demo-Nutzung" %}</caption>
+            <thead><tr>
+              <th scope="col">{% translate "Kennzahl" %}</th>
+              <th scope="col" class="usage-num">{% translate "Letzte 7 Tage" %}</th>
+              <th scope="col" class="usage-num">{% translate "Letzte 30 Tage" %}</th>
+              <th scope="col" class="usage-num">{% translate "Gesamt" %}</th>
+            </tr></thead>
+            <tbody>
+              <tr>
+                <th scope="row">{% translate "Gast-Demo gestartet (öffentlicher Link)" %}</th>
+                <td class="usage-num">{{ demo_usage.last_7_days.guest_started }}</td>
+                <td class="usage-num">{{ demo_usage.last_30_days.guest_started }}</td>
+                <td class="usage-num">{{ demo_usage.all_time.guest_started }}</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Gast-Demo genutzt" %}</th>
+                <td class="usage-num">{{ demo_usage.last_7_days.guest_used }}</td>
+                <td class="usage-num">{{ demo_usage.last_30_days.guest_used }}</td>
+                <td class="usage-num">{{ demo_usage.all_time.guest_used }}</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Demo-Projekt im eigenen Konto angelegt" %}</th>
+                <td class="usage-num">{{ demo_usage.last_7_days.created }}</td>
+                <td class="usage-num">{{ demo_usage.last_30_days.created }}</td>
+                <td class="usage-num">{{ demo_usage.all_time.created }}</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Demo-Projekt im eigenen Konto genutzt" %}</th>
+                <td class="usage-num">{{ demo_usage.last_7_days.used }}</td>
+                <td class="usage-num">{{ demo_usage.last_30_days.used }}</td>
+                <td class="usage-num">{{ demo_usage.all_time.used }}</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Eigenes Projekt danach angelegt" %}</th>
+                <td class="usage-num">{{ demo_usage.last_7_days.converted_to_own_project.count }} ({{ demo_usage.last_7_days.converted_to_own_project.percent }} %)</td>
+                <td class="usage-num">{{ demo_usage.last_30_days.converted_to_own_project.count }} ({{ demo_usage.last_30_days.converted_to_own_project.percent }} %)</td>
+                <td class="usage-num">{{ demo_usage.all_time.converted_to_own_project.count }} ({{ demo_usage.all_time.converted_to_own_project.percent }} %)</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="help usage-help">{% translate "„Genutzt“ zählt Demo-Projekte mit mindestens einer Änderung durch die Nutzerin oder den Nutzer nach der Anlage; von der Demo-Vorlage selbst angelegte Daten zählen nicht mit." %}</p>
+          <p class="help usage-help">{% translate "Die Gast-Demo wird über den öffentlichen Demo-Link ohne Konto gestartet und nach Sitzungsende gelöscht; sie wird nur als anonyme Tagessumme gezählt, eine spätere Registrierung lässt sich ihr daher nicht zuordnen. „Eigenes Projekt danach angelegt“ bezieht sich nur auf Demo-Projekte im eigenen Konto. Gast-Demos vor Einführung dieser Zählung sind nicht erfasst." %}</p>
+        </div>
+      </div>
+    </details>
 
-  <div class="module">
-    <table>
-      <caption>{% translate "Vorgänge der Kulturen-Bibliothek (30 Tage)" %}</caption>
-      <thead><tr>
-        <th scope="col">{% translate "Vorgang" %}</th>
-        <th scope="col">{% translate "Abgeschlossen" %}</th>
-        <th scope="col">{% translate "Projekte" %}</th>
-      </tr></thead>
-      <tbody>
-        <tr>
-          <th scope="row">{% translate "Sammelimporte mit Änderungen" %}</th>
-          <td>{{ crop_library_operations.bulk_imports.operations }}</td>
-          <td>{{ crop_library_operations.bulk_imports.projects }}</td>
-        </tr>
-        <tr>
-          <th scope="row">{% translate "Aktualisierungen verknüpfter Kulturen" %}</th>
-          <td>{{ crop_library_operations.linked_updates.operations }}</td>
-          <td>{{ crop_library_operations.linked_updates.projects }}</td>
-        </tr>
-        <tr>
-          <th scope="row">{% translate "Rückgängig gemachte Sammelimporte" %}</th>
-          <td>{{ crop_library_operations.import_undos.operations }}</td>
-          <td>{{ crop_library_operations.import_undos.projects }}</td>
-        </tr>
-      </tbody>
-    </table>
-    <p class="help">{% translate "Jeder geänderte Sammelimport zählt einmal. Das Rückgängigmachen zählt am Tag des Abschlusses. Die Projektzahl zählt jedes Projekt einmal je Zeile." %}</p>
-    {% if crop_library_operations.coverage_started_at %}
-      {% with start=crop_library_operations.coverage_started_at|utc|date:"SHORT_DATE_FORMAT" %}
-        <p class="help">{% blocktranslate %}Die vollständige Erfassung beginnt am {{ start }} (UTC). Frühere Zahlen umfassen nur noch vorhandene Sammelimportbelege.{% endblocktranslate %}</p>
-      {% endwith %}
-    {% endif %}
-  </div>
+    <details class="usage-section" id="section-feature-usage">
+      <summary>
+        <span class="usage-section-title">{% translate "Feature-Nutzung" %}</span>
+        <span class="usage-section-summary">
+          {% blocktranslate with tasks=dashboard.adoption.tasks.percent photos=dashboard.adoption.planting_plan_photos.percent seeds=dashboard.adoption.seed_packages.percent %}Aufgaben {{ tasks }} % · Fotos {{ photos }} % · Saatgut {{ seeds }} %{% endblocktranslate %}
+        </span>
+      </summary>
+      <div class="usage-section-body">
+        <div class="module usage-table-scroll">
+          <table>
+            <caption>{% translate "Feature-Nutzung" %}</caption>
+            <thead><tr>
+              <th scope="col">{% translate "Funktion" %}</th>
+              <th scope="col" class="usage-num">{% translate "Projekte" %}</th>
+              <th scope="col" class="usage-num">{% translate "Anteil" %}</th>
+            </tr></thead>
+            <tbody>
+              <tr>
+                <th scope="row">{% translate "Mehr als ein Standort" %}</th>
+                <td class="usage-num">{{ dashboard.adoption.multiple_locations.count }}</td>
+                <td class="usage-num">{{ dashboard.adoption.multiple_locations.percent }} %</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Mindestens ein Notizfoto" %}</th>
+                <td class="usage-num">{{ dashboard.adoption.planting_plan_photos.count }}</td>
+                <td class="usage-num">{{ dashboard.adoption.planting_plan_photos.percent }} %</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Saatgut-Gebinde" %}</th>
+                <td class="usage-num">{{ dashboard.adoption.seed_packages.count }}</td>
+                <td class="usage-num">{{ dashboard.adoption.seed_packages.percent }} %</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Lieferanten" %}</th>
+                <td class="usage-num">{{ dashboard.adoption.suppliers.count }}</td>
+                <td class="usage-num">{{ dashboard.adoption.suppliers.percent }} %</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Aufgaben" %}</th>
+                <td class="usage-num">{{ dashboard.adoption.tasks.count }}</td>
+                <td class="usage-num">{{ dashboard.adoption.tasks.percent }} %</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Feedback abgesendet" %}</th>
+                <td class="usage-num">{{ dashboard.adoption.feedback.count }}</td>
+                <td class="usage-num">{{ dashboard.adoption.feedback.percent }} %</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
 
-  <div class="module">
-    <table>
-      <caption>{% translate "Beiträge zur Kulturen-Bibliothek je Projekt" %}</caption>
-      <thead><tr>
-        <th>{% translate "Projektname" %}</th>
-        <th>{% translate "Veröffentlichte Einträge" %}</th>
-      </tr></thead>
-      <tbody>
-      {% for row in dashboard.crop_library.contributions %}
-        <tr>
-          <th>{{ row.project_name|default:"–" }}</th>
-          <td>{{ row.published_count }}</td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="2">{% translate "Noch keine veröffentlichten Einträge." %}</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
+    <details class="usage-section" id="section-seasons-layouts">
+      <summary>
+        <span class="usage-section-title">{% translate "Saisonen, Layouts und Kulturen" %}</span>
+        <span class="usage-section-summary">
+          {% blocktranslate with seasons=dashboard.season_usage.average_seasons_per_project layouts=dashboard.layout_usage.projects_with_any_layout.percent crops=dashboard.average_distinct_crops_per_project %}Ø {{ seasons }} Saisonen · {{ layouts }} % mit Layout · Ø {{ crops }} Kulturen{% endblocktranslate %}
+        </span>
+      </summary>
+      <div class="usage-section-body">
+        <div class="module usage-table-scroll">
+          <table>
+            <caption>{% translate "Saisonen, Layouts und Kulturen" %}</caption>
+            <tbody>
+              <tr>
+                <th scope="row">{% translate "Ø Saisonen je Projekt" %}</th>
+                <td class="usage-num">{{ dashboard.season_usage.average_seasons_per_project }}</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Projekte mit Saison-Muster" %}</th>
+                <td class="usage-num">{{ dashboard.season_usage.projects_with_pattern.count }} ({{ dashboard.season_usage.projects_with_pattern.percent }} %)</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Projekte mit Beet-Layout" %}</th>
+                <td class="usage-num">{{ dashboard.layout_usage.projects_with_bed_layout.count }} ({{ dashboard.layout_usage.projects_with_bed_layout.percent }} %)</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Projekte mit Flächen-Layout" %}</th>
+                <td class="usage-num">{{ dashboard.layout_usage.projects_with_field_layout.count }} ({{ dashboard.layout_usage.projects_with_field_layout.percent }} %)</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Projekte mit mindestens einem Layout" %}</th>
+                <td class="usage-num">{{ dashboard.layout_usage.projects_with_any_layout.count }} ({{ dashboard.layout_usage.projects_with_any_layout.percent }} %)</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Ø verschiedene Kulturen je Projekt" %}</th>
+                <td class="usage-num">{{ dashboard.average_distinct_crops_per_project }}</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Aufgaben angelegt" %}</th>
+                <td class="usage-num">{{ dashboard.task_usage.created }}</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Aufgaben erledigt" %}</th>
+                <td class="usage-num">{{ dashboard.task_usage.completed }} ({{ dashboard.task_usage.completion.percent }} %)</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Projekte aus Demo-Vorlage" %}</th>
+                <td class="usage-num">{{ dashboard.projects_from_template.count }} ({{ dashboard.projects_from_template.percent }} %)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+
+    <details class="usage-section" id="section-crop-library">
+      <summary>
+        <span class="usage-section-title">{% translate "Kulturen-Bibliothek" %}</span>
+        <span class="usage-section-summary">
+          {% blocktranslate with published=dashboard.crop_library.published_entries imported=dashboard.crop_library.imported_crops ops=crop_library_operations.bulk_imports.operations %}{{ published }} veröffentlicht · {{ imported }} übernommen · {{ ops }} Sammelimporte (30 Tage){% endblocktranslate %}
+        </span>
+      </summary>
+      <div class="usage-section-body">
+        <div class="module usage-table-scroll">
+          <table>
+            <caption>{% translate "Kulturen-Bibliothek" %}</caption>
+            <tbody>
+              <tr>
+                <th scope="row">{% translate "Veröffentlichte Einträge" %}</th>
+                <td class="usage-num">{{ dashboard.crop_library.published_entries }}</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Kulturen aus der Bibliothek übernommen" %}</th>
+                <td class="usage-num">{{ dashboard.crop_library.imported_crops }}</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Selbst angelegte Kulturen" %}</th>
+                <td class="usage-num">{{ dashboard.crop_library.self_entered_crops }}</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Kulturen mit offener Bibliotheks-Aktualisierung" %}</th>
+                <td class="usage-num">{{ dashboard.crop_library.crops_with_pending_update }}</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Diskussionsbeiträge" %}</th>
+                <td class="usage-num">{{ dashboard.crop_library.discussion_comments }}</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Versionen öffentlicher Einträge" %}</th>
+                <td class="usage-num">{{ dashboard.crop_library.revisions }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="module usage-table-scroll">
+          <table>
+            <caption>{% translate "Vorgänge der Kulturen-Bibliothek (30 Tage)" %}</caption>
+            <thead><tr>
+              <th scope="col">{% translate "Vorgang" %}</th>
+              <th scope="col" class="usage-num">{% translate "Abgeschlossen" %}</th>
+              <th scope="col" class="usage-num">{% translate "Projekte" %}</th>
+            </tr></thead>
+            <tbody>
+              <tr>
+                <th scope="row">{% translate "Sammelimporte mit Änderungen" %}</th>
+                <td class="usage-num">{{ crop_library_operations.bulk_imports.operations }}</td>
+                <td class="usage-num">{{ crop_library_operations.bulk_imports.projects }}</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Aktualisierungen verknüpfter Kulturen" %}</th>
+                <td class="usage-num">{{ crop_library_operations.linked_updates.operations }}</td>
+                <td class="usage-num">{{ crop_library_operations.linked_updates.projects }}</td>
+              </tr>
+              <tr>
+                <th scope="row">{% translate "Rückgängig gemachte Sammelimporte" %}</th>
+                <td class="usage-num">{{ crop_library_operations.import_undos.operations }}</td>
+                <td class="usage-num">{{ crop_library_operations.import_undos.projects }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="help usage-help">{% translate "Jeder geänderte Sammelimport zählt einmal. Das Rückgängigmachen zählt am Tag des Abschlusses. Die Projektzahl zählt jedes Projekt einmal je Zeile." %}</p>
+          {% if crop_library_operations.coverage_started_at %}
+            {% with start=crop_library_operations.coverage_started_at|utc|date:"SHORT_DATE_FORMAT" %}
+              <p class="help usage-help">{% blocktranslate %}Die vollständige Erfassung beginnt am {{ start }} (UTC). Frühere Zahlen umfassen nur noch vorhandene Sammelimportbelege.{% endblocktranslate %}</p>
+            {% endwith %}
+          {% endif %}
+        </div>
+
+        <div class="module usage-table-scroll">
+          <table>
+            <caption>{% translate "Beiträge zur Kulturen-Bibliothek je Projekt" %}</caption>
+            <thead><tr>
+              <th scope="col">{% translate "Projektname" %}</th>
+              <th scope="col" class="usage-num">{% translate "Veröffentlichte Einträge" %}</th>
+            </tr></thead>
+            <tbody>
+            {% for row in dashboard.crop_library.contributions %}
+              <tr>
+                <th scope="row">{{ row.project_name|default:"–" }}</th>
+                <td class="usage-num">{{ row.published_count }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="2">{% translate "Noch keine veröffentlichten Einträge." %}</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+
+    <details class="usage-section" id="section-storage">
+      <summary>
+        <span class="usage-section-title">{% translate "Speicher und Datenmengen" %}</span>
+        <span class="usage-section-summary">
+          {% if history_storage.database_bytes is not None %}
+            {% blocktranslate with size=history_storage.database_bytes|filesizeformat entries=history_storage.entry_count %}DB {{ size }} · {{ entries }} Verlaufseinträge{% endblocktranslate %}
+          {% else %}
+            {% blocktranslate with entries=history_storage.entry_count top=data_usage.projects|length %}{{ entries }} Verlaufseinträge · {{ top }} Top-Projekte{% endblocktranslate %}
+          {% endif %}
+        </span>
+      </summary>
+      <div class="usage-section-body">
+        {% include "admin/farm/history_storage.html" %}
+        {% include "admin/farm/project_data_usage.html" %}
+      </div>
+    </details>
+  </section>
 </div>
 {% endblock %}

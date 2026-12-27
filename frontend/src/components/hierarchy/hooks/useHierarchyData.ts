@@ -15,6 +15,8 @@ type HierarchyEntity = {
 
 interface FetchDataOptions {
   showLoading?: boolean;
+  /** Keep an existing error message when this reload succeeds. */
+  preserveError?: boolean;
 }
 
 const hasTemporaryEntityId = (entity: HierarchyEntity): boolean =>
@@ -137,7 +139,7 @@ export function useHierarchyData(enabled = true, includeUnavailable = false): Hi
     if (!enabled) {
       return;
     }
-    const { showLoading = true } = options;
+    const { showLoading = true, preserveError = false } = options;
     const fetchRequestId = latestFetchRequestRef.current + 1;
     latestFetchRequestRef.current = fetchRequestId;
     if (showLoading) {
@@ -171,7 +173,9 @@ export function useHierarchyData(enabled = true, includeUnavailable = false): Hi
         mergePersistedWithTemporaryEntities(bds, currentBeds),
       );
       setLoadedSeason(season);
-      setError('');
+      if (!preserveError) {
+        setError('');
+      }
       if (showLoading) {
         setFetchGeneration((generation) => generation + 1);
       }

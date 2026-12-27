@@ -9,7 +9,7 @@ import {
   timingWindowYearSegments,
   type YearSegment,
 } from './timingWindows';
-import { collectKinds, type KindWindows } from './timingWindowKinds';
+import { collectKinds, perennialAnnualHarvestYearSegments, type KindWindows } from './timingWindowKinds';
 import {
   TIMING_WINDOW_LANE_COLORS,
   computedHarvestSegmentSx,
@@ -39,10 +39,27 @@ const segmentPosition = (segment: YearSegment) => ({
 
 /**
  * Year bar, January to December of `year`: one labelled lane per kind with
- * windows, plus the calculated harvest, hatched as derived.
+ * windows (or a perennial's annual harvest window as the solid harvest lane),
+ * plus the calculated harvest, hatched as derived, when no harvest lane exists.
  */
-export function TimingWindowYearBar({ kinds, harvest, year }: { kinds: KindWindows[]; harvest: YearSegment[]; year: number }) {
+export function TimingWindowYearBar({
+  kinds,
+  harvest,
+  annualHarvest = [],
+  year,
+}: {
+  kinds: KindWindows[];
+  harvest: YearSegment[];
+  annualHarvest?: YearSegment[];
+  year: number;
+}) {
   const { t } = useTranslation(['crops', 'common']);
+  const lanes = [
+    ...kinds.map(({ kind, windows }) => ({ kind, segments: timingWindowYearSegments(windows, year) })),
+    ...(annualHarvest.length > 0 && !kinds.some(({ kind }) => kind === 'harvest')
+      ? [{ kind: 'harvest' as const, segments: annualHarvest }]
+      : []),
+  ];
   return (
     <Box role="img" aria-label={t('crops:timingWindows.yearBarLabel', { year })} sx={timingWindowLaneGridSx}>
       <Box />
@@ -59,19 +76,19 @@ export function TimingWindowYearBar({ kinds, harvest, year }: { kinds: KindWindo
           </Typography>
         ))}
       </Box>
-      {kinds.map(({ kind, windows }) => (
+      {lanes.map(({ kind, segments }) => (
         <Box key={kind} sx={{ display: 'contents' }} data-testid={`timing-window-lane-${kind}`}>
           <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
             {t(`crops:timingWindows.categoryHeadings.${kind}`)}
           </Typography>
           <Box sx={timingWindowTrackSx}>
-            {timingWindowYearSegments(windows, year).map((segment, index) => (
+            {segments.map((segment, index) => (
               <Box key={index} data-testid="timing-window-segment" sx={{ ...segmentPosition(segment), bgcolor: TIMING_WINDOW_LANE_COLORS[kind] }} />
             ))}
           </Box>
         </Box>
       ))}
-      {harvest.length > 0 ? (
+      {annualHarvest.length === 0 && harvest.length > 0 ? (
         <Box sx={{ display: 'contents' }} data-testid="timing-window-lane-computed-harvest">
           <Typography
             variant="body2"
@@ -94,13 +111,17 @@ export function TimingWindowYearBar({ kinds, harvest, year }: { kinds: KindWindo
 /**
  * The crop detail's "Saisonale Zeiträume" section, titled and labelled like
  * the editor (short activity names): the effective windows per kind as text
- * and, below, a year bar. Week windows are drawn in the current year.
+ * and, below, a year bar. Week windows are drawn in the current year. For
+ * perennials, an effective annual harvest window is drawn as the solid harvest
+ * lane in the year bar without repeating its dates as text here.
  */
 export function CropTimingWindowsDetail({ crop, isVarietyView }: CropTimingWindowsDetailProps) {
   const { t } = useTranslation(['crops', 'common', 'hierarchy']);
   const kinds = collectKinds(crop);
   const year = new Date().getFullYear();
-  const computedHarvest = kinds.some(({ kind }) => kind === 'harvest') ? [] : computedHarvestYearSegments(
+  const annualHarvest = perennialAnnualHarvestYearSegments(crop, year);
+  const hasHarvestLane = annualHarvest.length > 0 || kinds.some(({ kind }) => kind === 'harvest');
+  const computedHarvest = hasHarvestLane ? [] : computedHarvestYearSegments(
     kinds.flatMap(({ windows }) => windows),
     {
       growthDurationDays: getEffectiveCropValue(crop, 'growth_duration_days'),
@@ -110,7 +131,7 @@ export function CropTimingWindowsDetail({ crop, isVarietyView }: CropTimingWindo
     year,
   );
 
-  if (kinds.length === 0) {
+  if (kinds.length === 0 && annualHarvest.length === 0) {
     return null;
   }
 
@@ -119,26 +140,28 @@ export function CropTimingWindowsDetail({ crop, isVarietyView }: CropTimingWindo
       <Typography variant="h6" gutterBottom>
         {t('crops:timingWindows.sectionTitle')}
       </Typography>
-      <Box sx={timingWindowDetailGridSx}>
-        {kinds.map(({ kind, windows }) => (
-          <Box key={kind}>
-            <Typography variant="body2" color="text.secondary">
-              {t(`crops:timingWindows.categoryHeadings.${kind}`)}
-            </Typography>
-            {timingWindowEnvironmentGroups(windows).map((group) => (
-              <Typography
-                key={group.environment ?? 'general'}
-                variant="body1"
-                sx={isVarietyView && !group.windows.every((window) => window.inherited)
-                  ? varietySpecificValueHighlightSx : undefined}
-              >
-                {formatTimingWindowEnvironmentGroup(group.environment, group.windows, t)}
+      {kinds.length > 0 ? (
+        <Box sx={timingWindowDetailGridSx}>
+          {kinds.map(({ kind, windows }) => (
+            <Box key={kind}>
+              <Typography variant="body2" color="text.secondary">
+                {t(`crops:timingWindows.categoryHeadings.${kind}`)}
               </Typography>
-            ))}
-          </Box>
-        ))}
-      </Box>
-      <TimingWindowYearBar kinds={kinds} harvest={computedHarvest} year={year} />
+              {timingWindowEnvironmentGroups(windows).map((group) => (
+                <Typography
+                  key={group.environment ?? 'general'}
+                  variant="body1"
+                  sx={isVarietyView && !group.windows.every((window) => window.inherited)
+                    ? varietySpecificValueHighlightSx : undefined}
+                >
+                  {formatTimingWindowEnvironmentGroup(group.environment, group.windows, t)}
+                </Typography>
+              ))}
+            </Box>
+          ))}
+        </Box>
+      ) : null}
+      <TimingWindowYearBar kinds={kinds} harvest={computedHarvest} annualHarvest={annualHarvest} year={year} />
     </Box>
   );
 }

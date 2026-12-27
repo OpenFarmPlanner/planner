@@ -38,7 +38,7 @@ export type { PlantsCountEditCellProps } from './PlantsCountEditCell';
 export { DateEditCell } from './DateEditCell';
 export { ColumnsPanelButton } from './ColumnsPanelButton';
 export { toIsoDateString, toGridDateValue } from './dateEditCellUtils';
-export { parseGermanDateText, formatDateAsGerman } from './dateEditCellUtils';
+export { getDateInputSeparator, parseEditableDateText, formatEditableDate } from './dateEditCellUtils';
 export { SearchableSelectEditCell } from './SearchableSelectEditCell';
 export type { SearchableSelectOption, SearchableSelectEditCellProps } from './SearchableSelectEditCell';
 export { createSearchableSelectColumn, createSingleSelectColumn } from './columns';

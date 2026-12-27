@@ -1,0 +1,28 @@
+id = "table-export-active-season-loading"
+category = "fixed"
+highlight = false
+link = "/app/seed-demand"
+
+[text.de]
+summary = "Ein schneller Klick auf den Tabellenexport kurz nach dem Öffnen einer Seite schlägt nicht mehr fehl, solange die aktive Saison noch lädt."
+
+[text.en]
+summary = "Clicking table export right after opening a page no longer fails while the active season is still loading."
+
+[text.fr]
+summary = "Cliquer rapidement sur l'exportation d'un tableau à l'ouverture d'une page n'échoue plus pendant le chargement de la saison active."
+
+[text.es]
+summary = "Pulsar en exportar tabla justo al abrir una página ya no falla mientras todavía se carga la temporada activa."
+
+[text.it]
+summary = "Fare clic su esportazione tabella subito dopo aver aperto una pagina non fallisce più mentre la stagione attiva sta ancora caricando."
+
+[text.pt]
+summary = "Clicar em exportar tabela logo após abrir uma página já não falha enquanto a época ativa ainda está a carregar."
+
+[text.nl]
+summary = "Snel op tabelexport klikken direct na het openen van een pagina mislukt niet meer zolang het actieve seizoen nog laadt."
+
+[text.sv]
+summary = "Att klicka på tabellexport direkt efter att en sida öppnats misslyckas inte längre medan den aktiva säsongen fortfarande laddas."

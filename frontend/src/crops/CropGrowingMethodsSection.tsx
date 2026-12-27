@@ -28,7 +28,7 @@ import {
   type GrowingMethodChange,
 } from './growingMethods';
 import { effectiveCropPlanningType } from './planningType';
-import type { KindWindows } from './timingWindowKinds';
+import { perennialAnnualHarvestYearSegments, type KindWindows } from './timingWindowKinds';
 import {
   computedHarvestYearSegments,
   formatTimingWindowEnvironmentGroup,
@@ -73,7 +73,9 @@ function MethodSummary({ crop, method }: { crop: Crop; method: CropGrowingMethod
   const { t } = useTranslation(['crops', 'common', 'hierarchy']);
   const kinds = methodKinds(crop, method);
   const year = new Date().getFullYear();
-  const harvest = kinds.some(({ kind }) => kind === 'harvest') ? [] : computedHarvestYearSegments(
+  const annualHarvest = perennialAnnualHarvestYearSegments(crop, year);
+  const hasHarvestLane = annualHarvest.length > 0 || kinds.some(({ kind }) => kind === 'harvest');
+  const harvest = hasHarvestLane ? [] : computedHarvestYearSegments(
     kinds.flatMap(({ windows }) => windows),
     {
       growthDurationDays: method.growth_duration_days ?? getEffectiveCropValue(crop, 'growth_duration_days'),
@@ -102,7 +104,9 @@ function MethodSummary({ crop, method }: { crop: Crop; method: CropGrowingMethod
           ))}
         </Box>
       ) : null}
-      {kinds.length > 0 ? <TimingWindowYearBar kinds={kinds} harvest={harvest} year={year} /> : null}
+      {kinds.length > 0 || annualHarvest.length > 0 ? (
+        <TimingWindowYearBar kinds={kinds} harvest={harvest} annualHarvest={annualHarvest} year={year} />
+      ) : null}
     </>
   );
 }

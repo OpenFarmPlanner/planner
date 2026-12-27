@@ -260,8 +260,7 @@ test('season tables export harvest weights, task details and location data', asy
 });
 
 test('export dialog stacks actions on 320px phones and keeps row layout at 375px', async ({ page, request }) => {
-  await loginWithDeterministicProject(page, request, 'narrow-phone-export-dialog', { loginAsAdmin: true });
-  await apiRequest(page, 'POST', '/crops/', { name: 'Karotte' });
+  await loginWithDeterministicProject(page, request, 'narrow-phone-export-dialog', { demoProject: true, loginAsAdmin: true });
 
   const expectButtonsInsideDialog = async (
     dialog: ReturnType<Page['getByRole']>,
