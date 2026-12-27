@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from config.languages import explicit_ui_language
 from farm.models import PublicCropChangeProposal
 
 CONTRIBUTOR_LABEL_PREFIX = 'contributor_'
@@ -79,9 +80,18 @@ class ContributorLabels:
             self._labels[user_id] = f'{CONTRIBUTOR_LABEL_PREFIX}{len(self._labels) + 1}'
         return self._labels[user_id]
 
-    def contributor(self, user_id: int | None) -> dict[str, str | None]:
-        """Return the contributor object of a minimized response."""
-        return {'label': self.label(user_id)}
+    def contributor(
+        self,
+        user_id: int | None,
+        *,
+        language: str | None = None,
+    ) -> dict[str, str | None]:
+        """Return the contributor object of a minimized response.
+
+        Adds only the contributor's explicit UI language setting (``None`` when
+        ``auto``, missing or deleted) alongside the neutral label (#3163).
+        """
+        return {'label': self.label(user_id), 'language': language}
 
 
 def _has_text(value: Any) -> bool:
@@ -155,15 +165,21 @@ def minimal_merge_candidates(
     the same contributor; the label makes it visible across candidates.
     """
     items = list(candidates)
-    proposer_ids = dict(
-        PublicCropChangeProposal.objects
-        .filter(pk__in=[item.get('proposal_id') for item in items])
-        .values_list('pk', 'proposed_by_id'),
-    ) if items else {}
+    proposers = {
+        proposal.pk: proposal.proposed_by
+        for proposal in (
+            PublicCropChangeProposal.objects
+            .filter(pk__in=[item.get('proposal_id') for item in items])
+            .select_related('proposed_by__project_settings')
+        )
+    } if items else {}
     return [
         {
             **_pick(item, _MERGE_CANDIDATE_KEYS),
-            'contributor': labels.contributor(proposer_ids.get(item.get('proposal_id'))),
+            'contributor': labels.contributor(
+                proposer.pk if (proposer := proposers.get(item.get('proposal_id'))) else None,
+                language=explicit_ui_language(proposer) or None,
+            ),
         }
         for item in items
     ]

@@ -78,3 +78,30 @@ msgstr "Sem dados de projetos."
 
 msgid "Datensätze zählt alle Zeilen eines Projekts außerhalb des Versionsverlaufs. Obergrenze: %(limit)s Kulturen pro Projekt."
 msgstr "Registos conta todas as linhas de um projeto fora do histórico de versões. Limite: %(limit)s culturas por projeto."
+
+msgid "Sprachen"
+msgstr "Idiomas"
+
+msgid "Sprache"
+msgstr "Idioma"
+
+msgid "Nutzer"
+msgstr "Utilizadores"
+
+msgid "Anteil"
+msgstr "Percentagem"
+
+msgid "Aktive Nutzer (%(days)s Tage)"
+msgstr "Utilizadores ativos (%(days)s dias)"
+
+msgid "Automatisch"
+msgstr "Automático"
+
+msgid "Automatisch (Browsersprache)"
+msgstr "Automático (idioma do navegador)"
+
+msgid "Gesamt"
+msgstr "Total"
+
+msgid "Gezählt wird die in den Kontoeinstellungen gespeicherte Sprache, nicht das Land. Bei „Automatisch“ richtet sich die Anzeige nach dem Browser, die tatsächliche Sprache ist hier nicht bekannt."
+msgstr "É contabilizado o idioma guardado nas definições da conta, não o país. Em «Automático», a apresentação segue o navegador; o idioma real não é conhecido aqui."

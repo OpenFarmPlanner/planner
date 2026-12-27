@@ -297,4 +297,35 @@ describe('PrivacyPolicyPage', () => {
     expect(role).toHaveTextContent(/Art\. 6\(1\)\(b\) DSGVO/);
     expect(role).toHaveTextContent(/Art\. 6\(1\)\(f\) DSGVO/);
   });
+
+  it('discloses storing and counting the interface language and the local-storage exception (#3157)', () => {
+    renderPrivacyPolicyPage();
+
+    const registrationParagraph = screen.getByText(
+      'Unabhängig von der Anmeldemethode speichern wir in Ihrem Konto die Sprache der Oberfläche, damit Anwendung und E-Mails in Ihrer Sprache erscheinen.',
+    );
+    const registrationLegalBasis = screen.getByText(
+      /Erfüllung des Nutzungsvertrags über die Bereitstellung eines Benutzerkontos/,
+    );
+    expect(
+      registrationParagraph.compareDocumentPosition(registrationLegalBasis)
+      & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    expect(
+      screen.getByText(
+        /Außerdem zählen wir, wie viele Konten welche Sprache eingestellt haben\. Angezeigt werden nur Summen pro Sprache\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Unser berechtigtes Interesse liegt darin, die Nutzung der Planungsfunktionen und Sprachversionen zu verstehen und die Anwendung gezielt zu verbessern\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Ausgenommen ist die gewählte Sprache: Sie wird bei der Anmeldung in Ihr Konto übernommen\./,
+      ),
+    ).toBeInTheDocument();
+  });
 });

@@ -262,6 +262,51 @@
       </div>
     </details>
 
+    <details class="usage-section" id="section-languages">
+      <summary>
+        <span class="usage-section-title">{% translate "Sprachen" %}</span>
+        <span class="usage-section-summary">{{ interface_languages.summary }}</span>
+      </summary>
+      <div class="usage-section-body">
+        <div class="module usage-table-scroll">
+          <table>
+            <caption>{% translate "Sprachen" %}</caption>
+            <thead><tr>
+              <th scope="col">{% translate "Sprache" %}</th>
+              <th scope="col" class="usage-num">{% translate "Nutzer" %}</th>
+              <th scope="col" class="usage-num">{% translate "Anteil" %}</th>
+              <th scope="col" class="usage-num">{% blocktranslate with days=interface_languages.days %}Aktive Nutzer ({{ days }} Tage){% endblocktranslate %}</th>
+            </tr></thead>
+            <tbody>
+            {% for row in interface_languages.rows %}
+              <tr>
+                <th scope="row">{{ row.label }}</th>
+                <td class="usage-num">{{ row.users.count }}</td>
+                <td class="usage-num usage-nowrap">{{ row.users.percent }}&nbsp;%</td>
+                <td class="usage-num">{{ row.active_users|default_if_none:unknown }}</td>
+              </tr>
+            {% endfor %}
+              <tr>
+                <th scope="row">{{ interface_languages.automatic.label }}</th>
+                <td class="usage-num">{{ interface_languages.automatic.users.count }}</td>
+                <td class="usage-num usage-nowrap">{{ interface_languages.automatic.users.percent }}&nbsp;%</td>
+                <td class="usage-num">{{ interface_languages.automatic.active_users|default_if_none:unknown }}</td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">{% translate "Gesamt" %}</th>
+                <td class="usage-num">{{ interface_languages.total.users.count }}</td>
+                <td class="usage-num usage-nowrap">{{ interface_languages.total.users.percent }}&nbsp;%</td>
+                <td class="usage-num">{{ interface_languages.total.active_users|default_if_none:unknown }}</td>
+              </tr>
+            </tfoot>
+          </table>
+          <p class="help usage-help">{% translate "Gezählt wird die in den Kontoeinstellungen gespeicherte Sprache, nicht das Land. Bei „Automatisch“ richtet sich die Anzeige nach dem Browser, die tatsächliche Sprache ist hier nicht bekannt." %}</p>
+        </div>
+      </div>
+    </details>
+
     <details class="usage-section" id="activity-trends">
       <summary>
         <span class="usage-section-title">{% translate "Aktivitätsverlauf und Arbeitsbereiche" %}</span>

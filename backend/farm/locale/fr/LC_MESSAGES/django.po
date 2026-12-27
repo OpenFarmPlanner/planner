@@ -78,3 +78,30 @@ msgstr "Aucune donnée de projet."
 
 msgid "Datensätze zählt alle Zeilen eines Projekts außerhalb des Versionsverlaufs. Obergrenze: %(limit)s Kulturen pro Projekt."
 msgstr "Les enregistrements comptent toutes les lignes d’un projet hors historique des versions. Plafond : %(limit)s cultures par projet."
+
+msgid "Sprachen"
+msgstr "Langues"
+
+msgid "Sprache"
+msgstr "Langue"
+
+msgid "Nutzer"
+msgstr "Utilisateurs"
+
+msgid "Anteil"
+msgstr "Part"
+
+msgid "Aktive Nutzer (%(days)s Tage)"
+msgstr "Utilisateurs actifs (%(days)s jours)"
+
+msgid "Automatisch"
+msgstr "Automatique"
+
+msgid "Automatisch (Browsersprache)"
+msgstr "Automatique (langue du navigateur)"
+
+msgid "Gesamt"
+msgstr "Total"
+
+msgid "Gezählt wird die in den Kontoeinstellungen gespeicherte Sprache, nicht das Land. Bei „Automatisch“ richtet sich die Anzeige nach dem Browser, die tatsächliche Sprache ist hier nicht bekannt."
+msgstr "Compte la langue enregistrée dans les paramètres du compte, et non le pays. Avec « Automatique », l’affichage suit le navigateur ; la langue réelle n’est pas connue ici."

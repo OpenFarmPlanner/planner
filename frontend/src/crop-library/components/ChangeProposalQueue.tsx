@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -50,6 +50,7 @@ import type {
   PublicCropProposalReview,
   PublicCropTypeNameSpecies,
 } from '../../api/types';
+import { AuthContext } from '../../auth/authContextShared';
 import { AppTooltip } from '../../components/AppTooltip';
 import { PublicCropNameHintList } from './PublicCropNameHintList';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
@@ -256,6 +257,8 @@ export default function ChangeProposalQueue({
   onDiscardPackage,
 }: ChangeProposalQueueProps) {
   const { t, i18n } = useTranslation('crops');
+  const auth = useContext(AuthContext);
+  const moderatorSenderName = auth?.user?.public_display_name?.trim() || t('library.contributionMessages.moderators');
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down('sm'));
   const titleId = useId();
@@ -1140,20 +1143,52 @@ export default function ChangeProposalQueue({
                     ) : null}
                   </Stack>
                 </Alert>
-              ) : (
-                <TextField
-                  inputRef={reviewNoteInputRef}
-                  label={t('library.moderation.contributions.reviewNote')}
-                  helperText={t('library.moderation.contributions.reviewNoteHint')}
-                  value={reviewNote}
-                  onChange={(event) => setReviewNote(event.target.value)}
-                  size="small"
-                  multiline
-                  minRows={2}
-                  fullWidth
-                  slotProps={{ htmlInput: { maxLength: REVIEW_NOTE_MAX_LENGTH } }}
-                />
-              )}
+              ) : (() => {
+                const contributorLanguageCode = normalizeLanguageTag(reviewing.contributor_language);
+                const contributorLanguageLabel = contributorLanguageCode
+                  ? getLanguageDisplayName(
+                    contributorLanguageCode,
+                    i18n.resolvedLanguage ?? FALLBACK_LANGUAGE,
+                  )
+                  : t('library.moderation.contributions.contributorLanguageUnknown');
+                const languageHint = contributorLanguageCode
+                  ? t('library.moderation.contributions.reviewNoteLanguageKnownHint')
+                  : t('library.moderation.contributions.reviewNoteLanguageUnknownHint');
+                return (
+                  <Stack spacing={0.5}>
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ overflowWrap: 'anywhere' }}
+                      data-testid="review-note-contributor-language"
+                    >
+                      {t('library.moderation.contributions.contributorLanguage', {
+                        language: contributorLanguageLabel,
+                      })}
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ overflowWrap: 'anywhere' }}
+                      data-testid="review-note-sender-name"
+                    >
+                      {t('library.contributionMessages.shownAs', { name: moderatorSenderName })}
+                    </Typography>
+                    <TextField
+                      inputRef={reviewNoteInputRef}
+                      label={t('library.moderation.contributions.reviewNote')}
+                      helperText={`${t('library.moderation.contributions.reviewNoteHint')} ${languageHint}`}
+                      value={reviewNote}
+                      onChange={(event) => setReviewNote(event.target.value)}
+                      size="small"
+                      multiline
+                      minRows={2}
+                      fullWidth
+                      slotProps={{ htmlInput: { maxLength: REVIEW_NOTE_MAX_LENGTH } }}
+                    />
+                  </Stack>
+                );
+              })()}
             </Stack>
           ) : null}
         </DialogContent>

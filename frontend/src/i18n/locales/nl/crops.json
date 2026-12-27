@@ -1811,7 +1811,11 @@
           "reviewIntro": "Alle aangevinkte wijzigingen zonder openstaande beslissing worden bevestigd, elk in de hier getoonde staat. De overige blijven met hun reden in het pakket.",
           "confirmAll_one": "Alles bevestigen ({{count}})",
           "confirmAll_other": "Alles bevestigen ({{count}})"
-        }
+        },
+        "contributorLanguage": "Taalinstelling: {{language}}",
+        "contributorLanguageUnknown": "onbekend",
+        "reviewNoteLanguageKnownHint": "Schrijf in deze taal als je die beheerst, anders in het Engels.",
+        "reviewNoteLanguageUnknownHint": "Engels is de beste keuze."
       },
       "speciesList": {
         "title": "Gewassoorten",
@@ -3100,7 +3104,8 @@
         "required": "Schrijf een bericht.",
         "tooLong": "Maximaal {{max}} tekens.",
         "invalid": "Het bericht moet platte tekst zijn."
-      }
+      },
+      "shownAs": "Verschijnt als: {{name}}"
     },
     "sharedScientificName": {
       "infoSpecies": "Dezelfde botanische soort als:",
