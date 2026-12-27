@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { type FormEvent, memo, useEffect, useId, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -51,7 +51,7 @@ export interface ContributionPolicyPanelProps {
  * Counts, the emergency switch for ordinary direct publication and the
  * accounts whose contributions are routed differently from the default (#2419).
  */
-export default function ContributionPolicyPanel({
+function ContributionPolicyPanel({
   formatDate,
   onManageContributor,
   refreshToken,
@@ -439,3 +439,5 @@ function ContributorTrustList({
     </Stack>
   );
 }
+
+export default memo(ContributionPolicyPanel);
