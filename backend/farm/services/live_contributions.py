@@ -302,6 +302,26 @@ def _day_start(value: date) -> datetime:
     return timezone.make_aware(datetime.combine(value, time.min))
 
 
+_MAX_ACCOUNT_ID = 9_223_372_036_854_775_807
+
+
+def _filter_live_feed_contributor(
+    queryset: QuerySet[PublicCropChangeProposal],
+    contributor: str,
+) -> QuerySet[PublicCropChangeProposal]:
+    """Filter live contributions by ``#<id>`` account number or public display name."""
+    account_match = re.fullmatch(r'#(\d+)', contributor)
+    if account_match is not None:
+        account_id = int(account_match.group(1))
+        if 1 <= account_id <= _MAX_ACCOUNT_ID:
+            return queryset.filter(proposed_by_id=account_id)
+        return queryset.none()
+    # Public display name only, never email or username.
+    return queryset.filter(
+        proposed_by__public_profile__public_display_name__icontains=contributor,
+    )
+
+
 def apply_live_feed_filters(
     queryset: QuerySet[PublicCropChangeProposal],
     *,
@@ -325,18 +345,7 @@ def apply_live_feed_filters(
     if kind:
         filtered = filtered.filter(kind=kind)
     if contributor:
-        account_match = re.fullmatch(r'#(\d+)', contributor)
-        if account_match is not None:
-            account_id = int(account_match.group(1))
-            if 1 <= account_id <= 9_223_372_036_854_775_807:
-                filtered = filtered.filter(proposed_by_id=account_id)
-            else:
-                filtered = filtered.none()
-        else:
-            # Public display name only, never email or username.
-            filtered = filtered.filter(
-                proposed_by__public_profile__public_display_name__icontains=contributor,
-            )
+        filtered = _filter_live_feed_contributor(filtered, contributor)
     if search:
         filtered = filtered.filter(
             Q(public_crop__name__icontains=search) | Q(public_crop__variety__icontains=search),

@@ -20,7 +20,7 @@ from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
-from accounts.models import AccountTrustProfile, PublicProfile
+from accounts.models import PublicProfile
 from crops.models import CropLibraryApiToken, CropSpecies
 from crops.permissions import grant_public_library_moderator_access
 from farm.models import (
@@ -223,7 +223,9 @@ class ModerationAnonymousAccountNumberTests(APITestCase):
             BULK_REVIEW_URL, {'ids': f'{self.proposal_a.pk},{self.proposal_b.pk}'},
         )
         self.assertEqual(bulk.status_code, status.HTTP_200_OK)
-        bulk_a = next(item for item in bulk.data['results'] if item['proposal'] == self.proposal_a.pk)
+        bulk_a = next(
+            item for item in bulk.data['results'] if item['proposal'] == self.proposal_a.pk
+        )
         bulk_candidates = {c['proposal_id']: c for c in bulk_a['review']['merge_candidates']}
         self.assertEqual(bulk_candidates[self.proposal_b.pk]['contributor']['id'], self.anon_b.pk)
         self.assertIsNone(bulk_candidates[self.proposal_deleted.pk]['contributor']['id'])
@@ -317,7 +319,10 @@ class ModerationAnonymousAccountNumberTests(APITestCase):
         # a normal user reading the library sees no contributor/proposer account ids.
         visitor = APIClient()
         visitor_list = visitor.get(PUBLIC_CROPS_URL)
-        self.assertIn(visitor_list.status_code, (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN))
+        self.assertIn(
+            visitor_list.status_code,
+            (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN),
+        )
 
         pub_list = anon_client.get(PUBLIC_CROPS_URL)
         self.assertEqual(pub_list.status_code, status.HTTP_200_OK)

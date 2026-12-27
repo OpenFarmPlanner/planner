@@ -2137,7 +2137,9 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             raise Http404('No PublicCropChangeProposal matches the given query.') from None
         except public_crop_proposals.ChangeProposalReviewError as error:
             return self._proposal_review_error_response(error)
-        return Response(PublicCropChangeProposalSerializer(proposal, context={'request': request}).data)
+        return Response(
+            PublicCropChangeProposalSerializer(proposal, context={'request': request}).data,
+        )
 
     @action(
         detail=True,
@@ -2209,7 +2211,9 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             raise Http404('No PublicCropChangeProposal matches the given query.') from None
         except public_crop_proposals.ChangeProposalReviewError as error:
             return self._proposal_review_error_response(error)
-        return Response(PublicCropChangeProposalSerializer(proposal, context={'request': request}).data)
+        return Response(
+            PublicCropChangeProposalSerializer(proposal, context={'request': request}).data,
+        )
 
     @action(
         detail=True,
@@ -2240,7 +2244,9 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             raise Http404('No PublicCropChangeProposal matches the given query.') from None
         except public_crop_proposals.ChangeProposalReviewError as error:
             return self._proposal_review_error_response(error)
-        return Response(PublicCropChangeProposalSerializer(proposal, context={'request': request}).data)
+        return Response(
+            PublicCropChangeProposalSerializer(proposal, context={'request': request}).data,
+        )
 
     @action(
         detail=True,
@@ -2283,7 +2289,9 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             raise Http404('No PublicCropChangeProposal matches the given query.') from None
         except public_crop_proposals.ChangeProposalReviewError as error:
             return self._proposal_review_error_response(error)
-        return Response(PublicCropChangeProposalSerializer(proposal, context={'request': request}).data)
+        return Response(
+            PublicCropChangeProposalSerializer(proposal, context={'request': request}).data,
+        )
 
     @action(detail=True, methods=['post'], url_path='remove')
     def remove(self, request, pk=None):
