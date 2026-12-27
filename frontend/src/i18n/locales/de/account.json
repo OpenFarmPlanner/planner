@@ -21,7 +21,7 @@
     "description": "Dieser Name gehört zu deinem Konto und wird als Urheber:in bei allen Kulturen angezeigt, die du in der Kulturbibliothek veröffentlicht hast oder noch veröffentlichst.",
     "publicDisplayName": "Name bei Veröffentlichungen",
     "noPublicDisplayName": "Anonym",
-    "helperText": "Ohne Namen veröffentlichst du anonym. Legst du später einen Namen fest, erscheint er automatisch bei allen bereits veröffentlichten Kulturen als Urheber – entfernst du ihn wieder, werden diese Kulturen wieder anonym angezeigt. Der Name muss eindeutig sein und darf noch von niemandem sonst verwendet werden.",
+    "helperText": "Ohne Namen veröffentlichst du anonym. Legst du später einen Namen fest, erscheint er automatisch bei allen bereits veröffentlichten Kulturen als Urheber – entfernst du ihn wieder, werden diese Kulturen wieder anonym angezeigt. Der Name muss eindeutig sein und darf noch von niemandem sonst verwendet werden. Ohne Namen sieht die Moderation der Kulturbibliothek deine Beiträge unter einer Kontonummer.",
     "actions": {
       "setPublicDisplayName": "Namen festlegen",
       "editPublicDisplayName": "Namen ändern"

@@ -1915,7 +1915,8 @@
           "search": "Coltura o varietà",
           "since": "Dal",
           "until": "Al",
-          "reported": "Solo segnalati"
+          "reported": "Solo segnalati",
+          "contributorPlaceholder": "Nome o #412"
         },
         "markShownSeen_one": "Segna {{count}} contributo mostrato come visto",
         "markShownSeen_many": "Segna {{count}} contributi mostrati come visti",
@@ -2247,7 +2248,8 @@
             "given_up": "{{user}} ha lasciato il ruolo."
           }
         }
-      }
+      },
+      "anonymousAccount": "Anonimo #{{id}}"
     },
     "publishConfirm": {
       "title": "Pubblicare la coltura?",

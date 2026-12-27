@@ -21,7 +21,7 @@
     "description": "Namnet hör till ditt konto och visas som upphovsperson för alla grödor som du har publicerat eller kommer att publicera i grödbiblioteket.",
     "publicDisplayName": "Namn vid publicering",
     "noPublicDisplayName": "Anonym",
-    "helperText": "Om du inte anger ett namn visas dina publikationer anonymt. Anger du ett namn senare visas det automatiskt även för alla grödor du redan har publicerat. Tar du bort namnet visas de åter anonymt. Välj ett unikt namn som ingen annan använder.",
+    "helperText": "Om du inte anger ett namn visas dina publikationer anonymt. Anger du ett namn senare visas det automatiskt även för alla grödor du redan har publicerat. Tar du bort namnet visas de åter anonymt. Välj ett unikt namn som ingen annan använder. Utan namn ser moderatorerna för växtbiblioteket dina bidrag under ett kontonummer.",
     "actions": {
       "setPublicDisplayName": "Ange namn",
       "editPublicDisplayName": "Ändra namn"

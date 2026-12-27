@@ -1,0 +1,37 @@
+id = "3159-moderation-anonymous-account-number"
+category = "improved"
+highlight = false
+legal = true
+legal_document = "privacy"
+
+[text.de]
+summary = "Die Datenschutzerklärung erklärt jetzt, dass die Moderation anonyme Beiträge in der Kulturbibliothek unter einer gleichbleibenden Kontonummer sieht."
+details = "Ohne öffentlichen Anzeigenamen bleiben Beiträge auf öffentlichen Seiten, in Diskussionen und in Versionsverläufen unverändert anonym. In der Moderation der Kulturbibliothek sind sie unter einer gleichbleibenden Kontonummer erkennbar, ohne Benutzernamen oder E-Mail-Adresse. Nur die Administration von OpenFarmPlanner kann die Nummer einem Konto zuordnen, etwa bei Missbrauch."
+
+[text.en]
+summary = "The privacy policy now explains that moderators see anonymous crop-library contributions under a constant account number."
+details = "Without a public display name, contributions remain anonymous as before on public pages, in discussions and in version histories. In crop-library moderation they appear under a constant account number without your username or email address. Only the OpenFarmPlanner administration can match the number to an account, for example in cases of abuse."
+
+[text.fr]
+summary = "La politique de confidentialité explique désormais que la modération voit les contributions anonymes sous un numéro de compte constant."
+details = "Sans nom d’affichage public, les contributions restent anonymes comme avant sur les pages publiques, dans les discussions et dans les historiques de versions. Dans la modération de la bibliothèque des cultures, elles apparaissent sous un numéro de compte constant, sans nom d’utilisateur ni adresse e-mail. Seule l’administration d’OpenFarmPlanner peut relier ce numéro à un compte, par exemple en cas d’abus."
+
+[text.es]
+summary = "La política de privacidad explica ahora que la moderación ve las contribuciones anónimas con un número de cuenta constante."
+details = "Sin nombre visible público, las contribuciones siguen siendo anónimas como antes en las páginas públicas, en las discusiones y en los historiales de versiones. En la moderación de la biblioteca de cultivos aparecen con un número de cuenta constante, sin nombre de usuario ni correo electrónico. Solo la administración de OpenFarmPlanner puede asociar ese número a una cuenta, por ejemplo en casos de abuso."
+
+[text.it]
+summary = "L’informativa sulla privacy spiega ora che la moderazione vede i contributi anonimi con un numero di account costante."
+details = "Senza nome pubblico visualizzato, i contributi restano anonimi come prima sulle pagine pubbliche, nelle discussioni e nelle cronologie delle versioni. Nella moderazione della biblioteca colture compaiono con un numero di account costante, senza nome utente né indirizzo e-mail. Solo l’amministrazione di OpenFarmPlanner può associare il numero a un account, ad esempio in caso di abuso."
+
+[text.pt]
+summary = "A política de privacidade explica agora que a moderação vê as contribuições anónimas sob um número de conta constante."
+details = "Sem nome público de apresentação, as contribuições continuam anónimas como antes nas páginas públicas, nas discussões e nos históricos de versões. Na moderação da biblioteca de culturas aparecem sob um número de conta constante, sem nome de utilizador nem endereço de e-mail. Apenas a administração do OpenFarmPlanner pode associar o número a uma conta, por exemplo em casos de abuso."
+
+[text.nl]
+summary = "De privacyverklaring legt nu uit dat de moderatie anonieme bijdragen onder een vast accountnummer ziet."
+details = "Zonder openbare weergavenaam blijven bijdragen op openbare pagina’s, in discussies en in versiegeschiedenissen onveranderd anoniem. In de moderatie van de gewassenbibliotheek verschijnen ze onder een vast accountnummer, zonder gebruikersnaam of e-mailadres. Alleen de beheerder van OpenFarmPlanner kan het nummer aan een account koppelen, bijvoorbeeld bij misbruik."
+
+[text.sv]
+summary = "Integritetspolicyn förklarar nu att moderatorerna ser anonyma bidrag i växtbiblioteket under ett fast kontonummer."
+details = "Utan offentligt visningsnamn förblir bidragen anonyma som tidigare på offentliga sidor, i diskussioner och i versionshistorik. I modereringen av växtbiblioteket visas de under ett fast kontonummer utan användarnamn eller e-postadress. Endast administrationen för OpenFarmPlanner kan koppla numret till ett konto, till exempel vid missbruk."

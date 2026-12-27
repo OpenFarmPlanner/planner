@@ -210,15 +210,25 @@ def contributor_trust_level(user: Any) -> str | None:
     return profile.trust_level or AccountTrustProfile.TRUST_NEW
 
 
-def serialize_contributor(user: Any) -> dict[str, str | None]:
-    """Return privacy-safe contributor metadata: public display name and trust level only."""
+def serialize_contributor(user: Any, *, include_id: bool = False) -> dict[str, Any]:
+    """Return privacy-safe contributor metadata: public display name and trust level only.
+
+    ``include_id`` adds the stable account ``id`` (or ``None`` for a deleted
+    account) strictly for a moderator's browser session (#3159).
+    """
     if user is None:
-        return {'display_name': None, 'trust_level': None}
+        data: dict[str, Any] = {'display_name': None, 'trust_level': None}
+        if include_id:
+            data['id'] = None
+        return data
     display_name = get_public_user_label(user) or None
-    return {
+    data = {
         'display_name': display_name,
         'trust_level': contributor_trust_level(user),
     }
+    if include_id:
+        data['id'] = user.pk
+    return data
 
 
 def serialize_reviewer(user: Any) -> dict[str, str | None] | None:
@@ -544,6 +554,7 @@ def _serialize_merge_candidate(
     can_merge: bool,
     blocks_bulk_approval: bool = True,
     language_code: str | None = None,
+    include_contributor_id: bool = False,
 ) -> dict[str, Any]:
     """Return strictly privacy-safe candidate metadata (no project, crop, email, or username)."""
     entry = other.public_crop
@@ -552,7 +563,7 @@ def _serialize_merge_candidate(
         'kind': classify_contribution_kind(other),
         'public_crop_id': other.public_crop_id,
         'public_crop_label': format_public_crop_label(entry, language_code),
-        'contributor': serialize_contributor(other.proposed_by),
+        'contributor': serialize_contributor(other.proposed_by, include_id=include_contributor_id),
         'revision': other.revision or 1,
         'fields': public_crop_proposals.proposed_fields(other.proposed_data or {}),
         'match_reason': match_reason,
@@ -567,6 +578,7 @@ def _species_correction_candidates(
     proposal: PublicCropChangeProposal,
     *,
     language_code: str | None,
+    include_contributor_id: bool = False,
 ) -> list[dict[str, Any]]:
     """Other pending crop species corrections of the same entry (#2931); never merged."""
     others = (
@@ -596,6 +608,7 @@ def _species_correction_candidates(
             ),
             can_merge=False,
             language_code=language_code,
+            include_contributor_id=include_contributor_id,
         )
         for other in others
     ]
@@ -610,6 +623,7 @@ def merge_candidates_for_proposal(
     proposal: PublicCropChangeProposal,
     *,
     language_code: str | None = None,
+    include_contributor_id: bool = False,
 ) -> list[dict[str, Any]]:
     """Return privacy-safe pending duplicate and merge candidates for moderators (#2416).
 
@@ -627,7 +641,11 @@ def merge_candidates_for_proposal(
 
     candidates: list[dict[str, Any]] = []
     if proposal.kind == PublicCropChangeProposal.KIND_SPECIES_CORRECTION:
-        return _species_correction_candidates(proposal, language_code=language_code)
+        return _species_correction_candidates(
+            proposal,
+            language_code=language_code,
+            include_contributor_id=include_contributor_id,
+        )
     if proposal.kind == PublicCropChangeProposal.KIND_EDIT:
         others = (
             PublicCropChangeProposal.objects
@@ -668,6 +686,7 @@ def merge_candidates_for_proposal(
                 ),
                 blocks_bulk_approval=bool(own_groups & _proposed_group_keys(other)),
                 language_code=language_code,
+                include_contributor_id=include_contributor_id,
             ))
         return candidates
 
@@ -695,6 +714,7 @@ def merge_candidates_for_proposal(
             ),
             can_merge=same_contributor,
             language_code=language_code,
+            include_contributor_id=include_contributor_id,
         ))
     return candidates
 

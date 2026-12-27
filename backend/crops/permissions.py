@@ -27,6 +27,25 @@ def is_public_library_moderator(user: Any) -> bool:
     )
 
 
+def is_moderator_browser_session(request: Any) -> bool:
+    """Return whether ``request`` is an authenticated moderator's browser session.
+
+    Refuses API tokens, MCP OAuth tokens, crop-library tokens and any other
+    non-session DRF authentication (``request.auth is not None``) so stable
+    contributor account numbers never reach external clients (#2750, #3159).
+    """
+    if request is None or getattr(request, 'auth', None) is not None:
+        return False
+    from crops.agent_api.permissions import get_request_crop_library_token
+    from farm.agent_api.permissions import get_request_api_token
+
+    if get_request_api_token(request) is not None:
+        return False
+    if get_request_crop_library_token(request) is not None:
+        return False
+    return is_public_library_moderator(getattr(request, 'user', None))
+
+
 def is_public_library_admin(user: Any) -> bool:
     """Return whether a user may grant or reject public library moderator access."""
     return bool(

@@ -2444,3 +2444,89 @@ describe('ChangeProposalQueue packages of prepared changes (#2931)', () => {
     expect(onDiscardPackage).toHaveBeenCalledWith(expect.objectContaining({ id: 5 }));
   });
 });
+
+describe('ChangeProposalQueue anonymous contributor account numbers (#3159)', () => {
+  it('distinguishes anonymous accounts and deleted accounts in rows, filter, review dialog and merge candidates', async () => {
+    const user = userEvent.setup();
+    const pAnon412 = proposal({
+      id: 101,
+      public_crop_label: 'Tomate (Matina)',
+      proposed_by_label: '',
+      contributor_id: 412,
+    });
+    const pAnon413 = proposal({
+      id: 102,
+      public_crop_label: 'Karotte (Nantaise)',
+      proposed_by_label: '',
+      contributor_id: 413,
+    });
+    const pDeleted = proposal({
+      id: 103,
+      public_crop_label: 'Salat (Lollo)',
+      proposed_by_label: '',
+      contributor_id: null,
+    });
+    const loadReview = vi.fn().mockResolvedValue(groupReview(pAnon412, {
+      merge_candidates: [
+        {
+          proposal_id: 102,
+          public_crop_id: 10,
+          public_crop_label: 'Tomate (Matina)',
+          kind: 'edit',
+          revision: 1,
+          contributor: { id: 413, display_name: null, trust_level: 'new' },
+          fields: ['notes'],
+          created_at: '2026-07-02T10:00:00Z',
+          updated_at: '2026-07-02T10:00:00Z',
+          match_reason: 'same_entry_other_contributor',
+          can_merge: false,
+        },
+        {
+          proposal_id: 103,
+          public_crop_id: 10,
+          public_crop_label: 'Tomate (Matina)',
+          kind: 'edit',
+          revision: 1,
+          contributor: { id: null, display_name: null, trust_level: null },
+          fields: ['notes'],
+          created_at: '2026-07-03T10:00:00Z',
+          updated_at: '2026-07-03T10:00:00Z',
+          match_reason: 'same_entry_other_contributor',
+          can_merge: false,
+        },
+      ],
+    }));
+
+    renderQueue({
+      proposals: [pAnon412, pAnon413, pDeleted],
+      loadReview,
+      loadBulkPreview: vi.fn(),
+      onBulkApprove: vi.fn(),
+    });
+
+    // Queue rows show distinct labels.
+    expect(screen.getByRole('cell', { name: 'Anonym #412' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Anonym #413' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Gelöschtes Konto' })).toBeInTheDocument();
+
+    // Contributor filter lists each anonymous account and deleted accounts separately.
+    await user.click(screen.getByLabelText('Eingereicht von'));
+    const listbox = await screen.findByRole('listbox');
+    expect(within(listbox).getByRole('option', { name: 'Anonym #412' })).toBeInTheDocument();
+    expect(within(listbox).getByRole('option', { name: 'Anonym #413' })).toBeInTheDocument();
+    expect(within(listbox).getByRole('option', { name: 'Gelöschtes Konto' })).toBeInTheDocument();
+    await user.click(within(listbox).getByRole('option', { name: 'Anonym #412' }));
+
+    const tableRows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    expect(tableRows).toHaveLength(1);
+    expect(tableRows[0]).toHaveTextContent('Tomate (Matina)');
+
+    // Review dialog and merge candidates show the same stable account numbers.
+    await user.click(within(tableRows[0]).getByRole('button', { name: 'Prüfen' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText(/Anonym #412/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/Anonym #413/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/Gelöschtes Konto/)).toBeInTheDocument();
+  });
+});
+
