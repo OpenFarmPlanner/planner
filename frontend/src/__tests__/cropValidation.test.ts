@@ -8,6 +8,8 @@ import {
 import {
   formatPackageAmountIssue,
   formatPackagePriceIssue,
+  getAllSupplierEntryIssues,
+  getDuplicateSupplierEntryIndexes,
   getSupplierEntryIssues,
   hasSupplierEntryIssue,
 } from '../crops/supplierOfferEntries';
@@ -644,6 +646,36 @@ describe('supplier offer entry validation (#2805)', () => {
       }
       expect(negativePriceMsg).toContain('0');
       expect(maxDecimalPriceMsg).toContain('4');
+    },
+  );
+
+  it('detects duplicate suppliers across rows by id or normalized name in submit mode only', () => {
+    const duplicateIds = getAllSupplierEntryIssues([
+      { supplier_id: 1, packaging_sizes: [] },
+      { supplier_id: 2, packaging_sizes: [] },
+      { supplier: { id: 1, name: 'Reinsaat' }, packaging_sizes: [] },
+    ]);
+    expect(duplicateIds.map((entry) => entry.duplicateSupplier)).toEqual([false, false, true]);
+    expect(hasSupplierEntryIssue(duplicateIds[2], 'live')).toBe(false);
+    expect(hasSupplierEntryIssue(duplicateIds[2], 'submit')).toBe(true);
+
+    const duplicateNames = getDuplicateSupplierEntryIndexes([
+      { supplier_name_input: 'Reinsaat', packaging_sizes: [] },
+      { supplier_name_input: '  reinsaat  ', packaging_sizes: [] },
+      { packaging_sizes: [] },
+      { packaging_sizes: [] },
+    ]);
+    expect([...duplicateNames]).toEqual([1]);
+  });
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'has a non-empty errors.supplierDataDuplicate message in %s',
+    async (language) => {
+      await loadLanguages([language]);
+      const fixedT = i18n.getFixedT(language, ['crops', 'common']);
+      const msg = fixedT('errors.supplierDataDuplicate');
+      expect(msg).toBeTruthy();
+      expect(msg).not.toBe('errors.supplierDataDuplicate');
     },
   );
 });

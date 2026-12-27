@@ -1,0 +1,28 @@
+id = "3151-crop-supplier-offers-replace"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Ersetzte oder getauschte Lieferantenangebote einer Kultur lassen sich jetzt speichern, und doppelte Lieferanten werden direkt am Feld markiert."
+
+[text.en]
+summary = "Replaced or swapped supplier offers on a crop can now be saved, and duplicate suppliers are flagged directly at the field before sending."
+
+[text.fr]
+summary = "Les offres fournisseurs remplacées ou échangées sur une culture s'enregistrent désormais, et les doublons sont signalés directement sur le champ."
+
+[text.es]
+summary = "Las ofertas de proveedor sustituidas o intercambiadas en un cultivo ya se guardan, y los duplicados se marcan directamente en el campo."
+
+[text.it]
+summary = "Le offerte fornitore sostituite o scambiate su una coltura ora si salvano e i fornitori duplicati vengono segnalati direttamente nel campo."
+
+[text.pt]
+summary = "As ofertas de fornecedores substituídas ou trocadas numa cultura já podem ser guardadas, e os duplicados são assinalados diretamente no campo."
+
+[text.nl]
+summary = "Vervangen of omgewisselde leveranciersaanbiedingen bij een gewas kunnen nu worden opgeslagen en dubbele leveranciers worden direct bij het veld gemarkeerd."
+
+[text.sv]
+summary = "Ersatta eller växlade leverantörserbjudanden för en gröda kan nu sparas, och dubbletter markeras direkt vid fältet innan något skickas."

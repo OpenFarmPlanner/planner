@@ -28,7 +28,7 @@ import { SeedExemptionStatusField } from '../SeedExemptionStatusField';
 import {
   formatPackageAmountIssue,
   formatPackagePriceIssue,
-  getSupplierEntryIssues,
+  getAllSupplierEntryIssues,
   type SupplierEntryIssues,
   type SupplierOfferEntries,
 } from '../supplierOfferEntries';
@@ -122,6 +122,7 @@ export function SupplierOffersSection({
   const handledRevealRef = useRef(entries.revealRequest.count);
   const hasSupplierOptions = supplierOptions.length > 0;
   const availableSupplierIds = new Set(supplierOptions.map((supplier) => supplier.id));
+  const entryIssues = getAllSupplierEntryIssues(rows);
 
   const entryElement = (key: string) => (
     rootRef.current?.querySelector<HTMLElement>(`[data-supplier-entry="${key}"]`) ?? null
@@ -219,7 +220,10 @@ export function SupplierOffersSection({
     const selectedId = row.supplier_id ?? row.supplier?.id ?? null;
     const selectValue = typeof selectedId === 'number' && availableSupplierIds.has(selectedId) ? String(selectedId) : '';
     const labelId = `supplier-label-${entries.entries[index]?.key ?? index}`;
-    const showError = showIssues && issues.missingSupplier;
+    const showError = showIssues && (issues.missingSupplier || issues.duplicateSupplier);
+    const errorMessage = issues.missingSupplier
+      ? t('form.supplierRequired')
+      : t('errors.supplierDataDuplicate');
     return <FormControl data-entry-focus="supplier" data-entry-invalid={showError || undefined} error={showError}
       sx={span(3)}>
       <InputLabel id={labelId} shrink>{t('form.supplier')}</InputLabel>
@@ -247,7 +251,7 @@ export function SupplierOffersSection({
           <MenuItem key={supplier.id} value={String(supplier.id)}>{supplier.name}</MenuItem>
         ))}
       </Select>
-      {showError && <FormHelperText>{t('form.supplierRequired')}</FormHelperText>}
+      {showError && <FormHelperText>{errorMessage}</FormHelperText>}
     </FormControl>;
   };
 
@@ -357,7 +361,7 @@ export function SupplierOffersSection({
     {rows.map((row, index) => {
       const entry = entries.entries[index];
       const entryKey = entry?.key ?? `entry-${index}`;
-      const issues = getSupplierEntryIssues(row);
+      const issues = entryIssues[index];
       const selectedId = row.supplier_id ?? row.supplier?.id ?? null;
       const showFields = hasSupplierOptions && typeof selectedId === 'number' && availableSupplierIds.has(selectedId);
       const name = supplierName(row);
