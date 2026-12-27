@@ -294,6 +294,24 @@ class ManifestValidationTest(TestCase):
         item = {**entry('one'), 'future_field': 1}
         self.assertEqual(len(parse_manifest(manifest_bytes([item], future=True)).entries), 1)
 
+    def test_languages_targeting_is_optional_and_rejects_invalid_or_legal_entries(self):
+        parsed = parse_manifest(
+            manifest_bytes([{**entry('sv-news'), 'languages': ['sv', 'de']}, entry('all')])
+        )
+        self.assertEqual([item.languages for item in parsed.entries], [('de', 'sv'), ()])
+        cases = {
+            'unknown': {**entry('a'), 'languages': ['xx']},
+            'regional': {**entry('a'), 'languages': ['sv-SE']},
+            'empty': {**entry('a'), 'languages': []},
+            'duplicate': {**entry('a'), 'languages': ['sv', 'sv']},
+            'not a list': {**entry('a'), 'languages': 'sv'},
+            'non-string': {**entry('a'), 'languages': [1]},
+            'legal with languages': legal('a', languages=['sv']),
+        }
+        for name, item in cases.items():
+            with self.subTest(name), self.assertRaises(ManifestError):
+                parse_manifest(manifest_bytes([item]))
+
 
 class ActivationTest(TestCase):
     def entries(self) -> dict[str, ReleaseNoteEntry]:
@@ -1672,6 +1690,134 @@ class WhatsNewLegalNoticeApiTest(WhatsNewApiBase):
         self.client.force_authenticate(self.user)
         with self.assertNumQueries(6):
             self.assertEqual(len(self.feed()['releases']), 6)
+
+    def test_three_privacy_and_one_terms_across_deploys_are_recorded_individually(self):
+        p1, p2, p3 = legal('privacy-1'), legal('privacy-2'), legal('privacy-3')
+        t1 = legal('terms-1', 'terms')
+        self.publish([p1], 'r1', at=START)
+        self.publish([p1, t1, p2], 'r2', COMMIT_B, at=START + timedelta(days=1))
+        self.publish([p1, t1, p2, p3], 'r3', COMMIT_C, at=START + timedelta(days=2))
+        with self.at(START + timedelta(days=3)):
+            claimed = self.claim()
+        self.assertEqual(
+            set(self.legal_ids(claimed)), {'privacy-1', 'privacy-2', 'privacy-3', 'terms-1'}
+        )
+        row = UserProjectSettings.objects.get(user=self.user)
+        self.assertEqual(
+            set(row.whats_new_legal_shown), {'privacy-1', 'privacy-2', 'privacy-3', 'terms-1'}
+        )
+        with self.at(START + timedelta(days=4)):
+            self.assertFalse(self.status()['summary_due'])
+            self.assertFalse(self.claim()['shown'])
+        self.publish(
+            [p1, t1, p2, p3, legal('privacy-4')], 'r4', COMMIT_A, at=START + timedelta(days=5)
+        )
+        with self.at(START + timedelta(days=6)):
+            later = self.claim()
+        self.assertEqual(self.legal_ids(later), ['privacy-4'])
+
+
+class WhatsNewLanguageTargetingApiTest(WhatsNewApiBase):
+    """Language-targeted entries: filtered in overview and unread count, visible in full history."""
+
+    def sv_entry(self, entry_id: str = 'sv-ui', highlight: bool = True) -> dict[str, Any]:
+        return {**entry(entry_id, 'new', highlight), 'languages': ['sv']}
+
+    def set_ui_language(self, user, language: str) -> None:
+        settings_row, _ = UserProjectSettings.objects.get_or_create(user=user)
+        settings_row.ui_language = language
+        settings_row.save(update_fields=['ui_language'])
+
+    def status_with(self, accept_language: str, user=None) -> dict[str, Any]:
+        target = user or self.user
+        return self.client.get(
+            f'{ROOT}status/?account={target.pk}', HTTP_ACCEPT_LANGUAGE=accept_language
+        ).data
+
+    def claim_with(self, accept_language: str, user=None) -> dict[str, Any]:
+        target = user or self.user
+        return self.client.post(
+            f'{ROOT}summary/',
+            {'account': target.pk, 'legal': True, 'summaries': True},
+            format='json',
+            HTTP_ACCEPT_LANGUAGE=accept_language,
+        ).data
+
+    def feed_with(self, language: str, accept_language: str) -> dict[str, Any]:
+        return self.client.get(
+            f'{ROOT}?account={self.user.pk}&language={language}',
+            HTTP_ACCEPT_LANGUAGE=accept_language,
+        ).data
+
+    def test_activation_persists_languages_and_defaults_to_empty(self):
+        self.publish([self.sv_entry(), entry('all')], 'r1', at=START)
+        rows = {row.entry_id: row.languages for row in ReleaseNoteEntry.objects.all()}
+        self.assertEqual(rows, {'sv-ui': ['sv'], 'all': []})
+
+    def test_german_account_and_browser_does_not_see_sv_in_overview_or_unread_count(self):
+        self.set_ui_language(self.user, 'de')
+        self.publish([self.sv_entry()], 'r1', at=START)
+        with self.at(START + timedelta(hours=1)):
+            status = self.status_with('de, de-DE')
+            self.assertEqual((status['summary_due'], status['unread']), (False, 0))
+            claimed = self.claim_with('de, de-DE')
+            self.assertFalse(claimed['shown'])
+            feed = self.feed_with('de', 'de, de-DE')
+        self.assertEqual(feed['unread'], 0)
+        items = feed['releases'][0]['entries']
+        self.assertEqual([(item['id'], item['unread']) for item in items], [('sv-ui', False)])
+
+    def test_english_account_with_swedish_regional_browser_sees_sv_in_overview(self):
+        self.set_ui_language(self.user, 'en')
+        self.set_ui_language(self.other, 'en')
+        self.publish([self.sv_entry()], 'r1', at=START)
+        for user, header in ((self.user, 'en, sv-SE, en-US'), (self.other, 'en, sv-FI')):
+            with self.subTest(header):
+                self.client.force_authenticate(user)
+                with self.at(START + timedelta(hours=1)):
+                    status = self.status_with(header, user)
+                    self.assertEqual((status['summary_due'], status['unread']), (True, 1))
+                    claimed = self.claim_with(header, user)
+                    self.assertTrue(claimed['shown'])
+                    self.assertEqual([item['id'] for item in claimed['entries']], ['sv-ui'])
+
+    def test_swedish_account_sees_sv_even_with_german_browser_and_q_zero_is_ignored(self):
+        self.set_ui_language(self.user, 'sv')
+        self.set_ui_language(self.other, 'auto')
+        self.publish([self.sv_entry()], 'r1', at=START)
+        with self.at(START + timedelta(hours=1)):
+            self.assertTrue(self.status_with('de')['summary_due'])
+        self.client.force_authenticate(self.other)
+        with self.at(START + timedelta(hours=1)):
+            self.assertEqual(self.status_with('de;q=1, sv;q=0', self.other)['unread'], 0)
+            self.assertFalse(self.status_with('de;q=1, sv;q=0', self.other)['summary_due'])
+
+    def test_matching_language_highlight_appears_alongside_same_release_summary(self):
+        self.set_ui_language(self.user, 'en')
+        self.set_ui_language(self.other, 'de')
+        self.publish(
+            [entry('a'), self.sv_entry()],
+            'r1',
+            at=START,
+            summaries=[summary('s1', ['a'])],
+        )
+        with self.at(START + timedelta(hours=1)):
+            sv_claimed = self.claim_with('en, sv-SE')
+        self.assertEqual([s['id'] for s in sv_claimed['summaries']], ['s1'])
+        self.assertEqual([e['id'] for e in sv_claimed['entries']], ['sv-ui'])
+        self.client.force_authenticate(self.other)
+        with self.at(START + timedelta(hours=1)):
+            de_claimed = self.claim_with('de', self.other)
+        self.assertEqual([s['id'] for s in de_claimed['summaries']], ['s1'])
+        self.assertEqual(de_claimed['entries'], [])
+
+    def test_older_client_without_accept_language_keeps_working(self):
+        self.publish([self.sv_entry(), entry('all')], 'r1', at=START)
+        with self.at(START + timedelta(hours=1)):
+            status = self.status()
+            self.assertEqual((status['summary_due'], status['unread']), (True, 1))
+            claimed = self.claim()
+        self.assertEqual([e['id'] for e in claimed['entries']], ['all'])
 
 
 class ConsentNoticeOverviewTest(WhatsNewApiBase):

@@ -111,6 +111,28 @@ contributors experience (a notification they receive, their own
 contributions, a review that now happens before publication) stays visible to
 everyone, even when moderators trigger it.
 
+### Language-targeted entries
+
+Use `languages = ["sv"]` (one or more supported base language codes: `de`, `en`,
+`fr`, `es`, `it`, `pt`, `nl`, `sv`) for news that only concerns users of those
+languages, for example announcing a newly added interface language.
+
+- The automatic overview shows the entry only when the account's app language
+  or one of the browser's preferred languages (`Accept-Language` /
+  `navigator.languages`, including regional variants such as `sv-SE` or `sv-FI`)
+  matches.
+- The full history ("See all changes") still shows it to everyone. For accounts
+  it does not concern, it does not raise the unread count and is not marked
+  unread.
+- `languages` cannot be combined with `legal = true` (a change to the content of
+  the privacy policy or terms must reach everyone); `check` and the backend
+  manifest validator reject unknown codes, empty lists, duplicates and
+  `legal = true` with `languages`.
+- The editorial pass and `release-gate` exclude language-specific entries from
+  the summary count and required coverage. When a language-specific entry has
+  `highlight = true`, matching accounts still see it alongside the release
+  summary of the same publication (unless a summary explicitly covers it).
+
 ### Legal notices
 
 A change to the text of the privacy policy or the terms of use must reach every
@@ -125,7 +147,7 @@ legal_document = "privacy"   # or "terms"
 
 - `legal = true` entries are **always treated as highlighted** (the manifest
   carries `highlight = true` whatever the fragment says), must be visible to
-  everyone (`audience` is rejected) and can only be **replaced by another
+  everyone (`audience` and `languages` are rejected) and can only be **replaced by another
   `legal = true` entry**; `check` reports each violation with its file.
   `legal_document` names the document the entry's link opens; it is required
   with `legal = true` and not allowed without it. A PR that changes both
@@ -137,8 +159,15 @@ legal_document = "privacy"   # or "terms"
   every `frontend/src/i18n/locales/<lang>/home.json` (including the version
   stamp `legal.<document>.version`) between the PR's base and head. A change
   without an added or updated `legal = true` fragment for the same document
-  fails with the changed keys and the fix, whatever the PR title says. The only
-  exception is a pure wording fix that changes no content: with
+  fails with the changed keys and the fix, whatever the PR title says.
+  In `legal.<document>.sections.languageVersions`, the list of available
+  languages (`languages`) is stored separately from the sentence frame
+  (`available`) and the prevailing-language rule (`content`): a PR that only
+  appends or inserts valid plain language names in `languages` (leaving all
+  existing entries, `available`, `content`, `title` and the version stamp
+  unchanged) needs no `legal = true` entry. Any change to `available`,
+  `content`, `title`, the version stamp or another legal section still does.
+  The only other exception is a pure wording fix that changes no content: with
   `Release note: none - <reason>` it passes **as long as the version stamp of
   that document is unchanged**; a changed stamp always needs the fragment.
   Prefer the fragment: it costs one file and tells every account.
@@ -584,12 +613,13 @@ to retry.
   activated after the account was created (not a baseline) that no
   automatic overview has shown to this account yet appears in the overview as
   its own block "Rechtliche Änderungen", above the release summary or the
-  highlights, newest first and without an upper limit. Each notice shows its
-  title or summary and the link "Datenschutzerklärung lesen" /
-  "Nutzungsbedingungen lesen" (all seven languages) to that document in the UI
+  highlights, grouped by document (privacy policy before terms) without an upper
+  limit. Each document appears once with its name, a short list of its unseen
+  changes (newest first) and one link "Datenschutzerklärung lesen" /
+  "Nutzungsbedingungen lesen" (all supported languages) to that document in the UI
   language, from `usePublicPagePath` and never from the fragment; the link
   opens in a new tab, so the overview, the history and unsaved work stay as
-  they are. The history shows the same link on the entry. Notices open an
+  they are. The history entries stay individual and each shows the same link. Notices open an
   overview on their own when nothing else is due, and they appear **even when
   "Show updates automatically" is off**: the overview then holds only this
   block, never the summary or highlights, and turning the setting on later

@@ -766,3 +766,83 @@ test('explains a terms change on the consent page and does not announce it again
     await resetE2EScenario(request, SCENARIO);
   }
 });
+
+test('groups legal changes by document and targets language news to matching browsers (#3133)', async ({ browser, request }) => {
+  test.setTimeout(180_000);
+  await resetE2EScenario(request, SCENARIO);
+  const { admin, invitee } = await invokeE2EAction(request, 'setup_demo', {
+    scenario_id: SCENARIO, invitation_state: 'accepted',
+  }) as { admin: LoginCredentials; invitee: LoginCredentials };
+  const legalItem = (key: string, document: 'privacy' | 'terms') => ({
+    key, legal: document, category: 'improved', link: null, details: false,
+  });
+  try {
+    await publish(request, 'grouped-1', [legalItem('privacy-one', 'privacy')], '1.8.0');
+    await publish(request, 'grouped-2', [
+      legalItem('privacy-one', 'privacy'),
+      legalItem('terms-one', 'terms'),
+      legalItem('privacy-two', 'privacy'),
+    ], '1.9.0');
+    await publish(request, 'grouped-3', [
+      legalItem('privacy-one', 'privacy'),
+      legalItem('terms-one', 'terms'),
+      legalItem('privacy-two', 'privacy'),
+      legalItem('privacy-three', 'privacy'),
+      { key: 'sv-ui', category: 'new', highlight: true, languages: ['sv'], details: false },
+    ], '1.10.0');
+
+    // German account + German browser: sees 2 grouped legal documents (privacy first, 1 link each),
+    // does NOT see the Swedish-only entry in the overview.
+    const german = await signIn(browser, admin);
+    const dialog = overview(german);
+    await expect(dialog).toBeVisible({ timeout: 15_000 });
+    const block = dialog.getByRole('region', { name: 'Rechtliche Änderungen' });
+    await expect(block.getByRole('heading', { level: 4 })).toHaveText(['Datenschutzerklärung', 'Nutzungsbedingungen']);
+    const lists = block.getByRole('list');
+    await expect(lists).toHaveCount(2);
+    await expect(lists.nth(0).getByRole('listitem')).toHaveCount(3);
+    await expect(lists.nth(1).getByRole('listitem')).toHaveCount(1);
+    await expect(block.getByRole('link', { name: 'Datenschutzerklärung lesen' })).toHaveCount(1);
+    await expect(block.getByRole('link', { name: 'Nutzungsbedingungen lesen' })).toHaveCount(1);
+    await expect(dialog.getByText('Neuerung sv-ui (de)')).toHaveCount(0);
+
+    for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }, { width: 1440, height: 900 }]) {
+      await german.setViewportSize(viewport);
+      const overflows = await dialog.evaluate(node => [...node.querySelectorAll('.MuiDialog-paper, .MuiDialogContent-root')]
+        .some(element => element.scrollWidth > element.clientWidth + 1));
+      expect(overflows, `overflow at ${viewport.width}x${viewport.height}`).toBe(false);
+      await german.screenshot({ path: test.info().outputPath(`grouped-legal-${viewport.width}x${viewport.height}.png`) });
+    }
+    await german.setViewportSize({ width: 1440, height: 900 });
+    await german.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await german.reload();
+    await expectNoOverview(german);
+
+    // Full history still contains the Swedish-only entry and individual legal entries.
+    const timeline = await openHistory(german);
+    await expect(timeline.getByText('Neuerung sv-ui (de)')).toBeVisible();
+    await expect(timeline.getByRole('link', { name: 'Datenschutzerklärung lesen' })).toHaveCount(3);
+    await german.context().close();
+
+    // English UI with a Swedish regional browser (`sv-SE`): sees the Swedish-only entry in the overview.
+    const swedishContext = await browser.newContext({ locale: 'sv-SE', timezoneId: 'UTC' });
+    const swedish = await swedishContext.newPage();
+    await swedish.addInitScript(() => {
+      window.localStorage.setItem('ui.language', 'en');
+      window.localStorage.setItem('ui.language.pendingChoice', 'en');
+    });
+    await swedish.goto('/login');
+    await swedish.getByLabel('Email').fill(invitee.email);
+    await swedish.locator('input[type="password"]').fill(invitee.password);
+    await swedish.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(swedish).toHaveURL(/\/app\//, { timeout: 20_000 });
+    const englishOverview = swedish.getByRole('dialog', { name: 'OpenFarmPlanner has been updated' });
+    await expect(englishOverview).toBeVisible({ timeout: 15_000 });
+    await expect(englishOverview.getByText('Neuerung sv-ui (en)')).toBeVisible();
+    await expect(englishOverview.getByRole('heading', { level: 4 })).toHaveText(['Privacy policy', 'Terms of use']);
+    await swedishContext.close();
+  } finally {
+    await resetE2EScenario(request, SCENARIO);
+  }
+});

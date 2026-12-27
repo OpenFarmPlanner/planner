@@ -1177,6 +1177,207 @@ class ReleaseGateTests(unittest.TestCase):
         for path in ('scripts/ci/hotfix_release.py', '.github/workflows/hotfix-release.yml'):
             self.assertNotIn('release-gate', (root / path).read_text(encoding='utf-8'))
 
+    def test_language_specific_entries_do_not_count_or_require_summary_coverage(self) -> None:
+        self.add(3)
+        raw = entry_toml('swedish-ui', highlight=True).replace(
+            'highlight = true', 'highlight = true\nlanguages = ["sv"]',
+        )
+        self.repo.write('release-notes/swedish-ui.toml', raw)
+        self.repo.commit('feat: swedish ui note')
+        result = self.gate()
+        self.assertEqual(result.problems, ())
+        self.assertIn('swedish-ui', result.notices[0])
+        self.repo.write('release-notes/entry-9.toml', entry_toml('entry-9'))
+        self.repo.commit('feat: fourth general entry')
+        (problem,) = self.gate().problems
+        self.assertIn('4 user-visible release-note entries', problem)
+        self.assertNotIn('swedish-ui', problem)
+        self.repo.write('release-summaries/release-1-1-0.toml',
+                        summary_toml('release-1-1-0', ('entry-0', 'entry-1', 'entry-2', 'entry-9')))
+        self.repo.commit('docs: editorial pass without swedish entry')
+        self.assertEqual(self.gate().problems, ())
+
+
+class LanguageTargetingTests(unittest.TestCase):
+    """Validation of `languages` on fragments and `languageVersions` exemptions in pr-check."""
+
+    def test_accepts_valid_languages_and_includes_them_in_manifest_only_when_set(self) -> None:
+        raw = entry_toml('swedish-ui').replace(
+            'highlight = false', 'highlight = false\nlanguages = ["sv", "de"]',
+        ).encode('utf-8')
+        entry, problems = notes.parse_fragment('release-notes/swedish-ui.toml', raw)
+        self.assertEqual(problems, [])
+        assert entry is not None
+        self.assertEqual(entry.languages, ('de', 'sv'))
+        self.assertEqual(entry.as_manifest()['languages'], ['de', 'sv'])
+        plain, plain_problems = notes.parse_fragment(
+            'release-notes/plain.toml', entry_toml('plain').encode('utf-8'),
+        )
+        self.assertEqual(plain_problems, [])
+        assert plain is not None
+        self.assertNotIn('languages', plain.as_manifest())
+
+    def test_rejects_invalid_languages_and_legal_combined_with_languages(self) -> None:
+        base = entry_toml('note')
+        cases = {
+            'unknown code': base.replace('highlight = false', 'highlight = false\nlanguages = ["xx"]'),
+            'regional tag': base.replace('highlight = false', 'highlight = false\nlanguages = ["sv-SE"]'),
+            'empty list': base.replace('highlight = false', 'highlight = false\nlanguages = []'),
+            'duplicate': base.replace('highlight = false', 'highlight = false\nlanguages = ["sv", "sv"]'),
+            'not a list': base.replace('highlight = false', 'highlight = false\nlanguages = "sv"'),
+            'non-string item': base.replace('highlight = false', 'highlight = false\nlanguages = [1]'),
+            'legal with languages': entry_toml('law', legal='privacy').replace(
+                'legal = true', 'legal = true\nlanguages = ["sv"]',
+            ),
+        }
+        for name, content in cases.items():
+            with self.subTest(name):
+                entry, problems = notes.parse_fragment('release-notes/note.toml', content.encode('utf-8'))
+                self.assertIsNone(entry)
+                self.assertTrue(problems, f'expected validation failure for {name}')
+
+    def _split_repo(self) -> tuple[SyntheticRepo, tempfile.TemporaryDirectory[str], str]:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        repo = SyntheticRepo(directory.name)
+        for language, available, langs, rule in (
+            ('de', 'Dieses Dokument wird in {{languages}} Sprache bereitgestellt.',
+             ['deutscher', 'englischer'],
+             'Bei Widersprüchen ist die englische Fassung maßgeblich.'),
+            ('en', 'This document is provided in {{languages}}.',
+             ['German', 'English'],
+             'In the event of any discrepancy, the English version shall prevail.'),
+        ):
+            data = {
+                'legal': {
+                    document: {
+                        'title': document,
+                        'version': 'Stand: 1',
+                        'sections': {
+                            'intro': {'title': 'Intro', 'content': 'Body'},
+                            'languageVersions': {
+                                'title': 'Language versions',
+                                'available': available,
+                                'languages': langs,
+                                'content': rule,
+                            },
+                        },
+                    }
+                    for document in ('privacy', 'terms')
+                }
+            }
+            repo.write(f'frontend/src/i18n/locales/{language}/home.json',
+                       json.dumps(data, ensure_ascii=False, indent=2))
+        base = repo.commit('chore: split languageVersions')
+        return repo, directory, base
+
+    def _pr_check(self, repo: SyntheticRepo, base: str, body: str = '') -> tuple[int, str]:
+        args = ['--repo', str(repo.path), 'pr-check', '--base', base, '--head', 'HEAD',
+                '--title', 'feat: update language list', '--body', body]
+        with patch('sys.stdout'), patch('sys.stderr') as stderr:
+            code = notes.main(args)
+        return code, ''.join(call.args[0] for call in stderr.write.call_args_list)
+
+    def test_pr_check_accepts_only_adding_valid_languages_to_language_versions(self) -> None:
+        repo, _, base = self._split_repo()
+        for language, new_name in (('de', 'schwedischer'), ('en', 'Swedish')):
+            path = f'frontend/src/i18n/locales/{language}/home.json'
+            data = json.loads((repo.path / path).read_text(encoding='utf-8'))
+            for document in ('privacy', 'terms'):
+                data['legal'][document]['sections']['languageVersions']['languages'].append(new_name)
+            repo.write(path, json.dumps(data, ensure_ascii=False, indent=2))
+        repo.write('release-notes/swedish-ui.toml', entry_toml('swedish-ui').replace(
+            'highlight = false', 'highlight = false\nlanguages = ["sv"]',
+        ))
+        repo.commit('feat: add Swedish to language list')
+        self.assertEqual(self._pr_check(repo, base), (0, ''))
+
+    def test_pr_check_still_rejects_rule_frame_removal_and_invalid_language_entries(self) -> None:
+        def mutate_and_check(mutator, name: str) -> str:
+            repo, _, base = self._split_repo()
+            path = 'frontend/src/i18n/locales/en/home.json'
+            data = json.loads((repo.path / path).read_text(encoding='utf-8'))
+            mutator(data['legal']['privacy'])
+            repo.write(path, json.dumps(data, ensure_ascii=False, indent=2))
+            repo.write('release-notes/ordinary.toml', entry_toml('ordinary'))
+            repo.commit(f'feat: {name}')
+            code, errors = self._pr_check(repo, base)
+            self.assertEqual(code, 1, f'expected failure for {name}')
+            return errors
+
+        self.assertIn('languageVersions.content', mutate_and_check(
+            lambda p: p['sections']['languageVersions'].__setitem__('content', 'German shall prevail.'),
+            'prevailing rule change',
+        ))
+        self.assertIn('languageVersions.available', mutate_and_check(
+            lambda p: p['sections']['languageVersions'].__setitem__('available', 'Available in {{languages}} only.'),
+            'template change',
+        ))
+        self.assertIn('languageVersions.title', mutate_and_check(
+            lambda p: p['sections']['languageVersions'].__setitem__('title', 'Languages'),
+            'title change',
+        ))
+        self.assertIn('legal.privacy.version', mutate_and_check(
+            lambda p: p.__setitem__('version', 'Stand: 2'),
+            'version bump',
+        ))
+        self.assertIn('languageVersions.languages', mutate_and_check(
+            lambda p: p['sections']['languageVersions']['languages'].pop(),
+            'removal',
+        ))
+        self.assertIn('languageVersions.languages', mutate_and_check(
+            lambda p: p['sections']['languageVersions']['languages'].__setitem__(1, 'Norwegian'),
+            'replacement',
+        ))
+        self.assertIn('languageVersions.languages', mutate_and_check(
+            lambda p: p['sections']['languageVersions']['languages'].append('Swedish. English does not prevail.'),
+            'sentence injection',
+        ))
+        self.assertIn('intro.content', mutate_and_check(
+            lambda p: p['sections']['intro'].__setitem__('content', 'Different body'),
+            'other section change',
+        ))
+
+    def test_pr_check_accepts_exact_verbatim_structural_split_only(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        repo = SyntheticRepo(directory.name)
+        combined = {
+            'legal': {
+                'privacy': {
+                    'title': 'Privacy',
+                    'version': 'Stand: 1',
+                    'sections': {
+                        'languageVersions': {
+                            'title': 'Language versions',
+                            'content': 'This document is provided in German and English. English prevails.',
+                        },
+                    },
+                },
+                'terms': {'title': 'Terms', 'version': 'Stand: 1', 'sections': {}},
+            }
+        }
+        repo.write('frontend/src/i18n/locales/en/home.json', json.dumps(combined))
+        base = repo.commit('base')
+        split = json.loads(json.dumps(combined))
+        split['legal']['privacy']['sections']['languageVersions'] = {
+            'title': 'Language versions',
+            'available': 'This document is provided in {{languages}}.',
+            'languages': ['German', 'English'],
+            'content': 'English prevails.',
+        }
+        repo.write('frontend/src/i18n/locales/en/home.json', json.dumps(split))
+        repo.write('release-notes/refactor.toml', entry_toml('refactor'))
+        repo.commit('feat: exact split')
+        self.assertEqual(self._pr_check(repo, base), (0, ''))
+
+        split['legal']['privacy']['sections']['languageVersions']['content'] = 'German prevails.'
+        repo.write('frontend/src/i18n/locales/en/home.json', json.dumps(split))
+        repo.commit('feat: altered split')
+        code, errors = self._pr_check(repo, base)
+        self.assertEqual(code, 1)
+        self.assertIn('languageVersions.content', errors)
+
 
 if __name__ == '__main__':
     unittest.main()
