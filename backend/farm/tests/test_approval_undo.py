@@ -10,7 +10,7 @@ from unittest import mock
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.db import connections
+from django.db import connection, connections
 from django.test import TransactionTestCase
 from django.utils import timezone
 from rest_framework import status
@@ -663,6 +663,8 @@ class PublicCropProposalApprovalUndoConcurrencyTest(TransactionTestCase):
     """Two concurrent undo-approve requests on PostgreSQL: only one wins, the other gets 409."""
 
     def test_concurrent_undo_requests_allow_only_one_winner(self):
+        if connection.vendor != 'postgresql':
+            pytest.skip('PostgreSQL row-lock concurrency regression for undo-approve')
         moderator = User.objects.create_user(
             username='conc-mod', email='conc-mod@example.com', password='pw', is_active=True,
         )
