@@ -437,6 +437,7 @@ export const areRowsSemanticallyEqual = (
       previousRow.rotation_conflict_accepted_at === nextRow.rotation_conflict_accepted_at &&
       JSON.stringify(previousRow.rotation_findings) === JSON.stringify(nextRow.rotation_findings) &&
       previousRow.crop_loss_count === nextRow.crop_loss_count &&
+      JSON.stringify(previousRow.expected_harvest) === JSON.stringify(nextRow.expected_harvest) &&
       JSON.stringify(previousRow.actual_harvest) === JSON.stringify(nextRow.actual_harvest)
     );
   });

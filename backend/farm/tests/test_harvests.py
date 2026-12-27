@@ -287,3 +287,278 @@ class PlantCountShareTest(SimpleTestCase):
     def test_shares_need_at_least_one_plant(self):
         with self.assertRaises(ValueError):
             divide_by_plant_count(Decimal("1"), [0, 0])
+
+
+class ExpectedHarvestApiTest(ProjectApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.season_2025 = Season.objects.create(
+            project=self.project, start_date=date(2025, 1, 1), end_date=date(2025, 12, 31),
+        )
+        self.season_2026 = Season.objects.create(
+            project=self.project, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+        )
+        self.client.defaults["HTTP_X_SEASON_ID"] = str(self.season_2026.pk)
+
+    def get_expected(self, plan_id: int, season_id: int | None = None):
+        headers = {"HTTP_X_SEASON_ID": str(season_id)} if season_id is not None else {}
+        response = self.client.get(f"{PLANS}{plan_id}/", **headers)
+        self.assertEqual(response.status_code, 200, response.data)
+        return response.data["expected_harvest"]
+
+    def test_unit_conversion_rounding_and_fallbacks(self):
+        cases = [
+            ("", None, None, "kg", "40"),
+            ("kg", None, None, "kg", "40"),
+            ("g", None, None, "g", "40000"),
+            ("piece", Decimal("400"), None, "piece", "100"),
+            ("piece", None, None, "kg", "40"),
+            ("bunch", None, Decimal("300"), "bunch", "133"),
+            ("bunch", None, Decimal("600"), "bunch", "67"),
+            ("bunch", None, None, "kg", "40"),
+        ]
+        for idx, (unit, piece_w, bunch_w, expected_unit, expected_qty) in enumerate(cases):
+            with self.subTest(unit=unit, piece_w=piece_w, bunch_w=bunch_w):
+                crop = Crop.objects.create(
+                    project=self.project,
+                    name=f"Cucumber {idx}",
+                    harvest_method="per_sqm",
+                    expected_yield=Decimal("5"),
+                    default_harvest_unit=unit,
+                    average_harvest_piece_weight_g=piece_w,
+                    average_harvest_bunch_weight_g=bunch_w,
+                )
+                plan = PlantingPlan.objects.create(
+                    project=self.project,
+                    season=self.season_2026,
+                    crop=crop,
+                    bed=self.bed,
+                    area_usage_sqm=Decimal("8"),
+                )
+                self.assertEqual(
+                    self.get_expected(plan.pk),
+                    {
+                        "quantity": expected_qty,
+                        "unit": expected_unit,
+                        "kilograms": "40",
+                        "blockers": [],
+                    },
+                )
+
+    def test_non_perennial_without_harvest_dates_updates_on_patch(self):
+        self.crop.harvest_method = "per_sqm"
+        self.crop.expected_yield = Decimal("5")
+        self.crop.default_harvest_unit = "kg"
+        self.crop.save()
+        plan = PlantingPlan.objects.create(
+            project=self.project,
+            season=self.season_2026,
+            crop=self.crop,
+            bed=self.bed,
+            area_usage_sqm=Decimal("8"),
+        )
+        self.assertEqual(
+            self.get_expected(plan.pk),
+            {"quantity": "40", "unit": "kg", "kilograms": "40", "blockers": []},
+        )
+        patched = self.client.patch(
+            f"{PLANS}{plan.pk}/", {"area_usage_sqm": "12"}, format="json",
+        )
+        self.assertEqual(patched.status_code, 200, patched.data)
+        self.assertEqual(
+            patched.data["expected_harvest"],
+            {"quantity": "60", "unit": "kg", "kilograms": "60", "blockers": []},
+        )
+
+    def test_per_plant_explicit_rows_and_individual_plants(self):
+        tomato = Crop.objects.create(
+            project=self.project,
+            name="Tomato",
+            harvest_method="per_plant",
+            expected_yield=Decimal("2.5"),
+            default_harvest_unit="kg",
+            distance_within_row_m=Decimal("0.5"),
+            row_spacing_m=Decimal("0.8"),
+        )
+        row_plan = PlantingPlan.objects.create(
+            project=self.project,
+            season=self.season_2026,
+            crop=tomato,
+            bed=self.bed,
+            row_count=2,
+            row_length_m=Decimal("5"),
+        )
+        self.assertEqual(
+            self.get_expected(row_plan.pk),
+            {"quantity": "50", "unit": "kg", "kilograms": "50", "blockers": []},
+        )
+        tree = Crop.objects.create(
+            project=self.project,
+            name="Apple",
+            harvest_method="per_plant",
+            expected_yield=Decimal("10"),
+            default_harvest_unit="piece",
+            average_harvest_piece_weight_g=Decimal("200"),
+        )
+        individual_plan = PlantingPlan.objects.create(
+            project=self.project,
+            season=self.season_2026,
+            crop=tree,
+            parcel=self.field,
+            individual_count=3,
+        )
+        self.assertEqual(
+            self.get_expected(individual_plan.pk),
+            {"quantity": "150", "unit": "piece", "kilograms": "30", "blockers": []},
+        )
+
+    def test_variety_inherits_yield_unit_and_average_weight(self):
+        from crops.models import CropSpecies
+
+        species = CropSpecies.objects.create(name="Cucumber inherited")
+        Crop.objects.create(
+            project=self.project,
+            crop_species=species,
+            name="Cucumber",
+            variety="",
+            harvest_method="per_sqm",
+            expected_yield=Decimal("5"),
+            default_harvest_unit="piece",
+            average_harvest_piece_weight_g=Decimal("400"),
+        )
+        variety = Crop.objects.create(
+            project=self.project,
+            crop_species=species,
+            name="Cucumber",
+            variety="Mini",
+        )
+        plan = PlantingPlan.objects.create(
+            project=self.project,
+            season=self.season_2026,
+            crop=variety,
+            bed=self.bed,
+            area_usage_sqm=Decimal("8"),
+        )
+        self.assertEqual(
+            self.get_expected(plan.pk),
+            {"quantity": "100", "unit": "piece", "kilograms": "40", "blockers": []},
+        )
+
+    def test_missing_data_returns_blockers_and_never_zero(self):
+        no_crop = PlantingPlan.objects.create(
+            project=self.project,
+            season=self.season_2026,
+            bed=self.bed,
+            area_usage_sqm=Decimal("5"),
+        )
+        self.assertEqual(
+            self.get_expected(no_crop.pk),
+            {"quantity": None, "unit": None, "kilograms": None, "blockers": ["missing_crop"]},
+        )
+
+        no_rate = Crop.objects.create(
+            project=self.project, name="NoRate", harvest_method="per_sqm",
+        )
+        no_rate_plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season_2026, crop=no_rate, bed=self.bed,
+        )
+        self.assertEqual(
+            self.get_expected(no_rate_plan.pk),
+            {
+                "quantity": None,
+                "unit": None,
+                "kilograms": None,
+                "blockers": ["missing_yield_rate", "missing_area"],
+            },
+        )
+
+        no_unit = Crop.objects.create(
+            project=self.project, name="NoUnit", expected_yield=Decimal("3"), harvest_method="",
+        )
+        no_unit_plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season_2026, crop=no_unit, bed=self.bed,
+        )
+        self.assertEqual(
+            self.get_expected(no_unit_plan.pk),
+            {
+                "quantity": None,
+                "unit": None,
+                "kilograms": None,
+                "blockers": ["missing_yield_unit"],
+            },
+        )
+
+        tiny_area_crop = Crop.objects.create(
+            project=self.project,
+            name="Tiny",
+            harvest_method="per_plant",
+            expected_yield=Decimal("1"),
+            distance_within_row_m=Decimal("10"),
+            row_spacing_m=Decimal("10"),
+        )
+        zero_count_plan = PlantingPlan.objects.create(
+            project=self.project,
+            season=self.season_2026,
+            crop=tiny_area_crop,
+            bed=self.bed,
+            area_usage_sqm=Decimal("0.1"),
+        )
+        self.assertEqual(
+            self.get_expected(zero_count_plan.pk),
+            {
+                "quantity": None,
+                "unit": None,
+                "kilograms": None,
+                "blockers": ["zero_plant_count"],
+            },
+        )
+
+    def test_perennial_matches_yield_overview_active_season_projection(self):
+        from farm.services.yield_calendar import build_yield_forecast
+
+        berry = Crop.objects.create(
+            project=self.project,
+            name="Berry",
+            life_cycle="perennial",
+            planning_type="perennial",
+            harvest_method="per_sqm",
+            expected_yield=Decimal("4"),
+            default_harvest_unit="kg",
+            annual_harvest_window="06-01/08-31",
+            first_harvest_delay_years=1,
+        )
+        plan = PlantingPlan.objects.create(
+            project=self.project,
+            season=self.season_2025,
+            crop=berry,
+            bed=self.bed,
+            planning_type="perennial",
+            planting_date=date(2025, 3, 1),
+            clearing_date=date(2026, 7, 16),
+            area_usage_sqm=Decimal("10"),
+        )
+        # Establishing year 2025 has no eligible harvest window yet.
+        self.assertEqual(
+            self.get_expected(plan.pk, self.season_2025.pk),
+            {
+                "quantity": None,
+                "unit": None,
+                "kilograms": None,
+                "blockers": ["missing_harvest_period"],
+            },
+        )
+        # Season 2026 is clipped at clearing_date (46 of 92 days => 20 kg), matching Yield overview.
+        overview = build_yield_forecast(
+            self.project, "en", iso_year=None, season=self.season_2026, include_incomplete=True,
+        )
+        overview_total = sum(
+            Decimal(str(crop["yield"]))
+            for week in overview["weeks"]
+            for crop in week["crops"]
+            if crop["crop_id"] == berry.pk
+        )
+        expected = self.get_expected(plan.pk, self.season_2026.pk)
+        self.assertEqual(Decimal(expected["kilograms"]), overview_total)
+        self.assertEqual(expected["quantity"], "20")
+        self.assertEqual(expected["unit"], "kg")
+        self.assertEqual(expected["blockers"], [])

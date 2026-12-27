@@ -32,6 +32,8 @@ Without rows, the plant count is estimated from the area and spacing (≈). If y
 
 Show the **Bed metres** column through **Columns**. It shows area ÷ bed width: how long a fully used bed with this area would be – not the occupied length of a partly used bed, and not the total row length. Entering bed metres changes the area and the plant count. The width of the bed on the planting date applies; without a bed, the default bed width from the project settings (≈). If the bed has no recorded width, the field stays empty.
 
+You can also show the read-only **Expected harvest** column through **Columns**. It shows the calculated amount in the crop's **Default harvest unit** (whole pieces or bunches via the average weight, grams directly, otherwise kg) and sorts by the calculated amount. Non-perennial plantings show the whole planting even before harvest dates are known; perennials show the active season's projection. Changes to area, bed metres, plant count, crop or planning type update the value as soon as the row is saved. When data such as expected yield, yield unit, area or plant count is missing, no amount is shown and the tooltip (reachable by keyboard) gives the reason. The same amount appears in the **planting-plan details** on desktop and phone.
+
 ## Planned and actual
 
 The table has three date views:

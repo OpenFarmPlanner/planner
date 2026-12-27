@@ -1160,6 +1160,49 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         )
         self.assert_list_query_count('/openfarmplanner/api/harvests/', 7)
 
+    def test_planting_plans_expected_harvest_stays_flat(self):
+        """Inherited yield rates, default harvest units, weights and recurring
+        perennial projections must not add per-row queries."""
+        from decimal import Decimal
+
+        for index, crop in enumerate(self.crops):
+            crop.harvest_method = 'per_sqm' if index % 2 == 0 else 'per_plant'
+            crop.expected_yield = Decimal('4')
+            crop.default_harvest_unit = ('kg', 'piece', 'bunch')[index % 3]
+            crop.average_harvest_piece_weight_g = Decimal('250')
+            crop.average_harvest_bunch_weight_g = Decimal('500')
+            crop.distance_within_row_m = Decimal('0.5')
+            crop.row_spacing_m = Decimal('0.8')
+            if index == 0:
+                crop.planning_type = 'perennial'
+                crop.life_cycle = 'perennial'
+                crop.annual_harvest_window = '06-01/08-31'
+            crop.save()
+        for index in range(ROW_COUNT):
+            variety = Crop.objects.create(
+                project=self.project,
+                name=self.crops[index].name,
+                variety=f'Yield var {index}',
+                crop_species=self.crops[index].crop_species,
+            )
+            PlantingPlan.objects.create(
+                crop=variety,
+                bed=self.beds[index],
+                planting_date=date(2026, 4, 1),
+                area_usage_sqm=Decimal('8'),
+                project=self.project,
+                season=self.seasons[index],
+                planning_type='perennial' if index == 0 else 'single_cycle',
+            )
+        with self.assertNumQueries(PLANTING_PLAN_LIST_QUERIES):
+            response = self.client.get('/openfarmplanner/api/planting-plans/')
+        self.assertEqual(response.status_code, 200)
+        rows = response.data['results']
+        self.assertEqual(len(rows), ROW_COUNT * 2)
+        self.assertTrue(all('expected_harvest' in row for row in rows))
+        self.assertTrue(any(row['expected_harvest']['unit'] == 'piece' for row in rows))
+        self.assertTrue(any(row['expected_harvest']['unit'] == 'bunch' for row in rows))
+
     def test_planting_plans_germination_findings_share_timing_indexes(self) -> None:
         Crop.objects.filter(project=self.project).update(
             germination_types=['cold'], germination_days_min=7, germination_days_max=14,

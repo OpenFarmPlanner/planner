@@ -14,7 +14,7 @@ La quantità viene distribuita sui giorni del periodo di raccolta. Un avviso ele
 - **Reimposta filtri** mostra di nuovo l’intera stagione. Su schermi stretti tutti i filtri e il raggruppamento si trovano in **Filtra**, e le legende lunghe si comprimono sotto il grafico.
 - Passa il puntatore su una barra, o premi `Spazio` quando ha il focus, per vedere periodo, coltura e quantità prevista.
 
-Le rese previste provengono dai dati della coltura, vedi [Colture](manual:crops).
+Le rese previste provengono dai dati della coltura, vedi [Colture](manual:crops). Puoi vedere la stessa previsione anche per singola riga nella colonna facoltativa **Raccolta attesa** e nei dettagli in [Piano colturale](manual:planting-plans).
 
 ## Registrare le raccolte
 

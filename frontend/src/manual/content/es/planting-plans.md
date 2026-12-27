@@ -32,6 +32,8 @@ Sin filas, el número de plantas se estima a partir de la superficie y las dista
 
 Muestra la columna **Metros de bancal** desde **Columnas**. Indica superficie ÷ anchura del bancal, es decir, la longitud de un bancal usado por completo con esta superficie; no es la longitud ocupada de un bancal usado en parte ni la longitud total de filas. Si introduces metros de bancal, cambian la superficie y el número de plantas. Se aplica la anchura del bancal en la fecha de trasplante; sin bancal, la anchura predeterminada del bancal de los ajustes del proyecto (≈). Si el bancal no tiene anchura registrada, el campo queda vacío.
 
+También puedes mostrar la columna de solo lectura **Cosecha esperada** desde **Columnas**. Muestra la cantidad calculada en la **Unidad de cosecha predeterminada** del cultivo (piezas o manojos enteros según el peso medio, gramos directamente; si no, kg) y se ordena según la cantidad calculada. Los cultivos no perennes muestran la plantación completa aunque aún no haya fechas de cosecha; los perennes muestran la proyección de la temporada activa. Los cambios en superficie, metros de bancal, número de plantas, cultivo o tipo de planificación actualizan el valor al guardar la fila. Cuando faltan datos como el rendimiento previsto, la unidad de rendimiento, la superficie o el número de plantas, no se muestra ninguna cantidad y la ayuda emergente (accesible con el teclado) indica el motivo. La misma cantidad aparece en los **detalles de la serie** en ordenador y móvil.
+
 ## Fechas previstas y reales
 
 La tabla tiene tres vistas de fechas:

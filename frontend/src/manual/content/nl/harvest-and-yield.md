@@ -14,7 +14,7 @@ De hoeveelheid wordt verdeeld over de dagen van de oogstperiode. Een waarschuwin
 - **Filters herstellen** toont weer het hele seizoen. Op smalle schermen staan alle filters en de groepering onder **Filteren**, en langere legenda’s klappen in onder de grafiek.
 - Ga met de muis over een balk, of druk op `Spatie` als de balk focus heeft, om periode, gewas en verwachte hoeveelheid te zien.
 
-De verwachte opbrengsten komen uit de gewasgegevens, zie [Gewassen](manual:crops).
+De verwachte opbrengsten komen uit de gewasgegevens, zie [Gewassen](manual:crops). Dezelfde prognose zie je per rij ook in de optionele kolom **Verwachte oogst** en in de details onder [Teeltplan](manual:planting-plans).
 
 ## Oogsten registreren
 

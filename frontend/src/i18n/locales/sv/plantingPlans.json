@@ -960,6 +960,7 @@
     "directAreaValuesInGraphic": "Den här odlingsplanen är placerad i den grafiska vyn. Ändra yta, plantor och bäddmeter där.",
     "plantingPattern": "Bestäms av hur odlingsplanen är placerad (yta, rader, rektangel eller enskild planta).",
     "seasonStatus": "Beräknas automatiskt från planterings- och skördedatum för den valda säsongen.",
+    "expectedHarvest": "Beräknas automatiskt utifrån grödans avkastningsuppgifter och ytan eller antalet plantor.",
     "actualHarvest": "Faktiska skördar registreras via radmenyn (”Registrera skörd”).",
     "cropLosses": "Bortfall registreras via radmenyn (”Registrera bortfall”)."
   }

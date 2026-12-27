@@ -10,9 +10,13 @@ from django.db.models.query import QuerySet
 
 from farm.models import Crop, PlantingPlan, Season
 from farm.models.harvests import MIN_HARVEST_QUANTITY, HarvestConversionSource, HarvestUnit
-from farm.services.crop_inheritance import GeneralCropIndex, get_general_crop
+from farm.services.crop_inheritance import GeneralCropIndex, get_general_crop, resolve_crop_field
 from farm.services.public_crops import effective_library_pinned_fields
-from farm.services.seasonal_harvest import recurring_harvest_schedule
+from farm.services.seasonal_harvest import (
+    RecurringHarvestSchedule,
+    recurring_harvest_schedule,
+    recurring_plan_visible_in_season,
+)
 from farm.services.yield_calendar import compute_plan_expected_yield, forecast_yield_for_projection
 
 REFERENCE_WEIGHT_FIELDS = {
@@ -187,3 +191,76 @@ def _matching_plan_forecast(
     if season is not None and (start < season.start_date or end > season.end_date):
         return None
     return compute_plan_expected_yield(plan, crop_index).kilograms
+
+
+def _convert_expected_harvest_unit(
+    crop: Crop, kilograms: Decimal, crop_index: GeneralCropIndex,
+) -> tuple[Decimal, str]:
+    default_unit = resolve_crop_field(crop, "default_harvest_unit", crop_index)
+    if default_unit == HarvestUnit.GRAM:
+        return kilograms * GRAMS_PER_KILOGRAM, str(HarvestUnit.GRAM)
+    weight_field = REFERENCE_WEIGHT_FIELDS.get(default_unit)
+    if weight_field is not None:
+        raw_weight = resolve_crop_field(crop, weight_field, crop_index)
+        avg_weight_g = Decimal(str(raw_weight)) if raw_weight is not None else None
+        if avg_weight_g is not None and avg_weight_g.is_finite() and avg_weight_g > 0:
+            count = (kilograms * GRAMS_PER_KILOGRAM / avg_weight_g).to_integral_value(
+                rounding=ROUND_HALF_UP,
+            )
+            return count, str(default_unit)
+    return kilograms, str(HarvestUnit.KILOGRAM)
+
+
+def _empty_expected_harvest(blockers: tuple[str, ...]) -> dict:
+    return {
+        "quantity": None,
+        "unit": None,
+        "kilograms": None,
+        "blockers": list(blockers),
+    }
+
+
+def expected_harvest_payload(
+    plan: PlantingPlan,
+    season: Season | None,
+    crop_index: GeneralCropIndex,
+    *,
+    schedule: RecurringHarvestSchedule | None = None,
+) -> dict | None:
+    """Return a plan's expected harvest in its crop's effective default harvest unit.
+
+    Non-perennials (and perennials without a recurring harvest window) return the
+    whole planting's forecast even without harvest dates. Recurring perennials
+    use the same active-season projection as the Yield overview.
+    """
+    expected = compute_plan_expected_yield(plan, crop_index)
+    active_schedule = (
+        schedule if schedule is not None else recurring_harvest_schedule(plan, crop_index)
+    )
+    if active_schedule is not None:
+        target_season = season or plan.season
+        if target_season is None:
+            return _empty_expected_harvest(expected.blockers + ("missing_harvest_period",))
+        if not recurring_plan_visible_in_season(plan, target_season, active_schedule):
+            return None
+        projections = active_schedule.project(target_season.start_date, target_season.end_date)
+        if not projections:
+            return _empty_expected_harvest(expected.blockers + ("missing_harvest_period",))
+        if expected.kilograms is None:
+            return _empty_expected_harvest(expected.blockers)
+        kilograms = sum(
+            (forecast_yield_for_projection(expected.kilograms, part) for part in projections),
+            Decimal(0),
+        )
+    else:
+        if expected.kilograms is None:
+            return _empty_expected_harvest(expected.blockers)
+        kilograms = expected.kilograms
+
+    quantity, unit = _convert_expected_harvest_unit(plan.crop, kilograms, crop_index)
+    return {
+        "quantity": harvest_number(quantity),
+        "unit": unit,
+        "kilograms": harvest_number(kilograms),
+        "blockers": [],
+    }

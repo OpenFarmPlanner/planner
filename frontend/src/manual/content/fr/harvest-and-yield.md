@@ -14,7 +14,7 @@ La quantité est répartie sur les jours de la période de récolte. Un avertiss
 - **Réinitialiser les filtres** affiche de nouveau toute la saison. Sur petit écran, tous les filtres et le regroupement se trouvent sous **Filtrer**, et les légendes longues se replient sous le graphique.
 - Survolez une barre, ou appuyez sur `Espace` lorsqu’elle a le focus, pour voir la période, la culture et la quantité prévue.
 
-Les rendements prévus proviennent des données de culture, voir [Cultures](manual:crops).
+Les rendements prévus proviennent des données de culture, voir [Cultures](manual:crops). Vous retrouvez également cette prévision par ligne dans la colonne facultative **Récolte attendue** et dans les détails sous [Plans de culture](manual:planting-plans).
 
 ## Saisir les récoltes
 

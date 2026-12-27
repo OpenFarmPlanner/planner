@@ -14,7 +14,7 @@ La cantidad se reparte entre los días del periodo de cosecha. Un aviso muestra 
 - **Restablecer filtros** vuelve a mostrar toda la temporada. En pantallas estrechas, todos los filtros y la agrupación están en **Filtrar**, y las leyendas largas se pliegan debajo del gráfico.
 - Pasa el ratón sobre una barra, o pulsa `Espacio` cuando tenga el foco, para ver el periodo, el cultivo y la cantidad esperada.
 
-Los rendimientos previstos vienen de los datos del cultivo, consulta [Cultivos](manual:crops).
+Los rendimientos previstos vienen de los datos del cultivo, consulta [Cultivos](manual:crops). También puedes ver esta misma previsión por fila en la columna opcional **Cosecha esperada** y en los detalles en [Plan de cultivos](manual:planting-plans).
 
 ## Registrar cosechas
 

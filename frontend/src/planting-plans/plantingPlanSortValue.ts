@@ -11,6 +11,7 @@ export interface PlantingPlanSortReaders<Row> {
   getCultivationLabel: (row: Row) => string;
   getPlanningTypeLabel: (row: Row) => string;
   getSeasonStatusLabel: (row: Row) => string;
+  getExpectedHarvestKg: (row: Row) => number | null;
 }
 
 // The placeholder shown for an unassigned value must sort like an empty cell.
@@ -36,6 +37,7 @@ export const createPlantingPlanSortValueReader = <Row extends Record<string, unk
       case 'cultivation_type': return shownTextOrNull(readers.getCultivationLabel(row));
       case 'planning_type': return shownTextOrNull(readers.getPlanningTypeLabel(row));
       case 'season_status': return shownTextOrNull(readers.getSeasonStatusLabel(row));
+      case 'expected_harvest': return readers.getExpectedHarvestKg(row);
       default:
         return PLANTING_PLAN_DATE_COLUMNS.includes(field as PlantingPlanDateColumn)
           ? readers.getDisplayedDate(row, field as PlantingPlanDateColumn) : row[field];

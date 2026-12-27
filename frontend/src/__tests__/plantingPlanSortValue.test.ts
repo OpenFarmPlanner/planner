@@ -13,6 +13,7 @@ interface Row extends Record<string, unknown> {
   cropLabel: string;
   typeLabel: string;
   start?: string;
+  expectedKg?: number | null;
 }
 
 const getValue = createPlantingPlanSortValueReader<Row>({
@@ -24,14 +25,15 @@ const getValue = createPlantingPlanSortValueReader<Row>({
   getCultivationLabel: (row) => row.typeLabel,
   getPlanningTypeLabel: () => '',
   getSeasonStatusLabel: () => '',
+  getExpectedHarvestKg: (row) => row.expectedKg ?? null,
 });
 
 // Bed and crop IDs deliberately run opposite to the alphabetical order.
 const rows: Row[] = [
-  { id: 1, bed: 1, crop: 30, bedLabel: 'Hof › Feld B › Beet 1', cropLabel: 'Tomate', typeLabel: 'Pflanzung' },
-  { id: 2, bed: 2, crop: 20, bedLabel: 'Hof › Feld A › Beet 10', cropLabel: 'Möhre', typeLabel: 'Direktsaat' },
-  { id: 3, bed: 3, crop: 10, bedLabel: 'Hof › Feld A › Beet 2', cropLabel: 'Bohne', typeLabel: 'Anzucht' },
-  { id: 4, bed: 0, crop: 40, bedLabel: '—', cropLabel: '—', typeLabel: '' },
+  { id: 1, bed: 1, crop: 30, bedLabel: 'Hof › Feld B › Beet 1', cropLabel: 'Tomate', typeLabel: 'Pflanzung', expectedKg: 40 },
+  { id: 2, bed: 2, crop: 20, bedLabel: 'Hof › Feld A › Beet 10', cropLabel: 'Möhre', typeLabel: 'Direktsaat', expectedKg: 0.5 },
+  { id: 3, bed: 3, crop: 10, bedLabel: 'Hof › Feld A › Beet 2', cropLabel: 'Bohne', typeLabel: 'Anzucht', expectedKg: 12 },
+  { id: 4, bed: 0, crop: 40, bedLabel: '—', cropLabel: '—', typeLabel: '', expectedKg: null },
 ];
 
 describe('planting-plan sort values (#2862)', () => {
@@ -52,6 +54,11 @@ describe('planting-plan sort values (#2862)', () => {
 
   it('sorts Cultivation type by the translated label', () => {
     expect(sort('cultivation_type')).toEqual([3, 2, 1, 4]);
+  });
+
+  it('sorts Expected harvest numerically by kilograms, missing values last', () => {
+    expect(sort('expected_harvest')).toEqual([2, 3, 1, 4]);
+    expect(sort('expected_harvest', 'desc')).toEqual([4, 1, 3, 2]);
   });
 
   it('leaves other fields on their raw row value', () => {
@@ -89,6 +96,7 @@ describe('planting-plan Cultivation type sort with the locale labels (#2926)', (
       getCultivationLabel: (row) => findOption(row)?.shortLabel ?? '',
       getPlanningTypeLabel: () => '',
       getSeasonStatusLabel: () => '',
+      getExpectedHarvestKg: () => null,
     });
     const shown = (direction: 'asc' | 'desc') => getSortedRowIds(
       typeRows, [{ field: 'cultivation_type', sort: direction }], readValue, language,
