@@ -9,9 +9,10 @@
 # security-review allowance requests native Codex Security Review using the
 # linked subscription.
 #
-# The trigger criteria, labels and fix rules are summarized in CLAUDE.md
-# ("Automated Claude PR Review"). All path and content patterns the triage
-# uses live in the `env` block of the triage step below.
+# The trigger criteria, labels and fix rules are described in
+# docs/security-automation.md ("Automated Claude PR review"); CLAUDE.md keeps
+# a short summary. All path and content patterns the triage uses live in the
+# `env` block of the triage step below.
 
 name: Claude PR Review
 
@@ -498,10 +499,10 @@ jobs:
       # The same toolchain as ci.yml, so Claude can run the backend and
       # frontend tests, tsc and ESLint before pushing a fix.
       - &setup-python
-        name: Setup Python 3.12
+        name: Setup Python 3.13
         uses: actions/setup-python@v7
         with:
-          python-version: '3.12'
+          python-version: '3.13'
 
       - &install-backend
         name: Install backend dependencies

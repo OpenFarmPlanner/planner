@@ -17,7 +17,7 @@ You can contribute without repository write access. Please use a **fork and pull
    ```
 
    Use a branch name appropriate to the change (for example, `fix/...` or `docs/...`). `make setup` installs the repository's Git hooks.
-3. **Set up local development** using the [README quick start](README.md#quick-start-local-development). The backend uses Python 3.12+ and PDM; the frontend uses Node.js 22+ and npm. Follow the existing implementation patterns and [agent/project rules](AGENTS.md) when using coding assistants.
+3. **Set up local development** using the [README quick start](README.md#quick-start-local-development). The backend uses Python 3.13+ and PDM; the frontend uses Node.js 22+ and npm. Follow the existing implementation patterns and [agent/project rules](AGENTS.md) when using coding assistants.
 4. **Test your change.** Run the tests relevant to the files you changed. Common commands are:
 
    ```bash

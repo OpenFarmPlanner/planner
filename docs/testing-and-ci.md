@@ -14,7 +14,7 @@ gates to run locally, see the "Testing Rules" section of
 | --- | --- | --- | --- |
 | `frontend-tests (1-3)` | `vitest run --shard=N/3` | 1m43s-2m36s | 1m58s-2m47s |
 | `backend-tests` | `pytest` on production Python 3.13.18 (xdist, with coverage) | 3m14s | 3m58s |
-| `backend-compatibility-tests` | Same suite on the supported floor (3.12) and upgrade candidate (3.14). **Only** on a PR that changes backend dependencies or the CI version setup, on protected hotfix PRs and nightly | — | 8m30s (3.12), 11m15s (3.14) |
+| `backend-compatibility-tests` | Same suite on the upgrade candidate (3.14). **Only** on a PR that changes backend dependencies or the CI version setup, on protected hotfix PRs and nightly | — | 11m15s (3.14) |
 | `backend-postgres-tests` | `pytest -m "postgres and not data_migration"` (the row-lock regressions) on production Python against PostgreSQL 15 on every application PR; PostgreSQL 16 too where the version matrix runs | — | 4m03s (15), 5m16s (16) |
 | `backend-postgres-migration-tests` | `pytest -m data_migration` (every `test_migrations_*.py`) against PostgreSQL 15 (and 16 where the version matrix runs). **Only** on a PR that changes a migration, a migration test or what they depend on, and on protected hotfix PRs | — | — |
 | `postgres-migration-tests` | Always-running gate that reports the migration tests under one stable check name on every PR; see [below](#backend-checks-that-run-only-when-relevant-2768) | — | seconds |
@@ -96,7 +96,7 @@ the production combination only, and the rest where it can matter:
 | --- | --- | --- |
 | `backend-tests` (Python 3.13) and `backend-postgres-tests` (PostgreSQL 15, row-lock tests) | yes | - |
 | `postgres-migration-tests` (all `test_migrations_*.py` on PostgreSQL 15) | reports on every PR, runs the tests when relevant | the PR changes a migration (`backend/*/migrations/`), a migration test (`test_migrations_*.py`), `backend/farm/tests/migration_base.py`, `backend/conftest.py`, `backend/pytest.ini`, `backend/config/settings*.py`, `backend/config/sqlite_options.py`, backend dependencies (`backend/pyproject.toml`, `backend/pdm.lock`), a project module that a migration or migration test imports (read from the base, for example `farm/utils`, `crops/plant_families.py`), or the CI definition of the job (`ci.yml`, `backend-matrix.yml`, `classify-changes.yml`, `scripts/ci/classify_changes.cjs`) |
-| `backend-compatibility-tests` (Python 3.12, 3.14) and PostgreSQL 16 in both PostgreSQL jobs | no | the PR changes backend dependencies or the version setup in CI (`backend/pyproject.toml`, `backend/pdm.lock`, `ci.yml`, `backend-matrix.yml`, `classify-changes.yml`, `scripts/ci/classify_changes.cjs`) |
+| `backend-compatibility-tests` (Python 3.14) and PostgreSQL 16 in both PostgreSQL jobs | no | the PR changes backend dependencies or the version setup in CI (`backend/pyproject.toml`, `backend/pdm.lock`, `ci.yml`, `backend-matrix.yml`, `classify-changes.yml`, `scripts/ci/classify_changes.cjs`) |
 
 `scripts/ci/classify_changes.cjs` decides this together with the metadata rule
 and outputs `migration_tests` and `backend_matrix` next to `metadata_only`. The
@@ -130,7 +130,7 @@ as `postgres-migration-tests` on a few ordinary PRs and on a release PR, add
 the PR check but does not block the merge button.
 
 **Nightly and release evidence.** `.github/workflows/backend-matrix.yml` ("Full
-backend matrix") runs Python 3.12 and 3.14 (full suite), and PostgreSQL 15 and 16
+backend matrix") runs Python 3.14 (full suite), and PostgreSQL 15 and 16
 with `-m postgres` (the row-lock tests and every data-migration test) on `main`
 every night (03:31 UTC; GitHub may start it late, so a late run is a diagnosis)
 and on manual dispatch. Its final job **Full backend matrix result** fails if any
@@ -316,7 +316,7 @@ in its teardown.
 
 **Coverage on `sys.monitoring`.** `[tool.coverage.run] core = "sysmon"` in
 `backend/pyproject.toml` replaces coverage's default C tracer. On Python
-3.12 it measures line coverage only, which is all the suite collects (no
+3.13 (originally measured on 3.12) it measures line coverage only, which is all the suite collects (no
 `--cov-branch`), and the per-file report came out identical: same
 statements, same missing line numbers, 95% total. The migration tests,
 which spend their time in Django's migration machinery, gain the most:

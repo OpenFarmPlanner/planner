@@ -1,7 +1,7 @@
 name: Full backend matrix
 
 # The backend checks that pull requests no longer run on every head (#2768):
-# Python 3.12 and 3.14, PostgreSQL 15 and 16, and every data-migration test on
+# Python 3.14, PostgreSQL 15 and 16, and every data-migration test on
 # PostgreSQL. It runs on `main` every night and on manual dispatch at a selected
 # ref, which is how the exact release commit gets its evidence; scheduled runs
 # are a diagnosis (GitHub may start them late), never production evidence.
@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.12', '3.14']
+        python: ['3.14']
     steps:
       - name: Checkout dispatch or scheduled commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -153,5 +153,5 @@ jobs:
         run: |
           test "$PYTHON_RESULT" = success
           test "$POSTGRES_RESULT" = success
-          printf 'Python 3.12 and 3.14 and PostgreSQL 15 and 16 (all data-migration tests) passed for %s at %s (%s, run %s, attempt %s).\n' \
+          printf 'Python 3.14 and PostgreSQL 15 and 16 (all data-migration tests) passed for %s at %s (%s, run %s, attempt %s).\n' \
             "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_EVENT_NAME" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_STEP_SUMMARY"

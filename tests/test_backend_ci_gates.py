@@ -77,7 +77,7 @@ class PullRequestBackendSetTests(unittest.TestCase):
     def test_other_python_versions_and_postgres_16_need_the_matrix_flag(self):
         compat = job_block(CI, 'backend-compatibility-tests')
         self.assertIn("needs.changes.outputs.backend_matrix != 'false'", compat)
-        self.assertIn("python: ['3.12', '3.14']", compat)
+        self.assertIn("python: ['3.14']", compat)
         for job in ('backend-postgres-tests', 'backend-postgres-migration-tests'):
             self.assertIn("fromJSON(needs.changes.outputs.backend_matrix != 'false' && '[15, 16]' || '[15]')",
                           job_block(CI, job), job)
@@ -115,7 +115,7 @@ class NightlyMatrixTests(unittest.TestCase):
             self.assertRegex(action, r'^[^@]+@[0-9a-f]{40}$')
 
     def test_it_runs_every_version_and_all_migration_tests(self):
-        self.assertIn("python: ['3.12', '3.14']", MATRIX)
+        self.assertIn("python: ['3.14']", MATRIX)
         self.assertIn('postgres: [15, 16]', MATRIX)
         self.assertIn('pdm run test -m postgres -v -n auto --no-cov --create-db', MATRIX)
         self.assertNotIn('data_migration', MATRIX)

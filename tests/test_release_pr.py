@@ -452,7 +452,7 @@ class HotfixPublicationTests(unittest.TestCase):
             self.assertIn('Full release E2E result', contexts)
             self.assertIn('backend-postgres-tests (15)', contexts)
             self.assertIn('backend-postgres-tests (16)', contexts)
-            self.assertIn('backend-compatibility-tests (3.12)', contexts)
+            self.assertNotIn('backend-compatibility-tests (3.12)', contexts)
             self.assertIn('backend-compatibility-tests (3.14)', contexts)
             self.assertNotIn('backend-postgres-tests', contexts)
             self.assertNotIn('frontend-build', contexts)
@@ -493,7 +493,7 @@ class HotfixPublicationTests(unittest.TestCase):
             # underlying jobs, which only the success conclusion satisfies.
             for check in ('postgres-migration-tests', 'backend-postgres-migration-tests (15)',
                           'backend-postgres-migration-tests (16)', 'backend-postgres-tests (15)',
-                          'backend-postgres-tests (16)', 'backend-compatibility-tests (3.12)',
+                          'backend-postgres-tests (16)',
                           'backend-compatibility-tests (3.14)', 'backend-tests'):
                 self.assertIn(check, contexts)
             self.assertEqual(required.call_args.kwargs['passing_conclusions'], {'success'})
