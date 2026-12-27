@@ -1753,7 +1753,8 @@
             "question_open": "Pregunta pendiente. Espera la respuesta o revísala individualmente.",
             "reply_unread": "Nueva respuesta de quien la envió. Revísala individualmente.",
             "identity_change": "También cambia la variedad. Decide sobre ella por separado.",
-            "deselected": "La has deseleccionado."
+            "deselected": "La has deseleccionado.",
+            "ai_suggestion_deviates": "La sugerencia de la IA difiere de aprobarlo todo."
           },
           "include": "Incluir «{{name}}»",
           "excluded": "No incluida"
@@ -1803,6 +1804,7 @@
         "aiSuggestion": {
           "filter": {
             "approve": "Sugerencia de la IA: Aprobar",
+            "approve_partial": "Sugerencia de la IA: Aprobar en parte",
             "reject": "Sugerencia de la IA: Rechazar",
             "unclear": "Sugerencia de la IA: Dudosa",
             "none": "Sin sugerencia de la IA"

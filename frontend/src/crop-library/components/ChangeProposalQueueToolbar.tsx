@@ -15,7 +15,7 @@ const ALL = '__all__';
 const CONTRIBUTOR_PREFIX = 'contributor:';
 const SUBMITTED_OPTIONS: QueueSubmittedFilter[] = ['last7', 'last30', 'older30'];
 const KIND_OPTIONS = ['edit', 'new_publish'] as const;
-const AI_SUGGESTION_OPTIONS: QueueAiSuggestionFilter[] = ['approve', 'reject', 'unclear', 'none'];
+const AI_SUGGESTION_OPTIONS: QueueAiSuggestionFilter[] = ['approve', 'approve_partial', 'reject', 'unclear', 'none'];
 
 export interface ChangeProposalQueueToolbarProps {
   filters: QueueFilters;

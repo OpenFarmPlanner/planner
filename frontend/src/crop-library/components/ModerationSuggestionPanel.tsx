@@ -7,6 +7,7 @@ import type {
 } from '../../api/types';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { useTranslation } from '../../i18n';
+import { aiSuggestionLabelKey } from '../changeProposalBulk';
 import { groupLabel } from '../changeProposalReview';
 import { isPublicHttpUrl } from '../provenanceGroups';
 
@@ -14,11 +15,12 @@ const PREFIX = 'library.moderation.contributions.aiSuggestion';
 
 const MARKER_COLORS = {
   approve: 'success',
+  approve_partial: 'warning',
   reject: 'error',
   unclear: 'default',
 } as const;
 
-/** A queue row's or bulk item's mark of an AI suggestion (#2751). */
+/** A queue row's or bulk item's mark of an AI suggestion (#2751, #3165). */
 export function ModerationSuggestionChip({
   marker,
   proposalId,
@@ -27,12 +29,13 @@ export function ModerationSuggestionChip({
   proposalId: number;
 }) {
   const { t } = useTranslation('crops');
-  const label = t(`${PREFIX}.filter.${marker.recommendation}`);
+  const labelKey = aiSuggestionLabelKey(marker);
+  const label = t(`${PREFIX}.filter.${labelKey}`);
   return (
     <Chip
       size="small"
       variant="outlined"
-      color={marker.outdated ? 'default' : MARKER_COLORS[marker.recommendation]}
+      color={marker.outdated ? 'default' : MARKER_COLORS[labelKey]}
       label={marker.outdated ? t(`${PREFIX}.markerOutdated`, { label }) : label}
       data-testid={`proposal-ai-suggestion-${proposalId}`}
       // Wraps instead of widening a phone's table row past its action column.
@@ -78,6 +81,7 @@ export default function ModerationSuggestionPanel({
 }: ModerationSuggestionPanelProps) {
   const { t } = useTranslation('crops');
   const titleId = useId();
+  const labelKey = aiSuggestionLabelKey(suggestion);
   const groupsByKey = new Map(review.groups.map((group) => [group.key, group]));
   const groupDecisions = suggestion.group_decisions.filter((item) => groupsByKey.has(item.group));
   const useDisabledReason = busy
@@ -103,7 +107,7 @@ export default function ModerationSuggestionPanel({
         >
           <Box sx={{ minWidth: 0 }}>
             <Typography component="h3" variant="subtitle2" id={titleId}>
-              {t(`${PREFIX}.filter.${suggestion.recommendation}`)}
+              {t(`${PREFIX}.filter.${labelKey}`)}
             </Typography>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', overflowWrap: 'anywhere' }}>
               {t(`${PREFIX}.meta`, {
