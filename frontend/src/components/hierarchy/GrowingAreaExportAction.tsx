@@ -169,6 +169,7 @@ export function GrowingAreaExportAction({
     const filename = buildProjectDownloadFilename(t, title, format, { projectName });
 
     if (format === 'json') {
+      if (season != null && activeSeason?.id !== season) throw new Error('The active season is still loading.');
       const jsonDoc = buildGrowingAreaExportJson(exportRows, {
         sourceProjectId: projectId,
         season: activeSeason ? {
