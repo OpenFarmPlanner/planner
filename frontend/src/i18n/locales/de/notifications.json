@@ -69,7 +69,8 @@
     "moderator_invitation_accepted": "{{name}} hat die Einladung zur Moderation angenommen.",
     "moderator_invitation_declined": "{{name}} hat die Einladung zur Moderation abgelehnt.",
     "moderator_role_removed": "Deine Moderatorrolle für die Kulturbibliothek wurde entzogen.",
-    "api_token_expiring": "Dein API-Token „{{name}}“ läuft am {{date}} ab. Erstelle bei Bedarf rechtzeitig ein neues."
+    "api_token_expiring": "Dein API-Token „{{name}}“ läuft am {{date}} ab. Erstelle bei Bedarf rechtzeitig ein neues.",
+    "public_crop_contribution_internal_note": "Neue interne Notiz zum Beitrag „{{name}}“"
   },
   "reviewFeedback": {
     "label": "Rückmeldung der Moderation",

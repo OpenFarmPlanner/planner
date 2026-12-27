@@ -22,6 +22,9 @@ const messageApi = vi.hoisted(() => ({
   moderatorContributionMessages: vi.fn(),
   sendModeratorContributionMessage: vi.fn(),
   markContributionRepliesDone: vi.fn(),
+  contributionInternalNotes: vi.fn(),
+  addContributionInternalNote: vi.fn(),
+  deleteContributionInternalNote: vi.fn(),
 }));
 
 vi.mock('../api/api', async () => {
@@ -45,7 +48,13 @@ beforeEach(() => {
   messageApi.moderatorContributionMessages.mockReset();
   messageApi.sendModeratorContributionMessage.mockReset();
   messageApi.markContributionRepliesDone.mockReset();
+  messageApi.contributionInternalNotes.mockReset();
+  messageApi.addContributionInternalNote.mockReset();
+  messageApi.deleteContributionInternalNote.mockReset();
   messageApi.moderatorContributionMessages.mockResolvedValue({ data: moderatorThread() });
+  messageApi.contributionInternalNotes.mockResolvedValue({
+    data: { contribution: 1, status: 'pending', can_write: true, max_length: 2000, notes: [] },
+  });
 });
 
 const proposal = (overrides: Partial<PublicCropChangeProposal> = {}): PublicCropChangeProposal => ({

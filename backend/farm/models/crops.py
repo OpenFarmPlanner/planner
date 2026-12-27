@@ -2772,6 +2772,49 @@ class PublicCropChangeProposalMessage(models.Model):
         return f'{self.author_role} message on proposal {self.proposal_id}'
 
 
+class PublicCropChangeProposalInternalNote(models.Model):
+    """An internal moderator-only note on a crop-library contribution (#3166).
+
+    Stored in its own table so contributor-facing message thread queries can
+    never accidentally leak an internal note. Plain text, at most 2000
+    characters, shown verbatim, never translated, and cannot be edited.
+    """
+
+    proposal = models.ForeignKey(
+        PublicCropChangeProposal,
+        on_delete=models.CASCADE,
+        related_name='internal_notes',
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        help_text=(
+            'Moderator who wrote the note. Kept as null after the moderator\'s '
+            'account is deleted; deleted entirely when the contributor\'s account '
+            'is permanently deleted.'
+        ),
+    )
+    body = models.TextField(
+        help_text=(
+            'Plain text, at most 2000 characters, stored verbatim apart from outer '
+            'whitespace.'
+        ),
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at', 'id']
+        indexes = [
+            models.Index(fields=['proposal', 'created_at'], name='crop_proposal_note_thread'),
+        ]
+
+    def __str__(self) -> str:
+        return f'internal note on proposal {self.proposal_id}'
+
+
 class PublicCropModerationSuggestion(models.Model):
     """An AI client's suggested decision on one pending contribution (#2751).
 

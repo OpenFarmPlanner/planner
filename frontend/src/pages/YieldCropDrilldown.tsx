@@ -36,11 +36,11 @@ export function YieldCropDrilldown({ crop, load, onClose }: {
   };
 
   return <Dialog open maxWidth="md" fullWidth fullScreen={fullScreen} onClose={onClose} aria-labelledby={titleId}>
-    <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+    <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, px: { xs: 2, sm: 3 } }}>
       <span id={titleId}>{crop.label}</span>
       <IconButton aria-label={t('common:actions.close')} onClick={onClose}><CloseIcon /></IconButton>
     </DialogTitle>
-    <DialogContent>
+    <DialogContent sx={{ px: { xs: 2, sm: 3 } }}>
       {!result && <Typography role="status">{t('loading')}</Typography>}
       {result && ('error' in result ? <Alert severity="error" action={<LoadRetryButton onClick={retry} />}>
         {t('errors.load')}

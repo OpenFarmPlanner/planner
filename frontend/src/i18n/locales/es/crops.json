@@ -1756,7 +1756,8 @@
             "reply_unread": "Nueva respuesta de quien la envió. Revísala individualmente.",
             "identity_change": "También cambia la variedad. Decide sobre ella por separado.",
             "deselected": "La has deseleccionado.",
-            "ai_suggestion_deviates": "La sugerencia de la IA difiere de aprobarlo todo."
+            "ai_suggestion_deviates": "La sugerencia de la IA difiere de aprobarlo todo.",
+            "internal_notes": "Hay notas internas."
           },
           "include": "Incluir «{{name}}»",
           "excluded": "No incluida"
@@ -2253,9 +2254,16 @@
             "removed": "{{actor}} quitó el rol a {{user}}.",
             "given_up": "{{user}} renunció al rol."
           }
-        }
+        },
+        "teamNameValue": "Nombre de equipo: {{name}}"
       },
-      "anonymousAccount": "Anónimo #{{id}}"
+      "anonymousAccount": "Anónimo #{{id}}",
+      "team": {
+        "title": "Equipo de moderación",
+        "loadError": "No se pudo cargar el equipo de moderación.",
+        "empty": "Actualmente no hay moderadores.",
+        "fallbackName": "Moderador #{{id}}"
+      }
     },
     "publishConfirm": {
       "title": "¿Publicar el cultivo?",
@@ -3266,6 +3274,32 @@
       "split": "La ficha se dividió en {{species}}.",
       "merge": "La ficha se fusionó en {{species}}.",
       "swap": "La ficha se sustituyó por {{species}}."
+    },
+    "internalNotes": {
+      "heading": "Notas internas",
+      "empty": "Aún no hay notas internas.",
+      "fieldLabel": "Nota interna",
+      "helper": "Solo los moderadores ven estas notas. Mantén un tono objetivo: las notas pueden divulgarse si alguien solicita sus datos.",
+      "save": "Guardar nota",
+      "saved": "Nota interna guardada.",
+      "saveError": "No se pudo guardar la nota interna.",
+      "loadError": "No se pudieron cargar las notas internas.",
+      "deleted": "Nota interna eliminada.",
+      "deleteError": "No se pudo eliminar la nota interna.",
+      "deleteTitle": "¿Eliminar nota interna?",
+      "deleteMessage": "Esta nota se eliminará de forma permanente para todos los moderadores.",
+      "formerModerator": "Antiguo moderador",
+      "deletedAccount": "Cuenta eliminada",
+      "readOnly": "Esta contribución está cerrada; las notas internas son de solo lectura.",
+      "closed": "Esta contribución se cerró; ya no se pueden modificar las notas internas.",
+      "countLabel_one": "{{count}} nota interna",
+      "countLabel_other": "{{count}} notas internas",
+      "errors": {
+        "required": "Escribe una nota.",
+        "tooLong": "Una nota puede tener como máximo {{max}} caracteres.",
+        "invalid": "La nota debe ser texto."
+      },
+      "countLabel_many": "{{count}} notas internas"
     }
   },
   "commands": {

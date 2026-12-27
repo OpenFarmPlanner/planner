@@ -1704,7 +1704,8 @@
             "reply_unread": "Nieuw antwoord van de indiener. Beoordeel hem afzonderlijk.",
             "identity_change": "Wijzigt ook het ras. Beslis er afzonderlijk over.",
             "deselected": "Door jou gedeselecteerd.",
-            "ai_suggestion_deviates": "De AI-suggestie wijkt af van alles goedkeuren."
+            "ai_suggestion_deviates": "De AI-suggestie wijkt af van alles goedkeuren.",
+            "internal_notes": "Er zijn interne notities."
           },
           "include": "“{{name}}” meenemen",
           "excluded": "Niet meegenomen"
@@ -2189,9 +2190,16 @@
             "removed": "{{actor}} heeft de rol van {{user}} ingetrokken.",
             "given_up": "{{user}} heeft de rol neergelegd."
           }
-        }
+        },
+        "teamNameValue": "Teamnaam: {{name}}"
       },
-      "anonymousAccount": "Anoniem #{{id}}"
+      "anonymousAccount": "Anoniem #{{id}}",
+      "team": {
+        "title": "Moderatieteam",
+        "loadError": "Het moderatieteam kon niet worden geladen.",
+        "empty": "Er zijn momenteel geen moderators.",
+        "fallbackName": "Moderator #{{id}}"
+      }
     },
     "publishConfirm": {
       "title": "Gewas publiceren?",
@@ -3154,6 +3162,31 @@
       "split": "Het item is gesplitst in {{species}}.",
       "merge": "Het item is samengevoegd in {{species}}.",
       "swap": "Het item is vervangen door {{species}}."
+    },
+    "internalNotes": {
+      "heading": "Interne notities",
+      "empty": "Nog geen interne notities.",
+      "fieldLabel": "Interne notitie",
+      "helper": "Alleen moderators zien deze notities. Blijf zakelijk: notities kunnen worden verstrekt als iemand zijn gegevens opvraagt.",
+      "save": "Notitie opslaan",
+      "saved": "Interne notitie opgeslagen.",
+      "saveError": "De interne notitie kon niet worden opgeslagen.",
+      "loadError": "De interne notities konden niet worden geladen.",
+      "deleted": "Interne notitie verwijderd.",
+      "deleteError": "De interne notitie kon niet worden verwijderd.",
+      "deleteTitle": "Interne notitie verwijderen?",
+      "deleteMessage": "Deze notitie wordt definitief verwijderd voor alle moderators.",
+      "formerModerator": "Voormalig moderator",
+      "deletedAccount": "Verwijderd account",
+      "readOnly": "Deze bijdrage is gesloten; interne notities zijn alleen-lezen.",
+      "closed": "Deze bijdrage is gesloten; interne notities kunnen niet meer worden gewijzigd.",
+      "countLabel_one": "{{count}} interne notitie",
+      "countLabel_other": "{{count}} interne notities",
+      "errors": {
+        "required": "Schrijf een notitie.",
+        "tooLong": "Een notitie mag maximaal {{max}} tekens bevatten.",
+        "invalid": "De notitie moet tekst zijn."
+      }
     }
   },
   "commands": {

@@ -53,7 +53,16 @@
       "message": "Je verliest meteen de moderatorrechten. Je bijdragen en beslissingen blijven bestaan.",
       "done": "Je hebt de moderatorrol neergelegd."
     },
-    "motivationRequired": "Schrijf waarom je wilt modereren."
+    "motivationRequired": "Schrijf waarom je wilt modereren.",
+    "team": {
+      "nameLabel": "Naam in het moderatieteam",
+      "languagesLabel": "Talen waarin je kunt modereren",
+      "visibilityHint": "Andere moderators zien deze naam en je talen, maar niet je e-mailadres.",
+      "nameRequired": "Vul een naam in voor het moderatieteam.",
+      "languagesRequired": "Selecteer minstens één taal.",
+      "save": "Opslaan",
+      "saved": "Teamgegevens opgeslagen."
+    }
   },
   "actions": {
     "saveProfile": "Profiel opslaan",

@@ -1,0 +1,37 @@
+id = "3166-moderation-team-internal-notes"
+category = "new"
+highlight = false
+legal = true
+legal_document = "privacy"
+
+[text.de]
+summary = "Moderatoren der Kulturbibliothek sehen jetzt ihr Team (ohne E-Mail-Adressen) und können interne Notizen zu Beiträgen schreiben."
+details = "Beim Annehmen einer Einladung, beim Bewerben und in den Kontoeinstellungen legen Moderatoren ihren Teamnamen und ihre Sprachen fest; die Datenschutzerklärung wurde um Teamdaten und interne Notizen ergänzt."
+
+[text.en]
+summary = "Crop library moderators can now see their team (without email addresses) and write internal notes on contributions."
+details = "When accepting an invitation, applying, or in account settings, moderators choose their team name and languages; the privacy policy now covers team details and internal notes."
+
+[text.fr]
+summary = "Les modérateurs de la bibliothèque de cultures voient désormais leur équipe (sans adresses e-mail) et peuvent écrire des notes internes sur les contributions."
+details = "Lors de l’acceptation d’une invitation, d’une candidature ou dans les paramètres du compte, les modérateurs indiquent leur nom d’équipe et leurs langues ; la politique de confidentialité couvre désormais ces informations et les notes internes."
+
+[text.es]
+summary = "Los moderadores de la biblioteca de cultivos ven a su equipo (sin correos) y pueden escribir notas internas en las contribuciones."
+details = "Al aceptar una invitación, solicitar el rol o en los ajustes de la cuenta, los moderadores eligen su nombre de equipo y sus idiomas; la política de privacidad explica ahora estos datos y las notas internas."
+
+[text.it]
+summary = "I moderatori della biblioteca delle colture ora vedono il proprio team (senza indirizzi e-mail) e possono scrivere note interne sui contributi."
+details = "Quando accettano un invito, presentano una candidatura o nelle impostazioni dell’account, i moderatori scelgono nome del team e lingue; l’informativa sulla privacy ora copre questi dati e le note interne."
+
+[text.pt]
+summary = "Os moderadores da biblioteca de culturas veem agora a sua equipa (sem endereços de e-mail) e podem escrever notas internas nas contribuições."
+details = "Ao aceitar um convite, ao candidatar-se ou nas definições da conta, os moderadores definem o nome na equipa e os idiomas; a política de privacidade passa a cobrir esses dados e as notas internas."
+
+[text.nl]
+summary = "Moderators van de gewassenbibliotheek zien nu hun team (zonder e-mailadressen) en kunnen interne notities bij bijdragen schrijven."
+details = "Bij het accepteren van een uitnodiging, bij een aanvraag of in de accountinstellingen kiezen moderators hun teamnaam en talen; de privacyverklaring beschrijft nu ook deze gegevens en interne notities."
+
+[text.sv]
+summary = "Moderatorer för grödbiblioteket ser nu sitt team (utan e-postadresser) och kan skriva interna anteckningar på bidrag."
+details = "När en inbjudan accepteras, vid en ansökan eller i kontoinställningarna väljer moderatorer sitt teamnamn och sina språk; integritetspolicyn omfattar nu även teamuppgifter och interna anteckningar."

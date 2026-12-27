@@ -139,6 +139,9 @@ class ModeratorMessagesViewSet(_SessionMessagesViewSet):
         except PublicCropChangeProposal.DoesNotExist:
             return _not_found()
         payload = contribution_messages.moderator_thread(proposal, request.user)
+        from farm.services.contribution_notes import resolve_internal_note_notifications_for_user
+
+        resolve_internal_note_notifications_for_user(proposal.pk, request.user.pk)
         payload['proposal'] = PublicCropChangeProposalSerializer(
             proposal, context={'request': request},
         ).data

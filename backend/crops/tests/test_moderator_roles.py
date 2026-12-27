@@ -56,8 +56,15 @@ class ModeratorRoleTestCase(APITestCase):
     def invite(self, email: str = 'grower@example.com', *, by: Any = None):
         return self.as_user(by or self.admin).post(INVITATIONS_URL, {'email': email}, format='json')
 
-    def answer(self, user: Any, invitation_id: int, action: str):
-        return self.as_user(user).post(f'{INVITATIONS_URL}{invitation_id}/{action}/')
+    def answer(self, user: Any, invitation_id: int, action: str, **payload: Any):
+        data = (
+            {'team_name': 'Team Grower', 'languages': ['de'], **payload}
+            if action == 'accept'
+            else payload
+        )
+        return self.as_user(user).post(
+            f'{INVITATIONS_URL}{invitation_id}/{action}/', data, format='json',
+        )
 
     def is_moderator(self, user: Any) -> bool:
         return is_public_library_moderator(User.objects.get(pk=user.pk))
@@ -226,7 +233,9 @@ class RemovalTests(ModeratorRoleTestCase):
             self.as_user(self.grower).post(f'{MODERATORS_URL}give-up/').status_code, 404,
         )
         applied = self.as_user(self.grower).post(
-            REQUESTS_URL, {'motivation': 'Again'}, format='json',
+            REQUESTS_URL,
+            {'motivation': 'Again', 'team_name': 'Grower Again', 'languages': ['de', 'en']},
+            format='json',
         )
         self.assertEqual(applied.status_code, status.HTTP_201_CREATED)
 
@@ -407,3 +416,148 @@ class RecordTests(ModeratorRoleTestCase):
         ).exists())
         self.grower.delete()
         self.assertFalse(PublicLibraryModeratorRoleEvent.objects.exists())
+
+
+class ModerationTeamTests(ModeratorRoleTestCase):
+    def test_accept_and_apply_require_team_name_and_languages(self) -> None:
+        invitation_id = self.invite().data['id']
+        for bad in (
+            {'team_name': '', 'languages': ['de']},
+            {'team_name': '   ', 'languages': ['de']},
+            {'team_name': 'A' * 256, 'languages': ['de']},
+            {'team_name': 'Alice', 'languages': []},
+            {'team_name': 'Alice', 'languages': ['zz']},
+        ):
+            res = self.as_user(self.grower).post(
+                f'{INVITATIONS_URL}{invitation_id}/accept/', bad, format='json',
+            )
+            self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertIn('field', res.data)
+        self.assertFalse(self.is_moderator(self.grower))
+
+        bad_req = self.as_user(self.grower).post(
+            REQUESTS_URL,
+            {'motivation': 'Help', 'team_name': '', 'languages': ['de']},
+            format='json',
+        )
+        self.assertEqual(bad_req.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_team_list_excludes_email_username_and_invitations(self) -> None:
+        from accounts.models import PublicProfile
+        from crops.models import PublicLibraryModeratorProfile
+
+        mod = _user('team-mod')
+        grant_public_library_moderator_access(mod)
+        PublicLibraryModeratorProfile.objects.create(
+            user=mod, team_name='Herb Mod', languages=['de', 'fr'],
+        )
+        no_profile = _user('silent-mod')
+        grant_public_library_moderator_access(no_profile)
+        pub_only = _user('pub-mod')
+        grant_public_library_moderator_access(pub_only)
+        PublicProfile.objects.create(user=pub_only, public_display_name='Public Display')
+        # Open invitation must NOT appear in team list.
+        self.invite('grower@example.com')
+
+        res = self.as_user(mod).get(f'{MODERATORS_URL}team/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        members = res.data['members']
+        self.assertEqual(len(members), 4)
+        for member in members:
+            self.assertEqual(set(member.keys()), {'user_id', 'name', 'languages', 'is_admin'})
+        raw = str(res.data)
+        self.assertNotIn('@example.com', raw)
+        self.assertNotIn('silent-mod', raw)
+        self.assertNotIn('grower', raw)
+
+        by_id = {m['user_id']: m for m in members}
+        self.assertEqual(by_id[mod.pk]['name'], 'Herb Mod')
+        self.assertEqual(by_id[mod.pk]['languages'], ['de', 'fr'])
+        self.assertEqual(by_id[no_profile.pk]['name'], '')
+        self.assertEqual(by_id[no_profile.pk]['languages'], [])
+        self.assertEqual(by_id[pub_only.pk]['name'], 'Public Display')
+        self.assertTrue(by_id[self.admin.pk]['is_admin'])
+
+        # Non-admin moderator still gets 403 on admin endpoints.
+        for admin_url in (MODERATORS_URL, REQUESTS_URL, EVENTS_URL):
+            self.assertEqual(
+                self.as_user(mod).get(admin_url).status_code, status.HTTP_403_FORBIDDEN,
+            )
+
+        # Admin overview includes team_name and languages.
+        overview = self.as_user(self.admin).get(MODERATORS_URL)
+        self.assertEqual(overview.status_code, status.HTTP_200_OK)
+        admin_row = next(r for r in overview.data['moderators'] if r['user_id'] == mod.pk)
+        self.assertEqual(admin_row['team_name'], 'Herb Mod')
+        self.assertEqual(admin_row['languages'], ['de', 'fr'])
+
+    def test_profile_update_access_denied_and_cleared_on_end_or_reject(self) -> None:
+        from crops.models import CropLibraryApiToken, PublicLibraryModeratorProfile
+
+        # Apply -> reject clears team_name and languages on request.
+        req_res = self.as_user(self.grower).post(
+            REQUESTS_URL,
+            {'motivation': 'Happy to help', 'team_name': 'Applicant Name', 'languages': ['es']},
+            format='json',
+        )
+        self.assertEqual(req_res.status_code, status.HTTP_201_CREATED)
+        rej = self.as_user(self.admin).post(
+            f'{REQUESTS_URL}{req_res.data["id"]}/reject/',
+            {'review_note': 'Not now'},
+            format='json',
+        )
+        self.assertEqual(rej.status_code, status.HTTP_200_OK)
+        rejected_row = PublicLibraryModeratorRequest.objects.get(pk=req_res.data['id'])
+        self.assertEqual(rejected_row.team_name, '')
+        self.assertEqual(rejected_row.languages, [])
+
+        # Accept -> update -> give up deletes profile and revokes team access immediately.
+        inv_id = self.invite().data['id']
+        self.answer(self.grower, inv_id, 'accept', team_name='Initial', languages=['en'])
+        self.assertTrue(
+            PublicLibraryModeratorProfile.objects.filter(
+                user=self.grower, team_name='Initial',
+            ).exists(),
+        )
+        patched = self.as_user(self.grower).patch(
+            f'{MODERATORS_URL}me/',
+            {'team_name': 'Updated', 'languages': ['de', 'sv']},
+            format='json',
+        )
+        self.assertEqual(patched.status_code, status.HTTP_200_OK)
+        self.assertEqual(patched.data['team_name'], 'Updated')
+        self.assertEqual(patched.data['languages'], ['de', 'sv'])
+
+        # Data export contains own moderator_profile.
+        export = build_personal_data_export(self.grower)
+        self.assertEqual(export['moderator_profile']['team_name'], 'Updated')
+        self.assertEqual(export['moderator_profile']['languages'], ['de', 'sv'])
+
+        # Non-moderator and crop-library token are denied team/me endpoints.
+        outsider = _user('outsider')
+        self.assertEqual(
+            self.as_user(outsider).get(f'{MODERATORS_URL}team/').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        _clt, clt_raw = CropLibraryApiToken.create_token(
+            user=self.admin, name='Admin CLT', scope=CropLibraryApiToken.SCOPE_READ,
+        )
+        tok_client = APIClient()
+        tok_client.credentials(HTTP_AUTHORIZATION=f'Bearer {clt_raw}')
+        self.assertEqual(
+            tok_client.get(f'{MODERATORS_URL}team/').status_code, status.HTTP_403_FORBIDDEN,
+        )
+
+        # Giving up removes profile and revokes access on the next request.
+        self.assertEqual(
+            self.as_user(self.grower).post(f'{MODERATORS_URL}give-up/').status_code, 204,
+        )
+        self.assertFalse(PublicLibraryModeratorProfile.objects.filter(user=self.grower).exists())
+        self.assertEqual(
+            self.as_user(self.grower).get(f'{MODERATORS_URL}team/').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.as_user(self.grower).get(f'{MODERATORS_URL}me/').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )

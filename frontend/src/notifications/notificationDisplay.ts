@@ -120,6 +120,7 @@ const CONTRIBUTION_NOTIFICATION_TYPES: ReadonlySet<string> = new Set([
   'public_crop_change_proposal_closed',
   ...CONTRIBUTION_MESSAGE_TYPES,
   'public_crop_contribution_reply',
+  'public_crop_contribution_internal_note',
 ]);
 
 /**
@@ -248,8 +249,11 @@ export function getNotificationLink(notification: AppNotification): string | nul
       return `/app/crop-library?view=contributions&contributionId=${contributionId}`;
     }
   }
-  // A contributor's reply opens that contribution on the moderation page (#2753).
-  if (notification.notification_type === 'public_crop_contribution_reply') {
+  // A contributor's reply or internal note opens that contribution on the moderation page (#2753, #3166).
+  if (
+    notification.notification_type === 'public_crop_contribution_reply'
+    || notification.notification_type === 'public_crop_contribution_internal_note'
+  ) {
     const contributionId = contributionIdOf(notification);
     return contributionId
       ? `${MODERATION_PAGE_PATH}?contributionId=${contributionId}`

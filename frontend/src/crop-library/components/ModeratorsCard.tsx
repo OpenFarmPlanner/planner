@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { type FormEvent, memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -26,6 +26,7 @@ import type {
 } from '../../api/types';
 import { ConfirmationDialog } from '../../components/feedback/ConfirmationDialog';
 import { useTranslation } from '../../i18n';
+import { formatModerationLanguages } from '../moderatorRole';
 import { focusFirstInvalidField } from '../../utils/formValidation';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 
@@ -216,12 +217,12 @@ function RoleRecord({ formatDate, reloadToken }: {
 /**
  * The library admins' list of moderators and open invitations (#2923).
  */
-export default function ModeratorsCard({ formatDate, refreshToken }: {
+function ModeratorsCard({ formatDate, refreshToken }: {
   formatDate: (value?: string | null) => string;
   /** Bumped by the page after a decision elsewhere, such as an approved request. */
   refreshToken: number;
 }) {
-  const { t } = useTranslation(['crops', 'common']);
+  const { t, i18n } = useTranslation(['crops', 'common']);
   const [overview, setOverview] = useState<PublicLibraryModeratorOverview | null>(null);
   const [failed, setFailed] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
@@ -315,31 +316,46 @@ export default function ModeratorsCard({ formatDate, refreshToken }: {
       ) : (
         <>
           <Box component="ul" aria-label={t(`${prefix}.title`)} sx={{ listStyle: 'none', m: 0, p: 0 }}>
-            {overview.moderators.map((moderator) => (
-              <Box component="li" key={moderator.user_id} sx={rowSx}>
-                <Box sx={rowTextSx}>
-                  <Stack direction="row" sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-                    <Typography variant="body2">{moderator.user_label}</Typography>
-                    {moderator.is_admin ? <Chip size="small" label={t(`${prefix}.admin`)} /> : null}
-                  </Stack>
-                  {moderator.user_label === moderator.email ? null : (
-                    <Typography variant="caption" color="text.secondary" component="p">{moderator.email}</Typography>
+            {overview.moderators.map((moderator) => {
+              const languageLabel = formatModerationLanguages(
+                moderator.languages,
+                i18n.resolvedLanguage ?? i18n.language,
+              );
+              const teamName = (moderator.team_name ?? '').trim();
+              const showTeamName = Boolean(teamName && teamName !== moderator.user_label);
+              const secondaryParts = [
+                moderator.user_label === moderator.email ? '' : moderator.email,
+                showTeamName ? t('library.moderation.moderators.teamNameValue', { name: teamName }) : '',
+                languageLabel,
+              ].filter(Boolean);
+              return (
+                <Box component="li" key={moderator.user_id} sx={rowSx}>
+                  <Box sx={rowTextSx}>
+                    <Stack direction="row" sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+                      <Typography variant="body2">{moderator.user_label}</Typography>
+                      {moderator.is_admin ? <Chip size="small" label={t(`${prefix}.admin`)} /> : null}
+                    </Stack>
+                    {secondaryParts.length > 0 ? (
+                      <Typography variant="caption" color="text.secondary" component="p">
+                        {secondaryParts.join(' · ')}
+                      </Typography>
+                    ) : null}
+                  </Box>
+                  {moderator.is_admin ? null : (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color="error"
+                      disabled={busy}
+                      onClick={() => setRemoval(moderator)}
+                      aria-label={t(`${prefix}.removeFor`, { user: moderator.user_label, interpolation: { escapeValue: false } })}
+                    >
+                      {t(`${prefix}.remove`)}
+                    </Button>
                   )}
                 </Box>
-                {moderator.is_admin ? null : (
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    color="error"
-                    disabled={busy}
-                    onClick={() => setRemoval(moderator)}
-                    aria-label={t(`${prefix}.removeFor`, { user: moderator.user_label, interpolation: { escapeValue: false } })}
-                  >
-                    {t(`${prefix}.remove`)}
-                  </Button>
-                )}
-              </Box>
-            ))}
+              );
+            })}
           </Box>
           {overview.invitations.length > 0 ? (
             <>
@@ -375,3 +391,5 @@ export default function ModeratorsCard({ formatDate, refreshToken }: {
     </Paper>
   );
 }
+
+export default memo(ModeratorsCard);

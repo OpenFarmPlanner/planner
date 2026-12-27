@@ -1037,6 +1037,22 @@ live contributions), and `author_id` on contributor entries in the moderator
 message thread are strictly omitted/null for non-moderators, visitors, project
 views, API tokens, crop-library tokens and MCP connections (#2750).
 
+**Moderation team & internal notes (#3166).** Applying for or accepting a
+moderator role requires a team name (max 255 characters, separate from the
+public display name) and at least one supported moderation language, stored in
+`PublicLibraryModeratorProfile` (and temporarily on
+`PublicLibraryModeratorRequest` while pending; cleared on rejection, role end or
+account deletion). Moderators manage both in account settings and see their team
+in the *Contributors* tab (available to every moderator) via the session-only
+`GET /api/public-library/moderators/team/` endpoint (`user_id`, `name`,
+`languages`, `is_admin` — never emails, usernames, invitations or role history).
+Admins keep their existing *Moderators* card enhanced with team name and
+languages. Internal notes on contributions live in their own table
+(`PublicCropChangeProposalInternalNote`), accessed strictly through moderator
+browser-session endpoints (`/api/public-crops/contribution-notes/<id>/` and
+`.../<note_id>/`), with `internal_note_count` annotated on the session queue
+only.
+
 Discussion records and public revisions (`PublicCropRevision`) do not
 touch project-owned `Crop` rows. Editing or reverting a public entry changes
 only the shared public-library row; projects that already imported an entry

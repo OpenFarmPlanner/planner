@@ -58,6 +58,10 @@ const apiMocks = vi.hoisted(() => ({
   moderatorContributionMessages: vi.fn(),
   sendModeratorContributionMessage: vi.fn(),
   markContributionRepliesDone: vi.fn(),
+  contributionInternalNotes: vi.fn(),
+  addContributionInternalNote: vi.fn(),
+  deleteContributionInternalNote: vi.fn(),
+  moderatorTeam: vi.fn(),
   plantHealthList: vi.fn(),
 }));
 
@@ -171,6 +175,7 @@ vi.mock('../api/api', () => ({
   },
   publicLibraryModeratorAPI: {
     overview: apiMocks.moderatorOverview,
+    team: apiMocks.moderatorTeam,
     invite: apiMocks.moderatorInvite,
     remove: apiMocks.moderatorRemove,
     withdrawInvitation: apiMocks.moderatorWithdraw,
@@ -207,6 +212,9 @@ vi.mock('../api/api', () => ({
     moderatorContributionMessages: apiMocks.moderatorContributionMessages,
     sendModeratorContributionMessage: apiMocks.sendModeratorContributionMessage,
     markContributionRepliesDone: apiMocks.markContributionRepliesDone,
+    contributionInternalNotes: apiMocks.contributionInternalNotes,
+    addContributionInternalNote: apiMocks.addContributionInternalNote,
+    deleteContributionInternalNote: apiMocks.deleteContributionInternalNote,
   },
 }));
 
@@ -276,6 +284,14 @@ describe('PublicLibraryModerationPage', () => {
       data: {
         contribution: 11, status: 'pending', entries: [], state: null, max_length: 2000,
         can_send: true, has_unhandled_reply: false,
+      },
+    });
+    apiMocks.contributionInternalNotes.mockResolvedValue({
+      data: { contribution: 11, status: 'pending', can_write: true, max_length: 2000, notes: [] },
+    });
+    apiMocks.moderatorTeam.mockResolvedValue({
+      data: {
+        members: [{ user_id: 1, name: 'Team Alpha', languages: ['de', 'en'], is_admin: true }],
       },
     });
     apiMocks.changePackages.mockResolvedValue({ data: { results: [] } });
@@ -2728,15 +2744,19 @@ describe('PublicLibraryModerationPage', () => {
       expect(screen.getByRole('tab', { name, hidden: true })).toHaveAttribute('aria-selected', 'true');
     });
 
-    it('hides the contributors tab without any of its sections', async () => {
+    it('shows the contributors tab with the moderation team card for non-admin moderators (#3166)', async () => {
       authUser.is_staff = false;
       authUser.crop_library_contributor_trust_enabled = false;
 
       renderPage(tabPath('contributors'));
 
-      expect(await screen.findByRole('tab', { name: /Beiträge/ })).toHaveAttribute('aria-selected', 'true');
-      expect(screen.queryByRole('tab', { name: /Mitwirkende/ })).not.toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Entfernt' })).toBeInTheDocument();
+      expect(await screen.findByRole('tab', { name: /Mitwirkende/ })).toHaveAttribute('aria-selected', 'true');
+      expect(await screen.findByTestId('moderation-team-card')).toBeInTheDocument();
+      expect(screen.getByText('Moderationsteam')).toBeInTheDocument();
+      expect(screen.getByText('Team Alpha')).toBeInTheDocument();
+      expect(screen.queryByText('Moderator-Anfragen')).not.toBeInTheDocument();
+      expect(apiMocks.moderatorOverview).not.toHaveBeenCalled();
+      expect(apiMocks.moderatorTeam).toHaveBeenCalled();
     });
   });
 });

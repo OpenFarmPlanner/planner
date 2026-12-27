@@ -1,0 +1,36 @@
+id = "version-history-values-mobile-actions"
+category = "fixed"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+title = "Übersetzte Werte und mobile Aktionen im Versionsverlauf"
+summary = "Der Versionsverlauf der Kulturbibliothek zeigt Feldnamen, Werte und Einheiten übersetzt und bricht Schaltflächen mobil um."
+
+[text.en]
+title = "Localized values and mobile actions in version history"
+summary = "The crop library version history now shows localized field labels, values, and units, and wraps action buttons cleanly on phones."
+
+[text.fr]
+title = "Valeurs traduites et actions mobiles dans l'historique des versions"
+summary = "L'historique des versions affiche désormais les libellés, valeurs et unités traduits et renvoie les boutons à la ligne sur mobile."
+
+[text.es]
+title = "Valores traducidos y acciones móviles en el historial de versiones"
+summary = "El historial de versiones muestra ahora etiquetas, valores y unidades traducidos y ajusta los botones a la pantalla en móvil."
+
+[text.it]
+title = "Valori tradotti e azioni mobili nella cronologia versioni"
+summary = "La cronologia versioni mostra ora etichette, valori e unità tradotti e manda a capo i pulsanti sugli schermi stretti."
+
+[text.pt]
+title = "Valores traduzidos e ações móveis no histórico de versões"
+summary = "O histórico de versões mostra agora etiquetas, valores e unidades traduzidos e ajusta os botões em ecrãs estreitos."
+
+[text.nl]
+title = "Vertaalde waarden en mobiele acties in de versiegeschiedenis"
+summary = "De versiegeschiedenis toont nu vertaalde veldnamen, waarden en eenheden en breekt de knoppen op smalle schermen netjes af."
+
+[text.sv]
+title = "Översatta värden och mobilåtgärder i versionshistoriken"
+summary = "Versionshistoriken visar nu översatta fältnamn, värden och enheter och radbryter knapparna snyggt på smala skärmar."

@@ -9,6 +9,10 @@ import { useTranslation } from '../i18n';
 import { formatSeasonPeriod } from '../seasons/formatSeasonDate';
 import { growingAreaChoices } from './growingAreaFilterChoices';
 import {
+  renderLimitedFilterTags,
+  singleLineFilterAutocompleteSx,
+} from './yieldFilterAutocomplete';
+import {
   forecastCropTerms,
   forecastDateRangeError,
   forecastVarietyChoices,
@@ -29,9 +33,7 @@ export interface ForecastFilterControlProps {
 const readId = (value: string): number | null => (value === 'all' ? null : Number(value));
 const autocompleteSx = {
   '& .MuiInputBase-root': { minHeight: 44 },
-  '& .MuiAutocomplete-clearIndicator': { visibility: 'visible' },
-  // Keeps the first chip and its "+n" summary on one line in the narrow toolbar field.
-  '&:not(.Mui-focused) .MuiAutocomplete-input': { minWidth: 0 },
+  ...singleLineFilterAutocompleteSx,
 } as const;
 
 export function ForecastCropSelect({ filters, onChange, sx, crops, varieties, limitTags }: ForecastFilterControlProps & {
@@ -44,13 +46,14 @@ export function ForecastCropSelect({ filters, onChange, sx, crops, varieties, li
   const selected = crops.filter(crop => filters.cropIds.includes(crop.id));
   return (
     <Autocomplete
-      id={id} multiple options={crops} value={selected} limitTags={limitTags} disableCloseOnSelect
+      id={id} multiple options={crops} value={selected} disableCloseOnSelect
       openOnFocus size="small" clearText={t('filters.clearCrops')}
       getOptionLabel={crop => crop.name} getOptionKey={crop => crop.id}
       isOptionEqualToValue={(crop, value) => crop.id === value.id}
       filterOptions={(options, { inputValue }) => options.filter(crop =>
         matchesForecastSearch(forecastCropTerms(crop.id, varieties), inputValue))}
       onChange={(_, next) => onChange(withForecastCrops(filters, next.map(crop => crop.id), varieties))}
+      renderValue={renderLimitedFilterTags(limitTags, crop => crop.name)}
       renderInput={params => (
         <TextField {...params} label={t('filters.crop')}
           placeholder={selected.length === 0 ? t('filters.allCrops') : undefined}
@@ -71,13 +74,14 @@ export function ForecastVarietySelect({ filters, onChange, sx, varieties, limitT
   const selected = options.filter(variety => filters.varietyIds.includes(variety.id));
   return (
     <Autocomplete
-      id={id} multiple options={options} value={selected} limitTags={limitTags} disableCloseOnSelect
+      id={id} multiple options={options} value={selected} disableCloseOnSelect
       openOnFocus size="small" clearText={t('filters.clearVarieties')}
       getOptionLabel={variety => variety.name} getOptionKey={variety => variety.id}
       isOptionEqualToValue={(variety, value) => variety.id === value.id}
       filterOptions={(items, { inputValue }) => items.filter(variety =>
         matchesForecastSearch(variety.terms, inputValue))}
       onChange={(_, next) => onChange({ ...filters, varietyIds: next.map(variety => variety.id) })}
+      renderValue={renderLimitedFilterTags(limitTags, variety => variety.name)}
       renderInput={params => (
         <TextField {...params} label={t('filters.variety')}
           placeholder={selected.length === 0 ? t('filters.allVarieties') : undefined}
