@@ -1,0 +1,37 @@
+id = "3164-moderation-suggestion-ux"
+category = "improved"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Übernommene KI-Ablehnungsvorschläge sind in der Moderation klar erkennbar, und eine unpassende Rückmeldung oder ein erneuerter Vorschlag werden gemeldet."
+details = "Alle ablehnbaren Feldgruppen wechseln auf „Nicht übernehmen“ und „Ablehnen“ wird hervorgehoben. Entscheidest du dich mit unverändertem Entwurf der Rückmeldung gegen den Vorschlag, fragt die App vorher nach. Bei einem inzwischen erneuerten Vorschlag zeigt der erste Klick die neue Fassung mit einem Hinweis."
+
+[text.en]
+summary = "Applied AI rejection suggestions stand out in moderation, with warnings for contradicting feedback drafts and updated suggestions."
+details = "Every rejectable field group switches to “Don't apply” and “Reject” becomes prominent. Deciding against an applied suggestion with an unchanged draft note asks first. When a suggestion was updated while the dialog was open, the first click shows the new version with a notice."
+
+[text.fr]
+summary = "Les suggestions de refus reprises sont bien visibles en modération, avec avertissement pour un retour inadapté ou une suggestion mise à jour."
+details = "Chaque groupe de champs refusable passe à « Ne pas appliquer » et « Refuser » est mis en avant. Décider contre la suggestion avec un brouillon inchangé demande confirmation. Si la suggestion a été mise à jour, le premier clic affiche la nouvelle version avec un message."
+
+[text.es]
+summary = "Las sugerencias de rechazo aplicadas destacan en moderación, con aviso si el borrador contradice la decisión o si la sugerencia se actualizó."
+details = "Cada grupo de campos rechazable pasa a «No aplicar» y se destaca «Rechazar». Si decides en contra con el borrador sin cambiar, la aplicación pregunta antes. Si la sugerencia se actualizó mientras tanto, el primer clic muestra la nueva versión con un aviso."
+
+[text.it]
+summary = "I suggerimenti di rifiuto applicati sono ben visibili in moderazione, con avviso per bozze di feedback incoerenti o suggerimenti aggiornati."
+details = "Ogni gruppo di campi rifiutabile passa a «Non applicare» e «Rifiuta» viene messo in evidenza. Se decidi contro il suggerimento con la bozza invariata, l'app chiede conferma. Se il suggerimento è stato aggiornato nel frattempo, il primo clic mostra la nuova versione con un avviso."
+
+[text.pt]
+summary = "As sugestões de rejeição aplicadas destacam-se na moderação, com aviso para rascunhos contraditórios ou sugestões atualizadas."
+details = "Cada grupo de campos rejeitável passa a «Não aplicar» e «Rejeitar» fica em destaque. Decidir contra a sugestão com o rascunho inalterado pede confirmação primeiro. Se a sugestão tiver sido atualizada entretanto, o primeiro clique mostra a nova versão com um aviso."
+
+[text.nl]
+summary = "Overgenomen AI-afwijzingssuggesties vallen op in de moderatie, met meldingen bij tegenstrijdige feedback en vernieuwde suggesties."
+details = "Elke afwijsbare veldgroep gaat naar ‘Niet toepassen’ en ‘Afwijzen’ wordt benadrukt. Beslis je tegen de suggestie met een ongewijzigd concept, dan vraagt de app eerst om bevestiging. Bij een vernieuwde suggestie toont de eerste klik de nieuwe versie met een melding."
+
+[text.sv]
+summary = "Ifyllda AI-förslag om avslag syns tydligt i modereringen, med varning för motsägelsefull återkoppling och uppdaterade förslag."
+details = "Varje fältgrupp som kan avvisas sätts till ”Tillämpa inte” och ”Avvisa” framhävs. Om du beslutar emot förslaget med oförändrat utkast frågar appen först. Om förslaget har uppdaterats under tiden visar första klicket den nya versionen med ett meddelande."

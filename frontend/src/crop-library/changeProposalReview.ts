@@ -39,16 +39,24 @@ export function initialGroupDecisions(review: PublicCropProposalReview): GroupDe
 
 /**
  * The field-group decisions an AI suggestion proposes, ready for the moderator
- * to check (#2751). Starts from the defaults and applies each suggested
- * decision the group allows; a suggested rejection of the whole contribution
- * leaves the groups as they are, since "Reject" decides it as a whole.
+ * to check (#2751, #3164). For a suggested rejection every group that can be
+ * rejected on its own starts rejected so the form shows the recommendation;
+ * non-rejectable groups keep their defaults and "Reject" still decides the
+ * contribution as a whole without sending group decisions.
  */
 export function suggestedGroupDecisions(
   review: PublicCropProposalReview,
   suggestion: PublicCropModerationSuggestion,
 ): GroupDecisionDrafts {
   const drafts = initialGroupDecisions(review);
-  if (suggestion.recommendation === 'reject') return drafts;
+  if (suggestion.recommendation === 'reject') {
+    openGroups(review).forEach((group) => {
+      if (canRejectGroup(group)) {
+        drafts[group.key] = { decision: 'reject', note: '' };
+      }
+    });
+    return drafts;
+  }
   const groups = new Map(openGroups(review).map((group) => [group.key, group]));
   suggestion.group_decisions.forEach((item) => {
     const group = groups.get(item.group);
@@ -58,6 +66,16 @@ export function suggestedGroupDecisions(
     if (allowed) drafts[group.key] = { decision: item.decision, note: item.note ?? '' };
   });
   return drafts;
+}
+
+/** Whether every open group that can be rejected on its own is currently rejected (#3164). */
+export function allRejectableGroupsRejected(
+  review: PublicCropProposalReview,
+  decisions: GroupDecisionDrafts,
+): boolean {
+  return openGroups(review)
+    .filter(canRejectGroup)
+    .every((group) => decisions[group.key]?.decision === 'reject');
 }
 
 export function canAcceptGroup(group: PublicCropProposalGroupReview): boolean {

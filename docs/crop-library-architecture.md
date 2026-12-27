@@ -1521,11 +1521,29 @@ The rules live in `farm/services/moderation_suggestions.py`:
   links, everything else is plain text), connection name and date. The panel
   appears only for pending contributions in the *Offen* view. **KI-Vorschlag übernehmen** reloads the review
   first: if the contribution changed meanwhile, the suggestion is marked
-  outdated; otherwise it fills the field-group decisions (only those each group
-  allows) and the feedback note. Nothing is saved until the moderator chooses
-  the existing *Annehmen* or *Ablehnen*. The bulk approval lists each
-  contribution's suggestion; its rules are unchanged. The moderation page loads
-  the evaluation totals alongside the queue, never holding it up.
+  outdated; if the AI client stored a newer suggestion while the dialog was
+  open, the first click shows the new version with a notice
+  (*Der Vorschlag wurde inzwischen erneuert. Prüfe ihn und übernimm ihn dann.*)
+  and leaves the form unchanged until a second click; otherwise it fills the
+  field-group decisions (only those each group allows) and the feedback note.
+  For a suggested rejection every individually rejectable open group is set to
+  *Nicht übernehmen* (non-rejectable groups keep their defaults), *Ablehnen*
+  becomes the prominent (`contained`) button while *Annehmen* drops to
+  `outlined`, and the status line states *Vorschlag übernommen: Ablehnen.
+  Gespeichert wird erst mit „Ablehnen“.* (switching a rejectable group back to
+  *Übernehmen* restores the normal button emphasis; *Ablehnen* still sends no
+  group decisions). On an edit with every group rejected *Annehmen* stays
+  blocked by `noGroupAccepted`; on a new entry with non-rejectable identity
+  groups it stays possible at lower emphasis. Nothing is saved until the
+  moderator chooses *Annehmen* or *Ablehnen*. If the moderator took over a
+  suggested rejection and then approves, or took over a suggested approval and
+  then rejects, while the feedback field still holds the unchanged draft from
+  the suggestion, a confirmation dialog warns first and offers *Rückmeldung
+  bearbeiten* (returning focus to the note field) or *Trotzdem senden* (undoing
+  an approval itself is tracked separately as part 2 of #3164). The bulk
+  approval lists each contribution's suggestion; its rules are unchanged. The
+  moderation page loads the evaluation totals alongside the queue, never holding
+  it up.
 - **Contributors never see it.** My contributions, project contributions, the
   data export and the minimized queue responses of tokens and connections leave
   it out.

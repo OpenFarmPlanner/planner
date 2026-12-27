@@ -1760,6 +1760,12 @@
           "sources": "Quellen",
           "noteDraft": "Entwurf der Rückmeldung",
           "applied": "Vorschlag übernommen. Gespeichert wird erst mit „Annehmen“ oder „Ablehnen“.",
+          "appliedReject": "Vorschlag übernommen: Ablehnen. Gespeichert wird erst mit „Ablehnen“.",
+          "renewed": "Der Vorschlag wurde inzwischen erneuert. Prüfe ihn und übernimm ihn dann.",
+          "oppositeNoteTitle": "Rückmeldung prüfen",
+          "oppositeNoteBody": "Die Rückmeldung stammt aus dem KI-Vorschlag und passt vielleicht nicht zu deiner Entscheidung.",
+          "editNote": "Rückmeldung bearbeiten",
+          "sendAnyway": "Trotzdem senden",
           "checkError": "Der Vorschlag konnte nicht geprüft werden. Versuche es erneut.",
           "evaluation": "KI-Vorschläge der letzten {{days}} Tage: {{matched}} wie vorgeschlagen entschieden, {{changed}} geändert, {{opposite}} gegenteilig entschieden, {{unclear}} ohne Empfehlung"
         },

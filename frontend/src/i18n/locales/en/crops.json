@@ -1760,6 +1760,12 @@
           "sources": "Sources",
           "noteDraft": "Draft feedback",
           "applied": "Suggestion applied. Nothing is saved until you choose “Approve” or “Reject”.",
+          "appliedReject": "Suggestion applied: reject. Nothing is saved until you select “Reject”.",
+          "renewed": "The suggestion has been updated. Check it, then use it.",
+          "oppositeNoteTitle": "Check note",
+          "oppositeNoteBody": "The note comes from the AI suggestion and may not match your decision.",
+          "editNote": "Edit note",
+          "sendAnyway": "Send anyway",
           "checkError": "The suggestion could not be checked. Try again.",
           "evaluation": "AI suggestions in the last {{days}} days: {{matched}} decided as suggested, {{changed}} changed, {{opposite}} decided the other way, {{unclear}} without a recommendation"
         },

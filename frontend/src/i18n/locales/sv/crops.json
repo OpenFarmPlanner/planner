@@ -1760,6 +1760,12 @@
           "sources": "Källor",
           "noteDraft": "Utkast till återkoppling",
           "applied": "Förslaget har fyllts i. Inget sparas förrän du väljer ”Godkänn” eller ”Avvisa”.",
+          "appliedReject": "Förslag ifyllt: avvisa. Inget sparas förrän du väljer ”Avvisa”.",
+          "renewed": "Förslaget har uppdaterats under tiden. Granska det och använd det sedan.",
+          "oppositeNoteTitle": "Kontrollera återkopplingen",
+          "oppositeNoteBody": "Återkopplingen kommer från AI-förslaget och passar kanske inte med ditt beslut.",
+          "editNote": "Redigera återkoppling",
+          "sendAnyway": "Skicka ändå",
           "checkError": "Det gick inte att kontrollera förslaget. Försök igen.",
           "evaluation": "AI-förslag de senaste {{days}} dagarna: {{matched}} beslut enligt förslaget, {{changed}} med ändringar, {{opposite}} med motsatt utfall och {{unclear}} förslag utan rekommendation."
         },

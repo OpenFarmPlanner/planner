@@ -1810,6 +1810,12 @@
           "sources": "Fontes",
           "noteDraft": "Rascunho dos comentários",
           "applied": "Sugestão aplicada. Nada é guardado até escolher «Aprovar» ou «Rejeitar».",
+          "appliedReject": "Sugestão aplicada: rejeitar. Nada é guardado até escolher «Rejeitar».",
+          "renewed": "Entretanto, a sugestão foi atualizada. Verifique-a e depois utilize-a.",
+          "oppositeNoteTitle": "Verificar os comentários",
+          "oppositeNoteBody": "Os comentários provêm da sugestão da IA e podem não corresponder à sua decisão.",
+          "editNote": "Editar comentários",
+          "sendAnyway": "Enviar na mesma",
           "checkError": "Não foi possível verificar a sugestão. Tente novamente.",
           "evaluation": "Sugestões da IA dos últimos {{days}} dias: {{matched}} decididas como sugerido, {{changed}} alteradas, {{opposite}} decididas no sentido contrário, {{unclear}} sem recomendação"
         },
