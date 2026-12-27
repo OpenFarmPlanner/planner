@@ -18,6 +18,7 @@ from typing import Any
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Exists, F, Max, Min, Model, OuterRef, Q, QuerySet, Sum
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from accounts.models import GuestDemoSession, GuestDemoUsageDay
 from farm.history.project_restore import CHECKPOINT_KEY
@@ -247,6 +248,20 @@ class ProjectEngagement:
         """Return the German activity label for this project."""
         return STATUS_LABELS[self.status_key]
 
+    @property
+    def last_active_relative(self) -> str | None:
+        """Return a short relative German label for `last_active`, or `None` when absent."""
+        if self.last_active is None:
+            return None
+        today = timezone.localtime(self.as_of).date()
+        active_day = timezone.localtime(self.last_active).date()
+        delta_days = (today - active_day).days
+        if delta_days <= 0:
+            return _('heute')
+        if delta_days == 1:
+            return _('gestern')
+        return _('vor %(days)s Tagen') % {'days': delta_days}
+
 
 # Sort keys the "Projekte" usage table can be ordered by, keyed by the same
 # name the admin view accepts in its `?o=` query parameter. Each key returns a
@@ -371,6 +386,15 @@ class CropLibraryEngagement:
 
 
 @dataclass(frozen=True)
+class ActivationFunnelStep:
+    """One bar in the activation funnel."""
+
+    key: str
+    label: str
+    share: Share
+
+
+@dataclass(frozen=True)
 class EngagementDashboard:
     """Complete dashboard result and its overall totals."""
 
@@ -392,6 +416,7 @@ class EngagementDashboard:
     hidden_projects_count: int
     show_all: bool
     as_of: datetime = field(default_factory=timezone.now)
+    activation_funnel: tuple[ActivationFunnelStep, ...] = ()
 
     def active_projects_in_days(self, days: int) -> int:
         """Count projects with reliable human activity in the trailing window."""
@@ -558,6 +583,35 @@ def _build_adoption(projects: list[ProjectEngagement]) -> FeatureAdoption:
         suppliers=share(lambda row: row.count_of(Supplier) > 0),
         tasks=share(lambda row: row.count_of(Task) > 0),
         feedback=share(lambda row: row.feedback_count > 0),
+    )
+
+
+def _build_activation_funnel(
+    projects: list[ProjectEngagement],
+    cutoff_30_days: datetime,
+) -> tuple[ActivationFunnelStep, ...]:
+    """Build the 5-step activation funnel from already-aggregated project rows."""
+    total = len(projects)
+    with_parcel = sum(1 for row in projects if row.field_count > 0)
+    with_crop = sum(1 for row in projects if row.crop_count > 0)
+    with_plan = sum(1 for row in projects if row.planting_plan_count > 0)
+    plan_active_30d = sum(
+        1
+        for row in projects
+        if row.planting_plan_count > 0
+        and row.last_active is not None
+        and row.last_active >= cutoff_30_days
+    )
+    return (
+        ActivationFunnelStep('created', _('Projekt angelegt'), Share(total, total)),
+        ActivationFunnelStep('parcel', _('Parzelle angelegt'), Share(with_parcel, total)),
+        ActivationFunnelStep('crop', _('Kultur hinzugefügt'), Share(with_crop, total)),
+        ActivationFunnelStep('planting_plan', _('Erster Anbauplan'), Share(with_plan, total)),
+        ActivationFunnelStep(
+            'active_30_days',
+            _('Davon in den letzten 30 Tagen aktiv'),
+            Share(plan_active_30d, total),
+        ),
     )
 
 
@@ -781,6 +835,7 @@ def build_engagement_dashboard(
         hidden_projects_count=len(excluded),
         show_all=include_hidden,
         as_of=current_time,
+        activation_funnel=_build_activation_funnel(projects, cutoff_30_days),
     )
 
 
