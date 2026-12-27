@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthContext, type AuthContextValue } from '../auth/authContextShared';
 import ChangeProposalQueue, { type ChangeProposalQueueStatusView } from '../crop-library/components/ChangeProposalQueue';
 import type {
   ContributionMessageEntry,
@@ -417,7 +418,7 @@ describe('ChangeProposalQueue', () => {
       // Worth knowing before writing one.
       expect(
         within(dialog()).getByText(
-          'Wird mit der Entscheidung angezeigt. Nenne bei einer Ablehnung kurz den Grund.',
+          'Wird mit der Entscheidung angezeigt. Nenne bei einer Ablehnung kurz den Grund. Schreib am besten auf Englisch.',
         ),
       ).toBeInTheDocument();
       // The backend's bound (#2422), enforced while typing.
@@ -2530,3 +2531,118 @@ describe('ChangeProposalQueue anonymous contributor account numbers (#3159)', ()
   });
 });
 
+describe('ChangeProposalQueue contributor language setting and sender name (#3163)', () => {
+  function authValue(publicDisplayName: string): AuthContextValue {
+    return {
+      user: {
+        id: 1,
+        username: 'mod',
+        email: 'mod@example.com',
+        first_name: 'Mod',
+        last_name: 'Test',
+        public_display_name: publicDisplayName,
+      } as AuthContextValue['user'],
+      isAuthenticated: true,
+      isLoading: false,
+      activeProjectId: 1,
+    } as AuthContextValue;
+  }
+
+  it('shows known language in moderator UI language, known hint, and public display name at note field and message composer', async () => {
+    const user = userEvent.setup();
+    messageApi.moderatorContributionMessages.mockResolvedValue({
+      data: {
+        contribution: 201,
+        status: 'pending',
+        entries: [],
+        state: null,
+        max_length: 2000,
+        can_send: true,
+        has_unhandled_reply: false,
+      },
+    });
+    const pNl = proposal({
+      id: 201,
+      public_crop_label: 'Tomate (Matina)',
+      contributor_language: 'nl',
+    });
+
+    render(
+      <AuthContext.Provider value={authValue('Hof Nord')}>
+        <ChangeProposalQueue
+          proposals={[pNl]}
+          loading={false}
+          busyAction={null}
+          formatDate={(value) => value ?? ''}
+          loadReview={vi.fn().mockResolvedValue(groupReview(pNl))}
+          onReview={vi.fn()}
+        />
+      </AuthContext.Provider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Prüfen' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('review-note-contributor-language')).toHaveTextContent(
+      'Spracheinstellung: Niederländisch',
+    );
+    expect(within(dialog).getByTestId('review-note-sender-name')).toHaveTextContent(
+      'Erscheint als: Hof Nord',
+    );
+    expect(
+      within(dialog).getByText(/Schreib in dieser Sprache, wenn du sie beherrschst, sonst auf Englisch\./),
+    ).toBeInTheDocument();
+
+    await user.click(await within(dialog).findByTestId('contribution-message-open'));
+    expect(within(dialog).getByTestId('contribution-message-sender-name')).toHaveTextContent(
+      'Erscheint als: Hof Nord',
+    );
+  });
+
+  it('shows unknown language, English recommendation and Moderation fallback when no language or public name is set', async () => {
+    const user = userEvent.setup();
+    messageApi.moderatorContributionMessages.mockResolvedValue({
+      data: {
+        contribution: 202,
+        status: 'pending',
+        entries: [],
+        state: null,
+        max_length: 2000,
+        can_send: true,
+        has_unhandled_reply: false,
+      },
+    });
+    const pUnknown = proposal({
+      id: 202,
+      public_crop_label: 'Karotte (Nantaise)',
+      contributor_language: null,
+    });
+
+    render(
+      <AuthContext.Provider value={authValue('')}>
+        <ChangeProposalQueue
+          proposals={[pUnknown]}
+          loading={false}
+          busyAction={null}
+          formatDate={(value) => value ?? ''}
+          loadReview={vi.fn().mockResolvedValue(groupReview(pUnknown))}
+          onReview={vi.fn()}
+        />
+      </AuthContext.Provider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Prüfen' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('review-note-contributor-language')).toHaveTextContent(
+      'Spracheinstellung: unbekannt',
+    );
+    expect(within(dialog).getByTestId('review-note-sender-name')).toHaveTextContent(
+      'Erscheint als: Moderation',
+    );
+    expect(within(dialog).getByText(/Schreib am besten auf Englisch\./)).toBeInTheDocument();
+
+    await user.click(await within(dialog).findByTestId('contribution-message-open'));
+    expect(within(dialog).getByTestId('contribution-message-sender-name')).toHaveTextContent(
+      'Erscheint als: Moderation',
+    );
+  });
+});

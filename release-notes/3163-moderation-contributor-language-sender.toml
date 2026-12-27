@@ -1,0 +1,37 @@
+id = "3163-moderation-contributor-language-sender"
+category = "improved"
+highlight = false
+legal = true
+legal_document = "privacy"
+
+[text.de]
+summary = "Die Datenschutzerklärung erklärt jetzt, dass die Moderation und von ihr eingesetzte KI-Dienste auch deine Spracheinstellung sehen."
+details = "Im Prüfdialog siehst du als Moderation die gespeicherte Spracheinstellung der einreichenden Person (oder „unbekannt“) sowie den Namen, unter dem deine Rückmeldung oder Nachricht erscheint."
+
+[text.en]
+summary = "The privacy policy now explains that moderators and AI services they use also see your language setting."
+details = "In the review dialog, moderators see the contributor's saved language setting (or “unknown”) and the name under which their note or message appears."
+
+[text.fr]
+summary = "La politique de confidentialité explique désormais que la modération et les services d’IA qu’elle utilise voient aussi votre langue."
+details = "Dans la fenêtre de vérification, la modération voit le paramètre de langue enregistré par l’auteur de la contribution (ou « inconnue ») ainsi que le nom affiché pour sa note ou son message."
+
+[text.es]
+summary = "La política de privacidad explica ahora que la moderación y los servicios de IA que utiliza también ven tu idioma."
+details = "En el diálogo de revisión, la moderación ve el idioma guardado de quien envió la contribución (o «desconocido») y el nombre con el que aparece su nota o mensaje."
+
+[text.it]
+summary = "L’informativa sulla privacy spiega ora che la moderazione e i servizi di IA che utilizza vedono anche la tua lingua."
+details = "Nella finestra di verifica, la moderazione vede la lingua salvata da chi ha inviato il contributo (o «sconosciuta») e il nome con cui compare la nota o il messaggio."
+
+[text.pt]
+summary = "A política de privacidade explica agora que a moderação e os serviços de IA que utiliza também veem o seu idioma."
+details = "Na janela de revisão, a moderação vê o idioma guardado de quem enviou a contribuição (ou «desconhecido») e o nome com que a nota ou mensagem aparece."
+
+[text.nl]
+summary = "De privacyverklaring legt nu uit dat de moderatie en ingezette AI-diensten ook je taalinstelling zien."
+details = "In het beoordelingsvenster ziet de moderatie de opgeslagen taalinstelling van de indiener (of ‘onbekend’) en de naam waaronder een opmerking of bericht verschijnt."
+
+[text.sv]
+summary = "Integritetspolicyn förklarar nu att moderatorerna och de AI-tjänster de använder också ser din språkinställning."
+details = "I granskningsdialogen ser moderatorerna bidragsgivarens sparade språkinställning (eller ”okänt”) och det namn som kommentaren eller meddelandet visas under."

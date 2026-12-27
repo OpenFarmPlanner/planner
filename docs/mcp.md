@@ -278,9 +278,10 @@ project.
   `library_prepare_changes` stay unavailable to connections, and no token or
   connection confirms a package of prepared changes (#2931).
 - **No personal data.** Connections and API tokens get the minimized responses:
-  contributors only as a per-response label such as `contributor_1`, no reviewer,
-  trust level, user ID, email address or note (flags such as `has_review_note`
-  instead), and no `contributor` name filter. Details:
+  contributors only as a per-response label such as `contributor_1` with their
+  explicit UI language setting (`language`, or `null` when unknown, #3163), no
+  reviewer, trust level, user ID, email address or note (flags such as
+  `has_review_note` instead), and no `contributor` name filter. Details:
   [agent-api.md](./agent-api.md#moderation-queue-read-access-moderator-opt-in).
 
 ## Suggested moderation decisions (#2751)

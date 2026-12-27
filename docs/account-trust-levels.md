@@ -547,8 +547,14 @@ contributor (#2422). The moderator's optional note (`review_note`) is the
 feedback: plain text, at most 2000 characters (`REVIEW_NOTE_MAX_LENGTH`;
 `400 invalid_review_note` for anything but text, `400 review_note_too_long`
 beyond the bound), stored and delivered verbatim apart from outer whitespace.
-The moderator writes it in the contributor's language; it is never
-translated. The notification carries it with the crop name in the
+The review dialog shows the contributor's explicit UI language setting (or
+`unknown` when it is `auto`, missing or the account was deleted; never guessed
+from the entry, project region or browser) and the name the note will appear
+under (the moderator's public display name, or `Moderation` / `Moderators` when
+none is set; the message thread shows the same sender line). The moderator
+writes in the contributor's language if they speak it, otherwise in English —
+and English is recommended when the language is unknown. The note is optional,
+stored and delivered verbatim, and never translated. The notification carries it with the crop name in the
 contributor's chosen language (and the variety), the decision, the contribution's kind and its number, so a
 contributor can read the reason even for a rejected draft that can no longer
 be opened. A retried decision fails with `400 proposal_not_pending` and sends

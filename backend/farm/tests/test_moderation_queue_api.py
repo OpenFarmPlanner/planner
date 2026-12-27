@@ -784,8 +784,11 @@ class ModerationQueueDetailPrivacyAndActionsTests(ModerationQueueTestBase):
             for secret in forbidden_strings:
                 self.assertNotIn(secret, serialized, f'Leaked {secret!r} in {label}')
 
-        # Tokens see a label only (#2750); the browser keeps the public name and trust level.
-        self.assertEqual(detail_named.data['contributor'], {'label': 'contributor_1'})
+        # Tokens see a label and explicit UI language only (#2750, #3163);
+        # the browser keeps the public name and trust level.
+        self.assertEqual(
+            detail_named.data['contributor'], {'label': 'contributor_1', 'language': None},
+        )
         self.assertNotIn('reviewer', detail_named.data)
         session = self._session_client(self.moderator)
         session_named = session.get(f'{QUEUE_URL}{p_named.pk}/')
@@ -1172,7 +1175,7 @@ class ModerationQueuePersonalDataTests(ModerationQueueTestBase):
         detail = token_client.get(f'{QUEUE_URL}{self.p_edit_a.pk}/').json()
         listed = token_client.get(QUEUE_URL).json()['results']
 
-        self.assertEqual(detail['contributor'], {'label': 'contributor_1'})
+        self.assertEqual(detail['contributor'], {'label': 'contributor_1', 'language': None})
         self.assertEqual(detail['summary'], 'Update awaiting moderation: Tomate (Harzfeuer)')
         self.assertTrue(detail['has_contributor_reason'])
         candidates = {
@@ -1180,8 +1183,12 @@ class ModerationQueuePersonalDataTests(ModerationQueueTestBase):
             for item in detail['merge_candidates']
         }
         self.assertEqual(candidates, {
-            self.p_edit_a2.pk: ({'label': 'contributor_1'}, 'same_contributor_duplicate', True),
-            self.p_edit_b.pk: ({'label': 'contributor_2'}, 'same_entry_other_contributor', False),
+            self.p_edit_a2.pk: (
+                {'label': 'contributor_1', 'language': None}, 'same_contributor_duplicate', True,
+            ),
+            self.p_edit_b.pk: (
+                {'label': 'contributor_2', 'language': None}, 'same_entry_other_contributor', False,
+            ),
         })
         self.assertEqual(detail['review']['merge_candidates'], detail['merge_candidates'])
         self.assertEqual(

@@ -1505,7 +1505,8 @@ only to moderator sessions, a moderator's opted-in
 connection with the same switch (#2750). Moderator sessions also see the
 moderator comments and the contributor's display name and trust level; tokens
 and connections get no personal data at all (contributors as a per-response
-label such as `contributor_1`, notes replaced by flags, see
+label such as `contributor_1` with their explicit UI language setting, or
+`null` when unknown, #3163; notes replaced by flags, see
 [agent-api.md](./agent-api.md#moderation-queue-read-access-moderator-opt-in)).
 Decisions remain web-UI-only.
 

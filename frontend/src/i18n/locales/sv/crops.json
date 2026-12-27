@@ -1811,7 +1811,11 @@
           "reviewIntro": "Alla markerade ändringar utan eget beslut bekräftas i det skick som visas här. Övriga blir kvar i paketet med sin orsak.",
           "confirmAll_one": "Bekräfta alla ({{count}})",
           "confirmAll_other": "Bekräfta alla ({{count}})"
-        }
+        },
+        "contributorLanguage": "Språkinställning: {{language}}",
+        "contributorLanguageUnknown": "okänt",
+        "reviewNoteLanguageKnownHint": "Skriv på det här språket om du kan det, annars på engelska.",
+        "reviewNoteLanguageUnknownHint": "Engelska är det bästa valet."
       },
       "speciesList": {
         "title": "Växtarter",
@@ -3100,7 +3104,8 @@
         "required": "Skriv ett meddelande.",
         "tooLong": "Högst {{max}} tecken.",
         "invalid": "Meddelandet måste vara i vanlig text."
-      }
+      },
+      "shownAs": "Visas som: {{name}}"
     },
     "sharedScientificName": {
       "infoSpecies": "Samma botaniska art som",
