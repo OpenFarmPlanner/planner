@@ -238,8 +238,16 @@ class ExistingPlantingsTest(ProjectApiTestCase):
         offered = self.record_blackberry(season=self.later)
         self.assertEqual(offered.status_code, 409, offered.data)
         self.assertEqual(offered.json()['code'], 'recorded_start_in_other_season')
-        self.assertTrue(offered.json()['before_first_season'])
+        self.assertIs(offered.json()['before_first_season'], True)
         self.assertEqual(offered.json()['season']['id'], str(self.first.pk))
+        in_first_offered = self.record(
+            self.blackberry, season=self.later, cultivation_type='purchased_transplant',
+            actual_transplanting_date='2026-03-01',
+        )
+        self.assertEqual(in_first_offered.status_code, 409, in_first_offered.data)
+        self.assertEqual(in_first_offered.json()['code'], 'recorded_start_in_other_season')
+        self.assertIs(in_first_offered.json()['before_first_season'], False)
+        self.assertEqual(in_first_offered.json()['season']['id'], str(self.first.pk))
         kept = self.record_blackberry(season=self.later, confirm_season=True)
         self.assertEqual(kept.status_code, 201, kept.data)
         self.assertEqual(kept.json()['season'], self.later.pk)
@@ -446,7 +454,7 @@ class IndividualActualOnlyPlansTest(ProjectApiTestCase):
         self.assertEqual(offered.status_code, 409, offered.data)
         self.assertEqual(offered.json()['code'], 'recorded_start_in_other_season')
         self.assertEqual(offered.json()['season']['id'], str(self.earlier.pk))
-        self.assertEqual(offered.json()['before_first_season'], 'False')
+        self.assertIs(offered.json()['before_first_season'], False)
 
         moved = self.create_individual(
             placement_mode='individual_parcel', parcel=self.field.pk,
@@ -474,7 +482,7 @@ class IndividualActualOnlyPlansTest(ProjectApiTestCase):
         )
         self.assertEqual(before.status_code, 409, before.data)
         self.assertEqual(before.json()['code'], 'recorded_start_in_other_season')
-        self.assertEqual(before.json()['before_first_season'], 'True')
+        self.assertIs(before.json()['before_first_season'], True)
         self.assertEqual(before.json()['season']['id'], str(self.earlier.pk))
 
         kept = self.client.post(
