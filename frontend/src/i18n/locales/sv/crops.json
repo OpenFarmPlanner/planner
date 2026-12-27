@@ -1704,7 +1704,8 @@
             "reply_unread": "Nytt svar från bidragsgivaren. Granska bidraget separat.",
             "identity_change": "Ändrar även sorten. Besluta om den separat.",
             "deselected": "Avmarkerad av dig.",
-            "ai_suggestion_deviates": "AI-förslaget avviker från att godkänna allt."
+            "ai_suggestion_deviates": "AI-förslaget avviker från att godkänna allt.",
+            "internal_notes": "Det finns interna anteckningar."
           },
           "include": "Ta med ”{{name}}”",
           "excluded": "Tas inte med"
@@ -2189,9 +2190,16 @@
             "removed": "{{actor}} tog bort rollen från {{user}}.",
             "given_up": "{{user}} avsade sig rollen."
           }
-        }
+        },
+        "teamNameValue": "Teamnamn: {{name}}"
       },
-      "anonymousAccount": "Anonym #{{id}}"
+      "anonymousAccount": "Anonym #{{id}}",
+      "team": {
+        "title": "Moderatorteam",
+        "loadError": "Det gick inte att ladda moderatorteamet.",
+        "empty": "Det finns för närvarande inga moderatorer.",
+        "fallbackName": "Moderator #{{id}}"
+      }
     },
     "publishConfirm": {
       "title": "Publicera gröda?",
@@ -3154,6 +3162,31 @@
       "split": "Posten har delats upp i {{species}}.",
       "merge": "Posten ingår efter sammanslagningen i {{species}}.",
       "swap": "Posten har ersatts av {{species}}."
+    },
+    "internalNotes": {
+      "heading": "Interna anteckningar",
+      "empty": "Inga interna anteckningar ännu.",
+      "fieldLabel": "Intern anteckning",
+      "helper": "Endast moderatorer ser dessa anteckningar. Håll dem sakliga: anteckningar kan lämnas ut om någon begär sina uppgifter.",
+      "save": "Spara anteckning",
+      "saved": "Intern anteckning sparad.",
+      "saveError": "Det gick inte att spara den interna anteckningen.",
+      "loadError": "Det gick inte att ladda interna anteckningar.",
+      "deleted": "Intern anteckning borttagen.",
+      "deleteError": "Det gick inte att ta bort den interna anteckningen.",
+      "deleteTitle": "Ta bort intern anteckning?",
+      "deleteMessage": "Den här anteckningen tas bort permanent för alla moderatorer.",
+      "formerModerator": "Tidigare moderator",
+      "deletedAccount": "Borttaget konto",
+      "readOnly": "Det här bidraget är avslutat; interna anteckningar är skrivskyddade.",
+      "closed": "Det här bidraget har avslutats; interna anteckningar kan inte längre ändras.",
+      "countLabel_one": "{{count}} intern anteckning",
+      "countLabel_other": "{{count}} interna anteckningar",
+      "errors": {
+        "required": "Skriv en anteckning.",
+        "tooLong": "En anteckning får ha högst {{max}} tecken.",
+        "invalid": "Anteckningen måste vara text."
+      }
     }
   },
   "commands": {

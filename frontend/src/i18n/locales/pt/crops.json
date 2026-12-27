@@ -1754,7 +1754,8 @@
             "reply_unread": "Nova resposta de quem a enviou. Reveja-a individualmente.",
             "identity_change": "Também altera a variedade. Decida sobre ela individualmente.",
             "deselected": "Desmarcada.",
-            "ai_suggestion_deviates": "A sugestão da IA difere de aprovar tudo."
+            "ai_suggestion_deviates": "A sugestão da IA difere de aprovar tudo.",
+            "internal_notes": "Existem notas internas."
           },
           "include": "Incluir «{{name}}»",
           "excluded": "Não incluída"
@@ -2251,9 +2252,16 @@
             "removed": "{{actor}} retirou a função a {{user}}.",
             "given_up": "{{user}} deixou a função."
           }
-        }
+        },
+        "teamNameValue": "Nome da equipa: {{name}}"
       },
-      "anonymousAccount": "Anónimo #{{id}}"
+      "anonymousAccount": "Anónimo #{{id}}",
+      "team": {
+        "title": "Equipa de moderação",
+        "loadError": "Não foi possível carregar a equipa de moderação.",
+        "empty": "De momento não há moderadores.",
+        "fallbackName": "Moderador #{{id}}"
+      }
     },
     "publishConfirm": {
       "title": "Publicar cultura?",
@@ -3266,6 +3274,32 @@
       "split": "O registo foi dividido em {{species}}.",
       "merge": "O registo foi integrado em {{species}}.",
       "swap": "O registo foi substituído por {{species}}."
+    },
+    "internalNotes": {
+      "heading": "Notas internas",
+      "empty": "Ainda não há notas internas.",
+      "fieldLabel": "Nota interna",
+      "helper": "Apenas os moderadores veem estas notas. Mantém um tom objetivo: as notas podem ser divulgadas se alguém pedir os seus dados.",
+      "save": "Guardar nota",
+      "saved": "Nota interna guardada.",
+      "saveError": "Não foi possível guardar a nota interna.",
+      "loadError": "Não foi possível carregar as notas internas.",
+      "deleted": "Nota interna eliminada.",
+      "deleteError": "Não foi possível eliminar a nota interna.",
+      "deleteTitle": "Eliminar nota interna?",
+      "deleteMessage": "Esta nota será removida permanentemente para todos os moderadores.",
+      "formerModerator": "Antigo moderador",
+      "deletedAccount": "Conta eliminada",
+      "readOnly": "Esta contribuição está encerrada; as notas internas são só de leitura.",
+      "closed": "Esta contribuição foi encerrada; as notas internas já não podem ser alteradas.",
+      "countLabel_one": "{{count}} nota interna",
+      "countLabel_other": "{{count}} notas internas",
+      "errors": {
+        "required": "Escreve uma nota.",
+        "tooLong": "Uma nota pode ter no máximo {{max}} caracteres.",
+        "invalid": "A nota tem de ser texto."
+      },
+      "countLabel_many": "{{count}} notas internas"
     }
   },
   "commands": {

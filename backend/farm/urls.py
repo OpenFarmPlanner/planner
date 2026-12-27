@@ -49,6 +49,7 @@ from .crops.views.contribution_messages import (
     ContributorMessagesViewSet,
     ModeratorMessagesViewSet,
 )
+from .crops.views.contribution_notes import ModeratorInternalNotesViewSet
 from .crops.views.contributions import (
     MyContributionsViewSet,
     ProjectContributionsViewSet,
@@ -297,6 +298,17 @@ urlpatterns = [
         'public-crops/contribution-messages/<int:pk>/mark-done/',
         ModeratorMessagesViewSet.as_view({'post': 'mark_done'}),
         name='public-crop-contribution-messages-mark-done',
+    ),
+    # Internal moderator-only notes on a contribution, session-only (#3166).
+    path(
+        'public-crops/contribution-notes/<int:pk>/',
+        ModeratorInternalNotesViewSet.as_view({'get': 'notes', 'post': 'notes'}),
+        name='public-crop-contribution-notes',
+    ),
+    path(
+        'public-crops/contribution-notes/<int:pk>/<int:note_id>/',
+        ModeratorInternalNotesViewSet.as_view({'delete': 'destroy_note'}),
+        name='public-crop-contribution-note-detail',
     ),
     path(
         'public-crops/project-contributions/',

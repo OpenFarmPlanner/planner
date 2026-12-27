@@ -1,0 +1,295 @@
+import { useEffect, useId, useState } from 'react';
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import { alpha } from '@mui/material/styles';
+import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import { publicCropAPI } from '../../api/api';
+import { extractApiErrorCode, isGuestDemoRestrictedError } from '../../api/errors';
+import type {
+  ContributionInternalNote,
+  ContributionInternalNotesPayload,
+} from '../../api/types';
+import { ConfirmationDialog } from '../../components/feedback/ConfirmationDialog';
+import { useTranslation } from '../../i18n';
+import { showGlobalSnackbar } from '../../utils/globalSnackbar';
+import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
+
+const DEFAULT_MAX_LENGTH = 2000;
+
+const FIELD_ERROR_KEYS: Readonly<Record<string, string>> = {
+  message_required: 'library.internalNotes.errors.required',
+  message_too_long: 'library.internalNotes.errors.tooLong',
+  invalid_message: 'library.internalNotes.errors.invalid',
+};
+
+export interface ContributionInternalNotesProps {
+  contributionId: number;
+  disabled?: boolean;
+  onCountChange?: (count: number) => void;
+}
+
+/**
+ * Internal moderator-only notes on a contribution (#3166).
+ *
+ * Visually distinct (theme warning tint + left accent border + lock icon) so
+ * nobody mistakes an internal note for a reply to the contributor.
+ * Render with `key={contributionId}` so switching contributions starts fresh.
+ */
+export default function ContributionInternalNotes({
+  contributionId,
+  disabled = false,
+  onCountChange,
+}: ContributionInternalNotesProps) {
+  const { t, i18n } = useTranslation(['crops', 'common']);
+  const headingId = useId();
+  const [payload, setPayload] = useState<ContributionInternalNotesPayload | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
+  const [draft, setDraft] = useState('');
+  const [fieldError, setFieldError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<ContributionInternalNote | null>(null);
+  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage);
+
+  useEffect(() => {
+    let cancelled = false;
+    publicCropAPI.contributionInternalNotes(contributionId)
+      .then(({ data }) => {
+        if (cancelled) return;
+        setPayload(data);
+        setLoadError(false);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
+      });
+    return () => { cancelled = true; };
+  }, [contributionId, reloadToken]);
+
+  const formatDateTime = (value: string): string => (
+    new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+  );
+
+  const authorName = (note: ContributionInternalNote): string => {
+    if (note.author_state === 'deleted') return t('library.internalNotes.deletedAccount');
+    if (note.author_state === 'former_moderator') return t('library.internalNotes.formerModerator');
+    if (note.author_label.trim()) return note.author_label.trim();
+    if (typeof note.author_id === 'number') {
+      return t('library.moderation.team.fallbackName', { id: note.author_id });
+    }
+    return t('library.internalNotes.formerModerator');
+  };
+
+  const applyPayload = (next: ContributionInternalNotesPayload): void => {
+    setPayload(next);
+    onCountChange?.(next.notes.length);
+  };
+
+  const handleError = (error: unknown, fallbackKey: string): void => {
+    const code = extractApiErrorCode(error) ?? '';
+    const maxLength = payload?.max_length || DEFAULT_MAX_LENGTH;
+    if (FIELD_ERROR_KEYS[code]) {
+      setFieldError(t(FIELD_ERROR_KEYS[code], { max: maxLength }));
+      return;
+    }
+    if (code === 'contribution_notes_closed') {
+      setReloadToken((value) => value + 1);
+      showGlobalSnackbar({ message: t('library.internalNotes.closed'), severity: 'info' });
+      return;
+    }
+    const message = isGuestDemoRestrictedError(error)
+      ? t('common:guestDemo.restricted')
+      : t(fallbackKey);
+    showGlobalSnackbar({ message, severity: 'error' });
+  };
+
+  const save = async (): Promise<void> => {
+    const body = draft.trim();
+    if (!body) {
+      setFieldError(t('library.internalNotes.errors.required'));
+      return;
+    }
+    setSaving(true);
+    try {
+      const { data } = await publicCropAPI.addContributionInternalNote(contributionId, body);
+      applyPayload(data);
+      setDraft('');
+      setFieldError('');
+      showGlobalSnackbar({ message: t('library.internalNotes.saved'), severity: 'success' });
+    } catch (error) {
+      handleError(error, 'library.internalNotes.saveError');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmDelete = async (note: ContributionInternalNote): Promise<void> => {
+    setPendingDelete(null);
+    setSaving(true);
+    try {
+      const { data } = await publicCropAPI.deleteContributionInternalNote(contributionId, note.id);
+      applyPayload(data);
+      showGlobalSnackbar({ message: t('library.internalNotes.deleted'), severity: 'success' });
+    } catch (error) {
+      handleError(error, 'library.internalNotes.deleteError');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const busy = disabled || saving;
+  const maxLength = payload?.max_length || DEFAULT_MAX_LENGTH;
+
+  return (
+    <Paper
+      variant="outlined"
+      data-testid="contribution-internal-notes"
+      sx={(theme) => ({
+        p: 1.5,
+        borderRadius: 1,
+        bgcolor: alpha(theme.palette.warning.main, theme.palette.mode === 'dark' ? 0.12 : 0.07),
+        borderColor: alpha(theme.palette.warning.main, theme.palette.mode === 'dark' ? 0.45 : 0.4),
+        borderLeftWidth: 4,
+        borderLeftColor: 'warning.main',
+      })}
+    >
+      <Stack spacing={1.25}>
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+          <LockOutlinedIcon fontSize="small" color="warning" aria-hidden="true" />
+          <Typography component="h3" variant="subtitle2" id={headingId}>
+            {t('library.internalNotes.heading')}
+          </Typography>
+        </Stack>
+
+        {loadError ? (
+          <Alert
+            severity="error"
+            action={(
+              <Button
+                color="inherit"
+                size="small"
+                onClick={() => {
+                  setLoadError(false);
+                  setReloadToken((value) => value + 1);
+                }}
+              >
+                {t('common:runtime.retryAction')}
+              </Button>
+            )}
+          >
+            {t('library.internalNotes.loadError')}
+          </Alert>
+        ) : !payload ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 1 }}>
+            <CircularProgress size={20} aria-label={t('library.internalNotes.heading')} />
+          </Box>
+        ) : (
+          <>
+            {payload.notes.length > 0 ? (
+              <Stack component="ol" spacing={1} aria-labelledby={headingId} sx={{ listStyle: 'none', m: 0, p: 0 }}>
+                {payload.notes.map((note) => (
+                  <Paper
+                    key={note.id}
+                    component="li"
+                    variant="outlined"
+                    data-testid="contribution-internal-note"
+                    sx={{ p: 1.25, borderRadius: 1, bgcolor: 'background.paper' }}
+                  >
+                    <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start', justifyContent: 'space-between' }}>
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5, overflowWrap: 'anywhere' }}>
+                        {t('library.contributionMessages.entryMeta', {
+                          name: authorName(note),
+                          date: formatDateTime(note.created_at),
+                        })}
+                      </Typography>
+                      {note.can_delete ? (
+                        <Button
+                          size="small"
+                          color="error"
+                          startIcon={<DeleteOutlineOutlinedIcon fontSize="small" />}
+                          disabled={busy}
+                          onClick={() => setPendingDelete(note)}
+                          data-testid={`internal-note-delete-${note.id}`}
+                          sx={{ flexShrink: 0, py: 0, minWidth: 'auto' }}
+                        >
+                          {t('common:actions.delete')}
+                        </Button>
+                      ) : null}
+                    </Stack>
+                    <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                      {note.body}
+                    </Typography>
+                  </Paper>
+                ))}
+              </Stack>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                {t('library.internalNotes.empty')}
+              </Typography>
+            )}
+
+            {payload.can_write ? (
+              <Stack spacing={1}>
+                <TextField
+                  label={t('library.internalNotes.fieldLabel')}
+                  helperText={fieldError || t('library.internalNotes.helper')}
+                  error={fieldError !== ''}
+                  value={draft}
+                  onChange={(event) => {
+                    setDraft(event.target.value);
+                    if (fieldError) setFieldError('');
+                  }}
+                  size="small"
+                  multiline
+                  minRows={2}
+                  fullWidth
+                  disabled={busy}
+                  sx={{ bgcolor: 'background.paper', borderRadius: 1 }}
+                  slotProps={{ htmlInput: { maxLength, 'data-testid': 'contribution-internal-note-input' } }}
+                />
+                <Stack direction="row" sx={{ justifyContent: 'flex-end' }}>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="warning"
+                    startIcon={<LockOutlinedIcon fontSize="small" />}
+                    disabled={busy}
+                    onClick={() => { void save(); }}
+                    data-testid="contribution-internal-note-save"
+                  >
+                    {t('library.internalNotes.save')}
+                  </Button>
+                </Stack>
+              </Stack>
+            ) : (
+              <Typography variant="caption" color="text.secondary" data-testid="contribution-internal-notes-readonly">
+                {t('library.internalNotes.readOnly')}
+              </Typography>
+            )}
+          </>
+        )}
+      </Stack>
+
+      <ConfirmationDialog
+        open={pendingDelete !== null}
+        title={t('library.internalNotes.deleteTitle')}
+        message={t('library.internalNotes.deleteMessage')}
+        cancelLabel={t('common:actions.cancel')}
+        confirmLabel={t('common:actions.delete')}
+        confirmButtonProps={{ color: 'error', variant: 'contained' }}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete) void confirmDelete(pendingDelete);
+        }}
+      />
+    </Paper>
+  );
+}

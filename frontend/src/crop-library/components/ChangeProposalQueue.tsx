@@ -74,6 +74,8 @@ import ChangeProposalBulkApprovalDialog from './ChangeProposalBulkApprovalDialog
 import ChangePackageList from './ChangePackageList';
 import SpeciesCorrectionSummary from './SpeciesCorrectionSummary';
 import ChangeProposalQueueToolbar from './ChangeProposalQueueToolbar';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import ContributionInternalNotes from './ContributionInternalNotes';
 import ContributionMessageThread from './ContributionMessageThread';
 import { contributionStatusColor } from './contributionStatus';
 import {
@@ -150,6 +152,8 @@ export interface ChangeProposalQueueProps {
   onReviewDialogOpenChange?: (open: boolean) => void;
   /** A message was sent or a reply marked as done in the review dialog (#2753). */
   onMessagesChanged?: (thread: ModeratorMessageThread) => void;
+  /** An internal moderator note was saved or deleted in the review dialog (#3166). */
+  onInternalNotesChanged?: (count: number) => void;
   /** Changes after a decision; an open bulk preview then reloads (#2936). */
   refreshToken?: number;
   /**
@@ -249,6 +253,7 @@ export default function ChangeProposalQueue({
   showRoutingDetails = false,
   onReviewDialogOpenChange,
   onMessagesChanged,
+  onInternalNotesChanged,
   refreshToken = 0,
   requestedReview = null,
   aiSuggestionEvaluation = null,
@@ -731,6 +736,7 @@ export default function ChangeProposalQueue({
                     ) : null}
                     {(isNewRepliesView && proposal.status !== 'pending')
                       || (proposal.message_state && SHOWN_MESSAGE_STATES.has(proposal.message_state))
+                      || (proposal.internal_note_count ?? 0) > 0
                       || showsAiSuggestion(proposal) ? (
                       <Stack direction="row" spacing={0.5} useFlexGap sx={{ mt: 0.5, flexWrap: 'wrap' }}>
                         {isNewRepliesView && proposal.status !== 'pending' ? (
@@ -747,6 +753,19 @@ export default function ChangeProposalQueue({
                             color={proposal.message_state === 'reply_received' ? 'info' : 'default'}
                             label={t(`library.moderation.contributions.messageState.${proposal.message_state}`)}
                             data-testid={`proposal-message-state-${proposal.id}`}
+                          />
+                        ) : null}
+                        {(proposal.internal_note_count ?? 0) > 0 ? (
+                          <Chip
+                            size="small"
+                            variant="outlined"
+                            color="warning"
+                            icon={<LockOutlinedIcon fontSize="small" />}
+                            label={proposal.internal_note_count}
+                            aria-label={t('library.internalNotes.countLabel', {
+                              count: proposal.internal_note_count,
+                            })}
+                            data-testid={`proposal-internal-notes-${proposal.id}`}
                           />
                         ) : null}
                         {showsAiSuggestion(proposal) && proposal.ai_suggestion ? (
@@ -1116,6 +1135,12 @@ export default function ChangeProposalQueue({
                 disabled={busyAction !== null}
                 showDecision={false}
                 onChanged={onMessagesChanged}
+              />
+              <ContributionInternalNotes
+                key={`notes-${reviewing.id}`}
+                contributionId={reviewing.id}
+                disabled={busyAction !== null}
+                onCountChange={onInternalNotesChanged}
               />
               {isReviewingDecided ? (
                 <Alert severity="info">

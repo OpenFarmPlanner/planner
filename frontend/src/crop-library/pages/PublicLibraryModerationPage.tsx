@@ -73,6 +73,7 @@ import { ModerationTabBar, ModerationTabPanel, type ModerationTabDefinition } fr
 import { fetchOpenContributionCount } from '../moderationCounts';
 import { MODERATION_TAB_PARAM, MODERATION_TABS, resolveModerationTab, type ModerationTab } from '../moderationTabs';
 import ModeratorsCard from '../components/ModeratorsCard';
+import ModerationTeamCard from '../components/ModerationTeamCard';
 import LiveContributionsPanel from '../components/LiveContributionsPanel';
 import { isContributorTrustEnabled } from '../contributorTrust';
 import { getPublicCropTitle } from '../publicCropDisplay';
@@ -304,7 +305,7 @@ export default function PublicLibraryModerationPage() {
   const contributorTrustEnabled = isContributorTrustEnabled(user);
   const canManageRequests = Boolean(user?.is_staff || user?.is_superuser);
   const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage);
-  const showContributorsTab = canManageRequests || contributorTrustEnabled;
+  const showContributorsTab = canModerate;
   const availableTabs = MODERATION_TABS.filter((tab) => tab !== 'contributors' || showContributorsTab);
   const activeTab = resolveModerationTab(searchParams, availableTabs);
 
@@ -1223,6 +1224,9 @@ export default function PublicLibraryModerationPage() {
                   void refreshProposalsQuietly();
                   void loadOpenContributionCount();
                 }}
+                onInternalNotesChanged={() => {
+                  void refreshProposalsQuietly();
+                }}
                 requestedReview={requestedReview}
                 refreshToken={contributionRefreshToken}
                 aiSuggestionEvaluation={aiSuggestionEvaluation}
@@ -1666,7 +1670,9 @@ export default function PublicLibraryModerationPage() {
 
                 {canManageRequests ? (
                   <ModeratorsCard formatDate={formatDate} refreshToken={contributionRefreshToken} />
-                ) : null}
+                ) : (
+                  <ModerationTeamCard refreshToken={contributionRefreshToken} />
+                )}
 
                 {contributorTrustEnabled ? (
                   <ContributionPolicyPanel

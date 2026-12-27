@@ -1,0 +1,265 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { publicCropAPI, publicLibraryModeratorAPI } from '../api/api';
+import type { PublicCropChangeProposal } from '../api/types';
+import ChangeProposalBulkApprovalDialog from '../crop-library/components/ChangeProposalBulkApprovalDialog';
+import ContributionInternalNotes from '../crop-library/components/ContributionInternalNotes';
+import ModerationTeamCard from '../crop-library/components/ModerationTeamCard';
+import { hasInternalNotes } from '../crop-library/changeProposalBulk';
+
+vi.mock('../api/api', async () => {
+  const actual = await vi.importActual<typeof import('../api/api')>('../api/api');
+  return {
+    ...actual,
+    publicLibraryModeratorAPI: {
+      ...actual.publicLibraryModeratorAPI,
+      team: vi.fn(),
+    },
+    publicCropAPI: {
+      ...actual.publicCropAPI,
+      contributionInternalNotes: vi.fn(),
+      addContributionInternalNote: vi.fn(),
+      deleteContributionInternalNote: vi.fn(),
+    },
+  };
+});
+
+const mockedTeam = vi.mocked(publicLibraryModeratorAPI.team);
+const mockedListNotes = vi.mocked(publicCropAPI.contributionInternalNotes);
+const mockedAddNote = vi.mocked(publicCropAPI.addContributionInternalNote);
+const mockedDeleteNote = vi.mocked(publicCropAPI.deleteContributionInternalNote);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('ModerationTeamCard (#3166)', () => {
+  it('renders names, languages, admin chip, and Moderator #id fallback without emails', async () => {
+    mockedTeam.mockResolvedValue({
+      data: {
+        members: [
+          { user_id: 1, name: 'Anna Team', languages: ['de', 'en'], is_admin: true },
+          { user_id: 12, name: '', languages: [], is_admin: false },
+        ],
+      },
+    } as never);
+
+    render(<ModerationTeamCard refreshToken={0} />);
+
+    expect(await screen.findByText('Moderationsteam')).toBeInTheDocument();
+    expect(screen.getByText('Anna Team')).toBeInTheDocument();
+    expect(screen.getByText('Admin')).toBeInTheDocument();
+    expect(screen.getByText('Moderator #12')).toBeInTheDocument();
+    expect(screen.getByText('Deutsch, Englisch')).toBeInTheDocument();
+  });
+});
+
+describe('ContributionInternalNotes (#3166)', () => {
+  it('renders distinct heading, helper wording, author states, save and confirmed delete', async () => {
+    mockedListNotes.mockResolvedValue({
+      data: {
+        contribution: 55,
+        status: 'pending',
+        can_write: true,
+        max_length: 2000,
+        notes: [
+          {
+            id: 1,
+            author_state: 'active',
+            author_id: 7,
+            author_label: 'Team Alpha',
+            is_self: true,
+            body: 'Bitte Quelle prüfen.',
+            created_at: '2026-12-27T10:00:00Z',
+            can_delete: true,
+          },
+          {
+            id: 2,
+            author_state: 'former_moderator',
+            author_id: null,
+            author_label: '',
+            is_self: false,
+            body: 'Rückfrage war schon geklärt.',
+            created_at: '2026-12-27T10:05:00Z',
+            can_delete: false,
+          },
+          {
+            id: 3,
+            author_state: 'deleted',
+            author_id: null,
+            author_label: '',
+            is_self: false,
+            body: 'Alte Notiz.',
+            created_at: '2026-12-27T10:10:00Z',
+            can_delete: false,
+          },
+        ],
+      },
+    } as never);
+    mockedAddNote.mockResolvedValue({
+      data: {
+        contribution: 55,
+        status: 'pending',
+        can_write: true,
+        max_length: 2000,
+        notes: [
+          {
+            id: 1,
+            author_state: 'active',
+            author_id: 7,
+            author_label: 'Team Alpha',
+            is_self: true,
+            body: 'Neue interne Info',
+            created_at: '2026-12-27T10:15:00Z',
+            can_delete: true,
+          },
+        ],
+      },
+    } as never);
+    mockedDeleteNote.mockResolvedValue({
+      data: {
+        contribution: 55,
+        status: 'pending',
+        can_write: true,
+        max_length: 2000,
+        notes: [],
+      },
+    } as never);
+
+    const onCountChange = vi.fn();
+    render(<ContributionInternalNotes contributionId={55} onCountChange={onCountChange} />);
+
+    expect(await screen.findByText('Interne Notizen')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Nur Moderatoren sehen diese Notizen\. Bitte sachlich bleiben/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Team Alpha/)).toBeInTheDocument();
+    expect(screen.getByText(/Ehemaliger Moderator/)).toBeInTheDocument();
+    expect(screen.getByText(/Gelöschtes Konto/)).toBeInTheDocument();
+
+    // Empty submit shows field error without calling API.
+    fireEvent.click(screen.getByTestId('contribution-internal-note-save'));
+    expect(screen.getByText('Bitte schreibe eine Notiz.')).toBeInTheDocument();
+    expect(mockedAddNote).not.toHaveBeenCalled();
+
+    // Valid submit calls API with trimmed text.
+    fireEvent.change(screen.getByTestId('contribution-internal-note-input'), {
+      target: { value: '  Neue interne Info  ' },
+    });
+    fireEvent.click(screen.getByTestId('contribution-internal-note-save'));
+    await waitFor(() => expect(mockedAddNote).toHaveBeenCalledWith(55, 'Neue interne Info'));
+    expect(onCountChange).toHaveBeenCalled();
+
+    // Delete asks for confirmation first.
+    fireEvent.click(screen.getByTestId('internal-note-delete-1'));
+    const dialog = await screen.findByRole('dialog', { name: 'Interne Notiz löschen?' });
+    expect(mockedDeleteNote).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Löschen' }));
+    await waitFor(() => expect(mockedDeleteNote).toHaveBeenCalledWith(55, 1));
+  });
+
+  it('shows read-only hint when contribution is closed', async () => {
+    mockedListNotes.mockResolvedValue({
+      data: {
+        contribution: 56,
+        status: 'withdrawn',
+        can_write: false,
+        max_length: 2000,
+        notes: [],
+      },
+    } as never);
+
+    render(<ContributionInternalNotes contributionId={56} />);
+
+    expect(await screen.findByTestId('contribution-internal-notes-readonly')).toBeInTheDocument();
+    expect(screen.queryByTestId('contribution-internal-note-input')).not.toBeInTheDocument();
+  });
+});
+
+describe('bulk approval preselection with internal notes (#3166)', () => {
+  it('excludes proposals with internal notes by default and shows the reason', async () => {
+    const noted: PublicCropChangeProposal = {
+      id: 101,
+      public_crop: 1,
+      public_crop_label: 'Karotte',
+      kind: 'edit',
+      summary: 'Update',
+      proposed_data: {},
+      status: 'pending',
+      internal_note_count: 2,
+    };
+    const clean: PublicCropChangeProposal = {
+      id: 102,
+      public_crop: 2,
+      public_crop_label: 'Salat',
+      kind: 'edit',
+      summary: 'Update',
+      proposed_data: {},
+      status: 'pending',
+      internal_note_count: 0,
+    };
+    expect(hasInternalNotes(noted)).toBe(true);
+    expect(hasInternalNotes(clean)).toBe(false);
+
+    const loadPreview = vi.fn().mockResolvedValue({
+      limit: 50,
+      results: [
+        {
+          proposal: 101,
+          eligible: true,
+          blocker: null,
+          depends_on: null,
+          review: {
+            current_version: 1,
+            proposal_updated_at: '2026-12-27T10:00:00Z',
+            proposal_revision: 1,
+            status: 'approvable',
+            bulk_blocker: null,
+            groups: [],
+          },
+        },
+        {
+          proposal: 102,
+          eligible: true,
+          blocker: null,
+          depends_on: null,
+          review: {
+            current_version: 1,
+            proposal_updated_at: '2026-12-27T10:00:00Z',
+            proposal_revision: 1,
+            status: 'approvable',
+            bulk_blocker: null,
+            groups: [],
+          },
+        },
+      ],
+    });
+    const onApprove = vi.fn().mockResolvedValue({
+      results: [], approved: 0, skipped: 0, failed: 0,
+    });
+
+    render(
+      <ChangeProposalBulkApprovalDialog
+        proposals={[noted, clean]}
+        formatDate={() => '27.12.2026'}
+        loadPreview={loadPreview}
+        onApprove={onApprove}
+        onClose={() => {}}
+        onReview={() => {}}
+        reviewOpen={false}
+        reloadKey={0}
+      />,
+    );
+
+    expect(await screen.findByTestId('bulk-notes-reason-101')).toHaveTextContent(
+      'Es gibt interne Notizen.',
+    );
+    const notedCard = screen.getByTestId('bulk-preview-101');
+    const checkbox = within(notedCard).getByRole('checkbox');
+    expect(checkbox).not.toBeChecked();
+
+    // Moderator can explicitly include it.
+    fireEvent.click(checkbox);
+    expect(checkbox).toBeChecked();
+  });
+});

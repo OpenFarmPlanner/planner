@@ -7,18 +7,20 @@ import type { PublicLibraryModeratorRequestMine } from '../api/types';
 import { getAuthErrorMessage } from '../auth/authApi';
 import { useAuth } from '../auth/useAuth';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
-import { settingsFlatAlertSx, settingsSectionScrollMarginSx } from '../components/settings/settingsStyles';
 import { wideStackedFieldSx } from '../components/forms/formLayout';
+import { settingsFlatAlertSx, settingsSectionScrollMarginSx } from '../components/settings/settingsStyles';
 import { MODERATOR_ROLE_ANCHOR } from '../crop-library/moderatorRole';
+import { ModeratorTeamFields } from '../crop-library/components/ModeratorTeamFields';
 import { useGuestDemoGuard } from '../auth/useGuestDemoGuard';
 import { useTranslation } from '../i18n';
+import { normalizeLanguageTag } from '../i18n/languages';
 import { showGlobalSnackbar } from '../utils/globalSnackbar';
 import { SectionAlerts } from './accountSettingsCards';
 import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { actionButtonSx } from './accountSettingsForm';
 import type { ModeratorRole } from './useModeratorRole';
 
-type RoleAction = 'apply' | 'accept' | 'decline' | 'giveUp';
+type RoleAction = 'apply' | 'accept' | 'decline' | 'giveUp' | 'saveProfile';
 
 interface AccountSettingsModeratorSectionProps {
   status: PublicLibraryModeratorRequestMine;
@@ -28,25 +30,56 @@ interface AccountSettingsModeratorSectionProps {
 
 /**
  * The crop-library moderator role in the account settings: the application,
- * an admin's invitation and giving the role up (#2923).
+ * an admin's invitation, the moderator team profile (#3166), and giving the
+ * role up (#2923).
  */
 export function AccountSettingsModeratorSection({
   status, reload, showApplication,
 }: AccountSettingsModeratorSectionProps) {
-  const { t } = useTranslation('account');
-  const { refreshUser } = useAuth();
+  const { t, i18n } = useTranslation('account');
+  const { user, refreshUser } = useAuth();
   const { blockInGuestDemo } = useGuestDemoGuard();
+  const defaultTeamName = user?.public_display_name?.trim() || '';
+  const defaultLanguage = normalizeLanguageTag(i18n.resolvedLanguage ?? i18n.language) ?? 'en';
+
   const [motivation, setMotivation] = useState('');
+  const [teamName, setTeamName] = useState(
+    () => status.profile?.team_name?.trim() || defaultTeamName,
+  );
+  const [languages, setLanguages] = useState<string[]>(
+    () => (status.profile?.languages?.length ? status.profile.languages : [defaultLanguage]),
+  );
   const [busy, setBusy] = useState<RoleAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [giveUpOpen, setGiveUpOpen] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const { hash, key } = useLocation();
   const initialKeyRef = useRef(key);
+  const syncedProfileKeyRef = useRef<string | null>(
+    status.profile ? `${status.profile.team_name}:${status.profile.languages.join(',')}` : null,
+  );
 
-  const fields = useSubmitFieldErrors({
+  // Sync when the loaded moderator profile changes (e.g. after accepting or reload).
+  useEffect(() => {
+    if (!status.profile) return;
+    const nextKey = `${status.profile.team_name}:${status.profile.languages.join(',')}`;
+    if (syncedProfileKeyRef.current === nextKey) return;
+    syncedProfileKeyRef.current = nextKey;
+    setTeamName(status.profile.team_name.trim() || defaultTeamName);
+    setLanguages(status.profile.languages.length ? status.profile.languages : [defaultLanguage]);
+  }, [status.profile, defaultTeamName, defaultLanguage]);
+
+  const teamValidation = {
+    teamName: teamName.trim() ? '' : t('moderatorRequest.team.nameRequired'),
+    languages: languages.length > 0 ? '' : t('moderatorRequest.team.languagesRequired'),
+  };
+
+  const applyFields = useSubmitFieldErrors({
     motivation: motivation.trim() ? '' : t('moderatorRequest.motivationRequired'),
+    ...teamValidation,
   });
+
+  const teamFields = useSubmitFieldErrors(teamValidation);
 
   // A notification links here; a later click on it shows the current state.
   useEffect(() => {
@@ -66,14 +99,18 @@ export function AccountSettingsModeratorSection({
   };
 
   const apply = async (): Promise<void> => {
-    if (blockInGuestDemo() || !fields.validate()) return;
+    if (blockInGuestDemo() || !applyFields.validate()) return;
     setBusy('apply');
     setError(null);
     try {
-      const response = await publicLibraryModeratorRequestAPI.create(motivation.trim());
+      const response = await publicLibraryModeratorRequestAPI.create(
+        motivation.trim(),
+        teamName.trim(),
+        languages,
+      );
       showGlobalSnackbar({ message: t('moderatorRequest.success'), severity: 'success' });
       setMotivation('');
-      fields.reset();
+      applyFields.reset();
       showApplication(response.data);
     } catch (applyError) {
       showError(applyError);
@@ -83,8 +120,36 @@ export function AccountSettingsModeratorSection({
     }
   };
 
+  const saveProfile = async (): Promise<void> => {
+    if (blockInGuestDemo() || !teamFields.validate()) return;
+    setBusy('saveProfile');
+    setError(null);
+    try {
+      const { data } = await publicLibraryModeratorAPI.updateMe(teamName.trim(), languages);
+      syncedProfileKeyRef.current = `${data.team_name}:${data.languages.join(',')}`;
+      setTeamName(data.team_name);
+      setLanguages(data.languages);
+      teamFields.reset();
+      showGlobalSnackbar({ message: t('moderatorRequest.team.saved'), severity: 'success' });
+      await reload();
+    } catch (saveError) {
+      showError(saveError);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const acceptInvitation = async (invitationId: number): Promise<void> => {
+    if (blockInGuestDemo() || !teamFields.validate()) return;
+    await changeRole(
+      'accept',
+      () => publicLibraryModeratorAPI.acceptInvitation(invitationId, teamName.trim(), languages),
+      t('moderatorRequest.invitation.accepted'),
+    );
+  };
+
   const changeRole = async (
-    action: Exclude<RoleAction, 'apply'>,
+    action: Exclude<RoleAction, 'apply' | 'saveProfile'>,
     request: () => Promise<unknown>,
     successMessage: string,
   ): Promise<void> => {
@@ -112,10 +177,31 @@ export function AccountSettingsModeratorSection({
   const renderState = () => {
     if (status.is_moderator) {
       return (
-        <Stack spacing={1.5}>
+        <Stack spacing={2}>
           <Alert severity="success" sx={settingsFlatAlertSx}>{t('moderatorRequest.alreadyModerator')}</Alert>
-          {status.can_give_up ? (
-            <Box>
+          <ModeratorTeamFields
+            teamName={teamName}
+            languages={languages}
+            teamNameError={teamFields.messageFor('teamName')}
+            languagesError={teamFields.messageFor('languages')}
+            teamNameRef={teamFields.inputRefFor('teamName')}
+            languagesRef={teamFields.inputRefFor('languages')}
+            disabled={busy !== null}
+            onTeamNameChange={setTeamName}
+            onLanguagesChange={setLanguages}
+          />
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+            <Button
+              variant="contained"
+              onClick={() => void saveProfile()}
+              disabled={busy !== null}
+              startIcon={busy === 'saveProfile' ? <CircularProgress size={16} color="inherit" /> : undefined}
+              sx={actionButtonSx}
+              data-testid="moderator-team-save"
+            >
+              {t('moderatorRequest.team.save')}
+            </Button>
+            {status.can_give_up ? (
               <Button
                 variant="outlined"
                 color="error"
@@ -125,8 +211,8 @@ export function AccountSettingsModeratorSection({
               >
                 {t('moderatorRequest.giveUp.action')}
               </Button>
-            </Box>
-          ) : null}
+            ) : null}
+          </Stack>
         </Stack>
       );
     }
@@ -135,15 +221,22 @@ export function AccountSettingsModeratorSection({
         <Stack spacing={1.5}>
           <Alert severity="info" sx={settingsFlatAlertSx}>{t('moderatorRequest.invitation.invited')}</Alert>
           <Typography variant="body2">{t('moderatorRequest.invitation.role')}</Typography>
+          <ModeratorTeamFields
+            teamName={teamName}
+            languages={languages}
+            teamNameError={teamFields.messageFor('teamName')}
+            languagesError={teamFields.messageFor('languages')}
+            teamNameRef={teamFields.inputRefFor('teamName')}
+            languagesRef={teamFields.inputRefFor('languages')}
+            disabled={busy !== null}
+            onTeamNameChange={setTeamName}
+            onLanguagesChange={setLanguages}
+          />
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
             <Button
               variant="contained"
               disabled={busy !== null}
-              onClick={() => void changeRole(
-                'accept',
-                () => publicLibraryModeratorAPI.acceptInvitation(invitation.id),
-                t('moderatorRequest.invitation.accepted'),
-              )}
+              onClick={() => void acceptInvitation(invitation.id)}
               sx={actionButtonSx}
             >
               {t('moderatorRequest.invitation.accept')}
@@ -174,9 +267,9 @@ export function AccountSettingsModeratorSection({
         ) : null}
         <TextField
           label={t('moderatorRequest.motivationLabel')}
-          inputRef={fields.inputRefFor('motivation')}
-          error={Boolean(fields.messageFor('motivation'))}
-          helperText={fields.messageFor('motivation') || undefined}
+          inputRef={applyFields.inputRefFor('motivation')}
+          error={Boolean(applyFields.messageFor('motivation'))}
+          helperText={applyFields.messageFor('motivation') || undefined}
           value={motivation}
           onChange={(event) => setMotivation(event.target.value)}
           multiline
@@ -184,6 +277,17 @@ export function AccountSettingsModeratorSection({
           maxRows={4}
           sx={[wideStackedFieldSx, settingsSectionScrollMarginSx]}
           slotProps={{ htmlInput: { maxLength: 2000 } }}
+        />
+        <ModeratorTeamFields
+          teamName={teamName}
+          languages={languages}
+          teamNameError={applyFields.messageFor('teamName')}
+          languagesError={applyFields.messageFor('languages')}
+          teamNameRef={applyFields.inputRefFor('teamName')}
+          languagesRef={applyFields.inputRefFor('languages')}
+          disabled={busy !== null}
+          onTeamNameChange={setTeamName}
+          onLanguagesChange={setLanguages}
         />
         <Box>
           <Button
