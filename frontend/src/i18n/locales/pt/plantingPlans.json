@@ -995,6 +995,7 @@
     "directAreaValuesInGraphic": "Esta série está posicionada na vista gráfica. Altere aí a área, as plantas e os metros de canteiro.",
     "plantingPattern": "Resulta do posicionamento da série (área, linhas, retângulo ou planta individual).",
     "seasonStatus": "Calculado automaticamente a partir das datas de transplantação e colheita para a época selecionada.",
+    "expectedHarvest": "Calculado automaticamente a partir dos dados de rendimento da cultura e da área ou do número de plantas.",
     "actualHarvest": "As colheitas reais são registadas no menu da linha («Registar colheita»).",
     "cropLosses": "As perdas são registadas no menu da linha («Registar perda»)."
   }

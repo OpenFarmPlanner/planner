@@ -3,6 +3,8 @@
   "add": "Oogst toevoegen",
   "edit": "Oogst bewerken",
   "delete": "Oogst verwijderen",
+  "expectedColumn": "Verwachte oogst",
+  "expectedColumnHelp": "Berekende oogsthoeveelheid in de standaardoogsteenheid van het gewas (anders kg); bij meerjarige gewassen voor het actieve seizoen. Bij ontbrekende gegevens toont de tooltip de reden.",
   "tableColumn": "Werkelijke oogst",
   "loading": "Oogsten laden",
   "crop": "Gewas",

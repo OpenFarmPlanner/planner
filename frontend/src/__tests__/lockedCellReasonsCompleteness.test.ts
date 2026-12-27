@@ -98,7 +98,7 @@ describe('locked-cell reason completeness', () => {
       getBedMetresReadOnlyReason: () => options.bedMetresReason ?? null,
     });
 
-    const summaryFields = ['planting_pattern', 'season_status', 'actual_harvest', 'crop_loss_count'];
+    const summaryFields = ['planting_pattern', 'season_status', 'expected_harvest', 'actual_harvest', 'crop_loss_count'];
     for (const field of summaryFields) {
       const lock = resolve({ id: 1, crop: 1 }, field);
       expect(lock?.reason, `Missing reason for summary field ${field}`).toBeTruthy();
@@ -196,7 +196,7 @@ describe('locked-cell reason completeness', () => {
       getMissingHarvestReasonText: () => 'Missing duration reason',
       getBedMetresReadOnlyReason: () => null,
     });
-    for (const field of ['planting_pattern', 'season_status', 'actual_harvest', 'crop_loss_count']) {
+    for (const field of ['planting_pattern', 'season_status', 'expected_harvest', 'actual_harvest', 'crop_loss_count']) {
       callPlan({ id: 1, crop: 1 }, field);
     }
     callPlan({ id: 2, carried_over: true, origin_season_label: '2025' }, 'crop');

@@ -3,6 +3,8 @@
   "add": "Lägg till skörd",
   "edit": "Redigera skörd",
   "delete": "Ta bort skörd",
+  "expectedColumn": "Förväntad skörd",
+  "expectedColumnHelp": "Beräknad skördemängd i grödans förvalda skördeenhet (annars kg); för fleråriga grödor för den aktiva säsongen. Om uppgifter saknas visar hjälptexten orsaken.",
   "tableColumn": "Faktisk skörd",
   "loading": "Läser in skördar",
   "crop": "Gröda",

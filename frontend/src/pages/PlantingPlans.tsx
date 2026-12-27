@@ -67,10 +67,16 @@ import {
   plantingPlanAPI,
   type PlantingPlan,
 } from "../api/api";
-import type { Crop, PlanActualHarvest, PlanCultivationType, TimingWindowFinding } from "../api/types";
+import type { Crop, PlanActualHarvest, PlanCultivationType, PlanExpectedHarvest, TimingWindowFinding } from "../api/types";
 import { extractApiErrorMessage, isAreaInputSpacingMissingError, isPlantingDateOutsideSeasonError, translateApiWarningCode } from "../api/errors";
 import { HarvestDialog, type HarvestPlanContext } from "../harvests/HarvestDialog";
-import { formatHarvestQuantity, formatHarvestTotals } from "../harvests/harvestDisplay";
+import {
+  formatExpectedHarvest,
+  formatExpectedHarvestBlockers,
+  formatHarvestQuantity,
+  formatHarvestTotals,
+  getExpectedHarvestSortValue,
+} from "../harvests/harvestDisplay";
 import { CropLossDialog } from "../planting-plans/CropLossDialog";
 import {
   buildCropLossPlanContext,
@@ -293,11 +299,11 @@ const PLANTING_PLAN_DIALOG_EDIT_FIELDS = ["bed"];
  */
 const DEFAULT_HIDDEN_FIELDS_ON_SMALL_SCREEN = ["harvest_date", "harvest_end_date"];
 const DEFAULT_HIDDEN_FIELDS = [
-  "season_status", "actual_harvest", "crop_loss_count", "planting_pattern", "bed_metres", "planning_type",
+  "season_status", "expected_harvest", "actual_harvest", "crop_loss_count", "planting_pattern", "bed_metres", "planning_type",
 ];
 // The cultivation-type column chooses the growing method too (#2912).
 const PLAN_COMPANION_FIELDS = { cultivation_type: ["growing_method"] };
-const FOCUSABLE_SUMMARY_FIELDS = ["actual_harvest", "crop_loss_count"];
+const FOCUSABLE_SUMMARY_FIELDS = ["expected_harvest", "actual_harvest", "crop_loss_count"];
 const DEFAULT_PLAN_SORT: GridSortModel = [{ field: "planting_date", sort: "asc" }];
 const PLAN_NOTES = {
   fields: [{
@@ -361,6 +367,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 } = {}) {
   const { t, i18n } = useTranslation(["plantingPlans", "common", "fields"]);
   const { t: tHarvest } = useTranslation("harvests");
+  const { t: tYieldOverview } = useTranslation("yieldOverview");
   const uiLanguage = i18n.resolvedLanguage ?? i18n.language;
   const dateLocale = resolveSeasonDateLocale(i18n);
   const formatGridDate = useCallback(
@@ -1818,6 +1825,39 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         ),
       },
       {
+        field: "expected_harvest",
+        headerName: tHarvest("expectedColumn"),
+        width: 178,
+        editable: false,
+        renderHeader: () => (
+          <GridHeaderHelp label={tHarvest("expectedColumn")}
+            description={tHarvest("expectedColumnHelp")} />
+        ),
+        valueGetter: (_value, row: PlantingPlanRow) => row.expected_harvest ?? null,
+        valueFormatter: (value: PlanExpectedHarvest | null | undefined) => (
+          formatExpectedHarvest(value, numberLocale, tHarvest) ?? "—"
+        ),
+        renderCell: ({ value, formattedValue, hasFocus }) => {
+          const expected = value as PlanExpectedHarvest | null | undefined;
+          const blockerReason = formatExpectedHarvestBlockers(expected, tYieldOverview);
+          if (blockerReason) {
+            return (
+              <AppTooltip describeChild explanatory title={blockerReason}>
+                <Typography component="span" variant="inherit" noWrap tabIndex={hasFocus ? 0 : -1}
+                  data-testid="cell-hint" sx={cellHintUnderlineSx}>
+                  —
+                </Typography>
+              </AppTooltip>
+            );
+          }
+          return (
+            <Typography component="span" variant="inherit" noWrap>
+              {formattedValue ?? "—"}
+            </Typography>
+          );
+        },
+      },
+      {
         field: "actual_harvest",
         headerName: tHarvest("tableColumn"),
         width: 178,
@@ -1906,6 +1946,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       uiLanguage,
       t,
       tHarvest,
+      tYieldOverview,
     ],
   );
 
@@ -2165,6 +2206,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         const status = getRowSeasonStatus(row);
         return status ? t(`plantingPlans:seasonStatus.labels.${status}`) : "";
       },
+      getExpectedHarvestKg: (row) => getExpectedHarvestSortValue(row.expected_harvest),
     }),
   }), [displayDateMode, getCropLabel, getPlanCultivationLabel, getDisplayedDate, getGridBedLabel, getRowBedMetres, getRowPlanningType, getRowSeasonStatus, planningTypeOptions, t, numberLocale, crops.length, locationById.size, seasonBounds?.minDate, seasonBounds?.maxDate]);
 

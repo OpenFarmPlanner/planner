@@ -41,6 +41,7 @@ export interface PlantingPlanCellLockDetail {
 export const PLANTING_PLAN_SUMMARY_LOCKED_FIELDS = new Set([
   'planting_pattern',
   'season_status',
+  'expected_harvest',
   'actual_harvest',
   'crop_loss_count',
 ]);
@@ -131,6 +132,9 @@ export function resolvePlantingPlanCellLock(
   }
   if (field === 'season_status') {
     return { reason: t('plantingPlans:lockedCellReasons.seasonStatus'), originSeasonAction: false };
+  }
+  if (field === 'expected_harvest') {
+    return { reason: t('plantingPlans:lockedCellReasons.expectedHarvest'), originSeasonAction: false };
   }
   if (field === 'actual_harvest') {
     return { reason: t('plantingPlans:lockedCellReasons.actualHarvest'), originSeasonAction: false };

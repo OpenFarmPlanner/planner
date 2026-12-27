@@ -960,6 +960,7 @@
     "directAreaValuesInGraphic": "Deze teelt is in de grafische weergave geplaatst. Wijzig daar oppervlak, planten en bedmeters.",
     "plantingPattern": "Volgt uit de plaatsing van de teelt (oppervlak, rijen, rechthoek of individuele plant).",
     "seasonStatus": "Wordt automatisch berekend op basis van plant- en oogstdatums voor het geselecteerde seizoen.",
+    "expectedHarvest": "Wordt automatisch berekend op basis van de opbrengstgegevens van het gewas en het oppervlak of aantal planten.",
     "actualHarvest": "Werkelijke oogsten voer je in via het rijmenu (“Oogst registreren”).",
     "cropLosses": "Uitval voer je in via het rijmenu (“Uitval registreren”)."
   }

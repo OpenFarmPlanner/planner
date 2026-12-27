@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import i18n from '../i18n/config';
-import { formatHarvestQuantity, formatHarvestTotals, formatYieldPerAreaValue } from '../harvests/harvestDisplay';
+import {
+  formatExpectedHarvest,
+  formatExpectedHarvestBlockers,
+  formatHarvestQuantity,
+  formatHarvestTotals,
+  formatYieldPerAreaValue,
+  getExpectedHarvestSortValue,
+} from '../harvests/harvestDisplay';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 
 describe('harvest quantities', () => {
@@ -26,6 +33,34 @@ describe('harvest quantities', () => {
       { unit: 'kg', quantity: '1.125' }, { unit: 'piece', quantity: '2' },
     ], locale, t)).toBe(`${formatHarvestQuantity('1.125', 'kg', locale, t)} + ${pieces}`);
     expect(formatHarvestTotals([], locale, t)).toBe('');
+  });
+});
+
+describe('expected harvest display helpers', () => {
+  it('formats quantities, suppresses values when blockers exist, and sorts by kilograms', async () => {
+    await i18n.loadLanguages('de');
+    await i18n.loadLanguages('en');
+    const tHarvestEn = i18n.getFixedT('en', 'harvests');
+    const tYieldDe = i18n.getFixedT('de', 'yieldOverview');
+
+    expect(formatExpectedHarvest(
+      { quantity: '100', unit: 'piece', kilograms: '40', blockers: [] }, 'en-US', tHarvestEn,
+    )).toBe('100 pieces');
+    expect(formatExpectedHarvest(
+      { quantity: '40000', unit: 'g', kilograms: '40', blockers: [] }, 'en-US', tHarvestEn,
+    )).toBe('40,000 g');
+    expect(formatExpectedHarvest(
+      { quantity: '0', unit: 'kg', kilograms: '0', blockers: ['missing_yield_rate'] }, 'en-US', tHarvestEn,
+    )).toBeNull();
+    expect(formatExpectedHarvestBlockers(
+      { quantity: null, unit: null, kilograms: null, blockers: ['missing_yield_rate', 'missing_area'] }, tYieldDe,
+    )).toBe('Erwarteter Ertrag fehlt oder ist ungültig · Anbaufläche fehlt oder ist ungültig');
+    expect(getExpectedHarvestSortValue(
+      { quantity: '500', unit: 'g', kilograms: '0.5', blockers: [] },
+    )).toBe(0.5);
+    expect(getExpectedHarvestSortValue(
+      { quantity: null, unit: null, kilograms: null, blockers: ['missing_crop'] },
+    )).toBeNull();
   });
 });
 

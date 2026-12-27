@@ -995,6 +995,7 @@
     "directAreaValuesInGraphic": "Esta serie está colocada en la vista gráfica. Cambia allí la superficie, las plantas y los metros de bancal.",
     "plantingPattern": "Proviene de cómo está colocada la serie (superficie, filas, rectángulo o planta individual).",
     "seasonStatus": "Se calcula automáticamente a partir de las fechas de plantación y cosecha para la temporada seleccionada.",
+    "expectedHarvest": "Se calcula automáticamente a partir de los datos de rendimiento del cultivo y de la superficie o el número de plantas.",
     "actualHarvest": "Las cosechas reales se registran desde el menú de la fila («Registrar cosecha»).",
     "cropLosses": "Las pérdidas se registran desde el menú de la fila («Registrar pérdida»)."
   }

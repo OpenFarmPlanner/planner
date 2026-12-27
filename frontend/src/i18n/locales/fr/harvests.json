@@ -3,6 +3,8 @@
   "add": "Ajouter une récolte",
   "edit": "Modifier la récolte",
   "delete": "Supprimer la récolte",
+  "expectedColumn": "Récolte attendue",
+  "expectedColumnHelp": "Quantité calculée dans l’unité de récolte par défaut de la culture (sinon en kg) ; pour les cultures pérennes, pour la saison active. Si des données manquent, l’infobulle en indique la raison.",
   "tableColumn": "Récolte réelle",
   "loading": "Chargement des récoltes",
   "crop": "Culture",

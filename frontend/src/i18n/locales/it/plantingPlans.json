@@ -995,6 +995,7 @@
     "directAreaValuesInGraphic": "Questa serie è posizionata nella vista grafica. Modifica lì superficie, piante e metri di aiuola.",
     "plantingPattern": "Deriva da come è posizionata la serie (superficie, file, rettangolo o pianta singola).",
     "seasonStatus": "Calcolato automaticamente dalle date di trapianto e di raccolta per la stagione selezionata.",
+    "expectedHarvest": "Calcolato automaticamente dai dati di resa della coltura e dalla superficie o dal numero di piante.",
     "actualHarvest": "Le raccolte effettive si registrano dal menu della riga («Registra raccolta»).",
     "cropLosses": "Le perdite si registrano dal menu della riga («Registra perdita»)."
   }
