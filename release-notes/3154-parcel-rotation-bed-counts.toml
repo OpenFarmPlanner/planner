@@ -1,0 +1,36 @@
+id = "3154-parcel-rotation-bed-counts"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+title = "Parzellenrotation mit ungleichen Beetanzahlen und erhaltenen Anordnungen"
+summary = "Rotationsgruppen erlauben jetzt unterschiedlich viele Beete; überzählige Pläne kommen ohne Beet mit, passende Anordnungen wandern unverändert mit."
+
+[text.en]
+title = "Parcel rotation with unequal bed counts and kept layouts"
+summary = "Rotation groups now allow parcels with different bed counts; excess plans copy without a bed and fitting layouts move unchanged."
+
+[text.fr]
+title = "Rotation des parcelles : planches inégales et dispositions conservées"
+summary = "Les groupes autorisent des nombres de planches différents ; les séries en trop sont copiées sans planche et les dispositions adaptées suivent telles quelles."
+
+[text.es]
+title = "Rotación de parcelas con distinto número de bancales y disposiciones conservadas"
+summary = "Los grupos admiten distinto número de bancales; las series sobrantes se copian sin bancal y las disposiciones que caben se trasladan sin cambios."
+
+[text.it]
+title = "Rotazione delle parcelle con numero diverso di aiuole e disposizioni mantenute"
+summary = "I gruppi consentono numeri diversi di aiuole; le serie in eccesso sono copiate senza aiuola e le disposizioni adatte si spostano invariate."
+
+[text.pt]
+title = "Rotação de parcelas com número diferente de canteiros e disposições mantidas"
+summary = "Os grupos permitem números diferentes de canteiros; as séries excedentes são copiadas sem canteiro e as disposições que cabem seguem inalteradas."
+
+[text.nl]
+title = "Perceelrotatie met ongelijke bedaantallen en behouden indelingen"
+summary = "Rotatiegroepen staan nu verschillende bedaantallen toe; overtollige teelten worden zonder bed gekopieerd en passende indelingen verhuizen ongewijzigd mee."
+
+[text.sv]
+title = "Skiftesrotation med olika antal bäddar och behållna utformningar"
+summary = "Rotationsgrupper tillåter nu olika antal bäddar; överskjutande planer kopieras utan bädd och passande utformningar flyttas oförändrade."

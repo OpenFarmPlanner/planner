@@ -48,3 +48,5 @@ Passt das Muster nicht nahtlos an die letzte Saison an, wählst du, ob du Lücke
 4. Gibt es Fruchtfolgekonflikte, wähle: **Ohne Beet übernehmen**, **Trotzdem auf dieselben Beete übernehmen** oder **Nicht übernehmen**.
 
 Mehrjährige Anbaupläne laufen weiter und bleiben in ihrer ursprünglichen Saison. In späteren Saisonen sind sie nur lesbar; bearbeite sie in ihrer Ursprungssaison.
+
+Bei aktivierter **Parzellenrotation** dürfen die Parzellen einer Gruppe auch unterschiedlich viele Beete haben. Die Beete werden in der eingestellten Reihenfolge zugeordnet; Anbaupläne überzähliger Beete werden ohne Beet (mit unveränderter Fläche) kopiert, Einzelpflanzungen darauf werden nicht übernommen. Grafische Anordnungen wandern unverändert mit, wenn sie samt allen Teilen ins Zielbeet passen und sich dort nicht mit anderen Anbauplänen überschneiden.

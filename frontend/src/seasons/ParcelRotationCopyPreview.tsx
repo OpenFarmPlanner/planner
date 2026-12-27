@@ -21,12 +21,11 @@ interface ParcelRotationCopyToggleProps {
 export function ParcelRotationCopyToggle({ report, checked, disabled, onChange }: ParcelRotationCopyToggleProps) {
   const { t } = useTranslation(['hierarchy', 'navigation']);
   if (!report || !hasParcelRotationContent(report, checked)) return null;
-  const configurationInvalid = report.issues.some(issue => issue.code === 'unequal_bed_counts');
   return (
     <Box>
       <SeasonCopyCheckbox label={t('parcelRotation.copyToggle')} checked={report.eligible && checked}
         help={report.eligible ? t('parcelRotation.copyHelp') : undefined} onChange={onChange}
-        disabled={disabled || !report.eligible || (configurationInvalid && !checked)} />
+        disabled={disabled || !report.eligible} />
       {!report.eligible && (
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', pl: 4 }}>
           {t('navigation:seasonSwitcher.copyDialog.parcelRotationUnavailable')}
@@ -38,15 +37,8 @@ export function ParcelRotationCopyToggle({ report, checked, disabled, onChange }
 
 function useIssueMessage() {
   const { t } = useTranslation('hierarchy');
-  const locale = getActiveFormattingLocale();
   return (issue: ParcelRotationIssue) => {
-    if (issue.code === 'unequal_bed_counts') {
-      return t('parcelRotation.unequal', {
-        group: issue.group,
-        counts: issue.parcels.map(parcel => `${parcel.name} (${formatLocalizedNumber(parcel.count, locale)})`)
-          .join(', '),
-      });
-    }
+    if (issue.code === 'unequal_bed_counts') return null;
     if (issue.code === 'missing_bed_area') return t('parcelRotation.missingArea', issue);
     if (issue.code === 'bed_placement_incompatible') return t('parcelRotation.incompatiblePlacement', issue);
     if (issue.code === 'bed_unavailable') return t('parcelRotation.unavailableBed', issue);
@@ -58,7 +50,7 @@ function useIssueMessage() {
 function ParcelRotationIssues({ issues }: { issues: readonly ParcelRotationIssue[] }) {
   const { t } = useTranslation('hierarchy');
   const message = useIssueMessage();
-  const messages = [...new Set(issues.map(message))];
+  const messages = [...new Set(issues.map(message).filter((text): text is string => Boolean(text)))];
   if (messages.length === 0) return null;
   return (
     <Alert severity="warning" sx={{ overflowWrap: 'anywhere', '& .MuiAlert-message': { minWidth: 0 } }}
@@ -84,7 +76,7 @@ interface ParcelRotationCopyPreviewProps {
   showCropRotation?: boolean;
 }
 
-/** The rotation part of the preview: blocking issues, parcel mappings, unchanged plans and move details. */
+/** The rotation part of the preview: blocking issues, parcel mappings, without-bed/skipped plans and move details. */
 export function ParcelRotationCopyPreview({ report, checked, showCropRotation }: ParcelRotationCopyPreviewProps) {
   const { t } = useTranslation(['hierarchy', 'plantingPlans']);
   if (!report || !hasParcelRotationContent(report, checked)) return null;
@@ -94,6 +86,8 @@ export function ParcelRotationCopyPreview({ report, checked, showCropRotation }:
   const cropRotation = report.crop_rotation;
   const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const unchanged = report.unchanged_count ?? 0;
+  const withoutBedPlans = report.without_bed_plans ?? [];
+  const skippedIndividuals = report.skipped_individual_plans ?? [];
   const mappingCount = report.mappings.length;
   const mappingLabel = t('parcelRotation.mappingCount', { count: mappingCount, formatted: number(mappingCount) });
   const moveLabel = t('parcelRotation.moveDetails', { count: report.moves.length });
@@ -112,6 +106,36 @@ export function ParcelRotationCopyPreview({ report, checked, showCropRotation }:
               ))}
             </SeasonCopyDetails>
           )}
+          {withoutBedPlans.length > 0 && (
+            <Box data-testid="parcel-rotation-without-bed">
+              <SeasonCopyDetails label={t('parcelRotation.withoutBedCount', { count: withoutBedPlans.length })}>
+                {withoutBedPlans.map(plan => (
+                  <Box component="li" key={plan.source_plan_id}>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      {plan.crop || '–'} · {plan.source_bed}
+                    </Typography>
+                    {plan.area_sqm !== null && (
+                      <Typography variant="body2">
+                        {t('parcelRotation.withoutBedArea', { area: number(plan.area_sqm) })}
+                      </Typography>
+                    )}
+                  </Box>
+                ))}
+              </SeasonCopyDetails>
+            </Box>
+          )}
+          {skippedIndividuals.length > 0 && (
+            <Alert severity="warning" data-testid="parcel-rotation-skipped-individuals"
+              sx={{ boxShadow: 'none', overflowWrap: 'anywhere', '& .MuiAlert-message': { minWidth: 0, flex: 1 } }}>
+              <SeasonCopyDetails label={t('parcelRotation.skippedIndividualCount', { count: skippedIndividuals.length })} inAlert>
+                {skippedIndividuals.map(plan => (
+                  <Typography component="li" variant="body2" key={plan.source_plan_id}>
+                    {plan.crop || '–'} · {plan.source_bed}
+                  </Typography>
+                ))}
+              </SeasonCopyDetails>
+            </Alert>
+          )}
           {unchanged > 0 && (
             <Typography variant="body2" color="text.secondary">
               {t('parcelRotation.unchangedBeds', { count: unchanged })}
@@ -124,6 +148,11 @@ export function ParcelRotationCopyPreview({ report, checked, showCropRotation }:
                   <Typography variant="body2" sx={{ fontWeight: 600 }}>
                     {move.crop || '–'} · {move.source_bed} → {move.target_bed}
                   </Typography>
+                  {move.layout_kept && (
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                      {t('parcelRotation.layoutKept')}
+                    </Typography>
+                  )}
                   <Typography variant="body2">{t('parcelRotation.areaChange', {
                     old: number(move.old_area_sqm), next: number(move.new_area_sqm),
                   })}</Typography>

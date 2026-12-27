@@ -48,3 +48,5 @@ Se o padrão não continuar sem interrupção a partir da última época, escolh
 4. Se houver conflitos de rotação de culturas, escolha **Copiar sem canteiro**, **Copiar para os mesmos canteiros mesmo assim** ou **Não copiar**.
 
 As séries perenes continuam e ficam na época de origem. Nas épocas seguintes são só de leitura; edite-as na época de origem.
+
+Com a **rotação de parcelas** ativada, as parcelas de um grupo podem ter números diferentes de canteiros. Os canteiros são associados pela ordem configurada; os planos dos canteiros excedentes são copiados sem canteiro (área inalterada) e as plantações individuais neles não são copiadas. As disposições gráficas são mantidas inalteradas quando todas as partes cabem no canteiro de destino sem sobreposição.

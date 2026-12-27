@@ -239,8 +239,12 @@ erDiagram
   in. Without both dimensions nothing is drawn or clamped.
 - A `ParcelRotationGroup` belongs to a project. Its `ParcelRotationMember`
   rows assign each `Field` to at most one group and store its position and
-  ordered bed IDs. Current bed counts are checked when configuring a group
-  and when copying. Existing beds keep the saved order after renaming or
+  ordered bed IDs. Parcels in one group may have different numbers of beds
+  ([#3154](https://github.com/OpenFarmPlanner/planner/issues/3154)): beds are
+  mapped position by position in the saved bed order; extra beds in the target
+  parcel receive no rotated plans, and plans from excess source beds are copied
+  without a bed (individual bed placements on excess beds are not copied).
+  Existing beds keep the saved order after renaming or
   sorting. Newly added beds join at the end until the grower reorders them.
   Groups are managed in one project-level dialog, opened from **Manage
   rotation groups** in the Growing Areas List toolbar or from a parcel's

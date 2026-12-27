@@ -66,7 +66,6 @@ class ParcelRotationGroupSerializer(serializers.ModelSerializer):
                 {'parcels': 'A parcel already belongs to another group.'}
             )
 
-        bed_counts = set()
         for entry in parcels:
             field = fields[entry['id']]
             default_order = [bed.pk for bed in field.beds.all()]
@@ -75,11 +74,6 @@ class ParcelRotationGroupSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {'parcels': 'The bed order must include every bed once.'}
                 )
-            bed_counts.add(len(order))
-        if len(bed_counts) > 1:
-            raise serializers.ValidationError(
-                {'parcels': 'All parcels must have the same number of beds.'}
-            )
         return parcels
 
 

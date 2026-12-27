@@ -281,8 +281,14 @@ the parcel rotation preview checks the proposed bed assignments.
 
 Parcel rotation scales a copied area with each bed's recorded size on its own
 date: the source bed when the plan grew there and the target bed when the copy
-occupies it. A target bed retired or not yet available on that date is
-reported as unavailable, and a plain season copy keeps no bed on such an area
+occupies it. When a rotated plan keeps its fitting, non-conflicting planting
+layout on the target bed, its area, rows and plant count stay unscaled
+([#3154](https://github.com/OpenFarmPlanner/planner/issues/3154)). Plans from
+excess source beds in groups with unequal bed counts are copied without a bed
+(unscaled) and raise no crop-rotation conflict; individual bed placements on
+excess beds are not copied. A target bed retired or not yet available on that
+date is reported as unavailable, and a plain season copy keeps no bed on such
+an area
 ([growing-area geometry](./growing-area-geometry-history.md#implementation-status)).
 
 ## Demo project

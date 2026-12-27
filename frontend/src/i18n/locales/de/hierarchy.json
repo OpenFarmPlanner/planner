@@ -17,7 +17,6 @@
     "bedCount_one": "{{count}} Beet",
     "bedCount_other": "{{count}} Beete",
     "membership": "Rotationsgruppe {{group}}, Parzelle {{position}} von {{size}}",
-    "unequal": "Alle Parzellen der Gruppe {{group}} brauchen gleich viele Beete. {{counts}}",
     "saveError": "Die Rotationsgruppe konnte nicht gespeichert werden. Prüfe die Parzellen und die Beetreihenfolge.",
     "loadError": "Die Rotationsgruppen konnten nicht geladen werden.",
     "deleteGroup": "Gruppe löschen",
@@ -48,7 +47,13 @@
     "unavailableBed": "Das Beet {{bed}} steht in der Zielsaison nicht zur Verfügung.",
     "nameRequired": "Gib einen Gruppennamen ein.",
     "parcelRequired": "Füge mindestens eine Parzelle hinzu.",
-    "noAvailableParcels": "Keine freien Parzellen für diese Rotationsgruppe verfügbar."
+    "noAvailableParcels": "Keine freien Parzellen für diese Rotationsgruppe verfügbar.",
+    "withoutBedCount_one": "{{count}} Anbauplan wird ohne Beet kopiert",
+    "withoutBedCount_other": "{{count}} Anbaupläne werden ohne Beet kopiert",
+    "withoutBedArea": "Belegte Fläche {{area}} m² (unverändert)",
+    "skippedIndividualCount_one": "{{count}} Einzelpflanzung wird nicht kopiert (kein Zielbeet)",
+    "skippedIndividualCount_other": "{{count}} Einzelpflanzungen werden nicht kopiert (kein Zielbeet)",
+    "layoutKept": "Anordnung übernommen"
   },
   "title": "Anbauflächen",
   "addField": "Parzelle",

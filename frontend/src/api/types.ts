@@ -3923,6 +3923,7 @@ export interface SeasonCopyPreviewItem {
 export interface ParcelRotationGroup {
   id: number;
   name: string;
+  /** @deprecated Unequal bed counts are now allowed (#3154); kept for open tabs. */
   valid: boolean;
   parcels: { id: number; name: string; beds: { id: number; name: string }[] }[];
 }
@@ -3938,6 +3939,7 @@ export interface ParcelRotationConfirmation {
 }
 
 export type ParcelRotationIssue =
+  /** @deprecated No longer emitted by the backend (#3154); kept for open tabs. */
   | { code: 'unequal_bed_counts'; group: string; parcels: { name: string; count: number }[] }
   | { code: 'missing_bed_area'; bed: string; source_bed: string }
   | { code: 'bed_placement_incompatible'; bed: string; source_bed: string }
@@ -3952,6 +3954,27 @@ export interface ParcelRotationSummary {
   continuing_count: number;
   /** Rotated copies that keep a bed and stay on their source bed (outside every group). */
   unchanged_count?: number;
+  /** Rotated area plans copied without a bed because the target parcel has fewer beds (#3154). */
+  without_bed_plans?: {
+    source_plan_id: number;
+    crop: string;
+    source_bed_id: number | null;
+    source_bed: string;
+    area_sqm: number | null;
+    planting_date: string | null;
+    planned_sowing_date: string | null;
+  }[];
+  /** Individually placed bed plans not copied because the target parcel has fewer beds (#3154). */
+  skipped_individual_plans?: {
+    source_plan_id: number;
+    crop: string;
+    source_bed_id: number | null;
+    source_bed: string;
+    individual_count: number;
+    planting_date: string | null;
+  }[];
+  /** Rotated plans whose layout could not be kept on the target bed (#3154). */
+  unplaced_layout_count?: number;
   issues: ParcelRotationIssue[];
   mappings: {
     group: string;
@@ -3974,6 +3997,7 @@ export interface ParcelRotationSummary {
     seed_unit: string | null;
     planting_date: string | null;
     planned_sowing_date: string | null;
+    layout_kept?: boolean;
   }[];
   crop_rotation?: Pick<SeasonCopyPreview, 'total' | 'conflict_count' | 'hint_count' | 'conflict_free_count' | 'items'>;
 }
