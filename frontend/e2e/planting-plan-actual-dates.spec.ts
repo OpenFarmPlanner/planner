@@ -5,6 +5,22 @@ test.use({ timezoneId: 'America/Los_Angeles' });
 
 const table = '/app/planting-plans';
 
+const failedRemainingAreaRequests = new WeakMap<Page, string[]>();
+
+test.beforeEach(({ page }) => {
+  const failures: string[] = [];
+  failedRemainingAreaRequests.set(page, failures);
+  page.on('response', response => {
+    if (response.url().includes('/planting-plans/remaining-area/') && response.status() >= 400) {
+      failures.push(`${response.status()} ${response.url()}`);
+    }
+  });
+});
+
+test.afterEach(({ page }) => {
+  expect(failedRemainingAreaRequests.get(page) ?? [], 'remaining-area requests must not fail').toEqual([]);
+});
+
 async function seedPlans(page: Page, request: APIRequestContext, scenario: string) {
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
   const create = (path: string, data: Record<string, unknown>) => apiRequest<{ id: number }>(page, 'POST', path, data);
@@ -372,6 +388,59 @@ test('keeps explanatory header help delayed and shows Add in keyboard help', asy
   await page.keyboard.press('Escape');
   await page.keyboard.press('Alt+Shift+N');
   await expect(page.locator('.MuiDataGrid-row--editing')).toBeInViewport();
+});
+
+test('shows the bed limit dialog when over-allocating after a late actual start (#3168)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'late-actual-start-capacity', { loginAsAdmin: true });
+  const create = (path: string, data: Record<string, unknown>) => apiRequest<{ id: number }>(page, 'POST', path, data);
+  const season = await create('/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+  const location = await create('/locations/', { name: 'Kapazitätshof' });
+  const field = await create('/fields/', { location: location.id, name: 'Testfeld' });
+  const bed = await create('/beds/', { field: field.id, name: 'Beet 24', length_m: 24, width_m: 1 });
+  const crop = await create('/crops/', {
+    name: 'Spätsaat', cultivation_type: 'direct_sowing', cultivation_types: ['direct_sowing'],
+    growth_duration_days: 30, harvest_duration_days: 14,
+  });
+  const plan = await create('/planting-plans/', {
+    season: season.id, crop: crop.id, bed: bed.id, cultivation_type: 'direct_sowing',
+    planting_date: '2026-04-07', area_usage_sqm: 6, actual_sowing_date: '2026-08-10',
+  });
+
+  await page.goto(table);
+  await expect(page.getByRole('button', { name: /^Terminansicht / }).getByText('Geplant', { exact: true })).toBeVisible();
+
+  const row = page.locator(`[role="row"][data-id="${plan.id}"]`);
+  const areaCell = row.locator('[data-field="area_m2"]');
+  await expect(areaCell).toBeVisible();
+
+  const remainingAreaResponse = page.waitForResponse(response =>
+    response.url().includes('/planting-plans/remaining-area/')
+    && response.url().includes(`exclude_plan_id=${plan.id}`),
+  );
+  await areaCell.dblclick();
+  await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(1);
+  const areaInput = areaCell.locator('input');
+  await expect(areaInput).toBeFocused();
+  await areaInput.fill('30');
+  await areaInput.press('Enter');
+
+  const response = await remainingAreaResponse;
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toMatchObject({
+    start_date: '2026-08-10',
+    harvest_start_date: '2026-09-09',
+    end_date: '2026-09-23',
+    bed_area_sqm: 24,
+  });
+
+  const dialog = page.getByRole('dialog', {
+    name: 'Die angegebene Fläche überschreitet die Größe dieses Beets.',
+  });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Beetfläche: 24,00 m²');
+  await expect(dialog).toContainText('Angefragt: 30,00 m²');
+  expect(Number((await apiRequest<{ area_usage_sqm: string | number }>(page, 'GET', `/planting-plans/${plan.id}/`)).area_usage_sqm)).toBe(6);
 });
 
 test.describe('touch and French actual date labels', () => {
