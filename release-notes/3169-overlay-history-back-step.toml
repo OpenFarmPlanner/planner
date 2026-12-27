@@ -1,0 +1,28 @@
+id = "3169-overlay-history-back-step"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Auf dem Smartphone verlässt der nächste Zurück-Tipp nach dem Schließen des Schnellimports direkt die Kulturen-Seite ohne Leerschritt."
+
+[text.en]
+summary = "On phones, pressing Back again after closing the quick import dialog with Back leaves the Crops page directly without an empty step."
+
+[text.fr]
+summary = "Sur mobile, appuyer sur Retour après avoir fermé l'import rapide avec Retour quitte directement la page Cultures sans étape vide."
+
+[text.es]
+summary = "En móviles, pulsar Atrás tras cerrar la importación rápida con Atrás sale directamente de Cultivos sin un paso vacío."
+
+[text.it]
+summary = "Su mobile, premere Indietro dopo aver chiuso l'importazione rapida con Indietro lascia subito la pagina Colture senza passaggi vuoti."
+
+[text.pt]
+summary = "No telemóvel, carregar em Voltar após fechar a importação rápida com Voltar sai diretamente da página Culturas sem um passo vazio."
+
+[text.nl]
+summary = "Op telefoons verlaat nogmaals Terug na het sluiten van snelimporteren met Terug direct de pagina Gewassen zonder lege tussenstap."
+
+[text.sv]
+summary = "På telefon lämnar nästa Tillbaka efter att snabbimporten stängts med Tillbaka sidan Grödor direkt utan ett tomt steg."
