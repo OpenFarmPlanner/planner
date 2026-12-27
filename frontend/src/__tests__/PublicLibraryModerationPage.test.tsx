@@ -467,6 +467,9 @@ describe('PublicLibraryModerationPage', () => {
     ['group_decisions_mismatch', 'hat sich während der Prüfung geändert', 2],
     ['variety_parent_changed', 'Die übergeordnete Kultur der Sorte', 2],
     ['linked_parent_entry_unavailable', 'Die übergeordnete Kultur der Sorte', 2],
+    ['library_pin_field_not_allowed', 'Übernahme- oder Fixierungsfelder der übergeordneten Kultur', 1],
+    ['library_pin_field_empty', 'Übernahme- oder Fixierungsfelder der übergeordneten Kultur', 1],
+    ['invalid_public_crop_sync_fields', 'Übernahme- oder Fixierungsfelder der übergeordneten Kultur', 1],
     ['group_result_invalid', 'ergeben allein keinen gültigen Eintrag', 1],
   ])('explains a refused approval (%s)', async (code, message, loads) => {
     const snackbars: GlobalSnackbarDetail[] = [];
