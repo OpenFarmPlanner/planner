@@ -4846,7 +4846,9 @@ export type NotificationType =
   /** The crop library moved entries a project's crops are linked to (#2762). */
   | 'crop_library_species_changed'
   /** One per package of crop-library changes a moderator's token prepared (#2931). */
-  | 'crop_library_change_package';
+  | 'crop_library_change_package'
+  /** Seven-day expiry reminder for project API tokens (#3161). */
+  | 'api_token_expiring';
 
 export type NotificationTargetType =
   | 'crop'
@@ -4854,6 +4856,7 @@ export type NotificationTargetType =
   | 'crop_species'
   | 'public_library_moderation'
   | 'public_crop_contribution'
+  | 'api_tokens'
   | '';
 
 export interface AppNotification {

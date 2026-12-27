@@ -289,14 +289,21 @@ describe('AccountSettingsApiTokensCard', () => {
     );
     await user.click(prepare);
     const expiry = screen.getByLabelText('Ablaufdatum');
-    expect(expiry).toHaveAttribute('max', dateInDays(7));
+    expect(expiry).toHaveValue(dateInDays(90));
+    expect(expiry).toHaveAttribute('max', dateInDays(365));
     expect(expiry).toHaveAccessibleDescription(/^Pflicht für vorbereitete Änderungen: spätestens /);
 
+    fireEvent.change(expiry, { target: { value: '' } });
     await user.click(screen.getAllByRole('button', { name: 'Token erstellen' })[0]);
     expect(createMock).not.toHaveBeenCalled();
     expect(expiry).toHaveAccessibleDescription(/^Vorbereitete Änderungen brauchen ein Ablaufdatum bis spätestens /);
 
-    const expiresOn = dateInDays(7);
+    fireEvent.change(expiry, { target: { value: dateInDays(366) } });
+    await user.click(screen.getAllByRole('button', { name: 'Token erstellen' })[0]);
+    expect(createMock).not.toHaveBeenCalled();
+    expect(expiry).toHaveAccessibleDescription(/^Wähle ein Datum bis spätestens /);
+
+    const expiresOn = dateInDays(365);
     fireEvent.change(expiry, { target: { value: expiresOn } });
     await user.click(screen.getAllByRole('button', { name: 'Token erstellen' })[0]);
 
@@ -308,6 +315,44 @@ describe('AccountSettingsApiTokensCard', () => {
       expires_at: new Date(`${expiresOn}T23:59:59`).toISOString(),
       library_prepare_changes: true,
     });
+  });
+
+  it('keeps user-entered expiry dates and clears only the untouched 90-day preselection (#3161)', async () => {
+    const user = userEvent.setup();
+    authUser.is_public_library_moderator = true;
+    listMock.mockResolvedValue({ data: [] });
+
+    render(<AccountSettingsApiTokensCard />);
+    await screen.findByText('Du hast noch keine API-Tokens erstellt.');
+    await user.click(screen.getByRole('button', { name: 'Token erstellen' }));
+    await user.click(screen.getByRole('combobox', { name: 'Berechtigungen' }));
+    await user.click(await screen.findByRole('option', { name: 'Lesen und schreiben' }));
+
+    const prepare = screen.getByRole('switch', { name: PREPARE_LABEL });
+    const expiry = screen.getByLabelText('Ablaufdatum (optional)');
+
+    // Toggling on fills 90 days; toggling off clears untouched preselection.
+    await user.click(prepare);
+    expect(expiry).toHaveValue(dateInDays(90));
+    await user.click(prepare);
+    expect(expiry).toHaveValue('');
+
+    // A date entered before toggling on is never overwritten or cleared.
+    const customDate = dateInDays(14);
+    fireEvent.change(expiry, { target: { value: customDate } });
+    await user.click(prepare);
+    expect(expiry).toHaveValue(customDate);
+    await user.click(prepare);
+    expect(expiry).toHaveValue(customDate);
+
+    // Editing after auto-fill marks it as touched, so toggling off keeps it.
+    fireEvent.change(expiry, { target: { value: '' } });
+    await user.click(prepare);
+    expect(expiry).toHaveValue(dateInDays(90));
+    const editedDate = dateInDays(30);
+    fireEvent.change(expiry, { target: { value: editedDate } });
+    await user.click(prepare);
+    expect(expiry).toHaveValue(editedDate);
   });
 
   it('lets a superuser choose either direct edits or prepared changes, not both (#1650, #2931)', async () => {
@@ -325,9 +370,13 @@ describe('AccountSettingsApiTokensCard', () => {
     const prepare = screen.getByRole('switch', { name: PREPARE_LABEL });
     const directEdit = screen.getByRole('switch', { name: DIRECT_LABEL });
     await user.click(prepare);
+    const expiryBeforeDirect = screen.getByLabelText('Ablaufdatum');
+    expect(expiryBeforeDirect).toHaveValue(dateInDays(90));
     await user.click(directEdit);
     expect(directEdit).toBeChecked();
     expect(prepare).not.toBeChecked();
+    expect(expiryBeforeDirect).toHaveValue('');
+    expect(expiryBeforeDirect).toHaveAttribute('max', dateInDays(7));
     expect(directEdit).toHaveAccessibleDescription(
       'Änderungen an der Kulturbibliothek über dieses Token gehen ohne Moderation sofort live. '
       + 'Nur für Werkzeuge, denen du vertraust; das Token braucht ein Ablaufdatum.',
@@ -401,6 +450,7 @@ describe('AccountSettingsApiTokensCard', () => {
     await user.click(screen.getByRole('combobox', { name: 'Berechtigungen' }));
     await user.click(await screen.findByRole('option', { name: 'Lesen und schreiben' }));
     await user.click(screen.getByRole('switch', { name: PREPARE_LABEL }));
+    fireEvent.change(screen.getByLabelText('Ablaufdatum'), { target: { value: '' } });
     await user.click(screen.getAllByRole('button', { name: 'Token erstellen' })[0]);
     expect(screen.getByLabelText('Ablaufdatum')).toHaveAttribute('aria-invalid', 'true');
 
@@ -600,9 +650,10 @@ describe('AccountSettingsApiTokensCard', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('limits the expiry date to tomorrow up to one year ahead, or seven days for direct edits (#2766)', async () => {
+  it('limits the expiry date to tomorrow up to one year ahead, or seven days for direct edits (#2766, #3161)', async () => {
     const user = userEvent.setup();
     authUser.is_public_library_moderator = true;
+    authUser.is_superuser = true;
     listMock.mockResolvedValue({ data: [] });
 
     render(<AccountSettingsApiTokensCard />);
@@ -616,6 +667,9 @@ describe('AccountSettingsApiTokensCard', () => {
     await user.click(screen.getByRole('combobox', { name: 'Berechtigungen' }));
     await user.click(await screen.findByRole('option', { name: 'Lesen und schreiben' }));
     await user.click(screen.getByRole('switch', { name: PREPARE_LABEL }));
+    expect(screen.getByLabelText('Ablaufdatum')).toHaveAttribute('max', dateInDays(365));
+
+    await user.click(screen.getByRole('switch', { name: DIRECT_LABEL }));
     expect(screen.getByLabelText('Ablaufdatum')).toHaveAttribute('max', dateInDays(7));
   });
 

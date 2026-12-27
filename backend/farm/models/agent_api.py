@@ -43,10 +43,17 @@ API_TOKEN_ENTROPY_BYTES = 32
 # can tell their tokens apart in the UI without revealing anything usable.
 API_TOKEN_DISPLAY_PREFIX_LENGTH = 8
 
-# Longest lifetime of a token that edits the crop library directly or prepares
-# changes to it (#2761, #2931). The token creation checks it in whole days, like
-# the general token lifetime.
+# General upper bound on how far into the future a project API token may be
+# valid. Prepare-only crop-library tokens (#2931, #3161) share this limit.
+MAX_TOKEN_LIFETIME_DAYS = 365
+
+# Longest lifetime of a token that edits the crop library directly (#2761), or
+# a moderator's legacy direct-edit token from #2761. Token creation and runtime
+# checks enforce it in whole days.
 LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS = 7
+
+# How many days before expires_at the owner receives an in-app reminder (#3161).
+TOKEN_EXPIRY_REMINDER_LEAD_DAYS = 7
 
 
 class ProjectApiToken(TimestampedModel):
@@ -85,6 +92,11 @@ class ProjectApiToken(TimestampedModel):
     expires_at = models.DateTimeField(null=True, blank=True, db_index=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
     revoked_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    expiry_reminder_sent_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Timestamp when the owner received the seven-day expiry reminder (#3161).',
+    )
     library_direct_edit = models.BooleanField(
         default=False,
         help_text=(
@@ -102,7 +114,7 @@ class ProjectApiToken(TimestampedModel):
             'species corrections through this token are collected as a package in the '
             'moderation queue and go live only once a moderator confirms them in the app. '
             'Only honored while the owner is an active moderator, the scope allows writes '
-            'and the token expires within seven days of its creation.'
+            'and the token expires within 365 days of its creation (#3161).'
         ),
     )
     library_moderation_read = models.BooleanField(
@@ -266,8 +278,10 @@ class ProjectApiToken(TimestampedModel):
         with ``library_direct_edit`` under #2761. Re-evaluated on every request:
         the owner must still be an active crop-library moderator (superusers
         included), the scope must allow writes and the token must expire within
-        ``LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS`` of its creation. A superuser's
-        direct-edit token (:meth:`edits_library_directly`) never prepares.
+        its option's lifetime of creation (``MAX_TOKEN_LIFETIME_DAYS`` for
+        prepare-only tokens, ``LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS`` for
+        legacy ``library_direct_edit`` tokens; #3161). A superuser's direct-edit
+        token (:meth:`edits_library_directly`) never prepares.
         """
         if not (self.library_prepare_changes or self.library_direct_edit):
             return False
@@ -275,7 +289,12 @@ class ProjectApiToken(TimestampedModel):
             return False
         if not (self.can_write() and self.user.is_active):
             return False
-        if not self._has_bounded_direct_edit_lifetime():
+        max_days = (
+            LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS
+            if self.library_direct_edit
+            else MAX_TOKEN_LIFETIME_DAYS
+        )
+        if not self._has_bounded_direct_edit_lifetime(max_days=max_days):
             return False
         from crops.permissions import is_public_library_moderator
 
@@ -291,11 +310,14 @@ class ProjectApiToken(TimestampedModel):
         """
         return self.edits_library_directly() or self.prepares_library_changes()
 
-    def _has_bounded_direct_edit_lifetime(self) -> bool:
-        """Whether the token expires within the direct-edit lifetime of its creation."""
+    def _has_bounded_direct_edit_lifetime(
+        self,
+        max_days: int = LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS,
+    ) -> bool:
+        """Whether the token expires within ``max_days`` whole days of its creation."""
         if self.expires_at is None or self.created_at is None:
             return False
-        limit = timedelta(days=LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS + 1)
+        limit = timedelta(days=max_days + 1)
         return self.expires_at - self.created_at < limit
 
     def reads_library_moderation(self) -> bool:
