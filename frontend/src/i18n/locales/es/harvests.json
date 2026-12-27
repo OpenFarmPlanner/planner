@@ -3,6 +3,8 @@
   "add": "Añadir cosecha",
   "edit": "Editar cosecha",
   "delete": "Eliminar cosecha",
+  "expectedColumn": "Cosecha esperada",
+  "expectedColumnHelp": "Cantidad calculada en la unidad de cosecha predeterminada del cultivo (si no, en kg); en cultivos perennes, para la temporada activa. Si faltan datos, la ayuda emergente indica el motivo.",
   "tableColumn": "Cosecha real",
   "loading": "Cargando cosechas",
   "crop": "Cultivo",

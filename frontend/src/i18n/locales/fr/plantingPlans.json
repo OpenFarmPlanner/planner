@@ -995,6 +995,7 @@
     "directAreaValuesInGraphic": "Cette série est placée dans la vue graphique. Modifiez-y la surface, les plants et les mètres de planche.",
     "plantingPattern": "Déterminé par le placement de la série (surface, rangs, rectangle ou plante individuelle).",
     "seasonStatus": "Calculé automatiquement à partir des dates de plantation et de récolte pour la saison sélectionnée.",
+    "expectedHarvest": "Calculé automatiquement à partir des données de rendement de la culture et de la surface ou du nombre de plants.",
     "actualHarvest": "Les récoltes réelles sont saisies depuis le menu de la ligne (« Enregistrer une récolte »).",
     "cropLosses": "Les pertes sont saisies depuis le menu de la ligne (« Enregistrer une perte »)."
   }

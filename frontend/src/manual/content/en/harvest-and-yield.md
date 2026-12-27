@@ -14,7 +14,7 @@ The quantity is spread across the days of the harvest period. A warning lists pl
 - **Reset filters** shows the whole season again. On narrow screens, all filters and grouping sit under **Filter**, and longer legends collapse below the chart.
 - Hover over a bar, or press `Space` when it has focus, to see the period, crop and expected quantity.
 
-The expected yields come from the crop data, see [Crops](manual:crops).
+The expected yields come from the crop data, see [Crops](manual:crops). You can also see the same forecast per row in the optional **Expected harvest** column and in the details under [Planting plans](manual:planting-plans).
 
 ## Record harvests
 

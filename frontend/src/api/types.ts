@@ -3441,6 +3441,7 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   /** The crop's effective default planning type (#2395). */
   crop_planning_type?: PlanningType;
   crop_standing_time_years?: number | null;
+  expected_harvest?: PlanExpectedHarvest | null;
   actual_harvest?: PlanActualHarvest | null;
   crop_loss_count?: number;
   bed: number | null;
@@ -4177,6 +4178,22 @@ export interface HarvestTotals {
   measured_kg: string | null;
   estimated_kg: string | null;
   has_unconvertible_quantity: boolean;
+}
+
+export type ExpectedHarvestBlocker =
+  | 'missing_crop'
+  | 'missing_yield_rate'
+  | 'missing_yield_unit'
+  | 'missing_area'
+  | 'missing_plant_spacing'
+  | 'zero_plant_count'
+  | 'missing_harvest_period';
+
+export interface PlanExpectedHarvest {
+  quantity: string | null;
+  unit: HarvestUnit | null;
+  kilograms: string | null;
+  blockers: ExpectedHarvestBlocker[];
 }
 
 export interface PlanActualHarvest extends HarvestTotals {

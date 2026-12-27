@@ -960,6 +960,7 @@
     "directAreaValuesInGraphic": "This planting plan is placed in the Graphic view. Change area, plants and bed metres there.",
     "plantingPattern": "Comes from how the planting plan is placed (area allocation, rows, rectangle or individual plant).",
     "seasonStatus": "Calculated automatically from the planting and harvest dates for the selected season.",
+    "expectedHarvest": "Calculated automatically from the crop's yield data and the area or plant count.",
     "actualHarvest": "Actual harvests are entered via the row menu (“Record harvest”).",
     "cropLosses": "Crop losses are entered via the row menu (“Record loss”)."
   }

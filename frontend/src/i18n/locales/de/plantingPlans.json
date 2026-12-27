@@ -960,6 +960,7 @@
     "directAreaValuesInGraphic": "Dieser Anbauplan ist in der Grafik platziert. Ändere Fläche, Pflanzen und Beetmeter dort.",
     "plantingPattern": "Ergibt sich aus der Platzierung des Anbauplans (Flächenanbau, Reihen, Rechteck oder Einzelpflanze).",
     "seasonStatus": "Wird automatisch aus Pflanz- und Ernteterminen für die gewählte Saison berechnet.",
+    "expectedHarvest": "Wird automatisch aus den Ertragsdaten der Kultur und der Fläche bzw. Pflanzenanzahl berechnet.",
     "actualHarvest": "Erfasste Ernten werden über das Zeilenmenü („Ernte erfassen“) eingetragen.",
     "cropLosses": "Ausfälle werden über das Zeilenmenü („Ausfall erfassen“) eingetragen."
   }

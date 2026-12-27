@@ -32,6 +32,8 @@ Ohne Reihen wird die Pflanzenanzahl aus Fläche und Pflanzabständen geschätzt 
 
 Die Spalte **Beetmeter** blendest du über **Spalten** ein. Sie zeigt Fläche ÷ Beetbreite, also wie lang ein voll genutztes Beet mit dieser Fläche wäre – nicht die belegte Länge eines teilweise genutzten Beets und nicht die Reihenlänge. Gibst du Beetmeter ein, ändern sich Fläche und Pflanzenanzahl. Es gilt die Breite des Beets zum Pflanztermin; ohne Beet die Standard-Beetbreite aus den Projekteinstellungen (≈). Hat das Beet keine erfasste Breite, bleibt das Feld leer.
 
+Die schreibgeschützte Spalte **Erwartete Ernte** blendest du ebenfalls über **Spalten** ein. Sie zeigt die berechnete Erntemenge in der **Standard-Ernteeinheit** der Kultur (Stück oder Bund ganzzahlig über das Durchschnittsgewicht, Gramm direkt, sonst kg) und sortiert nach der berechneten Menge. Satzkulturen zeigen die Menge der gesamten Pflanzung auch ohne Erntetermine, Dauerkulturen die Prognose der aktiven Saison. Änderst du Fläche, Beetmeter, Pflanzenanzahl, Kultur oder Planungsart, aktualisiert sich der Wert spätestens beim Speichern. Fehlen Angaben wie erwarteter Ertrag, Ertragseinheit, Fläche oder Pflanzenanzahl, bleibt die Menge leer und der Hinweis (auch per Tastatur erreichbar) nennt den Grund. Denselben Wert siehst du in den **Anbauplan-Details** auf Desktop und Handy.
+
 ## Geplant und tatsächlich
 
 Die Tabelle zeigt drei Datumsansichten:

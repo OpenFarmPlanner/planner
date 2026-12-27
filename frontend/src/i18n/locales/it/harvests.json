@@ -3,6 +3,8 @@
   "add": "Aggiungi raccolta",
   "edit": "Modifica raccolta",
   "delete": "Elimina raccolta",
+  "expectedColumn": "Raccolta attesa",
+  "expectedColumnHelp": "Quantità calcolata nell’unità di raccolta predefinita della coltura (altrimenti in kg); per le colture perenni, per la stagione attiva. Se mancano dati, il suggerimento indica il motivo.",
   "tableColumn": "Raccolta effettiva",
   "loading": "Caricamento delle raccolte",
   "crop": "Coltura",

@@ -137,3 +137,101 @@ test('bed metres follow the plan date width and a typed length becomes area and 
   await expect(page.getByText('Beetmeter 10,00 m', { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('bed-metres-844x390.png'), animations: 'disabled' });
 });
+
+test('expected harvest column shows converted amounts, updates after edit, explains missing data, and matches details', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'plan-expected-harvest', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const projectId = Number(await page.evaluate(() => localStorage.getItem('activeProjectId')));
+  await apiRequest(page, 'PATCH', `/projects/${projectId}/`, { default_bed_width_m: 0.8 });
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Erntehof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', { name: 'Erntefeld', location: location.id });
+  await page.route('**/api/beds/', route => route.continue({
+    headers: { ...route.request().headers(), 'x-season-id': String(season.id) },
+  }), { times: 1 });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Gurkenbeet', field: field.id, length_m: 20, width_m: 0.8,
+  });
+  const kgCrop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Salatgurke kg', cultivation_type: 'direct_sowing', harvest_method: 'per_sqm',
+    expected_yield: 5, default_harvest_unit: 'kg',
+  });
+  const pieceCrop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Salatgurke Stück', cultivation_type: 'direct_sowing', harvest_method: 'per_sqm',
+    expected_yield: 5, default_harvest_unit: 'piece', average_harvest_piece_weight_g: 400,
+  });
+  const missingCrop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Ohne Ertrag', cultivation_type: 'direct_sowing', harvest_method: 'per_sqm',
+  });
+  const createPlan = (crop: number, month: string, area: number) => apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+    season: season.id, bed: bed.id, crop, planting_date: `${year}-${month}-01`,
+    cultivation_type: 'direct_sowing', area_usage_sqm: area,
+  });
+  const kgPlanId = (await createPlan(kgCrop.id, '04', 8)).id;
+  const piecePlanId = (await createPlan(pieceCrop.id, '05', 10)).id;
+  const missingPlanId = (await createPlan(missingCrop.id, '06', 4)).id;
+
+  await page.goto('/app/planting-plans');
+  await expect(cell(page, kgPlanId, 'area_m2')).toBeVisible();
+  await expect(page.locator('[role="columnheader"][data-field="expected_harvest"]')).toHaveCount(0);
+
+  await toggleColumn(page, 'Beetmeter', true);
+  await toggleColumn(page, 'Erwartete Ernte', true);
+  await expect(cell(page, kgPlanId, 'expected_harvest')).toHaveText('40 kg');
+  await expect(cell(page, piecePlanId, 'expected_harvest')).toHaveText('125 Stück');
+  await expect(cell(page, missingPlanId, 'expected_harvest')).toHaveText('—');
+
+  // Keyboard focus exposes the blocker reason without showing 0.
+  const hint = cell(page, missingPlanId, 'expected_harvest').getByTestId('cell-hint');
+  await hint.focus();
+  await expect(page.getByRole('tooltip')).toContainText('Erwarteter Ertrag fehlt oder ist ungültig');
+
+  // Sorting orders numerically by calculated kg (40 kg < 50 kg / 125 Stück), missing last.
+  const expectedHeader = page.locator('[role="columnheader"][data-field="expected_harvest"]');
+  const rowIds = () => page.locator('[role="row"][data-id]').evaluateAll(rows => rows.map(r => Number(r.getAttribute('data-id'))));
+  await expectedHeader.click();
+  await expect.poll(rowIds).toEqual([kgPlanId, piecePlanId, missingPlanId]);
+
+  // Changing 10 bed metres to 15 bed metres updates 40 kg -> 60 kg without reload.
+  const saved = planSaved(page, kgPlanId);
+  await cell(page, kgPlanId, 'bed_metres').dblclick();
+  await editingInput(page, 'bed_metres').fill('15');
+  await editingInput(page, 'bed_metres').press('Enter');
+  expect((await saved).status()).toBe(200);
+  await expect(cell(page, kgPlanId, 'expected_harvest')).toHaveText('60 kg');
+
+  // Capture table screenshots across desktop breakpoints.
+  for (const [width, height] of [[1440, 900], [1024, 900], [768, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: testInfo.outputPath(`expected-harvest-table-${width}.png`), animations: 'disabled' });
+  }
+
+  // Column visibility persists across reload.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.reload();
+  await expect(page.locator('[role="columnheader"][data-field="expected_harvest"]')).toBeVisible();
+  await expect(cell(page, kgPlanId, 'expected_harvest')).toHaveText('60 kg');
+
+  // Mobile cards do NOT show an extra permanent expected-harvest line.
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.reload();
+  await expect(page.getByText('Erwartete Ernte')).toHaveCount(0);
+
+  // Details page shows the same amount & unit on desktop and phone.
+  await page.goto(`/app/planting-plans/${piecePlanId}`);
+  const detail = page.getByTestId('expected-harvest-detail');
+  await expect(detail).toContainText('Erwartete Ernte');
+  await expect(detail).toContainText('125 Stück');
+  await detail.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('expected-harvest-detail-375.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(detail).toContainText('125 Stück');
+  await detail.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('expected-harvest-detail-844x390.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await detail.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('expected-harvest-detail-1440.png'), animations: 'disabled' });
+});
