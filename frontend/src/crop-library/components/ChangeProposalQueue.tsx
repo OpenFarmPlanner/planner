@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { memo, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -236,7 +236,7 @@ function OriginChips({ proposal, t }: { proposal: PublicCropChangeProposal; t: T
   );
 }
 
-export default function ChangeProposalQueue({
+function ChangeProposalQueue({
   proposals,
   loading,
   busyAction,
@@ -1309,3 +1309,5 @@ export default function ChangeProposalQueue({
     </Paper>
   );
 }
+
+export default memo(ChangeProposalQueue);

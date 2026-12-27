@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { type FormEvent, memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -217,7 +217,7 @@ function RoleRecord({ formatDate, reloadToken }: {
 /**
  * The library admins' list of moderators and open invitations (#2923).
  */
-export default function ModeratorsCard({ formatDate, refreshToken }: {
+function ModeratorsCard({ formatDate, refreshToken }: {
   formatDate: (value?: string | null) => string;
   /** Bumped by the page after a decision elsewhere, such as an approved request. */
   refreshToken: number;
@@ -391,3 +391,5 @@ export default function ModeratorsCard({ formatDate, refreshToken }: {
     </Paper>
   );
 }
+
+export default memo(ModeratorsCard);

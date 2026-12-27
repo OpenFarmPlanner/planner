@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useState } from 'react';
 import {
   Alert,
   Box,
@@ -36,7 +36,7 @@ export interface CropSpeciesChangesPanelProps {
  * species and moves the library entries in one reviewed, revertible step.
  * Projects keep their own crops; they are only notified.
  */
-export default function CropSpeciesChangesPanel({ formatDate }: CropSpeciesChangesPanelProps) {
+function CropSpeciesChangesPanel({ formatDate }: CropSpeciesChangesPanelProps) {
   const { t } = useTranslation(['crops', 'common']);
   const titleId = useId();
   const prefix = SPECIES_CHANGES_PREFIX;
@@ -176,3 +176,5 @@ export default function CropSpeciesChangesPanel({ formatDate }: CropSpeciesChang
     </Paper>
   );
 }
+
+export default memo(CropSpeciesChangesPanel);

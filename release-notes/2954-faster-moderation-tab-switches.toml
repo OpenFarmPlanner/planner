@@ -1,0 +1,29 @@
+id = "2954-faster-moderation-tab-switches"
+category = "improved"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Der Wechsel zwischen den Reitern der Moderationsseite reagiert jetzt spürbar schneller, besonders auf Smartphones."
+
+[text.en]
+summary = "Switching between tabs on the moderation page now responds noticeably faster, especially on phones."
+
+[text.fr]
+summary = "Le passage d’un onglet à l’autre sur la page de modération est désormais nettement plus rapide, surtout sur téléphone."
+
+[text.es]
+summary = "Cambiar entre pestañas en la página de moderación ahora responde mucho más rápido, especialmente en teléfonos."
+
+[text.it]
+summary = "Passare da una scheda all’altra nella pagina di moderazione ora è sensibilmente più veloce, soprattutto su smartphone."
+
+[text.pt]
+summary = "Mudar de separador na página de moderação responde agora de forma bem mais rápida, sobretudo em telemóveis."
+
+[text.nl]
+summary = "Wisselen tussen tabbladen op de moderatiepagina reageert nu merkbaar sneller, vooral op telefoons."
+
+[text.sv]
+summary = "Att byta flik på modereringssidan går nu märkbart snabbare, särskilt på telefoner."

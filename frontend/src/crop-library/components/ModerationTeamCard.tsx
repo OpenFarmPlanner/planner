@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -29,7 +29,7 @@ const rowSx = {
  * The moderator-facing team card (#3166): names, moderation languages, and
  * the Admin mark — never email addresses, usernames, or invitations.
  */
-export default function ModerationTeamCard({ refreshToken }: { refreshToken: number }) {
+function ModerationTeamCard({ refreshToken }: { refreshToken: number }) {
   const { t, i18n } = useTranslation(['crops', 'common']);
   const [members, setMembers] = useState<PublicLibraryModeratorTeamMember[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -108,3 +108,5 @@ export default function ModerationTeamCard({ refreshToken }: { refreshToken: num
     </Paper>
   );
 }
+
+export default memo(ModerationTeamCard);
