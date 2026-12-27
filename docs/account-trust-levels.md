@@ -621,6 +621,20 @@ replies (*Antworten*).
   is handled when a moderator answers, marks it as done
   (*Als erledigt markieren*) or reopens the rejected contribution; it is
   then handled for every moderator. A decision alone does not handle it.
+- **Internal notes (#3166).** Moderators can also leave internal notes on a
+  contribution (`PublicCropChangeProposalInternalNote`, separate table from
+  `PublicCropChangeProposalMessage`, rules in
+  `farm/services/contribution_notes.py`). Only active moderators in a signed-in
+  browser session can read, create or delete their own note; contributors,
+  project admins, API tokens and MCP connections see neither notes nor note
+  counts. Same plain-text rules (max 2000 characters, never translated, never
+  edited); read-only when withdrawn, merged or closed. Notes never touch status,
+  values, revision or queue position, do not block single decisions, and
+  exclude the contribution from bulk-approval preselection (*There are internal
+  notes.*). Queue rows show a lock marker with the count (loaded via a single
+  correlated subquery). Author labels show the moderator's team name (or public
+  display name, else `Moderator #<id>`), *Former moderator* after the role
+  ends, or *Deleted account* after account deletion.
 - **Notifications.** The contributor gets an in-app notification per
   moderator message, with its text, linked to the contribution:
   `public_crop_contribution_question` before the decision,

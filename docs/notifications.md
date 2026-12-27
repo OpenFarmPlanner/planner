@@ -95,6 +95,14 @@ All but one producer live in `crops.services`:
   `target_id` is the answering user, so account deletion can remove them) and
   `moderator_role_removed` to a removed moderator, without naming the admin.
   Withdrawing an invitation and giving up the role notify nobody. No emails.
+- `farm.services.contribution_notes.notify_moderators_of_internal_note()` raises
+  `public_crop_contribution_internal_note` (#3166) to every other active
+  public-library moderator when an internal note is saved on a contribution.
+  At most one unread row per contribution and moderator (updating its timestamp
+  on subsequent notes). Never contains the note text; carries `name`, `kind`
+  and `proposal`, targets `public_crop_contribution`, opens
+  `/app/public-library-moderation?contributionId=<id>`, and is marked read when
+  that moderator opens the contribution. No emails.
 
 Further producers are the exception, and live next to the code that raises
 the situation rather than in `crops.services`:

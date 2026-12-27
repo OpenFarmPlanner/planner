@@ -1727,14 +1727,17 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
-        # The thread state and the AI suggestion marker (#2751) are shown to
-        # session moderators only, never to a token.
+        # The thread state, internal note count (#3166) and the AI suggestion
+        # marker (#2751) are shown to session moderators only, never to a token.
         is_session = request.auth is None
         if is_session:
-            proposals = proposals.select_related('ai_suggestion')
+            from farm.services.contribution_notes import annotate_internal_note_count
+
+            proposals = annotate_internal_note_count(proposals.select_related('ai_suggestion'))
         context = {
             'request': request,
             'include_message_state': is_session,
+            'include_internal_note_count': is_session,
             'include_ai_suggestion': is_session,
         }
         page = self.paginate_queryset(proposals)
@@ -1772,7 +1775,9 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             return forbidden
         if (forbidden := self._moderator_required_response(request)) is not None:
             return forbidden
-        pending = contribution_messages.annotate_thread_summary(
+        from farm.services.contribution_notes import annotate_internal_note_count
+
+        pending = annotate_internal_note_count(contribution_messages.annotate_thread_summary(
             PublicCropChangeProposal.objects
             .filter(status=PublicCropChangeProposal.STATUS_PENDING)
             .select_related(
@@ -1784,11 +1789,12 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             )
             .prefetch_related('public_crop__crop_species__translations')
             .order_by('created_at', 'id'),
-        )
+        ))
         packages = change_packages.packages_with_pending_changes(pending)
         context = {
             'request': request,
             'include_message_state': True,
+            'include_internal_note_count': True,
             'include_ai_suggestion': True,
         }
         return Response({

@@ -66,6 +66,11 @@ export function hasDeviatingAiSuggestion(proposal: PublicCropChangeProposal): bo
   return marker.recommendation !== 'approve' || isPartialAiSuggestion(marker);
 }
 
+/** Whether a contribution has at least one internal moderator note (#3166). */
+export function hasInternalNotes(proposal: PublicCropChangeProposal): boolean {
+  return (proposal.internal_note_count ?? 0) > 0;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The crop value of a row: the species, or the stored name of an entry without one (#2757). */
@@ -231,9 +236,9 @@ const KNOWN_REASONS = new Set([
   'question_open', 'reply_unread',
   // A prepared species correction that also renames the variety, a change
   // deselected in a package review (#2931), a current AI suggestion that
-  // differs from approving the whole contribution (#3165), or invalid saved
-  // parent link/pin fields (#3160).
-  'identity_change', 'deselected', 'ai_suggestion_deviates', 'parent_fields_invalid',
+  // differs from approving the whole contribution (#3165), internal moderator
+  // notes (#3166), or invalid saved parent link/pin fields (#3160).
+  'identity_change', 'deselected', 'ai_suggestion_deviates', 'internal_notes', 'parent_fields_invalid',
 ]);
 
 /** The i18n key of why a proposal was left to single review; unknown codes read as a failure. */

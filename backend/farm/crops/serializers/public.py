@@ -1518,6 +1518,15 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             data['message_state'] = annotated_summary(instance).state(instance.status)
             waiting_since = getattr(instance, 'thread_reply_waiting_since', None)
             data['reply_waiting_since'] = waiting_since.isoformat() if waiting_since else None
+        # Internal note count for moderator browser sessions only (#3166);
+        # contributors, tokens and MCP clients never see the count or the notes.
+        if self.context.get('include_internal_note_count'):
+            from crops.permissions import is_moderator_browser_session
+
+            if is_moderator_browser_session(self.context.get('request')):
+                data['internal_note_count'] = int(
+                    getattr(instance, 'internal_note_count', 0) or 0,
+                )
         # The AI suggestion marker of the session moderation queue (#2751); a
         # contributor's or a token's response never carries it.
         if self.context.get('include_ai_suggestion'):

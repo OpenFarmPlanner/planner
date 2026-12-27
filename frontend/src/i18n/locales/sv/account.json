@@ -53,7 +53,16 @@
       "message": "Du förlorar moderatorrättigheterna direkt. Dina bidrag och beslut finns kvar.",
       "done": "Du avsade dig moderatorrollen."
     },
-    "motivationRequired": "Beskriv varför du vill moderera."
+    "motivationRequired": "Beskriv varför du vill moderera.",
+    "team": {
+      "nameLabel": "Namn i moderatorteamet",
+      "languagesLabel": "Språk som du kan moderera på",
+      "visibilityHint": "Andra moderatorer ser det här namnet och dina språk, men inte din e-postadress.",
+      "nameRequired": "Ange ett namn för moderatorteamet.",
+      "languagesRequired": "Välj minst ett språk.",
+      "save": "Spara",
+      "saved": "Teamuppgifter sparade."
+    }
   },
   "actions": {
     "saveProfile": "Spara profil",

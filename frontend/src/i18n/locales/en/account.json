@@ -53,7 +53,16 @@
       "message": "You lose moderator rights immediately. Your contributions and decisions stay.",
       "done": "You gave up the moderator role."
     },
-    "motivationRequired": "Say why you want to moderate."
+    "motivationRequired": "Say why you want to moderate.",
+    "team": {
+      "nameLabel": "Name in the moderation team",
+      "languagesLabel": "Languages you can moderate in",
+      "visibilityHint": "Other moderators see this name and your languages, but not your email address.",
+      "nameRequired": "Please enter a name for the moderation team.",
+      "languagesRequired": "Please select at least one language.",
+      "save": "Save",
+      "saved": "Team details saved."
+    }
   },
   "actions": {
     "saveProfile": "Save profile",

@@ -116,6 +116,8 @@ När du bidrar med uppgifter från egna grödor behandlas fält som hör ihop so
 
 **För administratörer av grödbiblioteket:** Under fliken **Medverkande** listar **Moderatorer** alla moderatorer och öppna inbjudningar. **Bjud in moderator** frågar efter e-postadressen till ett befintligt konto. **Dra tillbaka inbjudan** avbryter en öppen inbjudan och **Ta bort roll** avslutar rollen efter en bekräftelse; personen får en avisering och personens tokens och anslutna AI-assistenter förlorar också moderatorrättigheterna. Administratörer kan inte tas bort här. **Visa historik** visar vem som bjöd in, accepterade, avböjde, drog tillbaka, tog bort eller avsade sig rollen, och när.
 
+**Moderatorteam och interna anteckningar:** När du accepterar en inbjudan eller ansöker anger du ett **Namn i moderatorteamet** och minst ett språk (**Språk som du kan moderera på**); andra moderatorer ser dessa uppgifter under **Medverkande** i **Moderatorteam**, men inte din e-postadress. Du kan ändra båda när som helst i **Kontoinställningar**. När rollen avslutas eller en ansökan avslås tas båda uppgifterna bort. Granskningsdialogen har också **Interna anteckningar** (syns bara för moderatorer i webbläsaren, med hänglåsikon och egen bakgrund). Bidrag med interna anteckningar väljs först bort vid massgodkännande (*Det finns interna anteckningar.*), men kan granskas eller tas med. Egna anteckningar kan tas bort efter bekräftelse så länge bidraget inte är avslutat.
+
 **För moderatorer**
 
 Sidan är indelad i flikarna **Bidrag**, **Växtarter**, **Sjukdomar och skadedjur**, **Publicerat och borttaget** och **Medverkande**; siffran på en flik visar hur många öppna uppgifter som finns där. Efter ett beslut stannar du kvar där du var, och filter och sökning behålls.

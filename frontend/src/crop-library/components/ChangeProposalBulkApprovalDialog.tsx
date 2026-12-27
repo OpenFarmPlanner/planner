@@ -37,6 +37,7 @@ import {
   bulkApprovalItems,
   bulkReasonKey,
   hasDeviatingAiSuggestion,
+  hasInternalNotes,
   inBulkBatches,
   mergeBulkResults,
 } from '../changeProposalBulk';
@@ -84,15 +85,19 @@ function itemOutcomes(
   previews: PublicCropBulkApprovalPreviewItem[],
   result: PublicCropBulkApprovalResult,
   deviatingIds: Set<number>,
+  noteIds: Set<number>,
 ): Map<number, ItemOutcome> {
-  // An eligible change excluded in a package review (#2931) or because its
-  // current AI suggestion differs from accepting everything (#3165).
+  // An eligible change excluded in a package review (#2931), because its
+  // current AI suggestion differs from accepting everything (#3165), or
+  // because it has internal moderator notes (#3166).
   const outcomes = new Map<number, ItemOutcome>(previews.map((preview) => [
     preview.proposal,
     {
       outcome: 'skipped',
       reason: preview.eligible
-        ? (deviatingIds.has(preview.proposal) ? 'ai_suggestion_deviates' : 'deselected')
+        ? (noteIds.has(preview.proposal)
+          ? 'internal_notes'
+          : deviatingIds.has(preview.proposal) ? 'ai_suggestion_deviates' : 'deselected')
         : preview.blocker,
     },
   ]));
@@ -174,7 +179,9 @@ export default function ChangeProposalBulkApprovalDialog({
   const [approveError, setApproveError] = useState(false);
   const [loadToken, setLoadToken] = useState(0);
   const [deselected, setDeselected] = useState<Set<number>>(() => new Set(
-    proposals.filter(hasDeviatingAiSuggestion).map((proposal) => proposal.id),
+    proposals
+      .filter((proposal) => hasDeviatingAiSuggestion(proposal) || hasInternalNotes(proposal))
+      .map((proposal) => proposal.id),
   ));
   const selectable = packageName !== undefined;
   // Proposals decided in a single review since the dialog opened.
@@ -256,14 +263,15 @@ export default function ChangeProposalBulkApprovalDialog({
   const byId = new Map(proposals.map((proposal) => [proposal.id, proposal]));
   const previewById = new Map(previews.map((preview) => [preview.proposal, preview]));
   const deviatingIds = new Set(proposals.filter(hasDeviatingAiSuggestion).map((proposal) => proposal.id));
+  const noteIds = new Set(proposals.filter(hasInternalNotes).map((proposal) => proposal.id));
   const eligibleItems = bulkApprovalItems(previews);
   const items = eligibleItems.filter((item) => !deselected.has(item.proposal));
   const blockedCount = previews.length - eligibleItems.length;
   const deselectedCount = eligibleItems.length - items.length;
-  const excludedDeviatingCount = eligibleItems.filter(
-    (item) => deviatingIds.has(item.proposal) && deselected.has(item.proposal),
+  const excludedWarningCount = eligibleItems.filter(
+    (item) => (deviatingIds.has(item.proposal) || noteIds.has(item.proposal)) && deselected.has(item.proposal),
   ).length;
-  const outcomes = result ? itemOutcomes(previews, result, deviatingIds) : null;
+  const outcomes = result ? itemOutcomes(previews, result, deviatingIds, noteIds) : null;
   const busy = phase === 'approving';
 
   const approve = async (): Promise<void> => {
@@ -359,8 +367,10 @@ export default function ChangeProposalBulkApprovalDialog({
     const preview = previewById.get(proposal.id);
     const correction = preview?.review?.species_correction;
     const deviating = deviatingIds.has(proposal.id);
+    const hasNotes = noteIds.has(proposal.id);
+    const needsWarningReview = deviating || hasNotes;
     const included = !deselected.has(proposal.id);
-    const showCheckbox = Boolean(preview?.eligible && (selectable || deviating));
+    const showCheckbox = Boolean(preview?.eligible && (selectable || needsWarningReview));
     return (
       <Paper
         key={proposal.id}
@@ -389,16 +399,23 @@ export default function ChangeProposalBulkApprovalDialog({
               <ProposalHeader
                 proposal={proposal}
                 formatDate={formatDate}
-                status={previewStatus(proposal, preview, deviating, included)}
+                status={previewStatus(proposal, preview, needsWarningReview, included)}
               />
             </Box>
           </Stack>
           {preview?.eligible ? (
-            deviating ? (
-              <Typography variant="body2" color="text.secondary" data-testid={`bulk-deviating-reason-${proposal.id}`}>
-                {t(bulkReasonKey('ai_suggestion_deviates'))}
-              </Typography>
-            ) : null
+            <>
+              {hasNotes ? (
+                <Typography variant="body2" color="text.secondary" data-testid={`bulk-notes-reason-${proposal.id}`}>
+                  {t(bulkReasonKey('internal_notes'))}
+                </Typography>
+              ) : null}
+              {deviating ? (
+                <Typography variant="body2" color="text.secondary" data-testid={`bulk-deviating-reason-${proposal.id}`}>
+                  {t(bulkReasonKey('ai_suggestion_deviates'))}
+                </Typography>
+              ) : null}
+            </>
           ) : (
             <Typography variant="body2" color="text.secondary">
               {t(bulkReasonKey(preview?.blocker))}
@@ -510,9 +527,9 @@ export default function ChangeProposalBulkApprovalDialog({
               />
               <Chip
                 size="small"
-                color={blockedCount + excludedDeviatingCount > 0 ? 'warning' : 'default'}
+                color={blockedCount + excludedWarningCount > 0 ? 'warning' : 'default'}
                 label={t('library.moderation.contributions.bulk.summary.blocked', {
-                  number: blockedCount + excludedDeviatingCount,
+                  number: blockedCount + excludedWarningCount,
                 })}
               />
             </Stack>

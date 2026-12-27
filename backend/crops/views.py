@@ -45,6 +45,7 @@ from .models import (
 )
 from .permissions import (
     has_public_library_moderator_role,
+    is_moderator_browser_session,
     is_public_library_admin,
     is_public_library_moderator,
 )
@@ -57,9 +58,11 @@ from .serializers import (
     CropSpeciesTranslationSerializer,
     PublicLibraryModeratorInvitationSerializer,
     PublicLibraryModeratorInviteSerializer,
+    PublicLibraryModeratorProfileSerializer,
     PublicLibraryModeratorRequestSerializer,
     PublicLibraryModeratorRoleEventSerializer,
     PublicLibraryModeratorSerializer,
+    PublicLibraryModeratorTeamMemberSerializer,
     get_request_language,
     get_request_region,
 )
@@ -851,7 +854,10 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
 
 
 def _moderator_role_error_response(error: moderator_services.ModeratorRoleError) -> Response:
-    return api_error_response(code=error.code, detail=error.detail, status_code=error.status_code)
+    extra = {'field': error.field} if error.field is not None else {}
+    return api_error_response(
+        code=error.code, detail=error.detail, status_code=error.status_code, **extra,
+    )
 
 
 def _admin_required_response() -> Response:
@@ -860,6 +866,22 @@ def _admin_required_response() -> Response:
         detail='Administrator privileges are required.',
         status_code=status.HTTP_403_FORBIDDEN,
     )
+
+
+def _moderator_session_error(request: Request) -> Response | None:
+    if request.auth is not None:
+        return api_error_response(
+            code='session_required',
+            detail='Moderation team details are available in the web app only.',
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+    if not is_moderator_browser_session(request):
+        return api_error_response(
+            code='moderator_required',
+            detail='Moderator privileges are required.',
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+    return None
 
 
 def _path_id(value: str | None) -> int:
@@ -879,7 +901,9 @@ class PublicLibraryModeratorRequestViewSet(
     """
 
     serializer_class = PublicLibraryModeratorRequestSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [
+        permissions.IsAuthenticated, ApiTokenAccessPermission, CropLibraryTokenAccessPermission,
+    ]
 
     def get_queryset(self):
         queryset = PublicLibraryModeratorRequest.objects.select_related(
@@ -924,11 +948,17 @@ class PublicLibraryModeratorRequestViewSet(
             .values('id', 'created_at')
             .first()
         )
+        is_mod = is_public_library_moderator(request.user)
         return Response({
-            'is_moderator': is_public_library_moderator(request.user),
+            'is_moderator': is_mod,
             'can_give_up': (
                 not is_public_library_admin(request.user)
                 and has_public_library_moderator_role(request.user)
+            ),
+            'profile': (
+                moderator_services.moderator_profile_dict(request.user)
+                if is_mod and is_moderator_browser_session(request)
+                else None
             ),
             'invitation': invitation,
             'request': (
@@ -962,9 +992,12 @@ class PublicLibraryModeratorRequestViewSet(
 
 
 class PublicLibraryModeratorViewSet(viewsets.ViewSet):
-    """Who moderates the public crop library; admins list and remove (#2923)."""
+    """Who moderates the public crop library; admins list and remove (#2923),
+    moderators read the team list and manage their own team profile (#3166)."""
 
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [
+        permissions.IsAuthenticated, ApiTokenAccessPermission, CropLibraryTokenAccessPermission,
+    ]
 
     @extend_schema(responses=serializers.DictField())
     def list(self, request: Request) -> Response:
@@ -977,6 +1010,45 @@ class PublicLibraryModeratorViewSet(viewsets.ViewSet):
             'invitations': PublicLibraryModeratorInvitationSerializer(
                 moderator_services.open_invitations(), many=True,
             ).data,
+        })
+
+    @extend_schema(responses=serializers.DictField())
+    @action(detail=False, methods=['get'], url_path='team')
+    def team(self, request: Request) -> Response:
+        """Moderator browser sessions: team names, languages and admin mark only (#3166)."""
+        if (forbidden := _moderator_session_error(request)) is not None:
+            return forbidden
+        return Response({
+            'members': PublicLibraryModeratorTeamMemberSerializer(
+                moderator_services.team_members(), many=True,
+            ).data,
+        })
+
+    @extend_schema(
+        request=PublicLibraryModeratorProfileSerializer,
+        responses=PublicLibraryModeratorProfileSerializer,
+    )
+    @action(detail=False, methods=['get', 'patch'], url_path='me')
+    def me(self, request: Request) -> Response:
+        """Moderator browser sessions: read or update own team name and languages (#3166)."""
+        if (forbidden := _moderator_session_error(request)) is not None:
+            return forbidden
+        if request.method == 'GET':
+            return Response(moderator_services.moderator_profile_dict(request.user))
+        if is_active_guest_demo_user(request.user):
+            return guest_demo_forbidden_response()
+        data = request.data if isinstance(request.data, Mapping) else {}
+        try:
+            profile = moderator_services.update_own_profile(
+                user=request.user,
+                team_name=data.get('team_name'),
+                languages=data.get('languages'),
+            )
+        except moderator_services.ModeratorRoleError as error:
+            return _moderator_role_error_response(error)
+        return Response({
+            'team_name': profile.team_name,
+            'languages': list(profile.languages),
         })
 
     @action(detail=True, methods=['post'], url_path='remove')
@@ -1001,7 +1073,9 @@ class PublicLibraryModeratorViewSet(viewsets.ViewSet):
 class PublicLibraryModeratorInvitationViewSet(viewsets.ViewSet):
     """Admins invite and withdraw; the invited account accepts or declines (#2923)."""
 
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [
+        permissions.IsAuthenticated, ApiTokenAccessPermission, CropLibraryTokenAccessPermission,
+    ]
 
     @extend_schema(
         request=PublicLibraryModeratorInviteSerializer,
@@ -1034,9 +1108,14 @@ class PublicLibraryModeratorInvitationViewSet(viewsets.ViewSet):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     def _answer(self, request: Request, pk: str | None, *, accept: bool) -> Response:
+        data = request.data if isinstance(request.data, Mapping) else {}
         try:
             moderator_services.answer_invitation(
-                user=request.user, invitation_id=_path_id(pk), accept=accept,
+                user=request.user,
+                invitation_id=_path_id(pk),
+                accept=accept,
+                team_name=data.get('team_name') if accept else None,
+                languages=data.get('languages') if accept else None,
             )
         except moderator_services.ModeratorRoleError as error:
             return _moderator_role_error_response(error)

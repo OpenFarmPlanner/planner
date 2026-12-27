@@ -102,6 +102,7 @@ import type {
   CropSpeciesChangeType,
   LiveContributionRevertResponse,
   CropLibraryContributionStatusFilter,
+  ContributionInternalNotesPayload,
   ContributorMessageThread,
   ModeratorMessageThread,
   PublicCropChangePackage,
@@ -133,9 +134,11 @@ import type {
   PlantFamily,
   PublicLibraryModeratorInvitation,
   PublicLibraryModeratorOverview,
+  PublicLibraryModeratorProfile,
   PublicLibraryModeratorRequest,
   PublicLibraryModeratorRequestMine,
   PublicLibraryModeratorRoleEvent,
+  PublicLibraryModeratorTeam,
   PublishPublicCropPreview,
   PublishPublicCropResponse,
   CoPublishedVariety,
@@ -497,7 +500,12 @@ export const plantFamilyAPI = {
 
 export const publicLibraryModeratorRequestAPI = {
   mine: () => http.get<PublicLibraryModeratorRequestMine>('/public-library/moderator-requests/mine/'),
-  create: (motivation: string) => http.post<PublicLibraryModeratorRequest>('/public-library/moderator-requests/', { motivation }),
+  create: (motivation: string, teamName: string, languages: string[]) =>
+    http.post<PublicLibraryModeratorRequest>('/public-library/moderator-requests/', {
+      motivation,
+      team_name: teamName,
+      languages,
+    }),
   list: (params?: { status?: PublicLibraryModeratorRequest['status']; page_size?: number }) =>
     http.get<PaginatedResponse<PublicLibraryModeratorRequest>>('/public-library/moderator-requests/', { params }),
   approve: (id: number, reviewNote = '') =>
@@ -508,12 +516,23 @@ export const publicLibraryModeratorRequestAPI = {
 
 export const publicLibraryModeratorAPI = {
   overview: () => http.get<PublicLibraryModeratorOverview>('/public-library/moderators/'),
+  team: () => http.get<PublicLibraryModeratorTeam>('/public-library/moderators/team/'),
+  me: () => http.get<PublicLibraryModeratorProfile>('/public-library/moderators/me/'),
+  updateMe: (teamName: string, languages: string[]) =>
+    http.patch<PublicLibraryModeratorProfile>('/public-library/moderators/me/', {
+      team_name: teamName,
+      languages,
+    }),
   remove: (userId: number) => http.post<void>(`/public-library/moderators/${userId}/remove/`, {}),
   giveUp: () => http.post<void>('/public-library/moderators/give-up/', {}),
   invite: (email: string) =>
     http.post<PublicLibraryModeratorInvitation>('/public-library/moderator-invitations/', { email }),
   withdrawInvitation: (id: number) => http.post<void>(`/public-library/moderator-invitations/${id}/withdraw/`, {}),
-  acceptInvitation: (id: number) => http.post<void>(`/public-library/moderator-invitations/${id}/accept/`, {}),
+  acceptInvitation: (id: number, teamName: string, languages: string[]) =>
+    http.post<void>(`/public-library/moderator-invitations/${id}/accept/`, {
+      team_name: teamName,
+      languages,
+    }),
   declineInvitation: (id: number) => http.post<void>(`/public-library/moderator-invitations/${id}/decline/`, {}),
   roleEvents: (page: number) =>
     http.get<PaginatedResponse<PublicLibraryModeratorRoleEvent>>('/public-library/moderator-role-events/', { params: { page } }),
@@ -640,6 +659,13 @@ export const publicCropAPI = {
     http.post<ModeratorMessageThread>(`/public-crops/contribution-messages/${id}/`, { body }),
   markContributionRepliesDone: (id: number) =>
     http.post<ModeratorMessageThread>(`/public-crops/contribution-messages/${id}/mark-done/`, {}),
+  // Internal moderator-only notes on a contribution (#3166).
+  contributionInternalNotes: (id: number) =>
+    http.get<ContributionInternalNotesPayload>(`/public-crops/contribution-notes/${id}/`),
+  addContributionInternalNote: (id: number, body: string) =>
+    http.post<ContributionInternalNotesPayload>(`/public-crops/contribution-notes/${id}/`, { body }),
+  deleteContributionInternalNote: (id: number, noteId: number) =>
+    http.delete<ContributionInternalNotesPayload>(`/public-crops/contribution-notes/${id}/${noteId}/`),
   createChangeProposal: (id: number, data: { summary: string; proposed_data: Partial<PublicCrop> }) =>
     http.post<PublicCropChangeProposal>(`/public-crops/${id}/change-proposals/`, data),
   changeProposalReview: (id: number, proposalId: number) =>
