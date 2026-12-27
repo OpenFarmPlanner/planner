@@ -1,0 +1,27 @@
+id = "2956-demo-countdown-contrast"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Auf der Demo-Seite bleibt der Countdown-Button bei einer vorübergehenden Sperre auf dem dunklen Feld jetzt gut lesbar."
+
+[text.en]
+summary = "On the demo page, the countdown button during a temporary block now stays clearly readable on the dark panel."
+
+[text.fr]
+summary = "Sur la page de démonstration, le bouton de compte à rebours reste désormais bien lisible sur le panneau sombre lors d'un blocage temporaire."
+
+[text.es]
+summary = "En la página de demostración, el botón con la cuenta atrás durante un bloqueo temporal ahora se lee con claridad sobre el panel oscuro."
+
+[text.it]
+summary = "Nella pagina demo, il pulsante con il conto alla rovescia durante un blocco temporaneo ora è ben leggibile sul pannello scuro."
+
+[text.pt]
+summary = "Na página de demonstração, o botão com a contagem decrescente durante um bloqueio temporário agora é bem legível no painel escuro."
+
+[text.nl]
+summary = "Op de demopagina blijft de knop met het aftellen tijdens een tijdelijke blokkade nu goed leesbaar op het donkere paneel."
+
+[text.sv]
+summary = "På demosidan är knappen med nedräkningen under en tillfällig spärr nu tydligt läsbar mot den mörka panelen."
