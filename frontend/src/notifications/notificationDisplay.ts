@@ -192,6 +192,23 @@ export function getNotificationGroupOutcomes(
 /** The full notification history — where both dropdowns link to. */
 export const NOTIFICATION_HISTORY_ROUTE = '/app/notifications';
 
+/** Query parameter storing the active history filter (`unread`; omitted for `all`). */
+export const NOTIFICATION_FILTER_PARAM = 'filter';
+
+export type NotificationHistoryFilter = 'all' | 'unread';
+
+/** Resolves the active filter from URL search params; defaults to `'all'`. */
+export function resolveNotificationFilter(searchParams: URLSearchParams): NotificationHistoryFilter {
+  return searchParams.get(NOTIFICATION_FILTER_PARAM) === 'unread' ? 'unread' : 'all';
+}
+
+/** Builds the history route for the given filter, keeping the default URL clean. */
+export function getNotificationHistoryRoute(filter: NotificationHistoryFilter): string {
+  return filter === 'unread'
+    ? `${NOTIFICATION_HISTORY_ROUTE}?${NOTIFICATION_FILTER_PARAM}=unread`
+    : NOTIFICATION_HISTORY_ROUTE;
+}
+
 /** In-app route for the referenced object, or `null` when there is nothing to open. */
 export function getNotificationLink(notification: AppNotification): string | null {
   if (

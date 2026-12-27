@@ -15,7 +15,12 @@
     "emptyDescription": "As decisões sobre as propostas e os avisos da biblioteca de culturas aparecem aqui assim que houver novidades.",
     "pageAriaLabel": "Página {{page}}",
     "nextPageAriaLabel": "Página seguinte",
-    "previousPageAriaLabel": "Página anterior"
+    "previousPageAriaLabel": "Página anterior",
+    "filter": {
+      "ariaLabel": "Filtrar notificações",
+      "all": "Todas",
+      "unread": "Por ler"
+    }
   },
   "markAllRead": {
     "label": "Marcar todas como lidas",

@@ -15,7 +15,12 @@
     "emptyDescription": "Beslissingen over je voorstellen en berichten uit de gewassenbibliotheek verschijnen hier zodra er iets te melden is.",
     "pageAriaLabel": "Pagina {{page}}",
     "nextPageAriaLabel": "Volgende pagina",
-    "previousPageAriaLabel": "Vorige pagina"
+    "previousPageAriaLabel": "Vorige pagina",
+    "filter": {
+      "ariaLabel": "Meldingen filteren",
+      "all": "Alle",
+      "unread": "Ongelezen"
+    }
   },
   "markAllRead": {
     "label": "Alles als gelezen markeren",

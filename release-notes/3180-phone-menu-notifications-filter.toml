@@ -1,0 +1,36 @@
+id = "3180-phone-menu-notifications-filter"
+category = "improved"
+highlight = false
+link = "/app/notifications"
+
+[text.de]
+title = "Kompaktes Mehr-Menü und Filter „Ungelesen“"
+summary = "Auf dem Smartphone führt eine einzelne Zeile „Benachrichtigungen“ mit Zähler zur Seite; dort lässt sich nach „Alle“ und „Ungelesen“ filtern."
+
+[text.en]
+title = "Compact More menu and Unread filter"
+summary = "On phones, a single Notifications row with a count now opens the notifications page, which adds an All / Unread filter across the account."
+
+[text.fr]
+title = "Menu Plus compact et filtre Non lues"
+summary = "Sur téléphone, une seule ligne Notifications avec compteur ouvre la page dédiée, désormais équipée d'un filtre Toutes / Non lues."
+
+[text.es]
+title = "Menú Más compacto y filtro Sin leer"
+summary = "En móviles, una sola fila Notificaciones con contador abre la página de notificaciones, que ahora incluye el filtro Todas / Sin leer."
+
+[text.it]
+title = "Menu Altro compatto e filtro Non lette"
+summary = "Su smartphone, una sola riga Notifiche con contatore apre la pagina dedicata, ora dotata di un filtro Tutte / Non lette."
+
+[text.pt]
+title = "Menu Mais compacto e filtro Por ler"
+summary = "No telemóvel, uma única linha Notificações com contador abre a página dedicada, que agora inclui o filtro Todas / Por ler."
+
+[text.nl]
+title = "Compact menu Meer en filter Ongelezen"
+summary = "Op telefoons opent één rij Meldingen met teller de meldingenpagina, die nu een filter Alle / Ongelezen over het hele account biedt."
+
+[text.sv]
+title = "Kompakt Mer-meny och filtret Olästa"
+summary = "På telefon öppnar en enda rad Aviseringar med räknare aviseringssidan, som nu har filtret Alla / Olästa för hela kontot."

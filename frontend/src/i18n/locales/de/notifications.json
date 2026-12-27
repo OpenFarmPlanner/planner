@@ -15,7 +15,12 @@
     "emptyDescription": "Hier erscheinen Entscheidungen zu deinen Vorschlägen und Hinweise aus der Kulturbibliothek, sobald es etwas zu berichten gibt.",
     "pageAriaLabel": "Seite {{page}}",
     "nextPageAriaLabel": "Nächste Seite",
-    "previousPageAriaLabel": "Vorherige Seite"
+    "previousPageAriaLabel": "Vorherige Seite",
+    "filter": {
+      "ariaLabel": "Benachrichtigungen filtern",
+      "all": "Alle",
+      "unread": "Ungelesen"
+    }
   },
   "markAllRead": {
     "label": "Alle als gelesen markieren",
