@@ -342,6 +342,7 @@
             "nameOptional": "Weergavenaam (optioneel)",
             "encryptedPassword": "Wachtwoord (veilig gehasht opgeslagen, voor ons niet als leesbare tekst in te zien)"
           },
+          "afterBullets": "Ongeacht de aanmeldmethode slaan we de taal van de interface in uw account op, zodat de toepassing en e-mails in uw taal verschijnen.",
           "legalBasis": "Rechtsgrondslag: Art. 6(1)(b) AVG (uitvoering van de gebruiksovereenkomst door het aanbieden van een gebruikersaccount)."
         },
         "turnstile": {
@@ -367,8 +368,8 @@
         },
         "serviceUsage": {
           "title": "Interne gebruiksstatistieken",
-          "content": "Om OpenFarmPlanner te verbeteren, tellen we per dag en functie de voltooide wijzigingen in projecten van ingelogde gebruikers. Om unieke actieve gebruikers te tellen, bewaren we de interne account-ID, project-ID en UTC-dag één keer per project en dag. Het dashboard is alleen toegankelijk voor superbeheerders en toont samengevoegde cijfers. De statistieken verzamelen geen klikken, paginabezoeken, navigatiegeschiedenis of inhoud van gewijzigde gegevens. Na 90 dagen wissen we de daggegevens. Bij de definitieve verwijdering van een account verwijderen we de bijbehorende account-ID uit deze statistieken.",
-          "legalBasis": "De rechtsgrondslag is art. 6(1)(f) AVG. Ons gerechtvaardigd belang is inzicht in het gebruik van de planningsfuncties, zodat we de toepassing kunnen verbeteren."
+          "content": "Om OpenFarmPlanner te verbeteren, tellen we per dag en functie de voltooide wijzigingen in projecten van ingelogde gebruikers. Om unieke actieve gebruikers te tellen, bewaren we de interne account-ID, project-ID en UTC-dag één keer per project en dag. Het dashboard is alleen toegankelijk voor superbeheerders en toont samengevoegde cijfers. De statistieken verzamelen geen klikken, paginabezoeken, navigatiegeschiedenis of inhoud van gewijzigde gegevens. Na 90 dagen wissen we de daggegevens. Bij de definitieve verwijdering van een account verwijderen we de bijbehorende account-ID uit deze statistieken. Daarnaast tellen we hoeveel accounts welke taal hebben ingesteld. Er worden alleen totalen per taal weergegeven.",
+          "legalBasis": "De rechtsgrondslag is art. 6(1)(f) AVG. Ons gerechtvaardigd belang is inzicht in het gebruik van de planningsfuncties en taalversies, zodat we de toepassing gericht kunnen verbeteren."
         },
         "publicLibrary": {
           "title": "Openbare gewassenbibliotheek",
@@ -411,7 +412,7 @@
         },
         "localStorage": {
           "title": "Lokale opslag (Local Storage/Session Storage)",
-          "content": "Naast cookies slaat de toepassing afzonderlijke technische instellingen op in de lokale opslag van uw browser (Local Storage/Session Storage). Dit betreft met name het laatst geopende project, weergaveopties, zijbalk- en tabelstatussen, sortering en filters, al getoonde tips en tijdelijk opgeslagen omleidingen of tokens voor projectuitnodigingen. Deze gegevens verlaten uw apparaat niet, zijn voor ons niet zichtbaar en bevatten geen aanmeldgegevens. Gegevens in Local Storage blijven in uw browser staan totdat de toepassing ze vervangt, u ze in de toepassing herstelt of u ze via browserfuncties verwijdert. Gegevens in Session Storage worden gewoonlijk verwijderd wanneer het browsertabblad wordt gesloten. Omdat we deze gegevens niet op onze systemen verwerken, is dit geen verwerking van persoonsgegevens door ons in de zin van Art. 4(2) AVG. Een afzonderlijke rechtsgrondslag is daarom niet van toepassing."
+          "content": "Naast cookies slaat de toepassing afzonderlijke technische instellingen op in de lokale opslag van uw browser (Local Storage/Session Storage). Dit betreft met name het laatst geopende project, weergaveopties, zijbalk- en tabelstatussen, sortering en filters, al getoonde tips en tijdelijk opgeslagen omleidingen of tokens voor projectuitnodigingen. Deze gegevens verlaten uw apparaat niet, zijn voor ons niet zichtbaar en bevatten geen aanmeldgegevens. Gegevens in Local Storage blijven in uw browser staan totdat de toepassing ze vervangt, u ze in de toepassing herstelt of u ze via browserfuncties verwijdert. Gegevens in Session Storage worden gewoonlijk verwijderd wanneer het browsertabblad wordt gesloten. Omdat we deze gegevens niet op onze systemen verwerken, is dit geen verwerking van persoonsgegevens door ons in de zin van Art. 4(2) AVG. Een afzonderlijke rechtsgrondslag is daarom niet van toepassing. De gekozen taal vormt hierop een uitzondering: deze wordt bij het aanmelden in uw account overgenomen."
         },
         "dataSharing": {
           "title": "Gegevens delen",

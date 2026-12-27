@@ -342,6 +342,7 @@
             "nameOptional": "Anzeigename (optional)",
             "encryptedPassword": "Passwort (sicher gehasht gespeichert – für uns im Klartext nicht einsehbar)"
           },
+          "afterBullets": "Unabhängig von der Anmeldemethode speichern wir in Ihrem Konto die Sprache der Oberfläche, damit Anwendung und E-Mails in Ihrer Sprache erscheinen.",
           "legalBasis": "Rechtsgrundlage: Art. 6(1)(b) DSGVO (Erfüllung des Nutzungsvertrags über die Bereitstellung eines Benutzerkontos)."
         },
         "turnstile": {
@@ -367,8 +368,8 @@
         },
         "serviceUsage": {
           "title": "Interne Nutzungsstatistik",
-          "content": "Um OpenFarmPlanner zu verbessern, zählen wir abgeschlossene Änderungen in angemeldeten Projekten nach Tag und Arbeitsbereich. Für die Zahl der aktiven Nutzer speichern wir nur die interne Konto-ID, die Projekt-ID und den UTC-Tag, jeweils einmal pro Tag und Projekt. Die Nutzungsübersicht ist nur für Superuser zugänglich und zeigt zusammengefasste Zahlen. Die Statistik erfasst keine Klicks, Seitenaufrufe, Navigationsverläufe oder Inhalte der geänderten Objekte. Die Tagesdaten werden nach 90 Tagen gelöscht. Bei der endgültigen Löschung eines Kontos entfernen wir die zugehörigen Konto-IDs aus dieser Statistik.",
-          "legalBasis": "Rechtsgrundlage ist Art. 6(1)(f) DSGVO. Unser berechtigtes Interesse liegt darin, die Nutzung der Planungsfunktionen zu verstehen und die Anwendung gezielt zu verbessern."
+          "content": "Um OpenFarmPlanner zu verbessern, zählen wir abgeschlossene Änderungen in angemeldeten Projekten nach Tag und Arbeitsbereich. Für die Zahl der aktiven Nutzer speichern wir nur die interne Konto-ID, die Projekt-ID und den UTC-Tag, jeweils einmal pro Tag und Projekt. Die Nutzungsübersicht ist nur für Superuser zugänglich und zeigt zusammengefasste Zahlen. Die Statistik erfasst keine Klicks, Seitenaufrufe, Navigationsverläufe oder Inhalte der geänderten Objekte. Die Tagesdaten werden nach 90 Tagen gelöscht. Bei der endgültigen Löschung eines Kontos entfernen wir die zugehörigen Konto-IDs aus dieser Statistik. Außerdem zählen wir, wie viele Konten welche Sprache eingestellt haben. Angezeigt werden nur Summen pro Sprache.",
+          "legalBasis": "Rechtsgrundlage ist Art. 6(1)(f) DSGVO. Unser berechtigtes Interesse liegt darin, die Nutzung der Planungsfunktionen und Sprachversionen zu verstehen und die Anwendung gezielt zu verbessern."
         },
         "publicLibrary": {
           "title": "Öffentliche Kulturbibliothek",
@@ -411,7 +412,7 @@
         },
         "localStorage": {
           "title": "Lokaler Speicher (Local Storage/Session Storage)",
-          "content": "Zusätzlich zu den Cookies speichert die Anwendung einzelne technische Einstellungen im lokalen Speicher Ihres Browsers (Local Storage/Session Storage). Dazu gehören insbesondere das zuletzt geöffnete Projekt, Ansichtsoptionen, Sidebar- und Tabellenzustände, Sortierungen und Filter, Hinweise, die bereits angezeigt wurden, sowie kurzzeitig zwischengespeicherte Weiterleitungen oder Tokens für Projekt-Einladungen. Diese Daten verlassen Ihr Gerät nicht, sind für uns nicht einsehbar und enthalten keine Zugangsdaten. Local-Storage-Daten bleiben in Ihrem Browser gespeichert, bis sie durch die Anwendung ersetzt, von Ihnen über die Anwendung zurückgesetzt oder über die Browserfunktionen gelöscht werden; Session-Storage-Daten werden in der Regel beim Schließen des Browser-Tabs gelöscht. Da wir dabei keine Daten auf unseren Systemen verarbeiten, handelt es sich nicht um eine Verarbeitung personenbezogener Daten unsererseits im Sinne des Art. 4(2) DSGVO; eine gesonderte Rechtsgrundlage ist daher nicht einschlägig."
+          "content": "Zusätzlich zu den Cookies speichert die Anwendung einzelne technische Einstellungen im lokalen Speicher Ihres Browsers (Local Storage/Session Storage). Dazu gehören insbesondere das zuletzt geöffnete Projekt, Ansichtsoptionen, Sidebar- und Tabellenzustände, Sortierungen und Filter, Hinweise, die bereits angezeigt wurden, sowie kurzzeitig zwischengespeicherte Weiterleitungen oder Tokens für Projekt-Einladungen. Diese Daten verlassen Ihr Gerät nicht, sind für uns nicht einsehbar und enthalten keine Zugangsdaten. Local-Storage-Daten bleiben in Ihrem Browser gespeichert, bis sie durch die Anwendung ersetzt, von Ihnen über die Anwendung zurückgesetzt oder über die Browserfunktionen gelöscht werden; Session-Storage-Daten werden in der Regel beim Schließen des Browser-Tabs gelöscht. Da wir dabei keine Daten auf unseren Systemen verarbeiten, handelt es sich nicht um eine Verarbeitung personenbezogener Daten unsererseits im Sinne des Art. 4(2) DSGVO; eine gesonderte Rechtsgrundlage ist daher nicht einschlägig. Ausgenommen ist die gewählte Sprache: Sie wird bei der Anmeldung in Ihr Konto übernommen."
         },
         "dataSharing": {
           "title": "Weitergabe von Daten",

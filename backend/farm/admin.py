@@ -52,6 +52,7 @@ from .services.engagement_dashboard import (
     sort_project_rows,
 )
 from .services.history_storage import build_history_storage
+from .services.interface_languages import build_interface_language_usage
 from .services.project_data_usage import build_data_usage
 
 ASCENDING_FIRST_SORT_KEYS = frozenset({'name', 'status'})
@@ -214,6 +215,13 @@ class ProjectAdmin(admin.ModelAdmin):
                 for key, label in SERIES.items()
             ],
             'demo_usage': demo_usage,
+            'interface_languages': build_interface_language_usage(
+                now,
+                days=period,
+                include_hidden=show_all,
+                excluded_project_ids=dashboard.excluded_project_ids,
+                coverage_started_at=trends.coverage_started_at,
+            ),
             'history_storage': build_history_storage(now),
             'data_usage': build_data_usage(),
             'crop_library_operations': build_crop_library_operations(

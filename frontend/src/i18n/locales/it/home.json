@@ -346,6 +346,7 @@
             "nameOptional": "Nome visualizzato (facoltativo)",
             "encryptedPassword": "Password (memorizzata con hashing sicuro: non leggibile da noi in chiaro)"
           },
+          "afterBullets": "Indipendentemente dal metodo di accesso, salviamo la lingua dell’interfaccia nel suo account affinché l’applicazione e le e-mail vengano visualizzate nella sua lingua.",
           "legalBasis": "Base giuridica: Art. 6(1)(b) GDPR (esecuzione del contratto d'uso mediante la fornitura di un account utente)."
         },
         "turnstile": {
@@ -371,8 +372,8 @@
         },
         "serviceUsage": {
           "title": "Statistiche interne di utilizzo",
-          "content": "Per migliorare OpenFarmPlanner, contiamo per giorno e funzione le modifiche completate nei progetti da utenti autenticati. Per contare gli utenti attivi distinti, conserviamo l’identificativo interno dell’account, l’identificativo del progetto e il giorno UTC una sola volta per progetto e giorno. La dashboard è riservata ai superutenti e mostra dati aggregati. Le statistiche non raccolgono clic, visite alle pagine, cronologia di navigazione o il contenuto dei record modificati. Cancelliamo i dati giornalieri dopo 90 giorni e rimuoviamo i relativi identificativi da queste statistiche al termine della cancellazione di un account.",
-          "legalBasis": "La base giuridica è l’art. 6(1)(f) del GDPR. Il nostro interesse legittimo consiste nel comprendere come vengono usate le funzioni di pianificazione per migliorare l’applicazione."
+          "content": "Per migliorare OpenFarmPlanner, contiamo per giorno e funzione le modifiche completate nei progetti da utenti autenticati. Per contare gli utenti attivi distinti, conserviamo l’identificativo interno dell’account, l’identificativo del progetto e il giorno UTC una sola volta per progetto e giorno. La dashboard è riservata ai superutenti e mostra dati aggregati. Le statistiche non raccolgono clic, visite alle pagine, cronologia di navigazione o il contenuto dei record modificati. Cancelliamo i dati giornalieri dopo 90 giorni e rimuoviamo i relativi identificativi da queste statistiche al termine della cancellazione di un account. Contiamo inoltre quanti account hanno impostato ciascuna lingua. Vengono visualizzati solo i totali per lingua.",
+          "legalBasis": "La base giuridica è l’art. 6(1)(f) del GDPR. Il nostro interesse legittimo consiste nel comprendere come vengono usate le funzioni di pianificazione e le versioni linguistiche per migliorare l’applicazione in modo mirato."
         },
         "publicLibrary": {
           "title": "Biblioteca pubblica delle colture",
@@ -415,7 +416,7 @@
         },
         "localStorage": {
           "title": "Memoria locale (Local Storage/Session Storage)",
-          "content": "Oltre ai cookie, l'applicazione memorizza singole impostazioni tecniche nella memoria locale del suo browser (Local Storage/Session Storage). Comprendono in particolare l'ultimo progetto aperto, opzioni di visualizzazione, stati della barra laterale e delle tabelle, ordinamento e filtri, suggerimenti già mostrati e reindirizzamenti o token per inviti ai progetti conservati temporaneamente. Questi dati non lasciano il suo dispositivo, non sono visibili a noi e non contengono credenziali di accesso. I dati del Local Storage rimangono nel browser finché non vengono sostituiti dall'applicazione, reimpostati da Lei nell'applicazione o eliminati tramite le funzioni del browser; i dati del Session Storage vengono solitamente eliminati alla chiusura della scheda. Poiché non trattiamo questi dati sui nostri sistemi, non si tratta di un nostro trattamento di dati personali ai sensi dell'Art. 4(2) GDPR; non è quindi applicabile una base giuridica separata."
+          "content": "Oltre ai cookie, l'applicazione memorizza singole impostazioni tecniche nella memoria locale del suo browser (Local Storage/Session Storage). Comprendono in particolare l'ultimo progetto aperto, opzioni di visualizzazione, stati della barra laterale e delle tabelle, ordinamento e filtri, suggerimenti già mostrati e reindirizzamenti o token per inviti ai progetti conservati temporaneamente. Questi dati non lasciano il suo dispositivo, non sono visibili a noi e non contengono credenziali di accesso. I dati del Local Storage rimangono nel browser finché non vengono sostituiti dall'applicazione, reimpostati da Lei nell'applicazione o eliminati tramite le funzioni del browser; i dati del Session Storage vengono solitamente eliminati alla chiusura della scheda. Poiché non trattiamo questi dati sui nostri sistemi, non si tratta di un nostro trattamento di dati personali ai sensi dell'Art. 4(2) GDPR; non è quindi applicabile una base giuridica separata. Fa eccezione la lingua selezionata: al momento dell’accesso viene salvata nel suo account."
         },
         "dataSharing": {
           "title": "Comunicazione dei dati",
