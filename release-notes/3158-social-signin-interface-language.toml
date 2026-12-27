@@ -1,0 +1,27 @@
+id = "3158-social-signin-interface-language"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Neue Konten über die Anmeldung mit Google übernehmen jetzt die eingestellte Sprache der Oberfläche statt auf „Automatisch“ zu bleiben."
+
+[text.en]
+summary = "New accounts created with Google sign-in now keep the active interface language instead of defaulting to automatic."
+
+[text.fr]
+summary = "Les nouveaux comptes créés via la connexion Google conservent désormais la langue de l’interface affichée au lieu de rester en automatique."
+
+[text.es]
+summary = "Las cuentas nuevas creadas al iniciar sesión con Google ahora conservan el idioma de la interfaz mostrado en lugar de quedar en automático."
+
+[text.it]
+summary = "I nuovi account creati accedendo con Google ora mantengono la lingua dell’interfaccia visualizzata invece di restare su automatico."
+
+[text.pt]
+summary = "As novas contas criadas ao iniciar sessão com a Google passam a manter o idioma da interface apresentado em vez de ficarem em automático."
+
+[text.nl]
+summary = "Nieuwe accounts die worden aangemaakt via inloggen met Google behouden nu de weergegeven interfacetaal in plaats van op automatisch te blijven."
+
+[text.sv]
+summary = "Nya konton som skapas med Google-inloggning behåller nu det visade gränssnittsspråket i stället för att stå på automatiskt."
