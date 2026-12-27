@@ -108,7 +108,7 @@ frontend/src/components/data-grid/
   SearchableSelectEditCell.tsx                            custom edit cells
   SelectEditCellContext.tsx, selectEditMenuClose.ts        select dropdown open/close bridge
   FullCellTooltip.tsx     full-cell hover/focus target for unavailable values
-  GermanDateEditCell.tsx   shared German date parse/format helpers only
+  dateEditCellUtils.ts     shared localized date parse/format helpers only
                            (its edit-cell component was removed as dead code)
   NotesCell.tsx, NotesDrawer.tsx, NotesPreviewPopover.tsx,
   useNotesEditor.ts, useNotesPreview.ts, markdown.ts,
@@ -623,11 +623,11 @@ MUI's stock edit cells didn't fit a few OpenFarmPlanner-specific needs:
   (with correct month-length/rollover handling), Left/Right move between
   segments, plus a hidden native `<input type="date">` behind a calendar
   icon as a picker fallback.
-- **`GermanDateEditCell.tsx`** no longer exports an edit-cell component —
+- **`dateEditCellUtils.ts`** no longer exports an edit-cell component —
   the component itself was confirmed unused as a `renderEditCell` anywhere
   and removed. The file now only holds the shared
-  `parseGermanDateText`/`formatDateAsGerman` helpers that `DateEditCell`
-  imports.
+  `parseEditableDateText`/`formatEditableDate` helpers (language-aware
+  separator: `.` de/en, `/` fr/es/it/pt, `-` nl) that `DateEditCell` imports.
 - **`SearchableSelectEditCell`** wraps an MUI Autocomplete for single-select
   columns with large option lists (crops, suppliers) that a plain
   `singleSelect` dropdown wouldn't make browsable; `columns.tsx` also

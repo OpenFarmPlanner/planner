@@ -9,7 +9,7 @@
 
 import type { GridApi, GridColDef, GridRowId } from '@mui/x-data-grid';
 import { cssEscape } from './continuousScrollLayout';
-import { parseGermanDateText, toIsoDateString } from './dateEditCellUtils';
+import { parseEditableDateText, toIsoDateString } from './dateEditCellUtils';
 import type { CompanionFields, EditableRow } from './types';
 
 /**
@@ -47,6 +47,7 @@ export function mergeVisibleDateEditInputValues<T extends EditableRow>(
   columns: readonly GridColDef[],
   rowId: GridRowId,
   draftRow: T,
+  language?: string,
 ): T {
   if (!root) {
     return draftRow;
@@ -77,7 +78,7 @@ export function mergeVisibleDateEditInputValues<T extends EditableRow>(
       continue;
     }
 
-    nextDraft[column.field] = parseGermanDateText(inputValue) ?? inputValue;
+    nextDraft[column.field] = parseEditableDateText(inputValue, language) ?? inputValue;
   }
   return nextDraft as T;
 }

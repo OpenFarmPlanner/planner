@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import type { Crop, PlantingPlan } from '../api/types';
-import { formatDateAsGerman, parseGermanDateText, toIsoDateString } from '../components/data-grid/dateEditCellUtils';
+import { formatEditableDate, parseEditableDateText, toIsoDateString } from '../components/data-grid/dateEditCellUtils';
 import { parseLocalizedNumber } from '../utils/numberLocalization';
 import {
   getExplicitPropagationStart,
@@ -67,24 +67,39 @@ export function sowingDateDisabledReason(form: MobileCreateFormState, crop: Crop
 }
 
 /** The Aussaattermin text that follows from the form's planting date. */
-export function sowingDateFromPlantingDate(form: MobileCreateFormState, crop: Crop | undefined): string {
+export function sowingDateFromPlantingDate(
+  form: MobileCreateFormState,
+  crop: Crop | undefined,
+  language?: string,
+): string {
   if (getExplicitPropagationStart(form, crop)) return form.sowing_date;
-  const plantingDate = toIsoDateString(parseGermanDateText(form.planting_date));
+  const plantingDate = toIsoDateString(parseEditableDateText(form.planting_date, language));
   if (!plantingDate) return '';
-  return formatDateAsGerman(getPlanSowingSchedule({ ...form, planting_date: plantingDate }, crop)?.sowingDate ?? null);
+  return formatEditableDate(
+    getPlanSowingSchedule({ ...form, planting_date: plantingDate }, crop)?.sowingDate ?? null,
+    language,
+  );
 }
 
 /** The planting date text that follows from the form's Aussaattermin. */
-export function plantingDateFromSowingDate(form: MobileCreateFormState, crop: Crop | undefined): string {
+export function plantingDateFromSowingDate(
+  form: MobileCreateFormState,
+  crop: Crop | undefined,
+  language?: string,
+): string {
   if (getExplicitPropagationStart(form, crop)) return form.planting_date;
-  const sowingDate = toIsoDateString(parseGermanDateText(form.sowing_date));
+  const sowingDate = toIsoDateString(parseEditableDateText(form.sowing_date, language));
   if (!sowingDate) return form.planting_date;
-  return formatDateAsGerman(getPlantingDateFromSowingDate(sowingDate, form, crop));
+  return formatEditableDate(getPlantingDateFromSowingDate(sowingDate, form, crop), language);
 }
 
-export function propagationChange(form: MobileCreateFormState, crop: Crop | undefined): Partial<PlantingPlan> {
+export function propagationChange(
+  form: MobileCreateFormState,
+  crop: Crop | undefined,
+  language?: string,
+): Partial<PlantingPlan> {
   const previous = getExplicitPropagationStart(form, crop);
-  const next = previous && toIsoDateString(parseGermanDateText(form.sowing_date));
+  const next = previous && toIsoDateString(parseEditableDateText(form.sowing_date, language));
   return next && next !== previous ? { planned_propagation_start_date: next } : {};
 }
 
@@ -105,11 +120,13 @@ export function validatePlanForm(
     requiresBed = true,
     hideAreaAndPlants = false,
     plantsFromRows = false,
+    language,
   }: {
     individual?: boolean;
     requiresBed?: boolean;
     hideAreaAndPlants?: boolean;
     plantsFromRows?: boolean;
+    language?: string;
   } = {},
 ): PlanFormValidationResult {
   const fieldErrors: PlanFormFieldErrors = {};
@@ -124,11 +141,11 @@ export function validatePlanForm(
   if (individual && !form.cultivation_type) {
     fieldErrors.cultivation_type = t('plantingPlans:validation.cultivationTypeRequired');
   }
-  if (!form.records_actual_start && getExplicitPropagationStart(form, crop) && !parseGermanDateText(form.sowing_date)) {
+  if (!form.records_actual_start && getExplicitPropagationStart(form, crop) && !parseEditableDateText(form.sowing_date, language)) {
     fieldErrors.sowing_date = t('plantingPlans:validation.sowingDateRequired');
   }
 
-  const plantingDate = toIsoDateString(parseGermanDateText(form.planting_date));
+  const plantingDate = toIsoDateString(parseEditableDateText(form.planting_date, language));
   if (!form.planting_date.trim() || !plantingDate) {
     fieldErrors.planting_date = t('plantingPlans:validation.plantingDateRequired');
   } else if (!form.records_actual_start && season.bounds && !season.contains(plantingDate)) {
@@ -173,7 +190,7 @@ export function validatePlanForm(
 export function planFormIssue(
   form: MobileCreateFormState, crop: Crop | undefined, season: PlanFormSeason,
   numberLocale: string, t: TFunction,
-  { individual = false, requiresBed = true }: { individual?: boolean; requiresBed?: boolean } = {},
+  { individual = false, requiresBed = true, language }: { individual?: boolean; requiresBed?: boolean; language?: string } = {},
 ): PlanFormIssue | null {
   if (!form.crop || (requiresBed && !form.bed) || !form.planting_date) {
     return issue(t('plantingPlans:validation.requiredFields', {
@@ -183,10 +200,10 @@ export function planFormIssue(
       ].join(', '),
     }));
   }
-  const plantingDate = toIsoDateString(parseGermanDateText(form.planting_date));
+  const plantingDate = toIsoDateString(parseEditableDateText(form.planting_date, language));
   if (!plantingDate) return issue(t('plantingPlans:validation.plantingDateRequired'));
   if (!form.records_actual_start) {
-    if (getExplicitPropagationStart(form, crop) && !parseGermanDateText(form.sowing_date)) {
+    if (getExplicitPropagationStart(form, crop) && !parseEditableDateText(form.sowing_date, language)) {
       return issue(t('plantingPlans:validation.requiredFields', { fields: t('plantingPlans:columns.sowingDate') }));
     }
     if (season.bounds && !season.contains(plantingDate)) {
@@ -220,9 +237,9 @@ export function planFormProblem(...args: Parameters<typeof planFormIssue>): stri
  * start was taken over, as the recorded one (#2772): the dates to send for it.
  */
 export function planFormStartDates(
-  form: MobileCreateFormState, crop: Crop | undefined,
+  form: MobileCreateFormState, crop: Crop | undefined, language?: string,
 ): Partial<PlantingPlan> {
-  const text = toIsoDateString(parseGermanDateText(form.planting_date)) ?? form.planting_date;
+  const text = toIsoDateString(parseEditableDateText(form.planting_date, language)) ?? form.planting_date;
   return form.records_actual_start
     ? { planting_date: null, ...actualFieldStartFields(form, crop, text) }
     : { planting_date: text };

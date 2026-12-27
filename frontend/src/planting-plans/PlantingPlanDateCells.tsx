@@ -13,7 +13,7 @@ import { dismissGridTooltipForEdit, useGridTooltipScope } from '../components/da
 import { FullCellTooltip } from '../components/data-grid/FullCellTooltip';
 import { CellHint } from '../components/data-grid/CellHint';
 import { cellHintUnderlineSx } from '../components/data-grid/styles';
-import { parseGermanDateText, toGridDateValue, toIsoDateString } from '../components/data-grid/dateEditCellUtils';
+import { parseEditableDateText, toGridDateValue, toIsoDateString } from '../components/data-grid/dateEditCellUtils';
 import { useTranslation } from '../i18n';
 import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { PlanDateComparisonText } from './PlantingPlanExecutionDates';
@@ -187,7 +187,8 @@ interface ActualPlanDateCellProps {
 }
 
 export function ActualPlanDateCell({ params, children, drafts, getEditDates, onSaveActual }: ActualPlanDateCellProps) {
-  const { t } = useTranslation(['plantingPlans', 'common']);
+  const { t, i18n } = useTranslation(['plantingPlans', 'common']);
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const tooltipScope = useGridTooltipScope();
   const { api, id, field, hasFocus } = params;
   const cellKey = buildDialogEditCellKey(id, field);
@@ -260,7 +261,7 @@ export function ActualPlanDateCell({ params, children, drafts, getEditDates, onS
     const saveShortcut = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's';
     if (!tab && !cancel && event.key !== 'Enter' && !saveShortcut) return;
 
-    const value = toIsoDateString(parseGermanDateText(text));
+    const value = toIsoDateString(parseEditableDateText(text, language));
     const invalid = Boolean(text.trim() && !value);
     if (!tab || invalid || pending.current) {
       event.preventDefault();
@@ -278,7 +279,7 @@ export function ActualPlanDateCell({ params, children, drafts, getEditDates, onS
 
   return <AppTooltip title={error} open={hasFocus && Boolean(error)} allowedDuringEdit>
     <Box data-grid-dedicated-editor sx={{ width: '100%', minWidth: 0 }}>
-      <DateEditCell key={editDates.activity} {...params} value={toGridDateValue(editDates.actual ?? editDates.planned)}
+      <DateEditCell key={editDates.activity} {...params} value={toGridDateValue(editDates.actual ?? editDates.planned, language)}
         ariaLabel={t(`actualDates.actualLabels.${editDates.activity}`)}
         standalone={{
           initialText: draftText,
@@ -288,7 +289,7 @@ export function ActualPlanDateCell({ params, children, drafts, getEditDates, onS
             const target = event.relatedTarget;
             if (pending.current || !target?.closest('[role="gridcell"]')
               || target.closest('[data-grid-dedicated-editor], [data-grid-view-control]')) return;
-            const value = toIsoDateString(parseGermanDateText(text));
+            const value = toIsoDateString(parseEditableDateText(text, language));
             if (draftText === undefined) close(false);
             else if (text.trim() && !value) setError(t('actualDates.invalidDate'));
             else void save(value, false);
