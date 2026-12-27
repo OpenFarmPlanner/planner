@@ -587,7 +587,8 @@
       "originSeason": "Bewerk deze datum in het oorspronkelijke seizoen.",
       "calculated": "De geplande oogstdatum wordt berekend.",
       "noHarvestOccurrence": "In dit seizoen is hier geen oogst te bewerken.",
-      "afterSaving": "Vul deze datum in nadat je de rij hebt opgeslagen."
+      "afterSaving": "Vul deze datum in nadat je de rij hebt opgeslagen.",
+      "noPlannedHarvestActualOnly": "Geen geplande oogstdatum. Bewerk de werkelijke datum in de weergave “{{actual}}” of “{{combined}}”."
     },
     "edit": "Werkelijke datums invoeren",
     "saveError": "De werkelijke datums konden niet worden opgeslagen.",
@@ -633,7 +634,10 @@
     "otherSeasonDescription": "Teeltplan uit seizoen {{season}}. Hier alleen-lezen.",
     "openOrigin": "Openen in het oorspronkelijke seizoen",
     "count_one": "{{own}} gestart in dit seizoen · {{count}} loopt door",
-    "count_other": "{{own}} gestart in dit seizoen · {{count}} lopen door"
+    "count_other": "{{own}} gestart in dit seizoen · {{count}} lopen door",
+    "editInOriginSeason": "Loopt door vanuit seizoen {{season}}. Je kunt dit veld daar bewerken.",
+    "editInOriginSeasonOther": "Teelt uit seizoen {{season}}. Je kunt dit veld daar bewerken.",
+    "editInOriginSeasonUnknown": "Teelt uit een eerdere periode. Je kunt dit veld in het oorspronkelijke seizoen bewerken."
   },
   "harvestWindows": {
     "previousYears": "Eerdere jaren",
@@ -948,5 +952,15 @@
       "standing_time_expired": "Gebruikelijke productieve levensduur geëindigd op {{date}}; staat de teelt er nog, vul dan na het importeren de einddatum van de teelt in.",
       "fallback": "Ongeldige waarde."
     }
+  },
+  "lockedCellReasons": {
+    "individualArea": "Individuele planten hebben geen teeltoppervlak. Vul het aantal in onder “Planten”.",
+    "individualBedMetres": "Individuele planten hebben geen bedmeters. Vul het aantal in onder “Planten”.",
+    "directAreaInGraphic": "Deze teelt is in de grafische weergave geplaatst. Wijzig daar het teeltoppervlak.",
+    "directAreaValuesInGraphic": "Deze teelt is in de grafische weergave geplaatst. Wijzig daar oppervlak, planten en bedmeters.",
+    "plantingPattern": "Volgt uit de plaatsing van de teelt (oppervlak, rijen, rechthoek of individuele plant).",
+    "seasonStatus": "Wordt automatisch berekend op basis van plant- en oogstdatums voor het geselecteerde seizoen.",
+    "actualHarvest": "Werkelijke oogsten voer je in via het rijmenu (“Oogst registreren”).",
+    "cropLosses": "Uitval voer je in via het rijmenu (“Uitval registreren”)."
   }
 }

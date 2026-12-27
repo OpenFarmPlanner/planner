@@ -19,6 +19,7 @@ Gebruik op een Mac `⌘` in plaats van `Ctrl`.
 - `Ctrl` + `Enter` slaat de bewerkte rij op vanuit elke cel, ook als een keuzelijst de focus heeft of openstaat. De gemarkeerde keuze in de geopende lijst wordt overgenomen; `Enter` alleen opent de lijst of bevestigt de keuze zoals voorheen.
 - De rechtermuisknop opent het contextmenu van een rij.
 - Op aanraakapparaten is een tik genoeg om een cel te bewerken.
+- Als je een vergrendelde cel probeert te bewerken (dubbelklik, tik op aanraakapparaten, `Enter`, `F2` of typen), legt een tekstballon de exacte reden uit. Bij doorlopende teelten brengt de knop daarin je direct naar het oorspronkelijke seizoen (`Tab` bereikt de knop). `Esc` sluit de ballon en zet de focus terug op de cel zonder een actieve rijbewerking te verwerpen.
 
 ## Grafische weergave met muis en aanraking
 

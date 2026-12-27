@@ -600,7 +600,8 @@
       "originSeason": "Modifiez cette date dans la saison d’origine.",
       "calculated": "La date de récolte prévue est calculée.",
       "noHarvestOccurrence": "Aucune récolte de cette saison ne peut être modifiée ici.",
-      "afterSaving": "Saisissez cette date après avoir enregistré la ligne."
+      "afterSaving": "Saisissez cette date après avoir enregistré la ligne.",
+      "noPlannedHarvestActualOnly": "Aucune date de récolte prévue. Modifiez la date réelle dans la vue « {{actual}} » ou « {{combined}} »."
     },
     "edit": "Saisir les dates réelles",
     "saveError": "Impossible d’enregistrer les dates réelles.",
@@ -649,7 +650,10 @@
     "openOrigin": "Ouvrir dans la saison d’origine",
     "count_one": "{{own}} démarrées cette saison · {{count}} se poursuit",
     "count_other": "{{own}} démarrées cette saison · {{count}} se poursuivent",
-    "count_many": "{{own}} démarrées cette saison · {{count}} se poursuivent"
+    "count_many": "{{own}} démarrées cette saison · {{count}} se poursuivent",
+    "editInOriginSeason": "Se poursuit depuis la saison {{season}}. Vous pouvez modifier ce champ dans cette saison.",
+    "editInOriginSeasonOther": "Série de la saison {{season}}. Vous pouvez modifier ce champ dans cette saison.",
+    "editInOriginSeasonUnknown": "Série d’une période antérieure. Vous pouvez modifier ce champ dans la saison d’origine."
   },
   "harvestWindows": {
     "previousYears": "Années précédentes",
@@ -983,5 +987,15 @@
       "standing_time_expired": "Durée productive habituelle terminée le {{date}} ; si la culture est toujours en place, saisissez la date de fin de culture après l’import.",
       "fallback": "Valeur invalide."
     }
+  },
+  "lockedCellReasons": {
+    "individualArea": "Les plantes individuelles n’ont pas de surface de culture. Saisissez le nombre sous « Plants ».",
+    "individualBedMetres": "Les plantes individuelles n’ont pas de mètres de planche. Saisissez le nombre sous « Plants ».",
+    "directAreaInGraphic": "Cette série est placée dans la vue graphique. Modifiez-y la surface de culture.",
+    "directAreaValuesInGraphic": "Cette série est placée dans la vue graphique. Modifiez-y la surface, les plants et les mètres de planche.",
+    "plantingPattern": "Déterminé par le placement de la série (surface, rangs, rectangle ou plante individuelle).",
+    "seasonStatus": "Calculé automatiquement à partir des dates de plantation et de récolte pour la saison sélectionnée.",
+    "actualHarvest": "Les récoltes réelles sont saisies depuis le menu de la ligne (« Enregistrer une récolte »).",
+    "cropLosses": "Les pertes sont saisies depuis le menu de la ligne (« Enregistrer une perte »)."
   }
 }

@@ -19,6 +19,7 @@ No Mac, use `⌘` em vez de `Ctrl`.
 - `Ctrl` + `Enter` guarda a linha editada a partir de qualquer célula, mesmo quando uma lista tem o foco ou está aberta. A opção realçada na lista aberta é aplicada; `Enter` sozinho continua a abrir a lista ou a confirmar a escolha como antes.
 - O clique com o botão direito abre o menu de contexto de uma linha.
 - Nos dispositivos táteis, basta tocar numa célula para a editar.
+- Ao tentar editar uma célula bloqueada (duplo clique, toque em dispositivos táteis, `Enter`, `F2` ou escrita), um balão explica o motivo concreto. Nas séries que continuam de outra época, o botão leva diretamente à época original (`Tab` alcança o botão). `Esc` fecha o balão e devolve o foco à célula sem descartar uma edição de linha em curso.
 
 ## Vista gráfica com rato e ecrã tátil
 

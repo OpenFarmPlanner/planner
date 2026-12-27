@@ -54,7 +54,7 @@ import {
   GRID_VIEW_CONTROL_AND_PORTAL_SELECTOR,
   isEnterSaveInputTarget,
 } from './domEventTargets';
-import type { GridCellProps, GridValidRowModel, GridColDef, GridRowsProp, GridRowModesModel, GridRowId, GridSortModel, GridFilterModel, GridCellParams, GridRenderCellParams, GridRowParams, GridPaginationModel, GridEventListener } from '@mui/x-data-grid';
+import type { GridCellProps, GridColDef, GridRowsProp, GridRowModesModel, GridRowId, GridSortModel, GridFilterModel, GridCellParams, GridRenderCellParams, GridRowParams, GridPaginationModel, GridEventListener } from '@mui/x-data-grid';
 import { Box, IconButton, Chip, Button, Divider, useMediaQuery } from '@mui/material';
 import useEventCallback from '@mui/utils/useEventCallback';
 import AddIcon from '@mui/icons-material/Add';
@@ -165,7 +165,8 @@ import {
 } from './keyboardNavigation';
 import { isSpreadsheetPrintableKey, type SpreadsheetEditTrigger } from './keyboardEditing';
 import { isOnControlInsideCell, useSpreadsheetCellEditing } from './useSpreadsheetCellEditing';
-import { EditHintPopper } from './EditHintPopper';
+import { EditHintPopper, LockedCellReasonPopper } from './EditHintPopper';
+import type { ReadOnlyCellReason } from './GridCellWithEditError';
 import type {
   EditableDataGridClipboardColumn,
   EditableDataGridProps,
@@ -231,8 +232,6 @@ function GridNavigationGuard({ dirty, message, save, requireSavedBeforeNavigatio
   }, false, { protectBeforeUnload: false });
   return null;
 }
-
-type ReadOnlyCellReason = (row: GridValidRowModel, field: string) => string | boolean | null | undefined;
 
 declare module '@mui/x-data-grid' {
   interface CellPropsOverrides {
@@ -332,6 +331,7 @@ export function EditableDataGrid<T extends EditableRow>({
   dialogEditFields,
   isStandaloneEditCell,
   getCellReadOnlyReason,
+  getCellReadOnlyAction,
   focusableReadOnlyFields,
   companionFields,
   commandApiRef,
@@ -2256,6 +2256,19 @@ export function EditableDataGrid<T extends EditableRow>({
     }
   }, [markRowDirty, rememberRowSnapshotForCellEdit, requestSelectEditOpenForCell]);
 
+  const resolveLockedCellReason = useCallback((params: GridCellParams<T>) => {
+    const row = getRowForCellEditability(params.row, params.field);
+    if (notesFieldNames.includes(params.field)) {
+      return null;
+    }
+    const reason = getCellReadOnlyReason?.(row, params.field);
+    if (!reason) {
+      return null;
+    }
+    const action = getCellReadOnlyAction?.(row, params.field);
+    return action ? { reason, action } : { reason };
+  }, [getCellReadOnlyAction, getCellReadOnlyReason, getRowForCellEditability, notesFieldNames]);
+
   const cellEditing = useSpreadsheetCellEditing<T>({
     spreadsheetMode: !isMobile && !isCoarsePointer,
     apiRef: gridApiRef,
@@ -2267,6 +2280,7 @@ export function EditableDataGrid<T extends EditableRow>({
       const row = rowsById.get(String(id));
       return !hasDedicatedEditor(field, row) && (!row || !isReadOnlyRow?.(row));
     },
+    getLockedCellReason: resolveLockedCellReason,
     onBeforeEdit: handleBeforeCellEdit,
     onReplaceValue: (params) => markRowDirty(String(params.id)),
     onCancelRowEdit: handleDiscardRowChanges,
@@ -3362,11 +3376,15 @@ export function EditableDataGrid<T extends EditableRow>({
             if (hasDedicatedEditor(params.field, params.row)) {
               if (notesFieldNames.includes(params.field)) {
                 markRowDirty(rowKey);
-              } else if ((event.nativeEvent as PointerEvent | undefined)?.pointerType === 'touch'
-                && canOpenDedicatedEditor(params.row, params.field) && !isOnControlInsideCell(event)) {
-                requestDialogEditForCell(params.id, params.field);
+                return;
               }
-              return;
+              if (canOpenDedicatedEditor(params.row, params.field)) {
+                if ((event.nativeEvent as PointerEvent | undefined)?.pointerType === 'touch'
+                  && !isOnControlInsideCell(event)) {
+                  requestDialogEditForCell(params.id, params.field);
+                }
+                return;
+              }
             }
             if (cellEditing.handleCellClick(params, event)) {
               // Touch/narrow layouts only: the tap opened the row for editing.
@@ -3601,6 +3619,7 @@ export function EditableDataGrid<T extends EditableRow>({
       )) : null}
 
       <EditHintPopper {...cellEditing.editHint} />
+      <LockedCellReasonPopper {...cellEditing.lockedCellReason} />
 
       {/* Notes Editor Drawer */}
       {notes && notes.fields && notes.fields.length > 0 && (

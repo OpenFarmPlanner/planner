@@ -1,16 +1,28 @@
 // The spreadsheet edit model shared by every inline-editing grid (desktop):
 // a single click only selects, editing starts by double click, Enter, F2 or
 // typing, and a single click on an editable cell brings up the edit hint
-// until the user once started an edit. Touch and narrow layouts keep tap-to-edit. See
-// docs/datagrid-architecture.md ("Spreadsheet edit model").
+// until the user once started an edit. Attempting to edit a locked cell
+// always explains why in a bubble (never retired per account). Touch and
+// narrow layouts keep tap-to-edit. See docs/datagrid-architecture.md
+// ("Spreadsheet edit model").
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type React from 'react';
 import { GridRowModes } from '@mui/x-data-grid';
 import type { GridCellParams, GridRowId, GridValidRowModel } from '@mui/x-data-grid';
-import { useSpreadsheetEditStarter, type SpreadsheetEditTrigger } from './keyboardEditing';
+import {
+  isSpreadsheetPrintableKey,
+  useSpreadsheetEditStarter,
+  type SpreadsheetEditTrigger,
+} from './keyboardEditing';
+import { EDIT_CELL_FOCUS_TARGET_SELECTOR } from './keyboardNavigation';
 import { handleEditableCellClick } from './handlers';
 import { EDITABLE_CELL_CLASS } from './styles';
 import { useEditHint, type EditHintControls } from './useEditHint';
+import {
+  useLockedCellReason,
+  type CellLockReason,
+  type LockedCellReasonControls,
+} from './useLockedCellReason';
 import { shouldCancelActiveRowEditOnEscape } from './domEventTargets';
 
 type SpreadsheetEditStarterParams<Row extends GridValidRowModel> = Parameters<typeof useSpreadsheetEditStarter<Row>>[0];
@@ -24,6 +36,12 @@ interface UseSpreadsheetCellEditingParams<Row extends GridValidRowModel>
   spreadsheetMode: boolean;
   /** Cells in rows like hierarchy groups never trigger the edit hint. */
   isHintEligible?: (params: GridCellParams<Row>) => boolean;
+  /**
+   * Explains why a locked cell cannot be edited when the user tries to edit it
+   * (double click, tablet tap, Enter, F2, or typing). Returning null means the
+   * cell has no lock bubble.
+   */
+  getLockedCellReason?: (params: GridCellParams<Row>) => CellLockReason | null;
   /**
    * Cancels an active row edit when Escape is pressed after focus has left the
    * edited row (for example, after clicking blank space following a rejected
@@ -42,6 +60,7 @@ export interface SpreadsheetCellEditing<Row extends GridValidRowModel> {
   handleCellKeyDown: (params: GridCellParams<Row>, event: React.KeyboardEvent) => boolean;
   getEditableCellClassName: (params: GridCellParams<Row>) => string;
   editHint: EditHintControls;
+  lockedCellReason: LockedCellReasonControls;
 }
 
 // A double click begins with a lone click; waiting out the usual
@@ -56,7 +75,7 @@ const CONTROL_INSIDE_CELL_SELECTOR = 'a[href], button, input, select, textarea, 
 // carries tabindex="0" and must still count as a cell.
 export const isOnControlInsideCell = (event: React.SyntheticEvent): boolean => {
   const { target, currentTarget } = event;
-  if (!(target instanceof Element)) {
+  if (!(target instanceof Element) || !(currentTarget instanceof Node)) {
     return false;
   }
   const control = target.closest(CONTROL_INSIDE_CELL_SELECTOR);
@@ -70,18 +89,39 @@ const isLoneMouseClick = (event: React.MouseEvent): boolean => {
   return event.detail === 1 && event.button === 0 && (!pointerType || pointerType === 'mouse');
 };
 
+const isEditorTarget = (event: React.KeyboardEvent): boolean => {
+  const target = event.target;
+  return target instanceof HTMLElement && Boolean(target.closest(EDIT_CELL_FOCUS_TARGET_SELECTOR));
+};
+
+const isLockedCellEditKey = (event: React.KeyboardEvent): boolean => {
+  if (event.altKey || event.ctrlKey || event.metaKey) {
+    return false;
+  }
+  if (event.key === 'F2') {
+    return true;
+  }
+  if (event.key === 'Enter' && !event.shiftKey) {
+    return true;
+  }
+  return isSpreadsheetPrintableKey(event);
+};
+
 export function useSpreadsheetCellEditing<Row extends GridValidRowModel>({
   spreadsheetMode,
   isHintEligible,
+  getLockedCellReason,
   onEditStarted,
   onCancelRowEdit,
   gridContainerRef,
   ...starterParams
 }: UseSpreadsheetCellEditingParams<Row>): SpreadsheetCellEditing<Row> {
   const editHint = useEditHint();
-  const { markEdited, requestHint } = editHint;
+  const lockedCellReason = useLockedCellReason();
+  const { markEdited, requestHint, close: closeEditHint } = editHint;
+  const { show: showLockedReason, close: closeLockedReason } = lockedCellReason;
   const pendingHintTimerRef = useRef<number | null>(null);
-  const { rowModesModel, setRowModesModel, isCellEditable } = starterParams;
+  const { apiRef, rowModesModel, setRowModesModel, isCellEditable } = starterParams;
 
   const editingRowIds = useMemo<GridRowId[]>(
     () => Object.entries(rowModesModel)
@@ -124,11 +164,40 @@ export function useSpreadsheetCellEditing<Row extends GridValidRowModel>({
 
   useEffect(() => cancelPendingHint, [cancelPendingHint]);
 
+  const resolveCellAnchor = useCallback((
+    params: GridCellParams<Row>,
+    event?: React.SyntheticEvent,
+  ): HTMLElement | null => {
+    if (event?.currentTarget instanceof HTMLElement) {
+      return event.currentTarget;
+    }
+    return apiRef.current?.getCellElement?.(params.id, params.field) ?? null;
+  }, [apiRef]);
+
+  const tryShowLockedReason = useCallback((
+    params: GridCellParams<Row>,
+    event?: React.SyntheticEvent,
+  ): boolean => {
+    const detail = getLockedCellReason?.(params);
+    if (!detail?.reason) {
+      return false;
+    }
+    const anchor = resolveCellAnchor(params, event);
+    if (!anchor) {
+      return false;
+    }
+    cancelPendingHint();
+    closeEditHint();
+    showLockedReason(anchor, detail);
+    return true;
+  }, [cancelPendingHint, closeEditHint, getLockedCellReason, resolveCellAnchor, showLockedReason]);
+
   const handleEditStarted = useCallback((params: GridCellParams<Row>, trigger: SpreadsheetEditTrigger): void => {
     cancelPendingHint();
+    closeLockedReason();
     markEdited();
     onEditStarted?.(params, trigger);
-  }, [cancelPendingHint, markEdited, onEditStarted]);
+  }, [cancelPendingHint, closeLockedReason, markEdited, onEditStarted]);
 
   const starter = useSpreadsheetEditStarter<Row>({
     ...starterParams,
@@ -138,7 +207,18 @@ export function useSpreadsheetCellEditing<Row extends GridValidRowModel>({
 
   const handleCellClick = useCallback((params: GridCellParams<Row>, event?: React.MouseEvent): boolean => {
     if (!spreadsheetMode) {
-      const startsEdit = Boolean(params.isEditable) && rowModesModel[params.id]?.mode !== GridRowModes.Edit;
+      if (event && isOnControlInsideCell(event)) {
+        return false;
+      }
+      const isRowEditing = rowModesModel[params.id]?.mode === GridRowModes.Edit;
+      const isEditableNow = Boolean(params.isEditable) && (isCellEditable?.(params) ?? true)
+        && (apiRef.current?.isCellEditable?.(params as GridCellParams) ?? true);
+      if (!isEditableNow) {
+        tryShowLockedReason(params, event);
+        return false;
+      }
+      closeLockedReason();
+      const startsEdit = !isRowEditing;
       handleEditableCellClick(params, rowModesModel, setRowModesModel);
       return startsEdit;
     }
@@ -155,12 +235,25 @@ export function useSpreadsheetCellEditing<Row extends GridValidRowModel>({
       pendingHintTimerRef.current = window.setTimeout(() => {
         pendingHintTimerRef.current = null;
         if (cellElement.isConnected) {
+          closeLockedReason();
           requestHint(cellElement);
         }
       }, EDIT_HINT_DELAY_MS);
     }
     return false;
-  }, [cancelPendingHint, canStartEdit, isHintEligible, requestHint, rowModesModel, setRowModesModel, spreadsheetMode]);
+  }, [
+    apiRef,
+    cancelPendingHint,
+    canStartEdit,
+    closeLockedReason,
+    isCellEditable,
+    isHintEligible,
+    requestHint,
+    rowModesModel,
+    setRowModesModel,
+    spreadsheetMode,
+    tryShowLockedReason,
+  ]);
 
   const handleCellDoubleClick = useCallback((params: GridCellParams<Row>, event: React.MouseEvent): void => {
     if (!spreadsheetMode) {
@@ -171,17 +264,33 @@ export function useSpreadsheetCellEditing<Row extends GridValidRowModel>({
     // a double click on a button inside the cell (expand toggle, row
     // actions) belongs to that button.
     (event as React.MouseEvent & { defaultMuiPrevented?: boolean }).defaultMuiPrevented = true;
-    if (!isOnControlInsideCell(event)) {
-      starter.startEditFromDoubleClick(params, event);
+    if (isOnControlInsideCell(event)) {
+      return;
     }
-  }, [cancelPendingHint, spreadsheetMode, starter]);
+    if (!starter.startEditFromDoubleClick(params, event) && event.button === 0) {
+      tryShowLockedReason(params, event);
+    }
+  }, [cancelPendingHint, spreadsheetMode, starter, tryShowLockedReason]);
 
   const handleCellKeyDown = useCallback((params: GridCellParams<Row>, event: React.KeyboardEvent): boolean => {
     cancelPendingHint();
-    return starter.startEditFromF2(params, event)
+    if (
+      starter.startEditFromF2(params, event)
       || starter.startEditFromEnter(params, event)
-      || starter.startEditFromPrintableKey(params, event);
-  }, [cancelPendingHint, starter]);
+      || starter.startEditFromPrintableKey(params, event)
+    ) {
+      return true;
+    }
+    if (isLockedCellEditKey(event) && !isOnControlInsideCell(event) && !isEditorTarget(event)) {
+      if (tryShowLockedReason(params, event)) {
+        event.preventDefault();
+        event.stopPropagation();
+        (event as React.KeyboardEvent & { defaultMuiPrevented?: boolean }).defaultMuiPrevented = true;
+        return true;
+      }
+    }
+    return false;
+  }, [cancelPendingHint, starter, tryShowLockedReason]);
 
   const getEditableCellClassName = useCallback((params: GridCellParams<Row>): string => (
     spreadsheetMode && params.isEditable && (isCellEditable?.(params) ?? true) ? EDITABLE_CELL_CLASS : ''
@@ -193,5 +302,6 @@ export function useSpreadsheetCellEditing<Row extends GridValidRowModel>({
     handleCellKeyDown,
     getEditableCellClassName,
     editHint,
+    lockedCellReason,
   };
 }

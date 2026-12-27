@@ -587,7 +587,8 @@
       "originSeason": "Redigera datumet i den ursprungliga säsongen.",
       "calculated": "Det planerade skördedatumet beräknas automatiskt.",
       "noHarvestOccurrence": "Inget skördetillfälle kan redigeras under den här säsongen.",
-      "afterSaving": "Spara raden innan du registrerar datumet."
+      "afterSaving": "Spara raden innan du registrerar datumet.",
+      "noPlannedHarvestActualOnly": "Inget planerat skördedatum. Redigera det faktiska datumet i vyn ”{{actual}}” eller ”{{combined}}”."
     },
     "edit": "Registrera faktiska datum",
     "saveError": "Det gick inte att spara de faktiska datumen.",
@@ -633,7 +634,10 @@
     "otherSeasonDescription": "Odlingsplan från säsongen {{season}}. Kan bara läsas här.",
     "openOrigin": "Öppna i ursprunglig säsong",
     "count_one": "{{own}} planterade den här säsongen · {{count}} fortsätter",
-    "count_other": "{{own}} planterade den här säsongen · {{count}} fortsätter"
+    "count_other": "{{own}} planterade den här säsongen · {{count}} fortsätter",
+    "editInOriginSeason": "Fortsätter från säsong {{season}}. Du kan redigera det här fältet där.",
+    "editInOriginSeasonOther": "Odlingsplan från säsong {{season}}. Du kan redigera det här fältet där.",
+    "editInOriginSeasonUnknown": "Odlingsplan från en tidigare period. Du kan redigera det här fältet i den ursprungliga säsongen."
   },
   "harvestWindows": {
     "previousYears": "Tidigare år",
@@ -948,5 +952,15 @@
       "standing_time_expired": "Den normala produktiva livslängden löpte ut den {{date}}. Ange röjningsdatum efter importen om grödan står kvar.",
       "fallback": "Ogiltigt värde."
     }
+  },
+  "lockedCellReasons": {
+    "individualArea": "Enskilda plantor har ingen odlingsyta. Ange antalet under ”Plantor”.",
+    "individualBedMetres": "Enskilda plantor har inga bäddmeter. Ange antalet under ”Plantor”.",
+    "directAreaInGraphic": "Den här odlingsplanen är placerad i den grafiska vyn. Ändra odlingsytan där.",
+    "directAreaValuesInGraphic": "Den här odlingsplanen är placerad i den grafiska vyn. Ändra yta, plantor och bäddmeter där.",
+    "plantingPattern": "Bestäms av hur odlingsplanen är placerad (yta, rader, rektangel eller enskild planta).",
+    "seasonStatus": "Beräknas automatiskt från planterings- och skördedatum för den valda säsongen.",
+    "actualHarvest": "Faktiska skördar registreras via radmenyn (”Registrera skörd”).",
+    "cropLosses": "Bortfall registreras via radmenyn (”Registrera bortfall”)."
   }
 }

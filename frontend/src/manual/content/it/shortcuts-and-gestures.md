@@ -19,6 +19,7 @@ Su Mac usa `⌘` al posto di `Ctrl`.
 - `Ctrl` + `Invio` salva la riga modificata da qualsiasi cella, anche quando un menu a tendina ha il focus o è aperto. La voce evidenziata nell’elenco aperto viene applicata; `Invio` da solo apre ancora l’elenco o conferma la scelta come prima.
 - Il clic destro apre il menu contestuale di una riga.
 - Sui dispositivi touch basta toccare una cella per modificarla.
+- Se provi a modificare una cella bloccata (doppio clic, tocco sui dispositivi touch, `Invio`, `F2` o digitazione), un fumetto spiega il motivo preciso. Per le serie che proseguono da un’altra stagione, il pulsante interno porta direttamente alla stagione di origine (`Tab` raggiunge il pulsante). `Esc` chiude il fumetto e riporta il focus sulla cella senza scartare una modifica di riga in corso.
 
 ## Vista grafica con mouse e touch
 

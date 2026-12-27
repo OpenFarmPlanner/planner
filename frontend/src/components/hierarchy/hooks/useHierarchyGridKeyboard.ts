@@ -16,6 +16,7 @@ import {
   useSpreadsheetCellEditing,
   type SpreadsheetCellEditing,
 } from "../../data-grid/useSpreadsheetCellEditing";
+import type { CellLockReason } from "../../data-grid/useLockedCellReason";
 import { isComboboxInteractionTarget } from "../../data-grid/domEventTargets";
 import { isSelectEditMenuInternalCloseTarget } from "../../data-grid/selectEditMenuClose";
 import {
@@ -54,6 +55,8 @@ interface UseHierarchyGridKeyboardParams {
     current?: HierarchyGridKeyboardApi | null;
   };
   isCellFocusable: (row: HierarchyRow, field: string) => boolean;
+  isCellEditable?: (params: { row: HierarchyRow; field: string }) => boolean;
+  getLockedCellReason?: (params: GridCellParams<HierarchyRow>) => CellLockReason | null;
   isHierarchyCellAction: (params: GridCellParams<HierarchyRow>) => boolean;
   notesEditor: {
     handleOpen: (rowId: GridRowId, field: string) => void;
@@ -138,6 +141,8 @@ export function useHierarchyGridKeyboard({
   deferCrossRowEditOnClick = false,
   gridApiRef,
   isCellFocusable,
+  isCellEditable: isCellEditableProp,
+  getLockedCellReason,
   isHierarchyCellAction,
   notesEditor,
   getViewportRowPageSize,
@@ -171,8 +176,14 @@ export function useHierarchyGridKeyboard({
       if (!params.row || !('type' in params.row)) {
         return true;
       }
-      return params.field !== "notes" && isCellFocusable(params.row, params.field);
+      if (params.field === "notes") {
+        return false;
+      }
+      return isCellEditableProp
+        ? isCellEditableProp(params)
+        : isCellFocusable(params.row, params.field);
     },
+    getLockedCellReason,
     onBeforeEdit: (params) => {
       rememberFocusedField(params.field);
       rememberRowSnapshot(params.id);
@@ -214,6 +225,11 @@ export function useHierarchyGridKeyboard({
     }
 
     const direction = event.key === "ArrowLeft" || event.shiftKey ? -1 : 1;
+    const isExcludedInEdit = editMode && isCellEditableProp
+      ? (cellParams: GridCellParams<HierarchyRow>): boolean => (
+        cellParams.field !== "notes" && !isCellEditableProp(cellParams)
+      )
+      : undefined;
     const target = event.key === "Tab" || event.key === "ArrowLeft" || event.key === "ArrowRight"
       ? getKeyboardNavigationTarget<HierarchyRow>({
         api: gridApiRef.current,
@@ -221,6 +237,7 @@ export function useHierarchyGridKeyboard({
         current: { id: params.id, field: params.field },
         direction,
         isActionCell: isHierarchyCellAction,
+        isExcludedCell: isExcludedInEdit,
         rows,
         wrapRows: event.key === "Tab" && !editMode,
       })
@@ -257,6 +274,7 @@ export function useHierarchyGridKeyboard({
   }, [
     columns,
     gridApiRef,
+    isCellEditableProp,
     isHierarchyCellAction,
     onRejectedRowEdgeTab,
     rememberFocusedField,
@@ -363,7 +381,7 @@ export function useHierarchyGridKeyboard({
     rememberRowSnapshot(params.id);
     selectRow(params.id);
     setTreeActive(true);
-    if (params.isEditable && isRowEditing(rowModesModel, params.id)) {
+    if (params.isEditable && (isCellEditableProp?.(params) ?? true) && isRowEditing(rowModesModel, params.id)) {
       setRowModesModel((previousModel) => ({
         ...previousModel,
         [params.id]: { mode: GridRowModes.Edit, fieldToFocus: params.field },
@@ -383,6 +401,7 @@ export function useHierarchyGridKeyboard({
     cellEditing,
     deferCrossRowEditOnClick,
     gridApiRef,
+    isCellEditableProp,
     isCellFocusable,
     rememberFocusedField,
     rememberRowSnapshot,

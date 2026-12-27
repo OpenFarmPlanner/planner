@@ -69,9 +69,11 @@ export type { DialogEditCellContextValue, DialogEditCellRequest } from './Dialog
 
 export { handleEditableCellClick, handleRowEditStop } from './handlers';
 
-export { EditHintPopper } from './EditHintPopper';
+export { EditHintPopper, LockedCellReasonPopper } from './EditHintPopper';
 export { useEditHint } from './useEditHint';
 export type { EditHintControls } from './useEditHint';
+export { useLockedCellReason } from './useLockedCellReason';
+export type { CellLockReason, CellLockReasonAction, LockedCellReasonControls } from './useLockedCellReason';
 export { useSpreadsheetCellEditing } from './useSpreadsheetCellEditing';
 export type { SpreadsheetCellEditing } from './useSpreadsheetCellEditing';
 

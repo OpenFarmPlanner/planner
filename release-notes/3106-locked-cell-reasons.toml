@@ -1,0 +1,36 @@
+id = "3106-locked-cell-reasons"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Gesperrte Zellen in Anbauplänen und Anbauflächen erklären beim Bearbeitungsversuch jetzt den genauen Grund."
+details = "Doppelklick, Antippen auf Tablets, Enter, F2 oder Tippen zeigt eine Sprechblase mit dem Grund und bei weiterlaufenden Anbauplänen eine Schaltfläche zum Öffnen in der ursprünglichen Saison."
+
+[text.en]
+summary = "Locked cells in Planting plans and Growing areas now explain the exact reason when you try to edit them."
+details = "Double-clicking, tapping on a tablet, pressing Enter or F2, or typing shows a bubble with the reason—and for continued plans, a button to open them in the original season."
+
+[text.fr]
+summary = "Les cellules verrouillées du plan de culture et des surfaces expliquent désormais la raison précise lors d’une tentative de modification."
+details = "Un double-clic, un appui sur tablette, Entrée, F2 ou la saisie affiche une bulle avec le motif et, pour les séries poursuivies, un bouton pour les ouvrir dans la saison d’origine."
+
+[text.es]
+summary = "Las celdas bloqueadas en Plan de cultivos y Superficies ahora explican el motivo concreto al intentar editarlas."
+details = "Al hacer doble clic, tocar en tableta, pulsar Intro o F2 o escribir se muestra un globo con el motivo y, en las series que continúan, un botón para abrirlas en la temporada original."
+
+[text.it]
+summary = "Le celle bloccate in Piano colturale e Superfici spiegano ora il motivo preciso quando provi a modificarle."
+details = "Doppio clic, tocco su tablet, Invio, F2 o digitazione mostrano un fumetto con il motivo e, per le serie che proseguono, un pulsante per aprirle nella stagione di origine."
+
+[text.pt]
+summary = "As células bloqueadas em Plano de cultivo e Áreas de cultivo explicam agora o motivo concreto ao tentar editá-las."
+details = "Um duplo clique, um toque no tablet, Enter, F2 ou escrever mostra um balão com o motivo e, nas séries que continuam, um botão para abrir na época original."
+
+[text.nl]
+summary = "Vergrendelde cellen in Teeltplan en Teeltoppervlakken leggen nu de exacte reden uit wanneer je ze probeert te bewerken."
+details = "Dubbelklikken, tikken op een tablet, Enter, F2 of typen toont een ballon met de reden en bij doorlopende teelten een knop om ze in het oorspronkelijke seizoen te openen."
+
+[text.sv]
+summary = "Låsta celler i Odlingsplaner och Odlingsytor förklarar nu den exakta orsaken när du försöker redigera dem."
+details = "Dubbelklick, tryck på surfplatta, Enter, F2 eller att skriva visar en bubbla med orsaken och, för odlingsplaner som fortsätter, en knapp för att öppna dem i den ursprungliga säsongen."

@@ -741,5 +741,15 @@
       "blocked": "Import gestopt vanwege conflicten of fouten. Er is niets gewijzigd.",
       "applyFailed": "De import kon niet worden voltooid. Er zijn geen oppervlakken aangemaakt."
     }
+  },
+  "lockedCellReasons": {
+    "plannedPlantCount": "Het aantal planten wordt berekend uit de teelten.",
+    "rotationGroupField": "De rotatiegroep wijzig je via “Rotatiegroepen beheren”.",
+    "rotationGroupOther": "Rotatiegroepen gelden alleen voor percelen.",
+    "plantingPlanRow": "Teelten bewerk je op de pagina “Teeltplan”.",
+    "availableAfterSaving": "Beschikbaar nadat je de rij hebt opgeslagen.",
+    "cultivationEnvironmentLocation": "De teeltomgeving stel je in op het perceel.",
+    "cultivationEnvironmentBed": "De teeltomgeving stel je in op het bovenliggende perceel.",
+    "projectReadOnly": "Dit project is alleen-lezen voor jou."
   }
 }
