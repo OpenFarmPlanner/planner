@@ -267,7 +267,7 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
     if (!draft || nothingToSave || saving || plan.layout || !fields.validate() || rowCount === null || rowLength === null) return;
     const payload: Partial<PlantingPlan> = {
       row_count: rowCount, row_length_m: rowLength, in_row_spacing_m: ownInRowM, row_spacing_m: ownRowM,
-      ...(areaChanged ? { area_usage_sqm: normalizedDraftArea } : {}),
+      ...(areaChanged && normalizedDraftArea !== null ? { area_usage_sqm: normalizedDraftArea } : {}),
     };
     if (await patch(payload, areaEnlarged)) close();
   };
