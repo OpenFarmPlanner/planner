@@ -202,6 +202,30 @@ def _previous_period_covered(coverage: Coverage, prev_start: date, end: date) ->
     return coverage.started_at <= prev_start_at
 
 
+def active_user_days_in_window(
+    now: datetime,
+    *,
+    days: int,
+    excluded_project_ids: set[int],
+    coverage_started_at: datetime | None,
+) -> QuerySet[ProjectActiveUserDay] | None:
+    """Return active-user rows for the trailing UTC window, or ``None`` if unmeasured."""
+    if coverage_started_at is None or coverage_started_at > now:
+        return None
+    end = now.astimezone(UTC).date()
+    start = end - timedelta(days=days - 1)
+    first_day = coverage_started_at.astimezone(UTC).date()
+    return ProjectActiveUserDay.objects.filter(
+        day__range=(max(first_day, start), end),
+    ).exclude(project_id__in=excluded_project_ids)
+
+
+def _active_users_count(activity: QuerySet[ProjectActiveUserDay] | None) -> int | None:
+    if activity is None:
+        return None
+    return activity.aggregate(users=Count('user_id', distinct=True))['users']
+
+
 def build_activity_trends(
     now: datetime,
     *,
@@ -224,9 +248,12 @@ def build_activity_trends(
     changes = ProjectChangeDay.objects.filter(
         day__range=(max(changes_coverage.first_day, start), end),
     ).exclude(project_id__in=excluded_project_ids)
-    activity = ProjectActiveUserDay.objects.filter(
-        day__range=(max(changes_coverage.first_day, start), end),
-    ).exclude(project_id__in=excluded_project_ids)
+    activity = active_user_days_in_window(
+        now,
+        days=days,
+        excluded_project_ids=excluded_project_ids,
+        coverage_started_at=changes_coverage.started_at,
+    )
     actions = ProjectActionDay.objects.filter(
         day__range=(max(action_coverage.first_day, start), end),
     ).exclude(project_id__in=excluded_project_ids)
@@ -246,7 +273,9 @@ def build_activity_trends(
     )
     sources = {
         'user_actions': (actions, F('day'), Sum('count'), action_coverage),
-        'active_users': (activity, F('day'), Count('user_id', distinct=True), changes_coverage),
+        'active_users': (
+            activity, F('day'), Count('user_id', distinct=True), changes_coverage,
+        ),
         'active_projects': (
             changes, F('day'), Count('project_id', distinct=True), changes_coverage,
         ),
@@ -289,8 +318,7 @@ def build_activity_trends(
         action_coverage_started_at=action_coverage.started_at,
         action_partial_coverage=action_coverage.partial,
         action_categories=action_categories,
-        active_users=activity.aggregate(users=Count('user_id', distinct=True))['users']
-        if measured else None,
+        active_users=_active_users_count(activity),
         active_projects=(
             active_projects_override
             if active_projects_override is not None

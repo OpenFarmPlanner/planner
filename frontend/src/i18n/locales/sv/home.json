@@ -342,6 +342,7 @@
             "nameOptional": "Visningsnamn (valfritt)",
             "encryptedPassword": "Lösenord (lagras som ett säkert hashvärde och kan inte läsas i klartext av oss)"
           },
+          "afterBullets": "Oavsett inloggningsmetod sparar vi gränssnittets språk i ditt konto så att applikationen och e-postmeddelanden visas på ditt språk.",
           "legalBasis": "Rättslig grund: Art. 6(1)(b) GDPR (fullgörande av användaravtalet genom att tillhandahålla ett användarkonto)."
         },
         "turnstile": {
@@ -367,8 +368,8 @@
         },
         "serviceUsage": {
           "title": "Intern användningsstatistik",
-          "content": "För att förbättra OpenFarmPlanner räknar vi de ändringar som inloggade användare slutför per dag och arbetsflöde. För att räkna unika aktiva användare lagrar vi internt konto-ID, projekt-ID och datum enligt UTC en gång per projekt och dag. Bara superanvändare har tillgång till översikten, som visar sammanställda siffror. Statistiken omfattar inga klick, sidbesök, navigeringshistorik eller innehåll i redigerade poster. Vi raderar dagsuppgifterna efter 90 dagar och tar bort tillhörande konto-ID:n när ett konto raderas permanent.",
-          "legalBasis": "Den rättsliga grunden är Art. 6(1)(f) GDPR. Vårt berättigade intresse är att förstå hur planeringsfunktionerna används för att kunna förbättra applikationen."
+          "content": "För att förbättra OpenFarmPlanner räknar vi de ändringar som inloggade användare slutför per dag och arbetsflöde. För att räkna unika aktiva användare lagrar vi internt konto-ID, projekt-ID och datum enligt UTC en gång per projekt och dag. Bara superanvändare har tillgång till översikten, som visar sammanställda siffror. Statistiken omfattar inga klick, sidbesök, navigeringshistorik eller innehåll i redigerade poster. Vi raderar dagsuppgifterna efter 90 dagar och tar bort tillhörande konto-ID:n när ett konto raderas permanent. Vi räknar också hur många konton som har valt respektive språk. Endast totalsummor per språk visas.",
+          "legalBasis": "Den rättsliga grunden är Art. 6(1)(f) GDPR. Vårt berättigade intresse är att förstå hur planeringsfunktionerna och språkversionerna används för att kunna förbättra applikationen på ett riktat sätt."
         },
         "publicLibrary": {
           "title": "Offentligt grödbibliotek",
@@ -411,7 +412,7 @@
         },
         "localStorage": {
           "title": "Lokal lagring (Local Storage och Session Storage)",
-          "content": "Utöver kakor sparar applikationen vissa tekniska inställningar i webbläsarens lokala lagringsutrymme (Local Storage och Session Storage). Det gäller framför allt senast öppnade projekt, visningsalternativ, sidopanelens och tabellernas läge, sortering och filter, redan visade tips samt tillfälligt sparade omdirigeringar och token för projektinbjudningar. Uppgifterna stannar på din enhet, är osynliga för oss och innehåller inga inloggningsuppgifter. Uppgifter i Local Storage finns kvar i webbläsaren tills applikationen ersätter dem, du återställer dem i applikationen eller du tar bort dem med webbläsarens funktioner. Uppgifter i Session Storage raderas vanligtvis när du stänger webbläsarfliken. Eftersom vi inte behandlar dessa uppgifter i våra system utgör det ingen behandling av personuppgifter från vår sida enligt Art. 4(2) GDPR. Någon separat rättslig grund är därför inte tillämplig."
+          "content": "Utöver kakor sparar applikationen vissa tekniska inställningar i webbläsarens lokala lagringsutrymme (Local Storage och Session Storage). Det gäller framför allt senast öppnade projekt, visningsalternativ, sidopanelens och tabellernas läge, sortering och filter, redan visade tips samt tillfälligt sparade omdirigeringar och token för projektinbjudningar. Uppgifterna stannar på din enhet, är osynliga för oss och innehåller inga inloggningsuppgifter. Uppgifter i Local Storage finns kvar i webbläsaren tills applikationen ersätter dem, du återställer dem i applikationen eller du tar bort dem med webbläsarens funktioner. Uppgifter i Session Storage raderas vanligtvis när du stänger webbläsarfliken. Eftersom vi inte behandlar dessa uppgifter i våra system utgör det ingen behandling av personuppgifter från vår sida enligt Art. 4(2) GDPR. Någon separat rättslig grund är därför inte tillämplig. Det valda språket är ett undantag: det sparas i ditt konto när du loggar in."
         },
         "dataSharing": {
           "title": "Delning av uppgifter",

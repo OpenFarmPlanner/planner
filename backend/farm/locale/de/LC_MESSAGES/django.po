@@ -1,0 +1,107 @@
+# German reference catalog: identity strings so German does not fall back to the English catalog.
+msgid ""
+msgstr ""
+"Project-Id-Version: OpenFarmPlanner\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Nicht verfügbar"
+msgstr "Nicht verfügbar"
+
+msgid "Speicherbedarf des Versionsverlaufs"
+msgstr "Speicherbedarf des Versionsverlaufs"
+
+msgid "Datenbankgröße"
+msgstr "Datenbankgröße"
+
+msgid "Verlaufstabelle (inkl. Indizes)"
+msgstr "Verlaufstabelle (inkl. Indizes)"
+
+msgid "Ältester Verlaufseintrag"
+msgstr "Ältester Verlaufseintrag"
+
+msgid "Aufbewahrte Anker (älter als 30 Tage)"
+msgstr "Aufbewahrte Anker (älter als 30 Tage)"
+
+msgid "Die Größen der gespeicherten Momentaufnahmen berücksichtigen die Datenbankkomprimierung. Speichergrößen sind nur mit PostgreSQL verfügbar."
+msgstr "Die Größen der gespeicherten Momentaufnahmen berücksichtigen die Datenbankkomprimierung. Speichergrößen sind nur mit PostgreSQL verfügbar."
+
+msgid "Gespeicherte Momentaufnahmen"
+msgstr "Gespeicherte Momentaufnahmen"
+
+msgid "Verlauf"
+msgstr "Verlauf"
+
+msgid "Einträge"
+msgstr "Einträge"
+
+msgid "Gespeicherte Größe"
+msgstr "Gespeicherte Größe"
+
+msgid "Alle Verlaufseinträge"
+msgstr "Alle Verlaufseinträge"
+
+msgid "Davon vollständige Projektversionen"
+msgstr "Davon vollständige Projektversionen"
+
+msgid "Projekte mit den meisten Verlaufseinträgen"
+msgstr "Projekte mit den meisten Verlaufseinträgen"
+
+msgid "Projekte mit dem höchsten Speicherbedarf"
+msgstr "Projekte mit dem höchsten Speicherbedarf"
+
+msgid "Projekt-ID"
+msgstr "Projekt-ID"
+
+msgid "Vollständige Versionen"
+msgstr "Vollständige Versionen"
+
+msgid "Keine Verlaufseinträge vorhanden."
+msgstr "Keine Verlaufseinträge vorhanden."
+
+msgid "Projekte mit den meisten Datensätzen"
+msgstr "Projekte mit den meisten Datensätzen"
+
+msgid "Datensätze"
+msgstr "Datensätze"
+
+msgid "Kulturen"
+msgstr "Kulturen"
+
+msgid "Verlaufseinträge"
+msgstr "Verlaufseinträge"
+
+msgid "Keine Projektdaten vorhanden."
+msgstr "Keine Projektdaten vorhanden."
+
+msgid "Datensätze zählt alle Zeilen eines Projekts außerhalb des Versionsverlaufs. Obergrenze: %(limit)s Kulturen pro Projekt."
+msgstr "Datensätze zählt alle Zeilen eines Projekts außerhalb des Versionsverlaufs. Obergrenze: %(limit)s Kulturen pro Projekt."
+
+msgid "Sprachen"
+msgstr "Sprachen"
+
+msgid "Sprache"
+msgstr "Sprache"
+
+msgid "Nutzer"
+msgstr "Nutzer"
+
+msgid "Anteil"
+msgstr "Anteil"
+
+msgid "Aktive Nutzer (%(days)s Tage)"
+msgstr "Aktive Nutzer (%(days)s Tage)"
+
+msgid "Automatisch"
+msgstr "Automatisch"
+
+msgid "Automatisch (Browsersprache)"
+msgstr "Automatisch (Browsersprache)"
+
+msgid "Gesamt"
+msgstr "Gesamt"
+
+msgid "Gezählt wird die in den Kontoeinstellungen gespeicherte Sprache, nicht das Land. Bei „Automatisch“ richtet sich die Anzeige nach dem Browser, die tatsächliche Sprache ist hier nicht bekannt."
+msgstr "Gezählt wird die in den Kontoeinstellungen gespeicherte Sprache, nicht das Land. Bei „Automatisch“ richtet sich die Anzeige nach dem Browser, die tatsächliche Sprache ist hier nicht bekannt."
