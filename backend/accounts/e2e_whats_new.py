@@ -80,17 +80,23 @@ def _entry(entry_id: str, key: str, spec: dict[str, Any]) -> dict[str, Any]:
         'replaces': [],
         'text': text,
     }
+    _apply_entry_flags(item, key, spec)
+    return item
+
+
+def _apply_entry_flags(item: dict[str, Any], key: str, spec: dict[str, Any]) -> None:
     if 'audience' in spec:
         if spec['audience'] not in AUDIENCES:
             raise ValidationError({'entries': f'Invalid audience for {key!r}.'})
         item['audience'] = spec['audience']
+    if 'languages' in spec:
+        item['languages'] = list(spec['languages'])
     if 'legal' in spec:
         if spec['legal'] not in LEGAL_DOCUMENTS:
             raise ValidationError({'entries': f'Invalid legal document for {key!r}.'})
         item.update({'highlight': True, 'legal': True, 'legal_document': spec['legal']})
     if 'consent_version' in spec:
         item['consent_version'] = spec['consent_version']
-    return item
 
 
 def _summary(prefix: str, spec: dict[str, Any]) -> dict[str, Any]:

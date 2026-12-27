@@ -619,6 +619,8 @@
     "areaLabel": "{{label}}:",
     "legal": {
       "heading": "Cambios legales",
+      "privacyTitle": "Política de privacidad",
+      "termsTitle": "Términos de uso",
       "privacyLink": "Leer la política de privacidad",
       "termsLink": "Leer los términos de uso"
     }

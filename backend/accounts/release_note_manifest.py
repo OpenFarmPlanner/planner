@@ -72,6 +72,7 @@ class ManifestEntry:
     audience: str = ''
     legal_document: str = ''
     consent_version: str = ''
+    languages: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -188,6 +189,18 @@ def _consent_version(data: Mapping[str, Any], where: str) -> tuple[str, list[str
     return '', [f'{where}: consent_version must be a YYYY-MM-DD date on a legal notice']
 
 
+def _entry_languages(data: Mapping[str, Any], where: str) -> tuple[tuple[str, ...], list[str]]:
+    """Optional base language codes limiting the overview and unread count to matching accounts."""
+    if 'languages' not in data:
+        return (), []
+    raw = data['languages']
+    if not isinstance(raw, list) or not raw or not all(isinstance(item, str) for item in raw):
+        return (), [f'{where}.languages must be a non-empty list of supported language codes']
+    if any(item not in TRANSLATION_LANGUAGES for item in raw) or len(set(raw)) != len(raw):
+        return (), [f'{where}.languages must list distinct supported language codes']
+    return tuple(sorted(raw)), []
+
+
 def _entry(data: object, index: int) -> tuple[ManifestEntry | None, list[str]]:
     where = f'entries[{index}]'
     if not isinstance(data, Mapping):
@@ -210,11 +223,13 @@ def _entry(data: object, index: int) -> tuple[ManifestEntry | None, list[str]]:
     audience = data.get('audience')
     if audience is not None and audience not in AUDIENCES:
         problems.append(f'{where}.audience must be one of {", ".join(AUDIENCES)} or absent')
+    languages, language_problems = _entry_languages(data, where)
+    problems += language_problems
     legal_document, legal_problems = _legal_document(data, where)
     problems += legal_problems
     consent_version, consent_problems = _consent_version(data, where)
     problems += consent_problems
-    if legal_document and audience:
+    if legal_document and (audience or languages):
         problems.append(f'{where}: a legal notice must be visible to everyone')
     text, text_problems = _entry_text(data.get('text'), where)
     problems += text_problems
@@ -222,7 +237,7 @@ def _entry(data: object, index: int) -> tuple[ManifestEntry | None, list[str]]:
         return None, problems
     return ManifestEntry(
         data['id'], data['category'], data['highlight'], link or '', text, audience or '',
-        legal_document, consent_version,
+        legal_document, consent_version, languages,
     ), []
 
 

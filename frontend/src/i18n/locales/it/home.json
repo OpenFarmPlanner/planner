@@ -459,7 +459,18 @@
         },
         "languageVersions": {
           "title": "Versioni linguistiche",
-          "content": "Il presente documento è fornito in tedesco, inglese, francese, spagnolo, italiano, portoghese, olandese e svedese. In caso di discrepanze o ambiguità tra le versioni linguistiche, prevale la versione inglese."
+          "available": "Il presente documento è fornito in {{languages}}.",
+          "languages": [
+            "tedesco",
+            "inglese",
+            "francese",
+            "spagnolo",
+            "italiano",
+            "portoghese",
+            "olandese",
+            "svedese"
+          ],
+          "content": "In caso di discrepanze o ambiguità tra le versioni linguistiche, prevale la versione inglese."
         }
       }
     },
@@ -536,7 +547,18 @@
         },
         "languageVersions": {
           "title": "Versioni linguistiche",
-          "content": "Il presente documento è fornito in tedesco, inglese, francese, spagnolo, italiano, portoghese, olandese e svedese. In caso di discrepanze o ambiguità tra le versioni linguistiche, prevale la versione inglese."
+          "available": "Il presente documento è fornito in {{languages}}.",
+          "languages": [
+            "tedesco",
+            "inglese",
+            "francese",
+            "spagnolo",
+            "italiano",
+            "portoghese",
+            "olandese",
+            "svedese"
+          ],
+          "content": "In caso di discrepanze o ambiguità tra le versioni linguistiche, prevale la versione inglese."
         }
       }
     }

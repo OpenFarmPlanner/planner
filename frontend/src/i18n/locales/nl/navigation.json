@@ -596,6 +596,8 @@
     "areaLabel": "{{label}}:",
     "legal": {
       "heading": "Juridische wijzigingen",
+      "privacyTitle": "Privacyverklaring",
+      "termsTitle": "Gebruiksvoorwaarden",
       "privacyLink": "De privacyverklaring lezen",
       "termsLink": "De gebruiksvoorwaarden lezen"
     }
