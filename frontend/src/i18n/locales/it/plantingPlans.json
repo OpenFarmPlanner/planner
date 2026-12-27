@@ -754,9 +754,15 @@
       "rowCount": "Numero di file",
       "rowLength": "Lunghezza della fila (m)",
       "inRowSpacing": "Distanza sulla fila (cm)",
-      "rowSpacing": "Distanza tra le file (cm)"
+      "rowSpacing": "Distanza tra le file (cm)",
+      "areaSqm": "Superficie occupata (m²)"
     },
     "required": "Necessario per il numero di piante",
+    "rowSpacingForArea": "Necessario per la superficie occupata",
+    "areaChange": "{{from}} → {{to}} m²",
+    "areaMismatch": "La superficie occupata non corrisponde alle file.",
+    "adjustArea": "Adatta la superficie alle file ({{from}} → {{to}} m²)",
+    "areaExceedsCapacity": "Superficie libera insufficiente nell’aiuola ({{requested}} richiesti, {{available}} liberi). Non è stato salvato nulla.",
     "invalid": {
       "rowCount": "Numero intero da 1",
       "positive": "Valore maggiore di 0"

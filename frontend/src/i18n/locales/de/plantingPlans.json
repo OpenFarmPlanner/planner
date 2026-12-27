@@ -737,9 +737,15 @@
       "rowCount": "Reihenanzahl",
       "rowLength": "Reihenlänge (m)",
       "inRowSpacing": "Abstand in der Reihe (cm)",
-      "rowSpacing": "Reihenabstand (cm)"
+      "rowSpacing": "Reihenabstand (cm)",
+      "areaSqm": "Belegte Fläche (m²)"
     },
     "required": "Nötig für die Pflanzenanzahl",
+    "rowSpacingForArea": "Nötig für die belegte Fläche",
+    "areaChange": "{{from}} → {{to}} m²",
+    "areaMismatch": "Die belegte Fläche passt nicht zu den Reihen.",
+    "adjustArea": "Fläche an die Reihen anpassen ({{from}} → {{to}} m²)",
+    "areaExceedsCapacity": "Zu wenig freie Beetfläche ({{requested}} nötig, {{available}} frei). Es wurde nichts gespeichert.",
     "invalid": {
       "rowCount": "Ganze Zahl ab 1",
       "positive": "Wert über 0"

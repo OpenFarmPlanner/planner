@@ -1369,7 +1369,13 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         layouts, individual plants and recorded work keep their own editors.
         """
         blocker = area_reduction_blocker(current) if current is not None else None
-        if blocker and proposed.area_usage_sqm != current.area_usage_sqm:
+        reducing = (
+            current is not None
+            and current.area_usage_sqm is not None
+            and proposed.area_usage_sqm is not None
+            and proposed.area_usage_sqm < current.area_usage_sqm
+        )
+        if blocker and reducing:
             raise PlannedBedCapacityConflict(
                 'bed_capacity_reduction_unsupported', {'reduction_blocker': blocker},
             )

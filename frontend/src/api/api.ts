@@ -1029,9 +1029,19 @@ export const plantingPlanAPI = {
   update: (id: number, data: PlantingPlan, options: { checkBedArea?: boolean } = {}) => (options.checkBedArea
     ? http.put<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data), { params: { check_bed_area: true } })
     : http.put<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data))),
-  patch: (id: number, data: Partial<PlantingPlan>, sourceSeason?: number) => http.patch<PlantingPlan>(
-    `/planting-plans/${id}/`, withActiveProject(data), seasonRequestConfig(sourceSeason),
-  ),
+  patch: (
+    id: number,
+    data: Partial<PlantingPlan>,
+    sourceSeason?: number,
+    options: { checkBedArea?: boolean } = {},
+  ) => {
+    const config = seasonRequestConfig(sourceSeason);
+    return http.patch<PlantingPlan>(
+      `/planting-plans/${id}/`,
+      withActiveProject(data),
+      options.checkBedArea ? { ...config, params: { check_bed_area: true } } : config,
+    );
+  },
   saveHarvestActualDates: (id: number, recordSeasonId: number, data: HarvestActualDateUpdate, sourceSeason?: number) =>
     http.patch<HarvestActualDateResult>(`/planting-plans/${id}/harvest-actual-dates/`, data, {
       params: { record_season: recordSeasonId },
