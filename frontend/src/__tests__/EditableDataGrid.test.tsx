@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { useGridApiRef, type GridColDef } from '@mui/x-data-grid';
 import { AxiosError } from 'axios';
 import { EditableDataGrid, type EditableDataGridCommandApi } from '../components/data-grid/DataGrid';
+import { rejectSaveWithFieldErrors } from '../components/data-grid/types';
 import { SelectEditCellContext } from '../components/data-grid/SelectEditCellContext';
 import { createGridApiMock, createGridRow, type TestGridRow } from './helpers/factories';
 import { mockT } from './helpers/testI18n';
@@ -3157,6 +3158,35 @@ describe('EditableDataGrid', () => {
       fireEvent.keyDown(areaCell, { ...tabKey, shiftKey: false });
       expect(discardButton).toHaveFocus();
       expect(updateSpy).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('mode-1')).toHaveTextContent('edit');
+    });
+
+    it('marks affected cells and focuses the first invalid cell without a global alert when onBeforeSaveRow returns fieldErrors (#3105)', async () => {
+      const props = basePropsWithRows([createGridRow({ id: 1, name: '', area_sqm: 12 })]);
+      const updateSpy = vi.spyOn(props.api, 'update');
+
+      render(
+        <EditableDataGrid
+          {...props}
+          validateRow={() => null}
+          showDeleteAction={false}
+          onBeforeSaveRow={() => rejectSaveWithFieldErrors({
+            area_sqm: 'Anzahl fehlt',
+            name: 'Name fehlt',
+          })}
+        />,
+        { wrapper: hints?.Wrapper },
+      );
+
+      const areaCell = await screen.findByRole('button', { name: 'Zelle 1-area_sqm' });
+      fireEvent.doubleClick(areaCell);
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('edit'));
+      act(() => areaCell.focus());
+
+      fireEvent.keyDown(areaCell, { ...tabKey, shiftKey: false });
+      await waitFor(() => expect(screen.getByTestId('focused-cell')).toHaveTextContent('1-name'));
+      expect(updateSpy).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(screen.getByTestId('mode-1')).toHaveTextContent('edit');
     });
   });

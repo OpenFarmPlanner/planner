@@ -1144,7 +1144,10 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if actual_dates_only:
             return attrs
         self._resolve_growing_method(attrs)
-        validate_individual_planting(attrs, self.instance)
+        crop = attrs.get('crop', getattr(self.instance, 'crop', None))
+        validate_individual_planting(
+            attrs, self.instance, recorded_start=self._recorded_field_start(attrs, crop),
+        )
         self._validate_explicit_rows(attrs)
         self._validate_create_has_active_season(attrs)
         self._validate_planting_date_within_season(attrs)

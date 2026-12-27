@@ -410,14 +410,20 @@ test.describe('quick import dialog on touch phones', () => {
         await expect(search).toHaveValue(label);
         await expect(dialog.getByRole('button', { name: 'Zurück zur Liste', exact: true })).toHaveCount(0);
         await openLibraryEntry(page, second.variety);
-        await importOpenLibraryEntry(page, second);
+        const secondImportedCropId = await importOpenLibraryEntry(page, second);
 
         // Back while the dialog is open still steps from the entry to the
-        // results and then closes the dialog, also after an import.
+        // results and then closes the dialog, keeping the imported crop URL.
         await page.goBack();
         await expect(libraryResult(page, second.variety)).toBeFocused();
+        await expect(page).toHaveURL(new RegExp(`/app/crops\\?cropId=${secondImportedCropId}$`));
         await page.goBack();
         await expect(dialog).toBeHidden();
+        await expect(page).toHaveURL(new RegExp(`/app/crops\\?cropId=${secondImportedCropId}$`));
+        await expect.poll(() => libraryHistoryKeys(page)).toEqual([]);
+        await page.goto('/app/suppliers');
+        await page.goto('/app/crops');
+        await expect(page).toHaveURL(new RegExp(`/app/crops\\?cropId=${secondImportedCropId}$`));
 
         // Importing selects the new crop by replacing the URL. Closing the
         // dialog afterwards keeps that URL and leaves no stale entries, so a

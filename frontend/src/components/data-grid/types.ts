@@ -30,6 +30,27 @@ export interface EditableRow {
   [key: string]: unknown;
 }
 
+export interface RowSaveFieldErrors {
+  kind: 'fieldErrors';
+  fieldErrors: Record<string, string>;
+  focusField?: string;
+}
+
+export function rejectSaveWithFieldErrors(
+  fieldErrors: Record<string, string>,
+  focusField?: string,
+): RowSaveFieldErrors {
+  return { kind: 'fieldErrors', fieldErrors, focusField };
+}
+
+export function isRowSaveFieldErrors(value: unknown): value is RowSaveFieldErrors {
+  return typeof value === 'object'
+    && value !== null
+    && (value as { kind?: unknown }).kind === 'fieldErrors'
+    && typeof (value as { fieldErrors?: unknown }).fieldErrors === 'object'
+    && (value as { fieldErrors?: unknown }).fieldErrors !== null;
+}
+
 export interface DataGridAPI<T> {
   list: () => Promise<{ data: { results: Partial<T>[] } }>;
   create: (data: Partial<T>) => Promise<{ data: T }>;
@@ -173,7 +194,8 @@ export interface EditableDataGridProps<T extends EditableRow> {
   onLoadStateChange?: (state: { loading: boolean; dataFetched: boolean; error: string }) => void;
   /** Return 'unchanged' to end editing without writing the original row. */
   onBeforeSaveRow?: (row: T, original?: T) =>
-    boolean | 'unchanged' | Partial<T> | Promise<boolean | 'unchanged' | Partial<T>>;
+    boolean | 'unchanged' | Partial<T> | RowSaveFieldErrors
+    | Promise<boolean | 'unchanged' | Partial<T> | RowSaveFieldErrors>;
   /**
    * Determines whether an unsaved new row can be discarded on blur without
    * running save validation.

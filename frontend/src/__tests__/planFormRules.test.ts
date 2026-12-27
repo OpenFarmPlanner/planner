@@ -191,3 +191,50 @@ describe('localized editable dates in plan form rules (#3073)', () => {
     expect(planFormStartDates(form({ planting_date: '31-1-2026' }), undefined, 'en')).toEqual({ planting_date: '2026-01-31' });
   });
 });
+
+describe('individual plants with actual-only start date (#3105)', () => {
+  it('offers recordableStartMessage and emits actual start without planting_date', () => {
+    const season = {
+      bounds: { startLabel: '1.3.2026', endLabel: '28.2.2027' },
+      contains: (iso: string | null) => Boolean(iso && iso >= '2026-03-01' && iso <= '2027-02-28'),
+      recordable: {
+        label: '2026/27',
+        isRecordable: (iso: string) => iso < '2026-03-01',
+      },
+    };
+    const draft = form({
+      bed: 'individual_parcel:11',
+      cultivation_type: 'purchased_transplant',
+      planting_date: '19.12.2022',
+      plants_count: '4',
+    });
+    const before = validatePlanForm(draft, undefined, season, 'de-DE', t, { individual: true });
+    expect(before.recordableStartMessage).toBe('plantingPlans:validation.plannedStartBeforeSeason.transplanting {"season":"2026/27"}');
+
+    const recorded = { ...draft, records_actual_start: true };
+    const after = validatePlanForm(recorded, undefined, season, 'de-DE', t, { individual: true });
+    expect(after.fieldErrors).toEqual({});
+    expect(planFormStartDates(recorded, undefined)).toEqual({
+      planting_date: null,
+      actual_transplanting_date: '2022-12-19',
+    });
+  });
+
+  it('reports missing individual fields at each affected field', () => {
+    const result = validatePlanForm(
+      form({ crop: '', bed: '', cultivation_type: '', planting_date: '', plants_count: '0' }),
+      undefined,
+      anySeason,
+      'de-DE',
+      t,
+      { individual: true },
+    );
+    expect(result.fieldErrors).toMatchObject({
+      crop: 'plantingPlans:validation.cropRequired',
+      bed: 'plantingPlans:validation.bedRequired',
+      cultivation_type: 'plantingPlans:validation.cultivationTypeRequired',
+      planting_date: 'plantingPlans:validation.plantingDateRequired',
+      plants_count: 'fields:individualPlants.exactCountRequired',
+    });
+  });
+});
