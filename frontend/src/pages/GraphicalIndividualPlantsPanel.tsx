@@ -53,8 +53,9 @@ const cultivationLabels = {
 } as const;
 
 function placementPlanLabel(plan: PlantingPlan, locale: string) {
+  const date = plan.planting_date || plan.operational_start_date;
   return [plan.crop_display_name || plan.crop_name, plan.crop_variety,
-    plan.planting_date && formatSeasonDate(plan.planting_date, locale)].filter(Boolean).join(' · ');
+    date && formatSeasonDate(date, locale)].filter(Boolean).join(' · ');
 }
 
 function CoordinateHelp({ field }: { field: PlacementDimensions }) {
@@ -533,8 +534,8 @@ export function GraphicalIndividualPlantsPanel({
           {!creating && plan?.id && (
             <>
               {path && path !== container?.name && <Typography variant="body2" color="text.secondary">{path}</Typography>}
-              {plan.planting_date && <Typography variant="body2" color="text.secondary">
-                {formatSeasonDate(plan.planting_date, locale)}
+              {(plan.planting_date || plan.operational_start_date) && <Typography variant="body2" color="text.secondary">
+                {formatSeasonDate((plan.planting_date || plan.operational_start_date)!, locale)}
               </Typography>}
               <Button component={Link} to={plantingPlanDetailPath(plan.id)} sx={{ alignSelf: 'flex-start' }}>{tr('details')}</Button>
             </>

@@ -16,7 +16,9 @@ export type {
   EditableDataGridClipboardColumn,
   DeleteUndoOptions,
   ExternalRowFilter,
+  RowSaveFieldErrors,
 } from './types';
+export { rejectSaveWithFieldErrors, isRowSaveFieldErrors } from './types';
 export { NotesCell } from './NotesCell';
 export { NotesDrawer } from './NotesDrawer';
 export { LazyRichTextEditor as RichTextEditor } from './LazyRichTextEditor';

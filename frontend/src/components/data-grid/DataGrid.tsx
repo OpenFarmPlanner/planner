@@ -30,6 +30,7 @@ import {
   GridPreferencePanelsValue,
   GridRowEditStopReasons,
   GridRowModes,
+  gridFocusCellSelector,
   useGridApiContext,
   useGridApiRef,
   useGridSelector,
@@ -183,7 +184,9 @@ export type {
   EditableDataGridRowActionHelpers,
   EditableRow,
   NotesFieldConfig,
+  RowSaveFieldErrors,
 } from './types';
+import { isRowSaveFieldErrors, type RowSaveFieldErrors } from './types';
 import { AppTooltip } from '../AppTooltip';
 import { createGridRowSaveStatus, GridRowSaveStatusContext, gridRowSaveStatusSx } from './GridRowSaveStatus';
 import { GridRowWithSaveStatus } from './GridRowWithSaveStatus';
@@ -249,6 +252,29 @@ const isUnsavedNewRow = <T extends EditableRow>(row: T): boolean =>
 
 const selectEditingRow = (api: ReturnType<typeof useGridApiContext>, id: GridRowId) => gridEditRowsStateSelector(api)[id];
 
+function GridCellErrorTooltip({
+  rowId,
+  field,
+  message,
+  children,
+}: {
+  rowId: GridRowId;
+  field: string;
+  message: string;
+  children: React.ReactElement;
+}) {
+  const api = useGridApiContext();
+  const isFocused = useGridSelector(api, (state) => {
+    const focused = gridFocusCellSelector(state);
+    return Boolean(focused && focused.id === rowId && focused.field === field);
+  });
+  return (
+    <AppTooltip title={message} describeChild allowedDuringEdit cellHasFocus={isFocused} enterDelay={0}>
+      {children}
+    </AppTooltip>
+  );
+}
+
 const GridCellWithReadOnlyReason = forwardRef<HTMLDivElement, GridCellProps & {
   resolveReadOnlyReason?: ReadOnlyCellReason;
 }>(function GridCellWithReadOnlyReason({ resolveReadOnlyReason, ...props }, ref) {
@@ -259,11 +285,28 @@ const GridCellWithReadOnlyReason = forwardRef<HTMLDivElement, GridCellProps & {
   const reason = resolveReadOnlyReason?.(row, field);
   const cellError = useGridEditCellError(props.rowId, field);
   const hasEditError = Boolean(editingRow && cellError.errorMessage);
-  return <GridCell {...props} ref={ref}
-    aria-readonly={reason === undefined ? undefined : Boolean(reason)}
-    aria-description={typeof reason === 'string' ? reason : undefined}
-    aria-invalid={hasEditError ? true : undefined}
-    aria-describedby={hasEditError ? cellError.alertId : undefined} />;
+  const cell = (
+    <GridCell
+      {...props}
+      ref={ref}
+      aria-readonly={reason === undefined ? undefined : Boolean(reason)}
+      aria-description={
+        hasEditError && !cellError.alertId
+          ? cellError.errorMessage
+          : (typeof reason === 'string' ? reason : undefined)
+      }
+      aria-invalid={hasEditError ? true : undefined}
+      aria-describedby={hasEditError ? cellError.alertId : undefined}
+    />
+  );
+  if (hasEditError && !cellError.alertId && cellError.errorMessage) {
+    return (
+      <GridCellErrorTooltip rowId={props.rowId} field={field} message={cellError.errorMessage}>
+        {cell}
+      </GridCellErrorTooltip>
+    );
+  }
+  return cell;
 });
 
 export function EditableDataGrid<T extends EditableRow>({
@@ -1266,12 +1309,12 @@ export function EditableDataGrid<T extends EditableRow>({
     markRowDirty(rowKey);
   }, [clearRejectedSaveForRow, getRowValidationErrors, gridApiRef, isEditableCell, isReadOnlyRow, markRowDirty, rememberRowBeforeDraftSync, rowModesModel, rowsById, setRowFieldErrors, toEditCellValue]);
 
-  const runBeforeSaveGate = useCallback(async (row: T, original?: T): Promise<T | 'unchanged' | null> => {
+  const runBeforeSaveGate = useCallback(async (row: T, original?: T): Promise<T | 'unchanged' | RowSaveFieldErrors | null> => {
     if (!onBeforeSaveRow) {
       return row;
     }
     const saveDecision = await onBeforeSaveRow(row, original);
-    if (saveDecision === 'unchanged') return saveDecision;
+    if (saveDecision === 'unchanged' || isRowSaveFieldErrors(saveDecision)) return saveDecision;
     if (saveDecision === false) {
       return null;
     }
@@ -1665,6 +1708,35 @@ export function EditableDataGrid<T extends EditableRow>({
     const savePromise = (async (): Promise<T> => {
       const rowBeforeEdit = rowBeforeDraftSyncRef.current.get(rowKey) ?? original;
       const rowAfterSaveGate = await runBeforeSaveGate(newRow, rowBeforeEdit);
+      if (isRowSaveFieldErrors(rowAfterSaveGate)) {
+        const identifiable = pickIdentifiableFieldErrors(rowAfterSaveGate.fieldErrors, newRow);
+        setError('');
+        setSaveErrorAction(null);
+        setRowFieldErrors(rowKey, rowAfterSaveGate.fieldErrors);
+        setRowSaveErrorFields(rowKey, identifiable);
+        setRowModesModel((oldModel) => ({
+          ...oldModel,
+          [newRow.id]: { mode: GridRowModes.Edit },
+        }));
+        const orderedInvalid = columns
+          .map((column) => column.field)
+          .find((field) => Boolean(rowAfterSaveGate.fieldErrors[field]));
+        const targetField = rowAfterSaveGate.focusField
+          ?? orderedInvalid
+          ?? Object.keys(rowAfterSaveGate.fieldErrors)[0];
+        if (targetField) {
+          window.setTimeout(() => {
+            const cellElement = gridApiRef.current?.getCellElement?.(newRow.id, targetField);
+            const hasEditor = Boolean(cellElement?.querySelector('input, textarea, [role="combobox"], [role="textbox"]'));
+            focusDataGridKeyboardNavigableCell<T>({
+              api: gridApiRef.current,
+              cell: { id: newRow.id, field: targetField },
+              focusEditInput: hasEditor,
+            });
+          }, 0);
+        }
+        throw new SaveBlockedError();
+      }
       if (!rowAfterSaveGate) {
         setRowModesModel((oldModel) => ({
           ...oldModel,
@@ -1696,12 +1768,16 @@ export function EditableDataGrid<T extends EditableRow>({
   }, [
     clearRejectedSaveForRow,
     clearSavedRowInteractionState,
+    columns,
     forgetRows,
+    gridApiRef,
     isReadOnlyRow,
+    pickIdentifiableFieldErrors,
     rowsById,
     runBeforeSaveGate,
     saveResolvedRow,
     saveStatus,
+    setRowFieldErrors,
     setRowSaveErrorFields,
     showPendingRowSaves,
   ]);

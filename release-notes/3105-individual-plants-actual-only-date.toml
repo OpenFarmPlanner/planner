@@ -1,0 +1,28 @@
+id = "3105-individual-plants-actual-only-date"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Neue Einzelpflanzen lassen sich jetzt nur mit einem Ist-Termin speichern, und fehlende Angaben werden direkt an den betroffenen Feldern markiert."
+
+[text.en]
+summary = "New individual plants can now be saved with only an actual planting date, and missing entries are marked directly at the affected fields."
+
+[text.fr]
+summary = "Les nouvelles plantes individuelles s’enregistrent désormais avec une seule date réelle, et les saisies manquantes sont signalées sur chaque champ concerné."
+
+[text.es]
+summary = "Las nuevas plantas individuales ya se pueden guardar solo con la fecha real, y los datos que faltan se marcan directamente en cada campo afectado."
+
+[text.it]
+summary = "Le nuove piante singole si salvano ora con la sola data effettiva, e i dati mancanti sono indicati direttamente nei campi interessati."
+
+[text.pt]
+summary = "As novas plantas individuais já podem ser guardadas apenas com a data real, e os dados em falta são assinalados diretamente nos campos afetados."
+
+[text.nl]
+summary = "Nieuwe losse planten kun je nu opslaan met alleen een werkelijke datum, en ontbrekende gegevens worden direct bij de betreffende velden gemarkeerd."
+
+[text.sv]
+summary = "Nya enskilda plantor kan nu sparas med enbart ett faktiskt datum, och saknade uppgifter markeras direkt vid de berörda fälten."

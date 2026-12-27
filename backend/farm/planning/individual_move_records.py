@@ -3,14 +3,21 @@
 from pathlib import PurePosixPath
 
 from farm.models import PlantingPlan
+from farm.services.existing_plantings import area_check_day
 from farm.services.growing_area_geometry import AvailabilityIndex
+from farm.services.operational_dates import recorded_field_start
 
 from .crop_layout_consequences import _digest, _recorded_events
 from .individual_graphic import IndividualGraphicConflict
 
 
 def check_move_parent(plan, kind, entity):
-    day = plan.planting_date or (plan.season and plan.season.start_date)
+    day = plan.planting_date
+    if day is None:
+        recorded = recorded_field_start(plan)
+        day = area_check_day(recorded, plan.season) if recorded is not None else (
+            plan.season and plan.season.start_date
+        )
     if day and not AvailabilityIndex(
         entity.project, **{f'{kind}s': [entity.pk]},
     ).available(kind, entity.pk, day):
