@@ -29,6 +29,7 @@ from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 
+from config.languages import UI_LANGUAGE_AUTO, normalize_language_tag
 from crops.permissions import is_public_library_moderator
 
 from .account_hints import locked_hint_settings
@@ -106,6 +107,7 @@ def require_account(user: AbstractBaseUser, account: int) -> None:
 class AccountView:
     joined: datetime
     row: UserProjectSettings | None
+    languages: frozenset[str] = frozenset()
 
     @property
     def acknowledged(self) -> set[str]:
@@ -142,8 +144,18 @@ class AccountView:
             entry.legal_document, entry.consent_version
         )
 
+    def applies_to(self, entry: ReleaseNoteEntry) -> bool:
+        """True unless the entry targets specific languages that do not match this user."""
+        if not entry.languages:
+            return True
+        return bool(self.languages.intersection(entry.languages))
+
     def is_unread(self, entry: ReleaseNoteEntry, acknowledged: set[str]) -> bool:
-        return self.is_announced(entry) and entry.entry_id not in acknowledged
+        return (
+            self.is_announced(entry)
+            and self.applies_to(entry)
+            and entry.entry_id not in acknowledged
+        )
 
 
 def _environment() -> str:
@@ -179,8 +191,27 @@ def _content(user: AbstractBaseUser) -> Content:
     )
 
 
-def _account_view(user: AbstractBaseUser, row: UserProjectSettings | None) -> AccountView:
-    return AccountView(joined=user.date_joined, row=row)
+def _account_languages(
+    row: UserProjectSettings | None, request_languages: frozenset[str]
+) -> frozenset[str]:
+    stored = (
+        normalize_language_tag(row.ui_language)
+        if row and row.ui_language != UI_LANGUAGE_AUTO
+        else ''
+    )
+    return request_languages | {stored} if stored else request_languages
+
+
+def _account_view(
+    user: AbstractBaseUser,
+    row: UserProjectSettings | None,
+    request_languages: frozenset[str] = frozenset(),
+) -> AccountView:
+    return AccountView(
+        joined=user.date_joined,
+        row=row,
+        languages=_account_languages(row, request_languages),
+    )
 
 
 def _natural_key(value: str) -> tuple[str | int, ...]:
@@ -229,7 +260,7 @@ def summary_candidates(
             if entry.highlight
             and not entry.legal_document
             and entry.entry_id not in excluded
-            and entry.introduced_by_id not in excluded_releases
+            and (entry.languages or entry.introduced_by_id not in excluded_releases)
             and view.is_unread(entry, acknowledged)
         ),
         key=_sort_key,
@@ -351,8 +382,15 @@ def stored_settings(user: AbstractBaseUser) -> UserProjectSettings | None:
     return UserProjectSettings.objects.filter(user=user).first()
 
 
-def serialize_status(user: AbstractBaseUser, row: UserProjectSettings | None) -> dict[str, Any]:
-    return _status(user, _account_view(user, row), _content(user), _published())
+def serialize_status(
+    user: AbstractBaseUser,
+    row: UserProjectSettings | None,
+    *,
+    request_languages: frozenset[str] = frozenset(),
+) -> dict[str, Any]:
+    return _status(
+        user, _account_view(user, row, request_languages), _content(user), _published()
+    )
 
 
 def _release_payload(publication: ReleaseNotePublication) -> dict[str, Any]:
@@ -396,12 +434,17 @@ def _summary_payload(summary: ReleaseNoteSummary, languages: tuple[str, ...]) ->
     }
 
 
-def serialize_feed(user: AbstractBaseUser, language: str) -> dict[str, Any]:
+def serialize_feed(
+    user: AbstractBaseUser,
+    language: str,
+    *,
+    request_languages: frozenset[str] = frozenset(),
+) -> dict[str, Any]:
     """Return the history in one language: one section per publication, newest first.
 
     A section lists its release summaries (newest first) above its entries.
     """
-    view = _account_view(user, stored_settings(user))
+    view = _account_view(user, stored_settings(user), request_languages)
     content = _content(user)
     acknowledged = view.acknowledged
     releases: dict[int, dict[str, Any]] = {}
@@ -424,7 +467,12 @@ def serialize_feed(user: AbstractBaseUser, language: str) -> dict[str, Any]:
 
 
 @transaction.atomic
-def record_whats_new_event(user: AbstractBaseUser, data: dict[str, Any]) -> dict[str, Any]:
+def record_whats_new_event(
+    user: AbstractBaseUser,
+    data: dict[str, Any],
+    *,
+    request_languages: frozenset[str] = frozenset(),
+) -> dict[str, Any]:
     require_account(user, data['account'])
     row = locked_hint_settings(user)
     if data['event'] == 'auto_show':
@@ -445,7 +493,7 @@ def record_whats_new_event(user: AbstractBaseUser, data: dict[str, Any]) -> dict
         if added:
             row.whats_new_seen = [*row.whats_new_seen, *added]
             row.save(update_fields=['whats_new_seen', 'updated_at'])
-    return serialize_status(user, row)
+    return serialize_status(user, row, request_languages=request_languages)
 
 
 def _has_more_unread(
@@ -565,6 +613,7 @@ def claim_summary(
     *,
     include_legal: bool = False,
     several_summaries: bool = False,
+    request_languages: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     """Present the automatic overview at most once per publication, across tabs and devices.
 
@@ -574,7 +623,7 @@ def claim_summary(
     """
     require_account(user, account)
     row = locked_hint_settings(user)
-    view = _account_view(user, row)
+    view = _account_view(user, row, request_languages)
     content = _content(user)
     overview = plan_overview(
         view,

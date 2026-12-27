@@ -277,8 +277,11 @@ describe('WhatsNewHost', () => {
     const dialog = await openOverview(value);
     expect(dialog).not.toHaveAccessibleDescription();
     const block = within(dialog).getByRole('region', { name: 'Rechtliche Änderungen' });
+    expect(within(block).getAllByRole('heading', { level: 4 }).map(heading => heading.textContent)).toEqual([
+      'Datenschutzerklärung', 'Nutzungsbedingungen',
+    ]);
     expect(within(block).getAllByRole('listitem').map(item => item.textContent)).toEqual([
-      'Rechtstext privacy-bDatenschutzerklärung lesen', 'Rechtstext terms-aNutzungsbedingungen lesen',
+      'Rechtstext privacy-b', 'Rechtstext terms-a',
     ]);
     const privacy = within(block).getByRole('link', { name: 'Datenschutzerklärung lesen' });
     const terms = within(block).getByRole('link', { name: 'Nutzungsbedingungen lesen' });
@@ -291,6 +294,38 @@ describe('WhatsNewHost', () => {
     // Both notices are on screen: no "more" count, and nothing but the legal block and the buttons.
     expect(within(dialog).queryByText('Dazu kommen viele kleinere Verbesserungen und Korrekturen.')).not.toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Alle Änderungen ansehen' })).toHaveFocus();
+  });
+
+  it('groups three privacy changes and one terms change by document, privacy first, with one link each', async () => {
+    const value = context({
+      claimSummary: vi.fn().mockResolvedValue({
+        shown: true, entries: [], releases: [], status: { ...status, unread: 4 },
+        legal: [
+          legalEntry('terms-1', 'terms'),
+          legalEntry('privacy-3', 'privacy'),
+          legalEntry('privacy-2', 'privacy', {
+            text: { de: { title: 'Kurztitel 2', summary: 'Zweite Änderung', details: null }, en: { summary: 'Second', details: null } },
+          }),
+          legalEntry('privacy-1', 'privacy'),
+        ],
+      }),
+    });
+    const dialog = await openOverview(value);
+    const block = within(dialog).getByRole('region', { name: 'Rechtliche Änderungen' });
+    expect(within(block).getAllByRole('heading', { level: 4 }).map(heading => heading.textContent)).toEqual([
+      'Datenschutzerklärung', 'Nutzungsbedingungen',
+    ]);
+    const lists = within(block).getAllByRole('list');
+    expect(lists).toHaveLength(2);
+    expect(within(lists[0]).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(lists[0]).getByText('Rechtstext privacy-3')).toBeInTheDocument();
+    expect(within(lists[0]).getByText('Kurztitel 2')).toBeInTheDocument();
+    expect(within(lists[0]).getByText('Zweite Änderung')).toBeInTheDocument();
+    expect(within(lists[0]).getByText('Rechtstext privacy-1')).toBeInTheDocument();
+    expect(within(lists[1]).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(lists[1]).getByText('Rechtstext terms-1')).toBeInTheDocument();
+    expect(within(block).getAllByRole('link', { name: 'Datenschutzerklärung lesen' })).toHaveLength(1);
+    expect(within(block).getAllByRole('link', { name: 'Nutzungsbedingungen lesen' })).toHaveLength(1);
   });
 
   it.each([

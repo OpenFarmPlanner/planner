@@ -69,8 +69,8 @@ UNSAFE_TEXT = (
     (re.compile(r'://'), 'URLs (use the link field)'),
     (re.compile(r'(?i)\b(?:javascript|data|vbscript):'), 'script URLs'),
 )
-FRAGMENT_KEYS = {'id', 'category', 'highlight', 'link', 'replaces', 'audience', 'legal', 'legal_document',
-                 'consent_version', 'text'}
+FRAGMENT_KEYS = {'id', 'category', 'highlight', 'link', 'replaces', 'audience', 'languages', 'legal',
+                 'legal_document', 'consent_version', 'text'}
 REQUIRED_KEYS = {'id', 'category', 'highlight', 'text'}
 TEXT_KEYS = {'title', 'summary', 'details'}
 SUMMARY_KEYS = {'id', 'covers', 'replaces', 'areas'}
@@ -91,6 +91,11 @@ VERSION_RESPONSE_LIMIT = 4096
 FETCH_TIMEOUT_SECONDS = 20
 SUMMARY_FREE_ENTRY_LIMIT = 3
 STABLE_VERSION = re.compile(r'(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)')
+LANGUAGE_LIST_CONJUNCTIONS = {
+    'de': 'und', 'en': 'and', 'fr': 'et', 'es': 'y', 'it': 'e', 'pt': 'e', 'nl': 'en', 'sv': 'och',
+}
+LANGUAGE_NAME_MAX_LENGTH = 40
+LANGUAGE_NAME_MAX_WORDS = 3
 
 
 class ReleaseNotesError(Exception):
@@ -113,6 +118,7 @@ class Entry:
     audience: str | None = None
     legal_document: str | None = None
     consent_version: str | None = None
+    languages: tuple[str, ...] = ()
 
     def as_manifest(self) -> dict[str, Any]:
         manifest: dict[str, Any] = {
@@ -127,6 +133,9 @@ class Entry:
         if self.audience is not None:
             # Only present when set, so manifests and digests without audiences stay unchanged.
             manifest['audience'] = self.audience
+        if self.languages:
+            # Only present when set, so manifests and digests without language targeting stay unchanged.
+            manifest['languages'] = list(self.languages)
         if self.legal_document is not None:
             # Only present for legal notices, so manifests and digests without them stay unchanged.
             manifest['legal'] = True
@@ -300,6 +309,29 @@ def check_consent_version(data: Mapping[str, Any], path: str) -> tuple[str | Non
     return version, []
 
 
+def check_entry_languages(data: Mapping[str, Any], path: str) -> tuple[tuple[str, ...], list[str]]:
+    """Validate optional ``languages`` targeting; must name distinct supported base codes."""
+    if 'languages' not in data:
+        return (), []
+    raw = data['languages']
+    if not isinstance(raw, list) or not raw:
+        return (), [f'{path}: languages must be a non-empty list of supported language codes']
+    problems: list[str] = []
+    if not all(isinstance(item, str) for item in raw):
+        return (), [f'{path}: languages must list supported language codes as strings']
+    unknown = sorted({item for item in raw if item not in TRANSLATION_LANGUAGES})
+    if unknown:
+        problems.append(f'{path}: unknown language code(s) in languages: {", ".join(unknown)} '
+                        f'(supported: {", ".join(TRANSLATION_LANGUAGES)})')
+    if len(set(raw)) != len(raw):
+        problems.append(f'{path}: languages must list distinct language codes')
+    if data.get('legal') is True:
+        problems.append(f'{path}: a legal notice must be visible to everyone; remove languages')
+    if problems:
+        return (), problems
+    return tuple(sorted(raw)), []
+
+
 def parse_fragment(path: str, content: bytes) -> tuple[Entry | None, list[str]]:
     try:
         data = tomllib.loads(content.decode('utf-8'))
@@ -318,6 +350,8 @@ def parse_fragment(path: str, content: bytes) -> tuple[Entry | None, list[str]]:
     audience = data.get('audience')
     if audience is not None and audience not in AUDIENCES:
         problems.append(f'{path}: audience must be {" or ".join(AUDIENCES)} (or omitted for everyone)')
+    languages, language_problems = check_entry_languages(data, path)
+    problems += language_problems
     legal_document, legal_problems = check_legal(data, path)
     problems += legal_problems
     consent_version, consent_field_problems = check_consent_version(data, path)
@@ -335,7 +369,7 @@ def parse_fragment(path: str, content: bytes) -> tuple[Entry | None, list[str]]:
         return None, problems
     return Entry(entry_id, data['category'], data['highlight'], data.get('link'),
                  tuple(sorted(replaces)), text, path, audience, legal_document,
-                 consent_version), []
+                 consent_version, languages), []
 
 
 def check_id_list(value: object, where: str, own_id: object, *, required: bool) -> tuple[list[str], list[str]]:
@@ -716,6 +750,93 @@ def legal_texts(content: bytes | None, path: str) -> dict[str, dict[str, object]
     return {document: flatten_legal(legal.get(document), f'legal.{document}') for document in LEGAL_DOCUMENTS}
 
 
+def legal_section_object(content: bytes | None, document: str, section: str) -> dict[str, object] | None:
+    """Return one raw ``legal.<document>.sections.<section>`` dict if present."""
+    if content is None:
+        return None
+    try:
+        value = json.loads(content.decode('utf-8')).get('legal', {}).get(document, {}).get('sections', {}).get(section)
+    except (UnicodeDecodeError, ValueError, AttributeError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _is_valid_language_name(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    if not value or value != value.strip() or len(value) > LANGUAGE_NAME_MAX_LENGTH:
+        return False
+    if len(value.split()) > LANGUAGE_NAME_MAX_WORDS:
+        return False
+    return all(character.isalpha() or character in " -'’" for character in value)
+
+
+def _format_language_list(items: list[str], language: str) -> str:
+    conjunction = LANGUAGE_LIST_CONJUNCTIONS.get(language)
+    if not conjunction or not items:
+        return ''
+    if len(items) == 1:
+        return items[0]
+    return f'{", ".join(items[:-1])} {conjunction} {items[-1]}'
+
+
+def _added_language_entries(before: list[str], after: list[str]) -> list[str] | None:
+    """Return newly added items when ``before`` is preserved in order inside a longer ``after`` list."""
+    if len(after) <= len(before) or len(set(after)) != len(after):
+        return None
+    added: list[str] = []
+    index = 0
+    for item in after:
+        if index < len(before) and item == before[index]:
+            index += 1
+        else:
+            added.append(item)
+    return added if index == len(before) else None
+
+
+def _exempt_language_versions_keys(before_raw: bytes | None, after_raw: bytes | None,
+                                   document: str, language: str) -> set[str]:
+    """Keys under ``languageVersions`` whose change only lists available languages."""
+    before = legal_section_object(before_raw, document, 'languageVersions')
+    after = legal_section_object(after_raw, document, 'languageVersions')
+    if before is None or after is None:
+        return set()
+    prefix = f'legal.{document}.sections.languageVersions'
+    # Exact verbatim split from a combined `content` string into `available` + `languages` + `content`.
+    if (
+        set(before) == {'title', 'content'}
+        and set(after) == {'title', 'available', 'languages', 'content'}
+        and before.get('title') == after.get('title')
+        and isinstance(before.get('content'), str)
+        and isinstance(after.get('available'), str)
+        and '{{languages}}' in after['available']
+        and isinstance(after.get('content'), str)
+        and isinstance(after.get('languages'), list)
+        and after['languages']
+        and all(_is_valid_language_name(item) for item in after['languages'])
+    ):
+        formatted = _format_language_list(after['languages'], language)
+        rendered = f"{after['available'].replace('{{languages}}', formatted)} {after['content']}"
+        if formatted and rendered == before['content']:
+            return {
+                f'{prefix}.available',
+                f'{prefix}.content',
+                *(f'{prefix}.languages.{idx}' for idx in range(len(after['languages']))),
+            }
+    # Future PRs adding valid language names to the separated `languages` list only.
+    old_langs, new_langs = before.get('languages'), after.get('languages')
+    if (
+        isinstance(old_langs, list)
+        and isinstance(new_langs, list)
+        and all(isinstance(item, str) for item in old_langs)
+        and all(isinstance(item, str) for item in new_langs)
+    ):
+        added = _added_language_entries(old_langs, new_langs)
+        if added and all(_is_valid_language_name(item) for item in added):
+            return {f'{prefix}.languages.{idx}' for idx in range(max(len(old_langs), len(new_langs)))}
+    return set()
+
+
 def git_blob(repo: Path, revision: str, path: str) -> bytes | None:
     try:
         return git(repo, 'show', f'{revision}:{path}')
@@ -731,10 +852,12 @@ def legal_text_changes(repo: Path, base: str, head: str) -> LegalTextChanges:
         match = LEGAL_LOCALE_FILE.fullmatch(path)
         if match is None:
             continue
-        before, after = legal_texts(git_blob(repo, base, path), path), legal_texts(git_blob(repo, head, path), path)
+        before_raw, after_raw = git_blob(repo, base, path), git_blob(repo, head, path)
+        before, after = legal_texts(before_raw, path), legal_texts(after_raw, path)
         for document in LEGAL_DOCUMENTS:
+            exempt = _exempt_language_versions_keys(before_raw, after_raw, document, match['language'])
             for key in before[document].keys() | after[document].keys():
-                if before[document].get(key) != after[document].get(key):
+                if key not in exempt and before[document].get(key) != after[document].get(key):
                     languages[document].setdefault(key, set()).add(match['language'])
     return LegalTextChanges({
         document: {key: tuple(sorted(found)) for key, found in sorted(keys.items())}
@@ -1029,10 +1152,14 @@ def user_visible(entries: Iterable[Entry]) -> list[Entry]:
 def summary_relevant(entries: Iterable[Entry]) -> list[Entry]:
     """Visible entries a release summary has to account for.
 
-    A legal notice is announced by the overview's own block, so the summary neither needs to
-    cover it nor does it count towards the number of entries that require a summary.
+    A legal notice is announced by the overview's own block, and a language-specific entry only
+    concerns accounts using that language, so the summary neither needs to cover them nor do they
+    count towards the number of entries that require a summary.
     """
-    return [entry for entry in user_visible(entries) if entry.legal_document is None]
+    return [
+        entry for entry in user_visible(entries)
+        if entry.legal_document is None and not entry.languages
+    ]
 
 
 def gate_unshipped(unshipped: Unshipped) -> GateResult:
@@ -1047,6 +1174,9 @@ def gate_unshipped(unshipped: Unshipped) -> GateResult:
     legal = [entry.id for entry in user_visible(unshipped.entries) if entry.legal_document]
     if legal:
         notices.append(f'Legal notices the overview announces on its own, no summary area needed: {", ".join(legal)}')
+    language_specific = [entry.id for entry in user_visible(unshipped.entries) if entry.languages]
+    if language_specific:
+        notices.append(f'Language-specific entries excluded from the summary gate: {", ".join(language_specific)}')
     if len(visible) > SUMMARY_FREE_ENTRY_LIMIT and not unshipped.summaries:
         problems.append(f'{len(visible)} user-visible release-note entries are not in production '
                         f'(base {unshipped.base.revision}), more than {SUMMARY_FREE_ENTRY_LIMIT}, and no unshipped '
@@ -1067,12 +1197,15 @@ def describe_unshipped(unshipped: Unshipped) -> str:
              f'Candidate: {unshipped.candidate_commit}',
              f'Unshipped entries: {len(unshipped.entries)} '
              f'({len(user_visible(unshipped.entries))} visible to everyone, '
-             f'{len([entry for entry in unshipped.entries if entry.legal_document])} legal), '
+             f'{len([entry for entry in unshipped.entries if entry.legal_document])} legal, '
+             f'{len([entry for entry in unshipped.entries if entry.languages])} language-specific), '
              f'unshipped summaries: {len(unshipped.summaries)}']
     for entry in unshipped.entries:
         flags = [entry.category, 'highlight' if entry.highlight else 'plain',
                  f'audience={entry.audience}' if entry.audience else 'everyone',
                  f'link={entry.link}' if entry.link else 'no link']
+        if entry.languages:
+            flags.append(f'languages={",".join(entry.languages)}')
         if entry.legal_document:
             flags.append(f'legal={entry.legal_document}')
         if entry.consent_version:

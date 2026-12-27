@@ -28,14 +28,23 @@ Terminology and forms of address: [`docs/i18n-glossary.md`](../../../docs/i18n-g
    (`/app/...`) and `[text.<lang>]` tables with `summary` (one line, ≤ 160
    characters) and optional `details` (all languages or none). Add
    `audience = "moderators"` when the entry only describes crop-library
-   moderation tools; anything contributors experience stays for everyone.
+   moderation tools; anything contributors experience stays for everyone. Add
+   `languages = ["<code>"]` when an entry only concerns users of specific
+   languages (for example a newly added UI language); it then appears in the
+   overview and unread count only when the account language or browser
+   preferred languages match (including regional variants such as `sv-SE` /
+   `sv-FI`), while staying in the full history for everyone.
 6. **Privacy policy or terms text changed?** (`legal.privacy.*` or
    `legal.terms.*` in a `home.json`, including the version stamp.) The note is
    mandatory and must carry `legal = true` and `legal_document = "privacy"`
    (or `"terms"`; one entry per document): CI `pr-check` fails otherwise, and
    the app then shows it to every existing account in the What's New overview
+   (grouped by document, privacy policy before terms, one link per document)
    regardless of the release summary and the "Show updates automatically"
-   setting. Mention consent in `details` only when renewed consent is required;
+   setting. `languages` cannot be combined with `legal = true`. Adding a new
+   language name only to `legal.<document>.sections.languageVersions.languages`
+   (leaving `available`, `content`, `title` and the version stamp unchanged)
+   needs no `legal = true` entry. Mention consent in `details` only when renewed consent is required;
    otherwise leave it out (the consent decision is recorded in the PR or issue,
    not in the text). Never edit a `legal` entry that reached production to
    change its content; write a new one. The one exception is a pure wording
@@ -49,7 +58,7 @@ Terminology and forms of address: [`docs/i18n-glossary.md`](../../../docs/i18n-g
    shows the entry's text, so name every change in `details`, including those
    listed next to `CURRENT_VERSIONS`. Rules: "Changes that need renewed
    consent" in the doc.
-7. **Write German first**, then en, fr, es, it, pt (pt-PT), nl. Say what the
+7. **Write German first**, then en, fr, es, it, pt (pt-PT), nl, sv. Say what the
    grower can now do or what now works; no PR titles, code names, markup or
    URLs.
 8. **Validate**: `python3 scripts/release_notes.py check`, then
