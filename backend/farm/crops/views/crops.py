@@ -1850,6 +1850,37 @@ class CropViewSet(
             return accept, None
         return normalize_language_code(target.original_language_code) or None, None
 
+    def _validate_sync_notes_language(
+        self,
+        request: Request,
+        crop: Crop,
+        target: PublicCrop,
+        push_fields: list[str],
+    ) -> tuple[str | None, Response | None]:
+        if 'notes' not in push_fields and 'notes_language_code' not in request.data:
+            return None, None
+        return self._resolve_sync_notes_language(
+            request, crop, target, request.data.get('notes_language_code'),
+        )
+
+    def _push_precondition_error(
+        self,
+        request: Request,
+        target: PublicCrop,
+        *,
+        push_fields: list[str],
+        policy: Any,
+        has_library_consent: bool,
+        moderated: bool,
+    ) -> Response | None:
+        if not push_fields:
+            return None
+        return library_contributions_disabled_response(
+            policy,
+        ) or self._public_sync_push_precondition_error(
+            request, target, has_library_consent=has_library_consent, moderated=moderated,
+        )
+
     def _apply_public_sync(self, request: Request, crop: Crop) -> Response:
         target = self._resolve_public_sync_target(request, crop, request.data.get('public_crop_id'))
         if isinstance(target, Response):
@@ -1870,27 +1901,23 @@ class CropViewSet(
         if push_fields and base_version is None and get_request_api_token(request) is not None:
             return base_version_required_response()
 
-        notes_language_code: str | None = None
-        if 'notes' in push_fields or 'notes_language_code' in request.data:
-            notes_language_code, notes_lang_error = self._resolve_sync_notes_language(
-                request, crop, target, request.data.get('notes_language_code'),
-            )
-            if notes_lang_error is not None:
-                return notes_lang_error
+        notes_language_code, notes_lang_error = self._validate_sync_notes_language(
+            request, crop, target, push_fields,
+        )
+        if notes_lang_error is not None:
+            return notes_lang_error
 
         policy = resolve_contribution_policy(request)
         moderated = policy.reviews_everything
         has_library_consent = not push_fields or has_accepted_current(
             request.user, DocumentConsent.DOCUMENT_PUBLIC_LIBRARY,
         )
-        if push_fields:
-            precondition_error = library_contributions_disabled_response(
-                policy,
-            ) or self._public_sync_push_precondition_error(
-                request, target, has_library_consent=has_library_consent, moderated=moderated,
-            )
-            if precondition_error is not None:
-                return precondition_error
+        precondition_error = self._push_precondition_error(
+            request, target, push_fields=push_fields, policy=policy,
+            has_library_consent=has_library_consent, moderated=moderated,
+        )
+        if precondition_error is not None:
+            return precondition_error
 
         origin_api, origin_declared_agent = describe_contribution_origin(request)
         proposal_reason = str(request.data.get('proposal_reason') or '').strip()[:200]

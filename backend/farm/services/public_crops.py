@@ -1051,6 +1051,22 @@ def _enforce_direct_edit_protection(
         raise PublicCropProtectedFieldError(protected)
 
 
+def _extract_translation_note_update(
+    data: dict[str, Any],
+    *,
+    target_lang: str,
+    original_lang: str,
+    previous_translations: Mapping[str, str],
+) -> tuple[str, str] | None:
+    if 'notes' not in data or not target_lang or not original_lang or target_lang == original_lang:
+        return None
+    new_note_text = (data.pop('notes') or '').strip()
+    current_note_text = (previous_translations.get(target_lang) or '').strip()
+    if new_note_text == current_note_text:
+        return None
+    return (target_lang, new_note_text)
+
+
 def update_public_crop_directly(
     *,
     public_crop: PublicCrop,
@@ -1106,17 +1122,12 @@ def update_public_crop_directly(
         edit_data = dict(data)
         original_lang = normalize_language_code(locked.original_language_code)
         target_notes_lang = normalize_language_code(notes_language_code) or original_lang
-        translation_note_update: tuple[str, str] | None = None
-        if (
-            'notes' in edit_data
-            and target_notes_lang
-            and original_lang
-            and target_notes_lang != original_lang
-        ):
-            new_note_text = (edit_data.pop('notes') or '').strip()
-            current_note_text = (previous_translations.get(target_notes_lang) or '').strip()
-            if new_note_text != current_note_text:
-                translation_note_update = (target_notes_lang, new_note_text)
+        translation_note_update = _extract_translation_note_update(
+            edit_data,
+            target_lang=target_notes_lang,
+            original_lang=original_lang,
+            previous_translations=previous_translations,
+        )
         if (
             'variety' in edit_data
             and previous_snapshot.get('variety') != _json_safe(edit_data['variety'])
@@ -1359,6 +1370,27 @@ def _restore_public_crop_translations(
             row.save(update_fields=['description', 'updated_at'])
 
 
+def _restored_translations_for_version(
+    locked: PublicCrop,
+    version: int,
+    target_revision: PublicCropRevision,
+    previous_translations: Mapping[str, str],
+) -> tuple[dict[str, str] | None, bool]:
+    target_translations = _snapshot_translations(target_revision.snapshot)
+    if target_translations is None:
+        return None, False
+    changed_langs = _changed_translation_languages_since(locked, version)
+    if not changed_langs:
+        return None, False
+    candidate = dict(previous_translations)
+    for lang in changed_langs:
+        if lang in target_translations:
+            candidate[lang] = target_translations[lang]
+        else:
+            candidate.pop(lang, None)
+    return candidate, candidate != previous_translations
+
+
 @transaction.atomic
 def restore_public_crop_version(
     *,
@@ -1387,20 +1419,8 @@ def restore_public_crop_version(
     changes, target_revision = _public_crop_version_changes(
         locked, version, previous_snapshot, actors,
     )
-    target_translations = _snapshot_translations(target_revision.snapshot)
-    next_translations: dict[str, str] | None = None
-    if target_translations is not None:
-        changed_langs = _changed_translation_languages_since(locked, version)
-        if changed_langs:
-            candidate = dict(previous_translations)
-            for lang in changed_langs:
-                if lang in target_translations:
-                    candidate[lang] = target_translations[lang]
-                else:
-                    candidate.pop(lang, None)
-            next_translations = candidate
-    translations_changed = (
-        next_translations is not None and next_translations != previous_translations
+    next_translations, translations_changed = _restored_translations_for_version(
+        locked, version, target_revision, previous_translations,
     )
     if proposal is not None:
         reviewed_changes = {
@@ -1415,7 +1435,9 @@ def restore_public_crop_version(
     protected_check_fields = (
         [*changes, 'notes'] if translations_changed and 'notes' not in changes else changes
     )
-    protected = protected_groups_touched(locked, protected_check_fields, species_entry=species_entry)
+    protected = protected_groups_touched(
+        locked, protected_check_fields, species_entry=species_entry,
+    )
     if protected and not can_write_protected_public_crop(user):
         raise PublicCropProtectedFieldError(protected)
 
@@ -2383,6 +2405,92 @@ def _record_library_crop_revision(
     return changed
 
 
+def _assign_unambiguous_notes_language(crop: Crop, public_crop: PublicCrop) -> None:
+    if crop.notes_language_code or not (crop.notes or '').strip():
+        return
+    matched_lang = _unambiguous_library_note_language(public_crop, crop.notes)
+    if matched_lang:
+        crop.notes_language_code = matched_lang
+
+
+def _resolve_pushed_notes_language(
+    push_fields: Sequence[str],
+    notes_language_code: str | None,
+    crop: Crop,
+    locked: PublicCrop,
+) -> str | None:
+    if 'notes' not in push_fields:
+        return None
+    return (
+        normalize_language_code(notes_language_code)
+        or normalize_language_code(crop.notes_language_code)
+        or normalize_language_code(locked.original_language_code)
+    )
+
+
+def _validate_link_confirmation(
+    *,
+    establish_link: bool,
+    pull_fields: Sequence[str] | None,
+    push_fields: Sequence[str],
+    pin_fields: Sequence[str],
+    base_version: int | None,
+    expected_updated_at: str | None,
+) -> None:
+    if push_fields and (
+        not establish_link or pull_fields is None or type(base_version) is not int
+        or not expected_updated_at
+    ):
+        raise CropLinkConflictError('invalid_link_confirmation')
+    if not establish_link and (
+        pull_fields is None or type(base_version) is not int
+        or not expected_updated_at or pin_fields
+    ):
+        raise CropLinkConflictError('invalid_copy_confirmation')
+
+
+def _copy_public_crop_fields_without_link(
+    *,
+    crop: Crop,
+    public_crop: PublicCrop,
+    pull_fields: Sequence[str],
+    before: dict[str, Any],
+    language_code: str | None,
+) -> Crop:
+    crop.library_pinned_fields = []
+    _validate_crop_identity_pull(crop, public_crop, pull_fields, initial_link=True)
+    _pull_public_crop_fields(
+        crop=crop, public_crop=public_crop, fields=pull_fields,
+        language_code=language_code,
+    )
+    if crop.derived_from_public_crop_id is None:
+        crop.derived_from_public_crop = public_crop
+    crop.source_public_version = None
+    crop.rejected_public_version = None
+    crop.is_modified_from_source = (
+        crop.is_modified_from_source
+        or crop.derived_from_public_crop_id != public_crop.pk
+        or bool(_public_crop_sync_changes(crop, public_crop))
+    )
+    errors = crop_specific_property_errors(crop)
+    if errors:
+        raise ApiValidationError(errors)
+    crop.save(record_history=False)
+    sync_crop_species_across_crop_group(crop)
+    _record_library_crop_revision(crop, before, force=True)
+    return crop
+
+
+def _ensure_no_duplicate_general_crop_for_link(crop: Crop, public_crop: PublicCrop) -> None:
+    if (crop.variety or '').strip() or not public_crop.crop_species_id:
+        return
+    if Crop.objects.filter(
+        project_id=crop.project_id, crop_species_id=public_crop.crop_species_id,
+        variety_normalized__isnull=True,
+    ).exclude(pk=crop.pk).exists():
+        raise CropLinkConflictError('duplicate_general_crop')
+
+
 def link_project_crop_to_public_reference(
     *,
     crop: Crop,
@@ -2425,16 +2533,14 @@ def link_project_crop_to_public_reference(
     :func:`has_pending_public_crop_update` still offers the pull ("Kultur
     aktualisieren") flow.
     """
-    if push_fields and (
-        not establish_link or pull_fields is None or type(base_version) is not int
-        or not expected_updated_at
-    ):
-        raise CropLinkConflictError('invalid_link_confirmation')
-    if not establish_link and (
-        pull_fields is None or type(base_version) is not int
-        or not expected_updated_at or pin_fields
-    ):
-        raise CropLinkConflictError('invalid_copy_confirmation')
+    _validate_link_confirmation(
+        establish_link=establish_link,
+        pull_fields=pull_fields,
+        push_fields=push_fields,
+        pin_fields=pin_fields,
+        base_version=base_version,
+        expected_updated_at=expected_updated_at,
+    )
     if pull_fields is not None:
         _validate_sync_fields(crop, public_crop, pull_fields)
     with crop_identity_write(crop.project_id, nowait=False), revision_actor(user):
@@ -2449,12 +2555,7 @@ def link_project_crop_to_public_reference(
         require_selectable_entry_species(
             public_crop, project_id=crop.project_id, current_species_id=crop.crop_species_id,
         )
-        if not (crop.variety or '').strip() and public_crop.crop_species_id:
-            if Crop.objects.filter(
-                project_id=crop.project_id, crop_species_id=public_crop.crop_species_id,
-                variety_normalized__isnull=True,
-            ).exclude(pk=crop.pk).exists():
-                raise CropLinkConflictError('duplicate_general_crop')
+        _ensure_no_duplicate_general_crop_for_link(crop, public_crop)
         if pull_fields is not None:
             _validate_sync_fields(crop, public_crop, pull_fields)
         source_payload = build_project_crop_payload(public_crop)
@@ -2469,28 +2570,13 @@ def link_project_crop_to_public_reference(
         before = _serialize_instance(crop)
         crop.crop_species = public_crop.crop_species
         if not establish_link:
-            crop.library_pinned_fields = []
-            _validate_crop_identity_pull(crop, public_crop, pull_fields or (), initial_link=True)
-            _pull_public_crop_fields(
-                crop=crop, public_crop=public_crop, fields=pull_fields or (),
+            return _copy_public_crop_fields_without_link(
+                crop=crop,
+                public_crop=public_crop,
+                pull_fields=pull_fields or (),
+                before=before,
                 language_code=language_code,
             )
-            if crop.derived_from_public_crop_id is None:
-                crop.derived_from_public_crop = public_crop
-            crop.source_public_version = None
-            crop.rejected_public_version = None
-            crop.is_modified_from_source = (
-                crop.is_modified_from_source
-                or crop.derived_from_public_crop_id != public_crop.pk
-                or bool(_public_crop_sync_changes(crop, public_crop))
-            )
-            errors = crop_specific_property_errors(crop)
-            if errors:
-                raise ApiValidationError(errors)
-            crop.save(record_history=False)
-            sync_crop_species_across_crop_group(crop)
-            _record_library_crop_revision(crop, before, force=True)
-            return crop
         if pull_fields is not None:
             # Explicit initial decisions use the same validation, normalization,
             # direct-edit and baseline rules as a later field-by-field sync.
@@ -2508,10 +2594,7 @@ def link_project_crop_to_public_reference(
             return result.crop
         validate_library_pinned_fields(crop, pin_fields, is_linked=True)
         crop.library_pinned_fields = sorted(set(pin_fields))
-        if not crop.notes_language_code and (crop.notes or '').strip():
-            matched_lang = _unambiguous_library_note_language(public_crop, crop.notes)
-            if matched_lang:
-                crop.notes_language_code = matched_lang
+        _assign_unambiguous_notes_language(crop, public_crop)
         is_modified = any(
             not _same_public_field_value(
                 _PAYLOAD_FIELD_BY_ATTNAME.get(field, field),
@@ -3120,7 +3203,8 @@ def _resolve_pulled_notes(
     crop_lang = normalize_language_code(crop.notes_language_code)
     if crop_lang:
         text, used_lang = public_crop_note_in_language(public_crop, crop_lang)
-        if (text or '').strip() or crop_lang == normalize_language_code(public_crop.original_language_code):
+        original_lang = normalize_language_code(public_crop.original_language_code)
+        if (text or '').strip() or crop_lang == original_lang:
             return text, (used_lang if (text or '').strip() else '')
     if language_code is not None:
         text, used_lang = public_crop.localized_description(language_code)
@@ -3130,7 +3214,8 @@ def _resolve_pulled_notes(
     if text.strip():
         return text, original_lang
     fallback_text, fallback_lang = public_crop.localized_description(None)
-    return fallback_text, (normalize_language_code(fallback_lang) if (fallback_text or '').strip() else '')
+    used_fallback = normalize_language_code(fallback_lang) if (fallback_text or '').strip() else ''
+    return fallback_text, used_fallback
 
 
 def _pull_public_crop_fields(
@@ -3464,6 +3549,37 @@ def _validate_and_compute_sync_pins(
     return previous_pins, next_pins
 
 
+def _persist_synced_crop_baseline(
+    *,
+    crop: Crop,
+    locked: PublicCrop,
+    is_modified: bool,
+    initial_link: bool,
+    pushed_notes_lang: str | None,
+) -> None:
+    if initial_link:
+        # Normalization precedes publication; history must also capture the
+        # resulting version and divergence state as the completed link.
+        crop.save(
+            record_history=False,
+            update_fields=[
+                'source_public_crop', 'source_public_version', 'is_modified_from_source',
+                'rejected_public_version', 'notes_language_code', 'updated_at',
+            ],
+        )
+        sync_crop_species_across_crop_group(crop)
+        return
+    update_values: dict[str, Any] = {
+        'source_public_crop': locked,
+        'source_public_version': locked.version,
+        'is_modified_from_source': is_modified,
+        'rejected_public_version': None,
+    }
+    if pushed_notes_lang is not None:
+        update_values['notes_language_code'] = crop.notes_language_code
+    Crop.objects.filter(pk=crop.pk).update(**update_values)
+
+
 def sync_crop_with_public_entry(
     *,
     crop: Crop,
@@ -3538,16 +3654,8 @@ def sync_crop_with_public_entry(
             pulled = _pull_public_crop_fields(
                 crop=crop, public_crop=locked, fields=pull_fields, language_code=language_code,
             )
-        if (
-            initial_link
-            and 'notes' not in pull_fields
-            and 'notes' not in push_fields
-            and not crop.notes_language_code
-            and (crop.notes or '').strip()
-        ):
-            matched_lang = _unambiguous_library_note_language(locked, crop.notes)
-            if matched_lang:
-                crop.notes_language_code = matched_lang
+        if initial_link and 'notes' not in pull_fields and 'notes' not in push_fields:
+            _assign_unambiguous_notes_language(crop, locked)
         if pull_fields or pins_changed or initial_link:
             errors = crop_specific_property_errors(crop)
             if errors:
@@ -3555,12 +3663,9 @@ def sync_crop_with_public_entry(
             crop.save(record_history=False)
         pushed_notes_lang: str | None = None
         if push_fields:
-            if 'notes' in push_fields:
-                pushed_notes_lang = (
-                    normalize_language_code(notes_language_code)
-                    or normalize_language_code(crop.notes_language_code)
-                    or normalize_language_code(locked.original_language_code)
-                )
+            pushed_notes_lang = _resolve_pushed_notes_language(
+                push_fields, notes_language_code, crop, locked,
+            )
             locked, proposal, proposal_outcome, contribution = _apply_sync_push(
                 crop=crop,
                 locked=locked,
@@ -3583,27 +3688,13 @@ def sync_crop_with_public_entry(
         crop.source_public_version = locked.version
         crop.is_modified_from_source = is_modified
         crop.rejected_public_version = None
-        if initial_link:
-            # Normalization precedes publication; history must also capture the
-            # resulting version and divergence state as the completed link.
-            crop.save(
-                record_history=False,
-                update_fields=[
-                    'source_public_crop', 'source_public_version', 'is_modified_from_source',
-                    'rejected_public_version', 'notes_language_code', 'updated_at',
-                ],
-            )
-            sync_crop_species_across_crop_group(crop)
-        else:
-            update_values: dict[str, Any] = {
-                'source_public_crop': locked,
-                'source_public_version': locked.version,
-                'is_modified_from_source': is_modified,
-                'rejected_public_version': None,
-            }
-            if pushed_notes_lang is not None:
-                update_values['notes_language_code'] = crop.notes_language_code
-            Crop.objects.filter(pk=crop.pk).update(**update_values)
+        _persist_synced_crop_baseline(
+            crop=crop,
+            locked=locked,
+            is_modified=is_modified,
+            initial_link=initial_link,
+            pushed_notes_lang=pushed_notes_lang,
+        )
         changed = _record_library_crop_revision(
             crop, before, force=bool(pull_fields or pins_changed or initial_link),
         )
@@ -4845,18 +4936,12 @@ def _update_public_crop_from_project_crop(
         payload[COMPANIONS_FIELD] = merge_library_notes(
             payload[COMPANIONS_FIELD], public_crop.companions, companion_note_language or 'de',
         )
-    crop_notes_lang = normalize_language_code(crop.notes_language_code)
-    original_lang = normalize_language_code(effective_language)
-    translation_note_update: tuple[str, str] | None = None
-    if (
-        'notes' in payload
-        and crop_notes_lang
-        and original_lang
-        and crop_notes_lang != original_lang
-    ):
-        new_note_text = (payload.pop('notes') or '').strip()
-        if new_note_text != (previous_translations.get(crop_notes_lang) or '').strip():
-            translation_note_update = (crop_notes_lang, new_note_text)
+    translation_note_update = _extract_translation_note_update(
+        payload,
+        target_lang=normalize_language_code(crop.notes_language_code),
+        original_lang=normalize_language_code(effective_language),
+        previous_translations=previous_translations,
+    )
     cleaned_provenance = _filter_provenance_to_groups(
         cleaned_provenance, _contributed_provenance_groups_from_payload(payload),
     )
@@ -7724,7 +7809,9 @@ def resolve_public_publish_block(
     local = _comparable_copy_fields(_resolved_comparison_fields(crop, index))
     remote = _comparable_copy_fields(_copy_fields(owned_public_crop))
     if crop.notes_language_code:
-        remote['notes'], _ = public_crop_note_in_language(owned_public_crop, crop.notes_language_code)
+        remote['notes'], _ = public_crop_note_in_language(
+            owned_public_crop, crop.notes_language_code,
+        )
     skipped = (
         _LEGACY_SEED_RATE_FIELDS if _skip_legacy_seed_rate_fields(local, remote) else frozenset()
     )

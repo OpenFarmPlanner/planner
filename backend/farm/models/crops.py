@@ -1015,6 +1015,14 @@ class Crop(TimestampedModel):
     # What decides which growing methods a crop's (and its Sorten's) plans may use.
     _GROWING_METHOD_OFFER_FIELDS = {'crop_species_id', 'variety_normalized', 'deleted_at'}
 
+    def _clear_blank_notes_language(self, kwargs: dict[str, Any]) -> None:
+        # Clearing notes removes any library language label so newly typed notes
+        # are treated as the user's own text rather than the previous fallback.
+        if not (self.notes or '').strip() and self.notes_language_code:
+            self.notes_language_code = ''
+            if kwargs.get('update_fields') is not None:
+                kwargs['update_fields'] = set(kwargs['update_fields']) | {'notes_language_code'}
+
     @transaction.atomic
     def save(self, *args: Any, record_history: bool = True, **kwargs: Any) -> None:
         """Save the crop, with an optional caller-owned completed revision.
@@ -1044,12 +1052,7 @@ class Crop(TimestampedModel):
         # Always update normalized fields based on current values
         self.name_normalized = normalize_text(self.name) or ''
         self.variety_normalized = normalize_text(self.variety)
-        # Clearing notes removes any library language label so newly typed notes
-        # are treated as the user's own text rather than the previous fallback.
-        if not (self.notes or '').strip() and self.notes_language_code:
-            self.notes_language_code = ''
-            if kwargs.get('update_fields') is not None:
-                kwargs['update_fields'] = set(kwargs['update_fields']) | {'notes_language_code'}
+        self._clear_blank_notes_language(kwargs)
         # A blank variety color is inherited. Only general crops own a base color.
         update_fields = kwargs.get('update_fields')
         if not self.variety_normalized and not self.display_color and (
