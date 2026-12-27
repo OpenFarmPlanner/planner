@@ -21,7 +21,7 @@
     "description": "Este nome pertence à conta e é apresentado como autor em todas as culturas já publicadas ou que venham a ser publicadas na biblioteca de culturas.",
     "publicDisplayName": "Nome nas publicações",
     "noPublicDisplayName": "Anónimo",
-    "helperText": "Sem nome, as publicações aparecem como anónimas. Se definir um nome mais tarde, este passa automaticamente a aparecer como autor em todas as culturas já publicadas. Se o remover, essas culturas voltam a aparecer como anónimas. O nome tem de ser único e não estar a ser utilizado por outra pessoa.",
+    "helperText": "Sem nome, as publicações aparecem como anónimas. Se definir um nome mais tarde, este passa automaticamente a aparecer como autor em todas as culturas já publicadas. Se o remover, essas culturas voltam a aparecer como anónimas. O nome tem de ser único e não estar a ser utilizado por outra pessoa. Sem nome, a moderação da biblioteca de culturas vê as contribuições sob um número de conta.",
     "actions": {
       "setPublicDisplayName": "Definir nome",
       "editPublicDisplayName": "Alterar nome"

@@ -52,7 +52,7 @@ it('shows an area plan as an estimate and sets rows with a live result', async (
   fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(api.patch).toHaveBeenCalledWith(7, {
-    row_count: 3, row_length_m: 5, in_row_spacing_m: 0.25, row_spacing_m: null,
+    row_count: 3, row_length_m: 5, in_row_spacing_m: 0.25, row_spacing_m: null, area_usage_sqm: 3.75,
   }, undefined);
   expect(onDirtyChange).toHaveBeenLastCalledWith(false);
 });
@@ -133,7 +133,7 @@ it('keeps a saved millimetre-precise row length when editing another field', asy
   fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(api.patch).toHaveBeenCalledWith(7, {
-    row_count: 2, row_length_m: 2.015, in_row_spacing_m: null, row_spacing_m: 0.2,
+    row_count: 2, row_length_m: 2.015, in_row_spacing_m: null, row_spacing_m: 0.2, area_usage_sqm: 0.81,
   }, undefined);
 });
 
@@ -288,6 +288,179 @@ it('offers the latest fitting earlier planting of this crop and applies only edi
   expect(api.patch).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
   await waitFor(() => expect(api.patch).toHaveBeenCalledWith(7, {
-    row_count: 1, row_length_m: 4, row_spacing_m: 0.25, in_row_spacing_m: 0.1,
+    row_count: 1, row_length_m: 4, row_spacing_m: 0.25, in_row_spacing_m: 0.1, area_usage_sqm: 1,
   }, undefined));
+});
+
+it('reduces occupied area when lowering row count, shows previous value, and saves both together (#3177)', async () => {
+  const { onSaved } = renderRows({
+    ...rowPlan, area_usage_sqm: 24, row_count: 4, row_length_m: '20.00',
+    in_row_spacing_m: '0.300', row_spacing_m: '0.300', crop_row_spacing_m: null, crop_in_row_spacing_m: null,
+    bed_dimensions: { length_m: 20, width_m: 1.2 }, bed_area_sqm: 24,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  expect(form.getByRole('textbox', { name: 'Belegte Fläche (m²)' })).toHaveValue('24');
+
+  fireEvent.change(form.getByRole('textbox', { name: 'Reihenanzahl' }), { target: { value: '2' } });
+  expect(form.getByRole('textbox', { name: 'Belegte Fläche (m²)' })).toHaveValue('12');
+  expect(form.getByText('24 → 12 m²')).toBeInTheDocument();
+
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(api.patch).toHaveBeenCalledWith(7, {
+    row_count: 2, row_length_m: 20, in_row_spacing_m: 0.3, row_spacing_m: 0.3, area_usage_sqm: 12,
+  }, undefined);
+});
+
+it('treats plan-only row spacing the same as crop spacing and leaves area alone on in-row-only changes (#3177)', async () => {
+  const { onSaved } = renderRows({
+    ...rowPlan, area_usage_sqm: 24, row_count: 4, row_length_m: '20.00',
+    in_row_spacing_m: '0.300', row_spacing_m: null, crop_row_spacing_m: 0.3,
+    bed_dimensions: { length_m: 20, width_m: 1.2 }, bed_area_sqm: 24,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  fireEvent.change(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' }), { target: { value: '25' } });
+  fireEvent.blur(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' }));
+  expect(form.getByRole('textbox', { name: 'Belegte Fläche (m²)' })).toHaveValue('24');
+
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(api.patch).toHaveBeenCalledWith(7, {
+    row_count: 4, row_length_m: 20, in_row_spacing_m: 0.25, row_spacing_m: null,
+  }, undefined);
+});
+
+it('keeps area unchanged without row spacing and explains why row spacing is needed (#3177)', async () => {
+  const { onSaved } = renderRows({
+    ...rowPlan, area_usage_sqm: 24, row_count: 4, row_length_m: '20.00',
+    in_row_spacing_m: '0.300', row_spacing_m: null, crop_row_spacing_m: null,
+    bed_dimensions: { length_m: 20, width_m: 1.2 }, bed_area_sqm: 24,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  expect(form.getByRole('textbox', { name: 'Reihenabstand (cm)' })).toHaveAccessibleDescription('Nötig für die belegte Fläche');
+
+  fireEvent.change(form.getByRole('textbox', { name: 'Reihenanzahl' }), { target: { value: '2' } });
+  expect(form.getByRole('textbox', { name: 'Belegte Fläche (m²)' })).toHaveValue('24');
+
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(api.patch).toHaveBeenCalledWith(7, {
+    row_count: 2, row_length_m: 20, in_row_spacing_m: 0.3, row_spacing_m: null,
+  }, undefined);
+});
+
+it('lets a manual area override win until row count, length, or row spacing changes again (#3177)', async () => {
+  renderRows({
+    ...rowPlan, area_usage_sqm: 24, row_count: 4, row_length_m: '20.00',
+    in_row_spacing_m: '0.300', row_spacing_m: '0.300', crop_row_spacing_m: null,
+    bed_dimensions: { length_m: 20, width_m: 1.2 }, bed_area_sqm: 24,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  const area = form.getByRole('textbox', { name: 'Belegte Fläche (m²)' });
+  fireEvent.change(area, { target: { value: '15' } });
+  fireEvent.blur(area);
+  expect(form.getByText('24 → 15 m²')).toBeInTheDocument();
+
+  // In-row spacing does not override manual area.
+  fireEvent.change(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' }), { target: { value: '20' } });
+  expect(area).toHaveValue('15');
+
+  // Changing row count recalculates again.
+  fireEvent.change(form.getByRole('textbox', { name: 'Reihenanzahl' }), { target: { value: '2' } });
+  expect(area).toHaveValue('12');
+});
+
+it('checks capacity on enlargement and shows the free area without calling onSaved on 409 (#3177)', async () => {
+  api.patch.mockRejectedValueOnce({
+    isAxiosError: true,
+    response: {
+      status: 409,
+      data: {
+        code: 'bed_capacity_exceeded',
+        capacity: { remaining_area_sqm: 10, requested_area_sqm: 12, bed_area_sqm: 24, overlapping_used_area_sqm: 14 },
+      },
+    },
+  });
+  const { onSaved } = renderRows({
+    ...rowPlan, area_usage_sqm: 6, row_count: 2, row_length_m: '10.00',
+    in_row_spacing_m: '0.300', row_spacing_m: '0.300', crop_row_spacing_m: null,
+    bed_dimensions: { length_m: 20, width_m: 1.2 }, bed_area_sqm: 24,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  fireEvent.change(form.getByRole('textbox', { name: 'Reihenanzahl' }), { target: { value: '4' } });
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+
+  const alert = await form.findByRole('alert');
+  expect(alert).toHaveTextContent('12,00 m²');
+  expect(alert).toHaveTextContent('10,00 m²');
+  expect(onSaved).not.toHaveBeenCalled();
+  expect(api.patch).toHaveBeenCalledWith(7, {
+    row_count: 4, row_length_m: 10, in_row_spacing_m: 0.3, row_spacing_m: 0.3, area_usage_sqm: 12,
+  }, undefined, { checkBedArea: true });
+});
+
+it('shows a neutral one-click notice for saved mismatched row plans and hides it when ineligible (#3177)', async () => {
+  const mismatched: PlantingPlanDetail = {
+    ...rowPlan, area_usage_sqm: 24, row_count: 2, row_length_m: '20.00',
+    in_row_spacing_m: '0.300', row_spacing_m: '0.300', crop_row_spacing_m: null,
+    bed_dimensions: { length_m: 20, width_m: 1.2 }, bed_area_sqm: 24,
+  };
+  const { onSaved } = renderRows(mismatched);
+  const notice = screen.getByTestId('rows-area-mismatch-notice');
+  expect(notice).toHaveTextContent('Die belegte Fläche passt nicht zu den Reihen.');
+  fireEvent.click(within(notice).getByRole('button', { name: 'Fläche an die Reihen anpassen (24 → 12 m²)' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(api.patch).toHaveBeenCalledWith(7, { area_usage_sqm: 12 }, undefined);
+});
+
+it('hides the mismatch notice when area matches, spacing is missing, placed in Graphic, or read-only (#3177)', () => {
+  const base: PlantingPlanDetail = {
+    ...rowPlan, area_usage_sqm: 24, row_count: 2, row_length_m: '20.00',
+    in_row_spacing_m: '0.300', row_spacing_m: '0.300', crop_row_spacing_m: null,
+    bed_dimensions: { length_m: 20, width_m: 1.2 }, bed_area_sqm: 24,
+  };
+  const cases: Array<[PlantingPlanDetail, boolean]> = [
+    [{ ...base, area_usage_sqm: 12 }, true],
+    [{ ...base, row_spacing_m: null, crop_row_spacing_m: null }, true],
+    [{ ...base, layout: { kind: 'rows', x_m: 0, y_m: 0, width_m: 1.2, length_m: 20, direction: 'along_length' } }, true],
+    [base, false],
+    // Full side on a non-multiple bed width: 7 × 10 m at 25 cm fills the 1.88 m wide bed (18.8 m²).
+    [{ ...base, area_usage_sqm: 18.8, row_count: 7, row_length_m: '10.00', row_spacing_m: '0.250',
+      bed_dimensions: { length_m: 10, width_m: 1.88 }, bed_area_sqm: 18.8 }, true],
+  ];
+  for (const [plan, editable] of cases) {
+    const { unmount } = render(<PlantingPlanRows plan={plan} editable={editable} locale="de-DE" onSaved={vi.fn()} onDirtyChange={vi.fn()} />);
+    expect(screen.queryByTestId('rows-area-mismatch-notice')).not.toBeInTheDocument();
+    unmount();
+  }
+});
+
+it('checks capacity when the one-click mismatch notice enlarges the area (#3177)', async () => {
+  api.patch.mockRejectedValueOnce({
+    isAxiosError: true,
+    response: {
+      status: 409,
+      data: {
+        code: 'bed_capacity_exceeded',
+        capacity: { remaining_area_sqm: 18, requested_area_sqm: 24, bed_area_sqm: 24, overlapping_used_area_sqm: 6 },
+      },
+    },
+  });
+  const { onSaved } = renderRows({
+    ...rowPlan, area_usage_sqm: 12, row_count: 4, row_length_m: '20.00',
+    in_row_spacing_m: '0.300', row_spacing_m: '0.300', crop_row_spacing_m: null,
+    bed_dimensions: { length_m: 20, width_m: 1.2 }, bed_area_sqm: 24,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Fläche an die Reihen anpassen (12 → 24 m²)' }));
+  const alert = await screen.findByRole('alert');
+  // Alert includes free area; ignore the info notice itself by checking for the formatted numbers.
+  expect(await screen.findByText(/18,00.*m²/)).toBeInTheDocument();
+  expect(alert).toBeInTheDocument();
+  expect(onSaved).not.toHaveBeenCalled();
+  expect(api.patch).toHaveBeenCalledWith(7, { area_usage_sqm: 24 }, undefined, { checkBedArea: true });
 });

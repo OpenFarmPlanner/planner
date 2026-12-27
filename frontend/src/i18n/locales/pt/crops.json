@@ -1915,7 +1915,8 @@
           "search": "Cultura ou variedade",
           "since": "De",
           "until": "Até",
-          "reported": "Apenas denunciadas"
+          "reported": "Apenas denunciadas",
+          "contributorPlaceholder": "Nome ou #412"
         },
         "markShownSeen_one": "Marcar {{count}} contribuição apresentada como vista",
         "markShownSeen_many": "Marcar {{count}} contribuições apresentadas como vistas",
@@ -2247,7 +2248,8 @@
             "given_up": "{{user}} deixou a função."
           }
         }
-      }
+      },
+      "anonymousAccount": "Anónimo #{{id}}"
     },
     "publishConfirm": {
       "title": "Publicar cultura?",

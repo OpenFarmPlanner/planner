@@ -367,6 +367,17 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
     def get_reviewed_by_label(self, obj: CropSpecies) -> str:
         return get_public_user_label(obj.reviewed_by)
 
+    def to_representation(self, instance: CropSpecies) -> dict[str, Any]:
+        data = super().to_representation(instance)
+        # Only a moderator's browser session sees the proposer's stable account
+        # number (or None for a deleted account); public, project, token and MCP
+        # responses omit the key completely (#2750, #3159).
+        from crops.permissions import is_moderator_browser_session
+
+        if is_moderator_browser_session(self.context.get('request')):
+            data['proposed_by_id'] = instance.proposed_by_id
+        return data
+
     def get_similar_species(self, obj: CropSpecies) -> list[dict[str, str | int]]:
         """Published species that a pending proposal probably duplicates.
 

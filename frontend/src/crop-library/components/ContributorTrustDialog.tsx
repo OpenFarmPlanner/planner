@@ -26,6 +26,7 @@ import type { ContributorTrustDetail, ContributorTrustLevel } from '../../api/ty
 import { useTranslation } from '../../i18n';
 import { focusFirstInvalidField } from '../../utils/formValidation';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
+import { formatModeratedContributorLabel } from '../moderatedContributorLabel';
 import { ContributorTrustChip } from './ContributorTrustChip';
 
 export const TRUST_REASON_MAX_LENGTH = 500;
@@ -188,7 +189,7 @@ export default function ContributorTrustDialog({
         expected_level: detail.trust_level,
         expected_decision_id: detail.current_decision_id,
       });
-      const savedName = response.data.display_name || t('library.anonymousAuthor');
+      const savedName = formatModeratedContributorLabel(t, response.data.display_name, response.data.user_id);
       showGlobalSnackbar({
         message: replacesReason
           ? t(`${prefix}.reasonReplaced`, { name: savedName })
@@ -227,7 +228,9 @@ export default function ContributorTrustDialog({
     void save();
   };
 
-  const name = detail?.display_name || t('library.anonymousAuthor');
+  const name = detail
+    ? formatModeratedContributorLabel(t, detail.display_name, detail.user_id)
+    : t('library.anonymousAuthor');
 
   return (
     <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>

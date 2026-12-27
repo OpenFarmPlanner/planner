@@ -754,9 +754,15 @@
       "rowCount": "Número de linhas",
       "rowLength": "Comprimento da linha (m)",
       "inRowSpacing": "Distância entre plantas (cm)",
-      "rowSpacing": "Distância entre linhas (cm)"
+      "rowSpacing": "Distância entre linhas (cm)",
+      "areaSqm": "Área ocupada (m²)"
     },
     "required": "Necessário para o número de plantas",
+    "rowSpacingForArea": "Necessário para a área ocupada",
+    "areaChange": "{{from}} → {{to}} m²",
+    "areaMismatch": "A área ocupada não corresponde às linhas.",
+    "adjustArea": "Ajustar a área às linhas ({{from}} → {{to}} m²)",
+    "areaExceedsCapacity": "Área livre insuficiente no canteiro ({{requested}} necessários, {{available}} livres). Não foi guardado nada.",
     "invalid": {
       "rowCount": "Número inteiro a partir de 1",
       "positive": "Valor superior a 0"

@@ -1861,7 +1861,8 @@
           "search": "Kultur oder Sorte",
           "since": "Von",
           "until": "Bis",
-          "reported": "Nur gemeldete"
+          "reported": "Nur gemeldete",
+          "contributorPlaceholder": "Name oder #412"
         },
         "markShownSeen_one": "{{count}} angezeigten Beitrag als gesehen markieren",
         "markShownSeen_other": "{{count}} angezeigte Beiträge als gesehen markieren",
@@ -2185,7 +2186,8 @@
             "given_up": "{{user}} hat die Rolle abgegeben."
           }
         }
-      }
+      },
+      "anonymousAccount": "Anonym #{{id}}"
     },
     "publishConfirm": {
       "title": "Kultur veröffentlichen?",

@@ -29,6 +29,7 @@ import type {
 import { useTranslation } from '../../i18n';
 import { focusFirstInvalidField } from '../../utils/formValidation';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
+import { formatModeratedContributorLabel } from '../moderatedContributorLabel';
 import { ContributorTrustChip } from './ContributorTrustChip';
 import { TrustReasonField } from './ContributorTrustDialog';
 
@@ -407,7 +408,7 @@ function ContributorTrustList({
             >
               <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center', minWidth: 0 }}>
                 <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-                  {row.display_name || t('library.anonymousAuthor')}
+                  {formatModeratedContributorLabel(t, row.display_name, row.user_id)}
                 </Typography>
                 <ContributorTrustChip level={row.trust_level} />
                 <Typography variant="caption" color="text.secondary">

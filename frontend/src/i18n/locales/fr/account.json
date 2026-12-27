@@ -21,7 +21,7 @@
     "description": "Ce nom appartient à votre compte et est affiché comme auteur de chaque culture que vous avez publiée ou publierez dans la bibliothèque de cultures.",
     "publicDisplayName": "Nom sur les publications",
     "noPublicDisplayName": "Anonyme",
-    "helperText": "Sans nom, vos publications apparaissent de manière anonyme. Si vous définissez un nom plus tard, il apparaît automatiquement comme auteur de toutes les cultures déjà publiées – si vous le supprimez à nouveau, ces cultures redeviennent anonymes. Le nom doit être unique et ne pas être déjà utilisé par quelqu'un d'autre.",
+    "helperText": "Sans nom, vos publications apparaissent de manière anonyme. Si vous définissez un nom plus tard, il apparaît automatiquement comme auteur de toutes les cultures déjà publiées – si vous le supprimez à nouveau, ces cultures redeviennent anonymes. Le nom doit être unique et ne pas être déjà utilisé par quelqu'un d'autre. Sans nom, la modération de la bibliothèque des cultures voit vos contributions sous un numéro de compte.",
     "actions": {
       "setPublicDisplayName": "Définir un nom",
       "editPublicDisplayName": "Modifier le nom"

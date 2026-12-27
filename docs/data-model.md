@@ -528,11 +528,11 @@ erDiagram
   `in_row_spacing_m` (null takes the crop's effective value). The
   representation decides the quantity: individual plans count exactly, row
   plans count `rows × floor(row length / in-row spacing)` and every other plan
-  estimates from its area (`plant_count_method` in the API). The area
-  allocation stays the basis of per-area figures and capacity; rows and
+  estimates from its area (`plant_count_method` in the API). Rows and
   individual plants never combine (`explicit_rows_are_not_individual_plants`).
   Rows are set only in the plan details, never in inline table entry: count,
-  common length in metres and spacings in centimetres, with a live result.
+  common length in metres, spacings in centimetres and the editable occupied
+  area, with a live result.
   The draft uses plan overrides or the crop's effective spacings
   (`crop_row_spacing_m`, `crop_in_row_spacing_m`). Without an override, the
   spacing continues to follow the crop. The detail API provides measured
@@ -547,14 +547,27 @@ erDiagram
   spacings of 4 cm and 25 cm, this gives seven 8.51 m rows and 1,484 plants.
   Without a measured width or area the length falls back to the measured
   side and no count is suggested. Saved rows are never changed by this rule.
-  Numeric suggestions supply quantities only. Allocation and free-space
-  checks use the recorded allocation and any confirmed placement.
+  In the row editor (#3177), changing the row count, row length or row spacing
+  updates the occupied area to `rows × row length × row spacing`, rounded to
+  0.01 m² (spacings entered only in the plan count the same as crop or method
+  spacings; in-row spacing does not affect the area). When the strip left
+  beside the rows is narrower than one row spacing, the rows count as filling
+  that side of the bed, and the result never exceeds the measured bed area.
+  Without a known row spacing the area stays unchanged. A manually entered area
+  wins until row count, row length or row spacing changes again. Opening the
+  editor, cancelling, saving only a new in-row spacing, or accepting an
+  unchanged suggestion leaves the area alone. Rows and area are saved together
+  in one request; an enlargement runs the bed capacity check
+  (`check_bed_area=true`). For saved plans whose stored area differs from the
+  rows rule, the plan details show a neutral suggestion with a one-click button
+  to save only the calculated area (leaving rows, spacings and plant count
+  unchanged). Existing plans are never recalculated automatically.
   The table shows a row plan's count exactly and read-only (`≈` marks only the
-  area estimate) and no longer derives an area from it; a duplicate keeps its
-  source's rows. Removing the rows (`row_count: null`) first previews the area
-  estimate (`area_estimate_plants_count`). The frontend preview
-  (`planting-plans/explicitRows.ts`) is pinned to the service by
-  `tests/fixtures/explicit_rows.json`.
+  area estimate) and still lets the grower edit the area directly; a duplicate
+  keeps its source's rows. Removing the rows (`row_count: null`) first previews
+  the area estimate (`area_estimate_plants_count`). The frontend preview and
+  area rule (`planting-plans/explicitRows.ts`) are pinned to the service by
+  `tests/fixtures/explicit_rows.json` (count).
   An area plan in a measured bed, parcel or location may carry a graphical
   `layout` (#1582, #2159). Direct plans use the `parcel` or `site` relation and
   the internal `direct_area` flag. Their API placement mode is `area`.

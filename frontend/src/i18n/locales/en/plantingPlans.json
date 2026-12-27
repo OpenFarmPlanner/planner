@@ -737,9 +737,15 @@
       "rowCount": "Number of rows",
       "rowLength": "Row length (m)",
       "inRowSpacing": "In-row spacing (cm)",
-      "rowSpacing": "Row spacing (cm)"
+      "rowSpacing": "Row spacing (cm)",
+      "areaSqm": "Occupied area (m²)"
     },
     "required": "Needed for the plant count",
+    "rowSpacingForArea": "Needed for the occupied area",
+    "areaChange": "{{from}} → {{to}} m²",
+    "areaMismatch": "The occupied area does not match the rows.",
+    "adjustArea": "Adjust area to the rows ({{from}} → {{to}} m²)",
+    "areaExceedsCapacity": "Not enough free bed area ({{requested}} needed, {{available}} free). Nothing was saved.",
     "invalid": {
       "rowCount": "Whole number from 1",
       "positive": "Value above 0"

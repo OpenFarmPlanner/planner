@@ -87,6 +87,7 @@ import {
 } from '../components/SharedScientificNameNotice';
 import { getSharedScientificNameConflict } from '../sharedScientificName';
 import { formatSpeciesChangePointer } from '../speciesChangePointer';
+import { formatModeratedContributorLabel } from '../moderatedContributorLabel';
 import { SpeciesTranslationCell } from '../components/SpeciesTranslationPreview';
 import { deriveEppoSourceUrl, isInvalidEppoCodeInput, normalizeEppoCode } from '../../crops/eppoCode';
 import {
@@ -1368,7 +1369,9 @@ export default function PublicLibraryModerationPage() {
                                 <SpeciesTranslationCell species={proposal} languageCode={languageCode} />
                               </TableCell>
                             ))}
-                            <TableCell>{proposal.proposed_by_label || t('library.anonymousAuthor')}</TableCell>
+                            <TableCell sx={{ overflowWrap: 'anywhere' }}>
+                              {formatModeratedContributorLabel(t, proposal.proposed_by_label, proposal.proposed_by_id)}
+                            </TableCell>
                             <TableCell>
                               {(proposal.similar_species ?? []).length > 0
                                 ? proposal.similar_species?.map((item) => <Chip key={item.id} size="small" label={item.name} sx={{ mr: 0.5, mb: 0.5 }} />)

@@ -1861,7 +1861,8 @@
           "search": "Crop or variety",
           "since": "From",
           "until": "To",
-          "reported": "Reported only"
+          "reported": "Reported only",
+          "contributorPlaceholder": "Name or #412"
         },
         "markShownSeen_one": "Mark {{count}} shown contribution as seen",
         "markShownSeen_other": "Mark {{count}} shown contributions as seen",
@@ -2185,7 +2186,8 @@
             "given_up": "{{user}} gave up the role."
           }
         }
-      }
+      },
+      "anonymousAccount": "Anonymous #{{id}}"
     },
     "publishConfirm": {
       "title": "Publish crop?",

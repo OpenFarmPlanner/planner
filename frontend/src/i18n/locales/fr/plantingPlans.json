@@ -754,9 +754,15 @@
       "rowCount": "Nombre de rangs",
       "rowLength": "Longueur de rang (m)",
       "inRowSpacing": "Espacement sur le rang (cm)",
-      "rowSpacing": "Espacement entre les rangs (cm)"
+      "rowSpacing": "Espacement entre les rangs (cm)",
+      "areaSqm": "Surface occupée (m²)"
     },
     "required": "Nécessaire pour le nombre de plants",
+    "rowSpacingForArea": "Nécessaire pour la surface occupée",
+    "areaChange": "{{from}} → {{to}} m²",
+    "areaMismatch": "La surface occupée ne correspond pas aux rangs.",
+    "adjustArea": "Ajuster la surface aux rangs ({{from}} → {{to}} m²)",
+    "areaExceedsCapacity": "Surface libre insuffisante sur la planche ({{requested}} nécessaires, {{available}} libres). Rien n’a été enregistré.",
     "invalid": {
       "rowCount": "Nombre entier à partir de 1",
       "positive": "Valeur supérieure à 0"

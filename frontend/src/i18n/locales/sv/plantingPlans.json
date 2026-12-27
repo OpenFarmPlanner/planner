@@ -737,9 +737,15 @@
       "rowCount": "Antal rader",
       "rowLength": "Radlängd (m)",
       "inRowSpacing": "Plantavstånd (cm)",
-      "rowSpacing": "Radavstånd (cm)"
+      "rowSpacing": "Radavstånd (cm)",
+      "areaSqm": "Upptagen yta (m²)"
     },
     "required": "Behövs för att beräkna antalet plantor",
+    "rowSpacingForArea": "Behövs för den upptagna ytan",
+    "areaChange": "{{from}} → {{to}} m²",
+    "areaMismatch": "Den upptagna ytan stämmer inte med raderna.",
+    "adjustArea": "Anpassa ytan efter raderna ({{from}} → {{to}} m²)",
+    "areaExceedsCapacity": "Inte tillräckligt med ledig bäddyta ({{requested}} behövs, {{available}} ledigt). Inget sparades.",
     "invalid": {
       "rowCount": "Heltal från 1",
       "positive": "Värde över 0"

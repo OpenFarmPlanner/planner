@@ -1074,6 +1074,7 @@ def review_change_proposal(
     proposal: PublicCropChangeProposal,
     *,
     include_merge_candidates: bool = False,
+    include_contributor_id: bool = False,
     language_code: str | None = None,
     parent_context: VarietyParentReviewContext | None = None,
 ) -> ProposalReview:
@@ -1098,7 +1099,9 @@ def review_change_proposal(
 
         candidates = tuple(
             moderation_queue.merge_candidates_for_proposal(
-                proposal, language_code=language_code,
+                proposal,
+                language_code=language_code,
+                include_contributor_id=include_contributor_id,
             ),
         )
         if candidates:

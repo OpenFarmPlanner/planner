@@ -1861,7 +1861,8 @@
           "search": "Gröda eller sort",
           "since": "Från",
           "until": "Till",
-          "reported": "Endast anmälda"
+          "reported": "Endast anmälda",
+          "contributorPlaceholder": "Namn eller #412"
         },
         "markShownSeen_one": "Markera {{count}} visat bidrag som sett",
         "markShownSeen_other": "Markera {{count}} visade bidrag som sedda",
@@ -2185,7 +2186,8 @@
             "given_up": "{{user}} avsade sig rollen."
           }
         }
-      }
+      },
+      "anonymousAccount": "Anonym #{{id}}"
     },
     "publishConfirm": {
       "title": "Publicera gröda?",
