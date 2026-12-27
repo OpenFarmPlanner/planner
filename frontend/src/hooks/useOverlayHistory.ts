@@ -245,7 +245,11 @@ export function useOverlayHistory({
   }, [historyKey]);
 
   useEffect(() => {
-    if (open && enabled) {
+    // A pending `open=true` passive effect can flush inside React's `popstate`
+    // DiscreteEventPriority microtask after `handlePopState` released the entry
+    // and before `open=false` commits. Re-pushing here would strand a new entry
+    // because the subsequent cleanup skips consumption while closingFromHistoryRef is set.
+    if (open && enabled && !closingFromHistoryRef.current) {
       pushOverlayEntry();
     }
   });

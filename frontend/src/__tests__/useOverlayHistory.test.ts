@@ -340,4 +340,111 @@ describe('useOverlayHistory', () => {
       window.removeEventListener('popstate', routerListener, { capture: true });
     }
   });
+
+  it('does not re-push a leftover entry when a pending render effect flushes during Back close (#3169)', async () => {
+    const { createRoot } = await import('react-dom/client');
+    const { createElement, useLayoutEffect, useState } = await import('react');
+    installOverlayHistoryPopstateGuard();
+
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    let setTick!: (value: number) => void;
+    let isOpen = true;
+    const origPushState = window.history.pushState.bind(window.history);
+    const pushedKeys: string[][] = [];
+    const pushSpy = vi.spyOn(window.history, 'pushState').mockImplementation((data, unused, url) => {
+      pushedKeys.push(Object.keys((data ?? {}) as Record<string, unknown>));
+      origPushState(data, unused, url);
+    });
+
+    const dispatchBrowserPopState = (state: Record<string, unknown>, url: string): void => {
+      History.prototype.replaceState.call(window.history, state, '', url);
+      const popEvent = new PopStateEvent('popstate', { state });
+      const prevEventDescriptor = Object.getOwnPropertyDescriptor(window, 'event');
+      Object.defineProperty(window, 'event', { value: popEvent, configurable: true });
+      try {
+        window.dispatchEvent(popEvent);
+      } finally {
+        if (prevEventDescriptor) Object.defineProperty(window, 'event', prevEventDescriptor);
+        else delete (window as { event?: Event }).event;
+      }
+    };
+
+    let fireBackOnCommit = false;
+    function TestNestedDialog() {
+      const [open, setOpen] = useState(true);
+      const [step, updateStep] = useState(true);
+      const [tick, updateTick] = useState(0);
+      setTick = updateTick;
+      isOpen = open;
+      useLayoutEffect(() => {
+        if (fireBackOnCommit && tick === 1) {
+          fireBackOnCommit = false;
+          // Emulate the second Back arriving after the `open=true` render
+          // committed but before React's passive effects flushed. React 19
+          // gives `popstate` DiscreteEventPriority, so `setOpen(false)`
+          // schedules `processRootScheduleInMicrotask` before
+          // `useOverlayHistory`'s `queueMicrotask` clears `closingFromHistoryRef`.
+          dispatchBrowserPopState({ page: 'crops' }, '/app/crops');
+        }
+      }, [tick]);
+      useOverlayHistory({
+        open,
+        onClose: () => setOpen(false),
+        historyKey: 'dialog',
+      });
+      useOverlayHistory({
+        open: open && step,
+        onClose: () => updateStep(false),
+        historyKey: 'step',
+      });
+      return createElement('div', { 'data-tick': tick }, String(open));
+    }
+
+    try {
+      await act(async () => {
+        root.render(createElement(TestNestedDialog));
+      });
+      expect(window.history.state).toMatchObject({
+        dialog: expect.any(String),
+        step: expect.any(String),
+      });
+
+      // Import replaces the URL while both entries are open, then first Back
+      // returns to the dialog list carrying the replaced URL and state.
+      replaceLikeRouter('/app/crops?cropId=9');
+      await act(async () => {
+        window.history.back();
+      });
+      await waitFor(() => {
+        expect(window.history.state).toMatchObject({ ...ROUTER_STATE, dialog: expect.any(String) });
+        expect(window.history.state).not.toHaveProperty('step');
+      });
+      expect(currentUrl()).toBe('/app/crops?cropId=9');
+      const pushCountBeforeSecondBack = pushedKeys.length;
+
+      const prevAct = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT;
+      (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
+      try {
+        fireBackOnCommit = true;
+        setTick(1);
+        await settleHistory();
+      } finally {
+        (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = prevAct;
+      }
+
+      expect(isOpen).toBe(false);
+      expect(currentUrl()).toBe('/app/crops?cropId=9');
+      expect(window.history.state).toEqual(ROUTER_STATE);
+      expect(window.history.state).not.toHaveProperty('dialog');
+      expect(pushedKeys).toHaveLength(pushCountBeforeSecondBack);
+    } finally {
+      pushSpy.mockRestore();
+      await act(async () => {
+        root.unmount();
+      });
+      container.remove();
+    }
+  });
 });
