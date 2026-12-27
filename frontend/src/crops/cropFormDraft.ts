@@ -92,7 +92,7 @@ export const getPublicCropDraftName = (publicCrop: PublicCrop): string => (
 export const buildDraftFromPublicCrop = (publicCrop: PublicCrop): Partial<Crop> => ({
   name: getPublicCropDraftName(publicCrop),
   variety: publicCrop.variety ?? '',
-  notes: publicCrop.notes ?? '',
+  notes: publicCrop.description || publicCrop.notes || '',
   crop_species: publicCrop.crop_species ?? null,
   source_public_crop: publicCrop.id,
   source_public_version: publicCrop.version,

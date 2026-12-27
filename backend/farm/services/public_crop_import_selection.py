@@ -66,6 +66,7 @@ def _apply_decision(
             establish_link=decision["link_to_library"],
             user=user,
             companion_note_language=language,
+            language_code=language,
         )
         operation = "linked" if decision["link_to_library"] else "copied"
     else:
@@ -78,6 +79,7 @@ def _apply_decision(
             mode=decision["mode"],
             establish_link=decision["link_to_library"],
             user=user,
+            language_code=language,
         )
     return {"public_crop_id": entry.pk, "crop_id": crop.pk, "operation": operation}
 

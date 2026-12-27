@@ -2539,7 +2539,10 @@
       "ownUnusedEntryHint": "direkt (eigener ungenutzter Eintrag)",
       "summaryPushMixed_one": "{{count}} Wert wird geteilt, davon {{review}} zur Prüfung",
       "summaryPushMixed_other": "{{count}} Werte werden geteilt, davon {{review}} zur Prüfung",
-      "partlyPublished": "„{{name}}“ wurde abgeglichen. Ein Teil deiner Werte ist direkt veröffentlicht, der Rest wartet auf Prüfung durch die Moderation."
+      "partlyPublished": "„{{name}}“ wurde abgeglichen. Ein Teil deiner Werte ist direkt veröffentlicht, der Rest wartet auf Prüfung durch die Moderation.",
+      "notesLanguageAriaLabel": "Sprache der geteilten Notizen",
+      "notesLanguageAdd": "Als Version auf {{language}} hinzufügen",
+      "notesLanguageImprove": "Version auf {{language}} verbessern"
     },
     "unlink": {
       "menuItem": "Verknüpfung aufheben",

@@ -149,6 +149,7 @@ interface CropsPublishingWizardDialogProps {
     healthMappings?: StagedPlantHealthMapping[];
     cropUpdatedAt?: string;
     proposedProvenance?: Record<string, import('../api/types').PublicCropProposedProvenance>;
+    notesLanguageCode?: string;
   }) => Promise<PublicCropSyncSubmitResult>;
 }
 
@@ -245,6 +246,7 @@ export function CropsPublishingWizardDialog({
   const linkConfirmSubmittingRef = useRef(false);
   const [syncSubmitting, setSyncSubmitting] = useState(false);
   const [syncError, setSyncError] = useState('');
+  const [notesTargetLanguageChoice, setNotesTargetLanguageChoice] = useState<string | null>(null);
   const [sourceState, setSourceState] = useState<ContributorSourcesState>(createEmptyContributorSourcesState);
   const [showSpeciesError, setShowSpeciesError] = useState(false);
   const [showInlineRequiredErrors, setShowInlineRequiredErrors] = useState(false);
@@ -371,6 +373,7 @@ export function CropsPublishingWizardDialog({
       setDistinctReason('');
       setSyncSubmitting(false);
       setSyncError('');
+      setNotesTargetLanguageChoice(null);
       setSourceState(createEmptyContributorSourcesState());
       setShowSpeciesError(false);
       setShowInlineRequiredErrors(false);
@@ -927,6 +930,14 @@ export function CropsPublishingWizardDialog({
     syncSubmittingRef.current = true;
     setSyncSubmitting(true);
     setSyncError('');
+    const loadedNotesLanguageCode = normalizeLanguageTag(syncPreview.preview.notes_language_code) ?? '';
+    const notesLanguageCode = syncSelection.pushFields.includes('notes')
+      ? (
+        loadedNotesLanguageCode && loadedNotesLanguageCode !== originalLanguageCode
+          ? (notesTargetLanguageChoice || originalLanguageCode)
+          : (loadedNotesLanguageCode || originalLanguageCode)
+      )
+      : undefined;
     try {
       const result = await onSyncPublicCrop({
         acceptedPublicLibraryTerms: needsLicense && acceptedLicense,
@@ -937,6 +948,7 @@ export function CropsPublishingWizardDialog({
         pinFields: syncSelection.pinFields,
         ...(currentHealthMappings.length ? { healthMappings: currentHealthMappings, cropUpdatedAt: crop.updated_at } : {}),
         ...(proposedProvenance ? { proposedProvenance } : {}),
+        ...(notesLanguageCode ? { notesLanguageCode } : {}),
       });
       if (!result.success) {
         setSyncError(result.error);
@@ -1087,6 +1099,9 @@ export function CropsPublishingWizardDialog({
       disabled={linkConfirmSubmitting || syncSubmitting || publishing}
       allowLocal
       keepMineLocally={!isSyncFlow}
+      notesLanguageCode={syncPreview.preview?.notes_language_code}
+      targetNotesLanguageCode={notesTargetLanguageChoice ?? originalLanguageCode}
+      onTargetNotesLanguageCodeChange={setNotesTargetLanguageChoice}
     />
   );
 

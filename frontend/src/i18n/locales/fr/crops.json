@@ -2610,7 +2610,10 @@
       "summaryPushMixed_one": "{{count}} valeur sera partagée, dont {{review}} soumise à examen",
       "summaryPushMixed_many": "{{count}} valeurs seront partagées, dont {{review}} soumises à examen",
       "summaryPushMixed_other": "{{count}} valeurs seront partagées, dont {{review}} soumises à examen",
-      "partlyPublished": "« {{name}} » a été synchronisée. Une partie de vos valeurs a été publiée directement, le reste attend l'examen de la modération."
+      "partlyPublished": "« {{name}} » a été synchronisée. Une partie de vos valeurs a été publiée directement, le reste attend l'examen de la modération.",
+      "notesLanguageAriaLabel": "Langue des notes partagées",
+      "notesLanguageAdd": "Ajouter comme version en {{language}}",
+      "notesLanguageImprove": "Améliorer la version en {{language}}"
     },
     "unlink": {
       "menuItem": "Supprimer le lien",

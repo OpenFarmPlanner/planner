@@ -2610,7 +2610,10 @@
       "summaryPushMixed_one": "Se compartirá {{count}} valor, {{review}} de ellos a revisión",
       "summaryPushMixed_many": "Se compartirán {{count}} valores, {{review}} de ellos a revisión",
       "summaryPushMixed_other": "Se compartirán {{count}} valores, {{review}} de ellos a revisión",
-      "partlyPublished": "«{{name}}» se ha sincronizado. Parte de tus valores se ha publicado directamente; el resto espera la revisión de la moderación."
+      "partlyPublished": "«{{name}}» se ha sincronizado. Parte de tus valores se ha publicado directamente; el resto espera la revisión de la moderación.",
+      "notesLanguageAriaLabel": "Idioma de las notas compartidas",
+      "notesLanguageAdd": "Añadir como versión en {{language}}",
+      "notesLanguageImprove": "Mejorar la versión en {{language}}"
     },
     "unlink": {
       "menuItem": "Quitar vínculo",

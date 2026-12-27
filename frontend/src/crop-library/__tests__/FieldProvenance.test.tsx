@@ -443,4 +443,49 @@ describe('ChangeProposalGroupReview provenance context (#2418)', () => {
       },
     });
   });
+
+  it('shows the target language chip on the notes group when notes_language_code is set (#3069)', () => {
+    const review: PublicCropProposalReview = {
+      proposal: 8,
+      proposal_updated_at: '2026-06-01T12:00:00Z',
+      kind: 'edit',
+      status: 'approvable',
+      base_status: 'recorded',
+      base_version: 1,
+      current_version: 1,
+      bulk_eligible: true,
+      inherited: {},
+      inherits_from: null,
+      identity_conflict: null,
+      decisions: [],
+      groups: [
+        {
+          key: 'notes',
+          fields: ['notes'],
+          status: 'apply',
+          base: { notes: { value: 'Nur deutsche Beschreibung', effective: 'Nur deutsche Beschreibung', inherited_from: null } },
+          current: { notes: { value: 'Nur deutsche Beschreibung', effective: 'Nur deutsche Beschreibung', inherited_from: null } },
+          proposed: { notes: 'Mijn Nederlandse beschrijving' },
+          changes: { notes: 'changed' },
+          decidable: true,
+          rejectable: true,
+          notes_language_code: 'nl',
+        },
+      ],
+    };
+
+    const { rerender } = render(<ChangeProposalGroupReview review={review} readOnly />);
+    expect(screen.getByTestId('proposal-group-notes-language-notes')).toHaveTextContent(/Nederlands|Dutch|Niederländisch/i);
+
+    rerender(
+      <ChangeProposalGroupReview
+        review={{
+          ...review,
+          groups: [{ ...review.groups[0], notes_language_code: null }],
+        }}
+        readOnly
+      />,
+    );
+    expect(screen.queryByTestId('proposal-group-notes-language-notes')).not.toBeInTheDocument();
+  });
 });

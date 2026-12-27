@@ -4116,7 +4116,9 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         })
         self.assertEqual(response.data['crop']['crop_display_name'], 'Broad bean')
         self.assertEqual(response.data['crop']['crop_display_language_code'], 'en')
-        self.assertEqual(response.data['crop']['description_language_code'], 'de')
+        self.assertEqual(response.data['crop']['notes'], 'English description')
+        self.assertEqual(response.data['crop']['notes_language_code'], 'en')
+        self.assertEqual(response.data['crop']['description_language_code'], 'en')
         self.assertEqual(response.data['crop']['crop_species_translations'], {
             'de': 'Ackerbohne',
             'en': 'Broad bean',
@@ -4131,7 +4133,8 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(detail_response.data['name'], 'Ackerbohne')
         self.assertEqual(detail_response.data['crop_display_name'], 'Broad bean')
         self.assertEqual(detail_response.data['crop_display_language_code'], 'en')
-        self.assertEqual(detail_response.data['description_language_code'], 'de')
+        self.assertEqual(detail_response.data['notes'], 'English description')
+        self.assertEqual(detail_response.data['description_language_code'], 'en')
 
     def test_imported_crop_detail_serves_german_name_when_requested(self):
         species = CropSpecies.objects.create(name='Localized Import Species 2')

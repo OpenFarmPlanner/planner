@@ -242,6 +242,7 @@ export function usePublicCropLibrary({
       healthMappings?: StagedPlantHealthMapping[];
       cropUpdatedAt?: string;
       proposedProvenance?: Record<string, import('../api/types').PublicCropProposedProvenance>;
+      notesLanguageCode?: string;
     },
   ) => {
     const response = await cropAPI.publicSync(cropId, {
@@ -252,6 +253,8 @@ export function usePublicCropLibrary({
       push_fields: data.pushFields,
       ...(data.pinFields?.length ? { pin_fields: data.pinFields } : {}),
       ...(data.acceptedPublicLibraryTerms ? { accepted_public_library_terms: true } : {}),
+      ...(data.pushFields.includes('notes') && data.notesLanguageCode
+        ? { notes_language_code: data.notesLanguageCode } : {}),
       ...(data.pushFields.length && data.proposedProvenance && Object.keys(data.proposedProvenance).length > 0
         ? { proposed_provenance: data.proposedProvenance } : {}),
     });
