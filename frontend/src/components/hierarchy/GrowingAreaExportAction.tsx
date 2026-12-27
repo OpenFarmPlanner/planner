@@ -4,6 +4,7 @@ import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import { useOutletContext } from 'react-router';
 import { AppTooltip } from '../AppTooltip';
 import { ExportDialog } from '../../export/ExportDialog';
+import { resolveExportSeasonId } from '../../export/exportSeason';
 import { readExportFormat, saveExportFormat } from '../../export/tabularFormats';
 import { fetchAllPaginated, layoutAPI } from '../../api/api';
 import { assertActiveProject } from '../../api/projectRequestScope';
@@ -62,7 +63,7 @@ export function GrowingAreaExportAction({
   const rotation = useContext(ParcelRotationContext);
   const context = useOutletContext<RootLayoutOutletContext | null>();
   const activeSeason = context?.activeSeason ?? null;
-  const season = activeSeason?.id ?? null;
+  const season = resolveExportSeasonId(projectId, context);
   const [open, setOpen] = useState(false);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), [projectId, season]);
