@@ -2420,6 +2420,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       column.field, { cell: (row: PlantingPlanRow) => ({ text: column.getValue(row) }) },
     ]));
     measurements.crop = { cell: row => ({ text: getCropLabel(row), extra: row.carried_over ? 24 : 0 }), defaultMax: 280 };
+    measurements.cultivation_type = { cell: row => ({ text: getPlanCultivationLabel(row) }) };
     measurements.bed = {
       cell: row => {
         const status = getTableRotationStatus(row.rotation_status, row.rotation_findings);
@@ -2470,7 +2471,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return { rows: persistedRows, ready: !isPlansLoading && !isHierarchyLoading,
       scope: `${numberLocale}:${activeSeasonId ?? ''}:${displayDateMode}:${hasCoarsePointer}`, measurements };
   }, [activeSeasonId, clipboardColumns, displayDateMode, formatDateForDisplay, getBedPath, getColumnDates, getCropLabel,
-    getDisplayedDate, getGridBedLabel, getRowHarvestOverlaps, hasCoarsePointer, hasTimingWindowFinding, isHierarchyLoading,
+    getDisplayedDate, getGridBedLabel, getPlanCultivationLabel, getRowHarvestOverlaps, hasCoarsePointer, hasTimingWindowFinding, isHierarchyLoading,
     isPlansLoading, numberLocale, persistedRows, t]);
   const columnSizing = useGridColumnSizing<PlantingPlanRow>(columns, "plantingPlans", userId, activeProjectId, sizingContents);
 
