@@ -1,6 +1,7 @@
 id = "swedish-interface"
 category = "new"
-highlight = false
+highlight = true
+languages = ["sv"]
 
 [text.de]
 summary = "Du kannst OpenFarmPlanner und das Handbuch jetzt auf Schwedisch nutzen."
