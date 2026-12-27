@@ -192,7 +192,7 @@ test.describe('notification dropdown', () => {
     await expect(page.getByText(de.bell.noUnread)).toBeVisible();
   });
 
-  test('compact topbar: the More menu leads with the full-history link within the viewport', async ({ page }, info) => {
+  test('compact topbar: the More menu leads with one notification row opening unread notifications', async ({ page }, info) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/app/crops');
     await expectNoHorizontalPageOverflow(page);
@@ -201,12 +201,14 @@ test.describe('notification dropdown', () => {
     await page.getByRole('button', { name: 'Benachrichtigungen (22 ungelesen)' }).click();
     const menu = page.getByRole('menu');
     await expect(menu).toBeVisible();
-    const showAll = menu.getByRole('menuitem', { name: SHOW_ALL, exact: true });
-    await expect(showAll).toBeInViewport();
+    const notificationsRow = menu.getByRole('menuitem', { name: 'Benachrichtigungen (22 ungelesen)', exact: true });
+    await expect(notificationsRow).toBeInViewport();
+    await expect(menu.getByRole('menuitem', { name: SHOW_ALL, exact: true })).toHaveCount(0);
+    await expect(menu.getByRole('menuitem').filter({ hasText: 'Sorte 1' })).toHaveCount(0);
     await expectInsideViewport(page, scroller(menu));
     await page.screenshot({ path: info.outputPath('more-portrait.png'), animations: 'disabled' });
-    await showAll.click();
-    await expect(page).toHaveURL(/\/app\/notifications$/);
+    await notificationsRow.click();
+    await expect(page).toHaveURL(/\/app\/notifications\?filter=unread$/);
   });
 
   test('short phone landscape keeps the panel and its footer inside the viewport', async ({ page }, info) => {
