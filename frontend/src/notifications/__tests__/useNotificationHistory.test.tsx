@@ -458,3 +458,47 @@ describe('applyRead', () => {
     await waitFor(() => expect(result.current.notifications).toEqual([notification(1, true)]));
   });
 });
+
+describe('filter', () => {
+  it('passes is_read=false when filtering to unread notifications', async () => {
+    renderHook(() => useNotificationHistory(0, 'unread'));
+
+    await waitFor(() => expect(listMock).toHaveBeenCalledWith({
+      page: 1, page_size: NOTIFICATION_HISTORY_PAGE_SIZE, is_read: false,
+    }));
+  });
+
+  it('resets to page 1 in a single request when the filter changes', async () => {
+    const { result, rerender } = renderHook(
+      ({ filter }) => useNotificationHistory(0, filter),
+      { initialProps: { filter: 'all' as 'all' | 'unread' } },
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    act(() => result.current.goToPage(3));
+    await waitFor(() => expect(listMock).toHaveBeenLastCalledWith({
+      page: 3, page_size: NOTIFICATION_HISTORY_PAGE_SIZE,
+    }));
+    listMock.mockClear();
+
+    rerender({ filter: 'unread' });
+
+    await waitFor(() => expect(result.current.page).toBe(1));
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(1));
+    expect(listMock).toHaveBeenCalledWith({
+      page: 1, page_size: NOTIFICATION_HISTORY_PAGE_SIZE, is_read: false,
+    });
+  });
+
+  it('keeps rows marked read in place when unread filter is active', async () => {
+    listMock.mockResolvedValue(page({ results: [notification(1), notification(2)], count: 2, unreadCount: 2 }));
+    const { result } = renderHook(() => useNotificationHistory(0, 'unread'));
+    await waitFor(() => expect(result.current.notifications).toHaveLength(2));
+
+    act(() => result.current.applyRead(notification(1)));
+
+    expect(result.current.notifications.map((entry) => entry.is_read)).toEqual([true, false]);
+    expect(result.current.unreadCount).toBe(1);
+    expect(listMock).toHaveBeenCalledTimes(1);
+  });
+});
+

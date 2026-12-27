@@ -15,7 +15,12 @@
     "emptyDescription": "Le decisioni sulle tue proposte e gli avvisi dalla biblioteca delle colture compaiono qui appena c'è qualcosa da comunicare.",
     "pageAriaLabel": "Pagina {{page}}",
     "nextPageAriaLabel": "Pagina successiva",
-    "previousPageAriaLabel": "Pagina precedente"
+    "previousPageAriaLabel": "Pagina precedente",
+    "filter": {
+      "ariaLabel": "Filtra notifiche",
+      "all": "Tutte",
+      "unread": "Non lette"
+    }
   },
   "markAllRead": {
     "label": "Segna tutte come lette",

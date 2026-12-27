@@ -7,9 +7,8 @@ import { useNotificationMenuItems } from '../notifications/useNotificationMenuIt
 import i18n from '../i18n/config';
 import type { AppNotification } from '../api/types';
 
-const { notificationListMock, notificationMarkReadMock, navigateMock } = vi.hoisted(() => ({
+const { notificationListMock, navigateMock } = vi.hoisted(() => ({
   notificationListMock: vi.fn(),
-  notificationMarkReadMock: vi.fn(),
   navigateMock: vi.fn(),
 }));
 
@@ -17,7 +16,7 @@ vi.mock('../api/api', async () => {
   const actual = await vi.importActual<typeof import('../api/api')>('../api/api');
   return {
     ...actual,
-    notificationAPI: { list: notificationListMock, markRead: notificationMarkReadMock },
+    notificationAPI: { list: notificationListMock, markRead: vi.fn() },
   };
 });
 
@@ -38,7 +37,7 @@ const notification = (overrides: Partial<AppNotification> = {}): AppNotification
   ...overrides,
 });
 
-/** Mirrors RootLayout's compact branch: the entries are built outside the menu and passed in. */
+/** Mirrors RootLayout's compact branch: the row is built outside the menu and passed in. */
 function MenuHarness({ compact }: { compact: boolean }) {
   const controller = useNotifications(true);
   const items = useNotificationMenuItems(controller, () => {});
@@ -74,98 +73,105 @@ const renderMenu = (compact = true) => render(
   </MemoryRouter>,
 );
 
-describe('GlobalMenu notifications section', () => {
+const mockUnreadList = (unreadCount: number, results: AppNotification[] = []) => {
+  notificationListMock.mockResolvedValue({
+    data: { count: unreadCount, next: null, previous: null, results, unread_count: unreadCount },
+  });
+};
+
+describe('GlobalMenu notifications row', () => {
   beforeEach(() => {
     notificationListMock.mockReset();
-    notificationMarkReadMock.mockReset();
     navigateMock.mockReset();
-    notificationMarkReadMock.mockResolvedValue({ data: notification({ is_read: true }) });
-    notificationListMock.mockResolvedValue({
-      data: { count: 1, next: null, previous: null, results: [notification()], unread_count: 1 },
-    });
+    mockUnreadList(1, [notification()]);
   });
 
-  it('lists the notifications inside the compact topbar menu', async () => {
+  it('shows a single row with the unread count and removes the inline notification list', async () => {
+    mockUnreadList(20, Array.from({ length: 20 }, (_, i) => notification({ id: i + 1 })));
     renderMenu();
 
-    expect(await screen.findByText('Dein Vorschlag für die Kulturart „Kürbis“ wurde angenommen.')).toBeInTheDocument();
-    expect(screen.getByText(/vor 2 Tagen/)).toBeInTheDocument();
-    expect(screen.getByText('Benachrichtigungen')).toBeInTheDocument();
+    const row = await screen.findByRole('menuitem', { name: 'Benachrichtigungen (20 ungelesen)' });
+    expect(row).toHaveTextContent('Benachrichtigungen');
+    expect(row).toHaveTextContent('20');
+    expect(screen.queryByText('Dein Vorschlag für die Kulturart „Kürbis“ wurde angenommen.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Alle Benachrichtigungen anzeigen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Keine neuen Benachrichtigungen')).not.toBeInTheDocument();
+    // Only the row and divider sit before the project section label.
+    const menuChildren = Array.from(screen.getByRole('menu').children);
+    expect(menuChildren[0]).toBe(row);
+    expect(menuChildren[1].tagName).toBe('HR');
+    expect(menuChildren[2]).toHaveTextContent('Projektaktionen');
   });
 
-  it('marks the clicked entry as read and navigates', async () => {
+  it.each([
+    [1, '1', 'Benachrichtigungen (1 ungelesen)'],
+    [20, '20', 'Benachrichtigungen (20 ungelesen)'],
+    [100, '99+', 'Benachrichtigungen (100 ungelesen)'],
+    [142, '99+', 'Benachrichtigungen (142 ungelesen)'],
+  ])('formats count %i as %s and exposes the exact count in the accessible name', async (count, expectedBadge, expectedLabel) => {
+    mockUnreadList(count, [notification()]);
     renderMenu();
 
-    fireEvent.click(await screen.findByText('Dein Vorschlag für die Kulturart „Kürbis“ wurde angenommen.'));
-
-    await waitFor(() => expect(notificationMarkReadMock).toHaveBeenCalledWith(1));
-    expect(navigateMock).toHaveBeenCalledWith('/app/crop-library?cropId=42');
+    const row = await screen.findByRole('menuitem', { name: expectedLabel });
+    expect(row).toHaveTextContent(expectedBadge);
+    if (count > 99) {
+      expect(row).not.toHaveTextContent(String(count));
+    }
   });
 
-  it('shows a subtle hint when nothing is unread, and still links to the history', async () => {
-    notificationListMock.mockResolvedValue({
-      data: { count: 0, next: null, previous: null, results: [], unread_count: 0 },
-    });
-
+  it('opens /app/notifications filtered to unread when unread notifications exist', async () => {
+    mockUnreadList(3, [notification()]);
     renderMenu();
 
-    expect(await screen.findByText('Keine neuen Benachrichtigungen')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Benachrichtigungen (3 ungelesen)' }));
 
-    fireEvent.click(screen.getByText('Alle Benachrichtigungen anzeigen'));
+    expect(navigateMock).toHaveBeenCalledWith('/app/notifications?filter=unread');
+  });
+
+  it('shows no count and opens /app/notifications (all) when nothing is unread', async () => {
+    mockUnreadList(0, []);
+    renderMenu();
+
+    await waitFor(() => expect(notificationListMock).toHaveBeenCalled());
+    const row = screen.getByRole('menuitem', { name: 'Benachrichtigungen' });
+    expect(row).toHaveTextContent(/^Benachrichtigungen$/);
+
+    fireEvent.click(row);
 
     expect(navigateMock).toHaveBeenCalledWith('/app/notifications');
   });
 
-  it('drops entries that were marked read since the last load', async () => {
-    notificationListMock.mockResolvedValue({
-      data: {
-        count: 2,
-        next: null,
-        previous: null,
-        results: [
-          notification(),
-          notification({ id: 2, notification_type: 'crop_species_proposal_rejected', context: { name: 'Rote Bete' }, is_read: true }),
-        ],
-        unread_count: 1,
-      },
-    });
-
+  it('stays usable without a count when loading notifications failed', async () => {
+    notificationListMock.mockRejectedValue(new Error('network error'));
     renderMenu();
 
-    expect(await screen.findByText('Dein Vorschlag für die Kulturart „Kürbis“ wurde angenommen.')).toBeInTheDocument();
-    expect(screen.queryByText('Dein Vorschlag für die Kulturart „Rote Bete“ wurde abgelehnt.')).not.toBeInTheDocument();
+    await waitFor(() => expect(notificationListMock).toHaveBeenCalled());
+    const row = await screen.findByRole('menuitem', { name: 'Benachrichtigungen' });
+    expect(row).not.toHaveAttribute('aria-disabled', 'true');
+    expect(row).toHaveTextContent(/^Benachrichtigungen$/);
+    expect(screen.queryByText('Benachrichtigungen konnten nicht geladen werden.')).not.toBeInTheDocument();
+
+    fireEvent.click(row);
+
+    expect(navigateMock).toHaveBeenCalledWith('/app/notifications');
   });
 
-  it('opens with focus in its first section instead of further down the list', async () => {
+  it('opens with focus at the top of the menu before project actions', async () => {
     renderMenu();
 
-    await screen.findByText('Dein Vorschlag für die Kulturart „Kürbis“ wurde angenommen.');
-
-    // MUI's default `selectedMenu` variant hands the initial focus to a
-    // *selected* item further down (originally the active language), and
-    // focusing it scrolls the menu there, which made the dropdown open showing
-    // its bottom. Focus has to stay in the first section.
+    const row = await screen.findByRole('menuitem', { name: 'Benachrichtigungen (1 ungelesen)' });
     const menuItems = Array.from(screen.getByRole('menu').querySelectorAll('li'));
-    const secondSectionLabel = screen.getByRole('menuitem', { name: 'Projektaktionen' });
+    const projectSectionLabel = screen.getByRole('menuitem', { name: 'Projektaktionen' });
 
     await waitFor(() => expect(menuItems).toContain(document.activeElement));
-    expect(menuItems.indexOf(document.activeElement as HTMLElement))
-      .toBeLessThan(menuItems.indexOf(secondSectionLabel));
+    expect(document.activeElement).toBe(row);
+    expect(menuItems.indexOf(row)).toBeLessThan(menuItems.indexOf(projectSectionLabel));
   });
 
-  it('omits the section entirely on the full topbar, where the bell owns it', async () => {
+  it('omits the row entirely on the full topbar, where the bell owns it', async () => {
     renderMenu(false);
 
     await waitFor(() => expect(notificationListMock).toHaveBeenCalled());
-    expect(screen.queryByText('Dein Vorschlag für die Kulturart „Kürbis“ wurde angenommen.')).not.toBeInTheDocument();
-    expect(screen.queryByText('Benachrichtigungen')).not.toBeInTheDocument();
-  });
-  it('puts the link to the full history before the rows, so it stays near the top with many entries', async () => {
-    renderMenu();
-
-    const row = await screen.findByText('Dein Vorschlag für die Kulturart „Kürbis“ wurde angenommen.');
-    const showAll = screen.getByText('Alle Benachrichtigungen anzeigen');
-
-    expect(showAll.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: /Benachrichtigungen/ })).not.toBeInTheDocument();
   });
 });

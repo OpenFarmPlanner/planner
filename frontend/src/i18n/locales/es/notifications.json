@@ -15,7 +15,12 @@
     "emptyDescription": "Aquí aparecen las decisiones sobre tus propuestas y los avisos de la biblioteca de cultivos en cuanto haya novedades.",
     "pageAriaLabel": "Página {{page}}",
     "nextPageAriaLabel": "Página siguiente",
-    "previousPageAriaLabel": "Página anterior"
+    "previousPageAriaLabel": "Página anterior",
+    "filter": {
+      "ariaLabel": "Filtrar notificaciones",
+      "all": "Todas",
+      "unread": "Sin leer"
+    }
   },
   "markAllRead": {
     "label": "Marcar todo como leído",

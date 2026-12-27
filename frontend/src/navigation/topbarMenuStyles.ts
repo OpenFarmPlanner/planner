@@ -18,7 +18,7 @@ export const MORE_MENU_BUTTON_SX = {
 } as const;
 
 // Section label rows inside the topbar menus ("APP", "ACCOUNT",
-// "BENACHRICHTIGUNGEN", "PROJEKTAKTIONEN"). They are `MenuItem`s only so MUI
+// "PROJEKTAKTIONEN"). They are `MenuItem`s only so MUI
 // keeps them in the list it renders; as labels they are never a touch target,
 // so the item's default minimum height is dropped in favour of compact padding.
 export const MENU_SECTION_LABEL_SX = {

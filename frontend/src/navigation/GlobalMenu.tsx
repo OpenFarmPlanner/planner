@@ -54,9 +54,9 @@ interface GlobalMenuProps {
   onLeaveDemoProject: () => Promise<void>;
   onLogout: () => Promise<void>;
   /**
-   * Notification entries for the compact layout, where the topbar has no room
-   * for a bell. Built by the owner (`useNotificationMenuItems`) rather than
-   * here, so this menu keeps needing no router or data-fetching context.
+   * Single notification entry for the compact layout, where the topbar has no
+   * room for a bell. Built by the owner (`useNotificationMenuItems`) rather
+   * than here, so this menu keeps needing no router or data-fetching context.
    */
   notificationItems?: ReactNode[];
   t: (key: string) => string;
@@ -218,8 +218,7 @@ export function GlobalMenu(props: GlobalMenuProps) {
   ] : []);
 
   const mobileMenuItems = [
-    ...(notificationItems ? [
-      <MenuItem key="mobile-section-notifications" disabled sx={MENU_SECTION_LABEL_SX}>{t('globalMenu.notifications')}</MenuItem>,
+    ...(notificationItems && notificationItems.length > 0 ? [
       ...notificationItems,
       <Divider key="mobile-divider-notifications" />,
     ] : []),
