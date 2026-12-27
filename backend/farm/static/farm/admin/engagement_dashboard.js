@@ -105,6 +105,76 @@
     return null;
   }
 
+  function clearState() {
+    pendingState = null;
+    try {
+      window.sessionStorage.removeItem(STORAGE_KEY);
+    } catch (_err) {
+      /* Ignore storage quota or privacy-mode errors. */
+    }
+  }
+
+  function focusWithoutScroll(target) {
+    if (!target || typeof target.focus !== "function") {
+      return;
+    }
+    try {
+      target.focus({ preventScroll: true });
+    } catch (_err) {
+      target.focus();
+    }
+  }
+
+  function isActiveOrSameDocumentLink(link) {
+    if (link.getAttribute("aria-current") === "true") {
+      return true;
+    }
+    try {
+      var target = new URL(link.href, window.location.href);
+      return (
+        Boolean(target.hash) &&
+        target.origin === window.location.origin &&
+        target.pathname === window.location.pathname &&
+        target.search === window.location.search
+      );
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function isSameDocumentFormSubmit(form, submitter) {
+    var method = (
+      (submitter && submitter.getAttribute("formmethod")) ||
+      form.getAttribute("method") ||
+      "get"
+    ).toLowerCase();
+    if (method !== "get") {
+      return false;
+    }
+    try {
+      var action =
+        (submitter && submitter.getAttribute("formaction")) ||
+        form.getAttribute("action") ||
+        window.location.href;
+      var target = new URL(action, window.location.href);
+      if (!target.hash) {
+        return false;
+      }
+      var formData = new FormData(form);
+      if (submitter && submitter.name) {
+        formData.append(submitter.name, submitter.value || "");
+      }
+      target.search = new URLSearchParams(formData).toString();
+      return (
+        target.origin === window.location.origin &&
+        target.pathname === window.location.pathname &&
+        target.search === window.location.search
+      );
+    } catch (_err) {
+      return false;
+    }
+  }
+
   function restoreState() {
     var saved = consumeState();
     openDetailsForHash(window.location.hash);
@@ -122,17 +192,46 @@
         window.scrollTo(0, scrollY);
       });
     }
-    var target = findControl(saved.controlId) || findControl(saved.fallbackId);
-    if (target && typeof target.focus === "function") {
-      try {
-        target.focus({ preventScroll: true });
-      } catch (_err) {
-        target.focus();
-      }
-    }
+    focusWithoutScroll(findControl(saved.controlId) || findControl(saved.fallbackId));
   }
 
   function bindHandlers() {
+    var pendingInputSubmit = null;
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" || event.isComposing) {
+        return;
+      }
+      var target = event.target;
+      if (
+        target &&
+        target.tagName === "INPUT" &&
+        target.type !== "submit" &&
+        target.type !== "button" &&
+        target.type !== "reset" &&
+        target.type !== "image" &&
+        target.form &&
+        target.form.matches("form[data-usage-control]") &&
+        target.hasAttribute("data-usage-control")
+      ) {
+        pendingInputSubmit = {
+          form: target.form,
+          controlId: target.getAttribute("data-usage-control"),
+        };
+      } else {
+        pendingInputSubmit = null;
+      }
+    });
+
+    document.addEventListener("focusin", function (event) {
+      if (
+        pendingInputSubmit &&
+        event.target.getAttribute("data-usage-control") !== pendingInputSubmit.controlId
+      ) {
+        pendingInputSubmit = null;
+      }
+    });
+
     document.addEventListener("click", function (event) {
       if (
         event.defaultPrevented ||
@@ -144,6 +243,12 @@
       ) {
         return;
       }
+      var submitButton = event.target.closest(
+        'form[data-usage-control] button[type="submit"], form[data-usage-control] input[type="submit"]'
+      );
+      if (submitButton && (event.detail > 0 || !event.isTrusted)) {
+        pendingInputSubmit = null;
+      }
       var jumpLink = event.target.closest("a[data-usage-jump]");
       if (jumpLink) {
         openDetailsForHash(jumpLink.getAttribute("href"));
@@ -151,6 +256,14 @@
       }
       var link = event.target.closest("a[data-usage-control]");
       if (!link || (link.target && link.target !== "_self")) {
+        return;
+      }
+      if (isActiveOrSameDocumentLink(link)) {
+        event.preventDefault();
+        clearState();
+        if (document.activeElement !== link) {
+          focusWithoutScroll(link);
+        }
         return;
       }
       saveState(
@@ -165,14 +278,30 @@
         return;
       }
       var submitter = event.submitter;
+      var inputSubmitControlId =
+        pendingInputSubmit && pendingInputSubmit.form === form
+          ? pendingInputSubmit.controlId
+          : "";
+      pendingInputSubmit = null;
       var controlId =
+        inputSubmitControlId ||
         (submitter && submitter.getAttribute("data-usage-control")) ||
         form.getAttribute("data-usage-control-input") ||
         form.getAttribute("data-usage-control");
-      var fallbackId =
-        (submitter && submitter.getAttribute("data-usage-fallback")) ||
-        form.getAttribute("data-usage-fallback") ||
-        "";
+      var fallbackId = inputSubmitControlId
+        ? form.getAttribute("data-usage-fallback") || ""
+        : (submitter && submitter.getAttribute("data-usage-fallback")) ||
+          form.getAttribute("data-usage-fallback") ||
+          "";
+      if (isSameDocumentFormSubmit(form, submitter)) {
+        event.preventDefault();
+        clearState();
+        var target = findControl(controlId) || findControl(fallbackId);
+        if (target && document.activeElement !== target) {
+          focusWithoutScroll(target);
+        }
+        return;
+      }
       saveState(controlId, fallbackId);
     });
 

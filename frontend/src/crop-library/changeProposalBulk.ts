@@ -213,9 +213,10 @@ const KNOWN_REASONS = new Set([
   // An open question or an unread reply keeps a contribution in single review (#2753).
   'question_open', 'reply_unread',
   // A prepared species correction that also renames the variety, a change
-  // deselected in a package review (#2931), or a current AI suggestion that
-  // differs from approving the whole contribution (#3165).
-  'identity_change', 'deselected', 'ai_suggestion_deviates',
+  // deselected in a package review (#2931), a current AI suggestion that
+  // differs from approving the whole contribution (#3165), or invalid saved
+  // parent link/pin fields (#3160).
+  'identity_change', 'deselected', 'ai_suggestion_deviates', 'parent_fields_invalid',
 ]);
 
 /** The i18n key of why a proposal was left to single review; unknown codes read as a failure. */

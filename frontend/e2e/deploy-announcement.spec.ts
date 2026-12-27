@@ -45,7 +45,7 @@ test.describe('deploy announcement', () => {
 
     announce(300);
     await expect(page.locator(BANNER)).toContainText(
-      'OpenFarmPlanner wird in 5 Minuten aktualisiert. Bitte speichere deine Eingaben.',
+      'OpenFarmPlanner wird in 5 Minuten aktualisiert. Bitte speichere bis dahin deine Eingaben. Danach ist Speichern für etwa 4 Minuten nicht möglich.',
       { timeout: 20_000 },
     );
     await expect(page.getByRole('status').filter({ hasText: 'wird in 5 Minuten aktualisiert' })).toHaveCount(1);
@@ -110,7 +110,7 @@ test.describe('deploy announcement', () => {
     }));
     await openDashboard(page);
     const banner = page.locator(BANNER);
-    await expect(banner).toContainText('Eine neue Version von OpenFarmPlanner ist verfügbar.');
+    await expect(banner).toContainText('OpenFarmPlanner wurde aktualisiert. Du kannst wieder speichern.');
     await expect(banner.getByRole('button', { name: 'Neu laden' })).toBeVisible();
 
     // Reading the page is not interrupted: the document survives, a marker on it proves that.
@@ -134,7 +134,7 @@ test.describe('deploy announcement', () => {
     await expect(page).toHaveURL(/\/app\/planting-plans/);
     expect(await sameDocument()).toBeUndefined();
     await page.waitForLoadState('networkidle');
-    await expect(banner).toContainText('Eine neue Version');
+    await expect(banner).toContainText('OpenFarmPlanner wurde aktualisiert. Du kannst wieder speichern.');
 
     // Once per server version: the next page change stays in the app.
     await mark();

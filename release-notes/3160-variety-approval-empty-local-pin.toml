@@ -1,0 +1,28 @@
+id = "3160-variety-approval-empty-local-pin"
+category = "fixed"
+highlight = false
+audience = "moderators"
+
+[text.de]
+summary = "Neue Sorten lassen sich freigeben, wenn ein lokal fixierter Wert der Kultur geleert wurde; ungültige Verknüpfungsfelder zeigen eine klare Meldung."
+
+[text.en]
+summary = "New varieties can now be approved after a locally pinned parent value is cleared; invalid link or pin fields show a clear message."
+
+[text.fr]
+summary = "Les nouvelles variétés peuvent être validées si une valeur épinglée de la culture parente a été vidée ; les champs invalides affichent un message clair."
+
+[text.es]
+summary = "Las nuevas variedades se pueden aprobar si se vació un valor fijado del cultivo principal; los campos no válidos muestran un mensaje claro."
+
+[text.it]
+summary = "Le nuove varietà possono essere approvate se un valore fissato della coltura madre è stato svuotato; i campi non validi mostrano un messaggio chiaro."
+
+[text.pt]
+summary = "As novas variedades podem ser aprovadas se um valor fixado da cultura principal tiver sido limpo; campos inválidos mostram uma mensagem clara."
+
+[text.nl]
+summary = "Nieuwe rassen kunnen worden goedgekeurd als een lokaal vastgezet veld is geleegd; ongeldige koppel- of vastzetvelden tonen een duidelijke melding."
+
+[text.sv]
+summary = "Nya sorter kan godkännas om ett lokalt låst värde har tömts; ogiltiga kopplings- eller låsningsfält visar ett tydligt meddelande."
