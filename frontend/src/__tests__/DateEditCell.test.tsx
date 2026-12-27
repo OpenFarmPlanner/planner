@@ -128,13 +128,19 @@ describe('DateEditCell', () => {
     expect(onCommitted).toHaveBeenCalledWith(new Date('2026-05-12T00:00:00'));
   });
 
-  it('does not commit invalid directly typed dates', () => {
+  it('passes invalid directly typed dates for validation without committing', async () => {
     const { input, setEditCellValue, onCommitted } = renderDateEditCell();
 
     fireEvent.change(input, { target: { value: '32.13.2026' } });
 
     expect(input).toHaveDisplayValue('32.13.2026');
-    expect(setEditCellValue).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(setEditCellValue).toHaveBeenCalledWith({
+        id: 1,
+        field: 'planting_date',
+        value: '32.13.2026',
+      });
+    });
     expect(onCommitted).not.toHaveBeenCalled();
   });
 
@@ -221,5 +227,99 @@ describe('DateEditCell', () => {
       />,
     );
     expect(screen.getByRole('textbox')).toHaveDisplayValue('19.12.2022');
+  });
+
+  it('supports Dutch dash notation, placeholder and arrow keys', async () => {
+    const { default: i18n } = await import('../i18n');
+    await i18n.changeLanguage('nl');
+    try {
+      const { input, setEditCellValue, onCommitted } = renderDateEditCell(new Date('2026-01-31T00:00:00'));
+
+      expect(input).toHaveDisplayValue('31-01-2026');
+      expect(input).toHaveAttribute('placeholder', 'DD-MM-JJJJ');
+
+      fireEvent.change(input, { target: { value: '31-1-2006' } });
+      await waitFor(() => {
+        expect(setEditCellValue).toHaveBeenCalledWith({
+          id: 1,
+          field: 'planting_date',
+          value: new Date(2006, 0, 31),
+        });
+      });
+      expect(onCommitted).toHaveBeenCalledWith(new Date(2006, 0, 31));
+
+      fireEvent.change(input, { target: { value: '31-01-2006' } });
+      input.setSelectionRange(3, 5);
+      fireEvent.keyDown(input, { key: 'ArrowUp' });
+      await waitFor(() => {
+        expect(setEditCellValue).toHaveBeenLastCalledWith({
+          id: 1,
+          field: 'planting_date',
+          value: new Date(2006, 1, 28),
+        });
+      });
+      expect(input).toHaveDisplayValue('28-02-2006');
+    } finally {
+      await i18n.changeLanguage('de');
+    }
+  });
+
+  it('supports French slash notation, placeholder and arrow keys', async () => {
+    const { default: i18n } = await import('../i18n');
+    await i18n.changeLanguage('fr');
+    try {
+      const { input, setEditCellValue, onCommitted } = renderDateEditCell(new Date('2026-01-31T00:00:00'));
+
+      expect(input).toHaveDisplayValue('31/01/2026');
+      expect(input).toHaveAttribute('placeholder', 'JJ/MM/AAAA');
+
+      fireEvent.change(input, { target: { value: '31/1/2006' } });
+      await waitFor(() => {
+        expect(setEditCellValue).toHaveBeenCalledWith({
+          id: 1,
+          field: 'planting_date',
+          value: new Date(2006, 0, 31),
+        });
+      });
+      expect(onCommitted).toHaveBeenCalledWith(new Date(2006, 0, 31));
+
+      fireEvent.change(input, { target: { value: '31/01/2006' } });
+      input.setSelectionRange(6, 10);
+      fireEvent.keyDown(input, { key: 'ArrowUp' });
+      await waitFor(() => {
+        expect(setEditCellValue).toHaveBeenLastCalledWith({
+          id: 1,
+          field: 'planting_date',
+          value: new Date(2007, 0, 31),
+        });
+      });
+      expect(input).toHaveDisplayValue('31/01/2007');
+    } finally {
+      await i18n.changeLanguage('de');
+    }
+  });
+
+  it('rejects ambiguous slash dates in English', async () => {
+    const { default: i18n } = await import('../i18n');
+    await i18n.changeLanguage('en');
+    try {
+      const { input, setEditCellValue, onCommitted } = renderDateEditCell(new Date('2026-01-31T00:00:00'));
+
+      expect(input).toHaveDisplayValue('31.01.2026');
+      expect(input).toHaveAttribute('placeholder', 'DD.MM.YYYY');
+
+      fireEvent.change(input, { target: { value: '1/2/2006' } });
+      expect(input).toHaveDisplayValue('1/2/2006');
+      await waitFor(() => {
+        expect(setEditCellValue).toHaveBeenCalledWith({
+          id: 1,
+          field: 'planting_date',
+          value: '1/2/2006',
+        });
+      });
+      expect(onCommitted).not.toHaveBeenCalled();
+    } finally {
+      await i18n.changeLanguage('de');
+    }
   });
 });
