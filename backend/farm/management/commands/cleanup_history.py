@@ -22,6 +22,7 @@ from farm.services.change_packages import purge_empty_packages as purge_empty_ch
 from farm.services.crop_library_usage import WINDOW_DAYS
 from farm.services.engagement_dashboard import human_entity_revision_filter
 from farm.services.moderation_suggestions import purge_expired as purge_moderation_suggestions
+from farm.services.token_expiry_reminders import send_token_expiry_reminders
 from farm.services.usage_capture import ACTIVITY_RETENTION_DAYS
 
 
@@ -105,11 +106,14 @@ class Command(BaseCommand):
         purge_moderation_suggestions(now)
         # Change packages left without any change (#2931).
         purge_empty_change_packages(now)
+        # Seven-day expiry reminders for project API tokens (#3161).
+        reminders_sent = send_token_expiry_reminders(now)
 
         self.stdout.write(
             self.style.SUCCESS(
                 f"Deleted {deleted_entity} entity, {deleted_crop} legacy crop, "
                 f"{deleted_project} legacy project historical records and "
-                f"{deleted_batches} empty batch operations."
+                f"{deleted_batches} empty batch operations; "
+                f"sent {reminders_sent} API token expiry reminders."
             )
         )

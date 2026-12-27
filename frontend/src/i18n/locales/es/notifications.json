@@ -71,7 +71,8 @@
     "moderator_invitation": "Te han invitado a moderar la biblioteca de cultivos.",
     "moderator_invitation_accepted": "{{name}} ha aceptado la invitación para moderar.",
     "moderator_invitation_declined": "{{name}} ha rechazado la invitación para moderar.",
-    "moderator_role_removed": "Se te ha quitado el rol de moderador de la biblioteca de cultivos."
+    "moderator_role_removed": "Se te ha quitado el rol de moderador de la biblioteca de cultivos.",
+    "api_token_expiring": "Tu token de API «{{name}}» caduca el {{date}}. Crea uno nuevo a tiempo si aún lo necesitas."
   },
   "reviewFeedback": {
     "label": "Comentarios de la moderación",

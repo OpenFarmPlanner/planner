@@ -63,7 +63,8 @@
     "moderator_invitation": "Je bent uitgenodigd om de gewassenbibliotheek te modereren.",
     "moderator_invitation_accepted": "{{name}} heeft de uitnodiging om te modereren geaccepteerd.",
     "moderator_invitation_declined": "{{name}} heeft de uitnodiging om te modereren afgewezen.",
-    "moderator_role_removed": "Je moderatorrol voor de gewassenbibliotheek is ingetrokken."
+    "moderator_role_removed": "Je moderatorrol voor de gewassenbibliotheek is ingetrokken.",
+    "api_token_expiring": "Je API-token ‘{{name}}’ verloopt op {{date}}. Maak op tijd een nieuw token aan als je het nog nodig hebt."
   },
   "reviewFeedback": {
     "label": "Feedback van de moderatie",

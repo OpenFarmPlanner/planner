@@ -11,6 +11,8 @@ import type { AppNotification, PublicCropFieldChange } from '../api/types';
 import { formatPublicCropFieldChanges } from '../crop-library/components/publicCropLibrary/formatters';
 import { MODERATION_PAGE_PATH, moderationTabPath } from '../crop-library/moderationTabs';
 import { MODERATOR_ROLE_SETTINGS_PATH } from '../crop-library/moderatorRole';
+import { ACCOUNT_SETTINGS_PATH } from '../components/settings/settingsSearchEntries';
+import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import { getCropFieldLabel } from '../pages/cropsHistoryUtils';
 import { SPECIES_REVIEW_PARAM } from '../crops/speciesReview/speciesReviewModel';
 
@@ -26,7 +28,10 @@ function buildMessageContext(
   notification: AppNotification,
   tCrops: TFunction,
 ): Record<string, unknown> {
-  const context = withAnonymousPreparer(notification, tCrops);
+  const context = withFormattedTokenExpiry(
+    withAnonymousPreparer(notification, tCrops),
+    notification,
+  );
   const changedFields = (context as { changed_fields?: unknown }).changed_fields;
   if (!Array.isArray(changedFields) || changedFields.length === 0) {
     return context;
@@ -34,6 +39,28 @@ function buildMessageContext(
   return {
     ...context,
     changes: formatPublicCropFieldChanges(changedFields as PublicCropFieldChange[], tCrops),
+  };
+}
+
+/** Format an API token expiry timestamp in the reader's active locale (#3161). */
+function withFormattedTokenExpiry(
+  context: Record<string, unknown>,
+  notification: AppNotification,
+): Record<string, unknown> {
+  if (notification.notification_type !== 'api_token_expiring') {
+    return context;
+  }
+  const expiresAt = context.expires_at;
+  if (typeof expiresAt !== 'string' || !expiresAt) {
+    return context;
+  }
+  const parsed = new Date(expiresAt);
+  if (Number.isNaN(parsed.getTime())) {
+    return context;
+  }
+  return {
+    ...context,
+    date: parsed.toLocaleDateString(getActiveFormattingLocale()),
   };
 }
 
@@ -228,6 +255,13 @@ export function getNotificationLink(notification: AppNotification): string | nul
   }
   if (notification.notification_type === 'moderator_request_approved') {
     return MODERATION_PAGE_PATH;
+  }
+  // API token expiry reminders open the API tokens in account settings (#3161).
+  if (
+    notification.notification_type === 'api_token_expiring'
+    || notification.target_type === 'api_tokens'
+  ) {
+    return `${ACCOUNT_SETTINGS_PATH}#api-access`;
   }
   // The invitation is answered, and the role shown, in the account settings (#2923).
   if (

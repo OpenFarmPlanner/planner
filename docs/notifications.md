@@ -220,6 +220,21 @@ the situation rather than in `crops.services`:
   page (`/app/public-library-moderation?contributionId=<id>`). See
   [account-trust-levels.md](./account-trust-levels.md#messages-on-a-contribution-2753).
 
+- `farm.services.token_expiry_reminders.send_token_expiry_reminders()`
+  (#3161), called inside the existing daily `cleanup_history` management
+  command (no new cron schedule needed). Sends one `api_token_expiring`
+  notification to the active owner of each unrevoked, unexpired project API
+  token whose expiry is within seven days and whose total lifetime exceeds
+  seven whole days (`expires_at - created_at >= 8 days`, matching the
+  end-of-day date-picker convention so 7-day direct-edit tokens never trigger a
+  reminder). Claimed atomically via `ProjectApiToken.expiry_reminder_sent_at`,
+  so repeated runs, catch-up after missed runs, and concurrent workers emit at
+  most one reminder per token. Never stores the token value, hash, or prefix.
+  Uses `target_type = 'api_tokens'` and `target_id = token.pk`, opening
+  `/app/account-settings#api-access`. `context` carries `name` and
+  `expires_at` (formatted in the reader's locale by `notificationDisplay.ts`).
+  No emails.
+
 The moderation-queue producers all use
 `target_type = Notification.TARGET_PUBLIC_LIBRARY_MODERATION`,
 which the frontend resolves to `/app/public-library-moderation`. There is no

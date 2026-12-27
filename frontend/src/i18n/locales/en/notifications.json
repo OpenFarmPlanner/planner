@@ -63,7 +63,8 @@
     "moderator_invitation": "You have been invited to moderate the crop library.",
     "moderator_invitation_accepted": "{{name}} accepted the invitation to moderate.",
     "moderator_invitation_declined": "{{name}} declined the invitation to moderate.",
-    "moderator_role_removed": "Your moderator role for the crop library was removed."
+    "moderator_role_removed": "Your moderator role for the crop library was removed.",
+    "api_token_expiring": "Your API token \"{{name}}\" expires on {{date}}. Create a new one in time if you still need it."
   },
   "reviewFeedback": {
     "label": "Moderator feedback",
