@@ -101,6 +101,17 @@ Security properties of that flow:
 Only what the application actually uses is stored: the provider name, the
 stable provider user id, the email address, and the given name.
 
+When starting a login handshake, the frontend also sends the active
+OpenFarmPlanner interface language (`language` POST field). The backend
+validates it against `SUPPORTED_LANGUAGE_CODES` and keeps it only inside that
+attempt's session-backed OAuth `state`, so an aborted attempt cannot affect a
+later one. If the callback creates a new account, that language becomes its
+`ui_language`; the provider profile's language (for example Google's `locale`
+claim) is never read or stored. Missing, unsupported or manipulated values
+leave the new account on `auto` without failing sign-in, and returning logins,
+automatic linking and connecting a provider in account settings never change
+an existing account's stored language.
+
 ## Account linking
 
 The external identity is always keyed by **provider + stable provider id**
@@ -110,10 +121,10 @@ adopted.
 
 | Situation | Behavior |
 |---|---|
-| Provider identity already known | Sign in to the linked account |
-| No identity, no account with that email, provider verified the email | Create an account, record Terms acceptance |
+| Provider identity already known | Sign in to the linked account (stored `ui_language` unchanged) |
+| No identity, no account with that email, provider verified the email | Create an account, save the interface language from that login attempt, record Terms acceptance |
 | No identity, no account with that email, provider did **not** verify the email | Reject with `unverified_email` — see below |
-| No identity, account with that email exists | Link only if **both sides verified that mailbox**, otherwise reject with `email_conflict` |
+| No identity, account with that email exists | Link only if **both sides verified that mailbox** (stored `ui_language` unchanged), otherwise reject with `email_conflict` |
 | Provider sent no email | Reject with `missing_email` |
 | Account is scheduled for deletion | Reject with `account_pending_deletion` |
 | Account exists but is not activated | Reject with `account_inactive` |
