@@ -21,13 +21,16 @@ from django.utils import timezone
 from rest_framework import status
 
 from accounts.consent import CURRENT_VERSIONS
-from accounts.models import AccountDeletionRequest, DocumentConsent
+from accounts.models import AccountDeletionRequest, DocumentConsent, UserProjectSettings
 from accounts.services import finalize_account_deletion
 from accounts.social_auth import (
+    SOCIAL_UI_LANGUAGE_STATE_KEY,
     OpenFarmPlannerGoogleOAuth2Adapter,
     OpenFarmPlannerMicrosoftOAuth2Adapter,
+    OpenFarmPlannerSocialAccountAdapter,
     social_callback_base_url,
 )
+from config.languages import SUPPORTED_LANGUAGE_CODES, UI_LANGUAGE_AUTO
 
 User = get_user_model()
 
@@ -67,6 +70,7 @@ def google_claims(
     sub: str = 'google-sub-1',
     email: str | None = 'user@example.com',
     email_verified: bool = True,
+    locale: str | None = None,
 ) -> dict[str, Any]:
     """Build an ID-token payload as Google would return it."""
     claims: dict[str, Any] = {
@@ -79,6 +83,8 @@ def google_claims(
     if email is not None:
         claims['email'] = email
         claims['email_verified'] = email_verified
+    if locale is not None:
+        claims['locale'] = locale
     return claims
 
 
@@ -108,16 +114,42 @@ def microsoft_profile(
 class SocialLoginTestCase(TestCase):
     """Shared helpers to drive a full provider round trip through the views."""
 
-    def start_login(self, provider: str, *, process: str = 'login') -> str:
+    def start_login(
+        self,
+        provider: str,
+        *,
+        process: str = 'login',
+        language: str | None = None,
+        query: str = '',
+        **headers: str,
+    ) -> str:
         """Start a provider login and return the generated ``state`` value."""
-        response = self.client.post(reverse(f'{provider}_login'), {'process': process})
+        data: dict[str, str] = {'process': process}
+        if language is not None:
+            data['language'] = language
+        response = self.client.post(f'{reverse(f"{provider}_login")}{query}', data, **headers)
         self.assertEqual(response.status_code, status.HTTP_302_FOUND)
-        query = parse_qs(urlparse(response['Location']).query)
-        return query['state'][0]
+        query_params = parse_qs(urlparse(response['Location']).query)
+        return query_params['state'][0]
 
-    def complete_login(self, provider: str, payload: dict[str, Any], *, process: str = 'login'):
+    def complete_login(
+        self,
+        provider: str,
+        payload: dict[str, Any],
+        *,
+        process: str = 'login',
+        language: str | None = None,
+        query: str = '',
+        **headers: str,
+    ):
         """Run a provider round trip that returns ``payload`` as profile data."""
-        state = self.start_login(provider, process=process)
+        state = self.start_login(
+            provider, process=process, language=language, query=query, **headers
+        )
+        return self.complete_login_with_state(provider, payload, state)
+
+    def complete_login_with_state(self, provider: str, payload: dict[str, Any], state: str):
+        """Finish a previously started provider handshake using ``state``."""
         adapter_class = PROVIDER_ADAPTERS[provider]
 
         def fake_complete_login(self, request, app, token, **kwargs):  # noqa: ANN001, ANN202 - allauth signature
@@ -731,3 +763,173 @@ class RecordVerifiedEmailTest(TestCase):
         # The record is skipped rather than stolen, and the connection stays usable.
         self.assertFalse(EmailAddress.objects.filter(user=other).exists())
         self.assertTrue(User.objects.filter(pk=other.pk).exists())
+
+
+class SocialInterfaceLanguageTest(SocialLoginTestCase):
+    def test_google_signup_saves_displayed_interface_language(self) -> None:
+        response = self.complete_login('google', google_claims(locale='de'), language='sv')
+
+        self.assertRedirectsToFrontend(response, '/app')
+        user = User.objects.get(email='user@example.com')
+        self.assertEqual(UserProjectSettings.objects.get(user=user).ui_language, 'sv')
+        self.assertEqual(self.client.get('/api/auth/me/').json()['ui_language'], 'sv')
+
+    def test_google_signup_saves_every_supported_language(self) -> None:
+        for index, code in enumerate(SUPPORTED_LANGUAGE_CODES):
+            with self.subTest(language=code):
+                email = f'{code}@example.com'
+                response = self.complete_login(
+                    'google',
+                    google_claims(sub=f'google-sub-{index}', email=email, locale='ja'),
+                    language=code,
+                )
+                self.assertRedirectsToFrontend(response, '/app')
+                user = User.objects.get(email=email)
+                self.assertEqual(UserProjectSettings.objects.get(user=user).ui_language, code)
+                self.client.logout()
+
+    def test_google_signup_never_uses_google_profile_locale(self) -> None:
+        response = self.complete_login('google', google_claims(locale='de'))
+
+        self.assertRedirectsToFrontend(response, '/app')
+        user = User.objects.get(email='user@example.com')
+        self.assertFalse(UserProjectSettings.objects.filter(user=user).exists())
+        self.assertEqual(self.client.get('/api/auth/me/').json()['ui_language'], UI_LANGUAGE_AUTO)
+
+    def test_invalid_or_missing_language_falls_back_to_auto_without_breaking_login(self) -> None:
+        invalid_values: list[str | None] = [
+            None,
+            '',
+            '   ',
+            'auto',
+            'ja',
+            'sv-SE',
+            'sv-evil',
+            'en<script>',
+            'x' * 64,
+        ]
+        for index, value in enumerate(invalid_values):
+            with self.subTest(language=value):
+                email = f'invalid-{index}@example.com'
+                response = self.complete_login(
+                    'google',
+                    google_claims(sub=f'google-invalid-{index}', email=email),
+                    language=value,
+                )
+                self.assertRedirectsToFrontend(response, '/app')
+                user = User.objects.get(email=email)
+                self.assertFalse(UserProjectSettings.objects.filter(user=user).exists())
+                self.client.logout()
+
+    def test_query_param_and_accept_language_are_ignored(self) -> None:
+        response = self.complete_login(
+            'google',
+            google_claims(),
+            query='?language=fr',
+            HTTP_ACCEPT_LANGUAGE='de-AT,de;q=0.9',
+        )
+
+        self.assertRedirectsToFrontend(response, '/app')
+        user = User.objects.get(email='user@example.com')
+        self.assertFalse(UserProjectSettings.objects.filter(user=user).exists())
+
+    def test_returning_google_login_keeps_existing_language(self) -> None:
+        user = User.objects.create_user(
+            username='existing', email='known@example.com', is_active=True
+        )
+        UserProjectSettings.objects.create(user=user, ui_language='de')
+        SocialAccount.objects.create(
+            user=user, provider='google', uid='google-sub-1', extra_data={}
+        )
+
+        response = self.complete_login(
+            'google', google_claims(email='other@example.com', locale='fr'), language='en'
+        )
+
+        self.assertRedirectsToFrontend(response, '/app')
+        self.assertEqual(UserProjectSettings.objects.get(user=user).ui_language, 'de')
+
+    def test_auto_linking_google_keeps_existing_language(self) -> None:
+        user = User.objects.create_user(
+            username='existing',
+            email='user@example.com',
+            password='safe-password-123',
+            is_active=True,
+        )
+        UserProjectSettings.objects.create(user=user, ui_language='de')
+
+        response = self.complete_login('google', google_claims(locale='fr'), language='en')
+
+        self.assertRedirectsToFrontend(response, '/app')
+        self.assertTrue(SocialAccount.objects.filter(user=user, provider='google').exists())
+        self.assertEqual(UserProjectSettings.objects.get(user=user).ui_language, 'de')
+
+    def test_connecting_provider_does_not_stash_or_change_language(self) -> None:
+        user = User.objects.create_user(
+            username='existing',
+            email='user@example.com',
+            password='safe-password-123',
+            is_active=True,
+        )
+        UserProjectSettings.objects.create(user=user, ui_language='de')
+        self.client.force_login(user)
+
+        for provider, payload in (
+            ('google', google_claims(locale='fr')),
+            ('microsoft', microsoft_profile()),
+        ):
+            with self.subTest(provider=provider):
+                state_id = self.start_login(provider, process='connect', language='sv')
+                stashed_state, _ = self.client.session['socialaccount_states'][state_id]
+                self.assertNotIn(SOCIAL_UI_LANGUAGE_STATE_KEY, stashed_state)
+                response = self.complete_login_with_state(provider, payload, state_id)
+                self.assertRedirectsToFrontend(
+                    response, '/app/account-settings', {'social_status': 'connected'}
+                )
+                self.assertEqual(UserProjectSettings.objects.get(user=user).ui_language, 'de')
+
+    def test_aborted_attempt_does_not_affect_later_attempt(self) -> None:
+        self.start_login('google', language='sv')
+
+        response = self.complete_login('google', google_claims(), language=None)
+        self.assertRedirectsToFrontend(response, '/app')
+        user = User.objects.get(email='user@example.com')
+        self.assertFalse(UserProjectSettings.objects.filter(user=user).exists())
+
+        self.client.logout()
+        self.start_login('google', language='fr')
+        second_response = self.complete_login(
+            'google',
+            google_claims(sub='google-sub-2', email='second@example.com'),
+            language='en',
+        )
+        self.assertRedirectsToFrontend(second_response, '/app')
+        second_user = User.objects.get(email='second@example.com')
+        self.assertEqual(UserProjectSettings.objects.get(user=second_user).ui_language, 'en')
+
+    def test_microsoft_shares_state_and_save_user_language_handling(self) -> None:
+        from allauth.socialaccount.models import SocialLogin
+        from django.test import RequestFactory
+
+        sv_state_id = self.start_login('microsoft', language='sv')
+        stashed_sv, _ = self.client.session['socialaccount_states'][sv_state_id]
+        self.assertEqual(stashed_sv.get(SOCIAL_UI_LANGUAGE_STATE_KEY), 'sv')
+
+        none_state_id = self.start_login('microsoft')
+        stashed_none, _ = self.client.session['socialaccount_states'][none_state_id]
+        self.assertNotIn(SOCIAL_UI_LANGUAGE_STATE_KEY, stashed_none)
+
+        # Microsoft cannot auto-create accounts through the live callback because
+        # its email claim is unverified; verify the shared adapter hook directly.
+        adapter = OpenFarmPlannerSocialAccountAdapter()
+        request = RequestFactory().get(reverse('microsoft_callback'))
+        request.session = self.client.session
+        user = User(email='ms-new@example.com', username='ms-new')
+        account = SocialAccount(provider='microsoft', uid='ms-uid-new', extra_data={})
+        sociallogin = SocialLogin(user=user, account=account)
+        sociallogin.state = dict(stashed_sv)
+
+        saved_user = adapter.save_user(request, sociallogin)
+
+        self.assertEqual(UserProjectSettings.objects.get(user=saved_user).ui_language, 'sv')
+

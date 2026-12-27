@@ -35,9 +35,10 @@ from django.http import HttpRequest, HttpResponseRedirect
 from django.urls import reverse
 
 from config.frontend_urls import build_public_frontend_url
+from config.languages import SUPPORTED_LANGUAGE_CODES
 
 from .consent import record_acceptance
-from .models import DocumentConsent, GuestDemoSession
+from .models import DocumentConsent, GuestDemoSession, UserProjectSettings
 from .serializers import build_username_from_email
 from .social_linking import (
     ERROR_CANCELLED,
@@ -61,6 +62,20 @@ User = get_user_model()
 LOGIN_PATH = '/login'
 ACCOUNT_SETTINGS_PATH = '/app/account-settings'
 AUTHENTICATED_PATH = '/app'
+SOCIAL_UI_LANGUAGE_STATE_KEY = 'ui_language'
+
+
+def _normalize_social_ui_language(value: object) -> str:
+    """Return an exact supported UI language code, or '' when absent or invalid.
+
+    Only exact supported codes (not ``auto`` and not regional subtags such as
+    ``sv-SE``) are accepted so a missing, unsupported or manipulated value
+    leaves a new account on ``auto`` without failing sign-in.
+    """
+    if not isinstance(value, str):
+        return ''
+    normalized = value.strip().lower()
+    return normalized if normalized in SUPPORTED_LANGUAGE_CODES else ''
 
 
 def _frontend_url(path: str, params: dict[str, str] | None = None) -> str:
@@ -121,7 +136,25 @@ class OpenFarmPlannerMicrosoftOAuth2Adapter(_ConfiguredCallbackMixin, MicrosoftG
     """Microsoft adapter with a deployment-configured redirect URI."""
 
 
-class OpenFarmPlannerGoogleProvider(GoogleProvider):
+class _InterfaceLanguageMixin:
+    """Stores the SPA's displayed UI language in the per-attempt OAuth state.
+
+    Keeping the value inside allauth's session-backed ``state`` dictionary
+    scopes it strictly to the handshake that sent it, so an aborted attempt
+    cannot affect a later login. Only POST ``language`` on ``login`` attempts
+    is accepted; provider profile locales are never read.
+    """
+
+    def get_redirect_from_request_kwargs(self, request: HttpRequest) -> dict:
+        kwargs = super().get_redirect_from_request_kwargs(request)
+        if kwargs.get('process') == AuthProcess.LOGIN:
+            language = _normalize_social_ui_language(request.POST.get('language'))
+            if language:
+                kwargs[SOCIAL_UI_LANGUAGE_STATE_KEY] = language
+        return kwargs
+
+
+class OpenFarmPlannerGoogleProvider(_InterfaceLanguageMixin, GoogleProvider):
     """Google provider bound to the adapter above.
 
     The provider builds the authorization redirect while the callback view
@@ -133,7 +166,7 @@ class OpenFarmPlannerGoogleProvider(GoogleProvider):
     oauth2_adapter_class = OpenFarmPlannerGoogleOAuth2Adapter
 
 
-class OpenFarmPlannerMicrosoftProvider(MicrosoftGraphProvider):
+class OpenFarmPlannerMicrosoftProvider(_InterfaceLanguageMixin, MicrosoftGraphProvider):
     """Microsoft provider bound to the adapter above."""
 
     oauth2_adapter_class = OpenFarmPlannerMicrosoftOAuth2Adapter
@@ -214,8 +247,13 @@ class OpenFarmPlannerSocialAccountAdapter(DefaultSocialAccountAdapter):
         return True
 
     def save_user(self, request: HttpRequest, sociallogin: SocialLogin, form=None) -> User:  # noqa: ANN001 - allauth signature
-        """Create the account and record the Terms acceptance shown at sign-in."""
+        """Create the account, save its UI language and record Terms acceptance."""
         user = super().save_user(request, sociallogin, form)
+        ui_language = _normalize_social_ui_language(
+            sociallogin.state.get(SOCIAL_UI_LANGUAGE_STATE_KEY)
+        )
+        if ui_language:
+            UserProjectSettings.objects.create(user=user, ui_language=ui_language)
         record_acceptance(user, DocumentConsent.DOCUMENT_TERMS)
         return user
 

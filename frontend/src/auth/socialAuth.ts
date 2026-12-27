@@ -8,6 +8,7 @@
  * while the read-only endpoints around it use the regular auth client.
  */
 import { csrfHeader, ensureCsrfCookie, request } from './authApi';
+import { getCurrentUiLanguage } from '../i18n';
 import { readCookie } from '../utils/cookies';
 
 export type SocialProviderId = 'google' | 'microsoft';
@@ -73,12 +74,18 @@ export async function startSocialLogin(
 ): Promise<void> {
   await ensureCsrfCookie();
 
+  const process = options.process ?? 'login';
   const form = document.createElement('form');
   form.method = 'POST';
   form.action = provider.login_url;
   form.style.display = 'none';
   appendHiddenField(form, 'csrfmiddlewaretoken', readCookie('csrftoken') ?? '');
-  appendHiddenField(form, 'process', options.process ?? 'login');
+  appendHiddenField(form, 'process', process);
+  // Only login can create a new account; send the displayed UI language so the
+  // backend can store it instead of leaving new accounts on `auto`.
+  if (process === 'login') {
+    appendHiddenField(form, 'language', getCurrentUiLanguage());
+  }
 
   document.body.appendChild(form);
   form.submit();
