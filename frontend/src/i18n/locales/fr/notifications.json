@@ -76,7 +76,8 @@
     "moderator_invitation": "Vous avez été invité à modérer la bibliothèque de cultures.",
     "moderator_invitation_accepted": "{{name}} a accepté l’invitation à modérer.",
     "moderator_invitation_declined": "{{name}} a refusé l’invitation à modérer.",
-    "moderator_role_removed": "Votre rôle de modérateur de la bibliothèque de cultures a été retiré."
+    "moderator_role_removed": "Votre rôle de modérateur de la bibliothèque de cultures a été retiré.",
+    "api_token_expiring": "Votre jeton d'API « {{name}} » expire le {{date}}. Créez-en un nouveau à temps si vous en avez encore besoin."
   },
   "reviewFeedback": {
     "label": "Retour de la modération",

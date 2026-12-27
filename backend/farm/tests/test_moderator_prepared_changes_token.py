@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from typing import Any
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import override_settings
@@ -254,10 +255,16 @@ class PreparedChangesTokenCreationTests(PreparedChangesTestCase):
         self.assertEqual(superuser_direct.data['library_changes'], 'direct')
         self.assertEqual(ProjectApiToken.objects.count(), 1)
 
-    def test_preparing_needs_an_expiry_within_seven_days_with_stable_codes(self) -> None:
+    def test_preparing_needs_an_expiry_within_365_days_with_stable_codes(self) -> None:
+        ok = self._create(
+            self.moderator, library_prepare_changes=True, expires_at=_in_days(365),
+        )
+        self.assertEqual(ok.status_code, status.HTTP_201_CREATED, ok.data)
+        self.assertTrue(ProjectApiToken.objects.get(pk=ok.data['id']).prepares_library_changes())
+
         cases = [
             (None, {'code': 'direct_edit_expiry_required'}),
-            (_in_days(9), {'code': 'direct_edit_expiry_too_far', 'limit': 7}),
+            (_in_days(366.5), {'code': 'expiry_too_far', 'limit': 365}),
             (_in_days(-1), {'code': 'expiry_in_past'}),
         ]
         for expires_at, expected in cases:
@@ -268,7 +275,35 @@ class PreparedChangesTokenCreationTests(PreparedChangesTestCase):
                 response = self._create(self.moderator, **data)
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertEqual(response.data['field_errors'], {'expires_at': [expected]})
-        self.assertFalse(ProjectApiToken.objects.exists())
+
+        direct_too_far = self._create(
+            self.superuser, library_direct_edit=True, expires_at=_in_days(9),
+        )
+        self.assertEqual(direct_too_far.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            direct_too_far.data['field_errors'],
+            {'expires_at': [{'code': 'direct_edit_expiry_too_far', 'limit': 7}]},
+        )
+
+        # Direct call to _validate_library_entry_editor also carries limit=365 for prepare.
+        from rest_framework import serializers as drf_serializers
+
+        from farm.agent_api.serializers import ProjectApiTokenCreateSerializer
+
+        with self.assertRaises(drf_serializers.ValidationError) as ctx:
+            ProjectApiTokenCreateSerializer._validate_library_entry_editor(
+                self.moderator,
+                {
+                    'scope': ProjectApiToken.SCOPE_WRITE,
+                    'expires_at': timezone.now() + timedelta(days=367),
+                },
+                'library_prepare_changes',
+            )
+        self.assertEqual(
+            getattr(ctx.exception, 'error_params', None),
+            {'direct_edit_expiry_too_far': {'limit': 365}},
+        )
+        self.assertEqual(ProjectApiToken.objects.count(), 1)
 
     def test_normal_users_and_read_tokens_cannot_opt_in(self) -> None:
         for user, scope in ((self.member, 'write'), (self.moderator, 'read')):
@@ -297,15 +332,18 @@ class PreparedChangesPermissionTests(PreparedChangesTestCase):
     def test_permission_matrix(self) -> None:
         cases = [
             ('moderator prepares', self.moderator, {}, True, False),
+            ('moderator prepares 365 days', self.moderator, {'expires_in_days': 365}, True, False),
             ('moderator legacy direct', self.moderator, {'prepare': False, 'direct': True},
              True, False),
+            ('legacy direct 30 days', self.moderator,
+             {'prepare': False, 'direct': True, 'expires_in_days': 30}, False, False),
             ('superuser prepares', self.superuser, {}, True, False),
             ('superuser direct', self.superuser, {'prepare': False, 'direct': True}, False, True),
             ('both flags prepare', self.superuser, {'direct': True}, True, False),
             ('normal user', self.member, {}, False, False),
             ('missing flag', self.moderator, {'prepare': False}, False, False),
             ('missing expiry', self.moderator, {'expires_in_days': None}, False, False),
-            ('lifetime too long', self.moderator, {'expires_in_days': 30}, False, False),
+            ('lifetime too long', self.moderator, {'expires_in_days': 367}, False, False),
             ('read scope', self.moderator, {'scope': ProjectApiToken.SCOPE_READ}, False, False),
         ]
         for label, user, options, prepares, direct in cases:
@@ -314,6 +352,38 @@ class PreparedChangesPermissionTests(PreparedChangesTestCase):
                 self.assertEqual(token.prepares_library_changes(), prepares)
                 self.assertEqual(token.edits_library_directly(), direct)
                 self.assertEqual(token.reaches_library_entry_editor(), prepares or direct)
+
+    def test_prepare_token_works_after_day_8_until_expiry_and_stops_on_demotion(self) -> None:
+        base = timezone.now()
+        token, client = self._token(self.moderator, expires_in_days=365)
+        ProjectApiToken.objects.filter(pk=token.pk).update(
+            created_at=base, expires_at=base + timedelta(days=365),
+        )
+
+        # Day 10: still prepares changes.
+        with mock.patch('django.utils.timezone.now', return_value=base + timedelta(days=10)):
+            day10 = self._patch(client, {'notes': 'Day 10'})
+        self.assertEqual(day10.status_code, status.HTTP_202_ACCEPTED, day10.data)
+
+        # Day 364: still prepares changes.
+        with mock.patch('django.utils.timezone.now', return_value=base + timedelta(days=364)):
+            day364 = self._patch(client, {'notes': 'Day 364'})
+        self.assertEqual(day364.status_code, status.HTTP_202_ACCEPTED, day364.data)
+
+        # Losing the moderator role stops a 365-day token on the next request.
+        self.moderator.groups.clear()
+        with mock.patch('django.utils.timezone.now', return_value=base + timedelta(days=364)):
+            demoted = self._patch(client, {'notes': 'Demoted'})
+        self.assertEqual(demoted.status_code, status.HTTP_403_FORBIDDEN, demoted.data)
+
+        # Restore moderator role; after expiry it must fail authentication.
+        grant_public_library_moderator_access(self.moderator)
+        with mock.patch(
+            'django.utils.timezone.now',
+            return_value=base + timedelta(days=365, minutes=1),
+        ):
+            expired = self._patch(client, {'notes': 'Expired'})
+        self.assertEqual(expired.status_code, status.HTTP_401_UNAUTHORIZED, expired.data)
 
     def test_superuser_direct_token_still_writes_live(self) -> None:
         _token, client = self._token(

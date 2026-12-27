@@ -76,7 +76,8 @@
     "moderator_invitation": "Hai ricevuto un invito a moderare la biblioteca delle colture.",
     "moderator_invitation_accepted": "{{name}} ha accettato l’invito a moderare.",
     "moderator_invitation_declined": "{{name}} ha rifiutato l’invito a moderare.",
-    "moderator_role_removed": "Il tuo ruolo di moderatore della biblioteca delle colture è stato rimosso."
+    "moderator_role_removed": "Il tuo ruolo di moderatore della biblioteca delle colture è stato rimosso.",
+    "api_token_expiring": "Il tuo token API «{{name}}» scade il {{date}}. Creane uno nuovo in tempo se ti serve ancora."
   },
   "reviewFeedback": {
     "label": "Feedback della moderazione",

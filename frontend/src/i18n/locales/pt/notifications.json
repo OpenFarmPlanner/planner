@@ -76,7 +76,8 @@
     "moderator_invitation": "Há um convite para moderar a biblioteca de culturas.",
     "moderator_invitation_accepted": "{{name}} aceitou o convite para moderar.",
     "moderator_invitation_declined": "{{name}} recusou o convite para moderar.",
-    "moderator_role_removed": "A função de moderação na biblioteca de culturas foi retirada."
+    "moderator_role_removed": "A função de moderação na biblioteca de culturas foi retirada.",
+    "api_token_expiring": "O seu token de API «{{name}}» expira a {{date}}. Crie um novo a tempo se ainda precisar dele."
   },
   "reviewFeedback": {
     "label": "Comentários da moderação",

@@ -916,8 +916,9 @@ only a superuser's `library_direct_edit` token (#1650) still writes live.
 - **Who prepares.** `ProjectApiToken.prepares_library_changes()`: a `write` or
   `delete` token with `library_prepare_changes` (moderators and superusers)
   or a moderator's legacy `library_direct_edit` token (#2761), an active
-  owner who is still a moderator, and an expiry within seven days of the
-  token's creation. `farm.crops.moderation.prepared_change_token(request)`
+  owner who is still a moderator, and an expiry within 365 days of creation
+  (`library_prepare_changes`, #3161) or seven days for a legacy
+  `library_direct_edit` token (#2761). `farm.crops.moderation.prepared_change_token(request)`
   routes the entry editor (`PUT`/`PATCH`, `relink-species`) to
   `farm/services/change_packages.py`. Any other token keeps its own path; the
   option and the superuser's direct option exclude each other.
