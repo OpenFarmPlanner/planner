@@ -603,6 +603,78 @@ class CalendarMoveCapacityApiTest(ProjectApiTestCase):
         self.assertEqual(resized.data['code'], 'bed_capacity_reduction_unsupported')
         self.assert_unchanged(self.moved)
 
+    def test_combined_row_and_area_reduction_saves_together(self):
+        PlantingPlan.objects.filter(pk=self.moved.pk).update(
+            row_count=4, row_length_m=Decimal('10'), row_spacing_m=Decimal('0.300'),
+            area_usage_sqm=Decimal('12.00'),
+        )
+        self.moved.refresh_from_db()
+
+        response = self.client.patch(
+            f'/openfarmplanner/api/planting-plans/{self.moved.pk}/',
+            {
+                'row_count': 2, 'row_length_m': '10.00', 'in_row_spacing_m': '0.300',
+                'row_spacing_m': '0.300', 'area_usage_sqm': '6.00',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.moved.refresh_from_db()
+        self.assertEqual(self.moved.row_count, 2)
+        self.assertEqual(self.moved.area_usage_sqm, Decimal('6.00'))
+
+    def test_combined_row_enlargement_checks_bed_capacity_and_saves_nothing_when_full(self):
+        PlantingPlan.objects.filter(pk=self.moved.pk).update(
+            row_count=2, row_length_m=Decimal('10'), row_spacing_m=Decimal('0.300'),
+            area_usage_sqm=Decimal('6.00'),
+        )
+        self.moved.refresh_from_db()
+        self.plan(date(2026, 8, 1), '20')  # Leaves 10 m² free on the 30 m² bed during August.
+
+        rejected = self.client.patch(
+            f'/openfarmplanner/api/planting-plans/{self.moved.pk}/?check_bed_area=true',
+            {
+                'row_count': 4, 'row_length_m': '10.00', 'in_row_spacing_m': '0.300',
+                'row_spacing_m': '0.300', 'area_usage_sqm': '12.00',
+            },
+            format='json',
+        )
+
+        self.assertEqual(rejected.status_code, status.HTTP_409_CONFLICT, rejected.data)
+        self.assertEqual(rejected.data['code'], 'bed_capacity_exceeded')
+        self.assertEqual(rejected.data['capacity']['remaining_area_sqm'], 10.0)
+        self.assertEqual(rejected.data['capacity']['requested_area_sqm'], 12.0)
+        self.moved.refresh_from_db()
+        self.assertEqual(self.moved.row_count, 2)
+        self.assertEqual(self.moved.area_usage_sqm, Decimal('6.00'))
+
+    def test_combined_row_enlargement_saves_when_it_fits_including_with_recorded_work(self):
+        PlantingPlan.objects.filter(pk=self.moved.pk).update(
+            row_count=2, row_length_m=Decimal('10'), row_spacing_m=Decimal('0.300'),
+            area_usage_sqm=Decimal('6.00'),
+        )
+        self.moved.refresh_from_db()
+        CropLoss.objects.create(
+            project=self.project, planting_plan=self.moved, date=date(2026, 8, 20),
+            loss_type='partial', cause='frost',
+        )
+        self.plan(date(2026, 8, 1), '18')  # Leaves 12 m² free on the 30 m² bed during August.
+
+        response = self.client.patch(
+            f'/openfarmplanner/api/planting-plans/{self.moved.pk}/?check_bed_area=true',
+            {
+                'row_count': 4, 'row_length_m': '10.00', 'in_row_spacing_m': '0.300',
+                'row_spacing_m': '0.300', 'area_usage_sqm': '12.00',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.moved.refresh_from_db()
+        self.assertEqual(self.moved.row_count, 4)
+        self.assertEqual(self.moved.area_usage_sqm, Decimal('12.00'))
+
 
 class AreaReductionBlockerTest(SimpleTestCase):
     """Representations whose quantity a capacity conflict never changes (#1519)."""

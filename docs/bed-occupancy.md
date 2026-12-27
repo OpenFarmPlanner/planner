@@ -224,13 +224,31 @@ Only project admins can change it, like the other general project settings.
   `reduction_blocker` names why the plan's area must not be reduced on this
   route: `rows`, `layout` (placed in Graphic), `individual` or
   `recorded_work` (recorded dates, harvests, harvest allocations or crop
-  losses); otherwise it is null. Changing the area of such a plan on this
-  route answers `409` `bed_capacity_reduction_unsupported`. Nothing is saved
-  on a `409`. Without the parameter, writes keep their previous behavior
-  (only placed layouts are checked), so the table, imports and agent clients
-  are unaffected.
+  losses); otherwise it is null. Reducing the area of such a plan on this
+  route answers `409` `bed_capacity_reduction_unsupported`. Enlarging a plan's
+  area (for example when editing rows or adjusting a row plan's area in the
+  plan details, #3177) is checked against the bed's free area and answers
+  `409` `bed_capacity_exceeded` when it does not fit. Nothing is saved on a
+  `409`. Without the parameter, writes keep their previous behavior (only
+  placed layouts are checked), so the table, imports and agent clients are
+  unaffected.
 - `bed-suggestions` uses the same interval and capacity rule; its
   `blocking_plan.end_date` is the last day of the blocker's firm stage.
+
+## Explicit rows and occupied area (#3177)
+
+In the plan details row editor (`PlantingPlanRows.tsx`), changing row count,
+row length or row spacing updates the occupied area to
+`rows × row length × row spacing` (rounded to 0.01 m²), capped at the measured
+bed area. If the strip left beside the rows is narrower than one row spacing,
+the rows count as filling that side of the bed. In-row spacing does not affect
+the area; without a known row spacing the area stays unchanged. A manually
+entered area wins until one of those three values changes again. Rows and area
+are saved together in one request, and enlargements send `check_bed_area=true`
+so the bed capacity check rejects over-allocation without saving. Existing
+plans are never recalculated automatically; when a saved row plan's stored area
+differs from this rule, the plan details offer a neutral one-click suggestion
+that saves only the calculated area.
 
 ## UI
 

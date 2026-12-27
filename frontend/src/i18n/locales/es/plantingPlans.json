@@ -754,9 +754,15 @@
       "rowCount": "Número de filas",
       "rowLength": "Longitud de fila (m)",
       "inRowSpacing": "Distancia entre plantas (cm)",
-      "rowSpacing": "Distancia entre filas (cm)"
+      "rowSpacing": "Distancia entre filas (cm)",
+      "areaSqm": "Superficie ocupada (m²)"
     },
     "required": "Necesario para el número de plantas",
+    "rowSpacingForArea": "Necesario para la superficie ocupada",
+    "areaChange": "{{from}} → {{to}} m²",
+    "areaMismatch": "La superficie ocupada no coincide con las filas.",
+    "adjustArea": "Ajustar la superficie a las filas ({{from}} → {{to}} m²)",
+    "areaExceedsCapacity": "No hay suficiente superficie libre en el bancal ({{requested}} necesarios, {{available}} libres). No se ha guardado nada.",
     "invalid": {
       "rowCount": "Número entero desde 1",
       "positive": "Valor mayor que 0"
