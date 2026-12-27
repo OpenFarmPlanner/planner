@@ -1547,18 +1547,7 @@ class CropSerializer(serializers.ModelSerializer):
             raise
         self._link_free_text_companions(crop, getattr(crop, '_auto_general_crop', None))
         if isinstance(supplier_data_input, list):
-            for row in supplier_data_input:
-                if not isinstance(row, dict):
-                    continue
-                row_data = dict(row)
-                if _is_empty_supplier_data_payload(row_data):
-                    continue
-                serializer = CropSupplierDataSerializer(
-                    data=row_data,
-                    context={**self.context, 'parent_crop': crop},
-                )
-                validate_nested_serializer(serializer)
-                serializer.save(crop=crop, project=crop.project)
+            self._sync_supplier_data_rows(crop, supplier_data_input)
         if isinstance(seed_packages, list):
             for package_data in seed_packages:
                 if isinstance(package_data, dict):
@@ -1681,41 +1670,140 @@ class CropSerializer(serializers.ModelSerializer):
                 link_free_text_companions(kulturen[0].project_id, [crop.name for crop in kulturen])
 
     def _sync_supplier_data_rows(self, crop, supplier_data_input):
-        """Upsert the supplied supplier-data rows and delete rows no longer present."""
+        """Validate final supplier state, then sync rows without intermediate conflicts."""
+        if not isinstance(supplier_data_input, list):
+            supplier_data_input = []
         existing_by_id = {row.id: row for row in crop.supplier_data.all()}
-        seen_ids: set[int] = set()
-        if isinstance(supplier_data_input, list):
-            for row in supplier_data_input:
-                saved_id = self._save_supplier_data_row(crop, row, existing_by_id)
-                if saved_id is not None:
-                    seen_ids.add(saved_id)
+        prepared = self._prepare_supplier_data_rows(crop, supplier_data_input, existing_by_id)
 
-        ids_to_delete = [row_id for row_id in existing_by_id if row_id not in seen_ids]
-        if ids_to_delete:
-            CropSupplierData.objects.filter(id__in=ids_to_delete).delete()
+        kept_ids = {
+            entry['instance'].id for entry in prepared if entry['instance'] is not None
+        }
+        ids_to_delete = [row_id for row_id in existing_by_id if row_id not in kept_ids]
 
-    def _save_supplier_data_row(self, crop, row, existing_by_id) -> int | None:
-        """Upsert one supplier-data row; returns its id, or None if skipped."""
-        if not isinstance(row, dict):
-            return None
-        row_data = dict(row)
-        if _is_empty_supplier_data_payload(row_data):
-            return None
-        raw_row_id = row_data.get('id')
-        try:
-            row_id = int(raw_row_id)
-        except (TypeError, ValueError):
-            row_id = None
-        instance_row = existing_by_id.get(row_id) if row_id is not None else None
-        serializer = CropSupplierDataSerializer(
-            instance=instance_row,
-            data=row_data,
-            context={**self.context, 'parent_crop': crop},
-            partial=instance_row is not None,
-        )
-        validate_nested_serializer(serializer)
-        saved_row = serializer.save(crop=crop, project=crop.project)
-        return saved_row.id
+        with transaction.atomic():
+            # Save any implicitly named suppliers only after every row passed validation.
+            for entry in prepared:
+                serializer = entry['serializer']
+                serializer._save_named_supplier(serializer.validated_data)
+                supplier = (
+                    serializer.validated_data.get('supplier')
+                    if 'supplier' in serializer.validated_data
+                    else entry['instance'].supplier
+                )
+                entry['target_supplier_id'] = supplier.pk
+
+            if ids_to_delete:
+                CropSupplierData.objects.filter(id__in=ids_to_delete).delete()
+
+            occupied_by_supplier = {
+                row.supplier_id: row.id
+                for row_id, row in existing_by_id.items()
+                if row_id in kept_ids
+            }
+            pending_moves = []
+            new_entries = []
+            for entry in prepared:
+                instance = entry['instance']
+                if instance is None:
+                    new_entries.append(entry)
+                elif instance.supplier_id == entry['target_supplier_id']:
+                    entry['serializer'].save(crop=crop, project=crop.project)
+                else:
+                    pending_moves.append(entry)
+
+            # Apply conflict-free moves iteratively; break any remaining swap cycle by
+            # temporarily deleting one row inside this transaction and reinserting it
+            # with its original primary key and created_at once the cycle drains.
+            self._apply_supplier_data_moves(crop, pending_moves, occupied_by_supplier)
+
+            for entry in new_entries:
+                entry['serializer'].save(crop=crop, project=crop.project)
+
+    @staticmethod
+    def _apply_supplier_data_moves(crop, pending_moves, occupied_by_supplier):
+        """Update rows whose supplier changed without colliding on the unique constraint."""
+        parked = []
+        while pending_moves:
+            for idx, entry in enumerate(pending_moves):
+                target_id = entry['target_supplier_id']
+                if target_id not in occupied_by_supplier:
+                    instance = entry['instance']
+                    old_supplier_id = instance.supplier_id
+                    entry['serializer'].save(crop=crop, project=crop.project)
+                    occupied_by_supplier.pop(old_supplier_id, None)
+                    occupied_by_supplier[target_id] = instance.id
+                    pending_moves.pop(idx)
+                    break
+            else:
+                entry = pending_moves.pop(0)
+                instance = entry['instance']
+                old_id = instance.id
+                old_created_at = instance.created_at
+                CropSupplierData.objects.filter(pk=old_id).delete()
+                occupied_by_supplier.pop(instance.supplier_id, None)
+                parked.append(
+                    (instance, old_id, old_created_at, entry['serializer'].validated_data),
+                )
+
+        for instance, old_id, old_created_at, validated_data in parked:
+            for attr, value in validated_data.items():
+                setattr(instance, attr, value)
+            instance.pk = old_id
+            instance.crop = crop
+            instance.project = crop.project
+            instance.save(force_insert=True)
+            CropSupplierData.objects.filter(pk=old_id).update(created_at=old_created_at)
+
+    def _prepare_supplier_data_rows(self, crop, supplier_data_input, existing_by_id):
+        """Validate every row and reject duplicates in the submitted final state."""
+        prepared = []
+        matched_existing_ids: set[int] = set()
+        seen_supplier_keys: set[tuple[str, Any]] = set()
+        for row in supplier_data_input:
+            if not isinstance(row, dict):
+                continue
+            row_data = dict(row)
+            if _is_empty_supplier_data_payload(row_data):
+                continue
+            raw_row_id = row_data.get('id')
+            try:
+                row_id = int(raw_row_id)
+            except (TypeError, ValueError):
+                row_id = None
+            instance_row = (
+                existing_by_id.get(row_id)
+                if row_id is not None and row_id not in matched_existing_ids
+                else None
+            )
+            if instance_row is not None:
+                matched_existing_ids.add(instance_row.id)
+            serializer = CropSupplierDataSerializer(
+                instance=instance_row,
+                data=row_data,
+                context={**self.context, 'parent_crop': crop, 'defer_supplier_uniqueness': True},
+                partial=instance_row is not None,
+            )
+            validate_nested_serializer(serializer)
+            supplier = (
+                serializer.validated_data.get('supplier')
+                if 'supplier' in serializer.validated_data
+                else instance_row.supplier
+            )
+            key = (
+                ('id', supplier.pk)
+                if supplier.pk is not None
+                else ('name', supplier.name_normalized)
+            )
+            if key in seen_supplier_keys:
+                exc = serializers.ValidationError({
+                    'supplier_id': [ErrorDetail('supplier_data_duplicate', code='invalid')],
+                })
+                exc.validation_serializer = serializer  # type: ignore[attr-defined]
+                raise exc
+            seen_supplier_keys.add(key)
+            prepared.append({'instance': instance_row, 'serializer': serializer})
+        return prepared
 
     def _replace_seed_packages(self, crop, seed_packages):
         """Delete all existing seed packages and recreate them from the payload."""
