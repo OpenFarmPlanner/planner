@@ -17,7 +17,6 @@
     "bedCount_one": "{{count}} bed",
     "bedCount_other": "{{count}} beds",
     "membership": "Rotation group {{group}}, parcel {{position}} of {{size}}",
-    "unequal": "The parcels in {{group}} need equal bed counts. {{counts}}",
     "saveError": "The rotation group could not be saved. Check its parcels and bed order.",
     "loadError": "The rotation groups could not be loaded.",
     "deleteGroup": "Delete group",
@@ -48,7 +47,13 @@
     "unavailableBed": "The bed {{bed}} is not available in the target season.",
     "nameRequired": "Enter a group name.",
     "parcelRequired": "Add at least one parcel.",
-    "noAvailableParcels": "No available parcels for this rotation group."
+    "noAvailableParcels": "No available parcels for this rotation group.",
+    "withoutBedCount_one": "{{count}} planting plan will be copied without a bed",
+    "withoutBedCount_other": "{{count}} planting plans will be copied without a bed",
+    "withoutBedArea": "Occupied area {{area}} m² (unchanged)",
+    "skippedIndividualCount_one": "{{count}} individual planting will not be copied (no target bed)",
+    "skippedIndividualCount_other": "{{count}} individual plantings will not be copied (no target bed)",
+    "layoutKept": "Layout kept"
   },
   "title": "Fields & Beds",
   "addField": "Field",

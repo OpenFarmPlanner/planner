@@ -45,7 +45,8 @@ def describe_rotation_group(ordered: RotationGroup) -> dict:
     return {
         'id': ordered.group.pk,
         'name': ordered.group.name,
-        'valid': ordered.has_equal_bed_counts,
+        # Deprecated (#3154): unequal bed counts are allowed; kept for open tabs.
+        'valid': True,
         'parcels': [
             {
                 'id': parcel.member.field_id,

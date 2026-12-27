@@ -223,7 +223,6 @@ function SuggestedSeasonDialog({
   const groupOptions = previewChoice ? eligibilityOptions?.parcel_rotation?.[previewChoice] : null;
   const rotateParcels = Boolean(copyFromPrevious && selectedSource && selectedSource === availableSources[0]
     && groupOptions?.eligible && groupOptions.mappings.length > 0
-    && !groupOptions.issues.some(issue => issue.code === 'unequal_bed_counts')
     && (rotateParcelsChoice ?? true));
   const explicitSourceId = copyFromPrevious && (actualDateBasis || rotateParcels || selectedSourceId !== null)
     ? selectedSource?.id : undefined;
@@ -264,11 +263,13 @@ function SuggestedSeasonDialog({
     ? copyOptions?.copy_preview?.[previewChoice] ?? null : null;
   const pendingRotation = groupOptions && {
     ...groupOptions, enabled: false, fingerprint: null, moves: [], crop_rotation: undefined,
-    issues: groupOptions.issues.filter(issue => issue.code === 'unequal_bed_counts'),
+    issues: [],
   };
   const parcelRotation = previewChoice
     ? copyOptions?.parcel_rotation?.[previewChoice] ?? pendingRotation : null;
   const rotationFingerprint = rotateParcels ? parcelRotation?.fingerprint : null;
+  const rotationWithoutBedCount = rotateParcels ? (parcelRotation?.without_bed_plans?.length ?? 0) : 0;
+  const rotationUnplacedLayoutCount = rotateParcels ? (parcelRotation?.unplaced_layout_count ?? 0) : 0;
   const copyFromLabel = selectedSource?.label ?? '';
   const followupCopyPreview = activeCopyPreview ? copyOptions?.copy_preview?.transition_followup : null;
   const checkingCopyOptions = Boolean(requestKey && !remoteResult);
@@ -721,6 +722,11 @@ function SuggestedSeasonDialog({
                     )}
                   </Typography>
                 ) : null}
+                {rotationWithoutBedCount > 0 ? (
+                  <Typography variant="body2" color="text.secondary" data-testid="guided-copy-without-bed">
+                    {t('navigation:seasonSwitcher.copyDialog.totals.withoutBed', { count: rotationWithoutBedCount })}
+                  </Typography>
+                ) : null}
                 {continuingCopyCount > 0 ? (
                   <Typography variant="body2" color="text.secondary">
                     {t('navigation:seasonSwitcher.copyDialog.continuingPlans', { count: continuingCopyCount })}
@@ -729,6 +735,11 @@ function SuggestedSeasonDialog({
                 {unconfiguredCopyCount > 0 ? (
                   <Typography variant="body2" color="text.secondary">
                     {t('navigation:seasonSwitcher.copyDialog.unconfiguredPerennials', { count: unconfiguredCopyCount })}
+                  </Typography>
+                ) : null}
+                {rotationUnplacedLayoutCount > 0 ? (
+                  <Typography variant="body2" color="text.secondary" data-testid="guided-copy-unplaced-layouts">
+                    {t('navigation:seasonSwitcher.copyDialog.unplacedLayouts', { count: rotationUnplacedLayoutCount })}
                   </Typography>
                 ) : null}
                 {isTransitionTwoSeason && followupCopyPreview && followupPreviewTotal > 0 ? (
