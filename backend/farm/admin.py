@@ -258,14 +258,16 @@ class ProjectAdmin(admin.ModelAdmin):
         )
         headers: list[dict[str, object]] = []
         for key, label in columns:
+            is_sorted = key == order.removeprefix('-')
             first_order = key if key in ASCENDING_FIRST_SORT_KEYS else f'-{key}'
             toggle_order = f'-{key}' if order == key else key
+            primary_order = toggle_order if is_sorted else first_order
             headers.append({
                 'key': key,
                 'label': label,
-                'is_sorted': key == order.removeprefix('-'),
+                'is_sorted': is_sorted,
                 'ascending': key == order,
-                'url_primary': cls._dashboard_url(params, fragment='projects', o=first_order),
+                'url_primary': cls._dashboard_url(params, fragment='projects', o=primary_order),
                 'url_toggle': cls._dashboard_url(params, fragment='projects', o=toggle_order),
                 'url_remove': cls._dashboard_url(params, fragment='projects', o=''),
             })

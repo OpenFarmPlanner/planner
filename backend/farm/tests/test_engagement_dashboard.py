@@ -1604,6 +1604,43 @@ class EngagementDashboardShowAllViewTests(TestCase):
         self.assertIn('href="?o=planting_plan_count#projects"', body)
         self.assertIn('href="?#projects"', body)
 
+    def test_sorted_column_title_reverses_order_in_both_directions(self) -> None:
+        self.client.force_login(self.superuser)
+        url = reverse('admin:farm_project_engagement')
+        base_params = {'q': 'alpha', 'status': 'active', 'period': '30'}
+        suffix = 'q=alpha&status=active&period=30#projects'
+        suffix_html = 'q=alpha&amp;status=active&amp;period=30#projects'
+
+        cases = [
+            ('planting_plan_count', '-planting_plan_count', 'planting_plan_count', 'name', 'name'),
+            ('planting_plan_count', 'planting_plan_count', '-planting_plan_count', 'name', 'name'),
+            ('name', 'name', '-name', 'planting_plan_count', '-planting_plan_count'),
+            ('name', '-name', 'name', 'planting_plan_count', '-planting_plan_count'),
+            ('status', 'status', '-status', 'created_at', '-created_at'),
+            ('status', '-status', 'status', 'created_at', '-created_at'),
+        ]
+        for sorted_key, current_order, expected_next, other_key, expected_other in cases:
+            with self.subTest(sorted_key=sorted_key, current_order=current_order):
+                response = self.client.get(url, {**base_params, 'o': current_order})
+                self.assertEqual(response.status_code, 200)
+                columns = {col['key']: col for col in response.context['project_columns']}
+                sorted_col = columns[sorted_key]
+                expected_url = f'?o={expected_next}&{suffix}'
+                self.assertTrue(sorted_col['is_sorted'])
+                self.assertEqual(sorted_col['url_primary'], expected_url)
+                self.assertEqual(sorted_col['url_toggle'], expected_url)
+
+                other_col = columns[other_key]
+                self.assertFalse(other_col['is_sorted'])
+                self.assertEqual(other_col['url_primary'], f'?o={expected_other}&{suffix}')
+
+                body = response.content.decode()
+                self.assertIn(
+                    f'href="?o={expected_next}&amp;{suffix_html}" '
+                    f'data-usage-control="sort-primary-{sorted_key}"',
+                    body,
+                )
+
     def test_the_default_order_without_an_o_param_matches_sorting_by_last_active_desc(self) -> None:
         self.client.force_login(self.superuser)
 
