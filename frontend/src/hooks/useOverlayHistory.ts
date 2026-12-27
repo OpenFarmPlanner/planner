@@ -19,8 +19,12 @@ interface OverlayEntry {
   id: string;
   /** Push order: a later entry sits above an earlier one. */
   order: number;
+  /** The URL the entry was pushed over, before any page replaceState calls on it. */
+  baseUrl: string;
   /** The entry's URL, following the page's replaceState calls on it. */
   url: string;
+  /** The page's latest state written via replaceState without overlay markers. */
+  latestState: HistoryState | null;
   /** Whether the page replaced the entry's state or URL while it was open. */
   replaced: boolean;
 }
@@ -78,11 +82,15 @@ function installReplaceStateGuard(): void {
       nativeReplaceState.call(history, data, unused, url);
       return;
     }
+    const cleanState = Object.fromEntries(
+      Object.entries((data ?? {}) as HistoryState).filter(([key]) => !currentEntries.some((entry) => entry.key === key)),
+    );
     const markers = Object.fromEntries(currentEntries.map((entry) => [entry.key, entry.id]));
-    nativeReplaceState.call(history, { ...(data ?? {}) as HistoryState, ...markers }, unused, url);
+    nativeReplaceState.call(history, { ...cleanState, ...markers }, unused, url);
     const owner = topCurrentEntry(currentEntries);
     if (owner !== null) {
       owner.url = window.location.href;
+      owner.latestState = cleanState;
       owner.replaced = true;
     }
   };
@@ -101,14 +109,17 @@ function installReplaceStateGuard(): void {
 }
 
 function openEntry(key: string): OverlayEntry {
+  const url = window.location.href;
   const entry: OverlayEntry = {
     key,
     id: createTransientId(key),
     order: ++nextEntryOrder,
-    url: window.location.href,
+    baseUrl: url,
+    url,
+    latestState: null,
     replaced: false,
   };
-  window.history.pushState({ ...getHistoryState(), [key]: entry.id }, '', entry.url);
+  window.history.pushState({ ...getHistoryState(), [key]: entry.id }, '', url);
   openEntries.add(entry);
   installReplaceStateGuard();
   return entry;
@@ -247,13 +258,21 @@ export function useOverlayHistory({
 
     pushOverlayEntry();
 
-    const handlePopState = (): void => {
+    const handlePopState = (event: PopStateEvent): void => {
       const entry = entryRef.current;
       if (entry === null || isCurrentEntry(entry)) {
         return;
       }
+      const shouldCarry = entry.replaced && window.location.href === entry.baseUrl;
       closingFromHistoryRef.current = true;
-      releaseEntry();
+      if (releaseEntry() === null) {
+        closingFromHistoryRef.current = false;
+        return;
+      }
+      if (shouldCarry) {
+        event.stopImmediatePropagation();
+        window.history.replaceState(entry.latestState ?? {}, '', entry.url);
+      }
       if (onCloseRef.current() === false) {
         pushOverlayEntry();
       }
@@ -262,10 +281,10 @@ export function useOverlayHistory({
       });
     };
 
-    window.addEventListener('popstate', handlePopState);
+    const unregisterPopState = registerOverlayPopstateInterceptor(handlePopState);
 
     return () => {
-      window.removeEventListener('popstate', handlePopState);
+      unregisterPopState();
       const entry = releaseEntry();
       if (entry !== null && !closingFromHistoryRef.current && isCurrentEntry(entry)) {
         consumeEntries([entry]);
