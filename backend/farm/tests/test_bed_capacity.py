@@ -22,6 +22,7 @@ from farm.services.bed_capacity import (
     build_occupancy,
     calculate_bed_capacity,
     find_harvest_overlaps,
+    planned_occupancy_interval,
 )
 from farm.tests.api_base import ProjectApiTestCase
 
@@ -610,3 +611,183 @@ class AreaReductionBlockerTest(SimpleTestCase):
         self.assertEqual(area_reduction_blocker(PlantingPlan(layout={'kind': 'area'})), 'layout')
         self.assertEqual(area_reduction_blocker(PlantingPlan(individual_bed=True)), 'individual')
         self.assertEqual(area_reduction_blocker(PlantingPlan(row_count=3)), 'rows')
+
+
+class RemainingAreaActualStartTest(ProjectApiTestCase):
+    """``remaining-area`` uses a consistent occupancy period for recorded starts (#3168)."""
+
+    def setUp(self):
+        super().setUp()
+        self.season = Season.objects.create(
+            project=self.project, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+        )
+        self.client.defaults['HTTP_X_SEASON_ID'] = str(self.season.id)
+        self.bed = Bed.objects.create(
+            name='Beet 24', field=self.field, area_sqm=24, project=self.project,
+        )
+        self.crop = Crop.objects.create(
+            name='Direktsaat-Test', project=self.project,
+            cultivation_type='direct_sowing',
+            cultivation_types=['direct_sowing', 'pre_cultivation'],
+            growth_duration_days=30, harvest_duration_days=14,
+        )
+        self.rule = SuccessionRule.for_project(self.project)
+
+    def make_plan(self, **overrides) -> PlantingPlan:
+        defaults = {
+            'project': self.project,
+            'season': self.season,
+            'bed': self.bed,
+            'crop': self.crop,
+            'cultivation_type': 'direct_sowing',
+            'planting_date': date(2026, 4, 7),
+            'area_usage_sqm': Decimal('6'),
+        }
+        plan = PlantingPlan.objects.create(**{**defaults, **overrides})
+        plan.refresh_from_db()
+        return plan
+
+    def remaining_area(self, plan: PlantingPlan, **overrides):
+        params = {
+            'bed_id': self.bed.id,
+            'start_date': '2026-04-07',
+            'end_date': '2026-05-21',
+            'harvest_start_date': '2026-05-07',
+            'crop_id': self.crop.id,
+            'exclude_plan_id': plan.id,
+            'cultivation_type': plan.cultivation_type,
+        }
+        params.update(overrides)
+        return self.client.get('/openfarmplanner/api/planting-plans/remaining-area/', params)
+
+    def test_actual_start_after_on_and_before_planned_end_matches_saved_occupancy(self):
+        cases = (
+            # (label, actual_sowing_date, other_start, other_end, expected_used)
+            ('after planned end', date(2026, 8, 10), date(2026, 8, 20), date(2026, 9, 5), 10.0),
+            ('on planned end', date(2026, 5, 21), date(2026, 6, 10), date(2026, 6, 25), 10.0),
+            ('before planned end', date(2026, 4, 20), date(2026, 5, 10), date(2026, 5, 25), 10.0),
+            ('before planned start', date(2026, 3, 20), date(2026, 4, 1), date(2026, 4, 10), 10.0),
+        )
+        for label, actual_start, other_start, other_end, expected_used in cases:
+            with self.subTest(case=label):
+                PlantingPlan.objects.filter(bed=self.bed).delete()
+                plan = self.make_plan(actual_sowing_date=actual_start)
+                saved_start, saved_end, saved_harvest_start = planned_occupancy_interval(
+                    plan, self.rule,
+                )
+
+                alone = self.remaining_area(plan)
+                self.assertEqual(alone.status_code, status.HTTP_200_OK, alone.data)
+                self.assertEqual(alone.data['start_date'], saved_start.isoformat())
+                self.assertEqual(alone.data['end_date'], saved_end.isoformat())
+                self.assertEqual(
+                    alone.data['harvest_start_date'], saved_harvest_start.isoformat(),
+                )
+                self.assertEqual(alone.data['overlapping_used_area_sqm'], 0.0)
+                self.assertEqual(alone.data['remaining_area_sqm'], 24.0)
+
+                other = PlantingPlan.objects.create(
+                    project=self.project, season=self.season, bed=self.bed, crop=self.crop,
+                    planting_date=other_start, area_usage_sqm=Decimal('10'),
+                )
+                PlantingPlan.objects.filter(pk=other.pk).update(
+                    harvest_date=other_end, harvest_end_date=other_end,
+                    operational_harvest_start_date=other_end,
+                    operational_harvest_end_date=other_end,
+                )
+                saved_capacity = calculate_bed_capacity(
+                    self.bed, start=saved_start, end=saved_end,
+                    harvest_start=saved_harvest_start, exclude_plan_id=plan.pk, rule=self.rule,
+                )
+
+                with_other = self.remaining_area(plan)
+                self.assertEqual(with_other.status_code, status.HTTP_200_OK, with_other.data)
+                self.assertEqual(with_other.data['overlapping_used_area_sqm'], expected_used)
+                self.assertEqual(
+                    with_other.data['overlapping_used_area_sqm'],
+                    float(saved_capacity.used_area_sqm),
+                )
+                self.assertEqual(
+                    with_other.data['remaining_area_sqm'],
+                    float(saved_capacity.free_area_sqm),
+                )
+
+    def test_late_actual_start_ignores_plan_that_only_overlaps_planned_period(self):
+        plan = self.make_plan(actual_sowing_date=date(2026, 8, 10))
+        planned_only = PlantingPlan.objects.create(
+            project=self.project, season=self.season, bed=self.bed, crop=self.crop,
+            planting_date=date(2026, 4, 10), area_usage_sqm=Decimal('10'),
+        )
+        PlantingPlan.objects.filter(pk=planned_only.pk).update(
+            harvest_date=date(2026, 5, 1), harvest_end_date=date(2026, 5, 1),
+            operational_harvest_start_date=date(2026, 5, 1),
+            operational_harvest_end_date=date(2026, 5, 1),
+        )
+
+        response = self.remaining_area(plan)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['start_date'], '2026-08-10')
+        self.assertEqual(response.data['end_date'], '2026-09-23')
+        self.assertEqual(response.data['overlapping_used_area_sqm'], 0.0)
+        self.assertEqual(response.data['remaining_area_sqm'], 24.0)
+
+    def test_late_actual_start_honors_recorded_harvest_dates(self):
+        plan = self.make_plan(
+            actual_sowing_date=date(2026, 8, 10),
+            actual_harvest_start_date=date(2026, 9, 1),
+            recorded_harvest_end_date=date(2026, 9, 10),
+        )
+        saved_start, saved_end, saved_harvest_start = planned_occupancy_interval(plan, self.rule)
+
+        response = self.remaining_area(plan)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['start_date'], saved_start.isoformat())
+        self.assertEqual(response.data['harvest_start_date'], saved_harvest_start.isoformat())
+        self.assertEqual(response.data['end_date'], saved_end.isoformat())
+
+    def test_nursery_only_sowing_and_plans_without_actual_start_keep_planned_period(self):
+        nursery_only = self.make_plan(
+            cultivation_type='pre_cultivation', actual_sowing_date=date(2026, 8, 10),
+        )
+        no_actual = self.make_plan(actual_sowing_date=None)
+
+        for plan in (nursery_only, no_actual):
+            with self.subTest(cultivation_type=plan.cultivation_type):
+                response = self.remaining_area(plan)
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+                self.assertEqual(response.data['start_date'], '2026-04-07')
+                self.assertEqual(response.data['harvest_start_date'], '2026-05-07')
+                self.assertEqual(response.data['end_date'], '2026-05-21')
+
+    def test_invalid_client_interval_still_returns_400(self):
+        no_actual = self.make_plan(actual_sowing_date=None)
+        with_actual = self.make_plan(actual_sowing_date=date(2026, 8, 10))
+
+        for plan in (no_actual, with_actual):
+            with self.subTest(has_actual=bool(plan.actual_sowing_date)):
+                response = self.remaining_area(
+                    plan, start_date='2026-05-21', end_date='2026-04-07',
+                )
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+                self.assertEqual(response.data['code'], 'invalid_remaining_area_interval')
+
+    def test_perennial_clearing_date_before_actual_start_returns_200_clamped(self):
+        perennial = Crop.objects.create(
+            name='Staude', project=self.project, planning_type='perennial',
+            cultivation_type='direct_sowing', cultivation_types=['direct_sowing'],
+            standing_time_years=1,
+        )
+        plan = self.make_plan(
+            crop=perennial, planning_type='perennial',
+            clearing_date=date(2026, 5, 21), actual_sowing_date=date(2026, 8, 10),
+        )
+        saved_start, saved_end, _ = planned_occupancy_interval(plan, self.rule)
+
+        response = self.remaining_area(
+            plan, crop_id=perennial.id, planning_type='perennial',
+            end_date='', harvest_start_date='',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['start_date'], saved_start.isoformat())
+        self.assertEqual(response.data['end_date'], saved_end.isoformat())
+        self.assertIsNone(response.data['harvest_start_date'])
