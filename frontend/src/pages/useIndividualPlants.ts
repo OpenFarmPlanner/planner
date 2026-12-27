@@ -214,7 +214,7 @@ function placementDraft(parent: PlacementParent, season: Season, plan?: Planting
   const defaultDate = today < season.start_date ? season.start_date : today > season.end_date ? season.end_date : today;
   return {
     planId: plan?.id, expectedUpdatedAt: plan?.updated_at, parent,
-    crop: plan?.crop ?? null, date: plan?.planting_date ?? defaultDate,
+    crop: plan?.crop ?? null, date: plan ? (plan.planting_date ?? '') : defaultDate,
     cultivation: plan?.cultivation_type ?? '', canopy: plan?.estimated_canopy_diameter_m,
     count: plan?.individual_count, allowCountOnly,
     requestId: crypto.randomUUID(),
@@ -228,7 +228,7 @@ function matchesSavedPlacement(draft: Draft, plan: PlantingPlan | undefined) {
   if (!plan || !savedParent || !draft.expectedUpdatedAt || draft.expectedUpdatedAt !== plan.updated_at
     || !matchesPlacementParent(draft.parent, savedParent) || draft.stems.length !== positions.length
     || (!draft.direct && draft.count !== plan.individual_count) || Number(draft.canopy ?? 0) !== Number(plan.estimated_canopy_diameter_m ?? 0)
-    || draft.crop !== plan.crop || draft.date !== plan.planting_date || draft.cultivation !== plan.cultivation_type) return false;
+    || draft.crop !== plan.crop || draft.date !== (plan.planting_date ?? '') || draft.cultivation !== plan.cultivation_type) return false;
   const saved = new Map(positions.map(stem => [stem.id, stem]));
   return draft.stems.every(stem => {
     const position = stem.id ? saved.get(stem.id) : undefined;

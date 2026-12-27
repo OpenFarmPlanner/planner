@@ -283,3 +283,301 @@ class ExistingPlantingsTest(ProjectApiTestCase):
             rejected.json()['field_errors']['planting_date'][0]['code'],
             'planting_date_outside_season',
         )
+
+
+class IndividualActualOnlyPlansTest(ProjectApiTestCase):
+    """Actual-only individual planting plans on bed, parcel and location (#3105)."""
+
+    def setUp(self):
+        super().setUp()
+        self.earlier = Season.objects.create(
+            project=self.project, start_date=date(2025, 3, 1), end_date=date(2026, 2, 28),
+        )
+        self.season = Season.objects.create(
+            project=self.project, start_date=date(2026, 3, 1), end_date=date(2027, 2, 28),
+        )
+        self.client.defaults['HTTP_X_SEASON_ID'] = str(self.season.pk)
+        self.location.width_m, self.location.length_m = Decimal('30'), Decimal('30')
+        self.location.boundary_x, self.location.boundary_y = 0, 0
+        self.location.save()
+        self.field.width_m, self.field.length_m = Decimal('12'), Decimal('20')
+        self.field.save()
+        self.other_field = self.location.fields.create(
+            project=self.project, name='South Field', width_m=Decimal('10'), length_m=Decimal('10'),
+        )
+        self.bed.width_m, self.bed.length_m = Decimal('1.20'), Decimal('10')
+        self.bed.save()
+        self.berry = Crop.objects.create(
+            project=self.project, name='Blackberry',
+            life_cycle='perennial', planning_type='perennial',
+            standing_time_years=15,
+            growth_duration_days=60, harvest_duration_days=10,
+            expected_yield=Decimal('2'), harvest_method='per_plant',
+            cultivation_types=['direct_sowing', 'pre_cultivation'],
+            estimated_canopy_diameter_m=Decimal('1.00'),
+        )
+        self.annual = Crop.objects.create(
+            project=self.project, name='Bush Bean',
+            life_cycle='annual', planning_type='annual',
+            growth_duration_days=60, harvest_duration_days=10,
+            expected_yield=Decimal('1.5'), harvest_method='per_plant',
+            cultivation_types=['direct_sowing', 'pre_cultivation'],
+            estimated_canopy_diameter_m=Decimal('0.50'),
+        )
+
+    def create_individual(self, **data):
+        return self.client.post(PLANS, {'crop': self.annual.pk, **data}, format='json')
+
+    def graphic_scene(self):
+        return {
+            'location': self.location.pk,
+            'origin_x': 0,
+            'origin_y': 0,
+            'footprints': [
+                {'kind': 'field', 'id': self.field.pk, 'x': 0, 'y': 0, 'width': 12, 'height': 20},
+                {
+                    'kind': 'field', 'id': self.other_field.pk,
+                    'x': 15, 'y': 0, 'width': 10, 'height': 10,
+                },
+                {'kind': 'bed', 'id': self.bed.pk, 'x': 0, 'y': 0, 'width': 1.2, 'height': 10},
+            ],
+        }
+
+    def test_create_actual_only_individual_on_bed_parcel_and_location(self):
+        cases = (
+            (
+                'bed',
+                {'placement_mode': 'individual_bed', 'bed': self.bed.pk},
+                'direct_sowing', 'actual_sowing_date',
+            ),
+            (
+                'parcel',
+                {'placement_mode': 'individual_parcel', 'parcel': self.field.pk},
+                'purchased_transplant', 'actual_transplanting_date',
+            ),
+            (
+                'location',
+                {'placement_mode': 'individual_site', 'site': self.location.pk},
+                'pre_cultivation', 'actual_transplanting_date',
+            ),
+        )
+        for label, parent, cultivation, actual_field in cases:
+            with self.subTest(parent=label):
+                created = self.create_individual(
+                    **parent,
+                    cultivation_type=cultivation,
+                    planting_date=None,
+                    individual_count=4,
+                    **{actual_field: '2026-04-10'},
+                )
+                self.assertEqual(created.status_code, 201, created.data)
+                body = created.json()
+                self.assertIsNone(body['planting_date'])
+                self.assertEqual(body[actual_field], '2026-04-10')
+                self.assertEqual(body['operational_start_date'], '2026-04-10')
+                self.assertEqual(body['operational_harvest_start_date'], '2026-06-09')
+                self.assertEqual(body['operational_harvest_end_date'], '2026-06-19')
+                self.assertEqual(body['individual_count'], 4)
+                self.assertFalse(Task.objects.filter(planting_plan_id=body['id']).exists())
+                PlantingPlan.objects.filter(pk=body['id']).delete()
+
+    def test_neither_date_and_nursery_sowing_only_are_rejected(self):
+        for extra in (
+            {'cultivation_type': 'direct_sowing'},
+            {'cultivation_type': 'purchased_transplant', 'actual_sowing_date': '2026-04-10'},
+            {'cultivation_type': 'pre_cultivation', 'actual_sowing_date': '2026-03-05'},
+        ):
+            with self.subTest(extra=extra):
+                rejected = self.create_individual(
+                    placement_mode='individual_parcel', parcel=self.field.pk,
+                    individual_count=4, **extra,
+                )
+                self.assertEqual(rejected.status_code, 400, rejected.data)
+                self.assertEqual(
+                    rejected.json()['field_errors']['planting_date'][0]['code'],
+                    'individual_planting_date_required',
+                )
+
+    def test_clearing_planned_date_requires_recorded_start(self):
+        created = self.create_individual(
+            placement_mode='individual_parcel', parcel=self.field.pk,
+            cultivation_type='purchased_transplant', planting_date='2026-04-10',
+            individual_count=3,
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        url = f"{PLANS}{created.json()['id']}/"
+
+        # Cannot clear planting_date when no recorded field start exists.
+        blocked = self.client.patch(url, {'planting_date': None}, format='json')
+        self.assertEqual(blocked.status_code, 400, blocked.data)
+        self.assertEqual(
+            blocked.json()['field_errors']['planting_date'][0]['code'],
+            'individual_planting_date_required',
+        )
+
+        # Once a recorded start exists, clearing planting_date succeeds and keeps it empty.
+        recorded = self.client.patch(
+            url, {'actual_transplanting_date': '2026-04-12'}, format='json',
+        )
+        self.assertEqual(recorded.status_code, 200, recorded.data)
+        cleared = self.client.patch(url, {'planting_date': None}, format='json')
+        self.assertEqual(cleared.status_code, 200, cleared.data)
+        self.assertIsNone(cleared.json()['planting_date'])
+        self.assertEqual(cleared.json()['actual_transplanting_date'], '2026-04-12')
+        self.assertEqual(cleared.json()['operational_start_date'], '2026-04-12')
+
+        # Cannot clear both at once via serializer update.
+        both = self.client.patch(
+            url, {'planting_date': None, 'actual_transplanting_date': None}, format='json',
+        )
+        self.assertEqual(both.status_code, 400, both.data)
+        self.assertEqual(
+            both.json()['field_errors']['planting_date'][0]['code'],
+            'individual_planting_date_required',
+        )
+
+    def test_outside_season_and_before_first_season_offer_season_choice(self):
+        # Other existing season
+        offered = self.create_individual(
+            placement_mode='individual_parcel', parcel=self.field.pk,
+            cultivation_type='purchased_transplant', planting_date=None,
+            actual_transplanting_date='2025-10-05', individual_count=4,
+        )
+        self.assertEqual(offered.status_code, 409, offered.data)
+        self.assertEqual(offered.json()['code'], 'recorded_start_in_other_season')
+        self.assertEqual(offered.json()['season']['id'], str(self.earlier.pk))
+        self.assertEqual(offered.json()['before_first_season'], 'False')
+
+        moved = self.create_individual(
+            placement_mode='individual_parcel', parcel=self.field.pk,
+            cultivation_type='purchased_transplant', planting_date=None,
+            actual_transplanting_date='2025-10-05', individual_count=4,
+            season=self.earlier.pk,
+        )
+        self.assertEqual(moved.status_code, 201, moved.data)
+        self.assertIsNone(moved.json()['planting_date'])
+        self.assertEqual(moved.json()['season'], self.earlier.pk)
+
+        # Before first season offers the first season (earlier).
+        before = self.client.post(
+            PLANS,
+            {
+                'crop': self.berry.pk,
+                'placement_mode': 'individual_parcel',
+                'parcel': self.field.pk,
+                'cultivation_type': 'purchased_transplant',
+                'planting_date': None,
+                'actual_transplanting_date': '2006-05-01',
+                'individual_count': 4,
+            },
+            format='json',
+        )
+        self.assertEqual(before.status_code, 409, before.data)
+        self.assertEqual(before.json()['code'], 'recorded_start_in_other_season')
+        self.assertEqual(before.json()['before_first_season'], 'True')
+        self.assertEqual(before.json()['season']['id'], str(self.earlier.pk))
+
+        kept = self.client.post(
+            PLANS,
+            {
+                'crop': self.berry.pk,
+                'placement_mode': 'individual_parcel',
+                'parcel': self.field.pk,
+                'cultivation_type': 'purchased_transplant',
+                'planting_date': None,
+                'actual_transplanting_date': '2006-05-01',
+                'individual_count': 4,
+                'confirm_season': True,
+            },
+            format='json',
+        )
+        self.assertEqual(kept.status_code, 201, kept.data)
+        self.assertIsNone(kept.json()['planting_date'])
+        self.assertEqual(kept.json()['season'], self.season.pk)
+        self.assertEqual(kept.json()['operational_start_date'], '2006-05-01')
+
+    def test_occupancy_yield_and_positions_use_recorded_start(self):
+        from farm.services.bed_capacity import calculate_bed_capacity
+
+        created = self.create_individual(
+            placement_mode='individual_bed', bed=self.bed.pk,
+            cultivation_type='direct_sowing', planting_date=None,
+            actual_sowing_date='2026-04-10',
+            individual_positions=[{'x_m': 0.5, 'y_m': 2}, {'x_m': 0.5, 'y_m': 5}],
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        body = created.json()
+        self.assertIsNone(body['planting_date'])
+        self.assertEqual(body['operational_start_date'], '2026-04-10')
+        self.assertFalse(Task.objects.filter(planting_plan_id=body['id']).exists())
+
+        capacity = calculate_bed_capacity(
+            self.bed, start=date(2026, 4, 15), end=date(2026, 5, 1),
+        )
+        self.assertTrue(capacity.has_unmeasured_placement)
+
+        weeks = self.client.get(YIELD_CALENDAR).json()
+        total = sum(Decimal(str(crop['yield'])) for week in weeks for crop in week['crops'])
+        # 2 plants × 1.5 kg per plant = 3.0 kg
+        self.assertEqual(total, Decimal('3'))
+
+    def test_graphic_move_and_split_preserve_null_planting_date(self):
+        from farm.models import FieldLayout
+
+        FieldLayout.objects.create(
+            project=self.project, location=self.location, field=self.field, x=0, y=0,
+        )
+        FieldLayout.objects.create(
+            project=self.project, location=self.location, field=self.other_field, x=270, y=0,
+        )
+        created = self.create_individual(
+            placement_mode='individual_parcel', parcel=self.field.pk,
+            cultivation_type='purchased_transplant', planting_date=None,
+            actual_transplanting_date='2026-04-10',
+            individual_positions=[{'x_m': 2, 'y_m': 4}, {'x_m': 4, 'y_m': 4}],
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        plan = created.json()
+        stem_a, stem_b = plan['individual_positions']
+        scene = self.graphic_scene()
+
+        # Same-parent translate preserves planting_date=None
+        translated = self.client.post(
+            f"{PLANS}{plan['id']}/graphic-translation/",
+            {
+                'placement_updated_at': plan['updated_at'],
+                'stems': [stem_a['id']],
+                'dx_m': 1,
+                'dy_m': 0,
+                'scene': scene,
+            },
+            format='json',
+        )
+        self.assertEqual(translated.status_code, 200, translated.data)
+        plan = translated.json()['plan']
+        self.assertIsNone(plan['planting_date'])
+        self.assertEqual(plan['actual_transplanting_date'], '2026-04-10')
+
+        # Cross-parent split onto South Field preserves planting_date=None on both plans
+        moved = self.client.post(
+            f"{PLANS}{plan['id']}/graphic-move/",
+            {
+                'placement_updated_at': plan['updated_at'],
+                'scene': scene,
+                'stem': stem_b['id'],
+                'point': {
+                    'x_m': 17, 'y_m': 3,
+                    'parent': {'kind': 'field', 'id': self.other_field.pk},
+                },
+                'consolidate': True,
+            },
+            format='json',
+        )
+        self.assertEqual(moved.status_code, 200, moved.data)
+        plans = moved.json()['plans']
+        self.assertEqual(len(plans), 2)
+        for item in plans:
+            self.assertIsNone(item['planting_date'])
+            self.assertEqual(item['actual_transplanting_date'], '2026-04-10')
+            self.assertEqual(item['operational_start_date'], '2026-04-10')
+
