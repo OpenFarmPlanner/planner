@@ -1701,7 +1701,8 @@
             "question_open": "Rückfrage offen. Warte auf die Antwort oder prüfe ihn einzeln.",
             "reply_unread": "Neue Antwort der einreichenden Person. Prüfe ihn einzeln.",
             "identity_change": "Ändert auch die Sorte. Entscheide einzeln darüber.",
-            "deselected": "Von dir abgewählt."
+            "deselected": "Von dir abgewählt.",
+            "ai_suggestion_deviates": "Der KI-Vorschlag weicht von „ganz annehmen“ ab."
           },
           "include": "„{{name}}“ übernehmen",
           "excluded": "Nicht übernommen"
@@ -1751,6 +1752,7 @@
         "aiSuggestion": {
           "filter": {
             "approve": "KI-Vorschlag: Annehmen",
+            "approve_partial": "KI-Vorschlag: Teilweise annehmen",
             "reject": "KI-Vorschlag: Ablehnen",
             "unclear": "KI-Vorschlag: Unklar",
             "none": "Ohne KI-Vorschlag"

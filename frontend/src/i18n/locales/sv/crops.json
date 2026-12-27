@@ -1701,7 +1701,8 @@
             "question_open": "En fråga väntar på svar. Invänta svaret eller granska bidraget separat.",
             "reply_unread": "Nytt svar från bidragsgivaren. Granska bidraget separat.",
             "identity_change": "Ändrar även sorten. Besluta om den separat.",
-            "deselected": "Avmarkerad av dig."
+            "deselected": "Avmarkerad av dig.",
+            "ai_suggestion_deviates": "AI-förslaget avviker från att godkänna allt."
           },
           "include": "Ta med ”{{name}}”",
           "excluded": "Tas inte med"
@@ -1751,6 +1752,7 @@
         "aiSuggestion": {
           "filter": {
             "approve": "AI-förslag: Godkänn",
+            "approve_partial": "AI-förslag: Godkänn delvis",
             "reject": "AI-förslag: Avvisa",
             "unclear": "AI-förslag: Oklart",
             "none": "Inget AI-förslag"

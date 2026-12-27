@@ -2370,7 +2370,9 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         )
         response = self.client.get('/openfarmplanner/api/public-crops/pending-change-proposals/')
         self.assertTrue(all(
-            item['ai_suggestion'] == {'recommendation': 'approve', 'outdated': False}
+            item['ai_suggestion'] == {
+                'recommendation': 'approve', 'outdated': False, 'partial': False,
+            }
             for item in response.data['results']
         ))
 

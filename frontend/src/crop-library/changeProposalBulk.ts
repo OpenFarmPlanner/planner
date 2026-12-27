@@ -12,6 +12,8 @@ import type {
   PublicCropBulkApprovalResult,
   PublicCropChangeProposal,
   PublicCropChangeProposalKind,
+  PublicCropModerationSuggestion,
+  PublicCropModerationSuggestionMarker,
 } from '../api/types';
 
 /** The backend's bound for one bulk approval request. */
@@ -19,8 +21,8 @@ export const BULK_APPROVAL_LIMIT = 50;
 
 export type QueueSubmittedFilter = '' | 'last7' | 'last30' | 'older30';
 
-/** A recommendation of an AI suggestion, or `none` for rows without one (#2751). */
-export type QueueAiSuggestionFilter = '' | ModerationSuggestionRecommendation | 'none';
+/** A recommendation of an AI suggestion (`approve_partial` for partial approvals), or `none` for rows without one (#2751, #3165). */
+export type QueueAiSuggestionFilter = '' | ModerationSuggestionRecommendation | 'approve_partial' | 'none';
 
 export interface QueueFilters {
   /** A contributor's public label; `''` for every contributor. */
@@ -35,6 +37,34 @@ export interface QueueFilters {
 export const EMPTY_QUEUE_FILTERS: QueueFilters = {
   contributor: null, kind: '', crop: '', submitted: '', aiSuggestion: '',
 };
+
+/** Whether a marker or full suggestion recommends approving only some field groups (#3165). */
+export function isPartialAiSuggestion(
+  marker: Pick<PublicCropModerationSuggestionMarker, 'recommendation' | 'partial'>
+    & Partial<Pick<PublicCropModerationSuggestion, 'group_decisions'>>,
+): boolean {
+  if (marker.recommendation !== 'approve') return false;
+  if (marker.partial !== undefined) return marker.partial;
+  return Boolean(marker.group_decisions?.some((item) => item.decision === 'reject'));
+}
+
+/** The filter / label key for a suggestion marker or full suggestion (#3165). */
+export function aiSuggestionLabelKey(
+  marker: Pick<PublicCropModerationSuggestionMarker, 'recommendation' | 'partial'>
+    & Partial<Pick<PublicCropModerationSuggestion, 'group_decisions'>>,
+): Exclude<QueueAiSuggestionFilter, '' | 'none'> {
+  return isPartialAiSuggestion(marker) ? 'approve_partial' : marker.recommendation;
+}
+
+/**
+ * Whether a current (not outdated) AI suggestion differs from accepting the
+ * whole contribution: partial approval, rejection or unclear (#3165).
+ */
+export function hasDeviatingAiSuggestion(proposal: PublicCropChangeProposal): boolean {
+  const marker = proposal.ai_suggestion;
+  if (!marker || marker.outdated) return false;
+  return marker.recommendation !== 'approve' || isPartialAiSuggestion(marker);
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -65,8 +95,10 @@ const matchesSubmitted = (proposal: PublicCropChangeProposal, filter: QueueSubmi
 /** An outdated suggestion still counts under its recommendation; its row marks it outdated. */
 const matchesAiSuggestion = (proposal: PublicCropChangeProposal, filter: QueueAiSuggestionFilter): boolean => {
   if (!filter) return true;
-  const recommendation = proposal.ai_suggestion?.recommendation;
-  return filter === 'none' ? !recommendation : recommendation === filter;
+  const marker = proposal.ai_suggestion;
+  if (filter === 'none') return !marker?.recommendation;
+  if (!marker?.recommendation) return false;
+  return aiSuggestionLabelKey(marker) === filter;
 };
 
 export function filterQueue(
@@ -180,9 +212,10 @@ const KNOWN_REASONS = new Set([
   'dependency_pending', 'parent_changed', 'protected', 'possible_duplicate', 'stale',
   // An open question or an unread reply keeps a contribution in single review (#2753).
   'question_open', 'reply_unread',
-  // A prepared species correction that also renames the variety, or a
-  // change deselected in a package review (#2931).
-  'identity_change', 'deselected',
+  // A prepared species correction that also renames the variety, a change
+  // deselected in a package review (#2931), or a current AI suggestion that
+  // differs from approving the whole contribution (#3165).
+  'identity_change', 'deselected', 'ai_suggestion_deviates',
 ]);
 
 /** The i18n key of why a proposal was left to single review; unknown codes read as a failure. */

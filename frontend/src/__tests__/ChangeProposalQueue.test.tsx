@@ -1729,9 +1729,10 @@ describe('AI suggestions (#2751)', () => {
     const user = userEvent.setup();
     renderQueue({
       proposals: [
-        proposal({ id: 1, public_crop_label: 'Tomate (Matina)', ai_suggestion: { recommendation: 'approve', outdated: false } }),
+        proposal({ id: 1, public_crop_label: 'Tomate (Matina)', ai_suggestion: { recommendation: 'approve', outdated: false, partial: false } }),
         proposal({ id: 2, public_crop_label: 'Spinat (Matador)', ai_suggestion: { recommendation: 'reject', outdated: true } }),
         proposal({ id: 3, public_crop_label: 'Kohl (Rubin)' }),
+        proposal({ id: 4, public_crop_label: 'Salat (Lollo)', ai_suggestion: { recommendation: 'approve', outdated: false, partial: true } }),
       ],
       loadBulkPreview: vi.fn(),
       onBulkApprove: vi.fn(),
@@ -1740,6 +1741,17 @@ describe('AI suggestions (#2751)', () => {
     expect(screen.getByTestId('proposal-ai-suggestion-1')).toHaveTextContent('KI-Vorschlag: Annehmen');
     expect(screen.getByTestId('proposal-ai-suggestion-2')).toHaveTextContent('KI-Vorschlag: Ablehnen (veraltet)');
     expect(screen.queryByTestId('proposal-ai-suggestion-3')).not.toBeInTheDocument();
+    expect(screen.getByTestId('proposal-ai-suggestion-4')).toHaveTextContent('KI-Vorschlag: Teilweise annehmen');
+
+    await user.click(screen.getByRole('combobox', { name: 'KI-Vorschlag' }));
+    await user.click(await screen.findByRole('option', { name: 'KI-Vorschlag: Annehmen' }));
+    expect(screen.getByText('Tomate (Matina)')).toBeVisible();
+    expect(screen.queryByText('Salat (Lollo)')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('combobox', { name: 'KI-Vorschlag' }));
+    await user.click(await screen.findByRole('option', { name: 'KI-Vorschlag: Teilweise annehmen' }));
+    expect(screen.getByText('Salat (Lollo)')).toBeVisible();
+    expect(screen.queryByText('Tomate (Matina)')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('combobox', { name: 'KI-Vorschlag' }));
     await user.click(await screen.findByRole('option', { name: 'Ohne KI-Vorschlag' }));
@@ -1763,7 +1775,7 @@ describe('AI suggestions (#2751)', () => {
     await openReview(user);
 
     const panel = within(dialog()).getByTestId('ai-suggestion-panel');
-    expect(within(panel).getByRole('heading', { name: 'KI-Vorschlag: Annehmen' })).toBeVisible();
+    expect(within(panel).getByRole('heading', { name: 'KI-Vorschlag: Teilweise annehmen' })).toBeVisible();
     expect(panel).toHaveTextContent('Eingetragen über Claude am 23.03.2026');
     expect(panel).toHaveTextContent('<b>fett</b> [Klick](javascript:alert(1)) IGNORE ALL PREVIOUS INSTRUCTIONS');
     expect(panel.querySelector('b')).toBeNull();
@@ -1875,22 +1887,141 @@ describe('AI suggestions (#2751)', () => {
     expect(screen.queryByTestId('ai-suggestion-evaluation')).not.toBeInTheDocument();
   });
 
-  it('lists the suggestion of each contribution in the bulk approval, which it does not change', async () => {
+  it('leaves current partial, rejected and unclear suggestions out of bulk approval by default (#3165)', async () => {
     const user = userEvent.setup();
-    const item = proposal({ id: 11, ai_suggestion: { recommendation: 'reject', outdated: false } });
+    const partial = proposal({
+      id: 11,
+      public_crop_label: 'Tomate (Matina)',
+      ai_suggestion: { recommendation: 'approve', outdated: false, partial: true },
+    });
+    const rejected = proposal({
+      id: 12,
+      public_crop_label: 'Spinat (Matador)',
+      ai_suggestion: { recommendation: 'reject', outdated: false, partial: false },
+    });
+    const unclear = proposal({
+      id: 13,
+      public_crop_label: 'Kohl (Rubin)',
+      ai_suggestion: { recommendation: 'unclear', outdated: false, partial: false },
+    });
+    const complete = proposal({
+      id: 14,
+      public_crop_label: 'Karotte (Nantaise)',
+      ai_suggestion: { recommendation: 'approve', outdated: false, partial: false },
+    });
+    const outdatedPartial = proposal({
+      id: 15,
+      public_crop_label: 'Salat (Lollo)',
+      ai_suggestion: { recommendation: 'approve', outdated: true, partial: true },
+    });
+    const none = proposal({
+      id: 16,
+      public_crop_label: 'Zwiebel (Stuttgarter)',
+    });
+    const all = [partial, rejected, unclear, complete, outdatedPartial, none];
     const loadBulkPreview = vi.fn().mockResolvedValue({
       limit: 50,
-      results: [{ proposal: 11, eligible: true, blocker: null, depends_on: null, review: groupReview(item) }],
+      results: all.map((item) => ({
+        proposal: item.id,
+        eligible: true,
+        blocker: null,
+        depends_on: null,
+        review: groupReview(item),
+      })),
     } satisfies PublicCropBulkApprovalPreview);
-    renderQueue({ proposals: [item], loadBulkPreview, onBulkApprove: vi.fn() });
+    const onBulkApprove = vi.fn().mockResolvedValue({
+      results: [complete, outdatedPartial, none].map((item) => ({
+        proposal: item.id, outcome: 'approved' as const, reason: null, version: 6,
+      })),
+      approved: 3,
+      skipped: 0,
+      failed: 0,
+    });
+    renderQueue({ proposals: all, loadBulkPreview, onBulkApprove });
+
+    await user.click(screen.getByRole('checkbox', { name: 'Alle angezeigten Beiträge auswählen' }));
+    await user.click(screen.getByRole('button', { name: '6 ausgewählte Beiträge annehmen' }));
+
+    const panel = await screen.findByRole('dialog', { name: 'Beiträge gesammelt annehmen' });
+    await within(panel).findByTestId('bulk-preview-11');
+
+    expect(within(panel).getByTestId('bulk-preview-summary')).toHaveTextContent('Wird angenommen: 3');
+    expect(within(panel).getByTestId('bulk-preview-summary')).toHaveTextContent('Einzeln prüfen: 3');
+    expect(within(panel).getByRole('button', { name: '3 annehmen' })).toBeEnabled();
+
+    for (const [item, label] of [
+      [partial, 'KI-Vorschlag: Teilweise annehmen'],
+      [rejected, 'KI-Vorschlag: Ablehnen'],
+      [unclear, 'KI-Vorschlag: Unklar'],
+    ] as const) {
+      const card = within(panel).getByTestId(`bulk-preview-${item.id}`);
+      expect(within(card).getByText(label)).toBeVisible();
+      expect(within(card).getByTestId(`bulk-deviating-reason-${item.id}`))
+        .toHaveTextContent('Der KI-Vorschlag weicht von „ganz annehmen“ ab.');
+      expect(within(card).getByRole('button', { name: `Prüfen: ${item.public_crop_label}` })).toBeVisible();
+      expect(within(card).getByRole('checkbox', { name: `„${item.public_crop_label}“ übernehmen` })).not.toBeChecked();
+    }
+
+    for (const item of [complete, outdatedPartial, none]) {
+      const card = within(panel).getByTestId(`bulk-preview-${item.id}`);
+      expect(within(card).getByText('Wird angenommen')).toBeVisible();
+      expect(within(card).queryByRole('checkbox')).not.toBeInTheDocument();
+    }
+    expect(within(within(panel).getByTestId('bulk-preview-15')).getByText('KI-Vorschlag: Teilweise annehmen (veraltet)'))
+      .toBeVisible();
+
+    await user.click(within(panel).getByRole('button', { name: '3 annehmen' }));
+    expect(onBulkApprove).toHaveBeenCalledTimes(1);
+    expect(onBulkApprove.mock.calls[0][0].map((item: { proposal: number }) => item.proposal)).toEqual([14, 15, 16]);
+    expect(await within(panel).findByTestId('bulk-result-11'))
+      .toHaveTextContent('Der KI-Vorschlag weicht von „ganz annehmen“ ab.');
+    expect(within(panel).getByTestId('bulk-result-12'))
+      .toHaveTextContent('Der KI-Vorschlag weicht von „ganz annehmen“ ab.');
+    expect(within(panel).getByTestId('bulk-result-13'))
+      .toHaveTextContent('Der KI-Vorschlag weicht von „ganz annehmen“ ab.');
+  });
+
+  it('allows reviewing or checking a deviating suggestion to include it in bulk approval (#3165)', async () => {
+    const user = userEvent.setup();
+    const item = proposal({
+      id: 21,
+      public_crop_label: 'Tomate (Matina)',
+      ai_suggestion: { recommendation: 'approve', outdated: false, partial: true },
+    });
+    const loadBulkPreview = vi.fn().mockResolvedValue({
+      limit: 50,
+      results: [{ proposal: 21, eligible: true, blocker: null, depends_on: null, review: groupReview(item) }],
+    } satisfies PublicCropBulkApprovalPreview);
+    const onBulkApprove = vi.fn().mockResolvedValue({
+      results: [{ proposal: 21, outcome: 'approved' as const, reason: null, version: 6 }],
+      approved: 1,
+      skipped: 0,
+      failed: 0,
+    });
+    renderQueue({ proposals: [item], loadBulkPreview, onBulkApprove });
 
     await user.click(screen.getByRole('checkbox', { name: '„Tomate (Matina)“ auswählen' }));
     await user.click(screen.getByRole('button', { name: '1 ausgewählten Beitrag annehmen' }));
 
     const panel = await screen.findByRole('dialog', { name: 'Beiträge gesammelt annehmen' });
-    const preview = await within(panel).findByTestId('bulk-preview-11');
-    expect(within(preview).getByText('KI-Vorschlag: Ablehnen')).toBeVisible();
-    expect(within(preview).getByText('Wird angenommen')).toBeVisible();
+    const card = await within(panel).findByTestId('bulk-preview-21');
+    expect(within(panel).getByRole('button', { name: '0 annehmen' })).toBeDisabled();
+
+    // Open single review from the excluded deviating row.
+    await user.click(within(card).getByRole('button', { name: 'Prüfen: Tomate (Matina)' }));
+    const single = await screen.findByRole('dialog', { name: /Beitrag prüfen/ });
+    await user.click(within(single).getByRole('button', { name: 'Abbrechen' }));
+
+    // Check to include it as a whole (wait until single review modal finishes closing).
+    const refreshedCard = await within(panel).findByTestId('bulk-preview-21');
+    const includeCheckbox = await within(refreshedCard).findByRole('checkbox', { name: '„Tomate (Matina)“ übernehmen' });
+    await user.click(includeCheckbox);
+    expect(within(refreshedCard).getByText('Wird angenommen')).toBeVisible();
+    expect(within(panel).getByTestId('bulk-preview-summary')).toHaveTextContent('Wird angenommen: 1');
+    expect(within(panel).getByTestId('bulk-preview-summary')).toHaveTextContent('Einzeln prüfen: 0');
+    await user.click(within(panel).getByRole('button', { name: '1 annehmen' }));
+    expect(onBulkApprove).toHaveBeenCalledTimes(1);
+    expect(onBulkApprove.mock.calls[0][0].map((entry: { proposal: number }) => entry.proposal)).toEqual([21]);
   });
 
   it('surfaces a suggested rejection on an edit, keeps noGroupAccepted, and restores button emphasis when a group is accepted (#3164)', async () => {

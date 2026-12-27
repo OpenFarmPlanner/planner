@@ -1701,7 +1701,8 @@
             "question_open": "Question open. Wait for the reply or review it individually.",
             "reply_unread": "New reply from the contributor. Review it individually.",
             "identity_change": "Also changes the variety. Decide on it individually.",
-            "deselected": "Deselected by you."
+            "deselected": "Deselected by you.",
+            "ai_suggestion_deviates": "The AI suggestion differs from accepting everything."
           },
           "include": "Include “{{name}}”",
           "excluded": "Not included"
@@ -1751,6 +1752,7 @@
         "aiSuggestion": {
           "filter": {
             "approve": "AI suggestion: Approve",
+            "approve_partial": "AI suggestion: approve in part",
             "reject": "AI suggestion: Reject",
             "unclear": "AI suggestion: Unclear",
             "none": "No AI suggestion"
