@@ -2608,7 +2608,10 @@
       "summaryPushMixed_one": "Será partilhado {{count}} valor, {{review}} dos quais para análise",
       "summaryPushMixed_many": "Serão partilhados {{count}} valores, {{review}} dos quais para análise",
       "summaryPushMixed_other": "Serão partilhados {{count}} valores, {{review}} dos quais para análise",
-      "partlyPublished": "«{{name}}» foi sincronizada. Uma parte dos valores foi publicada diretamente; o resto aguarda a análise da moderação."
+      "partlyPublished": "«{{name}}» foi sincronizada. Uma parte dos valores foi publicada diretamente; o resto aguarda a análise da moderação.",
+      "notesLanguageAriaLabel": "Idioma das notas partilhadas",
+      "notesLanguageAdd": "Adicionar como versão em {{language}}",
+      "notesLanguageImprove": "Melhorar a versão em {{language}}"
     },
     "unlink": {
       "menuItem": "Remover ligação",

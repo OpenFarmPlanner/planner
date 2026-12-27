@@ -5,7 +5,10 @@ import {
   Box,
   Button,
   CircularProgress,
+  FormControlLabel,
   FormHelperText,
+  Radio,
+  RadioGroup,
   Stack,
   Typography,
 } from '@mui/material';
@@ -18,6 +21,7 @@ import type { SvgIconComponent } from '@mui/icons-material';
 import type { Theme } from '@mui/material/styles';
 import type { TFunction } from 'i18next';
 import { useTranslation } from '../i18n';
+import { FALLBACK_LANGUAGE, getLanguageDisplayName, normalizeLanguageTag } from '../i18n/languages';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { RichTextViewer } from '../components/data-grid/RichTextViewer';
 import type { PublicCropSyncFieldChange } from '../api/types';
@@ -74,6 +78,12 @@ interface PublicCropSyncPanelProps {
   allowShare?: boolean;
   /** Replaces the computed summary sentence; `null` shows none. */
   summary?: string | null;
+  /** Stored language of the crop's notes when imported from or shared with the library (#3069). */
+  notesLanguageCode?: string;
+  /** Selected target language for sharing fallback notes (#3069). */
+  targetNotesLanguageCode?: string;
+  /** Updates the selected target language for sharing fallback notes (#3069). */
+  onTargetNotesLanguageCodeChange?: (languageCode: string) => void;
 }
 
 /** Fields whose value is free-form Markdown and may need a collapse toggle when long. */
@@ -429,11 +439,16 @@ interface SyncFieldRowProps {
   locale: string;
   showError?: boolean;
   onChoiceChange: (choice: PublicCropSyncChoice) => void;
+  uiLanguage: string;
+  loadedNotesLanguageCode?: string;
+  targetNotesLanguageCode?: string;
+  onTargetNotesLanguageCodeChange?: (languageCode: string) => void;
 }
 
 function SyncFieldRow({
   change, choice, disabled, allowLocal, allowShare, keepMineLocally, libraryOrOwn,
   showsReviewHint, showsOwnUnusedHint, t, locale, showError = false, onChoiceChange,
+  uiLanguage, loadedNotesLanguageCode, targetNotesLanguageCode, onTargetNotesLanguageCodeChange,
 }: SyncFieldRowProps) {
   const label = getPublicCropFormUnitFieldLabel(change.field, t);
   const isRichText = isRichTextSyncField(change.field);
@@ -595,6 +610,55 @@ function SyncFieldRow({
           {t('library.batchImport.chooseValueRequired')}
         </FormHelperText>
       ) : null}
+      {change.field === 'notes'
+        && choice === 'mine'
+        && allowShare
+        && !keepMineLocally
+        && !libraryOrOwn
+        && loadedNotesLanguageCode
+        && loadedNotesLanguageCode !== uiLanguage ? (
+          <RadioGroup
+            row
+            name={`${radioName}-notes-language`}
+            aria-label={t('library.sync.notesLanguageAriaLabel')}
+            value={targetNotesLanguageCode || uiLanguage}
+            onChange={(event) => onTargetNotesLanguageCodeChange?.(event.target.value)}
+            data-testid="public-crop-sync-notes-language-choice"
+            sx={{
+              m: 0,
+              mt: 0.5,
+              columnGap: 2,
+              rowGap: 0.25,
+              '& .MuiFormControlLabel-root': {
+                m: 0,
+                minHeight: 36,
+              },
+              '& .MuiFormControlLabel-label': {
+                fontSize: '0.875rem',
+                overflowWrap: 'anywhere',
+              },
+            }}
+          >
+            <FormControlLabel
+              value={uiLanguage}
+              disabled={disabled}
+              control={<Radio size="small" sx={{ p: 0.75 }} />}
+              label={t('library.sync.notesLanguageAdd', {
+                language: getLanguageDisplayName(uiLanguage, uiLanguage),
+              })}
+              data-testid="public-crop-sync-notes-language-add"
+            />
+            <FormControlLabel
+              value={loadedNotesLanguageCode}
+              disabled={disabled}
+              control={<Radio size="small" sx={{ p: 0.75 }} />}
+              label={t('library.sync.notesLanguageImprove', {
+                language: getLanguageDisplayName(loadedNotesLanguageCode, uiLanguage),
+              })}
+              data-testid="public-crop-sync-notes-language-improve"
+            />
+          </RadioGroup>
+        ) : null}
       {change.field === 'companions' ? (
         // Neighbours are rows of their own: taking the library's list replaces
         // them, and a shared pair it drops leaves the other Kultur too.
@@ -649,10 +713,15 @@ export function PublicCropSyncPanel({
   libraryOrOwn = false,
   allowShare = true,
   summary: summaryOverride,
+  notesLanguageCode,
+  targetNotesLanguageCode,
+  onTargetNotesLanguageCodeChange,
 }: PublicCropSyncPanelProps) {
-  const { t } = useTranslation(['crops', 'common']);
+  const { t, i18n } = useTranslation(['crops', 'common']);
   const contributorTrustEnabled = useContributorTrustEnabled();
   const locale = getActiveFormattingLocale();
+  const uiLanguage = normalizeLanguageTag(i18n?.resolvedLanguage ?? i18n?.language) ?? FALLBACK_LANGUAGE;
+  const loadedNotesLanguageCode = normalizeLanguageTag(notesLanguageCode) ?? '';
 
   if (loadError) {
     return <Alert severity="error">{loadError}</Alert>;
@@ -793,6 +862,10 @@ export function PublicCropSyncPanel({
               locale={locale}
               showError={showUnresolvedErrors && Boolean(unresolvedFields?.has(change.field))}
               onChoiceChange={(choice) => setChoice(change.field, choice)}
+              uiLanguage={uiLanguage}
+              loadedNotesLanguageCode={loadedNotesLanguageCode}
+              targetNotesLanguageCode={targetNotesLanguageCode}
+              onTargetNotesLanguageCodeChange={onTargetNotesLanguageCodeChange}
             />
           ))}
         </Box>

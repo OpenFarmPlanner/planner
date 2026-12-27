@@ -87,6 +87,7 @@ from farm.services.public_crop_provenance import (
 from farm.services.public_crop_trade_names import find_variety_identity_conflict
 from farm.services.public_crop_values import json_safe, same_snapshot_value
 from farm.services.public_crops import (
+    NOTES_LANGUAGE_KEY,
     PUBLIC_CROP_EDITABLE_FIELDS,
     PublicCropIdentityConflictError,
     PublicCropSpeciesRelinkError,
@@ -98,8 +99,10 @@ from farm.services.public_crops import (
     build_public_crop_snapshot,
     find_general_public_crop,
     is_species_level_entry,
+    normalize_language_code,
     notify_change_proposal_reviewed,
     prepare_public_crop_edit_values,
+    public_crop_note_in_language,
     public_crop_proposed_restore_version,
     public_crop_restore_base_version,
     public_crop_revision_values,
@@ -224,6 +227,9 @@ class FieldGroupReview:
     # Set on a conflict a moderator may resolve towards the proposal (#2936):
     # it identifies the current values the review showed.
     conflict_token: str | None = None
+    # Language version a notes proposal edits (#3069); ``None`` for other groups
+    # or proposals submitted without an explicit language.
+    notes_language_code: str | None = None
 
     @property
     def decidable(self) -> bool:
@@ -246,6 +252,7 @@ class FieldGroupReview:
             'conflict_token': self.conflict_token,
             'current_provenance': self.current_provenance,
             'proposed_provenance': self.proposed_provenance,
+            'notes_language_code': self.notes_language_code,
         }
 
 
@@ -445,6 +452,7 @@ def edit_proposal_base(
     fields: Iterable[str],
     *,
     base_revision: PublicCropRevision | None = None,
+    notes_language_code: str | None = None,
 ) -> dict[str, Any]:
     """``base_version`` and ``base_state`` for an edit proposal on ``fields``.
 
@@ -462,6 +470,13 @@ def edit_proposal_base(
             set_crop_field_value(candidate, field, value)
         snapshot = build_public_crop_snapshot(candidate)
         version = base_revision.version
+        target_lang = normalize_language_code(notes_language_code)
+        if target_lang and isinstance(base_revision.snapshot.get('translations'), Mapping):
+            snapshot['notes'] = str(base_revision.snapshot['translations'].get(target_lang) or '')
+    else:
+        target_lang = normalize_language_code(notes_language_code)
+        if target_lang:
+            snapshot['notes'] = public_crop_note_in_language(public_crop, target_lang)[0]
     species_entry = _species_entry(public_crop)
     species_snapshot = build_public_crop_snapshot(species_entry) if species_entry else {}
     return {
@@ -822,6 +837,12 @@ def _review_edit(
     prepared = prepare_public_crop_edit_values(public_crop, data)
     proposed_values = {field: json_safe(value) for field, value in prepared.items()}
     snapshot = build_public_crop_snapshot(public_crop)
+    notes_lang = (
+        normalize_language_code((proposal.proposed_data or {}).get(NOTES_LANGUAGE_KEY))
+        if 'notes' in proposed_values else ''
+    )
+    if notes_lang:
+        snapshot['notes'] = public_crop_note_in_language(public_crop, notes_lang)[0]
     species_entry = _species_entry(public_crop, lock=lock)
     species_snapshot = build_public_crop_snapshot(species_entry) if species_entry else {}
     base_state = proposal.base_state or {}
@@ -854,6 +875,7 @@ def _review_edit(
                 )
                 for field, value in proposed.items()
             },
+            notes_language_code=notes_lang if 'notes' in fields and notes_lang else None,
             **_group_provenance_kwargs(
                 public_crop, key, species_entry=species_entry, proposal=proposal,
             ),
@@ -1401,6 +1423,10 @@ def _approve_edit_groups(
         data, errors = _validated_edit_data(public_crop, proposal, fields)
         if data is None:
             raise _invalid_result(errors)
+        notes_lang = (
+            normalize_language_code((proposal.proposed_data or {}).get(NOTES_LANGUAGE_KEY)) or None
+            if 'notes' in data else None
+        )
         update_public_crop_directly(
             public_crop=public_crop,
             user=user,
@@ -1410,6 +1436,7 @@ def _approve_edit_groups(
             proposed_provenance=_filter_provenance_for_groups(
                 proposal.proposed_provenance, accepted_groups,
             ),
+            notes_language_code=notes_lang,
         )
     return records
 
@@ -1477,6 +1504,10 @@ def _approve_edit(
         )
     if to_apply:
         applied_groups = [group.key for group in review.groups if group.decidable]
+        notes_lang = (
+            normalize_language_code((proposal.proposed_data or {}).get(NOTES_LANGUAGE_KEY)) or None
+            if 'notes' in to_apply else None
+        )
         update_public_crop_directly(
             public_crop=public_crop,
             user=user,
@@ -1486,6 +1517,7 @@ def _approve_edit(
             proposed_provenance=_filter_provenance_for_groups(
                 proposal.proposed_provenance, applied_groups,
             ),
+            notes_language_code=notes_lang,
         )
     return []
 

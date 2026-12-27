@@ -2539,7 +2539,10 @@
       "ownUnusedEntryHint": "direct (eigen ongebruikte vermelding)",
       "summaryPushMixed_one": "{{count}} waarde wordt gedeeld, waarvan {{review}} ter beoordeling",
       "summaryPushMixed_other": "{{count}} waarden worden gedeeld, waarvan {{review}} ter beoordeling",
-      "partlyPublished": "‘{{name}}’ is gesynchroniseerd. Een deel van je waarden is direct gepubliceerd, de rest wacht op beoordeling door de moderatie."
+      "partlyPublished": "‘{{name}}’ is gesynchroniseerd. Een deel van je waarden is direct gepubliceerd, de rest wacht op beoordeling door de moderatie.",
+      "notesLanguageAriaLabel": "Taal van gedeelde notities",
+      "notesLanguageAdd": "Toevoegen als versie in het {{language}}",
+      "notesLanguageImprove": "De versie in het {{language}} verbeteren"
     },
     "unlink": {
       "menuItem": "Koppeling verwijderen",

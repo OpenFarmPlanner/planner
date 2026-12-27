@@ -177,7 +177,11 @@ def _canonicalize_edit_data(
 ) -> dict[str, Any]:
     """Validate editable fields while preserving proposal-time metadata like note_language_code."""
     from farm.services.public_crop_proposals import _validated_values
-    from farm.services.public_crops import PUBLIC_CROP_EDITABLE_FIELDS
+    from farm.services.public_crops import (
+        NOTES_LANGUAGE_KEY,
+        PUBLIC_CROP_EDITABLE_FIELDS,
+        normalize_language_code,
+    )
 
     editable = {
         field: value for field, value in raw_data.items() if field in PUBLIC_CROP_EDITABLE_FIELDS
@@ -187,7 +191,12 @@ def _canonicalize_edit_data(
     validated, errors = _validated_values(public_crop, editable)
     if validated is None:
         raise ApiValidationError(errors)
-    return {field: json_safe(value) for field, value in validated.items()}
+    canonical = {field: json_safe(value) for field, value in validated.items()}
+    if 'notes' in canonical:
+        notes_lang = normalize_language_code(raw_data.get(NOTES_LANGUAGE_KEY))
+        if notes_lang:
+            canonical[NOTES_LANGUAGE_KEY] = notes_lang
+    return canonical
 
 
 def _find_active_edit_proposal(
@@ -337,6 +346,7 @@ def _merge_edit_groups_into_existing(
 ) -> tuple[dict[str, Any], dict[str, Any], list[str], list[str]]:
     """Apply canonical incoming groups onto ``existing`` preserving original bases."""
     from farm.services.public_crop_proposals import proposal_field_groups
+    from farm.services.public_crops import NOTES_LANGUAGE_KEY, normalize_language_code
 
     merged_proposed = dict(existing.proposed_data or {})
     merged_base = copy.deepcopy(existing.base_state or {})
@@ -349,6 +359,7 @@ def _merge_edit_groups_into_existing(
     merged_base_fields: dict[str, dict[str, Any]] = merged_base.setdefault('fields', {})
     changed_fields: list[str] = []
     cancelled_groups: list[str] = []
+    incoming_notes_lang = normalize_language_code(canonical.get(NOTES_LANGUAGE_KEY))
 
     for group_key, group_fields in proposal_field_groups(canonical):
         incoming_group = {f: canonical[f] for f in group_fields if f in canonical}
@@ -362,6 +373,19 @@ def _merge_edit_groups_into_existing(
             changed_fields=changed_fields,
             cancelled_groups=cancelled_groups,
         )
+        if 'notes' in group_fields:
+            if 'notes' in merged_proposed:
+                if incoming_notes_lang:
+                    if merged_proposed.get(NOTES_LANGUAGE_KEY) != incoming_notes_lang:
+                        merged_proposed[NOTES_LANGUAGE_KEY] = incoming_notes_lang
+                        if 'notes' not in changed_fields:
+                            changed_fields.append('notes')
+                elif NOTES_LANGUAGE_KEY in merged_proposed:
+                    merged_proposed.pop(NOTES_LANGUAGE_KEY, None)
+                    if 'notes' not in changed_fields:
+                        changed_fields.append('notes')
+            else:
+                merged_proposed.pop(NOTES_LANGUAGE_KEY, None)
 
     return merged_proposed, merged_base, changed_fields, cancelled_groups
 
@@ -372,6 +396,7 @@ def _filter_noop_groups(
 ) -> dict[str, Any]:
     """Drop every group whose canonical proposed values equal the base state."""
     from farm.services.public_crop_proposals import proposal_field_groups
+    from farm.services.public_crops import NOTES_LANGUAGE_KEY, normalize_language_code
 
     kept: dict[str, Any] = {}
     for _key, group_fields in proposal_field_groups(canonical):
@@ -379,6 +404,10 @@ def _filter_noop_groups(
         if _group_matches_state(group_values, incoming_base_fields):
             continue
         kept.update(group_values)
+    if 'notes' in kept:
+        notes_lang = normalize_language_code(canonical.get(NOTES_LANGUAGE_KEY))
+        if notes_lang:
+            kept[NOTES_LANGUAGE_KEY] = notes_lang
     return kept
 
 
@@ -530,6 +559,7 @@ def _create_new_edit_proposal(
     from farm.crops.moderation import truncate_proposal_summary
     from farm.services.change_packages import prepared_limit_exceeded_for_user
     from farm.services.public_crop_proposals import edit_proposal_base
+    from farm.services.public_crops import NOTES_LANGUAGE_KEY, normalize_language_code
 
     if package is not None:
         if prepared_limit_exceeded_for_user(user):
@@ -537,7 +567,10 @@ def _create_new_edit_proposal(
     elif enforce_pending_limit and pending_limit_exceeded_for_user(user):
         raise PendingProposalLimitExceededError()
 
-    filtered_base = edit_proposal_base(locked, effective.keys(), base_revision=base_revision)
+    filtered_base = edit_proposal_base(
+        locked, effective.keys(), base_revision=base_revision,
+        notes_language_code=normalize_language_code(effective.get(NOTES_LANGUAGE_KEY)) or None,
+    )
     events = _append_consolidation_event(
         [],
         revision=1,
@@ -590,6 +623,7 @@ def submit_edit_proposal(
     """
     from farm.services.public_crop_proposals import _species_entry, edit_proposal_base
     from farm.services.public_crop_provenance import validate_contributor_proposed_provenance
+    from farm.services.public_crops import NOTES_LANGUAGE_KEY, normalize_language_code
 
     cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance)
     dedupe_key = (
@@ -604,7 +638,10 @@ def submit_edit_proposal(
         if not canonical:
             return ProposalSubmissionResult(proposal=None, outcome=OUTCOME_NO_OP)
 
-        base_info = edit_proposal_base(locked, canonical.keys(), base_revision=base_revision)
+        base_info = edit_proposal_base(
+            locked, canonical.keys(), base_revision=base_revision,
+            notes_language_code=normalize_language_code(canonical.get(NOTES_LANGUAGE_KEY)) or None,
+        )
         incoming_base_fields = (base_info.get('base_state') or {}).get('fields') or {}
 
         existing = (

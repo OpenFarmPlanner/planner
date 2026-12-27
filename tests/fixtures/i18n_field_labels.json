@@ -185,6 +185,7 @@
     "legacy_crop_family",
     "library_pinned_fields",
     "library_species_kept_id",
+    "notes_language_code",
     "origin_type",
     "rejected_public_version",
     "source_public_version"
