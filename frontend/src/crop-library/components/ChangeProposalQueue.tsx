@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -43,6 +43,7 @@ import type {
   PublicCropChangePackage,
   PublicCropChangeProposal,
   PublicCropFieldProvenanceUpdate,
+  PublicCropModerationSuggestion,
   PublicCropModerationSuggestionEvaluation,
   PublicCropProposalGroupDecision,
   PublicCropProposalMergeCandidate,
@@ -57,6 +58,7 @@ import { FALLBACK_LANGUAGE, getLanguageDisplayName, normalizeLanguageTag } from 
 import type { TFunction } from 'i18next';
 import { formatHistoryChangeValue, getCropFieldLabel } from '../../pages/cropsHistoryUtils';
 import {
+  allRejectableGroupsRejected,
   approvalBlocker,
   groupDecisionsPayload,
   hasRejectedGroup,
@@ -264,8 +266,15 @@ export default function ChangeProposalQueue({
   const [provenanceDrafts, setProvenanceDrafts] = useState<GroupProvenanceDrafts>({});
   const [reviewReloadToken, setReviewReloadToken] = useState(0);
   const [suggestionOutdated, setSuggestionOutdated] = useState(false);
-  const [suggestionApplied, setSuggestionApplied] = useState(false);
+  const [appliedSuggestion, setAppliedSuggestion] = useState<{
+    recommendation: PublicCropModerationSuggestion['recommendation'];
+    noteDraft: string;
+  } | null>(null);
+  const [suggestionRenewed, setSuggestionRenewed] = useState(false);
   const [suggestionCheckError, setSuggestionCheckError] = useState(false);
+  const [pendingOppositeDecision, setPendingOppositeDecision] = useState<'approve' | 'reject' | null>(null);
+  const [returnFocusToNote, setReturnFocusToNote] = useState(false);
+  const reviewNoteInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [filters, setFilters] = useState<QueueFilters>(EMPTY_QUEUE_FILTERS);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const [bulkProposals, setBulkProposals] = useState<PublicCropChangeProposal[] | null>(null);
@@ -350,8 +359,10 @@ export default function ChangeProposalQueue({
         setDecisions(initialGroupDecisions(review));
         setProvenanceDrafts({});
         setSuggestionOutdated(false);
-        setSuggestionApplied(false);
+        setAppliedSuggestion(null);
+        setSuggestionRenewed(false);
         setSuggestionCheckError(false);
+        setPendingOppositeDecision(null);
       })
       .catch(() => {
         if (!cancelled) setGroupReviewError(true);
@@ -373,8 +384,11 @@ export default function ChangeProposalQueue({
     setDecisions({});
     setProvenanceDrafts({});
     setSuggestionOutdated(false);
-    setSuggestionApplied(false);
+    setAppliedSuggestion(null);
+    setSuggestionRenewed(false);
     setSuggestionCheckError(false);
+    setPendingOppositeDecision(null);
+    setReturnFocusToNote(false);
   };
 
   const [openedRequest, setOpenedRequest] = useState<PublicCropChangeProposal | null>(null);
@@ -385,7 +399,37 @@ export default function ChangeProposalQueue({
 
   const closeReview = (): void => {
     if (busyAction !== null) return;
+    setPendingOppositeDecision(null);
+    setReturnFocusToNote(false);
     setReviewing(null);
+  };
+
+  useEffect(() => {
+    if (pendingOppositeDecision === null && returnFocusToNote) {
+      reviewNoteInputRef.current?.focus();
+    }
+  }, [pendingOppositeDecision, returnFocusToNote]);
+
+  const editNoteAfterWarning = (): void => {
+    setReturnFocusToNote(true);
+    setPendingOppositeDecision(null);
+  };
+
+  const shouldConfirmOppositeNote = (action: 'approve' | 'reject'): boolean => {
+    if (!appliedSuggestion) return false;
+    const opposite = (appliedSuggestion.recommendation === 'reject' && action === 'approve')
+      || (appliedSuggestion.recommendation === 'approve' && action === 'reject');
+    if (!opposite) return false;
+    const draft = appliedSuggestion.noteDraft;
+    return draft.trim() !== '' && reviewNote.trim() !== '' && reviewNote === draft;
+  };
+
+  const handleReviewClick = (action: 'approve' | 'reject'): void => {
+    if (shouldConfirmOppositeNote(action)) {
+      setPendingOppositeDecision(action);
+      return;
+    }
+    void review(action);
   };
 
   const review = async (action: 'approve' | 'reject'): Promise<void> => {
@@ -410,9 +454,9 @@ export default function ChangeProposalQueue({
   };
 
   /**
-   * Fills the form from the AI suggestion after rechecking it (#2751): a
-   * contribution changed meanwhile marks it outdated, a newer suggestion is
-   * shown first. Nothing is saved until "Approve" or "Reject".
+   * Fills the form from the AI suggestion after rechecking it (#2751, #3164):
+   * a contribution changed meanwhile marks it outdated, a newer suggestion is
+   * shown first with a notice. Nothing is saved until "Approve" or "Reject".
    */
   const takeOverSuggestion = async (): Promise<void> => {
     const shown = groupReview;
@@ -428,18 +472,27 @@ export default function ChangeProposalQueue({
     const suggestion = fresh.ai_suggestion;
     if (!suggestion || suggestion.outdated || !sameReviewedState(shown, fresh)) {
       setSuggestionOutdated(true);
+      setSuggestionRenewed(false);
       return;
     }
     if (suggestion.submitted_at !== shown.ai_suggestion.submitted_at) {
       setGroupReview({ ...shown, ai_suggestion: suggestion });
-      setSuggestionApplied(false);
+      setAppliedSuggestion(null);
+      setSuggestionRenewed(true);
       return;
     }
     setDecisions(suggestedGroupDecisions(shown, suggestion));
-    if (suggestion.review_note_draft) {
-      setReviewNote(suggestion.review_note_draft.slice(0, REVIEW_NOTE_MAX_LENGTH));
+    const appliedDraft = suggestion.review_note_draft
+      ? suggestion.review_note_draft.slice(0, REVIEW_NOTE_MAX_LENGTH)
+      : '';
+    if (appliedDraft) {
+      setReviewNote(appliedDraft);
     }
-    setSuggestionApplied(true);
+    setSuggestionRenewed(false);
+    setAppliedSuggestion({
+      recommendation: suggestion.recommendation,
+      noteDraft: appliedDraft,
+    });
   };
 
   const handleMergeCandidate = async (candidate: PublicCropProposalMergeCandidate): Promise<void> => {
@@ -473,6 +526,9 @@ export default function ChangeProposalQueue({
   const reviewLoading = reviewing !== null && !isReviewingDecided && groupReview === null && !groupReviewError;
   const blocker = groupReview ? approvalBlocker(groupReview, decisions) : 'notApprovable';
   const partial = groupReview ? hasRejectedGroup(groupReview, decisions) : false;
+  const preferReject = groupReview !== null
+    && appliedSuggestion?.recommendation === 'reject'
+    && allRejectableGroupsRejected(groupReview, decisions);
   const approveDisabledReason = busyAction !== null
     ? t('common:disabledReasons.busy')
     : reviewLoading
@@ -972,7 +1028,9 @@ export default function ChangeProposalQueue({
                   suggestion={shownSuggestion}
                   review={groupReview}
                   outdated={suggestionOutdated || shownSuggestion.outdated}
-                  applied={suggestionApplied}
+                  applied={appliedSuggestion !== null}
+                  appliedReject={appliedSuggestion?.recommendation === 'reject'}
+                  renewed={suggestionRenewed}
                   busy={busyAction !== null}
                   formatDate={formatDate}
                   onUse={() => { void takeOverSuggestion(); }}
@@ -1066,6 +1124,7 @@ export default function ChangeProposalQueue({
                 </Alert>
               ) : (
                 <TextField
+                  inputRef={reviewNoteInputRef}
                   label={t('library.moderation.contributions.reviewNote')}
                   helperText={t('library.moderation.contributions.reviewNoteHint')}
                   value={reviewNote}
@@ -1100,20 +1159,20 @@ export default function ChangeProposalQueue({
           ) : (
             <>
               <Button
-                variant="outlined"
+                variant={preferReject ? 'contained' : 'outlined'}
                 color="error"
                 startIcon={<CloseOutlinedIcon />}
                 disabled={busyAction !== null}
-                onClick={() => void review('reject')}
+                onClick={() => handleReviewClick('reject')}
               >
                 {t('library.moderation.reject')}
               </Button>
               <DisabledActionTooltip title={approveDisabledReason}>
                 <Button
-                  variant="contained"
+                  variant={preferReject ? 'outlined' : 'contained'}
                   startIcon={<CheckOutlinedIcon />}
                   disabled={approveDisabledReason !== ''}
-                  onClick={() => void review('approve')}
+                  onClick={() => handleReviewClick('approve')}
                 >
                   {busyAction !== null
                     ? t('library.moderation.saving')
@@ -1124,6 +1183,49 @@ export default function ChangeProposalQueue({
               </DisabledActionTooltip>
             </>
           )}
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={pendingOppositeDecision !== null}
+        onClose={() => setPendingOppositeDecision(null)}
+        disableRestoreFocus={returnFocusToNote}
+        slotProps={{
+          transition: {
+            onExited: () => {
+              if (returnFocusToNote) {
+                setReturnFocusToNote(false);
+                reviewNoteInputRef.current?.focus();
+              }
+            },
+          },
+        }}
+        fullWidth
+        maxWidth="xs"
+        data-testid="ai-suggestion-opposite-dialog"
+      >
+        <DialogTitle>{t('library.moderation.contributions.aiSuggestion.oppositeNoteTitle')}</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">
+            {t('library.moderation.contributions.aiSuggestion.oppositeNoteBody')}
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ flexWrap: 'wrap', gap: 1, '& > :not(style) ~ :not(style)': { ml: 0 } }}>
+          <Button onClick={editNoteAfterWarning} disabled={busyAction !== null}>
+            {t('library.moderation.contributions.aiSuggestion.editNote')}
+          </Button>
+          <Button
+            variant="contained"
+            color={pendingOppositeDecision === 'reject' ? 'error' : 'primary'}
+            disabled={busyAction !== null}
+            onClick={() => {
+              const action = pendingOppositeDecision;
+              setPendingOppositeDecision(null);
+              if (action) void review(action);
+            }}
+          >
+            {t('library.moderation.contributions.aiSuggestion.sendAnyway')}
+          </Button>
         </DialogActions>
       </Dialog>
     </Paper>

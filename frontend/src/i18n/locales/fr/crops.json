@@ -1812,6 +1812,12 @@
           "sources": "Sources",
           "noteDraft": "Brouillon du retour",
           "applied": "Suggestion reprise. Rien n'est enregistré avant que vous choisissiez « Approuver » ou « Refuser ».",
+          "appliedReject": "Suggestion reprise : refuser. Rien n'est enregistré avant que vous choisissiez « Refuser ».",
+          "renewed": "La suggestion a été mise à jour entre-temps. Vérifiez-la avant de la reprendre.",
+          "oppositeNoteTitle": "Vérifier le retour",
+          "oppositeNoteBody": "Le retour provient de la suggestion de l'IA et ne correspond peut-être pas à votre décision.",
+          "editNote": "Modifier le retour",
+          "sendAnyway": "Envoyer quand même",
           "checkError": "La suggestion n'a pas pu être vérifiée. Réessayez.",
           "evaluation": "Suggestions de l'IA des {{days}} derniers jours : {{matched}} décidées comme suggéré, {{changed}} modifiées, {{opposite}} décidées dans le sens contraire, {{unclear}} sans recommandation"
         },

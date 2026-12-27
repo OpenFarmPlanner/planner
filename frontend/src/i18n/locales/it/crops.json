@@ -1810,6 +1810,12 @@
           "sources": "Fonti",
           "noteDraft": "Bozza del feedback",
           "applied": "Suggerimento applicato. Non viene salvato nulla finché non scegli «Approva» o «Rifiuta».",
+          "appliedReject": "Suggerimento applicato: rifiuta. Non viene salvato nulla finché non scegli «Rifiuta».",
+          "renewed": "Il suggerimento è stato aggiornato nel frattempo. Controllalo e poi usalo.",
+          "oppositeNoteTitle": "Controlla il feedback",
+          "oppositeNoteBody": "Il feedback proviene dal suggerimento dell'IA e potrebbe non corrispondere alla tua decisione.",
+          "editNote": "Modifica feedback",
+          "sendAnyway": "Invia comunque",
           "checkError": "Non è stato possibile verificare il suggerimento. Riprova.",
           "evaluation": "Suggerimenti dell'IA degli ultimi {{days}} giorni: {{matched}} decisi come suggerito, {{changed}} modificati, {{opposite}} decisi in senso opposto, {{unclear}} senza raccomandazione"
         },

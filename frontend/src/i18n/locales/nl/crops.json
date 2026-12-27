@@ -1760,6 +1760,12 @@
           "sources": "Bronnen",
           "noteDraft": "Concept van de feedback",
           "applied": "Suggestie overgenomen. Er wordt pas iets opgeslagen als je ‘Goedkeuren’ of ‘Afwijzen’ kiest.",
+          "appliedReject": "Suggestie overgenomen: afwijzen. Er wordt pas iets opgeslagen als je ‘Afwijzen’ kiest.",
+          "renewed": "De suggestie is intussen vernieuwd. Controleer haar en neem haar daarna over.",
+          "oppositeNoteTitle": "Feedback controleren",
+          "oppositeNoteBody": "De feedback komt uit de AI-suggestie en past misschien niet bij je beslissing.",
+          "editNote": "Feedback bewerken",
+          "sendAnyway": "Toch verzenden",
           "checkError": "De suggestie kon niet worden gecontroleerd. Probeer het opnieuw.",
           "evaluation": "AI-suggesties van de afgelopen {{days}} dagen: {{matched}} beslist zoals voorgesteld, {{changed}} gewijzigd, {{opposite}} andersom beslist, {{unclear}} zonder aanbeveling"
         },
