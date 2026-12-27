@@ -1,0 +1,37 @@
+id = "3165-partial-ai-suggestions-bulk"
+category = "improved"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Teilweise KI-Annahmevorschläge sind klar gekennzeichnet, und abweichende Vorschläge bleiben beim gesammelten Annehmen zunächst abgewählt."
+details = "Schließt ein KI-Vorschlag mindestens eine Feldgruppe aus, zeigt die Moderation „KI-Vorschlag: Teilweise annehmen“ in Warteschlange, Filter, Sammelzusammenfassung und Prüfdialog. Aktuelle Teilannahmen, Ablehnungen und unklare Vorschläge sind beim gesammelten Annehmen zunächst nicht ausgewählt, nennen den Grund und lassen sich einzeln prüfen oder per Kontrollkästchen dennoch übernehmen."
+
+[text.en]
+summary = "Partial AI approval suggestions are labeled clearly, and deviating suggestions start unchecked in bulk approval."
+details = "When an AI suggestion leaves out at least one field group, moderation shows “AI suggestion: approve in part” in the queue, filter, bulk summary and review dialog. Current partial approvals, rejections and unclear suggestions start excluded in bulk approval with a reason, and can be reviewed individually or checked to include anyway."
+
+[text.fr]
+summary = "Les suggestions partielles de l'IA sont clairement indiquées et les suggestions divergentes sont décochées par défaut lors de l'approbation groupée."
+details = "Lorsqu'une suggestion de l'IA écarte au moins un groupe de champs, la modération affiche « Suggestion de l'IA : Approuver en partie » dans la file, le filtre, le résumé groupé et la boîte d'examen. Les approbations partielles, refus et suggestions incertaines en cours sont exclus par défaut avec un motif et peuvent être examinés ou cochés malgré tout."
+
+[text.es]
+summary = "Las sugerencias parciales de la IA se indican con claridad y las sugerencias divergentes quedan desmarcadas al aprobar en conjunto."
+details = "Cuando una sugerencia de la IA omite al menos un grupo de campos, la moderación muestra «Sugerencia de la IA: Aprobar en parte» en la cola, el filtro, el resumen conjunto y el diálogo de revisión. Las aprobaciones parciales, los rechazos y las sugerencias dudosas vigentes se excluyen al principio con su motivo y pueden revisarse o marcarse igualmente."
+
+[text.it]
+summary = "I suggerimenti parziali dell'IA sono segnalati chiaramente e quelli divergenti partono deselezionati nell'approvazione insieme."
+details = "Quando un suggerimento dell'IA esclude almeno un gruppo di campi, la moderazione mostra «Suggerimento dell'IA: Approva in parte» in coda, filtro, riepilogo e finestra di esame. Approvazioni parziali, rifiuti e suggerimenti incerti correnti sono esclusi inizialmente con il motivo e possono essere esaminati singolarmente o inclusi comunque."
+
+[text.pt]
+summary = "As sugestões parciais da IA estão claramente identificadas e as sugestões divergentes começam desmarcadas na aprovação em conjunto."
+details = "Quando uma sugestão da IA deixa de fora pelo menos um grupo de campos, a moderação mostra «Sugestão da IA: Aprovar parcialmente» na fila, filtro, resumo conjunto e caixa de revisão. Aprovações parciais, rejeições e sugestões incertas atuais ficam excluídas inicialmente com o motivo e podem ser revistas individualmente ou marcadas para incluir."
+
+[text.nl]
+summary = "Gedeeltelijke AI-suggesties zijn duidelijk herkenbaar en afwijkende suggesties staan bij samen goedkeuren eerst uit."
+details = "Laat een AI-suggestie minstens één veldgroep weg, dan toont de moderatie ‘AI-suggestie: Gedeeltelijk goedkeuren’ in wachtrij, filter, overzicht en beoordelingsvenster. Actuele gedeeltelijke goedkeuringen, afwijzingen en onduidelijke suggesties worden bij samen goedkeuren eerst uitgesloten met reden en kunnen apart worden bekeken of alsnog aangevinkt."
+
+[text.sv]
+summary = "Delvisa AI-förslag märks tydligt, och avvikande förslag är avmarkerade från början vid massgodkännande."
+details = "När ett AI-förslag utelämnar minst en fältgrupp visar modereringen ”AI-förslag: Godkänn delvis” i kön, filtret, sammanfattningen och granskningsrutan. Aktuella delvisa godkännanden, avslag och oklara förslag utesluts från början med en förklaring och kan granskas enskilt eller kryssas i ändå."

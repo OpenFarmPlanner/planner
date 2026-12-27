@@ -407,7 +407,7 @@ class SuggestionEffectTests(SuggestionTestBase):
         queue = session.get(PENDING_URL).data['results']
         self.assertEqual(
             [item['ai_suggestion'] for item in queue if item['id'] == self.proposal.pk],
-            [{'recommendation': 'approve', 'outdated': True}],
+            [{'recommendation': 'approve', 'outdated': True, 'partial': False}],
         )
 
     def test_entry_change_makes_the_suggestion_outdated(self) -> None:
@@ -540,6 +540,91 @@ class SuggestionValidationTests(SuggestionTestBase):
             {'group': keys[0], 'decision': 'accept', 'note': ''},
             {'group': keys[1], 'decision': 'reject', 'note': 'Too long for this variety.'},
         ])
+        self.assertNotIn('partial', stored.data)
+
+    def test_queue_marker_marks_partial_approvals_without_extra_queries(self) -> None:
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        client, _ = self._suggest_client()
+        session = self._session_client(self.moderator)
+        keys = self._group_keys()
+
+        def marker_for(proposal_id: int) -> dict[str, Any]:
+            queue = session.get(PENDING_URL).data['results']
+            return next(item['ai_suggestion'] for item in queue if item['id'] == proposal_id)
+
+        self.assertEqual(
+            self._put(client, recommendation='approve').status_code, status.HTTP_200_OK,
+        )
+        self.assertEqual(
+            marker_for(self.proposal.pk),
+            {'recommendation': 'approve', 'outdated': False, 'partial': False},
+        )
+        self.assertEqual(
+            self._put(client, recommendation='reject').status_code, status.HTTP_200_OK,
+        )
+        self.assertEqual(
+            marker_for(self.proposal.pk),
+            {'recommendation': 'reject', 'outdated': False, 'partial': False},
+        )
+        self.assertEqual(
+            self._put(client, recommendation='unclear').status_code, status.HTTP_200_OK,
+        )
+        self.assertEqual(
+            marker_for(self.proposal.pk),
+            {'recommendation': 'unclear', 'outdated': False, 'partial': False},
+        )
+
+        # Partial approval: one group rejected, one accepted.
+        partial_resp = self._put(
+            client,
+            recommendation='approve',
+            group_decisions=[{'group': keys[1], 'decision': 'reject', 'note': 'Keep current.'}],
+        )
+        self.assertEqual(partial_resp.status_code, status.HTTP_200_OK, partial_resp.data)
+        self.assertNotIn('partial', partial_resp.data)
+        self.assertEqual(
+            marker_for(self.proposal.pk),
+            {'recommendation': 'approve', 'outdated': False, 'partial': True},
+        )
+
+        # Outdated partial approval keeps partial=True.
+        PublicCropChangeProposal.objects.filter(pk=self.proposal.pk).update(revision=2)
+        self.assertEqual(
+            marker_for(self.proposal.pk),
+            {'recommendation': 'approve', 'outdated': True, 'partial': True},
+        )
+
+        # Query count stays flat when more rows with suggestions are in the queue.
+        with CaptureQueriesContext(connection) as one_row_queries:
+            self.assertEqual(session.get(PENDING_URL).status_code, status.HTTP_200_OK)
+        for index in range(3):
+            extra = self._create_edit_proposal(
+                entry=self.spinach_entry if index == 0 else None,
+                data={'notes': f'Extra {index}', 'growth_duration_days': 60 + index},
+            )
+            if index == 0:
+                extra_keys = [
+                    group['key']
+                    for group in session.get(self._review_url(extra)).data['groups']
+                    if group['decidable']
+                ]
+                extra_resp = client.put(
+                    self._url(extra),
+                    self._body(
+                        extra,
+                        group_decisions=[{'group': extra_keys[0], 'decision': 'reject'}],
+                    ),
+                    format='json',
+                )
+            else:
+                extra_resp = client.put(self._url(extra), self._body(extra), format='json')
+            self.assertEqual(extra_resp.status_code, status.HTTP_200_OK, extra_resp.data)
+        with CaptureQueriesContext(connection) as many_row_queries:
+            response = session.get(PENDING_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(many_row_queries), len(one_row_queries))
 
 
 class SuggestionPrivacyTests(SuggestionTestBase):

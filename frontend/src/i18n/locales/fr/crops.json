@@ -1753,7 +1753,8 @@
             "question_open": "Question en attente. Attendez la réponse ou examinez-la individuellement.",
             "reply_unread": "Nouvelle réponse de l’auteur. Examinez-la individuellement.",
             "identity_change": "Modifie aussi la variété. Décidez-en individuellement.",
-            "deselected": "Désélectionnée par vous."
+            "deselected": "Désélectionnée par vous.",
+            "ai_suggestion_deviates": "La suggestion de l'IA diffère de tout approuver."
           },
           "include": "Inclure « {{name}} »",
           "excluded": "Non incluse"
@@ -1803,6 +1804,7 @@
         "aiSuggestion": {
           "filter": {
             "approve": "Suggestion de l'IA : Approuver",
+            "approve_partial": "Suggestion de l'IA : Approuver en partie",
             "reject": "Suggestion de l'IA : Refuser",
             "unclear": "Suggestion de l'IA : Incertain",
             "none": "Sans suggestion de l'IA"

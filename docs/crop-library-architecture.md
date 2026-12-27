@@ -1513,9 +1513,14 @@ The rules live in `farm/services/moderation_suggestions.py`:
   marks it, and the review dialog says *Veraltet, der Beitrag wurde seither
   geändert* and refuses to take it over.
 - **Moderation view.** Pending rows carry a marker (`ai_suggestion:
-  {recommendation, outdated}` on `pending-change-proposals`, sessions only) and
-  the queue filter *KI-Vorschlag* (*Annehmen*, *Ablehnen*, *Unklar*, *Ohne
-  KI-Vorschlag*). The review (`.../change-proposals/{id}/review/`, sessions
+  {recommendation, outdated, partial}` on `pending-change-proposals`, sessions
+  only; `partial` is `true` when a suggested approval rejects at least one field
+  group, and missing values are treated as complete approvals) and the queue
+  filter *KI-Vorschlag* (*Annehmen*, *Teilweise annehmen*, *Ablehnen*, *Unklar*,
+  *Ohne KI-Vorschlag*). A partial approval carries the label **KI-Vorschlag:
+  Teilweise annehmen** (outlined `warning` color alongside the text) in the
+  queue, the bulk summary and the review panel heading; *Annehmen* lists only
+  complete approvals. The review (`.../change-proposals/{id}/review/`, sessions
   only) returns the full suggestion; the dialog shows it next to the comparison
   with reason, sources (only public http/https URLs without credentials become
   links, everything else is plain text), connection name and date. The panel
@@ -1563,7 +1568,12 @@ The rules live in `farm/services/moderation_suggestions.py`:
   (`session_required`) if the window expired, another moderator or credential
   tried, or the entry, contribution, created general entry or any linked
   project crop changed or was imported in the meantime. The bulk approval lists
-  each contribution's suggestion; its rules are unchanged. The moderation page
+  each contribution's suggestion; the backend eligibility rules are unchanged,
+  while the summary starts contributions whose current (not outdated)
+  suggestion is a partial approval, a rejection or unclear unchecked with the
+  reason *Der KI-Vorschlag weicht von „ganz annehmen“ ab.*, a **Prüfen** action
+  and a checkbox to include the whole contribution anyway. Outdated suggestions
+  do not change the preselection. The moderation page
   loads the evaluation totals alongside the queue, never holding it up.
 - **Contributors never see it.** My contributions, project contributions, the
   data export and the minimized queue responses of tokens and connections leave
