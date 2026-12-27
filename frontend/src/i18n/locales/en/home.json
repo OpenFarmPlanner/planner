@@ -342,6 +342,7 @@
             "nameOptional": "Display name (optional)",
             "encryptedPassword": "Password (stored securely hashed – not viewable by us in plain text)"
           },
+          "afterBullets": "Regardless of the sign-in method, we store the interface language in your account so that the application and emails appear in your language.",
           "legalBasis": "Legal basis: Art. 6(1)(b) GDPR (performance of the contract of use by providing a user account)."
         },
         "turnstile": {
@@ -367,8 +368,8 @@
         },
         "serviceUsage": {
           "title": "Internal usage statistics",
-          "content": "To improve OpenFarmPlanner, we count changes completed by signed-in users by day and workflow. To count distinct active users, we store the internal account ID, project ID and UTC day once per project and day. The dashboard is restricted to superusers and displays aggregate figures. The statistics collect no clicks, page visits, navigation history or edited record contents. We delete the daily data after 90 days and remove the associated account IDs when an account deletion is finalized.",
-          "legalBasis": "The legal basis is Art. 6(1)(f) GDPR. Our legitimate interest is understanding how the planning features are used so we can improve the application."
+          "content": "To improve OpenFarmPlanner, we count changes completed by signed-in users by day and workflow. To count distinct active users, we store the internal account ID, project ID and UTC day once per project and day. The dashboard is restricted to superusers and displays aggregate figures. The statistics collect no clicks, page visits, navigation history or edited record contents. We delete the daily data after 90 days and remove the associated account IDs when an account deletion is finalized. We also count how many accounts use each language setting. Only totals per language are displayed.",
+          "legalBasis": "The legal basis is Art. 6(1)(f) GDPR. Our legitimate interest is understanding how the planning features and language versions are used so we can improve the application."
         },
         "publicLibrary": {
           "title": "Public crop library",
@@ -411,7 +412,7 @@
         },
         "localStorage": {
           "title": "Local storage (Local Storage/Session Storage)",
-          "content": "In addition to cookies, the application stores individual technical settings in your browser's local storage (Local Storage/Session Storage). This includes, in particular, the last opened project, view options, sidebar and table states, sorting and filters, hints that have already been shown, and temporarily stored redirects or tokens for project invitations. This data does not leave your device, is not visible to us, and does not contain login credentials. Local Storage data remains in your browser until it is replaced by the application, reset by you in the application, or deleted via browser functions; Session Storage data is usually deleted when the browser tab is closed. Because we do not process this data on our systems, this is not processing of personal data by us within the meaning of Art. 4(2) GDPR; a separate legal basis is therefore not applicable."
+          "content": "In addition to cookies, the application stores individual technical settings in your browser's local storage (Local Storage/Session Storage). This includes, in particular, the last opened project, view options, sidebar and table states, sorting and filters, hints that have already been shown, and temporarily stored redirects or tokens for project invitations. This data does not leave your device, is not visible to us, and does not contain login credentials. Local Storage data remains in your browser until it is replaced by the application, reset by you in the application, or deleted via browser functions; Session Storage data is usually deleted when the browser tab is closed. Because we do not process this data on our systems, this is not processing of personal data by us within the meaning of Art. 4(2) GDPR; a separate legal basis is therefore not applicable. The selected language is an exception: it is saved to your account when you sign in."
         },
         "dataSharing": {
           "title": "Data sharing",

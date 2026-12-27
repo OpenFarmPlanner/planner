@@ -346,6 +346,7 @@
             "nameOptional": "Nom d'affichage (facultatif)",
             "encryptedPassword": "Mot de passe (stocké sous forme hachée sécurisée – non consultable en clair par nous)"
           },
+          "afterBullets": "Quelle que soit la méthode de connexion, nous enregistrons la langue de l’interface dans votre compte afin que l’application et les e-mails s’affichent dans votre langue.",
           "legalBasis": "Base juridique : art. 6(1)(b) RGPD (exécution du contrat d'utilisation par la mise à disposition d'un compte utilisateur)."
         },
         "turnstile": {
@@ -371,8 +372,8 @@
         },
         "serviceUsage": {
           "title": "Statistiques internes d’utilisation",
-          "content": "Pour améliorer OpenFarmPlanner, nous comptons les modifications enregistrées dans les projets par des personnes connectées, par jour et par fonctionnalité. Pour compter les utilisateurs actifs distincts, nous enregistrons l’identifiant interne du compte, l’identifiant du projet et le jour UTC une seule fois par projet et par jour. Seuls les superutilisateurs peuvent consulter le tableau de bord, qui affiche des chiffres agrégés. Ces statistiques ne recueillent ni les clics, ni les pages consultées, ni l’historique de navigation, ni le contenu des éléments modifiés. Les données journalières sont supprimées après 90 jours et les identifiants du compte sont effacés de ces statistiques à la suppression définitive du compte.",
-          "legalBasis": "La base juridique est l’art. 6(1)(f) du RGPD. Notre intérêt légitime est de comprendre comment les fonctions de planification sont utilisées pour améliorer l’application."
+          "content": "Pour améliorer OpenFarmPlanner, nous comptons les modifications enregistrées dans les projets par des personnes connectées, par jour et par fonctionnalité. Pour compter les utilisateurs actifs distincts, nous enregistrons l’identifiant interne du compte, l’identifiant du projet et le jour UTC une seule fois par projet et par jour. Seuls les superutilisateurs peuvent consulter le tableau de bord, qui affiche des chiffres agrégés. Ces statistiques ne recueillent ni les clics, ni les pages consultées, ni l’historique de navigation, ni le contenu des éléments modifiés. Les données journalières sont supprimées après 90 jours et les identifiants du compte sont effacés de ces statistiques à la suppression définitive du compte. Nous comptons également combien de comptes ont sélectionné chaque langue. Seuls des totaux par langue sont affichés.",
+          "legalBasis": "La base juridique est l’art. 6(1)(f) du RGPD. Notre intérêt légitime est de comprendre comment les fonctions de planification et les versions linguistiques sont utilisées afin d’améliorer l’application de manière ciblée."
         },
         "publicLibrary": {
           "title": "Bibliothèque de cultures publique",
@@ -415,7 +416,7 @@
         },
         "localStorage": {
           "title": "Stockage local (Local Storage/Session Storage)",
-          "content": "En plus des cookies, l'application enregistre certains paramètres techniques dans le stockage local de votre navigateur (Local Storage/Session Storage). Il s'agit notamment du dernier projet ouvert, des options d'affichage, de l'état de la barre latérale et des tableaux, des tris et filtres, des indications déjà affichées ainsi que de redirections ou de jetons temporairement enregistrés pour les invitations à des projets. Ces données ne quittent pas votre appareil, ne sont pas visibles par nous et ne contiennent pas d'identifiants de connexion. Les données du Local Storage restent dans votre navigateur jusqu'à ce qu'elles soient remplacées par l'application, réinitialisées par vous dans l'application ou supprimées au moyen des fonctions du navigateur ; les données du Session Storage sont généralement supprimées à la fermeture de l'onglet du navigateur. Comme nous ne traitons pas ces données sur nos systèmes, il ne s'agit pas d'un traitement de données personnelles de notre part au sens de l'art. 4(2) RGPD ; une base juridique distincte n'est donc pas applicable."
+          "content": "En plus des cookies, l'application enregistre certains paramètres techniques dans le stockage local de votre navigateur (Local Storage/Session Storage). Il s'agit notamment du dernier projet ouvert, des options d'affichage, de l'état de la barre latérale et des tableaux, des tris et filtres, des indications déjà affichées ainsi que de redirections ou de jetons temporairement enregistrés pour les invitations à des projets. Ces données ne quittent pas votre appareil, ne sont pas visibles par nous et ne contiennent pas d'identifiants de connexion. Les données du Local Storage restent dans votre navigateur jusqu'à ce qu'elles soient remplacées par l'application, réinitialisées par vous dans l'application ou supprimées au moyen des fonctions du navigateur ; les données du Session Storage sont généralement supprimées à la fermeture de l'onglet du navigateur. Comme nous ne traitons pas ces données sur nos systèmes, il ne s'agit pas d'un traitement de données personnelles de notre part au sens de l'art. 4(2) RGPD ; une base juridique distincte n'est donc pas applicable. La langue sélectionnée fait exception : elle est enregistrée dans votre compte lors de la connexion."
         },
         "dataSharing": {
           "title": "Communication de données",

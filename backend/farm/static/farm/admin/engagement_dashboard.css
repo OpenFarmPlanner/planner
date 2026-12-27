@@ -250,6 +250,17 @@ html[data-theme="light"] {
   font-variant-numeric: tabular-nums;
 }
 
+.usage-nowrap {
+  white-space: nowrap;
+}
+
+#section-languages tfoot th,
+#section-languages tfoot td {
+  font-size: inherit;
+  font-weight: 700;
+  border-top: 1px solid var(--border-color);
+}
+
 #projects table.usage-projects-table {
   width: 100%;
 }
@@ -634,6 +645,11 @@ details.usage-section[open] > summary {
   .usage-section-summary {
     margin-left: 1.1rem;
     width: 100%;
+  }
+
+  #section-languages table th,
+  #section-languages table td {
+    padding-inline: 5px;
   }
 
   .usage-chart ol {

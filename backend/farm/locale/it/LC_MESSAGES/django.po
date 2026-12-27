@@ -78,3 +78,30 @@ msgstr "Nessun dato di progetto."
 
 msgid "Datensätze zählt alle Zeilen eines Projekts außerhalb des Versionsverlaufs. Obergrenze: %(limit)s Kulturen pro Projekt."
 msgstr "Record conta tutte le righe di un progetto al di fuori della cronologia delle versioni. Limite: %(limit)s colture per progetto."
+
+msgid "Sprachen"
+msgstr "Lingue"
+
+msgid "Sprache"
+msgstr "Lingua"
+
+msgid "Nutzer"
+msgstr "Utenti"
+
+msgid "Anteil"
+msgstr "Quota"
+
+msgid "Aktive Nutzer (%(days)s Tage)"
+msgstr "Utenti attivi (%(days)s giorni)"
+
+msgid "Automatisch"
+msgstr "Automatico"
+
+msgid "Automatisch (Browsersprache)"
+msgstr "Automatico (lingua del browser)"
+
+msgid "Gesamt"
+msgstr "Totale"
+
+msgid "Gezählt wird die in den Kontoeinstellungen gespeicherte Sprache, nicht das Land. Bei „Automatisch“ richtet sich die Anzeige nach dem Browser, die tatsächliche Sprache ist hier nicht bekannt."
+msgstr "Viene conteggiata la lingua salvata nelle impostazioni dell’account, non il paese. Con «Automatico» la visualizzazione segue il browser; qui la lingua effettiva non è nota."

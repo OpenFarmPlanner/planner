@@ -346,6 +346,7 @@
             "nameOptional": "Nombre visible (opcional)",
             "encryptedPassword": "Contraseña (almacenada mediante un hash seguro; no podemos verla en texto plano)"
           },
+          "afterBullets": "Independientemente del método de inicio de sesión, guardamos el idioma de la interfaz en su cuenta para que la aplicación y los correos electrónicos aparezcan en su idioma.",
           "legalBasis": "Base jurídica: art. 6(1)(b) RGPD (ejecución del contrato de uso mediante la puesta a disposición de una cuenta de usuario)."
         },
         "turnstile": {
@@ -371,8 +372,8 @@
         },
         "serviceUsage": {
           "title": "Estadísticas internas de uso",
-          "content": "Para mejorar OpenFarmPlanner, contamos por día y función los cambios completados en los proyectos por personas que han iniciado sesión. Para contar usuarios activos distintos, guardamos el identificador interno de la cuenta, el identificador del proyecto y el día UTC una sola vez por proyecto y día. Solo los superusuarios pueden acceder al panel, que muestra cifras agregadas. Estas estadísticas no registran clics, visitas a páginas, historiales de navegación ni el contenido de los elementos modificados. Borramos los datos diarios después de 90 días y retiramos de estas estadísticas los identificadores de las cuentas cuando finaliza su eliminación.",
-          "legalBasis": "La base jurídica es el art. 6(1)(f) del RGPD. Nuestro interés legítimo es comprender cómo se usan las funciones de planificación para mejorar la aplicación."
+          "content": "Para mejorar OpenFarmPlanner, contamos por día y función los cambios completados en los proyectos por personas que han iniciado sesión. Para contar usuarios activos distintos, guardamos el identificador interno de la cuenta, el identificador del proyecto y el día UTC una sola vez por proyecto y día. Solo los superusuarios pueden acceder al panel, que muestra cifras agregadas. Estas estadísticas no registran clics, visitas a páginas, historiales de navegación ni el contenido de los elementos modificados. Borramos los datos diarios después de 90 días y retiramos de estas estadísticas los identificadores de las cuentas cuando finaliza su eliminación. También contamos cuántas cuentas tienen configurado cada idioma. Solo se muestran totales por idioma.",
+          "legalBasis": "La base jurídica es el art. 6(1)(f) del RGPD. Nuestro interés legítimo es comprender cómo se usan las funciones de planificación y las versiones lingüísticas para mejorar la aplicación de forma específica."
         },
         "publicLibrary": {
           "title": "Biblioteca de cultivos pública",
@@ -415,7 +416,7 @@
         },
         "localStorage": {
           "title": "Almacenamiento local (Local Storage/Session Storage)",
-          "content": "Además de las cookies, la aplicación guarda determinados ajustes técnicos en el almacenamiento local de su navegador (Local Storage/Session Storage). Entre ellos se encuentran, en particular, el último proyecto abierto, las opciones de vista, el estado de la barra lateral y de las tablas, la ordenación y los filtros, los avisos ya mostrados y las redirecciones o tokens guardados temporalmente para invitaciones a proyectos. Estos datos no salen de su dispositivo, no son visibles para nosotros y no contienen credenciales de acceso. Los datos del Local Storage permanecen en su navegador hasta que la aplicación los sustituye, usted los restablece en la aplicación o se eliminan mediante las funciones del navegador; los datos del Session Storage suelen eliminarse al cerrar la pestaña del navegador. Como no tratamos estos datos en nuestros sistemas, no se trata de un tratamiento de datos personales por nuestra parte en el sentido del art. 4(2) RGPD; por tanto, no procede una base jurídica específica."
+          "content": "Además de las cookies, la aplicación guarda determinados ajustes técnicos en el almacenamiento local de su navegador (Local Storage/Session Storage). Entre ellos se encuentran, en particular, el último proyecto abierto, las opciones de vista, el estado de la barra lateral y de las tablas, la ordenación y los filtros, los avisos ya mostrados y las redirecciones o tokens guardados temporalmente para invitaciones a proyectos. Estos datos no salen de su dispositivo, no son visibles para nosotros y no contienen credenciales de acceso. Los datos del Local Storage permanecen en su navegador hasta que la aplicación los sustituye, usted los restablece en la aplicación o se eliminan mediante las funciones del navegador; los datos del Session Storage suelen eliminarse al cerrar la pestaña del navegador. Como no tratamos estos datos en nuestros sistemas, no se trata de un tratamiento de datos personales por nuestra parte en el sentido del art. 4(2) RGPD; por tanto, no procede una base jurídica específica. El idioma seleccionado es una excepción: se guarda en su cuenta al iniciar sesión."
         },
         "dataSharing": {
           "title": "Comunicación de datos",

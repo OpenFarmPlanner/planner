@@ -81,6 +81,11 @@ export default function PrivacyPolicyPage() {
                 ))}
               </Box>
             ) : null}
+            {i18n.exists(`home:legal.privacy.sections.${sectionKey}.afterBullets`) ? (
+              <Typography color="text.secondary">
+                {t(`legal.privacy.sections.${sectionKey}.afterBullets`)}
+              </Typography>
+            ) : null}
             {i18n.exists(`home:legal.privacy.sections.${sectionKey}.legalBasis`) ? (
               <Typography color="text.secondary" sx={{ fontWeight: 500 }}>
                 {t(`legal.privacy.sections.${sectionKey}.legalBasis`)}
