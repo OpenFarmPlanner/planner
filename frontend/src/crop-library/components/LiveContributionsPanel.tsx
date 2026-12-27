@@ -32,6 +32,7 @@ import { summarizeProposedProvenance } from '../contributorSources';
 import { useDecisionFocus } from '../useDecisionFocus';
 import { isSafeHttpUrl } from '../provenanceGroups';
 import { LIVE_ROUTING_REASONS, extractRoutingReasons } from '../routingReasons';
+import { formatModeratedContributorLabel } from '../moderatedContributorLabel';
 
 const PAGE_SIZE = 20;
 const ALL = '__all__';
@@ -284,6 +285,7 @@ export default function LiveContributionsPanel({
         <TextField
           size="small"
           label={t('library.moderation.contributions.filters.contributor')}
+          placeholder={t(`${prefix}.filters.contributorPlaceholder`)}
           value={filters.contributor}
           onChange={(event) => updateFilters({ contributor: event.target.value })}
         />
@@ -405,7 +407,7 @@ function LiveContributionRow({
   const { t } = useTranslation(['crops', 'common']);
   const prefix = 'library.moderation.live';
   const busyReason = busy ? t('common:disabledReasons.busy') : '';
-  const contributorName = row.contributor.display_name || t('library.anonymousAuthor');
+  const contributorName = formatModeratedContributorLabel(t, row.contributor.display_name, row.contributor.id);
   const fields = row.changed_fields.map((field) => getCropFieldLabel(field, t)).join(', ');
   const sources = summarizeProposedProvenance(row.proposed_provenance);
   const contributorId = row.contributor.id;
@@ -461,7 +463,7 @@ function LiveContributionRow({
               />
             ) : null}
           </Stack>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
             {t(`${prefix}.byline`, { name: contributorName, date: formatDate(row.created_at) })}
           </Typography>
           {fields ? (

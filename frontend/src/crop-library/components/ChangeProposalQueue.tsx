@@ -88,6 +88,7 @@ import {
 } from '../provenanceGroups';
 import { summarizeProposedProvenance } from '../contributorSources';
 import { MODERATOR_REVIEW_REASONS, extractRoutingReasons } from '../routingReasons';
+import { formatModeratedContributorLabel } from '../moderatedContributorLabel';
 
 /**
  * Approval metadata for new publications and version restores. These keys
@@ -285,14 +286,27 @@ export default function ChangeProposalQueue({
   const shownPackages = statusView === 'pending' && loadBulkPreview && onConfirmPackage ? packages : [];
   const showFilterToolbar = Boolean(loadBulkPreview && onBulkApprove) || (isRejectedView && Boolean(onReopen));
   const shown = useMemo(() => filterQueue(proposals, filters), [proposals, filters]);
-  // The chosen crop's label, kept while no loaded row carries it anymore.
+  // The chosen crop and contributor labels, kept while no loaded row carries them anymore.
   const [chosenCropLabel, setChosenCropLabel] = useState('');
+  const [chosenContributorLabel, setChosenContributorLabel] = useState('');
   const filterOptions = useMemo(
-    () => keepChosenOptions(queueFilterOptions(proposals, i18n.resolvedLanguage), filters, chosenCropLabel),
-    [proposals, i18n.resolvedLanguage, filters, chosenCropLabel],
+    () => keepChosenOptions(
+      queueFilterOptions(
+        proposals,
+        i18n.resolvedLanguage,
+        (proposal) => formatModeratedContributorLabel(t, proposal.proposed_by_label, proposal.contributor_id),
+      ),
+      filters,
+      chosenCropLabel,
+      chosenContributorLabel,
+    ),
+    [proposals, i18n.resolvedLanguage, filters, chosenCropLabel, chosenContributorLabel, t],
   );
   const changeFilters = (next: QueueFilters): void => {
     setChosenCropLabel(filterOptions.crops.find((crop) => crop.key === next.crop)?.label ?? '');
+    setChosenContributorLabel(
+      filterOptions.contributors.find((contributor) => contributor.key === next.contributor)?.label ?? '',
+    );
     setFilters(next);
   };
   // Only shown rows count as selected, so nothing hidden by a filter is approved.
@@ -764,7 +778,7 @@ export default function ChangeProposalQueue({
                       here costs a phone user nothing and keeps the action
                       on-screen. */}
                   <TableCell sx={{ display: { xs: 'none', md: 'table-cell' } }}>
-                    {proposal.proposed_by_label || t('library.anonymousAuthor')}
+                    {formatModeratedContributorLabel(t, proposal.proposed_by_label, proposal.contributor_id)}
                   </TableCell>
                   <TableCell sx={{ display: { xs: 'none', md: 'table-cell' } }}>
                     {formatDate(isRejectedView
@@ -873,9 +887,9 @@ export default function ChangeProposalQueue({
                 ) : null}
               </Typography>
               <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
                   {t('library.moderation.contributions.proposedBy', {
-                    name: reviewing.proposed_by_label || t('library.anonymousAuthor'),
+                    name: formatModeratedContributorLabel(t, reviewing.proposed_by_label, reviewing.contributor_id),
                     date: formatDate(reviewing.created_at),
                   })}
                 </Typography>
@@ -1000,11 +1014,15 @@ export default function ChangeProposalQueue({
                           ? t('library.moderation.contributions.mergeCandidates.pendingIdentity', {
                             id: candidate.proposal_id,
                             name: candidate.public_crop_label,
-                            contributor: candidate.contributor?.display_name || t('library.anonymousAuthor'),
+                            contributor: formatModeratedContributorLabel(
+                              t, candidate.contributor?.display_name, candidate.contributor?.id,
+                            ),
                           })
                           : t('library.moderation.contributions.mergeCandidates.otherContributor', {
                             id: candidate.proposal_id,
-                            contributor: candidate.contributor?.display_name || t('library.anonymousAuthor'),
+                            contributor: formatModeratedContributorLabel(
+                              t, candidate.contributor?.display_name, candidate.contributor?.id,
+                            ),
                           })}
                     </Alert>
                   ))}

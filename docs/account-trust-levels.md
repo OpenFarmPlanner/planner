@@ -919,7 +919,8 @@ granted or used through a token):
 
 - `GET /public-crops/live-contributions/` — the recent-live feed, filtered by
   status (`live`, `reverted`, `all`), seen state, kind, date range,
-  contributor's public name, entry and open reports. `POST .../mark-seen/`
+  contributor's public name or `#<id>` account number (#3159), entry and open
+  reports. `POST .../mark-seen/`
   records that a moderator looked at rows; *seen* is separate from
   *reviewed* and never approves anything. Live rows never enter the
   moderation queue.
@@ -938,6 +939,13 @@ granted or used through a token):
 - `GET /public-crops/contributor-trust/` and `GET/POST
   .../contributor-trust/<user_id>/` — accounts with a non-default level, and
   one account's level, counts and history.
+
+Anonymous contributors appear in these moderator browser-session surfaces under
+their stable account number (`Anonym #<id>` / `Anonymous #<id>`) and deleted
+accounts as `Gelöschtes Konto` / `Deleted account` (#3159); moderator labels
+stay unchanged, and tokens/MCP/project/public responses never receive the
+account ID (#2750). The privacy policy (`2026-12-27`, no renewed consent) and
+account settings inform contributors of this.
 
 **Notifications without Cron/Celery.** Instead of one notification per
 submission, each moderator keeps one unread

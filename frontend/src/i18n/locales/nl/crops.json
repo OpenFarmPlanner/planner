@@ -1861,7 +1861,8 @@
           "search": "Gewas of ras",
           "since": "Van",
           "until": "Tot",
-          "reported": "Alleen gemeld"
+          "reported": "Alleen gemeld",
+          "contributorPlaceholder": "Naam of #412"
         },
         "markShownSeen_one": "{{count}} getoonde bijdrage als gezien markeren",
         "markShownSeen_other": "{{count}} getoonde bijdragen als gezien markeren",
@@ -2185,7 +2186,8 @@
             "given_up": "{{user}} heeft de rol neergelegd."
           }
         }
-      }
+      },
+      "anonymousAccount": "Anoniem #{{id}}"
     },
     "publishConfirm": {
       "title": "Gewas publiceren?",

@@ -5,6 +5,7 @@ import { useTranslation } from '../../i18n';
 import {
   BULK_APPROVAL_LIMIT,
   type QueueAiSuggestionFilter,
+  type QueueContributorOption,
   type QueueCropOption,
   type QueueFilters,
   type QueueSubmittedFilter,
@@ -19,7 +20,7 @@ const AI_SUGGESTION_OPTIONS: QueueAiSuggestionFilter[] = ['approve', 'approve_pa
 
 export interface ChangeProposalQueueToolbarProps {
   filters: QueueFilters;
-  contributors: string[];
+  contributors: QueueContributorOption[];
   crops: QueueCropOption[];
   selectedCount: number;
   busy: boolean;
@@ -77,8 +78,8 @@ export default function ChangeProposalQueueToolbar({
         >
           <MenuItem value={ALL}>{allLabel}</MenuItem>
           {contributors.map((contributor) => (
-            <MenuItem key={contributor} value={`${CONTRIBUTOR_PREFIX}${contributor}`}>
-              {contributor || t('library.anonymousAuthor')}
+            <MenuItem key={contributor.key} value={`${CONTRIBUTOR_PREFIX}${contributor.key}`}>
+              {contributor.label}
             </MenuItem>
           ))}
         </TextField>

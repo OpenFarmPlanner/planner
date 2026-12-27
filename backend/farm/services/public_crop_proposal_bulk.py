@@ -151,7 +151,11 @@ def _parent_entry_id(proposal: PublicCropChangeProposal) -> int | None:
     return parent_id if isinstance(parent_id, int) else None
 
 
-def preview_bulk_approval(proposal_ids: Sequence[int]) -> list[BulkApprovalPreview]:
+def preview_bulk_approval(
+    proposal_ids: Sequence[int],
+    *,
+    include_contributor_id: bool = False,
+) -> list[BulkApprovalPreview]:
     """The review and bulk eligibility of each selected proposal, in the given order.
 
     A variety that waits for its general entry counts as eligible when that
@@ -169,7 +173,10 @@ def preview_bulk_approval(proposal_ids: Sequence[int]) -> list[BulkApprovalPrevi
             previews.append(BulkApprovalPreview(proposal_id, None, BULK_BLOCKER_NOT_PENDING))
             continue
         review = review_change_proposal(
-            proposal, include_merge_candidates=True, parent_context=parent_context,
+            proposal,
+            include_merge_candidates=True,
+            include_contributor_id=include_contributor_id,
+            parent_context=parent_context,
         )
         # An open question or an unread reply waits for a moderator (#2753).
         blocker = threads[proposal_id].bulk_blocker(proposal.status) or review.bulk_blocker

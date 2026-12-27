@@ -80,8 +80,23 @@ export interface QueueCropOption {
   label: string;
 }
 
-/** The contributor value of a row: anonymous contributors share the empty label. */
-export const contributorKey = (proposal: PublicCropChangeProposal): string => proposal.proposed_by_label ?? '';
+export interface QueueContributorOption {
+  key: string;
+  label: string;
+}
+
+/**
+ * The contributor filter key of a row (#3159):
+ * - Existing account -> `account:<id>`, separating anonymous accounts.
+ * - Deleted account (`contributor_id === null`) -> `deleted`.
+ * - Missing id (legacy/fallback fixture) -> `name:<label>` or `''`.
+ */
+export const contributorKey = (proposal: PublicCropChangeProposal): string => {
+  if (typeof proposal.contributor_id === 'number') return `account:${proposal.contributor_id}`;
+  if (proposal.contributor_id === null) return 'deleted';
+  const label = proposal.proposed_by_label?.trim();
+  return label ? `name:${label}` : '';
+};
 
 const matchesSubmitted = (proposal: PublicCropChangeProposal, filter: QueueSubmittedFilter, now: number): boolean => {
   if (!filter) return true;
@@ -120,21 +135,22 @@ export function hasActiveQueueFilter(filters: QueueFilters): boolean {
     || Boolean(filters.kind || filters.crop || filters.submitted || filters.aiSuggestion);
 }
 
-const sortedDistinct = (values: string[], locale?: string): string[] => (
-  [...new Set(values)].sort((a, b) => a.localeCompare(b, locale))
-);
-
 export function queueFilterOptions(
   proposals: PublicCropChangeProposal[],
   locale?: string,
-): { contributors: string[]; crops: QueueCropOption[] } {
+  formatContributorLabel: (proposal: PublicCropChangeProposal) => string = (proposal) => proposal.proposed_by_label ?? '',
+): { contributors: QueueContributorOption[]; crops: QueueCropOption[] } {
+  const contributors = new Map<string, string>();
   const crops = new Map<string, string>();
   proposals.forEach((proposal) => {
+    const key = contributorKey(proposal);
+    if (!contributors.has(key)) contributors.set(key, formatContributorLabel(proposal));
     const label = proposal.public_crop_species_name || proposal.public_crop_name || '';
     if (label && !crops.has(cropKey(proposal))) crops.set(cropKey(proposal), label);
   });
   return {
-    contributors: sortedDistinct(proposals.map(contributorKey), locale),
+    contributors: [...contributors].map(([key, label]) => ({ key, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, locale) || a.key.localeCompare(b.key, locale)),
     crops: [...crops].map(([key, label]) => ({ key, label }))
       .sort((a, b) => a.label.localeCompare(b.label, locale)),
   };
@@ -145,15 +161,16 @@ export function queueFilterOptions(
  * never blanks a filter the moderator set (#2935).
  */
 export function keepChosenOptions(
-  options: { contributors: string[]; crops: QueueCropOption[] },
+  options: { contributors: QueueContributorOption[]; crops: QueueCropOption[] },
   filters: QueueFilters,
   cropLabel: string,
-): { contributors: string[]; crops: QueueCropOption[] } {
+  contributorLabel: string = '',
+): { contributors: QueueContributorOption[]; crops: QueueCropOption[] } {
   const { contributor, crop } = filters;
   return {
-    contributors: contributor === null || options.contributors.includes(contributor)
+    contributors: contributor === null || options.contributors.some((option) => option.key === contributor)
       ? options.contributors
-      : [...options.contributors, contributor],
+      : [...options.contributors, { key: contributor, label: contributorLabel || contributor }],
     crops: !crop || options.crops.some((option) => option.key === crop)
       ? options.crops
       : [...options.crops, { key: crop, label: cropLabel }],
