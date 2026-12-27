@@ -1892,6 +1892,284 @@ describe('AI suggestions (#2751)', () => {
     expect(within(preview).getByText('KI-Vorschlag: Ablehnen')).toBeVisible();
     expect(within(preview).getByText('Wird angenommen')).toBeVisible();
   });
+
+  it('surfaces a suggested rejection on an edit, keeps noGroupAccepted, and restores button emphasis when a group is accepted (#3164)', async () => {
+    const user = userEvent.setup();
+    const { onReview } = renderQueue({
+      loadReview: (item) => Promise.resolve(reviewWith(item, {
+        recommendation: 'reject',
+        group_decisions: [],
+        review_note_draft: 'Der Wert passt nicht zur Sorte.',
+      })),
+    });
+    await openReview(user);
+
+    await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
+
+    expect(await within(dialog()).findByText('Vorschlag übernommen: Ablehnen. Gespeichert wird erst mit „Ablehnen“.')).toBeVisible();
+    expect(within(groupSection('Lateinischer Name')).getByRole('button', { name: 'Nicht übernehmen' }))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Nicht übernehmen' }))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(within(groupSection('Reihenabstand (cm)')).getByRole('button', { name: 'Nicht übernehmen' }))
+      .toHaveAttribute('aria-pressed', 'true');
+
+    const rejectBtn = within(dialog()).getByRole('button', { name: 'Ablehnen' });
+    const approveBtn = within(dialog()).getByRole('button', { name: 'Teilweise annehmen' });
+    expect(rejectBtn).toHaveClass('MuiButton-contained');
+    expect(approveBtn).toHaveClass('MuiButton-outlined');
+    expect(approveBtn).toBeDisabled();
+    expect(onReview).not.toHaveBeenCalled();
+
+    // Changing one rejectable group back to accept restores the normal emphasis.
+    await user.click(within(groupSection('Lateinischer Name')).getByRole('button', { name: 'Übernehmen' }));
+    expect(rejectBtn).toHaveClass('MuiButton-outlined');
+    expect(approveBtn).toHaveClass('MuiButton-contained');
+    expect(approveBtn).toBeEnabled();
+
+    // Rejecting still sends no group decisions and does not trigger a warning.
+    await user.click(rejectBtn);
+    expect(onReview).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 1 }),
+      'reject',
+      'Der Wert passt nicht zur Sorte.',
+      expect.objectContaining({
+        groupDecisions: undefined,
+        aiSuggestionSubmittedAt: '2026-12-20T09:00:00.000Z',
+      }),
+    );
+  });
+
+  it('surfaces a suggested rejection on a new entry while keeping non-rejectable identity groups accepted and approval enabled (#3164)', async () => {
+    const user = userEvent.setup();
+    const newEntry = proposal({ id: 5, kind: 'new_publish', public_crop_label: 'Karotte (Nantaise)' });
+    const newEntryReview = (item: PublicCropChangeProposal): PublicCropProposalReview => groupReview(item, {
+      kind: 'new_publish',
+      status: 'approvable',
+      groups: [
+        group({
+          key: 'identity',
+          fields: ['name'],
+          rejectable: false,
+          current: {},
+          proposed: { name: 'Karotte' },
+          changes: { name: 'added' },
+        }),
+        group({
+          key: 'botanical_name',
+          rejectable: true,
+          current: {},
+          proposed: { botanical_name: 'Daucus carota' },
+          changes: { botanical_name: 'added' },
+        }),
+      ],
+      ai_suggestion: suggestion({
+        recommendation: 'reject',
+        group_decisions: [],
+        review_note_draft: 'Doppelter Eintrag.',
+      }),
+    });
+    renderQueue({
+      proposals: [newEntry],
+      loadReview: (item) => Promise.resolve(newEntryReview(item)),
+    });
+    await openReview(user);
+
+    await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
+
+    expect(await within(dialog()).findByText('Vorschlag übernommen: Ablehnen. Gespeichert wird erst mit „Ablehnen“.')).toBeVisible();
+    expect(within(groupSection('Name')).getByRole('button', { name: 'Übernehmen' }))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(within(groupSection('Lateinischer Name')).getByRole('button', { name: 'Nicht übernehmen' }))
+      .toHaveAttribute('aria-pressed', 'true');
+
+    const rejectBtn = within(dialog()).getByRole('button', { name: 'Ablehnen' });
+    const approveBtn = within(dialog()).getByRole('button', { name: 'Teilweise annehmen' });
+    expect(rejectBtn).toHaveClass('MuiButton-contained');
+    expect(approveBtn).toHaveClass('MuiButton-outlined');
+    expect(approveBtn).toBeEnabled();
+
+    await user.click(within(groupSection('Lateinischer Name')).getByRole('button', { name: 'Übernehmen' }));
+    expect(rejectBtn).toHaveClass('MuiButton-outlined');
+    expect(within(dialog()).getByRole('button', { name: 'Annehmen' })).toHaveClass('MuiButton-contained');
+  });
+
+  it('asks before approving after a suggested rejection with the unchanged note draft, and lets the moderator edit or send anyway (#3164)', async () => {
+    const user = userEvent.setup();
+    const { onReview } = renderQueue({
+      loadReview: (item) => Promise.resolve(reviewWith(item, {
+        recommendation: 'reject',
+        group_decisions: [],
+        review_note_draft: 'Leider nicht belegt.',
+      })),
+    });
+    await openReview(user);
+
+    await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
+    await within(dialog()).findByText('Vorschlag übernommen: Ablehnen. Gespeichert wird erst mit „Ablehnen“.');
+    await user.click(within(groupSection('Lateinischer Name')).getByRole('button', { name: 'Übernehmen' }));
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Teilweise annehmen' }));
+
+    const confirm = await screen.findByRole('dialog', { name: 'Rückmeldung prüfen' });
+    expect(confirm).toHaveTextContent('Die Rückmeldung stammt aus dem KI-Vorschlag und passt vielleicht nicht zu deiner Entscheidung.');
+    expect(onReview).not.toHaveBeenCalled();
+
+    await user.click(within(confirm).getByRole('button', { name: 'Rückmeldung bearbeiten' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rückmeldung prüfen' })).not.toBeInTheDocument());
+    const noteField = within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ });
+    await waitFor(() => expect(noteField).toHaveFocus());
+
+    // Without editing the note, approving asks again; "Send anyway" saves.
+    await user.click(within(dialog()).getByRole('button', { name: 'Teilweise annehmen' }));
+    const confirmAgain = await screen.findByRole('dialog', { name: 'Rückmeldung prüfen' });
+    await user.click(within(confirmAgain).getByRole('button', { name: 'Trotzdem senden' }));
+
+    expect(onReview).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 1 }),
+      'approve',
+      'Leider nicht belegt.',
+      expect.objectContaining({ aiSuggestionSubmittedAt: '2026-12-20T09:00:00.000Z' }),
+    );
+  });
+
+  it('asks before rejecting after a suggested approval with the unchanged note draft (#3164)', async () => {
+    const user = userEvent.setup();
+    const { onReview } = renderQueue({
+      loadReview: (item) => Promise.resolve(reviewWith(item, {
+        recommendation: 'approve',
+        review_note_draft: 'Danke, übernommen.',
+      })),
+    });
+    await openReview(user);
+
+    await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
+    await within(dialog()).findByText(/Vorschlag übernommen\./);
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Ablehnen' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Rückmeldung prüfen' });
+    expect(confirm).toHaveTextContent('Die Rückmeldung stammt aus dem KI-Vorschlag und passt vielleicht nicht zu deiner Entscheidung.');
+    expect(onReview).not.toHaveBeenCalled();
+
+    await user.click(within(confirm).getByRole('button', { name: 'Trotzdem senden' }));
+    expect(onReview).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 1 }),
+      'reject',
+      'Danke, übernommen.',
+      expect.objectContaining({ aiSuggestionSubmittedAt: '2026-12-20T09:00:00.000Z' }),
+    );
+  });
+
+  it('skips the contradicting-note dialog when the note was edited, cleared, empty, or the suggestion was not applied (#3164)', async () => {
+    const user = userEvent.setup();
+
+    // Case 1: note edited after applying suggested approval
+    const first = renderQueue({
+      loadReview: (item) => Promise.resolve(reviewWith(item, {
+        recommendation: 'approve',
+        review_note_draft: 'Danke, übernommen.',
+      })),
+    });
+    await openReview(user);
+    await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
+    await within(dialog()).findByText(/Vorschlag übernommen\./);
+    const note = within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ });
+    await user.clear(note);
+    await user.type(note, 'Doch abgelehnt.');
+    await user.click(within(dialog()).getByRole('button', { name: 'Ablehnen' }));
+    expect(screen.queryByRole('dialog', { name: 'Rückmeldung prüfen' })).not.toBeInTheDocument();
+    expect(first.onReview).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), 'reject', 'Doch abgelehnt.', expect.anything());
+    first.unmount();
+
+    // Case 2: note cleared after applying suggested approval
+    const second = renderQueue({
+      loadReview: (item) => Promise.resolve(reviewWith(item, {
+        recommendation: 'approve',
+        review_note_draft: 'Danke, übernommen.',
+      })),
+    });
+    await openReview(user);
+    await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
+    await within(dialog()).findByText(/Vorschlag übernommen\./);
+    await user.clear(within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }));
+    await user.click(within(dialog()).getByRole('button', { name: 'Ablehnen' }));
+    expect(screen.queryByRole('dialog', { name: 'Rückmeldung prüfen' })).not.toBeInTheDocument();
+    expect(second.onReview).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), 'reject', '', expect.anything());
+    second.unmount();
+
+    // Case 3: suggestion has no note draft even though moderator wrote their own note before applying
+    const third = renderQueue({
+      loadReview: (item) => Promise.resolve(reviewWith(item, {
+        recommendation: 'approve',
+        review_note_draft: '',
+      })),
+    });
+    await openReview(user);
+    await user.type(
+      within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
+      'Eigene Notiz',
+    );
+    await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
+    await within(dialog()).findByText(/Vorschlag übernommen\./);
+    await user.click(within(dialog()).getByRole('button', { name: 'Ablehnen' }));
+    expect(screen.queryByRole('dialog', { name: 'Rückmeldung prüfen' })).not.toBeInTheDocument();
+    expect(third.onReview).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), 'reject', 'Eigene Notiz', expect.anything());
+    third.unmount();
+
+    // Case 4: suggestion was not applied
+    const fourth = renderQueue({
+      loadReview: (item) => Promise.resolve(reviewWith(item, {
+        recommendation: 'approve',
+        review_note_draft: 'Danke, übernommen.',
+      })),
+    });
+    await openReview(user);
+    await user.click(within(dialog()).getByRole('button', { name: 'Ablehnen' }));
+    expect(screen.queryByRole('dialog', { name: 'Rückmeldung prüfen' })).not.toBeInTheDocument();
+    expect(fourth.onReview).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), 'reject', '', expect.anything());
+  });
+
+  it('shows a message and the new version on the first click for a renewed suggestion, and fills the form on the second click (#3164)', async () => {
+    const user = userEvent.setup();
+    const renewed = (item: PublicCropChangeProposal) => reviewWith(item, {
+      recommendation: 'reject',
+      group_decisions: [],
+      reason: 'Neue Begründung.',
+      review_note_draft: 'Neuer Entwurf.',
+      submitted_at: '2026-12-20T10:00:00.000Z',
+    });
+    const loadReview = vi.fn()
+      .mockImplementationOnce((item: PublicCropChangeProposal) => Promise.resolve(reviewWith(item)))
+      .mockImplementationOnce((item: PublicCropChangeProposal) => Promise.resolve(renewed(item)))
+      .mockImplementationOnce((item: PublicCropChangeProposal) => Promise.resolve(renewed(item)));
+    const { onReview } = renderQueue({ loadReview });
+    await openReview(user);
+
+    // First click loads the renewed suggestion, shows the notice, and leaves the form unchanged.
+    await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
+
+    expect(await within(dialog()).findByTestId('ai-suggestion-renewed'))
+      .toHaveTextContent('Der Vorschlag wurde inzwischen erneuert. Prüfe ihn und übernimm ihn dann.');
+    expect(within(dialog()).getByRole('heading', { name: 'KI-Vorschlag: Ablehnen' })).toBeVisible();
+    expect(within(dialog()).getByTestId('ai-suggestion-panel')).toHaveTextContent('Neue Begründung.');
+    expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Übernehmen' }))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ })).toHaveValue('');
+    expect(within(dialog()).getByRole('button', { name: 'Ablehnen' })).toHaveClass('MuiButton-outlined');
+    expect(onReview).not.toHaveBeenCalled();
+
+    // Second click fills the form with the new suggestion and clears the renewed notice.
+    await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
+
+    expect(await within(dialog()).findByText('Vorschlag übernommen: Ablehnen. Gespeichert wird erst mit „Ablehnen“.')).toBeVisible();
+    expect(within(dialog()).queryByTestId('ai-suggestion-renewed')).not.toBeInTheDocument();
+    expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Nicht übernehmen' }))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }))
+      .toHaveValue('Neuer Entwurf.');
+    expect(within(dialog()).getByRole('button', { name: 'Ablehnen' })).toHaveClass('MuiButton-contained');
+    expect(onReview).not.toHaveBeenCalled();
+  });
 });
 
 describe('ChangeProposalQueue packages of prepared changes (#2931)', () => {

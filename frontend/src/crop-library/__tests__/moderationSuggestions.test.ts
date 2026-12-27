@@ -6,7 +6,7 @@ import type {
   PublicCropProposalReview,
 } from '../../api/types';
 import { EMPTY_QUEUE_FILTERS, filterQueue, hasActiveQueueFilter } from '../changeProposalBulk';
-import { suggestedGroupDecisions } from '../changeProposalReview';
+import { allRejectableGroupsRejected, suggestedGroupDecisions } from '../changeProposalReview';
 import { isPublicHttpUrl } from '../provenanceGroups';
 
 const group = (key: string, overrides: Partial<PublicCropProposalGroupReview> = {}): PublicCropProposalGroupReview => ({
@@ -93,13 +93,34 @@ describe('suggestedGroupDecisions (#2751)', () => {
     expect(drafts.row_spacing_m.decision).toBe('reject');
   });
 
-  it('leaves the groups alone when the suggestion rejects the whole contribution', () => {
+  it('marks every individually rejectable open group as rejected for a suggested rejection (#3164)', () => {
     const drafts = suggestedGroupDecisions(review, suggestion({
       recommendation: 'reject',
-      group_decisions: [{ group: 'notes', decision: 'reject', note: '' }],
+      group_decisions: [{ group: 'notes', decision: 'accept', note: 'Ignored' }],
     }));
 
-    expect(drafts.notes).toEqual({ decision: 'accept', note: '' });
+    expect(drafts).toEqual({
+      notes: { decision: 'reject', note: '' },
+      row_spacing_m: { decision: 'reject', note: '' },
+      botanical_name: { decision: 'accept', note: '' },
+    });
+    expect(allRejectableGroupsRejected(review, drafts)).toBe(true);
+    expect(allRejectableGroupsRejected(review, {
+      ...drafts,
+      notes: { decision: 'accept', note: '' },
+    })).toBe(false);
+  });
+
+  it('treats reviews without rejectable groups as having all rejectable groups rejected (#3164)', () => {
+    const identityOnly: PublicCropProposalReview = {
+      ...review,
+      kind: 'new_publish',
+      groups: [group('identity', { rejectable: false })],
+    };
+
+    const drafts = suggestedGroupDecisions(identityOnly, suggestion({ recommendation: 'reject' }));
+    expect(drafts).toEqual({ identity: { decision: 'accept', note: '' } });
+    expect(allRejectableGroupsRejected(identityOnly, drafts)).toBe(true);
   });
 });
 

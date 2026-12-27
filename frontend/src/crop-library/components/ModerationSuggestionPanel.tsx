@@ -51,6 +51,10 @@ export interface ModerationSuggestionPanelProps {
   /** Also set when a recheck found the contribution changed while the dialog was open. */
   outdated: boolean;
   applied: boolean;
+  /** True when the applied suggestion recommends rejecting, so the status line names only Reject. */
+  appliedReject?: boolean;
+  /** True when a recheck replaced the shown suggestion with a newer one before filling the form. */
+  renewed?: boolean;
   busy: boolean;
   formatDate: (value?: string | null) => string;
   onUse: () => void;
@@ -66,6 +70,8 @@ export default function ModerationSuggestionPanel({
   review,
   outdated,
   applied,
+  appliedReject = false,
+  renewed = false,
   busy,
   formatDate,
   onUse,
@@ -120,6 +126,8 @@ export default function ModerationSuggestionPanel({
         </Stack>
         {outdated ? (
           <Alert severity="warning" data-testid="ai-suggestion-outdated">{t(`${PREFIX}.outdated`)}</Alert>
+        ) : renewed ? (
+          <Alert severity="info" data-testid="ai-suggestion-renewed">{t(`${PREFIX}.renewed`)}</Alert>
         ) : null}
         <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
           {suggestion.reason}
@@ -176,7 +184,7 @@ export default function ModerationSuggestionPanel({
         aria-live="polite"
         sx={{ display: 'block', mt: applied ? 1 : 0 }}
       >
-        {applied ? t(`${PREFIX}.applied`) : ''}
+        {applied ? t(`${PREFIX}.${appliedReject ? 'appliedReject' : 'applied'}`) : ''}
       </Typography>
     </Paper>
   );
