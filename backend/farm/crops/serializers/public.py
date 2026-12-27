@@ -1478,12 +1478,9 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
         return get_public_user_label(obj.proposed_by)
 
     def get_contributor_id(self, obj: PublicCropChangeProposal) -> int | None:
-        from farm.agent_api.permissions import get_request_api_token
+        from crops.permissions import is_moderator_browser_session
 
-        request = self.context.get('request')
-        if request is None or get_request_api_token(request) is not None:
-            return None
-        if not is_public_library_moderator(getattr(request, 'user', None)):
+        if not is_moderator_browser_session(self.context.get('request')):
             return None
         return obj.proposed_by_id
 

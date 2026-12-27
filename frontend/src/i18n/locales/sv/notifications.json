@@ -15,7 +15,12 @@
     "emptyDescription": "Här visas beslut om dina förslag och meddelanden från grödbiblioteket så snart det finns något nytt.",
     "pageAriaLabel": "Sida {{page}}",
     "nextPageAriaLabel": "Nästa sida",
-    "previousPageAriaLabel": "Föregående sida"
+    "previousPageAriaLabel": "Föregående sida",
+    "filter": {
+      "ariaLabel": "Filtrera aviseringar",
+      "all": "Alla",
+      "unread": "Olästa"
+    }
   },
   "markAllRead": {
     "label": "Markera alla som lästa",

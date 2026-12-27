@@ -1010,13 +1010,20 @@ export type ProposalMergeCandidateReason =
   | 'same_entry_other_contributor'
   | 'pending_exact_identity';
 
+export interface PublicCropProposalMergeCandidateContributor {
+  display_name: string | null;
+  trust_level?: ContributorTrustLevel | null;
+  /** Account id; present only for a moderator's browser session (#3159). */
+  id?: number | null;
+}
+
 export interface PublicCropProposalMergeCandidate {
   proposal_id: number;
   public_crop_id: number;
   public_crop_label: string;
   kind: CropLibraryContributionKind;
   revision: number;
-  contributor: CropLibraryContributionContributor;
+  contributor: PublicCropProposalMergeCandidateContributor;
   fields: string[];
   created_at: string | null;
   updated_at: string | null;
@@ -1426,6 +1433,8 @@ export interface ContributionMessageEntry {
   kind: 'message' | 'decision';
   author_role: 'contributor' | 'moderator';
   author_label: string | null;
+  /** Account id for contributor messages in a moderator's browser session only (#3159). */
+  author_id?: number | null;
   is_self: boolean;
   status: PublicCropChangeProposalStatus | null;
   body: string;
@@ -2017,6 +2026,8 @@ export interface CropSpecies {
    */
   is_retired?: boolean;
   proposed_by_label?: string;
+  /** Account id of the proposer; present only for a moderator's browser session (#3159). */
+  proposed_by_id?: number | null;
   reviewed_by_label?: string;
   review_note?: string;
   reviewed_at?: string | null;

@@ -21,7 +21,7 @@
     "description": "Questo nome appartiene al tuo account e viene mostrato come autore su ogni coltura che hai pubblicato o pubblicherai nella biblioteca delle colture.",
     "publicDisplayName": "Nome nelle pubblicazioni",
     "noPublicDisplayName": "Anonimo",
-    "helperText": "Senza un nome, le tue pubblicazioni appaiono anonime. Se imposti un nome in seguito, comparirà automaticamente come autore su tutte le colture già pubblicate. Se lo rimuovi, torneranno anonime. Il nome deve essere univoco e non già usato da un'altra persona.",
+    "helperText": "Senza un nome, le tue pubblicazioni appaiono anonime. Se imposti un nome in seguito, comparirà automaticamente come autore su tutte le colture già pubblicate. Se lo rimuovi, torneranno anonime. Il nome deve essere univoco e non già usato da un'altra persona. Senza un nome, la moderazione della biblioteca colture vede i tuoi contributi con un numero di account.",
     "actions": {
       "setPublicDisplayName": "Imposta nome",
       "editPublicDisplayName": "Cambia nome"

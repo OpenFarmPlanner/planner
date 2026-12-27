@@ -21,7 +21,7 @@
     "description": "This name belongs to your account and is shown as the author on every crop you have published, or will publish, to the crop library.",
     "publicDisplayName": "Name on publications",
     "noPublicDisplayName": "Anonymous",
-    "helperText": "Without a name, your publications appear anonymous. If you set a name later, it automatically appears as the author on all crops you already published – if you remove it again, those crops appear anonymous once more. The name must be unique and not already used by someone else.",
+    "helperText": "Without a name, your publications appear anonymous. If you set a name later, it automatically appears as the author on all crops you already published – if you remove it again, those crops appear anonymous once more. The name must be unique and not already used by someone else. Without a name, crop library moderators see your contributions under an account number.",
     "actions": {
       "setPublicDisplayName": "Set name",
       "editPublicDisplayName": "Change name"

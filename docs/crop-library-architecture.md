@@ -1019,6 +1019,24 @@ the account endpoint; posting anonymously stays allowed. Public names starting
 with "Anonym"/"Anonymous" (case-insensitive) are rejected as reserved so they
 cannot be mistaken for a pseudonym.
 
+**Moderation area (#3159).** Inside the crop-library moderation area,
+moderator *browser sessions* (`crops.permissions.is_moderator_browser_session`)
+see anonymous contributors under their stable account ID with a `#` prefix
+(`Anonym #412` / `Anonymous #412`, via the shared frontend helper
+`formatModeratedContributorLabel`) and deleted accounts as `Gelöschtes Konto` /
+`Deleted account`, so moderators can recognize contributions from the same
+account without lifting anonymity (no username, email or legal name, and no
+account link). The `#` distinguishes this stable number from the per-topic or
+per-entry `Anonym 2` pseudonyms above, which stay unchanged. It applies to
+contributors in the queue, review dialog, merge candidates, bulk approval,
+directly published contributions, crop species proposals, the moderator message
+thread, and the contributor trust list/dialog; moderator labels stay unchanged.
+`contributor_id` (proposals), `proposed_by_id` (crop species, omitted entirely
+outside moderator browser sessions), `contributor.id` (merge candidates and
+live contributions), and `author_id` on contributor entries in the moderator
+message thread are strictly omitted/null for non-moderators, visitors, project
+views, API tokens, crop-library tokens and MCP connections (#2750).
+
 Discussion records and public revisions (`PublicCropRevision`) do not
 touch project-owned `Crop` rows. Editing or reverting a public entry changes
 only the shared public-library row; projects that already imported an entry

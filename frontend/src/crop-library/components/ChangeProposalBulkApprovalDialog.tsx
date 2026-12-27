@@ -42,6 +42,7 @@ import {
 } from '../changeProposalBulk';
 import ChangeProposalGroupReview from './ChangeProposalGroupReview';
 import SpeciesCorrectionSummary from './SpeciesCorrectionSummary';
+import { formatModeratedContributorLabel } from '../moderatedContributorLabel';
 
 export interface ChangeProposalBulkApprovalDialogProps {
   /** The selected proposals, in queue order. */
@@ -136,9 +137,9 @@ function ProposalHeader({
         </Stack>
         {status}
       </Stack>
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
         {t('library.moderation.contributions.proposedBy', {
-          name: proposal.proposed_by_label || t('library.anonymousAuthor'),
+          name: formatModeratedContributorLabel(t, proposal.proposed_by_label, proposal.contributor_id),
           date: formatDate(proposal.created_at),
         })}
       </Typography>

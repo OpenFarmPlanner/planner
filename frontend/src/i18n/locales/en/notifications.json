@@ -15,7 +15,12 @@
     "emptyDescription": "Decisions on your proposals and notices from the crop library show up here as soon as there is something to report.",
     "pageAriaLabel": "Page {{page}}",
     "nextPageAriaLabel": "Next page",
-    "previousPageAriaLabel": "Previous page"
+    "previousPageAriaLabel": "Previous page",
+    "filter": {
+      "ariaLabel": "Filter notifications",
+      "all": "All",
+      "unread": "Unread"
+    }
   },
   "markAllRead": {
     "label": "Mark all as read",

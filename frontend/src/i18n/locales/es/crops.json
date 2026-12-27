@@ -1917,7 +1917,8 @@
           "search": "Cultivo o variedad",
           "since": "Desde",
           "until": "Hasta",
-          "reported": "Solo reportadas"
+          "reported": "Solo reportadas",
+          "contributorPlaceholder": "Nombre o #412"
         },
         "markShownSeen_one": "Marcar {{count}} contribución mostrada como vista",
         "markShownSeen_many": "Marcar {{count}} contribuciones mostradas como vistas",
@@ -2249,7 +2250,8 @@
             "given_up": "{{user}} renunció al rol."
           }
         }
-      }
+      },
+      "anonymousAccount": "Anónimo #{{id}}"
     },
     "publishConfirm": {
       "title": "¿Publicar el cultivo?",

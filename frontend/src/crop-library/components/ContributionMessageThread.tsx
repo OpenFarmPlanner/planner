@@ -23,6 +23,7 @@ import type {
 import { useTranslation } from '../../i18n';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
+import { formatModeratedContributorLabel } from '../moderatedContributorLabel';
 
 /** The backend's bound for one message (#2753); the thread payload repeats it. */
 const DEFAULT_MAX_LENGTH = 2000;
@@ -106,6 +107,9 @@ export default function ContributionMessageThread(props: ContributionMessageThre
     if (entry.is_self) return t('library.contributionMessages.ownMessage');
     if (entry.author_role === 'moderator') {
       return entry.author_label || t('library.contributionMessages.moderators');
+    }
+    if (role === 'moderator') {
+      return formatModeratedContributorLabel(t, entry.author_label, entry.author_id);
     }
     return entry.author_label || t('library.anonymousAuthor');
   };

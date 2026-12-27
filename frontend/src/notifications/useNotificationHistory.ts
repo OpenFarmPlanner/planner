@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { notificationAPI } from '../api/api';
 import type { AppNotification } from '../api/types';
 import { useTranslation } from '../i18n';
+import type { NotificationHistoryFilter } from './notificationDisplay';
 
 /** Rows per page — a readable list length that keeps the page under one fetch. */
 export const NOTIFICATION_HISTORY_PAGE_SIZE = 20;
@@ -34,8 +35,13 @@ export interface NotificationHistory {
  * @param allReadVersion - The topbar controller's counter of successful
  *   "mark all as read" calls; a change restyles every loaded row as read, so
  *   the action taken from the bell dropdown shows on this page too.
+ * @param filter - `'all'` for the full archive or `'unread'` to pass
+ *   `is_read=false` to the list endpoint across the whole account.
  */
-export function useNotificationHistory(allReadVersion = 0): NotificationHistory {
+export function useNotificationHistory(
+  allReadVersion = 0,
+  filter: NotificationHistoryFilter = 'all',
+): NotificationHistory {
   const { i18n } = useTranslation('notifications');
   const language = i18n.resolvedLanguage ?? i18n.language;
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -45,6 +51,17 @@ export function useNotificationHistory(allReadVersion = 0): NotificationHistory 
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [appliedAllReadVersion, setAppliedAllReadVersion] = useState(allReadVersion);
+  const [appliedFilter, setAppliedFilter] = useState(filter);
+
+  // Reset to page 1 during render when the filter changes so the effect fetches
+  // `(page: 1, newFilter)` once instead of issuing a throwaway request for the
+  // old page number.
+  if (filter !== appliedFilter) {
+    setAppliedFilter(filter);
+    if (page !== 1) {
+      setPage(1);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -53,7 +70,10 @@ export function useNotificationHistory(allReadVersion = 0): NotificationHistory 
     queueMicrotask(() => {
       if (!cancelled) setIsLoading(true);
     });
-    notificationAPI.list({ page, page_size: NOTIFICATION_HISTORY_PAGE_SIZE })
+    const params = filter === 'unread'
+      ? { page, page_size: NOTIFICATION_HISTORY_PAGE_SIZE, is_read: false }
+      : { page, page_size: NOTIFICATION_HISTORY_PAGE_SIZE };
+    notificationAPI.list(params)
       .then((response) => {
         if (cancelled) return;
         setNotifications(response.data.results);
@@ -70,7 +90,7 @@ export function useNotificationHistory(allReadVersion = 0): NotificationHistory 
     return () => {
       cancelled = true;
     };
-  }, [language, page]);
+  }, [filter, language, page]);
 
   const applyRead = useCallback((notification: AppNotification): void => {
     if (notification.is_read) {
