@@ -152,7 +152,9 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   const switchDirection = () => {
     if (!editor) return;
     const direction = editor.direction === 'along_length' ? 'across_width' : 'along_length';
-    changeEditor({ ...editor, values: suggestedDraft(editor.values, direction), direction });
+    changeEditor({
+      ...editor, values: withCalculatedArea(suggestedDraft(editor.values, direction), direction), direction,
+    });
   };
   const defaults = suggestedDraft({ ...initial,
     inRowSpacingCm: cropInRowCm === null ? initial.inRowSpacingCm : null,
