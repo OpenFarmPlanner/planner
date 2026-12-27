@@ -19,7 +19,10 @@ class Migration(migrations.Migration):
             field=models.JSONField(
                 blank=True,
                 default=list,
-                help_text="Supported app language codes the applicant can moderate in (#3166). Cleared when the application is rejected.",
+                help_text=(
+                    "Supported app language codes the applicant can moderate in (#3166). "
+                    "Cleared when the application is rejected."
+                ),
             ),
         ),
         migrations.AddField(
@@ -28,7 +31,10 @@ class Migration(migrations.Migration):
             field=models.CharField(
                 blank=True,
                 default="",
-                help_text="Name shown inside the moderation team only (#3166). Cleared when the application is rejected.",
+                help_text=(
+                    "Name shown inside the moderation team only (#3166). "
+                    "Cleared when the application is rejected."
+                ),
                 max_length=255,
             ),
         ),
