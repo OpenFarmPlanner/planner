@@ -428,7 +428,10 @@ async function verifiedNativeContext({ github, context, head, base, scope, revie
         }
       } }
     }`, { owner: context.repo.owner, repo: context.repo.repo, number: context.payload.pull_request.number }));
-  } catch { return unavailable('The native review base history could not be verified.'); }
+  } catch (error) {
+    if (isTransientError(error)) throw error;
+    return unavailable('The native review base history could not be verified.');
+  }
   const pr = repository?.pullRequest;
   if (!SHA.test(pr?.baseRef?.target?.oid ?? '')) return unavailable('The actual base branch could not be verified.');
   if (pr?.baseRef?.target?.oid !== base) return blocked('stale_base', 'The actual base branch changed; refresh the PR head and review context.');
@@ -440,19 +443,28 @@ async function verifiedNativeContext({ github, context, head, base, scope, revie
   const name = `native-review-context-${context.payload.pull_request.number}-${head}`;
   let artifacts;
   try { artifacts = await github.paginate('GET /repos/{owner}/{repo}/actions/artifacts', { ...context.repo, name, per_page: 100 }); }
-  catch { return unavailable('Trusted native review context artifacts could not be read.'); }
+  catch (error) {
+    if (isTransientError(error)) throw error;
+    return unavailable('Trusted native review context artifacts could not be read.');
+  }
   let earliest = Infinity, count = 0;
   for (const artifact of artifacts) {
     if (artifact.name !== name || artifact.expired || !artifact.workflow_run?.id) continue;
     let run;
     try { ({ data: run } = await github.rest.actions.getWorkflowRun({ ...context.repo, run_id: artifact.workflow_run.id })); }
-    catch { return unavailable('The context producer run could not be verified.'); }
+    catch (error) {
+      if (isTransientError(error)) throw error;
+      return unavailable('The context producer run could not be verified.');
+    }
     if (run.path !== NATIVE_CONTEXT_WORKFLOW || run.event !== 'workflow_dispatch' || run.head_branch !== 'main' ||
         run.head_repository?.full_name !== `${context.repo.owner}/${context.repo.repo}`) continue;
     if (run.head_sha !== base) continue;
     let report;
     try { report = await artifactReader({ github, coordinates: context.repo, run, name, filename: 'native-review-context.json' }); }
-    catch { return unavailable('The trusted context record could not be read.'); }
+    catch (error) {
+      if (isTransientError(error)) throw error;
+      return unavailable('The trusted context record could not be read.');
+    }
     if (!report && ['queued', 'in_progress', 'requested', 'waiting', 'pending'].includes(run.status)) {
       return blocked('codex_native_context_pending', 'The trusted context producer is still publishing its current attempt.');
     }
@@ -583,6 +595,30 @@ async function readArtifact({ github, coordinates, run, name, filename }) {
 const newestRunFirst = (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) ||
   b.id - a.id || (b.run_attempt ?? 1) - (a.run_attempt ?? 1);
 const UNFINISHED = ['queued', 'in_progress', 'requested', 'waiting', 'pending'];
+const isUnfinished = item => !item?.conclusion && UNFINISHED.includes(item?.status);
+const isRunUnfinished = (run, jobs) => isUnfinished(run) || jobs.some(isUnfinished);
+const isTransientError = error => {
+  const status = error?.status;
+  return status === 429 || (Number.isInteger(status) && status >= 500 && status <= 599);
+};
+// Only log HTTP status and a safe error class name — never messages, headers, tokens, or bodies.
+const describeError = error => {
+  const parts = [];
+  if (Number.isInteger(error?.status)) parts.push(`status ${error.status}`);
+  if (typeof error?.name === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(error.name)) parts.push(error.name);
+  return parts.length ? parts.join(', ') : 'Error';
+};
+async function readArtifactWhileFinishing(artifactReader, args, finishing, onReadError) {
+  try {
+    return await artifactReader(args);
+  } catch (error) {
+    // While the producing run/job is still finishing, artifact listing, download,
+    // unzip, or JSON parsing can fail transiently (#1091, #2114).
+    if (!finishing) throw error;
+    if (onReadError) onReadError(args.name, error);
+    return null;
+  }
+}
 // The API order is not a tie-break: events in the same second can list an
 // older, concurrency-cancelled run first (#1179). Without a total order the
 // newest decision is unknown, so missing ordering keys fail closed.
@@ -596,7 +632,7 @@ const GEMINI_WORKFLOW = '.github/workflows/gemini-pr.yml';
 const GEMINI_JOB = 'Gemini review';
 const GEMINI_ARTIFACT = { name: 'gemini-review-completion', filename: 'gemini-review-completion.json' };
 
-async function geminiReview({ github, context, coordinates, pr, scope, expectedHead, artifactReader, matchingRun }) {
+async function geminiReview({ github, context, coordinates, pr, scope, expectedHead, artifactReader, matchingRun, onReadError }) {
   // A PR-edited workflow decides what runs with the secret and what is uploaded.
   if (scope.includes(GEMINI_WORKFLOW)) return null;
   let listed;
@@ -624,15 +660,9 @@ async function geminiReview({ github, context, coordinates, pr, scope, expectedH
     if (!job && UNFINISHED.includes(run.status)) selected ??= { starting: true };
     // Ignored label events skip the job; they are not a newer review decision.
     if (!job || job.conclusion === 'skipped') continue;
-    const finishing = !job.conclusion && UNFINISHED.includes(job.status);
-    let report;
-    try {
-      report = await artifactReader({ github, coordinates, run, ...GEMINI_ARTIFACT });
-    } catch (error) {
-      // A listed artifact can still 404 on download while its job is finishing (#1091).
-      if (!(finishing && error?.status === 404)) throw error;
-      report = null;
-    }
+    const finishing = isUnfinished(job);
+    const report = await readArtifactWhileFinishing(artifactReader,
+      { github, coordinates, run, ...GEMINI_ARTIFACT }, finishing, onReadError);
     // Findings for this head block, also when a newer or re-run review of the same head is clean.
     if (bound(report, run) && report.state === 'gemini_findings' && report.head_sha === expectedHead) {
       return blocked('gemini_incomplete', 'A Gemini review of this head reports security findings.');
@@ -663,7 +693,7 @@ const withGemini = (result, gemini) => result.allowed || !gemini ? result
   : { ...result, reason: `${result.reason} Gemini review: ${gemini.state}.` };
 
 async function snapshot({ github, context, expectedHead, artifactReader = readArtifact,
-  codexVerifier = verifiedCodexReview, antigravityVerifier = verifiedAntigravityReview }) {
+  codexVerifier = verifiedCodexReview, antigravityVerifier = verifiedAntigravityReview, onReadError }) {
   const coordinates = { ...context.repo, issue_number: context.payload.pull_request.number };
   const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: coordinates.issue_number });
   if (!SHA.test(expectedHead) || pr.head.sha !== expectedHead) {
@@ -725,20 +755,22 @@ async function snapshot({ github, context, expectedHead, artifactReader = readAr
   try {
     codex = await codexVerifier({ github, context, comments, head: expectedHead,
       base: pr.base.sha, scope });
-  } catch {
+  } catch (error) {
+    if (isTransientError(error)) throw error;
     codex = blocked('codex_evidence_invalid', 'Signed provider evidence could not be verified.');
   }
   let antigravity;
   try {
     antigravity = await antigravityVerifier({ github, context, comments, head: expectedHead,
       base: pr.base.sha, scope });
-  } catch {
+  } catch (error) {
+    if (isTransientError(error)) throw error;
     antigravity = blocked('antigravity_evidence_invalid', 'Owner-reported Antigravity evidence could not be verified.');
   }
   const matchingRun = run => run.head_repository?.full_name === `${coordinates.owner}/${coordinates.repo}` &&
     run.head_branch === pr.head.ref && (!run.pull_requests?.length ||
     run.pull_requests.some(item => item.number === coordinates.issue_number));
-  const gemini = await geminiReview({ github, context, coordinates, pr, scope, expectedHead, artifactReader, matchingRun });
+  const gemini = await geminiReview({ github, context, coordinates, pr, scope, expectedHead, artifactReader, matchingRun, onReadError });
   // A verified independent review that needs no native context: signed local Codex first.
   const independent = codex?.allowed ? codex : antigravity?.allowed ? antigravity : gemini?.allowed ? gemini : null;
   // Known incomplete/finding results remain blocked. Invalid/unavailable provider
@@ -789,23 +821,21 @@ async function snapshot({ github, context, expectedHead, artifactReader = readAr
     jobsByRun.set(run.id, jobs);
     const triageJob = jobs.find(job => job.name === 'Triage');
     if (run.head_sha === expectedHead && triageJob?.conclusion !== 'skipped') {
-      triage = await artifactReader({ github, coordinates, run, name: 'security-review-triage', filename: 'security-review-triage.json' });
-      if (triage && (triage.pull_request !== coordinates.issue_number ||
-          triage.security_required === false && pr.labels.some(label => label.name === 'claude-security'))) triage = null;
       const securityJob = jobs.find(job => job.name === 'Claude security review');
       failed = ['failure', 'cancelled', 'timed_out'].includes(securityJob?.conclusion) || triageJob?.conclusion === 'failure';
       // The job uploads its evidence before it ends, so the jobs list read above can
-      // predate a success. An unfinished job is not yet success or failure (#1091).
-      const finishing = !failed && !securityJob?.conclusion &&
-        ['queued', 'in_progress', 'requested', 'waiting', 'pending'].includes(securityJob?.status);
-      let report;
-      try {
-        report = await artifactReader({ github, coordinates, run, name: 'security-review-completion', filename: 'security-review-completion.json' });
-      } catch (error) {
-        // A listed artifact can still 404 on download while its job is finishing.
-        if (!(finishing && error?.status === 404)) throw error;
-        report = null;
-      }
+      // predate a success. An unfinished job/run is not yet success or failure (#1091, #2114).
+      const runFinishing = !failed && isRunUnfinished(run, jobs);
+      triage = await readArtifactWhileFinishing(artifactReader,
+        { github, coordinates, run, name: 'security-review-triage', filename: 'security-review-triage.json' },
+        runFinishing, onReadError);
+      if (triage && (triage.pull_request !== coordinates.issue_number ||
+          triage.security_required === false && pr.labels.some(label => label.name === 'claude-security'))) triage = null;
+      if (!triage && runFinishing) break;
+      const finishing = !failed && isUnfinished(securityJob);
+      const report = await readArtifactWhileFinishing(artifactReader,
+        { github, coordinates, run, name: 'security-review-completion', filename: 'security-review-completion.json' },
+        finishing, onReadError);
       if (report && securityJob?.conclusion === 'success') claude = report;
       else if (report?.state === 'claude_completed' && finishing) claude = { ...report, state: 'claude_finishing' };
       else if (report) claude = { ...report, state: report.state === 'claude_completed' ? 'claude_failed' : report.state };
@@ -820,12 +850,18 @@ async function snapshot({ github, context, expectedHead, artifactReader = readAr
       const jobs = jobsByRun.get(run.id) ?? await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
         ...context.repo, run_id: run.id, filter: 'latest', per_page: 100,
       });
-      if (['queued', 'in_progress', 'requested', 'waiting', 'pending'].includes(run.status) ||
+      const originalFinishing = isRunUnfinished(run, jobs);
+      if (originalFinishing ||
           jobs.some(job => job.name === 'Claude security review' && job.status !== 'completed')) providerPending = true;
       if (!jobs.some(job => job.name === 'Claude security review' && job.conclusion === 'success')) continue;
-      const original = await artifactReader({ github, coordinates, run, name: 'security-review-triage', filename: 'security-review-triage.json' });
+      const original = await readArtifactWhileFinishing(artifactReader,
+        { github, coordinates, run, name: 'security-review-triage', filename: 'security-review-triage.json' },
+        originalFinishing, onReadError);
+      if (!original && originalFinishing) continue;
       if (original?.pull_request !== coordinates.issue_number) continue;
-      const report = await artifactReader({ github, coordinates, run, name: 'security-review-completion', filename: 'security-review-completion.json' });
+      const report = await readArtifactWhileFinishing(artifactReader,
+        { github, coordinates, run, name: 'security-review-completion', filename: 'security-review-completion.json' },
+        originalFinishing, onReadError);
       if (report?.head_sha === expectedHead && sameScope(report.scope, scope)) { claude = report; break; }
     }
   }
@@ -849,14 +885,28 @@ const TERMINAL_STATES = ['stale_head', 'codex_rejected', 'codex_local_incomplete
 async function enforce({ github, context, core, expectedHead, timeoutMs = 20 * 60_000,
   intervalMs = 30_000, inspect = snapshot, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), now = Date.now }) {
   const deadline = now() + timeoutMs;
+  const onReadError = (artifactName, error) => {
+    core.info(`Security review: artifact ${artifactName} read failed while finishing (${describeError(error)}); retrying.`);
+  };
   let previous, result;
   do {
+    let retryable = false;
     try {
-      result = await inspect({ github, context, expectedHead });
-    } catch {
-      result = blocked('evidence_unavailable', 'Required GitHub evidence could not be read; check API permissions and artifact availability.');
+      result = await inspect({ github, context, expectedHead, onReadError });
+    } catch (error) {
+      const detail = describeError(error);
+      const transient = isTransientError(error);
+      if (transient && now() < deadline) {
+        retryable = true;
+        result = blocked('evidence_pending', `Transient GitHub read error (${detail}); retrying before timeout.`);
+      } else {
+        const reason = transient
+          ? `Required GitHub evidence could not be read before timeout (${detail}); check API availability.`
+          : `Required GitHub evidence could not be read (${detail}); check API permissions and artifact availability.`;
+        result = blocked('evidence_unavailable', reason);
+      }
     }
-    if (result.state !== previous) core.info(`Security review: ${result.state}. ${result.reason}`);
+    if (retryable || result.state !== previous) core.info(`Security review: ${result.state}. ${result.reason}`);
     previous = result.state;
     if (result.allowed || TERMINAL_STATES.includes(result.state)) break;
     if (now() >= deadline) { result = blocked('timed_out', `Timed out while ${result.state}: ${result.reason}`); break; }
