@@ -155,4 +155,22 @@ describe('ParcelRotationGroupsDialog (#2711)', () => {
       'Keine freien Parzellen für diese Rotationsgruppe verfügbar.',
     );
   });
+
+  it('shows "Neue Gruppe" in the group field until a group is chosen (#3237)', () => {
+    const group = {
+      id: 1, name: 'Nord–Süd', valid: true,
+      parcels: [
+        { id: 10, name: 'Nord', beds: [] },
+        { id: 11, name: 'Süd', beds: [] },
+      ],
+    };
+    const props = { groups: [group], fields: FIELDS, beds: BEDS, onClose: vi.fn(), onChanged: vi.fn() };
+
+    const { unmount } = render(<ParcelRotationGroupsDialog {...props} />);
+    expect(screen.getByRole('combobox', { name: 'Rotationsgruppe' })).toHaveTextContent('Neue Gruppe');
+    unmount();
+
+    render(<ParcelRotationGroupsDialog {...props} parcelId={10} />);
+    expect(screen.getByRole('combobox', { name: 'Rotationsgruppe' })).toHaveTextContent('Nord–Süd');
+  });
 });

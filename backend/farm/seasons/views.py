@@ -60,6 +60,7 @@ from farm.services.seasons import (
     compute_setup_target_period,
     copy_planting_plans,
     create_or_resurrect_season,
+    describe_unplaced_layouts,
     distribute_planting_plans,
     find_due_but_missing_season,
     find_soft_deleted_season,
@@ -378,9 +379,11 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
         options = SeasonCopyPreviewOptionsSerializer(data=request.query_params)
         if not options.is_valid():
             return self._invalid_copy_options(options.errors)
+        unavailable: list[PlantingPlan] = []
         pairs, skipped_count, continuing_count, unconfigured_count = build_planting_plan_copies(
             source_season=source_season, target_season=target_season,
             use_actual_dates=options.validated_data['use_actual_dates'],
+            unavailable=unavailable,
         )
         parcel_rotation = preview_parcel_rotation(
             source_season, target_season, pairs, preceding=source_season == preceding,
@@ -397,25 +400,30 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
                 region=self.request.active_project.region or '',
             )
             crop_rotation = preview_season_copy(service, parcel_rotation.pairs)
+        # Placed crop layouts (#1582) that no longer fit their bed are copied unplaced.
+        # Plans copied without a bed because parcel rotation has no target bed are
+        # reported separately (#3154).
+        unplaced_layout_plans = describe_unplaced_layouts(keep_fitting_layouts(
+            retain_after_rotation_conflicts(
+                target_season, parcel_rotation.pairs,
+                rotation_conflicts=options.validated_data['rotation_conflicts'],
+                language_code=resolve_request_language(request),
+            ),
+            excluded_from_list={
+                item['source_plan_id']
+                for item in parcel_rotation.summary.get('without_bed_plans', ())
+            },
+        ))
+        if parcel_rotation.summary['enabled']:
+            parcel_rotation.summary['unplaced_layout_count'] = len(unplaced_layout_plans)
         return Response({
             **crop_rotation,
             'skipped_count': skipped_count,
+            'unavailable_area_count': len(unavailable),
             'continuing_count': continuing_count,
             'unconfigured_perennial_count': unconfigured_count,
-            # Placed crop layouts (#1582) that no longer fit their bed are copied unplaced.
-            # Plans copied without a bed because parcel rotation has no target bed are
-            # reported separately (#3154).
-            'unplaced_layout_count': keep_fitting_layouts(
-                retain_after_rotation_conflicts(
-                    target_season, parcel_rotation.pairs,
-                    rotation_conflicts=options.validated_data['rotation_conflicts'],
-                    language_code=resolve_request_language(request),
-                ),
-                excluded_from_count={
-                    item['source_plan_id']
-                    for item in parcel_rotation.summary.get('without_bed_plans', ())
-                },
-            ),
+            'unplaced_layout_plans': unplaced_layout_plans,
+            'unplaced_layout_count': len(unplaced_layout_plans),
             'source_season_id': source_season.pk,
             'source_season_label': source_season.label,
             'is_preceding_source': source_season == preceding,
@@ -485,6 +493,7 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
         *, use_actual_dates: bool = False,
         parcel_rotation_fingerprint: str | None = None,
     ) -> dict[str, int]:
+        unavailable: list[PlantingPlan] = []
         try:
             result = copy_planting_plans(
                 source_season=source_season, target_season=target_season,
@@ -492,6 +501,7 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
                 language_code=resolve_request_language(self.request),
                 use_actual_dates=use_actual_dates,
                 parcel_rotation_fingerprint=parcel_rotation_fingerprint,
+                unavailable=unavailable,
             )
         except ParcelRotationConflict as exc:
             raise ParcelRotationConfirmationRequired() from exc
@@ -519,6 +529,7 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
         return {
             'copied_count': len(created_plans),
             'skipped_count': skipped_count,
+            'unavailable_area_count': len(unavailable),
             'continuing_count': continuing_count,
             'unconfigured_perennial_count': unconfigured_count,
             'target_planting_plan_count': total_count,

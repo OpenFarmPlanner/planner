@@ -44,7 +44,7 @@ Se o padrão não continuar sem interrupção a partir da última época, escolh
 
 1. Escolha a **Época de origem**.
 2. Opcional: **Usar datas efetivas no planeamento**. Onde falta uma data efetiva, é usada a data planeada anterior.
-3. Verifique a **Pré-visualização**. Mostra quantas séries são acrescentadas e quais não cabem na época de destino.
+3. Verifique a **Pré-visualização**. Mostra quantas séries são acrescentadas e quais não cabem na época de destino. Na pré-visualização pode expandir as séries que perdem o posicionamento gráfico: cultura, canteiros e, se mudarem, área e número de plantas. O mesmo se aplica à pré-visualização ao criar uma época. As séries cuja área de cultivo não está disponível na época de destino são contadas à parte.
 4. Se houver conflitos de rotação de culturas, escolha **Copiar sem canteiro**, **Copiar para os mesmos canteiros mesmo assim** ou **Não copiar**.
 
 As séries perenes continuam e ficam na época de origem. Nas épocas seguintes os dados de planeamento ficam só de leitura (edite-os na época de origem), mas pode adicionar e editar notas e fotos diretamente.

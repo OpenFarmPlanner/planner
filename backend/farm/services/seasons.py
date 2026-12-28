@@ -28,6 +28,7 @@ from farm.services.parcel_rotation_copy import (
     apply_confirmed_parcel_rotation,
     preview_parcel_rotation,
 )
+from farm.services.plant_count import compute_plan_plant_count
 from farm.services.plant_layouts import layout_inside
 from farm.services.tasks import (
     generate_tasks_for_plans,
@@ -375,11 +376,14 @@ def build_planting_plan_copies(
     target_season: Season,
     restrict_to_target_period: bool = True,
     use_actual_dates: bool = False,
+    unavailable: list[PlantingPlan] | None = None,
 ) -> tuple[list[tuple[PlantingPlan, PlantingPlan]], int, int, int]:
     """Unsaved copies of `source_season`'s plans, shifted into `target_season`.
 
-    Returns `(source, copy)` pairs and counts for out-of-period, continuing,
-    and unconfigured perennial plans. The copy
+    Returns `(source, copy)` pairs and counts for skipped, continuing, and
+    unconfigured perennial plans. Skipped are the plans outside the target
+    period and those that cannot be copied because their area is unavailable;
+    the latter are also appended to `unavailable`, when given. The copy
     shares the source's crop and bed instances, so checking the copies (e.g.
     for crop rotation) needs no further queries. See `copy_planting_plans`
     for the date-shift and range rules.
@@ -396,7 +400,9 @@ def build_planting_plan_copies(
     source_plans = (
         PlantingPlan.objects
         .filter(season=source_season, project_id=target_season.project_id)
-        .select_related('crop', 'crop__crop_species', 'bed', 'growing_method')
+        .select_related(
+            'crop', 'crop__crop_species', 'bed', 'parcel', 'site', 'growing_method',
+        )
         .prefetch_related('crop__crop_species__translations')
         .order_by('pk')
     )
@@ -432,9 +438,12 @@ def build_planting_plan_copies(
         copy = PlantingPlan(project=target_season.project, season=target_season, **fields)
         copy.crop = plan.crop
         copy.bed = plan.bed
+        copy.parcel = plan.parcel
+        copy.site = plan.site
         copy.growing_method = plan.growing_method
         if not _keep_available_area(copy, availability, target_season):
             skipped_count += 1
+            _note_unavailable(unavailable, plan)
             continue
         if not _prepare_perennial_copy(copy, crop_index):
             unconfigured_count += 1
@@ -443,6 +452,11 @@ def build_planting_plan_copies(
             _keep_equivalent_dates_computed(plan, copy, crop_index)
         pairs.append((plan, copy))
     return pairs, skipped_count, continuing_count, unconfigured_count
+
+
+def _note_unavailable(unavailable: list[PlantingPlan] | None, plan: PlantingPlan) -> None:
+    if unavailable is not None:
+        unavailable.append(plan)
 
 
 def _keep_available_area(
@@ -503,8 +517,8 @@ def retain_after_rotation_conflicts(
 def keep_fitting_layouts(
     pairs: list[tuple[PlantingPlan, PlantingPlan]],
     *,
-    excluded_from_count: Collection[int] = (),
-) -> int:
+    excluded_from_list: Collection[int] = (),
+) -> list[tuple[PlantingPlan, PlantingPlan]]:
     """Copies keep their crop layout only where it still fits unchanged (#1582).
 
     A layout is bed-relative: it travels with a copy that stays in the source
@@ -512,14 +526,14 @@ def keep_fitting_layouts(
     hold the rectangle. A rotated copy keeps its layout only when
     ``preview_parcel_rotation`` already verified fit and absence of conflicts on
     the target bed (#3154). Otherwise the copy is unplaced; its area and numeric
-    rows travel as they are. Nothing is ever scaled or moved. Returns how many
-    placed plans are copied without their placement, for the copy preview,
-    excluding plans in ``excluded_from_count`` (copied without a bed because
+    rows travel as they are. Nothing is ever scaled or moved. Returns the
+    placed plans that are copied without their placement, for the copy preview,
+    excluding plans in ``excluded_from_list`` (copied without a bed because
     parcel rotation had no target bed).
     """
     placed = [(source, copy) for source, copy in pairs if source.layout]
     if not placed:
-        return 0
+        return []
     same_bed = [
         (source, copy) for source, copy in placed
         if copy.bed_id and copy.bed_id == source.bed_id and not copy.individual_bed
@@ -539,8 +553,46 @@ def keep_fitting_layouts(
             )
         elif not (copy.bed_id and copy.bed_id != source.bed_id and not copy.individual_bed):
             copy.layout = {}
-    excluded = set(excluded_from_count)
-    return sum(1 for source, copy in placed if not copy.layout and source.pk not in excluded)
+    excluded = set(excluded_from_list)
+    return [
+        (source, copy) for source, copy in placed
+        if not copy.layout and source.pk not in excluded
+    ]
+
+
+def describe_unplaced_layouts(pairs: list[tuple[PlantingPlan, PlantingPlan]]) -> list[dict]:
+    """The preview entries for copies that lose their placement.
+
+    `source_bed`/`target_bed` name the growing area (a bed, else the parcel or
+    location the plan is assigned to directly); only beds carry an id.
+    """
+    if not pairs:
+        return []
+    crop_index = build_general_crop_index(pairs[0][0].project_id)
+    return [
+        {
+            'source_plan_id': source.pk,
+            'crop': str(copy.crop) if copy.crop else '',
+            'source_bed_id': source.bed_id,
+            'source_bed': _growing_area_name(source),
+            'target_bed_id': copy.bed_id,
+            'target_bed': _growing_area_name(copy),
+            'old_area_sqm': source.area_usage_sqm,
+            'new_area_sqm': copy.area_usage_sqm,
+            'old_plant_count': compute_plan_plant_count(source, crop_index).count,
+            'new_plant_count': compute_plan_plant_count(copy, crop_index).count,
+        }
+        for source, copy in pairs
+    ]
+
+
+def _growing_area_name(plan: PlantingPlan) -> str | None:
+    """Callers load `bed`, `parcel` and `site` with the source plans."""
+    if plan.bed_id:
+        return plan.bed.name
+    if plan.parcel_id:
+        return plan.parcel.name
+    return plan.site.name if plan.site_id else None
 
 
 def _has_perennial_copy_defaults(plan: PlantingPlan, crop_index: GeneralCropIndex) -> bool:
@@ -571,6 +623,7 @@ def copy_planting_plans(
     language_code: str = 'de',
     use_actual_dates: bool = False,
     parcel_rotation_fingerprint: str | None = None,
+    unavailable: list[PlantingPlan] | None = None,
 ) -> tuple[list[PlantingPlan], int, int, int]:
     """Copy planting plans from `source_season` into `target_season`, additively.
 
@@ -597,7 +650,8 @@ def copy_planting_plans(
 
     Existing planting plans already in `target_season` are left untouched —
     this only ever appends copies of the source season's plans. Returns
-    created plans and separate out-of-period, continuing, and unconfigured counts.
+    created plans and separate skipped, continuing, and unconfigured counts, with
+    skipped and `unavailable` as in `build_planting_plan_copies`.
     """
     lock_crop_layout_project(target_season.project_id)
     pairs, skipped_count, continuing_count, unconfigured_count = build_planting_plan_copies(
@@ -605,6 +659,7 @@ def copy_planting_plans(
         target_season=target_season,
         restrict_to_target_period=restrict_to_target_period,
         use_actual_dates=use_actual_dates,
+        unavailable=unavailable,
     )
     predecessor = preceding_season_copy_source(target_season.project, target_season.start_date)
     if parcel_rotation_fingerprint is not None:
@@ -629,44 +684,17 @@ def copy_planting_plans(
 
 def _season_copy_count_summary(
     total: int, copied: int, skipped: int, continuing: int, unconfigured: int,
+    unavailable: int = 0,
 ) -> dict[str, int]:
+    """`skipped` includes the `unavailable` plans, whose area cannot take a copy."""
     result = {'total': total, 'copied': copied, 'skipped': skipped}
+    if unavailable:
+        result['unavailable_area_count'] = unavailable
     if continuing:
         result['continuing_count'] = continuing
     if unconfigured:
         result['unconfigured_perennial_count'] = unconfigured
     return result
-
-
-def preview_copy_counts(
-    *,
-    source_periods: list[SourcePeriod],
-    target_start: date,
-    target_end: date,
-) -> dict:
-    """Count eligible, out-of-period, and continuing plans for a suggested season."""
-    copied = 0
-    continuing = 0
-    unconfigured = 0
-    for area_assigned, planting_date, started, occupancy_end, ready in source_periods:
-        if plan_continues_into_period(area_assigned, started, occupancy_end, target_start):
-            continuing += 1
-            continue
-        if not ready:
-            unconfigured += 1
-            continue
-        if planting_date is None:
-            copied += 1
-            continue
-        offset_years = whole_year_offset_into_period(planting_date, target_start, target_end)
-        if planting_date_fits_period(
-            add_months(planting_date, offset_years * 12), target_start, target_end,
-        ):
-            copied += 1
-    total = len(source_periods)
-    return _season_copy_count_summary(
-        total, copied, total - copied - continuing - unconfigured, continuing, unconfigured,
-    )
 
 
 def _transition_copy_placement(
@@ -760,6 +788,8 @@ def _build_distributed_plan_copies(
         copy = PlantingPlan(project=season.project, season=season, **fields)
         copy.crop = plan.crop
         copy.bed = plan.bed
+        copy.parcel = plan.parcel
+        copy.site = plan.site
         copy.growing_method = plan.growing_method
         if not _prepare_perennial_copy(copy, crop_index):
             unconfigured_count += 1
@@ -969,23 +999,19 @@ def serialize_period_transition(raw_transition: dict) -> dict:
 
 
 def _preview_creation_copy(
-    source: Season,
-    target: Season,
-    source_periods: list[SourcePeriod],
-    use_actual_dates: bool,
-) -> dict[str, int]:
-    if not use_actual_dates:
-        return preview_copy_counts(
-            source_periods=source_periods,
-            target_start=target.start_date, target_end=target.end_date,
-        )
+    source: Season, target: Season, use_actual_dates: bool,
+) -> tuple[dict[str, int], list[tuple[PlantingPlan, PlantingPlan]]]:
+    """Counts from the copies that creating the season would build, and those copies."""
+    unavailable: list[PlantingPlan] = []
     pairs, skipped, continuing, unconfigured = build_planting_plan_copies(
-        source_season=source, target_season=target, use_actual_dates=True,
+        source_season=source, target_season=target, use_actual_dates=use_actual_dates,
+        unavailable=unavailable,
     )
     copied = len(pairs)
     return _season_copy_count_summary(
         copied + skipped + continuing + unconfigured, copied, skipped, continuing, unconfigured,
-    )
+        len(unavailable),
+    ), pairs
 
 
 def _preview_creation_transition(
@@ -1037,39 +1063,73 @@ def _planned_copy_periods(
 def _preview_creation_parcel_rotation(
     source: Season, target: Season, followup: Season | None, *,
     choice: str, use_actual_dates: bool, preceding: bool, requested: bool, language_code: str,
-) -> tuple[dict, dict[str, int]]:
+) -> tuple[dict, dict[str, int], list[tuple[PlantingPlan, PlantingPlan]] | None]:
+    """The rotation summary, its dropped individual plans and, when built, the copies."""
     if not requested or not preceding:
         return preview_parcel_rotation(
             source, target, [], preceding=preceding, requested=False, continuing_count=0,
-        ).summary, {}
-    if followup is None:
-        pairs, _, continuing, _ = build_planting_plan_copies(
-            source_season=source, target_season=target, use_actual_dates=use_actual_dates,
-        )
-        by_target = None
-    else:
-        by_target, _, continuing, _ = _build_distributed_plan_copies(
-            source_season=source, transition_season=target, followup_season=followup,
-            use_actual_dates=use_actual_dates,
-        )
-        pairs = [*by_target['first'], *by_target['second']]
+        ).summary, {}, None
+    pairs, by_target, continuing = _build_creation_copies(
+        source, target, followup, use_actual_dates,
+    )
+    if followup is not None:
         target = Season(project=target.project, start_date=target.start_date,
                         end_date=followup.end_date)
-    summary = preview_parcel_rotation(
+    preview = preview_parcel_rotation(
         source, target, pairs, preceding=preceding, requested=True, continuing_count=continuing,
         language_code=language_code,
-    ).summary
+    )
+    summary = preview.summary
     skipped_ids = {item['source_plan_id'] for item in summary.get('skipped_individual_plans', ())}
     if not skipped_ids:
-        return summary, {}
+        return summary, {}, preview.pairs
     if by_target is None:
-        return summary, {choice: len(skipped_ids)}
+        return summary, {choice: len(skipped_ids)}, preview.pairs
     first_ids = {plan.pk for plan, _ in by_target['first']}
     second_ids = {plan.pk for plan, _ in by_target['second']}
     return summary, {
         'transition': len(skipped_ids & first_ids),
         'transition_followup': len(skipped_ids & second_ids),
-    }
+    }, preview.pairs
+
+
+def _build_creation_copies(
+    source: Season, target: Season, followup: Season | None, use_actual_dates: bool,
+) -> tuple[
+    list[tuple[PlantingPlan, PlantingPlan]],
+    dict[str, list[tuple[PlantingPlan, PlantingPlan]]] | None,
+    int,
+]:
+    """Unsaved copies of a creation preview, split per season for a transition."""
+    if followup is None:
+        pairs, _, continuing, _ = build_planting_plan_copies(
+            source_season=source, target_season=target, use_actual_dates=use_actual_dates,
+        )
+        return pairs, None, continuing
+    by_target, _, continuing, _ = _build_distributed_plan_copies(
+        source_season=source, transition_season=target, followup_season=followup,
+        use_actual_dates=use_actual_dates,
+    )
+    return [*by_target['first'], *by_target['second']], by_target, continuing
+
+
+def _preview_creation_unplaced_layouts(
+    source: Season, target: Season, followup: Season | None,
+    rotation_summary: dict, pairs: list[tuple[PlantingPlan, PlantingPlan]] | None,
+    *, use_actual_dates: bool,
+) -> list[dict]:
+    """The plans that lose their placement; for a transition, across both seasons."""
+    if pairs is None:
+        # Only a source with placed layouts needs the copies built.
+        if not PlantingPlan.objects.filter(season=source).exclude(layout={}).exists():
+            return []
+        pairs, _, _ = _build_creation_copies(source, target, followup, use_actual_dates)
+    return describe_unplaced_layouts(keep_fitting_layouts(
+        pairs,
+        excluded_from_list={
+            item['source_plan_id'] for item in rotation_summary.get('without_bed_plans', ())
+        },
+    ))
 
 
 def _subtract_skipped_individuals(
@@ -1111,8 +1171,8 @@ def _creation_copy_options(
         'copy_is_preceding_source': {'adopt': False, 'transition': False, 'manual': False},
         'parcel_rotation': {'adopt': None, 'transition': None, 'manual': None},
         'copy_preview': {'adopt': None, 'transition': None, 'transition_followup': None, 'manual': None},
+        'unplaced_layout_plans': {'adopt': None, 'transition': None, 'manual': None},
     }
-    plan_periods = {}
     for choice, candidates in eligible_by_target.items():
         options['copy_sources'][choice] = [
             {'id': season.pk, 'label': season.label} for season in candidates
@@ -1127,23 +1187,27 @@ def _creation_copy_options(
         preceding = source == preceding_season_copy_source(project, target.start_date)
         options['copy_is_preceding_source'][choice] = preceding
         followup = targets['adopt'] if choice == 'transition' else None
-        rotation_summary, skipped_by_target = _preview_creation_parcel_rotation(
+        rotation_summary, skipped_by_target, pairs = _preview_creation_parcel_rotation(
             source, target, followup, choice=choice, use_actual_dates=use_actual_dates,
             preceding=preceding, requested=rotate_parcels and choice == copy_target,
             language_code=language_code,
         )
         options['parcel_rotation'][choice] = rotation_summary
-        if source.pk not in plan_periods:
-            plan_periods[source.pk] = _planned_copy_periods(source, use_actual_dates)
-        periods = plan_periods[source.pk]
         if choice == 'transition':
             options['copy_preview'].update(_preview_creation_transition(
-                source, target, targets['adopt'], periods, use_actual_dates,
+                source, target, targets['adopt'],
+                _planned_copy_periods(source, use_actual_dates), use_actual_dates,
             ))
         else:
-            options['copy_preview'][choice] = _preview_creation_copy(
-                source, target, periods, use_actual_dates,
-            )
+            counts, copies = _preview_creation_copy(source, target, use_actual_dates)
+            options['copy_preview'][choice] = counts
+            pairs = copies if pairs is None else pairs
+        unplaced = _preview_creation_unplaced_layouts(
+            source, target, followup, rotation_summary, pairs, use_actual_dates=use_actual_dates,
+        )
+        options['unplaced_layout_plans'][choice] = unplaced
+        if rotation_summary['enabled']:
+            rotation_summary['unplaced_layout_count'] = len(unplaced)
         _subtract_skipped_individuals(options['copy_preview'], skipped_by_target)
     return options
 
