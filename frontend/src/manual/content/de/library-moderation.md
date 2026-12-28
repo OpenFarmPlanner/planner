@@ -6,7 +6,7 @@ Als Moderator prüfst du, was andere zur Kulturbibliothek beitragen, bevor es f�
 
 ### Einladung annehmen und Teamangaben
 
-Ein Admin der Kulturbibliothek kann dich einladen. Die Benachrichtigung führt dich in die **Kontoeinstellungen** zu **Als Moderator mithelfen**. Dort gibst du einen **Name im Moderationsteam** und unter **Sprachen, in denen du moderieren kannst** mindestens eine Sprache an. Erst mit **Einladung annehmen** hast du die Rolle; **Ablehnen** ändert nichts. Ohne Einladung kannst du dich an derselben Stelle selbst bewerben (**Anfrage senden**); über die Entscheidung wirst du benachrichtigt, mit Begründung, falls es eine gibt.
+Ein Admin der Kulturbibliothek kann dich einladen. Die Benachrichtigung führt dich in die **Kontoeinstellungen** zu **Als Moderator mithelfen**. Dort füllst du das Feld **Name im Moderationsteam** aus und wählst unter **Sprachen, in denen du moderieren kannst** mindestens eine Sprache. Erst mit **Einladung annehmen** hast du die Rolle; **Ablehnen** ändert nichts. Ohne Einladung kannst du dich an derselben Stelle selbst bewerben (**Anfrage senden**); über die Entscheidung wirst du benachrichtigt, mit Begründung, falls es eine gibt.
 
 Andere Moderatoren sehen deinen Teamnamen und deine Sprachen, aber nicht deine E-Mail-Adresse. Beides kannst du jederzeit in den Kontoeinstellungen ändern.
 
