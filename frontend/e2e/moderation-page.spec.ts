@@ -161,6 +161,7 @@ test('an admin invites a moderator, who accepts in the account settings and can 
     const accept = invited.getByRole('button', { name: 'Einladung annehmen' });
     await expect(accept).toBeInViewport();
     await review(invited, 'account-invitation', accept);
+    await invited.getByRole('textbox', { name: 'Name im Moderationsteam' }).fill('E2E Moderationsteam');
     await accept.click();
     const giveUp = invited.getByRole('button', { name: 'Moderatorrolle abgeben' });
     await expect(giveUp).toBeVisible();

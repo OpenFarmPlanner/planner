@@ -413,6 +413,26 @@ describe('AccountSettingsPage', () => {
     await waitFor(() => expect(moderatorApiMocks.giveUp).toHaveBeenCalled());
   });
 
+  it('scrolls the #moderator-role heading to the top of the viewport so invitation actions stay visible', async () => {
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    moderatorRequestApiMocks.mine
+      .mockResolvedValueOnce({ data: { is_moderator: false, request: null, invitation: { id: 6, created_at: '' } } } as never);
+    try {
+      render(
+        <MemoryRouter initialEntries={['/app/account-settings#moderator-role']}>
+          <AccountSettingsPage />
+        </MemoryRouter>,
+      );
+      await sectionsShown();
+
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' }));
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
+  });
+
   it('declines an invitation and offers the application again (#2923)', async () => {
     moderatorRequestApiMocks.mine
       .mockResolvedValueOnce({ data: { is_moderator: false, request: null, invitation: { id: 5, created_at: '' } } } as never);
