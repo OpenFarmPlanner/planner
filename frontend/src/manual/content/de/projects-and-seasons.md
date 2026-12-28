@@ -44,7 +44,7 @@ Passt das Muster nicht nahtlos an die letzte Saison an, wählst du, ob du Lücke
 
 1. Wähle die **Ausgangssaison**.
 2. Optional: **Ist-Termine als Plantermine verwenden**. Fehlt ein Ist-Termin, gilt der bisherige Plantermin.
-3. Prüfe die **Vorschau**. Sie zeigt, wie viele Anbaupläne neu dazukommen und welche nicht in die Zielsaison passen. Anbaupläne, die ihre grafische Platzierung verlieren, kannst du in der Vorschau aufklappen: Kultur, Beete und, falls sie sich ändern, Fläche und Pflanzenzahl. Das gilt auch für die Vorschau beim Anlegen einer Saison.
+3. Prüfe die **Vorschau**. Sie zeigt, wie viele Anbaupläne neu dazukommen und welche nicht in die Zielsaison passen. Anbaupläne, die ihre grafische Platzierung verlieren, kannst du in der Vorschau aufklappen: Kultur, Beete und, falls sie sich ändern, Fläche und Pflanzenzahl. Das gilt auch für die Vorschau beim Anlegen einer Saison. Pläne, deren Anbaufläche in der Zielsaison nicht verfügbar ist, werden gesondert gezählt.
 4. Gibt es Fruchtfolgekonflikte, wähle: **Ohne Beet übernehmen**, **Trotzdem auf dieselben Beete übernehmen** oder **Nicht übernehmen**.
 
 Mehrjährige Anbaupläne laufen weiter und bleiben in ihrer ursprünglichen Saison. In späteren Saisonen bleiben ihre Planungsdaten schreibgeschützt (bearbeite sie in der Ursprungssaison), Notizen und Fotos kannst du aber direkt ergänzen.

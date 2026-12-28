@@ -123,6 +123,8 @@ export function SeasonCopyDataDialog({ targetSeason, seasons, onClose, onConfirm
     && sameCopies(request, previewState.request) ? previewState.data : null);
   const continuingCount = preview?.continuing_count ?? 0;
   const unconfiguredCount = preview?.unconfigured_perennial_count ?? 0;
+  const unavailableAreaCount = preview?.unavailable_area_count ?? 0;
+  const outsidePeriodCount = (preview?.skipped_count ?? 0) - unavailableAreaCount;
   const previewFailure = result && 'error' in result ? result : null;
   const previewErrorCode = extractApiErrorCode(previewFailure?.error);
   const sourceChanged = (options.sourceId !== null && !source) || isStaleSourceError(previewErrorCode);
@@ -262,9 +264,14 @@ export function SeasonCopyDataDialog({ targetSeason, seasons, onClose, onConfirm
                 skippedConflicts={skippedConflicts}
               />
             ) : null}
-            {preview && preview.skipped_count > 0 && (
+            {outsidePeriodCount > 0 && (
               <Typography variant="body2" color="warning.dark">
-                {t('navigation:seasonSwitcher.copyDialog.skippedPlans', { count: preview.skipped_count })}
+                {t('navigation:seasonSwitcher.copyDialog.skippedPlans', { count: outsidePeriodCount })}
+              </Typography>
+            )}
+            {unavailableAreaCount > 0 && (
+              <Typography variant="body2" color="warning.dark">
+                {t('navigation:seasonSwitcher.copyDialog.unavailableAreaPlans', { count: unavailableAreaCount })}
               </Typography>
             )}
             {continuingCount > 0 && (

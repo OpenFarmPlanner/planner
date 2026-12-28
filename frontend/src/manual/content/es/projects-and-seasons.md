@@ -44,7 +44,7 @@ Si el patrón no enlaza sin huecos con la última temporada, elige si mantienes 
 
 1. Elige la **Temporada de origen**.
 2. Opcional: **Usar las fechas reales para planificar**. Si falta una fecha real, se usa la fecha prevista anterior.
-3. Revisa la **Vista previa**. Muestra cuántas series se añaden y cuáles no caben en la temporada de destino. En la vista previa puedes desplegar las series que pierden su ubicación gráfica: cultivo, bancales y, si cambian, superficie y número de plantas. Lo mismo ocurre en la vista previa al crear una temporada.
+3. Revisa la **Vista previa**. Muestra cuántas series se añaden y cuáles no caben en la temporada de destino. En la vista previa puedes desplegar las series que pierden su ubicación gráfica: cultivo, bancales y, si cambian, superficie y número de plantas. Lo mismo ocurre en la vista previa al crear una temporada. Las series cuya superficie de cultivo no está disponible en la temporada de destino se cuentan aparte.
 4. Si hay conflictos de rotación de cultivos, elige **Copiar sin bancal**, **Copiar igualmente en los mismos bancales** o **No copiar**.
 
 Las series plurianuales continúan y se quedan en su temporada original. En temporadas posteriores sus datos de planificación siguen siendo de solo lectura (edítalos en la temporada de origen), pero puedes añadir y editar notas y fotos directamente.

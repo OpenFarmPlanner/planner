@@ -709,10 +709,21 @@ actual-date rules and plan history from
   in `without_bed_plans` only; plans left out by the `skip` treatment are in
   neither. The copy dialog sends `rotation_conflicts` with or without rotation,
   so the list follows the chosen treatment.
-- The API copy totals of season creation leave dropped individual plantings out.
-  The creation dialog adds them back from `skipped_individual_plans`, so its
-  sentence says "16 of 17" and never "all" while something is left out, and
-  keeps them apart from plans outside the period.
+- What a copy leaves out (#3237): `skipped` (creation preview) and
+  `skipped_count` (copy preview and copy/create results) count the plans whose
+  shifted date is outside the target period **plus** those `_keep_available_area`
+  cannot copy because their growing area is unavailable then (individual and
+  parcel- or location-direct plans; a bed area plan is copied without the bed).
+  `unavailable_area_count` is that second part, so "outside the period" is
+  `skipped − unavailable_area_count`; the dialogs show the two on separate
+  lines. Creation preview counts come from `build_planting_plan_copies`, the
+  builder the copy itself uses.
+- The transition flow does not check area availability, neither in its preview
+  nor when creating the two seasons.
+- Season creation's `copy_preview` totals additionally leave out individual
+  plantings dropped by parcel rotation. The creation dialog adds them back from
+  `skipped_individual_plans`, so its sentence says "16 of 17" and never "all"
+  while something is left out. `skipped_count` never includes them.
 - For immediate predecessor copies, **Rotate plans to the next parcel** applies
   the project's parcel sequence and bed order to the copied plans. A valid group
   selects the option by default. The date-basis choice remains independent.

@@ -115,6 +115,16 @@ describe('SeasonCopyDataDialog', () => {
     expect(entries[1]).toHaveTextContent(/^Salat · Ost 3$/);
   });
 
+  it('keeps plans on unavailable areas apart from plans outside the period (#3237)', async () => {
+    copyPreviewMock.mockResolvedValue({
+      data: { ...emptyPreview, skipped_count: 3, unavailable_area_count: 2 },
+    });
+    render(<SeasonCopyDataDialog seasons={eligibleSeasons} targetSeason={targetSeason} onClose={vi.fn()} onConfirm={vi.fn()} />);
+
+    expect(await screen.findByText('1 Anbauplan passt zeitlich nicht in die Zielsaison.')).toBeVisible();
+    expect(screen.getByText('2 Anbaupläne werden nicht übernommen (Anbaufläche nicht verfügbar).')).toBeVisible();
+  });
+
   it('asks for the list of the chosen conflict treatment without parcel rotation too', async () => {
     const user = userEvent.setup();
     copyPreviewMock.mockResolvedValue({

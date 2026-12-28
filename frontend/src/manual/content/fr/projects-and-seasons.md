@@ -44,7 +44,7 @@ Si le modèle ne suit pas directement la dernière saison, choisissez de garder 
 
 1. Choisissez la **Saison source**.
 2. Facultatif : **Utiliser les dates réelles pour la planification**. En l’absence de date réelle, la date prévue est reprise.
-3. Vérifiez l’**Aperçu**. Il indique combien de séries sont ajoutées et lesquelles ne tiennent pas dans la saison cible. Dans l’aperçu, vous pouvez déplier les séries qui perdent leur placement graphique : culture, planches et, s’ils changent, surface et nombre de plants. Il en va de même pour l’aperçu affiché à la création d’une saison.
+3. Vérifiez l’**Aperçu**. Il indique combien de séries sont ajoutées et lesquelles ne tiennent pas dans la saison cible. Dans l’aperçu, vous pouvez déplier les séries qui perdent leur placement graphique : culture, planches et, s’ils changent, surface et nombre de plants. Il en va de même pour l’aperçu affiché à la création d’une saison. Les séries dont la surface de culture n’est pas disponible dans la saison cible sont comptées à part.
 4. En cas de conflits de rotation des cultures, choisissez **Copier sans planche**, **Copier malgré tout sur les mêmes planches** ou **Ne pas copier**.
 
 Les séries pluriannuelles se poursuivent et restent dans leur saison d’origine. Dans les saisons suivantes, leurs données de planification restent en lecture seule (modifiez-les dans la saison d’origine), mais vous pouvez ajouter et modifier des notes et des photos directement.

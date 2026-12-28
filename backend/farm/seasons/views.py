@@ -379,9 +379,11 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
         options = SeasonCopyPreviewOptionsSerializer(data=request.query_params)
         if not options.is_valid():
             return self._invalid_copy_options(options.errors)
+        unavailable: list[PlantingPlan] = []
         pairs, skipped_count, continuing_count, unconfigured_count = build_planting_plan_copies(
             source_season=source_season, target_season=target_season,
             use_actual_dates=options.validated_data['use_actual_dates'],
+            unavailable=unavailable,
         )
         parcel_rotation = preview_parcel_rotation(
             source_season, target_season, pairs, preceding=source_season == preceding,
@@ -417,6 +419,7 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
         return Response({
             **crop_rotation,
             'skipped_count': skipped_count,
+            'unavailable_area_count': len(unavailable),
             'continuing_count': continuing_count,
             'unconfigured_perennial_count': unconfigured_count,
             'unplaced_layout_plans': unplaced_layout_plans,
@@ -490,6 +493,7 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
         *, use_actual_dates: bool = False,
         parcel_rotation_fingerprint: str | None = None,
     ) -> dict[str, int]:
+        unavailable: list[PlantingPlan] = []
         try:
             result = copy_planting_plans(
                 source_season=source_season, target_season=target_season,
@@ -497,6 +501,7 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
                 language_code=resolve_request_language(self.request),
                 use_actual_dates=use_actual_dates,
                 parcel_rotation_fingerprint=parcel_rotation_fingerprint,
+                unavailable=unavailable,
             )
         except ParcelRotationConflict as exc:
             raise ParcelRotationConfirmationRequired() from exc
@@ -524,6 +529,7 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
         return {
             'copied_count': len(created_plans),
             'skipped_count': skipped_count,
+            'unavailable_area_count': len(unavailable),
             'continuing_count': continuing_count,
             'unconfigured_perennial_count': unconfigured_count,
             'target_planting_plan_count': total_count,

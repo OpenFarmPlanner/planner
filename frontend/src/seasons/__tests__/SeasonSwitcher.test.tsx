@@ -751,7 +751,7 @@ describe('SeasonSwitcher', () => {
       individual_count: 6, planting_date: '2027-05-01',
     });
     const renderRotated = async (
-      adopt: { total: number; copied: number; skipped: number },
+      adopt: { total: number; copied: number; skipped: number; unavailable_area_count?: number },
       skippedIndividuals: ReturnType<typeof individual>[],
     ) => {
       const options: SeasonCreationOptions = {
@@ -803,6 +803,15 @@ describe('SeasonSwitcher', () => {
       expect(screen.getByText('16 von 19 Anbauplänen aus 25/26 werden übernommen.')).toBeVisible();
       expect(screen.getByText('2 Anbaupläne passen zeitlich nicht in die Zielsaison.')).toBeVisible();
       expect(screen.getByRole('button', { name: '1 Einzelpflanzung wird nicht kopiert (kein Zielbeet)' })).toBeVisible();
+    });
+
+    it('gives plans on unavailable areas their own line and no period reason', async () => {
+      await renderRotated({ total: 17, copied: 15, skipped: 2, unavailable_area_count: 2 }, []);
+
+      expect(screen.getByText('15 von 17 Anbauplänen aus 25/26 werden übernommen.')).toBeVisible();
+      expect(screen.getByText('2 Anbaupläne werden nicht übernommen (Anbaufläche nicht verfügbar).')).toBeVisible();
+      expect(screen.queryByText(/Zeitraum|zeitlich/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/^Alle /)).not.toBeInTheDocument();
     });
 
     it('says all plans are copied when nothing is left out, and lists lost placements', async () => {

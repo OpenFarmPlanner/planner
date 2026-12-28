@@ -284,8 +284,11 @@ function SuggestedSeasonDialog({
     + rotationSkippedIndividualCount;
   const followupPreviewTotal = (followupCopyPreview?.total ?? 0) - excludedFromCopyCount
     + rotationSkippedIndividualCount;
-  const outsidePeriodCount = activeCopyPreview?.skipped ?? 0;
-  const copyPreviewKey = rotationSkippedIndividualCount > 0 ? 'copyPreviewSome'
+  const unavailableAreaCount = activeCopyPreview?.unavailable_area_count ?? 0;
+  const outsidePeriodCount = (activeCopyPreview?.skipped ?? 0) - unavailableAreaCount;
+  // The "partial" sentence gives the period as the only reason.
+  const otherReasonCount = rotationSkippedIndividualCount + unavailableAreaCount;
+  const copyPreviewKey = otherReasonCount > 0 ? 'copyPreviewSome'
     : outsidePeriodCount > 0 ? 'copyPreviewPartial' : 'copyPreviewAll';
   const unplacedLayoutPlans = previewChoice && activeCopyPreview
     ? copyOptions?.unplaced_layout_plans?.[previewChoice] ?? [] : [];
@@ -727,14 +730,19 @@ function SuggestedSeasonDialog({
                     })}
                   </Typography>
                 ) : null}
-                {rotationSkippedIndividualCount > 0 && outsidePeriodCount > 0 ? (
+                {rotationWithoutBedCount > 0 ? (
+                  <Typography variant="body2" color="text.secondary" data-testid="guided-copy-without-bed">
+                    {t('navigation:seasonSwitcher.copyDialog.totals.withoutBed', { count: rotationWithoutBedCount })}
+                  </Typography>
+                ) : null}
+                {otherReasonCount > 0 && outsidePeriodCount > 0 ? (
                   <Typography variant="body2" color="warning.dark">
                     {t('navigation:seasonSwitcher.copyDialog.skippedPlans', { count: outsidePeriodCount })}
                   </Typography>
                 ) : null}
-                {rotationWithoutBedCount > 0 ? (
-                  <Typography variant="body2" color="text.secondary" data-testid="guided-copy-without-bed">
-                    {t('navigation:seasonSwitcher.copyDialog.totals.withoutBed', { count: rotationWithoutBedCount })}
+                {unavailableAreaCount > 0 ? (
+                  <Typography variant="body2" color="warning.dark">
+                    {t('navigation:seasonSwitcher.copyDialog.unavailableAreaPlans', { count: unavailableAreaCount })}
                   </Typography>
                 ) : null}
                 {continuingCopyCount > 0 ? (

@@ -44,7 +44,7 @@ If the pattern does not follow on seamlessly from the last season, choose whethe
 
 1. Choose the **Source season**.
 2. Optional: **Use actual dates as planned dates**. Where an actual date is missing, the previous planned date is used.
-3. Check the **Preview**. It shows how many planting plans are added and which ones do not fit the target season. In the preview you can expand the planting plans that lose their graphical placement: crop, beds and, where they change, area and plant count. The preview shown when you create a season does the same.
+3. Check the **Preview**. It shows how many planting plans are added and which ones do not fit the target season. In the preview you can expand the planting plans that lose their graphical placement: crop, beds and, where they change, area and plant count. The preview shown when you create a season does the same. Plans whose growing area is unavailable in the target season are counted separately.
 4. If there are crop rotation conflicts, choose **Copy without a bed**, **Copy onto the same beds anyway** or **Do not copy**.
 
 Perennial planting plans continue and stay in their original season. In later seasons their planning fields remain read-only (edit them in their originating season), while notes and photos can be added and edited directly.

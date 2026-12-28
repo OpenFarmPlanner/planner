@@ -44,7 +44,7 @@ Med **Kopiera säsongsdata** i säsongens meny kopierar du odlingsplaner från e
 
 1. Välj säsong under **Kopiera från säsong**.
 2. Om du vill kan du välja **Använd faktiska datum som planerade datum**. Om ett faktiskt datum saknas används det tidigare planerade datumet.
-3. Välj **Förhandsgranska**. Den visar hur många odlingsplaner som läggs till och vilka som inte ryms inom målsäsongen. I förhandsgranskningen kan du fälla ut de odlingsplaner som förlorar sin grafiska placering: gröda, bäddar och, om de ändras, yta och antal plantor. Det gäller även förhandsgranskningen när du skapar en säsong.
+3. Välj **Förhandsgranska**. Den visar hur många odlingsplaner som läggs till och vilka som inte ryms inom målsäsongen. I förhandsgranskningen kan du fälla ut de odlingsplaner som förlorar sin grafiska placering: gröda, bäddar och, om de ändras, yta och antal plantor. Det gäller även förhandsgranskningen när du skapar en säsong. Odlingsplaner vars odlingsyta inte är tillgänglig i målsäsongen räknas separat.
 4. Vid konflikter i växtföljden väljer du **Kopiera utan bädd**, **Kopiera till samma bäddar ändå** eller **Kopiera inte**.
 
 Fleråriga odlingsplaner fortsätter att gälla och hör fortfarande till sin ursprungliga säsong. Under senare säsonger är planeringsuppgifterna skrivskyddade (ändra dem i den ursprungliga säsongen), men du kan lägga till och redigera anteckningar och foton direkt.

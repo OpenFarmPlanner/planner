@@ -4099,7 +4099,10 @@ export interface SeasonCopyPreview {
   conflict_count: number;
   hint_count: number;
   conflict_free_count: number;
+  /** Plans outside the period plus those counted in `unavailable_area_count`. */
   skipped_count: number;
+  /** Plans not copied because their growing area is unavailable in the target season. */
+  unavailable_area_count?: number;
   continuing_count?: number;
   unconfigured_perennial_count?: number;
   /** Placed crop layouts (#1582) that no longer fit their bed and are copied unplaced. */
@@ -4170,7 +4173,10 @@ export interface SeasonPatternPreviewResponse {
 export interface SeasonCopyCounts {
   total: number;
   copied: number;
+  /** Plans outside the period plus those counted in `unavailable_area_count`. */
   skipped: number;
+  /** Plans not copied because their growing area is unavailable in the target season. */
+  unavailable_area_count?: number;
   continuing_count?: number;
   unconfigured_perennial_count?: number;
 }
