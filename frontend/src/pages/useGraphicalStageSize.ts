@@ -11,6 +11,8 @@ export function getGraphicalPortalContainer(): HTMLElement {
 export interface GraphicalStageSize {
   stageWidth: number;
   stageHeight: number;
+  /** True once the active canvas element has been measured for the current location and fullscreen mode. */
+  stageMeasured: boolean;
   /** The location whose canvas is currently fullscreen, or null. */
   fullscreenLocationId: number | null;
   /** Wraps every location canvas; its width sets the stage width when not fullscreen. */
@@ -75,8 +77,15 @@ export function useGraphicalStageSize(selectedLocationId?: number | null, ready 
   const locationCanvasRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const [fullscreen, setFullscreen] = useState(false);
   const fullscreenLocationId = fullscreen ? selectedLocationId ?? null : null;
+  const currentLocationId = selectedLocationId ?? null;
+  const isFullscreen = fullscreenLocationId !== null;
   const [stageWidth, setStageWidth] = useState(() => Math.max(MIN_STAGE_SIZE, window.innerWidth - FALLBACK_GUTTER * 2));
   const [stageHeight, setStageHeight] = useState(() => Math.max(MIN_USABLE_STAGE_HEIGHT, window.innerHeight - FALLBACK_GUTTER * 2));
+  const [measured, setMeasured] = useState<{ locationId: number | null; fullscreen: boolean } | null>(null);
+  if (!ready && measured !== null) setMeasured(null);
+  const stageMeasured = ready && measured !== null
+    && measured.locationId === currentLocationId
+    && measured.fullscreen === isFullscreen;
 
   useLayoutEffect(() => {
     if (!ready) return;
@@ -86,7 +95,6 @@ export function useGraphicalStageSize(selectedLocationId?: number | null, ready 
     const canvas = getCanvas();
     const header = document.querySelector('header');
     const main = container?.closest('main');
-    const isFullscreen = fullscreenLocationId !== null;
     let svhProbe: HTMLDivElement | null = null;
     if (!isFullscreen) {
       svhProbe = document.createElement('div');
@@ -102,7 +110,8 @@ export function useGraphicalStageSize(selectedLocationId?: number | null, ready 
     }
     const measure = (): void => {
       const fullscreenCanvas = fullscreenLocationId === null ? null : locationCanvasRefs.current[fullscreenLocationId];
-      const target = fullscreenCanvas ?? getCanvas() ?? containerRef.current;
+      const activeCanvas = fullscreenCanvas ?? getCanvas();
+      const target = activeCanvas ?? containerRef.current;
       const width = target?.clientWidth || window.innerWidth - FALLBACK_GUTTER * 2;
       const viewport = window.visualViewport;
       const borders = target ? Math.max(0, target.offsetHeight - target.clientHeight) : 0;
@@ -111,14 +120,21 @@ export function useGraphicalStageSize(selectedLocationId?: number | null, ready 
         const top = Math.max(0, fullscreenCanvas.getBoundingClientRect().top - (viewport?.offsetTop ?? 0));
         const available = viewport?.height ?? window.innerHeight;
         setStageHeight(Math.max(MIN_STAGE_SIZE, Math.floor(available - top - borders)));
-        return;
+      } else {
+        const top = Math.max(0, Math.round((target?.getBoundingClientRect().top ?? 0) + window.scrollY));
+        const dynamicHeight = viewport?.height ?? window.innerHeight;
+        const smallHeight = readSmallViewportHeight(svhProbe);
+        const available = smallHeight === null ? dynamicHeight : Math.min(smallHeight, dynamicHeight);
+        const bottomGutter = main ? Number.parseFloat(getComputedStyle(main).paddingBottom) || FALLBACK_GUTTER : FALLBACK_GUTTER;
+        setStageHeight(Math.max(MIN_USABLE_STAGE_HEIGHT, Math.floor(available - top - bottomGutter - borders)));
       }
-      const top = Math.max(0, Math.round((target?.getBoundingClientRect().top ?? 0) + window.scrollY));
-      const dynamicHeight = viewport?.height ?? window.innerHeight;
-      const smallHeight = readSmallViewportHeight(svhProbe);
-      const available = smallHeight === null ? dynamicHeight : Math.min(smallHeight, dynamicHeight);
-      const bottomGutter = main ? Number.parseFloat(getComputedStyle(main).paddingBottom) || FALLBACK_GUTTER : FALLBACK_GUTTER;
-      setStageHeight(Math.max(MIN_USABLE_STAGE_HEIGHT, Math.floor(available - top - bottomGutter - borders)));
+      if (activeCanvas && activeCanvas.clientWidth > 0) {
+        setMeasured(current => (
+          current?.locationId === currentLocationId && current.fullscreen === isFullscreen
+            ? current
+            : { locationId: currentLocationId, fullscreen: isFullscreen }
+        ));
+      }
     };
     measure();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
@@ -137,7 +153,7 @@ export function useGraphicalStageSize(selectedLocationId?: number | null, ready 
       }
       svhProbe?.remove();
     };
-  }, [fullscreenLocationId, ready, selectedLocationId]);
+  }, [currentLocationId, fullscreenLocationId, isFullscreen, ready, selectedLocationId]);
 
   useEffect(() => {
     const handleFullscreenChange = (): void => {
@@ -173,6 +189,7 @@ export function useGraphicalStageSize(selectedLocationId?: number | null, ready 
   return {
     stageWidth,
     stageHeight,
+    stageMeasured,
     fullscreenLocationId,
     containerRef,
     locationCanvasRefs,

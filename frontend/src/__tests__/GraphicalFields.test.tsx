@@ -2119,4 +2119,83 @@ describe("GraphicalFields", async () => {
     }
   });
 
+  it('fits a crop layout link to the measured canvas width when plans finish before layouts (#2391)', async () => {
+    setViewportSize(1440, 900);
+    const originalClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    const originalClientHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
+    const originalScrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this.getAttribute('tabindex') === '-1' && this.querySelector('[data-testid="konva-stage"]')) return 834;
+        return 1168;
+      },
+    });
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+      configurable: true,
+      get() { return 640; },
+    });
+
+    const data = mockUseHierarchyData();
+    mockUseHierarchyData.mockReturnValue({
+      ...data,
+      fields: [{ id: 10, name: 'Parzelle A', location: 1, area_sqm: 32, width_m: 4, length_m: 8 }],
+      beds: [{ id: 100, name: 'Beet 1', field: 10, area_sqm: 12, width_m: 2.4, length_m: 5 }],
+    });
+    listAreaPlansMock.mockResolvedValue({
+      results: [{
+        id: 77,
+        season: 1,
+        bed: 100,
+        field: 10,
+        crop: 5,
+        crop_name: 'Möhre',
+        layout_location_id: 1,
+        planting_date: '2026-04-01',
+        harvest_date: '2026-07-10',
+        occupancy_end_date: '2026-07-10',
+        cultivation_type: 'direct_sowing',
+        plants_count: 80,
+        area_usage_sqm: 2,
+        row_spacing_m: 0.25,
+        in_row_spacing_m: 0.1,
+        updated_at: '2026-04-01T12:00:00Z',
+        layout: { kind: 'rows', x_m: 0.7, y_m: 1.5, width_m: 1, length_m: 2 },
+      }],
+    });
+    let releaseLayouts!: (value: { data: LayoutData }) => void;
+    listByLocationMock.mockImplementationOnce(() => new Promise(resolve => { releaseLayouts = resolve; }));
+
+    try {
+      render(
+        <GraphicalFields
+          canEditIndividualPlants
+          activeSeasonId={1}
+          individualSeason={{ id: 1, start_date: '2026-01-01', end_date: '2026-12-31' }}
+          displayMode="crops"
+          cropReference={{ kind: 'date', date: '2026-05-01', today: false }}
+          requestedCropLayout={{ planId: 77, locationId: 1, requestKey: 'link-2391' }}
+        />,
+      );
+      await waitFor(() => expect(listAreaPlansMock).toHaveBeenCalled());
+      await waitFor(() => expect(releaseLayouts).toBeDefined());
+      await act(async () => {
+        releaseLayouts({ data: { bed_layouts: [], field_layouts: [] } });
+      });
+
+      const stage = await screen.findByTestId('konva-stage');
+      // 5 m bed at 18 px/m = 90 world px; with 834 px canvas and 168 px desktop fit padding: (834 - 168) / 90 = 7.40.
+      // Before the fix, the link fitted against the 1424 px fallback width and zoomed to 13.96.
+      await waitFor(() => {
+        expect(Number(stage.getAttribute('data-scale-x'))).toBeCloseTo(7.4, 2);
+      });
+    } finally {
+      if (originalClientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', originalClientWidth);
+      if (originalClientHeight) Object.defineProperty(HTMLElement.prototype, 'clientHeight', originalClientHeight);
+      if (originalScrollIntoView) Object.defineProperty(Element.prototype, 'scrollIntoView', originalScrollIntoView);
+      else delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
 });

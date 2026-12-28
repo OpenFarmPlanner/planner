@@ -1,0 +1,28 @@
+id = "2391-graphic-layout-link-zoom"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Ein Link zu einer platzierten Pflanzanordnung zeigt in der Grafik jetzt zuverlässig das ganze Beet samt Anordnung und Griffen."
+
+[text.en]
+summary = "Opening a link to a placed planting layout in Graphic now reliably fits the whole bed with the layout and its handles."
+
+[text.fr]
+summary = "Ouvrir le lien d'une disposition placée dans le plan graphique cadre désormais toute la planche avec sa disposition et ses poignées."
+
+[text.es]
+summary = "Abrir el enlace de una disposición colocada en la vista gráfica encuadra ahora de forma fiable todo el bancal con su disposición y sus tiradores."
+
+[text.it]
+summary = "Aprire il link di una disposizione posizionata nella vista grafica inquadra ora in modo affidabile l'intera aiuola con la disposizione e le maniglie."
+
+[text.pt]
+summary = "Abrir a ligação de uma disposição colocada na vista gráfica enquadra agora de forma fiável todo o canteiro com a disposição e as pegas."
+
+[text.nl]
+summary = "Een link naar een geplaatste teeltindeling toont in de grafische weergave nu betrouwbaar het hele bed met indeling en grepen."
+
+[text.sv]
+summary = "En länk till en placerad planteringslayout i grafikvyn visar nu alltid hela bädden med layout och handtag."
