@@ -1859,8 +1859,8 @@ export default function PublicLibraryModerationPage() {
             <ModerationTabPanel tab="species" value={activeTab}>
               <SpeciesProposalsPanel
                 speciesProposals={sortedSpeciesProposals}
-            sort={speciesSort}
-            onSortChange={setSpeciesSort}
+                sort={speciesSort}
+                onSortChange={setSpeciesSort}
                 selectedSpeciesIds={selectedSpeciesIds}
                 busyAction={busyAction}
                 onToggleSelection={toggleSpeciesSelection}
@@ -1902,7 +1902,7 @@ export default function PublicLibraryModerationPage() {
               {!contributorTrustEnabled || liveFeedLoaded ? (
                 <RemovedCropsPanel
                   removedCrops={removedCrops}
-              locale={locale}
+                  locale={locale}
                   busyAction={busyAction}
                   formatDate={formatDate}
                   onRestore={handleRestoreCrop}
@@ -1915,7 +1915,7 @@ export default function PublicLibraryModerationPage() {
                 {canManageRequests ? (
                   <ModeratorRequestsPanel
                     moderatorRequests={moderatorRequests}
-                locale={locale}
+                    locale={locale}
                     busyAction={busyAction}
                     formatDate={formatDate}
                     onReview={handleReviewModeratorRequest}
