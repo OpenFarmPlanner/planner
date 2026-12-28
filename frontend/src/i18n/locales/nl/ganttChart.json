@@ -130,8 +130,20 @@
     "seedlings": "Opkweekperiodes per gewas. Deze weergave is alleen-lezen en toont uitsluitend relevante opkweek in het huidige jaar."
   },
   "seedlings": {
-    "emptyState": "Geen opkweekperiodes beschikbaar voor dit jaar.",
-    "plantsUnit": "planten"
+    "emptyState": {
+      "title": "Geen opkweekperiodes",
+      "description": "Ze komen uit teelten met uitplanten van eigen opkweek."
+    },
+    "noMatches": "Geen opkweekperiodes gevonden voor je zoekopdracht.",
+    "plantsUnit": "planten",
+    "omitted": {
+      "summary_one": "{{count}} teelt wordt niet getoond:",
+      "summary_other": "{{count}} teelten worden niet getoond:",
+      "plantingDate_one": "{{count}} zonder geplande plantdatum",
+      "plantingDate_other": "{{count}} zonder geplande plantdatum",
+      "duration_one": "{{count}} zonder opkweekduur",
+      "duration_other": "{{count}} zonder opkweekduur"
+    }
   },
   "requirements": {
     "field": {

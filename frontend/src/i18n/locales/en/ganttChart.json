@@ -130,8 +130,20 @@
     "seedlings": "Propagation periods by crop. This view is read-only and only shows relevant propagations in the current year."
   },
   "seedlings": {
-    "emptyState": "No propagation periods available for this year.",
-    "plantsUnit": "plants"
+    "emptyState": {
+      "title": "No propagation periods",
+      "description": "They come from planting plans with home-raised transplants."
+    },
+    "noMatches": "No propagation periods match your search.",
+    "plantsUnit": "plants",
+    "omitted": {
+      "summary_one": "{{count}} plan is not shown:",
+      "summary_other": "{{count}} plans are not shown:",
+      "plantingDate_one": "{{count}} without a planned planting date",
+      "plantingDate_other": "{{count}} without a planned planting date",
+      "duration_one": "{{count}} without a propagation duration",
+      "duration_other": "{{count}} without a propagation duration"
+    }
   },
   "requirements": {
     "field": {

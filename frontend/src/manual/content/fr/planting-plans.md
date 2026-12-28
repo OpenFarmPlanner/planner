@@ -61,6 +61,7 @@ L’affectation d’une planche vérifie la rotation des cultures. Si la même f
 **Planification des cultures → Calendrier** affiche vos séries sur une frise chronologique. Il vous aide à repérer l’occupation, les phases de pépinière, les périodes de récolte et les chevauchements.
 
 - Basculez entre la vue occupation et la vue pépinière.
+- La vue pépinière montre les plantations de plants autoproduits ; les semis directs et les plants achetés n’ont pas de phase en pépinière. Si une série n’a pas de date de plantation prévue ou de durée en pépinière, une ligne au-dessus du calendrier indique le nombre et la raison, par exemple « 3 séries ne sont pas affichées : 2 sans date de plantation prévue, 1 sans durée en pépinière ». Cliquez sur une raison pour accéder à la série ou à la culture ; s’il y en a plusieurs, choisissez d’abord dans la liste. Une date réelle seule ne suffit pas.
 - Survolez une entrée pour voir ses détails.
 - **Déplacer la période** fait glisser une série vers la gauche ou la droite. Toutes les phases se déplacent ensemble.
 - Si la surface libre de la planche ne suffit pas pour la nouvelle période, le calendrier entoure la barre en rouge et indique la surface manquante. Une fois la barre relâchée, **Utiliser la surface restante** enregistre ensemble la nouvelle période et la surface réduite ; **Annuler** laisse la série inchangée. Si aucune surface n’est libre, si la surface découle de rangs, du Graphique ou de plantes individuelles, ou si des dates, des récoltes ou des pertes sont déjà enregistrées, vous pouvez seulement annuler.

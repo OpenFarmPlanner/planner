@@ -61,6 +61,7 @@ Assigning a bed checks the crop rotation. If the same crop family returns to the
 **Planting planning → Calendar** shows your planting plans on a timeline. It helps you spot occupancy, propagation phases, harvest periods and overlaps.
 
 - Switch between the occupancy and propagation views.
+- The propagation view shows home-raised transplants; direct sowings and bought-in plants have no propagation. If a planting plan has no planned planting date or no propagation duration, a line above the calendar gives the number and the reason, for example “3 plans are not shown: 2 without a planned planting date, 1 without a propagation duration”. Select a reason to get to the planting plan or the crop; if there are several, you choose from a list first. An actual date alone is not enough.
 - Hover over an entry to see details.
 - **Move period** drags a planting plan to the left or right. All phases move together.
 - If the bed's free area is too small in the new period, the calendar outlines the bar in red and shows how much area is missing. After you release it, **Use remaining area** saves the new period and the reduced area together; **Cancel** leaves the planting plan unchanged. If no area is free, if the area comes from rows, the Graphic or individual plants, or if dates, harvests or crop losses are already recorded, you can only cancel.
