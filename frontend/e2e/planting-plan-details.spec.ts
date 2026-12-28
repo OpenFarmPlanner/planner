@@ -642,7 +642,13 @@ test('adds first note and photo to a continuing perennial in a later season acro
 
     await page.locator('[contenteditable="true"]').click();
     await page.keyboard.type('Kräftiger Austrieb 2026');
+    const savePatch = page.waitForResponse(response =>
+      new URL(response.url()).pathname === `/api/planting-plans/${plan.id}/`
+      && response.request().method() === 'PATCH',
+    );
     await page.getByRole('button', { name: 'Speichern' }).click();
+    expect((await savePatch).status()).toBe(200);
+    await expect(page.locator('[contenteditable="true"]')).toHaveCount(0);
     await expect(page.getByText('Kräftiger Austrieb 2026')).toBeVisible();
 
     await page.reload();
