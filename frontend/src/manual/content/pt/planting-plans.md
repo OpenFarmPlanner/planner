@@ -5,7 +5,7 @@ Uma série define que cultura cresce em que canteiro e quando. Planeia em três 
 1. Abra **Planeamento de culturas → Tabela** e adicione uma linha com o ícone de mais.
 2. Escolha a cultura e a variedade.
 3. Escolha o **tipo de cultivo**: **Sementeira direta**, **Transplantação (viveiro próprio)** ou **Transplantação com plantas compradas**.
-4. Introduza a data de transplantação e escolha o canteiro.
+4. Introduza a data de transplantação (na sementeira direta, a data de sementeira) e escolha o canteiro.
 5. Introduza a área ocupada ou o número de plantas. O outro valor é calculado a partir dos espaçamentos.
 
 Com o botão direito, duplica uma série, por exemplo para uma sementeira escalonada. O campo de pesquisa e **Filtrar** voltam a encontrar registos individuais.
@@ -18,7 +18,7 @@ Se a cultura oferecer [métodos de cultivo](manual:crops), é escolhido um em **
 
 - A data de sementeira e a data de transplantação estão ligadas: ao alterar uma, a outra acompanha.
 - No viveiro próprio, um início de viveiro planeado explicitamente tem prioridade. Caso contrário, a data de sementeira resulta da data de transplantação e da duração do viveiro.
-- Na sementeira direta, a data de transplantação é também a data de sementeira.
+- Uma sementeira direta tem uma única data, a de sementeira. Aparece em **Sementeira**, e **Transplantação** mostra «—». Se só uma das duas colunas estiver visível, é essa que mostra a data. O formulário tem apenas o campo da data de sementeira.
 - As datas de transplantação ficam dentro da época ativa.
 - Se uma data de sementeira ou de transplantação ficar fora dos períodos sazonais aplicáveis da cultura (para o ambiente de cultivo da parcela ou, na ausência deste, os gerais), surge um aviso cor de laranja com o período recomendado. Com um método de cultivo aplicam-se os seus períodos. Continua a ser possível guardar sem confirmação adicional.
 

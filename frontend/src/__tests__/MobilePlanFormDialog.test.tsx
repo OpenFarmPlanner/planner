@@ -206,13 +206,28 @@ describe("MobilePlanFormDialog", () => {
     expect(screen.getAllByRole("option").some((option) => option.textContent?.includes("·"))).toBe(false);
   });
 
+  it("shows one date field for a direct sowing and both for a home-raised transplant (#3208)", async () => {
+    const user = userEvent.setup();
+    renderDialog({
+      ...initialForm, crop: "4", cultivation_type: "direct_sowing", sowing_date: "1.8.2026", planting_date: "1.8.2026",
+    });
+
+    expect(screen.getByRole("textbox", { name: "Aussaattermin" })).toHaveValue("1.8.2026");
+    expect(screen.queryByRole("textbox", { name: "Pflanztermin" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("combobox", { name: "Anbauart" }));
+    await user.click(screen.getAllByRole("option", { name: /· Pflanzzwiebel$/ })[0]);
+
+    expect(screen.getByRole("textbox", { name: "Pflanztermin" })).toHaveValue("1.8.2026");
+    expect(screen.getByRole("textbox", { name: "Aussaattermin" })).toHaveValue("12.06.2026");
+  });
+
   it("chooses cultivation type and growing method in one field (#2912)", async () => {
     const user = userEvent.setup();
     renderDialog({ ...initialForm, crop: "4", sowing_date: "" });
 
     expect(screen.queryByRole("combobox", { name: "Anbauverfahren" })).not.toBeInTheDocument();
     const cultivationType = screen.getByRole("combobox", { name: "Anbauart" });
-    const sowingDate = screen.getByRole("textbox", { name: "Aussaattermin" });
     await user.click(cultivationType);
     await user.click(screen.getByRole("option", { name: /· Säzwiebel$/ }));
     expect(cultivationType).toHaveTextContent("Säzwiebel");
@@ -223,7 +238,7 @@ describe("MobilePlanFormDialog", () => {
     await user.click(cultivationType);
     await user.click(screen.getAllByRole("option", { name: /· Pflanzzwiebel$/ })[0]);
     // The method's 50 days of propagation, not the crop's 30.
-    expect(sowingDate).toHaveValue("12.06.2026");
+    expect(screen.getByRole("textbox", { name: "Aussaattermin" })).toHaveValue("12.06.2026");
 
     await user.click(cultivationType);
     await user.click(screen.getAllByRole("option", { name: /· ohne Verfahren$/ })[0]);
@@ -346,13 +361,15 @@ describe("MobilePlanFormDialog", () => {
     expect(screen.getByRole("textbox", { name: "Aussaattermin" })).toHaveValue("01.08.2026");
   });
 
-  it("keeps sowing and planting date identical for direct sowing", () => {
+  it("keeps a direct sowing's date when the cultivation type changes (#3208)", async () => {
+    const user = userEvent.setup();
     renderDialog({ ...initialForm, crop: "3", cultivation_type: "direct_sowing" });
 
-    const plantingField = screen.getByRole("textbox", { name: "Pflanztermin" });
-    fireEvent.change(plantingField, { target: { value: "10.09.2026" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Aussaattermin" }), { target: { value: "10.09.2026" } });
+    await user.click(screen.getByRole("combobox", { name: "Anbauart" }));
+    await user.click(screen.getByRole("option", { name: "Vorkultur" }));
 
-    expect(screen.getByRole("textbox", { name: "Aussaattermin" })).toHaveValue("10.09.2026");
+    expect(screen.getByRole("textbox", { name: "Pflanztermin" })).toHaveValue("10.09.2026");
   });
 
   it("disables the sowing date field and shows a helper text when the crop has no propagation duration", () => {
@@ -398,7 +415,7 @@ describe("MobilePlanFormDialog", () => {
 
     const cropSelect = screen.getByRole("combobox", { name: "Kultur (Sorte)" });
     const bedSelect = screen.getByRole("combobox", { name: "Beet" });
-    const plantingInput = screen.getByRole("textbox", { name: "Pflanztermin" });
+    const plantingInput = screen.getByRole("textbox", { name: "Aussaattermin" });
     const areaInput = screen.getByRole("textbox", { name: "Fläche (m²)" });
     const submitButton = screen.getByRole("button", { name: "Hinzufügen" });
 
@@ -420,7 +437,7 @@ describe("MobilePlanFormDialog", () => {
     expect(areaInput).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByText("Kultur ist ein Pflichtfeld")).toBeInTheDocument();
     expect(screen.getByText("Beet ist ein Pflichtfeld")).toBeInTheDocument();
-    expect(screen.getByText("Pflanztermin ist ein Pflichtfeld")).toBeInTheDocument();
+    expect(screen.getByText("Gib einen gültigen Aussaattermin ein.")).toBeInTheDocument();
     expect(screen.getByText("Bitte gib einen gültigen Zahlenwert ein, z. B. 3,9")).toBeInTheDocument();
 
     // Informative helper texts stay visible alongside errors in normal (non-error) colour.

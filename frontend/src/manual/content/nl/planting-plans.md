@@ -5,7 +5,7 @@ Een teelt legt vast welk gewas wanneer op welk bed staat. Je plant in drie weerg
 1. Open **Teeltplanning → Tabel** en voeg een rij toe met het pluspictogram.
 2. Kies het gewas en het ras.
 3. Kies de **teeltwijze**: **Directe zaai**, **Uitplanten (eigen opkweek)** of **Uitplanten met ingekochte planten**.
-4. Voer de plantdatum in en kies het bed.
+4. Voer de plantdatum in – bij directe zaai de zaaidatum – en kies het bed.
 5. Voer de gebruikte oppervlakte of het aantal planten in. De andere waarde wordt berekend uit de plantafstanden.
 
 Met de rechtermuisknop dupliceer je een teelt, bijvoorbeeld voor een opeenvolgende zaai. Het zoekveld en **Filteren** vinden afzonderlijke items terug.
@@ -18,7 +18,7 @@ Biedt het gewas [teeltmethoden](manual:crops), kies er dan een onder **Teeltwijz
 
 - Zaaidatum en plantdatum zijn gekoppeld: wijzig je de ene, dan schuift de andere mee.
 - Bij eigen opkweek gaat een expliciet gepland begin van de opkweek voor. Anders volgt de zaaidatum uit de plantdatum en de opkweekduur.
-- Bij directe zaai is de plantdatum ook de zaaidatum.
+- Directe zaai heeft maar één datum, de zaaidatum. Die staat onder **Zaaien**, en **Planten** toont “—”. Is maar een van de twee kolommen zichtbaar, dan toont die de datum. Het formulier heeft hiervoor alleen het veld voor de zaaidatum.
 - Plantdatums vallen binnen het actieve seizoen.
 - Valt een zaai- of plantdatum buiten de geldende seizoensperioden van het gewas (voor de teeltomgeving van het perceel, anders de algemene), dan verschijnt een oranje waarschuwing met de aanbevolen periode. Met een teeltmethode gelden haar perioden. Opslaan blijft zonder extra bevestiging mogelijk.
 

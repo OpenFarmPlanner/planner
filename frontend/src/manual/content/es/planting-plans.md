@@ -5,7 +5,7 @@ Una serie define qué cultivo crece en qué bancal y cuándo. Planificas en tres
 1. Abre **Planificación de cultivos → Tabla** y añade una fila con el icono más.
 2. Elige el cultivo y la variedad.
 3. Elige el **tipo de cultivo**: **Siembra directa**, **Trasplante (plantel propio)** o **Trasplante de plantel comprado**.
-4. Introduce la fecha de trasplante y elige el bancal.
+4. Introduce la fecha de trasplante (en siembra directa, la fecha de siembra) y elige el bancal.
 5. Introduce la superficie ocupada o el número de plantas. El otro valor se calcula a partir de las distancias.
 
 Con el clic derecho duplicas una serie, por ejemplo para una siembra escalonada. El campo de búsqueda y **Filtrar** encuentran de nuevo cada entrada.
@@ -18,7 +18,7 @@ Si el cultivo ofrece [métodos de cultivo](manual:crops), elige uno en **Tipo de
 
 - La fecha de siembra y la de trasplante están vinculadas: si cambias una, la otra la sigue.
 - Con plantel propio, tiene prioridad un inicio de semillero indicado expresamente. Si no, la fecha de siembra resulta de la fecha de trasplante y la duración en semillero.
-- En siembra directa, la fecha de trasplante es también la fecha de siembra.
+- Una siembra directa tiene una sola fecha, la de siembra. Figura en **Siembra**, y **Trasplante** muestra «—». Si solo se ve una de las dos columnas, esa muestra la fecha. El formulario solo tiene el campo de la fecha de siembra.
 - Las fechas de trasplante quedan dentro de la temporada activa.
 - Si una fecha de siembra o trasplante queda fuera de los periodos estacionales aplicables del cultivo (para el entorno de cultivo de la parcela, o en su defecto los generales), aparece una advertencia naranja con el periodo recomendado. Con un método de cultivo se aplican sus periodos. Puedes guardar igualmente sin confirmación adicional.
 

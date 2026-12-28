@@ -86,7 +86,7 @@ test.describe('planting plans localized dates (#3073)', () => {
       await page.getByRole('menuitemradio', { name: 'Gepland', exact: true }).click();
 
       const row = page.locator(`[role="row"][data-id="${fixture.planId}"]`);
-      const cell = row.locator('[data-field="planting_date"]');
+      const cell = row.locator('[data-field="sowing_date"]');
       const input = cell.getByRole('textbox');
       await expect(cell).toHaveText('1-5-2026');
 
@@ -125,7 +125,7 @@ test.describe('planting plans localized dates (#3073)', () => {
     await page.getByRole('menuitemradio', { name: 'Prévues', exact: true }).click();
 
     const row = page.locator(`[role="row"][data-id="${fixture.planId}"]`);
-    const cell = row.locator('[data-field="planting_date"]');
+    const cell = row.locator('[data-field="sowing_date"]');
     const input = cell.getByRole('textbox');
 
     await cell.dblclick();
@@ -149,7 +149,7 @@ test.describe('planting plans localized dates (#3073)', () => {
     await page.getByRole('menuitemradio', { name: 'Planned', exact: true }).click();
 
     const row = page.locator(`[role="row"][data-id="${fixture.planId}"]`);
-    const cell = row.locator('[data-field="planting_date"]');
+    const cell = row.locator('[data-field="sowing_date"]');
     const input = cell.getByRole('textbox');
 
     const puts: string[] = [];
@@ -164,7 +164,7 @@ test.describe('planting plans localized dates (#3073)', () => {
     await input.fill('1/2/2006');
     await input.press('Enter');
 
-    await expect(page.getByText('Enter a valid date.')).toBeVisible();
+    await expect(page.getByText('Enter a valid sowing date.')).toBeVisible();
     expect(puts).toEqual([]);
     expect((await fixture.getPlan()).planting_date).toBe('2026-05-01');
   });

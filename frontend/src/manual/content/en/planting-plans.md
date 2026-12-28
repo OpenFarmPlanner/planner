@@ -5,7 +5,7 @@ A planting plan sets which crop grows in which bed and when. You plan in three v
 1. Open **Planting planning → Table** and add a row with the plus icon.
 2. Choose the crop and variety.
 3. Choose the **cultivation type**: **Direct sowing**, **Transplant (home-raised)** or **Transplant with bought-in plants**.
-4. Enter the planting date and choose the bed.
+4. Enter the planting date – for direct sowing the sowing date – and choose the bed.
 5. Enter the area used or the plant count. The other value is calculated from the spacing.
 
 Right-click to duplicate a planting plan, for example for a succession sowing. The search field and **Filter** find individual entries again.
@@ -18,7 +18,7 @@ If the crop offers [growing methods](manual:crops), choose one under **Cultivati
 
 - Sowing date and planting date are linked: when you change one, the other follows.
 - For your own transplants, an explicitly planned propagation start takes precedence. Otherwise the sowing date follows from the planting date and propagation duration.
-- For direct sowing, the planting date is also the sowing date.
+- A direct sowing has only one date, the sowing date. It is listed under **Sowing**, and **Planting** shows “—”. If only one of the two columns is visible, that column shows the date. The plan form has only the sowing date field for it.
 - Planting dates fall within the active season.
 - If a sowing or planting date falls outside the crop's applicable seasonal time windows (for the parcel's cultivation environment, otherwise general), an orange warning shows the recommended window. With a growing method, its time windows apply. Saving remains possible without extra confirmation.
 

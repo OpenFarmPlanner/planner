@@ -83,7 +83,8 @@
     "missingHarvestDuration": "Calcul impossible, car aucune durée de récolte n'est indiquée pour cette culture.",
     "missingGrowthAndHarvestDuration": "Calcul impossible, car ni la durée de culture ni la durée de récolte ne sont indiquées pour cette culture.",
     "missingPropagationDuration": "Calcul impossible, car aucune durée en pépinière n'est indiquée pour cette culture.",
-    "noOwnPropagation": "Pas de pépinière, les plants sont achetés."
+    "noOwnPropagation": "Pas de pépinière, les plants sont achetés.",
+    "directSowingUnderSowing": "Semis direct : la date figure sous « Semis »."
   },
   "hints": {
     "plantingDateSeasonRange": "Dans la saison : {{start}} – {{end}}"
@@ -107,6 +108,7 @@
     "bedRequired": "La planche est obligatoire",
     "cultivationTypeRequired": "Le mode de culture est obligatoire",
     "plantingDateOutsideSeason": "La date de plantation doit se situer dans la saison ({{start}} – {{end}}).",
+    "sowingDateOutsideSeason": "La date de semis doit se situer dans la saison ({{start}} – {{end}}).",
     "plannedStartBeforeSeason": {
       "sowing": "La date de semis prévue est antérieure à la saison {{season}}. La culture est-elle déjà en place ? Alors enregistrez-la comme date réelle.",
       "transplanting": "La date de plantation prévue est antérieure à la saison {{season}}. La culture est-elle déjà en place ? Alors enregistrez-la comme date réelle."

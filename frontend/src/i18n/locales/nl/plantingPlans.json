@@ -82,7 +82,8 @@
     "missingHarvestDuration": "Kan niet worden berekend omdat dit gewas geen oogstduur heeft.",
     "missingGrowthAndHarvestDuration": "Kan niet worden berekend omdat dit gewas geen groei- of oogstduur heeft.",
     "missingPropagationDuration": "Kan niet worden berekend omdat voor dit gewas geen opkweekduur is ingesteld.",
-    "noOwnPropagation": "Geen eigen opkweek, de planten worden ingekocht."
+    "noOwnPropagation": "Geen eigen opkweek, de planten worden ingekocht.",
+    "directSowingUnderSowing": "Direct zaaien: de datum staat onder “Zaaien”."
   },
   "hints": {
     "plantingDateSeasonRange": "Binnen het seizoen: {{start}} – {{end}}"
@@ -106,6 +107,7 @@
     "bedRequired": "Bed is verplicht",
     "cultivationTypeRequired": "Teeltwijze is verplicht",
     "plantingDateOutsideSeason": "De plantdatum moet binnen het seizoen vallen ({{start}} – {{end}}).",
+    "sowingDateOutsideSeason": "De zaaidatum moet binnen het seizoen vallen ({{start}} – {{end}}).",
     "plannedStartBeforeSeason": {
       "sowing": "De geplande zaaidatum ligt vóór seizoen {{season}}. Staat het gewas al in het bed? Leg de datum dan vast als werkelijke datum.",
       "transplanting": "De geplande plantdatum ligt vóór seizoen {{season}}. Staat het gewas al in het bed? Leg de datum dan vast als werkelijke datum."

@@ -82,7 +82,8 @@
     "missingHarvestDuration": "Cannot be calculated because this crop has no harvest duration.",
     "missingGrowthAndHarvestDuration": "Cannot be calculated because this crop has neither a growth duration nor a harvest duration.",
     "missingPropagationDuration": "Cannot be calculated because no propagation duration is set for this crop.",
-    "noOwnPropagation": "No own propagation, the plants are bought in."
+    "noOwnPropagation": "No own propagation, the plants are bought in.",
+    "directSowingUnderSowing": "Direct sowing: the date is shown under “Sowing”."
   },
   "hints": {
     "plantingDateSeasonRange": "Within the season: {{start}} – {{end}}"
@@ -106,6 +107,7 @@
     "bedRequired": "Bed is required",
     "cultivationTypeRequired": "Cultivation type is required",
     "plantingDateOutsideSeason": "Planting date must fall within the season ({{start}} – {{end}}).",
+    "sowingDateOutsideSeason": "Sowing date must fall within the season ({{start}} – {{end}}).",
     "plannedStartBeforeSeason": {
       "sowing": "The planned sowing date is before the {{season}} season. Is the crop already in the bed? Then enter it as the actual date.",
       "transplanting": "The planned planting date is before the {{season}} season. Is the crop already in the bed? Then enter it as the actual date."

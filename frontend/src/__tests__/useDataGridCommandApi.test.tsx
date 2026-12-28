@@ -21,6 +21,7 @@ const createDeps = () => ({
   applyDialogEditValues: vi.fn().mockResolvedValue(true),
   applySavedRowValues: vi.fn(),
   resolveSaveError: vi.fn().mockResolvedValue(undefined),
+  restartRowEdits: vi.fn(),
   reload: vi.fn().mockResolvedValue(undefined),
   focusTable: vi.fn(),
   openRowById: vi.fn(),
@@ -88,6 +89,7 @@ describe('publishing the api', () => {
       'openRowById',
       'reload',
       'resolveSaveError',
+      'restartRowEdits',
       'setDraftValues',
       'showEditError',
     ]);

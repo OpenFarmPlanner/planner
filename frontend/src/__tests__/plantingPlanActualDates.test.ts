@@ -415,3 +415,30 @@ describe('a future actual date taken over as planned (#3205)', () => {
       .toEqual({ sowing_date: '2027-03-01', planned_propagation_start_date: '2027-03-01' });
   });
 });
+
+describe('direct sowing: one date, one column (#3208)', () => {
+  const direct: PlantingPlan = { crop: 1, bed: 2, planting_date: '2026-04-04', cultivation_type: 'direct_sowing' };
+  const reasons = (row: PlantingPlan & { isNew?: boolean }, mode: 'planned' | 'actual' | 'combined', sowingVisible: boolean) => (
+    (['sowing_date', 'planting_date'] as const)
+      .map(field => getPlanDateReadOnlyReason(row, field, mode, true, undefined, sowingVisible))
+  );
+
+  it.each(['planned', 'actual', 'combined'] as const)('locks Planting only beside Sowing in %s', (mode) => {
+    expect(reasons(direct, mode, true)).toEqual([null, 'directSowingUnderSowing']);
+    expect(reasons(direct, mode, false)).toEqual([null, null]);
+    expect(reasons({ ...direct, isNew: true }, mode, true)).toEqual([null, 'directSowingUnderSowing']);
+    expect(reasons({ ...direct, isNew: true }, mode, false)).toEqual([null, null]);
+  });
+
+  it('keeps naming the originating season of a carried-over plan', () => {
+    const carried = { ...direct, carried_over: true };
+    expect(reasons(carried, 'planned', true)).toEqual(['originSeason', 'originSeason']);
+    expect(reasons(carried, 'actual', true)).toEqual(['originSeason', 'originSeason']);
+  });
+
+  it('leaves a row without a cultivation type as it is', () => {
+    const untyped = { ...direct, cultivation_type: '' as const, isNew: true };
+    expect(reasons(untyped, 'planned', true)).toEqual([null, null]);
+    expect(reasons(untyped, 'actual', true)).toEqual(['afterSaving', null]);
+  });
+});

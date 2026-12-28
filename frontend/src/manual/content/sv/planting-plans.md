@@ -5,7 +5,7 @@ En odlingsplan anger vilken gröda som växer i vilken bädd och när. Under **O
 1. Öppna **Odlingsplanering → Tabell** och lägg till en rad med plustecknet.
 2. Välj gröda och sort.
 3. Välj **odlingsmetod**. Alternativen är **Direktsådd**, **Utplantering av egna plantor** och **Utplantering av inköpta plantor**.
-4. Ange planteringsdatum och välj bädd.
+4. Ange planteringsdatum – vid direktsådd sådatum – och välj bädd.
 5. Ange hur stor yta du använder eller hur många plantor du har. Det andra värdet beräknas utifrån avstånden.
 
 Högerklicka för att kopiera en odlingsplan, till exempel för att så en ny omgång. Använd sökfältet och **Filter** för att hitta enskilda poster.
@@ -18,7 +18,7 @@ Om grödan erbjuder [odlingssätt](manual:crops) väljer du ett under **Odlingsm
 
 - Sådatum och planteringsdatum hör ihop. Ändrar du det ena följer det andra med.
 - Om du själv drar upp plantor och har angett ett startdatum för förkultiveringen gäller det i första hand. Annars beräknas sådatumet utifrån planteringsdatumet och förkultiveringstiden.
-- Vid direktsådd är planteringsdatumet också sådatumet.
+- En direktsådd har bara ett datum, sådatumet. Det står under **Sådd**, och **Plantering** visar ”—”. Om bara en av de två kolumnerna visas är det den som visar datumet. Formuläret har bara fältet för sådatum.
 - Planteringsdatum ska ligga inom den aktiva säsongen.
 - Om ett så- eller planteringsdatum ligger utanför grödans rekommenderade perioder visar en orange varning vilken period som gäller. I första hand används perioderna för skiftets odlingsmiljö, annars de allmänna perioderna. Om ett odlingssätt används gäller dess perioder. Du kan ändå spara utan extra bekräftelse.
 

@@ -83,7 +83,8 @@
     "missingHarvestDuration": "Não é possível calcular porque esta cultura não tem a duração da colheita definida.",
     "missingGrowthAndHarvestDuration": "Não é possível calcular porque esta cultura não tem a duração da cultura nem a duração da colheita definidas.",
     "missingPropagationDuration": "Não é possível calcular porque esta cultura não tem duração de viveiro definida.",
-    "noOwnPropagation": "Sem viveiro próprio: as plantas são compradas."
+    "noOwnPropagation": "Sem viveiro próprio: as plantas são compradas.",
+    "directSowingUnderSowing": "Sementeira direta: a data aparece em «Sementeira»."
   },
   "hints": {
     "plantingDateSeasonRange": "Dentro da época: {{start}} – {{end}}"
@@ -107,6 +108,7 @@
     "bedRequired": "O canteiro é obrigatório",
     "cultivationTypeRequired": "O tipo de cultivo é obrigatório",
     "plantingDateOutsideSeason": "A data de transplantação tem de estar dentro da época ({{start}} – {{end}}).",
+    "sowingDateOutsideSeason": "A data de sementeira tem de estar dentro da época ({{start}} – {{end}}).",
     "plannedStartBeforeSeason": {
       "sowing": "A data de sementeira planeada é anterior à época {{season}}. A cultura já está no canteiro? Então registe-a como data efetiva.",
       "transplanting": "A data de transplantação planeada é anterior à época {{season}}. A cultura já está no canteiro? Então registe-a como data efetiva."
