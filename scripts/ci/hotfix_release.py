@@ -17,7 +17,7 @@ CODE_REVIEW_WORKFLOW = '.github/workflows/claude-pr.yml'
 CLAUDE_BOT_ID = 209825114
 CLAUDE_APP_ID = 1236702
 CHECKS = ('quality', 'security-review-completion', 'backend-tests',
-          'backend-compatibility-tests (3.12)', 'backend-compatibility-tests (3.14)',
+          'backend-compatibility-tests (3.14)',
           'frontend-tests (1)', 'frontend-tests (2)', 'frontend-tests (3)',
           'Analyze (python)', 'Analyze (javascript-typescript)', 'Full release E2E result')
 # This reviewed CI workflow predates the required PostgreSQL matrix.

@@ -1,4 +1,4 @@
-FROM python:3.12.12-slim-bookworm
+FROM python:3.13.18-slim-bookworm
 
 WORKDIR /app/backend
 RUN pip install --no-cache-dir pdm==2.29.8 hishel==2.0.0

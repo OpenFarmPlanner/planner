@@ -37,7 +37,7 @@ jobs:
           node-version: '22'
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.12'
+          python-version: '3.13'
       # Reading protection settings requires the existing PAT; this job never writes.
       - name: Verify the merged release and capture its live protection policy
         id: verify
@@ -65,7 +65,7 @@ jobs:
           node-version: '22'
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.12'
+          python-version: '3.13'
       - name: Install pinned release tooling
         run: python -m pip install python-semantic-release==10.5.3
       - name: Publish the verified release merge without writing main
@@ -93,7 +93,7 @@ jobs:
           node-version: '22'
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.12'
+          python-version: '3.13'
       - name: Install pinned release tooling
         run: python -m pip install python-semantic-release==10.5.3
       # PAT-authored PRs start normal CI without a manual workflow approval.

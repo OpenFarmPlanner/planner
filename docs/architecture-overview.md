@@ -10,7 +10,7 @@ where a change belongs. For setup/commands see the root
 ## Tech stack
 
 **Backend** (`backend/`)
-- Python 3.12+, Django 5.2, Django REST Framework
+- Python 3.13+, Django 5.2, Django REST Framework
 - SQLite by default in development, PostgreSQL supported via env config
 - PDM for dependency/script management (no `pip`/`requirements.txt`)
 
