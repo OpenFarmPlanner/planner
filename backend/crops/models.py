@@ -510,6 +510,23 @@ class PublicLibraryModeratorRequest(models.Model):
         related_name='public_library_moderator_requests',
     )
     motivation = models.TextField()
+    team_name = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        help_text=(
+            'Name shown inside the moderation team only (#3166). '
+            'Cleared when the application is rejected.'
+        ),
+    )
+    languages = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=(
+            'Supported app language codes the applicant can moderate in (#3166). '
+            'Cleared when the application is rejected.'
+        ),
+    )
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING)
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -619,6 +636,32 @@ class PublicLibraryModeratorRoleEvent(models.Model):
 
     def __str__(self) -> str:
         return f'{self.user_id}: {self.action}'
+
+
+class PublicLibraryModeratorProfile(models.Model):
+    """A moderator's team name and moderation languages (#3166).
+
+    Separate from ``accounts.PublicProfile``: visible only to fellow moderators
+    in a signed-in browser session, never in public, to contributors, or via API
+    tokens / MCP. Deleted when the moderator role ends or the account is
+    deleted.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='public_library_moderator_profile',
+    )
+    team_name = models.CharField(max_length=255)
+    languages = models.JSONField(default=list)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Public library moderator profile'
+        verbose_name_plural = 'Public library moderator profiles'
+
+    def __str__(self) -> str:
+        return f'{self.user_id}: {self.team_name}'
 
 
 # Prefix on every issued crop-library token. Deliberately distinct from

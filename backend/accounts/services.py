@@ -27,6 +27,7 @@ from farm.history.account_erasure import erase_account_from_project_history
 from farm.models import Feedback, Project, ProjectInvitation, ProjectMembership
 from farm.services.change_packages import erase_account_from_change_packages
 from farm.services.contribution_messages import erase_contributor_messages_of_account
+from farm.services.contribution_notes import erase_internal_notes_of_contributor
 from farm.services.public_crop_provenance import erase_account_from_provenance
 from notifications.models import Notification
 
@@ -202,6 +203,7 @@ def finalize_account_deletion(
         erase_account_from_provenance(user_id)
         erase_trust_data_of_account(user_id, email_addresses=_known_email_addresses(user))
         erase_contributor_messages_of_account(user_id)
+        erase_internal_notes_of_contributor(user_id)
         erase_account_from_change_packages(user_id)
         _erase_account_references(user)
         _delete_admin_log_entries(_collector([user]))

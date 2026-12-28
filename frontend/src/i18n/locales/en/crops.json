@@ -1704,7 +1704,8 @@
             "reply_unread": "New reply from the contributor. Review it individually.",
             "identity_change": "Also changes the variety. Decide on it individually.",
             "deselected": "Deselected by you.",
-            "ai_suggestion_deviates": "The AI suggestion differs from accepting everything."
+            "ai_suggestion_deviates": "The AI suggestion differs from accepting everything.",
+            "internal_notes": "There are internal notes."
           },
           "include": "Include “{{name}}”",
           "excluded": "Not included"
@@ -2189,9 +2190,16 @@
             "removed": "{{actor}} removed the role from {{user}}.",
             "given_up": "{{user}} gave up the role."
           }
-        }
+        },
+        "teamNameValue": "Team name: {{name}}"
       },
-      "anonymousAccount": "Anonymous #{{id}}"
+      "anonymousAccount": "Anonymous #{{id}}",
+      "team": {
+        "title": "Moderation team",
+        "loadError": "Could not load the moderation team.",
+        "empty": "There are currently no moderators.",
+        "fallbackName": "Moderator #{{id}}"
+      }
     },
     "publishConfirm": {
       "title": "Publish crop?",
@@ -3154,6 +3162,31 @@
       "split": "The entry was split into {{species}}.",
       "merge": "The entry was merged into {{species}}.",
       "swap": "The entry was replaced by {{species}}."
+    },
+    "internalNotes": {
+      "heading": "Internal notes",
+      "empty": "No internal notes yet.",
+      "fieldLabel": "Internal note",
+      "helper": "Only moderators see these notes. Please keep them factual: notes may be disclosed if someone requests their data.",
+      "save": "Save note",
+      "saved": "Internal note saved.",
+      "saveError": "Could not save the internal note.",
+      "loadError": "Could not load internal notes.",
+      "deleted": "Internal note deleted.",
+      "deleteError": "Could not delete the internal note.",
+      "deleteTitle": "Delete internal note?",
+      "deleteMessage": "This note will be permanently removed for all moderators.",
+      "formerModerator": "Former moderator",
+      "deletedAccount": "Deleted account",
+      "readOnly": "This contribution is closed; internal notes are read-only.",
+      "closed": "This contribution was closed; internal notes can no longer be changed.",
+      "countLabel_one": "{{count}} internal note",
+      "countLabel_other": "{{count}} internal notes",
+      "errors": {
+        "required": "Write a note.",
+        "tooLong": "A note may have at most {{max}} characters.",
+        "invalid": "The note must be text."
+      }
     }
   },
   "commands": {

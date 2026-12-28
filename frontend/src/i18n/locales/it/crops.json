@@ -1754,7 +1754,8 @@
             "reply_unread": "Nuova risposta di chi l’ha inviato. Esaminalo singolarmente.",
             "identity_change": "Cambia anche la varietà. Decidi singolarmente.",
             "deselected": "Deselezionata da te.",
-            "ai_suggestion_deviates": "Il suggerimento dell'IA è diverso dall'approvare tutto."
+            "ai_suggestion_deviates": "Il suggerimento dell'IA è diverso dall'approvare tutto.",
+            "internal_notes": "Ci sono note interne."
           },
           "include": "Includi «{{name}}»",
           "excluded": "Non inclusa"
@@ -2251,9 +2252,16 @@
             "removed": "{{actor}} ha rimosso il ruolo a {{user}}.",
             "given_up": "{{user}} ha lasciato il ruolo."
           }
-        }
+        },
+        "teamNameValue": "Nome del team: {{name}}"
       },
-      "anonymousAccount": "Anonimo #{{id}}"
+      "anonymousAccount": "Anonimo #{{id}}",
+      "team": {
+        "title": "Team di moderazione",
+        "loadError": "Impossibile caricare il team di moderazione.",
+        "empty": "Al momento non ci sono moderatori.",
+        "fallbackName": "Moderatore #{{id}}"
+      }
     },
     "publishConfirm": {
       "title": "Pubblicare la coltura?",
@@ -3266,6 +3274,32 @@
       "split": "La voce è stata divisa in {{species}}.",
       "merge": "La voce è stata unita in {{species}}.",
       "swap": "La voce è stata sostituita da {{species}}."
+    },
+    "internalNotes": {
+      "heading": "Note interne",
+      "empty": "Ancora nessuna nota interna.",
+      "fieldLabel": "Nota interna",
+      "helper": "Solo i moderatori vedono queste note. Mantieni un tono oggettivo: le note possono essere comunicate in caso di richiesta di accesso ai dati.",
+      "save": "Salva nota",
+      "saved": "Nota interna salvata.",
+      "saveError": "Impossibile salvare la nota interna.",
+      "loadError": "Impossibile caricare le note interne.",
+      "deleted": "Nota interna eliminata.",
+      "deleteError": "Impossibile eliminare la nota interna.",
+      "deleteTitle": "Eliminare la nota interna?",
+      "deleteMessage": "Questa nota verrà rimossa definitivamente per tutti i moderatori.",
+      "formerModerator": "Ex moderatore",
+      "deletedAccount": "Account eliminato",
+      "readOnly": "Questo contributo è chiuso; le note interne sono in sola lettura.",
+      "closed": "Questo contributo è stato chiuso; le note interne non possono più essere modificate.",
+      "countLabel_one": "{{count}} nota interna",
+      "countLabel_other": "{{count}} note interne",
+      "errors": {
+        "required": "Scrivi una nota.",
+        "tooLong": "Una nota può avere al massimo {{max}} caratteri.",
+        "invalid": "La nota deve essere testo."
+      },
+      "countLabel_many": "{{count}} note interne"
     }
   },
   "commands": {

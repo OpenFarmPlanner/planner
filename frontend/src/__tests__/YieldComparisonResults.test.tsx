@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { YieldComparisonFilterOptions, YieldComparisonFilters, YieldComparisonSeason } from '../api/types';
+import i18n from '../i18n';
 import { YieldComparisonFilterBar } from '../pages/YieldComparisonFilterBar';
 import { YieldComparisonResults } from '../pages/YieldComparisonResults';
 import { YieldComparisonSummaryPanel } from '../pages/YieldComparisonSummary';
@@ -263,4 +264,132 @@ describe('YieldComparisonFilterBar mobile sheet (#2215)', () => {
     window.history.back();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
+
+  it('keeps comparison crop chips single-line with +N across focus and blur on desktop and mobile (#2953)', async () => {
+    const user = userEvent.setup();
+    const options: YieldComparisonFilterOptions = {
+      crops: [
+        { id: 1, culture: 'Kohlrabi', name: 'Kohlrabi', crop_species: 1, culture_label: null, variety: '', search_names: ['Kohlrabi'] },
+        { id: 2, culture: 'Pflücksalat', name: 'Pflücksalat', crop_species: 2, culture_label: null, variety: '', search_names: ['Pflücksalat'] },
+        { id: 3, culture: 'Zucchini', name: 'Zucchini', crop_species: 3, culture_label: null, variety: '', search_names: ['Zucchini'] },
+      ],
+      locations: [],
+      fields: [],
+      beds: [],
+    };
+    const groups = groupYieldComparisonCrops(options.crops, 'de');
+
+    function Harness() {
+      const [filters, setFilters] = useState<YieldComparisonFilters>(DEFAULT_YIELD_COMPARISON_FILTERS);
+      const selected = groups.filter(group => filters.cropKeys.includes(group.key));
+      return (
+        <YieldComparisonFilterBar
+          options={options}
+          groups={groups}
+          selected={selected}
+          filters={filters}
+          onChange={setFilters}
+        />
+      );
+    }
+
+    setCompactViewport(false);
+    const { unmount } = render(<Harness />);
+    const desktopCrops = screen.getByRole('combobox', { name: 'Kultur', exact: true });
+    await user.click(desktopCrops);
+    await user.click(await screen.findByRole('option', { name: 'Kohlrabi', exact: true }));
+    await user.click(await screen.findByRole('option', { name: 'Pflücksalat', exact: true }));
+    await user.keyboard('{Escape}');
+
+    const desktopRoot = desktopCrops.closest('.MuiAutocomplete-root') as HTMLElement;
+    const desktopInputRoot = desktopRoot.querySelector('.MuiAutocomplete-inputRoot') as HTMLElement;
+    expect(desktopCrops).toHaveFocus();
+    expect(desktopRoot.querySelectorAll('.MuiChip-root')).toHaveLength(1);
+    expect(desktopRoot).toHaveTextContent('+1');
+    expect(desktopInputRoot).toHaveStyle({ flexWrap: 'nowrap' });
+
+    await user.tab();
+    expect(desktopCrops).not.toHaveFocus();
+    expect(desktopRoot.querySelectorAll('.MuiChip-root')).toHaveLength(1);
+    expect(desktopRoot).toHaveTextContent('+1');
+    expect(desktopInputRoot).toHaveStyle({ flexWrap: 'nowrap' });
+    unmount();
+
+    setCompactViewport(true);
+    render(<Harness />);
+    await user.click(screen.getByRole('button', { name: 'Filter' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Filter' });
+    const mobileCrops = within(dialog).getByRole('combobox', { name: 'Kultur', exact: true });
+    await user.click(mobileCrops);
+    await user.click(await screen.findByRole('option', { name: 'Kohlrabi', exact: true }));
+    await user.click(await screen.findByRole('option', { name: 'Pflücksalat', exact: true }));
+    await user.click(await screen.findByRole('option', { name: 'Zucchini', exact: true }));
+    await user.keyboard('{Escape}');
+
+    const mobileRoot = mobileCrops.closest('.MuiAutocomplete-root') as HTMLElement;
+    const mobileInputRoot = mobileRoot.querySelector('.MuiAutocomplete-inputRoot') as HTMLElement;
+    expect(mobileCrops).toHaveFocus();
+    expect(mobileRoot.querySelectorAll('.MuiChip-root')).toHaveLength(2);
+    expect(mobileRoot).toHaveTextContent('+1');
+    expect(mobileInputRoot).toHaveStyle({ flexWrap: 'nowrap' });
+
+    await user.tab();
+    expect(mobileCrops).not.toHaveFocus();
+    expect(mobileRoot.querySelectorAll('.MuiChip-root')).toHaveLength(2);
+    expect(mobileRoot).toHaveTextContent('+1');
+    expect(mobileInputRoot).toHaveStyle({ flexWrap: 'nowrap' });
+  });
 });
+
+describe('YieldSeasonDetails mobile header wrapping (#2181)', () => {
+  const originalLanguage = i18n.resolvedLanguage ?? i18n.language;
+
+  afterEach(async () => {
+    cleanup();
+    await i18n.changeLanguage(originalLanguage);
+  });
+
+  const collectCss = () => Array.from(document.styleSheets)
+    .flatMap(sheet => {
+      try {
+        return Array.from(sheet.cssRules, rule => rule.cssText);
+      } catch {
+        return [];
+      }
+    });
+
+  it.each([
+    ['de', 'Saison', 'Ertragsprognose', 'Erntemenge'],
+    ['en', 'Season', 'Forecast yield', 'Harvested quantity'],
+    ['es', 'Temporada', 'Rendimiento previsto', 'Cantidad cosechada'],
+    ['fr', 'Saison', 'Rendement prévisionnel', 'Quantité récoltée'],
+    ['it', 'Stagione', 'Resa prevista', 'Quantità raccolta'],
+    ['nl', 'Seizoen', 'Opbrengstprognose', 'Geoogste hoeveelheid'],
+    ['pt', 'Época', 'Rendimento previsto', 'Quantidade colhida'],
+    ['sv', 'Säsong', 'Beräknad avkastning', 'Skördad mängd'],
+  ])('keeps whole-word header wrapping and responsive phone column widths in %s', async (lang, season, forecast, recorded) => {
+    await i18n.changeLanguage(lang);
+    render(<MemoryRouter><YieldSeasonDetails cropName="All" comparison={{
+      seasons: [missing], crop_timing: {}, crop_yields: [], summary: {
+        planned_area_sqm: null, plans_without_area_count: 0, recorded_quantities: [],
+        excluded_unassigned_records: 0, crop_count: 1, recorded_crop_count: 0,
+      },
+    }} /></MemoryRouter>);
+
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers.map(th => th.textContent)).toEqual([season, forecast, recorded]);
+    for (const th of headers) {
+      const style = getComputedStyle(th);
+      expect(style.overflowWrap).toBe('break-word');
+      expect(style.hyphens).toBe('auto');
+    }
+
+    const css = collectCss().join('\n');
+    expect(css).toContain('width: 26%');
+    expect(css).toContain('width: 42%');
+    expect(css).toMatch(/@media \(max-width:\s*599\.95px\)[\s\S]*font-size:\s*0\.75rem/);
+    expect(css).toMatch(/@media \(min-width:\s*600px\)[\s\S]*width:\s*24%/);
+    expect(css).toMatch(/@media \(min-width:\s*600px\)[\s\S]*width:\s*33%/);
+  });
+});
+

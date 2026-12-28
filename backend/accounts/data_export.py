@@ -22,6 +22,7 @@ from crops.models import (
     CropSpecies,
     PlantHealthEntry,
     PublicLibraryModeratorInvitation,
+    PublicLibraryModeratorProfile,
     PublicLibraryModeratorRequest,
     PublicLibraryModeratorRoleEvent,
 )
@@ -81,6 +82,7 @@ from farm.services.change_packages import (
     exported_change_packages_of_account,
 )
 from farm.services.contribution_messages import exported_messages_of_account
+from farm.services.contribution_notes import exported_internal_notes_of_account
 from farm.services.moderation_queue import strip_internal_proposed_data
 from farm.services.public_crop_proposal_dedupe import CONTRIBUTOR_NOTE_KEY
 
@@ -150,6 +152,7 @@ def build_personal_data_export(user: User) -> dict[str, Any]:
             PublicLibraryModeratorRoleEvent.objects.filter(user=user).order_by('created_at', 'id'),
             exclude=('user_id', 'actor_id'),
         ),
+        'moderator_profile': _build_moderator_profile_export(user),
         'public_library_contributions': _serialize_queryset(
             PublicCrop.objects.filter(created_by=user).order_by('name', 'variety', 'id')
         ),
@@ -158,6 +161,8 @@ def build_personal_data_export(user: User) -> dict[str, Any]:
         ),
         # Own messages on crop-library contributions (#2753); never other people's.
         'public_library_contribution_messages': exported_messages_of_account(user),
+        # Own written internal moderation notes (#3166); never notes others wrote.
+        'public_library_internal_notes': exported_internal_notes_of_account(user),
         # Packages of changes the account's API tokens prepared (#2931).
         'public_library_change_packages': exported_change_packages_of_account(user),
         # Who resolved a report is the moderator's data, not the reporter's.
@@ -165,6 +170,17 @@ def build_personal_data_export(user: User) -> dict[str, Any]:
             PublicCropReport.objects.filter(reported_by=user).order_by('created_at', 'id'),
             exclude=('resolved_by_id',),
         ),
+    }
+
+
+def _build_moderator_profile_export(user: User) -> dict[str, Any] | None:
+    profile = PublicLibraryModeratorProfile.objects.filter(user=user).first()
+    if profile is None:
+        return None
+    return {
+        'team_name': profile.team_name,
+        'languages': list(profile.languages or []),
+        'updated_at': _to_json_value(profile.updated_at),
     }
 
 

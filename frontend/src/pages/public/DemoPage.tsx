@@ -172,6 +172,12 @@ export default function DemoPage() {
                   px: { xs: 2.4, sm: 3.5 },
                   whiteSpace: 'nowrap',
                   boxShadow: (theme) => theme.shadows[3],
+                  // Default MUI disabled tones are dark-on-dark on this panel.
+                  '&.Mui-disabled': {
+                    color: (theme) => theme.palette.brandDark?.text ?? theme.palette.common.white,
+                    backgroundColor: (theme) => theme.palette.brandDark?.background ?? theme.palette.common.black,
+                    boxShadow: (theme) => `inset 0 0 0 1px ${alpha(theme.palette.common.white, 0.28)}`,
+                  },
                 }}
               >
                 {/* An own element, or a translated page keeps showing the old label. */}

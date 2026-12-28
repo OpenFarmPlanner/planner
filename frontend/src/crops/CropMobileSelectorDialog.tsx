@@ -23,6 +23,7 @@ import {
 } from './cropHierarchy';
 import { flattenTreeRows } from '../components/hierarchy/utils/treeRows';
 import { useExpandedState } from '../components/hierarchy/hooks/useExpandedState';
+import { projectViewStateKey } from '../utils/viewStateStorage';
 import { CropHierarchyExpandToggle } from './CropHierarchyExpandToggle';
 import {
   MOBILE_ROW_MIN_HEIGHT,
@@ -43,6 +44,7 @@ interface CropMobileSelectorDialogProps {
   /** The shared search/filter control rendered above the list. */
   selectorControl: ReactNode;
   crops: Crop[];
+  projectId?: number | null;
   selectedCropId: number | undefined;
   selectedSpeciesViewKey?: string | null;
   onSelect: (crop: Crop, itemKind: CropHierarchyItemKind, speciesKey: string) => void;
@@ -66,6 +68,7 @@ export function CropMobileSelectorDialog({
   onClose,
   selectorControl,
   crops,
+  projectId,
   selectedCropId,
   selectedSpeciesViewKey = null,
   onSelect,
@@ -86,7 +89,7 @@ export function CropMobileSelectorDialog({
     toggleExpand,
     ensureExpanded,
     collapse,
-  } = useExpandedState('projectCropLibraryMobile');
+  } = useExpandedState(projectViewStateKey('projectCropLibraryMobile', projectId));
   const hierarchyItems = useMemo(() => buildCropHierarchy(crops), [crops]);
   // The group holding the selected Sorte: kept open so the selected row can
   // never drop out of the list while the detail view still shows it.

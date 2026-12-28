@@ -53,7 +53,16 @@
       "message": "Pierdes de inmediato los derechos de moderador. Tus contribuciones y decisiones se conservan.",
       "done": "Has renunciado al rol de moderador."
     },
-    "motivationRequired": "Explica por qué quieres moderar."
+    "motivationRequired": "Explica por qué quieres moderar.",
+    "team": {
+      "nameLabel": "Nombre en el equipo de moderación",
+      "languagesLabel": "Idiomas en los que puedes moderar",
+      "visibilityHint": "Los demás moderadores ven este nombre y tus idiomas, pero no tu correo electrónico.",
+      "nameRequired": "Introduce un nombre para el equipo de moderación.",
+      "languagesRequired": "Selecciona al menos un idioma.",
+      "save": "Guardar",
+      "saved": "Datos del equipo guardados."
+    }
   },
   "actions": {
     "saveProfile": "Guardar perfil",

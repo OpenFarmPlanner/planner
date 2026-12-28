@@ -1408,6 +1408,8 @@ export interface PublicCropChangeProposal {
   reply_waiting_since?: string | null;
   /** An AI client's suggestion, in a moderator's own session queue only (#2751). */
   ai_suggestion?: PublicCropModerationSuggestionMarker | null;
+  /** Number of internal moderator notes, in a moderator's own session only (#3166). */
+  internal_note_count?: number;
   /** The change package of a change a moderator's token prepared (#2931). */
   package?: number | null;
   /** A prepared crop species correction (#2931); `null` for every other kind. */
@@ -1466,6 +1468,27 @@ export interface ModeratorMessageThread extends ContributionMessageThreadBase {
   can_send: boolean;
   has_unhandled_reply: boolean;
   proposal?: PublicCropChangeProposal;
+}
+
+export type ContributionInternalNoteAuthorState = 'active' | 'former_moderator' | 'deleted';
+
+export interface ContributionInternalNote {
+  id: number;
+  author_state: ContributionInternalNoteAuthorState;
+  author_id: number | null;
+  author_label: string;
+  is_self: boolean;
+  body: string;
+  created_at: string;
+  can_delete: boolean;
+}
+
+export interface ContributionInternalNotesPayload {
+  contribution: number;
+  status: PublicCropChangeProposalStatus;
+  can_write: boolean;
+  max_length: number;
+  notes: ContributionInternalNote[];
 }
 
 export interface PublicCropChangeProposalRejectionUndo {
@@ -2075,6 +2098,8 @@ export interface PublicLibraryModeratorRequest {
   user: number;
   user_label: string;
   motivation: string;
+  team_name?: string;
+  languages?: string[];
   status: PublicLibraryModeratorRequestStatus;
   reviewed_by_label?: string;
   review_note?: string;
@@ -2083,10 +2108,28 @@ export interface PublicLibraryModeratorRequest {
   updated_at?: string;
 }
 
+export interface PublicLibraryModeratorProfile {
+  team_name: string;
+  languages: string[];
+}
+
+export interface PublicLibraryModeratorTeamMember {
+  user_id: number;
+  name: string;
+  languages: string[];
+  is_admin: boolean;
+}
+
+export interface PublicLibraryModeratorTeam {
+  members: PublicLibraryModeratorTeamMember[];
+}
+
 export interface PublicLibraryModeratorRequestMine {
   is_moderator: boolean;
   /** A moderator whose role can be given up; admins moderate through their account. */
   can_give_up?: boolean;
+  /** Own moderation team name and languages, only when the caller is a moderator (#3166). */
+  profile?: PublicLibraryModeratorProfile | null;
   /** The open invitation to moderate, waiting for this account's answer. */
   invitation?: { id: number; created_at: string } | null;
   request: PublicLibraryModeratorRequest | null;
@@ -2097,6 +2140,8 @@ export interface PublicLibraryModerator {
   user_label: string;
   email: string;
   is_admin: boolean;
+  team_name?: string;
+  languages?: string[];
 }
 
 export interface PublicLibraryModeratorInvitation {
@@ -4845,6 +4890,7 @@ export type NotificationType =
   | 'public_crop_contribution_message'
   /** The contributor replied; one unread row per contribution and moderator (#2753). */
   | 'public_crop_contribution_reply'
+  | 'public_crop_contribution_internal_note'
   /** The crop library moved entries a project's crops are linked to (#2762). */
   | 'crop_library_species_changed'
   /** One per package of crop-library changes a moderator's token prepared (#2931). */

@@ -346,9 +346,10 @@ describe('AccountSettingsPage', () => {
 
     expect(await screen.findByText('Als Moderator mithelfen')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Warum möchtest du moderieren?'), { target: { value: 'Ich kenne mich mit Kulturarten aus.' } });
+    fireEvent.change(screen.getByLabelText(/Name im Moderationsteam/), { target: { value: 'Team Martin' } });
     fireEvent.click(screen.getByRole('button', { name: 'Anfrage senden' }));
 
-    expect(moderatorRequestApiMocks.create).toHaveBeenCalledWith('Ich kenne mich mit Kulturarten aus.');
+    expect(moderatorRequestApiMocks.create).toHaveBeenCalledWith('Ich kenne mich mit Kulturarten aus.', 'Team Martin', ['de']);
     expect(await screen.findByText('Deine Anfrage wird geprüft.')).toBeInTheDocument();
   });
 
@@ -393,14 +394,16 @@ describe('AccountSettingsPage', () => {
   it('grants the role only through accepting an invitation and then offers giving it up (#2923)', async () => {
     moderatorRequestApiMocks.mine
       .mockResolvedValueOnce({ data: { is_moderator: false, request: null, invitation: { id: 4, created_at: '' } } } as never)
-      .mockResolvedValue({ data: { is_moderator: true, can_give_up: true, request: null } } as never);
+      .mockResolvedValue({ data: { is_moderator: true, can_give_up: true, request: null, profile: { team_name: 'Team Martin', languages: ['de'] } } } as never);
     render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
     await sectionsShown();
 
     expect(screen.getByText('Du wurdest eingeladen, die Kulturbibliothek zu moderieren.')).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Warum möchtest du moderieren?' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('moderator-team-hint')).toHaveTextContent('nicht deine E-Mail-Adresse');
+    fireEvent.change(screen.getByLabelText(/Name im Moderationsteam/), { target: { value: 'Team Martin' } });
     fireEvent.click(screen.getByRole('button', { name: 'Einladung annehmen' }));
-    await waitFor(() => expect(moderatorApiMocks.acceptInvitation).toHaveBeenCalledWith(4));
+    await waitFor(() => expect(moderatorApiMocks.acceptInvitation).toHaveBeenCalledWith(4, 'Team Martin', ['de']));
     await waitFor(() => expect(authState.refreshUser).toHaveBeenCalled());
 
     fireEvent.click(await screen.findByRole('button', { name: 'Moderatorrolle abgeben' }));
@@ -408,6 +411,26 @@ describe('AccountSettingsPage', () => {
     expect(moderatorApiMocks.giveUp).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Moderatorrolle abgeben' }));
     await waitFor(() => expect(moderatorApiMocks.giveUp).toHaveBeenCalled());
+  });
+
+  it('scrolls the #moderator-role heading to the top of the viewport so invitation actions stay visible', async () => {
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    moderatorRequestApiMocks.mine
+      .mockResolvedValueOnce({ data: { is_moderator: false, request: null, invitation: { id: 6, created_at: '' } } } as never);
+    try {
+      render(
+        <MemoryRouter initialEntries={['/app/account-settings#moderator-role']}>
+          <AccountSettingsPage />
+        </MemoryRouter>,
+      );
+      await sectionsShown();
+
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' }));
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
   });
 
   it('declines an invitation and offers the application again (#2923)', async () => {

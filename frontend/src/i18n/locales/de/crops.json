@@ -1704,7 +1704,8 @@
             "reply_unread": "Neue Antwort der einreichenden Person. Prüfe ihn einzeln.",
             "identity_change": "Ändert auch die Sorte. Entscheide einzeln darüber.",
             "deselected": "Von dir abgewählt.",
-            "ai_suggestion_deviates": "Der KI-Vorschlag weicht von „ganz annehmen“ ab."
+            "ai_suggestion_deviates": "Der KI-Vorschlag weicht von „ganz annehmen“ ab.",
+            "internal_notes": "Es gibt interne Notizen."
           },
           "include": "„{{name}}“ übernehmen",
           "excluded": "Nicht übernommen"
@@ -2189,9 +2190,16 @@
             "removed": "{{actor}} hat {{user}} die Rolle entzogen.",
             "given_up": "{{user}} hat die Rolle abgegeben."
           }
-        }
+        },
+        "teamNameValue": "Teamname: {{name}}"
       },
-      "anonymousAccount": "Anonym #{{id}}"
+      "anonymousAccount": "Anonym #{{id}}",
+      "team": {
+        "title": "Moderationsteam",
+        "loadError": "Das Moderationsteam konnte nicht geladen werden.",
+        "empty": "Derzeit gibt es keine Moderatoren.",
+        "fallbackName": "Moderator #{{id}}"
+      }
     },
     "publishConfirm": {
       "title": "Kultur veröffentlichen?",
@@ -3154,6 +3162,31 @@
       "split": "Der Eintrag wurde in {{species}} aufgeteilt.",
       "merge": "Der Eintrag wurde in {{species}} zusammengeführt.",
       "swap": "Der Eintrag wurde durch {{species}} ersetzt."
+    },
+    "internalNotes": {
+      "heading": "Interne Notizen",
+      "empty": "Noch keine internen Notizen.",
+      "fieldLabel": "Interne Notiz",
+      "helper": "Nur Moderatoren sehen diese Notizen. Bitte sachlich bleiben: Notizen können bei einer Datenauskunft herausgegeben werden.",
+      "save": "Notiz speichern",
+      "saved": "Interne Notiz gespeichert.",
+      "saveError": "Die interne Notiz konnte nicht gespeichert werden.",
+      "loadError": "Die internen Notizen konnten nicht geladen werden.",
+      "deleted": "Interne Notiz gelöscht.",
+      "deleteError": "Die interne Notiz konnte nicht gelöscht werden.",
+      "deleteTitle": "Interne Notiz löschen?",
+      "deleteMessage": "Diese Notiz wird dauerhaft für alle Moderatoren entfernt.",
+      "formerModerator": "Ehemaliger Moderator",
+      "deletedAccount": "Gelöschtes Konto",
+      "readOnly": "Dieser Beitrag ist abgeschlossen; interne Notizen sind schreibgeschützt.",
+      "closed": "Dieser Beitrag wurde abgeschlossen; interne Notizen können nicht mehr geändert werden.",
+      "countLabel_one": "{{count}} interne Notiz",
+      "countLabel_other": "{{count}} interne Notizen",
+      "errors": {
+        "required": "Bitte schreibe eine Notiz.",
+        "tooLong": "Eine Notiz darf höchstens {{max}} Zeichen lang sein.",
+        "invalid": "Die Notiz muss Text sein."
+      }
     }
   },
   "commands": {

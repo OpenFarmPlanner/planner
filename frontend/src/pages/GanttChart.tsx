@@ -292,7 +292,17 @@ function GanttChartPage() {
   const [timelineViewMode, setTimelineViewMode] = useState<ViewMode>(() => (
     getStoredTimelineViewModeFromState(storedGanttState) ?? DEFAULT_TIMELINE_VIEW_MODE
   ));
-  const [showUtilization, setShowUtilization] = useState(false);
+  const [utilizationState, setUtilizationState] = useState<{ key: string | null; value: boolean }>(() => ({
+    key: ganttStateStorageKey,
+    value: storedGanttState?.showUtilization ?? false,
+  }));
+  if (utilizationState.key !== ganttStateStorageKey) {
+    setUtilizationState({
+      key: ganttStateStorageKey,
+      value: storedGanttState?.showUtilization ?? false,
+    });
+  }
+  const showUtilization = utilizationState.value;
   const [capacityDetails, setCapacityDetails] = useState<{ bedId: number; selectedDay: number | null } | null>(null);
   const seasonStartText = outletContext?.activeSeason?.start_date;
   const seasonEndText = outletContext?.activeSeason?.end_date;
@@ -459,9 +469,10 @@ function GanttChartPage() {
   };
   const selectedCapacity = capacityDetails ? capacityTimelines?.get(capacityDetails.bedId) : undefined;
   const toggleUtilization = useCallback((checked: boolean) => {
-    setShowUtilization(checked);
+    setUtilizationState({ key: ganttStateStorageKey, value: checked });
+    storeGanttState(ganttStateStorageKey, { showUtilization: checked });
     if (!checked) setCapacityDetails(null);
-  }, []);
+  }, [ganttStateStorageKey]);
   const utilizationCheckbox = useMemo(() => (
     <FormControlLabel
       control={<Checkbox checked={showUtilization} onChange={(_, checked) => toggleUtilization(checked)} />}

@@ -80,6 +80,7 @@ import {
 import { filterCropGroupsForSearch } from './cropGroupSearch';
 import { flattenTreeRows } from '../components/hierarchy/utils/treeRows';
 import { useExpandedState } from '../components/hierarchy/hooks/useExpandedState';
+import { projectViewStateKey } from '../utils/viewStateStorage';
 import { usePreservedScrollPosition } from '../hooks/usePreservedScrollPosition';
 import { CropTimingDetails } from './CropTimingDetails';
 import { CropSeedDetails, type CropSeedRateRow, type ValueSource } from './CropSeedDetails';
@@ -251,7 +252,7 @@ export function CropDetail({
     toggleExpand: toggleCropRow,
     ensureExpanded: ensureCropRowExpanded,
     collapse: collapseCropRow,
-  } = useExpandedState('projectCropLibrary');
+  } = useExpandedState(projectViewStateKey('projectCropLibrary', projectId));
   const isFilterPopoverOpen = Boolean(filterAnchorEl);
 const detailSectionStackSx = {
     '& > * + *': { borderTop: '1px solid', borderTopColor: 'divider', pt: 2.5 },
@@ -1611,6 +1612,7 @@ const detailSectionGridSx = {
           onClose={() => setMobileSelectorOpen(false)}
           selectorControl={selectorControl}
           crops={filteredCrops}
+          projectId={projectId}
           selectedCropId={selectedCrop?.id}
           selectedSpeciesViewKey={selectedSpeciesViewKey}
           highlightQuery={normalizedSearchQuery}

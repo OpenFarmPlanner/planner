@@ -47,7 +47,7 @@ export function useOccupancyHierarchyFilter({
     toggleExpand: toggleHierarchyExpand,
     expandAll: expandAllHierarchy,
   } = useExpandedState(occupancyTreeStorageKey);
-  const hasInitiallyExpandedHierarchyRef = useRef(false);
+  const hasInitiallyExpandedHierarchyRef = useRef<string | null>(null);
 
   const occupancyHierarchyNodes = useMemo<OccupancyHierarchyNode[]>(() => buildFieldOccupancyHierarchy({
     locations,
@@ -60,7 +60,7 @@ export function useOccupancyHierarchyFilter({
 
   // Default expansion — once per project, until the user manually
   // expands/collapses something (which then persists via useExpandedState's
-  // sessionStorage backing). For small farms (few locations/fields/beds
+  // localStorage backing). For small farms (few locations/fields/beds
   // combined), fully expanding is more useful than hiding everything behind
   // a chevron. Once the tree grows past a size where that would get
   // unwieldy, fall back to locations-open/fields-collapsed so the view
@@ -68,7 +68,7 @@ export function useOccupancyHierarchyFilter({
   useEffect(() => {
     if (
       !hasPersistedHierarchyExpansion
-      && !hasInitiallyExpandedHierarchyRef.current
+      && hasInitiallyExpandedHierarchyRef.current !== occupancyTreeStorageKey
       && occupancyHierarchyNodes.length > 0
     ) {
       const canFullyExpand = occupancyHierarchyNodes.length <= OCCUPANCY_TREE_AUTO_EXPAND_ALL_THRESHOLD;
@@ -76,9 +76,9 @@ export function useOccupancyHierarchyFilter({
         .filter((node) => node.type === 'location' || (canFullyExpand && node.type === 'field'))
         .map((node) => node.id);
       expandAllHierarchy(idsToExpand);
-      hasInitiallyExpandedHierarchyRef.current = true;
+      hasInitiallyExpandedHierarchyRef.current = occupancyTreeStorageKey;
     }
-  }, [expandAllHierarchy, hasPersistedHierarchyExpansion, occupancyHierarchyNodes]);
+  }, [expandAllHierarchy, hasPersistedHierarchyExpansion, occupancyHierarchyNodes, occupancyTreeStorageKey]);
 
   const hierarchyLevelToggle = useHierarchyLevelToggle(
     occupancyHierarchyNodes,

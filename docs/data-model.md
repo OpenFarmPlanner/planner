@@ -954,6 +954,15 @@ erDiagram
   account deletion first erases the account's contributor-role messages, so
   only moderator messages stay without their author. See
   [account-trust-levels.md](./account-trust-levels.md#messages-on-a-contribution-2753).
+- **`PublicCropChangeProposalInternalNote`** (#3166, migration
+  `0230_contribution_internal_notes`) stores internal moderator-only notes on a
+  contribution in a separate table from `PublicCropChangeProposalMessage` so
+  contributor-facing thread queries can never leak them. Plain text (max 2000
+  characters), never translated, never edited; authors may delete their own
+  note while the contribution is not withdrawn, merged or closed. Cascades with
+  the contribution; account deletion deletes notes on the contributor's own
+  contributions and clears `author` (`SET_NULL`) on notes a deleted moderator
+  wrote on others' contributions.
 - **`PublicCropModerationSuggestion`** (#2751, migration
   `0218_moderation_suggestions`) is the one suggested decision an AI client
   stored for a contribution (`OneToOne`, cascades with it): `recommendation`
@@ -986,7 +995,14 @@ erDiagram
 - **`PublicLibraryModeratorRequest`** backs the "request moderator access"
   flow. Approval only adds the user to the `Public Library Moderators` group
   (permission `crops.moderate_crop_species`) — it never grants staff or Django
-  admin rights.
+  admin rights. Since #3166 it also collects `team_name` and `languages`
+  (copied to `PublicLibraryModeratorProfile` on approval, cleared on rejection).
+- **`PublicLibraryModeratorProfile`** (#3166, migration
+  `0026_moderator_team_profile`) stores a moderator's `team_name` (max 255) and
+  `languages` (supported app language codes), separate from
+  `accounts.PublicProfile`. Visible only to fellow moderators in a signed-in
+  browser session (never in public, to contributors, or via API tokens / MCP).
+  Deleted when the moderator role ends or the account is deleted.
 - **`PublicLibraryModeratorInvitation`** (#2923) is an *open* invitation of an
   existing account: at most one per user (`user` one-to-one, `CASCADE`),
   `invited_by` (`SET_NULL`), `created_at`. It is deleted when accepted,

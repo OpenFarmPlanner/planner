@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -86,7 +86,7 @@ export interface LiveContributionsPanelProps {
  * decision. "Seen" only records that a moderator looked at one; it is not a
  * review. Reverting goes through the conflict-aware revert dialog.
  */
-export default function LiveContributionsPanel({
+function LiveContributionsPanel({
   formatDate,
   onManageContributor,
   onChanged,
@@ -565,3 +565,5 @@ function LiveContributionRow({
     </Box>
   );
 }
+
+export default memo(LiveContributionsPanel);

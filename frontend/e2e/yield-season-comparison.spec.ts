@@ -266,9 +266,8 @@ test('filters the forecast by several crops, a growing area and a harvest period
   await expect(page.getByRole('option')).toHaveText(['Kohlrabi']);
   await page.getByRole('option', { name: 'Kohlrabi', exact: true }).click();
   await crops.press('Escape');
-  await expect(selectionOf(page, 'Kultur')).toHaveText(['Kohlrabi', 'Pflücksalat']);
-  // Leave the picker first: its chips collapse on blur, which moves the buttons below a click.
-  await crops.blur();
+  await expect(selectionOf(page, 'Kultur')).toHaveText(['Kohlrabi']);
+  await expect(page.locator('.MuiAutocomplete-root').filter({ has: crops })).toContainText('+1');
   await expect(legendEntry('Kohlrabi 336 kg')).toBeVisible();
   await expect(legendEntry('Pflücksalat 51 kg')).toBeVisible();
   await expect(legendEntry('Zucchini 1.512 kg')).toHaveCount(0);

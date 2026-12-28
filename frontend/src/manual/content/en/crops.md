@@ -108,6 +108,8 @@ Contributions from your own crops are routed per coherent field group. A single 
 
 **For crop library admins:** On the **Contributors** tab, **Moderators** lists all moderators and open invitations. **Invite moderator** asks for the email address of an existing account. **Withdraw invitation** cancels an open invitation, **Remove role** ends the role after a confirmation; the person is notified, and their tokens and connected AI assistants lose moderator rights too. Admins cannot be removed here. **Show history** shows who invited, accepted, declined, withdrew, removed or gave up the role, and when.
 
+**Moderation team and internal notes:** When accepting an invitation or applying, you enter a **Name in the moderation team** and at least one language (**Languages you can moderate in**); other moderators see these details under **Contributors** in **Moderation team**, but not your email address. You can update both anytime in **Account settings**. When your role ends or an application is rejected, both values are deleted. The review dialog also includes **Internal notes** (visible only to moderators in the browser, marked with a lock icon and a separate background). Contributions with internal notes are excluded from bulk approval by default (*There are internal notes.*), and can be reviewed or included individually. You can delete your own note after confirmation while the contribution is not closed.
+
 **For moderators:**
 
 The page is split into the tabs **Contributions**, **Crop species**, **Diseases & pests**, **Published & removed** and **Contributors**; the number on a tab is the open work there. After a decision you stay where you were, and filters and search are kept.

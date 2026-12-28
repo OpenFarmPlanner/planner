@@ -46,6 +46,8 @@ class Notification(models.Model):
     TYPE_CONTRIBUTION_QUESTION = 'public_crop_contribution_question'
     TYPE_CONTRIBUTION_MESSAGE = 'public_crop_contribution_message'
     TYPE_CONTRIBUTION_REPLY = 'public_crop_contribution_reply'
+    # Internal moderator note on a contribution (#3166); never carries note text.
+    TYPE_CONTRIBUTION_INTERNAL_NOTE = 'public_crop_contribution_internal_note'
     # One per package of prepared crop-library changes and moderator (#2931).
     TYPE_CROP_LIBRARY_CHANGE_PACKAGE = 'crop_library_change_package'
     # Seven-day expiry reminder for project API tokens (#3161).
@@ -73,6 +75,7 @@ class Notification(models.Model):
         (TYPE_CONTRIBUTION_QUESTION, 'Moderator question on a contribution'),
         (TYPE_CONTRIBUTION_MESSAGE, 'Moderator message on a contribution'),
         (TYPE_CONTRIBUTION_REPLY, 'Contributor reply on a contribution'),
+        (TYPE_CONTRIBUTION_INTERNAL_NOTE, 'Internal note on a contribution'),
         (TYPE_CROP_LIBRARY_CHANGE_PACKAGE, 'Crop library changes prepared for confirmation'),
         (TYPE_API_TOKEN_EXPIRING, 'API token expiring soon'),
     ]

@@ -1,0 +1,43 @@
+id = "3152-remember-view-state"
+category = "improved"
+highlight = false
+
+[text.de]
+title = "Ansichtseinstellungen bleiben dauerhaft erhalten"
+summary = "Aufgeklappte Zeilen, Sortierungen und Anzeigeoptionen bleiben jetzt pro Projekt auch in neuen Tabs, nach einem Neustart oder nach einem Update erhalten."
+details = "Das gilt unter anderem für den Kalender (inklusive Flächenauslastung), die Anbauflächen-Tabelle und -Liste, die Kultur- und Bibliothekslisten, die Sortierung der Anbaupläne, die Grafik-Seitenleiste, Standortauswahl und -drehung, die Ertragsübersicht und den Jungpflanzenbedarf. Auch ein komplett zugeklappter Baum bleibt zugeklappt. Suchtexte und Filter bleiben bewusst auf die aktuelle Sitzung beschränkt."
+
+[text.en]
+title = "View settings now persist permanently"
+summary = "Expanded rows, sorting and display options now stay saved per project across new tabs, browser restarts and updates."
+details = "This covers the calendar (including area utilization), the growing-areas table and phone list, crop and library lists, planting-plan sorting, the graphic sidebar, selected location and rotation, yield overview and young-plant demand. A fully collapsed tree also stays collapsed. Search text and filters deliberately remain session-scoped."
+
+[text.fr]
+title = "Les réglages d'affichage sont conservés durablement"
+summary = "Lignes dépliées, tris et options d'affichage restent enregistrés par projet dans les nouveaux onglets, après redémarrage ou mise à jour."
+details = "Cela concerne notamment le calendrier (y compris le taux d'occupation), le tableau et la liste mobile des surfaces de culture, les listes de cultures et de la bibliothèque, le tri des plans de culture, la barre latérale du graphique, le site sélectionné et sa rotation, l'aperçu des rendements et les besoins en plants. Une arborescence entièrement repliée le reste aussi. Les textes de recherche et les filtres restent volontairement limités à la session en cours."
+
+[text.es]
+title = "Los ajustes de vista se guardan de forma permanente"
+summary = "Las filas desplegadas, el orden y las opciones de visualización se conservan ahora por proyecto en nuevas pestañas, tras reiniciar o tras una actualización."
+details = "Esto afecta al calendario (incluida la ocupación de la superficie), la tabla y la lista móvil de superficies de cultivo, las listas de cultivos y de la biblioteca, el orden de los planes de cultivo, la barra lateral del gráfico, la ubicación seleccionada y su rotación, la vista general de cosecha y la demanda de plantones. Un árbol completamente plegado también permanece plegado. Las búsquedas y los filtros siguen limitados intencionadamente a la sesión actual."
+
+[text.it]
+title = "Le impostazioni di visualizzazione restano salvate"
+summary = "Righe espanse, ordinamento e opzioni di visualizzazione restano ora salvati per progetto in nuove schede, dopo un riavvio o dopo un aggiornamento."
+details = "Riguarda tra l'altro il calendario (compreso l'utilizzo della superficie), la tabella e la lista mobile delle superfici coltivate, gli elenchi di colture e della biblioteca, l'ordinamento dei piani colturali, la barra laterale del grafico, il sito selezionato e la sua rotazione, la panoramica dei raccolti e il fabbisogno di piantine. Anche un albero completamente chiuso resta chiuso. Testi di ricerca e filtri restano volutamente limitati alla sessione corrente."
+
+[text.pt]
+title = "As definições de vista passam a ficar guardadas"
+summary = "Linhas expandidas, ordenação e opções de apresentação ficam agora guardadas por projeto em novos separadores, após reiniciar ou após uma atualização."
+details = "Isto aplica-se ao calendário (incluindo a utilização da área), à tabela e lista móvel de áreas de cultivo, às listas de culturas e da biblioteca, à ordenação dos planos de cultivo, à barra lateral do gráfico, à exploração selecionada e respetiva rotação, à visão geral de produção e à necessidade de plântulas. Uma árvore totalmente recolhida também permanece recolhida. Os textos de pesquisa e os filtros continuam propositadamente limitados à sessão atual."
+
+[text.nl]
+title = "Weergave-instellingen blijven blijvend bewaard"
+summary = "Uitgeklapte rijen, sortering en weergaveopties blijven nu per project bewaard in nieuwe tabbladen, na een herstart of na een update."
+details = "Dit geldt onder meer voor de kalender (inclusief oppervlaktebenutting), de tabel en mobiele lijst van teeltoppervlakken, de gewas- en bibliotheeklijsten, de sortering van teeltplannen, de zijbalk van de grafiek, de gekozen locatie en rotatie, het opbrengstoverzicht en de plantgoedbehoefte. Ook een volledig ingeklapte boom blijft ingeklapt. Zoekteksten en filters blijven bewust beperkt tot de huidige sessie."
+
+[text.sv]
+title = "Vyinställningar sparas nu permanent"
+summary = "Utfällda rader, sortering och visningsalternativ sparas nu per projekt i nya flikar, efter omstart och efter uppdateringar."
+details = "Det gäller bland annat kalendern (inklusive ytutnyttjande), tabellen och mobillistan för odlingsytor, gröd- och bibliotekslistor, sortering i odlingsplaner, grafikens sidopanel, vald plats och rotation, skördeöversikten samt behovet av småplantor. Ett helt ihopfällt träd förblir också ihopfällt. Söktexter och filter stannar medvetet kvar i den aktuella sessionen."

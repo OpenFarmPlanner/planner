@@ -1756,7 +1756,8 @@
             "reply_unread": "Nouvelle réponse de l’auteur. Examinez-la individuellement.",
             "identity_change": "Modifie aussi la variété. Décidez-en individuellement.",
             "deselected": "Désélectionnée par vous.",
-            "ai_suggestion_deviates": "La suggestion de l'IA diffère de tout approuver."
+            "ai_suggestion_deviates": "La suggestion de l'IA diffère de tout approuver.",
+            "internal_notes": "Il y a des notes internes."
           },
           "include": "Inclure « {{name}} »",
           "excluded": "Non incluse"
@@ -2253,9 +2254,16 @@
             "removed": "{{actor}} a retiré le rôle à {{user}}.",
             "given_up": "{{user}} a renoncé au rôle."
           }
-        }
+        },
+        "teamNameValue": "Nom d’équipe : {{name}}"
       },
-      "anonymousAccount": "Anonyme #{{id}}"
+      "anonymousAccount": "Anonyme #{{id}}",
+      "team": {
+        "title": "Équipe de modération",
+        "loadError": "Impossible de charger l’équipe de modération.",
+        "empty": "Il n’y a actuellement aucun modérateur.",
+        "fallbackName": "Modérateur #{{id}}"
+      }
     },
     "publishConfirm": {
       "title": "Publier la culture ?",
@@ -3266,6 +3274,32 @@
       "split": "La fiche a été scindée en {{species}}.",
       "merge": "La fiche a été fusionnée dans {{species}}.",
       "swap": "La fiche a été remplacée par {{species}}."
+    },
+    "internalNotes": {
+      "heading": "Notes internes",
+      "empty": "Aucune note interne pour le moment.",
+      "fieldLabel": "Note interne",
+      "helper": "Seuls les modérateurs voient ces notes. Veuillez rester factuel : les notes peuvent être communiquées en cas de demande d’accès aux données.",
+      "save": "Enregistrer la note",
+      "saved": "Note interne enregistrée.",
+      "saveError": "Impossible d’enregistrer la note interne.",
+      "loadError": "Impossible de charger les notes internes.",
+      "deleted": "Note interne supprimée.",
+      "deleteError": "Impossible de supprimer la note interne.",
+      "deleteTitle": "Supprimer la note interne ?",
+      "deleteMessage": "Cette note sera définitivement supprimée pour tous les modérateurs.",
+      "formerModerator": "Ancien modérateur",
+      "deletedAccount": "Compte supprimé",
+      "readOnly": "Cette contribution est close ; les notes internes sont en lecture seule.",
+      "closed": "Cette contribution a été close ; les notes internes ne peuvent plus être modifiées.",
+      "countLabel_one": "{{count}} note interne",
+      "countLabel_other": "{{count}} notes internes",
+      "errors": {
+        "required": "Écrivez une note.",
+        "tooLong": "Une note peut contenir au maximum {{max}} caractères.",
+        "invalid": "La note doit être du texte."
+      },
+      "countLabel_many": "{{count}} notes internes"
     }
   },
   "commands": {

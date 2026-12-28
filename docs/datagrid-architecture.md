@@ -1177,10 +1177,13 @@ full landscape width.
 
 The mobile page reuses the same data layer as desktop:
 
-- `useExpandedState('fieldsBedsHierarchy')` — the identical storage key, so
-  expand/collapse state survives a resize across the breakpoint.
-- `usePersistentSortModel({ tableKey: 'fieldsBedsHierarchy', ... })` — same
-  table key, so a sort choice made on one layout is honored on the other.
+- `useExpandedState(projectViewStateKey('fieldsBedsHierarchy', projectId))` —
+  the identical per-project `localStorage` key, so expand/collapse state
+  survives a resize across the breakpoint as well as new tabs and restarts.
+- `usePersistentSortModel({ tableKey: 'fieldsBedsHierarchy', projectId, ... })` —
+  same per-project table key; sorting persists permanently in `localStorage`
+  (URL still wins on load), while `filterModel` stays in `sessionStorage`.
+  Rule: **view state is permanent per project, search and filters are not.**
 - `buildHierarchyIndex`/`buildHierarchyRowsFromIndex` from
   `components/hierarchy/utils/hierarchyUtils.ts` (via
   `components/hierarchy/hooks/useMobileHierarchyRows.ts`, which adds a

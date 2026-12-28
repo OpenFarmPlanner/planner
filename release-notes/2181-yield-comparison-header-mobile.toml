@@ -1,0 +1,36 @@
+id = "2181-yield-comparison-header-mobile"
+category = "fixed"
+highlight = false
+link = "/app/yield-overview"
+
+[text.de]
+title = "Ertragsübersicht: Spaltenköpfe am Smartphone nicht mehr getrennt"
+summary = "Im Saisonvergleich passen die Spaltenköpfe der Saisontabelle am Smartphone vollständig in ihre Spalten und brechen nicht mehr mitten im Wort um."
+
+[text.en]
+title = "Yield overview: column headers no longer split mid-word on phones"
+summary = "In the season comparison, the season table column headers fit cleanly on phones and no longer break mid-word without a hyphen."
+
+[text.fr]
+title = "Aperçu des rendements : en-têtes entiers sur smartphone"
+summary = "Dans la comparaison des saisons, les en-têtes du tableau des saisons tiennent proprement sur smartphone sans coupure au milieu d'un mot."
+
+[text.es]
+title = "Resumen de rendimientos: encabezados enteros en el móvil"
+summary = "En la comparación de temporadas, los encabezados de la tabla caben bien en el móvil y ya no se cortan a mitad de palabra."
+
+[text.it]
+title = "Panoramica delle rese: intestazioni intere su smartphone"
+summary = "Nel confronto stagioni, le intestazioni della tabella delle stagioni si adattano bene allo smartphone senza spezzarsi a metà parola."
+
+[text.pt]
+title = "Visão geral dos rendimentos: cabeçalhos inteiros no telemóvel"
+summary = "Na comparação de épocas, os cabeçalhos da tabela de épocas cabem bem no telemóvel e já não se cortam a meio da palavra."
+
+[text.nl]
+title = "Opbrengstoverzicht: kolomkoppen op de telefoon niet meer afgebroken"
+summary = "In de seizoensvergelijking passen de kolomkoppen van de seizoenstabel op de telefoon en breken niet meer midden in het woord af."
+
+[text.sv]
+title = "Avkastningsöversikt: kolumnrubriker bryts inte längre mitt i ord på mobil"
+summary = "I säsongsjämförelsen får säsongstabellens kolumnrubriker plats på mobilen och bryts inte längre mitt i ord utan bindestreck."

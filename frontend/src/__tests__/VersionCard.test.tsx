@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { VersionCard } from '../crop-library/components/publicCropLibrary/VersionCard';
 import type { PublicCropRevision } from '../api/types';
 import i18n from '../i18n';
+import { loadLanguages } from '../i18n/config';
+import { SUPPORTED_LANGUAGES } from '../i18n/languages';
+import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import { tooltipOf } from './helpers/disabledActionTooltip';
 
 const t = i18n.getFixedT('de', ['crops', 'common']) as unknown as (
@@ -28,12 +31,16 @@ interface RenderOptions {
   rev?: PublicCropRevision;
   currentVersion?: number;
   revertingVersion?: number | null;
+  translate?: (key: string, options?: Record<string, unknown>) => string;
+  locale?: string;
 }
 
 const renderCard = ({
   rev = revision(),
   currentVersion = 3,
   revertingVersion = null,
+  translate = t,
+  locale = 'de-DE',
 }: RenderOptions = {}) => {
   const onRevert = vi.fn(async () => {});
   const onDiscuss = vi.fn();
@@ -46,7 +53,8 @@ const renderCard = ({
       formatDate={formatDate}
       onRevert={onRevert}
       revertingVersion={revertingVersion}
-      t={t}
+      t={translate}
+      locale={locale}
       onDiscuss={onDiscuss}
     />,
   );
@@ -209,8 +217,75 @@ describe('VersionCard', () => {
       renderCard({
         rev: revision({ changed_fields: [{ field: 'notes', old_value: null, new_value: 'Neu' }] }),
       });
-      expect(screen.getByText('Keine Angabe → Neu')).toBeInTheDocument();
+      expect(screen.getByText('Nicht angegeben → Neu')).toBeInTheDocument();
     });
+
+    it('localizes cultivation types, domain enums, units and language values instead of showing raw keys (#1346)', () => {
+      renderCard({
+        rev: revision({
+          changed_fields: [
+            { field: 'cultivation_type', old_value: '', new_value: 'pre_cultivation' },
+            { field: 'cultivation_types', old_value: [], new_value: ['pre_cultivation', 'direct_sowing'] },
+            { field: 'harvest_method', old_value: 'per_plant', new_value: 'per_sqm' },
+            { field: 'nutrient_demand', old_value: 'low', new_value: 'high' },
+            { field: 'seed_rate_unit', old_value: '-', new_value: 'g_per_m2' },
+            { field: 'distance_within_row_m', old_value: 0.05, new_value: 0.1 },
+            { field: 'expected_yield', old_value: '2.500', new_value: '3.250' },
+            { field: 'original_language_code', old_value: 'de', new_value: 'fr' },
+          ],
+        }),
+      });
+      expect(screen.getByText('Primäre Anbauart')).toBeInTheDocument();
+      expect(screen.getByText('Nicht angegeben → Pflanzung')).toBeInTheDocument();
+      expect(screen.getByText('Anbauarten')).toBeInTheDocument();
+      expect(screen.getByText('Nicht angegeben → Direktsaat, Pflanzung')).toBeInTheDocument();
+      expect(screen.getByText('Ertragseinheit')).toBeInTheDocument();
+      expect(screen.getByText('Pro Pflanze → Pro Quadratmeter')).toBeInTheDocument();
+      expect(screen.getByText('Nährstoffbedarf')).toBeInTheDocument();
+      expect(screen.getByText('Schwachzehrer → Starkzehrer')).toBeInTheDocument();
+      expect(screen.getByText('Einheit Saatgutbedarf')).toBeInTheDocument();
+      expect(screen.getByText('Nicht angegeben → g/m²')).toBeInTheDocument();
+      expect(screen.getByText('Pflanzabstand (cm)')).toBeInTheDocument();
+      expect(screen.getByText('5 → 10')).toBeInTheDocument();
+      expect(screen.getByText('Erwarteter Ertrag')).toBeInTheDocument();
+      expect(screen.getByText('2,5 → 3,25')).toBeInTheDocument();
+      expect(screen.getByText('Originalsprache')).toBeInTheDocument();
+      expect(screen.getByText('Deutsch → Französisch')).toBeInTheDocument();
+      expect(screen.queryByText(/cultivation_type|pre_cultivation|direct_sowing|per_sqm|g_per_m2/)).not.toBeInTheDocument();
+    });
+
+    it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+      'translates cultivation_type(s) and pre_cultivation in %s (#1346)',
+      async (language) => {
+        await loadLanguages([language]);
+        const translate = i18n.getFixedT(language, ['crops', 'common']) as unknown as (
+          key: string,
+          options?: Record<string, unknown>,
+        ) => string;
+        const expectedTypeLabel = translate('library.publishWizard.comparison.fields.cultivation_type');
+        const expectedTypesLabel = translate('library.publishWizard.comparison.fields.cultivation_types');
+        const expectedEmpty = translate('library.publishWizard.comparison.empty');
+        const expectedPreCultivation = translate('library.publishWizard.comparison.values.pre_cultivation');
+        const expectedDirectSowing = translate('library.publishWizard.comparison.values.direct_sowing');
+
+        renderCard({
+          rev: revision({
+            changed_fields: [
+              { field: 'cultivation_type', old_value: null, new_value: 'pre_cultivation' },
+              { field: 'cultivation_types', old_value: [], new_value: ['pre_cultivation', 'direct_sowing'] },
+            ],
+          }),
+          translate,
+          locale: resolveLocaleFromLanguage(language),
+        });
+
+        expect(screen.getByText(expectedTypeLabel)).toBeInTheDocument();
+        expect(screen.getByText(expectedTypesLabel)).toBeInTheDocument();
+        expect(screen.getByText(`${expectedEmpty} → ${expectedPreCultivation}`)).toBeInTheDocument();
+        expect(screen.getByText(`${expectedEmpty} → ${expectedDirectSowing}, ${expectedPreCultivation}`)).toBeInTheDocument();
+        expect(screen.queryByText(/pre_cultivation|cultivation_type/)).not.toBeInTheDocument();
+      },
+    );
 
     it.each([
       ['no changed fields', [] as PublicCropRevision['changed_fields']],
@@ -265,6 +340,22 @@ describe('VersionCard', () => {
       await user.click(screen.getByRole('button', { name: 'Diskutieren' }));
       expect(onDiscuss).toHaveBeenCalledExactlyOnceWith(rev);
       expect(onRevert).not.toHaveBeenCalled();
+    });
+
+    it('wraps the action row with flex gap and constrains buttons to the card width (#1346)', () => {
+      renderCard({ rev: revision({ version: 2 }), currentVersion: 3 });
+      const revert = screen.getByRole('button', { name: 'Wiederherstellen' });
+      const discuss = screen.getByRole('button', { name: 'Diskutieren' });
+      const actionRow = revert.closest('.MuiStack-root') as HTMLElement;
+      expect(actionRow).not.toBeNull();
+      expect(actionRow).toContainElement(discuss);
+      const rowStyle = window.getComputedStyle(actionRow);
+      expect(rowStyle.flexWrap).toBe('wrap');
+      expect(rowStyle.gap).toBe('8px');
+      expect(window.getComputedStyle(revert).maxWidth).toBe('100%');
+      expect(window.getComputedStyle(discuss).maxWidth).toBe('100%');
+      expect(window.getComputedStyle(revert.parentElement as HTMLElement).maxWidth).toBe('100%');
+      expect(window.getComputedStyle(discuss.parentElement as HTMLElement).maxWidth).toBe('100%');
     });
   });
 

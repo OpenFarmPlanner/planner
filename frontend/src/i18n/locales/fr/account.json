@@ -53,7 +53,16 @@
       "message": "Vous perdez immédiatement les droits de modérateur. Vos contributions et décisions sont conservées.",
       "done": "Vous avez renoncé au rôle de modérateur."
     },
-    "motivationRequired": "Indiquez pourquoi vous souhaitez modérer."
+    "motivationRequired": "Indiquez pourquoi vous souhaitez modérer.",
+    "team": {
+      "nameLabel": "Nom dans l’équipe de modération",
+      "languagesLabel": "Langues dans lesquelles vous pouvez modérer",
+      "visibilityHint": "Les autres modérateurs voient ce nom et vos langues, mais pas votre adresse e-mail.",
+      "nameRequired": "Veuillez saisir un nom pour l’équipe de modération.",
+      "languagesRequired": "Veuillez sélectionner au moins une langue.",
+      "save": "Enregistrer",
+      "saved": "Informations d’équipe enregistrées."
+    }
   },
   "actions": {
     "saveProfile": "Enregistrer le profil",

@@ -23,7 +23,7 @@ interface PublicCropHierarchyListProps {
   isSpeciesView: boolean;
   onSelect: (crop: PublicCrop, meta: { kind: CropHierarchyItemKind; speciesKey: string }) => void;
   ariaLabel: string;
-  /** Persists expand/collapse state across remounts under this session-storage key; left in-memory-only when omitted. */
+  /** Persists expand/collapse state across remounts and browser sessions under this local-storage key; left in-memory-only when omitted. */
   storageKey?: string;
   /** When non-empty, ancestor rows of every matching entry are auto-expanded — mirrors search-result reveal behavior. */
   searchQuery?: string;
