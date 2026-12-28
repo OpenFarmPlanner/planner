@@ -155,6 +155,8 @@
         "copyPreviewAll_other": "Alla {{count}} odlingsplaner från ”{{label}}” kopieras.",
         "copyPreviewPartial_one": "{{copied}} av {{count}} odlingsplan från ”{{label}}” kopieras. Antal utanför perioden: {{skipped}}.",
         "copyPreviewPartial_other": "{{copied}} av {{count}} odlingsplaner från ”{{label}}” kopieras. {{skipped}} ligger utanför perioden och kopieras därför inte.",
+        "copyPreviewSome_one": "{{copied}} av {{count}} odlingsplan från ”{{label}}” kopieras.",
+        "copyPreviewSome_other": "{{copied}} av {{count}} odlingsplaner från ”{{label}}” kopieras.",
         "copyPreviewFollowup_one": "Till nästa säsong ”{{label}}” kopieras {{copied}} av {{count}} odlingsplan.",
         "copyPreviewFollowup_other": "Till nästa säsong ”{{label}}” kopieras {{copied}} av {{count}} odlingsplaner."
       }
@@ -230,10 +232,13 @@
       },
       "continuingPlans_one": "{{count}} plan löper vidare och ligger kvar i sin ursprungliga säsong.",
       "continuingPlans_other": "{{count}} planer löper vidare och ligger kvar i sina ursprungliga säsonger.",
+      "unavailableAreaPlans_one": "{{count}} odlingsplan kopieras inte (odlingsytan är inte tillgänglig).",
+      "unavailableAreaPlans_other": "{{count}} odlingsplaner kopieras inte (odlingsytan är inte tillgänglig).",
       "unconfiguredPerennials_one": "En flerårig odling hoppas över eftersom datum eller livslängd saknas eller är ogiltiga.",
       "unconfiguredPerennials_other": "{{count, number}} fleråriga odlingar hoppas över eftersom datum eller livslängd saknas eller är ogiltiga.",
-      "unplacedLayouts_one": "{{count}} plan kopieras utan placering eftersom utformningen inte längre passar i bädden.",
-      "unplacedLayouts_other": "{{count}} planer kopieras utan placering eftersom utformningen inte längre passar i bädden."
+      "unplacedLayoutWithoutBed": "Kopieras utan bädd",
+      "unplacedLayouts_one": "{{count}} plan kopieras utan placering",
+      "unplacedLayouts_other": "{{count}} planer kopieras utan placering"
     }
   },
   "seasonSetup": {

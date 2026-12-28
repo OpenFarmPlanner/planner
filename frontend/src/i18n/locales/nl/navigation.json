@@ -155,6 +155,8 @@
         "copyPreviewAll_other": "Alle {{count}} teelten uit {{label}} worden gekopieerd.",
         "copyPreviewPartial_one": "{{copied}} van {{count}} teelt uit ‘{{label}}’ wordt gekopieerd. Buiten de periode ({{skipped}}).",
         "copyPreviewPartial_other": "{{copied}} van {{count}} teelten uit {{label}} worden gekopieerd. {{skipped}} vallen buiten de periode en worden niet gekopieerd.",
+        "copyPreviewSome_one": "{{copied}} van {{count}} teelt uit ‘{{label}}’ wordt gekopieerd.",
+        "copyPreviewSome_other": "{{copied}} van {{count}} teelten uit {{label}} worden gekopieerd.",
         "copyPreviewFollowup_one": "Volgend seizoen ‘{{label}}’ ontvangt {{copied}} van {{count}} teelt.",
         "copyPreviewFollowup_other": "Volgend seizoen {{label}}: {{copied}} van {{count}} teelten worden gekopieerd."
       }
@@ -230,10 +232,13 @@
       },
       "continuingPlans_one": "{{count}} teelt loopt door en blijft in het oorspronkelijke seizoen.",
       "continuingPlans_other": "{{count}} teelten lopen door en blijven in hun oorspronkelijke seizoenen.",
+      "unavailableAreaPlans_one": "{{count}} teelt wordt niet gekopieerd (teeltoppervlak niet beschikbaar).",
+      "unavailableAreaPlans_other": "{{count}} teelten worden niet gekopieerd (teeltoppervlak niet beschikbaar).",
       "unconfiguredPerennials_one": "Een meerjarige teelt met ontbrekende of ongeldige datums of levensduur wordt overgeslagen.",
       "unconfiguredPerennials_other": "{{count, number}} meerjarige teelten met ontbrekende of ongeldige datums of levensduur worden overgeslagen.",
-      "unplacedLayouts_one": "{{count}} teelt wordt zonder plaatsing gekopieerd, omdat de indeling niet meer in het bed past.",
-      "unplacedLayouts_other": "{{count}} teelten worden zonder plaatsing gekopieerd, omdat de indeling niet meer in het bed past."
+      "unplacedLayoutWithoutBed": "Wordt zonder bed gekopieerd",
+      "unplacedLayouts_one": "{{count}} teelt wordt zonder plaatsing gekopieerd",
+      "unplacedLayouts_other": "{{count}} teelten worden zonder plaatsing gekopieerd"
     }
   },
   "seasonSetup": {

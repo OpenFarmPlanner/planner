@@ -17,6 +17,7 @@ from farm.models import (
     Bed,
     Crop,
     EntityRevision,
+    Field,
     GrowingAreaGeometryVersion,
     NoteAttachment,
     PlantingPlan,
@@ -770,6 +771,191 @@ class SeasonCopyServiceTest(ProjectApiTestCase):
             self.assertEqual(response.status_code, 200, response.data)
             counts[policy] = response.data['unplaced_layout_count']
         self.assertEqual(counts, {'skip': 0, 'without_bed': 1})
+
+    def _narrow(self, bed: Bed) -> None:
+        GrowingAreaGeometryVersion.objects.create(
+            project=self.project, bed=bed, parent_field=self.field,
+            effective_from=date(2027, 1, 1),
+            origin=GrowingAreaGeometryVersion.ORIGIN_PHYSICAL_CHANGE,
+            length_m=3, width_m=0.8, confirmed_area_sqm=Decimal('2.4'),
+            measurement_basis=GrowingAreaGeometryVersion.BASIS_DIMENSIONS,
+        )
+
+    def test_copy_preview_lists_a_layout_that_no_longer_fits_its_own_bed(self):
+        source, target = self._seasons()
+        bed, plan = self._placed_plan(source)
+        self._narrow(bed)
+
+        response = self.client.get(
+            f'/openfarmplanner/api/seasons/{target.pk}/copy-preview/',
+            {'source_season_id': source.pk},
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['unplaced_layout_count'], 1)
+        [entry] = response.data['unplaced_layout_plans']
+        self.assertEqual(entry['source_plan_id'], plan.pk)
+        self.assertEqual(entry['crop'], str(self.crop))
+        self.assertEqual((entry['source_bed_id'], entry['target_bed_id']), (bed.pk, bed.pk))
+        self.assertEqual((entry['source_bed'], entry['target_bed']), ('Reihenbeet', 'Reihenbeet'))
+        self.assertEqual(entry['old_area_sqm'], entry['new_area_sqm'])
+
+    def test_copy_preview_unplaced_list_follows_the_rotation_conflict_policy(self):
+        source, target = self._seasons()
+        bed, _ = self._placed_plan(source)
+        url = f'/openfarmplanner/api/seasons/{target.pk}/copy-preview/'
+        conflict = type(
+            'Conflict', (), {'is_conflict': True, 'status': 'conflict', 'findings': []},
+        )()
+        self._narrow(bed)
+
+        for policy, expected in (('keep', [bed.pk]), ('without_bed', [None]), ('skip', [])):
+            with self.subTest(policy=policy), patch(
+                'farm.services.crop_rotation.check_season_copies',
+            ) as check:
+                check.side_effect = lambda service, pairs: [conflict] * len(pairs)
+                response = self.client.get(
+                    url, {'source_season_id': source.pk, 'rotation_conflicts': policy},
+                )
+                plans = response.data['unplaced_layout_plans']
+                self.assertEqual([entry['target_bed_id'] for entry in plans], expected)
+                self.assertEqual(response.data['unplaced_layout_count'], len(plans))
+
+    def test_unplaced_layout_list_query_count_is_constant(self):
+        source, target = self._seasons()
+        bed, _ = self._placed_plan(source)
+        self._narrow(bed)
+        urls = (
+            (f'/openfarmplanner/api/seasons/{target.pk}/copy-preview/',
+             {'source_season_id': source.pk}),
+            # The empty target season is the default source; name the planned one.
+            ('/openfarmplanner/api/seasons/creation-options/', {'source_season_id': source.pk}),
+        )
+        for url, params in urls:
+            self.client.get(url, params)  # warm up
+        baselines = []
+        for url, params in urls:
+            with CaptureQueriesContext(connection) as queries:
+                self.assertEqual(self.client.get(url, params).status_code, 200)
+            baselines.append(len(queries))
+
+        for index in range(4):
+            extra = Bed.objects.create(
+                name=f'Reihenbeet {index}', field=self.field, project=self.project,
+                length_m=3, width_m=1.2,
+            )
+            GrowingAreaGeometryVersion.objects.filter(bed=extra).update(
+                effective_from=date(2020, 1, 1),
+            )
+            PlantingPlan.objects.create(
+                crop=self.crop, bed=extra, project=self.project, season=source,
+                planting_date=date(2026, 4, 1), area_usage_sqm=Decimal('3.6'),
+                layout={
+                    'kind': 'rows', 'x_m': 0.0, 'y_m': 0.0, 'width_m': 1.2, 'length_m': 3.0,
+                    'direction': 'along_length', 'margin_m': None,
+                },
+            )
+            self._narrow(extra)
+
+        for (url, params), baseline in zip(urls, baselines, strict=True):
+            with self.subTest(url=url), self.assertNumQueries(baseline):
+                response = self.client.get(url, params)
+        self.assertEqual(len(response.data['unplaced_layout_plans']['adopt']), 5)
+
+    def _source_with_retired_areas(self) -> tuple[Season, date]:
+        """One plan that can be copied, and two whose areas are retired next season."""
+        year = date.today().year
+        source = Season.objects.create(
+            project=self.project, start_date=date(year, 1, 1), end_date=date(year, 12, 31),
+        )
+        retired_bed = Bed.objects.create(
+            name='Old bed', field=self.field, project=self.project, length_m=4, width_m=1,
+        )
+        retired_field = Field.objects.create(
+            name='Old parcel', location=self.location, project=self.project,
+            length_m=5, width_m=4,
+        )
+        common = {
+            'crop': self.crop, 'project': self.project, 'season': source,
+            'planting_date': date(year, 4, 1),
+        }
+        PlantingPlan.objects.create(bed=self.bed, area_usage_sqm=Decimal('1'), **common)
+        PlantingPlan.objects.create(
+            bed=retired_bed, individual_bed=True, individual_count=1,
+            individual_positions=[{'id': 'p1', 'x_m': 0.5, 'y_m': 1.0}], **common,
+        )
+        PlantingPlan.objects.create(
+            parcel=retired_field, direct_area=True, area_usage_sqm=Decimal('2'), **common,
+        )
+        target_start = date(year + 1, 1, 1)
+        for owner, parent in (
+            ({'bed': retired_bed}, {'parent_field': self.field}),
+            ({'field': retired_field}, {'parent_location': self.location}),
+        ):
+            GrowingAreaGeometryVersion.objects.create(
+                project=self.project, effective_from=target_start,
+                state=GrowingAreaGeometryVersion.STATE_RETIRED,
+                origin=GrowingAreaGeometryVersion.ORIGIN_RETIREMENT, **owner, **parent,
+            )
+        return source, target_start
+
+    def test_guided_creation_counts_plans_on_retired_areas(self):
+        source, target_start = self._source_with_retired_areas()
+
+        for use_actual_dates in (False, True):
+            with self.subTest(use_actual_dates=use_actual_dates):
+                options = self.client.get(
+                    '/openfarmplanner/api/seasons/creation-options/',
+                    {'source_season_id': source.pk, 'use_actual_dates': use_actual_dates},
+                ).data
+                self.assertEqual(options['due_period']['start_date'], target_start.isoformat())
+                self.assertEqual(options['copy_preview']['adopt'], {
+                    'total': 3, 'copied': 1, 'skipped': 2, 'unavailable_area_count': 2,
+                })
+
+        created = self.client.post(
+            '/openfarmplanner/api/seasons/create-and-copy/',
+            {**options['due_period'], 'source_season_id': source.pk},
+            format='json',
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(created.data['planting_plan_count'], 1)
+
+    def test_existing_season_copy_counts_plans_on_retired_areas(self):
+        source, target_start = self._source_with_retired_areas()
+        target = Season.objects.create(
+            project=self.project, start_date=target_start,
+            end_date=date(target_start.year, 12, 31),
+        )
+        url = f'/openfarmplanner/api/seasons/{target.pk}/'
+
+        preview = self.client.get(f'{url}copy-preview/', {'source_season_id': source.pk}).data
+        copied = self.client.post(
+            f'{url}copy-from/', {'source_season_id': source.pk}, format='json',
+        ).data
+
+        self.assertEqual(preview['total'], 1)
+        self.assertEqual(copied['copied_count'], 1)
+        for result in (preview, copied):
+            self.assertEqual(
+                (result['skipped_count'], result['unavailable_area_count']), (2, 2),
+            )
+
+    def test_creation_preview_query_count_is_constant_with_retired_areas(self):
+        source, _ = self._source_with_retired_areas()
+        url = '/openfarmplanner/api/seasons/creation-options/'
+        params = {'source_season_id': source.pk}
+        self.client.get(url, params)  # warm up
+        with CaptureQueriesContext(connection) as baseline:
+            self.client.get(url, params)
+        dropped = PlantingPlan.objects.get(season=source, individual_bed=True)
+        for _ in range(4):
+            dropped.pk = None
+            dropped.save()
+
+        with self.assertNumQueries(len(baseline)):
+            response = self.client.get(url, params)
+        self.assertEqual(response.data['copy_preview']['adopt']['unavailable_area_count'], 6)
 
     def test_distributed_copy_keeps_a_fitting_layout(self):
         source = Season.objects.create(

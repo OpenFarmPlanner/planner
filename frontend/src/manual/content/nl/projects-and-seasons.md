@@ -44,7 +44,7 @@ Sluit het patroon niet naadloos aan op het laatste seizoen, kies dan of je de tu
 
 1. Kies het **Bronseizoen**.
 2. Optioneel: **Werkelijke datums gebruiken voor de planning**. Ontbreekt een werkelijke datum, dan wordt de eerdere geplande datum gebruikt.
-3. Controleer het **Voorbeeld**. Het toont hoeveel teelten worden toegevoegd en welke niet in het doelseizoen passen.
+3. Controleer het **Voorbeeld**. Het toont hoeveel teelten worden toegevoegd en welke niet in het doelseizoen passen. In het voorbeeld kun je de teelten uitklappen die hun grafische plaatsing verliezen: gewas, bedden en, als ze veranderen, oppervlakte en aantal planten. Dat geldt ook voor het voorbeeld bij het aanmaken van een seizoen. Teelten waarvan het teeltoppervlak in het doelseizoen niet beschikbaar is, worden apart geteld.
 4. Bij conflicten in de vruchtwisseling kies je **Zonder bed kopiëren**, **Toch naar dezelfde bedden kopiëren** of **Niet kopiëren**.
 
 Meerjarige teelten lopen door en blijven in hun oorspronkelijke seizoen. In latere seizoenen blijven de plangegevens alleen-lezen (bewerk ze in het oorspronkelijke seizoen), maar je kunt wel direct notities en foto’s toevoegen en bewerken.

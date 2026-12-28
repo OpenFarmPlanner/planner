@@ -155,6 +155,8 @@
         "copyPreviewAll_other": "All {{count}} planting plans from {{label}} will be copied.",
         "copyPreviewPartial_one": "{{copied}} of {{count}} planting plan from “{{label}}” will be copied. Outside the period ({{skipped}}).",
         "copyPreviewPartial_other": "{{copied}} of {{count}} planting plans from {{label}} will be copied – {{skipped}} lie outside the period and will not be copied.",
+        "copyPreviewSome_one": "{{copied}} of {{count}} planting plan from “{{label}}” will be copied.",
+        "copyPreviewSome_other": "{{copied}} of {{count}} planting plans from {{label}} will be copied.",
         "copyPreviewFollowup_one": "The follow-up season “{{label}}” receives {{copied}} of {{count}} planting plan.",
         "copyPreviewFollowup_other": "Follow-up season {{label}}: {{copied}} of {{count}} planting plans will be copied."
       }
@@ -230,10 +232,13 @@
       },
       "continuingPlans_one": "{{count}} plan continues and stays in its originating season.",
       "continuingPlans_other": "{{count}} plans continue and stay in their originating seasons.",
+      "unavailableAreaPlans_one": "{{count}} planting plan will not be copied (growing area unavailable).",
+      "unavailableAreaPlans_other": "{{count}} planting plans will not be copied (growing area unavailable).",
       "unconfiguredPerennials_one": "One perennial planting with missing or invalid dates or lifespan will be skipped.",
       "unconfiguredPerennials_other": "{{count, number}} perennial plantings with missing or invalid dates or lifespans will be skipped.",
-      "unplacedLayouts_one": "{{count}} plan is copied without its placement because its layout no longer fits the bed.",
-      "unplacedLayouts_other": "{{count}} plans are copied without their placement because their layout no longer fits the bed."
+      "unplacedLayoutWithoutBed": "Copied without a bed",
+      "unplacedLayouts_one": "{{count}} plan is copied without its placement",
+      "unplacedLayouts_other": "{{count}} plans are copied without their placement"
     }
   },
   "seasonSetup": {

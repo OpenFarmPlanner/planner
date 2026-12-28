@@ -172,6 +172,7 @@ export function ParcelRotationGroupsDialog({ groups, fields, beds, parcelId, onC
           <Stack spacing={2} sx={{ pt: 1, overflowWrap: 'anywhere' }}>
             {groups.length > 0 && (
               <TextField select fullWidth label={t('parcelRotation.group')} value={groupId}
+                slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
                 disabled={saving} onChange={event => selectGroup(event.target.value === '' ? '' : Number(event.target.value))}>
                 <MenuItem value="">{t('parcelRotation.newGroup')}</MenuItem>
                 {groups.map(group => <MenuItem key={group.id} value={group.id}>{group.name}</MenuItem>)}
