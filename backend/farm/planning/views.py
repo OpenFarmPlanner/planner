@@ -909,6 +909,24 @@ class PlantingPlanViewSet(
         )
         return context
 
+    def _filter_by_season_scope(
+        self,
+        queryset: QuerySet[PlantingPlan],
+        season_id: int | None,
+        across_seasons: bool,
+        *,
+        record_season: Season | None = None,
+    ) -> QuerySet[PlantingPlan]:
+        if season_id is None:
+            return queryset.filter(season__deleted_at__isnull=True) if across_seasons else queryset
+        if self.action in {'list', 'retrieve'} | self.graphical_placement_actions:
+            return self._read_season_plans(
+                queryset, season_id, across_seasons, record_season=record_season,
+            )
+        if self.action == 'partial_update' and self._is_later_season_documentation_request():
+            return self._documentation_season_plans(queryset, season_id)
+        return queryset.filter(season_id=season_id)
+
     def get_queryset(self):
         queryset = super().get_queryset()
         season_id = resolve_season_id_from_request(self.request)
@@ -917,17 +935,9 @@ class PlantingPlanViewSet(
         )
         record_season = resolve_record_season(self.request) if across_seasons else None
         season_id = record_season.pk if record_season is not None else season_id
-        if season_id is not None:
-            if self.action in {'list', 'retrieve'} | self.graphical_placement_actions:
-                queryset = self._read_season_plans(
-                    queryset, season_id, across_seasons, record_season=record_season,
-                )
-            elif self.action == 'partial_update' and self._is_later_season_documentation_request():
-                queryset = self._documentation_season_plans(queryset, season_id)
-            else:
-                queryset = queryset.filter(season_id=season_id)
-        elif across_seasons:
-            queryset = queryset.filter(season__deleted_at__isnull=True)
+        queryset = self._filter_by_season_scope(
+            queryset, season_id, across_seasons, record_season=record_season,
+        )
         individual_hierarchy = self._is_individual_hierarchy_read()
         if not individual_hierarchy and self._is_growing_area_hierarchy_read():
             return self._growing_area_hierarchy_queryset(queryset, season_id)
