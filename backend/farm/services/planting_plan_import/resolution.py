@@ -490,6 +490,7 @@ def _check_rotation_and_capacity(
             start=item.effective_start_date,
             end=end_date,
             perennial=item.effective_planning_type == PERENNIAL,
+            harvest_start=item.effective_harvest_start,
         )
         rot_result = target.rotation_service.check(rot_occ)
         if rot_result.status in (STATUS_CONFLICT, STATUS_HINT):

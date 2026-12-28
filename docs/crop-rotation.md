@@ -33,6 +33,19 @@ dates from crop timing counted from that start, and finally the start itself
 field establishment therefore moves the occupied years with it. Garlic
 planted in October 2025 and harvested in July 2026 occupies 2025 *and* 2026.
 
+**Growing at the same time (#3206).** Plans whose *firm* occupancy periods
+share at least one day ([firm and soft occupancy](./bed-occupancy.md#firm-and-soft-occupancy))
+grow side by side, for example two lettuces on one bed. They are never a
+previous crop of each other in any part of the check: no conflict, no nutrient
+hint, no missing-data reason and no effect on the bed ranking, whichever starts
+first. A follow-up that only reaches into the previous crop's harvest phase
+(its soft stage) still follows it and is checked. Each of the concurrent plans
+is still checked against earlier plans, and a later plan against all of them. A
+plan without durations occupies only its start day. The rule needs dates, so
+plans without an operational start stay `incomplete`. Perennial plantings are
+excepted: they follow the rules below. The check compares the periods only, not
+the position on the bed.
+
 **Perennial plantings (#2395).** Whether a plan is a perennial planting
 follows its stored planning type (`PlantingPlan.planning_type`), never the
 crop's botanical life cycle. A perennial planting is checked like any other
@@ -74,14 +87,16 @@ larger of their two effective breaks is used. Only if neither has one is the
 pair not checked.
 
 **Conflict.** Another plan on the bed with the same family is a conflict when
-it starts no later than the checked plan ends, and the checked plan's first
+it does not [grow at the same time](#the-rules), starts no later than the
+checked plan ends, and the checked plan's first
 year is before `(that plan's last year) + break + 1`. Consequences:
 
-- Several plans of the same family in the same year conflict whenever the
-  break is at least 1. A break of 0 never conflicts.
+- Several plans of the same family that follow each other in the same year
+  conflict whenever the break is at least 1. A break of 0 never conflicts.
 - The earlier of two plans is not blamed for a later one: a 2028 plan flags
-  the 2026 plan before it, not the other way round. Plans that share a year
-  (e.g. garlic into 2026 and onion in 2026) flag each other.
+  the 2026 plan before it, not the other way round. Plans that follow each
+  other within a year (e.g. garlic until July 2026 and leek from August 2026)
+  flag each other.
 - Green manure cultures are cultures like any other and count with their
   family (Senf is a Kreuzblütler).
 
