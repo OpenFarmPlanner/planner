@@ -354,7 +354,9 @@ dialog's actions: `useDialogActionsClearance`
 (`components/feedback/openDialogLayering.ts`) measures the topmost open
 dialog's `DialogActions` and, when its default position would overlap them,
 lifts the snackbar to one spacing unit above them (never above the viewport
-top). With no dialog, or with a footer that already sits above the snackbar,
+top). It keeps that position until its exit transition has finished: touching a
+dialog button dismisses the snackbar, and one that dropped back while fading out
+would take the click meant for the button. With no dialog, or with a footer that already sits above the snackbar,
 the position is unchanged. Dialogs therefore keep their footer buttons in
 `DialogActions` rather than a custom footer.
 
