@@ -1,4 +1,6 @@
-import type { Bed, Crop, CultivationType, Field, PlanCultivationType, PlantingPlan } from '../api/types';
+import type {
+  Bed, Crop, CultivationType, Field, PlanCultivationType, PlantingPlan, PlantingPlanActualDates,
+} from '../api/types';
 import type { EditableRow } from '../components/data-grid/types';
 import type { PlanningType } from '../crops/siteHealth';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
@@ -136,6 +138,10 @@ export interface PlantingPlanRow extends PlantingPlan, EditableRow {
    * Actual or Combined mode on a new row (#2371), or taken over from a rejected planned date (#2772).
    */
   actual_field_start_draft?: string | null;
+  /** A stored future actual date that "Use as planned date" empties with the next save (#3205). */
+  actual_date_clear_draft?: keyof PlantingPlanActualDates;
+  /** The row's propagation start was moved by that button, so the next save sends it. */
+  propagation_start_moved_draft?: boolean;
 }
 
 type SupplementalPlannedDates = Pick<

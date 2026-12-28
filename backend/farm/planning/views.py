@@ -39,6 +39,7 @@ from drf_spectacular.utils import (
 from rest_framework import generics, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import APIException, PermissionDenied
+from rest_framework.fields import get_error_detail
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -54,7 +55,7 @@ from farm.agent_api.schema_serializers import (
 )
 from farm.common.compact import COMPACT_PARAMETER, is_compact_list_request
 from farm.common.mixins import ProjectRevisionMixin, ProjectScopedMixin
-from farm.common.validation_codes import SaveValidationMixin
+from farm.common.validation_codes import SaveValidationMixin, with_field_errors
 from farm.history import _current_actor_label, _serialize_instance
 from farm.history.actors import request_history_origin
 from farm.history.graphic_conflicts import GraphicConflict
@@ -857,6 +858,16 @@ class PlantingPlanViewSet(
         'individual_placement', 'graphic_placement', 'graphic_move', 'graphic_translation',
         'individual_removal',
     }
+
+    def annotate_validation_response(
+        self, response: Response, exc: serializers.ValidationError,
+        serializer: serializers.Field | None,
+    ) -> None:
+        if self.action == 'harvest_actual_dates':
+            # Not a plan save route with operator diagnostics, but it names the same codes (#3205).
+            with_field_errors(response, exc, serializer)
+            return
+        super().annotate_validation_response(response, exc, serializer)
 
     @extend_schema(
         parameters=[OpenApiParameter('crop', int, required=True)],
@@ -1690,7 +1701,7 @@ class PlantingPlanViewSet(
                 plan, schedule, serializer.context.get('harvest_season') or plan.season, fields,
             )
         except DjangoValidationError as error:
-            raise serializers.ValidationError(error.message_dict) from error
+            raise serializers.ValidationError(get_error_detail(error)) from error
 
     @extend_schema(
         request=HarvestActualDateUpdateSerializer, responses=HarvestActualDateResultSerializer,
@@ -1728,7 +1739,7 @@ class PlantingPlanViewSet(
         try:
             fields = update_harvest_actuals(plan, schedule, year, dates)
         except DjangoValidationError as error:
-            raise serializers.ValidationError(error.message_dict) from error
+            raise serializers.ValidationError(get_error_detail(error)) from error
         if fields:
             plan.updated_by = request.user
             plan.save(update_fields=(*fields, 'updated_by', 'updated_at'))

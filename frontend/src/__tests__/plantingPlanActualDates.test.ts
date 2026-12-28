@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlantingPlan, Season } from '../api/types';
 import {
-  actualFieldStartFields, actualFieldStartPayload, displayedPlanDate, displayedPlanDates, getPlanDateReadOnlyReason, PLANTING_PLAN_DATE_COLUMNS, getDetailHarvestDates, getPlanActivityDates, getPlanColumnDates, hasInformativeDateComparison, isRecordablePlannedStart, planDateDeviation, plantingDateActivity, showsActualOnlyHint,
+  actualFieldStartFields, actualFieldStartPayload, displayedPlanDate, displayedPlanDates, getPlanDateReadOnlyReason, PLANTING_PLAN_DATE_COLUMNS, getDetailHarvestDates, getPlanActivityDates, getPlanColumnDates, hasInformativeDateComparison, isFutureActualDate, isRecordablePlannedStart, plannedDatesFromColumn, planDateDeviation, plantingDateActivity, showsActualOnlyHint,
 } from '../planting-plans/plantingPlanActualDates';
 
 const plan: PlantingPlan = {
@@ -383,5 +383,35 @@ describe('recording a planned start before the season (#2772)', () => {
     expect(actualFieldStartFields(direct, undefined, '2025-12-19')).toEqual({ actual_sowing_date: '2025-12-19' });
     expect(actualFieldStartFields(plan, undefined, '2025-12-19')).toEqual({ actual_transplanting_date: '2025-12-19' });
     expect(actualFieldStartFields(plan, undefined, null)).toEqual({});
+  });
+});
+
+describe('a future actual date taken over as planned (#3205)', () => {
+  const transplant: PlantingPlan = {
+    crop: 1, bed: 2, planting_date: '', cultivation_type: 'pre_cultivation', crop_propagation_duration_days: 21,
+  };
+  const direct: PlantingPlan = { ...transplant, cultivation_type: 'direct_sowing' };
+
+  it('counts only days after the local today', () => {
+    expect(isFutureActualDate('2027-01-01', '2026-12-31')).toBe(true);
+    expect(isFutureActualDate('2026-12-31', '2026-12-31')).toBe(false);
+    expect(isFutureActualDate('2026-12-30', '2026-12-31')).toBe(false);
+    expect(isFutureActualDate(null, '2026-12-31')).toBe(false);
+  });
+
+  it('links sowing and planting date as the Planned view does', () => {
+    expect(plannedDatesFromColumn(transplant, 'planting_date', '2027-04-22'))
+      .toEqual({ planting_date: '2027-04-22', sowing_date: '2027-04-01' });
+    expect(plannedDatesFromColumn(transplant, 'sowing_date', '2027-04-01'))
+      .toEqual({ planting_date: '2027-04-22', sowing_date: '2027-04-01' });
+    expect(plannedDatesFromColumn(direct, 'planting_date', '2027-04-22'))
+      .toEqual({ planting_date: '2027-04-22', sowing_date: '2027-04-22' });
+  });
+
+  it('keeps an explicit propagation start independent of the planting date', () => {
+    const explicit = { ...transplant, planned_propagation_start_date: '2027-02-01' };
+    expect(plannedDatesFromColumn(explicit, 'planting_date', '2027-04-22')).toEqual({ planting_date: '2027-04-22' });
+    expect(plannedDatesFromColumn(explicit, 'sowing_date', '2027-03-01'))
+      .toEqual({ sowing_date: '2027-03-01', planned_propagation_start_date: '2027-03-01' });
   });
 });

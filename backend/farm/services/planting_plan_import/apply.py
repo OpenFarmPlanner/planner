@@ -11,6 +11,7 @@ from typing import Any
 from farm.history.import_operations import execute_import_request
 from farm.history.records import current_revision_batch
 from farm.models import CropTaskTemplate, PlantingPlan, Project, Season, Task
+from farm.services.actual_dates import is_future_actual_date
 from farm.services.bed_capacity import (
     SuccessionRule,
     lock_crop_layout_project,
@@ -94,6 +95,11 @@ def _history_clearing_date(item: ResolvedPlanRow, preview: PreviewPlan) -> date 
     return suggested_clearing_date(crop, start, preview.target)
 
 
+def _reached(planned: date | None) -> date | None:
+    """A planned harvest date as a history record; one still ahead has not happened."""
+    return None if is_future_actual_date(planned) else planned
+
+
 def _build_history_plan(
     project: Project,
     item: ResolvedPlanRow,
@@ -116,8 +122,8 @@ def _build_history_plan(
             actual_transplanting = start
         elif actual_sowing is None and actual_transplanting is None:
             actual_sowing = start
-    actual_h_start = parsed.actual_harvest_start or parsed.planned_harvest_start
-    actual_h_end = parsed.actual_harvest_end or parsed.planned_harvest_end
+    actual_h_start = parsed.actual_harvest_start or _reached(parsed.planned_harvest_start)
+    actual_h_end = parsed.actual_harvest_end or _reached(parsed.planned_harvest_end)
     return PlantingPlan(
         project=project,
         season_id=season_id,

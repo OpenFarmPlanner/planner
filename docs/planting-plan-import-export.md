@@ -138,6 +138,13 @@ be chosen is checked once the bed is assigned. Open rows are never imported.
 - The import dialog recommends importing **oldest season first** so crop
   rotation and bed occupancy checks see earlier seasons.
 
+## Actual dates in the future
+
+An `actual_*` date that lies in the future fails its row with
+`actual_date_in_future` (`date`) in preview and apply, under the rule in
+[existing plantings](./seasons-architecture.md#existing-plantings-before-the-first-season-2700):
+later than today at UTC+14.
+
 ## History rows vs. current/future plans
 
 A row is classified as a **history row** when any of the following holds
@@ -159,6 +166,8 @@ onboarding (#1641):
   empty, the planned dates converted to the actual date fields: sowing or
   transplanting by cultivation type, harvest start and end) with `operational_start_date` and `operational_harvest_*`
   computed so rotation, bed occupancy, and Gantt views include them.
+- A planned harvest date of such a row that still lies in the future is not
+  recorded as actual; the preview warns with `future_harvest_date_not_recorded`.
 - Generate **zero open tasks**.
 - Generate **zero seed demand** and **zero young-plant demand**
   (`actual_only_history_q()` exclusion in `seed_demand.py` and

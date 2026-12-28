@@ -8,6 +8,7 @@ import { extractApiErrorMessage } from '../api/errors';
 import { AppTooltip } from '../components/AppTooltip';
 import { TOOLBAR_ACTION_MIN_HEIGHT } from '../components/buttons/ResponsiveToolbarAction';
 import { DateEditCell } from '../components/data-grid/DateEditCell';
+import { UseAsPlannedDateAction } from '../components/planting-plans/RecordPlannedStartAction';
 import { buildDialogEditCellKey, useDialogEditCellOpenRequest } from '../components/data-grid/DialogEditCellContext';
 import { dismissGridTooltipForEdit, useGridTooltipScope } from '../components/data-grid/gridTooltipState';
 import { FullCellTooltip } from '../components/data-grid/FullCellTooltip';
@@ -17,7 +18,11 @@ import { parseEditableDateText, toGridDateValue, toIsoDateString } from '../comp
 import { useTranslation } from '../i18n';
 import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { PlanDateComparisonText } from './PlantingPlanExecutionDates';
-import { hasInformativeDateComparison, planDateDeviation, type PlantingPlanDateComparison, type PlantingPlanDateMode } from './plantingPlanActualDates';
+import {
+  hasInformativeDateComparison, isFutureActualDate, planDateDeviation,
+  type PlantingPlanDateComparison, type PlantingPlanDateMode,
+} from './plantingPlanActualDates';
+import { formatDateToAPI } from '../utils/isoDate';
 
 import { PLANTING_PLAN_DATE_MODES } from './usePlantingPlanDateMode';
 
@@ -176,7 +181,21 @@ export const ActualOnlyPlanDateCell = memo(function ActualOnlyPlanDateCell({ dat
   </FullCellTooltip>;
 });
 
-export type ActualPlanDateDrafts = Map<string, { text?: string }>;
+/** `notice` is the refusal shown in the grid's error alert, `offersPlanned` whether it has the button. */
+interface ActualPlanDateDraft {
+  text?: string;
+  notice?: string;
+  offersPlanned?: boolean;
+}
+
+export type ActualPlanDateDrafts = Map<string, ActualPlanDateDraft>;
+
+/** The grid's error alert, which refuses a date in the future and offers the planned one (#3205). */
+export interface FutureActualDateAlert {
+  show: (message: string, action: ReactNode) => void;
+  clear: (message: string) => void;
+  focusAction: () => void;
+}
 
 interface ActualPlanDateCellProps {
   params: GridRenderCellParams;
@@ -184,9 +203,14 @@ interface ActualPlanDateCellProps {
   drafts: ActualPlanDateDrafts;
   getEditDates: () => PlantingPlanDateComparison;
   onSaveActual: (dates: PlantingPlanDateComparison, value: string | null) => Promise<void>;
+  /** Null where the Planned view has no date to take the value, as for harvests. */
+  getUseAsPlanned: (dates: PlantingPlanDateComparison, value: string) => (() => void) | null;
+  futureAlert: FutureActualDateAlert;
 }
 
-export function ActualPlanDateCell({ params, children, drafts, getEditDates, onSaveActual }: ActualPlanDateCellProps) {
+export function ActualPlanDateCell({
+  params, children, drafts, getEditDates, onSaveActual, getUseAsPlanned, futureAlert,
+}: ActualPlanDateCellProps) {
   const { t, i18n } = useTranslation(['plantingPlans', 'common']);
   const language = i18n.resolvedLanguage ?? i18n.language;
   const tooltipScope = useGridTooltipScope();
@@ -198,25 +222,22 @@ export function ActualPlanDateCell({ params, children, drafts, getEditDates, onS
   const errorId = useId();
   const pending = useRef(false);
   const closing = useRef(false);
-  const updateDraft = (next?: { text?: string }) => {
+  const updateDraft = (next?: ActualPlanDateDraft) => {
     if (next) drafts.set(cellKey, next);
     else drafts.delete(cellKey);
     setDraft(next);
   };
 
-  useDialogEditCellOpenRequest(id, field, initialKey => {
-    api.setCellFocus(id, field);
-    if (draft) return;
-    const initialText = initialKey && /^\d$/.test(initialKey) ? initialKey : undefined;
-    closing.current = false;
-    updateDraft({ text: initialText });
-    setError('');
-  });
-
-  if (!draft) return children;
-  const draftText = draft.text;
-  const editDates = getEditDates();
-
+  const isFuture = (value: string | null) => isFutureActualDate(value, formatDateToAPI(new Date()));
+  const patchDraft = (patch: Partial<ActualPlanDateDraft>) => {
+    updateDraft({ ...drafts.get(cellKey), ...patch });
+  };
+  const clearFutureAlert = () => {
+    const notice = drafts.get(cellKey)?.notice;
+    if (!notice) return;
+    futureAlert.clear(notice);
+    patchDraft({ notice: undefined, offersPlanned: false });
+  };
   const focusCell = () => {
     api.setCellFocus(id, field);
     window.requestAnimationFrame(() => {
@@ -229,14 +250,47 @@ export function ActualPlanDateCell({ params, children, drafts, getEditDates, onS
   const close = (returnFocus: boolean) => {
     closing.current = true;
     dismissGridTooltipForEdit(tooltipScope);
+    clearFutureAlert();
     updateDraft();
     if (returnFocus) focusCell();
   };
+  const showFutureAlert = (dates: PlantingPlanDateComparison, value: string) => {
+    const message = `${t(`actualDates.actualLabels.${dates.activity}`)}: ${t('actualDates.futureDate')}`;
+    const applyPlanned = getUseAsPlanned(dates, value);
+    patchDraft({ notice: message, offersPlanned: Boolean(applyPlanned) });
+    setError('');
+    futureAlert.show(message, applyPlanned && <UseAsPlannedDateAction onClick={() => {
+      close(false);
+      applyPlanned();
+    }} />);
+  };
+
+  useDialogEditCellOpenRequest(id, field, initialKey => {
+    api.setCellFocus(id, field);
+    if (draft) return;
+    const initialText = initialKey && /^\d$/.test(initialKey) ? initialKey : undefined;
+    closing.current = false;
+    updateDraft({ text: initialText });
+    setError('');
+    // A stored date that is still ahead offers the same button as a typed one (#3205).
+    const dates = getEditDates();
+    if (dates.actual && isFuture(dates.actual)) showFutureAlert(dates, dates.actual);
+  });
+
+  if (!draft) return children;
+  const draftText = draft.text;
+  const editDates = getEditDates();
+
   const save = async (value: string | null, returnFocus: boolean) => {
     if (closing.current || pending.current) return;
     const target = getEditDates();
     if (value === target.actual) {
       close(returnFocus);
+      return;
+    }
+    if (value && isFuture(value)) {
+      showFutureAlert(target, value);
+      api.setCellFocus(id, field);
       return;
     }
     pending.current = true;
@@ -268,7 +322,16 @@ export function ActualPlanDateCell({ params, children, drafts, getEditDates, onS
       event.stopPropagation();
     }
     if (pending.current) return;
-    if (cancel || (tab && draftText === undefined)) {
+    const current = drafts.get(cellKey);
+    // Tab reaches the button of a refused date, as it reaches the #2772 one.
+    if (tab && (current?.offersPlanned
+      || (draftText !== undefined && value !== editDates.actual && isFuture(value)))) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!current?.notice && value) showFutureAlert(editDates, value);
+      // The button exists once the alert has rendered.
+      if (drafts.get(cellKey)?.offersPlanned) window.setTimeout(() => futureAlert.focusAction(), 0);
+    } else if (cancel || (tab && draftText === undefined)) {
       close(cancel);
     } else if (invalid) {
       setError(t('actualDates.invalidDate'));
@@ -277,13 +340,15 @@ export function ActualPlanDateCell({ params, children, drafts, getEditDates, onS
     }
   };
 
-  return <AppTooltip title={error} open={hasFocus && Boolean(error)} allowedDuringEdit>
+  const shownError = draft.notice ?? error;
+
+  return <AppTooltip title={shownError} open={hasFocus && Boolean(shownError)} allowedDuringEdit>
     <Box data-grid-dedicated-editor sx={{ width: '100%', minWidth: 0 }}>
       <DateEditCell key={editDates.activity} {...params} value={toGridDateValue(editDates.actual ?? editDates.planned, language)}
         ariaLabel={t(`actualDates.actualLabels.${editDates.activity}`)}
         standalone={{
           initialText: draftText,
-          onChange: text => { updateDraft({ text }); setError(''); },
+          onChange: text => { clearFutureAlert(); updateDraft({ text }); setError(''); },
           onKeyDown: handleKeyDown,
           onBlur: (event, text) => {
             const target = event.relatedTarget;
@@ -295,10 +360,12 @@ export function ActualPlanDateCell({ params, children, drafts, getEditDates, onS
             else void save(value, false);
           },
           onPick: (date) => { void save(toIsoDateString(date), true); },
-          errorId: error ? errorId : undefined,
+          errorId: shownError ? errorId : undefined,
           readOnly: saving,
         }} />
-      {error && <Box component="span" id={errorId} role="alert" sx={visuallyHidden}>{error}</Box>}
+      {/* The grid's alert already announces a refused future date. */}
+      {shownError && <Box component="span" id={errorId} role={draft.notice ? undefined : 'alert'}
+        sx={visuallyHidden}>{shownError}</Box>}
     </Box>
   </AppTooltip>;
 }

@@ -22,6 +22,7 @@
  */
 
 import { useState, useEffect, useCallback, useId, useRef, useMemo, forwardRef, type KeyboardEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { isRowSaveEnterShortcut, isRowSaveShortcut } from './rowSaveShortcut';
 import {
   DataGrid,
@@ -1336,11 +1337,12 @@ export function EditableDataGrid<T extends EditableRow>({
     const api = gridApiRef.current;
 
     if (isEditing && api) {
+      const session = gridEditRowsStateSelector(gridApiRef)?.[rowId];
       const editUpdates = Object.entries(values).flatMap(([fieldKey, fieldValue]) => {
-        // MUI throws for a field that has no editor in the open edit session,
-        // so values for read-only or dialog-edited columns are carried by the
-        // `setRows` merge below instead.
-        if (fieldKey === 'id' || fieldKey === 'isNew' || !isEditableCell(rowId, fieldKey)) {
+        // MUI throws for a field that has no editor in the open edit session, so values for
+        // read-only or dialog-edited columns, and for ones that became editable after the edit
+        // started, are carried by the `setRows` merge below instead.
+        if (fieldKey === 'id' || fieldKey === 'isNew' || (session && !session[fieldKey]) || !isEditableCell(rowId, fieldKey)) {
           return [];
         }
         return [
@@ -2483,6 +2485,23 @@ export function EditableDataGrid<T extends EditableRow>({
     setSaveErrorAction(null);
     setRowSaveErrorFields(String(rowId), {});
     await applyDraftValues(rowId, values);
+    const api = gridApiRef.current;
+    const openSession = api?.getRowMode(rowId) === GridRowModes.Edit
+      ? gridEditRowsStateSelector(gridApiRef)?.[rowId] : undefined;
+    // MUI adds editors only when a row edit starts. A cell that became editable since,
+    // as after a date view change (#3205), needs the session started again with its values.
+    if (api && openSession && !openSession[focusField] && isEditableCell(rowId, focusField)) {
+      const current = api.getRowWithUpdatedValues(rowId, focusField) as T;
+      flushSync(() => {
+        setRows((previousRows) => previousRows.map((row) =>
+          String(row.id) === String(rowId) ? ({ ...row, ...current, ...values } as T) : row,
+        ));
+        setRowModesModel((previousModel) => ({
+          ...previousModel,
+          [rowId]: { mode: GridRowModes.View, ignoreModifications: true },
+        }));
+      });
+    }
     setRowModesModel((previousModel) => ({
       ...previousModel,
       [rowId]: { ...(previousModel[rowId] ?? {}), mode: GridRowModes.Edit },
@@ -2491,7 +2510,16 @@ export function EditableDataGrid<T extends EditableRow>({
     window.setTimeout(() => focusDataGridKeyboardNavigableCell<T>({
       api: gridApiRef.current, cell: { id: rowId, field: focusField },
     }), 0);
-  }, [applyDraftValues, clearRejectedSaveForRow, gridApiRef, setRowModesModel, setRowSaveErrorFields]);
+  }, [applyDraftValues, clearRejectedSaveForRow, gridApiRef, isEditableCell, setRowModesModel, setRowSaveErrorFields]);
+
+  const showEditError = useCallback((message: string, action: ReactNode): void => {
+    setError(message);
+    setSaveErrorAction({ message, action });
+  }, []);
+  const clearEditError = useCallback((message: string): void => {
+    setError((current) => (current === message ? '' : current));
+    setSaveErrorAction((current) => (current?.message === message ? null : current));
+  }, []);
 
   useDataGridCommandApi<T>({
     commandApiRef,
@@ -2506,6 +2534,9 @@ export function EditableDataGrid<T extends EditableRow>({
     applyDialogEditValues,
     applySavedRowValues,
     resolveSaveError,
+    showEditError,
+    clearEditError,
+    focusEditErrorAction: focusEditErrorAlertAction,
     reload: fetchData,
     focusTable,
     openRowById,
