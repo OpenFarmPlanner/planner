@@ -547,8 +547,14 @@ contributor (#2422). The moderator's optional note (`review_note`) is the
 feedback: plain text, at most 2000 characters (`REVIEW_NOTE_MAX_LENGTH`;
 `400 invalid_review_note` for anything but text, `400 review_note_too_long`
 beyond the bound), stored and delivered verbatim apart from outer whitespace.
-The moderator writes it in the contributor's language; it is never
-translated. The notification carries it with the crop name in the
+The review dialog shows the contributor's explicit UI language setting (or
+`unknown` when it is `auto`, missing or the account was deleted; never guessed
+from the entry, project region or browser) and the name the note will appear
+under (the moderator's public display name, or `Moderation` / `Moderators` when
+none is set; the message thread shows the same sender line). The moderator
+writes in the contributor's language if they speak it, otherwise in English —
+and English is recommended when the language is unknown. The note is optional,
+stored and delivered verbatim, and never translated. The notification carries it with the crop name in the
 contributor's chosen language (and the variety), the decision, the contribution's kind and its number, so a
 contributor can read the reason even for a rejected draft that can no longer
 be opened. A retried decision fails with `400 proposal_not_pending` and sends
@@ -615,6 +621,20 @@ replies (*Antworten*).
   is handled when a moderator answers, marks it as done
   (*Als erledigt markieren*) or reopens the rejected contribution; it is
   then handled for every moderator. A decision alone does not handle it.
+- **Internal notes (#3166).** Moderators can also leave internal notes on a
+  contribution (`PublicCropChangeProposalInternalNote`, separate table from
+  `PublicCropChangeProposalMessage`, rules in
+  `farm/services/contribution_notes.py`). Only active moderators in a signed-in
+  browser session can read, create or delete their own note; contributors,
+  project admins, API tokens and MCP connections see neither notes nor note
+  counts. Same plain-text rules (max 2000 characters, never translated, never
+  edited); read-only when withdrawn, merged or closed. Notes never touch status,
+  values, revision or queue position, do not block single decisions, and
+  exclude the contribution from bulk-approval preselection (*There are internal
+  notes.*). Queue rows show a lock marker with the count (loaded via a single
+  correlated subquery). Author labels show the moderator's team name (or public
+  display name, else `Moderator #<id>`), *Former moderator* after the role
+  ends, or *Deleted account* after account deletion.
 - **Notifications.** The contributor gets an in-app notification per
   moderator message, with its text, linked to the contribution:
   `public_crop_contribution_question` before the decision,
@@ -919,7 +939,8 @@ granted or used through a token):
 
 - `GET /public-crops/live-contributions/` — the recent-live feed, filtered by
   status (`live`, `reverted`, `all`), seen state, kind, date range,
-  contributor's public name, entry and open reports. `POST .../mark-seen/`
+  contributor's public name or `#<id>` account number (#3159), entry and open
+  reports. `POST .../mark-seen/`
   records that a moderator looked at rows; *seen* is separate from
   *reviewed* and never approves anything. Live rows never enter the
   moderation queue.
@@ -938,6 +959,13 @@ granted or used through a token):
 - `GET /public-crops/contributor-trust/` and `GET/POST
   .../contributor-trust/<user_id>/` — accounts with a non-default level, and
   one account's level, counts and history.
+
+Anonymous contributors appear in these moderator browser-session surfaces under
+their stable account number (`Anonym #<id>` / `Anonymous #<id>`) and deleted
+accounts as `Gelöschtes Konto` / `Deleted account` (#3159); moderator labels
+stay unchanged, and tokens/MCP/project/public responses never receive the
+account ID (#2750). The privacy policy (`2026-12-27`, no renewed consent) and
+account settings inform contributors of this.
 
 **Notifications without Cron/Celery.** Instead of one notification per
 submission, each moderator keeps one unread

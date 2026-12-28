@@ -1,0 +1,36 @@
+id = "3168-remaining-area-actual-start"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+title = "Beetkapazität bei spätem Ist-Start korrigiert"
+summary = "Liegt der tatsächliche Start nach dem geplanten Ernteende, prüft die Flächenangabe nun den tatsächlichen Zeitraum und warnt zuverlässig vor Überbelegung."
+
+[text.en]
+title = "Bed capacity check fixed for late actual starts"
+summary = "When the actual start is after the planned harvest end, editing area now checks the actual period and warns reliably before over-allocating a bed."
+
+[text.fr]
+title = "Vérification de surface corrigée après un début réel tardif"
+summary = "Si le début réel suit la fin de récolte prévue, la surface est vérifiée sur la période réelle et l'avertissement de dépassement s'affiche bien."
+
+[text.es]
+title = "Comprobación de superficie corregida tras un inicio real tardío"
+summary = "Si el inicio real es posterior al fin de cosecha previsto, la superficie se comprueba en el periodo real y avisa antes de sobreasignar el bancal."
+
+[text.it]
+title = "Controllo superficie corretto per avvii effettivi tardivi"
+summary = "Se l'avvio effettivo è dopo la fine prevista del raccolto, l'area viene controllata sul periodo effettivo e avvisa prima di superare l'aiuola."
+
+[text.pt]
+title = "Verificação de área corrigida para inícios efetivos tardios"
+summary = "Se o início efetivo for após o fim previsto da colheita, a área é verificada no período efetivo e avisa antes de exceder o canteiro."
+
+[text.nl]
+title = "Oppervlaktecontrole hersteld bij late werkelijke start"
+summary = "Ligt de werkelijke start na het geplande oogsteinde, dan controleert het oppervlak de werkelijke periode en waarschuwt het bij overbezetting."
+
+[text.sv]
+title = "Ytkontroll åtgärdad vid sen faktisk start"
+summary = "Ligger den faktiska starten efter det planerade skördeslutet kontrolleras ytan nu mot den faktiska perioden och varnar vid överbeläggning."

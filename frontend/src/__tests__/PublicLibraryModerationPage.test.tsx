@@ -39,6 +39,7 @@ const apiMocks = vi.hoisted(() => ({
   moderationSuggestionEvaluation: vi.fn(),
   changeProposalReview: vi.fn(),
   approveChangeProposal: vi.fn(),
+  undoApproveChangeProposal: vi.fn(),
   rejectChangeProposal: vi.fn(),
   undoRejectChangeProposal: vi.fn(),
   reopenChangeProposal: vi.fn(),
@@ -57,6 +58,10 @@ const apiMocks = vi.hoisted(() => ({
   moderatorContributionMessages: vi.fn(),
   sendModeratorContributionMessage: vi.fn(),
   markContributionRepliesDone: vi.fn(),
+  contributionInternalNotes: vi.fn(),
+  addContributionInternalNote: vi.fn(),
+  deleteContributionInternalNote: vi.fn(),
+  moderatorTeam: vi.fn(),
   plantHealthList: vi.fn(),
 }));
 
@@ -170,6 +175,7 @@ vi.mock('../api/api', () => ({
   },
   publicLibraryModeratorAPI: {
     overview: apiMocks.moderatorOverview,
+    team: apiMocks.moderatorTeam,
     invite: apiMocks.moderatorInvite,
     remove: apiMocks.moderatorRemove,
     withdrawInvitation: apiMocks.moderatorWithdraw,
@@ -187,6 +193,7 @@ vi.mock('../api/api', () => ({
     moderationSuggestionEvaluation: apiMocks.moderationSuggestionEvaluation,
     changeProposalReview: apiMocks.changeProposalReview,
     approveChangeProposal: apiMocks.approveChangeProposal,
+    undoApproveChangeProposal: apiMocks.undoApproveChangeProposal,
     rejectChangeProposal: apiMocks.rejectChangeProposal,
     undoRejectChangeProposal: apiMocks.undoRejectChangeProposal,
     reopenChangeProposal: apiMocks.reopenChangeProposal,
@@ -205,6 +212,9 @@ vi.mock('../api/api', () => ({
     moderatorContributionMessages: apiMocks.moderatorContributionMessages,
     sendModeratorContributionMessage: apiMocks.sendModeratorContributionMessage,
     markContributionRepliesDone: apiMocks.markContributionRepliesDone,
+    contributionInternalNotes: apiMocks.contributionInternalNotes,
+    addContributionInternalNote: apiMocks.addContributionInternalNote,
+    deleteContributionInternalNote: apiMocks.deleteContributionInternalNote,
   },
 }));
 
@@ -276,6 +286,14 @@ describe('PublicLibraryModerationPage', () => {
         can_send: true, has_unhandled_reply: false,
       },
     });
+    apiMocks.contributionInternalNotes.mockResolvedValue({
+      data: { contribution: 11, status: 'pending', can_write: true, max_length: 2000, notes: [] },
+    });
+    apiMocks.moderatorTeam.mockResolvedValue({
+      data: {
+        members: [{ user_id: 1, name: 'Team Alpha', languages: ['de', 'en'], is_admin: true }],
+      },
+    });
     apiMocks.changePackages.mockResolvedValue({ data: { results: [] } });
     apiMocks.pendingChangeProposals.mockResolvedValue({
       data: {
@@ -316,6 +334,7 @@ describe('PublicLibraryModerationPage', () => {
         },
       },
     });
+    apiMocks.undoApproveChangeProposal.mockResolvedValue({ data: { id: 11, status: 'pending' } });
     apiMocks.undoRejectChangeProposal.mockResolvedValue({ data: { id: 11, status: 'pending' } });
     apiMocks.liveContributions.mockResolvedValue({ data: { count: 0, next: null, previous: null, results: [] } });
     apiMocks.markLiveContributionsSeen.mockResolvedValue({ data: { updated: 1 } });
@@ -464,6 +483,9 @@ describe('PublicLibraryModerationPage', () => {
     ['group_decisions_mismatch', 'hat sich während der Prüfung geändert', 2],
     ['variety_parent_changed', 'Die übergeordnete Kultur der Sorte', 2],
     ['linked_parent_entry_unavailable', 'Die übergeordnete Kultur der Sorte', 2],
+    ['library_pin_field_not_allowed', 'Übernahme- oder Fixierungsfelder der übergeordneten Kultur', 1],
+    ['library_pin_field_empty', 'Übernahme- oder Fixierungsfelder der übergeordneten Kultur', 1],
+    ['invalid_public_crop_sync_fields', 'Übernahme- oder Fixierungsfelder der übergeordneten Kultur', 1],
     ['group_result_invalid', 'ergeben allein keinen gültigen Eintrag', 1],
   ])('explains a refused approval (%s)', async (code, message, loads) => {
     const snackbars: GlobalSnackbarDetail[] = [];
@@ -586,6 +608,112 @@ describe('PublicLibraryModerationPage', () => {
       }));
     } finally {
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    }
+  });
+
+  it('undoes a single approval from the snackbar and reloads the pending queue', async () => {
+    const user = userEvent.setup();
+    apiMocks.approveChangeProposal.mockResolvedValueOnce({
+      data: {
+        id: 11,
+        status: 'approved',
+        revision: 1,
+        updated_at: '2026-07-27T09:00:00.123456Z',
+        approval_undo: {
+          token: 'approve-undo-token-11',
+          expires_at: '2026-07-27T09:00:12.123456Z',
+          window_seconds: 12,
+        },
+      },
+    });
+    const snackbars: GlobalSnackbarDetail[] = [];
+    const recordSnackbar = (event: Event) => {
+      snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+    };
+    window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    try {
+      renderPage();
+
+      await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+      await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
+
+      const snackbar = await screen.findByTestId('contribution-approve-undo-snackbar');
+      expect(within(snackbar).getByText('Der Beitrag wurde angenommen und ist jetzt in der Bibliothek.')).toBeInTheDocument();
+
+      await user.click(within(snackbar).getByRole('button', { name: /Rückgängig/ }));
+
+      await waitFor(() => expect(apiMocks.undoApproveChangeProposal).toHaveBeenCalledWith(42, 11, {
+        undo_token: 'approve-undo-token-11',
+        expected_proposal_updated_at: '2026-07-27T09:00:00.123456Z',
+        expected_proposal_revision: 1,
+      }));
+      await waitFor(() => expect(queueLoadCount()).toBe(3));
+      expect(snackbars).toContainEqual(expect.objectContaining({
+        severity: 'success',
+        message: 'Die Freigabe wurde rückgängig gemacht. Der Beitrag ist wieder offen.',
+      }));
+    } finally {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    }
+  });
+
+  it('shows localized refusal errors for approval undo conflict, expiry, and session requirement', async () => {
+    const cases = [
+      {
+        code: 'approval_undo_conflict',
+        message: 'Die Freigabe kann nicht rückgängig gemacht werden, weil der Eintrag, der Beitrag oder eine verknüpfte Projektkultur inzwischen geändert oder importiert wurde.',
+      },
+      {
+        code: 'approval_undo_expired',
+        message: 'Die Zeit zum Rückgängigmachen dieser Freigabe ist abgelaufen.',
+      },
+      {
+        code: 'session_required',
+        message: 'Eine Freigabe kann nur in der Web-App rückgängig gemacht werden.',
+      },
+    ];
+    for (const testCase of cases) {
+      const user = userEvent.setup();
+      apiMocks.approveChangeProposal.mockResolvedValueOnce({
+        data: {
+          id: 11,
+          status: 'approved',
+          revision: 1,
+          updated_at: '2026-07-27T09:00:00.123456Z',
+          approval_undo: {
+            token: `token-${testCase.code}`,
+            expires_at: '2026-07-27T09:00:12.123456Z',
+            window_seconds: 12,
+          },
+        },
+      });
+      apiMocks.undoApproveChangeProposal.mockRejectedValueOnce({
+        isAxiosError: true,
+        response: { status: testCase.code === 'session_required' ? 403 : 409, data: { code: testCase.code } },
+      });
+      const snackbars: GlobalSnackbarDetail[] = [];
+      const recordSnackbar = (event: Event) => {
+        snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+      };
+      window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+      const { unmount } = renderPage();
+      try {
+        await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+        await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
+
+        const snackbar = await screen.findByTestId('contribution-approve-undo-snackbar');
+        await user.click(within(snackbar).getByRole('button', { name: /Rückgängig/ }));
+
+        await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
+          severity: 'error',
+          message: testCase.message,
+        })));
+      } finally {
+        unmount();
+        window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+      }
     }
   });
 
@@ -2616,15 +2744,19 @@ describe('PublicLibraryModerationPage', () => {
       expect(screen.getByRole('tab', { name, hidden: true })).toHaveAttribute('aria-selected', 'true');
     });
 
-    it('hides the contributors tab without any of its sections', async () => {
+    it('shows the contributors tab with the moderation team card for non-admin moderators (#3166)', async () => {
       authUser.is_staff = false;
       authUser.crop_library_contributor_trust_enabled = false;
 
       renderPage(tabPath('contributors'));
 
-      expect(await screen.findByRole('tab', { name: /Beiträge/ })).toHaveAttribute('aria-selected', 'true');
-      expect(screen.queryByRole('tab', { name: /Mitwirkende/ })).not.toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Entfernt' })).toBeInTheDocument();
+      expect(await screen.findByRole('tab', { name: /Mitwirkende/ })).toHaveAttribute('aria-selected', 'true');
+      expect(await screen.findByTestId('moderation-team-card')).toBeInTheDocument();
+      expect(screen.getByText('Moderationsteam')).toBeInTheDocument();
+      expect(screen.getByText('Team Alpha')).toBeInTheDocument();
+      expect(screen.queryByText('Moderator-Anfragen')).not.toBeInTheDocument();
+      expect(apiMocks.moderatorOverview).not.toHaveBeenCalled();
+      expect(apiMocks.moderatorTeam).toHaveBeenCalled();
     });
   });
 });

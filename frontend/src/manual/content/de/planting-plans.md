@@ -30,7 +30,11 @@ Ohne Reihen wird die Pflanzenanzahl aus Fläche und Pflanzabständen geschätzt 
 
 > Beispiel: 3 Reihen à 5 m mit 25 cm Abstand in der Reihe ergeben 3 × 20 = 60 Pflanzen.
 
+Änderst du in den Details Reihenanzahl, Reihenlänge oder Reihenabstand, folgt das bearbeitbare Feld **Belegte Fläche (m²)** der Formel Reihen × Reihenlänge × Reihenabstand (gerundet auf 0,01 m², höchstens bis zur Beetfläche). Bleibt neben den Reihen ein Streifen schmaler als ein Reihenabstand, zählt diese Beetseite als voll belegt. Der Abstand in der Reihe beeinflusst die Fläche nicht; ohne bekannten Reihenabstand bleibt die Fläche unverändert. Ein manuell eingetragener Wert bleibt erhalten, bis sich Reihenanzahl, Reihenlänge oder Reihenabstand erneut ändert. Reihen und Fläche werden gemeinsam gespeichert; eine Vergrößerung wird gegen die freie Beetfläche geprüft. Bestehende Pläne ändern sich nie von selbst: Weicht die gespeicherte Fläche eines Reihenplans von dieser Regel ab, bietet ein neutraler Hinweis eine Anpassung per Klick an, ohne Reihen, Abstände oder Pflanzenanzahl zu ändern.
+
 Die Spalte **Beetmeter** blendest du über **Spalten** ein. Sie zeigt Fläche ÷ Beetbreite, also wie lang ein voll genutztes Beet mit dieser Fläche wäre – nicht die belegte Länge eines teilweise genutzten Beets und nicht die Reihenlänge. Gibst du Beetmeter ein, ändern sich Fläche und Pflanzenanzahl. Es gilt die Breite des Beets zum Pflanztermin; ohne Beet die Standard-Beetbreite aus den Projekteinstellungen (≈). Hat das Beet keine erfasste Breite, bleibt das Feld leer.
+
+Die schreibgeschützte Spalte **Erwartete Ernte** blendest du ebenfalls über **Spalten** ein. Sie zeigt die berechnete Erntemenge in der **Standard-Ernteeinheit** der Kultur (Stück oder Bund ganzzahlig über das Durchschnittsgewicht, Gramm direkt, sonst kg) und sortiert nach der berechneten Menge. Satzkulturen zeigen die Menge der gesamten Pflanzung auch ohne Erntetermine, Dauerkulturen die Prognose der aktiven Saison. Änderst du Fläche, Beetmeter, Pflanzenanzahl, Kultur oder Planungsart, aktualisiert sich der Wert spätestens beim Speichern. Fehlen Angaben wie erwarteter Ertrag, Ertragseinheit, Fläche oder Pflanzenanzahl, bleibt die Menge leer und der Hinweis (auch per Tastatur erreichbar) nennt den Grund. Denselben Wert siehst du in den **Anbauplan-Details** auf Desktop und Handy.
 
 ## Geplant und tatsächlich
 

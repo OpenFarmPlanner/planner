@@ -95,6 +95,14 @@ All but one producer live in `crops.services`:
   `target_id` is the answering user, so account deletion can remove them) and
   `moderator_role_removed` to a removed moderator, without naming the admin.
   Withdrawing an invitation and giving up the role notify nobody. No emails.
+- `farm.services.contribution_notes.notify_moderators_of_internal_note()` raises
+  `public_crop_contribution_internal_note` (#3166) to every other active
+  public-library moderator when an internal note is saved on a contribution.
+  At most one unread row per contribution and moderator (updating its timestamp
+  on subsequent notes). Never contains the note text; carries `name`, `kind`
+  and `proposal`, targets `public_crop_contribution`, opens
+  `/app/public-library-moderation?contributionId=<id>`, and is marked read when
+  that moderator opens the contribution. No emails.
 
 Further producers are the exception, and live next to the code that raises
 the situation rather than in `crops.services`:
@@ -220,6 +228,21 @@ the situation rather than in `crops.services`:
   page (`/app/public-library-moderation?contributionId=<id>`). See
   [account-trust-levels.md](./account-trust-levels.md#messages-on-a-contribution-2753).
 
+- `farm.services.token_expiry_reminders.send_token_expiry_reminders()`
+  (#3161), called inside the existing daily `cleanup_history` management
+  command (no new cron schedule needed). Sends one `api_token_expiring`
+  notification to the active owner of each unrevoked, unexpired project API
+  token whose expiry is within seven days and whose total lifetime exceeds
+  seven whole days (`expires_at - created_at >= 8 days`, matching the
+  end-of-day date-picker convention so 7-day direct-edit tokens never trigger a
+  reminder). Claimed atomically via `ProjectApiToken.expiry_reminder_sent_at`,
+  so repeated runs, catch-up after missed runs, and concurrent workers emit at
+  most one reminder per token. Never stores the token value, hash, or prefix.
+  Uses `target_type = 'api_tokens'` and `target_id = token.pk`, opening
+  `/app/account-settings#api-access`. `context` carries `name` and
+  `expires_at` (formatted in the reader's locale by `notificationDisplay.ts`).
+  No emails.
+
 The moderation-queue producers all use
 `target_type = Notification.TARGET_PUBLIC_LIBRARY_MODERATION`,
 which the frontend resolves to `/app/public-library-moderation`. There is no
@@ -271,15 +294,20 @@ boundary.
   panel to its content. They stay direct children of the `Menu` list, and the
   rows are `MenuItem`s, because MUI only gives arrow-key focus to registered
   items; a separate scrolling wrapper would cut rows or footer off the keyboard.
-- `useNotificationMenuItems.tsx` — the same entries as items of the **compact
-  topbar's** "Mehr" (⋮) menu, with the unread `Badge` moved onto that menu's
-  own button. The compact topbar has no room for another icon: adding a
-  standalone bell collapsed the page title to a single letter at 375px on
-  action-heavy pages (Anbauflächen), which is what made the responsive
-  screenshot baseline fail. Collapsing a secondary action into that menu is
-  the pattern the topbar already uses elsewhere. The "show all" link comes
-  first in that section: the whole More menu scrolls and has no sticky footer,
-  so a link after many entries would sit far below the fold.
+- `useNotificationMenuItems.tsx` — a single row at the top of the **compact
+  topbar's** "Mehr" (⋮) menu (followed by a divider), with the bell icon, the
+  "Benachrichtigungen" label, and the unread count as a red pill on the right
+  (capped at `99+`, hidden at zero or after a load error). The unread `Badge`
+  stays on the ⋮ button too. The compact topbar has no room for another icon:
+  adding a standalone bell collapsed the page title to a single letter at 375px
+  on action-heavy pages (Anbauflächen), which is what made the responsive
+  screenshot baseline fail. Collapsing notifications into one row (instead of
+  inlining up to 20 unread items) keeps project actions, help and logout
+  visible right away without scrolling (#3180). Tapping the row closes the
+  menu and opens `/app/notifications` filtered to unread entries when there are
+  any (and `!hasError`), or unfiltered otherwise; the page itself reports load
+  errors. Its accessible name includes the unread count (`bell.unreadAriaLabel`),
+  matching the bell and ⋮ button.
   It is a hook returning an array, not a component, because MUI's `Menu` reads
   its direct children for keyboard navigation. `RootLayout` calls it and hands
   the result to `GlobalMenu` as `notificationItems`, so `GlobalMenu` itself
@@ -296,12 +324,10 @@ boundary.
   request succeeded, so a failure (standard error snackbar) leaves the previous
   state exactly as it was instead of rolling back a partial guess.
 - `NotificationItemContent.tsx` — the message + relative time of one row,
-  shared by all three surfaces so unread emphasis and timestamp formatting
-  cannot drift apart. Unread rows are bold; `showUnreadDot` adds a
-  `primary.main` dot on the left (reserved but transparent once read, so the
-  text never shifts). It is on in the bell dropdown and the history list, which
-  can both show read and unread rows side by side, and off in the compact
-  "Mehr" menu, whose rows carry an icon in that slot and only list unread ones.
+  shared by the bell dropdown and the history page so unread emphasis and
+  timestamp formatting cannot drift apart. Unread rows are bold;
+  `showUnreadDot` adds a `primary.main` dot on the left (reserved but
+  transparent once read, so the text never shifts).
 - `MarkAllNotificationsReadButton.tsx` — "Alle als gelesen markieren", in the
   bell dropdown's title row and in the history page header, both wired through
   `useMarkAllNotificationsRead`. It stays visible when nothing is unread —
@@ -313,29 +339,40 @@ boundary.
   history page that menu links to.
 - `pages/NotificationHistoryPage.tsx` + `useNotificationHistory.ts` — the full
   archive at `/app/notifications`, read and unread alike, paged 20 at a time
-  through the same list endpoint. The page is account-scoped, so it is listed
-  in `PROJECT_INDEPENDENT_APP_ROUTES` (`navigation/mainNavigation.ts`).
+  through the same list endpoint, with a two-way "Alle" / "Ungelesen" filter on
+  all screen sizes (#3180). The active filter lives in the URL
+  (`?filter=unread` for unread, omitted for "Alle") so navigating back from an
+  opened notification preserves it; changing the filter resets to page 1.
+  "Ungelesen" passes `is_read=false` to filter across the whole account (not
+  only the current page). When "Ungelesen" is active and nothing is unread, the
+  page shows "Keine neuen Benachrichtigungen" and keeps the filter visible.
+  The page is account-scoped, so it is listed in
+  `PROJECT_INDEPENDENT_APP_ROUTES` (`navigation/mainNavigation.ts`).
 - `notificationDisplay.ts` — type + context → localized text,
-  target → in-app route, and `NOTIFICATION_HISTORY_ROUTE` as the one place the
-  history path is written down.
+  target → in-app route, and `NOTIFICATION_HISTORY_ROUTE` plus filter helpers
+  (`NOTIFICATION_FILTER_PARAM`, `resolveNotificationFilter`,
+  `getNotificationHistoryRoute`) as the one place the history path and filter
+  query parameter are defined.
 
-**The dropdowns show unread entries only**, filtered by the backend rather
-than out of a page of the full history: the badge counts the whole account, so
-a client-side filter would show an empty dropdown next to a non-zero badge as
-soon as no unread row sits on the newest page. They are the "what is new"
-surface; everything already seen lives on the history page, which both of them
-link to unconditionally (also when nothing is unread, where the list is
-replaced by a plain "keine neuen Benachrichtigungen" hint rather than an alarm
-or an empty section). That is what keeps the dropdown short enough to stay a
-glance instead of a page.
+**The bell dropdown and the "Ungelesen" filter show unread entries only**,
+filtered by the backend rather than out of a page of the full history: the
+badge counts the whole account, so a client-side filter would show an empty
+list next to a non-zero badge as soon as no unread row sits on the newest page.
+The bell dropdown is the "what is new" surface; everything already seen lives
+on the history page, which it links to unconditionally (also when nothing is
+unread, where the list is replaced by a plain "keine neuen Benachrichtigungen"
+hint rather than an alarm or an empty section). That is what keeps the dropdown
+short enough to stay a glance instead of a page.
 
-**Rows read while the dropdown is open stay in it.** After "Alle als gelesen
-markieren" the bell's rows switch to the read style in place and the menu
-stays open. The controller keeps rows it marked read across a background
-reload (the WebSocket invalidation the bulk update itself triggers would
-otherwise empty the list under the user's pointer) and drops them only when the
-dropdown is opened again (`refresh`), so the next open is the "what is new"
-list again.
+**Rows read while the dropdown or "Ungelesen" filter is open stay in place.**
+After marking a row read or clicking "Alle als gelesen markieren", rows switch
+to the read style in place without disappearing or refetching. On the bell,
+the controller keeps rows it marked read across a background reload (the
+WebSocket invalidation the bulk update itself triggers would otherwise empty
+the list under the user's pointer) and drops them only when the dropdown is
+opened again (`refresh`), so the next open is the "what is new" list again. On
+the history page, `applyRead` / `applyAllRead` update the loaded rows locally
+until the list is reloaded.
 
 **Marking read has one owner.** The history page holds its own paginated list
 but does *not* call the mark-read endpoint itself: it reuses

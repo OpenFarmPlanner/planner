@@ -1301,7 +1301,8 @@
         "actions": {
           "created": "Criado",
           "updated": "Editado",
-          "restored": "Restaurado"
+          "restored": "Restaurado",
+          "approval_undone": "Aprovação anulada"
         },
         "preparedBy": "Preparado por {{name}} através de um token de API"
       },
@@ -1596,6 +1597,7 @@
         "reviewStale": "A contribuição ou a ficha da biblioteca mudou durante a revisão. Analisa-a novamente.",
         "unknownBase": "Esta proposta é anterior à verificação de conflitos. Compara-a com a ficha atual: aprová-la aplica os valores propostos.",
         "varietyParentChanged": "A cultura principal da variedade ou o seu registo geral mudou ou já não está disponível. Analisa a contribuição novamente.",
+        "varietyParentFieldsInvalid": "Os campos de ligação ou fixação guardados para a cultura principal já não são válidos. Rejeita a contribuição ou pede a quem a enviou que a submeta novamente.",
         "dialogIntroRestore": "Revê o pedido de restauro da versão {{version}} de «{{name}}».",
         "dialogIntroEdit": "Alterações propostas a «{{name}}».",
         "dialogIntroNewPublish": "«{{name}}» é proposta como novo registo da biblioteca. Permanece invisível até ser aprovada.",
@@ -1619,6 +1621,12 @@
         "undoRejectConflict": "Não é possível anular a rejeição porque já houve outra ação sobre esta contribuição.",
         "undoRejectExpired": "O prazo para anular esta rejeição expirou.",
         "undoRejectError": "Não foi possível anular a rejeição.",
+        "undoApprove": "Anular",
+        "undoApproveSuccess": "A aprovação foi anulada. A contribuição está novamente pendente.",
+        "undoApproveConflict": "Não é possível anular a aprovação porque a entrada, a contribuição ou uma cultura de projeto associada já foi alterada ou importada.",
+        "undoApproveExpired": "O prazo para anular esta aprovação expirou.",
+        "undoApproveSessionRequired": "Uma aprovação só pode ser anulada na aplicação web.",
+        "undoApproveError": "Não foi possível anular a aprovação.",
         "groups": {
           "inheritedValue": "{{value}} (herdado)",
           "current": "Atual",
@@ -1737,6 +1745,7 @@
             "identity_conflict": "O registo já está na biblioteca. Revê-a individualmente.",
             "dependency_pending": "Aguarda a publicação do registo geral.",
             "parent_changed": "Cultura principal ou registo alterado. Analisa individualmente.",
+            "parent_fields_invalid": "Os campos de ligação ou fixação da cultura principal já não são válidos. Analisa individualmente.",
             "protected": "Altera um valor protegido. Decide individualmente.",
             "possible_duplicate": "Outra proposta pendente diz respeito ao mesmo registo. Revê ambas individualmente.",
             "stale": "Mudou desde o resumo. Revê-a novamente.",
@@ -1744,7 +1753,9 @@
             "question_open": "Pergunta pendente. Aguarde a resposta ou reveja-a individualmente.",
             "reply_unread": "Nova resposta de quem a enviou. Reveja-a individualmente.",
             "identity_change": "Também altera a variedade. Decida sobre ela individualmente.",
-            "deselected": "Desmarcada."
+            "deselected": "Desmarcada.",
+            "ai_suggestion_deviates": "A sugestão da IA difere de aprovar tudo.",
+            "internal_notes": "Existem notas internas."
           },
           "include": "Incluir «{{name}}»",
           "excluded": "Não incluída"
@@ -1794,6 +1805,7 @@
         "aiSuggestion": {
           "filter": {
             "approve": "Sugestão da IA: Aprovar",
+            "approve_partial": "Sugestão da IA: Aprovar parcialmente",
             "reject": "Sugestão da IA: Rejeitar",
             "unclear": "Sugestão da IA: Incerta",
             "none": "Sem sugestão da IA"
@@ -1810,6 +1822,12 @@
           "sources": "Fontes",
           "noteDraft": "Rascunho dos comentários",
           "applied": "Sugestão aplicada. Nada é guardado até escolher «Aprovar» ou «Rejeitar».",
+          "appliedReject": "Sugestão aplicada: rejeitar. Nada é guardado até escolher «Rejeitar».",
+          "renewed": "Entretanto, a sugestão foi atualizada. Verifique-a e depois utilize-a.",
+          "oppositeNoteTitle": "Verificar os comentários",
+          "oppositeNoteBody": "Os comentários provêm da sugestão da IA e podem não corresponder à sua decisão.",
+          "editNote": "Editar comentários",
+          "sendAnyway": "Enviar na mesma",
           "checkError": "Não foi possível verificar a sugestão. Tente novamente.",
           "evaluation": "Sugestões da IA dos últimos {{days}} dias: {{matched}} decididas como sugerido, {{changed}} alteradas, {{opposite}} decididas no sentido contrário, {{unclear}} sem recomendação"
         },
@@ -1848,7 +1866,11 @@
           "confirmAll_one": "Confirmar tudo ({{count}})",
           "confirmAll_many": "Confirmar tudo ({{count}})",
           "confirmAll_other": "Confirmar tudo ({{count}})"
-        }
+        },
+        "contributorLanguage": "Idioma definido: {{language}}",
+        "contributorLanguageUnknown": "desconhecido",
+        "reviewNoteLanguageKnownHint": "Escreva neste idioma se o dominar; caso contrário, em inglês.",
+        "reviewNoteLanguageUnknownHint": "O inglês é a melhor opção."
       },
       "speciesList": {
         "title": "Espécies cultivadas",
@@ -1898,7 +1920,8 @@
           "search": "Cultura ou variedade",
           "since": "De",
           "until": "Até",
-          "reported": "Apenas denunciadas"
+          "reported": "Apenas denunciadas",
+          "contributorPlaceholder": "Nome ou #412"
         },
         "markShownSeen_one": "Marcar {{count}} contribuição apresentada como vista",
         "markShownSeen_many": "Marcar {{count}} contribuições apresentadas como vistas",
@@ -2229,7 +2252,15 @@
             "removed": "{{actor}} retirou a função a {{user}}.",
             "given_up": "{{user}} deixou a função."
           }
-        }
+        },
+        "teamNameValue": "Nome da equipa: {{name}}"
+      },
+      "anonymousAccount": "Anónimo #{{id}}",
+      "team": {
+        "title": "Equipa de moderação",
+        "loadError": "Não foi possível carregar a equipa de moderação.",
+        "empty": "De momento não há moderadores.",
+        "fallbackName": "Moderador #{{id}}"
       }
     },
     "publishConfirm": {
@@ -3185,7 +3216,8 @@
         "required": "Escreva uma mensagem.",
         "tooLong": "No máximo {{max}} caracteres.",
         "invalid": "A mensagem tem de ser texto simples."
-      }
+      },
+      "shownAs": "Apresentado como: {{name}}"
     },
     "sharedScientificName": {
       "infoSpecies": "Mesma espécie botânica que:",
@@ -3242,6 +3274,32 @@
       "split": "O registo foi dividido em {{species}}.",
       "merge": "O registo foi integrado em {{species}}.",
       "swap": "O registo foi substituído por {{species}}."
+    },
+    "internalNotes": {
+      "heading": "Notas internas",
+      "empty": "Ainda não há notas internas.",
+      "fieldLabel": "Nota interna",
+      "helper": "Apenas os moderadores veem estas notas. Mantém um tom objetivo: as notas podem ser divulgadas se alguém pedir os seus dados.",
+      "save": "Guardar nota",
+      "saved": "Nota interna guardada.",
+      "saveError": "Não foi possível guardar a nota interna.",
+      "loadError": "Não foi possível carregar as notas internas.",
+      "deleted": "Nota interna eliminada.",
+      "deleteError": "Não foi possível eliminar a nota interna.",
+      "deleteTitle": "Eliminar nota interna?",
+      "deleteMessage": "Esta nota será removida permanentemente para todos os moderadores.",
+      "formerModerator": "Antigo moderador",
+      "deletedAccount": "Conta eliminada",
+      "readOnly": "Esta contribuição está encerrada; as notas internas são só de leitura.",
+      "closed": "Esta contribuição foi encerrada; as notas internas já não podem ser alteradas.",
+      "countLabel_one": "{{count}} nota interna",
+      "countLabel_other": "{{count}} notas internas",
+      "errors": {
+        "required": "Escreve uma nota.",
+        "tooLong": "Uma nota pode ter no máximo {{max}} caracteres.",
+        "invalid": "A nota tem de ser texto."
+      },
+      "countLabel_many": "{{count}} notas internas"
     }
   },
   "commands": {

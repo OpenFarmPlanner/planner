@@ -17,7 +17,6 @@
     "bedCount_one": "{{count}} canteiro",
     "bedCount_other": "{{count}} canteiros",
     "membership": "Grupo de rotação {{group}}, parcela {{position}} de {{size}}",
-    "unequal": "As parcelas do grupo {{group}} têm de ter o mesmo número de canteiros. {{counts}}",
     "saveError": "Não foi possível guardar o grupo de rotação. Verifica as parcelas e a ordem dos canteiros.",
     "loadError": "Não foi possível carregar os grupos de rotação.",
     "deleteGroup": "Eliminar grupo",
@@ -53,7 +52,15 @@
     "unavailableBed": "O canteiro {{bed}} não está disponível na época de destino.",
     "nameRequired": "Introduza um nome para o grupo.",
     "parcelRequired": "Adicione pelo menos uma parcela.",
-    "noAvailableParcels": "Não existem parcelas disponíveis para este grupo de rotação."
+    "noAvailableParcels": "Não existem parcelas disponíveis para este grupo de rotação.",
+    "withoutBedCount_one": "{{count}} série será copiada sem canteiro",
+    "withoutBedCount_many": "{{count}} séries serão copiadas sem canteiro",
+    "withoutBedCount_other": "{{count}} séries serão copiadas sem canteiro",
+    "withoutBedArea": "Área ocupada {{area}} m² (inalterada)",
+    "skippedIndividualCount_one": "{{count}} plantação individual não será copiada (sem canteiro de destino)",
+    "skippedIndividualCount_many": "{{count}} plantações individuais não serão copiadas (sem canteiro de destino)",
+    "skippedIndividualCount_other": "{{count}} plantações individuais não serão copiadas (sem canteiro de destino)",
+    "layoutKept": "Disposição mantida"
   },
   "title": "Parcelas e canteiros",
   "addField": "Parcela",
@@ -781,5 +788,15 @@
       "blocked": "A importação foi interrompida devido a conflitos ou erros. Nada foi alterado.",
       "applyFailed": "Não foi possível concluir a importação. Nenhuma área foi criada."
     }
+  },
+  "lockedCellReasons": {
+    "plannedPlantCount": "O número de plantas é calculado a partir das séries.",
+    "rotationGroupField": "O grupo de rotação altera-se em «Gerir grupos de rotação».",
+    "rotationGroupOther": "Os grupos de rotação aplicam-se apenas às parcelas.",
+    "plantingPlanRow": "As séries são editadas na página «Plano de cultivo».",
+    "availableAfterSaving": "Disponível depois de guardar a linha.",
+    "cultivationEnvironmentLocation": "O ambiente de cultivo é definido na parcela.",
+    "cultivationEnvironmentBed": "O ambiente de cultivo é definido na parcela principal.",
+    "projectReadOnly": "Este projeto está em modo só de leitura para si."
   }
 }

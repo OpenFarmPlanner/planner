@@ -1260,7 +1260,8 @@
         "actions": {
           "created": "Erstellt",
           "updated": "Bearbeitet",
-          "restored": "Wiederhergestellt"
+          "restored": "Wiederhergestellt",
+          "approval_undone": "Freigabe rückgängig gemacht"
         },
         "preparedBy": "Vorbereitet von {{name}} über ein API-Token"
       },
@@ -1548,6 +1549,7 @@
         "reviewStale": "Der Beitrag oder der Bibliothekseintrag hat sich während der Prüfung geändert. Prüfe ihn erneut.",
         "unknownBase": "Dieser Vorschlag ist älter als die Konfliktprüfung. Vergleiche ihn mit dem aktuellen Eintrag: Die Freigabe übernimmt die vorgeschlagenen Werte.",
         "varietyParentChanged": "Die übergeordnete Kultur der Sorte oder ihr allgemeiner Eintrag hat sich geändert oder ist nicht mehr verfügbar. Prüfe den Beitrag erneut.",
+        "varietyParentFieldsInvalid": "Die gespeicherten Übernahme- oder Fixierungsfelder der übergeordneten Kultur sind nicht mehr gültig. Lehne den Beitrag ab oder bitte die einreichende Person, ihn erneut einzureichen.",
         "dialogIntroRestore": "Version {{version}} von „{{name}}“ soll wiederhergestellt werden.",
         "dialogIntroEdit": "Vorgeschlagene Änderungen an „{{name}}“.",
         "dialogIntroNewPublish": "„{{name}}“ soll neu in die Kulturbibliothek aufgenommen werden. Der Eintrag ist bis zur Freigabe unsichtbar.",
@@ -1571,6 +1573,12 @@
         "undoRejectConflict": "Die Ablehnung kann nicht rückgängig gemacht werden, weil dieser Beitrag inzwischen anderweitig bearbeitet wurde.",
         "undoRejectExpired": "Die Zeit zum Rückgängigmachen dieser Ablehnung ist abgelaufen.",
         "undoRejectError": "Die Ablehnung konnte nicht rückgängig gemacht werden.",
+        "undoApprove": "Rückgängig",
+        "undoApproveSuccess": "Die Freigabe wurde rückgängig gemacht. Der Beitrag ist wieder offen.",
+        "undoApproveConflict": "Die Freigabe kann nicht rückgängig gemacht werden, weil der Eintrag, der Beitrag oder eine verknüpfte Projektkultur inzwischen geändert oder importiert wurde.",
+        "undoApproveExpired": "Die Zeit zum Rückgängigmachen dieser Freigabe ist abgelaufen.",
+        "undoApproveSessionRequired": "Eine Freigabe kann nur in der Web-App rückgängig gemacht werden.",
+        "undoApproveError": "Die Freigabe konnte nicht rückgängig gemacht werden.",
         "groups": {
           "inheritedValue": "{{value}} (geerbt)",
           "current": "Aktuell",
@@ -1687,6 +1695,7 @@
             "identity_conflict": "Der Eintrag ist bereits in der Bibliothek. Prüfe ihn einzeln.",
             "dependency_pending": "Wartet auf die Veröffentlichung des allgemeinen Eintrags.",
             "parent_changed": "Übergeordnete Kultur oder Eintrag geändert. Einzeln prüfen.",
+            "parent_fields_invalid": "Übernahme- oder Fixierungsfelder der übergeordneten Kultur sind nicht mehr gültig. Einzeln prüfen.",
             "protected": "Ändert einen geschützten Wert. Entscheide ihn einzeln.",
             "possible_duplicate": "Ein weiterer offener Vorschlag betrifft denselben Eintrag. Prüfe beide einzeln.",
             "stale": "Hat sich seit der Zusammenfassung geändert. Prüfe ihn erneut.",
@@ -1694,7 +1703,9 @@
             "question_open": "Rückfrage offen. Warte auf die Antwort oder prüfe ihn einzeln.",
             "reply_unread": "Neue Antwort der einreichenden Person. Prüfe ihn einzeln.",
             "identity_change": "Ändert auch die Sorte. Entscheide einzeln darüber.",
-            "deselected": "Von dir abgewählt."
+            "deselected": "Von dir abgewählt.",
+            "ai_suggestion_deviates": "Der KI-Vorschlag weicht von „ganz annehmen“ ab.",
+            "internal_notes": "Es gibt interne Notizen."
           },
           "include": "„{{name}}“ übernehmen",
           "excluded": "Nicht übernommen"
@@ -1744,6 +1755,7 @@
         "aiSuggestion": {
           "filter": {
             "approve": "KI-Vorschlag: Annehmen",
+            "approve_partial": "KI-Vorschlag: Teilweise annehmen",
             "reject": "KI-Vorschlag: Ablehnen",
             "unclear": "KI-Vorschlag: Unklar",
             "none": "Ohne KI-Vorschlag"
@@ -1760,6 +1772,12 @@
           "sources": "Quellen",
           "noteDraft": "Entwurf der Rückmeldung",
           "applied": "Vorschlag übernommen. Gespeichert wird erst mit „Annehmen“ oder „Ablehnen“.",
+          "appliedReject": "Vorschlag übernommen: Ablehnen. Gespeichert wird erst mit „Ablehnen“.",
+          "renewed": "Der Vorschlag wurde inzwischen erneuert. Prüfe ihn und übernimm ihn dann.",
+          "oppositeNoteTitle": "Rückmeldung prüfen",
+          "oppositeNoteBody": "Die Rückmeldung stammt aus dem KI-Vorschlag und passt vielleicht nicht zu deiner Entscheidung.",
+          "editNote": "Rückmeldung bearbeiten",
+          "sendAnyway": "Trotzdem senden",
           "checkError": "Der Vorschlag konnte nicht geprüft werden. Versuche es erneut.",
           "evaluation": "KI-Vorschläge der letzten {{days}} Tage: {{matched}} wie vorgeschlagen entschieden, {{changed}} geändert, {{opposite}} gegenteilig entschieden, {{unclear}} ohne Empfehlung"
         },
@@ -1794,7 +1812,11 @@
           "reviewIntro": "Bestätigt werden alle angehakten Änderungen ohne eigene Entscheidung, jeweils im hier gezeigten Stand. Die übrigen bleiben mit Grund im Paket.",
           "confirmAll_one": "Alle bestätigen ({{count}})",
           "confirmAll_other": "Alle bestätigen ({{count}})"
-        }
+        },
+        "contributorLanguage": "Spracheinstellung: {{language}}",
+        "contributorLanguageUnknown": "unbekannt",
+        "reviewNoteLanguageKnownHint": "Schreib in dieser Sprache, wenn du sie beherrschst, sonst auf Englisch.",
+        "reviewNoteLanguageUnknownHint": "Schreib am besten auf Englisch."
       },
       "speciesList": {
         "title": "Kulturarten",
@@ -1844,7 +1866,8 @@
           "search": "Kultur oder Sorte",
           "since": "Von",
           "until": "Bis",
-          "reported": "Nur gemeldete"
+          "reported": "Nur gemeldete",
+          "contributorPlaceholder": "Name oder #412"
         },
         "markShownSeen_one": "{{count}} angezeigten Beitrag als gesehen markieren",
         "markShownSeen_other": "{{count}} angezeigte Beiträge als gesehen markieren",
@@ -2167,7 +2190,15 @@
             "removed": "{{actor}} hat {{user}} die Rolle entzogen.",
             "given_up": "{{user}} hat die Rolle abgegeben."
           }
-        }
+        },
+        "teamNameValue": "Teamname: {{name}}"
+      },
+      "anonymousAccount": "Anonym #{{id}}",
+      "team": {
+        "title": "Moderationsteam",
+        "loadError": "Das Moderationsteam konnte nicht geladen werden.",
+        "empty": "Derzeit gibt es keine Moderatoren.",
+        "fallbackName": "Moderator #{{id}}"
       }
     },
     "publishConfirm": {
@@ -3081,7 +3112,8 @@
         "required": "Schreib eine Nachricht.",
         "tooLong": "Höchstens {{max}} Zeichen.",
         "invalid": "Die Nachricht muss reiner Text sein."
-      }
+      },
+      "shownAs": "Erscheint als: {{name}}"
     },
     "sharedScientificName": {
       "infoSpecies": "Gleiche botanische Art wie:",
@@ -3130,6 +3162,31 @@
       "split": "Der Eintrag wurde in {{species}} aufgeteilt.",
       "merge": "Der Eintrag wurde in {{species}} zusammengeführt.",
       "swap": "Der Eintrag wurde durch {{species}} ersetzt."
+    },
+    "internalNotes": {
+      "heading": "Interne Notizen",
+      "empty": "Noch keine internen Notizen.",
+      "fieldLabel": "Interne Notiz",
+      "helper": "Nur Moderatoren sehen diese Notizen. Bitte sachlich bleiben: Notizen können bei einer Datenauskunft herausgegeben werden.",
+      "save": "Notiz speichern",
+      "saved": "Interne Notiz gespeichert.",
+      "saveError": "Die interne Notiz konnte nicht gespeichert werden.",
+      "loadError": "Die internen Notizen konnten nicht geladen werden.",
+      "deleted": "Interne Notiz gelöscht.",
+      "deleteError": "Die interne Notiz konnte nicht gelöscht werden.",
+      "deleteTitle": "Interne Notiz löschen?",
+      "deleteMessage": "Diese Notiz wird dauerhaft für alle Moderatoren entfernt.",
+      "formerModerator": "Ehemaliger Moderator",
+      "deletedAccount": "Gelöschtes Konto",
+      "readOnly": "Dieser Beitrag ist abgeschlossen; interne Notizen sind schreibgeschützt.",
+      "closed": "Dieser Beitrag wurde abgeschlossen; interne Notizen können nicht mehr geändert werden.",
+      "countLabel_one": "{{count}} interne Notiz",
+      "countLabel_other": "{{count}} interne Notizen",
+      "errors": {
+        "required": "Bitte schreibe eine Notiz.",
+        "tooLong": "Eine Notiz darf höchstens {{max}} Zeichen lang sein.",
+        "invalid": "Die Notiz muss Text sein."
+      }
     }
   },
   "commands": {

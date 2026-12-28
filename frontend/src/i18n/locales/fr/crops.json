@@ -1301,7 +1301,8 @@
         "actions": {
           "created": "Création",
           "updated": "Modification",
-          "restored": "Restauration"
+          "restored": "Restauration",
+          "approval_undone": "Validation annulée"
         },
         "preparedBy": "Préparée par {{name}} via un jeton API"
       },
@@ -1598,6 +1599,7 @@
         "reviewStale": "La contribution ou la fiche a changé pendant votre examen. Examinez-la à nouveau.",
         "unknownBase": "Cette proposition est antérieure au contrôle des conflits. Comparez-la avec la fiche actuelle : l’accepter applique les valeurs proposées.",
         "varietyParentChanged": "La culture parente de la variété ou sa fiche générale a changé ou n’est plus disponible. Examinez à nouveau la contribution.",
+        "varietyParentFieldsInvalid": "Les champs d’association ou d’épinglage enregistrés pour la culture parente ne sont plus valides. Refusez la contribution ou demandez à l’auteur de la soumettre à nouveau.",
         "dialogIntroRestore": "Examinez la demande de restauration de la version {{version}} de « {{name}} ».",
         "dialogIntroEdit": "Modifications proposées pour « {{name}} ».",
         "dialogIntroNewPublish": "« {{name}} » est proposée comme nouvelle fiche de la bibliothèque de cultures. Elle reste invisible jusqu'à son approbation.",
@@ -1621,6 +1623,12 @@
         "undoRejectConflict": "Impossible d'annuler ce refus, car cette contribution a déjà fait l'objet d'une autre action.",
         "undoRejectExpired": "Le délai pour annuler ce refus est écoulé.",
         "undoRejectError": "Impossible d'annuler le refus.",
+        "undoApprove": "Annuler",
+        "undoApproveSuccess": "La validation a été annulée. La contribution est de nouveau en attente.",
+        "undoApproveConflict": "Impossible d'annuler cette validation, car la fiche, la contribution ou une culture de projet liée a déjà été modifiée ou importée.",
+        "undoApproveExpired": "Le délai pour annuler cette validation est écoulé.",
+        "undoApproveSessionRequired": "Une validation ne peut être annulée que dans l'application web.",
+        "undoApproveError": "Impossible d'annuler la validation.",
         "groups": {
           "inheritedValue": "{{value}} (hérité)",
           "current": "Actuel",
@@ -1739,6 +1747,7 @@
             "identity_conflict": "La fiche existe déjà dans la bibliothèque. Examinez-la individuellement.",
             "dependency_pending": "Attend la publication de la fiche générale.",
             "parent_changed": "Culture parente ou fiche modifiée. À examiner individuellement.",
+            "parent_fields_invalid": "Les champs d’association ou d’épinglage de la culture parente ne sont plus valides. À examiner individuellement.",
             "protected": "Modifie une valeur protégée. Décidez-en individuellement.",
             "possible_duplicate": "Une autre proposition ouverte concerne la même fiche. Examinez-les individuellement.",
             "stale": "A changé depuis le résumé. Examinez-la à nouveau.",
@@ -1746,7 +1755,9 @@
             "question_open": "Question en attente. Attendez la réponse ou examinez-la individuellement.",
             "reply_unread": "Nouvelle réponse de l’auteur. Examinez-la individuellement.",
             "identity_change": "Modifie aussi la variété. Décidez-en individuellement.",
-            "deselected": "Désélectionnée par vous."
+            "deselected": "Désélectionnée par vous.",
+            "ai_suggestion_deviates": "La suggestion de l'IA diffère de tout approuver.",
+            "internal_notes": "Il y a des notes internes."
           },
           "include": "Inclure « {{name}} »",
           "excluded": "Non incluse"
@@ -1796,6 +1807,7 @@
         "aiSuggestion": {
           "filter": {
             "approve": "Suggestion de l'IA : Approuver",
+            "approve_partial": "Suggestion de l'IA : Approuver en partie",
             "reject": "Suggestion de l'IA : Refuser",
             "unclear": "Suggestion de l'IA : Incertain",
             "none": "Sans suggestion de l'IA"
@@ -1812,6 +1824,12 @@
           "sources": "Sources",
           "noteDraft": "Brouillon du retour",
           "applied": "Suggestion reprise. Rien n'est enregistré avant que vous choisissiez « Approuver » ou « Refuser ».",
+          "appliedReject": "Suggestion reprise : refuser. Rien n'est enregistré avant que vous choisissiez « Refuser ».",
+          "renewed": "La suggestion a été mise à jour entre-temps. Vérifiez-la avant de la reprendre.",
+          "oppositeNoteTitle": "Vérifier le retour",
+          "oppositeNoteBody": "Le retour provient de la suggestion de l'IA et ne correspond peut-être pas à votre décision.",
+          "editNote": "Modifier le retour",
+          "sendAnyway": "Envoyer quand même",
           "checkError": "La suggestion n'a pas pu être vérifiée. Réessayez.",
           "evaluation": "Suggestions de l'IA des {{days}} derniers jours : {{matched}} décidées comme suggéré, {{changed}} modifiées, {{opposite}} décidées dans le sens contraire, {{unclear}} sans recommandation"
         },
@@ -1850,7 +1868,11 @@
           "confirmAll_one": "Tout confirmer ({{count}})",
           "confirmAll_many": "Tout confirmer ({{count}})",
           "confirmAll_other": "Tout confirmer ({{count}})"
-        }
+        },
+        "contributorLanguage": "Langue choisie : {{language}}",
+        "contributorLanguageUnknown": "inconnue",
+        "reviewNoteLanguageKnownHint": "Écrivez dans cette langue si vous la maîtrisez, sinon en anglais.",
+        "reviewNoteLanguageUnknownHint": "L’anglais est préférable."
       },
       "speciesList": {
         "title": "Espèces cultivées",
@@ -1900,7 +1922,8 @@
           "search": "Culture ou variété",
           "since": "Du",
           "until": "Au",
-          "reported": "Signalées uniquement"
+          "reported": "Signalées uniquement",
+          "contributorPlaceholder": "Nom ou #412"
         },
         "markShownSeen_one": "Marquer {{count}} contribution affichée comme vue",
         "markShownSeen_many": "Marquer {{count}} contributions affichées comme vues",
@@ -2231,7 +2254,15 @@
             "removed": "{{actor}} a retiré le rôle à {{user}}.",
             "given_up": "{{user}} a renoncé au rôle."
           }
-        }
+        },
+        "teamNameValue": "Nom d’équipe : {{name}}"
+      },
+      "anonymousAccount": "Anonyme #{{id}}",
+      "team": {
+        "title": "Équipe de modération",
+        "loadError": "Impossible de charger l’équipe de modération.",
+        "empty": "Il n’y a actuellement aucun modérateur.",
+        "fallbackName": "Modérateur #{{id}}"
       }
     },
     "publishConfirm": {
@@ -3185,7 +3216,8 @@
         "required": "Saisissez un message.",
         "tooLong": "{{max}} caractères au maximum.",
         "invalid": "Le message doit être du texte brut."
-      }
+      },
+      "shownAs": "Affiché sous le nom : {{name}}"
     },
     "sharedScientificName": {
       "infoSpecies": "Même espèce botanique que :",
@@ -3242,6 +3274,32 @@
       "split": "La fiche a été scindée en {{species}}.",
       "merge": "La fiche a été fusionnée dans {{species}}.",
       "swap": "La fiche a été remplacée par {{species}}."
+    },
+    "internalNotes": {
+      "heading": "Notes internes",
+      "empty": "Aucune note interne pour le moment.",
+      "fieldLabel": "Note interne",
+      "helper": "Seuls les modérateurs voient ces notes. Veuillez rester factuel : les notes peuvent être communiquées en cas de demande d’accès aux données.",
+      "save": "Enregistrer la note",
+      "saved": "Note interne enregistrée.",
+      "saveError": "Impossible d’enregistrer la note interne.",
+      "loadError": "Impossible de charger les notes internes.",
+      "deleted": "Note interne supprimée.",
+      "deleteError": "Impossible de supprimer la note interne.",
+      "deleteTitle": "Supprimer la note interne ?",
+      "deleteMessage": "Cette note sera définitivement supprimée pour tous les modérateurs.",
+      "formerModerator": "Ancien modérateur",
+      "deletedAccount": "Compte supprimé",
+      "readOnly": "Cette contribution est close ; les notes internes sont en lecture seule.",
+      "closed": "Cette contribution a été close ; les notes internes ne peuvent plus être modifiées.",
+      "countLabel_one": "{{count}} note interne",
+      "countLabel_other": "{{count}} notes internes",
+      "errors": {
+        "required": "Écrivez une note.",
+        "tooLong": "Une note peut contenir au maximum {{max}} caractères.",
+        "invalid": "La note doit être du texte."
+      },
+      "countLabel_many": "{{count}} notes internes"
     }
   },
   "commands": {

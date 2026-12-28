@@ -13,7 +13,11 @@ from typing import Any
 
 from rest_framework import serializers
 
-from config.languages import DEFAULT_LANGUAGE_CODE, resolve_request_language
+from config.languages import (
+    DEFAULT_LANGUAGE_CODE,
+    explicit_ui_language,
+    resolve_request_language,
+)
 from farm.models import PublicCropChangeProposal
 from farm.services import (
     moderation_queue,
@@ -227,7 +231,10 @@ class _MinimalProposalFieldsMixin:
     context: dict[str, Any]
 
     def get_contributor(self, obj: PublicCropChangeProposal) -> dict[str, str | None]:
-        return _contributor_labels(self.context).contributor(obj.proposed_by_id)
+        return _contributor_labels(self.context).contributor(
+            obj.proposed_by_id,
+            language=explicit_ui_language(obj.proposed_by) or None,
+        )
 
     def get_summary(self, obj: PublicCropChangeProposal) -> str:
         return moderation_queue_privacy.minimal_summary(obj.summary)[0]

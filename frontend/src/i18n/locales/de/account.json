@@ -21,7 +21,7 @@
     "description": "Dieser Name gehört zu deinem Konto und wird als Urheber:in bei allen Kulturen angezeigt, die du in der Kulturbibliothek veröffentlicht hast oder noch veröffentlichst.",
     "publicDisplayName": "Name bei Veröffentlichungen",
     "noPublicDisplayName": "Anonym",
-    "helperText": "Ohne Namen veröffentlichst du anonym. Legst du später einen Namen fest, erscheint er automatisch bei allen bereits veröffentlichten Kulturen als Urheber – entfernst du ihn wieder, werden diese Kulturen wieder anonym angezeigt. Der Name muss eindeutig sein und darf noch von niemandem sonst verwendet werden.",
+    "helperText": "Ohne Namen veröffentlichst du anonym. Legst du später einen Namen fest, erscheint er automatisch bei allen bereits veröffentlichten Kulturen als Urheber – entfernst du ihn wieder, werden diese Kulturen wieder anonym angezeigt. Der Name muss eindeutig sein und darf noch von niemandem sonst verwendet werden. Ohne Namen sieht die Moderation der Kulturbibliothek deine Beiträge unter einer Kontonummer.",
     "actions": {
       "setPublicDisplayName": "Namen festlegen",
       "editPublicDisplayName": "Namen ändern"
@@ -53,7 +53,16 @@
       "message": "Du verlierst sofort die Moderationsrechte. Deine Beiträge und Entscheidungen bleiben erhalten.",
       "done": "Du hast die Moderatorrolle abgegeben."
     },
-    "motivationRequired": "Schreib, warum du moderieren möchtest."
+    "motivationRequired": "Schreib, warum du moderieren möchtest.",
+    "team": {
+      "nameLabel": "Name im Moderationsteam",
+      "languagesLabel": "Sprachen, in denen du moderieren kannst",
+      "visibilityHint": "Andere Moderatoren sehen diesen Namen und deine Sprachen, aber nicht deine E-Mail-Adresse.",
+      "nameRequired": "Bitte gib einen Namen für das Moderationsteam ein.",
+      "languagesRequired": "Bitte wähle mindestens eine Sprache aus.",
+      "save": "Speichern",
+      "saved": "Teamangaben gespeichert."
+    }
   },
   "actions": {
     "saveProfile": "Profil speichern",

@@ -4,6 +4,7 @@ import {
 } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
 import type { YieldComparison, YieldComparisonSeason } from '../api/types';
+import { wholeWordWrapSx } from '../components/text/wholeWordWrapStyles';
 import { formatHarvestQuantity, formatHarvestTotals, formatYieldPerAreaValue } from '../harvests/harvestDisplay';
 import { useTranslation } from '../i18n';
 import { formatCropLossExtent } from '../planting-plans/cropLossDisplay';
@@ -173,13 +174,20 @@ export function YieldSeasonDetails({ comparison, cropName, showTitle = true }: {
       {showTitle && <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 600 }}>{cropName}</Typography>}
       <Typography variant="body2" color="text.secondary">{t('comparison.tableScope')}</Typography>
     </Box>
-    <Table size="small" aria-label={cropName} sx={{
+    <Table size="small" aria-label={cropName} sx={theme => ({
       tableLayout: 'fixed',
-      '& .MuiTableCell-root': { px: { xs: 1, sm: 2 }, verticalAlign: 'top' },
-    }}>
+      '& .MuiTableCell-root': { px: { xs: 0.75, sm: 2 }, verticalAlign: 'top' },
+      '& .MuiTableHead-root .MuiTableCell-head': {
+        ...wholeWordWrapSx,
+        [theme.breakpoints.down('sm')]: {
+          fontSize: '0.75rem',
+          lineHeight: 1.25,
+        },
+      },
+    })}>
       <TableHead><TableRow>
-        <TableCell scope="col" sx={{ width: { xs: '25%', sm: '24%' } }}>{t('comparison.season')}</TableCell>
-        <TableCell scope="col" sx={{ width: { xs: '36%', sm: '33%' } }}>{t('comparison.forecast')}</TableCell>
+        <TableCell scope="col" sx={{ width: { xs: '26%', sm: '24%' } }}>{t('comparison.season')}</TableCell>
+        <TableCell scope="col" sx={{ width: { xs: '42%', sm: '33%' } }}>{t('comparison.forecast')}</TableCell>
         <TableCell scope="col">{t('comparison.recorded')}</TableCell>
       </TableRow></TableHead>
       <TableBody>

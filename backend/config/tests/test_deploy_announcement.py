@@ -101,6 +101,81 @@ class AnnouncementStateTests(AnnouncementTestCase):
             sorted(path.name for path in self.directory.iterdir()), ['deploy-announcement'],
         )
 
+    def test_unlocked_payload_reports_duration_and_no_update_remaining(self) -> None:
+        with override_settings(DEPLOY_EXPECTED_DURATION_SECONDS=300):
+            payload = deploy_announcement.public_payload(NOW)
+        self.assertEqual(payload['maintenance_locked'], False)
+        self.assertEqual(payload['expected_duration_seconds'], 300)
+        self.assertIsNone(payload['update_remaining_seconds'])
+
+    def test_lock_without_announcement_reports_remaining_from_server_clock(self) -> None:
+        from config import maintenance
+
+        self.directory.mkdir(parents=True)
+        started = NOW - timedelta(seconds=95)
+        (self.directory / maintenance.WRITE_LOCK_FILE).write_text(
+            json.dumps({'since': started.isoformat(), 'retry_after': 60}),
+            encoding='utf-8',
+        )
+        with override_settings(DEPLOY_EXPECTED_DURATION_SECONDS=240):
+            payload = deploy_announcement.public_payload(NOW)
+        self.assertIsNone(payload['announcement'])
+        self.assertEqual(payload['maintenance_locked'], True)
+        self.assertEqual(payload['expected_duration_seconds'], 240)
+        self.assertEqual(payload['update_remaining_seconds'], 145)
+
+    def test_lock_uses_earliest_sentinel_so_maintenance_does_not_reset_timer(self) -> None:
+        from config import maintenance
+
+        self.directory.mkdir(parents=True)
+        lock_since = NOW - timedelta(seconds=120)
+        maint_since = NOW - timedelta(seconds=30)
+        (self.directory / maintenance.WRITE_LOCK_FILE).write_text(
+            json.dumps({'since': lock_since.isoformat(), 'retry_after': 60}),
+            encoding='utf-8',
+        )
+        (self.directory / maintenance.MAINTENANCE_FILE).write_text(
+            json.dumps({'since': maint_since.isoformat(), 'retry_after': 60}),
+            encoding='utf-8',
+        )
+        with override_settings(DEPLOY_EXPECTED_DURATION_SECONDS=240):
+            payload = deploy_announcement.public_payload(NOW)
+        self.assertEqual(payload['update_remaining_seconds'], 120)
+
+    def test_lock_outlasting_announcement_and_expected_duration_clamps_to_zero(self) -> None:
+        from config import maintenance
+
+        deploy_announcement.announce(NOW + timedelta(minutes=1), now=NOW)
+        self.directory.mkdir(parents=True, exist_ok=True)
+        lock_since = NOW + timedelta(minutes=1)
+        (self.directory / maintenance.WRITE_LOCK_FILE).write_text(
+            json.dumps({'since': lock_since.isoformat(), 'retry_after': 60}),
+            encoding='utf-8',
+        )
+        later = NOW + timedelta(minutes=20)
+        with override_settings(DEPLOY_EXPECTED_DURATION_SECONDS=240):
+            payload = deploy_announcement.public_payload(later)
+        self.assertIsNone(payload['announcement'])
+        self.assertEqual(payload['maintenance_locked'], True)
+        self.assertEqual(payload['update_remaining_seconds'], 0)
+
+    def test_lock_with_missing_since_falls_back_to_announcement_or_duration(self) -> None:
+        from config import maintenance
+
+        self.directory.mkdir(parents=True, exist_ok=True)
+        (self.directory / maintenance.WRITE_LOCK_FILE).write_text('', encoding='utf-8')
+        with override_settings(DEPLOY_EXPECTED_DURATION_SECONDS=240):
+            self.assertEqual(
+                deploy_announcement.public_payload(NOW)['update_remaining_seconds'], 240,
+            )
+            deploy_announcement.announce(NOW + timedelta(seconds=10), now=NOW)
+            self.assertEqual(
+                deploy_announcement.public_payload(NOW + timedelta(seconds=70))[
+                    'update_remaining_seconds'
+                ],
+                180,
+            )
+
 
 class AnnouncementCommandTests(AnnouncementTestCase):
     def run_command(self, *args: str) -> str:
@@ -164,4 +239,12 @@ class AnnouncementCommandTests(AnnouncementTestCase):
         ) as broadcast:
             self.run_command('announce', '--in-minutes', '5')
             self.run_command('withdraw')
+        self.assertEqual(broadcast.call_count, 2)
+
+    def test_lock_and_unlock_notify_the_open_sockets(self) -> None:
+        with patch(
+            'farm.management.commands.maintenance.broadcast_deploy_announcement_changed',
+        ) as broadcast:
+            self.run_command('lock-writes', '--wait-timeout', '1')
+            self.run_command('unlock-writes')
         self.assertEqual(broadcast.call_count, 2)

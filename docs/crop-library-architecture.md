@@ -916,8 +916,9 @@ only a superuser's `library_direct_edit` token (#1650) still writes live.
 - **Who prepares.** `ProjectApiToken.prepares_library_changes()`: a `write` or
   `delete` token with `library_prepare_changes` (moderators and superusers)
   or a moderator's legacy `library_direct_edit` token (#2761), an active
-  owner who is still a moderator, and an expiry within seven days of the
-  token's creation. `farm.crops.moderation.prepared_change_token(request)`
+  owner who is still a moderator, and an expiry within 365 days of creation
+  (`library_prepare_changes`, #3161) or seven days for a legacy
+  `library_direct_edit` token (#2761). `farm.crops.moderation.prepared_change_token(request)`
   routes the entry editor (`PUT`/`PATCH`, `relink-species`) to
   `farm/services/change_packages.py`. Any other token keeps its own path; the
   option and the superuser's direct option exclude each other.
@@ -1017,6 +1018,40 @@ see a notice above the comment fields with an inline field to set one through
 the account endpoint; posting anonymously stays allowed. Public names starting
 with "Anonym"/"Anonymous" (case-insensitive) are rejected as reserved so they
 cannot be mistaken for a pseudonym.
+
+**Moderation area (#3159).** Inside the crop-library moderation area,
+moderator *browser sessions* (`crops.permissions.is_moderator_browser_session`)
+see anonymous contributors under their stable account ID with a `#` prefix
+(`Anonym #412` / `Anonymous #412`, via the shared frontend helper
+`formatModeratedContributorLabel`) and deleted accounts as `Gelöschtes Konto` /
+`Deleted account`, so moderators can recognize contributions from the same
+account without lifting anonymity (no username, email or legal name, and no
+account link). The `#` distinguishes this stable number from the per-topic or
+per-entry `Anonym 2` pseudonyms above, which stay unchanged. It applies to
+contributors in the queue, review dialog, merge candidates, bulk approval,
+directly published contributions, crop species proposals, the moderator message
+thread, and the contributor trust list/dialog; moderator labels stay unchanged.
+`contributor_id` (proposals), `proposed_by_id` (crop species, omitted entirely
+outside moderator browser sessions), `contributor.id` (merge candidates and
+live contributions), and `author_id` on contributor entries in the moderator
+message thread are strictly omitted/null for non-moderators, visitors, project
+views, API tokens, crop-library tokens and MCP connections (#2750).
+
+**Moderation team & internal notes (#3166).** Applying for or accepting a
+moderator role requires a team name (max 255 characters, separate from the
+public display name) and at least one supported moderation language, stored in
+`PublicLibraryModeratorProfile` (and temporarily on
+`PublicLibraryModeratorRequest` while pending; cleared on rejection, role end or
+account deletion). Moderators manage both in account settings and see their team
+in the *Contributors* tab (available to every moderator) via the session-only
+`GET /api/public-library/moderators/team/` endpoint (`user_id`, `name`,
+`languages`, `is_admin` — never emails, usernames, invitations or role history).
+Admins keep their existing *Moderators* card enhanced with team name and
+languages. Internal notes on contributions live in their own table
+(`PublicCropChangeProposalInternalNote`), accessed strictly through moderator
+browser-session endpoints (`/api/public-crops/contribution-notes/<id>/` and
+`.../<note_id>/`), with `internal_note_count` annotated on the session queue
+only.
 
 Discussion records and public revisions (`PublicCropRevision`) do not
 touch project-owned `Crop` rows. Editing or reverting a public entry changes
@@ -1486,7 +1521,8 @@ only to moderator sessions, a moderator's opted-in
 connection with the same switch (#2750). Moderator sessions also see the
 moderator comments and the contributor's display name and trust level; tokens
 and connections get no personal data at all (contributors as a per-response
-label such as `contributor_1`, notes replaced by flags, see
+label such as `contributor_1` with their explicit UI language setting, or
+`null` when unknown, #3163; notes replaced by flags, see
 [agent-api.md](./agent-api.md#moderation-queue-read-access-moderator-opt-in)).
 Decisions remain web-UI-only.
 
@@ -1513,19 +1549,68 @@ The rules live in `farm/services/moderation_suggestions.py`:
   marks it, and the review dialog says *Veraltet, der Beitrag wurde seither
   geändert* and refuses to take it over.
 - **Moderation view.** Pending rows carry a marker (`ai_suggestion:
-  {recommendation, outdated}` on `pending-change-proposals`, sessions only) and
-  the queue filter *KI-Vorschlag* (*Annehmen*, *Ablehnen*, *Unklar*, *Ohne
-  KI-Vorschlag*). The review (`.../change-proposals/{id}/review/`, sessions
+  {recommendation, outdated, partial}` on `pending-change-proposals`, sessions
+  only; `partial` is `true` when a suggested approval rejects at least one field
+  group, and missing values are treated as complete approvals) and the queue
+  filter *KI-Vorschlag* (*Annehmen*, *Teilweise annehmen*, *Ablehnen*, *Unklar*,
+  *Ohne KI-Vorschlag*). A partial approval carries the label **KI-Vorschlag:
+  Teilweise annehmen** (outlined `warning` color alongside the text) in the
+  queue, the bulk summary and the review panel heading; *Annehmen* lists only
+  complete approvals. The review (`.../change-proposals/{id}/review/`, sessions
   only) returns the full suggestion; the dialog shows it next to the comparison
   with reason, sources (only public http/https URLs without credentials become
   links, everything else is plain text), connection name and date. The panel
   appears only for pending contributions in the *Offen* view. **KI-Vorschlag übernehmen** reloads the review
   first: if the contribution changed meanwhile, the suggestion is marked
-  outdated; otherwise it fills the field-group decisions (only those each group
-  allows) and the feedback note. Nothing is saved until the moderator chooses
-  the existing *Annehmen* or *Ablehnen*. The bulk approval lists each
-  contribution's suggestion; its rules are unchanged. The moderation page loads
-  the evaluation totals alongside the queue, never holding it up.
+  outdated; if the AI client stored a newer suggestion while the dialog was
+  open, the first click shows the new version with a notice
+  (*Der Vorschlag wurde inzwischen erneuert. Prüfe ihn und übernimm ihn dann.*)
+  and leaves the form unchanged until a second click; otherwise it fills the
+  field-group decisions (only those each group allows) and the feedback note.
+  For a suggested rejection every individually rejectable open group is set to
+  *Nicht übernehmen* (non-rejectable groups keep their defaults), *Ablehnen*
+  becomes the prominent (`contained`) button while *Annehmen* drops to
+  `outlined`, and the status line states *Vorschlag übernommen: Ablehnen.
+  Gespeichert wird erst mit „Ablehnen“.* (switching a rejectable group back to
+  *Übernehmen* restores the normal button emphasis; *Ablehnen* still sends no
+  group decisions). On an edit with every group rejected *Annehmen* stays
+  blocked by `noGroupAccepted`; on a new entry with non-rejectable identity
+  groups it stays possible at lower emphasis. Nothing is saved until the
+  moderator chooses *Annehmen* or *Ablehnen*. If the moderator took over a
+  suggested rejection and then approves, or took over a suggested approval and
+  then rejects, while the feedback field still holds the unchanged draft from
+  the suggestion, a confirmation dialog warns first and offers *Rückmeldung
+  bearbeiten* (returning focus to the note field) or *Trotzdem senden*. After a
+  single whole or partial approval in a browser session (not bulk approvals,
+  confirmed change packages, version restores, crop species corrections or
+  API-token/MCP calls), the snackbar offers *Rückgängig* for 12 seconds
+  (`APPROVAL_UNDO_WINDOW_SECONDS = 12`, `POST .../undo-approve/`,
+  `approval_undo_token` / `approval_undo_expires_at` /
+  `approval_notification_id` / `approval_undo_snapshot`) and holds the
+  contributor's review notification via `visible_at` until the window expires.
+  Undoing within the window deletes the held notification, removes the AI
+  suggestion outcome via `forget_decision_outcome()` while keeping the
+  suggestion and contribution messages intact, clears the review fields and
+  restores the proposal to `pending` with its `active_dedupe_key`. For an edit
+  of an existing entry, history stays append-only: undo writes a new
+  `PublicCropRevision` with `action = 'approval_undone'` and the previous
+  values, translations and any pruned trade names. For a new entry, undo
+  returns the entry to `draft`, deletes the exact created general entry and
+  publication revision if untouched, and restores every mutated project crop
+  row (including its links and species) to its pre-approval state. Only the
+  approving moderator in a browser session can undo; concurrent calls serialize
+  on the entry and proposal row locks, and undo is refused with `409`
+  (`approval_undo_conflict` / `approval_undo_expired`) or `403`
+  (`session_required`) if the window expired, another moderator or credential
+  tried, or the entry, contribution, created general entry or any linked
+  project crop changed or was imported in the meantime. The bulk approval lists
+  each contribution's suggestion; the backend eligibility rules are unchanged,
+  while the summary starts contributions whose current (not outdated)
+  suggestion is a partial approval, a rejection or unclear unchecked with the
+  reason *Der KI-Vorschlag weicht von „ganz annehmen“ ab.*, a **Prüfen** action
+  and a checkbox to include the whole contribution anyway. Outdated suggestions
+  do not change the preselection. The moderation page
+  loads the evaluation totals alongside the queue, never holding it up.
 - **Contributors never see it.** My contributions, project contributions, the
   data export and the minimized queue responses of tokens and connections leave
   it out.

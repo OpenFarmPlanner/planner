@@ -78,3 +78,30 @@ msgstr "Geen projectgegevens."
 
 msgid "Datensätze zählt alle Zeilen eines Projekts außerhalb des Versionsverlaufs. Obergrenze: %(limit)s Kulturen pro Projekt."
 msgstr "Records telt alle rijen van een project buiten de versiegeschiedenis. Maximum: %(limit)s gewassen per project."
+
+msgid "Sprachen"
+msgstr "Talen"
+
+msgid "Sprache"
+msgstr "Taal"
+
+msgid "Nutzer"
+msgstr "Gebruikers"
+
+msgid "Anteil"
+msgstr "Aandeel"
+
+msgid "Aktive Nutzer (%(days)s Tage)"
+msgstr "Actieve gebruikers (%(days)s dagen)"
+
+msgid "Automatisch"
+msgstr "Automatisch"
+
+msgid "Automatisch (Browsersprache)"
+msgstr "Automatisch (browsertaal)"
+
+msgid "Gesamt"
+msgstr "Totaal"
+
+msgid "Gezählt wird die in den Kontoeinstellungen gespeicherte Sprache, nicht das Land. Bei „Automatisch“ richtet sich die Anzeige nach dem Browser, die tatsächliche Sprache ist hier nicht bekannt."
+msgstr "Geteld wordt de taal die in de accountinstellingen is opgeslagen, niet het land. Bij ‘Automatisch’ volgt de weergave de browser; de werkelijke taal is hier niet bekend."

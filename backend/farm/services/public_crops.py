@@ -4369,16 +4369,49 @@ def _confirmed_variety_parent(
     return checked, decision
 
 
+def _drop_empty_variety_parent_pins(
+    crop: Crop,
+    public_crop: PublicCrop,
+    pull_fields: Sequence[str],
+    pin_fields: Sequence[str],
+) -> list[str]:
+    """Drop valid pin fields whose local value was emptied before approval (#3160).
+
+    Emptying a pinned field already releases its pin everywhere else in the app
+    (``normalize_library_pinned_fields``). Restricting the drop to valid,
+    pinnable, non-overlapping compared fields ensures disallowed or invalid
+    fields still fail explicitly with ``LibraryPinnedFieldsError`` or
+    ``PublicCropSyncFieldsError``.
+    """
+    if not pin_fields:
+        return []
+    comparison_crop = _sync_comparison_crop(crop, public_crop)
+    pinnable = set(library_pinnable_fields(comparison_crop))
+    compared = set(_sync_compared_fields(crop, public_crop, include_pinned=True))
+    pulled = set(pull_fields)
+    candidates = [
+        field for field in pin_fields
+        if field in pinnable and field in compared and field not in pulled
+    ]
+    empty = set(_sync_unset_local_fields(crop, public_crop, candidates))
+    if not empty:
+        return list(pin_fields)
+    return [field for field in pin_fields if field not in empty]
+
+
 def _apply_variety_parent_link(
     target: VarietyPublicationParent, decision: dict[str, Any], user: User | None,
 ) -> None:
     if target.entry is None or target.crop.source_public_crop_id:
         return
+    pin_fields = _drop_empty_variety_parent_pins(
+        target.crop, target.entry, decision['pull_fields'], decision['pin_fields'],
+    )
     link_project_crop_to_public_reference(
         crop=target.crop, public_crop=target.entry,
         base_version=decision['base_version'],
         expected_updated_at=decision['expected_updated_at'],
-        pull_fields=decision['pull_fields'], pin_fields=decision['pin_fields'], user=user,
+        pull_fields=decision['pull_fields'], pin_fields=pin_fields, user=user,
     )
 
 
@@ -6673,6 +6706,7 @@ def approve_new_publish_proposal(
     proposed_provenance: Mapping[str, Any] | None = None,
     proposal_author: User | None = None,
     review_against_current: bool = False,
+    undo_collector: dict[str, Any] | None = None,
 ) -> PublicCrop:
     """Publish a draft PublicCrop created for a `KIND_NEW_PUBLISH` proposal.
 
@@ -6682,9 +6716,15 @@ def approve_new_publish_proposal(
     that — including the species-level entry a variety hangs off, which the
     publish path deliberately skips while the contribution is only queued.
     """
+    before_project_crops: dict[int, dict[str, Any]] | None = None
     if source_crop is not None:
         lock_crop_project(source_crop.project_id)
         source_crop.refresh_from_db()
+        if undo_collector is not None:
+            before_project_crops = {
+                row['id']: _json_safe(row)
+                for row in Crop.all_objects.filter(project_id=source_crop.project_id).values()
+            }
     if parent_decision is not None and _variety_source_crop_changed(
         source_crop=source_crop,
         public_crop=public_crop,
@@ -6744,7 +6784,7 @@ def approve_new_publish_proposal(
         public_crop.save(update_fields=['field_provenance', 'updated_at'])
     _set_public_crop_status(public_crop=public_crop, status=PublicCrop.STATUS_PUBLISHED, user=user)
     sync_original_language_translation(public_crop)
-    _record_draft_publication_revision(public_crop, user)
+    created_revision = _record_draft_publication_revision(public_crop, user)
     if source_crop is not None and public_crop.crop_species is not None:
         from farm.history.project_restore import ensure_project_checkpoint
 
@@ -6758,7 +6798,61 @@ def approve_new_publish_proposal(
             actor_label=get_public_user_label(user) or _LIBRARY_MODERATION_LABEL,
             created_general_entry=created_general_entry,
         )
+    if undo_collector is not None:
+        _collect_new_publish_undo_state(
+            undo_collector=undo_collector,
+            created_revision=created_revision,
+            created_general_entry=created_general_entry,
+            source_crop=source_crop,
+            before_project_crops=before_project_crops,
+        )
     return public_crop
+
+
+def _collect_new_publish_undo_state(
+    *,
+    undo_collector: dict[str, Any],
+    created_revision: PublicCropRevision,
+    created_general_entry: PublicCrop | None,
+    source_crop: Crop | None,
+    before_project_crops: dict[int, dict[str, Any]] | None,
+) -> None:
+    undo_collector['created_revision_id'] = created_revision.pk
+    if created_general_entry is not None:
+        created_general_entry.refresh_from_db()
+        undo_collector['general_entry'] = {
+            'id': created_general_entry.pk,
+            'crop_species_id': created_general_entry.crop_species_id,
+            'after_updated_at': created_general_entry.updated_at.isoformat(),
+            'after_translations': created_general_entry.descriptions_by_language(),
+        }
+    else:
+        undo_collector['general_entry'] = None
+    mutated_crops: list[dict[str, Any]] = []
+    if source_crop is not None and before_project_crops is not None:
+        after_project_crops = {
+            row['id']: _json_safe(row)
+            for row in Crop.all_objects.filter(project_id=source_crop.project_id).values()
+        }
+        for crop_id, before_row in sorted(before_project_crops.items()):
+            after_row = after_project_crops.get(crop_id)
+            if after_row is None:
+                continue
+            changed_fields = sorted(
+                key for key in set(before_row) | set(after_row)
+                if key != 'updated_at' and before_row.get(key) != after_row.get(key)
+            )
+            if not changed_fields:
+                continue
+            mutated_crops.append({
+                'id': crop_id,
+                'project_id': source_crop.project_id,
+                'changed_fields': changed_fields,
+                'before': {key: before_row.get(key) for key in changed_fields},
+                'after': {key: after_row.get(key) for key in changed_fields},
+                'after_updated_at': after_row.get('updated_at'),
+            })
+    undo_collector['project_crops'] = mutated_crops
 
 
 def _lock_draft_approval_parent(
@@ -6792,7 +6886,9 @@ def _require_general_entry_for_moved_draft(public_crop: PublicCrop) -> None:
         )
 
 
-def _record_draft_publication_revision(public_crop: PublicCrop, user: User | None) -> None:
+def _record_draft_publication_revision(
+    public_crop: PublicCrop, user: User | None,
+) -> PublicCropRevision:
     """The ``created`` revision of an approved draft, on a version of its own.
 
     A draft a crop species change moved already has revisions (#2762), so the
@@ -6801,7 +6897,7 @@ def _record_draft_publication_revision(public_crop: PublicCrop, user: User | Non
     if public_crop.revisions.filter(version=public_crop.version).exists():
         public_crop.version += 1
         public_crop.save(update_fields=['version', 'updated_at'])
-    create_public_crop_revision(
+    return create_public_crop_revision(
         public_crop=public_crop,
         user=user,
         action=PublicCropRevision.ACTION_CREATED,
@@ -7112,6 +7208,10 @@ def _withdraw_public_crop_locked(
         proposal.rejection_undo_token = None
         proposal.rejection_undo_expires_at = None
         proposal.rejection_notification_id = None
+        proposal.approval_undo_token = None
+        proposal.approval_undo_expires_at = None
+        proposal.approval_notification_id = None
+        proposal.approval_undo_snapshot = {}
         if user_pk is not None and proposal.proposed_by_id == user_pk:
             proposal.status = PublicCropChangeProposal.STATUS_WITHDRAWN
             proposal.withdrawn_at = now
@@ -7122,6 +7222,10 @@ def _withdraw_public_crop_locked(
                 'rejection_undo_token',
                 'rejection_undo_expires_at',
                 'rejection_notification_id',
+                'approval_undo_token',
+                'approval_undo_expires_at',
+                'approval_notification_id',
+                'approval_undo_snapshot',
                 'updated_at',
             ])
         else:
@@ -7132,6 +7236,10 @@ def _withdraw_public_crop_locked(
                 'rejection_undo_token',
                 'rejection_undo_expires_at',
                 'rejection_notification_id',
+                'approval_undo_token',
+                'approval_undo_expires_at',
+                'approval_notification_id',
+                'approval_undo_snapshot',
                 'updated_at',
             ])
             if proposal.proposed_by_id is not None:

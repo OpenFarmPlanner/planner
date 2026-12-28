@@ -5,7 +5,7 @@
 | Piece | Location | Generic or OFP-specific |
 |---|---|---|
 | Tree flattening (`flattenTreeRows`, `collectVisibleIdsWithAncestors`) | `frontend/src/components/hierarchy/utils/treeRows.ts` | **Generic.** Only knows `{id, parentId}`. No farm vocabulary, no MUI, no Gantt import. |
-| Expand/collapse state (`useExpandedState`) | `frontend/src/components/hierarchy/hooks/useExpandedState.ts` | **Generic.** Set-based, sessionStorage-backed. Already shared with `FieldsBedsHierarchy.tsx` (DataGrid tree) and `GraphicalFields.tsx` (canvas view) — this is the third consumer. |
+| Expand/collapse state (`useExpandedState`) | `frontend/src/components/hierarchy/hooks/useExpandedState.ts` | **Generic.** Set-based, `localStorage`-backed through `viewStateStorage.ts` (distinguishes absent vs. explicitly empty `[]` state, reloads when the key changes, and keeps search auto-expansions transient). Already shared with `FieldsBedsHierarchy.tsx` (DataGrid tree), crop lists and `YoungPlantDemand.tsx`. |
 | Chevron/indent/collapse rendering, `depth`/`isExpandable`/`isExpanded`/`emptyRowLabel` on `TaskGroup` | `frontend/src/gantt-chart/src/{types,components/task}` | **Generic.** The vendored Gantt component only renders whatever depth/expand hints it's given via props; it has no notion of Standort/Parzelle/Beet. See `TaskList.tsx`'s `isTreeRow` branch and `TaskRow/index.tsx`'s `emptyRowLabel` handling. |
 | Building the Standort → Parzelle → Beet node list (`buildFieldOccupancyHierarchy`) | `frontend/src/pages/ganttChartUtils.ts` | **OFP-specific.** Knows about locations/fields/beds/planting plans. |
 | Wiring state, filters, search, default expansion | `frontend/src/pages/GanttChart.tsx` | **OFP-specific** (the page). Consumes only the generic pieces above. |
@@ -44,7 +44,7 @@ That flat `GanttTaskGroup[]` is exactly what feeds into the existing `getGanttRe
 
 ## Default expansion
 
-Locations are always expanded by default. Fields are also expanded by default **unless** the combined location+field+bed node count exceeds `OCCUPANCY_TREE_AUTO_EXPAND_ALL_THRESHOLD` (30, in `ganttChartState.ts`), in which case fields start collapsed. This only applies once per project, on first load with no persisted expand state (`hasPersistedState` + a `hasInitiallyExpandedHierarchyRef` latch, mirroring the identical pattern already used by `FieldsBedsHierarchy.tsx`). After that, the user's manual expand/collapse choices persist via `useExpandedState`'s sessionStorage backing and survive both a page reload and switching the timeline view mode (day/week/month/quarter/year) or the occupancy/seedling calendar mode, since none of those remount the hook.
+Locations are always expanded by default. Fields are also expanded by default **unless** the combined location+field+bed node count exceeds `OCCUPANCY_TREE_AUTO_EXPAND_ALL_THRESHOLD` (30, in `ganttChartState.ts`), in which case fields start collapsed. This only applies once per project, on first load with no persisted expand state (`hasPersistedState` + a per-key `hasInitiallyExpandedHierarchyRef` latch, mirroring the identical pattern already used by `FieldsBedsHierarchy.tsx`). An explicitly saved empty array (`[]`, "everything collapsed") counts as persisted and prevents re-expansion. After that, the user's manual expand/collapse choices persist via `useExpandedState`'s `localStorage` backing and survive reloads, new tabs, browser restarts and switching the timeline view mode or calendar mode. Rule: **view state is permanent per project, search and filters are not.**
 
 Small farms (the common case) see a fully expanded tree by default; large ones get a scannable, collapsed-by-default starting point.
 
@@ -72,7 +72,7 @@ same three filters. Its count includes each selected location, selected field
 and checked **Hide empty beds**. Reset clears all three. The **Show area
 utilization** checkbox (Layers button on narrow screens) sits beside **Shift
 period** and displays the [capacity bands and legend](bed-occupancy.md#ui).
-It starts off and preserves the filter selection. A season with no plans
+It starts off, is remembered permanently per project in `localStorage` (`showUtilization` in `StoredGanttState`), and preserves the filter selection. A season with no plans
 starts with empty beds included so its capacity can also be inspected.
 
 The seedling/Anzucht view has its own, much simpler filter bar: free-text search only (`seedlingSearchText`, matching a task group's crop name), no Standort/Parzelle `<Select>`s and no "Nur belegte Beete" checkbox, since that view is a flat, crop-grouped list with no bed/field/location hierarchy at all. Both search fields share one `searchInputRef`/`focusSearch()` pair — only one is ever mounted at a time (gated on `calendarMode`), so the ref always points at whichever field is currently visible. `/` (the `calendar.focusSearch` command) focuses and selects whichever search field is active — the app-wide "jump to search" key, see [keyboard-architecture.md](./keyboard-architecture.md).

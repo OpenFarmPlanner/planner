@@ -48,3 +48,5 @@ Med **Kopiera säsongsdata** i säsongens meny kopierar du odlingsplaner från e
 4. Vid konflikter i växtföljden väljer du **Kopiera utan bädd**, **Kopiera till samma bäddar ändå** eller **Kopiera inte**.
 
 Fleråriga odlingsplaner fortsätter att gälla och hör fortfarande till sin ursprungliga säsong. Under senare säsonger är de skrivskyddade. Ändra dem i den säsong då de skapades.
+
+När **skiftesrotation** är aktiverad får skiften i en grupp ha olika antal bäddar. Bäddarna kopplas i den inställda ordningen; planer från överskjutande bäddar kopieras utan bädd (med oförändrad yta) och enskilda planteringar på dem kopieras inte. Grafiska utformningar flyttas oförändrade när alla delar får plats i målbädden utan att överlappa andra planer.

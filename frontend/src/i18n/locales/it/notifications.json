@@ -15,7 +15,12 @@
     "emptyDescription": "Le decisioni sulle tue proposte e gli avvisi dalla biblioteca delle colture compaiono qui appena c'è qualcosa da comunicare.",
     "pageAriaLabel": "Pagina {{page}}",
     "nextPageAriaLabel": "Pagina successiva",
-    "previousPageAriaLabel": "Pagina precedente"
+    "previousPageAriaLabel": "Pagina precedente",
+    "filter": {
+      "ariaLabel": "Filtra notifiche",
+      "all": "Tutte",
+      "unread": "Non lette"
+    }
   },
   "markAllRead": {
     "label": "Segna tutte come lette",
@@ -71,7 +76,9 @@
     "moderator_invitation": "Hai ricevuto un invito a moderare la biblioteca delle colture.",
     "moderator_invitation_accepted": "{{name}} ha accettato l’invito a moderare.",
     "moderator_invitation_declined": "{{name}} ha rifiutato l’invito a moderare.",
-    "moderator_role_removed": "Il tuo ruolo di moderatore della biblioteca delle colture è stato rimosso."
+    "moderator_role_removed": "Il tuo ruolo di moderatore della biblioteca delle colture è stato rimosso.",
+    "api_token_expiring": "Il tuo token API «{{name}}» scade il {{date}}. Creane uno nuovo in tempo se ti serve ancora.",
+    "public_crop_contribution_internal_note": "Nuova nota interna sul contributo «{{name}}»"
   },
   "reviewFeedback": {
     "label": "Feedback della moderazione",

@@ -367,6 +367,17 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
     def get_reviewed_by_label(self, obj: CropSpecies) -> str:
         return get_public_user_label(obj.reviewed_by)
 
+    def to_representation(self, instance: CropSpecies) -> dict[str, Any]:
+        data = super().to_representation(instance)
+        # Only a moderator's browser session sees the proposer's stable account
+        # number (or None for a deleted account); public, project, token and MCP
+        # responses omit the key completely (#2750, #3159).
+        from crops.permissions import is_moderator_browser_session
+
+        if is_moderator_browser_session(self.context.get('request')):
+            data['proposed_by_id'] = instance.proposed_by_id
+        return data
+
     def get_similar_species(self, obj: CropSpecies) -> list[dict[str, str | int]]:
         """Published species that a pending proposal probably duplicates.
 
@@ -509,6 +520,16 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
 class PublicLibraryModeratorRequestSerializer(serializers.ModelSerializer):
     user_label = serializers.SerializerMethodField()
     reviewed_by_label = serializers.SerializerMethodField()
+    team_name = serializers.CharField(
+        required=True,
+        allow_blank=False,
+        max_length=255,
+    )
+    languages = serializers.ListField(
+        child=serializers.CharField(),
+        required=True,
+        allow_empty=False,
+    )
 
     class Meta:
         model = PublicLibraryModeratorRequest
@@ -517,6 +538,8 @@ class PublicLibraryModeratorRequestSerializer(serializers.ModelSerializer):
             'user',
             'user_label',
             'motivation',
+            'team_name',
+            'languages',
             'status',
             'reviewed_by_label',
             'review_note',
@@ -538,6 +561,22 @@ class PublicLibraryModeratorRequestSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             'motivation': {'required': True, 'allow_blank': False, 'max_length': 2000},
         }
+
+    def validate_team_name(self, value: str) -> str:
+        from .moderator_services import ModeratorRoleError, clean_team_name
+
+        try:
+            return clean_team_name(value)
+        except ModeratorRoleError as error:
+            raise serializers.ValidationError(error.detail, code=error.code) from error
+
+    def validate_languages(self, value: list[str]) -> list[str]:
+        from .moderator_services import ModeratorRoleError, clean_moderation_languages
+
+        try:
+            return clean_moderation_languages(value)
+        except ModeratorRoleError as error:
+            raise serializers.ValidationError(error.detail, code=error.code) from error
 
     def get_user_label(self, obj: PublicLibraryModeratorRequest) -> str:
         return (
@@ -564,12 +603,56 @@ class PublicLibraryModeratorSerializer(serializers.Serializer):
     user_label = serializers.SerializerMethodField()
     email = serializers.EmailField()
     is_admin = serializers.SerializerMethodField()
+    team_name = serializers.SerializerMethodField()
+    languages = serializers.SerializerMethodField()
 
     def get_user_label(self, obj: Any) -> str:
         return moderator_account_label(obj)
 
     def get_is_admin(self, obj: Any) -> bool:
         return bool(obj.is_staff or obj.is_superuser)
+
+    def get_team_name(self, obj: Any) -> str:
+        from .moderator_services import moderator_team_name
+
+        return moderator_team_name(obj)
+
+    def get_languages(self, obj: Any) -> list[str]:
+        from .moderator_services import moderator_languages
+
+        return moderator_languages(obj)
+
+
+class PublicLibraryModeratorTeamMemberSerializer(serializers.Serializer):
+    """Privacy-safe moderator team entry for non-admin moderators (#3166).
+
+    Never exposes email addresses, usernames, or invitations.
+    """
+
+    user_id = serializers.IntegerField(source='pk')
+    name = serializers.SerializerMethodField()
+    languages = serializers.SerializerMethodField()
+    is_admin = serializers.SerializerMethodField()
+
+    def get_name(self, obj: Any) -> str:
+        from .moderator_services import moderator_team_name
+
+        return moderator_team_name(obj)
+
+    def get_languages(self, obj: Any) -> list[str]:
+        from .moderator_services import moderator_languages
+
+        return moderator_languages(obj)
+
+    def get_is_admin(self, obj: Any) -> bool:
+        return bool(obj.is_staff or obj.is_superuser)
+
+
+class PublicLibraryModeratorProfileSerializer(serializers.Serializer):
+    """Own moderation team profile (team name and languages)."""
+
+    team_name = serializers.CharField(max_length=255)
+    languages = serializers.ListField(child=serializers.CharField())
 
 
 class PublicLibraryModeratorInvitationSerializer(serializers.ModelSerializer):

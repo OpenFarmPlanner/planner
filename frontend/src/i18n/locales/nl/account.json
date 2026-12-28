@@ -21,7 +21,7 @@
     "description": "Deze naam hoort bij je account en wordt als auteur getoond bij elk gewas dat je in de gewassenbibliotheek hebt gepubliceerd of nog zult publiceren.",
     "publicDisplayName": "Naam bij publicaties",
     "noPublicDisplayName": "Anoniem",
-    "helperText": "Zonder naam verschijnen je publicaties anoniem. Als je later een naam instelt, verschijnt die automatisch als auteur bij alle gewassen die je al hebt gepubliceerd. Verwijder je de naam weer, dan verschijnen die gewassen opnieuw anoniem. De naam moet uniek zijn en mag niet al door iemand anders worden gebruikt.",
+    "helperText": "Zonder naam verschijnen je publicaties anoniem. Als je later een naam instelt, verschijnt die automatisch als auteur bij alle gewassen die je al hebt gepubliceerd. Verwijder je de naam weer, dan verschijnen die gewassen opnieuw anoniem. De naam moet uniek zijn en mag niet al door iemand anders worden gebruikt. Zonder naam ziet de moderatie van de gewassenbibliotheek je bijdragen onder een accountnummer.",
     "actions": {
       "setPublicDisplayName": "Naam instellen",
       "editPublicDisplayName": "Naam wijzigen"
@@ -53,7 +53,16 @@
       "message": "Je verliest meteen de moderatorrechten. Je bijdragen en beslissingen blijven bestaan.",
       "done": "Je hebt de moderatorrol neergelegd."
     },
-    "motivationRequired": "Schrijf waarom je wilt modereren."
+    "motivationRequired": "Schrijf waarom je wilt modereren.",
+    "team": {
+      "nameLabel": "Naam in het moderatieteam",
+      "languagesLabel": "Talen waarin je kunt modereren",
+      "visibilityHint": "Andere moderators zien deze naam en je talen, maar niet je e-mailadres.",
+      "nameRequired": "Vul een naam in voor het moderatieteam.",
+      "languagesRequired": "Selecteer minstens één taal.",
+      "save": "Opslaan",
+      "saved": "Teamgegevens opgeslagen."
+    }
   },
   "actions": {
     "saveProfile": "Profiel opslaan",

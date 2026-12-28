@@ -8,11 +8,10 @@ from rest_framework import serializers
 from crops.permissions import is_public_library_moderator
 from farm.common.validation_codes import coded
 from farm.models import ProjectApiToken, ProjectMembership
-from farm.models.agent_api import LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS
-
-# Upper bound on how far into the future a token may be valid. An unbounded
-# credential is a credential nobody ever rotates.
-MAX_TOKEN_LIFETIME_DAYS = 365
+from farm.models.agent_api import (
+    LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS,
+    MAX_TOKEN_LIFETIME_DAYS,
+)
 
 # Stable codes of a rejected expiry date (#2766). The browser localizes them and
 # fills in the day limit; `crops.agent_api.serializers` sends the first two as well.
@@ -169,11 +168,12 @@ class ProjectApiTokenCreateSerializer(serializers.Serializer):
 
     @staticmethod
     def _validate_library_entry_editor(user, attrs: dict, field: str) -> None:
-        """Moderators and superusers only, on a writing token with a short expiry (#2761, #2931).
+        """Moderators and superusers only, on a writing token with an expiry (#2761, #2931, #3161).
 
-        Every new token that reaches the library entry editor needs an expiry
-        within ``LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS``, a superuser's too;
-        existing superuser tokens keep working as created (#1650).
+        Direct-edit tokens must expire within ``LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS``
+        (7 days), superuser tokens included; prepare-only tokens must expire within
+        ``MAX_TOKEN_LIFETIME_DAYS`` (365 days). Existing superuser tokens keep working
+        as created (#1650).
         """
         if not is_public_library_moderator(user):
             raise serializers.ValidationError({
@@ -194,14 +194,21 @@ class ProjectApiTokenCreateSerializer(serializers.Serializer):
                     DIRECT_EDIT_EXPIRY_REQUIRED,
                 ),
             })
-        if (expires_at - timezone.now()).days > LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS:
-            raise serializers.ValidationError({
+        limit = (
+            LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS
+            if field == 'library_direct_edit'
+            else MAX_TOKEN_LIFETIME_DAYS
+        )
+        if (expires_at - timezone.now()).days > limit:
+            exc = serializers.ValidationError({
                 'expires_at': coded(
                     'Tokens that change the crop library must expire by the end '
-                    f'of day {LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS} from now.',
+                    f'of day {limit} from now.',
                     DIRECT_EDIT_EXPIRY_TOO_FAR,
                 ),
             })
+            exc.error_params = {DIRECT_EDIT_EXPIRY_TOO_FAR: {'limit': limit}}  # type: ignore[attr-defined]
+            raise exc
 
 
 class CropImportPreviewRequestSerializer(serializers.Serializer):

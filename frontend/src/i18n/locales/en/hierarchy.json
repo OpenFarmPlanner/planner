@@ -17,7 +17,6 @@
     "bedCount_one": "{{count}} bed",
     "bedCount_other": "{{count}} beds",
     "membership": "Rotation group {{group}}, parcel {{position}} of {{size}}",
-    "unequal": "The parcels in {{group}} need equal bed counts. {{counts}}",
     "saveError": "The rotation group could not be saved. Check its parcels and bed order.",
     "loadError": "The rotation groups could not be loaded.",
     "deleteGroup": "Delete group",
@@ -48,7 +47,13 @@
     "unavailableBed": "The bed {{bed}} is not available in the target season.",
     "nameRequired": "Enter a group name.",
     "parcelRequired": "Add at least one parcel.",
-    "noAvailableParcels": "No available parcels for this rotation group."
+    "noAvailableParcels": "No available parcels for this rotation group.",
+    "withoutBedCount_one": "{{count}} planting plan will be copied without a bed",
+    "withoutBedCount_other": "{{count}} planting plans will be copied without a bed",
+    "withoutBedArea": "Occupied area {{area}} m² (unchanged)",
+    "skippedIndividualCount_one": "{{count}} individual planting will not be copied (no target bed)",
+    "skippedIndividualCount_other": "{{count}} individual plantings will not be copied (no target bed)",
+    "layoutKept": "Layout kept"
   },
   "title": "Fields & Beds",
   "addField": "Field",
@@ -741,5 +746,15 @@
       "blocked": "Import was stopped because of conflicts or validation errors. Nothing was changed.",
       "applyFailed": "The import could not be completed. No areas were created."
     }
+  },
+  "lockedCellReasons": {
+    "plannedPlantCount": "The plant count is calculated from the planting plans.",
+    "rotationGroupField": "The rotation group is changed via “Manage parcel rotation groups”.",
+    "rotationGroupOther": "Rotation groups only apply to fields.",
+    "plantingPlanRow": "Planting plans are edited on the “Planting plans” page.",
+    "availableAfterSaving": "Available after saving this row.",
+    "cultivationEnvironmentLocation": "The cultivation environment is set on the field.",
+    "cultivationEnvironmentBed": "The cultivation environment is set on the parent field.",
+    "projectReadOnly": "This project is read-only for you."
   }
 }

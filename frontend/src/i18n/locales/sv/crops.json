@@ -1260,7 +1260,8 @@
         "actions": {
           "created": "Skapad",
           "updated": "Redigerad",
-          "restored": "Återställd"
+          "restored": "Återställd",
+          "approval_undone": "Godkännande ångrat"
         },
         "preparedBy": "Förberedd av {{name}} via en API-token"
       },
@@ -1548,6 +1549,7 @@
         "reviewStale": "Bidraget eller biblioteksposten ändrades under din granskning. Granska bidraget på nytt.",
         "unknownBase": "Förslaget lämnades innan konfliktkontrollen infördes. Jämför med den aktuella posten. Om du godkänner förslaget tillämpas de föreslagna värdena.",
         "varietyParentChanged": "Den överordnade grödan för sorten eller dess allmänna post har ändrats eller är inte längre tillgänglig. Granska bidraget igen.",
+        "varietyParentFieldsInvalid": "De sparade kopplings- eller låsningsfälten för den överordnade grödan är inte längre giltiga. Avvisa bidraget eller be bidragsgivaren att skicka in det igen.",
         "dialogIntroRestore": "Granska begäran om att återställa version {{version}} av ”{{name}}”.",
         "dialogIntroEdit": "Föreslagna ändringar av ”{{name}}”.",
         "dialogIntroNewPublish": "”{{name}}” föreslås som ny post i grödbiblioteket. Den visas först efter godkännande.",
@@ -1571,6 +1573,12 @@
         "undoRejectConflict": "Det går inte att ångra avvisningen eftersom bidraget redan har behandlats vidare.",
         "undoRejectExpired": "Tiden för att ångra avvisningen har gått ut.",
         "undoRejectError": "Det gick inte att ångra avvisningen.",
+        "undoApprove": "Ångra",
+        "undoApproveSuccess": "Godkännandet har ångrats. Bidraget väntar åter på granskning.",
+        "undoApproveConflict": "Det går inte att ångra godkännandet eftersom posten, bidraget eller en länkad projektgröda redan har ändrats eller importerats.",
+        "undoApproveExpired": "Tiden för att ångra godkännandet har gått ut.",
+        "undoApproveSessionRequired": "Ett godkännande kan bara ångras i webbappen.",
+        "undoApproveError": "Det gick inte att ångra godkännandet.",
         "groups": {
           "inheritedValue": "{{value}} (ärvt)",
           "current": "Nuvarande",
@@ -1687,6 +1695,7 @@
             "identity_conflict": "Posten finns redan i biblioteket. Granska bidraget separat.",
             "dependency_pending": "Väntar på att den allmänna posten ska publiceras.",
             "parent_changed": "Den överordnade grödan eller posten har ändrats. Granska bidraget separat.",
+            "parent_fields_invalid": "Kopplings- eller låsningsfälten för den överordnade grödan är inte längre giltiga. Granska bidraget separat.",
             "protected": "Ändrar ett skyddat värde. Fatta ett separat beslut.",
             "possible_duplicate": "Ett annat öppet förslag gäller samma post. Granska förslagen var för sig.",
             "stale": "Ändrat sedan sammanfattningen skapades. Granska bidraget igen.",
@@ -1694,7 +1703,9 @@
             "question_open": "En fråga väntar på svar. Invänta svaret eller granska bidraget separat.",
             "reply_unread": "Nytt svar från bidragsgivaren. Granska bidraget separat.",
             "identity_change": "Ändrar även sorten. Besluta om den separat.",
-            "deselected": "Avmarkerad av dig."
+            "deselected": "Avmarkerad av dig.",
+            "ai_suggestion_deviates": "AI-förslaget avviker från att godkänna allt.",
+            "internal_notes": "Det finns interna anteckningar."
           },
           "include": "Ta med ”{{name}}”",
           "excluded": "Tas inte med"
@@ -1744,6 +1755,7 @@
         "aiSuggestion": {
           "filter": {
             "approve": "AI-förslag: Godkänn",
+            "approve_partial": "AI-förslag: Godkänn delvis",
             "reject": "AI-förslag: Avvisa",
             "unclear": "AI-förslag: Oklart",
             "none": "Inget AI-förslag"
@@ -1760,6 +1772,12 @@
           "sources": "Källor",
           "noteDraft": "Utkast till återkoppling",
           "applied": "Förslaget har fyllts i. Inget sparas förrän du väljer ”Godkänn” eller ”Avvisa”.",
+          "appliedReject": "Förslag ifyllt: avvisa. Inget sparas förrän du väljer ”Avvisa”.",
+          "renewed": "Förslaget har uppdaterats under tiden. Granska det och använd det sedan.",
+          "oppositeNoteTitle": "Kontrollera återkopplingen",
+          "oppositeNoteBody": "Återkopplingen kommer från AI-förslaget och passar kanske inte med ditt beslut.",
+          "editNote": "Redigera återkoppling",
+          "sendAnyway": "Skicka ändå",
           "checkError": "Det gick inte att kontrollera förslaget. Försök igen.",
           "evaluation": "AI-förslag de senaste {{days}} dagarna: {{matched}} beslut enligt förslaget, {{changed}} med ändringar, {{opposite}} med motsatt utfall och {{unclear}} förslag utan rekommendation."
         },
@@ -1794,7 +1812,11 @@
           "reviewIntro": "Alla markerade ändringar utan eget beslut bekräftas i det skick som visas här. Övriga blir kvar i paketet med sin orsak.",
           "confirmAll_one": "Bekräfta alla ({{count}})",
           "confirmAll_other": "Bekräfta alla ({{count}})"
-        }
+        },
+        "contributorLanguage": "Språkinställning: {{language}}",
+        "contributorLanguageUnknown": "okänt",
+        "reviewNoteLanguageKnownHint": "Skriv på det här språket om du kan det, annars på engelska.",
+        "reviewNoteLanguageUnknownHint": "Engelska är det bästa valet."
       },
       "speciesList": {
         "title": "Växtarter",
@@ -1844,7 +1866,8 @@
           "search": "Gröda eller sort",
           "since": "Från",
           "until": "Till",
-          "reported": "Endast anmälda"
+          "reported": "Endast anmälda",
+          "contributorPlaceholder": "Namn eller #412"
         },
         "markShownSeen_one": "Markera {{count}} visat bidrag som sett",
         "markShownSeen_other": "Markera {{count}} visade bidrag som sedda",
@@ -2167,7 +2190,15 @@
             "removed": "{{actor}} tog bort rollen från {{user}}.",
             "given_up": "{{user}} avsade sig rollen."
           }
-        }
+        },
+        "teamNameValue": "Teamnamn: {{name}}"
+      },
+      "anonymousAccount": "Anonym #{{id}}",
+      "team": {
+        "title": "Moderatorteam",
+        "loadError": "Det gick inte att ladda moderatorteamet.",
+        "empty": "Det finns för närvarande inga moderatorer.",
+        "fallbackName": "Moderator #{{id}}"
       }
     },
     "publishConfirm": {
@@ -3081,7 +3112,8 @@
         "required": "Skriv ett meddelande.",
         "tooLong": "Högst {{max}} tecken.",
         "invalid": "Meddelandet måste vara i vanlig text."
-      }
+      },
+      "shownAs": "Visas som: {{name}}"
     },
     "sharedScientificName": {
       "infoSpecies": "Samma botaniska art som",
@@ -3130,6 +3162,31 @@
       "split": "Posten har delats upp i {{species}}.",
       "merge": "Posten ingår efter sammanslagningen i {{species}}.",
       "swap": "Posten har ersatts av {{species}}."
+    },
+    "internalNotes": {
+      "heading": "Interna anteckningar",
+      "empty": "Inga interna anteckningar ännu.",
+      "fieldLabel": "Intern anteckning",
+      "helper": "Endast moderatorer ser dessa anteckningar. Håll dem sakliga: anteckningar kan lämnas ut om någon begär sina uppgifter.",
+      "save": "Spara anteckning",
+      "saved": "Intern anteckning sparad.",
+      "saveError": "Det gick inte att spara den interna anteckningen.",
+      "loadError": "Det gick inte att ladda interna anteckningar.",
+      "deleted": "Intern anteckning borttagen.",
+      "deleteError": "Det gick inte att ta bort den interna anteckningen.",
+      "deleteTitle": "Ta bort intern anteckning?",
+      "deleteMessage": "Den här anteckningen tas bort permanent för alla moderatorer.",
+      "formerModerator": "Tidigare moderator",
+      "deletedAccount": "Borttaget konto",
+      "readOnly": "Det här bidraget är avslutat; interna anteckningar är skrivskyddade.",
+      "closed": "Det här bidraget har avslutats; interna anteckningar kan inte längre ändras.",
+      "countLabel_one": "{{count}} intern anteckning",
+      "countLabel_other": "{{count}} interna anteckningar",
+      "errors": {
+        "required": "Skriv en anteckning.",
+        "tooLong": "En anteckning får ha högst {{max}} tecken.",
+        "invalid": "Anteckningen måste vara text."
+      }
     }
   },
   "commands": {

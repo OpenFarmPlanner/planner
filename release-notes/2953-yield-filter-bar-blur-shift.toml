@@ -1,0 +1,36 @@
+id = "2953-yield-filter-bar-blur-shift"
+category = "fixed"
+highlight = false
+link = "/app/yield-overview"
+
+[text.de]
+title = "Ertragsübersicht: Filterleiste bleibt beim Verlassen des Feldes ruhig"
+summary = "Ausgewählte Kulturen und Sorten bleiben in den Filtern einzeilig mit Zähler, sodass Schaltflächen darunter beim Verlassen des Feldes stehen bleiben."
+
+[text.en]
+title = "Yield overview: filter bar no longer shifts when leaving the picker"
+summary = "Selected crops and varieties stay on one line with a counter in the filters, so buttons below stay in place when the field loses focus."
+
+[text.fr]
+title = "Aperçu des rendements : la barre de filtres ne bouge plus en quittant le champ"
+summary = "Les cultures et variétés sélectionnées restent sur une ligne avec un compteur, afin que les boutons en dessous restent fixes."
+
+[text.es]
+title = "Resumen de rendimientos: los filtros ya no se mueven al salir del campo"
+summary = "Los cultivos y variedades seleccionados siguen en una línea con contador, así que los botones inferiores no se mueven al perder el foco."
+
+[text.it]
+title = "Panoramica delle rese: la barra dei filtri non si sposta più uscendo dal campo"
+summary = "Colture e varietà selezionate restano su una riga con contatore, così i pulsanti sottostanti non si muovono quando il campo perde il fuoco."
+
+[text.pt]
+title = "Visão geral dos rendimentos: a barra de filtros já não se move ao sair do campo"
+summary = "As culturas e variedades selecionadas ficam numa só linha com contador, para que os botões abaixo se mantenham no lugar ao perder o foco."
+
+[text.nl]
+title = "Opbrengstoverzicht: filterbalk verschuift niet meer bij verlaten van het veld"
+summary = "Geselecteerde gewassen en rassen blijven op één regel met een teller, zodat knoppen eronder op hun plaats blijven staan."
+
+[text.sv]
+title = "Avkastningsöversikt: filterraden flyttar sig inte längre när fältet lämnas"
+summary = "Valda grödor och sorter ligger kvar på en rad med räknare i filtren, så att knapparna nedanför står stilla när fältet tappar fokus."

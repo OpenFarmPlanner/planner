@@ -64,6 +64,7 @@ const setup = ({
 };
 
 beforeEach(() => {
+  window.localStorage.clear();
   window.sessionStorage.clear();
   buildHierarchyMock.mockReset();
 });
@@ -205,7 +206,7 @@ describe('useOccupancyHierarchyFilter — default expansion', () => {
 
   it('leaves a tree the user has already arranged alone', () => {
     // Re-expanding on every visit would undo a collapse the user just made.
-    window.sessionStorage.setItem(
+    window.localStorage.setItem(
       `${EXPANDED_PREFIX}occupancyTree.1`, JSON.stringify(['location-1']),
     );
 
@@ -236,6 +237,15 @@ describe('useOccupancyHierarchyFilter — default expansion', () => {
     rerender({ locations: [{ id: 1, name: 'Standort' } as Location] });
 
     expect(result.current.expandedHierarchyIds.size).toBe(0);
+    expect(JSON.parse(window.localStorage.getItem(`${EXPANDED_PREFIX}occupancyTree.1`) ?? 'null')).toEqual([]);
+  });
+
+  it('keeps an explicitly collapsed empty tree collapsed on remount', () => {
+    window.localStorage.setItem(`${EXPANDED_PREFIX}occupancyTree.1`, JSON.stringify([]));
+
+    const { result } = setup();
+
+    expect(result.current.expandedHierarchyIds.size).toBe(0);
   });
 });
 
@@ -244,25 +254,50 @@ describe('useOccupancyHierarchyFilter — storage key', () => {
     // Two projects' trees must not share one collapse state.
     setup({ activeProjectId: 7 });
 
-    expect(window.sessionStorage.getItem(`${EXPANDED_PREFIX}occupancyTree.7`)).not.toBeNull();
+    expect(window.localStorage.getItem(`${EXPANDED_PREFIX}occupancyTree.7`)).not.toBeNull();
   });
 
   it('falls back to an unnamespaced key with no active project', () => {
     setup({ activeProjectId: null });
 
-    expect(window.sessionStorage.getItem(`${EXPANDED_PREFIX}occupancyTree`)).not.toBeNull();
+    expect(window.localStorage.getItem(`${EXPANDED_PREFIX}occupancyTree`)).not.toBeNull();
   });
 
   it('reads back the state stored for that project, not another', () => {
-    window.sessionStorage.setItem(
+    window.localStorage.setItem(
       `${EXPANDED_PREFIX}occupancyTree.7`, JSON.stringify(['location-1']),
     );
-    window.sessionStorage.setItem(
+    window.localStorage.setItem(
       `${EXPANDED_PREFIX}occupancyTree.8`, JSON.stringify(['field-1', 'field-2']),
     );
 
     expect([...setup({ activeProjectId: 7 }).result.current.expandedHierarchyIds])
       .toEqual(['location-1']);
+  });
+
+  it('loads the other project state and runs default expansion for a new project on switch', () => {
+    window.localStorage.setItem(`${EXPANDED_PREFIX}occupancyTree.7`, JSON.stringify(['location-1']));
+    window.localStorage.setItem(`${EXPANDED_PREFIX}occupancyTree.8`, JSON.stringify([]));
+    buildHierarchyMock.mockReturnValue(SMALL_TREE);
+
+    const { result, rerender } = renderHook(
+      ({ activeProjectId }: { activeProjectId: number }) => useOccupancyHierarchyFilter({
+        ...EMPTY_DATA,
+        locations: [],
+        plantingPlans: [{ id: 1, crop: 1, bed: 1, planting_date: '2026-03-01' }],
+        activeProjectId,
+      }),
+      { initialProps: { activeProjectId: 7 } },
+    );
+
+    expect([...result.current.expandedHierarchyIds]).toEqual(['location-1']);
+
+    rerender({ activeProjectId: 8 });
+    expect([...result.current.expandedHierarchyIds]).toEqual([]);
+    expect(JSON.parse(window.localStorage.getItem(`${EXPANDED_PREFIX}occupancyTree.8`) ?? 'null')).toEqual([]);
+
+    rerender({ activeProjectId: 9 });
+    expect([...result.current.expandedHierarchyIds].sort()).toEqual(['field-1', 'field-2', 'location-1']);
   });
 });
 

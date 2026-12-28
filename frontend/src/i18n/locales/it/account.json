@@ -21,7 +21,7 @@
     "description": "Questo nome appartiene al tuo account e viene mostrato come autore su ogni coltura che hai pubblicato o pubblicherai nella biblioteca delle colture.",
     "publicDisplayName": "Nome nelle pubblicazioni",
     "noPublicDisplayName": "Anonimo",
-    "helperText": "Senza un nome, le tue pubblicazioni appaiono anonime. Se imposti un nome in seguito, comparirà automaticamente come autore su tutte le colture già pubblicate. Se lo rimuovi, torneranno anonime. Il nome deve essere univoco e non già usato da un'altra persona.",
+    "helperText": "Senza un nome, le tue pubblicazioni appaiono anonime. Se imposti un nome in seguito, comparirà automaticamente come autore su tutte le colture già pubblicate. Se lo rimuovi, torneranno anonime. Il nome deve essere univoco e non già usato da un'altra persona. Senza un nome, la moderazione della biblioteca colture vede i tuoi contributi con un numero di account.",
     "actions": {
       "setPublicDisplayName": "Imposta nome",
       "editPublicDisplayName": "Cambia nome"
@@ -53,7 +53,16 @@
       "message": "Perdi subito i diritti di moderazione. I tuoi contributi e le tue decisioni restano.",
       "done": "Hai lasciato il ruolo di moderatore."
     },
-    "motivationRequired": "Scrivi perché vuoi moderare."
+    "motivationRequired": "Scrivi perché vuoi moderare.",
+    "team": {
+      "nameLabel": "Nome nel team di moderazione",
+      "languagesLabel": "Lingue in cui puoi moderare",
+      "visibilityHint": "Gli altri moderatori vedono questo nome e le tue lingue, ma non il tuo indirizzo e-mail.",
+      "nameRequired": "Inserisci un nome per il team di moderazione.",
+      "languagesRequired": "Seleziona almeno una lingua.",
+      "save": "Salva",
+      "saved": "Dettagli del team salvati."
+    }
   },
   "actions": {
     "saveProfile": "Salva profilo",

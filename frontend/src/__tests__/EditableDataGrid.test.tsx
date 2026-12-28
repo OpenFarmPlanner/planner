@@ -17,6 +17,7 @@ import { EDIT_HINT_DELAY_MS } from '../components/data-grid/useSpreadsheetCellEd
 const mockUseNavigationBlocker = vi.fn();
 const mockStopRowEditMode = vi.hoisted(() => vi.fn());
 const mockSetCellFocus = vi.hoisted(() => vi.fn());
+const mockScrollToIndexes = vi.hoisted(() => vi.fn());
 const mockSetEditCellValue = vi.hoisted(() => vi.fn().mockResolvedValue(true));
 
 vi.mock('../hooks/autosave', () => ({
@@ -129,6 +130,7 @@ vi.mock('@mui/x-data-grid', async () => {
         if (indexes.colIndex !== undefined && !visibleColumns[indexes.colIndex]) {
           throw new TypeError("Cannot read properties of undefined (reading 'computedWidth')");
         }
+        mockScrollToIndexes(indexes);
       };
       apiRef.current.setCellFocus = (id: string | number, field: string) => {
         mockSetCellFocus(id, field);
@@ -422,6 +424,7 @@ describe('EditableDataGrid', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     mockSetEditCellValue.mockResolvedValue(true);
   });
 
@@ -487,6 +490,7 @@ describe('EditableDataGrid', () => {
       fireEvent.click(screen.getByRole('button', { name: `Sortiere ${direction}` }));
 
     const forgetSort = () => {
+      window.localStorage.clear();
       window.sessionStorage.clear();
       window.history.replaceState(null, '', '/');
     };
@@ -585,6 +589,69 @@ describe('EditableDataGrid', () => {
       expect(shownRowIds()).toEqual([1, 2, 3, -1]);
       expect(screen.getByTestId('mode--1')).toHaveTextContent('edit');
       expect(latestRows.find((row) => row.id === -1)?.name).toBe('Neu getippt');
+    });
+
+    it('scrolls a new row opened while loading into view once plans arrive without refocusing (#3100)', async () => {
+      const response = delayedResponse();
+      const props = baseProps();
+      vi.spyOn(props.api, 'list').mockReturnValue(response.promise);
+      const commandApiRef: { current: EditableDataGridCommandApi | null } = { current: null };
+      let latestRows: TestGridRow[] = [];
+      render(
+        <EditableDataGrid
+          {...props}
+          scrollMode="continuous"
+          commandApiRef={commandApiRef}
+          onRowsStateChange={(rows) => { latestRows = [...rows]; }}
+          showDeleteAction={false}
+        />,
+      );
+      await waitFor(() => expect(commandApiRef.current).not.toBeNull());
+
+      act(() => { commandApiRef.current?.addRow(); });
+      await screen.findByTestId('mode--1');
+      await waitFor(() => expect(mockScrollToIndexes).toHaveBeenCalled());
+      await act(async () => {
+        await commandApiRef.current?.setDraftValues(-1, { name: 'Neu getippt' });
+      });
+
+      mockScrollToIndexes.mockClear();
+      mockSetCellFocus.mockClear();
+
+      await response.resolve();
+
+      await waitFor(() => expect(mockScrollToIndexes).toHaveBeenCalledWith({ rowIndex: 3 }));
+      expect(mockScrollToIndexes).toHaveBeenCalledTimes(1);
+      expect(mockSetCellFocus).not.toHaveBeenCalled();
+      expect(shownRowIds()).toEqual([1, 2, 3, -1]);
+      expect(screen.getByTestId('mode--1')).toHaveTextContent('edit');
+      expect(latestRows.find((row) => row.id === -1)?.name).toBe('Neu getippt');
+    });
+
+    it('does not scroll when loading or reloading without an open new row (#3100)', async () => {
+      const response = delayedResponse();
+      const props = baseProps();
+      const listSpy = vi.spyOn(props.api, 'list').mockReturnValueOnce(response.promise);
+      const commandApiRef: { current: EditableDataGridCommandApi | null } = { current: null };
+      render(
+        <EditableDataGrid
+          {...props}
+          scrollMode="continuous"
+          commandApiRef={commandApiRef}
+          showDeleteAction={false}
+        />,
+      );
+      await waitFor(() => expect(commandApiRef.current).not.toBeNull());
+
+      await response.resolve();
+      await screen.findByTestId('mode-1');
+      await new Promise((resolve) => window.requestAnimationFrame(() => resolve(undefined)));
+      expect(mockScrollToIndexes).not.toHaveBeenCalled();
+
+      listSpy.mockResolvedValueOnce({ data: { results: serverRows() } });
+      await act(async () => { await commandApiRef.current?.reload(); });
+      await new Promise((resolve) => window.requestAnimationFrame(() => resolve(undefined)));
+      expect(mockScrollToIndexes).not.toHaveBeenCalled();
     });
 
     it('ignores an older reload response that finishes after a newer reload (#3033)', async () => {

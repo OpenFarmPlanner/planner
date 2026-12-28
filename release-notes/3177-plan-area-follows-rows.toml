@@ -1,0 +1,36 @@
+id = "3177-plan-area-follows-rows"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "In den Anbauplan-Details folgt die belegte Fläche beim Ändern der Reihen automatisch; bestehende Abweichungen lassen sich per Klick anpassen."
+details = "Änderst du Reihenanzahl, Reihenlänge oder Reihenabstand, berechnet sich die belegte Fläche aus den Reihen (bis höchstens zur Beetfläche) und bleibt dabei editierbar. Größere Flächen werden gegen die freie Beetfläche geprüft. Weicht die gespeicherte Fläche eines bestehenden Reihenplans ab, bietet ein neutraler Hinweis eine Anpassung per Klick an, ohne Reihen oder Pflanzenanzahl zu ändern."
+
+[text.en]
+summary = "In planting-plan details, the occupied area now follows row changes automatically, and saved mismatches can be adjusted in one click."
+details = "Changing the row count, row length or row spacing updates the occupied area from the rows (up to the measured bed area) while keeping the field editable. Enlargements are checked against the free bed area. If a saved row plan's stored area differs, a neutral notice offers a one-click adjustment without changing rows or plant count."
+
+[text.fr]
+summary = "Dans le détail d’une série, la surface occupée suit désormais la modification des rangs, et un écart existant s’ajuste en un clic."
+details = "Modifier le nombre de rangs, leur longueur ou l’espacement entre les rangs recalcule la surface occupée (dans la limite de la surface de la planche) tout en gardant le champ modifiable. Un agrandissement est vérifié par rapport à la surface libre. Si la surface enregistrée diffère, un message neutre propose de l’ajuster en un clic sans toucher aux rangs ni au nombre de plants."
+
+[text.es]
+summary = "En los detalles de la serie, la superficie ocupada sigue ahora los cambios en las filas, y las diferencias guardadas se ajustan con un clic."
+details = "Al cambiar el número de filas, su longitud o la distancia entre filas, la superficie ocupada se recalcula (hasta el máximo del bancal) y sigue siendo editable. Si aumenta, se comprueba el espacio libre del bancal. Cuando la superficie guardada difiere, un aviso neutro permite ajustarla con un clic sin cambiar las filas ni el número de plantas."
+
+[text.it]
+summary = "Nei dettagli della serie la superficie occupata segue ora le modifiche alle file, e le differenze salvate si adattano con un clic."
+details = "Modificando numero di file, lunghezza o distanza tra le file, la superficie occupata viene ricalcolata (entro la superficie dell’aiuola) restando modificabile. Un aumento viene verificato rispetto allo spazio libero. Se la superficie salvata è diversa, un avviso neutro consente di adattarla con un clic senza cambiare file né numero di piante."
+
+[text.pt]
+summary = "Nos detalhes da série, a área ocupada acompanha agora as alterações nas linhas, e as diferenças guardadas ajustam-se com um clique."
+details = "Ao alterar o número de linhas, o comprimento ou a distância entre linhas, a área ocupada é recalculada (até à área medida do canteiro) e continua editável. Um aumento é verificado face à área livre do canteiro. Se a área guardada diferir, um aviso neutro permite ajustá-la com um clique sem alterar linhas nem número de plantas."
+
+[text.nl]
+summary = "In de details van een teelt volgt het bezette oppervlak nu de rijen, en opgeslagen verschillen pas je met één klik aan."
+details = "Als je het aantal rijen, de rijlengte of de rijafstand wijzigt, wordt het bezette oppervlak bijgewerkt (tot maximaal het gemeten bed) en blijft het veld bewerkbaar. Een vergroting wordt gecontroleerd op vrije ruimte in het bed. Wijkt het opgeslagen oppervlak af, dan biedt een neutrale melding een aanpassing met één klik zonder rijen of aantal planten te wijzigen."
+
+[text.sv]
+summary = "I odlingsplanens detaljer följer den upptagna ytan nu ändringar i raderna, och sparade avvikelser kan justeras med ett klick."
+details = "När du ändrar radantal, radlängd eller radavstånd beräknas den upptagna ytan från raderna (högst bäddens uppmätta yta) och förblir redigerbar. En förstoring kontrolleras mot bäddens lediga yta. Om en sparad radplans yta avviker erbjuder ett neutralt meddelande att anpassa den med ett klick utan att ändra rader eller plantantal."

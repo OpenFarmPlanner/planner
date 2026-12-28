@@ -249,6 +249,7 @@ NEW_REPLIES_QUEUE = 'new_replies'
 _PROPOSAL_REVIEW_ACTIONS = frozenset({
     'change_proposal_review',
     'approve_change_proposal',
+    'undo_approve_change_proposal',
     'reject_change_proposal',
     'undo_reject_change_proposal',
     'reopen_change_proposal',
@@ -1687,6 +1688,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         base_qs = PublicCropChangeProposal.objects.select_related(
             'public_crop__crop_species',
             'proposed_by__public_profile',
+            'proposed_by__project_settings',
             'reviewed_by__public_profile',
         ).prefetch_related('public_crop__crop_species__translations')
         base_qs = contribution_messages.annotate_thread_summary(base_qs)
@@ -1725,14 +1727,17 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
-        # The thread state and the AI suggestion marker (#2751) are shown to
-        # session moderators only, never to a token.
+        # The thread state, internal note count (#3166) and the AI suggestion
+        # marker (#2751) are shown to session moderators only, never to a token.
         is_session = request.auth is None
         if is_session:
-            proposals = proposals.select_related('ai_suggestion')
+            from farm.services.contribution_notes import annotate_internal_note_count
+
+            proposals = annotate_internal_note_count(proposals.select_related('ai_suggestion'))
         context = {
             'request': request,
             'include_message_state': is_session,
+            'include_internal_note_count': is_session,
             'include_ai_suggestion': is_session,
         }
         page = self.paginate_queryset(proposals)
@@ -1770,22 +1775,26 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             return forbidden
         if (forbidden := self._moderator_required_response(request)) is not None:
             return forbidden
-        pending = contribution_messages.annotate_thread_summary(
+        from farm.services.contribution_notes import annotate_internal_note_count
+
+        pending = annotate_internal_note_count(contribution_messages.annotate_thread_summary(
             PublicCropChangeProposal.objects
             .filter(status=PublicCropChangeProposal.STATUS_PENDING)
             .select_related(
                 'public_crop__crop_species',
                 'proposed_by__public_profile',
+                'proposed_by__project_settings',
                 'reviewed_by__public_profile',
                 'ai_suggestion',
             )
             .prefetch_related('public_crop__crop_species__translations')
             .order_by('created_at', 'id'),
-        )
+        ))
         packages = change_packages.packages_with_pending_changes(pending)
         context = {
             'request': request,
             'include_message_state': True,
+            'include_internal_note_count': True,
             'include_ai_suggestion': True,
         }
         return Response({
@@ -1847,8 +1856,13 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
         proposal_ids = list(dict.fromkeys(int(part) for part in raw_ids))
+        from crops.permissions import is_moderator_browser_session
+
         try:
-            previews = public_crop_proposal_bulk.preview_bulk_approval(proposal_ids)
+            previews = public_crop_proposal_bulk.preview_bulk_approval(
+                proposal_ids,
+                include_contributor_id=is_moderator_browser_session(request),
+            )
         except public_crop_proposal_bulk.BulkApprovalLimitExceeded:
             return self._bulk_approval_limit_response()
         return Response({
@@ -1997,9 +2011,12 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             .prefetch_related('public_crop__crop_species__translations'),
             pk=proposal_id,
         )
+        from crops.permissions import is_moderator_browser_session
+
         data = public_crop_proposals.review_change_proposal(
             proposal,
             include_merge_candidates=True,
+            include_contributor_id=is_moderator_browser_session(request),
             language_code=resolve_request_language(request),
         ).as_dict()
         if request.auth is None:
@@ -2047,6 +2064,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             return forbidden
 
         public_crop = self.get_object()
+        is_session = request.auth is None and get_request_api_token(request) is None
         try:
             proposal = public_crop_proposals.approve_change_proposal(
                 public_crop=public_crop,
@@ -2062,6 +2080,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 group_decisions=request.data.get('group_decisions'),
                 group_provenance=request.data.get('group_provenance'),
                 ai_suggestion_submitted_at=request.data.get('ai_suggestion_submitted_at'),
+                enable_undo=is_session,
             )
         except PublicCropChangeProposal.DoesNotExist:
             raise Http404('No PublicCropChangeProposal matches the given query.') from None
@@ -2073,7 +2092,62 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             PublicCropRevisionNotFoundError,
         ) as error:
             return self._version_restore_error_response(error)
-        return Response(PublicCropChangeProposalSerializer(proposal).data)
+        except (LibraryPinnedFieldsError, PublicCropSyncFieldsError) as error:
+            detail = error.message if isinstance(error, LibraryPinnedFieldsError) else str(error)
+            return api_error_response(
+                code=error.code,
+                detail=detail,
+                status_code=status.HTTP_409_CONFLICT,
+                fields=error.fields,
+            )
+        data = dict(PublicCropChangeProposalSerializer(proposal, context={'request': request}).data)
+        if is_session and proposal.approval_undo_token and proposal.approval_undo_expires_at:
+            data['approval_undo'] = {
+                'token': proposal.approval_undo_token,
+                'expires_at': proposal.approval_undo_expires_at.isoformat(),
+                'window_seconds': public_crop_proposals.APPROVAL_UNDO_WINDOW_SECONDS,
+            }
+        return Response(data)
+
+    @action(
+        detail=True,
+        methods=['post'],
+        url_path=r'change-proposals/(?P<proposal_id>[^/.]+)/undo-approve',
+    )
+    def undo_approve_change_proposal(
+        self, request: Request, pk: int | None = None, proposal_id: str | None = None,
+    ) -> Response:
+        """Undo an accidental single approval during its short undo window (#3164)."""
+        if (forbidden := self._guest_demo_write_forbidden(request)) is not None:
+            return forbidden
+        if (forbidden := self._moderator_required_response(request)) is not None:
+            return forbidden
+        if request.auth is not None or get_request_api_token(request) is not None:
+            return api_error_response(
+                code='session_required',
+                detail='An approval can only be undone in the web app.',
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+
+        public_crop = self.get_object()
+        try:
+            proposal = public_crop_proposals.undo_approve_change_proposal(
+                public_crop=public_crop,
+                proposal_id=proposal_id,
+                user=request.user,
+                undo_token=request.data.get('undo_token'),
+                expected_proposal_updated_at=request.data.get('expected_proposal_updated_at'),
+                expected_proposal_revision=_optional_int(
+                    request.data.get('expected_proposal_revision'),
+                ),
+            )
+        except PublicCropChangeProposal.DoesNotExist:
+            raise Http404('No PublicCropChangeProposal matches the given query.') from None
+        except public_crop_proposals.ChangeProposalReviewError as error:
+            return self._proposal_review_error_response(error)
+        return Response(
+            PublicCropChangeProposalSerializer(proposal, context={'request': request}).data,
+        )
 
     @action(
         detail=True,
@@ -2106,7 +2180,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             raise Http404('No PublicCropChangeProposal matches the given query.') from None
         except public_crop_proposals.ChangeProposalReviewError as error:
             return self._proposal_review_error_response(error)
-        data = dict(PublicCropChangeProposalSerializer(proposal).data)
+        data = dict(PublicCropChangeProposalSerializer(proposal, context={'request': request}).data)
         if proposal.rejection_undo_token and proposal.rejection_undo_expires_at:
             data['rejection_undo'] = {
                 'token': proposal.rejection_undo_token,
@@ -2145,7 +2219,9 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             raise Http404('No PublicCropChangeProposal matches the given query.') from None
         except public_crop_proposals.ChangeProposalReviewError as error:
             return self._proposal_review_error_response(error)
-        return Response(PublicCropChangeProposalSerializer(proposal).data)
+        return Response(
+            PublicCropChangeProposalSerializer(proposal, context={'request': request}).data,
+        )
 
     @action(
         detail=True,
@@ -2176,7 +2252,9 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             raise Http404('No PublicCropChangeProposal matches the given query.') from None
         except public_crop_proposals.ChangeProposalReviewError as error:
             return self._proposal_review_error_response(error)
-        return Response(PublicCropChangeProposalSerializer(proposal).data)
+        return Response(
+            PublicCropChangeProposalSerializer(proposal, context={'request': request}).data,
+        )
 
     @action(
         detail=True,
@@ -2219,7 +2297,9 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             raise Http404('No PublicCropChangeProposal matches the given query.') from None
         except public_crop_proposals.ChangeProposalReviewError as error:
             return self._proposal_review_error_response(error)
-        return Response(PublicCropChangeProposalSerializer(proposal).data)
+        return Response(
+            PublicCropChangeProposalSerializer(proposal, context={'request': request}).data,
+        )
 
     @action(detail=True, methods=['post'], url_path='remove')
     def remove(self, request, pk=None):

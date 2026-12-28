@@ -110,8 +110,7 @@ test('the Crop Calendar follows the selected season and includes carried plans',
     await page.reload();
     await expect(propagation).toHaveAttribute('aria-pressed', 'true');
     await occupancy.click();
-    await expect(freeAreas).not.toBeChecked();
-    await freeAreas.check();
+    await expect(freeAreas).toBeChecked();
     await expect(timeline).toBeVisible();
     await freeAreas.uncheck();
     await expect(timeline).toHaveCount(0);
@@ -317,7 +316,9 @@ test.describe('recurring harvest dates', () => {
       await expect(harvestStart).toHaveAttribute('aria-readonly', 'false');
       await expect(harvestEnd).toHaveAttribute('aria-readonly', 'false');
       await expect(plantingDate).toHaveText('15.3.2025');
-      await expect(plantingDate).toHaveAccessibleDescription(plans.actualDates.readOnlyReasons.originSeason);
+      await expect(plantingDate).toHaveAccessibleDescription(
+        plans.carriedOver.editInOriginSeason.replace('{{season}}', 'Obstjahr 2025'),
+      );
       await page.setViewportSize({ width: 1024, height: 900 });
       await expect(harvestStart).toHaveAttribute('aria-readonly', 'false');
       await harvestStart.scrollIntoViewIfNeeded();

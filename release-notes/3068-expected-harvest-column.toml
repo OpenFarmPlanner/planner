@@ -1,0 +1,36 @@
+id = "3068-expected-harvest-column"
+category = "new"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Optionale Spalte „Erwartete Ernte“ zeigt die berechnete Erntemenge pro Anbauplan."
+details = "Blende sie über „Spalten“ ein, um die erwartete Menge in der Standard-Ernteeinheit der Kultur (oder kg) direkt neben Beetmetern zu sehen und danach zu sortieren. Denselben Wert findest du in den Anbauplan-Details."
+
+[text.en]
+summary = "Optional “Expected harvest” column shows the calculated harvest amount per planting plan."
+details = "Enable it under Columns to see and sort by the expected amount in the crop's default harvest unit (or kg) right alongside bed metres. The same amount appears in the planting-plan details."
+
+[text.fr]
+summary = "La colonne facultative «\u202fRécolte attendue\u202f» affiche la quantité prévue par série."
+details = "Activez-la dans Colonnes pour consulter et trier la quantité prévue dans l’unité de récolte par défaut de la culture (ou en kg) juste à côté des mètres de planche. Le même montant apparaît dans les détails de la série."
+
+[text.es]
+summary = "La columna opcional «Cosecha esperada» muestra la cantidad prevista por serie."
+details = "Actívala en Columnas para ver y ordenar la cantidad prevista en la unidad de cosecha predeterminada del cultivo (o en kg) junto a los metros de bancal. La misma cantidad aparece en los detalles de la serie."
+
+[text.it]
+summary = "La colonna facoltativa «Raccolta attesa» mostra la quantità prevista per serie."
+details = "Attivala da Colonne per vedere e ordinare la quantità prevista nell’unità di raccolta predefinita della coltura (o in kg) accanto ai metri di aiuola. Lo stesso valore compare nei dettagli della serie."
+
+[text.pt]
+summary = "A coluna opcional «Colheita esperada» mostra a quantidade prevista por série."
+details = "Ative-a em Colunas para ver e ordenar a quantidade prevista na unidade de colheita predefinida da cultura (ou em kg) junto aos metros de canteiro. O mesmo valor aparece nos detalhes da série."
+
+[text.nl]
+summary = "De optionele kolom ‘Verwachte oogst’ toont de berekende oogsthoeveelheid per teelt."
+details = "Schakel de kolom in via Kolommen om de verwachte hoeveelheid in de standaardoogsteenheid van het gewas (of kg) naast de bedmeters te bekijken en te sorteren. Dezelfde hoeveelheid staat in de teeltdetails."
+
+[text.sv]
+summary = "Den valfria kolumnen ”Förväntad skörd” visar beräknad skördemängd per odlingsplan."
+details = "Aktivera den under Kolumner för att se och sortera efter den förväntade mängden i grödans förvalda skördeenhet (eller kg) intill bäddmeter. Samma mängd visas i planens detaljer."

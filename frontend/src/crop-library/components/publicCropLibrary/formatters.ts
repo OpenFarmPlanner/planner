@@ -15,6 +15,7 @@ import { getNutrientDemandLabel } from '../../../crops/nutrientDemand';
 import { getSeedTypeLabel } from '../../../crops/seedType';
 import { readWithLegacyKey } from '../../../compat/legacyCropNames';
 import { formatCropDetailRange } from '../../../crops/cropDetailFormatters';
+import { formatAnnualHarvestWindow } from '../../../crops/annualHarvestWindow';
 
 export type PublicCropTab = 'details' | 'versions' | 'discussion';
 
@@ -285,6 +286,9 @@ export function buildPublicCropDescriptionDrafts(crop: PublicCrop): Record<strin
 
 const PUBLIC_CROP_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   name: 'library.page.fields.cropSpecies',
+  crop_species: 'library.page.fields.cropSpecies',
+  original_language_code: 'library.page.fields.originalLanguage',
+  translations: 'library.publishWizard.steps.translations',
   variety: 'library.page.fields.variety',
   seed_type: 'form.seedType',
   notes: 'library.page.fields.notes',
@@ -414,7 +418,12 @@ export function formatPublicCropValue(field: string, value: unknown, t: TFunctio
   if ((field === 'germination_temperature_requirement' || field === 'germination_light_requirement') && value) return t(`germination.values.${field}.${value}`);
   if (field === 'germination_types' && Array.isArray(value) && value.length) return value.map((kind) => t(`germination.types.${kind}`)).join(', ');
   const normalized = normalizeComparisonValue(value);
-  if (normalized === null) return t('library.publishWizard.comparison.empty');
+  if (
+    normalized === null
+    || ((field === 'seed_rate_unit' || field === 'seeding_requirement_type') && normalized === EMPTY_UNIT_PLACEHOLDER)
+  ) {
+    return t('library.publishWizard.comparison.empty');
+  }
   if (field === 'seed_type') return getSeedTypeLabel(normalized, t);
   if (field === 'recommended_planning_type') return formatSiteHealthValue('planning_type', normalized, t);
   if (field in SITE_HEALTH_CHOICES || field === 'pests_diseases') return formatSiteHealthValue(field as SiteHealthField, normalized, t);
@@ -509,6 +518,12 @@ const THREE_DECIMAL_FIELDS = new Set([
  * trailing zeros. Pair it with {@link getPublicCropFormUnitFieldLabel}.
  */
 export function formatPublicCropValueInFormUnits(field: string, value: unknown, t: TFunction, locale: string): string {
+  if (field === 'original_language_code' && typeof value === 'string' && value.trim() !== '') {
+    return getLanguageLabel(value, locale, value);
+  }
+  if (field === 'annual_harvest_window' && typeof value === 'string' && value.trim() !== '') {
+    return formatAnnualHarvestWindow(value, locale);
+  }
   const isMeterField = METER_FIELDS.has(field);
   const numeric = isMeterField || NUMERIC_FIELDS.has(field) ? toFiniteNumber(value) : null;
   if (numeric === null) return formatPublicCropValue(field, value, t);

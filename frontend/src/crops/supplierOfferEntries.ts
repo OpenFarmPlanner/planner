@@ -23,6 +23,7 @@ export interface SupplierPackageIssues {
 
 export interface SupplierEntryIssues {
   missingSupplier: boolean;
+  duplicateSupplier: boolean;
   currencyRequired: boolean;
   germinationRateInvalid: boolean;
   packages: SupplierPackageIssues[];
@@ -119,7 +120,34 @@ const getPackagePriceIssue = (price: unknown): SupplierPackagePriceIssue | undef
   return getDecimalLimitViolation(price, SUPPLIER_PACKAGE_PRICE_LIMIT) ?? undefined;
 };
 
-export function getSupplierEntryIssues(row: CropSupplierData): SupplierEntryIssues {
+const supplierIdentityKey = (row: CropSupplierData): string | null => {
+  const id = row.supplier_id ?? row.supplier?.id;
+  if (typeof id === 'number' && Number.isFinite(id)) return `id:${id}`;
+  const name = typeof row.supplier_name_input === 'string'
+    ? row.supplier_name_input.trim().toLowerCase().replace(/\s+/g, ' ')
+    : '';
+  return name ? `name:${name}` : null;
+};
+
+/**
+ * Row indexes that repeat a supplier already used by an earlier entry.
+ */
+export function getDuplicateSupplierEntryIndexes(rows: readonly CropSupplierData[]): Set<number> {
+  const seen = new Set<string>();
+  const duplicates = new Set<number>();
+  rows.forEach((row, index) => {
+    const key = supplierIdentityKey(row);
+    if (!key) return;
+    if (seen.has(key)) duplicates.add(index);
+    else seen.add(key);
+  });
+  return duplicates;
+}
+
+export function getSupplierEntryIssues(
+  row: CropSupplierData,
+  duplicateSupplier = false,
+): SupplierEntryIssues {
   const packages = row.packaging_sizes ?? [];
   const germinationRate = row.germination_rate;
   const germinationRateInvalid = hasNumber(germinationRate) && (
@@ -159,10 +187,16 @@ export function getSupplierEntryIssues(row: CropSupplierData): SupplierEntryIssu
 
   return {
     missingSupplier: !hasSelectedSupplier(row) && hasSupplierInformation(row),
+    duplicateSupplier,
     currencyRequired: !row.package_currency && packages.some((pkg) => hasNumber(pkg.price)),
     germinationRateInvalid,
     packages: packageIssues,
   };
+}
+
+export function getAllSupplierEntryIssues(rows: readonly CropSupplierData[]): SupplierEntryIssues[] {
+  const duplicates = getDuplicateSupplierEntryIndexes(rows);
+  return rows.map((row, index) => getSupplierEntryIssues(row, duplicates.has(index)));
 }
 
 export const hasSupplierEntryIssue = (
@@ -175,6 +209,7 @@ export const hasSupplierEntryIssue = (
   if (mode === 'live') return hasLiveIssue;
   return hasLiveIssue
     || issues.missingSupplier
+    || issues.duplicateSupplier
     || issues.currencyRequired
     || issues.packages.some((pkg) => pkg.amount === 'required');
 };

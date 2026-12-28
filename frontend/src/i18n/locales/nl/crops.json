@@ -1260,7 +1260,8 @@
         "actions": {
           "created": "Aangemaakt",
           "updated": "Bewerkt",
-          "restored": "Hersteld"
+          "restored": "Hersteld",
+          "approval_undone": "Goedkeuring ongedaan gemaakt"
         },
         "preparedBy": "Voorbereid door {{name}} via een API-token"
       },
@@ -1548,6 +1549,7 @@
         "reviewStale": "De bijdrage of de bibliotheekvermelding is tijdens het beoordelen gewijzigd. Beoordeel de bijdrage opnieuw.",
         "unknownBase": "Dit voorstel is ouder dan de conflictcontrole. Vergelijk het met de huidige vermelding: goedkeuren past de voorgestelde waarden toe.",
         "varietyParentChanged": "Het bovenliggende gewas van de ras of het algemene item is gewijzigd of niet meer beschikbaar. Beoordeel de bijdrage opnieuw.",
+        "varietyParentFieldsInvalid": "De opgeslagen koppel- of vastzetvelden van het bovenliggende gewas zijn niet meer geldig. Wijs de bijdrage af of vraag de indiener om deze opnieuw in te dienen.",
         "dialogIntroRestore": "Beoordeel het verzoek om versie {{version}} van ‘{{name}}’ te herstellen.",
         "dialogIntroEdit": "Voorgestelde wijzigingen aan ‘{{name}}’.",
         "dialogIntroNewPublish": "‘{{name}}’ is als nieuw bibliotheekitem voorgesteld. Het blijft onzichtbaar tot het is goedgekeurd.",
@@ -1571,6 +1573,12 @@
         "undoRejectConflict": "De afwijzing kan niet ongedaan worden gemaakt, omdat deze bijdrage intussen al anders is behandeld.",
         "undoRejectExpired": "De tijd om deze afwijzing ongedaan te maken is verstreken.",
         "undoRejectError": "De afwijzing kon niet ongedaan worden gemaakt.",
+        "undoApprove": "Ongedaan maken",
+        "undoApproveSuccess": "De goedkeuring is ongedaan gemaakt. De bijdrage staat weer open.",
+        "undoApproveConflict": "De goedkeuring kan niet ongedaan worden gemaakt, omdat het item, de bijdrage of een gekoppeld projectgewas intussen is gewijzigd of geïmporteerd.",
+        "undoApproveExpired": "De tijd om deze goedkeuring ongedaan te maken is verstreken.",
+        "undoApproveSessionRequired": "Een goedkeuring kan alleen in de web-app ongedaan worden gemaakt.",
+        "undoApproveError": "De goedkeuring kon niet ongedaan worden gemaakt.",
         "groups": {
           "inheritedValue": "{{value}} (overgeërfd)",
           "current": "Huidig",
@@ -1687,6 +1695,7 @@
             "identity_conflict": "Het item staat al in de bibliotheek. Beoordeel het afzonderlijk.",
             "dependency_pending": "Wacht op de publicatie van het algemene item.",
             "parent_changed": "Bovenliggend gewas of item gewijzigd. Beoordeel het afzonderlijk.",
+            "parent_fields_invalid": "Koppel- of vastzetvelden van het bovenliggende gewas zijn niet meer geldig. Beoordeel het afzonderlijk.",
             "protected": "Wijzigt een beschermde waarde. Beslis hier afzonderlijk over.",
             "possible_duplicate": "Een ander openstaand voorstel betreft hetzelfde item. Beoordeel beide afzonderlijk.",
             "stale": "Gewijzigd sinds de samenvatting. Beoordeel het opnieuw.",
@@ -1694,7 +1703,9 @@
             "question_open": "Vraag open. Wacht op het antwoord of beoordeel hem afzonderlijk.",
             "reply_unread": "Nieuw antwoord van de indiener. Beoordeel hem afzonderlijk.",
             "identity_change": "Wijzigt ook het ras. Beslis er afzonderlijk over.",
-            "deselected": "Door jou gedeselecteerd."
+            "deselected": "Door jou gedeselecteerd.",
+            "ai_suggestion_deviates": "De AI-suggestie wijkt af van alles goedkeuren.",
+            "internal_notes": "Er zijn interne notities."
           },
           "include": "“{{name}}” meenemen",
           "excluded": "Niet meegenomen"
@@ -1744,6 +1755,7 @@
         "aiSuggestion": {
           "filter": {
             "approve": "AI-suggestie: Goedkeuren",
+            "approve_partial": "AI-suggestie: Gedeeltelijk goedkeuren",
             "reject": "AI-suggestie: Afwijzen",
             "unclear": "AI-suggestie: Onduidelijk",
             "none": "Zonder AI-suggestie"
@@ -1760,6 +1772,12 @@
           "sources": "Bronnen",
           "noteDraft": "Concept van de feedback",
           "applied": "Suggestie overgenomen. Er wordt pas iets opgeslagen als je ‘Goedkeuren’ of ‘Afwijzen’ kiest.",
+          "appliedReject": "Suggestie overgenomen: afwijzen. Er wordt pas iets opgeslagen als je ‘Afwijzen’ kiest.",
+          "renewed": "De suggestie is intussen vernieuwd. Controleer haar en neem haar daarna over.",
+          "oppositeNoteTitle": "Feedback controleren",
+          "oppositeNoteBody": "De feedback komt uit de AI-suggestie en past misschien niet bij je beslissing.",
+          "editNote": "Feedback bewerken",
+          "sendAnyway": "Toch verzenden",
           "checkError": "De suggestie kon niet worden gecontroleerd. Probeer het opnieuw.",
           "evaluation": "AI-suggesties van de afgelopen {{days}} dagen: {{matched}} beslist zoals voorgesteld, {{changed}} gewijzigd, {{opposite}} andersom beslist, {{unclear}} zonder aanbeveling"
         },
@@ -1794,7 +1812,11 @@
           "reviewIntro": "Alle aangevinkte wijzigingen zonder openstaande beslissing worden bevestigd, elk in de hier getoonde staat. De overige blijven met hun reden in het pakket.",
           "confirmAll_one": "Alles bevestigen ({{count}})",
           "confirmAll_other": "Alles bevestigen ({{count}})"
-        }
+        },
+        "contributorLanguage": "Taalinstelling: {{language}}",
+        "contributorLanguageUnknown": "onbekend",
+        "reviewNoteLanguageKnownHint": "Schrijf in deze taal als je die beheerst, anders in het Engels.",
+        "reviewNoteLanguageUnknownHint": "Engels is de beste keuze."
       },
       "speciesList": {
         "title": "Gewassoorten",
@@ -1844,7 +1866,8 @@
           "search": "Gewas of ras",
           "since": "Van",
           "until": "Tot",
-          "reported": "Alleen gemeld"
+          "reported": "Alleen gemeld",
+          "contributorPlaceholder": "Naam of #412"
         },
         "markShownSeen_one": "{{count}} getoonde bijdrage als gezien markeren",
         "markShownSeen_other": "{{count}} getoonde bijdragen als gezien markeren",
@@ -2167,7 +2190,15 @@
             "removed": "{{actor}} heeft de rol van {{user}} ingetrokken.",
             "given_up": "{{user}} heeft de rol neergelegd."
           }
-        }
+        },
+        "teamNameValue": "Teamnaam: {{name}}"
+      },
+      "anonymousAccount": "Anoniem #{{id}}",
+      "team": {
+        "title": "Moderatieteam",
+        "loadError": "Het moderatieteam kon niet worden geladen.",
+        "empty": "Er zijn momenteel geen moderators.",
+        "fallbackName": "Moderator #{{id}}"
       }
     },
     "publishConfirm": {
@@ -3081,7 +3112,8 @@
         "required": "Schrijf een bericht.",
         "tooLong": "Maximaal {{max}} tekens.",
         "invalid": "Het bericht moet platte tekst zijn."
-      }
+      },
+      "shownAs": "Verschijnt als: {{name}}"
     },
     "sharedScientificName": {
       "infoSpecies": "Dezelfde botanische soort als:",
@@ -3130,6 +3162,31 @@
       "split": "Het item is gesplitst in {{species}}.",
       "merge": "Het item is samengevoegd in {{species}}.",
       "swap": "Het item is vervangen door {{species}}."
+    },
+    "internalNotes": {
+      "heading": "Interne notities",
+      "empty": "Nog geen interne notities.",
+      "fieldLabel": "Interne notitie",
+      "helper": "Alleen moderators zien deze notities. Blijf zakelijk: notities kunnen worden verstrekt als iemand zijn gegevens opvraagt.",
+      "save": "Notitie opslaan",
+      "saved": "Interne notitie opgeslagen.",
+      "saveError": "De interne notitie kon niet worden opgeslagen.",
+      "loadError": "De interne notities konden niet worden geladen.",
+      "deleted": "Interne notitie verwijderd.",
+      "deleteError": "De interne notitie kon niet worden verwijderd.",
+      "deleteTitle": "Interne notitie verwijderen?",
+      "deleteMessage": "Deze notitie wordt definitief verwijderd voor alle moderators.",
+      "formerModerator": "Voormalig moderator",
+      "deletedAccount": "Verwijderd account",
+      "readOnly": "Deze bijdrage is gesloten; interne notities zijn alleen-lezen.",
+      "closed": "Deze bijdrage is gesloten; interne notities kunnen niet meer worden gewijzigd.",
+      "countLabel_one": "{{count}} interne notitie",
+      "countLabel_other": "{{count}} interne notities",
+      "errors": {
+        "required": "Schrijf een notitie.",
+        "tooLong": "Een notitie mag maximaal {{max}} tekens bevatten.",
+        "invalid": "De notitie moet tekst zijn."
+      }
     }
   },
   "commands": {

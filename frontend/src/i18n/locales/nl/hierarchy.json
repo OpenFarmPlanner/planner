@@ -17,7 +17,6 @@
     "bedCount_one": "{{count}} bed",
     "bedCount_other": "{{count}} bedden",
     "membership": "Rotatiegroep {{group}}, perceel {{position}} van {{size}}",
-    "unequal": "De percelen in {{group}} moeten evenveel bedden hebben. {{counts}}",
     "saveError": "De rotatiegroep kon niet worden opgeslagen. Controleer de percelen en bedvolgorde.",
     "loadError": "De rotatiegroepen konden niet worden geladen.",
     "deleteGroup": "Groep verwijderen",
@@ -48,7 +47,13 @@
     "unavailableBed": "Het bed {{bed}} is in het doelseizoen niet beschikbaar.",
     "nameRequired": "Voer een groepsnaam in.",
     "parcelRequired": "Voeg minstens één perceel toe.",
-    "noAvailableParcels": "Geen vrije percelen beschikbaar voor deze rotatiegroep."
+    "noAvailableParcels": "Geen vrije percelen beschikbaar voor deze rotatiegroep.",
+    "withoutBedCount_one": "{{count}} teelt wordt zonder bed gekopieerd",
+    "withoutBedCount_other": "{{count}} teelten worden zonder bed gekopieerd",
+    "withoutBedArea": "Bezette oppervlakte {{area}} m² (ongewijzigd)",
+    "skippedIndividualCount_one": "{{count}} individuele beplanting wordt niet gekopieerd (geen doelbed)",
+    "skippedIndividualCount_other": "{{count}} individuele beplantingen worden niet gekopieerd (geen doelbed)",
+    "layoutKept": "Indeling behouden"
   },
   "title": "Teeltoppervlakken",
   "addField": "Perceel",
@@ -741,5 +746,15 @@
       "blocked": "Import gestopt vanwege conflicten of fouten. Er is niets gewijzigd.",
       "applyFailed": "De import kon niet worden voltooid. Er zijn geen oppervlakken aangemaakt."
     }
+  },
+  "lockedCellReasons": {
+    "plannedPlantCount": "Het aantal planten wordt berekend uit de teelten.",
+    "rotationGroupField": "De rotatiegroep wijzig je via “Rotatiegroepen beheren”.",
+    "rotationGroupOther": "Rotatiegroepen gelden alleen voor percelen.",
+    "plantingPlanRow": "Teelten bewerk je op de pagina “Teeltplan”.",
+    "availableAfterSaving": "Beschikbaar nadat je de rij hebt opgeslagen.",
+    "cultivationEnvironmentLocation": "De teeltomgeving stel je in op het perceel.",
+    "cultivationEnvironmentBed": "De teeltomgeving stel je in op het bovenliggende perceel.",
+    "projectReadOnly": "Dit project is alleen-lezen voor jou."
   }
 }

@@ -1,9 +1,9 @@
 import type { PlantingPlan, PreviousRowSettings } from '../api/types';
-import { fitRowCount, type RowDirection } from './plantLayouts';
+import { fitRowCount, preferredRowDirection, type RowDirection } from './plantLayouts';
 
 /**
- * Explicit rows of a planting plan (#961). The backend's
- * `farm/services/plant_count.py` is authoritative; this twin only previews the
+ * Explicit rows of a planting plan (#961, #3177). The backend's
+ * `farm/services/plant_count.py` is authoritative; this twin previews the
  * editor's result and is pinned to it by `tests/fixtures/explicit_rows.json`.
  */
 export const hasExplicitRows = (plan: Pick<PlantingPlan, 'plant_count_method'>): boolean => (
@@ -42,6 +42,80 @@ export function suggestNumericRows(
     return { length, count: null };
   }
   return { length, count: fitRowCount(across, rowSpacingM) };
+}
+
+const AREA_TOLERANCE = 1e-8;
+
+export interface RowsAreaContext {
+  bedLengthM?: number | null;
+  bedWidthM?: number | null;
+  bedAreaSqm?: number | null;
+  direction?: RowDirection;
+}
+
+/** Round an occupied area to 0.01 m², nudging past binary float halves like 1.005. */
+export const roundAreaSqm = (value: number | null | undefined): number | null => {
+  const numeric = toPositiveNumber(value);
+  return numeric === null ? null : Math.round(numeric * 100 + 1e-9) / 100;
+};
+
+/**
+ * Determine which bed side rows run along when a saved plan has no stored
+ * direction. Prefer an unambiguous fit against the measured bed sides; otherwise
+ * match the row length to the width side before falling back to the longer side.
+ */
+function inferRowDirection(
+  rowCount: number,
+  rowLengthM: number,
+  rowSpacingM: number,
+  bedLengthM: number,
+  bedWidthM: number,
+): RowDirection {
+  const span = rowCount * rowSpacingM;
+  const fitsAlong = rowLengthM <= bedLengthM + AREA_TOLERANCE && span <= bedWidthM + AREA_TOLERANCE;
+  const fitsAcross = rowLengthM <= bedWidthM + AREA_TOLERANCE && span <= bedLengthM + AREA_TOLERANCE;
+  if (fitsAcross && !fitsAlong) return 'across_width';
+  if (fitsAlong && !fitsAcross) return 'along_length';
+  if (Math.abs(rowLengthM - bedWidthM) <= 1e-6 && Math.abs(rowLengthM - bedLengthM) > 1e-6) {
+    return 'across_width';
+  }
+  return preferredRowDirection(bedLengthM, bedWidthM);
+}
+
+/**
+ * Occupied area for numeric rows (#3177): rows × row length × row spacing,
+ * rounded to 0.01 m². When the strip left beside the rows is narrower than one
+ * row spacing, the rows count as filling that side of the bed. The result never
+ * exceeds the measured bed area.
+ */
+export function rowsAreaSqm(
+  rowCount: number | null,
+  rowLengthM: number | null,
+  rowSpacingM: number | null,
+  context: RowsAreaContext = {},
+): number | null {
+  if (rowCount === null || !Number.isFinite(rowCount) || rowCount <= 0
+      || rowLengthM === null || !Number.isFinite(rowLengthM) || rowLengthM <= 0
+      || rowSpacingM === null || !Number.isFinite(rowSpacingM) || rowSpacingM <= 0) {
+    return null;
+  }
+  const bedLength = toPositiveNumber(context.bedLengthM);
+  const bedWidth = toPositiveNumber(context.bedWidthM);
+  let effectiveAcross = rowCount * rowSpacingM;
+  if (bedLength !== null && bedWidth !== null) {
+    const direction = context.direction
+      ?? inferRowDirection(rowCount, rowLengthM, rowSpacingM, bedLength, bedWidth);
+    const across = direction === 'along_length' ? bedWidth : bedLength;
+    if (across - effectiveAcross < rowSpacingM - AREA_TOLERANCE) {
+      effectiveAcross = across;
+    }
+  }
+  const rawArea = effectiveAcross * rowLengthM;
+  const measuredBedArea = toPositiveNumber(context.bedAreaSqm)
+    ?? (bedLength !== null && bedWidth !== null ? Number((bedLength * bedWidth).toFixed(6)) : null);
+  const capped = measuredBedArea !== null ? Math.min(rawArea, measuredBedArea) : rawArea;
+  const rounded = Math.round(capped * 100 + 1e-9) / 100;
+  return measuredBedArea !== null ? Math.min(rounded, measuredBedArea) : rounded;
 }
 
 export type ExplicitRowFields = Required<Pick<PlantingPlan, 'row_count' | 'row_length_m' | 'row_spacing_m' | 'in_row_spacing_m'>>;

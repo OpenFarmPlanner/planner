@@ -1231,8 +1231,16 @@ class CropViewSetTest(DRFAPITestCase):
     def test_user_can_request_moderator_access_once(self):
         self.client.force_authenticate(user=self.user)
 
-        response = self.client.post('/openfarmplanner/api/public-library/moderator-requests/', {'motivation': 'I can help.'}, format='json')
-        duplicate_response = self.client.post('/openfarmplanner/api/public-library/moderator-requests/', {'motivation': 'Still can help.'}, format='json')
+        response = self.client.post(
+            '/openfarmplanner/api/public-library/moderator-requests/',
+            {'motivation': 'I can help.', 'team_name': 'Helper Team', 'languages': ['en']},
+            format='json',
+        )
+        duplicate_response = self.client.post(
+            '/openfarmplanner/api/public-library/moderator-requests/',
+            {'motivation': 'Still can help.', 'team_name': 'Helper Team', 'languages': ['en']},
+            format='json',
+        )
         mine_response = self.client.get('/openfarmplanner/api/public-library/moderator-requests/mine/')
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -1271,7 +1279,7 @@ class CropViewSetTest(DRFAPITestCase):
 
         response = self.client.post(
             '/openfarmplanner/api/public-library/moderator-requests/',
-            {'motivation': 'I can help.'},
+            {'motivation': 'I can help.', 'team_name': 'Ada Team', 'languages': ['en']},
             format='json',
         )
 

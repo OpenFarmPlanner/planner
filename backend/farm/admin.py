@@ -52,6 +52,7 @@ from .services.engagement_dashboard import (
     sort_project_rows,
 )
 from .services.history_storage import build_history_storage
+from .services.interface_languages import build_interface_language_usage
 from .services.project_data_usage import build_data_usage
 
 ASCENDING_FIRST_SORT_KEYS = frozenset({'name', 'status'})
@@ -214,6 +215,13 @@ class ProjectAdmin(admin.ModelAdmin):
                 for key, label in SERIES.items()
             ],
             'demo_usage': demo_usage,
+            'interface_languages': build_interface_language_usage(
+                now,
+                days=period,
+                include_hidden=show_all,
+                excluded_project_ids=dashboard.excluded_project_ids,
+                coverage_started_at=trends.coverage_started_at,
+            ),
             'history_storage': build_history_storage(now),
             'data_usage': build_data_usage(),
             'crop_library_operations': build_crop_library_operations(
@@ -258,14 +266,16 @@ class ProjectAdmin(admin.ModelAdmin):
         )
         headers: list[dict[str, object]] = []
         for key, label in columns:
+            is_sorted = key == order.removeprefix('-')
             first_order = key if key in ASCENDING_FIRST_SORT_KEYS else f'-{key}'
             toggle_order = f'-{key}' if order == key else key
+            primary_order = toggle_order if is_sorted else first_order
             headers.append({
                 'key': key,
                 'label': label,
-                'is_sorted': key == order.removeprefix('-'),
+                'is_sorted': is_sorted,
                 'ascending': key == order,
-                'url_primary': cls._dashboard_url(params, fragment='projects', o=first_order),
+                'url_primary': cls._dashboard_url(params, fragment='projects', o=primary_order),
                 'url_toggle': cls._dashboard_url(params, fragment='projects', o=toggle_order),
                 'url_remove': cls._dashboard_url(params, fragment='projects', o=''),
             })

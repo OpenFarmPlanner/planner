@@ -1017,6 +1017,39 @@ Accepted residual risks:
   from then on; nothing more is needed when no row has `used_at` set or the
   login was never enabled in production.
 
+### 2026-12-27 — 365-day lifetime for prepare-only API tokens and expiry reminders (#3161)
+
+Extends the lifetime of `library_prepare_changes` tokens from seven days to the
+general project API token maximum (`MAX_TOKEN_LIFETIME_DAYS`, 365 whole days),
+with 90 days preselected in the account settings form. `library_direct_edit`
+stays at `LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS` (7 whole days) for superusers
+and for moderators' legacy tokens created under #2761; no existing token gains
+rights or a longer lifetime.
+
+- **Both checks enforce the token's own limit.** Creation
+  (`_validate_library_entry_editor`) and every request
+  (`prepares_library_changes()` through
+  `_has_bounded_direct_edit_lifetime(max_days=...)`) check 365 days for
+  prepare-only tokens and 7 days when `library_direct_edit` is set (so even if
+  both flags existed in the database, the stricter 7-day limit wins).
+- **Unchanged boundaries.** An expiry date stays required. Active owner, live
+  moderator role, `write`/`delete` scope, session-only confirmation and the
+  200 open prepared changes per account all remain unchanged.
+- **Expiry reminder without secrets.** The daily `cleanup_history` command
+  creates one `api_token_expiring` in-app notification seven days before
+  `expires_at` for any active, unrevoked project API token whose total lifetime
+  exceeds seven whole days (`expiry_reminder_sent_at` ensures at-most-once
+  delivery). Neither the notification nor its context or logs ever carry the
+  token value, its hash or its prefix. No emails are sent.
+
+Accepted residual risks:
+
+- A stolen moderator prepare token can now fill packages (still up to 200 open
+  prepared changes per account) for up to 365 days instead of 7, until it
+  expires, is revoked or the owner loses the role. It still has no live effect
+  on the crop library: nothing applies until a moderator confirms it in a
+  browser session, and other moderators are notified of every package.
+
 ### 2026-12-22 — Moderator tokens prepare library changes, confirmed in the app (#2931)
 
 Supersedes the live writes of the #2761 decision below. A moderator's token

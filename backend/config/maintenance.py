@@ -103,6 +103,29 @@ def _read_sentinel(path: Path) -> dict[str, object]:
     return data if isinstance(data, dict) else {}
 
 
+def _parse_since(value: object) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def lock_started_at() -> datetime | None:
+    """Earliest start time of the active write-lock or maintenance sentinels."""
+    starts: list[datetime] = []
+    for name in (WRITE_LOCK_FILE, MAINTENANCE_FILE):
+        path = _sentinel(name)
+        if not path.exists():
+            continue
+        since = _parse_since(_read_sentinel(path).get('since'))
+        if since is not None:
+            starts.append(since)
+    return min(starts) if starts else None
+
+
 def current_state() -> MaintenanceState:
     """Return the active state including the sentinel's retry hint and start time."""
     mode = current_mode()

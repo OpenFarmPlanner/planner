@@ -600,7 +600,8 @@
       "originSeason": "Modifica questa data nella stagione di origine.",
       "calculated": "La data di raccolta pianificata viene calcolata.",
       "noHarvestOccurrence": "In questa stagione non ci sono raccolte modificabili qui.",
-      "afterSaving": "Registra questa data dopo aver salvato la riga."
+      "afterSaving": "Registra questa data dopo aver salvato la riga.",
+      "noPlannedHarvestActualOnly": "Nessuna data di raccolta pianificata. Modifica la data effettiva nella vista «{{actual}}» o «{{combined}}»."
     },
     "edit": "Registra date effettive",
     "saveError": "Impossibile salvare le date effettive.",
@@ -649,7 +650,10 @@
     "openOrigin": "Apri nella stagione di origine",
     "count_one": "{{own}} avviate in questa stagione · {{count}} prosegue",
     "count_other": "{{own}} avviate in questa stagione · {{count}} proseguono",
-    "count_many": "{{own}} avviate in questa stagione · {{count}} proseguono"
+    "count_many": "{{own}} avviate in questa stagione · {{count}} proseguono",
+    "editInOriginSeason": "Prosegue dalla stagione {{season}}. Puoi modificare questo campo lì.",
+    "editInOriginSeasonOther": "Serie della stagione {{season}}. Puoi modificare questo campo lì.",
+    "editInOriginSeasonUnknown": "Serie di un periodo precedente. Puoi modificare questo campo nella stagione di origine."
   },
   "harvestWindows": {
     "previousYears": "Anni precedenti",
@@ -750,9 +754,15 @@
       "rowCount": "Numero di file",
       "rowLength": "Lunghezza della fila (m)",
       "inRowSpacing": "Distanza sulla fila (cm)",
-      "rowSpacing": "Distanza tra le file (cm)"
+      "rowSpacing": "Distanza tra le file (cm)",
+      "areaSqm": "Superficie occupata (m²)"
     },
     "required": "Necessario per il numero di piante",
+    "rowSpacingForArea": "Necessario per la superficie occupata",
+    "areaChange": "{{from}} → {{to}} m²",
+    "areaMismatch": "La superficie occupata non corrisponde alle file.",
+    "adjustArea": "Adatta la superficie alle file ({{from}} → {{to}} m²)",
+    "areaExceedsCapacity": "Superficie libera insufficiente nell’aiuola ({{requested}} richiesti, {{available}} liberi). Non è stato salvato nulla.",
     "invalid": {
       "rowCount": "Numero intero da 1",
       "positive": "Valore maggiore di 0"
@@ -983,5 +993,16 @@
       "standing_time_expired": "Durata produttiva abituale terminata il {{date}}; se la coltura è ancora in campo, inserisci la data di fine coltivazione dopo l’importazione.",
       "fallback": "Valore non valido."
     }
+  },
+  "lockedCellReasons": {
+    "individualArea": "Le piante singole non hanno una superficie coltivata. Inserisci il numero in «Piante».",
+    "individualBedMetres": "Le piante singole non hanno metri di aiuola. Inserisci il numero in «Piante».",
+    "directAreaInGraphic": "Questa serie è posizionata nella vista grafica. Modifica lì la superficie coltivata.",
+    "directAreaValuesInGraphic": "Questa serie è posizionata nella vista grafica. Modifica lì superficie, piante e metri di aiuola.",
+    "plantingPattern": "Deriva da come è posizionata la serie (superficie, file, rettangolo o pianta singola).",
+    "seasonStatus": "Calcolato automaticamente dalle date di trapianto e di raccolta per la stagione selezionata.",
+    "expectedHarvest": "Calcolato automaticamente dai dati di resa della coltura e dalla superficie o dal numero di piante.",
+    "actualHarvest": "Le raccolte effettive si registrano dal menu della riga («Registra raccolta»).",
+    "cropLosses": "Le perdite si registrano dal menu della riga («Registra perdita»)."
   }
 }

@@ -7,8 +7,8 @@ interface SearchExpandedGroupsOptions {
    */
   matchedGroupRowIds: ReadonlySet<string>;
   isExpanded: (rowId: string) => boolean;
-  ensureExpanded: (rowId: string) => void;
-  collapse: (rowId: string) => void;
+  ensureExpanded: (rowId: string, options?: { transient?: boolean }) => void;
+  collapse: (rowId: string, options?: { transient?: boolean }) => void;
   /**
    * Groups that must stay open no matter what the search does — the group
    * holding the current selection, whose row would otherwise disappear from
@@ -68,7 +68,7 @@ export function useSearchExpandedGroups({
         return;
       }
       if (!keepExpandedRowIdsRef.current.has(rowId)) {
-        collapse(rowId);
+        collapse(rowId, { transient: true });
       }
     });
     matchedGroupRowIds.forEach((rowId) => {
@@ -80,7 +80,7 @@ export function useSearchExpandedGroups({
         return;
       }
       autoExpandedGroupRowIdsRef.current.add(rowId);
-      ensureExpanded(rowId);
+      ensureExpanded(rowId, { transient: true });
     });
   }, [collapse, ensureExpanded, matchedGroupRowIds]);
 }

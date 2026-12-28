@@ -82,3 +82,30 @@ msgstr "Det finns inga projektdata."
 
 msgid "Datensätze zählt alle Zeilen eines Projekts außerhalb des Versionsverlaufs. Obergrenze: %(limit)s Kulturen pro Projekt."
 msgstr "Antalet rader omfattar alla poster i projektet utom versionshistoriken. Gränsen är %(limit)s grödor per projekt."
+
+msgid "Sprachen"
+msgstr "Språk"
+
+msgid "Sprache"
+msgstr "Språk"
+
+msgid "Nutzer"
+msgstr "Användare"
+
+msgid "Anteil"
+msgstr "Andel"
+
+msgid "Aktive Nutzer (%(days)s Tage)"
+msgstr "Aktiva användare (%(days)s dagar)"
+
+msgid "Automatisch"
+msgstr "Automatiskt"
+
+msgid "Automatisch (Browsersprache)"
+msgstr "Automatiskt (webbläsarspråk)"
+
+msgid "Gesamt"
+msgstr "Totalt"
+
+msgid "Gezählt wird die in den Kontoeinstellungen gespeicherte Sprache, nicht das Land. Bei „Automatisch“ richtet sich die Anzeige nach dem Browser, die tatsächliche Sprache ist hier nicht bekannt."
+msgstr "Det språk som sparats i kontoinställningarna räknas, inte landet. Med ”Automatiskt” följer visningen webbläsaren; det faktiska språket är inte känt här."

@@ -15,7 +15,12 @@
     "emptyDescription": "Les décisions concernant vos propositions et les avis de la bibliothèque de cultures apparaissent ici dès qu'il y a du nouveau.",
     "pageAriaLabel": "Page {{page}}",
     "nextPageAriaLabel": "Page suivante",
-    "previousPageAriaLabel": "Page précédente"
+    "previousPageAriaLabel": "Page précédente",
+    "filter": {
+      "ariaLabel": "Filtrer les notifications",
+      "all": "Toutes",
+      "unread": "Non lues"
+    }
   },
   "markAllRead": {
     "label": "Tout marquer comme lu",
@@ -71,7 +76,9 @@
     "moderator_invitation": "Vous avez été invité à modérer la bibliothèque de cultures.",
     "moderator_invitation_accepted": "{{name}} a accepté l’invitation à modérer.",
     "moderator_invitation_declined": "{{name}} a refusé l’invitation à modérer.",
-    "moderator_role_removed": "Votre rôle de modérateur de la bibliothèque de cultures a été retiré."
+    "moderator_role_removed": "Votre rôle de modérateur de la bibliothèque de cultures a été retiré.",
+    "api_token_expiring": "Votre jeton d'API « {{name}} » expire le {{date}}. Créez-en un nouveau à temps si vous en avez encore besoin.",
+    "public_crop_contribution_internal_note": "Nouvelle note interne sur la contribution « {{name}} »"
   },
   "reviewFeedback": {
     "label": "Retour de la modération",

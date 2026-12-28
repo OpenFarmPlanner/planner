@@ -328,16 +328,25 @@ The list and create responses carry `library_changes`: `"prepare"`,
 `library_direct_edit` (#2761) behaves exactly like a prepare token and lists
 as `"prepare"`; it never writes live.
 
-Either option needs an `expires_at` that lies at most seven whole days ahead
-(the check counts whole days, so up to 7 days 23:59; the account settings
-offer today + 7 as the latest date and send the end of that day). Otherwise
-`400` on `expires_at`, for superusers too (codes `direct_edit_expiry_required`
-and `direct_edit_expiry_too_far`, see below); tokens created before #2761 keep
-working as created. The token's rights are the intersection of the option and
-the owner's live role, re-checked on every request: once the owner is no
-longer an active moderator (or superuser), the token prepares nothing on its
-next request and behaves like an ordinary token. Packages it prepared earlier
-stay in the queue for other moderators to decide.
+`library_prepare_changes` needs an `expires_at` that lies at most 365 whole
+days ahead (`MAX_TOKEN_LIFETIME_DAYS`, #3161; the account settings preselect
+today + 90 days when switching it on without overwriting an already entered
+date). `library_direct_edit` still needs an `expires_at` that lies at most
+seven whole days ahead (`LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS`, the check
+counts whole days, so up to 7 days 23:59; the account settings offer today + 7
+as the latest date and send the end of that day), for superusers too.
+Otherwise `400` on `expires_at` (codes `direct_edit_expiry_required`,
+`direct_edit_expiry_too_far` with the matching `limit`, or `expiry_too_far`
+with `limit: 365` for prepare tokens beyond the general bound); tokens created
+before #2761 keep working as created, and a moderator's legacy
+`library_direct_edit` token from #2761 keeps the seven-day check. The token's
+rights are the intersection of the option and the owner's live role, re-checked
+on every request: once the owner is no longer an active moderator (or
+superuser), the token prepares nothing on its next request and behaves like an
+ordinary token. Packages it prepared earlier stay in the queue for other
+moderators to decide. Owners of any project API token with an expiry longer
+than seven days receive one in-app reminder seven days before `expires_at`
+(see [notifications.md](./notifications.md)).
 
 **A prepare token** (#2931) reaches only the library entry editor:
 
@@ -495,11 +504,13 @@ agreed to, so its responses (built in `farm/services/moderation_queue_privacy.py
 from allowlists) contain no display names, trust levels, user names, user IDs or
 email addresses of contributors, reviewers or other actors, in any nested part:
 
-- `contributor` is `{"label": "contributor_1"}`: a label numbered in order of
-  appearance that is meaningful only within one response (the same contributor
-  has the same label within a list page or within one detail, including its
-  `merge_candidates`); `null` when the account no longer exists. `reviewer`,
-  `moderator_comments` and the history's `reviewer` / `actor` are left out.
+- `contributor` is `{"label": "contributor_1", "language": "nl"}`: a label
+  numbered in order of appearance that is meaningful only within one response
+  (the same contributor has the same label within a list page or within one
+  detail, including its `merge_candidates`; `null` when the account no longer
+  exists), plus the contributor's explicit UI language setting (`null` when
+  `auto`, missing or deleted). `reviewer`, `moderator_comments` and the
+  history's `reviewer` / `actor` are left out.
 - Notes become flags that point the moderator to the app: `has_review_note`
   (proposal and each `proposal_decision` in the history), `has_note` (each
   entry of `group_decisions`, `review.decisions` and each `status_change`),

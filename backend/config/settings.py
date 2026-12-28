@@ -508,6 +508,10 @@ MAINTENANCE_MAX_RETRY_AFTER = 300
 DEPLOY_ANNOUNCEMENT_GRACE_SECONDS = int(
     _env_str('DEPLOY_ANNOUNCEMENT_GRACE_SECONDS', '600') or '600'
 )
+# Expected duration of the deploy write lock / restart shown in the banner.
+DEPLOY_EXPECTED_DURATION_SECONDS = int(
+    _env_str('DEPLOY_EXPECTED_DURATION_SECONDS', '240') or '240'
+)
 
 _frontend_url_from_env = _env_str('FRONTEND_URL', '')
 FRONTEND_URL = _frontend_url_from_env or 'http://localhost:5173'

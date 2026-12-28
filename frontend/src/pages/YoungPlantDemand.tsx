@@ -59,6 +59,8 @@ import {
 } from './youngPlantDemandFormat';
 
 import { clampReservePercent, readStoredReservePercent, storeReservePercent } from './youngPlantDemandReserve';
+import { useExpandedState } from '../components/hierarchy/hooks/useExpandedState';
+import { projectViewStateKey } from '../utils/viewStateStorage';
 
 // Stable identity so the memos downstream do not see a new array on every
 // render while no project is selected.
@@ -76,7 +78,10 @@ export default function YoungPlantDemandPage() {
   const [fetchError, setError] = useState<string | null>(null);
   const [retryAttempt, setRetryAttempt] = useState(0);
   const [reservePercent, setReservePercent] = useState<number>(() => readStoredReservePercent(activeProjectId));
-  const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const {
+    expandedRows: expandedKeys,
+    toggleExpand: toggleExpanded,
+  } = useExpandedState(projectViewStateKey('youngPlantDemand', activeProjectId));
 
   const rows = shouldShowProjectRequiredState ? EMPTY_ROWS : loadedRows;
   const isLoading = shouldShowProjectRequiredState ? false : isFetching;
@@ -131,18 +136,6 @@ export default function YoungPlantDemandPage() {
     setReservePercent(next);
     storeReservePercent(activeProjectId, next);
   }, [activeProjectId]);
-
-  const toggleExpanded = useCallback((key: string): void => {
-    setExpandedKeys((previous) => {
-      const next = new Set(previous);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
-      }
-      return next;
-    });
-  }, []);
 
   const getPlantCountLabel = useCallback((row: YoungPlantDemand): string => (
     formatPlantCount(row, locale) ?? getPlantCountUnavailableText(row, t)

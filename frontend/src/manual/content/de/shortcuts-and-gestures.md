@@ -19,6 +19,7 @@ Am Mac verwendest du `⌘` statt `Strg`.
 - `Strg` + `Enter` speichert die bearbeitete Zeile aus jeder Zelle, auch wenn eine Auswahlliste den Fokus hat oder geöffnet ist. Eine Auswahl in der geöffneten Liste wird dabei übernommen; `Enter` allein öffnet die Liste oder bestätigt die Auswahl wie bisher.
 - Rechtsklick öffnet das Kontextmenü einer Zeile.
 - Auf Touchgeräten genügt Antippen, um eine Zelle zu bearbeiten.
+- Versuchst du, eine gesperrte Zelle zu bearbeiten (Doppelklick, Antippen auf Touchgeräten, `Enter`, `F2` oder Tippen), erklärt eine Sprechblase den genauen Grund. Bei weiterlaufenden Anbauplänen führt dich die Schaltfläche darin direkt in die ursprüngliche Saison (`Tab` erreicht die Schaltfläche). `Esc` schließt die Blase und kehrt zur Zelle zurück, ohne eine laufende Zeilenbearbeitung zu verwerfen.
 
 ## Grafik mit Maus und Touch
 

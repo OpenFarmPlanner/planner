@@ -146,7 +146,7 @@ class ParcelRotationApiTest(ProjectApiTestCase):
         )
         self.assertEqual(PlantingPlan.objects.filter(season=originals[0].season).count(), 3)
 
-    def test_invalid_after_edit_and_stale_preview_do_not_create_the_target(self):
+    def test_adding_bed_keeps_rotation_available_but_invalidates_stale_fingerprint(self):
         group = self._create_group()
         source = self._season(2026)
         self._plan(source, self.rotation_beds[0][0], '5.00')
@@ -158,10 +158,12 @@ class ParcelRotationApiTest(ProjectApiTestCase):
 
         field = self.rotation_fields[0]
         Bed.objects.create(project=self.project, field=field, name='New bed')
-        invalid = self.client.get(f'{SEASONS_URL}creation-options/', params)
-        self.assertFalse(invalid.data['parcel_rotation']['adopt']['available'])
-        self.assertEqual(
-            invalid.data['parcel_rotation']['adopt']['issues'][0]['code'], 'unequal_bed_counts'
+        refreshed = self.client.get(f'{SEASONS_URL}creation-options/', params)
+        self.assertTrue(refreshed.data['parcel_rotation']['adopt']['available'])
+        self.assertEqual(refreshed.data['parcel_rotation']['adopt']['issues'], [])
+        self.assertNotEqual(
+            refreshed.data['parcel_rotation']['adopt']['fingerprint'],
+            rotation['fingerprint'],
         )
         rejected = self.client.post(
             f'{SEASONS_URL}create-and-copy/',
@@ -177,7 +179,8 @@ class ParcelRotationApiTest(ProjectApiTestCase):
         self.assertEqual(rejected.data['code'], 'parcel_rotation_preview_changed')
         self.assertEqual(Season.objects.filter(project=self.project).count(), 1)
         self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 1)
-        self.assertFalse(self.client.get(f'{GROUPS_URL}{group["id"]}/').data['valid'])
+        # Deprecated `valid` field stays True now that unequal bed counts are allowed.
+        self.assertTrue(self.client.get(f'{GROUPS_URL}{group["id"]}/').data['valid'])
 
     def test_nonconsecutive_source_copies_without_rotating(self):
         self._create_group()
@@ -511,3 +514,419 @@ class ParcelRotationApiTest(ProjectApiTestCase):
         widened.save()
         rotation = self.client.get(url, params).data['parcel_rotation']
         self.assertIn('bed_unavailable', [issue['code'] for issue in rotation['issues']])
+
+
+class ParcelRotationUnequalAndLayoutsTest(ProjectApiTestCase):
+    def _season(self, year):
+        return Season.objects.create(
+            project=self.project,
+            start_date=date(year, 1, 1),
+            end_date=date(year, 12, 31),
+        )
+
+    def _parcel(self, name, bed_count, *, width=None, length=None, area='10.0'):
+        field = Field.objects.create(project=self.project, location=self.location, name=name)
+        beds = []
+        for idx in range(1, bed_count + 1):
+            bed_area = (
+                Decimal(str(width * length)).quantize(Decimal('0.1'))
+                if width is not None and length is not None
+                else Decimal(area)
+            )
+            beds.append(
+                Bed.objects.create(
+                    project=self.project,
+                    field=field,
+                    name=f'{name} {idx}',
+                    width_m=width,
+                    length_m=length,
+                    area_sqm=bed_area,
+                )
+            )
+        return field, beds
+
+    def _group(self, name, parcels):
+        payload = {
+            'name': name,
+            'parcels': [
+                {'id': field.pk, 'bed_ids': [bed.pk for bed in beds]}
+                for field, beds in parcels
+            ],
+        }
+        res = self.client.post(GROUPS_URL, payload, format='json')
+        self.assertEqual(res.status_code, 201, res.data)
+        return res.data
+
+    def _plan(self, season, bed, area='4.00', *, layout=None, notes='', row_count=None,
+              row_length_m=None, planting_date=None, crop=None):
+        return PlantingPlan.objects.create(
+            project=self.project,
+            crop=crop or self.crop,
+            bed=bed,
+            season=season,
+            notes=notes,
+            planting_date=planting_date or date(season.start_date.year, 4, 1),
+            cultivation_type='direct_sowing',
+            area_usage_sqm=Decimal(area),
+            layout=layout or {},
+            row_count=row_count,
+            row_length_m=Decimal(row_length_m) if row_length_m is not None else None,
+        )
+
+    def _copy_with_rotation(self, source, target, *, mode=None):
+        record_project_checkpoint(self.project, capture_project_state(self.project))
+        params = {'source_season_id': source.pk, 'rotate_parcels': True}
+        if mode is not None:
+            params['rotation_conflicts'] = mode
+        preview = self.client.get(f'{SEASONS_URL}{target.pk}/copy-preview/', params)
+        self.assertEqual(preview.status_code, 200, preview.data)
+        rotation = preview.data['parcel_rotation']
+        self.assertTrue(rotation['enabled'], rotation)
+        body = {
+            **params,
+            'parcel_rotation_fingerprint': rotation['fingerprint'],
+        }
+        res = self.client.post(f'{SEASONS_URL}{target.pk}/copy-from/', body, format='json')
+        self.assertEqual(res.status_code, 200, res.data)
+        return preview.data, res.data
+
+    def _dated_dims(self, bed, day, *, width, length):
+        from farm.models import GrowingAreaGeometryVersion as Version
+
+        area = Decimal(str(width * length)).quantize(Decimal('0.1'))
+        Version.objects.create(
+            project=self.project, bed=bed, parent_field=bed.field,
+            effective_from=day, origin=Version.ORIGIN_PHYSICAL_CHANGE,
+            width_m=width, length_m=length, confirmed_area_sqm=area,
+            measurement_basis=Version.BASIS_DIMENSIONS,
+        )
+
+    def test_unequal_bed_counts_8_to_6_and_6_to_8_in_one_group(self):
+        field_a, beds_a = self._parcel('East', 8, area='10.0')
+        field_b, beds_b = self._parcel('West', 6, area='8.0')
+        self._group('Mixed', [(field_a, beds_a), (field_b, beds_b)])
+        source, target = self._season(2026), self._season(2027)
+        for idx, bed in enumerate(beds_a, start=1):
+            self._plan(source, bed, area='5.00', notes=f'A{idx}')
+        for idx, bed in enumerate(beds_b, start=1):
+            self._plan(source, bed, area='4.00', notes=f'B{idx}')
+
+        preview, copied = self._copy_with_rotation(source, target)
+        rotation = preview['parcel_rotation']
+        self.assertEqual(preview['total'], 14)
+        self.assertEqual(copied['copied_count'], 14)
+        self.assertEqual(preview['unplaced_layout_count'], 0)
+        self.assertEqual(
+            {p['source_bed'] for p in rotation['without_bed_plans']},
+            {'East 7', 'East 8'},
+        )
+        self.assertEqual(
+            {Decimal(str(p['area_sqm'])) for p in rotation['without_bed_plans']},
+            {Decimal('5.00')},
+        )
+        by_note = {p.notes: p for p in PlantingPlan.objects.filter(season=target)}
+        for idx in range(1, 7):
+            self.assertEqual(by_note[f'A{idx}'].bed_id, beds_b[idx - 1].pk)
+            self.assertEqual(by_note[f'A{idx}'].area_usage_sqm, Decimal('4.00'))
+            self.assertEqual(by_note[f'B{idx}'].bed_id, beds_a[idx - 1].pk)
+            self.assertEqual(by_note[f'B{idx}'].area_usage_sqm, Decimal('5.00'))
+        for idx in (7, 8):
+            self.assertIsNone(by_note[f'A{idx}'].bed_id)
+            self.assertEqual(by_note[f'A{idx}'].area_usage_sqm, Decimal('5.00'))
+            self.assertEqual(by_note[f'A{idx}'].planting_date, date(2027, 4, 1))
+        target_bed_ids = set(
+            PlantingPlan.objects.filter(season=target).values_list('bed_id', flat=True)
+        )
+        self.assertNotIn(beds_a[6].pk, target_bed_ids)
+        self.assertNotIn(beds_a[7].pk, target_bed_ids)
+
+    def test_unequal_group_with_three_parcels_and_parcel_without_beds(self):
+        p1, b1 = self._parcel('P1', 3, area='10.0')
+        p2, b2 = self._parcel('P2', 0, area='10.0')
+        p3, b3 = self._parcel('P3', 2, area='10.0')
+        self._group('Three', [(p1, b1), (p2, b2), (p3, b3)])
+        source, target = self._season(2026), self._season(2027)
+        for idx, bed in enumerate(b1, start=1):
+            self._plan(source, bed, area='3.00', notes=f'P1-{idx}')
+        for idx, bed in enumerate(b3, start=1):
+            self._plan(source, bed, area='4.00', notes=f'P3-{idx}')
+
+        preview, copied = self._copy_with_rotation(source, target)
+        self.assertEqual(copied['copied_count'], 5)
+        self.assertEqual(len(preview['parcel_rotation']['without_bed_plans']), 3)
+        by_note = {p.notes: p for p in PlantingPlan.objects.filter(season=target)}
+        for idx in (1, 2, 3):
+            self.assertIsNone(by_note[f'P1-{idx}'].bed_id)
+            self.assertEqual(by_note[f'P1-{idx}'].area_usage_sqm, Decimal('3.00'))
+        self.assertEqual(by_note['P3-1'].bed_id, b1[0].pk)
+        self.assertEqual(by_note['P3-2'].bed_id, b1[1].pk)
+
+    def test_custom_bed_order_decides_excess_beds(self):
+        p1, b1 = self._parcel('Alpha', 3, area='10.0')
+        p2, b2 = self._parcel('Beta', 2, area='10.0')
+        self._group('Ordered', [(p1, [b1[2], b1[1], b1[0]]), (p2, b2)])
+        source, target = self._season(2026), self._season(2027)
+        for idx, bed in enumerate(b1, start=1):
+            self._plan(source, bed, area='2.00', notes=f'B{idx}')
+
+        preview, _ = self._copy_with_rotation(source, target)
+        self.assertEqual(
+            [p['source_bed'] for p in preview['parcel_rotation']['without_bed_plans']],
+            ['Alpha 1'],
+        )
+        by_note = {p.notes: p for p in PlantingPlan.objects.filter(season=target)}
+        self.assertEqual(by_note['B3'].bed_id, b2[0].pk)
+        self.assertEqual(by_note['B2'].bed_id, b2[1].pk)
+        self.assertIsNone(by_note['B1'].bed_id)
+
+    def test_individual_plants_on_excess_bed_are_skipped_and_previewed(self):
+        p1, b1 = self._parcel('Big', 2, width=1.0, length=4.0)
+        p2, b2 = self._parcel('Small', 1, width=1.0, length=4.0)
+        self._group('Ind', [(p1, b1), (p2, b2)])
+        source = self._season(2026)
+        self._plan(source, b1[0], area='2.00', notes='Moved')
+        self._plan(source, b1[1], area='1.50', notes='NoBed')
+        PlantingPlan.objects.create(
+            project=self.project, crop=self.crop, bed=b1[1], season=source,
+            notes='Individual', planting_date=date(2026, 4, 1),
+            individual_bed=True, individual_count=3,
+            individual_positions=[{'id': 'p1', 'x_m': 0.5, 'y_m': 1.0}],
+        )
+        record_project_checkpoint(self.project, capture_project_state(self.project))
+        params = {'copy_target': 'adopt', 'source_season_id': source.pk, 'rotate_parcels': True}
+        options = self.client.get(f'{SEASONS_URL}creation-options/', params)
+        self.assertEqual(options.status_code, 200, options.data)
+        rotation = options.data['parcel_rotation']['adopt']
+        self.assertEqual(len(rotation['without_bed_plans']), 1)
+        self.assertEqual(len(rotation['skipped_individual_plans']), 1)
+        self.assertEqual(rotation['skipped_individual_plans'][0]['source_bed'], 'Big 2')
+        # Guided preview total excludes the dropped individual bed plan.
+        self.assertEqual(options.data['copy_preview']['adopt']['total'], 2)
+        self.assertEqual(options.data['copy_preview']['adopt']['copied'], 2)
+
+        created = self.client.post(
+            f'{SEASONS_URL}create-and-copy/',
+            {
+                **options.data['due_period'],
+                'source_season_id': source.pk,
+                'rotate_parcels': True,
+                'parcel_rotation_fingerprint': rotation['fingerprint'],
+            },
+            format='json',
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        copies = PlantingPlan.objects.filter(season_id=created.data['id'])
+        self.assertEqual(set(copies.values_list('notes', flat=True)), {'Moved', 'NoBed'})
+
+    def test_transition_copy_keeps_followup_plan_when_individual_plan_is_dropped(self):
+        p1, b1 = self._parcel('Big', 2, width=1.0, length=4.0)
+        p2, b2 = self._parcel('Small', 1, width=1.0, length=4.0)
+        self._group('Trans', [(p1, b1), (p2, b2)])
+        source = Season.objects.create(
+            project=self.project, start_date=date(2025, 9, 1), end_date=date(2026, 8, 31),
+        )
+        PlantingPlan.objects.create(
+            project=self.project, crop=self.crop, bed=b1[1], season=source,
+            notes='DropInTransition', planting_date=date(2025, 10, 5),
+            individual_bed=True, individual_count=2,
+            individual_positions=[{'id': 'p1', 'x_m': 0.5, 'y_m': 1.0}],
+        )
+        self._plan(source, b1[0], area='2.00', notes='Followup', planting_date=date(2026, 4, 10))
+        record_project_checkpoint(self.project, capture_project_state(self.project))
+        params = {'source_season_id': source.pk, 'rotate_parcels': True}
+        preview = self.client.get(
+            f'{SEASONS_URL}creation-options/', {**params, 'copy_target': 'transition'},
+        )
+        report = preview.data['parcel_rotation']['transition']
+        self.assertEqual(preview.data['copy_preview']['transition']['total'], 1)
+        self.assertEqual(preview.data['copy_preview']['transition']['copied'], 0)
+        self.assertEqual(preview.data['copy_preview']['transition_followup']['copied'], 1)
+        created = self.client.post(
+            f'{SEASONS_URL}create-transition/',
+            {**params, 'copy': True, 'parcel_rotation_fingerprint': report['fingerprint']},
+            format='json',
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(created.data['transition_copied_count'], 0)
+        self.assertEqual(created.data['followup_copied_count'], 1)
+        followup_plan = PlantingPlan.objects.get(season_id=created.data['followup_season']['id'])
+        self.assertEqual((followup_plan.notes, followup_plan.bed_id), ('Followup', b2[0].pk))
+
+    def test_unequal_group_with_all_three_conflict_treatments_no_double_counting(self):
+        p1, b1 = self._parcel('Nord', 2, area='10.0')
+        p2, b2 = self._parcel('Süd', 1, area='10.0')
+        self._group('Conflicts', [(p1, b1), (p2, b2)])
+        previous, source, target = (self._season(y) for y in (2025, 2026, 2027))
+        self.crop.crop_family_id = 'Brassicaceae'
+        self.crop.rotation_break_years = 4
+        self.crop.save()
+        self._plan(previous, b2[0], area='2.00', notes='Prev')
+        self._plan(source, b1[0], area='3.00', notes='Conflict')
+        self._plan(source, b1[1], area='4.00', notes='Excess')
+        for mode, expected_copied, expected_beds in (
+            ('keep', 2, {b2[0].pk, None}),
+            ('without_bed', 2, {None}),
+            ('skip', 1, {None}),
+        ):
+            with self.subTest(mode=mode):
+                preview, copied = self._copy_with_rotation(source, target, mode=mode)
+                self.assertEqual(preview['total'], 2)
+                self.assertEqual(preview['conflict_count'], 1)
+                self.assertEqual(len(preview['parcel_rotation']['without_bed_plans']), 1)
+                self.assertEqual(copied['copied_count'], expected_copied)
+                actual_beds = set(
+                    PlantingPlan.objects.filter(season=target).values_list('bed_id', flat=True)
+                )
+                self.assertEqual(actual_beds, expected_beds)
+                target.planting_plans.all().delete()
+
+    def test_adding_bed_to_one_group_does_not_affect_other_group(self):
+        g1a, g1ab = self._parcel('G1A', 1, area='10.0')
+        g1b, g1bb = self._parcel('G1B', 2, area='10.0')
+        g2a, g2ab = self._parcel('G2A', 1, area='10.0')
+        g2b, g2bb = self._parcel('G2B', 1, area='10.0')
+        self._group('Group 1', [(g1a, g1ab), (g1b, g1bb)])
+        self._group('Group 2', [(g2a, g2ab), (g2b, g2bb)])
+        source, target = self._season(2026), self._season(2027)
+        self._plan(source, g1bb[1], area='2.00', notes='G1Excess')
+        self._plan(source, g2ab[0], area='3.00', notes='G2Move')
+
+        _, copied = self._copy_with_rotation(source, target)
+        self.assertEqual(copied['copied_count'], 2)
+        by_note = {p.notes: p for p in PlantingPlan.objects.filter(season=target)}
+        self.assertIsNone(by_note['G1Excess'].bed_id)
+        self.assertEqual(by_note['G2Move'].bed_id, g2bb[0].pk)
+
+    def test_rotated_layout_kept_in_equal_and_larger_beds_without_drift(self):
+        layout = {
+            'kind': 'rows', 'x_m': 0.0, 'y_m': 0.5, 'width_m': 1.0, 'length_m': 2.0,
+            'direction': 'along_length', 'margin_m': None,
+        }
+        p1, b1 = self._parcel('A', 1, width=1.0, length=4.0)
+        p2, b2 = self._parcel('B', 1, width=1.0, length=4.0)
+        p3, b3 = self._parcel('C', 1, width=2.0, length=6.0)
+        self._group('Layouts', [(p1, b1), (p2, b2), (p3, b3)])
+        s26, s27, s28, s29 = (self._season(y) for y in (2026, 2027, 2028, 2029))
+        for bed in (b1[0], b2[0]):
+            self._dated_dims(bed, s26.start_date, width=1.0, length=4.0)
+        self._dated_dims(b3[0], s26.start_date, width=2.0, length=6.0)
+        self._plan(
+            s26, b1[0], area='2.00', layout=layout, row_count=2, row_length_m='2.0',
+        )
+
+        source = s26
+        for target, expected_bed in ((s27, b2[0]), (s28, b3[0]), (s29, b1[0])):
+            preview, _ = self._copy_with_rotation(source, target)
+            self.assertEqual(preview['unplaced_layout_count'], 0)
+            move = preview['parcel_rotation']['moves'][0]
+            self.assertTrue(move['layout_kept'])
+            self.assertEqual(Decimal(str(move['new_area_sqm'])), Decimal('2.00'))
+            self.assertEqual(move['old_plant_count'], move['new_plant_count'])
+            copy = PlantingPlan.objects.get(season=target)
+            self.assertEqual(copy.bed_id, expected_bed.pk)
+            self.assertEqual(copy.layout, layout)
+            self.assertEqual(copy.area_usage_sqm, Decimal('2.00'))
+            self.assertEqual((copy.row_count, copy.row_length_m), (2, Decimal('2.0')))
+            source = target
+
+    def test_rotated_layout_dropped_when_smaller_unmeasured_multipart_or_excess(self):
+        single = {
+            'kind': 'rows', 'x_m': 0.0, 'y_m': 0.0, 'width_m': 1.2, 'length_m': 3.0,
+            'direction': 'along_length', 'margin_m': None,
+        }
+        multipart = {
+            'kind': 'rows', 'x_m': 0.0, 'y_m': 0.0, 'width_m': 1.0, 'length_m': 4.5,
+            'parts': [
+                {'kind': 'rows', 'x_m': 0.0, 'y_m': 0.0, 'width_m': 1.0, 'length_m': 2.0},
+                {'kind': 'rows', 'x_m': 0.0, 'y_m': 2.5, 'width_m': 1.0, 'length_m': 2.0},
+            ],
+        }
+        p1, b1 = self._parcel('Src', 5, width=1.2, length=5.0)
+        p2, b2 = self._parcel('Dst', 4, area='3.6')
+        self._group('Drop', [(p1, b1), (p2, b2)])
+        source, target = self._season(2026), self._season(2027)
+        # 1: narrower, 2: shorter, 3: unmeasured (no version dimensions), 4: multipart overflows,
+        # 5: excess bed (copied without bed, NOT counted in unplaced_layout_count).
+        self._dated_dims(b2[0], source.start_date, width=1.0, length=5.0)
+        self._dated_dims(b2[1], source.start_date, width=1.2, length=2.5)
+        self._dated_dims(b2[3], source.start_date, width=1.2, length=4.0)
+        self._plan(source, b1[0], area='3.60', layout=single, notes='narrow')
+        self._plan(source, b1[1], area='3.60', layout=single, notes='short')
+        self._plan(source, b1[2], area='3.60', layout=single, notes='unmeasured')
+        self._plan(source, b1[3], area='4.00', layout=multipart, notes='multi')
+        self._plan(source, b1[4], area='3.60', layout=single, notes='excess')
+
+        preview, _ = self._copy_with_rotation(source, target)
+        self.assertEqual(preview['unplaced_layout_count'], 4)
+        self.assertEqual(preview['parcel_rotation']['unplaced_layout_count'], 4)
+        by_note = {p.notes: p for p in PlantingPlan.objects.filter(season=target)}
+        for note in ('narrow', 'short', 'unmeasured', 'multi'):
+            self.assertEqual(by_note[note].layout, {})
+            self.assertIsNotNone(by_note[note].bed_id)
+        self.assertIsNone(by_note['excess'].bed_id)
+        self.assertEqual(by_note['excess'].layout, {})
+        self.assertEqual(by_note['excess'].area_usage_sqm, Decimal('3.60'))
+
+    def test_conflicting_rotated_layouts_do_not_fail_copy(self):
+        layout = {
+            'kind': 'rows', 'x_m': 0.0, 'y_m': 0.0, 'width_m': 1.0, 'length_m': 2.0,
+            'direction': 'along_length', 'margin_m': None,
+        }
+        p1, b1 = self._parcel('Left', 2, width=1.0, length=6.0)
+        p2, b2 = self._parcel('Right', 2, width=1.0, length=6.0)
+        self._group('Overlap', [(p1, b1), (p2, b2)])
+        source, target = self._season(2026), self._season(2027)
+        for bed in (*b1, *b2):
+            self._dated_dims(bed, source.start_date, width=1.0, length=6.0)
+        # Conflict with existing plan already in target bed 1.
+        self._plan(target, b2[0], area='2.00', layout=layout, notes='Existing')
+        self._plan(source, b1[0], area='2.00', layout=layout, notes='HitsExisting')
+        # Two plans in source bed 2 that would overlap on target bed 2.
+        self._plan(source, b1[1], area='2.00', layout=layout, notes='First')
+        self._plan(source, b1[1], area='2.00', layout=layout, notes='Second')
+
+        preview, copied = self._copy_with_rotation(source, target)
+        self.assertEqual(copied['copied_count'], 3)
+        self.assertEqual(preview['unplaced_layout_count'], 2)
+        by_note = {p.notes: p for p in PlantingPlan.objects.filter(season=target)}
+        self.assertEqual(by_note['HitsExisting'].layout, {})
+        self.assertEqual(by_note['First'].layout, layout)
+        self.assertEqual(by_note['Second'].layout, {})
+
+    def test_unequal_rotation_preview_query_count_is_constant(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        layout = {
+            'kind': 'rows', 'x_m': 0.0, 'y_m': 0.0, 'width_m': 1.0, 'length_m': 2.0,
+            'direction': 'along_length', 'margin_m': None,
+        }
+        p1, b1 = self._parcel('Q1', 3, width=1.0, length=6.0)
+        p2, b2 = self._parcel('Q2', 2, width=1.0, length=6.0)
+        self._group('QueryGroup', [(p1, b1), (p2, b2)])
+        source, target = self._season(2026), self._season(2027)
+        for bed in (*b1, *b2):
+            self._dated_dims(bed, source.start_date, width=1.0, length=6.0)
+        self._plan(source, b1[0], area='2.00', layout=layout)
+        self._plan(source, b1[2], area='2.00', layout=layout)
+
+        url = f'{SEASONS_URL}{target.pk}/copy-preview/'
+        params = {'source_season_id': source.pk, 'rotate_parcels': True}
+        self.client.get(url, params)  # warm up
+        with CaptureQueriesContext(connection) as baseline:
+            first = self.client.get(url, params)
+        self.assertEqual(first.status_code, 200)
+
+        for _ in range(4):
+            extra = Bed.objects.create(
+                project=self.project, field=p1, name=f'Extra {_}',
+                width_m=1.0, length_m=6.0, area_sqm=Decimal('6.0'),
+            )
+            self._dated_dims(extra, source.start_date, width=1.0, length=6.0)
+            self._plan(source, extra, area='2.00', layout=layout)
+        self._plan(source, b1[1], area='2.00', layout=layout)
+        with CaptureQueriesContext(connection) as after:
+            second = self.client.get(url, params)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(len(after), len(baseline))
+

@@ -13,11 +13,12 @@ import type { YieldChartUnit } from './yieldSeasonChartData';
 type LoadResult<T> = { key: string; data: T } | { key: string; error: true };
 
 interface YieldSeasonComparisonProps {
+  projectId?: number | null;
   filters: YieldComparisonFilters;
   onFiltersChange: (filters: YieldComparisonFilters) => void;
 }
 
-export function YieldSeasonComparison({ filters, onFiltersChange }: YieldSeasonComparisonProps) {
+export function YieldSeasonComparison({ projectId, filters, onFiltersChange }: YieldSeasonComparisonProps) {
   const { t, i18n } = useTranslation('yieldOverview');
   const locale = resolveSeasonDateLocale(i18n);
   const [retry, setRetry] = useState(0);
@@ -72,7 +73,7 @@ export function YieldSeasonComparison({ filters, onFiltersChange }: YieldSeasonC
       {!current && <Typography role="status">{t('loading')}</Typography>}
       {current && ('error' in current
         ? <Alert severity="error" action={retryButton}>{t('errors.load')}</Alert>
-        : <YieldComparisonResults key={comparisonKey} comparison={current.data} cropName={cropName}
+        : <YieldComparisonResults key={comparisonKey} projectId={projectId} comparison={current.data} cropName={cropName}
           groups={groups} loadCropComparison={loadCropComparison}
           preferredUnit={preferredUnit} onChartUnitChange={setPreferredUnit} />)}
     </Stack>

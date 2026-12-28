@@ -192,14 +192,23 @@ docs/                  # This documentation
 
 `FieldsBedsPage` keys its workspace by the active project, so hierarchy data,
 selection, edit mode and camera state cannot carry over to another project.
-The selected location is remembered in `sessionStorage` under
-`graphicalLocation.<projectId>`; missing/removed locations fall back to the first
-available persisted location and leave edit mode. The page owns per-location
-viewport and rotation maps, retaining them when the graphical component
-unmounts for List mode. The Length and Width column arrows in List follow the
-selected location's schematic rotation. Camera changes never write geometry to
-the backend. The backend normally creates a default location. A frontend
-fixture covers an unexpected empty location response.
+View state across the app follows one rule: **view state is permanent per
+project (in `localStorage` via `frontend/src/utils/viewStateStorage.ts`),
+search and filters are not** (they stay in `sessionStorage` or memory so
+returning to a view never silently hides data). Browser-wide UI chrome such as
+the public crop library tree and the Graphic sidebar is stored once per browser.
+The selected Graphic location is remembered in `localStorage` under
+`graphicalLocation.<projectId>` and per-location schematic rotations under
+`graphicalRotation.<projectId>`; pixel-based camera viewports remain in
+`sessionStorage` under `graphicalCamera.<projectId>`. Missing or removed
+locations fall back to the first available persisted location and leave edit
+mode, and `removedLocationState.ts` cleans both `localStorage` and
+`sessionStorage` references when a location is removed. The page owns
+per-location viewport and rotation maps, retaining them when the graphical
+component unmounts for List mode. The Length and Width column arrows in List
+follow the selected location's schematic rotation. Camera changes never write
+geometry to the backend. The backend normally creates a default location. A
+frontend fixture covers an unexpected empty location response.
 `GraphicalFields` renders only the selected location and loads its layout;
 existing drag/layout APIs and geometry/orientation rules remain in place. The
 canvas waits for its saved layout before displaying a remembered camera; failed
@@ -254,7 +263,7 @@ Selection-specific content lives in one contextual sidebar (`GraphicalSidebar`,
 breakpoint it is docked to the right of the canvas inside the workspace (and
 therefore also in fullscreen), expanded by default, and collapses to a rail
 that keeps the mode's creation actions as icon buttons. The collapse state is
-kept per browser session (`graphicalSidebar` in sessionStorage); selections and
+kept permanently per browser (`graphicalSidebar` in `localStorage`); selections and
 mode switches keep an explicit collapse, while explicitly starting an editor
 (dimensions command, area draft, crop layout, plant placement) temporarily
 reveals it. It has no generic title: the creation actions come first (Add

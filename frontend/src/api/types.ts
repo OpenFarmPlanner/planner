@@ -1010,13 +1010,20 @@ export type ProposalMergeCandidateReason =
   | 'same_entry_other_contributor'
   | 'pending_exact_identity';
 
+export interface PublicCropProposalMergeCandidateContributor {
+  display_name: string | null;
+  trust_level?: ContributorTrustLevel | null;
+  /** Account id; present only for a moderator's browser session (#3159). */
+  id?: number | null;
+}
+
 export interface PublicCropProposalMergeCandidate {
   proposal_id: number;
   public_crop_id: number;
   public_crop_label: string;
   kind: CropLibraryContributionKind;
   revision: number;
-  contributor: CropLibraryContributionContributor;
+  contributor: PublicCropProposalMergeCandidateContributor;
   fields: string[];
   created_at: string | null;
   updated_at: string | null;
@@ -1258,6 +1265,8 @@ export interface PublicCropModerationSuggestionMarker {
   recommendation: ModerationSuggestionRecommendation;
   /** The contribution or its entry changed since the suggestion; it cannot be taken over. */
   outdated: boolean;
+  /** True when a suggested approval leaves out at least one field group (#3165). */
+  partial?: boolean;
 }
 
 /**
@@ -1380,6 +1389,8 @@ export interface PublicCropChangeProposal {
   proposed_by_label?: string;
   /** Account id of the contributor; only for a moderator's own session, to open the trust controls. */
   contributor_id?: number | null;
+  /** Explicit UI language setting of the contributor; only for a moderator's own session (#3163). */
+  contributor_language?: string | null;
   /** The live record of a mixed submission's published part (#2419). */
   paired_contribution?: number | null;
   routing?: CropLibraryContributionRouting | null;
@@ -1397,6 +1408,8 @@ export interface PublicCropChangeProposal {
   reply_waiting_since?: string | null;
   /** An AI client's suggestion, in a moderator's own session queue only (#2751). */
   ai_suggestion?: PublicCropModerationSuggestionMarker | null;
+  /** Number of internal moderator notes, in a moderator's own session only (#3166). */
+  internal_note_count?: number;
   /** The change package of a change a moderator's token prepared (#2931). */
   package?: number | null;
   /** A prepared crop species correction (#2931); `null` for every other kind. */
@@ -1424,6 +1437,8 @@ export interface ContributionMessageEntry {
   kind: 'message' | 'decision';
   author_role: 'contributor' | 'moderator';
   author_label: string | null;
+  /** Account id for contributor messages in a moderator's browser session only (#3159). */
+  author_id?: number | null;
   is_self: boolean;
   status: PublicCropChangeProposalStatus | null;
   body: string;
@@ -1455,10 +1470,35 @@ export interface ModeratorMessageThread extends ContributionMessageThreadBase {
   proposal?: PublicCropChangeProposal;
 }
 
+export type ContributionInternalNoteAuthorState = 'active' | 'former_moderator' | 'deleted';
+
+export interface ContributionInternalNote {
+  id: number;
+  author_state: ContributionInternalNoteAuthorState;
+  author_id: number | null;
+  author_label: string;
+  is_self: boolean;
+  body: string;
+  created_at: string;
+  can_delete: boolean;
+}
+
+export interface ContributionInternalNotesPayload {
+  contribution: number;
+  status: PublicCropChangeProposalStatus;
+  can_write: boolean;
+  max_length: number;
+  notes: ContributionInternalNote[];
+}
+
 export interface PublicCropChangeProposalRejectionUndo {
   token: string;
   expires_at: string;
   window_seconds: number;
+}
+
+export interface PublicCropChangeProposalApprovalResponse extends PublicCropChangeProposal {
+  approval_undo?: PublicCropChangeProposalRejectionUndo;
 }
 
 export interface PublicCropChangeProposalRejectionResponse extends PublicCropChangeProposal {
@@ -1471,6 +1511,9 @@ export interface PublicCropChangeProposalUndoRejectionPayload {
   expected_proposal_revision?: number;
 }
 
+export type PublicCropChangeProposalUndoApprovalPayload =
+  PublicCropChangeProposalUndoRejectionPayload;
+
 export interface PublicCropRevisionChange {
   field: string;
   old_value: unknown;
@@ -1481,7 +1524,7 @@ export interface PublicCropRevision {
   id: number;
   public_crop: number;
   version: number;
-  action: 'created' | 'updated' | 'restored' | 'species_relinked';
+  action: 'created' | 'updated' | 'restored' | 'species_relinked' | 'approval_undone';
   snapshot: Partial<PublicCrop>;
   field_provenance?: Record<string, PublicCropFieldProvenance>;
   changed_fields: PublicCropRevisionChange[];
@@ -2008,6 +2051,8 @@ export interface CropSpecies {
    */
   is_retired?: boolean;
   proposed_by_label?: string;
+  /** Account id of the proposer; present only for a moderator's browser session (#3159). */
+  proposed_by_id?: number | null;
   reviewed_by_label?: string;
   review_note?: string;
   reviewed_at?: string | null;
@@ -2053,6 +2098,8 @@ export interface PublicLibraryModeratorRequest {
   user: number;
   user_label: string;
   motivation: string;
+  team_name?: string;
+  languages?: string[];
   status: PublicLibraryModeratorRequestStatus;
   reviewed_by_label?: string;
   review_note?: string;
@@ -2061,10 +2108,28 @@ export interface PublicLibraryModeratorRequest {
   updated_at?: string;
 }
 
+export interface PublicLibraryModeratorProfile {
+  team_name: string;
+  languages: string[];
+}
+
+export interface PublicLibraryModeratorTeamMember {
+  user_id: number;
+  name: string;
+  languages: string[];
+  is_admin: boolean;
+}
+
+export interface PublicLibraryModeratorTeam {
+  members: PublicLibraryModeratorTeamMember[];
+}
+
 export interface PublicLibraryModeratorRequestMine {
   is_moderator: boolean;
   /** A moderator whose role can be given up; admins moderate through their account. */
   can_give_up?: boolean;
+  /** Own moderation team name and languages, only when the caller is a moderator (#3166). */
+  profile?: PublicLibraryModeratorProfile | null;
   /** The open invitation to moderate, waiting for this account's answer. */
   invitation?: { id: number; created_at: string } | null;
   request: PublicLibraryModeratorRequest | null;
@@ -2075,6 +2140,8 @@ export interface PublicLibraryModerator {
   user_label: string;
   email: string;
   is_admin: boolean;
+  team_name?: string;
+  languages?: string[];
 }
 
 export interface PublicLibraryModeratorInvitation {
@@ -3441,6 +3508,7 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   /** The crop's effective default planning type (#2395). */
   crop_planning_type?: PlanningType;
   crop_standing_time_years?: number | null;
+  expected_harvest?: PlanExpectedHarvest | null;
   actual_harvest?: PlanActualHarvest | null;
   crop_loss_count?: number;
   bed: number | null;
@@ -3922,6 +3990,7 @@ export interface SeasonCopyPreviewItem {
 export interface ParcelRotationGroup {
   id: number;
   name: string;
+  /** @deprecated Unequal bed counts are now allowed (#3154); kept for open tabs. */
   valid: boolean;
   parcels: { id: number; name: string; beds: { id: number; name: string }[] }[];
 }
@@ -3937,6 +4006,7 @@ export interface ParcelRotationConfirmation {
 }
 
 export type ParcelRotationIssue =
+  /** @deprecated No longer emitted by the backend (#3154); kept for open tabs. */
   | { code: 'unequal_bed_counts'; group: string; parcels: { name: string; count: number }[] }
   | { code: 'missing_bed_area'; bed: string; source_bed: string }
   | { code: 'bed_placement_incompatible'; bed: string; source_bed: string }
@@ -3951,6 +4021,27 @@ export interface ParcelRotationSummary {
   continuing_count: number;
   /** Rotated copies that keep a bed and stay on their source bed (outside every group). */
   unchanged_count?: number;
+  /** Rotated area plans copied without a bed because the target parcel has fewer beds (#3154). */
+  without_bed_plans?: {
+    source_plan_id: number;
+    crop: string;
+    source_bed_id: number | null;
+    source_bed: string;
+    area_sqm: number | null;
+    planting_date: string | null;
+    planned_sowing_date: string | null;
+  }[];
+  /** Individually placed bed plans not copied because the target parcel has fewer beds (#3154). */
+  skipped_individual_plans?: {
+    source_plan_id: number;
+    crop: string;
+    source_bed_id: number | null;
+    source_bed: string;
+    individual_count: number;
+    planting_date: string | null;
+  }[];
+  /** Rotated plans whose layout could not be kept on the target bed (#3154). */
+  unplaced_layout_count?: number;
   issues: ParcelRotationIssue[];
   mappings: {
     group: string;
@@ -3973,6 +4064,7 @@ export interface ParcelRotationSummary {
     seed_unit: string | null;
     planting_date: string | null;
     planned_sowing_date: string | null;
+    layout_kept?: boolean;
   }[];
   crop_rotation?: Pick<SeasonCopyPreview, 'total' | 'conflict_count' | 'hint_count' | 'conflict_free_count' | 'items'>;
 }
@@ -4177,6 +4269,22 @@ export interface HarvestTotals {
   measured_kg: string | null;
   estimated_kg: string | null;
   has_unconvertible_quantity: boolean;
+}
+
+export type ExpectedHarvestBlocker =
+  | 'missing_crop'
+  | 'missing_yield_rate'
+  | 'missing_yield_unit'
+  | 'missing_area'
+  | 'missing_plant_spacing'
+  | 'zero_plant_count'
+  | 'missing_harvest_period';
+
+export interface PlanExpectedHarvest {
+  quantity: string | null;
+  unit: HarvestUnit | null;
+  kilograms: string | null;
+  blockers: ExpectedHarvestBlocker[];
 }
 
 export interface PlanActualHarvest extends HarvestTotals {
@@ -4782,10 +4890,13 @@ export type NotificationType =
   | 'public_crop_contribution_message'
   /** The contributor replied; one unread row per contribution and moderator (#2753). */
   | 'public_crop_contribution_reply'
+  | 'public_crop_contribution_internal_note'
   /** The crop library moved entries a project's crops are linked to (#2762). */
   | 'crop_library_species_changed'
   /** One per package of crop-library changes a moderator's token prepared (#2931). */
-  | 'crop_library_change_package';
+  | 'crop_library_change_package'
+  /** Seven-day expiry reminder for project API tokens (#3161). */
+  | 'api_token_expiring';
 
 export type NotificationTargetType =
   | 'crop'
@@ -4793,6 +4904,7 @@ export type NotificationTargetType =
   | 'crop_species'
   | 'public_library_moderation'
   | 'public_crop_contribution'
+  | 'api_tokens'
   | '';
 
 export interface AppNotification {
@@ -4815,6 +4927,9 @@ export interface AppNotification {
 export interface DeployAnnouncementPayload {
   announcement: { remaining_seconds: number } | null;
   version: string;
+  maintenance_locked?: boolean;
+  expected_duration_seconds?: number;
+  update_remaining_seconds?: number | null;
 }
 
 export interface NotificationListResponse extends PaginatedResponse<AppNotification> {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Alert, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Pagination, Paper, Stack, TextField, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import { ConfirmationDialog } from '../../components/feedback/ConfirmationDialog';
@@ -14,7 +14,7 @@ import type { PlantHealthEntry, PlantHealthHost, PlantHealthRevision, PlantHealt
 
 const PAGE_SIZE = 20;
 type ReviewTarget = { entry: PlantHealthEntry; action: 'reject' | 'archive' } | { entry: PlantHealthEntry; action: 'archiveHost'; host: PlantHealthHost };
-export function PlantHealthCataloguePanel({ onChanged }: {
+export const PlantHealthCataloguePanel = memo(function PlantHealthCataloguePanel({ onChanged }: {
   /** A save or decision changed what the catalogue counts report. */
   onChanged?: () => void;
 }) {
@@ -186,4 +186,4 @@ export function PlantHealthCataloguePanel({ onChanged }: {
       <DialogActions><Button onClick={() => setHistory(null)}>{t('common:actions.close')}</Button></DialogActions>
     </Dialog>
   </Paper>;
-}
+});

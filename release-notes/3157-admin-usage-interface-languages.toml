@@ -1,0 +1,37 @@
+id = "3157-admin-usage-interface-languages"
+category = "improved"
+highlight = false
+legal = true
+legal_document = "privacy"
+
+[text.de]
+summary = "Die Datenschutzerklärung erklärt jetzt, wie wir die gespeicherte Sprache der Oberfläche verarbeiten und statistisch als Summen zählen."
+details = "Im Abschnitt „Registrierung und Benutzerkonto“ steht nun, dass wir die Sprache der Oberfläche unabhängig von der Anmeldemethode in Ihrem Konto speichern, damit Anwendung und E-Mails in Ihrer Sprache erscheinen. Im Abschnitt „Interne Nutzungsstatistik“ ergänzen wir, dass nur Summen pro Sprache gezählt werden, und beim lokalen Speicher wird die gewählte Sprache als Ausnahme genannt."
+
+[text.en]
+summary = "The privacy policy now explains how we store your interface language and count language settings as totals."
+details = "The \"Registration and user account\" section now notes that we store your interface language in your account regardless of the sign-in method so the application and emails appear in your language. The \"Internal usage statistics\" section adds that we only display totals per language, and the local storage section notes the selected language as an exception."
+
+[text.fr]
+summary = "La politique de confidentialité explique désormais comment nous enregistrons et comptons la langue de l’interface sous forme de totaux."
+details = "La section « Inscription et compte utilisateur » précise désormais que la langue de l’interface est enregistrée dans votre compte quelle que soit la méthode de connexion, afin que l’application et les e-mails s’affichent dans votre langue. La section « Statistiques internes d’utilisation » ajoute que seuls des totaux par langue sont affichés, et la section sur le stockage local indique la langue sélectionnée comme exception."
+
+[text.es]
+summary = "La política de privacidad explica ahora cómo guardamos el idioma de la interfaz y cómo contamos los idiomas como totales."
+details = "La sección «Registro y cuenta de usuario» indica ahora que guardamos el idioma de la interfaz en su cuenta con independencia del método de inicio de sesión, para que la aplicación y los correos electrónicos aparezcan en su idioma. La sección «Estadísticas internas de uso» añade que solo se muestran totales por idioma, y la sección de almacenamiento local señala el idioma seleccionado como excepción."
+
+[text.it]
+summary = "L’informativa sulla privacy spiega ora come salviamo la lingua dell’interfaccia e come contiamo le impostazioni linguistiche in forma aggregata."
+details = "La sezione «Registrazione e account utente» indica ora che salviamo la lingua dell’interfaccia nel suo account indipendentemente dal metodo di accesso, così che l’applicazione e le e-mail compaiano nella sua lingua. La sezione «Statistiche interne di utilizzo» aggiunge che vengono mostrati solo totali per lingua e la sezione sulla memoria locale indica la lingua selezionata come eccezione."
+
+[text.pt]
+summary = "A política de privacidade explica agora como guardamos o idioma da interface e como contamos os idiomas como totais."
+details = "A secção «Registo e conta de utilizador» indica agora que guardamos o idioma da interface na sua conta independentemente do método de início de sessão, para que a aplicação e os e-mails apareçam no seu idioma. A secção «Estatísticas internas de utilização» acrescenta que apenas são apresentados totais por idioma e a secção sobre armazenamento local refere o idioma selecionado como exceção."
+
+[text.nl]
+summary = "De privacyverklaring legt nu uit hoe we de taal van de interface opslaan en taalinstellingen als totalen tellen."
+details = "Het gedeelte „Registratie en gebruikersaccount” vermeldt nu dat we de taal van de interface ongeacht de aanmeldmethode in uw account opslaan, zodat de toepassing en e-mails in uw taal verschijnen. Het gedeelte „Interne gebruiksstatistieken” vult aan dat alleen totalen per taal worden getoond, en het gedeelte over lokale opslag noemt de gekozen taal als uitzondering."
+
+[text.sv]
+summary = "Integritetspolicyn förklarar nu hur vi sparar gränssnittets språk och räknar språkinställningar som totalsummor."
+details = "Avsnittet ”Registrering och användarkonto” anger nu att vi sparar gränssnittets språk i ditt konto oavsett inloggningsmetod, så att applikationen och e-postmeddelanden visas på ditt språk. Avsnittet ”Intern användningsstatistik” lägger till att endast totalsummor per språk visas, och avsnittet om lokal lagring anger det valda språket som ett undantag."

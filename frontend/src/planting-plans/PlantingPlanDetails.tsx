@@ -23,6 +23,7 @@ import type { HistoricalAreaKind } from '../components/planting-plans/bedPickerO
 import { SiteSuitabilityHints } from '../components/planting-plans/rotation/SiteSuitabilityHints';
 import ProjectRequiredState from '../components/project/ProjectRequiredState';
 import { formatCropDisplayName } from '../crops/cropDisplay';
+import { formatExpectedHarvest, formatExpectedHarvestBlockers } from '../harvests/harvestDisplay';
 import { HarvestRecords } from '../harvests/HarvestRecords';
 import { useNavigationBlocker } from '../hooks/useNavigationBlocker';
 import { useProjectRequirement } from '../hooks/useProjectRequirement';
@@ -77,6 +78,8 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
     setSearch(next, { replace: true });
   };
   const { t, i18n } = useTranslation(['plantingPlans', 'common', 'harvests', 'fields', 'hierarchy']);
+  const { t: tHarvest } = useTranslation('harvests');
+  const { t: tYieldOverview } = useTranslation('yieldOverview');
   const { activeProjectId, activeProjectMembership, isAuthLoading, missingProjectReason } = useProjectRequirement();
   const context = useOutletContext<RootLayoutOutletContext | null>();
   const activeSeasonId = context?.activeSeason?.id;
@@ -263,6 +266,12 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
     { label: t('columns.growingMethod'), value: loadedPlan.growing_method_name },
     { label: t('columns.planningType'), value: t(`planningTypes.${planPlanningType(loadedPlan)}`) },
   ].filter(row => row.value) : [];
+  const expectedHarvestText = loadedPlan
+    ? formatExpectedHarvest(loadedPlan.expected_harvest, locale, tHarvest)
+    : null;
+  const expectedHarvestBlockers = loadedPlan
+    ? formatExpectedHarvestBlockers(loadedPlan.expected_harvest, tYieldOverview)
+    : null;
 
   const saveNotes = async () => {
     if (!loadedPlan || saving) return;
@@ -542,6 +551,18 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
                     </PlantingPlanExecutionDates>;
                   })}
                   <DetailSection title={t('harvests:title')}>
+                    {(expectedHarvestText || expectedHarvestBlockers) && (
+                      <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mb: 1.5 }}
+                        data-testid="expected-harvest-detail">
+                        <Typography component="span" variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>
+                          {t('harvests:expectedColumn')}
+                        </Typography>
+                        <Typography component="span" variant="body2"
+                          color={expectedHarvestBlockers ? 'text.secondary' : 'text.primary'}>
+                          {expectedHarvestText ?? `— · ${expectedHarvestBlockers}`}
+                        </Typography>
+                      </Stack>
+                    )}
                     <HarvestRecords key={recordScope} scope={recordScope} planId={loadedPlan.id} recordSeasonId={recordSeasonId}
                       initialDate={recordDate} planTotals={loadedPlan.actual_harvest}
                       plan={getPlanHarvestUnavailableReason(

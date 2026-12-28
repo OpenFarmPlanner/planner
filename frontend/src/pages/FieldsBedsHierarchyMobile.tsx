@@ -21,6 +21,7 @@ import { GrowingAreaWorkspaceMenu } from '../components/hierarchy/GrowingAreaWor
 import { useHierarchyData, type HierarchyDataState } from "../components/hierarchy/hooks/useHierarchyData";
 import { useExpandedState } from "../components/hierarchy/hooks/useExpandedState";
 import { usePersistentSortModel } from "../hooks/usePersistentSortModel";
+import { projectViewStateKey } from "../utils/viewStateStorage";
 import { useMobileHierarchyRows, type MobileHierarchyRow } from "../components/hierarchy/hooks/useMobileHierarchyRows";
 import {
   useMobileHierarchyRowOperations,
@@ -134,9 +135,15 @@ function FieldsBedsHierarchyMobile({
     return () => cancelAnimationFrame(frame);
   }, [plantingPlanHierarchyLoading, loading]);
 
-  const { expandedRows, toggleExpand, ensureExpanded } = useExpandedState("fieldsBedsHierarchy");
+  const {
+    expandedRows,
+    toggleExpand,
+    ensureExpanded,
+    clearTransientExpanded,
+  } = useExpandedState(projectViewStateKey("fieldsBedsHierarchy", projectId));
   const { sortModel } = usePersistentSortModel({
     tableKey: "fieldsBedsHierarchy",
+    projectId,
     allowedFields: ["name", "area_sqm"],
     persistInUrl: true,
   });
@@ -153,11 +160,13 @@ function FieldsBedsHierarchyMobile({
   const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
   const { isActive: isSearchActive, visibleRowKeys, ancestorRowKeys } = growingAreaSearch;
   useEffect(() => {
-    if (!isSearchActive) return;
-    ancestorRowKeys.forEach((key) => ensureExpanded(key));
+    if (!isSearchActive) {
+      clearTransientExpanded();
+      return;
+    }
+    ancestorRowKeys.forEach((key) => ensureExpanded(key, { transient: true }));
     // Only when the matches change; a parent collapsed afterwards stays collapsed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSearchActive, ancestorRowKeys]);
+  }, [ancestorRowKeys, clearTransientExpanded, ensureExpanded, isSearchActive]);
   const allRows = useMobileHierarchyRows(locations, fields, beds, hierarchySortConfig, expandedRows, plantingPlanHierarchy);
   const rows = useMemo(
     () => (isSearchActive

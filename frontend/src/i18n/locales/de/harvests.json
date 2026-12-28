@@ -3,6 +3,8 @@
   "add": "Ernte hinzufügen",
   "edit": "Ernte bearbeiten",
   "delete": "Ernte löschen",
+  "expectedColumn": "Erwartete Ernte",
+  "expectedColumnHelp": "Berechnete Erntemenge in der Standard-Ernteeinheit der Kultur (sonst kg); bei Dauerkulturen für die aktive Saison. Bei fehlenden Daten zeigt der Hinweis den Grund.",
   "tableColumn": "Tatsächliche Ernte",
   "loading": "Ernten werden geladen",
   "crop": "Kultur",

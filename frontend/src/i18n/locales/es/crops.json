@@ -1301,7 +1301,8 @@
         "actions": {
           "created": "Creación",
           "updated": "Edición",
-          "restored": "Restauración"
+          "restored": "Restauración",
+          "approval_undone": "Aprobación deshecha"
         },
         "preparedBy": "Preparado por {{name}} con un token de API"
       },
@@ -1598,6 +1599,7 @@
         "reviewStale": "La contribución o la ficha de la biblioteca cambió durante tu revisión. Revísala de nuevo.",
         "unknownBase": "Esta propuesta es anterior a la comprobación de conflictos. Compárala con la ficha actual: aprobarla aplica los valores propuestos.",
         "varietyParentChanged": "El cultivo principal de la variedad o su ficha general ha cambiado o ya no está disponible. Vuelve a revisar la contribución.",
+        "varietyParentFieldsInvalid": "Los campos de vinculación o fijación guardados para el cultivo principal ya no son válidos. Rechaza la contribución o pide a quien la envió que la vuelva a enviar.",
         "dialogIntroRestore": "Revisa la solicitud para restaurar la versión {{version}} de «{{name}}».",
         "dialogIntroEdit": "Cambios propuestos para «{{name}}».",
         "dialogIntroNewPublish": "«{{name}}» se propone como nueva ficha de la biblioteca de cultivos. Permanece invisible hasta que se apruebe.",
@@ -1621,6 +1623,12 @@
         "undoRejectConflict": "No se puede deshacer el rechazo porque ya se ha actuado sobre esta contribución.",
         "undoRejectExpired": "Ha expirado el plazo para deshacer este rechazo.",
         "undoRejectError": "No se pudo deshacer el rechazo.",
+        "undoApprove": "Deshacer",
+        "undoApproveSuccess": "Se ha deshecho la aprobación. La contribución vuelve a estar pendiente.",
+        "undoApproveConflict": "No se puede deshacer la aprobación porque la entrada, la contribución o un cultivo de proyecto vinculado ya se ha modificado o importado.",
+        "undoApproveExpired": "Ha expirado el plazo para deshacer esta aprobación.",
+        "undoApproveSessionRequired": "Una aprobación solo puede deshacerse en la aplicación web.",
+        "undoApproveError": "No se pudo deshacer la aprobación.",
         "groups": {
           "inheritedValue": "{{value}} (heredado)",
           "current": "Actual",
@@ -1739,6 +1747,7 @@
             "identity_conflict": "La ficha ya está en la biblioteca. Revísala por separado.",
             "dependency_pending": "Espera a que se publique la ficha general.",
             "parent_changed": "Cultivo principal o ficha modificados. Revísala de forma individual.",
+            "parent_fields_invalid": "Los campos de vinculación o fijación del cultivo principal ya no son válidos. Revísala de forma individual.",
             "protected": "Cambia un valor protegido. Decídelo por separado.",
             "possible_duplicate": "Otra propuesta abierta afecta a la misma ficha. Revisa ambas por separado.",
             "stale": "Cambió desde el resumen. Revísala de nuevo.",
@@ -1746,7 +1755,9 @@
             "question_open": "Pregunta pendiente. Espera la respuesta o revísala individualmente.",
             "reply_unread": "Nueva respuesta de quien la envió. Revísala individualmente.",
             "identity_change": "También cambia la variedad. Decide sobre ella por separado.",
-            "deselected": "La has deseleccionado."
+            "deselected": "La has deseleccionado.",
+            "ai_suggestion_deviates": "La sugerencia de la IA difiere de aprobarlo todo.",
+            "internal_notes": "Hay notas internas."
           },
           "include": "Incluir «{{name}}»",
           "excluded": "No incluida"
@@ -1796,6 +1807,7 @@
         "aiSuggestion": {
           "filter": {
             "approve": "Sugerencia de la IA: Aprobar",
+            "approve_partial": "Sugerencia de la IA: Aprobar en parte",
             "reject": "Sugerencia de la IA: Rechazar",
             "unclear": "Sugerencia de la IA: Dudosa",
             "none": "Sin sugerencia de la IA"
@@ -1812,6 +1824,12 @@
           "sources": "Fuentes",
           "noteDraft": "Borrador de los comentarios",
           "applied": "Sugerencia aplicada. No se guarda nada hasta que elijas «Aprobar» o «Rechazar».",
+          "appliedReject": "Sugerencia aplicada: rechazar. No se guarda nada hasta que elijas «Rechazar».",
+          "renewed": "La sugerencia se ha actualizado mientras tanto. Revísala y luego úsala.",
+          "oppositeNoteTitle": "Revisar los comentarios",
+          "oppositeNoteBody": "Los comentarios proceden de la sugerencia de la IA y tal vez no coincidan con tu decisión.",
+          "editNote": "Editar comentarios",
+          "sendAnyway": "Enviar de todos modos",
           "checkError": "No se ha podido comprobar la sugerencia. Inténtalo de nuevo.",
           "evaluation": "Sugerencias de la IA de los últimos {{days}} días: {{matched}} decididas como se sugirió, {{changed}} modificadas, {{opposite}} decididas en sentido contrario, {{unclear}} sin recomendación"
         },
@@ -1850,7 +1868,11 @@
           "confirmAll_one": "Confirmar todo ({{count}})",
           "confirmAll_many": "Confirmar todo ({{count}})",
           "confirmAll_other": "Confirmar todo ({{count}})"
-        }
+        },
+        "contributorLanguage": "Idioma configurado: {{language}}",
+        "contributorLanguageUnknown": "desconocido",
+        "reviewNoteLanguageKnownHint": "Escribe en este idioma si lo dominas; si no, en inglés.",
+        "reviewNoteLanguageUnknownHint": "Lo mejor es escribir en inglés."
       },
       "speciesList": {
         "title": "Especies de cultivo",
@@ -1900,7 +1922,8 @@
           "search": "Cultivo o variedad",
           "since": "Desde",
           "until": "Hasta",
-          "reported": "Solo reportadas"
+          "reported": "Solo reportadas",
+          "contributorPlaceholder": "Nombre o #412"
         },
         "markShownSeen_one": "Marcar {{count}} contribución mostrada como vista",
         "markShownSeen_many": "Marcar {{count}} contribuciones mostradas como vistas",
@@ -2231,7 +2254,15 @@
             "removed": "{{actor}} quitó el rol a {{user}}.",
             "given_up": "{{user}} renunció al rol."
           }
-        }
+        },
+        "teamNameValue": "Nombre de equipo: {{name}}"
+      },
+      "anonymousAccount": "Anónimo #{{id}}",
+      "team": {
+        "title": "Equipo de moderación",
+        "loadError": "No se pudo cargar el equipo de moderación.",
+        "empty": "Actualmente no hay moderadores.",
+        "fallbackName": "Moderador #{{id}}"
       }
     },
     "publishConfirm": {
@@ -3185,7 +3216,8 @@
         "required": "Escribe un mensaje.",
         "tooLong": "Como máximo {{max}} caracteres.",
         "invalid": "El mensaje debe ser texto sin formato."
-      }
+      },
+      "shownAs": "Aparece como: {{name}}"
     },
     "sharedScientificName": {
       "infoSpecies": "La misma especie botánica que:",
@@ -3242,6 +3274,32 @@
       "split": "La ficha se dividió en {{species}}.",
       "merge": "La ficha se fusionó en {{species}}.",
       "swap": "La ficha se sustituyó por {{species}}."
+    },
+    "internalNotes": {
+      "heading": "Notas internas",
+      "empty": "Aún no hay notas internas.",
+      "fieldLabel": "Nota interna",
+      "helper": "Solo los moderadores ven estas notas. Mantén un tono objetivo: las notas pueden divulgarse si alguien solicita sus datos.",
+      "save": "Guardar nota",
+      "saved": "Nota interna guardada.",
+      "saveError": "No se pudo guardar la nota interna.",
+      "loadError": "No se pudieron cargar las notas internas.",
+      "deleted": "Nota interna eliminada.",
+      "deleteError": "No se pudo eliminar la nota interna.",
+      "deleteTitle": "¿Eliminar nota interna?",
+      "deleteMessage": "Esta nota se eliminará de forma permanente para todos los moderadores.",
+      "formerModerator": "Antiguo moderador",
+      "deletedAccount": "Cuenta eliminada",
+      "readOnly": "Esta contribución está cerrada; las notas internas son de solo lectura.",
+      "closed": "Esta contribución se cerró; ya no se pueden modificar las notas internas.",
+      "countLabel_one": "{{count}} nota interna",
+      "countLabel_other": "{{count}} notas internas",
+      "errors": {
+        "required": "Escribe una nota.",
+        "tooLong": "Una nota puede tener como máximo {{max}} caracteres.",
+        "invalid": "La nota debe ser texto."
+      },
+      "countLabel_many": "{{count}} notas internas"
     }
   },
   "commands": {

@@ -10,6 +10,7 @@ import { estimateTaskGroupLabelHeight } from '../gantt-chart/src/utils';
 import { toLocalCalendarDate } from '../gantt-chart/src/utils/timelineDatePosition';
 import { parseDateString } from './ganttChartUtils';
 import type { GanttTaskGroup } from './ganttChartUtils';
+import { readStoredViewState, writeStoredViewState } from '../utils/viewStateStorage';
 
 export type CalendarMode = 'occupancy' | 'seedlings';
 
@@ -100,6 +101,7 @@ export interface StoredGanttState {
   leftColumnWidth?: number;
   leftColumnWidthDesktop?: number;
   leftColumnWidthMobile?: number;
+  showUtilization?: boolean;
 }
 
 export function getCalendarModeFromViewParam(viewParam: string | null): CalendarMode {
@@ -145,44 +147,37 @@ export function storeTimelineViewMode(storageKey: string, mode: ViewMode): void 
   window.localStorage.setItem(storageKey, mode);
 }
 
-export function getStoredGanttState(storageKey: string | null): StoredGanttState | null {
-  if (!storageKey) {
-    return null;
+const validateStoredGanttState = (raw: unknown): StoredGanttState | undefined => {
+  if (!raw || typeof raw !== 'object') {
+    return undefined;
   }
+  const parsed = raw as StoredGanttState;
+  return {
+    calendarMode: parsed.calendarMode === 'occupancy' || parsed.calendarMode === 'seedlings'
+      ? parsed.calendarMode
+      : undefined,
+    timelineViewMode: isTimelineViewMode(parsed.timelineViewMode ?? null)
+      ? parsed.timelineViewMode
+      : undefined,
+    referenceDate: typeof parsed.referenceDate === 'string' ? parsed.referenceDate : undefined,
+    rowScrollTop: typeof parsed.rowScrollTop === 'number' && Number.isFinite(parsed.rowScrollTop)
+      ? parsed.rowScrollTop
+      : undefined,
+    leftColumnWidth: typeof parsed.leftColumnWidth === 'number' && Number.isFinite(parsed.leftColumnWidth)
+      ? clampGanttLeftColumnWidth(parsed.leftColumnWidth)
+      : undefined,
+    leftColumnWidthDesktop: typeof parsed.leftColumnWidthDesktop === 'number' && Number.isFinite(parsed.leftColumnWidthDesktop)
+      ? clampGanttLeftColumnWidth(parsed.leftColumnWidthDesktop)
+      : undefined,
+    leftColumnWidthMobile: typeof parsed.leftColumnWidthMobile === 'number' && Number.isFinite(parsed.leftColumnWidthMobile)
+      ? clampGanttLeftColumnWidth(parsed.leftColumnWidthMobile, true)
+      : undefined,
+    showUtilization: typeof parsed.showUtilization === 'boolean' ? parsed.showUtilization : undefined,
+  };
+};
 
-  try {
-    const storedValue = window.localStorage.getItem(storageKey);
-    if (!storedValue) {
-      return null;
-    }
-    const parsed = JSON.parse(storedValue) as StoredGanttState;
-    if (!parsed || typeof parsed !== 'object') {
-      return null;
-    }
-    return {
-      calendarMode: parsed.calendarMode === 'occupancy' || parsed.calendarMode === 'seedlings'
-        ? parsed.calendarMode
-        : undefined,
-      timelineViewMode: isTimelineViewMode(parsed.timelineViewMode ?? null)
-        ? parsed.timelineViewMode
-        : undefined,
-      referenceDate: typeof parsed.referenceDate === 'string' ? parsed.referenceDate : undefined,
-      rowScrollTop: typeof parsed.rowScrollTop === 'number' && Number.isFinite(parsed.rowScrollTop)
-        ? parsed.rowScrollTop
-        : undefined,
-      leftColumnWidth: typeof parsed.leftColumnWidth === 'number' && Number.isFinite(parsed.leftColumnWidth)
-        ? clampGanttLeftColumnWidth(parsed.leftColumnWidth)
-        : undefined,
-      leftColumnWidthDesktop: typeof parsed.leftColumnWidthDesktop === 'number' && Number.isFinite(parsed.leftColumnWidthDesktop)
-        ? clampGanttLeftColumnWidth(parsed.leftColumnWidthDesktop)
-        : undefined,
-      leftColumnWidthMobile: typeof parsed.leftColumnWidthMobile === 'number' && Number.isFinite(parsed.leftColumnWidthMobile)
-        ? clampGanttLeftColumnWidth(parsed.leftColumnWidthMobile, true)
-        : undefined,
-    };
-  } catch {
-    return null;
-  }
+export function getStoredGanttState(storageKey: string | null): StoredGanttState | null {
+  return readStoredViewState(storageKey, validateStoredGanttState) ?? null;
 }
 
 export function storeGanttState(storageKey: string | null, nextState: StoredGanttState): void {
@@ -191,10 +186,10 @@ export function storeGanttState(storageKey: string | null, nextState: StoredGant
   }
 
   const currentState = getStoredGanttState(storageKey) ?? {};
-  window.localStorage.setItem(storageKey, JSON.stringify({
+  writeStoredViewState(storageKey, {
     ...currentState,
     ...nextState,
-  }));
+  });
 }
 
 export function isValidDate(value: Date): boolean {

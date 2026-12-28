@@ -3,6 +3,8 @@
   "add": "Adicionar colheita",
   "edit": "Editar colheita",
   "delete": "Eliminar colheita",
+  "expectedColumn": "Colheita esperada",
+  "expectedColumnHelp": "Quantidade calculada na unidade de colheita predefinida da cultura (caso contrário, em kg); em culturas perenes, para a época ativa. Quando faltam dados, a dica indica o motivo.",
   "tableColumn": "Colheita efetiva",
   "loading": "A carregar colheitas",
   "crop": "Cultura",

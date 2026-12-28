@@ -1260,7 +1260,8 @@
         "actions": {
           "created": "Created",
           "updated": "Edited",
-          "restored": "Restored"
+          "restored": "Restored",
+          "approval_undone": "Approval undone"
         },
         "preparedBy": "Prepared by {{name}} via an API token"
       },
@@ -1548,6 +1549,7 @@
         "reviewStale": "The contribution or the library entry changed during your review. Review it again.",
         "unknownBase": "This proposal predates the conflict check. Compare it with the current entry: approving it applies the proposed values.",
         "varietyParentChanged": "The parent crop of this variety or its general entry changed or is no longer available. Review the contribution again.",
+        "varietyParentFieldsInvalid": "The saved link or pin fields of the parent crop are no longer valid. Reject the contribution or ask the contributor to resubmit it.",
         "dialogIntroRestore": "Review the request to restore version {{version}} of “{{name}}”.",
         "dialogIntroEdit": "Proposed changes to \"{{name}}\".",
         "dialogIntroNewPublish": "\"{{name}}\" is proposed as a new crop library entry. It stays invisible until approved.",
@@ -1571,6 +1573,12 @@
         "undoRejectConflict": "The rejection cannot be undone because this contribution has already been acted on.",
         "undoRejectExpired": "The time to undo this rejection has expired.",
         "undoRejectError": "The rejection could not be undone.",
+        "undoApprove": "Undo",
+        "undoApproveSuccess": "The approval was undone. The contribution is pending again.",
+        "undoApproveConflict": "The approval cannot be undone because the entry, the contribution, or a linked project crop has since been changed or imported.",
+        "undoApproveExpired": "The time to undo this approval has expired.",
+        "undoApproveSessionRequired": "An approval can only be undone in the web app.",
+        "undoApproveError": "The approval could not be undone.",
         "groups": {
           "inheritedValue": "{{value}} (inherited)",
           "current": "Current",
@@ -1687,6 +1695,7 @@
             "identity_conflict": "The entry is already in the library. Review it individually.",
             "dependency_pending": "Waits for the general entry to be published.",
             "parent_changed": "Parent crop or entry changed. Review it individually.",
+            "parent_fields_invalid": "Link or pin fields of the parent crop are no longer valid. Review it individually.",
             "protected": "Changes a protected value. Decide on it individually.",
             "possible_duplicate": "Another open proposal concerns the same entry. Review both individually.",
             "stale": "Changed since the summary. Review it again.",
@@ -1694,7 +1703,9 @@
             "question_open": "Question open. Wait for the reply or review it individually.",
             "reply_unread": "New reply from the contributor. Review it individually.",
             "identity_change": "Also changes the variety. Decide on it individually.",
-            "deselected": "Deselected by you."
+            "deselected": "Deselected by you.",
+            "ai_suggestion_deviates": "The AI suggestion differs from accepting everything.",
+            "internal_notes": "There are internal notes."
           },
           "include": "Include “{{name}}”",
           "excluded": "Not included"
@@ -1744,6 +1755,7 @@
         "aiSuggestion": {
           "filter": {
             "approve": "AI suggestion: Approve",
+            "approve_partial": "AI suggestion: approve in part",
             "reject": "AI suggestion: Reject",
             "unclear": "AI suggestion: Unclear",
             "none": "No AI suggestion"
@@ -1760,6 +1772,12 @@
           "sources": "Sources",
           "noteDraft": "Draft feedback",
           "applied": "Suggestion applied. Nothing is saved until you choose “Approve” or “Reject”.",
+          "appliedReject": "Suggestion applied: reject. Nothing is saved until you select “Reject”.",
+          "renewed": "The suggestion has been updated. Check it, then use it.",
+          "oppositeNoteTitle": "Check note",
+          "oppositeNoteBody": "The note comes from the AI suggestion and may not match your decision.",
+          "editNote": "Edit note",
+          "sendAnyway": "Send anyway",
           "checkError": "The suggestion could not be checked. Try again.",
           "evaluation": "AI suggestions in the last {{days}} days: {{matched}} decided as suggested, {{changed}} changed, {{opposite}} decided the other way, {{unclear}} without a recommendation"
         },
@@ -1794,7 +1812,11 @@
           "reviewIntro": "All ticked changes without an open decision are confirmed, each in the state shown here. The others stay in the package with their reason.",
           "confirmAll_one": "Confirm all ({{count}})",
           "confirmAll_other": "Confirm all ({{count}})"
-        }
+        },
+        "contributorLanguage": "Language setting: {{language}}",
+        "contributorLanguageUnknown": "unknown",
+        "reviewNoteLanguageKnownHint": "Write in this language if you speak it, otherwise in English.",
+        "reviewNoteLanguageUnknownHint": "English is the best choice."
       },
       "speciesList": {
         "title": "Crop species",
@@ -1844,7 +1866,8 @@
           "search": "Crop or variety",
           "since": "From",
           "until": "To",
-          "reported": "Reported only"
+          "reported": "Reported only",
+          "contributorPlaceholder": "Name or #412"
         },
         "markShownSeen_one": "Mark {{count}} shown contribution as seen",
         "markShownSeen_other": "Mark {{count}} shown contributions as seen",
@@ -2167,7 +2190,15 @@
             "removed": "{{actor}} removed the role from {{user}}.",
             "given_up": "{{user}} gave up the role."
           }
-        }
+        },
+        "teamNameValue": "Team name: {{name}}"
+      },
+      "anonymousAccount": "Anonymous #{{id}}",
+      "team": {
+        "title": "Moderation team",
+        "loadError": "Could not load the moderation team.",
+        "empty": "There are currently no moderators.",
+        "fallbackName": "Moderator #{{id}}"
       }
     },
     "publishConfirm": {
@@ -3081,7 +3112,8 @@
         "required": "Write a message.",
         "tooLong": "At most {{max}} characters.",
         "invalid": "The message must be plain text."
-      }
+      },
+      "shownAs": "Shown as: {{name}}"
     },
     "sharedScientificName": {
       "infoSpecies": "Same botanical species as:",
@@ -3130,6 +3162,31 @@
       "split": "The entry was split into {{species}}.",
       "merge": "The entry was merged into {{species}}.",
       "swap": "The entry was replaced by {{species}}."
+    },
+    "internalNotes": {
+      "heading": "Internal notes",
+      "empty": "No internal notes yet.",
+      "fieldLabel": "Internal note",
+      "helper": "Only moderators see these notes. Please keep them factual: notes may be disclosed if someone requests their data.",
+      "save": "Save note",
+      "saved": "Internal note saved.",
+      "saveError": "Could not save the internal note.",
+      "loadError": "Could not load internal notes.",
+      "deleted": "Internal note deleted.",
+      "deleteError": "Could not delete the internal note.",
+      "deleteTitle": "Delete internal note?",
+      "deleteMessage": "This note will be permanently removed for all moderators.",
+      "formerModerator": "Former moderator",
+      "deletedAccount": "Deleted account",
+      "readOnly": "This contribution is closed; internal notes are read-only.",
+      "closed": "This contribution was closed; internal notes can no longer be changed.",
+      "countLabel_one": "{{count}} internal note",
+      "countLabel_other": "{{count}} internal notes",
+      "errors": {
+        "required": "Write a note.",
+        "tooLong": "A note may have at most {{max}} characters.",
+        "invalid": "The note must be text."
+      }
     }
   },
   "commands": {

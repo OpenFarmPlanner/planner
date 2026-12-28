@@ -1,0 +1,28 @@
+id = "2478-graphic-auto-arrange-stacking"
+category = "fixed"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "In der Grafik werden Beete ohne gespeicherte Position nicht mehr übereinander gestapelt, wenn die Parzelle genug Platz bietet."
+
+[text.en]
+summary = "In the Graphic, beds without a saved position are no longer stacked on top of each other when the parcel has enough room for them."
+
+[text.fr]
+summary = "Dans le graphique, les planches sans position enregistrée ne sont plus empilées les unes sur les autres lorsque la parcelle a assez de place."
+
+[text.es]
+summary = "En el gráfico, los bancales sin posición guardada ya no se apilan unos sobre otros cuando la parcela tiene espacio suficiente."
+
+[text.it]
+summary = "Nella grafica, le aiuole senza posizione salvata non vengono più sovrapposte quando l'appezzamento ha spazio sufficiente."
+
+[text.pt]
+summary = "No gráfico, os canteiros sem posição guardada deixam de ficar empilhados uns sobre os outros quando a parcela tem espaço suficiente."
+
+[text.nl]
+summary = "In de grafiek worden bedden zonder opgeslagen positie niet meer op elkaar gestapeld wanneer het perceel voldoende ruimte biedt."
+
+[text.sv]
+summary = "I grafiken staplas bäddar utan sparad position inte längre ovanpå varandra när skiftet har tillräckligt med plats."

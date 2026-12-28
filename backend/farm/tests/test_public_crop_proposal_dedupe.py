@@ -869,8 +869,12 @@ class ProposalDeduplicationTests(DRFAPITestCase):
             ],
         )
         by_id = {c['proposal_id']: c for c in q_detail.data['merge_candidates']}
-        self.assertEqual(by_id[duplicate.pk]['contributor'], {'label': 'contributor_1'})
-        self.assertEqual(by_id[other_user_prop.pk]['contributor'], {'label': 'contributor_2'})
+        self.assertEqual(
+            by_id[duplicate.pk]['contributor'], {'label': 'contributor_1', 'language': None},
+        )
+        self.assertEqual(
+            by_id[other_user_prop.pk]['contributor'], {'label': 'contributor_2', 'language': None},
+        )
         self.assertTrue(by_id[duplicate.pk]['can_merge'])
         self.assertEqual(by_id[duplicate.pk]['match_reason'], 'same_contributor_duplicate')
         self.assertFalse(by_id[other_user_prop.pk]['can_merge'])

@@ -158,7 +158,7 @@ from farm.services.crop_rotation import RotationService, suggest_beds
 from farm.services.germination_check import check_germination
 from farm.services.growing_area_geometry import geometry_view_date
 from farm.services.growing_methods import offered_growing_method
-from farm.services.operational_dates import recorded_field_start
+from farm.services.operational_dates import operational_dates, recorded_field_start
 from farm.services.planning_type import PERENNIAL, PLANNING_TYPES, resolve_crop_planning_type
 from farm.services.seasonal_harvest import (
     carried_into_season,
@@ -358,6 +358,43 @@ def _capacity_start(
     draft.actual_sowing_date = existing.actual_sowing_date
     draft.actual_transplanting_date = existing.actual_transplanting_date
     return recorded_field_start(draft, crop_index) or draft.planting_date
+
+
+def _capacity_occupancy(
+    draft: PlantingPlan,
+    existing: PlantingPlan | None,
+    crop_index: GeneralCropIndex | None,
+    *,
+    start_date: date,
+    end_date: date,
+    harvest_start_date: date | None,
+    perennial: bool,
+    cultivation_type: str | None,
+) -> tuple[date, date, date | None]:
+    """Return the inclusive occupancy period and soft-stage harvest start.
+
+    For an existing plan with a recorded field start, reuse
+    :func:`operational_dates` so the checked period matches what the saved plan
+    actually occupies (shifting planned harvest dates when the start moved and
+    honoring recorded harvest dates). A perennial's clearing date stays fixed
+    and is clamped to end no earlier than the occupancy start.
+    """
+    occupancy_start = _capacity_start(
+        draft, existing, crop_index, cultivation_type=cultivation_type,
+    )
+    if existing is None or recorded_field_start(draft, crop_index) is None:
+        return start_date, end_date, harvest_start_date
+    if perennial:
+        return occupancy_start, max(occupancy_start, end_date), None
+    draft.planting_date = start_date
+    draft.harvest_date = harvest_start_date
+    draft.harvest_end_date = end_date
+    draft.actual_harvest_start_date = existing.actual_harvest_start_date
+    draft.recorded_harvest_end_date = existing.recorded_harvest_end_date
+    resolved = operational_dates(draft, crop_index)
+    resolved_start = resolved.start or occupancy_start
+    resolved_end = resolved.harvest_end or resolved.harvest_start or resolved_start
+    return resolved_start, max(resolved_start, resolved_end), resolved.harvest_start
 
 
 def _draft_growing_method(
@@ -1757,7 +1794,9 @@ class PlantingPlanViewSet(
                 id=params['exclude_plan_id'], project=active_project,
             ).only(
                 'crop_id', 'clearing_date', 'cultivation_type', 'planning_type',
-                'actual_sowing_date', 'actual_transplanting_date', 'growing_method_id',
+                'actual_sowing_date', 'actual_transplanting_date',
+                'actual_harvest_start_date', 'recorded_harvest_end_date',
+                'growing_method_id',
             ).first()
             if existing_plan is None:
                 return api_error_response(code='exclude_plan_not_found', detail='exclude_plan_id not found in active project.', status_code=status.HTTP_400_BAD_REQUEST)
@@ -1794,9 +1833,10 @@ class PlantingPlanViewSet(
                 )
             end_date = start_date
         harvest_start_date = None if perennial else params['harvest_start_date'] or harvest_start
-        occupancy_start = _capacity_start(
+        occupancy_start, occupancy_end, occupancy_harvest_start = _capacity_occupancy(
             draft, existing_plan, crop_index,
-            cultivation_type=request.query_params.get('cultivation_type'),
+            start_date=start_date, end_date=end_date, harvest_start_date=harvest_start_date,
+            perennial=perennial, cultivation_type=request.query_params.get('cultivation_type'),
         )
 
         language_code = resolve_request_language(request)
@@ -1805,8 +1845,8 @@ class PlantingPlanViewSet(
         capacity = calculate_bed_capacity(
             bed,
             start=occupancy_start,
-            end=end_date,
-            harvest_start=harvest_start_date,
+            end=occupancy_end,
+            harvest_start=occupancy_harvest_start,
             exclude_plan_id=params['exclude_plan_id'],
             rule=rule,
         )
@@ -1819,17 +1859,19 @@ class PlantingPlanViewSet(
         harvest_overlaps = overlap_index.candidate_overlaps(
             bed,
             start=occupancy_start,
-            harvest_start=harvest_start_date,
-            end=end_date,
+            harvest_start=occupancy_harvest_start,
+            end=occupancy_end,
             area_sqm=params['area_sqm'],
             exclude_plan_id=params['exclude_plan_id'],
         )
         return Response({
             **remaining_area_payload(
-                capacity, start=start_date, end=end_date, harvest_start=harvest_start_date,
+                capacity, start=occupancy_start, end=occupancy_end,
+                harvest_start=occupancy_harvest_start,
                 succession_limit=succession_limit_payload(
                     capacity, rule, crop=crop, start=occupancy_start,
-                    harvest_start=harvest_start_date, language_code=language_code, region=region,
+                    harvest_start=occupancy_harvest_start, language_code=language_code,
+                    region=region,
                 ),
             ),
             'harvest_overlaps': [overlap.as_dict() for overlap in harvest_overlaps],

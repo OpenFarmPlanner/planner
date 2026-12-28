@@ -17,6 +17,7 @@ import { useMemo, useState } from 'react';
 
 import { mcpOAuthAPI } from '../api/api';
 import { extractApiErrorMessage } from '../api/errors';
+import { SaveErrorAlert } from '../deployAnnouncement/SaveErrorAlert';
 import type { ApiTokenScope, McpOAuthConnection } from '../api/types';
 import { useAuth } from '../auth/useAuth';
 import McpProjectSelectionFields from '../components/mcp/McpProjectSelectionFields';
@@ -134,7 +135,7 @@ export default function McpConnectionEditDialog({
           {grantsMore ? (
             <Alert severity="info">{t('mcpOAuth.authorize.dataTransferNotice')}</Alert>
           ) : null}
-          {saveError ? <Alert severity="error">{saveError}</Alert> : null}
+          {saveError ? <SaveErrorAlert>{saveError}</SaveErrorAlert> : null}
           <McpProjectSelectionFields
             projects={projects}
             allowedScopes={ALL_SCOPES}

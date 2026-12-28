@@ -239,8 +239,12 @@ erDiagram
   in. Without both dimensions nothing is drawn or clamped.
 - A `ParcelRotationGroup` belongs to a project. Its `ParcelRotationMember`
   rows assign each `Field` to at most one group and store its position and
-  ordered bed IDs. Current bed counts are checked when configuring a group
-  and when copying. Existing beds keep the saved order after renaming or
+  ordered bed IDs. Parcels in one group may have different numbers of beds
+  ([#3154](https://github.com/OpenFarmPlanner/planner/issues/3154)): beds are
+  mapped position by position in the saved bed order; extra beds in the target
+  parcel receive no rotated plans, and plans from excess source beds are copied
+  without a bed (individual bed placements on excess beds are not copied).
+  Existing beds keep the saved order after renaming or
   sorting. Newly added beds join at the end until the grower reorders them.
   Groups are managed in one project-level dialog, opened from **Manage
   rotation groups** in the Growing Areas List toolbar or from a parcel's
@@ -524,11 +528,11 @@ erDiagram
   `in_row_spacing_m` (null takes the crop's effective value). The
   representation decides the quantity: individual plans count exactly, row
   plans count `rows × floor(row length / in-row spacing)` and every other plan
-  estimates from its area (`plant_count_method` in the API). The area
-  allocation stays the basis of per-area figures and capacity; rows and
+  estimates from its area (`plant_count_method` in the API). Rows and
   individual plants never combine (`explicit_rows_are_not_individual_plants`).
   Rows are set only in the plan details, never in inline table entry: count,
-  common length in metres and spacings in centimetres, with a live result.
+  common length in metres, spacings in centimetres and the editable occupied
+  area, with a live result.
   The draft uses plan overrides or the crop's effective spacings
   (`crop_row_spacing_m`, `crop_in_row_spacing_m`). Without an override, the
   spacing continues to follow the crop. The detail API provides measured
@@ -543,14 +547,27 @@ erDiagram
   spacings of 4 cm and 25 cm, this gives seven 8.51 m rows and 1,484 plants.
   Without a measured width or area the length falls back to the measured
   side and no count is suggested. Saved rows are never changed by this rule.
-  Numeric suggestions supply quantities only. Allocation and free-space
-  checks use the recorded allocation and any confirmed placement.
+  In the row editor (#3177), changing the row count, row length or row spacing
+  updates the occupied area to `rows × row length × row spacing`, rounded to
+  0.01 m² (spacings entered only in the plan count the same as crop or method
+  spacings; in-row spacing does not affect the area). When the strip left
+  beside the rows is narrower than one row spacing, the rows count as filling
+  that side of the bed, and the result never exceeds the measured bed area.
+  Without a known row spacing the area stays unchanged. A manually entered area
+  wins until row count, row length or row spacing changes again. Opening the
+  editor, cancelling, saving only a new in-row spacing, or accepting an
+  unchanged suggestion leaves the area alone. Rows and area are saved together
+  in one request; an enlargement runs the bed capacity check
+  (`check_bed_area=true`). For saved plans whose stored area differs from the
+  rows rule, the plan details show a neutral suggestion with a one-click button
+  to save only the calculated area (leaving rows, spacings and plant count
+  unchanged). Existing plans are never recalculated automatically.
   The table shows a row plan's count exactly and read-only (`≈` marks only the
-  area estimate) and no longer derives an area from it; a duplicate keeps its
-  source's rows. Removing the rows (`row_count: null`) first previews the area
-  estimate (`area_estimate_plants_count`). The frontend preview
-  (`planting-plans/explicitRows.ts`) is pinned to the service by
-  `tests/fixtures/explicit_rows.json`.
+  area estimate) and still lets the grower edit the area directly; a duplicate
+  keeps its source's rows. Removing the rows (`row_count: null`) first previews
+  the area estimate (`area_estimate_plants_count`). The frontend preview and
+  area rule (`planting-plans/explicitRows.ts`) are pinned to the service by
+  `tests/fixtures/explicit_rows.json` (count).
   An area plan in a measured bed, parcel or location may carry a graphical
   `layout` (#1582, #2159). Direct plans use the `parcel` or `site` relation and
   the internal `direct_area` flag. Their API placement mode is `area`.
@@ -937,6 +954,15 @@ erDiagram
   account deletion first erases the account's contributor-role messages, so
   only moderator messages stay without their author. See
   [account-trust-levels.md](./account-trust-levels.md#messages-on-a-contribution-2753).
+- **`PublicCropChangeProposalInternalNote`** (#3166, migration
+  `0230_contribution_internal_notes`) stores internal moderator-only notes on a
+  contribution in a separate table from `PublicCropChangeProposalMessage` so
+  contributor-facing thread queries can never leak them. Plain text (max 2000
+  characters), never translated, never edited; authors may delete their own
+  note while the contribution is not withdrawn, merged or closed. Cascades with
+  the contribution; account deletion deletes notes on the contributor's own
+  contributions and clears `author` (`SET_NULL`) on notes a deleted moderator
+  wrote on others' contributions.
 - **`PublicCropModerationSuggestion`** (#2751, migration
   `0218_moderation_suggestions`) is the one suggested decision an AI client
   stored for a contribution (`OneToOne`, cascades with it): `recommendation`
@@ -969,7 +995,14 @@ erDiagram
 - **`PublicLibraryModeratorRequest`** backs the "request moderator access"
   flow. Approval only adds the user to the `Public Library Moderators` group
   (permission `crops.moderate_crop_species`) — it never grants staff or Django
-  admin rights.
+  admin rights. Since #3166 it also collects `team_name` and `languages`
+  (copied to `PublicLibraryModeratorProfile` on approval, cleared on rejection).
+- **`PublicLibraryModeratorProfile`** (#3166, migration
+  `0026_moderator_team_profile`) stores a moderator's `team_name` (max 255) and
+  `languages` (supported app language codes), separate from
+  `accounts.PublicProfile`. Visible only to fellow moderators in a signed-in
+  browser session (never in public, to contributors, or via API tokens / MCP).
+  Deleted when the moderator role ends or the account is deleted.
 - **`PublicLibraryModeratorInvitation`** (#2923) is an *open* invitation of an
   existing account: at most one per user (`user` one-to-one, `CASCADE`),
   `invited_by` (`SET_NULL`), `created_at`. It is deleted when accepted,

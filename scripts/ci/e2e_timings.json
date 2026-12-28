@@ -365,6 +365,10 @@
       "tests": 17,
       "duration_ms": 104182
     },
+    "e2e/locked-cell-reasons.spec.ts": {
+      "tests": 3,
+      "duration_ms": 49800
+    },
     "e2e/main-navigation-groups.spec.ts": {
       "tests": 10,
       "duration_ms": 33211

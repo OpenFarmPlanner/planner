@@ -14,10 +14,16 @@ from django.http import HttpRequest, HttpResponse
 from django.test import RequestFactory, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.translation import gettext
 
-from accounts.models import AccountDeletionRequest, GuestDemoSession, GuestDemoUsageDay
+from accounts.models import (
+    AccountDeletionRequest,
+    GuestDemoSession,
+    GuestDemoUsageDay,
+    UserProjectSettings,
+)
+from config.languages import SUPPORTED_LANGUAGE_CODES, UI_LANGUAGE_AUTO
 from farm.history.project_restore import CHECKPOINT_KEY
 from farm.history.records import HISTORY_RETENTION_DAYS, revision_batch
 from farm.models import (
@@ -62,6 +68,7 @@ from farm.services.engagement_dashboard import (
     sort_project_rows,
 )
 from farm.services.history_storage import build_history_storage
+from farm.services.interface_languages import build_interface_language_usage
 from farm.services.usage_capture import ACTIVITY_RETENTION_DAYS, ProjectUsageMiddleware
 
 
@@ -1604,6 +1611,43 @@ class EngagementDashboardShowAllViewTests(TestCase):
         self.assertIn('href="?o=planting_plan_count#projects"', body)
         self.assertIn('href="?#projects"', body)
 
+    def test_sorted_column_title_reverses_order_in_both_directions(self) -> None:
+        self.client.force_login(self.superuser)
+        url = reverse('admin:farm_project_engagement')
+        base_params = {'q': 'alpha', 'status': 'active', 'period': '30'}
+        suffix = 'q=alpha&status=active&period=30#projects'
+        suffix_html = 'q=alpha&amp;status=active&amp;period=30#projects'
+
+        cases = [
+            ('planting_plan_count', '-planting_plan_count', 'planting_plan_count', 'name', 'name'),
+            ('planting_plan_count', 'planting_plan_count', '-planting_plan_count', 'name', 'name'),
+            ('name', 'name', '-name', 'planting_plan_count', '-planting_plan_count'),
+            ('name', '-name', 'name', 'planting_plan_count', '-planting_plan_count'),
+            ('status', 'status', '-status', 'created_at', '-created_at'),
+            ('status', '-status', 'status', 'created_at', '-created_at'),
+        ]
+        for sorted_key, current_order, expected_next, other_key, expected_other in cases:
+            with self.subTest(sorted_key=sorted_key, current_order=current_order):
+                response = self.client.get(url, {**base_params, 'o': current_order})
+                self.assertEqual(response.status_code, 200)
+                columns = {col['key']: col for col in response.context['project_columns']}
+                sorted_col = columns[sorted_key]
+                expected_url = f'?o={expected_next}&{suffix}'
+                self.assertTrue(sorted_col['is_sorted'])
+                self.assertEqual(sorted_col['url_primary'], expected_url)
+                self.assertEqual(sorted_col['url_toggle'], expected_url)
+
+                other_col = columns[other_key]
+                self.assertFalse(other_col['is_sorted'])
+                self.assertEqual(other_col['url_primary'], f'?o={expected_other}&{suffix}')
+
+                body = response.content.decode()
+                self.assertIn(
+                    f'href="?o={expected_next}&amp;{suffix_html}" '
+                    f'data-usage-control="sort-primary-{sorted_key}"',
+                    body,
+                )
+
     def test_the_default_order_without_an_o_param_matches_sorting_by_last_active_desc(self) -> None:
         self.client.force_login(self.superuser)
 
@@ -2656,3 +2700,234 @@ class PlatformActivityTests(TestCase):
         self.assertEqual(ProjectUsageMiddleware(synthetic_view)(request).status_code, 200)
         self.assertFalse(ProjectActiveUserDay.objects.exists())
         self.assertFalse(ProjectChangeDay.objects.exists())
+
+
+class InterfaceLanguageUsageTests(TestCase):
+    """Tests for the superuser-only interface-language breakdown (#3157)."""
+
+    def setUp(self) -> None:
+        self.now = datetime(2026, 12, 27, 12, 0, tzinfo=UTC)
+        self.today = self.now.date()
+        self.coverage_started_at = self.now - timedelta(days=120)
+        user_model = get_user_model()
+        self.superuser = user_model.objects.create_superuser(
+            username='lang-admin',
+            email='lang-admin@example.com',
+            password='test-password',
+        )
+        UserProjectSettings.objects.create(user=self.superuser, ui_language='en')
+        self.staff_user = user_model.objects.create_user(
+            username='lang-staff',
+            email='lang-staff@example.com',
+            is_staff=True,
+        )
+        UserProjectSettings.objects.create(user=self.staff_user, ui_language='fr')
+        self.project_a = Project.objects.create(name='Alpha Farm', slug='alpha-farm')
+        self.project_b = Project.objects.create(name='Beta Farm', slug='beta-farm')
+        self.hidden_project = Project.objects.create(
+            name='Hidden Demo', slug='hidden-demo', demo_seeded_at=self.now - timedelta(days=2),
+        )
+        self.guest_project = Project.objects.create(name='Guest Farm', slug='guest-farm')
+        self.guest_user = user_model.objects.create_user(
+            username='guest-lang', email='guest-lang@example.com',
+        )
+        UserProjectSettings.objects.create(user=self.guest_user, ui_language='it')
+        GuestDemoSession.objects.create(
+            user=self.guest_user,
+            project=self.guest_project,
+            expires_at=self.now + timedelta(hours=8),
+        )
+
+    def _create_user(self, username: str, ui_language: str | None) -> object:
+        user = get_user_model().objects.create_user(
+            username=username, email=f'{username}@example.com',
+        )
+        if ui_language is not None:
+            UserProjectSettings.objects.create(user=user, ui_language=ui_language)
+        return user
+
+    def test_counts_languages_auto_missing_settings_and_zero_user_languages(self) -> None:
+        de_1 = self._create_user('de1', 'de')
+        de_2 = self._create_user('de2', 'de')
+        en_1 = self._create_user('en1', 'en')
+        self._create_user('sv1', 'sv')
+        auto_user = self._create_user('auto1', UI_LANGUAGE_AUTO)
+        self._create_user('nosettings1', None)
+        ProjectActiveUserDay.objects.bulk_create([
+            ProjectActiveUserDay(user=de_1, project=self.project_a, day=self.today),
+            ProjectActiveUserDay(user=de_1, project=self.project_b, day=self.today),
+            ProjectActiveUserDay(
+                user=de_1, project=self.project_b, day=self.today - timedelta(days=2),
+            ),
+            ProjectActiveUserDay(
+                user=de_2, project=self.project_a, day=self.today - timedelta(days=15),
+            ),
+            ProjectActiveUserDay(
+                user=en_1, project=self.project_a, day=self.today - timedelta(days=45),
+            ),
+            ProjectActiveUserDay(user=auto_user, project=self.project_a, day=self.today),
+            ProjectActiveUserDay(user=de_2, project=self.hidden_project, day=self.today),
+        ])
+
+        with translation.override('de'):
+            dashboard_default = build_engagement_dashboard(self.now, include_hidden=False)
+            for days, expected_active in ((7, 2), (30, 3), (90, 4)):
+                with patch(
+                    'farm.services.activity_trends.migration_applied_at',
+                    return_value=self.coverage_started_at,
+                ):
+                    trends = build_activity_trends(
+                        self.now, days=days, series='active_users',
+                        include_hidden=False,
+                        excluded_project_ids=dashboard_default.excluded_project_ids,
+                    )
+                usage = build_interface_language_usage(
+                    self.now, days=days, include_hidden=False,
+                    excluded_project_ids=dashboard_default.excluded_project_ids,
+                    coverage_started_at=trends.coverage_started_at,
+                )
+                self.assertEqual(len(usage.rows), len(SUPPORTED_LANGUAGE_CODES))
+                self.assertEqual(usage.total.users.count, dashboard_default.total_users)
+                self.assertEqual(usage.total.users.count, 6)
+                self.assertEqual(usage.total.users.percent, 100.0)
+                self.assertEqual(
+                    sum(r.users.count for r in usage.rows) + usage.automatic.users.count,
+                    usage.total.users.count,
+                )
+                self.assertEqual(usage.automatic.users.count, 2)
+                self.assertEqual(usage.total.active_users, trends.active_users)
+                self.assertEqual(usage.total.active_users, expected_active)
+                by_code = {row.code: row for row in usage.rows}
+                # Active in two projects and two days still counts once.
+                self.assertEqual(by_code['de'].active_users, 1 if days == 7 else 2)
+                self.assertEqual(by_code['en'].active_users, 1 if days == 90 else 0)
+                self.assertEqual(by_code['fr'].users.count, 0)
+                self.assertEqual(by_code['it'].users.count, 0)  # guest demo excluded
+                self.assertEqual(usage.automatic.active_users, 1)
+                self.assertEqual(
+                    usage.summary,
+                    'Deutsch 2 · Englisch 1 · Schwedisch 1 · Automatisch 2',
+                )
+                # Sorted by user count desc, then localized name asc.
+                self.assertEqual([r.code for r in usage.rows[:3]], ['de', 'en', 'sv'])
+                zero_labels = [r.label for r in usage.rows[3:]]
+                self.assertEqual(zero_labels, sorted(zero_labels, key=str.casefold))
+
+            # show_all=True includes staff and superuser, still excludes guest demo accounts.
+            dashboard_all = build_engagement_dashboard(self.now, include_hidden=True)
+            with patch(
+                'farm.services.activity_trends.migration_applied_at',
+                return_value=self.coverage_started_at,
+            ):
+                trends_all = build_activity_trends(
+                    self.now, days=7, series='active_users',
+                    include_hidden=True,
+                    excluded_project_ids=dashboard_all.excluded_project_ids,
+                )
+            usage_all = build_interface_language_usage(
+                self.now, days=7, include_hidden=True,
+                excluded_project_ids=dashboard_all.excluded_project_ids,
+                coverage_started_at=trends_all.coverage_started_at,
+            )
+            self.assertEqual(usage_all.total.users.count, dashboard_all.total_users)
+            self.assertEqual(usage_all.total.users.count, 8)
+            by_code_all = {row.code: row for row in usage_all.rows}
+            self.assertEqual(by_code_all['en'].users.count, 2)
+            self.assertEqual(by_code_all['fr'].users.count, 1)
+            self.assertEqual(by_code_all['it'].users.count, 0)  # guest still excluded
+            self.assertEqual(usage_all.total.active_users, trends_all.active_users)
+            self.assertEqual(by_code_all['de'].active_users, 2)  # hidden demo activity included
+
+    def test_language_names_follow_active_admin_language(self) -> None:
+        self._create_user('de1', 'de')
+        with translation.override('en'):
+            usage_en = build_interface_language_usage(
+                self.now, days=7, include_hidden=False,
+                excluded_project_ids=set(), coverage_started_at=None,
+            )
+        with translation.override('fr'):
+            usage_fr = build_interface_language_usage(
+                self.now, days=7, include_hidden=False,
+                excluded_project_ids=set(), coverage_started_at=None,
+            )
+        self.assertEqual(usage_en.rows[0].label, 'German')
+        self.assertEqual(usage_fr.rows[0].label, 'Allemand')
+
+    def test_handles_zero_users_and_missing_activity_data(self) -> None:
+        get_user_model().objects.all().delete()
+        with translation.override('de'):
+            usage = build_interface_language_usage(
+                self.now, days=7, include_hidden=False,
+                excluded_project_ids=set(), coverage_started_at=None,
+            )
+        self.assertEqual(usage.total.users.count, 0)
+        self.assertEqual(usage.total.users.percent, 0.0)
+        self.assertIsNone(usage.total.active_users)
+        self.assertTrue(all(row.active_users is None for row in usage.rows))
+        self.assertIsNone(usage.automatic.active_users)
+        self.assertEqual(usage.summary, 'Automatisch 0')
+
+    def test_rendered_section_order_privacy_and_missing_activity_state(self) -> None:
+        self._create_user('private_de', 'de')
+        self.client.force_login(self.superuser)
+        with patch('farm.services.activity_trends.migration_applied_at', return_value=None):
+            response = self.client.get(reverse('admin:farm_project_engagement'), {'period': '30'})
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        overview_pos = html.index('id="section-overview"')
+        languages_pos = html.index('id="section-languages"')
+        trends_pos = html.index('id="activity-trends"')
+        self.assertLess(overview_pos, languages_pos)
+        self.assertLess(languages_pos, trends_pos)
+        section = html[languages_pos:trends_pos]
+        self.assertNotIn('<details class="usage-section" id="section-languages" open', html)
+        self.assertIn(gettext('Sprachen'), section)
+        self.assertIn('30', section)
+        self.assertIn(gettext('Keine Daten'), section)
+        self.assertIn(
+            gettext(
+                'Gezählt wird die in den Kontoeinstellungen gespeicherte Sprache, nicht das Land. '
+                'Bei „Automatisch“ richtet sich die Anzeige nach dem Browser, '
+                'die tatsächliche Sprache ist hier nicht bekannt.',
+            ),
+            section,
+        )
+        self.assertNotIn('private_de', section)
+        self.assertNotIn('private_de@example.com', section)
+        self.assertNotIn('<a ', section)
+
+    def test_non_superuser_cannot_see_languages_section(self) -> None:
+        self.client.force_login(self.staff_user)
+        response = self.client.get(reverse('admin:farm_project_engagement'))
+        self.assertEqual(response.status_code, 403)
+        self.assertNotContains(response, 'id="section-languages"', status_code=403)
+
+    def test_constant_query_count_independent_of_user_count(self) -> None:
+        self._create_user('q1', 'de')
+        ProjectActiveUserDay.objects.create(
+            user=get_user_model().objects.get(username='q1'),
+            project=self.project_a,
+            day=self.today,
+        )
+        with self.assertNumQueries(2):
+            build_interface_language_usage(
+                self.now, days=7, include_hidden=False,
+                excluded_project_ids=set(),
+                coverage_started_at=self.coverage_started_at,
+            )
+        for index in range(10):
+            code = SUPPORTED_LANGUAGE_CODES[index % len(SUPPORTED_LANGUAGE_CODES)]
+            user = self._create_user(f'bulk-{index}', code if index % 3 else None)
+            ProjectActiveUserDay.objects.create(user=user, project=self.project_a, day=self.today)
+        with self.assertNumQueries(2):
+            build_interface_language_usage(
+                self.now, days=7, include_hidden=False,
+                excluded_project_ids=set(),
+                coverage_started_at=self.coverage_started_at,
+            )
+        with self.assertNumQueries(1):
+            build_interface_language_usage(
+                self.now, days=7, include_hidden=False,
+                excluded_project_ids=set(),
+                coverage_started_at=None,
+            )

@@ -598,7 +598,7 @@ class PublicCropProposalFeedbackTest(DRFAPITestCase):
         self.assertEqual(silent_response.status_code, status.HTTP_200_OK, silent_response.data)
         contexts = {
             item['context']['proposal']: item['context']
-            for item in self._notifications(self.contributor_client)
+            for item in self._notifications(self.contributor_client, after_undo_window=True)
         }
         self.assertEqual(
             contexts[str(noted.pk)]['review_note'], 'Thanks, checked against the catalogue.',
@@ -1718,6 +1718,220 @@ class PublicCropBulkApprovalTest(ProposalReviewCase):
         )
         proposal.refresh_from_db()
         self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+
+    def _unlinked_variety_proposal_with_parent_pins(
+        self,
+        variety: str,
+        *,
+        slug: str,
+        pin_fields: list[str],
+        pull_fields: list[str] | None = None,
+        parent_kwargs: dict[str, Any] | None = None,
+    ) -> tuple[PublicCropChangeProposal, Crop, PublicCrop]:
+        project = Project.objects.create(name=f'Farm {slug}', slug=slug)
+        ProjectMembership.objects.create(
+            user=self.contributor, project=project, role=ProjectMembership.ROLE_ADMIN,
+        )
+        parent_entry = self._entry(botanical_name='Spinacia oleracea')
+        parent = Crop.objects.create(
+            project=project,
+            name='Spinat',
+            crop_species=self.species,
+            growth_duration_days=55,
+            harvest_duration_days=20,
+            **(parent_kwargs or {}),
+        )
+        source_variety = Crop.objects.create(
+            project=project, name='Spinat', variety=variety, crop_species=self.species,
+            growth_duration_days=45, harvest_duration_days=15,
+        )
+        proposal = self._draft(
+            variety,
+            _source_crop_id=source_variety.pk,
+            _source_updated_at=source_variety.updated_at.isoformat(),
+            _variety_parent={
+                'crop_id': parent.pk,
+                'public_crop_id': parent_entry.pk,
+                'already_linked': False,
+                'expected_updated_at': parent.updated_at.isoformat(),
+                'base_version': parent_entry.version,
+                'pull_fields': list(pull_fields or []),
+                'pin_fields': list(pin_fields),
+            },
+        )
+        return proposal, parent, parent_entry
+
+    def test_single_approval_drops_emptied_botanical_name_pin_and_supports_undo(self) -> None:
+        proposal, parent, parent_entry = self._unlinked_variety_proposal_with_parent_pins(
+            'Lazio',
+            slug='empty-pin-botanical',
+            pin_fields=['botanical_name', 'growth_duration_days'],
+            parent_kwargs={'botanical_name': 'Local spinacia'},
+        )
+        # Emptying the pinned field before approval updates the parent crop.
+        parent.botanical_name = ''
+        parent.save(update_fields=['botanical_name', 'updated_at'])
+
+        approved = self._approve(proposal, review_against_current=True)
+        self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.data)
+        self.assertIn('approval_undo', approved.data)
+
+        parent.refresh_from_db()
+        proposal.refresh_from_db()
+        self.assertEqual(parent.source_public_crop_id, parent_entry.pk)
+        self.assertEqual(parent.botanical_name, '')
+        self.assertEqual(parent.library_pinned_fields, ['growth_duration_days'])
+        # The stored submission keeps the contributor's original decision.
+        self.assertEqual(
+            proposal.proposed_data['_variety_parent']['pin_fields'],
+            ['botanical_name', 'growth_duration_days'],
+        )
+
+        # Compatibility with #3164 Part 2 approval undo snapshot.
+        undo = self.client.post(
+            f'{API}{proposal.public_crop_id}/change-proposals/{proposal.pk}/undo-approve/',
+            {
+                'undo_token': approved.data['approval_undo']['token'],
+                'expected_proposal_updated_at': approved.data['updated_at'],
+                'expected_proposal_revision': approved.data['revision'],
+            },
+            format='json',
+        )
+        self.assertEqual(undo.status_code, status.HTTP_200_OK, undo.data)
+        parent.refresh_from_db()
+        proposal.refresh_from_db()
+        self.assertIsNone(parent.source_public_crop_id)
+        self.assertEqual(parent.library_pinned_fields, [])
+        self.assertEqual(parent.botanical_name, '')
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+
+    def test_single_and_bulk_approval_drop_emptied_companions_pin(self) -> None:
+        from farm.models import CropCompanion
+
+        single_prop, single_parent, single_entry = self._unlinked_variety_proposal_with_parent_pins(
+            'Monnopa',
+            slug='empty-pin-companions-single',
+            pin_fields=['companions'],
+        )
+        companion = CropCompanion.objects.create(
+            project=single_parent.project,
+            crop=single_parent,
+            companion_text='Radieschen',
+            kind='good',
+        )
+        companion.delete()
+        single_parent.save(update_fields=['updated_at'])
+
+        approved = self._approve(single_prop, review_against_current=True)
+        self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.data)
+        single_parent.refresh_from_db()
+        self.assertEqual(single_parent.source_public_crop_id, single_entry.pk)
+        self.assertEqual(single_parent.library_pinned_fields, [])
+
+        # Bulk approval when the only companion row is gone without bumping parent.updated_at.
+        bulk_prop, bulk_parent, bulk_entry = self._unlinked_variety_proposal_with_parent_pins(
+            'Polaris',
+            slug='empty-pin-companions-bulk',
+            pin_fields=['companions'],
+        )
+        bulk_companion = CropCompanion.objects.create(
+            project=bulk_parent.project, crop=bulk_parent, companion_text='Zwiebel', kind='good',
+        )
+        bulk_companion.delete()
+
+        response = self._bulk_approve([self._item(bulk_prop)])
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(self._outcomes(response), {bulk_prop.pk: ('approved', None)})
+        bulk_parent.refresh_from_db()
+        self.assertEqual(bulk_parent.source_public_crop_id, bulk_entry.pk)
+        self.assertEqual(bulk_parent.library_pinned_fields, [])
+
+    def test_invalid_parent_pin_or_sync_fields_return_409_and_skip_in_bulk(self) -> None:
+        from unittest import mock
+
+        from farm.services import public_crop_proposal_bulk
+        from farm.services.public_crops import LibraryPinnedFieldsError, PublicCropSyncFieldsError
+
+        not_allowed, not_allowed_parent, _ = self._unlinked_variety_proposal_with_parent_pins(
+            'Apollo',
+            slug='pin-not-allowed',
+            pin_fields=['variety'],
+        )
+        single = self._approve(not_allowed)
+        self.assertEqual(single.status_code, status.HTTP_409_CONFLICT, single.data)
+        self.assertEqual(single.data['code'], 'library_pin_field_not_allowed')
+        self.assertEqual(single.data['fields'], ['variety'])
+
+        bulk = self._bulk_approve([self._item(not_allowed)])
+        self.assertEqual(bulk.status_code, status.HTTP_200_OK, bulk.data)
+        self.assertEqual(
+            self._outcomes(bulk),
+            {not_allowed.pk: ('skipped', 'parent_fields_invalid')},
+        )
+        self.assertEqual(
+            (bulk.data['approved'], bulk.data['skipped'], bulk.data['failed']),
+            (0, 1, 0),
+        )
+        not_allowed_parent.refresh_from_db()
+        self.assertIsNone(not_allowed_parent.source_public_crop_id)
+
+        overlap, _, _ = self._unlinked_variety_proposal_with_parent_pins(
+            'Securo',
+            slug='sync-overlap',
+            pin_fields=['botanical_name'],
+            pull_fields=['botanical_name'],
+            parent_kwargs={'botanical_name': 'Local spinacia'},
+        )
+        single_overlap = self._approve(overlap)
+        self.assertEqual(single_overlap.status_code, status.HTTP_409_CONFLICT, single_overlap.data)
+        self.assertEqual(single_overlap.data['code'], 'invalid_public_crop_sync_fields')
+        self.assertEqual(single_overlap.data['fields'], ['botanical_name'])
+
+        bulk_overlap = self._bulk_approve([self._item(overlap)])
+        self.assertEqual(bulk_overlap.status_code, status.HTTP_200_OK, bulk_overlap.data)
+        self.assertEqual(
+            self._outcomes(bulk_overlap),
+            {overlap.pk: ('skipped', 'parent_fields_invalid')},
+        )
+        self.assertEqual(
+            (
+                bulk_overlap.data['approved'],
+                bulk_overlap.data['skipped'],
+                bulk_overlap.data['failed'],
+            ),
+            (0, 1, 0),
+        )
+
+        # Direct exception handling remains safe for library_pin_field_empty and
+        # public_crop_sync_field_empty in both single and bulk approval.
+        entry = self._entry('Wire')
+        mocked_proposal = self._submit(entry, {'notes': 'Direct fallback check.'})
+        for exc, expected_code in (
+            (
+                LibraryPinnedFieldsError(['companions'], code='library_pin_field_empty'),
+                'library_pin_field_empty',
+            ),
+            (
+                PublicCropSyncFieldsError(['botanical_name'], code='public_crop_sync_field_empty'),
+                'public_crop_sync_field_empty',
+            ),
+        ):
+            with mock.patch.object(
+                public_crop_proposal_bulk, 'approve_change_proposal', side_effect=exc,
+            ):
+                bulk_exc = self._bulk_approve([self._item(mocked_proposal)])
+            self.assertEqual(bulk_exc.status_code, status.HTTP_200_OK, bulk_exc.data)
+            self.assertEqual(
+                self._outcomes(bulk_exc),
+                {mocked_proposal.pk: ('skipped', 'parent_fields_invalid')},
+            )
+            with mock.patch(
+                'farm.services.public_crop_proposals.approve_change_proposal', side_effect=exc,
+            ):
+                single_exc = self._approve(mocked_proposal)
+            self.assertEqual(single_exc.status_code, status.HTTP_409_CONFLICT, single_exc.data)
+            self.assertEqual(single_exc.data['code'], expected_code)
+            self.assertEqual(single_exc.data['fields'], exc.fields)
 
 
 class PublicCropProposalRejectionUndoTest(ProposalReviewCase):

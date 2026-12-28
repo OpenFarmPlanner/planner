@@ -14,7 +14,7 @@ Die Menge wird über die Tage des Erntezeitraums verteilt. Ein Warnhinweis zeigt
 - **Filter zurücksetzen** zeigt wieder die ganze Saison. Auf kleinen Bildschirmen findest du alle Filter und die Gruppierung unter **Filter**, und längere Legenden lassen sich unter dem Diagramm auf- und zuklappen.
 - Fahre über einen Balken oder drücke `Leertaste`, wenn er fokussiert ist, um Zeitraum, Kultur und erwartete Menge zu sehen.
 
-Die erwarteten Erträge stammen aus den Kulturdaten, siehe [Kulturen](manual:crops).
+Die erwarteten Erträge stammen aus den Kulturdaten, siehe [Kulturen](manual:crops). Denselben Wert siehst du auch direkt je Zeile in der einblendbaren Spalte **Erwartete Ernte** und in den Details unter [Anbaupläne](manual:planting-plans).
 
 ## Ernten erfassen
 

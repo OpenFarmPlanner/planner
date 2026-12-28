@@ -14,7 +14,7 @@ A quantidade é distribuída pelos dias do período de colheita. Um aviso indica
 - **Repor filtros** volta a mostrar toda a época. Em ecrãs estreitos, todos os filtros e o agrupamento ficam em **Filtrar**, e as legendas longas recolhem-se por baixo do gráfico.
 - Passe o rato sobre uma barra ou prima `Espaço` quando esta tiver o foco para ver o período, a cultura e a quantidade esperada.
 
-Os rendimentos esperados vêm dos dados das culturas, ver [Culturas](manual:crops).
+Os rendimentos esperados vêm dos dados das culturas, ver [Culturas](manual:crops). Também é possível ver esta mesma previsão por linha na coluna opcional **Colheita esperada** e nos detalhes em [Plano de cultivo](manual:planting-plans).
 
 ## Registar colheitas
 

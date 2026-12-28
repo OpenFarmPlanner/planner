@@ -15,6 +15,7 @@ import { seasonAPI } from '../api/api';
 import type { ParcelRotationConfirmation, Season, SeasonCopyPreview, SeasonCopyRotationMode } from '../api/types';
 import { useTranslation } from '../i18n';
 import { extractApiErrorCode, extractApiErrorMessage } from '../api/errors';
+import { SaveErrorAlert } from '../deployAnnouncement/SaveErrorAlert';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { showGlobalSnackbar } from '../utils/globalSnackbar';
 import { SeasonCopyRotationSummary } from './SeasonCopyRotationSummary';
@@ -135,6 +136,7 @@ export function SeasonCopyDataDialog({ targetSeason, seasons, onClose, onConfirm
     : rotationMode === 'without_bed'
       ? preview?.items.filter(item => item.status === 'conflict' && item.requires_bed).length ?? 0
       : 0;
+  const rotationWithoutBed = rotateParcels ? (parcelRotation?.without_bed_plans?.length ?? 0) : 0;
   const copyCount = preview && preview.total - skippedConflicts;
 
   const refreshPreview = (sourceId: number, useActualDates: boolean, rotate = options.rotateParcels) => {
@@ -256,7 +258,7 @@ export function SeasonCopyDataDialog({ targetSeason, seasons, onClose, onConfirm
               <SeasonCopyTotals
                 existing={targetSeason.planting_plan_count}
                 added={copyCount}
-                withoutBed={rotationMode === 'without_bed' ? conflicts - skippedConflicts : 0}
+                withoutBed={(rotationMode === 'without_bed' ? conflicts - skippedConflicts : 0) + rotationWithoutBed}
                 skippedConflicts={skippedConflicts}
               />
             ) : null}
@@ -282,7 +284,7 @@ export function SeasonCopyDataDialog({ targetSeason, seasons, onClose, onConfirm
             )}
           </SeasonCopyPreviewSection>
         )}
-        {error ? <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert> : null}
+        {error ? <SaveErrorAlert sx={{ mt: 2 }}>{error}</SaveErrorAlert> : null}
       </DialogContent>
       <DialogActions sx={seasonCopyDialogActionsSx}>
         <DisabledActionTooltip title={submitting ? t('common:disabledReasons.busy') : ''}>

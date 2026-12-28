@@ -73,11 +73,29 @@ The page follows this order:
    the monthly table (**Monat**, **Neue Projekte**, **Aktiviert** as *X von Y*,
    and **Median Tage bis zum ersten Anbauplan**).
 5. **Weitere Bereiche** (`#more-sections`): collapsed `<details>` sections,
-   each with a one-line summary: **Gesamtübersicht**, **Aktivitätsverlauf und
-   Arbeitsbereiche**, **Demo-Nutzung**, **Feature-Nutzung**, **Saisonen,
-   Layouts und Kulturen**, **Kulturen-Bibliothek**, and **Speicher und
-   Datenmengen**. Changing a control inside an open section keeps it open, and
-   jump links automatically open their target section.
+   each with a one-line summary: **Gesamtübersicht**, **Sprachen**,
+   **Aktivitätsverlauf und Arbeitsbereiche**, **Demo-Nutzung**,
+   **Feature-Nutzung**, **Saisonen, Layouts und Kulturen**,
+   **Kulturen-Bibliothek**, and **Speicher und Datenmengen**. Changing a
+   control inside an open section keeps it open, and jump links automatically
+   open their target section.
+
+The **Sprachen** section (`#section-languages`) reports how many accounts use
+each supported interface language from `backend/config/languages.py` (showing
+language names in the admin page language, including zero-count languages,
+sorted by user count descending and then by name). Its collapsed summary lists
+the top three languages with users and the automatic count, omitting zero-count
+languages. **Nutzer** and **Anteil** use `usage_users(include_hidden=...)` and
+match **Registrierte Nutzer** (excluding temporary guest demo accounts in both
+views). **Automatisch (Browsersprache)** combines `ui_language = 'auto'` and
+accounts without a `UserProjectSettings` row; the server does not know or guess
+the browser language. **Aktive Nutzer ({{days}} Tage)** shares the exact
+`ProjectActiveUserDay` window, project filter, and coverage state as the
+**Aktive Nutzer** key figure (a user active in multiple projects counts once,
+and missing collection data renders **Keine Daten** instead of `0`). Only
+aggregated counts are queried and displayed — no names, emails, or account
+links, no new tracking, and a fixed number of queries independent of the user
+count.
 
 External static assets (`farm/admin/engagement_dashboard.css` and deferred
 `farm/admin/engagement_dashboard.js`) keep the page CSP-safe with no inline

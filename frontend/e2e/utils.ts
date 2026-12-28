@@ -38,7 +38,13 @@ export const transformerAnchorPoint = (page: Page, name: string) => page.evaluat
   return { x: frame.left + rect.x + rect.width / 2, y: frame.top + rect.y + rect.height / 2, meter: 18 * stage.scaleX() };
 }, name);
 
-export async function canvasInteractionPoint(page: Page, testId: string) {
+export async function canvasInteractionPoint(
+  page: Page,
+  testId: string,
+  position: { xRatio?: number; yRatio?: number } = {},
+) {
+  const xRatio = position.xRatio ?? 0.5;
+  const yRatio = position.yRatio ?? 0.5;
   let point = { x: 0, y: 0 };
   await expect.poll(async () => {
     // The stage can be replaced or resized while the layout settles (e.g. when the inspector closes),
@@ -46,7 +52,7 @@ export async function canvasInteractionPoint(page: Page, testId: string) {
     const settled = await page.locator('.konvajs-content').scrollIntoViewIfNeeded({ timeout: 1000 })
       .then(() => true, () => false);
     if (!settled) return 'canvas is not attached or stable yet';
-    const target = await page.evaluate(async id => {
+    const target = await page.evaluate(async ({ id, rx, ry }) => {
       const getPoint = () => {
         const stage = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva?.stages
           .find(item => item.container()?.isConnected);
@@ -56,8 +62,8 @@ export async function canvasInteractionPoint(page: Page, testId: string) {
         if (stage.width() !== stage.container().parentElement?.clientWidth) return 'canvas is still being resized';
         const canvas = stage.getContent().getBoundingClientRect();
         const bounds = shape.getClientRect();
-        const x = Math.round(canvas.x + bounds.x + bounds.width / 2);
-        const y = Math.round(canvas.y + bounds.y + bounds.height / 2);
+        const x = Math.round(canvas.x + bounds.x + bounds.width * rx);
+        const y = Math.round(canvas.y + bounds.y + bounds.height * ry);
         const element = document.elementFromPoint(x, y);
         if (element?.tagName !== 'CANVAS') return `canvas point is covered by ${element?.tagName ?? 'the viewport edge'}`;
         const hit = stage.getIntersection({ x: x - canvas.x, y: y - canvas.y });
@@ -70,7 +76,7 @@ export async function canvasInteractionPoint(page: Page, testId: string) {
       const next = getPoint();
       if (typeof next === 'string') return next;
       return first.x === next.x && first.y === next.y ? next : 'canvas target is moving';
-    }, testId);
+    }, { id: testId, rx: xRatio, ry: yRatio });
     if (typeof target === 'string') return target;
     point = target;
     return 'ready';

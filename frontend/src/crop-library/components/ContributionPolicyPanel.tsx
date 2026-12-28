@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { type FormEvent, memo, useEffect, useId, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -29,6 +29,7 @@ import type {
 import { useTranslation } from '../../i18n';
 import { focusFirstInvalidField } from '../../utils/formValidation';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
+import { formatModeratedContributorLabel } from '../moderatedContributorLabel';
 import { ContributorTrustChip } from './ContributorTrustChip';
 import { TrustReasonField } from './ContributorTrustDialog';
 
@@ -50,7 +51,7 @@ export interface ContributionPolicyPanelProps {
  * Counts, the emergency switch for ordinary direct publication and the
  * accounts whose contributions are routed differently from the default (#2419).
  */
-export default function ContributionPolicyPanel({
+function ContributionPolicyPanel({
   formatDate,
   onManageContributor,
   refreshToken,
@@ -407,7 +408,7 @@ function ContributorTrustList({
             >
               <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center', minWidth: 0 }}>
                 <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-                  {row.display_name || t('library.anonymousAuthor')}
+                  {formatModeratedContributorLabel(t, row.display_name, row.user_id)}
                 </Typography>
                 <ContributorTrustChip level={row.trust_level} />
                 <Typography variant="caption" color="text.secondary">
@@ -438,3 +439,5 @@ function ContributorTrustList({
     </Stack>
   );
 }
+
+export default memo(ContributionPolicyPanel);

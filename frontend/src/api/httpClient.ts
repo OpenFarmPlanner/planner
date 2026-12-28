@@ -4,14 +4,27 @@ import axios from 'axios';
 import { assertActiveProject } from './projectRequestScope';
 import type { InternalAxiosRequestConfig } from 'axios';
 import i18n from 'i18next';
-import { isAuthenticationExpiredError, isMissingProjectHeaderError } from './errors';
+import {
+  isAuthenticationExpiredError,
+  isMaintenanceRefusalError,
+  isMissingProjectHeaderError,
+} from './errors';
 import { createAuthenticationExpiredEvent } from '../auth/authEvents';
 import { FALLBACK_LANGUAGE } from '../i18n/languages';
 import { normalizeBasePath } from '../utils/basePath';
 import { readCookie } from '../utils/cookies';
 import { API_REQUEST_TIMEOUT_MS } from './requestTimeout';
 import { createCachingAdapter } from './responseCache';
-import { unavailableRetryDelay, waitForRetry } from './unavailableRetry';
+import {
+  getUnavailableRetryDecision,
+  isDeployAnnouncementRequest,
+  waitForRetry,
+} from './unavailableRetry';
+import {
+  beginWaitingRead,
+  endWaitingRead,
+  noteMaintenanceRefusal,
+} from '../deployAnnouncement/deployStatusStore';
 import {
   geometryPreviewRequest,
   requestGeometryChange,
@@ -163,6 +176,8 @@ interface RetriableRequestConfig extends InternalAxiosRequestConfig {
   _retriedMissingProjectHeader?: boolean;
   _geometryChangeConfirmed?: boolean;
   _unavailableRetries?: number;
+  _waitingForUpdate?: boolean;
+  _updateWaitStartedAt?: number;
 }
 
 function retryMetadataAfterGeometryChange(config: RetriableRequestConfig) {
@@ -181,6 +196,11 @@ function retryMetadataAfterGeometryChange(config: RetriableRequestConfig) {
 
 httpClient.interceptors.response.use(
   (response) => {
+    const config = response.config as RetriableRequestConfig;
+    if (config._waitingForUpdate) {
+      config._waitingForUpdate = false;
+      endWaitingRead();
+    }
     const { method, url } = response.config;
     const removalCommitted = url === '/growing-area-removal/confirm/' || /^\/history\/batch\/\d+\/revert\/$/.test(url ?? '');
     if (method && ['post', 'put', 'patch', 'delete'].includes(method)
@@ -207,6 +227,9 @@ httpClient.interceptors.response.use(
     // a project id to retry with — otherwise this genuinely has none and the
     // retry would just fail the same way.
     const config = error.config as RetriableRequestConfig | undefined;
+    if (isMaintenanceRefusalError(error) && !isDeployAnnouncementRequest(config?.url)) {
+      noteMaintenanceRefusal();
+    }
     if (
       config
       && !config._retriedMissingProjectHeader
@@ -219,13 +242,33 @@ httpClient.interceptors.response.use(
       return httpClient(config);
     }
 
-    // Safe reads wait out a deploy or backend restart a bounded number of
-    // times (`unavailableRetry.ts`); writes are never replayed.
-    const retryDelay = config ? unavailableRetryDelay(error, config._unavailableRetries ?? 0) : null;
-    if (config && retryDelay !== null) {
+    // Safe reads wait out a deploy or backend restart (`unavailableRetry.ts`);
+    // writes are never replayed.
+    const decision = config
+      ? getUnavailableRetryDecision(error, config._unavailableRetries ?? 0, {
+        waitStartedAt: config._updateWaitStartedAt ?? null,
+      })
+      : null;
+    if (config && decision !== null) {
+      if (decision.waitForUpdate && !config._waitingForUpdate) {
+        config._waitingForUpdate = true;
+        config._updateWaitStartedAt = performance.now();
+        beginWaitingRead();
+      }
       config._unavailableRetries = (config._unavailableRetries ?? 0) + 1;
-      await waitForRetry(retryDelay, config.signal);
+      await waitForRetry(decision.delayMs, config.signal);
+      if (config.signal?.aborted) {
+        if (config._waitingForUpdate) {
+          config._waitingForUpdate = false;
+          endWaitingRead();
+        }
+        return Promise.reject(new axios.CanceledError());
+      }
       return httpClient(config);
+    }
+    if (config?._waitingForUpdate) {
+      config._waitingForUpdate = false;
+      endWaitingRead();
     }
 
     // Confirmation writes the dated version. Retry only unrelated metadata from

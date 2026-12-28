@@ -213,9 +213,11 @@ def _decision_entry(proposal: PublicCropChangeProposal) -> dict[str, Any] | None
     }
 
 
-def _message_entry(message: Message, viewer: Any) -> dict[str, Any]:
+def _message_entry(
+    message: Message, viewer: Any, *, as_moderator: bool = False,
+) -> dict[str, Any]:
     label, is_self = _author_label(message, viewer)
-    return {
+    entry: dict[str, Any] = {
         'id': message.pk,
         'kind': ENTRY_MESSAGE,
         'author_role': message.author_role,
@@ -228,6 +230,11 @@ def _message_entry(message: Message, viewer: Any) -> dict[str, Any]:
             message.author_role != Message.ROLE_CONTRIBUTOR or message.handled_at is not None
         ),
     }
+    # Only the moderators' session thread sees the contributor's account number
+    # (or None for a deleted account); moderator labels stay as they are (#3159).
+    if as_moderator and message.author_role == Message.ROLE_CONTRIBUTOR:
+        entry['author_id'] = message.author_id
+    return entry
 
 
 def _thread_messages(proposal: PublicCropChangeProposal) -> list[Message]:
@@ -268,7 +275,10 @@ def _thread_payload(
     *,
     as_moderator: bool,
 ) -> dict[str, Any]:
-    entries = [_message_entry(message, viewer) for message in messages]
+    entries = [
+        _message_entry(message, viewer, as_moderator=as_moderator)
+        for message in messages
+    ]
     decision = _decision_entry(proposal)
     if decision is not None:
         entries.append(decision)
@@ -310,7 +320,7 @@ def own_contribution(user: Any, proposal_id: int | str) -> PublicCropChangePropo
 def moderated_contribution(proposal_id: int | str) -> PublicCropChangeProposal:
     return (
         Proposal.objects
-        .select_related('reviewed_by__public_profile')
+        .select_related('proposed_by__project_settings', 'reviewed_by__public_profile')
         .get(pk=proposal_id)
     )
 

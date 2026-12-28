@@ -99,7 +99,7 @@ from farm.services.growing_methods import (
     resolve_plan_crop_field,
     resolve_plan_plants_per_m2,
 )
-from farm.services.harvests import HarvestTotals, plan_harvest_totals
+from farm.services.harvests import HarvestTotals, expected_harvest_payload, plan_harvest_totals
 from farm.services.operational_dates import recorded_field_start
 from farm.services.planning_type import PERENNIAL, resolve_crop_planning_type
 from farm.services.plant_count import (
@@ -537,6 +537,14 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             'missing or does not reach into that season: enter the expected removal date if '
             'the crop is still standing. standing_time_end is the expired end of the usual '
             'productive lifespan, else null (#2700).'
+        ),
+    )
+    expected_harvest = serializers.SerializerMethodField(
+        read_only=True,
+        help_text=(
+            'Expected harvest amount (whole planting for non-perennials, active season '
+            'projection for recurring perennials) converted to the crop effective default '
+            'harvest unit when possible, or calculation blockers when incomplete.'
         ),
     )
     actual_harvest = serializers.SerializerMethodField()
@@ -993,6 +1001,16 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             return None
         return clearing_date_review(obj, obj.season, self._general_crop_index(obj))
 
+    def get_expected_harvest(self, obj: PlantingPlan) -> dict | None:
+        if obj.pk is None:
+            return None
+        return expected_harvest_payload(
+            obj,
+            self.context.get('harvest_season'),
+            self._general_crop_index(obj),
+            schedule=self._recurring_harvest_schedule(obj),
+        )
+
     def get_actual_harvest(self, obj: PlantingPlan) -> dict | None:
         if obj.pk is None:
             return None
@@ -1351,7 +1369,13 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         layouts, individual plants and recorded work keep their own editors.
         """
         blocker = area_reduction_blocker(current) if current is not None else None
-        if blocker and proposed.area_usage_sqm != current.area_usage_sqm:
+        reducing = (
+            current is not None
+            and current.area_usage_sqm is not None
+            and proposed.area_usage_sqm is not None
+            and proposed.area_usage_sqm < current.area_usage_sqm
+        )
+        if blocker and reducing:
             raise PlannedBedCapacityConflict(
                 'bed_capacity_reduction_unsupported', {'reduction_blocker': blocker},
             )

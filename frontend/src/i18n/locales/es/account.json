@@ -21,7 +21,7 @@
     "description": "Este nombre pertenece a tu cuenta y se muestra como autor en cada cultivo que hayas publicado o publiques en la biblioteca de cultivos.",
     "publicDisplayName": "Nombre en las publicaciones",
     "noPublicDisplayName": "Anónimo",
-    "helperText": "Sin nombre, tus publicaciones aparecen de forma anónima. Si más adelante defines un nombre, aparecerá automáticamente como autor en todos los cultivos que ya hayas publicado; si lo vuelves a quitar, esos cultivos volverán a aparecer como anónimos. El nombre debe ser único y no estar ya en uso por otra persona.",
+    "helperText": "Sin nombre, tus publicaciones aparecen de forma anónima. Si más adelante defines un nombre, aparecerá automáticamente como autor en todos los cultivos que ya hayas publicado; si lo vuelves a quitar, esos cultivos volverán a aparecer como anónimos. El nombre debe ser único y no estar ya en uso por otra persona. Sin nombre, la moderación de la biblioteca de cultivos ve tus contribuciones con un número de cuenta.",
     "actions": {
       "setPublicDisplayName": "Definir nombre",
       "editPublicDisplayName": "Cambiar nombre"
@@ -53,7 +53,16 @@
       "message": "Pierdes de inmediato los derechos de moderador. Tus contribuciones y decisiones se conservan.",
       "done": "Has renunciado al rol de moderador."
     },
-    "motivationRequired": "Explica por qué quieres moderar."
+    "motivationRequired": "Explica por qué quieres moderar.",
+    "team": {
+      "nameLabel": "Nombre en el equipo de moderación",
+      "languagesLabel": "Idiomas en los que puedes moderar",
+      "visibilityHint": "Los demás moderadores ven este nombre y tus idiomas, pero no tu correo electrónico.",
+      "nameRequired": "Introduce un nombre para el equipo de moderación.",
+      "languagesRequired": "Selecciona al menos un idioma.",
+      "save": "Guardar",
+      "saved": "Datos del equipo guardados."
+    }
   },
   "actions": {
     "saveProfile": "Guardar perfil",

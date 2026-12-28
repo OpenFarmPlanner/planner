@@ -1,8 +1,14 @@
 import { Box, Button, Chip, Stack, Typography } from '@mui/material';
 import ForumOutlinedIcon from '@mui/icons-material/ForumOutlined';
 import RestoreOutlinedIcon from '@mui/icons-material/RestoreOutlined';
+import type { TFunction } from 'i18next';
 import type { PublicCropRevision } from '../../../api/types';
-import { getPublicAuthorLabel, getPublicCropFieldLabel, getRevisionValueLabel } from './formatters';
+import { getActiveFormattingLocale } from '../../../utils/numberLocalization';
+import {
+  formatPublicCropValueInFormUnits,
+  getPublicAuthorLabel,
+  getPublicCropFormUnitFieldLabel,
+} from './formatters';
 import { DisabledActionTooltip } from '../../../components/DisabledActionTooltip';
 import { AppTooltip } from '../../../components/AppTooltip';
 
@@ -14,6 +20,7 @@ export interface VersionCardProps {
   onRevert: (version: number) => Promise<void>;
   revertingVersion: number | null;
   t: (key: string, options?: Record<string, unknown>) => string;
+  locale?: string;
   onDiscuss: (revision: PublicCropRevision) => void;
   /** Why reverting and discussing are unavailable (e.g. the guest demo); enables both when absent. */
   writeDisabledReason?: string;
@@ -27,11 +34,14 @@ export function VersionCard({
   onRevert,
   revertingVersion,
   t,
+  locale,
   onDiscuss,
   writeDisabledReason,
 }: VersionCardProps) {
   const isCurrentVersion = revision.version === currentVersion;
   const changedFields = revision.changed_fields ?? [];
+  const formatT = t as TFunction;
+  const activeLocale = locale ?? getActiveFormattingLocale();
 
   return (
     <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
@@ -72,6 +82,9 @@ export function VersionCard({
           {revision.action === 'restored' && revision.restored_from_version ? (
             <Chip size="small" label={t('library.page.versions.restoredFrom', { version: revision.restored_from_version })} variant="outlined" />
           ) : null}
+          {isCurrentVersion && revision.action === 'approval_undone' ? (
+            <Chip size="small" label={t('library.page.versions.actions.approval_undone')} variant="outlined" />
+          ) : null}
           <Chip
             size="small"
             label={isCurrentVersion ? t('library.page.versions.current') : t(`library.page.versions.actions.${revision.action}`)}
@@ -84,12 +97,12 @@ export function VersionCard({
           {changedFields.map((change) => (
             <Box key={change.field}>
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                {getPublicCropFieldLabel(change.field, t)}
+                {getPublicCropFormUnitFieldLabel(change.field, formatT)}
               </Typography>
               <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-                {getRevisionValueLabel(change.old_value, t('library.page.notSpecified'))}
+                {formatPublicCropValueInFormUnits(change.field, change.old_value, formatT, activeLocale)}
                 {' → '}
-                {getRevisionValueLabel(change.new_value, t('library.page.notSpecified'))}
+                {formatPublicCropValueInFormUnits(change.field, change.new_value, formatT, activeLocale)}
               </Typography>
             </Box>
           ))}
@@ -100,7 +113,17 @@ export function VersionCard({
         </Typography>
       )}
       {!isCurrentVersion ? (
-        <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          useFlexGap
+          sx={{
+            mt: 1.5,
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            '& > *': { maxWidth: '100%' },
+          }}
+        >
           <DisabledActionTooltip title={writeDisabledReason ?? (revertingVersion !== null ? t('common:disabledReasons.busy') : '')}>
             <Button
               size="small"
@@ -108,6 +131,7 @@ export function VersionCard({
               startIcon={<RestoreOutlinedIcon />}
               disabled={revertingVersion !== null || Boolean(writeDisabledReason)}
               onClick={() => void onRevert(revision.version)}
+              sx={{ maxWidth: '100%' }}
             >
               {revertingVersion === revision.version ? t('library.page.versions.reverting') : t('library.page.versions.revert')}
             </Button>
@@ -119,6 +143,7 @@ export function VersionCard({
               startIcon={<ForumOutlinedIcon />}
               disabled={Boolean(writeDisabledReason)}
               onClick={() => onDiscuss(revision)}
+              sx={{ maxWidth: '100%' }}
             >
               {t('library.page.versions.discuss')}
             </Button>

@@ -30,7 +30,11 @@ Zonder rijen wordt het aantal planten geschat uit oppervlakte en plantafstanden 
 
 > Voorbeeld: 3 rijen van 5 m met 25 cm plantafstand in de rij geven 3 × 20 = 60 planten.
 
+Wanneer je in de details het aantal rijen, de rijlengte of de rijafstand wijzigt, volgt het bewerkbare veld **Bezet oppervlak (m²)** de formule rijen × rijlengte × rijafstand (afgerond op 0,01 m², hoogstens het gemeten bed). Als de strook naast de rijen smaller is dan één rijafstand, telt die zijde van het bed als vol. De afstand in de rij heeft geen invloed op het oppervlak; zonder bekende rijafstand blijft het oppervlak ongewijzigd. Een handmatig ingevulde waarde blijft gelden tot het aantal rijen, de rijlengte of de rijafstand opnieuw verandert. Rijen en oppervlak worden samen opgeslagen en een vergroting wordt gecontroleerd op vrije ruimte in het bed. Bestaande plannen veranderen nooit vanzelf: wijkt het opgeslagen oppervlak van deze regel af, dan biedt een neutrale melding een aanpassing met één klik zonder rijen, afstanden of aantal planten te wijzigen.
+
 Toon de kolom **Bedmeters** via **Kolommen**. Die geeft oppervlakte ÷ bedbreedte: hoe lang een volledig gebruikt bed met deze oppervlakte zou zijn – niet de bezette lengte van een gedeeltelijk gebruikt bed en niet de totale rijlengte. Voer je bedmeters in, dan veranderen de oppervlakte en het aantal planten. De breedte van het bed op de plantdatum geldt; zonder bed de standaardbedbreedte uit de projectinstellingen (≈). Heeft het bed geen vastgelegde breedte, dan blijft het veld leeg.
+
+Je kunt de alleen-lezen kolom **Verwachte oogst** ook via **Kolommen** tonen. Deze toont de berekende hoeveelheid in de **Standaardoogsteenheid** van het gewas (hele stuks of bossen via het gemiddeld gewicht, grammen direct, anders kg) en sorteert op de berekende hoeveelheid. Niet-meerjarige teelten tonen de hele aanplant, ook zonder oogstdata; meerjarige teelten tonen de prognose voor het actieve seizoen. Wijzigingen aan oppervlak, bedmeters, aantal planten, gewas of planningstype werken het bedrag bij zodra de rij is opgeslagen. Als gegevens zoals verwachte opbrengst, opbrengsteenheid, oppervlak of aantal planten ontbreken, wordt geen hoeveelheid getoond en geeft de tooltip (bereikbaar met het toetsenbord) de reden. Dezelfde hoeveelheid staat in de **teeltdetails** op desktop en telefoon.
 
 ## Gepland en werkelijk
 

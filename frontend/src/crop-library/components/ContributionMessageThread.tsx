@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useContext, useEffect, useId, useState } from 'react';
 import {
   Alert,
   Box,
@@ -20,9 +20,11 @@ import type {
   ContributorMessageThread,
   ModeratorMessageThread,
 } from '../../api/types';
+import { AuthContext } from '../../auth/authContextShared';
 import { useTranslation } from '../../i18n';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
+import { formatModeratedContributorLabel } from '../moderatedContributorLabel';
 
 /** The backend's bound for one message (#2753); the thread payload repeats it. */
 const DEFAULT_MAX_LENGTH = 2000;
@@ -67,6 +69,8 @@ function isModeratorThread(thread: Thread): thread is ModeratorMessageThread {
 export default function ContributionMessageThread(props: ContributionMessageThreadProps) {
   const { contributionId, role, disabled = false, showDecision = true } = props;
   const { t, i18n } = useTranslation('crops');
+  const auth = useContext(AuthContext);
+  const moderatorSenderName = auth?.user?.public_display_name?.trim() || t('library.contributionMessages.moderators');
   const headingId = useId();
   const [thread, setThread] = useState<Thread | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -106,6 +110,9 @@ export default function ContributionMessageThread(props: ContributionMessageThre
     if (entry.is_self) return t('library.contributionMessages.ownMessage');
     if (entry.author_role === 'moderator') {
       return entry.author_label || t('library.contributionMessages.moderators');
+    }
+    if (role === 'moderator') {
+      return formatModeratedContributorLabel(t, entry.author_label, entry.author_id);
     }
     return entry.author_label || t('library.anonymousAuthor');
   };
@@ -263,6 +270,16 @@ export default function ContributionMessageThread(props: ContributionMessageThre
       ) : null}
       {canWrite && composerOpen ? (
         <Stack spacing={1}>
+          {isModerator ? (
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ overflowWrap: 'anywhere' }}
+              data-testid="contribution-message-sender-name"
+            >
+              {t('library.contributionMessages.shownAs', { name: moderatorSenderName })}
+            </Typography>
+          ) : null}
           <TextField
             label={fieldLabel}
             helperText={fieldError || helper}

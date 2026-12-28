@@ -788,3 +788,30 @@ test.describe('Gantt calendar mobile page scrolling', () => {
     expect(consoleErrors).toEqual([]);
   });
 });
+
+test('restores calendar expansion state in a new tab of the same browser context', async ({ context, page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithFreshProject(page, request, 'gantt-expansion-new-tab');
+  await createCalendarFixture(page);
+  await page.goto('/app/gantt-chart');
+
+  const taskList = page.locator('.gantt-container-wrapper .rmg-task-list');
+  const locationRow = taskList.getByRole('button', { name: 'Layout Testhof' });
+  const fieldRow = taskList.getByRole('button', { name: 'Layout Testfeld' });
+  await expect(taskList.getByText('Layout Testbeet', { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(locationRow).toHaveAttribute('aria-expanded', 'true');
+  await locationRow.getByText('Layout Testhof').click();
+  await expect(locationRow).toHaveAttribute('aria-expanded', 'false');
+  await expect(fieldRow).toBeHidden();
+
+  const newTab = await context.newPage();
+  await newTab.setViewportSize({ width: 1440, height: 900 });
+  await page.close();
+
+  await newTab.goto('/app/gantt-chart');
+  const restoredTaskList = newTab.locator('.gantt-container-wrapper .rmg-task-list');
+  const restoredLocationRow = restoredTaskList.getByRole('button', { name: 'Layout Testhof' });
+  await expect(restoredLocationRow).toBeVisible({ timeout: 10_000 });
+  await expect(restoredLocationRow).toHaveAttribute('aria-expanded', 'false');
+  await expect(restoredTaskList.getByRole('button', { name: 'Layout Testfeld' })).toBeHidden();
+});

@@ -21,7 +21,7 @@
     "description": "Ce nom appartient à votre compte et est affiché comme auteur de chaque culture que vous avez publiée ou publierez dans la bibliothèque de cultures.",
     "publicDisplayName": "Nom sur les publications",
     "noPublicDisplayName": "Anonyme",
-    "helperText": "Sans nom, vos publications apparaissent de manière anonyme. Si vous définissez un nom plus tard, il apparaît automatiquement comme auteur de toutes les cultures déjà publiées – si vous le supprimez à nouveau, ces cultures redeviennent anonymes. Le nom doit être unique et ne pas être déjà utilisé par quelqu'un d'autre.",
+    "helperText": "Sans nom, vos publications apparaissent de manière anonyme. Si vous définissez un nom plus tard, il apparaît automatiquement comme auteur de toutes les cultures déjà publiées – si vous le supprimez à nouveau, ces cultures redeviennent anonymes. Le nom doit être unique et ne pas être déjà utilisé par quelqu'un d'autre. Sans nom, la modération de la bibliothèque des cultures voit vos contributions sous un numéro de compte.",
     "actions": {
       "setPublicDisplayName": "Définir un nom",
       "editPublicDisplayName": "Modifier le nom"
@@ -53,7 +53,16 @@
       "message": "Vous perdez immédiatement les droits de modérateur. Vos contributions et décisions sont conservées.",
       "done": "Vous avez renoncé au rôle de modérateur."
     },
-    "motivationRequired": "Indiquez pourquoi vous souhaitez modérer."
+    "motivationRequired": "Indiquez pourquoi vous souhaitez modérer.",
+    "team": {
+      "nameLabel": "Nom dans l’équipe de modération",
+      "languagesLabel": "Langues dans lesquelles vous pouvez modérer",
+      "visibilityHint": "Les autres modérateurs voient ce nom et vos langues, mais pas votre adresse e-mail.",
+      "nameRequired": "Veuillez saisir un nom pour l’équipe de modération.",
+      "languagesRequired": "Veuillez sélectionner au moins une langue.",
+      "save": "Enregistrer",
+      "saved": "Informations d’équipe enregistrées."
+    }
   },
   "actions": {
     "saveProfile": "Enregistrer le profil",

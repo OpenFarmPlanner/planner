@@ -19,6 +19,7 @@ On a Mac, use `⌘` instead of `Ctrl`.
 - `Ctrl` + `Enter` saves the edited row from any cell, even when a dropdown has the focus or is open. A choice highlighted in the open list is applied; `Enter` alone still opens the list or confirms the choice as before.
 - Right-click opens a row's context menu.
 - On touch devices, a tap is enough to edit a cell.
+- Trying to edit a locked cell (double-click, tap on touch devices, `Enter`, `F2` or typing) shows a bubble with the specific reason. For continued planting plans, the button inside it jumps straight to the original season (`Tab` reaches the button). `Esc` closes the bubble and returns focus to the cell without discarding an active row edit.
 
 ## Graphic with mouse and touch
 

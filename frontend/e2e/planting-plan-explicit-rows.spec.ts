@@ -100,10 +100,10 @@ test('sets 3 rows of 5 m in the plan details and keeps an area plan independent'
   await page.goto(`/app/planting-plans/${rows.id}`);
   await page.getByRole('checkbox', { name: 'Reihen festlegen' }).click();
   const dialog = page.getByRole('dialog', { name: 'Reihen entfernen?' });
-  await expect(dialog).toContainText('≈ 320 statt 60');
+  await expect(dialog).toContainText('≈ 300 statt 60');
   await dialog.getByRole('button', { name: 'Reihen entfernen' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByTestId('plan-plants-count')).toContainText('≈ 320');
+  await expect(page.getByTestId('plan-plants-count')).toContainText('≈ 300');
   expect(await apiRequest<Plan>(page, 'GET', `/planting-plans/${rows.id}/`)).toMatchObject({
     plant_count_method: 'area', planned_row_metres: null,
   });

@@ -12,6 +12,8 @@ import type {
   PublicCropBulkApprovalResult,
   PublicCropChangeProposal,
   PublicCropChangeProposalKind,
+  PublicCropModerationSuggestion,
+  PublicCropModerationSuggestionMarker,
 } from '../api/types';
 
 /** The backend's bound for one bulk approval request. */
@@ -19,8 +21,8 @@ export const BULK_APPROVAL_LIMIT = 50;
 
 export type QueueSubmittedFilter = '' | 'last7' | 'last30' | 'older30';
 
-/** A recommendation of an AI suggestion, or `none` for rows without one (#2751). */
-export type QueueAiSuggestionFilter = '' | ModerationSuggestionRecommendation | 'none';
+/** A recommendation of an AI suggestion (`approve_partial` for partial approvals), or `none` for rows without one (#2751, #3165). */
+export type QueueAiSuggestionFilter = '' | ModerationSuggestionRecommendation | 'approve_partial' | 'none';
 
 export interface QueueFilters {
   /** A contributor's public label; `''` for every contributor. */
@@ -36,6 +38,39 @@ export const EMPTY_QUEUE_FILTERS: QueueFilters = {
   contributor: null, kind: '', crop: '', submitted: '', aiSuggestion: '',
 };
 
+/** Whether a marker or full suggestion recommends approving only some field groups (#3165). */
+export function isPartialAiSuggestion(
+  marker: Pick<PublicCropModerationSuggestionMarker, 'recommendation' | 'partial'>
+    & Partial<Pick<PublicCropModerationSuggestion, 'group_decisions'>>,
+): boolean {
+  if (marker.recommendation !== 'approve') return false;
+  if (marker.partial !== undefined) return marker.partial;
+  return Boolean(marker.group_decisions?.some((item) => item.decision === 'reject'));
+}
+
+/** The filter / label key for a suggestion marker or full suggestion (#3165). */
+export function aiSuggestionLabelKey(
+  marker: Pick<PublicCropModerationSuggestionMarker, 'recommendation' | 'partial'>
+    & Partial<Pick<PublicCropModerationSuggestion, 'group_decisions'>>,
+): Exclude<QueueAiSuggestionFilter, '' | 'none'> {
+  return isPartialAiSuggestion(marker) ? 'approve_partial' : marker.recommendation;
+}
+
+/**
+ * Whether a current (not outdated) AI suggestion differs from accepting the
+ * whole contribution: partial approval, rejection or unclear (#3165).
+ */
+export function hasDeviatingAiSuggestion(proposal: PublicCropChangeProposal): boolean {
+  const marker = proposal.ai_suggestion;
+  if (!marker || marker.outdated) return false;
+  return marker.recommendation !== 'approve' || isPartialAiSuggestion(marker);
+}
+
+/** Whether a contribution has at least one internal moderator note (#3166). */
+export function hasInternalNotes(proposal: PublicCropChangeProposal): boolean {
+  return (proposal.internal_note_count ?? 0) > 0;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The crop value of a row: the species, or the stored name of an entry without one (#2757). */
@@ -50,8 +85,23 @@ export interface QueueCropOption {
   label: string;
 }
 
-/** The contributor value of a row: anonymous contributors share the empty label. */
-export const contributorKey = (proposal: PublicCropChangeProposal): string => proposal.proposed_by_label ?? '';
+export interface QueueContributorOption {
+  key: string;
+  label: string;
+}
+
+/**
+ * The contributor filter key of a row (#3159):
+ * - Existing account -> `account:<id>`, separating anonymous accounts.
+ * - Deleted account (`contributor_id === null`) -> `deleted`.
+ * - Missing id (legacy/fallback fixture) -> `name:<label>` or `''`.
+ */
+export const contributorKey = (proposal: PublicCropChangeProposal): string => {
+  if (typeof proposal.contributor_id === 'number') return `account:${proposal.contributor_id}`;
+  if (proposal.contributor_id === null) return 'deleted';
+  const label = proposal.proposed_by_label?.trim();
+  return label ? `name:${label}` : '';
+};
 
 const matchesSubmitted = (proposal: PublicCropChangeProposal, filter: QueueSubmittedFilter, now: number): boolean => {
   if (!filter) return true;
@@ -65,8 +115,10 @@ const matchesSubmitted = (proposal: PublicCropChangeProposal, filter: QueueSubmi
 /** An outdated suggestion still counts under its recommendation; its row marks it outdated. */
 const matchesAiSuggestion = (proposal: PublicCropChangeProposal, filter: QueueAiSuggestionFilter): boolean => {
   if (!filter) return true;
-  const recommendation = proposal.ai_suggestion?.recommendation;
-  return filter === 'none' ? !recommendation : recommendation === filter;
+  const marker = proposal.ai_suggestion;
+  if (filter === 'none') return !marker?.recommendation;
+  if (!marker?.recommendation) return false;
+  return aiSuggestionLabelKey(marker) === filter;
 };
 
 export function filterQueue(
@@ -88,21 +140,22 @@ export function hasActiveQueueFilter(filters: QueueFilters): boolean {
     || Boolean(filters.kind || filters.crop || filters.submitted || filters.aiSuggestion);
 }
 
-const sortedDistinct = (values: string[], locale?: string): string[] => (
-  [...new Set(values)].sort((a, b) => a.localeCompare(b, locale))
-);
-
 export function queueFilterOptions(
   proposals: PublicCropChangeProposal[],
   locale?: string,
-): { contributors: string[]; crops: QueueCropOption[] } {
+  formatContributorLabel: (proposal: PublicCropChangeProposal) => string = (proposal) => proposal.proposed_by_label ?? '',
+): { contributors: QueueContributorOption[]; crops: QueueCropOption[] } {
+  const contributors = new Map<string, string>();
   const crops = new Map<string, string>();
   proposals.forEach((proposal) => {
+    const key = contributorKey(proposal);
+    if (!contributors.has(key)) contributors.set(key, formatContributorLabel(proposal));
     const label = proposal.public_crop_species_name || proposal.public_crop_name || '';
     if (label && !crops.has(cropKey(proposal))) crops.set(cropKey(proposal), label);
   });
   return {
-    contributors: sortedDistinct(proposals.map(contributorKey), locale),
+    contributors: [...contributors].map(([key, label]) => ({ key, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, locale) || a.key.localeCompare(b.key, locale)),
     crops: [...crops].map(([key, label]) => ({ key, label }))
       .sort((a, b) => a.label.localeCompare(b.label, locale)),
   };
@@ -113,15 +166,16 @@ export function queueFilterOptions(
  * never blanks a filter the moderator set (#2935).
  */
 export function keepChosenOptions(
-  options: { contributors: string[]; crops: QueueCropOption[] },
+  options: { contributors: QueueContributorOption[]; crops: QueueCropOption[] },
   filters: QueueFilters,
   cropLabel: string,
-): { contributors: string[]; crops: QueueCropOption[] } {
+  contributorLabel: string = '',
+): { contributors: QueueContributorOption[]; crops: QueueCropOption[] } {
   const { contributor, crop } = filters;
   return {
-    contributors: contributor === null || options.contributors.includes(contributor)
+    contributors: contributor === null || options.contributors.some((option) => option.key === contributor)
       ? options.contributors
-      : [...options.contributors, contributor],
+      : [...options.contributors, { key: contributor, label: contributorLabel || contributor }],
     crops: !crop || options.crops.some((option) => option.key === crop)
       ? options.crops
       : [...options.crops, { key: crop, label: cropLabel }],
@@ -180,9 +234,11 @@ const KNOWN_REASONS = new Set([
   'dependency_pending', 'parent_changed', 'protected', 'possible_duplicate', 'stale',
   // An open question or an unread reply keeps a contribution in single review (#2753).
   'question_open', 'reply_unread',
-  // A prepared species correction that also renames the variety, or a
-  // change deselected in a package review (#2931).
-  'identity_change', 'deselected',
+  // A prepared species correction that also renames the variety, a change
+  // deselected in a package review (#2931), a current AI suggestion that
+  // differs from approving the whole contribution (#3165), internal moderator
+  // notes (#3166), or invalid saved parent link/pin fields (#3160).
+  'identity_change', 'deselected', 'ai_suggestion_deviates', 'internal_notes', 'parent_fields_invalid',
 ]);
 
 /** The i18n key of why a proposal was left to single review; unknown codes read as a failure. */

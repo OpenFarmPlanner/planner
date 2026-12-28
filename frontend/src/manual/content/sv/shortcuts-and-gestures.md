@@ -19,6 +19,7 @@ På Mac använder du `⌘` i stället för `Ctrl`.
 - Med `Ctrl` + `Enter` sparar du den redigerade raden från valfri cell, även om en listruta har fokus eller är öppen. Om ett alternativ är markerat i den öppna listan används det. Enbart `Enter` öppnar fortfarande listan eller bekräftar valet som tidigare.
 - Högerklicka för att öppna radens snabbmeny.
 - På en pekskärm räcker det att trycka på cellen för att redigera den.
+- Om du försöker redigera en låst cell (dubbelklick, tryck på pekskärm, `Enter`, `F2` eller genom att skriva) visas en pratbubbla med den exakta orsaken. För odlingsplaner som fortsätter från en annan säsong tar knappen i bubblan dig direkt till den ursprungliga säsongen (`Tab` flyttar fokus till knappen). `Esc` stänger bubblan och återställer fokus till cellen utan att förkasta en pågående radredigering.
 
 ## Grafik med mus och pekskärm
 

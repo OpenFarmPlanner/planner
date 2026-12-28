@@ -5,8 +5,15 @@ import type {
   PublicCropProposalGroupReview,
   PublicCropProposalReview,
 } from '../../api/types';
-import { EMPTY_QUEUE_FILTERS, filterQueue, hasActiveQueueFilter } from '../changeProposalBulk';
-import { suggestedGroupDecisions } from '../changeProposalReview';
+import {
+  EMPTY_QUEUE_FILTERS,
+  aiSuggestionLabelKey,
+  filterQueue,
+  hasActiveQueueFilter,
+  hasDeviatingAiSuggestion,
+  isPartialAiSuggestion,
+} from '../changeProposalBulk';
+import { allRejectableGroupsRejected, suggestedGroupDecisions } from '../changeProposalReview';
 import { isPublicHttpUrl } from '../provenanceGroups';
 
 const group = (key: string, overrides: Partial<PublicCropProposalGroupReview> = {}): PublicCropProposalGroupReview => ({
@@ -93,38 +100,97 @@ describe('suggestedGroupDecisions (#2751)', () => {
     expect(drafts.row_spacing_m.decision).toBe('reject');
   });
 
-  it('leaves the groups alone when the suggestion rejects the whole contribution', () => {
+  it('marks every individually rejectable open group as rejected for a suggested rejection (#3164)', () => {
     const drafts = suggestedGroupDecisions(review, suggestion({
       recommendation: 'reject',
-      group_decisions: [{ group: 'notes', decision: 'reject', note: '' }],
+      group_decisions: [{ group: 'notes', decision: 'accept', note: 'Ignored' }],
     }));
 
-    expect(drafts.notes).toEqual({ decision: 'accept', note: '' });
+    expect(drafts).toEqual({
+      notes: { decision: 'reject', note: '' },
+      row_spacing_m: { decision: 'reject', note: '' },
+      botanical_name: { decision: 'accept', note: '' },
+    });
+    expect(allRejectableGroupsRejected(review, drafts)).toBe(true);
+    expect(allRejectableGroupsRejected(review, {
+      ...drafts,
+      notes: { decision: 'accept', note: '' },
+    })).toBe(false);
+  });
+
+  it('treats reviews without rejectable groups as having all rejectable groups rejected (#3164)', () => {
+    const identityOnly: PublicCropProposalReview = {
+      ...review,
+      kind: 'new_publish',
+      groups: [group('identity', { rejectable: false })],
+    };
+
+    const drafts = suggestedGroupDecisions(identityOnly, suggestion({ recommendation: 'reject' }));
+    expect(drafts).toEqual({ identity: { decision: 'accept', note: '' } });
+    expect(allRejectableGroupsRejected(identityOnly, drafts)).toBe(true);
   });
 });
 
-describe('the AI suggestion queue filter (#2751)', () => {
-  const row = (id: number, recommendation?: PublicCropModerationSuggestion['recommendation']): PublicCropChangeProposal => ({
+describe('the AI suggestion queue filter (#2751, #3165)', () => {
+  const row = (
+    id: number,
+    marker?: PublicCropChangeProposal['ai_suggestion'],
+  ): PublicCropChangeProposal => ({
     id,
     public_crop: id,
     summary: '',
     proposed_data: {},
     status: 'pending',
-    ai_suggestion: recommendation ? { recommendation, outdated: id === 2 } : null,
+    ai_suggestion: marker ?? null,
   });
-  const rows = [row(1, 'approve'), row(2, 'approve'), row(3, 'unclear'), row(4)];
+  const rows = [
+    row(1, { recommendation: 'approve', outdated: false, partial: false }),
+    row(2, { recommendation: 'approve', outdated: true }), // missing partial -> complete approval
+    row(3, { recommendation: 'approve', outdated: false, partial: true }),
+    row(4, { recommendation: 'approve', outdated: true, partial: true }),
+    row(5, { recommendation: 'reject', outdated: false, partial: false }),
+    row(6, { recommendation: 'unclear', outdated: false, partial: false }),
+    row(7),
+  ];
 
-  it('matches the recommendation, outdated or not, and rows without a suggestion', () => {
+  it('separates complete and partial approvals, outdated or not, and rows without a suggestion', () => {
     const ids = (filter: typeof EMPTY_QUEUE_FILTERS['aiSuggestion']) => (
       filterQueue(rows, { ...EMPTY_QUEUE_FILTERS, aiSuggestion: filter }).map((item) => item.id)
     );
 
-    expect(ids('')).toEqual([1, 2, 3, 4]);
+    expect(ids('')).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(ids('approve')).toEqual([1, 2]);
-    expect(ids('reject')).toEqual([]);
-    expect(ids('unclear')).toEqual([3]);
-    expect(ids('none')).toEqual([4]);
+    expect(ids('approve_partial')).toEqual([3, 4]);
+    expect(ids('reject')).toEqual([5]);
+    expect(ids('unclear')).toEqual([6]);
+    expect(ids('none')).toEqual([7]);
+    expect(hasActiveQueueFilter({ ...EMPTY_QUEUE_FILTERS, aiSuggestion: 'approve_partial' })).toBe(true);
     expect(hasActiveQueueFilter({ ...EMPTY_QUEUE_FILTERS, aiSuggestion: 'none' })).toBe(true);
+  });
+
+  it('identifies partial suggestions and deviating current suggestions (#3165)', () => {
+    expect(isPartialAiSuggestion({ recommendation: 'approve' })).toBe(false);
+    expect(isPartialAiSuggestion({ recommendation: 'approve', partial: false })).toBe(false);
+    expect(isPartialAiSuggestion({ recommendation: 'approve', partial: true })).toBe(true);
+    expect(isPartialAiSuggestion({ recommendation: 'reject', partial: true })).toBe(false);
+    expect(aiSuggestionLabelKey(suggestion({
+      recommendation: 'approve',
+      group_decisions: [{ group: 'notes', decision: 'reject', note: '' }],
+    }))).toBe('approve_partial');
+    expect(aiSuggestionLabelKey(suggestion({
+      recommendation: 'approve',
+      group_decisions: [{ group: 'notes', decision: 'accept', note: '' }],
+    }))).toBe('approve');
+
+    expect(rows.map(hasDeviatingAiSuggestion)).toEqual([
+      false, // 1: complete approve
+      false, // 2: outdated complete approve
+      true,  // 3: current partial approve
+      false, // 4: outdated partial approve
+      true,  // 5: current reject
+      true,  // 6: current unclear
+      false, // 7: no suggestion
+    ]);
   });
 });
 

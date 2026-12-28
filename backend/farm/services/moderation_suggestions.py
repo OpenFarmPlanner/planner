@@ -317,6 +317,14 @@ def moderator_detail(proposal: PublicCropChangeProposal) -> dict[str, Any] | Non
     }
 
 
+def is_partial(suggestion: PublicCropModerationSuggestion) -> bool:
+    """Whether a suggested approval rejects at least one field group (#3165)."""
+    return suggestion.recommendation == RECOMMENDATION_APPROVE and any(
+        isinstance(item, Mapping) and item.get('decision') == DECISION_REJECT
+        for item in suggestion.group_decisions or ()
+    )
+
+
 def queue_marker(proposal: PublicCropChangeProposal) -> dict[str, Any] | None:
     """The queue row's marker; needs ``select_related('ai_suggestion', 'public_crop')``."""
     suggestion = suggestion_of(proposal)
@@ -325,6 +333,7 @@ def queue_marker(proposal: PublicCropChangeProposal) -> dict[str, Any] | None:
     return {
         'recommendation': suggestion.recommendation,
         'outdated': is_outdated(suggestion, proposal),
+        'partial': is_partial(suggestion),
     }
 
 

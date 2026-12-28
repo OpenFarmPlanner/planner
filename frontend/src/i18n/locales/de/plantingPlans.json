@@ -587,7 +587,8 @@
       "originSeason": "Bearbeite dieses Datum in der Ursprungssaison.",
       "calculated": "Der geplante Erntetermin wird berechnet.",
       "noHarvestOccurrence": "In dieser Saison gibt es keine bearbeitbare Ernte.",
-      "afterSaving": "Diesen Termin kannst du nach dem Speichern der Zeile eintragen."
+      "afterSaving": "Diesen Termin kannst du nach dem Speichern der Zeile eintragen.",
+      "noPlannedHarvestActualOnly": "Kein geplanter Erntetermin. Bearbeite den Ist-Termin in den Ansichten „{{actual}}“ oder „{{combined}}“."
     },
     "edit": "Ist-Termine erfassen",
     "saveError": "Ist-Termine konnten nicht gespeichert werden.",
@@ -633,7 +634,10 @@
     "otherSeasonDescription": "Anbauplan aus Saison {{season}}. Hier nur lesbar.",
     "openOrigin": "In ursprünglicher Saison öffnen",
     "count_one": "{{own}} in dieser Saison gepflanzt · {{count}} läuft weiter",
-    "count_other": "{{own}} in dieser Saison gepflanzt · {{count}} laufen weiter"
+    "count_other": "{{own}} in dieser Saison gepflanzt · {{count}} laufen weiter",
+    "editInOriginSeason": "Läuft weiter aus Saison {{season}}. Ändern kannst du dieses Feld dort.",
+    "editInOriginSeasonOther": "Anbauplan aus Saison {{season}}. Ändern kannst du dieses Feld dort.",
+    "editInOriginSeasonUnknown": "Anbauplan aus einem früheren Zeitraum. Ändern kannst du dieses Feld in der ursprünglichen Saison."
   },
   "harvestWindows": {
     "previousYears": "Frühere Jahre",
@@ -733,9 +737,15 @@
       "rowCount": "Reihenanzahl",
       "rowLength": "Reihenlänge (m)",
       "inRowSpacing": "Abstand in der Reihe (cm)",
-      "rowSpacing": "Reihenabstand (cm)"
+      "rowSpacing": "Reihenabstand (cm)",
+      "areaSqm": "Belegte Fläche (m²)"
     },
     "required": "Nötig für die Pflanzenanzahl",
+    "rowSpacingForArea": "Nötig für die belegte Fläche",
+    "areaChange": "{{from}} → {{to}} m²",
+    "areaMismatch": "Die belegte Fläche passt nicht zu den Reihen.",
+    "adjustArea": "Fläche an die Reihen anpassen ({{from}} → {{to}} m²)",
+    "areaExceedsCapacity": "Zu wenig freie Beetfläche ({{requested}} nötig, {{available}} frei). Es wurde nichts gespeichert.",
     "invalid": {
       "rowCount": "Ganze Zahl ab 1",
       "positive": "Wert über 0"
@@ -948,5 +958,16 @@
       "standing_time_expired": "Übliche Standzeit am {{date}} abgelaufen; steht die Kultur noch, trage nach dem Import das Räumungsdatum ein.",
       "fallback": "Ungültiger Wert."
     }
+  },
+  "lockedCellReasons": {
+    "individualArea": "Einzelpflanzen haben keine Anbaufläche. Trage die Anzahl unter „Pflanzen“ ein.",
+    "individualBedMetres": "Einzelpflanzen haben keine Beetmeter. Trage die Anzahl unter „Pflanzen“ ein.",
+    "directAreaInGraphic": "Dieser Anbauplan ist in der Grafik platziert. Ändere die Anbaufläche dort.",
+    "directAreaValuesInGraphic": "Dieser Anbauplan ist in der Grafik platziert. Ändere Fläche, Pflanzen und Beetmeter dort.",
+    "plantingPattern": "Ergibt sich aus der Platzierung des Anbauplans (Flächenanbau, Reihen, Rechteck oder Einzelpflanze).",
+    "seasonStatus": "Wird automatisch aus Pflanz- und Ernteterminen für die gewählte Saison berechnet.",
+    "expectedHarvest": "Wird automatisch aus den Ertragsdaten der Kultur und der Fläche bzw. Pflanzenanzahl berechnet.",
+    "actualHarvest": "Erfasste Ernten werden über das Zeilenmenü („Ernte erfassen“) eingetragen.",
+    "cropLosses": "Ausfälle werden über das Zeilenmenü („Ausfall erfassen“) eingetragen."
   }
 }

@@ -14,7 +14,7 @@ Mängden fördelas över skördeperiodens dagar. En varning listar odlingsplaner
 - **Återställ filter** visar hela säsongen igen. På smala skärmar finns alla filter och grupperingen under **Filtrera**. Långa teckenförklaringar fälls ihop under diagrammet.
 - Håll pekaren över en stapel eller tryck på `Space` när stapeln har fokus för att se period, gröda och förväntad mängd.
 
-De förväntade avkastningsvärdena hämtas från uppgifterna om grödan. Se [Grödor](manual:crops).
+De förväntade avkastningsvärdena hämtas från uppgifterna om grödan. Se [Grödor](manual:crops). Samma prognos visas även per rad i den valfria kolumnen **Förväntad skörd** och i detaljerna under [Odlingsplaner](manual:planting-plans).
 
 ## Registrera skördar
 

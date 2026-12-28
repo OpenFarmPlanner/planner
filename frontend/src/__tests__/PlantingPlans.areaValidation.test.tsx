@@ -784,7 +784,9 @@ describe("PlantingPlans save-time area validation", () => {
     );
     expect(latestProps?.getCellReadOnlyReason({
       id: 1, crop: 4, planting_date: null, harvest_date: null, actual_harvest_start_date: '2026-06-05',
-    }, 'harvest_date')).toBe(true);
+    }, 'harvest_date')).toBe(
+      'Kein geplanter Erntetermin. Bearbeite den Ist-Termin in den Ansichten „Tatsächlich“ oder „Plan mit Ist“.',
+    );
     expect(harvestStartColumn.cellClassName).toBe("ofp-cell-full-tooltip");
 
     // Case 3: planned harvest date exists, no deviation.

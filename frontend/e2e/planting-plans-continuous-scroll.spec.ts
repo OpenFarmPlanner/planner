@@ -391,4 +391,83 @@ test.describe('planting plans continuous scroll', () => {
     expect(trackBox!.x).toBeGreaterThanOrEqual(0);
     expect(trackBox!.x + trackBox!.width).toBeLessThanOrEqual(viewportWidth);
   });
+
+  test('scrolls a new row opened during loading into view once plans arrive without changing scroll on normal reload (#3100)', async ({ page, request }) => {
+    const viewport = { width: 1440, height: 900 };
+    await page.setViewportSize(viewport);
+    await createPlantingPlanFixtures(page, request, 'planting-plans-new-row-during-load', 26);
+
+    let delayPlans = true;
+    await page.route('**/api/planting-plans/**', async (route) => {
+      if (delayPlans && route.request().method() === 'GET') {
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+      }
+      await route.continue();
+    });
+
+    await page.goto('/app/planting-plans');
+    await expect(page.locator('.MuiDataGrid-root').first()).toBeVisible({ timeout: 10_000 });
+
+    // Open a new row while the delayed GET /api/planting-plans/ response is still in flight.
+    await page.keyboard.press('Alt+Shift+N');
+    const newRow = page.locator('[role="row"].ofp-row-editing').first();
+    await expect(newRow).toBeVisible({ timeout: 5_000 });
+    const newRowId = await newRow.getAttribute('data-id');
+    expect(newRowId).not.toBeNull();
+
+    const cropInput = newRow.locator('input').first();
+    await expect(cropInput).toBeFocused();
+    await cropInput.fill('Scrollkultur');
+
+    // Wait for the delayed plans to arrive and render alongside the new row.
+    const plansLoaded = page.waitForResponse((response) =>
+      response.url().includes('/api/planting-plans/') && response.request().method() === 'GET',
+    );
+    await plansLoaded;
+    await expect(page.getByText('Scrollkultur (Sorte A)').first()).toBeVisible({ timeout: 10_000 });
+
+    // Focus and typed input must remain intact.
+    await expect(newRow).toHaveAttribute('data-id', newRowId!);
+    await expect(cropInput).toBeFocused();
+    await expect(cropInput).toHaveValue('Scrollkultur');
+
+    // The entire new row must be inside both the virtual scroller and the viewport.
+    await expect.poll(async () => {
+      return page.evaluate((rowId) => {
+        const scroller = document.querySelector<HTMLElement>('.MuiDataGrid-virtualScroller');
+        const row = document.querySelector<HTMLElement>(`[role="row"][data-id="${rowId}"]`);
+        if (!scroller || !row) return null;
+        const scrollerRect = scroller.getBoundingClientRect();
+        const rowRect = row.getBoundingClientRect();
+        return {
+          rowTop: rowRect.top,
+          rowBottom: rowRect.bottom,
+          scrollerTop: scrollerRect.top,
+          scrollerBottom: scrollerRect.bottom,
+          viewportHeight: window.innerHeight,
+          scrollTop: scroller.scrollTop,
+          overflows: scroller.scrollHeight > scroller.clientHeight,
+          scrolled: scroller.scrollTop > 0,
+          insideScroller: rowRect.top >= scrollerRect.top - 1 && rowRect.bottom <= scrollerRect.bottom + 1,
+          insideViewport: rowRect.top >= 0 && rowRect.bottom <= window.innerHeight,
+        };
+      }, newRowId!);
+    }, { timeout: 5_000 }).toMatchObject({
+      overflows: true,
+      scrolled: true,
+      insideScroller: true,
+      insideViewport: true,
+    });
+
+    // A normal reload without an open new row must not jump the scroll position.
+    delayPlans = false;
+    await page.reload();
+    await expect(page.getByText('Scrollkultur (Sorte A)').first()).toBeVisible({ timeout: 10_000 });
+    await page.evaluate(async () => {
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    });
+    const scrollAfterReload = await page.locator('.MuiDataGrid-virtualScroller').first().evaluate((el) => el.scrollTop);
+    expect(scrollAfterReload).toBe(0);
+  });
 });
