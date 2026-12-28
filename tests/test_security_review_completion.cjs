@@ -180,23 +180,28 @@ test('completion evidence read while its provider job is still finishing stays p
   assert.equal((await snapshot(f.args)).state, 'claude_failed');
 });
 
-test('a completion artifact that is listed but not yet downloadable stays pending only while its job finishes', async () => {
+test('a completion artifact that is listed but not yet readable stays pending only while its job finishes (#1091, #2114)', async () => {
   const f = fixture();
-  Object.assign(f.jobs[1], { status: 'in_progress', conclusion: null });
   const reader = f.args.artifactReader;
   const failWith = error => async args => {
     if (args.name === 'security-review-completion') throw error;
     return reader(args);
   };
-  f.args.artifactReader = failWith(Object.assign(new Error('Not Found'), { status: 404 }));
-  assert.equal((await snapshot(f.args)).state, 'review_pending');
-  // Once the job has a conclusion, an unreadable artifact is no longer a timing gap.
-  Object.assign(f.jobs[1], { status: 'completed', conclusion: 'success' });
-  await assert.rejects(snapshot(f.args), /Not Found/);
-  // Other read errors are never treated as pending.
-  Object.assign(f.jobs[1], { status: 'in_progress', conclusion: null });
-  f.args.artifactReader = failWith(Object.assign(new Error('Forbidden'), { status: 403 }));
-  await assert.rejects(snapshot(f.args), /Forbidden/);
+  const errors = [
+    [Object.assign(new Error('Not Found'), { status: 404 }), /Not Found/],
+    [Object.assign(new Error('Forbidden'), { status: 403 }), /Forbidden/],
+    [Object.assign(new Error('Bad Gateway'), { status: 502 }), /Bad Gateway/],
+    [Object.assign(new Error('Command failed: unzip'), { status: undefined }), /unzip/],
+    [new SyntaxError('Unexpected end of JSON input'), /Unexpected end of JSON input/],
+  ];
+  for (const [error, pattern] of errors) {
+    Object.assign(f.jobs[1], { status: 'in_progress', conclusion: null });
+    f.args.artifactReader = failWith(error);
+    assert.equal((await snapshot(f.args)).state, 'review_pending', String(error));
+    // Once the job has a conclusion, an unreadable artifact is no longer a timing gap.
+    Object.assign(f.jobs[1], { status: 'completed', conclusion: 'success' });
+    await assert.rejects(snapshot(f.args), pattern);
+  }
 });
 
 test('bounded polling waits for a finishing provider job and stops on its real conclusion', async () => {
@@ -1666,3 +1671,290 @@ test('Gemini findings bind to the head they name, and a Claude self-change still
     assert.equal((await snapshot(g.args)).state, state);
   }
 });
+
+test('exact-head triage artifact read errors stay pending while the producing run finishes (#2114)', async () => {
+  const errors = [
+    [Object.assign(new Error('Forbidden'), { status: 403 }), /Forbidden/],
+    [Object.assign(new Error('Bad Gateway'), { status: 502 }), /Bad Gateway/],
+    [new Error('Command failed: unzip'), /unzip/],
+    [new SyntaxError('Unexpected end of JSON input'), /Unexpected end of JSON input/],
+  ];
+  for (const [error, pattern] of errors) {
+    const f = fixture();
+    // Comment 1 reproduction: Triage already completed, while another job in the run is still running.
+    f.run.status = 'in_progress';
+    f.jobs[0] = { name: 'Triage', status: 'completed', conclusion: 'success' };
+    f.jobs[1] = { name: 'Claude code review', status: 'in_progress', conclusion: null };
+    const reader = f.args.artifactReader;
+    const calls = [];
+    f.args.artifactReader = async args => {
+      calls.push(args.name);
+      if (args.name === 'security-review-triage') throw error;
+      return reader(args);
+    };
+    assert.deepEqual([await snapshot(f.args)].map(r => [r.state, r.allowed]), [['triage_pending', false]], String(error));
+    assert.deepEqual(calls, ['security-review-triage'], 'does not read completion while triage is still unreadable');
+
+    // Once the producing run finishes, unreadable triage evidence fails closed.
+    f.run.status = 'completed';
+    f.jobs[1] = { name: 'Claude security review', status: 'completed', conclusion: 'success' };
+    await assert.rejects(snapshot(f.args), pattern);
+  }
+  // A failed triage job never turns a read error into pending, even while the run is in progress.
+  const f = fixture();
+  f.run.status = 'in_progress';
+  f.jobs[0] = { name: 'Triage', status: 'completed', conclusion: 'failure' };
+  f.jobs[1] = { name: 'Claude code review', status: 'in_progress', conclusion: null };
+  f.args.artifactReader = async () => { throw Object.assign(new Error('Bad Gateway'), { status: 502 }); };
+  await assert.rejects(snapshot(f.args), /Bad Gateway/);
+});
+
+test('self-push original triage and completion artifact read errors stay pending only while unfinished (#2114)', async () => {
+  const errors = [
+    [Object.assign(new Error('Forbidden'), { status: 403 }), /Forbidden/],
+    [Object.assign(new Error('Service Unavailable'), { status: 503 }), /Service Unavailable/],
+    [new Error('Command failed: unzip'), /unzip/],
+    [new SyntaxError('Unexpected token'), /Unexpected token/],
+  ];
+  for (const failingArtifact of ['security-review-triage', 'security-review-completion']) {
+    for (const [error, pattern] of errors) {
+      const f = fixture();
+      f.artifacts['security-review-triage'] = { ...triage, pull_request: 1, self_push: true };
+      delete f.artifacts['security-review-completion'];
+      f.run.status = 'completed';
+      f.jobs[0] = { name: 'Triage', status: 'completed', conclusion: 'success' };
+      f.jobs[1] = { name: 'Claude security review', status: 'completed', conclusion: 'skipped' };
+      const original = { ...f.run, id: 98, head_sha: OLD, status: 'in_progress' };
+      const originalJobs = [
+        { name: 'Triage', status: 'completed', conclusion: 'success' },
+        { name: 'Claude security review', status: 'completed', conclusion: 'success' },
+        { name: 'Claude code review', status: 'in_progress', conclusion: null },
+      ];
+      f.args.github.rest.actions.listWorkflowRuns = async () => ({ data: { workflow_runs: [f.run, original] } });
+      const paginate = f.args.github.paginate;
+      f.args.github.paginate = async (method, args) => method === f.args.github.rest.actions.listJobsForWorkflowRun && args.run_id === 98
+        ? originalJobs : paginate(method, args);
+      const reader = f.args.artifactReader;
+      f.args.artifactReader = async args => {
+        if (args.run.id === 98) {
+          if (args.name === failingArtifact) throw error;
+          return args.name === 'security-review-triage' ? { pull_request: 1 } : completed;
+        }
+        return reader(args);
+      };
+      const pending = await snapshot(f.args);
+      assert.deepEqual([pending.state, pending.allowed], ['review_pending', false], `${failingArtifact}/${error}`);
+
+      // Once the original run finishes, unreadable evidence fails closed.
+      original.status = 'completed';
+      originalJobs[2] = { name: 'Claude code review', status: 'completed', conclusion: 'success' };
+      await assert.rejects(snapshot(f.args), pattern);
+    }
+  }
+});
+
+test('corrupt ZIP and truncated JSON from readArtifact stay pending while unfinished and fail closed after (#2114)', async () => {
+  const truncatedZip = execFileSync('python3', ['-c',
+    'import io,sys,zipfile; b=io.BytesIO(); z=zipfile.ZipFile(b,"w"); z.writestr("security-review-completion.json","{trunc"); z.close(); sys.stdout.buffer.write(b.getvalue())']);
+  for (const [label, payload, pattern] of [
+    ['corrupt zip', Buffer.from('not a valid zip archive'), /unzip/],
+    ['truncated json', truncatedZip, /JSON|position|Unexpected/i],
+  ]) {
+    const f = fixture();
+    Object.assign(f.jobs[1], { status: 'in_progress', conclusion: null });
+    f.args.github.rest.actions.listWorkflowRunArtifacts = () => {};
+    f.args.github.rest.actions.downloadArtifact = async () => ({ data: payload });
+    const paginate = f.args.github.paginate;
+    f.args.github.paginate = async (method, args) => method === f.args.github.rest.actions.listWorkflowRunArtifacts
+      ? [{ id: 10, name: args.run_id === 99 ? 'security-review-completion' : 'other', expired: false,
+        size_in_bytes: payload.length, workflow_run: { id: 99, head_sha: HEAD } }]
+      : paginate(method, args);
+    // Keep triage readable via a wrapper while letting completion go through real readArtifact.
+    const triageData = f.artifacts['security-review-triage'];
+    f.args.artifactReader = args => args.name === 'security-review-triage'
+      ? Promise.resolve(triageData) : readArtifact(args);
+    assert.equal((await snapshot(f.args)).state, 'review_pending', label);
+    Object.assign(f.jobs[1], { status: 'completed', conclusion: 'success' });
+    await assert.rejects(snapshot(f.args), pattern, label);
+  }
+});
+
+test('Gemini non-404, corrupt archive, and JSON parse errors stay pending only while unfinished (#2114)', async () => {
+  for (const [error, pattern] of [
+    [Object.assign(new Error('Forbidden'), { status: 403 }), /Forbidden/],
+    [new Error('Command failed: unzip'), /unzip/],
+    [new SyntaxError('Unexpected end of JSON input'), /Unexpected end of JSON input/],
+  ]) {
+    const f = geminiOnlyFixture();
+    f.geminiJobs[200] = geminiJob(null, 'in_progress');
+    const reader = f.args.artifactReader;
+    f.args.artifactReader = async args => {
+      if (args.name === 'gemini-review-completion') throw error;
+      return reader(args);
+    };
+    assert.deepEqual(await geminiState(f), ['gemini_pending', false], String(error));
+    f.geminiJobs[200] = geminiJob('success');
+    await assert.rejects(snapshot(f.args), pattern);
+  }
+});
+
+test('enforce retries transient 5xx and 429 errors on GitHub API reads and recovers (#2114)', async () => {
+  const makeCore = logs => ({
+    info(msg) { logs.push(msg); }, setOutput() {}, setFailed(msg) { logs.push(`FAILED: ${msg}`); },
+    summary: { addHeading() { return this; }, addRaw() { return this; }, async write() {} },
+  });
+  const httpErr = (status, name = 'HttpError', message = 'SECRET_RESPONSE_BODY_DO_NOT_LOG') =>
+    Object.assign(new Error(message), { status, name, response: { headers: { authorization: 'token-secret' }, data: 'SECRET_DATA' } });
+
+  // Comment 2 reproduction: listJobsForWorkflowRun returns 502 even after the provider run succeeded.
+  for (const [endpoint, status] of [
+    ['listJobsForWorkflowRun', 502],
+    ['listWorkflowRuns', 503],
+    ['artifacts', 429],
+  ]) {
+    const f = fixture();
+    const listRuns = f.args.github.rest.actions.listWorkflowRuns;
+    f.args.github.rest.actions.listWorkflowRuns = async args =>
+      args.workflow_id === 'gemini-pr.yml' ? { data: { workflow_runs: [] } } : listRuns(args);
+    let calls = 0;
+    if (endpoint === 'listJobsForWorkflowRun') {
+      const paginate = f.args.github.paginate;
+      f.args.github.paginate = async (method, args) => {
+        if (method === f.args.github.rest.actions.listJobsForWorkflowRun && ++calls === 1) throw httpErr(status);
+        return paginate(method, args);
+      };
+    } else if (endpoint === 'listWorkflowRuns') {
+      const list = f.args.github.rest.actions.listWorkflowRuns;
+      f.args.github.rest.actions.listWorkflowRuns = async args => {
+        if (args.workflow_id === 'claude-pr.yml' && ++calls === 1) throw httpErr(status);
+        return list(args);
+      };
+    } else {
+      const reader = f.args.artifactReader;
+      f.args.artifactReader = async args => {
+        if (args.name === 'security-review-completion' && ++calls === 1) throw httpErr(status);
+        return reader(args);
+      };
+    }
+    let time = 0;
+    const logs = [];
+    const result = await enforce({
+      github: f.args.github, context: f.args.context, core: makeCore(logs), expectedHead: HEAD,
+      timeoutMs: 100, intervalMs: 30, now: () => time, wait: async ms => { time += ms; },
+      inspect: args => snapshot({ ...f.args, ...args }),
+    });
+    assert.deepEqual([result.state, result.allowed, calls], ['claude_completed', true, 2], `${endpoint}/${status}`);
+    assert.ok(logs.some(line => line.includes(`status ${status}`) && line.includes('HttpError')), `${endpoint}/${status} log`);
+    for (const line of logs) {
+      assert.doesNotMatch(line, /SECRET_RESPONSE_BODY_DO_NOT_LOG|SECRET_DATA|token-secret|authorization/);
+    }
+  }
+});
+
+test('enforce fails closed with evidence_unavailable after timeout on persistent transient errors and logs safely (#2114)', async () => {
+  const logs = [];
+  const core = {
+    info(msg) { logs.push(msg); }, setOutput() {}, setFailed(msg) { logs.push(`FAILED: ${msg}`); },
+    summary: { addHeading() { return this; }, addRaw(raw) { logs.push(`SUMMARY: ${raw}`); return this; }, async write() {} },
+  };
+  let time = 0, polls = 0;
+  const result = await enforce({
+    github: {}, context: { repo: { owner: 'owner', repo: 'repo' } }, core, expectedHead: HEAD,
+    timeoutMs: 90, intervalMs: 30, now: () => time, wait: async ms => { time += ms; },
+    inspect: async () => {
+      polls++;
+      throw Object.assign(new Error('Bearer super-secret-token'), { status: 503, name: 'HttpError' });
+    },
+  });
+  assert.deepEqual([result.state, result.allowed, polls], ['evidence_unavailable', false, 4]);
+  assert.ok(logs.some(line => line.includes('status 503') && line.includes('HttpError')));
+  for (const line of logs) {
+    assert.doesNotMatch(line, /super-secret-token|Bearer/);
+  }
+
+  // Unsafe error.name values are omitted; non-transient errors stop immediately.
+  const unsafeLogs = [];
+  let unsafePolls = 0;
+  const unsafeResult = await enforce({
+    github: {}, context: { repo: { owner: 'owner', repo: 'repo' } },
+    core: { ...core, info(msg) { unsafeLogs.push(msg); }, setFailed(msg) { unsafeLogs.push(`FAILED: ${msg}`); },
+      summary: { addHeading() { return this; }, addRaw() { return this; }, async write() {} } },
+    expectedHead: HEAD, timeoutMs: 100, intervalMs: 30, now: () => 0, wait: async () => {},
+    inspect: async () => {
+      unsafePolls++;
+      throw Object.assign(new Error('SECRET_MSG'), { status: 403, name: 'Bad\nTokenSecret' });
+    },
+  });
+  assert.deepEqual([unsafeResult.state, unsafeResult.allowed, unsafePolls], ['evidence_unavailable', false, 1]);
+  assert.match(unsafeLogs[0], /\(status 403\)/);
+  for (const line of unsafeLogs) {
+    assert.doesNotMatch(line, /SECRET_MSG|TokenSecret/);
+  }
+});
+
+test('enforce logs finishing artifact read errors safely without leaking messages or bodies (#2114)', async () => {
+  const f = fixture();
+  Object.assign(f.jobs[1], { status: 'in_progress', conclusion: null });
+  let calls = 0;
+  const reader = f.args.artifactReader;
+  f.args.artifactReader = async args => {
+    if (args.name === 'security-review-completion' && ++calls === 1) {
+      throw Object.assign(new SyntaxError('SECRET_ARTIFACT_CONTENT'), { name: 'SyntaxError' });
+    }
+    if (calls >= 1) Object.assign(f.jobs[1], { status: 'completed', conclusion: 'success' });
+    return reader(args);
+  };
+  let time = 0;
+  const logs = [];
+  const core = {
+    info(msg) { logs.push(msg); }, setOutput() {}, setFailed() {},
+    summary: { addHeading() { return this; }, addRaw() { return this; }, async write() {} },
+  };
+  const result = await enforce({
+    github: f.args.github, context: f.args.context, core, expectedHead: HEAD,
+    timeoutMs: 100, intervalMs: 30, now: () => time, wait: async ms => { time += ms; },
+    inspect: args => snapshot({ ...f.args, ...args }),
+  });
+  assert.deepEqual([result.state, result.allowed], ['claude_completed', true]);
+  assert.ok(logs.some(line => line.includes('security-review-completion') && line.includes('SyntaxError')));
+  for (const line of logs) {
+    assert.doesNotMatch(line, /SECRET_ARTIFACT_CONTENT/);
+  }
+});
+
+test('verifiedNativeContext rethrows transient 5xx/429 errors for retry while preserving unavailable on non-transient errors (#2114)', async () => {
+  for (const mode of ['graphql', 'artifacts', 'getWorkflowRun', 'artifactReader']) {
+    const f = nativeSnapshotFixture();
+    const transient = Object.assign(new Error('Bad Gateway'), { status: 502, name: 'HttpError' });
+    if (mode === 'graphql') {
+      const graphql = f.args.github.graphql;
+      f.args.github.graphql = async query => {
+        if (query.includes('query NativeContext(')) throw transient;
+        return graphql(query);
+      };
+    } else if (mode === 'artifacts') {
+      const paginate = f.args.github.paginate;
+      f.args.github.paginate = async (method, args) => {
+        if (method === f.args.github.rest.actions.listArtifacts) throw transient;
+        return paginate(method, args);
+      };
+    } else if (mode === 'getWorkflowRun') {
+      f.args.github.rest.actions.getWorkflowRun = async () => { throw transient; };
+    } else {
+      f.args.artifactReader = async () => { throw transient; };
+    }
+    await assert.rejects(verifiedNativeContext({
+      github: f.args.github, context: f.args.context, head: HEAD, base: OLD, scope: SCOPE,
+      reviewStartTime: '2026-11-15T07:25:00Z', artifactReader: f.args.artifactReader,
+    }), /Bad Gateway/, mode);
+
+    // Non-transient error keeps returning codex_native_context_unavailable.
+    transient.status = 403;
+    const result = await verifiedNativeContext({
+      github: f.args.github, context: f.args.context, head: HEAD, base: OLD, scope: SCOPE,
+      reviewStartTime: '2026-11-15T07:25:00Z', artifactReader: f.args.artifactReader,
+    });
+    assert.equal(result.state, 'codex_native_context_unavailable', mode);
+  }
+});
+
