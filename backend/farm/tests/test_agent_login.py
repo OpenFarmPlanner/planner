@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.sessions.models import Session
+from django.urls import reverse
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.test import APIClient, APITestCase
 from rest_framework.views import APIView
@@ -153,9 +154,11 @@ class RetiredAgentLoginTests(APITestCase):
 
         invitations = client.get(f'/api/projects/{self.project.id}/invitations/')
         admin_index = client.get('/admin/')
+        model_index = client.get(reverse('admin:model_index'))
 
         self.assertEqual(invitations.status_code, 200)
-        self.assertEqual(admin_index.status_code, 200)
+        self.assertRedirects(admin_index, reverse('admin:farm_project_engagement'))
+        self.assertEqual(model_index.status_code, 200)
 
     def test_project_api_token_keeps_its_project_binding(self) -> None:
         _, raw_token = ProjectApiToken.create_token(

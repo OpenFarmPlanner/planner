@@ -18,6 +18,7 @@ const apiMocks = vi.hoisted(() => ({
   attachmentList: vi.fn(),
   capturedVisibility: undefined as Record<string, boolean> | undefined,
   capturedColumn: undefined as GridColDef | undefined,
+  capturedResolveReadOnlyReason: undefined as ((row: Record<string, unknown>, field: string) => string | null | undefined) | undefined,
 }));
 
 vi.mock("../hooks/useProjectRequirement", () => ({
@@ -79,8 +80,14 @@ vi.mock("@mui/x-data-grid", async () => {
       rows: Array<{ id: number; [key: string]: unknown }>;
       columns: GridColDef[];
       columnVisibilityModel?: Record<string, boolean>;
+      slotProps?: {
+        cell?: {
+          resolveReadOnlyReason?: (row: Record<string, unknown>, field: string) => string | null | undefined;
+        };
+      };
     }) => {
       apiMocks.capturedVisibility = props.columnVisibilityModel;
+      apiMocks.capturedResolveReadOnlyReason = props.slotProps?.cell?.resolveReadOnlyReason;
       const col = props.columns.find((c) => c.field === "expected_harvest");
       apiMocks.capturedColumn = col;
       return (
@@ -92,9 +99,19 @@ vi.mock("@mui/x-data-grid", async () => {
             const formattedValue = col?.valueFormatter
               ? (col.valueFormatter as (v: unknown, r: unknown) => string)(value, row)
               : String(value ?? "");
+            const className = typeof col?.cellClassName === "function"
+              ? col.cellClassName({ id: row.id, field: "expected_harvest", row, value, formattedValue } as never)
+              : (col?.cellClassName ?? "");
             const params = { id: row.id, field: "expected_harvest", row, value, formattedValue, hasFocus: true };
             return (
-              <div key={row.id} data-testid={`expected-harvest-cell-${row.id}`} tabIndex={0}>
+              <div
+                key={row.id}
+                role="gridcell"
+                data-testid={`expected-harvest-cell-${row.id}`}
+                className={className}
+                aria-description={apiMocks.capturedResolveReadOnlyReason?.(row, "expected_harvest") ?? undefined}
+                tabIndex={0}
+              >
                 {col?.renderCell ? col.renderCell(params as never) : formattedValue}
               </div>
             );
@@ -139,7 +156,7 @@ describe("Expected harvest column and details (#3068)", () => {
     apiMocks.attachmentList.mockResolvedValue({ data: { results: [] } });
   });
 
-  it("hides expected_harvest by default, keeps it read-only, shows units, and exposes blocker reasons to keyboard focus", async () => {
+  it("hides expected_harvest by default, keeps it read-only, shows units, and exposes blocker reasons to cell focus without an extra tab stop", async () => {
     render(
       <MemoryRouter>
         <PlantingPlans />
@@ -148,15 +165,32 @@ describe("Expected harvest column and details (#3068)", () => {
 
     const completeCell = await screen.findByTestId("expected-harvest-cell-10");
     expect(completeCell).toHaveTextContent("100 Stück");
+    expect(completeCell).not.toHaveClass("ofp-cell-full-tooltip");
+    expect(completeCell.querySelector('[data-testid="cell-hint"]')).toBeNull();
+    expect(completeCell).toHaveAttribute(
+      "aria-description",
+      "Wird automatisch aus den Ertragsdaten der Kultur und der Fläche bzw. Pflanzenanzahl berechnet.",
+    );
+    completeCell.focus();
+    expect(screen.queryByRole("tooltip")).toBeNull();
     expect(apiMocks.capturedVisibility?.expected_harvest).toBe(false);
     expect(apiMocks.capturedColumn?.editable).toBe(false);
 
     const missingCell = screen.getByTestId("expected-harvest-cell-20");
     expect(missingCell).toHaveTextContent("—");
     expect(missingCell).not.toHaveTextContent("0");
+    expect(missingCell).toHaveClass("ofp-cell-full-tooltip");
+    expect(missingCell).toHaveAttribute("aria-description", "Erwarteter Ertrag fehlt oder ist ungültig");
+    const trigger = missingCell.querySelector(".ofp-full-cell-tooltip-trigger") as HTMLElement;
+    expect(trigger).not.toBeNull();
+    expect(trigger).not.toHaveAttribute("tabindex");
     const hint = missingCell.querySelector('[data-testid="cell-hint"]') as HTMLElement;
-    expect(hint).toHaveAttribute("tabindex", "0");
-    fireEvent.mouseOver(hint);
+    expect(hint).not.toHaveAttribute("tabindex");
+    missingCell.focus();
+    expect(await screen.findByRole("tooltip", {}, { timeout: 2000 })).toHaveTextContent(
+      "Erwarteter Ertrag fehlt oder ist ungültig",
+    );
+    fireEvent.mouseOver(trigger);
     expect(await screen.findByRole("tooltip", {}, { timeout: 2000 })).toHaveTextContent(
       "Erwarteter Ertrag fehlt oder ist ungültig",
     );

@@ -184,10 +184,50 @@ test('expected harvest column shows converted amounts, updates after edit, expla
   await expect(cell(page, piecePlanId, 'expected_harvest')).toHaveText('125 Stück');
   await expect(cell(page, missingPlanId, 'expected_harvest')).toHaveText('—');
 
-  // Keyboard focus exposes the blocker reason without showing 0.
-  const hint = cell(page, missingPlanId, 'expected_harvest').getByTestId('cell-hint');
-  await hint.focus();
-  await expect(page.getByRole('tooltip')).toContainText('Erwarteter Ertrag fehlt oder ist ungültig');
+  // Reach the expected-harvest cell via real keyboard navigation without an extra focus stop (#3204).
+  const expectedBlocker = /Erwarteter Ertrag fehlt oder ist ungültig/;
+  const generalExpectedReason = 'Wird automatisch aus den Ertragsdaten der Kultur und der Fläche bzw. Pflanzenanzahl berechnet.';
+  const missingExpected = cell(page, missingPlanId, 'expected_harvest');
+  const bubble = page.getByTestId('locked-cell-reason-bubble');
+  await cell(page, missingPlanId, 'bed_metres').press('ArrowRight');
+  await expect(missingExpected).toBeFocused();
+  await expect(missingExpected).toHaveAttribute('aria-readonly', 'true');
+  await expect(missingExpected).toHaveAttribute('aria-description', expectedBlocker);
+  await expect(missingExpected).not.toHaveAttribute('aria-description', generalExpectedReason);
+  await expect(missingExpected.locator('[tabindex="0"]')).toHaveCount(0);
+  await expect(page.getByRole('tooltip')).toContainText(expectedBlocker);
+
+  // Edit attempts (Enter, F2, typing, double-click) name the missing data instead of the general text.
+  for (const trigger of [
+    () => page.keyboard.press('Enter'),
+    () => page.keyboard.press('F2'),
+    () => page.keyboard.press('5'),
+    () => missingExpected.dblclick(),
+  ]) {
+    await trigger();
+    await expect(bubble).toBeVisible();
+    await expect(bubble).toContainText(expectedBlocker);
+    await expect(bubble).not.toContainText(generalExpectedReason);
+    await page.keyboard.press('Escape');
+    await expect(bubble).toHaveCount(0);
+    await expect(missingExpected).toBeFocused();
+  }
+
+  // ArrowRight leaves the cell in a single step into the next column (notes).
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => cell(page, missingPlanId, 'notes').evaluate(el => el.contains(document.activeElement))).toBe(true);
+
+  // A calculated cell keeps its general explanation and shows no tooltip on keyboard focus.
+  const kgExpected = cell(page, kgPlanId, 'expected_harvest');
+  await cell(page, kgPlanId, 'bed_metres').press('ArrowRight');
+  await expect(kgExpected).toBeFocused();
+  await expect(kgExpected).toHaveAttribute('aria-description', generalExpectedReason);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(bubble).toBeVisible();
+  await expect(bubble).toContainText(generalExpectedReason);
+  await page.keyboard.press('Escape');
+  await expect(bubble).toHaveCount(0);
 
   // Sorting orders numerically by calculated kg (40 kg < 50 kg / 125 Stück), missing last.
   const expectedHeader = page.locator('[role="columnheader"][data-field="expected_harvest"]');
