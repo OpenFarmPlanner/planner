@@ -34,7 +34,9 @@ import {
   canKeepSyncFieldLocally,
   getDefaultSyncChoice,
   getSyncPinBlockedReasonKey,
+  getSyncPullBlockedReasonKey,
   getSyncPushBlockedReasonKey,
+  isPullBlocked,
   splitSyncChoices,
   type PublicCropSyncChoice,
   type PublicCropSyncChoices,
@@ -497,10 +499,24 @@ function SyncFieldRow({
     </SyncOption>
   );
   const canKeepLocally = canKeepSyncFieldLocally(change);
+  const pullBlocked = isPullBlocked(change);
   const showPin = allowLocal && (!libraryOrOwn || canKeepLocally);
   const showMine = allowShare && (!libraryOrOwn || !showPin);
   const pinBlockedReasonKey = getSyncPinBlockedReasonKey(change);
   const pushBlockedReasonKey = getSyncPushBlockedReasonKey(change);
+  const pullBlockedReasonKey = getSyncPullBlockedReasonKey(change);
+  const libraryOption = (
+    <SyncOption
+      name={radioName}
+      value="library"
+      checked={choice === 'library' && !pullBlocked}
+      disabled={disabled || pullBlocked}
+      label={t(keepMineLocally ? 'library.linkExisting.takeLibrary' : 'library.sync.chooseLibrary')}
+      onSelect={() => onChoiceChange('library')}
+    >
+      {libraryValue}
+    </SyncOption>
+  );
   const localOption = showPin ? (
     <SyncOption
       name={radioName}
@@ -584,16 +600,11 @@ function SyncFieldRow({
         aria-describedby={showError ? errorId : undefined}
         sx={{ ...(allowLocal && allowShare && !libraryOrOwn ? THREE_VALUE_COLUMNS_SX : VALUE_COLUMNS_SX), m: 0 }}
       >
-        <SyncOption
-          name={radioName}
-          value="library"
-          checked={choice === 'library'}
-          disabled={disabled}
-          label={t(keepMineLocally ? 'library.linkExisting.takeLibrary' : 'library.sync.chooseLibrary')}
-          onSelect={() => onChoiceChange('library')}
-        >
-          {libraryValue}
-        </SyncOption>
+        {pullBlockedReasonKey ? (
+          <DisabledActionTooltip fullWidth title={t(pullBlockedReasonKey)}>
+            {libraryOption}
+          </DisabledActionTooltip>
+        ) : libraryOption}
         {showMine && (pushBlockedReasonKey ? (
           <DisabledActionTooltip fullWidth title={t(pushBlockedReasonKey)}>
             {mineOption}
@@ -605,6 +616,16 @@ function SyncFieldRow({
           </DisabledActionTooltip>
         ) : localOption}
       </Box>
+      {pullBlockedReasonKey ? (
+        <Typography
+          component="dd"
+          variant="caption"
+          sx={{ m: 0, color: 'warning.dark' }}
+          data-testid={`public-crop-sync-pull-blocked-hint-${change.field}`}
+        >
+          {t(pullBlockedReasonKey)}
+        </Typography>
+      ) : null}
       {showError ? (
         <FormHelperText id={errorId} error component="dd" sx={{ m: 0 }}>
           {t('library.batchImport.chooseValueRequired')}
@@ -759,18 +780,28 @@ export function PublicCropSyncPanel({
     return t('library.sync.summaryPush', { count: pushFields.length });
   };
   const showsMineColumn = allowShare && !libraryOrOwn;
+  const skippedPullCount = resolvedChanges.filter((change) => {
+    if (!isPullBlocked(change)) return false;
+    const choice = choices[change.field] ?? getDefaultSyncChoice(change, choiceOptions);
+    const pinnedLocally = choice === 'local' && allowLocal && canKeepSyncFieldLocally(change);
+    const pushedToLibrary = choice === 'mine' && change.pushable;
+    return !pinnedLocally && !pushedToLibrary;
+  }).length;
   const summaryParts = [
     pullFields.length ? t('library.sync.summaryPull', { count: pullFields.length }) : null,
     pushFields.length ? mineSummary() : null,
     pinFields.length ? t('library.sync.summaryLocal', { count: pinFields.length }) : null,
+    skippedPullCount ? t('library.sync.summarySkippedPull', { count: skippedPullCount }) : null,
   ].filter((part): part is string => part !== null);
-  const summary = summaryParts.length === 3
-    ? t('library.sync.summaryThree', { first: summaryParts[0], second: summaryParts[1], third: summaryParts[2] })
-    : summaryParts.length === 2
-      ? t('library.sync.summaryBoth', { pull: summaryParts[0], push: summaryParts[1] })
-      : summaryParts.length === 1
-        ? t('library.sync.summarySingle', { part: summaryParts[0] })
-        : '';
+  const summary = summaryParts.length >= 4
+    ? t('library.sync.summarySingle', { part: summaryParts.join(', ') })
+    : summaryParts.length === 3
+      ? t('library.sync.summaryThree', { first: summaryParts[0], second: summaryParts[1], third: summaryParts[2] })
+      : summaryParts.length === 2
+        ? t('library.sync.summaryBoth', { pull: summaryParts[0], push: summaryParts[1] })
+        : summaryParts.length === 1
+          ? t('library.sync.summarySingle', { part: summaryParts[0] })
+          : '';
   const shownSummary = summaryOverride === undefined ? summary : summaryOverride;
 
   const setAll = (choice: PublicCropSyncChoice) => onChoicesChange(buildUniformSyncChoices(changes, choice));

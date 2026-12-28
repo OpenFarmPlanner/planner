@@ -2644,7 +2644,12 @@
       "partlyPublished": "« {{name}} » a été synchronisée. Une partie de vos valeurs a été publiée directement, le reste attend l'examen de la modération.",
       "notesLanguageAriaLabel": "Langue des notes partagées",
       "notesLanguageAdd": "Ajouter comme version en {{language}}",
-      "notesLanguageImprove": "Améliorer la version en {{language}}"
+      "notesLanguageImprove": "Améliorer la version en {{language}}",
+      "notPullableOutOfRange": "Non repris : la valeur dans la bibliothèque de cultures est hors de la plage autorisée.",
+      "notPullableOutOfRangeReason": "La valeur dans la bibliothèque de cultures est hors de la plage autorisée.",
+      "summarySkippedPull_one": "{{count}} valeur n’est pas reprise",
+      "summarySkippedPull_many": "{{count}} valeurs ne sont pas reprises",
+      "summarySkippedPull_other": "{{count}} valeurs ne sont pas reprises"
     },
     "unlink": {
       "menuItem": "Supprimer le lien",
@@ -2928,7 +2933,8 @@
         "safeUpdates": "Valeurs mises à jour sans conflit",
         "safeFills": "Valeurs manquantes complétées",
         "protectedPins": "Valeurs épinglées localement protégées",
-        "conflicts": "Valeurs locales en conflit"
+        "conflicts": "Valeurs locales en conflit",
+        "blockedFields": "Champs non repris"
       },
       "conflictStrategyTitle_one": "Gestion de {{count}} valeur locale en conflit ({{crops}} culture)",
       "conflictStrategyTitle_many": "Gestion de {{count}} valeurs locales en conflit ({{crops}} cultures)",
@@ -2949,7 +2955,8 @@
         "safe_update": "Mise à jour sûre",
         "safe_fill": "Valeur manquante complétée",
         "protected_pin": "Épinglée localement – protégée",
-        "conflict": "Conflit"
+        "conflict": "Conflit",
+        "pull_blocked": "Non repris"
       },
       "conflictReasons": {
         "both_changed": "Modifiée localement et dans la bibliothèque",
@@ -2991,7 +2998,10 @@
         "sowing_depth": "Profondeur de semis (cm)",
         "seed_rate": "Quantité de semences",
         "seeding_requirement": "Besoin en semences"
-      }
+      },
+      "blockedOutcomeCount_one": "{{count}} champ non repris.",
+      "blockedOutcomeCount_many": "{{count}} champs non repris.",
+      "blockedOutcomeCount_other": "{{count}} champs non repris."
     },
     "contributions": {
       "myHeading": "Mes contributions",
