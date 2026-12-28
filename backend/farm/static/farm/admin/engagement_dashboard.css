@@ -122,6 +122,14 @@ html[data-theme="light"] {
   color: var(--primary-fg, #fff);
 }
 
+.usage-header-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .usage-jump-links {
   display: flex;
   flex-wrap: wrap;
@@ -129,13 +137,21 @@ html[data-theme="light"] {
   font-size: .8125rem;
 }
 
-.usage-jump-links a {
+.usage-jump-links a,
+.usage-model-index-link {
   color: var(--link-fg);
   text-decoration: none;
 }
 
+.usage-model-index-link {
+  font-size: .8125rem;
+  white-space: nowrap;
+}
+
 .usage-jump-links a:hover,
-.usage-jump-links a:focus-visible {
+.usage-jump-links a:focus-visible,
+.usage-model-index-link:hover,
+.usage-model-index-link:focus-visible {
   text-decoration: underline;
 }
 

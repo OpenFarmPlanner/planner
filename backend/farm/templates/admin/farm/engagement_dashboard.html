@@ -11,7 +11,7 @@
 
 {% block breadcrumbs %}
 <div class="breadcrumbs">
-  <a href="{% url 'admin:index' %}">{% translate "Start" %}</a> &rsaquo;
+  <a href="{% url 'admin:model_index' %}">{% translate "Verwaltungsübersicht" %}</a> &rsaquo;
   <a href="{% url 'admin:app_list' app_label='farm' %}">Farm</a> &rsaquo;
   {% translate "Nutzungsübersicht" %}
 </div>
@@ -40,12 +40,15 @@
         {% endfor %}
       </nav>
     </div>
-    <nav class="usage-jump-links" aria-label="{% translate 'Bereiche auf dieser Seite' %}">
-      <a href="#key-figures" data-usage-jump>{% translate "Kennzahlen" %}</a>
-      <a href="#projects" data-usage-jump>{% translate "Projekte" %}</a>
-      <a href="#activation" data-usage-jump>{% translate "Aktivierung" %}</a>
-      <a href="#more-sections" data-usage-jump>{% translate "Weitere Bereiche" %}</a>
-    </nav>
+    <div class="usage-header-nav">
+      <nav class="usage-jump-links" aria-label="{% translate 'Bereiche auf dieser Seite' %}">
+        <a href="#key-figures" data-usage-jump>{% translate "Kennzahlen" %}</a>
+        <a href="#projects" data-usage-jump>{% translate "Projekte" %}</a>
+        <a href="#activation" data-usage-jump>{% translate "Aktivierung" %}</a>
+        <a href="#more-sections" data-usage-jump>{% translate "Weitere Bereiche" %}</a>
+      </nav>
+      <a href="{% url 'admin:model_index' %}" class="usage-model-index-link">{% translate "Verwaltungsübersicht" %}</a>
+    </div>
   </header>
 
   <section id="key-figures" aria-labelledby="key-figures-title">

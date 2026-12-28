@@ -781,9 +781,14 @@ class EngagementSidebarReachabilityTests(TestCase):
     def test_an_unrelated_admin_page_still_links_the_dashboard(self) -> None:
         self.client.force_login(self.superuser)
 
-        response = self.client.get(reverse('admin:index'))
+        response = self.client.get(reverse('admin:model_index'))
 
+        self.assertEqual(response.status_code, 200)
         self.assertContains(response, reverse('admin:farm_project_engagement'))
+
+        changelist = self.client.get(reverse('admin:auth_group_changelist'))
+        self.assertEqual(changelist.status_code, 200)
+        self.assertContains(changelist, reverse('admin:farm_project_engagement'))
 
     def test_staff_users_never_see_the_superuser_only_entry(self) -> None:
         staff_user = get_user_model().objects.create_user(
@@ -800,6 +805,232 @@ class EngagementSidebarReachabilityTests(TestCase):
         response = self.client.get(reverse('admin:index'))
 
         self.assertNotContains(response, reverse('admin:farm_project_engagement'))
+
+
+class AdminDefaultLandingTests(TestCase):
+    """Superusers land on the usage overview; staff keep their normal model index."""
+
+    def setUp(self) -> None:
+        user_model = get_user_model()
+        self.superuser = user_model.objects.create_superuser(
+            username='landing-admin',
+            email='landing-admin@example.com',
+            password='test-password',
+        )
+        self.staff_user = user_model.objects.create_user(
+            username='landing-staff',
+            email='landing-staff@example.com',
+            password='test-password',
+            is_staff=True,
+            is_superuser=False,
+        )
+        self.staff_user.user_permissions.add(
+            *Permission.objects.filter(content_type__app_label='farm'),
+        )
+        self.regular_user = user_model.objects.create_user(
+            username='landing-user',
+            email='landing-user@example.com',
+            password='test-password',
+        )
+        self.project = Project.objects.create(name='Landing Test Farm', slug='landing-test-farm')
+        self.index_url = reverse('admin:index')
+        self.model_index_url = reverse('admin:model_index')
+        self.login_url = reverse('admin:login')
+        self.dashboard_url = reverse('admin:farm_project_engagement')
+
+    def test_superuser_index_redirects_to_usage_overview_with_7_day_default(self) -> None:
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.index_url)
+        self.assertRedirects(response, self.dashboard_url)
+
+        landing = self.client.get(self.index_url, follow=True)
+        self.assertEqual(landing.status_code, 200)
+        self.assertEqual(landing.context['trend_period'], 7)
+        self.assertContains(landing, 'data-usage-control="trend-period-7"')
+        self.assertContains(
+            landing,
+            f'href="{self.model_index_url}" class="usage-model-index-link"',
+        )
+
+    def test_direct_dashboard_url_with_explicit_filters_still_works(self) -> None:
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(
+            self.dashboard_url, {'period': '30', 'status': 'active', 'show_all': '1'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['trend_period'], 30)
+        self.assertTrue(response.context['dashboard'].show_all)
+
+    def test_superuser_login_without_next_lands_on_usage_overview(self) -> None:
+        response = self.client.post(
+            self.login_url,
+            {'username': 'landing-admin', 'password': 'test-password'},
+        )
+        self.assertRedirects(response, self.dashboard_url)
+
+    def test_superuser_login_with_index_next_lands_on_usage_overview(self) -> None:
+        response = self.client.post(
+            self.login_url,
+            {
+                'username': 'landing-admin',
+                'password': 'test-password',
+                'next': self.index_url,
+            },
+        )
+        self.assertRedirects(response, self.dashboard_url)
+
+    def test_already_authenticated_get_login_uses_role_default_landing(self) -> None:
+        self.client.force_login(self.superuser)
+        self.assertRedirects(self.client.get(self.login_url), self.dashboard_url)
+
+        self.client.force_login(self.staff_user)
+        self.assertRedirects(self.client.get(self.login_url), self.index_url)
+
+    def test_superuser_login_preserves_authorized_deep_links(self) -> None:
+        deep_links = (
+            reverse('admin:farm_project_changelist'),
+            self.model_index_url,
+            f'{self.dashboard_url}?period=90',
+        )
+        for target in deep_links:
+            with self.subTest(target=target):
+                self.client.logout()
+                response = self.client.post(
+                    self.login_url,
+                    {
+                        'username': 'landing-admin',
+                        'password': 'test-password',
+                        'next': target,
+                    },
+                )
+                self.assertRedirects(response, target)
+
+    def test_login_ignores_unsafe_external_next_urls(self) -> None:
+        for unsafe_next in ('https://evil.example/phish', '//evil.example/phish'):
+            with self.subTest(role='superuser', next=unsafe_next):
+                self.client.logout()
+                response = self.client.post(
+                    self.login_url,
+                    {
+                        'username': 'landing-admin',
+                        'password': 'test-password',
+                        'next': unsafe_next,
+                    },
+                )
+                self.assertRedirects(response, self.dashboard_url)
+
+            with self.subTest(role='staff', next=unsafe_next):
+                self.client.logout()
+                response = self.client.post(
+                    self.login_url,
+                    {
+                        'username': 'landing-staff',
+                        'password': 'test-password',
+                        'next': unsafe_next,
+                    },
+                )
+                self.assertRedirects(response, self.index_url)
+
+    def test_model_index_and_direct_model_pages_have_no_redirect_loops(self) -> None:
+        self.client.force_login(self.superuser)
+
+        overview = self.client.get(self.model_index_url)
+        self.assertEqual(overview.status_code, 200)
+        self.assertContains(overview, self.dashboard_url)
+        self.assertContains(overview, reverse('admin:farm_project_changelist'))
+
+        project_list = self.client.get(reverse('admin:farm_project_changelist'))
+        self.assertEqual(project_list.status_code, 200)
+        self.assertContains(project_list, 'id="nav-sidebar"')
+        self.assertContains(project_list, self.dashboard_url)
+
+        project_change = self.client.get(
+            reverse('admin:farm_project_change', args=[self.project.pk]),
+        )
+        self.assertEqual(project_change.status_code, 200)
+        self.assertContains(project_change, 'id="nav-sidebar"')
+
+    def test_staff_keeps_normal_index_and_cannot_access_usage_stats(self) -> None:
+        self.client.force_login(self.staff_user)
+
+        index_resp = self.client.get(self.index_url)
+        self.assertEqual(index_resp.status_code, 200)
+        self.assertNotContains(index_resp, self.dashboard_url)
+        self.assertContains(index_resp, reverse('admin:farm_project_changelist'))
+
+        overview_resp = self.client.get(self.model_index_url)
+        self.assertEqual(overview_resp.status_code, 200)
+        self.assertNotContains(overview_resp, self.dashboard_url)
+
+        dashboard_resp = self.client.get(self.dashboard_url)
+        self.assertEqual(dashboard_resp.status_code, 403)
+        self.assertNotContains(dashboard_resp, 'id="key-figures"', status_code=403)
+
+    def test_staff_login_defaults_to_index_and_blocks_dashboard_deep_link(self) -> None:
+        login_resp = self.client.post(
+            self.login_url,
+            {'username': 'landing-staff', 'password': 'test-password'},
+        )
+        self.assertRedirects(login_resp, self.index_url)
+
+        self.client.logout()
+        deep_link_resp = self.client.post(
+            self.login_url,
+            {
+                'username': 'landing-staff',
+                'password': 'test-password',
+                'next': self.dashboard_url,
+            },
+        )
+        self.assertRedirects(deep_link_resp, self.dashboard_url, target_status_code=403)
+
+    def test_anonymous_and_non_staff_users_redirect_to_login(self) -> None:
+        for url in (self.index_url, self.model_index_url, self.dashboard_url):
+            with self.subTest(user='anonymous', url=url):
+                self.client.logout()
+                self.assertRedirects(
+                    self.client.get(url),
+                    f'{self.login_url}?next={url}',
+                )
+
+            with self.subTest(user='non_staff', url=url):
+                self.client.force_login(self.regular_user)
+                self.assertRedirects(
+                    self.client.get(url),
+                    f'{self.login_url}?next={url}',
+                )
+
+    def test_model_index_link_is_localized_in_english_and_german(self) -> None:
+        self.client.force_login(self.superuser)
+
+        with translation.override('en'):
+            en_response = self.client.get(self.dashboard_url)
+        self.assertEqual(en_response.status_code, 200)
+        self.assertContains(
+            en_response,
+            f'<a href="{self.model_index_url}" class="usage-model-index-link">'
+            'Administration overview</a>',
+        )
+        self.assertContains(
+            en_response,
+            f'<a href="{self.model_index_url}">Administration overview</a>',
+        )
+
+        with translation.override('de'):
+            de_response = self.client.get(self.dashboard_url)
+        self.assertEqual(de_response.status_code, 200)
+        self.assertContains(
+            de_response,
+            f'<a href="{self.model_index_url}" class="usage-model-index-link">'
+            'Verwaltungsübersicht</a>',
+        )
+        self.assertContains(
+            de_response,
+            f'<a href="{self.model_index_url}">Verwaltungsübersicht</a>',
+        )
 
 
 class ShareTests(TestCase):
