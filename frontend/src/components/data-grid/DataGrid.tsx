@@ -710,8 +710,19 @@ export function EditableDataGrid<T extends EditableRow>({
 
   const notesEditor = useNotesEditor({
     rows,
-    onSave: async ({ row, field, value }) => {
-      const updatedRow = { ...row, [field]: value } as T;
+    onSave: async (options) => {
+      if (notes?.onSave) {
+        const saved = await notes.onSave(options);
+        if (saved && saved.id !== undefined) {
+          const savedRow = mapToRow(saved);
+          setRows((prevRows) =>
+            prevRows.map((row) => (row.id === options.row.id ? savedRow : row))
+          );
+          setError('');
+        }
+        return;
+      }
+      const updatedRow = { ...options.row, [options.field]: options.value } as T;
       await saveUpdatedRow(updatedRow);
     },
     onError: (_message, cause) => {
@@ -3674,7 +3685,11 @@ export function EditableDataGrid<T extends EditableRow>({
       {notes && notes.fields && notes.fields.length > 0 && (
         <NotesDrawer
           open={notesEditor.isOpen}
-          readOnly={Boolean(notesEditor.currentRow && isReadOnlyRow?.(notesEditor.currentRow))}
+          readOnly={Boolean(
+            notesEditor.currentRow
+            && isReadOnlyRow?.(notesEditor.currentRow)
+            && !notes.canEditRow?.(notesEditor.currentRow)
+          )}
           title={getNotesDrawerTitle()}
           value={notesEditor.draft}
           onChange={notesEditor.setDraft}
@@ -3689,6 +3704,9 @@ export function EditableDataGrid<T extends EditableRow>({
           saveError={notesEditor.saveError}
           focusAttachments={notesEditor.focusAttachments}
           focusRequestId={notesEditor.focusRequestId}
+          onAttachmentsChanged={notes.onAttachmentsChanged && notesEditor.currentRow
+            ? () => { void notes.onAttachmentsChanged?.(notesEditor.currentRow!); }
+            : undefined}
           noteId={(() => {
             if (!notesEditor.currentRow || !notesEditor.field || !notes) return undefined;
             const cfg = notes.fields.find((f) => f.field === notesEditor.field);

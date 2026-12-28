@@ -324,10 +324,23 @@ class SeasonalHarvestTest(ProjectApiTestCase):
         self.assertEqual(plan.actual_harvest_start_date, date(2025, 12, 22))
         self.assertIsNone(plan.recorded_harvest_end_date)
         forbidden_edit = self.client.patch(
-            f'{details_url}?record_season={origin.pk}', {'notes': 'Changed outside origin'},
+            f'{details_url}?record_season={origin.pk}',
+            {'notes': 'Changed outside origin', 'area_usage_sqm': 12},
             format='json', **headers,
         )
         self.assertEqual(forbidden_edit.status_code, 404)
+        plan.refresh_from_db()
+        self.assertEqual(plan.notes, '')
+        self.assertEqual(plan.area_usage_sqm, 8)
+        notes_edit = self.client.patch(
+            f'{details_url}?record_season={origin.pk}',
+            {'notes': 'Continuing perennial note'},
+            format='json', **headers,
+        )
+        self.assertEqual(notes_edit.status_code, 200)
+        plan.refresh_from_db()
+        self.assertEqual(plan.notes, 'Continuing perennial note')
+        self.assertEqual(plan.area_usage_sqm, 8)
         foreign = Project.objects.create(name='Other orchard', slug='other-orchard')
         foreign_season = Season.objects.create(
             project=foreign, start_date=inspected.start_date, end_date=inspected.end_date,

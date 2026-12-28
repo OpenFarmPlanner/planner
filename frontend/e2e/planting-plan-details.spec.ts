@@ -594,3 +594,75 @@ test.describe('touch details', () => {
     await expect(create.getByRole('combobox').nth(1)).toContainText('Details-Beet');
   });
 });
+
+test('adds first note and photo to a continuing perennial in a later season across phone and origin views', async ({ page, request }) => {
+  const scenario = `perennial-later-season-notes-${Date.now()}`;
+  try {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+    const create = (path: string, data: Record<string, unknown>) => apiRequest<{ id: number }>(page, 'POST', path, data);
+    const origin = await create('/seasons/', { start_date: '2024-01-01', end_date: '2024-12-31' });
+    const later = await create('/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+    const location = await create('/locations/', { name: 'Spargelhof' });
+    const field = await create('/fields/', { location: location.id, name: 'Spargelparzelle' });
+    const bed = await create('/beds/', { field: field.id, name: 'Spargelbeet', area_sqm: 16 });
+    const crop = await create('/crops/', {
+      name: 'Notizspargel', life_cycle: 'perennial', standing_time_years: 8,
+      annual_harvest_window: '04-15/06-20', cultivation_types: ['direct_sowing'],
+    });
+    const plan = await create('/planting-plans/', {
+      crop: crop.id, bed: bed.id, season: origin.id, planting_date: '2024-04-10',
+      clearing_date: '2030-10-01', area_usage_sqm: 8, cultivation_type: 'direct_sowing',
+      notes: '',
+    });
+
+    await setActiveSeason(page, later.id);
+    await page.goto(`${table}/${plan.id}`);
+    await expect(page.getByText(/Planungsdaten schreibgeschützt \(Notizen und Fotos bearbeitbar\)/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Räumungsdatum ändern' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Notiz oder Foto hinzufügen' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Notiz oder Foto hinzufügen' }).click();
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 400;
+      canvas.height = 300;
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#206040';
+      ctx.fillRect(0, 0, 400, 300);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    await page.locator('input[type=file]:not([capture])').setInputFiles({
+      name: 'spargel-2026.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+    });
+    const cropDialog = page.getByRole('dialog').filter({ has: page.getByTestId('crop-stage') });
+    await expect(cropDialog).toBeVisible();
+    await cropDialog.getByRole('button', { name: 'Speichern' }).click();
+    await expect(cropDialog).toHaveCount(0);
+
+    await page.locator('[contenteditable="true"]').click();
+    await page.keyboard.type('Kräftiger Austrieb 2026');
+    const savePatch = page.waitForResponse(response =>
+      new URL(response.url()).pathname === `/api/planting-plans/${plan.id}/`
+      && response.request().method() === 'PATCH',
+    );
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    expect((await savePatch).status()).toBe(200);
+    await expect(page.locator('[contenteditable="true"]')).toHaveCount(0);
+    await expect(page.getByText('Kräftiger Austrieb 2026')).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByText('Kräftiger Austrieb 2026')).toBeVisible();
+    await expect(page.locator('img[alt]')).toHaveCount(1);
+    expect(await page.evaluate(() => localStorage.getItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`)))
+      .toBe(String(later.id));
+
+    await setActiveSeason(page, origin.id);
+    await page.goto(`${table}/${plan.id}`);
+    await expect(page.getByText('Kräftiger Austrieb 2026')).toBeVisible();
+    await expect(page.locator('img[alt]')).toHaveCount(1);
+  } finally {
+    await resetE2EScenario(request, scenario);
+  }
+});
+

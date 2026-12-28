@@ -3491,6 +3491,7 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   undo_batch_id?: number | null;
   id?: number;
   carried_over?: boolean;
+  can_edit_documentation?: boolean;
   origin_season_label?: string | null;
   occupancy_end_date?: string | null;
   /** Inclusive bed occupancy: `end` is the last firm day; a permitted follow-up may use the area until `occupied_end`. */

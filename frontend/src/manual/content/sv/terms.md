@@ -17,7 +17,7 @@ OpenFarmPlanner använder samma grundläggande begrepp i alla vyer. Här förkla
 ## Projekt och säsong
 
 - **Projekt** är en egen arbetsyta som vanligtvis omfattar en gård med dess odlingsytor, grödor, odlingsplaner, skördar, leverantörer och medlemmar. Du kan vara med i flera projekt.
-- **Säsong** är normalt en planeringsperiod på tolv månader som följer projektets **säsongsmönster**, till exempel med start den 1 januari eller 1 oktober. En odlingsplan hör alltid till en säsong. Fleråriga planer ligger kvar i sin ursprungliga säsong och är skrivskyddade under senare säsonger. Se [Projekt och säsonger](manual:projects-and-seasons).
+- **Säsong** är normalt en planeringsperiod på tolv månader som följer projektets **säsongsmönster**, till exempel med start den 1 januari eller 1 oktober. En odlingsplan hör alltid till en säsong. Fleråriga planer ligger kvar i sin ursprungliga säsong; under senare säsonger är planeringsuppgifterna skrivskyddade medan anteckningar och foton går att redigera. Se [Projekt och säsonger](manual:projects-and-seasons).
 
 ## Planerade och faktiska datum
 

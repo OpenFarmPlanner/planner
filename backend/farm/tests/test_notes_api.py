@@ -250,3 +250,357 @@ class NoteAttachmentApiTest(DRFAPITestCase):
 
         response = self.client.get(f'/openfarmplanner/api/notes/{self.plan.id}/attachments/')
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class ContinuingPerennialDocumentationApiTest(DRFAPITestCase):
+    """Documentation exception for continuing perennials in later seasons (#2057)."""
+
+    def setUp(self):
+        from farm.models import Season
+
+        self.user = User.objects.create_user(
+            username='perennialdocs', email='perennialdocs@example.com',
+            password='testpass', is_active=True,
+        )
+        self.project = Project.objects.create(
+            name='Perennial Docs Project', slug='perennial-docs-project',
+        )
+        ProjectMembership.objects.create(user=self.user, project=self.project, role='admin')
+        self.client.force_authenticate(user=self.user)
+        self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
+
+        self.season_2023 = Season.objects.create(
+            project=self.project, start_date=date(2023, 1, 1), end_date=date(2023, 12, 31),
+        )
+        self.season_2024 = Season.objects.create(
+            project=self.project, start_date=date(2024, 1, 1), end_date=date(2024, 12, 31),
+        )
+        self.season_2025 = Season.objects.create(
+            project=self.project, start_date=date(2025, 1, 1), end_date=date(2025, 12, 31),
+        )
+        self.season_2026 = Season.objects.create(
+            project=self.project, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+        )
+        self.season_2031 = Season.objects.create(
+            project=self.project, start_date=date(2031, 1, 1), end_date=date(2031, 12, 31),
+        )
+
+        self.location = Location.objects.create(name='Docs Location', project=self.project)
+        self.field = Field.objects.create(
+            name='Docs Field', location=self.location, project=self.project,
+        )
+        self.bed = Bed.objects.create(
+            name='Docs Bed', field=self.field, project=self.project, area_sqm=20,
+        )
+        self.other_bed = Bed.objects.create(
+            name='Other Docs Bed', field=self.field, project=self.project, area_sqm=20,
+        )
+        self.perennial_crop = Crop.objects.create(
+            name='Asparagus Docs', project=self.project, life_cycle='perennial',
+            standing_time_years=6, annual_harvest_window='04-15/06-20',
+            cultivation_types=['direct_sowing'],
+        )
+        self.other_crop = Crop.objects.create(
+            name='Rhubarb Docs', project=self.project, life_cycle='perennial',
+            standing_time_years=6, annual_harvest_window='04-01/06-01',
+            cultivation_types=['direct_sowing'],
+        )
+        self.annual_crop = Crop.objects.create(
+            name='Winter Leek Docs', project=self.project, life_cycle='annual',
+            growth_duration_days=180, harvest_duration_days=60,
+            cultivation_types=['direct_sowing'],
+        )
+
+        self.plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season_2024, crop=self.perennial_crop,
+            bed=self.bed, planning_type=PlantingPlan.PLANNING_TYPE_PERENNIAL,
+            planting_date=date(2024, 4, 10), clearing_date=date(2030, 10, 1),
+            area_usage_sqm=8, cultivation_type='direct_sowing', notes='',
+        )
+        self.cleared_plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season_2024, crop=self.perennial_crop,
+            bed=self.other_bed, planning_type=PlantingPlan.PLANNING_TYPE_PERENNIAL,
+            planting_date=date(2024, 4, 10), clearing_date=date(2025, 9, 1),
+            area_usage_sqm=4, cultivation_type='direct_sowing', notes='Cleared',
+        )
+        self.annual_carried = PlantingPlan.objects.create(
+            project=self.project, season=self.season_2025, crop=self.annual_crop,
+            bed=self.other_bed, planning_type=PlantingPlan.PLANNING_TYPE_SINGLE_CYCLE,
+            planting_date=date(2025, 9, 1), harvest_date=date(2026, 2, 15),
+            harvest_end_date=date(2026, 4, 15), area_usage_sqm=4,
+            cultivation_type='direct_sowing', notes='Annual original',
+        )
+
+    def _season_headers(self, season_id: int, project_id: int | None = None) -> dict[str, str]:
+        return {
+            'HTTP_X_PROJECT_ID': str(project_id if project_id is not None else self.project.id),
+            'HTTP_X_SEASON_ID': str(season_id),
+        }
+
+    def _make_png(self) -> SimpleUploadedFile:
+        from io import BytesIO
+
+        from PIL import Image
+
+        buf = BytesIO()
+        Image.new('RGB', (16, 16), (30, 120, 60)).save(buf, format='PNG')
+        return SimpleUploadedFile('field.png', buf.getvalue(), content_type='image/png')
+
+    def test_list_and_detail_expose_can_edit_documentation_flag(self):
+        list_res = self.client.get(
+            '/openfarmplanner/api/planting-plans/',
+            **self._season_headers(self.season_2026.id),
+        )
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        rows = {row['id']: row for row in list_res.data['results']}
+        self.assertTrue(rows[self.plan.id]['carried_over'])
+        self.assertTrue(rows[self.plan.id]['can_edit_documentation'])
+        self.assertTrue(rows[self.annual_carried.id]['carried_over'])
+        self.assertFalse(rows[self.annual_carried.id]['can_edit_documentation'])
+        self.assertNotIn(self.cleared_plan.id, rows)
+
+        detail_2026 = self.client.get(
+            f'/openfarmplanner/api/planting-plans/{self.plan.id}/?across_seasons=true&record_season={self.season_2026.id}',
+            **self._season_headers(self.season_2026.id),
+        )
+        self.assertEqual(detail_2026.status_code, status.HTTP_200_OK)
+        self.assertTrue(detail_2026.data['carried_over'])
+        self.assertTrue(detail_2026.data['can_edit_documentation'])
+
+        detail_2031 = self.client.get(
+            f'/openfarmplanner/api/planting-plans/{self.plan.id}/?across_seasons=true&record_season={self.season_2031.id}',
+            **self._season_headers(self.season_2031.id),
+        )
+        self.assertEqual(detail_2031.status_code, status.HTTP_200_OK)
+        self.assertFalse(detail_2031.data['carried_over'])
+        self.assertFalse(detail_2031.data['can_edit_documentation'])
+
+    def test_first_note_and_first_photo_from_later_season_share_original_plan(self):
+        patch_res = self.client.patch(
+            f'/openfarmplanner/api/planting-plans/{self.plan.id}/',
+            {'notes': 'Strong spears in 2026', 'project': self.project.id},
+            format='json',
+            **self._season_headers(self.season_2026.id),
+        )
+        self.assertEqual(patch_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(patch_res.data['id'], self.plan.id)
+        self.assertEqual(patch_res.data['notes'], 'Strong spears in 2026')
+        self.assertTrue(patch_res.data['carried_over'])
+        self.assertTrue(patch_res.data['can_edit_documentation'])
+
+        upload_res = self.client.post(
+            f'/openfarmplanner/api/notes/{self.plan.id}/attachments/',
+            {'image': self._make_png(), 'caption': 'May 2026'},
+            format='multipart',
+            **self._season_headers(self.season_2026.id),
+        )
+        self.assertEqual(upload_res.status_code, status.HTTP_201_CREATED)
+        attachment_id = upload_res.data['id']
+        attachment = NoteAttachment.objects.get(pk=attachment_id)
+        self.assertEqual(attachment.planting_plan_id, self.plan.id)
+        self.assertEqual(attachment.project_id, self.project.id)
+
+        try:
+            for season_id in (self.season_2024.id, self.season_2026.id):
+                detail = self.client.get(
+                    f'/openfarmplanner/api/planting-plans/{self.plan.id}/',
+                    **self._season_headers(season_id),
+                )
+                self.assertEqual(detail.status_code, status.HTTP_200_OK)
+                self.assertEqual(detail.data['notes'], 'Strong spears in 2026')
+                self.assertEqual(detail.data['note_attachment_count'], 1)
+                self.assertEqual(detail.data['season'], self.season_2024.id)
+                self.assertEqual(detail.data['clearing_date'], '2030-10-01')
+
+            delete_res = self.client.delete(
+                f'/openfarmplanner/api/attachments/{attachment_id}/',
+                **self._season_headers(self.season_2026.id),
+            )
+            self.assertEqual(delete_res.status_code, status.HTTP_204_NO_CONTENT)
+            self.assertEqual(NoteAttachment.objects.filter(planting_plan=self.plan).count(), 0)
+        finally:
+            NoteAttachment.objects.filter(pk=attachment_id).delete()
+
+    def test_mixed_note_and_protected_fields_are_atomically_rejected(self):
+        other_project = Project.objects.create(
+            name='Other Docs Project', slug='other-docs-project',
+        )
+        payloads = {
+            'bed': {'notes': 'Bypass', 'bed': self.other_bed.id},
+            'season': {'notes': 'Bypass', 'season': self.season_2026.id},
+            'area': {'notes': 'Bypass', 'area_usage_sqm': '12.00'},
+            'clearing_date': {'notes': 'Bypass', 'clearing_date': '2035-01-01'},
+            'crop': {'notes': 'Bypass', 'crop': self.other_crop.id},
+            'planting_date': {'notes': 'Bypass', 'planting_date': '2024-05-01'},
+            'other_project': {'notes': 'Bypass', 'project': other_project.id},
+        }
+        for label, payload in payloads.items():
+            with self.subTest(field=label):
+                res = self.client.patch(
+                    f'/openfarmplanner/api/planting-plans/{self.plan.id}/',
+                    payload,
+                    format='json',
+                    **self._season_headers(self.season_2026.id),
+                )
+                self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+                self.plan.refresh_from_db()
+                self.assertEqual(self.plan.notes, '')
+                self.assertEqual(self.plan.bed_id, self.bed.id)
+                self.assertEqual(self.plan.season_id, self.season_2024.id)
+                self.assertEqual(self.plan.area_usage_sqm, 8)
+                self.assertEqual(self.plan.clearing_date, date(2030, 10, 1))
+                self.assertEqual(self.plan.crop_id, self.perennial_crop.id)
+                self.assertEqual(self.plan.planting_date, date(2024, 4, 10))
+
+        put_res = self.client.put(
+            f'/openfarmplanner/api/planting-plans/{self.plan.id}/',
+            {'notes': 'Bypass via PUT'},
+            format='json',
+            **self._season_headers(self.season_2026.id),
+        )
+        self.assertEqual(put_res.status_code, status.HTTP_404_NOT_FOUND)
+        self.plan.refresh_from_db()
+        self.assertEqual(self.plan.notes, '')
+
+        del_res = self.client.delete(
+            f'/openfarmplanner/api/planting-plans/{self.plan.id}/',
+            **self._season_headers(self.season_2026.id),
+        )
+        self.assertEqual(del_res.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(PlantingPlan.objects.filter(pk=self.plan.id).exists())
+
+    def test_custom_non_calendar_season_ranges_respect_actual_bounds(self):
+        from farm.models import Season
+
+        custom_origin = Season.objects.create(
+            project=self.project, start_date=date(2024, 10, 1), end_date=date(2025, 9, 30),
+        )
+        custom_next = Season.objects.create(
+            project=self.project, start_date=date(2025, 10, 1), end_date=date(2026, 9, 30),
+        )
+        custom_after = Season.objects.create(
+            project=self.project, start_date=date(2027, 10, 1), end_date=date(2028, 9, 30),
+        )
+        custom_plan = PlantingPlan.objects.create(
+            project=self.project, season=custom_origin, crop=self.perennial_crop,
+            bed=self.bed, planning_type=PlantingPlan.PLANNING_TYPE_PERENNIAL,
+            planting_date=date(2024, 11, 1), clearing_date=date(2027, 3, 31),
+            area_usage_sqm=5, cultivation_type='direct_sowing', notes='',
+        )
+
+        ok_patch = self.client.patch(
+            f'/openfarmplanner/api/planting-plans/{custom_plan.id}/',
+            {'notes': 'Autumn-to-autumn season note'},
+            format='json',
+            **self._season_headers(custom_next.id),
+        )
+        self.assertEqual(ok_patch.status_code, status.HTTP_200_OK)
+        self.assertEqual(ok_patch.data['notes'], 'Autumn-to-autumn season note')
+
+        ok_photo = self.client.post(
+            f'/openfarmplanner/api/notes/{custom_plan.id}/attachments/',
+            {'image': self._make_png()},
+            format='multipart',
+            **self._season_headers(custom_next.id),
+        )
+        self.assertEqual(ok_photo.status_code, status.HTTP_201_CREATED)
+        NoteAttachment.objects.filter(pk=ok_photo.data['id']).delete()
+
+        denied_patch = self.client.patch(
+            f'/openfarmplanner/api/planting-plans/{custom_plan.id}/',
+            {'notes': 'After clearing'},
+            format='json',
+            **self._season_headers(custom_after.id),
+        )
+        self.assertEqual(denied_patch.status_code, status.HTTP_404_NOT_FOUND)
+
+        denied_photo = self.client.post(
+            f'/openfarmplanner/api/notes/{custom_plan.id}/attachments/',
+            {'image': self._make_png()},
+            format='multipart',
+            **self._season_headers(custom_after.id),
+        )
+        self.assertEqual(denied_photo.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_denies_annual_cleared_earlier_and_cross_project_plans(self):
+        # Annual carried over stays locked.
+        self.assertEqual(
+            self.client.patch(
+                f'/openfarmplanner/api/planting-plans/{self.annual_carried.id}/',
+                {'notes': 'No'},
+                format='json',
+                **self._season_headers(self.season_2026.id),
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.post(
+                f'/openfarmplanner/api/notes/{self.annual_carried.id}/attachments/',
+                {'image': self._make_png()},
+                format='multipart',
+                **self._season_headers(self.season_2026.id),
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        # Cleared perennial stays locked in later seasons.
+        self.assertEqual(
+            self.client.patch(
+                f'/openfarmplanner/api/planting-plans/{self.cleared_plan.id}/',
+                {'notes': 'No'},
+                format='json',
+                **self._season_headers(self.season_2026.id),
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        # Earlier season stays locked.
+        self.assertEqual(
+            self.client.patch(
+                f'/openfarmplanner/api/planting-plans/{self.plan.id}/',
+                {'notes': 'No'},
+                format='json',
+                **self._season_headers(self.season_2023.id),
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        # Cross-project denial.
+        other_user = User.objects.create_user(
+            username='otherperennial', email='otherperennial@example.com',
+            password='testpass', is_active=True,
+        )
+        other_project = Project.objects.create(
+            name='Other Perennial Project', slug='other-perennial-project',
+        )
+        ProjectMembership.objects.create(user=other_user, project=other_project, role='admin')
+        self.client.force_authenticate(user=other_user)
+        self.assertEqual(
+            self.client.patch(
+                f'/openfarmplanner/api/planting-plans/{self.plan.id}/',
+                {'notes': 'Cross project'},
+                format='json',
+                **self._season_headers(self.season_2026.id, project_id=other_project.id),
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.post(
+                f'/openfarmplanner/api/notes/{self.plan.id}/attachments/',
+                {'image': self._make_png()},
+                format='multipart',
+                **self._season_headers(self.season_2026.id, project_id=other_project.id),
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_originating_season_remains_fully_editable(self):
+        res = self.client.patch(
+            f'/openfarmplanner/api/planting-plans/{self.plan.id}/',
+            {'notes': 'Origin edit', 'area_usage_sqm': '10.00'},
+            format='json',
+            **self._season_headers(self.season_2024.id),
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['notes'], 'Origin edit')
+        self.assertEqual(str(res.data['area_usage_sqm']), '10.00')
+        self.assertFalse(res.data['carried_over'])
+        self.assertTrue(res.data['can_edit_documentation'])
+

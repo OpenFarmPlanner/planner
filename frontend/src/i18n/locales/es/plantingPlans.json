@@ -494,6 +494,7 @@
     "taskCancelled": "Cancelada",
     "bedArea": "Superficie total del bancal (m²)",
     "originReadOnly": "Serie de {{season}} · Datos de la serie en modo de solo lectura",
+    "originReadOnlyWithDocs": "Serie de {{season}} · Datos de planificación de solo lectura (notas y fotos editables)",
     "plantingDates": "Siembra y plantación",
     "seasonalRecords": "Registros de la temporada",
     "recordSeason": "Temporada que se muestra",
@@ -645,7 +646,9 @@
   },
   "carriedOver": {
     "description": "Continúa desde la temporada {{season}}. Aquí es de solo lectura.",
+    "descriptionWithDocs": "Continúa desde la temporada {{season}}. Datos de planificación de solo lectura; notas y fotos editables.",
     "unknownDescription": "Serie iniciada antes. Aquí es de solo lectura.",
+    "unknownDescriptionWithDocs": "Serie iniciada antes. Datos de planificación de solo lectura; notas y fotos editables.",
     "otherSeasonDescription": "Plan de cultivo de la temporada {{season}}. Aquí es de solo lectura.",
     "openOrigin": "Abrir en la temporada de origen",
     "count_one": "{{own}} iniciadas esta temporada · {{count}} continúa",

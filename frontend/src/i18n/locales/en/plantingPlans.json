@@ -484,6 +484,7 @@
     "taskCancelled": "Cancelled",
     "bedArea": "Total bed area (m²)",
     "originReadOnly": "Plan from {{season}} · Plan information is read-only",
+    "originReadOnlyWithDocs": "Plan from {{season}} · Planning fields are read-only (notes and photos can be edited)",
     "plantingDates": "Sowing and planting",
     "seasonalRecords": "Season records",
     "recordSeason": "Season to view",
@@ -630,7 +631,9 @@
   },
   "carriedOver": {
     "description": "Continues from season {{season}}. Read-only here.",
+    "descriptionWithDocs": "Continues from season {{season}}. Planning fields are read-only; notes and photos can be edited.",
     "unknownDescription": "Continues from an earlier planting. Read-only here.",
+    "unknownDescriptionWithDocs": "Continues from an earlier planting. Planning fields are read-only; notes and photos can be edited.",
     "otherSeasonDescription": "Planting plan from season {{season}}. Read-only here.",
     "openOrigin": "Open in originating season",
     "count_one": "{{own}} planted this season · {{count}} continues",

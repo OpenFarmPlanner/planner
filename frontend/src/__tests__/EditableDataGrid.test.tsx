@@ -3257,4 +3257,55 @@ describe('EditableDataGrid', () => {
       expect(screen.getByTestId('mode-1')).toHaveTextContent('edit');
     });
   });
+
+  it('opens editable NotesDrawer and saves via notes.onSave for read-only rows opted in by notes.canEditRow (#2057)', async () => {
+    const user = userEvent.setup();
+    const perennial = createGridRow({ id: 7, name: 'Spargel', notes: '' }) as TestGridRow & { carried_over: boolean; can_edit_documentation: boolean };
+    perennial.carried_over = true;
+    perennial.can_edit_documentation = true;
+    const annual = createGridRow({ id: 8, name: 'Lauch', notes: '' }) as TestGridRow & { carried_over: boolean; can_edit_documentation: boolean };
+    annual.carried_over = true;
+    annual.can_edit_documentation = false;
+    const props = basePropsWithRows([perennial, annual]);
+    const updateSpy = vi.spyOn(props.api, 'update');
+    const onNotesSave = vi.fn().mockImplementation(async ({ row: r, value }: { row: TestGridRow; value: string }) => ({
+      ...r,
+      notes: value,
+    }));
+
+    render(
+      <EditableDataGrid
+        {...props}
+        columns={[
+          ...props.columns,
+          { field: 'notes', headerName: 'Notes', width: 120 },
+        ]}
+        isReadOnlyRow={(item) => Boolean((item as typeof perennial).carried_over)}
+        notes={{
+          fields: [{ field: 'notes', labelKey: 'common:fields.notes', attachmentNoteIdField: 'id' }],
+          canEditRow: (item) => Boolean((item as typeof perennial).can_edit_documentation),
+          onSave: onNotesSave,
+        }}
+      />,
+    );
+
+    const openButtons = await screen.findAllByRole('button', { name: mockT('notes.editEmpty') });
+    await user.click(openButtons[0]);
+    expect(await screen.findByRole('button', { name: mockT('actions.save') })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: mockT('actions.save') }));
+    await waitFor(() => {
+      expect(onNotesSave).toHaveBeenCalledWith(expect.objectContaining({
+        row: expect.objectContaining({ id: 7 }),
+        field: 'notes',
+      }));
+    });
+    expect(updateSpy).not.toHaveBeenCalled();
+
+    // Annual carried-over row without canEditRow stays read-only inside NotesDrawer.
+    const refreshedButtons = await screen.findAllByRole('button', { name: mockT('notes.editEmpty') });
+    await user.click(refreshedButtons[refreshedButtons.length - 1]);
+    expect(screen.queryByRole('button', { name: mockT('actions.save') })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: mockT('actions.close') })).toBeInTheDocument();
+    expect(updateSpy).not.toHaveBeenCalled();
+  });
 });

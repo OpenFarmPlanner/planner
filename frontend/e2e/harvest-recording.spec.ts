@@ -81,7 +81,7 @@ test('opens the shared harvest form from readonly carried plan details', async (
   await page.goto('/app/planting-plans');
   await page.getByRole('searchbox', { name: 'Anbaupläne durchsuchen' }).fill('Rhabarber');
   const row = page.locator('[role="row"][data-id]').filter({ hasText: 'Rhabarber' });
-  await expect(row.getByRole('button', { name: 'Läuft weiter aus Saison 2024. Hier nur lesbar.' })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Läuft weiter aus Saison 2024. Planungsdaten schreibgeschützt, Notizen und Fotos bearbeitbar.' })).toBeVisible();
   const id = await row.getAttribute('data-id');
   await page.getByRole('button', { name: 'Spalten', exact: true }).click();
   const actualColumn = page.getByRole('checkbox', { name: 'Tatsächliche Ernte' });
