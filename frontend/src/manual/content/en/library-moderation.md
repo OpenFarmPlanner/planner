@@ -162,6 +162,8 @@ Tick open contributions (at most 50) and choose **Approve … selected contribut
 
 The filters narrow the list by person, type, crop, submission date and AI suggestion.
 
+Selecting a column header sorts the list, selecting it again reverses the order: contributions by **Entry**, **Type**, **Proposed by** or **Date** (in the **Rejected** view: **Rejected**). On narrow screens, choose the order under **Sort by** next to the filters. Crop species proposals, removed crops and moderator requests can be sorted too. Your browser remembers the order; filters are not saved.
+
 ### Change packages
 
 A tool with an API token can prepare changes. They appear as a package at the top of the list and wait for **Review all** and **Confirm all** (see [Prepare changes to the crop library](manual:ai-assistants#prepare-changes-to-the-crop-library-api-token)).

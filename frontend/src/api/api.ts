@@ -228,6 +228,16 @@ export async function fetchAllPaginated<T>(
   };
 }
 
+/** `path` with the given filters as its query string; empty ones are left out. */
+const withQuery = (path: string, params: object = {}): string => {
+  const query = new URLSearchParams(
+    Object.entries(params)
+      .filter(([, value]) => value !== undefined && value !== '')
+      .map(([key, value]) => [key, String(value)]),
+  ).toString();
+  return query ? `${path}?${query}` : path;
+};
+
 const getActiveProjectId = (): number | null => {
   if (typeof window === 'undefined') {
     return null;
@@ -436,6 +446,10 @@ export const cropSpeciesAPI = {
     },
     signal?: AbortSignal,
   ) => http.get<PaginatedResponse<CropSpecies>>('/crop-species/', { params, signal }),
+  /** Every page of the list, e.g. all open proposals for the moderation page. */
+  listAll: (params?: { include_proposed?: boolean; status?: CropSpecies['status'] }) => (
+    fetchAllPaginated<CropSpecies>(withQuery('/crop-species/', params))
+  ),
   propose: (name: string, languageCode?: string) => http.post<CropSpecies>('/crop-species/', {
     name,
     ...(languageCode ? { translations: [{ language_code: languageCode, common_name: name }] } : {}),
@@ -544,12 +558,9 @@ type PublicCropListFilters = { q?: string; name?: string; variety?: string; crop
 export const publicCropAPI = {
   list: (params?: PublicCropListFilters & { page_size?: number; page?: number }, signal?: AbortSignal) =>
     http.get<PaginatedResponse<PublicCrop>>('/public-crops/', { params, signal }),
-  listAll: (params?: PublicCropListFilters) => {
-    const query = new URLSearchParams(
-      Object.entries(params ?? {}).filter(([, value]) => value !== undefined && value !== '').map(([key, value]) => [key, String(value)]),
-    ).toString();
-    return fetchAllPaginated<PublicCrop>(query ? `/public-crops/?${query}` : '/public-crops/');
-  },
+  listAll: (params?: PublicCropListFilters) => (
+    fetchAllPaginated<PublicCrop>(withQuery('/public-crops/', params))
+  ),
   get: (id: number) => http.get<PublicCrop>(`/public-crops/${id}/`),
   update: (
     id: number,
@@ -652,6 +663,13 @@ export const publicCropAPI = {
     without_packages?: 1;
   }) =>
     http.get<PublicCropChangeProposalQueuePage>('/public-crops/pending-change-proposals/', { params }),
+  /** Every page of a queue view: the moderation page sorts and filters all of it (#3223). */
+  allPendingChangeProposals: (params?: {
+    status?: PublicCropChangeProposalQueueStatus;
+    without_packages?: 1;
+  }) => fetchAllPaginated<PublicCropChangeProposal>(
+    withQuery('/public-crops/pending-change-proposals/', params),
+  ),
   // A contribution's conversation between the moderators and its contributor (#2753).
   moderatorContributionMessages: (id: number) =>
     http.get<ModeratorMessageThread>(`/public-crops/contribution-messages/${id}/`),

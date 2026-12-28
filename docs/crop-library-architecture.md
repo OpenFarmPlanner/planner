@@ -3732,6 +3732,42 @@ contributions, contribution rules). Three rules keep this safe:
 The "new replies" view keeps a decided contribution with its new status, as
 it still waits for the reply to be handled.
 
+#### Sorting and complete lists (#3223)
+
+The column headers of the moderation tables sort in the browser
+(`crop-library/moderationSort.ts`, `SortableTableCell`):
+
+| Table | Sortable columns | Default |
+| --- | --- | --- |
+| Contributions (each of the three views) | Entry, Type, Proposed by, Date | the server's order: oldest first, latest decision first (*Rejected*), longest waiting reply first (*New replies*) |
+| Crop species proposals | Name, Proposed by | name |
+| Removed crops | Name, Reason, Date | name |
+| Moderator requests | User, Date | newest first |
+
+- Text is compared as the row shows it, with the UI locale and numbers by
+  value ("#2" before "#12"); dates by the value the view's date column shows.
+  Rows with the same value keep the server's order in both directions, rows
+  without a value come last in both.
+- The default of the contributions, species proposals and requests leaves the
+  server's order untouched. Removed crops are always sorted here, because the
+  server orders them by their stored name, not the localized one.
+- The order is remembered per table and browser (`moderationSort.<table>`,
+  `viewStateStorage.ts`), the three contribution views separately. Filters are
+  not stored ([search](./search.md)).
+- Below `md` the contributions table hides columns, so its filters add a
+  *Sort by* field over the same state.
+- The bulk approval dialog lists the selection in the visible order. Changes
+  of the **same entry** are still approved in the queue's order, so sorting
+  never applies an older change on top of a newer one.
+- Change packages above the queue are not sorted.
+
+Sorting needs the whole list, so the three contribution views and the species
+proposals load every page (`fetchAllPaginated`). The server orderings are
+unique (`created_at, id`; `reviewed_at, updated_at, id`; reply time, `id`; the
+unique species name), so pages do not overlap by themselves. A decision made
+by someone else while pages load can still shift the offsets: repeated rows
+are dropped by id, and a skipped row appears with the next refresh.
+
 ### Moderator role: invitations, removal and record (#2923)
 
 The role is the `Public Library Moderators` group (or the permission

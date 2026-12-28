@@ -1465,6 +1465,11 @@
     },
     "moderation": {
       "title": "Kulturbibliothek moderieren",
+      "sort": {
+        "label": "Sortieren nach",
+        "ascending": "{{column}} (aufsteigend)",
+        "descending": "{{column}} (absteigend)"
+      },
       "forbidden": "Du hast keine Berechtigung für die Moderation der Kulturbibliothek.",
       "loadError": "Die Moderationsdaten konnten nicht geladen werden.",
       "actionError": "Die Moderationsaktion konnte nicht ausgeführt werden.",

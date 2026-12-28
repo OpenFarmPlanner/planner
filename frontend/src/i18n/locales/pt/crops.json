@@ -1509,6 +1509,11 @@
     },
     "moderation": {
       "title": "Moderar biblioteca de culturas",
+      "sort": {
+        "label": "Ordenar por",
+        "ascending": "{{column}} (ascendente)",
+        "descending": "{{column}} (descendente)"
+      },
       "forbidden": "Não tem permissão para moderar a biblioteca de culturas.",
       "loadError": "Não foi possível carregar os dados de moderação.",
       "actionError": "Não foi possível concluir a ação de moderação.",

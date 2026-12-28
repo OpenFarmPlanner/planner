@@ -1,0 +1,29 @@
+id = "moderation-sorting"
+category = "improved"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Moderationstabellen lassen sich nach Spalten sortieren, und Beiträge werden nicht mehr nach 100 abgeschnitten."
+
+[text.en]
+summary = "Moderation tables can be sorted by column, and contributions are no longer cut off after 100."
+
+[text.fr]
+summary = "Les tableaux de modération se trient par colonne et les contributions ne sont plus limitées à 100."
+
+[text.es]
+summary = "Las tablas de moderación se ordenan por columna y las contribuciones ya no se cortan tras 100."
+
+[text.it]
+summary = "Le tabelle di moderazione si ordinano per colonna e i contributi non si fermano più a 100."
+
+[text.pt]
+summary = "As tabelas de moderação ordenam-se por coluna e as contribuições deixam de parar nas 100."
+
+[text.nl]
+summary = "Moderatietabellen zijn per kolom te sorteren en bijdragen worden niet meer na 100 afgekapt."
+
+[text.sv]
+summary = "Modereringstabellerna kan sorteras efter kolumn och bidragen klipps inte längre av efter 100."

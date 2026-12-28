@@ -1511,6 +1511,11 @@
     },
     "moderation": {
       "title": "Moderar la biblioteca de cultivos",
+      "sort": {
+        "label": "Ordenar por",
+        "ascending": "{{column}} (ascendente)",
+        "descending": "{{column}} (descendente)"
+      },
       "forbidden": "No tienes permiso para moderar la biblioteca de cultivos.",
       "loadError": "No se han podido cargar los datos de moderación.",
       "actionError": "No se ha podido completar la acción de moderación.",

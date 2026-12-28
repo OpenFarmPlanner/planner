@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Box, Button, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import CheckOutlinedIcon from '@mui/icons-material/CheckOutlined';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
@@ -29,6 +30,8 @@ export interface ChangeProposalQueueToolbarProps {
   showAiSuggestionFilter?: boolean;
   onFiltersChange: (filters: QueueFilters) => void;
   onBulkApprove: () => void;
+  /** The "Sort by" field of narrow windows, after the filters (#3223). */
+  sortControl?: ReactNode;
 }
 
 /** Filters of the contributions queue and its bulk approval action (#2394). */
@@ -42,6 +45,7 @@ export default function ChangeProposalQueueToolbar({
   showAiSuggestionFilter = false,
   onFiltersChange,
   onBulkApprove,
+  sortControl,
 }: ChangeProposalQueueToolbarProps) {
   const { t } = useTranslation('crops');
   const prefix = 'library.moderation.contributions';
@@ -143,6 +147,7 @@ export default function ChangeProposalQueueToolbar({
             ))}
           </TextField>
         ) : null}
+        {sortControl}
       </Box>
       {showBulkActions ? (
         <Stack

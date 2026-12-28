@@ -1511,6 +1511,11 @@
     },
     "moderation": {
       "title": "Modérer la bibliothèque de cultures",
+      "sort": {
+        "label": "Trier par",
+        "ascending": "{{column}} (croissant)",
+        "descending": "{{column}} (décroissant)"
+      },
       "forbidden": "Vous n'avez pas l'autorisation de modérer la bibliothèque de cultures.",
       "loadError": "Les données de modération n'ont pas pu être chargées.",
       "actionError": "L'action de modération n'a pas pu être effectuée.",
