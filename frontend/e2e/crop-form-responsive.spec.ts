@@ -1072,6 +1072,61 @@ test('supplier editor assigns another supplier with package sizes and discards a
   expect(unchanged.supplier_data).toHaveLength(2);
 });
 
+test('supplier editor blocks choosing another offer supplier before sending a write request (#3203)', async ({ page, request }, testInfo) => {
+  await loginWithDeterministicProject(page, request, `supplier-duplicate-${testInfo.workerIndex}`);
+  const supplierA = await apiRequest<{ id: number }>(page, 'POST', '/suppliers/', { name: 'Samenhof A' });
+  const supplierB = await apiRequest<{ id: number }>(page, 'POST', '/suppliers/', { name: 'Saatgut B' });
+  await apiRequest(page, 'POST', '/suppliers/', { name: 'Saatgut C' });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Duplicate check crop',
+    supplier_data_input: [
+      { supplier_id: supplierA.id, supplier_product_name: 'Article A' },
+      { supplier_id: supplierB.id, supplier_product_name: 'Article B' },
+    ],
+  });
+
+  const duplicateMessage = 'Für diesen Lieferanten sind bereits Daten für diese Kultur vorhanden.';
+  const patchRequests: string[] = [];
+  page.on('request', (req) => {
+    if (req.method() === 'PATCH' && req.url().includes(`/api/crops/${crop.id}/`)) {
+      patchRequests.push(req.url());
+    }
+  });
+
+  await page.goto(`/app/crops?cropId=${crop.id}`);
+  await selectSupplierOfferAction(page, 'Saatgut B', 'Lieferantendaten bearbeiten: Saatgut B');
+  const dialog = page.getByRole('dialog', { name: 'Lieferanten & Packungsgrößen' });
+  const entry = dialog.getByTestId('crop-supplier-data-row').first();
+  const supplierField = entry.getByRole('combobox', { name: 'Saatgutlieferant', exact: true });
+  await expect(supplierField).toHaveText('Saatgut B');
+  await supplierField.click();
+  await page.getByRole('option', { name: 'Samenhof A', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+
+  await expect(entry.getByText(duplicateMessage, { exact: true })).toBeVisible();
+  await expect(supplierField).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'Speichern', exact: true })).toBeEnabled();
+  expect(patchRequests).toEqual([]);
+
+  await supplierField.click();
+  await page.getByRole('option', { name: 'Saatgut C', exact: true }).click();
+  await expect(entry.getByText(duplicateMessage, { exact: true })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Änderungen verwerfen?' }).getByRole('button', { name: 'Verwerfen', exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  const section = page.getByRole('region', { name: 'Lieferantendaten', exact: true });
+  await section.getByRole('button', { name: 'Lieferant zuordnen', exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await supplierField.click();
+  await page.getByRole('option', { name: 'Samenhof A', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+
+  await expect(entry.getByText(duplicateMessage, { exact: true })).toBeVisible();
+  await expect(supplierField).toBeFocused();
+  expect(patchRequests).toEqual([]);
+});
+
 test.describe('crop page growing methods (#2912, #3096)', () => {
   test.beforeEach(async ({ page, request }, testInfo) => {
     await loginWithDeterministicProject(page, request, `crop-growing-methods-${testInfo.workerIndex}`);

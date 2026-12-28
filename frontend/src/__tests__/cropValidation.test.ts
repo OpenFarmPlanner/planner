@@ -666,6 +666,19 @@ describe('supplier offer entry validation (#2805)', () => {
       { packaging_sizes: [] },
     ]);
     expect([...duplicateNames]).toEqual([1]);
+
+    const againstExisting = getAllSupplierEntryIssues(
+      [
+        { supplier_id: 2, packaging_sizes: [] },
+        { supplier_id: 3, packaging_sizes: [] },
+        { supplier_name_input: '  bingenheimer  ', packaging_sizes: [] },
+      ],
+      [
+        { id: 10, supplier: { id: 2, name: 'Samenhof A' }, packaging_sizes: [] },
+        { id: 11, supplier_name_input: 'Bingenheimer', packaging_sizes: [] },
+      ],
+    );
+    expect(againstExisting.map((entry) => entry.duplicateSupplier)).toEqual([true, false, true]);
   });
 
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
