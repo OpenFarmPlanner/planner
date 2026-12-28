@@ -130,8 +130,23 @@
     "seedlings": "Périodes en pépinière par culture. Cette vue est en lecture seule et n'affiche que les cultures en pépinière pertinentes de l'année en cours."
   },
   "seedlings": {
-    "emptyState": "Aucune période en pépinière disponible pour cette année.",
-    "plantsUnit": "plants"
+    "emptyState": {
+      "title": "Aucune période en pépinière",
+      "description": "Elles proviennent des séries plantées avec des plants autoproduits."
+    },
+    "noMatches": "Aucune période en pépinière ne correspond à votre recherche.",
+    "plantsUnit": "plants",
+    "omitted": {
+      "summary_one": "{{count}} série n’est pas affichée :",
+      "summary_other": "{{count}} séries ne sont pas affichées :",
+      "summary_many": "{{count}} séries ne sont pas affichées :",
+      "plantingDate_one": "{{count}} sans date de plantation prévue",
+      "plantingDate_other": "{{count}} sans date de plantation prévue",
+      "plantingDate_many": "{{count}} sans date de plantation prévue",
+      "duration_one": "{{count}} sans durée en pépinière",
+      "duration_other": "{{count}} sans durée en pépinière",
+      "duration_many": "{{count}} sans durée en pépinière"
+    }
   },
   "requirements": {
     "field": {

@@ -61,6 +61,7 @@ Ao atribuir um canteiro, a rotação de culturas é verificada. Se a mesma famí
 **Planeamento de culturas → Calendário** mostra as séries numa linha temporal. Ajuda a identificar a ocupação, as fases de viveiro, os períodos de colheita e as sobreposições.
 
 - Alterne entre as vistas de ocupação e de viveiro.
+- A vista de viveiro mostra as transplantações de plantas de viveiro próprias; as sementeiras diretas e as plantas compradas não têm fase de viveiro. Se a uma série faltar a data de transplantação planeada ou a duração em viveiro, uma linha acima do calendário indica o número e o motivo, por exemplo «3 séries não são apresentadas: 2 sem data de transplantação planeada, 1 sem duração em viveiro». Selecione um motivo para chegar à série ou à cultura; se forem várias, escolha primeiro numa lista. Uma data real por si só não basta.
 - Passe o rato sobre um registo para ver os detalhes.
 - **Mover período** arrasta uma série para a esquerda ou para a direita. Todas as fases movem-se em conjunto.
 - Se a área livre do canteiro não chegar para o novo período, o calendário contorna a barra a vermelho e indica quanta área falta. Ao largá-la, **Utilizar área restante** guarda em conjunto o novo período e a área reduzida; **Cancelar** deixa a série inalterada. Se não houver área livre, se a área resultar de linhas, do Gráfico ou de plantas individuais, ou se já houver datas, colheitas ou perdas registadas, só pode cancelar.

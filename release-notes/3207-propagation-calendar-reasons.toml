@@ -1,0 +1,36 @@
+id = "3207-propagation-calendar-reasons"
+category = "fixed"
+highlight = false
+link = "/app/gantt-chart?view=seedlings"
+
+[text.de]
+title = "Anzuchtkalender erklärt, was fehlt"
+summary = "Die Anzuchtansicht sagt jetzt, warum sie leer ist und welche Anbaupläne ohne Pflanztermin oder Anzuchtdauer fehlen."
+
+[text.en]
+title = "Propagation calendar says what is missing"
+summary = "The propagation view now says why it is empty and which plans lack a planting date or propagation duration."
+
+[text.fr]
+title = "Le calendrier de pépinière dit ce qui manque"
+summary = "La vue pépinière indique pourquoi elle est vide et quelles séries n’ont pas de date de plantation ou de durée."
+
+[text.es]
+title = "El calendario de semillero dice qué falta"
+summary = "La vista de semillero indica por qué está vacía y qué series no tienen fecha de plantación o duración."
+
+[text.it]
+title = "Il calendario del vivaio dice cosa manca"
+summary = "La vista del vivaio indica perché è vuota e quali serie non hanno data di trapianto o durata in vivaio."
+
+[text.pt]
+title = "O calendário de viveiro diz o que falta"
+summary = "A vista de viveiro indica porque está vazia e que séries não têm data de transplantação ou duração."
+
+[text.nl]
+title = "Opkweekkalender meldt wat ontbreekt"
+summary = "De opkweekweergave zegt nu waarom ze leeg is en welke teelten geen plantdatum of opkweekduur hebben."
+
+[text.sv]
+title = "Förkultiveringskalendern visar vad som saknas"
+summary = "Vyn visar nu varför den är tom och vilka planer som saknar planteringsdatum eller förkultiveringstid."

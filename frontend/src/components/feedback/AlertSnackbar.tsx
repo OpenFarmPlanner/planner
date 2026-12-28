@@ -63,7 +63,10 @@ export function AlertSnackbar({
 }: AlertSnackbarProps) {
   const [snackbarNode, setSnackbarNode] = useState<HTMLDivElement | null>(null);
   const fullscreen = useFullscreenElement();
-  const hasOpenModalDialog = useHasOpenModalDialog(open);
+  // The node outlives `open` by the exit transition. Until it is gone, the snackbar
+  // stays clear of the dialog's actions: a touch on one of them dismisses the
+  // snackbar first, which would otherwise drop onto the button and take the click.
+  const hasOpenModalDialog = useHasOpenModalDialog(open || snackbarNode !== null);
   // The snackbar is layered above open dialogs, so lift it clear of the
   // topmost dialog's actions instead of covering them.
   const dialogActionsClearance = useDialogActionsClearance(

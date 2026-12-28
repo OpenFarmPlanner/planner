@@ -219,7 +219,7 @@ describe('AlertSnackbar', () => {
       return DOMRect.fromRect({ x: 0, y: 0, width: 0, height: 0 });
     });
 
-    function LongDialogHarness({ dialogOpen }: { dialogOpen: boolean }) {
+    function LongDialogHarness({ dialogOpen, snackbarOpen = true }: { dialogOpen: boolean; snackbarOpen?: boolean }) {
       return (
         <ThemeProvider theme={theme}>
           <Dialog open={dialogOpen} onClose={() => undefined}>
@@ -229,14 +229,24 @@ describe('AlertSnackbar', () => {
               <Button>Apply</Button>
             </DialogActions>
           </Dialog>
-          <AlertSnackbar open message="Apply failed" severity="error" onClose={() => undefined} />
+          <AlertSnackbar open={snackbarOpen} message="Apply failed" severity="error" onClose={() => undefined} />
         </ThemeProvider>
       );
     }
 
     const { rerender } = render(<LongDialogHarness dialogOpen />);
-    const snackbarRoot = screen.getByRole('alert').closest('.MuiSnackbar-root') as HTMLElement;
+    let snackbarRoot = screen.getByRole('alert').closest('.MuiSnackbar-root') as HTMLElement;
     // 8px theme gap above the footer.
+    await waitFor(() => expect(snackbarRoot.style.bottom).toBe(`${viewportHeight - actionsTop + 8}px`));
+
+    // While it fades out it must not drop onto the dialog's buttons.
+    rerender(<LongDialogHarness dialogOpen snackbarOpen={false} />);
+    expect(snackbarRoot).toBeInTheDocument();
+    expect(snackbarRoot.style.bottom).toBe(`${viewportHeight - actionsTop + 8}px`);
+    await waitFor(() => expect(snackbarRoot).not.toBeInTheDocument());
+
+    rerender(<LongDialogHarness dialogOpen />);
+    snackbarRoot = screen.getByRole('alert').closest('.MuiSnackbar-root') as HTMLElement;
     await waitFor(() => expect(snackbarRoot.style.bottom).toBe(`${viewportHeight - actionsTop + 8}px`));
 
     rerender(<LongDialogHarness dialogOpen={false} />);

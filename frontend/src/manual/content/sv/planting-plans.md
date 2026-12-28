@@ -65,6 +65,7 @@ När du väljer en bädd kontrolleras växtföljden. Du får ett meddelande om s
 Under **Odlingsplanering → Kalender** ser du dina odlingsplaner på en tidslinje. Där får du en överblick över beläggning, förkultivering, skördeperioder och överlappningar.
 
 - Växla mellan vyerna för beläggning och förkultivering.
+- Förkultiveringsvyn visar utplantering av egna plantor. Direktsådder och inköpta plantor har ingen förkultivering. Om en odlingsplan saknar planerat planteringsdatum eller förkultiveringstid visar en rad ovanför kalendern antalet och orsaken, till exempel ”3 odlingsplaner visas inte: 2 utan planerat planteringsdatum, 1 utan förkultiveringstid”. Välj en orsak för att komma till odlingsplanen eller grödan. Om det finns flera väljer du först i en lista. Enbart ett faktiskt datum räcker inte.
 - Håll pekaren över en post för att se detaljer.
 - Med **Flytta period** kan du dra en odlingsplan åt vänster eller höger. Alla faser flyttas tillsammans.
 - Om den lediga ytan i bädden är för liten under den nya perioden får stapeln en röd ram och kalendern visar hur mycket yta som saknas. När du släpper stapeln kan du välja **Använd återstående yta** för att spara den nya perioden och den minskade ytan samtidigt. Välj **Avbryt** för att lämna odlingsplanen oförändrad. Du kan bara avbryta om ingen yta är ledig, om ytan bestäms av rader, grafikvyn eller enskilda plantor eller om datum, skördar eller bortfall redan har registrerats.

@@ -61,6 +61,7 @@ Beim Zuordnen eines Beets wird die Fruchtfolge geprüft. Steht dieselbe Pflanzen
 **Anbauplanung → Kalender** zeigt deine Anbaupläne auf einer Zeitachse. So erkennst du Belegungen, Anzuchtphasen, Erntezeiträume und Überschneidungen.
 
 - Wechsle zwischen der Belegungs- und der Anzuchtansicht.
+- Die Anzuchtansicht zeigt Pflanzungen aus eigener Anzucht; Direktsaaten und gekaufte Jungpflanzen haben keine Anzucht. Fehlt einem Anbauplan der geplante Pflanztermin oder die Anzuchtdauer, nennt eine Zeile über dem Kalender Anzahl und Grund, etwa „3 Anbaupläne werden nicht angezeigt: 2 ohne geplanten Pflanztermin, 1 ohne Anzuchtdauer“. Ein Klick auf den Grund führt zum Anbauplan oder zur Kultur, bei mehreren zuerst zu einer Auswahl. Ein Ist-Termin allein genügt nicht.
 - Fahre über einen Eintrag, um Details zu sehen.
 - Mit **Zeitraum verschieben** ziehst du einen Anbauplan nach links oder rechts. Alle Phasen werden gemeinsam verschoben.
 - Reicht die freie Beetfläche im neuen Zeitraum nicht, umrandet der Kalender den Balken rot und zeigt, wie viel Fläche fehlt. Nach dem Loslassen speicherst du mit **Restfläche übernehmen** den neuen Zeitraum und die verkleinerte Fläche gemeinsam; mit **Abbrechen** bleibt der Anbauplan unverändert. Ist keine Fläche frei, ergibt sich die Fläche aus Reihen, der Grafik oder Einzelpflanzen, oder sind schon Termine, Ernten oder Ausfälle erfasst, kannst du nur abbrechen.

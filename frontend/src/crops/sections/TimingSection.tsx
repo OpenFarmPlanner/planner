@@ -378,6 +378,7 @@ export function TimingSection({
           {errors.cultivation_types ? <FormHelperText>{errors.cultivation_types}</FormHelperText> : null}
         </FormControl>
         <TextField
+          data-demand-field="propagation_duration_days"
           sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('propagation_duration_days'), propagationDurationPin?.fieldSx)}
           type="number"
           label={t('form.propagationDurationDays')}

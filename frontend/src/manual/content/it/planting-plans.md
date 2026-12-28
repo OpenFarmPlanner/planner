@@ -61,6 +61,7 @@ Quando assegni un’aiuola viene verificata la rotazione colturale. Se la stessa
 **Pianificazione colturale → Calendario** mostra le tue serie su una linea del tempo. Ti aiuta a vedere occupazione, fasi di vivaio, periodi di raccolta e sovrapposizioni.
 
 - Passa dalla vista di occupazione a quella del vivaio.
+- La vista del vivaio mostra i trapianti di piantine autoprodotte; le semine dirette e le piantine acquistate non hanno una fase di vivaio. Se a una serie manca la data di trapianto pianificata o la durata in vivaio, una riga sopra il calendario indica il numero e il motivo, ad esempio «3 serie non sono mostrate: 2 senza data di trapianto pianificata, 1 senza durata in vivaio». Seleziona un motivo per arrivare alla serie o alla coltura; se sono più di una, scegli prima da un elenco. Una data effettiva da sola non basta.
 - Passa il puntatore su una voce per vederne i dettagli.
 - **Sposta periodo** trascina una serie a sinistra o a destra. Tutte le fasi si spostano insieme.
 - Se la superficie libera dell’aiuola non basta nel nuovo periodo, il calendario contorna la barra in rosso e indica quanta superficie manca. Quando la rilasci, **Usa superficie rimanente** salva insieme il nuovo periodo e la superficie ridotta; **Annulla** lascia la serie invariata. Se non c’è superficie libera, se la superficie deriva da file, dalla Grafica o da piante singole, oppure se sono già registrate date, raccolte o perdite, puoi solo annullare.

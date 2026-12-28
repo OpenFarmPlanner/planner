@@ -130,8 +130,20 @@
     "seedlings": "Anzuchtzeiträume nach Kultur. Diese Ansicht ist schreibgeschützt und zeigt nur relevante Voranzuchten im aktuellen Jahr."
   },
   "seedlings": {
-    "emptyState": "Keine Anzuchtzeiträume für dieses Jahr vorhanden.",
-    "plantsUnit": "Pflanzen"
+    "emptyState": {
+      "title": "Keine Anzuchtzeiträume",
+      "description": "Anzuchtzeiträume entstehen aus Anbauplänen mit Pflanzung aus eigener Anzucht."
+    },
+    "noMatches": "Zu deiner Suche gibt es keine Anzuchtzeiträume.",
+    "plantsUnit": "Pflanzen",
+    "omitted": {
+      "summary_one": "{{count}} Anbauplan wird nicht angezeigt:",
+      "summary_other": "{{count}} Anbaupläne werden nicht angezeigt:",
+      "plantingDate_one": "{{count}} ohne geplanten Pflanztermin",
+      "plantingDate_other": "{{count}} ohne geplanten Pflanztermin",
+      "duration_one": "{{count}} ohne Anzuchtdauer",
+      "duration_other": "{{count}} ohne Anzuchtdauer"
+    }
   },
   "requirements": {
     "field": {
