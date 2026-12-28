@@ -2573,7 +2573,11 @@
       "partlyPublished": "”{{name}}” har synkroniserats. Några av dina värden publicerades direkt. De övriga väntar på att granskas av moderatorerna.",
       "notesLanguageAriaLabel": "Språk för delade anteckningar",
       "notesLanguageAdd": "Lägg till som version på {{language}}",
-      "notesLanguageImprove": "Förbättra versionen på {{language}}"
+      "notesLanguageImprove": "Förbättra versionen på {{language}}",
+      "notPullableOutOfRange": "Överförs inte: värdet i grödbiblioteket ligger utanför det tillåtna intervallet.",
+      "notPullableOutOfRangeReason": "Värdet i grödbiblioteket ligger utanför det tillåtna intervallet.",
+      "summarySkippedPull_one": "{{count}} värde överförs inte",
+      "summarySkippedPull_other": "{{count}} värden överförs inte"
     },
     "unlink": {
       "menuItem": "Ta bort koppling",
@@ -2827,7 +2831,8 @@
         "safeUpdates": "Säkert uppdaterade värden",
         "safeFills": "Nyligen ifyllda värden som saknades",
         "protectedPins": "Skyddade lokalt låsta värden",
-        "conflicts": "Lokala värden i konflikt"
+        "conflicts": "Lokala värden i konflikt",
+        "blockedFields": "Fält som inte överfördes"
       },
       "conflictStrategyTitle_one": "Hantering av {{count}} lokalt värde i konflikt ({{crops}} gröda)",
       "conflictStrategyTitle_other": "Hantering av {{count}} lokala värden i konflikt ({{crops}} grödor)",
@@ -2847,7 +2852,8 @@
         "safe_update": "Säker uppdatering",
         "safe_fill": "Fyll i saknat värde",
         "protected_pin": "Låst lokalt – skyddat",
-        "conflict": "Konflikt"
+        "conflict": "Konflikt",
+        "pull_blocked": "Överförs inte"
       },
       "conflictReasons": {
         "both_changed": "Ändrat lokalt och i biblioteket",
@@ -2889,7 +2895,9 @@
         "sowing_depth": "Sådjup (cm)",
         "seed_rate": "Utsädesmängd",
         "seeding_requirement": "Utsädesbehov"
-      }
+      },
+      "blockedOutcomeCount_one": "{{count}} fält överfördes inte.",
+      "blockedOutcomeCount_other": "{{count}} fält överfördes inte."
     },
     "contributions": {
       "myHeading": "Mina bidrag",

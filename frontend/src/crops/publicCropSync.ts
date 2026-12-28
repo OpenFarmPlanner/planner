@@ -1,4 +1,8 @@
-import type { PublicCropSyncFieldChange, PublicCropSyncPinBlockedReason } from '../api/types';
+import type {
+  PublicCropSyncFieldChange,
+  PublicCropSyncPinBlockedReason,
+  PublicCropSyncPullBlockedReason,
+} from '../api/types';
 import { isEmptyPublicValue } from '../crop-library/components/publicCropLibrary/formatters';
 
 /**
@@ -26,6 +30,11 @@ export function canKeepSyncFieldLocally(change: PublicCropSyncFieldChange): bool
   return change.pinnable === true;
 }
 
+/** Whether the library value is skipped on pull (e.g. out of range). */
+export function isPullBlocked(change: Pick<PublicCropSyncFieldChange, 'pull_blocked_reason'>): boolean {
+  return Boolean(change.pull_blocked_reason);
+}
+
 /** One tooltip for both disabled options of a row without a local value. */
 const EMPTY_LOCAL_VALUE_KEY = 'library.sync.emptyLocalValue';
 
@@ -33,6 +42,10 @@ const PIN_BLOCKED_REASON_KEYS: Record<PublicCropSyncPinBlockedReason, string> = 
   identity: 'library.sync.notPinnableIdentity',
   species_invariant: 'library.sync.notPinnableSpeciesInvariant',
   empty: EMPTY_LOCAL_VALUE_KEY,
+};
+
+const PULL_BLOCKED_REASON_KEYS: Record<PublicCropSyncPullBlockedReason, string> = {
+  library_value_out_of_range: 'library.sync.notPullableOutOfRange',
 };
 
 /**
@@ -53,6 +66,14 @@ export function getSyncPushBlockedReasonKey(change: PublicCropSyncFieldChange): 
 export function getSyncPinBlockedReasonKey(change: PublicCropSyncFieldChange): string | null {
   if (canKeepSyncFieldLocally(change) || !change.pin_blocked_reason) return null;
   return PIN_BLOCKED_REASON_KEYS[change.pin_blocked_reason] ?? null;
+}
+
+/** The i18n key explaining why taking the library value is unavailable, or null when pullable. */
+export function getSyncPullBlockedReasonKey(
+  change: Pick<PublicCropSyncFieldChange, 'pull_blocked_reason'>,
+): string | null {
+  if (!change.pull_blocked_reason) return null;
+  return PULL_BLOCKED_REASON_KEYS[change.pull_blocked_reason] ?? null;
 }
 
 export type PublicCropSyncChoices = Record<string, PublicCropSyncChoice>;
@@ -182,7 +203,7 @@ export function splitSyncChoices(
       pinFields.push(change.field);
     } else if (choice === 'mine' && change.pushable) {
       pushFields.push(change.field);
-    } else {
+    } else if (!isPullBlocked(change)) {
       pullFields.push(change.field);
     }
   });

@@ -1,6 +1,6 @@
 import type { CropPublicUpdate, PublicCropSyncFieldChange } from '../api/types';
 import { isEmptyPublicValue } from '../crop-library/components/publicCropLibrary/formatters';
-import { canKeepSyncFieldLocally, type PublicCropSyncChoices } from './publicCropSync';
+import { canKeepSyncFieldLocally, isPullBlocked, type PublicCropSyncChoices } from './publicCropSync';
 import type { PublicCropUpdateDecision } from './usePublicCropUpdate';
 
 /**
@@ -22,6 +22,7 @@ export function buildPublicUpdateRows(update: CropPublicUpdate | null): PublicCr
     pinned: false,
     pinnable: change.pinnable === true,
     pin_blocked_reason: change.pin_blocked_reason ?? null,
+    pull_blocked_reason: change.pull_blocked_reason ?? null,
   }));
   const pinned = (update?.pinned_changes ?? []).map<PublicCropSyncFieldChange>((change) => ({
     field: change.field,
@@ -31,6 +32,7 @@ export function buildPublicUpdateRows(update: CropPublicUpdate | null): PublicCr
     pinned: true,
     pinnable: true,
     pin_blocked_reason: null,
+    pull_blocked_reason: null,
   }));
   return [...differing, ...pinned];
 }
@@ -54,6 +56,7 @@ export function getPublicUpdateOwnValueFields(update: CropPublicUpdate | null): 
  * locally always takes the library side.
  */
 export function getDefaultPublicUpdateChoice(change: PublicCropSyncFieldChange): PublicCropUpdateChoice {
+  if (isPullBlocked(change)) return change.pinned && canKeepSyncFieldLocally(change) ? 'local' : 'library';
   if (!canKeepSyncFieldLocally(change)) return 'library';
   return change.pinned || isEmptyPublicValue(change.public_value) ? 'local' : 'library';
 }
@@ -71,6 +74,8 @@ export interface PublicCropUpdateSelection {
   libraryFields: string[];
   /** Fields staying local, already pinned ones included. */
   localFields: string[];
+  /** Fields skipped because the library value cannot be pulled (e.g. out of range). */
+  skippedFields: string[];
   /** Library values that replace a value of the user's own. */
   replacedOwnCount: number;
 }
@@ -82,12 +87,20 @@ export function splitPublicUpdateChoices(
 ): PublicCropUpdateSelection {
   const libraryFields: string[] = [];
   const localFields: string[] = [];
+  const skippedFields: string[] = [];
   rows.forEach((row) => {
-    (resolveChoice(row, choices) === 'local' ? localFields : libraryFields).push(row.field);
+    if (resolveChoice(row, choices) === 'local') {
+      localFields.push(row.field);
+    } else if (isPullBlocked(row)) {
+      skippedFields.push(row.field);
+    } else {
+      libraryFields.push(row.field);
+    }
   });
   return {
     libraryFields,
     localFields,
+    skippedFields,
     replacedOwnCount: libraryFields.filter((field) => ownValueFields.has(field)).length,
   };
 }
@@ -99,7 +112,9 @@ export function buildPublicUpdateDecision(
 ): Required<PublicCropUpdateDecision> {
   const choiceOf = (row: PublicCropSyncFieldChange) => resolveChoice(row, choices);
   return {
-    unpinFields: rows.filter((row) => row.pinned && choiceOf(row) === 'library').map((row) => row.field),
+    unpinFields: rows
+      .filter((row) => row.pinned && !isPullBlocked(row) && choiceOf(row) === 'library')
+      .map((row) => row.field),
     pinFields: rows.filter((row) => !row.pinned && choiceOf(row) === 'local').map((row) => row.field),
   };
 }
