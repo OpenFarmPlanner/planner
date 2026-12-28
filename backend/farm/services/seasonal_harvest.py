@@ -576,4 +576,3 @@ def scope_plans_for_documentation(project_id: int, season_id: int | None) -> Que
     return plans.alias(occupied_until=PlantingPlan.occupancy_end_expression()).filter(
         Q(season_id=season_id) | continuing_perennial_in_season_q(season),
     )
-
