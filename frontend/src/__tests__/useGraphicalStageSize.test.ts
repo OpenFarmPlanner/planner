@@ -1,3 +1,4 @@
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import {
   GRAPHIC_CONTROL_LAYOUT_EVENT,
@@ -327,5 +328,101 @@ describe('useGraphicalStageSize', () => {
 
     act(() => result.current[1](null));
     expect(result.current[0]).toBe(0);
+  });
+
+  it('starts unmeasured and waits until the active canvas reports a positive width (#2391)', () => {
+    let notify: () => void = () => {};
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) { notify = callback; }
+      observe(): void {}
+      disconnect(): void {}
+    });
+    try {
+      setViewport(1440, 900);
+      let width = 0;
+      const canvas = canvasNode(0, 600, 120);
+      Object.defineProperty(canvas, 'clientWidth', { configurable: true, get: () => width });
+      const { result, rerender } = renderHook(({ ready }) => {
+        const size = useGraphicalStageSize(7, ready);
+        size.locationCanvasRefs.current[7] = canvas;
+        return size;
+      }, { initialProps: { ready: false } });
+      expect(result.current.stageWidth).toBe(1424);
+      expect(result.current.stageMeasured).toBe(false);
+
+      rerender({ ready: true });
+      expect(result.current.stageWidth).toBe(1424);
+      expect(result.current.stageMeasured).toBe(false);
+
+      width = 834;
+      act(() => notify());
+      expect(result.current.stageWidth).toBe(834);
+      expect(result.current.stageMeasured).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('defers a layout-link fit effect until the measured stage width is committed (#2391)', () => {
+    setViewport(1440, 900);
+    const canvas = canvasNode(834, 600, 120);
+    const container = canvasNode(1168, 600, 120);
+    const fittedWidths: number[] = [];
+
+    const { rerender } = renderHook(({ ready }) => {
+      const size = useGraphicalStageSize(7, ready);
+      size.containerRef.current = container;
+      size.locationCanvasRefs.current[7] = canvas;
+      const handled = useRef(false);
+      // Mirrors useEventCallback reading the committed render's stageWidth inside a passive effect.
+      const fitRef = useRef(() => {});
+      useLayoutEffect(() => {
+        fitRef.current = () => {
+          fittedWidths.push(size.stageWidth);
+        };
+      });
+      useEffect(() => {
+        if (!ready || !size.stageMeasured || handled.current) return;
+        handled.current = true;
+        fitRef.current();
+      }, [ready, size.stageMeasured]);
+      return size;
+    }, { initialProps: { ready: false } });
+
+    expect(fittedWidths).toEqual([]);
+    rerender({ ready: true });
+    expect(fittedWidths).toEqual([834]);
+  });
+
+  it('resets stageMeasured when readiness drops or the selected location changes (#2391)', () => {
+    setViewport(1440, 900);
+    const first = canvasNode(834, 600, 120);
+    const second = canvasNode(700, 500, 120);
+    const { result, rerender } = renderHook(({ id, ready }) => {
+      const size = useGraphicalStageSize(id, ready);
+      size.locationCanvasRefs.current[1] = first;
+      size.locationCanvasRefs.current[2] = second;
+      return size;
+    }, { initialProps: { id: 1, ready: true } });
+    expect(result.current.stageMeasured).toBe(true);
+    expect(result.current.stageWidth).toBe(834);
+
+    rerender({ id: 1, ready: false });
+    expect(result.current.stageMeasured).toBe(false);
+
+    rerender({ id: 2, ready: true });
+    expect(result.current.stageMeasured).toBe(true);
+    expect(result.current.stageWidth).toBe(700);
+  });
+
+  it('does not treat the outer container fallback as measured when no active canvas is attached (#2391)', () => {
+    setViewport(1440, 900);
+    const { result } = renderHook(() => {
+      const size = useGraphicalStageSize(7, true);
+      size.containerRef.current = canvasNode(1168, 600, 120);
+      return size;
+    });
+    expect(result.current.stageWidth).toBe(1168);
+    expect(result.current.stageMeasured).toBe(false);
   });
 });
