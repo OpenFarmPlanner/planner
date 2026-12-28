@@ -619,8 +619,8 @@ test('keeps the remaining areas where Graphic showed them through removal, Undo,
   await toggleGraphicEdit(page);
 
   const target = (kind: 'bed' | 'field', id: number) => page.locator(`[data-graphical-object-target="${kind}:${id}"]`);
-  const selectAndDelete = async (testId: string) => {
-    const point = await canvasInteractionPoint(page, testId);
+  const selectAndDelete = async (testId: string, position?: { xRatio?: number; yRatio?: number }) => {
+    const point = await canvasInteractionPoint(page, testId, position);
     await page.mouse.click(point.x, point.y);
     await page.keyboard.press('Delete');
   };
@@ -714,8 +714,9 @@ test('keeps the remaining areas where Graphic showed them through removal, Undo,
   await expectShown(remaining);
 
   // Removing a parcel keeps the other parcel, its beds and the site boundary in place.
+  // Süd's non-overlapping 5 m beds sit on the right half after #2478, so (25%, 50%) is open parcel space away from the top-left label.
   await toggleGraphicEdit(page);
-  await selectAndDelete(`field-rect-${south.id}`);
+  await selectAndDelete(`field-rect-${south.id}`, { xRatio: 0.25, yRatio: 0.5 });
   await expect(page.getByText('„Süd“ entfernt.')).toBeVisible();
   await expect(target('field', south.id)).toHaveCount(0);
   await expectShown(without(remaining, `field-rect-${south.id}`, ...southBeds.map(item => `bed-rect-${item.id}`)));

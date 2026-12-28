@@ -358,8 +358,9 @@ function tryCompactAutoLayout(
   const overlapSpacing = padding > 0 ? padding - PACK_EPSILON : -PACK_EPSILON;
 
   for (const { id, size } of items) {
-    const maxX = Math.max(0, parentSize.width - size.width);
-    const maxY = Math.max(0, parentSize.height - size.height);
+    const maxX = parentSize.width - size.width - edgeMargin;
+    const maxY = parentSize.height - size.height - edgeMargin;
+    if (maxX < edgeMargin - PACK_EPSILON || maxY < edgeMargin - PACK_EPSILON) return null;
     const xCandidates = uniqueSortedCoords([
       edgeMargin,
       ...placed.map(rect => rect.x + rect.width + padding),
@@ -371,7 +372,7 @@ function tryCompactAutoLayout(
 
     let chosen: Position | null = null;
     for (const rawY of yCandidates) {
-      const y = Math.min(Math.max(0, rawY), maxY);
+      const y = Math.min(Math.max(0, rawY), Math.max(0, maxY));
       for (const rawX of xCandidates) {
         const x = Math.min(Math.max(0, rawX), maxX);
         const candidate: Rect = { x, y, width: size.width, height: size.height };
@@ -425,10 +426,13 @@ function compactAutoLayoutFallback(
   const baseSpacing = Math.max(0, Number.isFinite(spacing) ? spacing : 0);
   const strategies: Array<{ padding: number; edgeMargin: number }> = [];
   if (baseSpacing > 0) {
-    for (const ratio of [1, 0.75, 0.5, 0.25]) {
+    const ratios = [1, 0.75, 0.5, 0.25];
+    for (const ratio of ratios) {
       const padding = baseSpacing * ratio;
       strategies.push({ padding, edgeMargin: padding });
-      strategies.push({ padding, edgeMargin: 0 });
+    }
+    for (const ratio of ratios) {
+      strategies.push({ padding: baseSpacing * ratio, edgeMargin: 0 });
     }
   }
   strategies.push({ padding: 0, edgeMargin: 0 });

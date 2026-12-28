@@ -283,6 +283,32 @@ describe('graphicalLayoutUtils', () => {
     }
   });
 
+  it('prefers smaller balanced positive margins over flush edges in compact fallback (#2478)', () => {
+    // Three 20×60 items inside 100×90 with gap=spacing=20:
+    // primary pass overlaps because 3*20 + 2*20 + 2*20 = 140 > 100, and y wraps past 90.
+    // A balanced ratio=0.5 (padding=10, edgeMargin=10) fits with symmetric 10 px margins
+    // (width: 10+20+10+20+10+20+10 = 100, height: 10+60+10 = 80 <= 90), so it must beat edgeMargin=0.
+    const sizes = new Map<number, { width: number; height: number }>([
+      [1, { width: 20, height: 60 }],
+      [2, { width: 20, height: 60 }],
+      [3, { width: 20, height: 60 }],
+    ]);
+
+    const output = initialAutoLayout([1, 2, 3], sizes, { width: 100, height: 90 }, 20, [], 20);
+    const rects = [1, 2, 3].map(id => ({ ...output.get(id)!, ...sizes.get(id)! }));
+    for (const rect of rects) {
+      expect(rect.x).toBeGreaterThanOrEqual(10 - 1e-6);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(90 + 1e-6);
+      expect(rect.y).toBeGreaterThanOrEqual(10 - 1e-6);
+      expect(rect.y + rect.height).toBeLessThanOrEqual(80 + 1e-6);
+    }
+    for (let i = 0; i < rects.length; i += 1) {
+      for (let j = i + 1; j < rects.length; j += 1) {
+        expect(rectsOverlap(rects[i], rects[j], 10 - 1e-6)).toBe(false);
+      }
+    }
+  });
+
   describe('placeFieldRects', () => {
     const bounds = { width: 20000, height: 20000 };
     const field = (id: number, defaultX = 9700, defaultY = 9700) => ({
