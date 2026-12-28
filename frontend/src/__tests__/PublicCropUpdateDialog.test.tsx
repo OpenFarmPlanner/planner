@@ -617,4 +617,42 @@ describe('PublicCropUpdateDialog', () => {
       severity: 'info',
     }));
   });
+
+  it('shows an out-of-range library field as not taken over without silently pinning it', async () => {
+    apiMocks.importToProject.mockResolvedValue({ data: { operation: 'updated' } });
+    await openDialog({
+      ...varietyRenameUpdate,
+      changes: [
+        {
+          field: 'growth_duration_days',
+          local_value: 60,
+          public_value: 4000,
+          pinnable: true,
+          pin_blocked_reason: null,
+          pull_blocked_reason: 'library_value_out_of_range',
+        },
+        {
+          field: 'harvest_duration_days',
+          local_value: 20,
+          public_value: 30,
+          pinnable: true,
+          pin_blocked_reason: null,
+          pull_blocked_reason: null,
+        },
+      ],
+    });
+
+    expect(radio('growth_duration_days', takeLibrary)).toBeDisabled();
+    expect(radio('growth_duration_days', takeLibrary)).not.toBeChecked();
+    expect(radio('growth_duration_days', keepLocal)).toBeEnabled();
+    expect(screen.getByTestId('public-crop-sync-pull-blocked-hint-growth_duration_days'))
+      .toHaveTextContent(t.sync.notPullableOutOfRange);
+    expect(radio('harvest_duration_days', takeLibrary)).toBeChecked();
+    expect(summary()).toHaveTextContent('1 Wert wird in deine Kultur übernommen. 1 Wert wird nicht übernommen.');
+
+    await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
+    await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
+      42, 'update', { unpinFields: [], pinFields: [], baseVersion: 2, targetCropId: 7 },
+    ));
+  });
 });

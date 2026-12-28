@@ -2573,7 +2573,11 @@
       "partlyPublished": "\"{{name}}\" was synced. Some of your values were published directly; the rest await review by the moderation team.",
       "notesLanguageAriaLabel": "Language of shared notes",
       "notesLanguageAdd": "Add as {{language}} version",
-      "notesLanguageImprove": "Improve the {{language}} version"
+      "notesLanguageImprove": "Improve the {{language}} version",
+      "notPullableOutOfRange": "Not applied: the value in the crop library is outside the allowed range.",
+      "notPullableOutOfRangeReason": "The value in the crop library is outside the allowed range.",
+      "summarySkippedPull_one": "{{count}} value is not applied",
+      "summarySkippedPull_other": "{{count}} values are not applied"
     },
     "unlink": {
       "menuItem": "Remove link",
@@ -2827,7 +2831,8 @@
         "safeUpdates": "Safely updated values",
         "safeFills": "Newly filled missing values",
         "protectedPins": "Protected locally pinned values",
-        "conflicts": "Conflicting local values"
+        "conflicts": "Conflicting local values",
+        "blockedFields": "Fields not applied"
       },
       "conflictStrategyTitle_one": "How to handle {{count}} conflicting local value ({{crops}} crop)",
       "conflictStrategyTitle_other": "How to handle {{count}} conflicting local values ({{crops}} crops)",
@@ -2847,7 +2852,8 @@
         "safe_update": "Safe update",
         "safe_fill": "Fill missing value",
         "protected_pin": "Pinned locally – protected",
-        "conflict": "Conflict"
+        "conflict": "Conflict",
+        "pull_blocked": "Not applied"
       },
       "conflictReasons": {
         "both_changed": "Changed locally and in library",
@@ -2889,7 +2895,9 @@
         "sowing_depth": "Sowing depth (cm)",
         "seed_rate": "Seed quantity",
         "seeding_requirement": "Seed requirement"
-      }
+      },
+      "blockedOutcomeCount_one": "{{count}} field not applied.",
+      "blockedOutcomeCount_other": "{{count}} fields not applied."
     },
     "contributions": {
       "myHeading": "My contributions",

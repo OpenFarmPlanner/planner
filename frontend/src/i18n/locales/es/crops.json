@@ -2644,7 +2644,12 @@
       "partlyPublished": "«{{name}}» se ha sincronizado. Parte de tus valores se ha publicado directamente; el resto espera la revisión de la moderación.",
       "notesLanguageAriaLabel": "Idioma de las notas compartidas",
       "notesLanguageAdd": "Añadir como versión en {{language}}",
-      "notesLanguageImprove": "Mejorar la versión en {{language}}"
+      "notesLanguageImprove": "Mejorar la versión en {{language}}",
+      "notPullableOutOfRange": "No se aplica: el valor en la biblioteca de cultivos está fuera del rango permitido.",
+      "notPullableOutOfRangeReason": "El valor en la biblioteca de cultivos está fuera del rango permitido.",
+      "summarySkippedPull_one": "{{count}} valor no se aplica",
+      "summarySkippedPull_many": "{{count}} valores no se aplican",
+      "summarySkippedPull_other": "{{count}} valores no se aplican"
     },
     "unlink": {
       "menuItem": "Quitar vínculo",
@@ -2928,7 +2933,8 @@
         "safeUpdates": "Valores actualizados sin conflicto",
         "safeFills": "Valores faltantes completados",
         "protectedPins": "Valores fijados localmente protegidos",
-        "conflicts": "Valores locales en conflicto"
+        "conflicts": "Valores locales en conflicto",
+        "blockedFields": "Campos no aplicados"
       },
       "conflictStrategyTitle_one": "Cómo tratar {{count}} valor local en conflicto ({{crops}} cultivo)",
       "conflictStrategyTitle_many": "Cómo tratar {{count}} valores locales en conflicto ({{crops}} cultivos)",
@@ -2949,7 +2955,8 @@
         "safe_update": "Actualización segura",
         "safe_fill": "Valor faltante completado",
         "protected_pin": "Fijado localmente – protegido",
-        "conflict": "Conflicto"
+        "conflict": "Conflicto",
+        "pull_blocked": "No aplicado"
       },
       "conflictReasons": {
         "both_changed": "Modificado localmente y en la biblioteca",
@@ -2991,7 +2998,10 @@
         "sowing_depth": "Profundidad de siembra (cm)",
         "seed_rate": "Cantidad de semillas",
         "seeding_requirement": "Necesidad de semillas"
-      }
+      },
+      "blockedOutcomeCount_one": "{{count}} campo no aplicado.",
+      "blockedOutcomeCount_many": "{{count}} campos no aplicados.",
+      "blockedOutcomeCount_other": "{{count}} campos no aplicados."
     },
     "contributions": {
       "myHeading": "Mis contribuciones",

@@ -1,0 +1,28 @@
+id = "3007-pull-out-of-range-reason"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Beim Übernehmen aus der Kulturbibliothek siehst du jetzt, welche Felder wegen Werten außerhalb des erlaubten Bereichs übersprungen wurden."
+
+[text.en]
+summary = "When applying updates from the crop library, you now see which fields were skipped because their library value is outside the allowed range."
+
+[text.fr]
+summary = "Lors de la reprise depuis la bibliothèque de cultures, vous voyez désormais les champs ignorés car leur valeur est hors de la plage autorisée."
+
+[text.es]
+summary = "Al aplicar cambios desde la biblioteca de cultivos, ahora ves qué campos se omitieron por tener valores fuera del rango permitido."
+
+[text.it]
+summary = "Quando applichi aggiornamenti dalla biblioteca delle colture, ora vedi quali campi sono stati saltati perché fuori dall’intervallo consentito."
+
+[text.pt]
+summary = "Ao aplicar atualizações da biblioteca de culturas, vê agora quais os campos ignorados por terem valores fora do intervalo permitido."
+
+[text.nl]
+summary = "Bij het toepassen uit de gewassenbibliotheek zie je nu welke velden zijn overgeslagen omdat hun waarde buiten het toegestane bereik valt."
+
+[text.sv]
+summary = "När du överför ändringar från grödbiblioteket ser du nu vilka fält som hoppades över eftersom värdet ligger utanför det tillåtna intervallet."
