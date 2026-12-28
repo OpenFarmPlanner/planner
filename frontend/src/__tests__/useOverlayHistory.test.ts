@@ -447,4 +447,173 @@ describe('useOverlayHistory', () => {
       container.remove();
     }
   });
+
+  it('bounces off a stale Forward entry after closing with Back so the next Back leaves the page (#2190)', async () => {
+    installOverlayHistoryPopstateGuard();
+    window.history.replaceState({ page: 'suppliers' }, '', '/app/suppliers');
+    window.history.pushState({ page: 'crops' }, '', '/app/crops');
+    const onClose = vi.fn();
+    const backSpy = vi.spyOn(window.history, 'back');
+    try {
+      const { rerender } = renderHook(
+        ({ open }) => useOverlayHistory({ open, onClose, historyKey: 'testOverlay' }),
+        { initialProps: { open: true } },
+      );
+
+      act(() => window.history.back());
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+      rerender({ open: false });
+      await settleHistory();
+      expect(window.history.state).toEqual({ page: 'crops' });
+
+      backSpy.mockClear();
+      act(() => window.history.forward());
+      await waitFor(() => expect(backSpy).toHaveBeenCalledTimes(1));
+      await settleHistory();
+      expect(window.history.state).toEqual({ page: 'crops' });
+      expect(window.history.state).not.toHaveProperty('testOverlay');
+      expect(currentUrl()).toBe('/app/crops');
+      expect(onClose).toHaveBeenCalledTimes(1);
+
+      act(() => window.history.back());
+      await waitFor(() => expect(currentUrl()).toBe('/app/suppliers'));
+      expect(window.history.state).toEqual({ page: 'suppliers' });
+    } finally {
+      backSpy.mockRestore();
+    }
+  });
+
+  it('bounces off stale nested overlay entries on Forward at both step and dialog levels (#2190)', async () => {
+    installOverlayHistoryPopstateGuard();
+    window.history.replaceState({ page: 'suppliers' }, '', '/app/suppliers');
+    window.history.pushState({ page: 'crops' }, '', '/app/crops');
+    const onClose = vi.fn();
+    const backSpy = vi.spyOn(window.history, 'back');
+    try {
+      const { rerender } = renderNestedOverlays(onClose);
+
+      // Close step with Back, then press Forward: stays on the dialog entry.
+      act(() => window.history.back());
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+      rerender({ open: true, step: false });
+      await settleHistory();
+      expect(window.history.state).toMatchObject({ page: 'crops', dialog: expect.any(String) });
+      expect(window.history.state).not.toHaveProperty('step');
+
+      backSpy.mockClear();
+      act(() => window.history.forward());
+      await waitFor(() => expect(backSpy).toHaveBeenCalledTimes(1));
+      await settleHistory();
+      expect(window.history.state).toMatchObject({ page: 'crops', dialog: expect.any(String) });
+      expect(window.history.state).not.toHaveProperty('step');
+
+      // Next Back closes the dialog; jumping Forward across both bounces back to Crops.
+      act(() => window.history.back());
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
+      rerender({ open: false, step: false });
+      await settleHistory();
+      expect(window.history.state).toEqual({ page: 'crops' });
+
+      backSpy.mockClear();
+      act(() => window.history.go(2));
+      await waitFor(() => expect(backSpy).toHaveBeenCalledTimes(2));
+      await settleHistory();
+      expect(window.history.state).toEqual({ page: 'crops' });
+      expect(currentUrl()).toBe('/app/crops');
+
+      act(() => window.history.back());
+      await waitFor(() => expect(currentUrl()).toBe('/app/suppliers'));
+      expect(window.history.state).toEqual({ page: 'suppliers' });
+    } finally {
+      backSpy.mockRestore();
+    }
+  });
+
+  it('bounces off a stale Forward entry after replacing the URL and after programmatic close (#2190)', async () => {
+    installOverlayHistoryPopstateGuard();
+    window.history.replaceState({ page: 'suppliers' }, '', '/app/suppliers');
+    window.history.pushState({ page: 'crops' }, '', '/app/crops');
+    const backSpy = vi.spyOn(window.history, 'back');
+    try {
+      const { rerender } = renderHook(
+        ({ open }) => useOverlayHistory({ open, onClose: vi.fn(), historyKey: 'testOverlay' }),
+        { initialProps: { open: true } },
+      );
+
+      replaceLikeRouter('/app/crops?cropId=9');
+      rerender({ open: false });
+      await waitFor(() => expect(window.history.state).toEqual(ROUTER_STATE));
+      expect(currentUrl()).toBe('/app/crops?cropId=9');
+
+      backSpy.mockClear();
+      act(() => window.history.forward());
+      await waitFor(() => expect(backSpy).toHaveBeenCalledTimes(1));
+      await settleHistory();
+      expect(window.history.state).toEqual(ROUTER_STATE);
+      expect(currentUrl()).toBe('/app/crops?cropId=9');
+
+      act(() => window.history.back());
+      await waitFor(() => expect(currentUrl()).toBe('/app/suppliers'));
+      expect(window.history.state).toEqual({ page: 'suppliers' });
+    } finally {
+      backSpy.mockRestore();
+    }
+  });
+
+  it('bounces cleanly on Forward after refusing one Back and closing on the next (#2190)', async () => {
+    installOverlayHistoryPopstateGuard();
+    window.history.replaceState({ page: 'suppliers' }, '', '/app/suppliers');
+    window.history.pushState({ page: 'crops' }, '', '/app/crops');
+    const onClose = vi.fn().mockReturnValueOnce(false);
+    const backSpy = vi.spyOn(window.history, 'back');
+    try {
+      const { rerender } = renderHook(
+        ({ open }) => useOverlayHistory({ open, onClose, historyKey: 'testOverlay' }),
+        { initialProps: { open: true } },
+      );
+
+      act(() => window.history.back());
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+      expect(window.history.state).toMatchObject({ page: 'crops', testOverlay: expect.any(String) });
+
+      act(() => window.history.back());
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
+      rerender({ open: false });
+      await settleHistory();
+      expect(window.history.state).toEqual({ page: 'crops' });
+
+      backSpy.mockClear();
+      act(() => window.history.forward());
+      await waitFor(() => expect(backSpy).toHaveBeenCalledTimes(1));
+      await settleHistory();
+      expect(window.history.state).toEqual({ page: 'crops' });
+
+      act(() => window.history.back());
+      await waitFor(() => expect(currentUrl()).toBe('/app/suppliers'));
+    } finally {
+      backSpy.mockRestore();
+    }
+  });
+
+  it('does not bounce back past a stale overlay state copied onto a different URL (#2190)', async () => {
+    installOverlayHistoryPopstateGuard();
+    window.history.replaceState({ page: 'suppliers' }, '', '/app/suppliers');
+    window.history.pushState({ page: 'crops' }, '', '/app/crops');
+    const onClose = vi.fn();
+    const { rerender } = renderHook(
+      ({ open }) => useOverlayHistory({ open, onClose, historyKey: 'testOverlay' }),
+      { initialProps: { open: true } },
+    );
+
+    window.history.pushState({ ...window.history.state }, '', '/app/crops/other');
+    rerender({ open: false });
+    await settleHistory();
+    expect(currentUrl()).toBe('/app/crops/other');
+
+    window.history.pushState({ page: 'fields' }, '', '/app/fields');
+    act(() => window.history.back());
+    await waitFor(() => expect(currentUrl()).toBe('/app/crops/other'));
+    await settleHistory();
+    expect(currentUrl()).toBe('/app/crops/other');
+  });
 });
