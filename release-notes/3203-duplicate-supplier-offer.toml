@@ -1,0 +1,28 @@
+id = "3203-duplicate-supplier-offer"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Wählst du in den Lieferantendaten einer Kultur einen Lieferanten mit vorhandenem Angebot, erscheint der Hinweis direkt am Feld vor dem Speichern."
+
+[text.en]
+summary = "Choosing a supplier that already has an offer for the crop now shows the duplicate warning directly at the Supplier field before saving."
+
+[text.fr]
+summary = "Choisir un fournisseur ayant déjà une offre pour la culture affiche désormais l'avertissement directement sur le champ avant l'enregistrement."
+
+[text.es]
+summary = "Al elegir un proveedor que ya tiene una oferta para el cultivo, el aviso de duplicado aparece ahora en el campo antes de guardar."
+
+[text.it]
+summary = "Scegliendo un fornitore che ha già un'offerta per la coltura, l'avviso di duplicato compare ora direttamente sul campo prima del salvataggio."
+
+[text.pt]
+summary = "Ao escolher um fornecedor que já tem uma oferta para a cultura, o aviso de duplicado aparece agora diretamente no campo antes de guardar."
+
+[text.nl]
+summary = "Kies je een leverancier die al een aanbieding voor het gewas heeft, dan verschijnt de melding nu direct bij het veld vóór het opslaan."
+
+[text.sv]
+summary = "Väljer du en leverantör som redan har ett erbjudande för grödan visas varningen nu direkt vid fältet innan du sparar."

@@ -86,6 +86,8 @@ const SUPPLIER_FIELD_SELECTOR = '[data-entry-focus="supplier"] [role="combobox"]
 
 interface SupplierOffersSectionProps {
   rows: CropSupplierData[];
+  /** Other saved offers of the same crop, used to catch duplicate suppliers before saving. */
+  otherSupplierOffers?: readonly CropSupplierData[];
   onRowsChange: (rows: CropSupplierData[]) => void;
   entries: SupplierOfferEntries;
   supplierOptions: Supplier[];
@@ -107,6 +109,7 @@ function GroupHeading({ children }: { children: ReactNode }) {
  */
 export function SupplierOffersSection({
   rows,
+  otherSupplierOffers,
   onRowsChange,
   entries,
   supplierOptions,
@@ -122,7 +125,7 @@ export function SupplierOffersSection({
   const handledRevealRef = useRef(entries.revealRequest.count);
   const hasSupplierOptions = supplierOptions.length > 0;
   const availableSupplierIds = new Set(supplierOptions.map((supplier) => supplier.id));
-  const entryIssues = getAllSupplierEntryIssues(rows);
+  const entryIssues = getAllSupplierEntryIssues(rows, otherSupplierOffers);
 
   const entryElement = (key: string) => (
     rootRef.current?.querySelector<HTMLElement>(`[data-supplier-entry="${key}"]`) ?? null

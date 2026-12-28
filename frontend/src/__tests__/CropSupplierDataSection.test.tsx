@@ -453,4 +453,192 @@ describe('CropSupplierDataSection', () => {
       ]);
     });
   });
+
+  describe('duplicate supplier check across offers (#3203)', () => {
+    const duplicateMessage = 'Für diesen Lieferanten sind bereits Daten für diese Kultur vorhanden.';
+
+    async function selectSupplier(dialog: HTMLElement, entry: HTMLElement, name: string) {
+      fireEvent.mouseDown(within(entry).getByRole('combobox', { name: 'Saatgutlieferant' }));
+      fireEvent.click(await screen.findByRole('option', { name }));
+      await waitFor(() => expect(within(entry).getByRole('combobox', { name: 'Saatgutlieferant' })).toHaveTextContent(name));
+      expect(dialog).toBeInTheDocument();
+    }
+
+    it('blocks editing an offer to another offer supplier before sending a write request', async () => {
+      render(<Harness />);
+      await openSupplierAction('Lieferantendaten bearbeiten: First supplier');
+      const dialog = screen.getByRole('dialog');
+      const [entry] = within(dialog).getAllByTestId('crop-supplier-data-row');
+      await waitFor(() => expect(within(entry).getByRole('combobox', { name: 'Saatgutlieferant' })).toHaveTextContent('First supplier'));
+
+      await selectSupplier(dialog, entry, 'Second supplier');
+      const saveButton = within(dialog).getByRole('button', { name: 'Speichern' });
+      expect(saveButton).not.toBeDisabled();
+      fireEvent.click(saveButton);
+
+      expect(await within(entry).findByText(duplicateMessage)).toBeInTheDocument();
+      await waitFor(() => expect(within(entry).getByRole('combobox', { name: 'Saatgutlieferant' })).toHaveFocus());
+      expect(saveButton).not.toBeDisabled();
+      expect(api.get).not.toHaveBeenCalled();
+      expect(api.patch).not.toHaveBeenCalled();
+
+      await selectSupplier(dialog, entry, 'Third supplier');
+      expect(within(entry).queryByText(duplicateMessage)).not.toBeInTheDocument();
+      fireEvent.click(saveButton);
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(api.patch).toHaveBeenCalledWith(8, [
+        expect.objectContaining({ id: 72, supplier_id: 2 }),
+        expect.objectContaining({ id: 71, supplier_id: 3 }),
+      ]);
+    });
+
+    it('blocks assigning a supplier that already has an offer on the crop', async () => {
+      render(<Harness />);
+      fireEvent.click(screen.getByRole('button', { name: 'Lieferant zuordnen' }));
+      const dialog = screen.getByRole('dialog');
+      const [entry] = within(dialog).getAllByTestId('crop-supplier-data-row');
+      await waitFor(() => expect(within(entry).getByRole('combobox', { name: 'Saatgutlieferant' })).toBeInTheDocument());
+
+      await selectSupplier(dialog, entry, 'First supplier');
+      const saveButton = within(dialog).getByRole('button', { name: 'Speichern' });
+      fireEvent.click(saveButton);
+
+      expect(await within(entry).findByText(duplicateMessage)).toBeInTheDocument();
+      await waitFor(() => expect(within(entry).getByRole('combobox', { name: 'Saatgutlieferant' })).toHaveFocus());
+      expect(saveButton).not.toBeDisabled();
+      expect(api.get).not.toHaveBeenCalled();
+      expect(api.patch).not.toHaveBeenCalled();
+
+      await selectSupplier(dialog, entry, 'Third supplier');
+      expect(within(entry).queryByText(duplicateMessage)).not.toBeInTheDocument();
+      fireEvent.click(saveButton);
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(api.patch).toHaveBeenCalledWith(8, [
+        expect.objectContaining({ id: 71, supplier_id: 1 }),
+        expect.objectContaining({ id: 72, supplier_id: 2 }),
+        expect.objectContaining({ supplier_id: 3 }),
+      ]);
+    });
+
+    it('blocks an added entry using another offer supplier, reveals it, and clears on discard', async () => {
+      render(<Harness />);
+      await openSupplierAction('Lieferantendaten bearbeiten: First supplier');
+      const dialog = screen.getByRole('dialog');
+      await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Saatgutlieferant' })).toHaveTextContent('First supplier'));
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Weiteren Lieferanten zuordnen' }));
+      const [first, added] = within(dialog).getAllByTestId('crop-supplier-data-row');
+      await selectSupplier(dialog, added, 'Second supplier');
+      // Collapse the offending entry to verify reveal expands and focuses it.
+      fireEvent.click(within(within(added).getByRole('heading', { level: 3 })).getByRole('button'));
+      expect(within(within(added).getByRole('heading', { level: 3 })).getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+
+      const saveButton = within(dialog).getByRole('button', { name: 'Speichern' });
+      fireEvent.click(saveButton);
+
+      expect(await within(added).findByText(duplicateMessage)).toBeInTheDocument();
+      expect(within(first).queryByText(duplicateMessage)).not.toBeInTheDocument();
+      expect(within(within(added).getByRole('heading', { level: 3 })).getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+      await waitFor(() => expect(within(added).getByRole('combobox', { name: 'Saatgutlieferant' })).toHaveFocus());
+      expect(api.patch).not.toHaveBeenCalled();
+
+      fireEvent.click(within(added).getByRole('button', { name: 'Eintrag verwerfen: Second supplier' }));
+      expect(within(dialog).queryByText(duplicateMessage)).not.toBeInTheDocument();
+    });
+
+    it('allows removing the opened offer and adding a new one for the same supplier', async () => {
+      render(<Harness />);
+      await openSupplierAction('Lieferantendaten bearbeiten: First supplier');
+      const dialog = screen.getByRole('dialog');
+      await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Saatgutlieferant' })).toHaveTextContent('First supplier'));
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Lieferantendaten entfernen: First supplier' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Lieferant zuordnen' }));
+      const [replacement] = within(dialog).getAllByTestId('crop-supplier-data-row');
+      await selectSupplier(dialog, replacement, 'First supplier');
+      fireEvent.change(within(replacement).getByRole('textbox', { name: 'Artikelbezeichnung beim Lieferanten' }), { target: { value: 'Replaced article' } });
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(api.patch).toHaveBeenCalledWith(8, [
+        expect.objectContaining({ id: 72, supplier_id: 2 }),
+        expect.objectContaining({ supplier_id: 1, supplier_product_name: 'Replaced article' }),
+      ]);
+    });
+
+    it('catches an offer added in another tab on the fresh crop read and focuses the offending supplier field', async () => {
+      render(<Harness />);
+      await openSupplierAction('Lieferantendaten bearbeiten: First supplier');
+      const dialog = screen.getByRole('dialog');
+      await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Saatgutlieferant' })).toHaveTextContent('First supplier'));
+
+      // Another tab adds Third supplier while this dialog is open.
+      server.supplier_data!.push({ id: 73, supplier: suppliers[2], supplier_product_name: 'Added elsewhere' });
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Weiteren Lieferanten zuordnen' }));
+      const [first, added] = within(dialog).getAllByTestId('crop-supplier-data-row');
+      await selectSupplier(dialog, added, 'Third supplier');
+
+      const saveButton = within(dialog).getByRole('button', { name: 'Speichern' });
+      fireEvent.click(saveButton);
+
+      expect(await within(added).findByText(duplicateMessage)).toBeInTheDocument();
+      expect(within(first).queryByText(duplicateMessage)).not.toBeInTheDocument();
+      await waitFor(() => expect(within(added).getByRole('combobox', { name: 'Saatgutlieferant' })).toHaveFocus());
+      expect(saveButton).not.toBeDisabled();
+      expect(api.get).toHaveBeenCalledTimes(1);
+      expect(api.patch).not.toHaveBeenCalled();
+
+      // Re-saving without changing is now caught locally without another read or write.
+      fireEvent.click(saveButton);
+      expect(api.get).toHaveBeenCalledTimes(1);
+      expect(api.patch).not.toHaveBeenCalled();
+
+      // Removing the conflicting entry clears the message and allows saving.
+      fireEvent.click(within(added).getByRole('button', { name: 'Eintrag verwerfen: Third supplier' }));
+      expect(within(dialog).queryByText(duplicateMessage)).not.toBeInTheDocument();
+    });
+
+    it('keeps the same duplicate supplier validation and focus behavior in the phone editor', async () => {
+      const originalMatchMedia = window.matchMedia;
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        configurable: true,
+        value: (query: string) => ({
+          matches: /max-width:\s*(599\.95|600|900)px/.test(query),
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }),
+      });
+      try {
+        render(<Harness />);
+        await openSupplierAction('Lieferantendaten bearbeiten: First supplier');
+        const dialog = screen.getByRole('dialog');
+        expect(dialog).toHaveClass('MuiDialog-paperFullScreen');
+        const [entry] = within(dialog).getAllByTestId('crop-supplier-data-row');
+        await waitFor(() => expect(within(entry).getByRole('combobox', { name: 'Saatgutlieferant' })).toHaveTextContent('First supplier'));
+
+        await selectSupplier(dialog, entry, 'Second supplier');
+        const saveButton = within(dialog).getByRole('button', { name: 'Speichern' });
+        expect(saveButton).not.toBeDisabled();
+        fireEvent.click(saveButton);
+
+        expect(await within(entry).findByText(duplicateMessage)).toBeInTheDocument();
+        await waitFor(() => expect(within(entry).getByRole('combobox', { name: 'Saatgutlieferant' })).toHaveFocus());
+        expect(api.get).not.toHaveBeenCalled();
+        expect(api.patch).not.toHaveBeenCalled();
+      } finally {
+        Object.defineProperty(window, 'matchMedia', {
+          writable: true,
+          configurable: true,
+          value: originalMatchMedia,
+        });
+      }
+    });
+  });
 });
