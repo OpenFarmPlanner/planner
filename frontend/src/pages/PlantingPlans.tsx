@@ -226,7 +226,7 @@ import {
 import { individualPlantGraphicPath } from "../planting-plans/individualPlantRoutes";
 import { explicitRowFields, hasExplicitRows, type ExplicitRowFields } from "../planting-plans/explicitRows";
 import { isDirectAreaPlacement } from "../planting-plans/cropLayoutPlacement";
-import { resolvePlantingPlanCellLock } from "../planting-plans/plantingPlanLockedCells";
+import { resolvePlantingPlanCellLock, type PlantingPlanLockRow } from "../planting-plans/plantingPlanLockedCells";
 import { createPlantingPlanSortValueReader } from "../planting-plans/plantingPlanSortValue";
 import { getPlantingPattern, PLANTING_PATTERN_LABELS, type PlantingPattern } from "../planting-plans/plantingPattern";
 import { useIndividualPlanGeneration } from '../planting-plans/useIndividualPlanGeneration';
@@ -1110,6 +1110,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return t(`plantingPlans:tooltips.${key}`);
   }, [cropById, t]);
 
+  const getExpectedHarvestBlockerReason = useCallback(
+    (row: PlantingPlanLockRow) => formatExpectedHarvestBlockers(row.expected_harvest, tYieldOverview),
+    [tYieldOverview],
+  );
+
   const getDateReadOnlyReason = useCallback((row: PlantingPlanRow, field: string): string | null | undefined => {
     if (!PLANTING_PLAN_DATE_COLUMNS.includes(field as PlantingPlanDateColumn)) return undefined;
     const dateField = field as PlantingPlanDateColumn;
@@ -1129,6 +1134,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       },
       getMissingHarvestReasonText: (targetRow, harvestField) => getMissingHarvestTooltipText(targetRow as PlantingPlanRow, harvestField),
       getBedMetresReadOnlyReason: () => null,
+      getExpectedHarvestReasonText: () => null,
     });
     return detail?.reason ?? null;
   }, [activeSeasonId, cropById, displayDateMode, getColumnDates, getMissingHarvestTooltipText, t]);
@@ -1829,6 +1835,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         headerName: tHarvest("expectedColumn"),
         width: 178,
         editable: false,
+        cellClassName: (params) => (
+          getExpectedHarvestBlockerReason(params.row as PlantingPlanRow)
+            ? FULL_CELL_TOOLTIP_CELL_CLASS
+            : ""
+        ),
         renderHeader: () => (
           <GridHeaderHelp label={tHarvest("expectedColumn")}
             description={tHarvest("expectedColumnHelp")} />
@@ -1842,12 +1853,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           const blockerReason = formatExpectedHarvestBlockers(expected, tYieldOverview);
           if (blockerReason) {
             return (
-              <AppTooltip describeChild explanatory title={blockerReason}>
-                <Typography component="span" variant="inherit" noWrap tabIndex={hasFocus ? 0 : -1}
-                  data-testid="cell-hint" sx={cellHintUnderlineSx}>
-                  —
-                </Typography>
-              </AppTooltip>
+              <FullCellTooltip describeChild touchPreview title={blockerReason} cellHasFocus={hasFocus}>
+                <CellHint marked>—</CellHint>
+              </FullCellTooltip>
             );
           }
           return (
@@ -1947,6 +1955,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       t,
       tHarvest,
       tYieldOverview,
+      getExpectedHarvestBlockerReason,
     ],
   );
 
@@ -3691,6 +3700,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       },
               getMissingHarvestReasonText: (targetRow, harvestField) => getMissingHarvestTooltipText(targetRow as PlantingPlanRow, harvestField),
               getBedMetresReadOnlyReason: (targetRow) => getBedMetresReadOnlyReason(targetRow as PlantingPlanRow),
+              getExpectedHarvestReasonText: getExpectedHarvestBlockerReason,
             })?.reason ?? null}
             getCellReadOnlyAction={(row, field) => {
               const lock = resolvePlantingPlanCellLock({
@@ -3708,6 +3718,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       },
                 getMissingHarvestReasonText: (targetRow, harvestField) => getMissingHarvestTooltipText(targetRow as PlantingPlanRow, harvestField),
                 getBedMetresReadOnlyReason: (targetRow) => getBedMetresReadOnlyReason(targetRow as PlantingPlanRow),
+                getExpectedHarvestReasonText: getExpectedHarvestBlockerReason,
               });
               const planId = hasPersistedPlanId(row) ? row.id : null;
               const originSeasonId = row.carried_over ? row.season : null;

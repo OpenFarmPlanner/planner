@@ -82,6 +82,7 @@ describe('locked-cell reason completeness', () => {
         hasActual?: boolean;
         plannedDatesCount?: number | null;
         bedMetresReason?: string | null;
+        expectedHarvestReason?: string | null;
         crop?: Crop;
       } = {},
     ) => resolvePlantingPlanCellLock({
@@ -96,6 +97,7 @@ describe('locked-cell reason completeness', () => {
       getPlannedHarvestDatesCount: () => options.plannedDatesCount ?? null,
       getMissingHarvestReasonText: () => 'Missing duration reason',
       getBedMetresReadOnlyReason: () => options.bedMetresReason ?? null,
+      getExpectedHarvestReasonText: () => options.expectedHarvestReason ?? null,
     });
 
     const summaryFields = ['planting_pattern', 'season_status', 'expected_harvest', 'actual_harvest', 'crop_loss_count'];
@@ -104,6 +106,31 @@ describe('locked-cell reason completeness', () => {
       expect(lock?.reason, `Missing reason for summary field ${field}`).toBeTruthy();
       expect(lock?.originSeasonAction).toBe(false);
     }
+
+    // Expected harvest: blocker reason wins over the general explanation (#3204).
+    const generalExpectedReason = t('plantingPlans:lockedCellReasons.expectedHarvest');
+    expect(resolve({
+      id: 1,
+      crop: 1,
+      expected_harvest: { quantity: null, unit: null, kilograms: null, blockers: ['missing_yield_rate', 'missing_yield_unit'] },
+    }, 'expected_harvest', 'planned', {
+      expectedHarvestReason: 'Erwarteter Ertrag fehlt oder ist ungültig · Ertragseinheit fehlt',
+    })).toEqual({
+      reason: 'Erwarteter Ertrag fehlt oder ist ungültig · Ertragseinheit fehlt',
+      originSeasonAction: false,
+    });
+    expect(resolve({
+      id: 1,
+      crop: 1,
+      expected_harvest: { quantity: '40', unit: 'kg', kilograms: '40', blockers: [] },
+    }, 'expected_harvest', 'planned', { expectedHarvestReason: null })).toEqual({
+      reason: generalExpectedReason,
+      originSeasonAction: false,
+    });
+    expect(resolve({ id: 1, crop: 1 }, 'expected_harvest', 'planned', { expectedHarvestReason: '' })).toEqual({
+      reason: generalExpectedReason,
+      originSeasonAction: false,
+    });
 
     // Individual plants (new & saved)
     for (const isNew of [true, false]) {
@@ -195,6 +222,7 @@ describe('locked-cell reason completeness', () => {
       getPlannedHarvestDatesCount: () => extras.plannedDatesCount ?? null,
       getMissingHarvestReasonText: () => 'Missing duration reason',
       getBedMetresReadOnlyReason: () => null,
+      getExpectedHarvestReasonText: () => null,
     });
     for (const field of ['planting_pattern', 'season_status', 'expected_harvest', 'actual_harvest', 'crop_loss_count']) {
       callPlan({ id: 1, crop: 1 }, field);
@@ -311,6 +339,7 @@ describe('locked-cell reason completeness', () => {
         getPlannedHarvestDatesCount: () => null,
         getMissingHarvestReasonText: () => 'Missing duration reason',
         getBedMetresReadOnlyReason: () => null,
+        getExpectedHarvestReasonText: () => null,
       });
       expect(lock?.reason, `Missing locked-cell reason for Planting Plans column "${field}"`).toBeTruthy();
     }
