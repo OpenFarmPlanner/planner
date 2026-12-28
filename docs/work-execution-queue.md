@@ -500,19 +500,31 @@ signs incomplete findings/validation outcomes deliberately: newer signed incompl
 receipts supersede earlier clean evidence even for the same head. If execution
 fails before a signed receipt is emitted, leave the gate blocked and report the
 failure; do not invent a receipt or reuse a previous output file. Refresh the
-security gate for both clean and incomplete receipts. For a blocked CI run:
+security gate for both clean and incomplete receipts.
+
+For a blocked CI run (**run-level rerun**, so failed jobs and dependent checks
+re-evaluate fresh results):
 
 ```bash
-gh run rerun 456 --failed
+gh run rerun <RUN_ID> --failed
 ```
 
 If CI was previously green, the trusted service re-runs its
-`security-review-completion` job (and dependent quality job), using the actual
-job ID, so an older green check is not left as the current result:
+`security-review-completion` job (and dependent quality job) with a
+**job-level rerun** using the actual job `databaseId` (from
+`gh run view <RUN_ID> --json jobs --jq '.jobs[] | {name, databaseId}'`), so an
+older green check is not left as the current result:
 
 ```bash
-gh run rerun 456 --job 789
+gh run rerun --job <JOB_ID> --repo OpenFarmPlanner/planner
 ```
+
+Do not combine a positional `<RUN_ID>` with `--job`: `gh` 2.46.0 (Debian/Codex
+Cloud) rejects `gh run rerun <RUN_ID> --job <JOB_ID>` with
+`specify only one of <run-id> or --job`, while `gh` 2.103.3 proceeds to look up
+only `--job` instead of rejecting the mixed form. Keep the run-level and
+job-level forms separate; use `--failed` whenever failed upstream jobs and
+dependent checks need fresh results.
 
 Only verified clean evidence and passing required checks permit merge and
 continuation without another approval.

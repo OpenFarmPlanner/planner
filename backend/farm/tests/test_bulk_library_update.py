@@ -919,10 +919,15 @@ class BulkLibraryUpdateTests(APITestCase):
         )
 
         self.assertEqual(applied.status_code, 200, applied.json())
-        outcomes = {o['crop_id']: o for o in applied.json()['outcomes']}
+        result = applied.json()
+        outcomes = {o['crop_id']: o for o in result['outcomes']}
         self.assertEqual(outcomes[crop_bad.pk]['status'], 'updated')
+        self.assertEqual(outcomes[crop_bad.pk]['applied_groups'], ['harvest_duration_days'])
         self.assertEqual(outcomes[crop_bad.pk]['blocked_fields'], ['growth_duration_days'])
+        self.assertEqual(outcomes[crop_ok.pk]['applied_groups'], ['growth_duration_days'])
         self.assertEqual(outcomes[crop_ok.pk]['blocked_fields'], [])
+        self.assertEqual(result['applied_safe_updates'], 2)
+        self.assertEqual(result['blocked_fields_count'], 1)
         crop_bad.refresh_from_db()
         crop_ok.refresh_from_db()
         self.assertEqual(
@@ -930,3 +935,34 @@ class BulkLibraryUpdateTests(APITestCase):
         )
         self.assertTrue(crop_bad.is_modified_from_source)
         self.assertEqual(crop_ok.growth_duration_days, 75)
+
+    def test_blocked_only_field_with_kept_conflict_is_skipped_and_counted_separately(self) -> None:
+        pub, crop = self._make_linked_pair(
+            name='Blocked Only Bean',
+            public_fields={'notes': 'Baseline note'},
+            local_overrides={'notes': 'Local note'},
+        )
+        self._bump_public_crop(pub, notes='Library note')
+        PublicCrop.objects.filter(pk=pub.pk).update(growth_duration_days=4000)
+
+        preview = self._preview([crop.pk])
+        self.assertEqual(preview.status_code, 200, preview.json())
+
+        applied = self._apply(
+            [crop.pk], preview.json()['preview_token'],
+            conflict_strategy='keep_local',
+        )
+        self.assertEqual(applied.status_code, 200, applied.json())
+        result = applied.json()
+        self.assertEqual(result['updated_count'], 0)
+        self.assertEqual(result['skipped_count'], 1)
+        self.assertEqual(result['applied_safe_updates'], 0)
+        self.assertEqual(result['blocked_fields_count'], 1)
+        outcome = result['outcomes'][0]
+        self.assertEqual(outcome['status'], 'skipped')
+        self.assertEqual(outcome['applied_groups'], [])
+        self.assertEqual(outcome['blocked_fields'], ['growth_duration_days'])
+        self.assertEqual(outcome['kept_local_groups'], ['notes'])
+        crop.refresh_from_db()
+        self.assertEqual(crop.growth_duration_days, 60)
+        self.assertEqual(crop.notes, 'Local note')

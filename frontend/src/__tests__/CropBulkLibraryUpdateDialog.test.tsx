@@ -480,4 +480,121 @@ describe('CropBulkLibraryUpdateDialog', () => {
       changes: [],
     }, t)).toBe('Aktualisierung aus der Kulturbibliothek rückgängig gemacht');
   });
+
+  it('shows out-of-range fields in bulk preview, details, conflict review, and apply outcome counted separately', async () => {
+    const blockedPreview = makeConflictPreview();
+    blockedPreview.items[0].groups[0].changes[0].pull_blocked_reason = 'library_value_out_of_range';
+    blockedPreview.items[0].groups[3].changes[0].pull_blocked_reason = 'library_value_out_of_range';
+    api.bulkLibraryUpdatePreview.mockResolvedValue({ data: blockedPreview });
+    api.bulkLibraryUpdate.mockResolvedValue({
+      data: makeResult({
+        updated_count: 2,
+        skipped_count: 1,
+        conflict_count: 0,
+        failed_count: 0,
+        applied_safe_updates: 1,
+        blocked_fields_count: 1,
+        outcomes: [
+          {
+            crop_id: 10,
+            crop_name: 'Tomate',
+            variety: '',
+            status: 'updated',
+            reason: null,
+            applied_groups: ['sowing_depth'],
+            kept_local_groups: [],
+            pinned_groups: [],
+            protected_pin_groups: ['harvest_duration_days'],
+            remaining_conflict_count: 0,
+            blocked_fields: ['growth_duration_days'],
+          },
+        ],
+      }),
+    });
+    const onComplete = vi.fn();
+    const onPartialRefresh = vi.fn();
+
+    render(
+      <CropBulkLibraryUpdateDialog
+        target={{ expected_project_id: 7, crop_ids: [10, 11, 12] }}
+        onClose={vi.fn()}
+        onComplete={onComplete}
+        onPartialRefresh={onPartialRefresh}
+      />,
+    );
+
+    const blockedAlert = await screen.findByTestId('bulk-library-blocked-preview');
+    expect(blockedAlert).toHaveTextContent('2 Felder nicht übernommen.');
+    expect(blockedAlert).toHaveTextContent('Tomate');
+    expect(blockedAlert).toHaveTextContent('Wachstumsdauer (Tage)');
+    expect(screen.getByTestId('bulk-library-summary')).toHaveTextContent('Nicht übernommene Felder');
+
+    fireEvent.click(screen.getByTestId('bulk-library-details-toggle'));
+    const detailBlocked = await screen.findByTestId('bulk-library-detail-blocked-10-growth_duration_days');
+    expect(detailBlocked).toHaveTextContent('Wird nicht übernommen: Der Wert in der Kulturbibliothek liegt außerhalb des erlaubten Bereichs.');
+    expect(screen.getByTestId('bulk-library-details-panel')).toHaveTextContent('Nicht übernommen');
+
+    fireEvent.click(screen.getByRole('radio', { name: /Einzeln entscheiden/i }));
+    await screen.findByTestId('bulk-library-individual-review');
+    expect(screen.getByTestId('bulk-library-decision-10-expected_yield-library')).toHaveAttribute('data-disabled', 'true');
+    expect(screen.getByTestId('bulk-library-pull-blocked-hint-10-expected_yield'))
+      .toHaveTextContent('Wird nicht übernommen: Der Wert in der Kulturbibliothek liegt außerhalb des erlaubten Bereichs.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alle aus Bibliothek' }));
+    expect(screen.getByTestId('bulk-library-decision-10-expected_yield-keep')).toHaveAttribute('data-selected', 'true');
+    expect(screen.getByTestId('bulk-library-decision-10-notes-library')).toHaveAttribute('data-selected', 'true');
+
+    fireEvent.click(screen.getByTestId('bulk-library-confirm-button'));
+    const partial = await screen.findByTestId('bulk-library-partial-outcome');
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(onPartialRefresh).toHaveBeenCalledTimes(1);
+    expect(partial).toHaveTextContent('1 Feld nicht übernommen.');
+    const blockedOutcomes = within(partial).getByTestId('bulk-library-blocked-outcomes');
+    expect(blockedOutcomes).toHaveTextContent('Tomate');
+    expect(blockedOutcomes).toHaveTextContent('Wachstumsdauer (Tage)');
+    expect(blockedOutcomes).toHaveTextContent('Der Wert in der Kulturbibliothek liegt außerhalb des erlaubten Bereichs.');
+  });
+
+  it('uses warning severity when a bulk apply only skips out-of-range fields with no errors or conflicts', async () => {
+    api.bulkLibraryUpdatePreview.mockResolvedValue({ data: makePreview() });
+    api.bulkLibraryUpdate.mockResolvedValue({
+      data: makeResult({
+        updated_count: 0,
+        skipped_count: 1,
+        conflict_count: 0,
+        failed_count: 0,
+        applied_safe_updates: 0,
+        blocked_fields_count: 1,
+        outcomes: [
+          {
+            crop_id: 10,
+            crop_name: 'Tomate',
+            variety: '',
+            status: 'skipped',
+            reason: 'kept_local',
+            applied_groups: [],
+            kept_local_groups: ['notes'],
+            pinned_groups: [],
+            protected_pin_groups: [],
+            remaining_conflict_count: 1,
+            blocked_fields: ['growth_duration_days'],
+          },
+        ],
+      }),
+    });
+
+    render(
+      <CropBulkLibraryUpdateDialog
+        target={{ expected_project_id: 7, crop_ids: [10] }}
+        onClose={vi.fn()}
+        onComplete={vi.fn()}
+      />,
+    );
+
+    await screen.findByTestId('bulk-library-summary');
+    fireEvent.click(screen.getByTestId('bulk-library-confirm-button'));
+    const partial = await screen.findByTestId('bulk-library-partial-outcome');
+    expect(within(partial).getByRole('alert')).toHaveClass('MuiAlert-colorWarning');
+    expect(partial).toHaveTextContent('1 Feld nicht übernommen.');
+  });
 });

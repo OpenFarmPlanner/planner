@@ -2573,7 +2573,11 @@
       "partlyPublished": "‘{{name}}’ is gesynchroniseerd. Een deel van je waarden is direct gepubliceerd, de rest wacht op beoordeling door de moderatie.",
       "notesLanguageAriaLabel": "Taal van gedeelde notities",
       "notesLanguageAdd": "Toevoegen als versie in het {{language}}",
-      "notesLanguageImprove": "De versie in het {{language}} verbeteren"
+      "notesLanguageImprove": "De versie in het {{language}} verbeteren",
+      "notPullableOutOfRange": "Niet toegepast: de waarde in de gewassenbibliotheek valt buiten het toegestane bereik.",
+      "notPullableOutOfRangeReason": "De waarde in de gewassenbibliotheek valt buiten het toegestane bereik.",
+      "summarySkippedPull_one": "{{count}} waarde wordt niet toegepast",
+      "summarySkippedPull_other": "{{count}} waarden worden niet toegepast"
     },
     "unlink": {
       "menuItem": "Koppeling verwijderen",
@@ -2827,7 +2831,8 @@
         "safeUpdates": "Veilig bijgewerkte waarden",
         "safeFills": "Nieuw aangevulde ontbrekende waarden",
         "protectedPins": "Beschermde lokaal vastgezette waarden",
-        "conflicts": "Afwijkende lokale waarden (conflicten)"
+        "conflicts": "Afwijkende lokale waarden (conflicten)",
+        "blockedFields": "Niet toegepaste velden"
       },
       "conflictStrategyTitle_one": "Omgaan met {{count}} afwijkende lokale waarde ({{crops}} gewas)",
       "conflictStrategyTitle_other": "Omgaan met {{count}} afwijkende lokale waarden ({{crops}} gewassen)",
@@ -2847,7 +2852,8 @@
         "safe_update": "Veilige update",
         "safe_fill": "Ontbrekende waarde aangevuld",
         "protected_pin": "Lokaal vastgezet – beschermd",
-        "conflict": "Conflict"
+        "conflict": "Conflict",
+        "pull_blocked": "Niet toegepast"
       },
       "conflictReasons": {
         "both_changed": "Lokaal en in bibliotheek gewijzigd",
@@ -2889,7 +2895,9 @@
         "sowing_depth": "Zaaidiepte (cm)",
         "seed_rate": "Zaadhoeveelheid",
         "seeding_requirement": "Zaadbehoefte"
-      }
+      },
+      "blockedOutcomeCount_one": "{{count}} veld niet toegepast.",
+      "blockedOutcomeCount_other": "{{count}} velden niet toegepast."
     },
     "contributions": {
       "myHeading": "Mijn bijdragen",

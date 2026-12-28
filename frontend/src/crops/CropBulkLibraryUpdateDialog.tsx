@@ -42,9 +42,10 @@ import type {
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { useTranslation } from '../i18n';
 import { formatLocalizedNumber, getActiveFormattingLocale, resolveLocaleFromLanguage } from '../utils/numberLocalization';
+import { getPublicCropFormUnitFieldLabel } from '../crop-library/components/publicCropLibrary/formatters';
 import { formatBulkLibraryGroupValue, getBulkLibraryGroupLabel } from './bulkLibraryUpdateFormatters';
 import { MAX_BULK_LIBRARY_UPDATE_CROPS } from './CropBulkSelectionControls';
-import type { PublicCropSyncChoice } from './publicCropSync';
+import { getSyncPullBlockedReasonKey, isPullBlocked, type PublicCropSyncChoice } from './publicCropSync';
 import { syncColumnAccent, syncColumnTextColor, syncColumnTint } from './publicCropSyncStyles';
 import type { CropLibraryUpdateTarget } from './useProjectCropSelection';
 
@@ -218,6 +219,29 @@ function ConflictGroupReviewRow({
   const pinBlockedKey = !group.pinnable && group.pin_blocked_reason
     ? PIN_BLOCKED_KEYS[group.pin_blocked_reason] ?? 'library.sync.notPinnableIdentity'
     : null;
+  const blockedChanges = group.changes.filter((change) => isPullBlocked(change));
+  const allPullBlocked = group.changes.length > 0 && blockedChanges.length === group.changes.length;
+  const pullBlockedKey = blockedChanges.length > 0
+    ? getSyncPullBlockedReasonKey(blockedChanges[0])
+    : null;
+
+  const libraryCard = (
+    <DecisionCard
+      name={radioName}
+      decision="take_library"
+      checked={decision === 'take_library' && !allPullBlocked}
+      disabled={disabled || allPullBlocked}
+      label={`${label}: ${t('library.bulkUpdate.decisionTakeLibrary')}`}
+      onSelect={() => onChange('take_library')}
+      testId={`bulk-library-decision-${cropId}-${group.group}-library`}
+    >
+      <Typography variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.25, fontWeight: 600, color: (theme) => syncColumnTextColor(theme, 'library') }}>
+        <ArrowDownwardIcon aria-hidden sx={{ fontSize: '0.875rem' }} />
+        {t('library.bulkUpdate.decisionTakeLibrary')}
+      </Typography>
+      <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{libraryText}</Typography>
+    </DecisionCard>
+  );
 
   const pinCard = (
     <DecisionCard
@@ -267,21 +291,11 @@ function ConflictGroupReviewRow({
           gap: 1,
         }}
       >
-        <DecisionCard
-          name={radioName}
-          decision="take_library"
-          checked={decision === 'take_library'}
-          disabled={disabled}
-          label={`${label}: ${t('library.bulkUpdate.decisionTakeLibrary')}`}
-          onSelect={() => onChange('take_library')}
-          testId={`bulk-library-decision-${cropId}-${group.group}-library`}
-        >
-          <Typography variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.25, fontWeight: 600, color: (theme) => syncColumnTextColor(theme, 'library') }}>
-            <ArrowDownwardIcon aria-hidden sx={{ fontSize: '0.875rem' }} />
-            {t('library.bulkUpdate.decisionTakeLibrary')}
-          </Typography>
-          <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{libraryText}</Typography>
-        </DecisionCard>
+        {allPullBlocked && pullBlockedKey ? (
+          <DisabledActionTooltip fullWidth title={t(pullBlockedKey)}>
+            {libraryCard}
+          </DisabledActionTooltip>
+        ) : libraryCard}
 
         <DecisionCard
           name={radioName}
@@ -304,6 +318,17 @@ function ConflictGroupReviewRow({
           </DisabledActionTooltip>
         ) : pinCard}
       </Box>
+      {pullBlockedKey ? (
+        <Typography
+          variant="caption"
+          data-testid={`bulk-library-pull-blocked-hint-${cropId}-${group.group}`}
+          sx={{ display: 'block', mt: 0.5, color: 'warning.dark' }}
+        >
+          {allPullBlocked
+            ? t(pullBlockedKey)
+            : `${blockedChanges.map((change) => getPublicCropFormUnitFieldLabel(change.field, t)).join(', ')} — ${t(pullBlockedKey)}`}
+        </Typography>
+      ) : null}
     </Box>
   );
 }
@@ -430,7 +455,10 @@ export function CropBulkLibraryUpdateDialog({
     const updates: Record<string, BulkLibraryGroupDecision> = {};
     for (const group of item.groups) {
       if (group.classification !== 'conflict') continue;
+      const allPullBlocked = group.changes.length > 0 && group.changes.every((change) => isPullBlocked(change));
       if (decision === 'keep_local_and_pin' && !group.pinnable) {
+        updates[group.group] = 'keep_local';
+      } else if (decision === 'take_library' && allPullBlocked) {
         updates[group.group] = 'keep_local';
       } else {
         updates[group.group] = decision;
@@ -444,6 +472,24 @@ export function CropBulkLibraryUpdateDialog({
       },
     }));
   };
+
+  const blockedPreviewItems = useMemo(
+    () => eligibleItems.flatMap((item) => {
+      const blockedChanges = item.groups.flatMap((group) => group.changes.filter((change) => isPullBlocked(change)));
+      if (blockedChanges.length === 0) return [];
+      return [{
+        cropId: item.crop_id,
+        displayName: formatItemDisplayName(item, `#${item.crop_id}`),
+        fieldLabels: blockedChanges.map((change) => getPublicCropFormUnitFieldLabel(change.field, t)),
+        count: blockedChanges.length,
+      }];
+    }),
+    [eligibleItems, t],
+  );
+  const blockedFieldCount = useMemo(
+    () => blockedPreviewItems.reduce((total, entry) => total + entry.count, 0),
+    [blockedPreviewItems],
+  );
 
   const effectiveWork = useMemo(() => {
     if (!preview) {
@@ -510,7 +556,9 @@ export function CropBulkLibraryUpdateDialog({
         conflict_strategy: hasConflicts ? conflictStrategy : 'keep_local',
         ...(decisions ? { decisions } : {}),
       });
-      if (data.conflict_count > 0 || data.failed_count > 0) {
+      const hasBlockedFields = (data.blocked_fields_count ?? 0) > 0
+        || data.outcomes.some((outcome) => (outcome.blocked_fields?.length ?? 0) > 0);
+      if (data.conflict_count > 0 || data.failed_count > 0 || hasBlockedFields) {
         setPartialResult(data);
         onPartialRefresh?.();
       } else {
@@ -561,6 +609,22 @@ export function CropBulkLibraryUpdateDialog({
       ? t('library.bulkUpdate.nothingToApplyTooltip')
       : '';
 
+  const problemOutcomes = partialResult
+    ? partialResult.outcomes.filter((outcome) => outcome.status === 'conflict' || outcome.status === 'failed')
+    : [];
+  const blockedOutcomes = partialResult
+    ? partialResult.outcomes.filter((outcome) => (outcome.blocked_fields?.length ?? 0) > 0)
+    : [];
+  const blockedOutcomeTotal = partialResult
+    ? (partialResult.blocked_fields_count
+      ?? blockedOutcomes.reduce((sum, outcome) => sum + (outcome.blocked_fields?.length ?? 0), 0))
+    : 0;
+  const partialSeverity = partialResult
+    && (partialResult.updated_count > 0
+      || (partialResult.failed_count === 0 && partialResult.conflict_count === 0 && blockedOutcomeTotal > 0))
+    ? 'warning'
+    : 'error';
+
   return (
     <Dialog
       open
@@ -575,27 +639,53 @@ export function CropBulkLibraryUpdateDialog({
         <Stack spacing={1.5}>
           {partialResult ? (
             <Stack spacing={1.25} data-testid="bulk-library-partial-outcome">
-              <Alert severity={partialResult.updated_count > 0 ? 'warning' : 'error'}>
+              <Alert severity={partialSeverity}>
                 {t('library.bulkUpdate.partialSummary', {
                   updated: partialResult.updated_count,
                   skipped: partialResult.skipped_count,
                   conflicts: partialResult.conflict_count,
                   failed: partialResult.failed_count,
                 })}
+                {blockedOutcomeTotal > 0 ? (
+                  <>
+                    {' '}
+                    {t('library.bulkUpdate.blockedOutcomeCount', { count: blockedOutcomeTotal })}
+                  </>
+                ) : null}
               </Alert>
-              <Box component="ul" sx={{ m: 0, pl: 2.5, typography: 'body2' }}>
-                {partialResult.outcomes
-                  .filter((outcome) => outcome.status === 'conflict' || outcome.status === 'failed')
-                  .map((outcome) => (
-                    <li key={outcome.crop_id}>
+              {problemOutcomes.length > 0 ? (
+                <Box component="ul" sx={{ m: 0, pl: 2.5, typography: 'body2' }}>
+                  {problemOutcomes.map((outcome) => (
+                    <Box component="li" key={outcome.crop_id} sx={{ overflowWrap: 'anywhere' }}>
                       <strong>{formatItemDisplayName(outcome, `#${outcome.crop_id}`)}</strong>
                       {': '}
                       {t(`library.bulkUpdate.outcomeReasons.${outcome.reason ?? 'validation_error'}`, {
                         defaultValue: t('library.bulkUpdate.outcomeReasons.validation_error'),
                       })}
-                    </li>
+                    </Box>
                   ))}
-              </Box>
+                </Box>
+              ) : null}
+              {blockedOutcomes.length > 0 ? (
+                <Box data-testid="bulk-library-blocked-outcomes">
+                  <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+                    {t('library.bulkUpdate.summary.blockedFields')}
+                  </Typography>
+                  <Box component="ul" sx={{ m: 0, pl: 2.5, typography: 'body2' }}>
+                    {blockedOutcomes.map((outcome) => (
+                      <Box component="li" key={`blocked-${outcome.crop_id}`} sx={{ overflowWrap: 'anywhere' }}>
+                        <strong>{formatItemDisplayName(outcome, `#${outcome.crop_id}`)}</strong>
+                        {': '}
+                        {(outcome.blocked_fields ?? [])
+                          .map((field) => getPublicCropFormUnitFieldLabel(field, t))
+                          .join(', ')}
+                        {' — '}
+                        {t('library.sync.notPullableOutOfRangeReason')}
+                      </Box>
+                    ))}
+                  </Box>
+                </Box>
+              ) : null}
             </Stack>
           ) : (
             <>
@@ -662,6 +752,13 @@ export function CropBulkLibraryUpdateDialog({
                           highlight="warning"
                         />
                       ) : null}
+                      {blockedFieldCount > 0 ? (
+                        <SummaryMetric
+                          label={t('library.bulkUpdate.summary.blockedFields')}
+                          value={blockedFieldCount}
+                          highlight="warning"
+                        />
+                      ) : null}
                     </Box>
 
                     {skippedSummaryParts.length > 0 ? (
@@ -675,6 +772,25 @@ export function CropBulkLibraryUpdateDialog({
                       </Typography>
                     ) : null}
                   </Box>
+
+                  {blockedPreviewItems.length > 0 ? (
+                    <Alert severity="warning" data-testid="bulk-library-blocked-preview">
+                      <Typography variant="body2" sx={{ fontWeight: 500, mb: 0.5 }}>
+                        {t('library.bulkUpdate.blockedOutcomeCount', { count: blockedFieldCount })}
+                      </Typography>
+                      <Box component="ul" sx={{ m: 0, pl: 2, typography: 'body2' }}>
+                        {blockedPreviewItems.map((entry) => (
+                          <Box component="li" key={entry.cropId} sx={{ overflowWrap: 'anywhere' }}>
+                            <strong>{entry.displayName}</strong>
+                            {': '}
+                            {entry.fieldLabels.join(', ')}
+                            {' — '}
+                            {t('library.sync.notPullableOutOfRangeReason')}
+                          </Box>
+                        ))}
+                      </Box>
+                    </Alert>
+                  ) : null}
 
                   {preview.summary.eligible_count === 0 ? (
                     <Alert severity="info" data-testid="bulk-library-none-eligible">
@@ -841,33 +957,57 @@ export function CropBulkLibraryUpdateDialog({
                                   </Typography>
                                 ) : (
                                   <Box component="ul" sx={{ m: 0, pl: 2, typography: 'body2' }}>
-                                    {item.groups.map((group) => (
-                                      <Box component="li" key={group.group} sx={{ mb: 0.5, overflowWrap: 'anywhere' }}>
-                                        <strong>{getBulkLibraryGroupLabel(group, t)}</strong>
-                                        {': '}
-                                        {group.local_inherited
-                                          ? t('library.bulkUpdate.inheritedValue', {
-                                            value: formatBulkLibraryGroupValue(group, 'local', t, locale),
-                                          })
-                                          : formatBulkLibraryGroupValue(group, 'local', t, locale)}
-                                        {' → '}
-                                        {formatBulkLibraryGroupValue(group, 'public', t, locale)}
-                                        {' · '}
-                                        <Typography
-                                          component="span"
-                                          variant="caption"
-                                          sx={{
-                                            color: group.classification === 'protected_pin'
-                                              ? 'libraryLocal.main'
-                                              : group.classification === 'conflict'
+                                    {item.groups.map((group) => {
+                                      const blockedChanges = group.changes.filter((change) => isPullBlocked(change));
+                                      const allPullBlocked = group.changes.length > 0
+                                        && blockedChanges.length === group.changes.length;
+                                      const pullBlockedKey = blockedChanges.length > 0
+                                        ? getSyncPullBlockedReasonKey(blockedChanges[0])
+                                        : null;
+                                      return (
+                                        <Box component="li" key={group.group} sx={{ mb: 0.5, overflowWrap: 'anywhere' }}>
+                                          <strong>{getBulkLibraryGroupLabel(group, t)}</strong>
+                                          {': '}
+                                          {group.local_inherited
+                                            ? t('library.bulkUpdate.inheritedValue', {
+                                              value: formatBulkLibraryGroupValue(group, 'local', t, locale),
+                                            })
+                                            : formatBulkLibraryGroupValue(group, 'local', t, locale)}
+                                          {' → '}
+                                          {formatBulkLibraryGroupValue(group, 'public', t, locale)}
+                                          {' · '}
+                                          <Typography
+                                            component="span"
+                                            variant="caption"
+                                            sx={{
+                                              color: allPullBlocked
                                                 ? 'warning.dark'
-                                                : 'text.secondary',
-                                          }}
-                                        >
-                                          {t(`library.bulkUpdate.classifications.${group.classification}`)}
-                                        </Typography>
-                                      </Box>
-                                    ))}
+                                                : group.classification === 'protected_pin'
+                                                  ? 'libraryLocal.main'
+                                                  : group.classification === 'conflict'
+                                                    ? 'warning.dark'
+                                                    : 'text.secondary',
+                                            }}
+                                          >
+                                            {t(allPullBlocked
+                                              ? 'library.bulkUpdate.classifications.pull_blocked'
+                                              : `library.bulkUpdate.classifications.${group.classification}`)}
+                                          </Typography>
+                                          {pullBlockedKey ? (
+                                            <Typography
+                                              component="span"
+                                              variant="caption"
+                                              data-testid={`bulk-library-detail-blocked-${item.crop_id}-${group.group}`}
+                                              sx={{ display: 'block', color: 'warning.dark' }}
+                                            >
+                                              {allPullBlocked
+                                                ? t(pullBlockedKey)
+                                                : `${blockedChanges.map((change) => getPublicCropFormUnitFieldLabel(change.field, t)).join(', ')} — ${t(pullBlockedKey)}`}
+                                            </Typography>
+                                          ) : null}
+                                        </Box>
+                                      );
+                                    })}
                                   </Box>
                                 )}
                               </Box>

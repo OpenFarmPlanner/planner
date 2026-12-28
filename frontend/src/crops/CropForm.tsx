@@ -28,6 +28,7 @@ import { useTranslation } from '../i18n';
 import type {
   Crop,
   CropInheritableField,
+  CropSupplierData,
   CropTimingWindow,
   PublicCrop,
   PublicCropCompanion,
@@ -85,6 +86,7 @@ import { useCompanionFormRows } from './useCompanionFormRows';
 import type { CompanionFormRow } from './companions';
 import { hasSupplierInformation } from './supplierDataRows';
 import {
+  DuplicateSupplierOfferError,
   getAllSupplierEntryIssues,
   hasSupplierEntryIssue,
   supplierEntryIndexesForSaveError,
@@ -162,6 +164,8 @@ interface CropFormProps {
   variant?: 'project' | 'publicLibrary';
   /** The dedicated supplier editor reuses these controls without general crop fields. */
   section?: 'crop' | 'supplierData';
+  /** Other saved offers of the same crop, checked alongside the dialog's rows for duplicate suppliers. */
+  otherSupplierOffers?: readonly CropSupplierData[];
   demandFocus?: string;
   defaultOfferCurrency?: string;
   /** Explains a consistency failure detected by an independently saving section. */
@@ -424,6 +428,7 @@ export function CropForm({
   section = 'crop',
   demandFocus,
   defaultOfferCurrency,
+  otherSupplierOffers,
   extraSections,
   libraryCompanions,
   hasExternalChanges = false,
@@ -830,7 +835,7 @@ export function CropForm({
   // Validate on every change
   const validateAndSet = useCallback((draft: Partial<Crop>, mode: 'live' | 'submit' = hasSubmitted ? 'submit' : 'live') => {
     if (showSupplierDataSection) {
-      const valid = !getAllSupplierEntryIssues(draft.supplier_data ?? []).some((issues) => (
+      const valid = !getAllSupplierEntryIssues(draft.supplier_data ?? [], otherSupplierOffers).some((issues) => (
         hasSupplierEntryIssue(issues, mode)
       ));
       setErrors({});
@@ -862,7 +867,7 @@ export function CropForm({
     setErrors(result.errors);
     setIsValid(result.isValid);
     return result;
-  }, [crop, hasSubmitted, inheritedPlanningType, inheritedStandingTime, requireVariety, seedRateUnitConstraints, showSupplierDataSection, t]);
+  }, [crop, hasSubmitted, inheritedPlanningType, inheritedStandingTime, otherSupplierOffers, requireVariety, seedRateUnitConstraints, showSupplierDataSection, t]);
 
   useEffect(() => {
     if (!isProjectForm) {
@@ -1406,7 +1411,7 @@ export function CropForm({
     const { isValid: formValid, errors: validationErrors } = validateAndSet(formData, 'submit');
     const companionsValid = showSupplierDataSection || companionRows.validate();
     if (showSupplierDataSection) {
-      const entryIssues = getAllSupplierEntryIssues(formData.supplier_data ?? []);
+      const entryIssues = getAllSupplierEntryIssues(formData.supplier_data ?? [], otherSupplierOffers);
       const affected = entryIssues.flatMap((issues, index) => (hasSupplierEntryIssue(issues, 'submit') ? [index] : []));
       if (affected.length > 0) {
         setSaveError(entryIssues.some((issues) => issues.missingSupplier)
@@ -1514,36 +1519,43 @@ export function CropForm({
       setIsDirty(false);
       setHasSubmitted(false);
     } catch (error) {
-      const libraryPinError = describeLibraryPinError(extractApiErrorCode(error), t);
-      if (libraryPinError) {
+      if (error instanceof DuplicateSupplierOfferError) {
         setServerFieldErrors({});
-        setSaveError(libraryPinError);
+        setSaveError(t('errors.supplierDataDuplicate'));
+        supplierEntries.reveal(error.indexes);
+        setFocusInvalidRequest((count) => count + 1);
       } else {
-        const methodErrors = growingMethodServerErrors(error, t);
-        let resolvedFields: Record<string, string> = {};
-        // The form has no methods of its own, so what they refuse shows as the save error.
-        const message = methodErrors.remaining === null
-          ? methodErrors.fields[GROWING_METHODS_FIELD] ?? t('crops:growingMethods.errors.invalid')
-          : extractApiErrorMessage(methodErrors.remaining, t, t('messages.updateError'), 'crop_save', (fields) => {
-            resolvedFields = fields;
-          });
-        setServerFieldErrors(resolvedFields);
-        setSaveError(message);
-        if (Object.keys(resolvedFields).length > 0) {
-          const tabToOpen = findClosedTabWithError(
-            resolvedFields,
-            formData.timing_windows,
-            activePlanningTab,
-            false,
-          );
-          if (tabToOpen) {
-            setActivePlanningTab(tabToOpen);
+        const libraryPinError = describeLibraryPinError(extractApiErrorCode(error), t);
+        if (libraryPinError) {
+          setServerFieldErrors({});
+          setSaveError(libraryPinError);
+        } else {
+          const methodErrors = growingMethodServerErrors(error, t);
+          let resolvedFields: Record<string, string> = {};
+          // The form has no methods of its own, so what they refuse shows as the save error.
+          const message = methodErrors.remaining === null
+            ? methodErrors.fields[GROWING_METHODS_FIELD] ?? t('crops:growingMethods.errors.invalid')
+            : extractApiErrorMessage(methodErrors.remaining, t, t('messages.updateError'), 'crop_save', (fields) => {
+              resolvedFields = fields;
+            });
+          setServerFieldErrors(resolvedFields);
+          setSaveError(message);
+          if (Object.keys(resolvedFields).length > 0) {
+            const tabToOpen = findClosedTabWithError(
+              resolvedFields,
+              formData.timing_windows,
+              activePlanningTab,
+              false,
+            );
+            if (tabToOpen) {
+              setActivePlanningTab(tabToOpen);
+            }
+            setFocusInvalidRequest((count) => count + 1);
           }
-          setFocusInvalidRequest((count) => count + 1);
         }
-      }
-      if (showSupplierDataSection) {
-        supplierEntries.reveal(supplierEntryIndexesForSaveError(error, formData.supplier_data ?? []));
+        if (showSupplierDataSection) {
+          supplierEntries.reveal(supplierEntryIndexesForSaveError(error, formData.supplier_data ?? []));
+        }
       }
     } finally {
       isSavingRef.current = false;
@@ -2017,6 +2029,7 @@ export function CropForm({
             {showSupplierDataSection ? (
               <SupplierOffersSection
                 rows={supplierRows}
+                otherSupplierOffers={otherSupplierOffers}
                 onRowsChange={(rows) => handleChange('supplier_data', rows)}
                 entries={supplierEntries}
                 supplierOptions={supplierOptions}

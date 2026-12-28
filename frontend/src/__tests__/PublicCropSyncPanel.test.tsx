@@ -764,4 +764,48 @@ describe('PublicCropSyncPanel', () => {
       }
     });
   });
+
+  describe('out-of-range library value (`pull_blocked_reason`)', () => {
+    it('disables and unchecks the library option, shows tooltip and inline reason, and counts it separately', async () => {
+      const user = userEvent.setup();
+      const changes: PublicCropSyncFieldChange[] = [
+        {
+          field: 'growth_duration_days',
+          local_value: 60,
+          public_value: 4000,
+          pushable: true,
+          pinnable: true,
+          pin_blocked_reason: null,
+          pull_blocked_reason: 'library_value_out_of_range',
+        },
+        {
+          field: 'harvest_duration_days',
+          local_value: 20,
+          public_value: 30,
+          pushable: true,
+          pinnable: true,
+          pin_blocked_reason: null,
+          pull_blocked_reason: null,
+        },
+      ];
+      render(<Harness changes={changes} allowLocal />);
+
+      const blockedRow = screen.getByTestId('public-crop-sync-row-growth_duration_days');
+      const libraryOption = blockedRow.querySelector('[data-choice="library"]') as HTMLElement;
+      const libraryRadio = within(blockedRow).getByRole('radio', { name: 'Aus Bibliothek übernehmen' });
+      expect(libraryRadio).toBeDisabled();
+      expect(libraryRadio).not.toBeChecked();
+      expect(screen.getByTestId('public-crop-sync-pull-blocked-hint-growth_duration_days'))
+        .toHaveTextContent('Wird nicht übernommen: Der Wert in der Kulturbibliothek liegt außerhalb des erlaubten Bereichs.');
+      expect(await tooltipOf(user, libraryOption))
+        .toHaveTextContent('Wird nicht übernommen: Der Wert in der Kulturbibliothek liegt außerhalb des erlaubten Bereichs.');
+      expect(screen.getByTestId('public-crop-sync-summary'))
+        .toHaveTextContent('1 Wert wird in deine Kultur übernommen, 1 Wert wird nicht übernommen.');
+
+      // Pinning the local value moves the field out of the skipped count.
+      await user.click(within(blockedRow).getByRole('radio', { name: 'Nur lokal behalten' }));
+      expect(screen.getByTestId('public-crop-sync-summary'))
+        .toHaveTextContent('1 Wert wird in deine Kultur übernommen, 1 Wert bleibt nur lokal.');
+    });
+  });
 });

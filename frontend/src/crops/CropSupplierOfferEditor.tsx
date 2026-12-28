@@ -5,6 +5,7 @@ import { useTranslation } from '../i18n';
 import { buildCropSavePayload, mapSupplierDataRowToInput } from '../pages/cropsSaveUtils';
 import { CropForm } from './CropForm';
 import { formatCropDisplayName } from './cropDisplay';
+import { DuplicateSupplierOfferError, getDuplicateSupplierEntryIndexes } from './supplierOfferEntries';
 import { useDefaultOfferCurrency } from './useDefaultOfferCurrency';
 
 interface CropSupplierOfferEditorProps {
@@ -16,6 +17,13 @@ interface CropSupplierOfferEditorProps {
   /** Called after a successful save and on cancel. */
   onClose: () => void;
 }
+
+const getOtherOffers = (
+  offers: readonly CropSupplierData[] | undefined,
+  editingOfferId: number | undefined,
+): CropSupplierData[] => (
+  (offers ?? []).filter((row) => editingOfferId === undefined || row.id !== editingOfferId)
+);
 
 const buildOfferDraft = (crop: Crop, offer: CropSupplierData | undefined, defaultCurrency: string | undefined): Crop => {
   const draft = offer ?? { supplier_name_input: '', packaging_sizes: [] };
@@ -36,6 +44,9 @@ export function CropSupplierOfferEditor({ crop, crops, offer, onSaved, onClose }
   const { t } = useTranslation('crops');
   const defaultOfferCurrency = useDefaultOfferCurrency();
   const [draftCrop] = useState(() => buildOfferDraft(crop, offer, defaultOfferCurrency));
+  const [otherOffers, setOtherOffers] = useState<CropSupplierData[]>(
+    () => getOtherOffers(crop.supplier_data, offer?.id),
+  );
   const [editError, setEditError] = useState('');
 
   const saveOffer = async (draft: Crop) => {
@@ -53,6 +64,12 @@ export function CropSupplierOfferEditor({ crop, crops, offer, onSaved, onClose }
         throw new Error('Supplier offer changed while editing');
       }
     }
+    const latestOtherOffers = getOtherOffers(existing, offer?.id);
+    const duplicates = getDuplicateSupplierEntryIndexes(draft.supplier_data ?? [], latestOtherOffers);
+    if (duplicates.size > 0) {
+      setOtherOffers(latestOtherOffers);
+      throw new DuplicateSupplierOfferError([...duplicates]);
+    }
     const replacement = buildCropSavePayload(draft).supplier_data_input ?? [];
     const remaining = existing.filter((row) => row.id !== offer?.id).map(mapSupplierDataRowToInput);
     const response = await cropAPI.updateSupplierData(crop.id, [...remaining, ...replacement]);
@@ -61,6 +78,7 @@ export function CropSupplierOfferEditor({ crop, crops, offer, onSaved, onClose }
   };
 
   return <CropForm crop={draftCrop} crops={crops} section="supplierData"
+    otherSupplierOffers={otherOffers}
     saveErrorOverride={editError}
     defaultOfferCurrency={defaultOfferCurrency}
     formKind={crop.variety?.trim() ? 'variety' : 'crop'}
