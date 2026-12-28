@@ -460,6 +460,69 @@ test.describe('quick import dialog on touch phones', () => {
     });
   }
 
+  test('leaves no dead history stop when Forward follows Back at 375x800 (#2190)', async ({ page, request }) => {
+    const scenarioId = `public-crop-library-forward-back-${Date.now()}`;
+
+    try {
+      await loginWithDeterministicProject(page, request, scenarioId, { loginAsAdmin: true });
+      const label = `E2E Vorwärts ${Date.now()}`;
+      const [first] = await publishTwoEntriesForAnotherProject(page, label);
+      await page.setViewportSize({ width: 375, height: 800 });
+      const dialog = quickImportDialog(page);
+
+      // Single dialog: Back closes it, Forward bounces off the stale entry,
+      // and the next Back leaves Crops for Suppliers without a dead stop.
+      await page.goto('/app/suppliers');
+      await openQuickImportDialog(page, label);
+      await expect.poll(() => libraryHistoryKeys(page)).toEqual(['openFarmPlannerPublicCropLibrary']);
+      await page.goBack();
+      await expect(dialog).toBeHidden();
+      await expect(page).toHaveURL(/\/app\/crops$/);
+      await expect.poll(() => libraryHistoryKeys(page)).toEqual([]);
+
+      await page.goForward();
+      await expect.poll(() => libraryHistoryKeys(page)).toEqual([]);
+      await expect(dialog).toBeHidden();
+      await expect(page).toHaveURL(/\/app\/crops$/);
+
+      await page.goBack();
+      await expect(page).toHaveURL(/\/app\/suppliers$/);
+
+      // Entry step: Back returns to results, Forward bounces off the stale
+      // entry step, and the next Back closes the dialog immediately.
+      await openQuickImportDialog(page, label);
+      await openLibraryEntry(page, first.variety);
+      await expect.poll(() => libraryHistoryKeys(page)).toEqual([
+        'openFarmPlannerPublicCropLibrary',
+        'openFarmPlannerPublicCropLibraryDetail',
+      ]);
+      await page.goBack();
+      await expect(libraryResult(page, first.variety)).toBeFocused();
+      await expect(libraryEntryHeading(page, first.variety)).toHaveCount(0);
+      await expect.poll(() => libraryHistoryKeys(page)).toEqual(['openFarmPlannerPublicCropLibrary']);
+
+      await page.goForward();
+      await expect.poll(() => libraryHistoryKeys(page)).toEqual(['openFarmPlannerPublicCropLibrary']);
+      await expect(libraryEntryHeading(page, first.variety)).toHaveCount(0);
+      await expect(libraryResult(page, first.variety)).toBeVisible();
+
+      await page.goBack();
+      await expect(dialog).toBeHidden();
+      await expect(page).toHaveURL(/\/app\/crops$/);
+      await expect.poll(() => libraryHistoryKeys(page)).toEqual([]);
+
+      // After closing the dialog too, Forward bounces off its stale entry
+      // and the next Back leaves Crops directly.
+      await page.goForward();
+      await expect.poll(() => libraryHistoryKeys(page)).toEqual([]);
+      await expect(dialog).toBeHidden();
+      await page.goBack();
+      await expect(page).toHaveURL(/\/app\/suppliers$/);
+    } finally {
+      await resetE2EScenario(request, scenarioId);
+    }
+  });
+
   test('lets Back close only the mobile filter and keep the current results', async ({ page, request }) => {
     const scenarioId = `public-crop-library-filter-back-${Date.now()}`;
 
