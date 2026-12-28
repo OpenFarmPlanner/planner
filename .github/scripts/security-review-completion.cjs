@@ -619,11 +619,131 @@ async function readArtifactWhileFinishing(artifactReader, args, finishing, onRea
     return null;
   }
 }
+const validOptionalTime = value => value == null || Number.isFinite(Date.parse(value));
+const validOptionalId = value => value == null || Number.isSafeInteger(value);
+
 // The API order is not a tie-break: events in the same second can list an
-// older, concurrency-cancelled run first (#1179). Without a total order the
-// newest decision is unknown, so missing ordering keys fail closed.
+// older, concurrency-cancelled run first (#1179) or assign it the higher run
+// ID (#2360). Without a total order the newest decision is unknown, so missing
+// or malformed ordering keys fail closed.
 const unorderedRuns = runs => runs.some(run => !Number.isFinite(Date.parse(run.created_at)) ||
+  !validOptionalTime(run.run_started_at) ||
   !Number.isSafeInteger(run.id) || !Number.isSafeInteger(run.run_attempt ?? 1));
+
+const unorderedJobs = jobs => jobs.some(job => !validOptionalTime(job.created_at) ||
+  !validOptionalTime(job.started_at) || !validOptionalTime(job.completed_at) ||
+  !validOptionalId(job.id));
+
+const isZeroJobCancelled = ({ run, jobs }) =>
+  jobs.length === 0 && run.status === 'completed' && run.conclusion === 'cancelled';
+
+const isCancelledRun = ({ run, jobs }, primaryName) => {
+  if (isZeroJobCancelled({ run, jobs })) return true;
+  if (!jobs.length || run.status !== 'completed' || run.conclusion !== 'cancelled') return false;
+  const primary = jobs.find(item => item.name === primaryName);
+  return primary?.conclusion === 'cancelled' &&
+    jobs.every(item => ['cancelled', 'skipped'].includes(item.conclusion));
+};
+
+const jobOrderKey = (jobs, primaryName) => {
+  if (!jobs.length) return null;
+  const primary = jobs.find(item => item.name === primaryName);
+  const job = primary ?? [...jobs].sort((a, b) => {
+    const aTime = a.created_at != null ? Date.parse(a.created_at) : Infinity;
+    const bTime = b.created_at != null ? Date.parse(b.created_at) : Infinity;
+    if (aTime !== bTime) return aTime - bTime;
+    const aId = Number.isSafeInteger(a.id) ? a.id : Infinity;
+    const bId = Number.isSafeInteger(b.id) ? b.id : Infinity;
+    return aId - bId;
+  })[0];
+  return {
+    created: job.created_at != null ? Date.parse(job.created_at) : null,
+    started: job.started_at != null ? Date.parse(job.started_at) : null,
+    completed: job.completed_at != null ? Date.parse(job.completed_at) : null,
+    id: Number.isSafeInteger(job.id) ? job.id : null,
+  };
+};
+
+const hasJobOrderData = (jobs, primaryName) => {
+  const key = jobOrderKey(jobs, primaryName);
+  return Boolean(key && (key.created !== null || key.started !== null ||
+    key.completed !== null || key.id !== null));
+};
+
+// Selects the newest exact-head decision within a single created_at second.
+// Fails closed ({ unordered: true }) when job metadata is malformed, partial,
+// or tied without a reliable tie-break.
+function selectSameSecondWinner(entries, primaryName) {
+  if (entries.length <= 1) return { winner: entries[0], unordered: false };
+  if (entries.some(entry => unorderedJobs(entry.jobs))) return { unordered: true };
+
+  // Deduplicate reruns of the same workflow run ID, keeping its latest attempt.
+  const latestById = new Map();
+  for (const entry of entries) {
+    const previous = latestById.get(entry.run.id);
+    if (!previous || (entry.run.run_attempt ?? 1) > (previous.run.run_attempt ?? 1)) {
+      latestById.set(entry.run.id, entry);
+    }
+  }
+  let remaining = [...latestById.values()].sort((a, b) => newestRunFirst(a.run, b.run));
+  if (remaining.length === 1) return { winner: remaining[0], unordered: false };
+
+  // A rerun started later strictly supersedes earlier same-second attempts.
+  if (remaining.every(entry => entry.run.run_started_at != null)) {
+    const maxRunStarted = Math.max(...remaining.map(entry => Date.parse(entry.run.run_started_at)));
+    remaining = remaining.filter(entry => Date.parse(entry.run.run_started_at) === maxRunStarted);
+    if (remaining.length === 1) return { winner: remaining[0], unordered: false };
+  }
+
+  // Concurrency can cancel earlier same-second runs before any job is created (#2551).
+  const withJobsOrPending = remaining.filter(entry => !isZeroJobCancelled(entry));
+  if (withJobsOrPending.length) {
+    remaining = withJobsOrPending;
+    if (remaining.length === 1) return { winner: remaining[0], unordered: false };
+  }
+
+  // Prefer job creation time when every remaining run reports it.
+  if (remaining.every(entry => jobOrderKey(entry.jobs, primaryName)?.created != null)) {
+    const maxJobCreated = Math.max(...remaining.map(entry => jobOrderKey(entry.jobs, primaryName).created));
+    remaining = remaining.filter(entry => jobOrderKey(entry.jobs, primaryName).created === maxJobCreated);
+    if (remaining.length === 1) return { winner: remaining[0], unordered: false };
+  }
+
+  // A concurrency-cancelled sibling that finished before every active sibling
+  // started cannot be newer than those active runs (#2360).
+  const active = remaining.filter(entry => !isCancelledRun(entry, primaryName));
+  const cancelled = remaining.filter(entry => isCancelledRun(entry, primaryName));
+  if (active.length && cancelled.length) {
+    const activeStartTimes = active.map(entry => jobOrderKey(entry.jobs, primaryName)?.started);
+    if (activeStartTimes.every(time => time != null)) {
+      const earliestActiveStart = Math.min(...activeStartTimes);
+      const superseded = cancelled.every(entry => {
+        const completed = jobOrderKey(entry.jobs, primaryName)?.completed;
+        return completed != null && completed <= earliestActiveStart;
+      });
+      if (superseded) {
+        remaining = active;
+        if (remaining.length === 1) return { winner: remaining[0], unordered: false };
+      }
+    }
+  }
+
+  // If every remaining run has a job ID, select the highest; a tie fails closed.
+  if (remaining.every(entry => jobOrderKey(entry.jobs, primaryName)?.id != null)) {
+    const maxJobId = Math.max(...remaining.map(entry => jobOrderKey(entry.jobs, primaryName).id));
+    remaining = remaining.filter(entry => jobOrderKey(entry.jobs, primaryName).id === maxJobId);
+    if (remaining.length === 1) return { winner: remaining[0], unordered: false };
+    return { unordered: true };
+  }
+
+  // Partial or tied job metadata without a distinct job ID cannot prove order.
+  if (remaining.some(entry => hasJobOrderData(entry.jobs, primaryName))) {
+    return { unordered: true };
+  }
+
+  // No job-level ordering metadata is present; fall back to run ID order (#1179).
+  return { winner: remaining[0], unordered: false };
+}
 
 // Automatic Gemini review (gemini-pr.yml, owner decision 2026-12-13). The workflow runs the
 // base-loaded reviewer without checkout or tools and uploads validated evidence bound to its
@@ -651,23 +771,41 @@ async function geminiReview({ github, context, coordinates, pr, scope, expectedH
   const bound = (report, run) => report?.provider === 'gemini' && report.run_id === run.id &&
     report.run_attempt === (run.run_attempt ?? 1) && report.pull_request === coordinates.issue_number;
   let selected = null;
-  for (const run of runs.filter(item => item.head_sha === expectedHead)) {
-    const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
-      ...context.repo, run_id: run.id, filter: 'latest', per_page: 100,
-    });
-    const job = jobs.find(item => item.name === GEMINI_JOB);
-    // A run that has not created its job yet is the newest decision while it starts.
-    if (!job && UNFINISHED.includes(run.status)) selected ??= { starting: true };
-    // Ignored label events skip the job; they are not a newer review decision.
-    if (!job || job.conclusion === 'skipped') continue;
-    const finishing = isUnfinished(job);
-    const report = await readArtifactWhileFinishing(artifactReader,
-      { github, coordinates, run, ...GEMINI_ARTIFACT }, finishing, onReadError);
-    // Findings for this head block, also when a newer or re-run review of the same head is clean.
-    if (bound(report, run) && report.state === 'gemini_findings' && report.head_sha === expectedHead) {
-      return blocked('gemini_incomplete', 'A Gemini review of this head reports security findings.');
+  const expectedRuns = runs.filter(item => item.head_sha === expectedHead);
+  for (let index = 0; index < expectedRuns.length;) {
+    const timestamp = Date.parse(expectedRuns[index].created_at);
+    const group = [];
+    while (index < expectedRuns.length && Date.parse(expectedRuns[index].created_at) === timestamp) {
+      group.push(expectedRuns[index++]);
     }
-    selected ??= { run, job, finishing, report };
+    const candidates = [];
+    for (const run of group) {
+      const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+        ...context.repo, run_id: run.id, filter: 'latest', per_page: 100,
+      });
+      const job = jobs.find(item => item.name === GEMINI_JOB);
+      // Ignored label events skip the job; completed runs without a job have no decision.
+      if (!job && !UNFINISHED.includes(run.status)) continue;
+      if (job?.conclusion === 'skipped') continue;
+      if (!job) {
+        candidates.push({ run, jobs, starting: true });
+        continue;
+      }
+      const finishing = isUnfinished(job);
+      const report = await readArtifactWhileFinishing(artifactReader,
+        { github, coordinates, run, ...GEMINI_ARTIFACT }, finishing, onReadError);
+      // Findings for this head block, also when a newer or re-run review of the same head is clean.
+      if (bound(report, run) && report.state === 'gemini_findings' && report.head_sha === expectedHead) {
+        return blocked('gemini_incomplete', 'A Gemini review of this head reports security findings.');
+      }
+      candidates.push({ run, jobs, job, finishing, report });
+    }
+    if (selected || !candidates.length) continue;
+    const ordered = selectSameSecondWinner(candidates, GEMINI_JOB);
+    if (ordered.unordered) {
+      return blocked('evidence_unavailable', 'The Gemini workflow run order could not be determined.');
+    }
+    selected = ordered.winner;
   }
   if (!selected) return null;
   if (selected.starting) return pending;
@@ -810,37 +948,53 @@ async function snapshot({ github, context, expectedHead, artifactReader = readAr
   const runs = listedRuns.filter(matchingRun);
   if (unorderedRuns(runs)) return blocked('evidence_unavailable', 'The Claude workflow run order could not be determined.');
   runs.sort(newestRunFirst);
-  for (const run of runs) {
+  for (let index = 0; index < runs.length;) {
     // GitHub returns an empty pull_requests array for some same-repository
     // runs. The exact branch/head and artifact PR number still bind evidence.
     // Ignore unrelated labels, whose triage job is deliberately skipped. A
     // newer meaningful run must not inherit an older successful decision.
-    const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
-      ...context.repo, run_id: run.id, filter: 'latest', per_page: 100,
-    });
-    jobsByRun.set(run.id, jobs);
-    const triageJob = jobs.find(job => job.name === 'Triage');
-    if (run.head_sha === expectedHead && triageJob?.conclusion !== 'skipped') {
-      const securityJob = jobs.find(job => job.name === 'Claude security review');
-      failed = ['failure', 'cancelled', 'timed_out'].includes(securityJob?.conclusion) || triageJob?.conclusion === 'failure';
-      // The job uploads its evidence before it ends, so the jobs list read above can
-      // predate a success. An unfinished job/run is not yet success or failure (#1091, #2114).
-      const runFinishing = !failed && isRunUnfinished(run, jobs);
-      triage = await readArtifactWhileFinishing(artifactReader,
-        { github, coordinates, run, name: 'security-review-triage', filename: 'security-review-triage.json' },
-        runFinishing, onReadError);
-      if (triage && (triage.pull_request !== coordinates.issue_number ||
-          triage.security_required === false && pr.labels.some(label => label.name === 'claude-security'))) triage = null;
-      if (!triage && runFinishing) break;
-      const finishing = !failed && isUnfinished(securityJob);
-      const report = await readArtifactWhileFinishing(artifactReader,
-        { github, coordinates, run, name: 'security-review-completion', filename: 'security-review-completion.json' },
-        finishing, onReadError);
-      if (report && securityJob?.conclusion === 'success') claude = report;
-      else if (report?.state === 'claude_completed' && finishing) claude = { ...report, state: 'claude_finishing' };
-      else if (report) claude = { ...report, state: report.state === 'claude_completed' ? 'claude_failed' : report.state };
-      break;
+    const timestamp = Date.parse(runs[index].created_at);
+    const group = [];
+    while (index < runs.length && Date.parse(runs[index].created_at) === timestamp) {
+      group.push(runs[index++]);
     }
+    const candidates = [];
+    for (const run of group) {
+      const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+        ...context.repo, run_id: run.id, filter: 'latest', per_page: 100,
+      });
+      jobsByRun.set(run.id, jobs);
+      const triageJob = jobs.find(job => job.name === 'Triage');
+      if (run.head_sha === expectedHead && triageJob?.conclusion !== 'skipped') {
+        candidates.push({ run, jobs });
+      }
+    }
+    if (!candidates.length) continue;
+    const ordered = selectSameSecondWinner(candidates, 'Triage');
+    if (ordered.unordered) {
+      return blocked('evidence_unavailable', 'The Claude workflow run order could not be determined.');
+    }
+    const { run, jobs } = ordered.winner;
+    const triageJob = jobs.find(job => job.name === 'Triage');
+    const securityJob = jobs.find(job => job.name === 'Claude security review');
+    failed = ['failure', 'cancelled', 'timed_out'].includes(securityJob?.conclusion) || triageJob?.conclusion === 'failure';
+    // The job uploads its evidence before it ends, so the jobs list read above can
+    // predate a success. An unfinished job/run is not yet success or failure (#1091, #2114).
+    const runFinishing = !failed && isRunUnfinished(run, jobs);
+    triage = await readArtifactWhileFinishing(artifactReader,
+      { github, coordinates, run, name: 'security-review-triage', filename: 'security-review-triage.json' },
+      runFinishing, onReadError);
+    if (triage && (triage.pull_request !== coordinates.issue_number ||
+        triage.security_required === false && pr.labels.some(label => label.name === 'claude-security'))) triage = null;
+    if (!triage && runFinishing) break;
+    const finishing = !failed && isUnfinished(securityJob);
+    const report = await readArtifactWhileFinishing(artifactReader,
+      { github, coordinates, run, name: 'security-review-completion', filename: 'security-review-completion.json' },
+      finishing, onReadError);
+    if (report && securityJob?.conclusion === 'success') claude = report;
+    else if (report?.state === 'claude_completed' && finishing) claude = { ...report, state: 'claude_finishing' };
+    else if (report) claude = { ...report, state: report.state === 'claude_completed' ? 'claude_failed' : report.state };
+    break;
   }
   // A guarded Claude fix push can be covered by the still-running original
   // reviewer, but only if that review finishes on this exact FINAL head/scope.
