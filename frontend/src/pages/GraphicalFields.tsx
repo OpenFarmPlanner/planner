@@ -1009,6 +1009,7 @@ export default function GraphicalFields({
   const {
     stageWidth,
     stageHeight: measuredStageHeight,
+    stageMeasured,
     fullscreenLocationId,
     containerRef,
     locationCanvasRefs,
@@ -4421,8 +4422,9 @@ export default function GraphicalFields({
   const handledCropLayout = useRef<string | null>(null);
   useEffect(() => {
     // The shown crop date decides whether the link selects the drawn layout or opens its editor (#2349).
+    // Wait until the canvas width is measured and committed so the initial fallback width cannot over-zoom (#2391).
     if (!requestedCropLayout || requestedCropLayout.locationId !== activeLocationId || !objectInteractionEnabled
-      || activeSeasonId === undefined || !cropReference || !individualSeason
+      || !stageMeasured || activeSeasonId === undefined || !cropReference || !individualSeason
       || locationPlans.loading || locationPlans.failed || cropDraftActive
       // Open tasks keep a layout drawn outside the shown date, so the choice waits for them (#2671).
       || (showTasks && bedTasks.loading)) return;
@@ -4432,7 +4434,7 @@ export default function GraphicalFields({
       showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.cropLayout.unavailable') });
     }
   }, [requestedCropLayout, activeLocationId, activeSeasonId, cropReference, individualSeason, objectInteractionEnabled,
-    locationPlans.loading, locationPlans.failed, cropDraftActive, showTasks, bedTasks.loading, openExistingCropLayout, t]);
+    stageMeasured, locationPlans.loading, locationPlans.failed, cropDraftActive, showTasks, bedTasks.loading, openExistingCropLayout, t]);
   const focusedRequest = useRef<string | null>(null);
   useEffect(() => {
     if (!individualCreationTarget || !individualSeason || !canEditIndividualPlants || loading || !layoutReady

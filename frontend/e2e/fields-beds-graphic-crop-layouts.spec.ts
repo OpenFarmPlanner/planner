@@ -3382,6 +3382,101 @@ test('keeps the selected bed in Edit areas through zoom and fit (#2300)', async 
   await expect.poll(marker).toBeNull();
 });
 
+test('fits a crop layout link bed and handles when plans resolve before layouts (#2391)', async ({ page, request }) => {
+  await loginWithDeterministicProject(page, request, 'graphic-layout-link-zoom', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Linkzoomhof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Linkzoomparzelle', location: location.id, length_m: 8, width_m: 4,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Linkzoombeet', field: field.id, length_m: 5, width_m: 2.4,
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Linkzoommöhre', cultivation_type: 'direct_sowing', growth_duration_days: 100,
+    row_spacing_m: 0.25, distance_within_row_m: 0.1,
+  });
+  const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+    season: season.id, bed: bed.id, crop: crop.id, planting_date: `${year}-04-01`, cultivation_type: 'direct_sowing',
+    layout: { kind: 'rows', x_m: 0.7, y_m: 1.5, width_m: 1, length_m: 2 },
+  });
+
+  await page.clock.setFixedTime(new Date(year, 4, 1, 12));
+  const layoutsPath = `/api/locations/${location.id}/layouts/`;
+  const matchLayouts = (url: URL) => url.pathname === layoutsPath;
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 1024, height: 900 },
+    { width: 768, height: 900 },
+    { width: 375, height: 800 },
+  ]) {
+    await page.setViewportSize(viewport);
+    let releasePlans!: () => void;
+    const plansResolved = new Promise<void>(resolve => { releasePlans = resolve; });
+    const onResponse = (response: import('@playwright/test').Response) => {
+      const url = new URL(response.url());
+      if (url.pathname === '/api/planting-plans/' && url.searchParams.get('location') === String(location.id)) {
+        releasePlans();
+      }
+    };
+    const onLayouts = async (route: import('@playwright/test').Route) => {
+      await plansResolved;
+      await route.continue();
+    };
+    page.on('response', onResponse);
+    await page.route(matchLayouts, onLayouts);
+    try {
+      await page.goto(`/app/fields-beds?cropLayoutPlan=${plan.id}&locationId=${location.id}`);
+      await expect(page.getByTestId('graphical-crop-layout-inspector')).toBeVisible();
+      await expect.poll(async () => page.evaluate(bedId => {
+        const stage = (window as unknown as { Konva?: { stages: import('konva').default.Stage[] } }).Konva?.stages
+          .find(item => item.container()?.isConnected);
+        const bedNode = stage?.findOne((node: import('konva').default.Node) => node.getAttr('data-testid') === `bed-rect-${bedId}`);
+        const transformer = stage?.findOne<import('konva').default.Transformer>('Transformer');
+        if (!stage || !bedNode || !transformer) return { ready: false as const };
+        const width = stage.width();
+        const height = stage.height();
+        const inside = (rect: { x: number; y: number; width: number; height: number }) => (
+          rect.x >= -1 && rect.y >= -1 && rect.x + rect.width <= width + 1 && rect.y + rect.height <= height + 1
+        );
+        const anchors = ['top-left', 'top-right', 'bottom-left', 'bottom-right'].map(name => {
+          const anchor = transformer.findOne(`.${name}`);
+          return anchor ? inside(anchor.getClientRect()) : false;
+        });
+        return {
+          ready: true as const,
+          stageWidth: width,
+          stageHeight: height,
+          scale: stage.scaleX(),
+          bedInside: inside(bedNode.getClientRect()),
+          allHandlesInside: anchors.every(Boolean),
+        };
+      }, bed.id)).toMatchObject({ ready: true, bedInside: true, allHandlesInside: true });
+
+      if (viewport.width === 1440) {
+        const metrics = await page.evaluate(() => {
+          const stage = (window as unknown as { Konva?: { stages: import('konva').default.Stage[] } }).Konva?.stages
+            .find(item => item.container()?.isConnected);
+          return stage ? { width: stage.width(), scale: stage.scaleX() } : null;
+        });
+        expect(metrics).not.toBeNull();
+        // 5 m bed at 18 px/m = 90 world px; desktop horizontal fit padding = 24 + (24 + 120) = 168 px.
+        const expectedScale = (metrics!.width - 168) / 90;
+        expect(Math.abs(metrics!.scale - expectedScale)).toBeLessThan(0.15);
+        expect(await graphicZoom(page)).toBeLessThan(10);
+      }
+    } finally {
+      releasePlans();
+      page.off('response', onResponse);
+      await page.unroute(matchLayouts, onLayouts);
+    }
+  }
+});
+
 test.describe('selection and the camera on a phone', () => {
   test.use({ viewport: { width: 375, height: 700 }, hasTouch: true, isMobile: true });
 
