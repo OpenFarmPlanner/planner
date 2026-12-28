@@ -166,6 +166,15 @@ describe('a planted date before the season (#2772)', () => {
     expect(planFormIssue(form({ records_actual_start: true }), undefined, season(true), 'de-DE', t)).toBeNull();
   });
 
+  it('refuses a taken-over start that has not happened yet (#3205)', () => {
+    const future = form({ records_actual_start: true, planting_date: '15.05.2099' });
+    const result = validatePlanForm(future, undefined, season(true), 'de-DE', t);
+    expect(result.fieldErrors).toEqual({ planting_date: 'plantingPlans:actualDates.futureDate' });
+    expect(result.futureActualMessage).toBe('plantingPlans:actualDates.futureDate');
+    expect(validatePlanForm({ ...future, records_actual_start: false }, undefined, anySeason, 'de-DE', t).fieldErrors)
+      .toEqual({});
+  });
+
   it('sends a taken-over date as the actual start and no planned date', () => {
     expect(planFormStartDates(form({}), undefined)).toEqual({ planting_date: '2026-05-15' });
     expect(planFormStartDates(form({ records_actual_start: true }), undefined))

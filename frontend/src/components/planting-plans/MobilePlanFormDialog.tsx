@@ -90,6 +90,8 @@ interface MobilePlanFormDialogProps {
   fieldErrors?: PlanFormFieldErrors;
   /** Incremented on invalid submit to scroll and focus the first invalid field (#2711). */
   invalidFocusSeq?: number;
+  /** Bumped to move focus to the planting-date field. */
+  plantingDateFocusSeq?: number;
   cropOptions: SearchableSelectOption[];
   /** The chosen crop, whose growing methods the form offers (#2912). */
   findCrop?: (cropId: string) => Crop | undefined;
@@ -169,6 +171,7 @@ export function MobilePlanFormDialog({
   errorAction,
   fieldErrors = {},
   invalidFocusSeq = 0,
+  plantingDateFocusSeq = 0,
   cropOptions,
   findCrop,
   cropHelperText,
@@ -211,6 +214,7 @@ export function MobilePlanFormDialog({
   const { t, i18n } = useTranslation(["plantingPlans", "common", "fields"]);
   const language = i18n.resolvedLanguage ?? i18n.language;
   const plantingDatePickerRef = useRef<HTMLInputElement | null>(null);
+  const plantingDateInputRef = useRef<HTMLInputElement | null>(null);
   const sowingDatePickerRef = useRef<HTMLInputElement | null>(null);
   const errorAlertRef = useRef<HTMLDivElement | null>(null);
   const formFieldsRef = useRef<HTMLDivElement | null>(null);
@@ -243,6 +247,11 @@ export function MobilePlanFormDialog({
     }
     focusFirstInvalidField([target]);
   }, [invalidFocusSeq, error, errorAction]);
+
+  // Hands focus back to the date once the alert button that moved it has gone (#3205).
+  useEffect(() => {
+    if (plantingDateFocusSeq > 0) plantingDateInputRef.current?.focus();
+  }, [plantingDateFocusSeq]);
 
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   // Every opening starts with the suggestions closed (state adjusted during
@@ -614,6 +623,7 @@ export function MobilePlanFormDialog({
                 label={plantingDateLabel ?? t("plantingPlans:columns.plantingDate")}
                 placeholder={t('common:dateFormatPlaceholder')}
                 value={form.planting_date}
+                inputRef={plantingDateInputRef}
                 error={Boolean(fieldErrors.planting_date)}
                 onChange={(event) =>
                   setForm((previous) => withLinkedSowingDate({ ...previous, planting_date: event.target.value }))

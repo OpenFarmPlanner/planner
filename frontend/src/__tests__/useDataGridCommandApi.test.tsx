@@ -77,16 +77,19 @@ describe('publishing the api', () => {
       'addRow',
       'applyDialogEditValues',
       'applySavedRowValues',
+      'clearEditError',
       'commitDraftValues',
       'deleteRow',
       'deleteSelectedRow',
       'editSelectedRow',
+      'focusEditErrorAction',
       'focusTable',
       'getSelectedRowId',
       'openRowById',
       'reload',
       'resolveSaveError',
       'setDraftValues',
+      'showEditError',
     ]);
   });
 

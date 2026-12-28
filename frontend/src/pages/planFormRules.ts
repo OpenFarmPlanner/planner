@@ -8,7 +8,8 @@ import {
   getPlanSowingSchedule,
   getPlantingDateFromSowingDate,
 } from './planSowingDate';
-import { actualFieldStartFields, plantingDateActivity } from '../planting-plans/plantingPlanActualDates';
+import { actualFieldStartFields, isFutureActualDate, plantingDateActivity } from '../planting-plans/plantingPlanActualDates';
+import { formatDateToAPI } from '../utils/isoDate';
 import { isAutoAreaRequest, toAreaNumericValue, type MobileCreateFormState } from './plantingPlansUtils';
 
 /**
@@ -33,6 +34,8 @@ export interface PlanFormValidationResult {
   fieldErrors: PlanFormFieldErrors;
   /** Non-empty when the planned start precedes the season and can be taken over as an actual date (#2772). */
   recordableStartMessage: string | null;
+  /** Non-empty when the actual start lies in the future and can be taken over as the planned date (#3205). */
+  futureActualMessage: string | null;
 }
 
 export interface PlanFormSeason {
@@ -131,6 +134,7 @@ export function validatePlanForm(
 ): PlanFormValidationResult {
   const fieldErrors: PlanFormFieldErrors = {};
   let recordableStartMessage: string | null = null;
+  let futureActualMessage: string | null = null;
 
   if (!form.crop) {
     fieldErrors.crop = t('plantingPlans:validation.cropRequired');
@@ -148,6 +152,9 @@ export function validatePlanForm(
   const plantingDate = toIsoDateString(parseEditableDateText(form.planting_date, language));
   if (!form.planting_date.trim() || !plantingDate) {
     fieldErrors.planting_date = t('plantingPlans:validation.plantingDateRequired');
+  } else if (form.records_actual_start && isFutureActualDate(plantingDate, formatDateToAPI(new Date()))) {
+    futureActualMessage = t('plantingPlans:actualDates.futureDate');
+    fieldErrors.planting_date = futureActualMessage;
   } else if (!form.records_actual_start && season.bounds && !season.contains(plantingDate)) {
     if (season.recordable?.isRecordable(plantingDate)) {
       const message = t(`plantingPlans:validation.plannedStartBeforeSeason.${plantingDateActivity(form, crop)}`, {
@@ -183,7 +190,7 @@ export function validatePlanForm(
     }
   }
 
-  return { fieldErrors, recordableStartMessage };
+  return { fieldErrors, recordableStartMessage, futureActualMessage };
 }
 
 /** The first issue that blocks saving the form, or null. */

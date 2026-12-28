@@ -130,6 +130,7 @@ function isAuthenticationExpiredDetail(detail: string | null): boolean {
 }
 
 const canonicalFields: Record<string, string> = {
+  actual_propagation_start_date: 'plantingPlans:actualDates.actualLabels.propagation',
   actual_sowing_date: 'plantingPlans:actualDates.actualLabels.sowing',
   actual_transplanting_date: 'plantingPlans:actualDates.actualLabels.transplanting',
   actual_harvest_start_date: 'plantingPlans:actualDates.actualLabels.harvestStart',
@@ -210,6 +211,8 @@ const structuredValidationKeys: Record<string, string> = {
   area_input_spacing_missing: 'common:validation.areaInputPlantsSpacingMissing',
   rows_need_row_count: 'plantingPlans:validation.rowsNeedRowCount',
   rows_not_for_individual_plants: 'plantingPlans:validation.rowsNotForIndividualPlants',
+  // Every planting-plan write path, spreadsheet import aside (`farm/services/actual_dates.py`, #3205).
+  actual_date_in_future: 'plantingPlans:actualDates.futureDate',
 };
 /** Codes whose message already names what is wrong, so no field label is prefixed. */
 const standaloneCodes: Record<string, string> = {

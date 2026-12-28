@@ -9,6 +9,11 @@ from decimal import Decimal
 from typing import Any, NamedTuple
 
 from farm.models import Bed, Crop, CropGrowingMethod, PlantingPlan, Project, Season
+from farm.services.actual_dates import (
+    FUTURE_ACTUAL_DATE_CODE,
+    FUTURE_ACTUAL_DATE_MESSAGE,
+    is_future_actual_date,
+)
 from farm.services.bed_capacity import BedOccupancy, _peak_area, build_occupancy
 from farm.services.crop_inheritance import resolve_crop_field
 from farm.services.crop_rotation import STATUS_CONFLICT, STATUS_HINT
@@ -43,6 +48,10 @@ from .matching import (
 from .validation import parse_plan_row
 
 _AREA_MATCH_TOLERANCE = Decimal('0.05')
+_ACTUAL_DATE_COLUMNS = (
+    'actual_planting_date', 'actual_sowing_date', 'actual_transplanting_date',
+    'actual_harvest_start', 'actual_harvest_end',
+)
 
 
 @dataclass
@@ -325,6 +334,33 @@ def _validate_date_ordering(
         ))
 
 
+def _future_actual_date_errors(parsed: ParsedPlanRow) -> list[ImportIssue]:
+    return [
+        ImportIssue(
+            code=FUTURE_ACTUAL_DATE_CODE, severity='error', field=column,
+            detail=FUTURE_ACTUAL_DATE_MESSAGE, params={'date': value.isoformat()},
+        )
+        for column in _ACTUAL_DATE_COLUMNS
+        if is_future_actual_date(value := getattr(parsed, column))
+    ]
+
+
+def _unrecorded_harvest_date_warnings(parsed: ParsedPlanRow) -> list[ImportIssue]:
+    """A history row records planned harvest dates as actual ones, but none still ahead (#3205)."""
+    return [
+        ImportIssue(
+            code='future_harvest_date_not_recorded', severity='warning', field=column,
+            detail='A harvest date in the future is not stored in a history row.',
+            params={'date': planned.isoformat()},
+        )
+        for column, planned, actual in (
+            ('planned_harvest_start', parsed.planned_harvest_start, parsed.actual_harvest_start),
+            ('planned_harvest_end', parsed.planned_harvest_end, parsed.actual_harvest_end),
+        )
+        if actual is None and is_future_actual_date(planned)
+    ]
+
+
 def _date_outside_season(start: date, season_info: ResolvedSeasonInfo) -> ImportIssue:
     return ImportIssue(
         code='date_outside_season', severity='error', field='planned_planting_date',
@@ -363,6 +399,7 @@ def _resolve_dates_and_history(
 ) -> ResolvedDates:
     """The row's effective schedule; planned starts must lie in their season."""
     actual_start = _resolve_actual_start(parsed, cultivation)
+    errors.extend(_future_actual_date_errors(parsed))
     _validate_date_ordering(
         parsed.planned_planting_date, parsed.planned_harvest_start,
         parsed.planned_harvest_end, 'planned', errors,
@@ -640,6 +677,8 @@ def _build_initial_resolved_row(
         starts_before_season=starts_before_season,
         errors=errors,
     )
+    if is_history:
+        item.warnings.extend(_unrecorded_harvest_date_warnings(parsed))
     return item, crop, bed, is_actual_only
 
 

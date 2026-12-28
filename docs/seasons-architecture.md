@@ -561,6 +561,17 @@ dates:
   `ganttChartUtils.ts`); Graphic and the capacity band already clip to the
   season.
 
+An actual date records what has happened, so none may lie in the future
+(#3205). The API refuses it with `actual_date_in_future` on the affected field:
+on plan writes, the recurring-harvest action and the planting-plan import.
+`farm/services/actual_dates.py` is the one definition. A user's calendar day
+can be ahead of the server's, so it refuses only a day that has not begun
+anywhere, that is one later than today at UTC+14; the app compares with the
+user's local day. A stored value that a request repeats unchanged passes, so
+dates stored before the rule neither block other edits nor are converted. Code
+that copies stored values (history restore, season copy, moving or splitting a
+plan) does not check them again.
+
 The planting-plan import applies the same rule to actual-only rows (see
 [import](./planting-plan-import-export.md#plantings-established-before-the-first-season-2700)).
 The phone has no date view and creates plans with planned dates; actual dates

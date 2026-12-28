@@ -209,6 +209,22 @@ describe('extractApiErrorMessage', () => {
     },
   );
 
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'names the field of a refused future actual date in %s (#3205)', async (language) => {
+      await loadLanguages([language]);
+      const t = i18n.getFixedT(language, 'plantingPlans');
+      const onFields = vi.fn();
+      const error = createAxiosError(400, {
+        code: 'validation_error',
+        field_errors: { actual_propagation_start_date: [{ code: 'actual_date_in_future' }] },
+      });
+      const message = t('actualDates.futureDate');
+      expect(extractApiErrorMessage(error, t, fallbackMessage, 'update', onFields))
+        .toBe(`${t('actualDates.actualLabels.propagation')}: ${message}`);
+      expect(onFields).toHaveBeenCalledWith({ actual_propagation_start_date: message });
+    },
+  );
+
   it('localizes a parcel dimension conflict in the growing areas view', async () => {
     await loadLanguages(['fr']);
     const t = i18n.getFixedT('fr', 'hierarchy');

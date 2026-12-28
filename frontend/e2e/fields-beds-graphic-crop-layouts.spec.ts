@@ -2133,7 +2133,7 @@ test('reviews recorded work before correcting a layout from plan details', async
     name: 'Korrekturmöhre', cultivation_type: 'direct_sowing', growth_duration_days: 100,
     row_spacing_m: 0.25, distance_within_row_m: 0.05,
   });
-  const day = `${year}-03-08`;
+  const day = `${year}-01-01`;
   const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
     season: season.id, bed: bed.id, crop: crop.id, planting_date: day, cultivation_type: 'direct_sowing',
     layout: { kind: 'rows', x_m: 0, y_m: 0, width_m: 0.75, length_m: 2 },
@@ -2154,7 +2154,7 @@ test('reviews recorded work before correcting a layout from plan details', async
   await expect(width).toHaveValue('0,75');
   await width.fill('1');
   await width.press('Enter');
-  await expect(dialog.getByText(/Ist-Aussaattermin .*8\.3\./)).toBeVisible();
+  await expect(dialog.getByText(/Ist-Aussaattermin .*1\.1\./)).toBeVisible();
   await expect(dialog.getByText(/120 → 160/)).toBeVisible();
   await expect(dialog.getByText(/Saatgutbedarf und Ernteprognose/)).toBeVisible();
   await page.screenshot({ path: info.outputPath('correction-desktop.png'), animations: 'disabled' });

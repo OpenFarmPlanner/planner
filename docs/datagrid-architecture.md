@@ -461,6 +461,24 @@ planned date is never dropped. The mobile form offers the same button
 (`records_actual_start` in the form state), relabels the date field as the
 actual date and sends `planting_date: null` with the actual date.
 
+The reverse direction (#3205) refuses an actual date that lies in the future.
+The actual date editor compares with the user's local day, keeps the editor
+open, saves nothing and shows the refusal through the grid's error alert
+(`showEditError` / `clearEditError` on the command API), with the message at
+the cell as well. Where the Planned view can edit the date (propagation start,
+sowing, transplanting) the alert offers "Als Plandatum übernehmen"
+(`UseAsPlannedDateAction`); Tab moves to that button. Pressing it switches to
+the Planned view, moves the typed date there with the linked sowing or planting
+date (`plannedDatesFromColumn`), keeps the row in edit mode, returns focus to
+the date and leaves saving to the user. Harvest dates are calculated in the
+table, so their refusal has no button. A stored actual date that is still in
+the future shows the same alert when its editor opens, and the button then
+empties it with the same save. A past actual date stays. A row already in edit
+mode has no editor for cells that only the new view makes editable, so
+`resolveSaveError` starts its edit session again with the current values. The
+phone form offers the button when a date it took over as actual is in the
+future; the plan details show the refusal at the field.
+
 ## Coupled field pairs
 
 Two columns can present the same underlying value from two directions. Both

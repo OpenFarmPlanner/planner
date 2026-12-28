@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { GridRowModes } from '@mui/x-data-grid';
 import type { GridRowId, GridRowModesModel } from '@mui/x-data-grid';
-import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
+import type { Dispatch, MutableRefObject, ReactNode, SetStateAction } from 'react';
 import type { EditableDataGridCommandApi, EditableRow } from '../types';
 
 interface UseDataGridCommandApiParams<T extends EditableRow> {
@@ -17,6 +17,9 @@ interface UseDataGridCommandApiParams<T extends EditableRow> {
   applyDialogEditValues: (rowId: GridRowId, values: Partial<T>) => Promise<boolean>;
   applySavedRowValues: (rowId: GridRowId, values: Partial<T>) => void;
   resolveSaveError: (rowId: GridRowId, values: Partial<T>, focusField: string) => Promise<void>;
+  showEditError: (message: string, action: ReactNode) => void;
+  clearEditError: (message: string) => void;
+  focusEditErrorAction: () => void;
   reload: () => Promise<void>;
   focusTable: () => void;
   openRowById: (rowId: GridRowId, options?: { startEdit?: boolean }) => void;
@@ -35,6 +38,9 @@ export function useDataGridCommandApi<T extends EditableRow>({
   applyDialogEditValues,
   applySavedRowValues,
   resolveSaveError,
+  showEditError,
+  clearEditError,
+  focusEditErrorAction,
   reload,
   focusTable,
   openRowById,
@@ -66,6 +72,9 @@ export function useDataGridCommandApi<T extends EditableRow>({
       applyDialogEditValues: (rowId, values) => applyDialogEditValues(rowId, values as Partial<T>),
       applySavedRowValues: (rowId, values) => applySavedRowValues(rowId, values as Partial<T>),
       resolveSaveError: (rowId, values, focusField) => resolveSaveError(rowId, values as Partial<T>, focusField),
+      showEditError,
+      clearEditError,
+      focusEditErrorAction,
       reload,
       focusTable,
       openRowById,
@@ -88,6 +97,9 @@ export function useDataGridCommandApi<T extends EditableRow>({
     openRowById,
     reload,
     resolveSaveError,
+    showEditError,
+    clearEditError,
+    focusEditErrorAction,
     selectedRowIds,
     setRowModesModel,
   ]);

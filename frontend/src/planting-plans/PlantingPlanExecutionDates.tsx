@@ -8,8 +8,11 @@ import { DetailSection } from '../components/layout/DetailPrimitives';
 import { useTranslation } from '../i18n';
 import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import {
-  ACTUAL_DATE_FIELDS, getDetailHarvestDates, getPlanActivityDates, planDateDeviationLabel, type PlantingPlanDateComparison,
+  ACTUAL_DATE_FIELDS, getDetailHarvestDates, getPlanActivityDates, isFutureActualDate, planDateDeviationLabel,
+  type PlantingPlanDateComparison,
 } from './plantingPlanActualDates';
+import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
+import { formatDateToAPI } from '../utils/isoDate';
 
 export function ActualPlanDateField({
   label, value, onChange, disabled, autoFocus, allowClear, helperText, error, inputRef, fieldRef,
@@ -110,6 +113,15 @@ export function PlantingPlanExecutionDates({
     value !== (saved[field as keyof PlantingPlanActualDates] ?? null),
   );
 
+  // Only a changed date is checked, so a stored one never blocks its neighbours (#3205).
+  const today = formatDateToAPI(new Date());
+  const fieldErrors = useSubmitFieldErrors(Object.fromEntries(dates.map(({ activity }) => {
+    const field = ACTUAL_DATE_FIELDS[activity];
+    const value = draft?.[field];
+    const refused = value !== saved[field] && isFutureActualDate(value, today);
+    return [field, refused ? t('actualDates.futureDate') : ''];
+  })) as Record<keyof PlantingPlanActualDates, string>);
+
   useEffect(() => {
     if (draft === null && restoreFocus.current) {
       restoreFocus.current = false;
@@ -121,6 +133,7 @@ export function PlantingPlanExecutionDates({
     restoreFocus.current = true;
     setDraft(null);
     setSaveError('');
+    fieldErrors.reset();
     onDirtyChange(false);
   };
 
@@ -140,6 +153,7 @@ export function PlantingPlanExecutionDates({
       close();
       return;
     }
+    if (!fieldErrors.validate()) return;
     setSaving(true);
     setSaveError('');
     try {
@@ -186,8 +200,10 @@ export function PlantingPlanExecutionDates({
                   disabled={saving}
                   autoFocus={date.activity === firstEditActivity}
                   allowClear
-                  helperText={date.planned
-                    ? `${t('actualDates.modes.planned')} ${formatSeasonDate(date.planned, locale)}` : undefined}
+                  inputRef={fieldErrors.inputRefFor(field)}
+                  error={Boolean(fieldErrors.messageFor(field))}
+                  helperText={fieldErrors.messageFor(field) || (date.planned
+                    ? `${t('actualDates.modes.planned')} ${formatSeasonDate(date.planned, locale)}` : undefined)}
                 />
               );
             })}

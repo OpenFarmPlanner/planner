@@ -12,6 +12,7 @@ import { PlantingPlanImportDialog } from '../planting-plans/PlantingPlanImportDi
 
 import { GerminationInfo } from "../components/planting-plans/GerminationInfo";
 import { useCallback, useState, useEffect, useId, useMemo, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { isTypingInEditableElement } from "../hooks/useKeyboardShortcuts";
 import { useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import type {
@@ -214,7 +215,7 @@ import {
   toGrowingMethodId,
 } from "../planting-plans/planGrowingMethod";
 import { CropSpacingEditAction } from "../components/planting-plans/CropSpacingEditAction";
-import { RecordPlannedStartAction } from "../components/planting-plans/RecordPlannedStartAction";
+import { RecordPlannedStartAction, UseAsPlannedDateAction } from "../components/planting-plans/RecordPlannedStartAction";
 import { MobilePlanActionsMenu, type PlanMenuNavigationAction } from "../components/planting-plans/MobilePlanActionsMenu";
 import { getEntityDetailPath } from "../components/hierarchy/details/hierarchyDetailRoutes";
 import { isPlantingPlanDetailPath, plantingPlanDependencyPath, plantingPlanDetailPath, PLANTING_PLANS_PATH } from "../planting-plans/plantingPlanDetailRoutes";
@@ -233,10 +234,10 @@ import { useIndividualPlanGeneration } from '../planting-plans/useIndividualPlan
 import { IndividualPlanGenerationRequest } from '../planting-plans/IndividualPlanGenerationRequest';
 import {
   ACTUAL_DATE_FIELDS, displayedPlanDate, displayedPlanDates, getMissingPlannedHarvestReason, getPlanColumnDates, PLANTING_PLAN_DATE_COLUMNS,
-  actualFieldStartPayload, isRecordablePlannedStart, plantingDateActivity, getPlanDateReadOnlyReason, hasInformativeDateComparison, hasOnlyActualDate, showsActualOnlyHint, planDateDeviation, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
+  actualFieldStartPayload, isFutureActualDate, isRecordablePlannedStart, plannedDatesFromColumn, plantingDateActivity, getPlanDateReadOnlyReason, hasInformativeDateComparison, hasOnlyActualDate, showsActualOnlyHint, planDateDeviation, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
 } from "../planting-plans/plantingPlanActualDates";
 import { usePlantingPlanDateMode } from "../planting-plans/usePlantingPlanDateMode";
-import { ActualOnlyPlanDateCell, ActualPlanDateCell, DateComparisonTooltipText, PlannedHarvestTooltipText, PlantingPlanDateModeSelect, RecordedPlanDateCell, type ActualPlanDateDrafts } from "../planting-plans/PlantingPlanDateCells";
+import { ActualOnlyPlanDateCell, ActualPlanDateCell, DateComparisonTooltipText, PlannedHarvestTooltipText, PlantingPlanDateModeSelect, RecordedPlanDateCell, type ActualPlanDateDrafts, type FutureActualDateAlert } from "../planting-plans/PlantingPlanDateCells";
 import { ReadOnlyRotationWarning, RotationStatusIcon } from "../components/planting-plans/rotation/RotationStatusIcon";
 import { CompanionWarningIcon } from "../components/planting-plans/rotation/CompanionCheckAlert";
 import { SiteSuitabilityHints } from "../components/planting-plans/rotation/SiteSuitabilityHints";
@@ -556,8 +557,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const [mobileCreateErrorAction, setMobileCreateErrorAction] = useState<{
     message: string;
     action: ReactNode;
-    isRecordableStart?: boolean;
+    /** The alert explains a field error and offers to move that date; it goes once the date is fine. */
+    isDateMove?: boolean;
   } | null>(null);
+  const [mobileDateFocusSeq, setMobileDateFocusSeq] = useState(0);
   const [demandFocusField, setDemandFocusField] = useState<'area_m2' | 'cultivation_type'>();
   const [mobileEditId, setMobileEditId] = useState<number | null>(null);
   const [mobileLastEditedField, setMobileLastEditedField] = useState<
@@ -1116,6 +1119,34 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     });
   }, [activeSeasonId, applySavedActualDates, plantingPlanGridAPI, reloadPlans]);
 
+  // "Use as planned date" for a date no one has reached yet (#3205). Null where the Planned
+  // view has no date to edit: harvest dates are calculated there.
+  const getUseAsPlannedDate = useCallback((
+    row: PlantingPlanRow, field: PlantingPlanDateColumn, dates: PlantingPlanDateComparison, value: string,
+  ): (() => void) | null => {
+    const crop = cropById.get(row.crop ?? undefined);
+    if ((field !== 'sowing_date' && field !== 'planting_date')
+      || getPlanDateReadOnlyReason(row, field, 'planned', Boolean(activeSeasonId), crop)) return null;
+    const planned = plannedDatesFromColumn(row, field, value, crop);
+    // A stored actual date that is itself still ahead moves over too; a past one stays.
+    const storedFuture = isFutureActualDate(dates.actual, formatDateToAPI(new Date()));
+    const cleared = !storedFuture ? {} : row.isNew
+      ? { actual_field_start_draft: null }
+      : { actual_date_clear_draft: ACTUAL_DATE_FIELDS[dates.activity] };
+    const applyPlanned = async () => {
+      // Rendered first, so the grid applies the values under the Planned view's rules.
+      flushSync(() => setDateMode('planned'));
+      const moved = 'planned_propagation_start_date' in planned ? { propagation_start_moved_draft: true } : {};
+      await gridCommandApiRef.current?.resolveSaveError?.(row.id, { ...planned, ...moved, ...cleared }, field);
+    };
+    return () => { void applyPlanned(); };
+  }, [activeSeasonId, cropById, setDateMode]);
+  const futureActualDateAlert = useMemo<FutureActualDateAlert>(() => ({
+    show: (message, action) => gridCommandApiRef.current?.showEditError?.(message, action),
+    clear: message => gridCommandApiRef.current?.clearEditError?.(message),
+    focusAction: () => gridCommandApiRef.current?.focusEditErrorAction?.(),
+  }), []);
+
   const getMissingHarvestTooltipText = useCallback((row: PlantingPlanRow, field: 'harvest_date' | 'harvest_end_date') => {
     const crop = cropById.get(row.crop ?? undefined);
     const key = getMissingPlannedHarvestReason(row, field, crop);
@@ -1183,6 +1214,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return editable ? <ActualPlanDateCell key={actualDateDraftState.key}
       params={params} drafts={actualDateDraftState.drafts}
       getEditDates={() => getColumnDates(getCurrentRow(), field)}
+      getUseAsPlanned={(editedDates, value) => getUseAsPlannedDate(getCurrentRow(), field, editedDates, value)}
+      futureAlert={futureActualDateAlert}
       onSaveActual={async (editedDates, value) => {
         // A planned start the season rejects is dropped once the actual start is entered (#2772);
         // a valid planned date stays independent of it (#2371). The typed value still sits in the
@@ -1200,7 +1233,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           window.setTimeout(() => void gridCommandApiRef.current?.resolveSaveError?.(params.id, {}, field), 0);
         }
       }}>{cell}</ActualPlanDateCell> : cell;
-  }, [actualDateDraftState, displayDateMode, getColumnDates, getDateReadOnlyReason, isActualDateEditor, isPlantingDateWithinSeason, saveActualDate, activeSeasonId, cropById]);
+  }, [actualDateDraftState, displayDateMode, getColumnDates, getDateReadOnlyReason, isActualDateEditor, isPlantingDateWithinSeason, saveActualDate, activeSeasonId, cropById, getUseAsPlannedDate, futureActualDateAlert]);
 
   const plannedDateLabel = useCallback((row: PlantingPlanRow, field: PlantingPlanDateColumn) => {
     const { activity } = getColumnDates(row, field);
@@ -2873,6 +2906,22 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     }));
   };
 
+  // The reverse (#3205): a date the calendar has not reached yet is planned, not recorded.
+  const planMobileActualDate = (): void => {
+    setMobileCreateError("");
+    setMobileCreateErrorAction(null);
+    setMobileFieldErrors((previous) => {
+      const next = { ...previous };
+      delete next.planting_date;
+      return next;
+    });
+    setMobileCreateForm((previous) => {
+      const next = { ...previous, records_actual_start: false };
+      return { ...next, sowing_date: getMobileSowingDateFromPlantingDate(next) };
+    });
+    setMobileDateFocusSeq((seq) => seq + 1);
+  };
+
   const validateMobileFormState = (form: MobileCreateFormState) => {
     const individual = Boolean(readIndividualPlacementChoice(form.bed));
     return validatePlanForm(
@@ -2913,7 +2962,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     )
     : mobileFieldErrors;
   const hideResolvedRecordableError = Boolean(
-    mobileCreateErrorAction?.isRecordableStart && !liveMobileValidation?.recordableStartMessage,
+    mobileCreateErrorAction?.isDateMove
+      && !(liveMobileValidation?.recordableStartMessage || liveMobileValidation?.futureActualMessage),
   );
   const displayedMobileCreateError = hideResolvedRecordableError ? "" : mobileCreateError;
   const displayedMobileErrorAction = !hideResolvedRecordableError
@@ -2922,16 +2972,19 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     : undefined;
 
   const validateMobileForm = (): boolean => {
-    const { fieldErrors, recordableStartMessage } = validateMobileFormState(mobileCreateForm);
+    const { fieldErrors, recordableStartMessage, futureActualMessage } = validateMobileFormState(mobileCreateForm);
     const hasFieldErrors = Object.keys(fieldErrors).length > 0;
     setMobileFieldErrors(fieldErrors);
     if (hasFieldErrors) {
-      if (recordableStartMessage) {
-        setMobileCreateError(recordableStartMessage);
+      const dateMoveMessage = recordableStartMessage ?? futureActualMessage;
+      if (dateMoveMessage) {
+        setMobileCreateError(dateMoveMessage);
         setMobileCreateErrorAction({
-          message: recordableStartMessage,
-          action: <RecordPlannedStartAction onClick={recordMobilePlannedStart} />,
-          isRecordableStart: true,
+          message: dateMoveMessage,
+          action: recordableStartMessage
+            ? <RecordPlannedStartAction onClick={recordMobilePlannedStart} />
+            : <UseAsPlannedDateAction onClick={planMobileActualDate} />,
+          isDateMove: true,
         });
       } else {
         setMobileCreateError("");
@@ -3864,7 +3917,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               planting_date: plantingDate,
               ...(row.isNew ? getSupplementalPlannedDates(row) : {}),
               ...actualFieldStartPayload(row, crop),
-              ...(propagationStart && propagationStart !== explicitPropagationStart
+              ...(row.actual_date_clear_draft ? { [row.actual_date_clear_draft]: null } : {}),
+              ...(propagationStart
+                && (propagationStart !== explicitPropagationStart || row.propagation_start_moved_draft)
                 ? { planned_propagation_start_date: propagationStart } : {}),
               quantity: isIndividualPlacement(row) ? undefined : row.quantity,
               notes: row.notes || "",
@@ -4002,7 +4057,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 'plants_count',
               );
             }
-            if (original && !row.isNew &&
+            if (original && !row.isNew && !row.actual_date_clear_draft && !row.propagation_start_moved_draft &&
               DIRECT_PLAN_EDIT_FIELDS.every(field => row[field] === original[field]) &&
               toIsoDateString(row.planting_date) === toIsoDateString(original.planting_date) &&
               (row.sowing_date === undefined ||
@@ -4159,6 +4214,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         errorAction={displayedMobileErrorAction}
         fieldErrors={visibleMobileFieldErrors}
         invalidFocusSeq={mobileInvalidFocusSeq}
+        plantingDateFocusSeq={mobileDateFocusSeq}
         cropOptions={cropOptions}
         findCrop={(cropId) => findPlanCrop(crops, cropId)}
         bedOptions={mobileEditId ? mobileEditBedOptions : mobileCreateForm.crop ? mobilePlacementOptions : bedOptions}

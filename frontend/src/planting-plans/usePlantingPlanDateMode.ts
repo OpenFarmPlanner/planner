@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { PlantingPlanDateMode } from './plantingPlanActualDates';
 
 export const PLANTING_PLAN_DATE_MODES = ['planned', 'actual', 'combined'] as const satisfies readonly PlantingPlanDateMode[];
@@ -19,7 +19,7 @@ export function usePlantingPlanDateMode(userId: number | null) {
     setSelection({ key, mode: readDateMode(key) });
   }
 
-  const selectMode = (mode: PlantingPlanDateMode) => {
+  const selectMode = useCallback((mode: PlantingPlanDateMode) => {
     setSelection({ key, mode });
     if (key) {
       try {
@@ -28,7 +28,7 @@ export function usePlantingPlanDateMode(userId: number | null) {
         // The selection still works in this view when storage is unavailable.
       }
     }
-  };
+  }, [key]);
 
   return [selection.mode, selectMode] as const;
 }
