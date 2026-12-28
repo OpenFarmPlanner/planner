@@ -1579,7 +1579,12 @@ class PlantingPlanViewSet(
         plan = serializer.instance
         notes_only = serializer.is_notes_only_update(data)
         season_id = resolve_season_id_from_request(self.request)
-        if season_id is not None and plan.season_id != season_id and not notes_only:
+        if (
+            self.action in {'update', 'partial_update'}
+            and season_id is not None
+            and plan.season_id != season_id
+            and not notes_only
+        ):
             raise PermissionDenied('Only notes can be updated from a later season.')
         current_user = self.request.user if self.request.user.is_authenticated else None
         if notes_only:
