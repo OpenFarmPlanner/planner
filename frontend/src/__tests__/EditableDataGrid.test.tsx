@@ -424,6 +424,7 @@ describe('EditableDataGrid', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     mockSetEditCellValue.mockResolvedValue(true);
   });
 
@@ -489,6 +490,7 @@ describe('EditableDataGrid', () => {
       fireEvent.click(screen.getByRole('button', { name: `Sortiere ${direction}` }));
 
     const forgetSort = () => {
+      window.localStorage.clear();
       window.sessionStorage.clear();
       window.history.replaceState(null, '', '/');
     };

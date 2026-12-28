@@ -252,9 +252,10 @@ describe('FieldsBedsHierarchy row order stability', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockDrafts.clear();
+    window.localStorage.clear();
     window.sessionStorage.clear();
     // Ascending name sort, matching the "sorted table" scenario from the bug report.
-    window.sessionStorage.setItem(
+    window.localStorage.setItem(
       'tableSort.fieldsBedsHierarchy',
       JSON.stringify([{ field: 'name', sort: 'asc' }]),
     );

@@ -110,8 +110,7 @@ test('the Crop Calendar follows the selected season and includes carried plans',
     await page.reload();
     await expect(propagation).toHaveAttribute('aria-pressed', 'true');
     await occupancy.click();
-    await expect(freeAreas).not.toBeChecked();
-    await freeAreas.check();
+    await expect(freeAreas).toBeChecked();
     await expect(timeline).toBeVisible();
     await freeAreas.uncheck();
     await expect(timeline).toHaveCount(0);

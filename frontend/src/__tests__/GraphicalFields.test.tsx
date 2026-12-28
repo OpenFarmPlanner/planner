@@ -533,14 +533,14 @@ describe("GraphicalFields", async () => {
     expect(within(sidebar).queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
     fireEvent.click(within(sidebar).getByRole('button', { name: 'Seitenleiste einklappen' }));
     expect(sidebar).toHaveAttribute('data-expanded', 'false');
-    expect(window.sessionStorage.getItem('graphicalSidebar')).toBe('collapsed');
+    expect(JSON.parse(window.localStorage.getItem('graphicalSidebar') ?? 'null')).toBe('collapsed');
     fireEvent.keyDown(document, { key: 'Escape' });
     fireEvent.click(await screen.findByRole('button', { name: 'Beet · Beet 1' }));
     // Selecting again keeps the explicit collapse.
     expect(sidebar).toHaveAttribute('data-expanded', 'false');
     fireEvent.click(within(sidebar).getByRole('button', { name: 'Seitenleiste ausklappen' }));
     expect(sidebar).toHaveAttribute('data-expanded', 'true');
-    window.sessionStorage.removeItem('graphicalSidebar');
+    window.localStorage.removeItem('graphicalSidebar');
   });
 
   it('draws the selected bed and its parcel above their peers without saving (#2127)', async () => {

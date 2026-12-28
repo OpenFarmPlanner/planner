@@ -498,8 +498,8 @@ test('the untouched default location is replaced by default, kept when the box i
       page, 'GET', '/locations/?page_size=1000',
     )).results;
     await page.evaluate(([projectId, locationId]) => {
-      sessionStorage.setItem(`graphicalLocation.${projectId}`, String(locationId));
-      sessionStorage.setItem('hierarchyExpanded.fieldsBedsHierarchy', JSON.stringify([`location-${locationId}`]));
+      localStorage.setItem(`graphicalLocation.${projectId}`, JSON.stringify(locationId));
+      localStorage.setItem(`hierarchyExpanded.fieldsBedsHierarchy.${projectId}`, JSON.stringify([`location-${locationId}`]));
     }, [replaced.id, defaultLocation.id] as const);
     await page.getByRole('button', { name: hierarchy.import.action, exact: true }).click();
     importDialog = page.getByRole('dialog', { name: hierarchy.import.title });
@@ -510,9 +510,9 @@ test('the untouched default location is replaced by default, kept when the box i
     await importDialog.getByRole('button', { name: hierarchy.import.submit, exact: true }).click();
     await expect(importDialog).toBeHidden();
 
-    expect(await page.evaluate((projectId) => sessionStorage.getItem(`graphicalLocation.${projectId}`), replaced.id))
+    expect(await page.evaluate((projectId) => localStorage.getItem(`graphicalLocation.${projectId}`), replaced.id))
       .toBeNull();
-    expect(await page.evaluate(() => sessionStorage.getItem('hierarchyExpanded.fieldsBedsHierarchy') ?? '[]'))
+    expect(await page.evaluate((projectId) => localStorage.getItem(`hierarchyExpanded.fieldsBedsHierarchy.${projectId}`) ?? '[]', replaced.id))
       .not.toContain(`location-${defaultLocation.id}"`);
     await page.reload();
     await expect(page.getByText('Nordhof')).toBeVisible();

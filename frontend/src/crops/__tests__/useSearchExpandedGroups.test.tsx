@@ -73,7 +73,7 @@ describe('opening on a hit', () => {
 
     rerender({ matchedGroupRowIds: new Set(['kultur-1']) });
 
-    expect(state.ensureExpanded).toHaveBeenCalledWith('kultur-1');
+    expect(state.ensureExpanded).toHaveBeenCalledWith('kultur-1', { transient: true });
     expect(state.expanded.has('kultur-1')).toBe(true);
   });
 
@@ -90,7 +90,7 @@ describe('opening on a hit', () => {
     // Arriving on the page with a search term already in the URL.
     setup(state, { matchedGroupRowIds: new Set(['kultur-1']) });
 
-    expect(state.ensureExpanded).toHaveBeenCalledWith('kultur-1');
+    expect(state.ensureExpanded).toHaveBeenCalledWith('kultur-1', { transient: true });
   });
 
   it('leaves a group the user had already opened alone', () => {
@@ -127,7 +127,7 @@ describe('opening on a hit', () => {
 
     rerender({ matchedGroupRowIds: new Set(['kultur-1', 'kultur-2']) });
 
-    expect(state.ensureExpanded).toHaveBeenCalledExactlyOnceWith('kultur-2');
+    expect(state.ensureExpanded).toHaveBeenCalledExactlyOnceWith('kultur-2', { transient: true });
     expect(state.expanded.has('kultur-1')).toBe(false);
   });
 
@@ -142,8 +142,8 @@ describe('opening on a hit', () => {
 
     rerender({ matchedGroupRowIds: new Set(['kultur-2']) });
 
-    expect(state.collapse).toHaveBeenCalledWith('kultur-1');
-    expect(state.ensureExpanded).toHaveBeenCalledWith('kultur-2');
+    expect(state.collapse).toHaveBeenCalledWith('kultur-1', { transient: true });
+    expect(state.ensureExpanded).toHaveBeenCalledWith('kultur-2', { transient: true });
   });
 });
 
@@ -154,7 +154,7 @@ describe('closing when a group stops matching', () => {
 
     rerender({ matchedGroupRowIds: NO_MATCHES });
 
-    expect(state.collapse).toHaveBeenCalledWith('kultur-1');
+    expect(state.collapse).toHaveBeenCalledWith('kultur-1', { transient: true });
     expect(state.expanded.has('kultur-1')).toBe(false);
   });
 
@@ -181,7 +181,7 @@ describe('closing when a group stops matching', () => {
 
     rerender({ matchedGroupRowIds: NO_MATCHES });
 
-    expect(state.collapse).toHaveBeenCalledWith('kultur-1');
+    expect(state.collapse).toHaveBeenCalledWith('kultur-1', { transient: true });
   });
 
   it('closes only the groups that dropped out', () => {
@@ -190,7 +190,7 @@ describe('closing when a group stops matching', () => {
 
     rerender({ matchedGroupRowIds: new Set(['kultur-2']) });
 
-    expect(state.collapse).toHaveBeenCalledExactlyOnceWith('kultur-1');
+    expect(state.collapse).toHaveBeenCalledExactlyOnceWith('kultur-1', { transient: true });
     expect(state.expanded.has('kultur-2')).toBe(true);
   });
 
@@ -211,7 +211,7 @@ describe('closing when a group stops matching', () => {
 
     rerender({ matchedGroupRowIds: new Set(['kultur-2']) });
 
-    expect(state.collapse).toHaveBeenCalledExactlyOnceWith('kultur-1');
+    expect(state.collapse).toHaveBeenCalledExactlyOnceWith('kultur-1', { transient: true });
   });
 });
 
@@ -226,7 +226,7 @@ describe('a group that matches again later', () => {
 
     rerender({ matchedGroupRowIds: new Set(['kultur-1']) });
 
-    expect(state.ensureExpanded).toHaveBeenCalledWith('kultur-1');
+    expect(state.ensureExpanded).toHaveBeenCalledWith('kultur-1', { transient: true });
   });
 
   it('is opened again even after the user had closed it', () => {
@@ -239,7 +239,7 @@ describe('a group that matches again later', () => {
 
     rerender({ matchedGroupRowIds: new Set(['kultur-1']) });
 
-    expect(state.ensureExpanded).toHaveBeenCalledWith('kultur-1');
+    expect(state.ensureExpanded).toHaveBeenCalledWith('kultur-1', { transient: true });
   });
 
   it('can be closed again after being reopened', () => {
@@ -251,7 +251,7 @@ describe('a group that matches again later', () => {
 
     rerender({ matchedGroupRowIds: NO_MATCHES });
 
-    expect(state.collapse).toHaveBeenCalledWith('kultur-1');
+    expect(state.collapse).toHaveBeenCalledWith('kultur-1', { transient: true });
   });
 
   it('is left alone on the second hit if the user opened it in between', () => {
@@ -297,7 +297,7 @@ describe('groups pinned open', () => {
       keepExpandedRowIds: new Set(['kultur-1']),
     });
 
-    expect(state.ensureExpanded).toHaveBeenCalledWith('kultur-1');
+    expect(state.ensureExpanded).toHaveBeenCalledWith('kultur-1', { transient: true });
   });
 
   it('protects only the pinned group', () => {
@@ -309,7 +309,7 @@ describe('groups pinned open', () => {
       keepExpandedRowIds: new Set(['kultur-1']),
     });
 
-    expect(state.collapse).toHaveBeenCalledExactlyOnceWith('kultur-2');
+    expect(state.collapse).toHaveBeenCalledExactlyOnceWith('kultur-2', { transient: true });
   });
 
   it('is read at the moment the group drops out, not when it was opened', () => {
@@ -339,7 +339,7 @@ describe('groups pinned open', () => {
 
     rerender({ matchedGroupRowIds: NO_MATCHES, keepExpandedRowIds: NO_MATCHES });
 
-    expect(state.collapse).toHaveBeenCalledWith('kultur-1');
+    expect(state.collapse).toHaveBeenCalledWith('kultur-1', { transient: true });
   });
 
   it('is forgotten when it drops out, so a later hit reopens it', () => {
@@ -355,7 +355,7 @@ describe('groups pinned open', () => {
 
     rerender({ matchedGroupRowIds: new Set(['kultur-1']), keepExpandedRowIds: NO_MATCHES });
 
-    expect(state.ensureExpanded).toHaveBeenCalledWith('kultur-1');
+    expect(state.ensureExpanded).toHaveBeenCalledWith('kultur-1', { transient: true });
   });
 
   it('defaults to protecting nothing when no pinned set is given', () => {
@@ -364,7 +364,7 @@ describe('groups pinned open', () => {
 
     rerender({ matchedGroupRowIds: NO_MATCHES });
 
-    expect(state.collapse).toHaveBeenCalledWith('kultur-1');
+    expect(state.collapse).toHaveBeenCalledWith('kultur-1', { transient: true });
   });
 });
 

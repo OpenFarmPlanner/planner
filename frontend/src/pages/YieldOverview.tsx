@@ -1,6 +1,6 @@
 import { loadRetryAlertSx } from '../components/loadRetryStyles';
 import LoadRetryButton from "../components/LoadRetryButton";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import AddIcon from "@mui/icons-material/Add";
 import { useOutletContext } from "react-router";
 import { useTheme } from '@mui/material/styles';
@@ -53,11 +53,42 @@ import {
 import { segmentedToggleButtonGroupSx, segmentedToggleButtonSx } from "../components/buttons/segmentedControlStyles";
 import { YieldSeasonComparison } from "./YieldSeasonComparison";
 import { DEFAULT_YIELD_COMPARISON_FILTERS } from "./yieldComparisonFilters";
+import { projectViewStateKey, readStoredViewState, writeStoredViewState } from "../utils/viewStateStorage";
 import appTheme from '../theme';
 
 const EMPTY_FORECAST: YieldCalendarForecast = { weeks: [], incomplete_plans: [] };
 const EMPTY_AREAS: YieldGrowingAreaOptions = { locations: [], fields: [], beds: [] };
 type YieldView = 'calendar' | 'comparison';
+const YIELD_OVERVIEW_VIEW_STATE_PREFIX = 'yieldOverview.viewState';
+
+interface StoredYieldOverviewViewState {
+  view?: YieldView;
+  grouping?: YieldForecastGrouping;
+  period?: ChartPeriod;
+}
+
+const validateYieldViewState = (value: unknown): StoredYieldOverviewViewState | undefined => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return undefined;
+  }
+  const raw = value as Record<string, unknown>;
+  const view: YieldView | undefined = raw.view === 'calendar' || raw.view === 'comparison' ? raw.view : undefined;
+  const grouping: YieldForecastGrouping | undefined = raw.grouping === 'crop' || raw.grouping === 'variety'
+    ? raw.grouping
+    : undefined;
+  const period: ChartPeriod | undefined = raw.period === 'week' || raw.period === 'month' ? raw.period : undefined;
+  return { view, grouping, period };
+};
+
+const readYieldViewState = (key: string | undefined): Required<StoredYieldOverviewViewState> => {
+  const stored = readStoredViewState(key, validateYieldViewState);
+  return {
+    view: stored?.view ?? 'calendar',
+    grouping: stored?.grouping ?? 'crop',
+    period: stored?.period ?? 'week',
+  };
+};
+
 type CropFilterPart = Pick<YieldForecastFilters, 'cropIds' | 'varietyIds' | 'tags'>;
 type ScopeFilterPart = Omit<YieldForecastFilters, keyof CropFilterPart>;
 type LoadResult<T> = { key: string; data: T } | { key: string; error: true };
@@ -83,8 +114,25 @@ export default function YieldOverviewPage() {
   const outletContext = useOutletContext<RootLayoutOutletContext | null>();
   const activeSeason = outletContext?.activeSeason ?? null;
   const scope = `${activeProjectId ?? ''}:${activeSeason?.id ?? ''}`;
-  const [view, setView] = useState<YieldView>('calendar');
-  const [grouping, setGrouping] = useState<YieldForecastGrouping>('crop');
+  const viewStateKey = projectViewStateKey(YIELD_OVERVIEW_VIEW_STATE_PREFIX, activeProjectId);
+  const [viewState, setViewState] = useState<{ key: string | undefined; value: Required<StoredYieldOverviewViewState> }>(
+    () => ({ key: viewStateKey, value: readYieldViewState(viewStateKey) }),
+  );
+  if (viewState.key !== viewStateKey) {
+    setViewState({ key: viewStateKey, value: readYieldViewState(viewStateKey) });
+  }
+  const { view, grouping, period } = viewState.value;
+  const updateViewState = useCallback((patch: Partial<Required<StoredYieldOverviewViewState>>) => {
+    setViewState((current) => {
+      const base = current.key === viewStateKey ? current.value : readYieldViewState(viewStateKey);
+      const next = { ...base, ...patch };
+      writeStoredViewState(viewStateKey, next);
+      return { key: viewStateKey, value: next };
+    });
+  }, [viewStateKey]);
+  const setView = useCallback((next: YieldView) => updateViewState({ view: next }), [updateViewState]);
+  const setGrouping = useCallback((next: YieldForecastGrouping) => updateViewState({ grouping: next }), [updateViewState]);
+  const setPeriod = useCallback((next: ChartPeriod) => updateViewState({ period: next }), [updateViewState]);
   // Crop, variety and tag selections follow the project; area and harvest
   // dates belong to one season and start over in another.
   const [cropFilterState, setCropFilterState] = useState({
@@ -96,7 +144,6 @@ export default function YieldOverviewPage() {
   const [comparisonFilterState, setComparisonFilterState] = useState({
     projectId: activeProjectId, filters: DEFAULT_YIELD_COMPARISON_FILTERS,
   });
-  const [period, setPeriod] = useState<ChartPeriod>("week");
   const [retryAttempt, setRetryAttempt] = useState(0);
   const [plansResult, setPlansResult] = useState<LoadResult<PlantingPlan[]>>();
   const [forecastResult, setForecastResult] = useState<LoadResult<YieldCalendarForecast>>();
@@ -196,7 +243,7 @@ export default function YieldOverviewPage() {
         {t('comparison.seasons')}
       </ToggleButton>
     </ToggleButtonGroup>
-  ), [shouldShowProjectRequiredState, t, view]);
+  ), [setView, shouldShowProjectRequiredState, t, view]);
   useTopbarWorkspaceControls(outletContext?.setTopbarWorkspaceControls, viewControls);
 
   if (shouldShowProjectRequiredState && missingProjectReason) {
@@ -317,6 +364,7 @@ export default function YieldOverviewPage() {
         <Stack spacing={{ xs: 1.5, sm: 2 }}>
           {view === 'comparison' ? (
             <YieldSeasonComparison key={activeProjectId}
+              projectId={activeProjectId}
               filters={comparisonFilterState.projectId === activeProjectId
                 ? comparisonFilterState.filters : DEFAULT_YIELD_COMPARISON_FILTERS}
               onFiltersChange={filters => setComparisonFilterState({ projectId: activeProjectId, filters })} />

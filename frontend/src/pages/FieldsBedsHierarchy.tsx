@@ -126,6 +126,7 @@ import { keywordList } from "../commands/keywordList";
 import { useHierarchyKeyboard } from "../components/hierarchy/hooks/useHierarchyKeyboard";
 import { useHierarchyGridKeyboard } from "../components/hierarchy/hooks/useHierarchyGridKeyboard";
 import { usePersistentSortModel } from "../hooks/usePersistentSortModel";
+import { projectViewStateKey } from "../utils/viewStateStorage";
 import { fieldAPI, bedAPI, locationAPI, type Bed, type BulkBedCreatePayload, type Field } from "../api/api";
 import {
   applyHierarchyOrderSnapshot,
@@ -316,9 +317,11 @@ function FieldsBedsHierarchy({
     toggleExpand,
     ensureExpanded,
     expandAll,
-  } = useExpandedState("fieldsBedsHierarchy");
+    clearTransientExpanded,
+  } = useExpandedState(projectViewStateKey("fieldsBedsHierarchy", projectId));
   const { sortModel, setSortModel } = usePersistentSortModel({
     tableKey: "fieldsBedsHierarchy",
+    projectId,
     allowedFields: ["name", "area_sqm"],
     persistInUrl: true,
   });
@@ -423,17 +426,15 @@ function FieldsBedsHierarchy({
   const { ancestorRowKeys: searchAncestorRowKeys } = growingAreaSearch;
   useEffect(() => {
     if (!isSearchActive) {
+      clearTransientExpanded();
       return;
     }
     searchAncestorRowKeys.forEach((key) => {
-      if (!expandedRows.has(key)) {
-        ensureExpanded(key);
-      }
+      ensureExpanded(key, { transient: true });
     });
     // Only when the matches change: a parent the user collapses afterwards
     // stays collapsed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSearchActive, searchAncestorRowKeys]);
+  }, [clearTransientExpanded, ensureExpanded, isSearchActive, searchAncestorRowKeys]);
 
   useEffect(() => {
     const api = gridApiRef.current;
@@ -847,21 +848,6 @@ function FieldsBedsHierarchy({
       hasInitiallyExpandedRef.current = true;
     }
   }, [beds.length, expandAll, fields, hasPersistedState, locations]);
-
-  // Before #1190 a single location had no row, so an expansion state saved
-  // then lacks its key; open it once so its fields don't vanish behind it.
-  const hasCheckedSingleLocationExpansionRef = useRef(false);
-  useEffect(() => {
-    if (hasCheckedSingleLocationExpansionRef.current || locations.length === 0) {
-      return;
-    }
-    hasCheckedSingleLocationExpansionRef.current = true;
-    const onlyLocationId = locations.length === 1 ? locations[0].id : undefined;
-    if (hasPersistedState && hasPersistedEntityId(onlyLocationId)
-      && !expandedRows.has(`location-${onlyLocationId}`)) {
-      ensureExpanded(`location-${onlyLocationId}`);
-    }
-  }, [ensureExpanded, expandedRows, hasPersistedState, locations]);
 
   // Flat {id, parentId} view of the tree for the shared expand/collapse-one-
   // level toggle, embedded in the "Name" column header below (see

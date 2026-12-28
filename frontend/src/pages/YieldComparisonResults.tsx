@@ -11,7 +11,8 @@ import { YieldSeasonDetails } from './YieldSeasonDetails';
 import type { YieldComparisonCropGroup } from './yieldComparisonFilters';
 import type { YieldChartUnit } from './yieldSeasonChartData';
 
-export function YieldComparisonResults({ comparison, cropName, groups, loadCropComparison, preferredUnit, onChartUnitChange }: {
+export function YieldComparisonResults({ projectId, comparison, cropName, groups, loadCropComparison, preferredUnit, onChartUnitChange }: {
+  projectId?: number | null;
   comparison: YieldComparison;
   cropName: string;
   groups: YieldComparisonCropGroup[];
@@ -30,7 +31,7 @@ export function YieldComparisonResults({ comparison, cropName, groups, loadCropC
   return <Stack spacing={2} sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
     <YieldComparisonSummaryPanel summary={comparison.summary} seasonCount={seasons.length} locale={locale} />
     <YieldSeasonChart seasons={chronologicalSeasons} locale={locale} preferredUnit={preferredUnit} onUnitChange={onChartUnitChange} />
-    <YieldCropMatrix crops={comparison.crop_yields} seasons={chronologicalSeasons} groups={groups} locale={locale} onOpen={setCrop} />
+    <YieldCropMatrix projectId={projectId} crops={comparison.crop_yields} seasons={chronologicalSeasons} groups={groups} locale={locale} onOpen={setCrop} />
     <YieldSeasonDetails comparison={comparison} cropName={cropName} />
     {crop && <YieldCropDrilldown crop={crop} load={loadCropComparison} onClose={() => setCrop(null)} />}
   </Stack>;

@@ -6,13 +6,35 @@ import { formatYieldPerAreaValue } from '../harvests/harvestDisplay';
 import { useTranslation } from '../i18n';
 import { formatSeasonPeriod } from '../seasons/formatSeasonDate';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
+import { projectViewStateKey, readStoredViewState, writeStoredViewState } from '../utils/viewStateStorage';
 import type { YieldComparisonCropGroup } from './yieldComparisonFilters';
 
 type SortKey = 'crop' | 'trend' | number;
 type SortOrder = 'asc' | 'desc';
+interface CropSort { key: SortKey; order: SortOrder; }
 interface CropRow extends YieldComparisonCropYield { label: string; }
 
+const DEFAULT_SORT: CropSort = { key: 'crop', order: 'asc' };
+const SORT_STORAGE_PREFIX = 'yieldCropMatrix.sort';
 const cropColumn = { position: 'sticky', left: 0, zIndex: 1, bgcolor: 'background.paper' };
+
+const validateCropSort = (value: unknown): CropSort | undefined => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return undefined;
+  }
+  const raw = value as { key?: unknown; order?: unknown };
+  const order: SortOrder | undefined = raw.order === 'asc' || raw.order === 'desc' ? raw.order : undefined;
+  if (!order) {
+    return undefined;
+  }
+  if (raw.key === 'crop' || raw.key === 'trend') {
+    return { key: raw.key, order };
+  }
+  if (typeof raw.key === 'number' && Number.isFinite(raw.key) && raw.key > 0) {
+    return { key: raw.key, order };
+  }
+  return undefined;
+};
 
 function sortValue(row: CropRow, key: 'trend' | number): number | null {
   const value = key === 'trend' ? row.trend?.change : row.rates.find(rate => rate.season_id === key)?.value;
@@ -49,7 +71,8 @@ function RateCell({ rate, locale }: { rate: YieldComparisonCropRate; locale: str
   </>;
 }
 
-export function YieldCropMatrix({ crops, seasons, groups, locale, onOpen }: {
+export function YieldCropMatrix({ projectId, crops, seasons, groups, locale, onOpen }: {
+  projectId?: number | null;
   crops: YieldComparisonCropYield[];
   seasons: YieldComparisonSeason[];
   groups: YieldComparisonCropGroup[];
@@ -58,16 +81,36 @@ export function YieldCropMatrix({ crops, seasons, groups, locale, onOpen }: {
 }) {
   const { t } = useTranslation('yieldOverview');
   const titleId = useId();
-  const [sort, setSort] = useState<{ key: SortKey; order: SortOrder }>({ key: 'crop', order: 'asc' });
+  const sortKey = projectViewStateKey(SORT_STORAGE_PREFIX, projectId);
+  const [sortState, setSortState] = useState<{ key: string | undefined; value: CropSort }>(() => ({
+    key: sortKey,
+    value: readStoredViewState(sortKey, validateCropSort) ?? DEFAULT_SORT,
+  }));
+  if (sortState.key !== sortKey) {
+    setSortState({
+      key: sortKey,
+      value: readStoredViewState(sortKey, validateCropSort) ?? DEFAULT_SORT,
+    });
+  }
+  const storedSort = sortState.value;
+  // Fall back gracefully if a previously sorted season is no longer present.
+  const sort: CropSort = typeof storedSort.key === 'number' && !seasons.some(season => season.id === storedSort.key)
+    ? DEFAULT_SORT
+    : storedSort;
   const rows = useMemo(() => {
     const names = new Map(groups.map(group => [group.key, group.name]));
     return sortedCrops(crops.map(row => ({ ...row, label: names.get(row.key) ?? row.name })), sort.key, sort.order, locale);
   }, [crops, groups, locale, sort]);
   const labels = new Map(seasons.map(season => [season.id, season.label]));
+  const handleSort = (key: SortKey) => {
+    const next: CropSort = { key, order: sort.key === key && sort.order === 'desc' ? 'asc' : 'desc' };
+    setSortState({ key: sortKey, value: next });
+    writeStoredViewState(sortKey, next);
+  };
   const sortHeader = (key: SortKey, label: string, ariaLabel = label) => <TableCell key={key} scope="col"
     sortDirection={sort.key === key ? sort.order : false} sx={key === 'crop' ? { ...cropColumn, zIndex: 2 } : undefined}>
     <TableSortLabel active={sort.key === key} direction={sort.key === key ? sort.order : 'desc'} aria-label={ariaLabel}
-      onClick={() => setSort(current => ({ key, order: current.key === key && current.order === 'desc' ? 'asc' : 'desc' }))}>
+      onClick={() => handleSort(key)}>
       {label}
     </TableSortLabel>
   </TableCell>;

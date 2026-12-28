@@ -42,7 +42,9 @@ import {
   forgetRemovedLocation,
   graphicalCameraStorageKey,
   graphicalLocationStorageKey,
+  graphicalRotationStorageKey,
 } from '../components/hierarchy/removedLocationState';
+import { readStoredViewState, writeStoredViewState } from '../utils/viewStateStorage';
 import { useHierarchyData } from '../components/hierarchy/hooks/useHierarchyData';
 import { useIsMobileHierarchyLayout } from '../components/hierarchy/hooks/useIsMobileHierarchyLayout';
 import { hasPersistedEntityId } from '../components/hierarchy/utils/hierarchyUtils';
@@ -278,24 +280,44 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   const setTopbarTitleActions = outletContext?.setTopbarTitleActions;
   const creationKey = location.state?.individualCreationKey;
   const creationTarget = getIndividualCreation(creationKey, projectId, activeSeason?.id);
+  const validProjectId = typeof projectId === 'number' && projectId > 0 ? projectId : null;
+  const storedLocationKey = validProjectId ? graphicalLocationStorageKey(validProjectId) : null;
+  const storedRotationKey = validProjectId ? graphicalRotationStorageKey(validProjectId) : null;
   const [locationSelection, setLocationSelection] = useState(() => {
     let id: number | null = previousGraphic?.locationId ?? (Number(query.get('locationId'))
       || creationTarget?.locationId || null);
-    try { const stored = Number(sessionStorage.getItem(graphicalLocationStorageKey(projectId))); id ??= stored > 0 ? stored : null; }
-    catch { /* Storage may be disabled. */ }
+    if (id === null) {
+      const stored = readStoredViewState(storedLocationKey, value => {
+        const parsed = typeof value === 'number' || typeof value === 'string' ? Number(value) : Number.NaN;
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+      });
+      id = stored ?? null;
+    }
     return { locations, id };
   });
   const cameraKey = graphicalCameraStorageKey(projectId);
   const [cameraState, setCameraState] = useState<GraphicalCameraState>(() => {
+    const rotations = readStoredViewState(storedRotationKey, value => {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+      const valid: GraphicalCameraState['rotations'] = {};
+      for (const [key, angle] of Object.entries(value)) {
+        const locationId = Number(key);
+        if (Number.isFinite(locationId) && locationId > 0 && (angle === 0 || angle === 90 || angle === 180 || angle === 270)) {
+          valid[locationId] = angle;
+        }
+      }
+      return valid;
+    }) ?? {};
+    let viewports: GraphicalCameraState['viewports'] = {};
     try {
       const stored = JSON.parse(sessionStorage.getItem(cameraKey) ?? 'null') as
         (GraphicalCameraState & { width?: number; height?: number }) | null;
-      if (stored?.viewports && stored.rotations) {
+      if (stored?.viewports) {
         const sameSize = stored.width === window.innerWidth && stored.height === window.innerHeight;
-        return { rotations: stored.rotations, viewports: sameSize ? stored.viewports : {} };
+        viewports = sameSize ? stored.viewports : {};
       }
     } catch { /* Storage may be disabled. */ }
-    return { viewports: {}, rotations: {} };
+    return { viewports, rotations };
   });
   const lastCamera = useRef({ ...cameraState, width: window.innerWidth, height: window.innerHeight });
   useEffect(() => {
@@ -304,8 +326,10 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
     lastCamera.current = { ...cameraState, width: window.innerWidth, height: window.innerHeight };
   }, [cameraState]);
   const rememberCamera = useCallback(() => {
-    try { sessionStorage.setItem(cameraKey, JSON.stringify(lastCamera.current)); } catch { /* Storage may be disabled. */ }
-  }, [cameraKey]);
+    const { viewports, rotations, width, height } = lastCamera.current;
+    writeStoredViewState(storedRotationKey, rotations);
+    try { sessionStorage.setItem(cameraKey, JSON.stringify({ viewports, width, height })); } catch { /* Storage may be disabled. */ }
+  }, [cameraKey, storedRotationKey]);
   // The table reads the site's orientation on mount, before Graphic's unmount
   // cleanup runs. Persist turns immediately, without writing on every pan.
   useEffect(() => {
@@ -379,8 +403,8 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   }, []);
   useEffect(() => {
     if (effectiveViewMode !== 'graphical' || !selectedLocation?.id || !hierarchyData.hasCurrentSeasonData) return;
-    try { sessionStorage.setItem(graphicalLocationStorageKey(projectId), String(selectedLocation.id)); } catch { /* Storage may be disabled. */ }
-  }, [effectiveViewMode, hierarchyData.hasCurrentSeasonData, projectId, selectedLocation?.id]);
+    writeStoredViewState(storedLocationKey, selectedLocation.id);
+  }, [effectiveViewMode, hierarchyData.hasCurrentSeasonData, selectedLocation?.id, storedLocationKey]);
   const switchToTable = useCallback(() => { void navigate(GROWING_AREAS_PATH); }, [navigate]);
   const leaveMeasurementDraft = useCallback((action: () => void) => {
     if (dimensionDraftStatus === 'saving') {

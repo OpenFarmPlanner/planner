@@ -301,6 +301,10 @@ const paginated = <T,>(results: T[]) => ({
   results,
 });
 
+const expandLibraryGroups = (...ids: string[]) => {
+  window.localStorage.setItem('hierarchyExpanded.publicCropLibrary', JSON.stringify(ids));
+};
+
 describe('PublicCropLibraryPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -322,6 +326,7 @@ describe('PublicCropLibraryPage', () => {
     authMocks.user.is_guest_demo = false;
     mockDesktopViewport();
     window.localStorage.clear();
+    window.sessionStorage.clear();
     window.localStorage.setItem('activeProjectId', '42');
     window.history.replaceState({ page: 'crop-library-test' }, '', '/app/crop-library?cropId=1');
     publicCropApiMocks.list.mockResolvedValue(paginated(publicCrops));
@@ -1077,6 +1082,7 @@ describe('PublicCropLibraryPage', () => {
 
 
   it('shows discussion topics empty state and opens the new topic form', async () => {
+    expandLibraryGroups('species:name:tomate');
     renderPage();
     await userEvent.click(await screen.findByRole('option', { name: /Tomate \(Roma\)/ }));
     await userEvent.click(screen.getByRole('tab', { name: 'Diskussionen' }));
@@ -1136,6 +1142,7 @@ describe('PublicCropLibraryPage', () => {
   });
 
   it('shows discussion topics as an interactive activity-sorted overview', async () => {
+    expandLibraryGroups('species:name:tomate');
     const user = userEvent.setup();
     const topics: PublicCropDiscussionTopic[] = [
       {
@@ -1184,6 +1191,7 @@ describe('PublicCropLibraryPage', () => {
   });
 
   it('stores opened discussion threads in URL history so browser back and forward return between overview and thread', async () => {
+    expandLibraryGroups('species:name:tomate');
     const user = userEvent.setup();
     const topics: PublicCropDiscussionTopic[] = [{
       id: 10,
@@ -1291,6 +1299,7 @@ describe('PublicCropLibraryPage', () => {
   });
 
   it('restores the selected discussion thread when returning through main navigation', async () => {
+    expandLibraryGroups('species:name:tomate');
     const user = userEvent.setup();
     const topics: PublicCropDiscussionTopic[] = [{
       id: 10,
@@ -1378,6 +1387,7 @@ describe('PublicCropLibraryPage', () => {
   });
 
   it('restores the public crop list scroll position after returning through main navigation', async () => {
+    expandLibraryGroups('species:name:tomate');
     const user = userEvent.setup();
     const topics: PublicCropDiscussionTopic[] = [{
       id: 10,
@@ -1641,6 +1651,7 @@ describe('PublicCropLibraryPage', () => {
   }, 60000);
 
   it('keeps a created discussion open when the reloaded topic list does not contain it yet', async () => {
+    expandLibraryGroups('species:name:tomate');
     const user = userEvent.setup();
     const createdTopic: PublicCropDiscussionTopic = {
       id: 20,
@@ -1690,6 +1701,7 @@ describe('PublicCropLibraryPage', () => {
   });
 
   it('returns focus to the new discussion button after cancelling the inline editor', async () => {
+    expandLibraryGroups('species:name:tomate');
     const user = userEvent.setup();
     renderPage();
     await user.click(await screen.findByRole('option', { name: /Tomate \(Roma\)/ }));
@@ -1703,6 +1715,7 @@ describe('PublicCropLibraryPage', () => {
   });
 
   it('keeps the selected version reference when starting a discussion from the version history', async () => {
+    expandLibraryGroups('species:name:tomate');
     const user = userEvent.setup();
     publicCropApiMocks.versions.mockResolvedValue({
       data: [{
@@ -1754,6 +1767,7 @@ describe('PublicCropLibraryPage', () => {
   }, 30000);
 
   it('renders a real parent-child reply tree and keeps reply focus local', async () => {
+    expandLibraryGroups('species:name:tomate');
     const user = userEvent.setup();
     const topics: PublicCropDiscussionTopic[] = [{
       id: 10,
@@ -1913,6 +1927,7 @@ describe('PublicCropLibraryPage', () => {
   }, 30000);
 
   it('creates a root-level contribution from the general comment field', async () => {
+    expandLibraryGroups('species:name:tomate');
     const user = userEvent.setup();
     const topics: PublicCropDiscussionTopic[] = [{
       id: 10,
@@ -1956,6 +1971,7 @@ describe('PublicCropLibraryPage', () => {
   }, 30000);
 
   it('keeps deleted posts in the reply tree with a neutral placeholder', async () => {
+    expandLibraryGroups('species:name:tomate');
     const user = userEvent.setup();
     const topics: PublicCropDiscussionTopic[] = [{
       id: 10,
@@ -2026,6 +2042,7 @@ describe('PublicCropLibraryPage', () => {
   }, 30000);
 
   it('shows a clear message when deleting an opening post with visible replies is blocked', async () => {
+    expandLibraryGroups('species:name:tomate');
     const user = userEvent.setup();
     const snackbarSpy = vi.fn<(event: Event) => void>();
     window.addEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
@@ -2134,6 +2151,7 @@ describe('PublicCropLibraryPage', () => {
   });
 
   it('shows only provenance metadata in the public crop detail section', async () => {
+    expandLibraryGroups('species:name:tomate');
     renderPage();
     await userEvent.click(await screen.findByRole('option', { name: /Tomate \(Roma\)/ }));
 
@@ -2168,6 +2186,7 @@ describe('PublicCropLibraryPage', () => {
   });
 
   it('uses the shared crop list keyboard navigation on the full public library page', async () => {
+    expandLibraryGroups('species:name:tomate', 'species:name:salat');
     const user = userEvent.setup();
     renderPage();
 
@@ -2209,6 +2228,7 @@ describe('PublicCropLibraryPage', () => {
   });
 
   it('keeps list focus after clicking a public crop so arrow keys choose the next crop', async () => {
+    expandLibraryGroups('species:name:tomate', 'species:name:salat');
     const user = userEvent.setup();
     renderPage();
 
@@ -2233,6 +2253,7 @@ describe('PublicCropLibraryPage', () => {
   });
 
   it('focuses the selected public crop from the URL so arrow keys do not scroll the page', async () => {
+    expandLibraryGroups('species:name:tomate', 'species:name:salat');
     const user = userEvent.setup();
     renderPage(['/app/crop-library?cropId=1']);
 
@@ -2275,6 +2296,7 @@ describe('PublicCropLibraryPage', () => {
   });
 
   it('shows public crop primary actions as labeled buttons', async () => {
+    expandLibraryGroups('species:name:tomate');
     renderPage();
     await userEvent.click(await screen.findByRole('option', { name: /Tomate \(Roma\)/ }));
 
@@ -2481,6 +2503,7 @@ describe('PublicCropLibraryPage', () => {
   });
 
   it('keeps the public crop variety read-only for non-admin moderators', async () => {
+    expandLibraryGroups('species:name:tomate');
     authMocks.user.is_public_library_moderator = true;
     const user = userEvent.setup();
     renderPage();
@@ -2916,6 +2939,7 @@ describe('PublicCropLibraryPage', () => {
   });
 
   it('supports the same keyboard shortcuts as the project crop list (Alt+E, Alt+I, Alt+Shift+arrows)', async () => {
+    expandLibraryGroups('species:name:tomate');
     authMocks.user.is_public_library_moderator = true;
     publicCropApiMocks.importToProject.mockResolvedValue({ data: { crop: {}, operation: 'created' } });
     const user = userEvent.setup();
@@ -3108,6 +3132,7 @@ describe('PublicCropLibraryPage', () => {
     ];
 
     it('marks the entry as pending and blocks import while the species is unreviewed', async () => {
+      expandLibraryGroups('species:name:tomate');
       publicCropApiMocks.list.mockResolvedValue(paginated(pendingCrops));
       const user = userEvent.setup();
       renderPage();
@@ -3120,6 +3145,7 @@ describe('PublicCropLibraryPage', () => {
     });
 
     it('blocks starting a discussion and explains why', async () => {
+      expandLibraryGroups('species:name:tomate');
       publicCropApiMocks.list.mockResolvedValue(paginated(pendingCrops));
       const user = userEvent.setup();
       renderPage();
@@ -3132,6 +3158,7 @@ describe('PublicCropLibraryPage', () => {
     });
 
     it('leaves everything enabled for a species that was already reviewed', async () => {
+      expandLibraryGroups('species:name:tomate');
       publicCropApiMocks.list.mockResolvedValue(paginated(publicCrops));
       const user = userEvent.setup();
       renderPage();
