@@ -228,6 +228,87 @@ describe('graphicalLayoutUtils', () => {
     expect(rectsOverlap(placed, occupied[0], 20)).toBe(false);
   });
 
+  it('falls back to tighter spacing instead of overlapping when fixed spacing leaves no room (#2478)', () => {
+    const sizes = new Map<number, { width: number; height: number }>([
+      [1, { width: 25, height: 80 }],
+      [2, { width: 25, height: 80 }],
+      [3, { width: 25, height: 80 }],
+      [4, { width: 25, height: 80 }],
+    ]);
+
+    const output = initialAutoLayout([1, 2, 3, 4], sizes, { width: 100, height: 80 }, 20, [], 20);
+    const rects = [1, 2, 3, 4].map(id => ({ ...output.get(id)!, ...sizes.get(id)! }));
+    for (let i = 0; i < rects.length; i += 1) {
+      expect(rects[i].x).toBeGreaterThanOrEqual(0);
+      expect(rects[i].x + rects[i].width).toBeLessThanOrEqual(100);
+      for (let j = i + 1; j < rects.length; j += 1) {
+        expect(rectsOverlap(rects[i], rects[j], -1e-6)).toBe(false);
+      }
+    }
+  });
+
+  it('packs mixed heights without overlap even when the tallest item comes last (#2478)', () => {
+    const sizes = new Map<number, { width: number; height: number }>([
+      [1, { width: 20, height: 50 }],
+      [2, { width: 20, height: 50 }],
+      [3, { width: 20, height: 50 }],
+      [4, { width: 20, height: 50 }],
+      [5, { width: 20, height: 100 }],
+    ]);
+
+    const output = initialAutoLayout([1, 2, 3, 4, 5], sizes, { width: 80, height: 110 }, 20, [], 20);
+    const rects = [1, 2, 3, 4, 5].map(id => ({ ...output.get(id)!, ...sizes.get(id)! }));
+    for (let i = 0; i < rects.length; i += 1) {
+      expect(rects[i].x).toBeGreaterThanOrEqual(0);
+      expect(rects[i].y).toBeGreaterThanOrEqual(0);
+      expect(rects[i].x + rects[i].width).toBeLessThanOrEqual(80);
+      expect(rects[i].y + rects[i].height).toBeLessThanOrEqual(110);
+      for (let j = i + 1; j < rects.length; j += 1) {
+        expect(rectsOverlap(rects[i], rects[j], -1e-6)).toBe(false);
+      }
+    }
+  });
+
+  it('returns finite fallback positions when items cannot physically fit without overlap (#2478)', () => {
+    const sizes = new Map<number, { width: number; height: number }>([
+      [1, { width: 60, height: 60 }],
+      [2, { width: 60, height: 60 }],
+    ]);
+
+    const output = initialAutoLayout([1, 2], sizes, { width: 80, height: 80 }, 20, [], 20);
+    expect(output.size).toBe(2);
+    for (const pos of output.values()) {
+      expect(Number.isFinite(pos.x)).toBe(true);
+      expect(Number.isFinite(pos.y)).toBe(true);
+    }
+  });
+
+  it('prefers smaller balanced positive margins over flush edges in compact fallback (#2478)', () => {
+    // Three 20×60 items inside 100×90 with gap=spacing=20:
+    // primary pass overlaps because 3*20 + 2*20 + 2*20 = 140 > 100, and y wraps past 90.
+    // A balanced ratio=0.5 (padding=10, edgeMargin=10) fits with symmetric 10 px margins
+    // (width: 10+20+10+20+10+20+10 = 100, height: 10+60+10 = 80 <= 90), so it must beat edgeMargin=0.
+    const sizes = new Map<number, { width: number; height: number }>([
+      [1, { width: 20, height: 60 }],
+      [2, { width: 20, height: 60 }],
+      [3, { width: 20, height: 60 }],
+    ]);
+
+    const output = initialAutoLayout([1, 2, 3], sizes, { width: 100, height: 90 }, 20, [], 20);
+    const rects = [1, 2, 3].map(id => ({ ...output.get(id)!, ...sizes.get(id)! }));
+    for (const rect of rects) {
+      expect(rect.x).toBeGreaterThanOrEqual(10 - 1e-6);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(90 + 1e-6);
+      expect(rect.y).toBeGreaterThanOrEqual(10 - 1e-6);
+      expect(rect.y + rect.height).toBeLessThanOrEqual(80 + 1e-6);
+    }
+    for (let i = 0; i < rects.length; i += 1) {
+      for (let j = i + 1; j < rects.length; j += 1) {
+        expect(rectsOverlap(rects[i], rects[j], 10 - 1e-6)).toBe(false);
+      }
+    }
+  });
+
   describe('placeFieldRects', () => {
     const bounds = { width: 20000, height: 20000 };
     const field = (id: number, defaultX = 9700, defaultY = 9700) => ({

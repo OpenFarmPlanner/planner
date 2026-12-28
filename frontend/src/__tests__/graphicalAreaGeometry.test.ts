@@ -7,7 +7,7 @@ import {
   getSavedParcelCoverage, getSchematicFieldSize, getSchematicLocationLayout,
   PLACEHOLDER_BED_MARGIN_M, PLACEHOLDER_PARCEL_ASPECT_RATIO,
 } from '../pages/graphicalAreaGeometry';
-import { rotateRect, rotateRectBetweenSizes, type GraphicalRotation } from '../pages/graphicalLayoutUtils';
+import { rectsOverlap, rotateRect, rotateRectBetweenSizes, type GraphicalRotation } from '../pages/graphicalLayoutUtils';
 import { canvasToStem, stemToCanvas } from '../pages/individualPlantGeometry';
 import {
   dimensionEditChanged, DRAFT_AREA_ID, findFreeMetricPlacement, removalShownPositions, resolveDrawnAreaRect,
@@ -552,5 +552,114 @@ describe('unmeasured parcel placeholders (#2631)', () => {
     const analysis = analyzeGraphicalGeometry(location, scene.boundary, [parcelEntry], defaultLocationPathSpacing, 90, null);
     expect(analysis.locationReport.issues).toEqual([]);
     expect(analysis.parcelReports.get(7)?.issues).toEqual([]);
+  });
+});
+
+describe('automatic bed arrangement without stacking (#2478)', () => {
+  const makeBeds = (specs: ReadonlyArray<[number, number]>, fieldId = 1): Bed[] =>
+    specs.map(([width_m, length_m], index) => ({
+      id: 100 + index,
+      field: fieldId,
+      name: `Bed ${index + 1}`,
+      width_m,
+      length_m,
+    }));
+
+  const fourBeds = makeBeds([[1.2, 5], [1.2, 5], [1.2, 5], [1.2, 5]]);
+
+  const expectNoOverlapsInside = (
+    bedRects: ReadonlyArray<{ id: number; x: number; y: number; width: number; height: number }>,
+    bounds: { width: number; height: number },
+  ) => {
+    for (const rect of bedRects) {
+      expect(rect.x).toBeGreaterThanOrEqual(-1e-6);
+      expect(rect.y).toBeGreaterThanOrEqual(-1e-6);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(bounds.width + 1e-6);
+      expect(rect.y + rect.height).toBeLessThanOrEqual(bounds.height + 1e-6);
+    }
+    for (let i = 0; i < bedRects.length; i += 1) {
+      for (let j = i + 1; j < bedRects.length; j += 1) {
+        expect(rectsOverlap(bedRects[i], bedRects[j], -1e-6)).toBe(false);
+      }
+    }
+  };
+
+  it.each([
+    [8, 8],
+    [8, 10],
+    [9, 8],
+  ])('places four 1.2 × 5 m beds without overlap or warnings in a %s × %s m parcel', (width_m, length_m) => {
+    const plot: Field = { id: 1, name: 'Plot', location: 1, width_m, length_m };
+    const layout = getGraphicalBedLayout(plot, fourBeds, {}, 0);
+    expectNoOverlapsInside(layout.bedRects, layout.usableArea);
+    const analysis = analyzeGraphicalGeometry(
+      { id: 1, name: 'Farm', width_m: 30, length_m: 30 },
+      null,
+      [{ field: plot, rect: { id: 1, x: 0, y: 0, width: layout.usableArea.width, height: layout.usableArea.height }, layout }],
+      defaultLocationPathSpacing,
+      0,
+      null,
+    );
+    expect(analysis.parcelReports.get(1)?.issues).toEqual([]);
+  });
+
+  it.each<[string, ReadonlyArray<[number, number]>]>([
+    ['tall bed first', [[1.2, 10], [1.2, 5], [1.2, 5], [1.2, 5], [1.2, 5]]],
+    ['tall bed last', [[1.2, 5], [1.2, 5], [1.2, 5], [1.2, 5], [1.2, 10]]],
+  ])('places one 1.2 × 10 m and four 1.2 × 5 m beds without overlap or warnings in a 6 × 12 m parcel (%s)', (_label, specs) => {
+    const plot: Field = { id: 1, name: 'Plot', location: 1, width_m: 6, length_m: 12 };
+    const layout = getGraphicalBedLayout(plot, makeBeds(specs), {}, 0);
+    expectNoOverlapsInside(layout.bedRects, layout.usableArea);
+    const analysis = analyzeGraphicalGeometry(
+      { id: 1, name: 'Farm', width_m: 30, length_m: 30 },
+      null,
+      [{ field: plot, rect: { id: 1, x: 0, y: 0, width: layout.usableArea.width, height: layout.usableArea.height }, layout }],
+      defaultLocationPathSpacing,
+      0,
+      null,
+    );
+    expect(analysis.parcelReports.get(1)?.issues).toEqual([]);
+  });
+
+  it.each([
+    [10, 6],
+    [10, 8],
+    [12, 6],
+    [12, 8],
+    [8, 12],
+  ])('keeps four 1.2 × 5 m beds non-overlapping in a %s × %s m parcel', (width_m, length_m) => {
+    const plot: Field = { id: 1, name: 'Plot', location: 1, width_m, length_m };
+    const layout = getGraphicalBedLayout(plot, fourBeds, {}, 0);
+    expectNoOverlapsInside(layout.bedRects, layout.usableArea);
+  });
+
+  it('keeps saved bed positions authoritative and unchanged while avoiding overlap for unplaced beds', () => {
+    const plot: Field = { id: 1, name: 'Plot', location: 1, width_m: 8, length_m: 8 };
+    const saved = { 100: { bed: 100, location: 1, x: 5, y: 5, version: 1 } };
+    const layout = getGraphicalBedLayout(plot, fourBeds, saved, 0);
+    const savedRect = layout.bedRects.find(rect => rect.id === 100)!;
+    expect(savedRect.x / layout.pixelsPerMeter!.x).toBeCloseTo(saved[100].x / layout.storedPixelsPerMeter!.x);
+    expect(savedRect.y / layout.pixelsPerMeter!.y).toBeCloseTo(saved[100].y / layout.storedPixelsPerMeter!.y);
+    expectNoOverlapsInside(layout.bedRects, layout.usableArea);
+  });
+
+  it('handles truly oversized or impossible parcels gracefully without crashing', () => {
+    const tinyPlot: Field = { id: 1, name: 'Tiny', location: 1, width_m: 2, length_m: 2 };
+    const hugeBeds = makeBeds([[2, 2], [2, 2], [2, 2]]);
+    const layout = getGraphicalBedLayout(tinyPlot, hugeBeds, {}, 0);
+    expect(layout.bedRects).toHaveLength(3);
+    for (const rect of layout.bedRects) {
+      expect(Number.isFinite(rect.x)).toBe(true);
+      expect(Number.isFinite(rect.y)).toBe(true);
+    }
+
+    const oversizedPlot: Field = { id: 2, name: 'Small', location: 1, width_m: 3, length_m: 3 };
+    const oversizedBed = makeBeds([[5, 5], [1, 1]], 2);
+    const oversizedLayout = getGraphicalBedLayout(oversizedPlot, oversizedBed, {}, 0);
+    expect(oversizedLayout.bedRects).toHaveLength(2);
+    for (const rect of oversizedLayout.bedRects) {
+      expect(Number.isFinite(rect.x)).toBe(true);
+      expect(Number.isFinite(rect.y)).toBe(true);
+    }
   });
 });
