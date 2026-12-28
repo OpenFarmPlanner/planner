@@ -13,6 +13,10 @@ The rules are documented in docs/crop-rotation.md; in short:
   effective break wins. A break of 0 never conflicts.
 - A conflict is reported against plans that start no later than the checked
   plan ends, so the earlier of two plans is not blamed for the later one.
+- Plans whose *firm* occupancy periods (docs/bed-occupancy.md) share a day grow
+  side by side: neither is a previous crop of the other (#3206). A follow-up
+  that only reaches into the harvest phase still follows. Perennial plantings
+  keep their own rules below.
   A perennial planting counts as ending, for this purpose, in its first year:
   it is checked against the plantings before it, and every later planting is
   checked against its removal year (#2395).
@@ -25,13 +29,13 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from typing import Any
 
 from farm.models import Bed, Crop, PlantingPlan
-from farm.services.bed_capacity import BedCapacity, calculate_bed_capacities
+from farm.services.bed_capacity import BedCapacity, SuccessionRule, calculate_bed_capacities
 from farm.services.crop_display import format_crop_label
 from farm.services.crop_inheritance import (
     GeneralCropIndex,
@@ -106,6 +110,21 @@ class RotationOccupancy:
     crop: RotationCrop
     # The stored planning type of the plan, never the crop's (#2395).
     is_perennial: bool = False
+    # The last day of the firm stage; without one the whole period is firm.
+    firm_end: date | None = None
+
+    @property
+    def last_firm_day(self) -> date:
+        return self.firm_end if self.firm_end is not None else self.end
+
+    def grows_alongside(self, other: RotationOccupancy) -> bool:
+        """Whether both grow on the bed at the same time instead of in sequence (#3206).
+
+        Perennial plantings are judged as distinct cycles instead (#2395).
+        """
+        if self.is_perennial or other.is_perennial:
+            return False
+        return self.start <= other.last_firm_day and other.start <= self.last_firm_day
 
     @property
     def first_year(self) -> int:
@@ -201,7 +220,7 @@ def _conflict_finding(
     candidate: RotationOccupancy,
     other: RotationOccupancy,
 ) -> RotationFinding | None:
-    """A family conflict between ``candidate`` and an earlier/concurrent plan."""
+    """A family conflict between ``candidate`` and another plan it does not grow alongside."""
     break_years, break_owner = _effective_break(candidate.crop, other.crop)
     if break_years is None or break_owner is None or break_years < 1:
         return None
@@ -283,6 +302,12 @@ def evaluate_rotation(
         other for other in others
         if other.plan_id is None or other.plan_id != candidate.plan_id
     ]
+    family_breaks = [
+        other.crop for other in others
+        if crop.family_key and other.crop.family_key == crop.family_key
+        and other.first_year <= candidate.checked_last_year
+    ]
+    others = [other for other in others if not candidate.grows_alongside(other)]
     # Plans that started before the candidate, latest first ("Vorkultur").
     previous = sorted(
         (other for other in others if other.start < candidate.start),
@@ -332,7 +357,7 @@ def evaluate_rotation(
         result.findings.append(hint)
         return result
 
-    family_break, _ = _effective_break(*(other.crop for other in same_family))
+    family_break, _ = _effective_break(*family_breaks)
     missing: list[RotationFinding] = []
     if crop.break_years is None and family_break is None:
         missing.append(_missing_crop_data(KIND_NO_BREAK, crop))
@@ -446,17 +471,19 @@ def incomplete_result() -> RotationResult:
     return RotationResult(status=STATUS_INFO, findings=[RotationFinding(kind=KIND_INCOMPLETE)])
 
 
-def _plan_end_date(
+def _plan_harvest_start_and_end(
     plan: PlantingPlan, dates: OperationalDates, general_crop_index: GeneralCropIndex,
-) -> date:
-    """The last date a plan occupies its bed, following its operational start."""
-    end = plan.clearing_date or dates.harvest_end or dates.harvest_start
-    if end is None and plan.crop_id is not None:
+) -> tuple[date | None, date | None]:
+    """The harvest start that ends a plan's firm stage, and its last occupied date.
+
+    A removal date keeps the whole period firm, so it has no harvest start.
+    """
+    if plan.clearing_date:
+        return None, plan.clearing_date
+    harvest_start, harvest_end = dates.harvest_start, dates.harvest_end
+    if harvest_start is None and harvest_end is None and plan.crop_id is not None:
         harvest_start, harvest_end = plan.harvest_dates_from(dates.start, general_crop_index)
-        end = harvest_end or harvest_start
-    if end is None or end < dates.start:
-        return dates.start
-    return end
+    return harvest_start, harvest_end or harvest_start
 
 
 class RotationService:
@@ -474,11 +501,13 @@ class RotationService:
         language_code: str,
         region: str = '',
         general_crop_index: GeneralCropIndex | None = None,
+        succession_rule: SuccessionRule | None = None,
     ) -> None:
         self.project_id = project_id
         self.language_code = language_code
         self.region = region
         self._general_crop_index = general_crop_index
+        self._succession_rule = succession_rule
         self._families: dict[str, tuple[str, int | None]] | None = None
         self._crops: dict[int, RotationCrop] = {}
         self._occupancies_by_bed: dict[int, list[RotationOccupancy]] | None = None
@@ -489,6 +518,12 @@ class RotationService:
         if self._general_crop_index is None:
             self._general_crop_index = build_general_crop_index(self.project_id)
         return self._general_crop_index
+
+    @property
+    def succession_rule(self) -> SuccessionRule:
+        if self._succession_rule is None:
+            self._succession_rule = SuccessionRule.for_project_id(self.project_id)
+        return self._succession_rule
 
     def _family_info(self, family_key: str) -> tuple[str, int | None]:
         if self._families is None:
@@ -559,14 +594,18 @@ class RotationService:
         end: date | None,
         plan_id: int | None = None,
         perennial: bool = False,
+        harvest_start: date | None = None,
     ) -> RotationOccupancy:
+        """``crop`` on a bed; ``harvest_start`` starts the soft stage, if there is one."""
+        end = end if end is not None and end >= start else start
         return RotationOccupancy(
             plan_id=plan_id,
             bed_id=bed_id,
             start=start,
-            end=end if end is not None and end >= start else start,
+            end=end,
             crop=self.rotation_crop(crop),
             is_perennial=perennial,
+            firm_end=self.succession_rule.firm_end(start, harvest_start, end),
         )
 
     def plan_occupancy(self, plan: PlantingPlan) -> RotationOccupancy | None:
@@ -576,11 +615,13 @@ class RotationService:
         dates = operational_dates(plan, crop_index)
         if dates.start is None:
             return None
+        harvest_start, end = _plan_harvest_start_and_end(plan, dates, crop_index)
         return self.occupancy(
             crop=plan.crop,
             bed_id=plan.bed_id,
             start=dates.start,
-            end=_plan_end_date(plan, dates, crop_index),
+            end=end,
+            harvest_start=harvest_start,
             plan_id=plan.pk,
             perennial=plan.is_perennial_planting,
         )
@@ -733,6 +774,7 @@ def suggest_beds(
     firm_occupancy: bool = False,
     occupancy_start: date | None = None,
     perennial: bool = False,
+    candidate: RotationOccupancy | None = None,
 ) -> list[dict[str, Any]]:
     """Every bed of the project for ``crop`` in ``[start, end]``, best fit first.
 
@@ -741,7 +783,9 @@ def suggest_beds(
     Beds without enough free area for ``needed_area_sqm`` come last with
     ``has_enough_area`` false; without ``needed_area_sqm`` the area is not
     checked. Within a group, the bed whose last same-family culture is longest
-    ago comes first (never on the bed counts as longest ago).
+    ago comes first (never on the bed counts as longest ago). ``candidate`` is
+    the plan's occupancy for the rotation check, on any bed; without it, it
+    follows from the period and the crop's timing.
     """
     end = end if end is not None and end >= start else start
     beds = list(
@@ -755,17 +799,19 @@ def suggest_beds(
     draft = PlantingPlan(crop=crop, planting_date=start)
     harvest_start, _ = draft.calculate_effective_harvest_dates(service.general_crop_index)
     rotation_crop = service.rotation_crop(crop)
+    if candidate is None:
+        candidate = service.occupancy(
+            crop=crop, bed_id=0, start=occupancy_start or start, end=end,
+            plan_id=exclude_plan_id, perennial=perennial,
+            harvest_start=None if firm_occupancy or perennial else harvest_start,
+        )
     capacities = calculate_bed_capacities(
         beds, start=occupancy_start or start, end=end, exclude_plan_id=exclude_plan_id,
         harvest_start=None if firm_occupancy or perennial else harvest_start,
     )
     rows: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
     for position, bed in enumerate(beds):
-        candidate = RotationOccupancy(
-            plan_id=exclude_plan_id, bed_id=bed.pk, start=occupancy_start or start,
-            end=end, crop=rotation_crop, is_perennial=perennial,
-        )
-        result = service.check(candidate)
+        result = service.check(replace(candidate, bed_id=bed.pk))
         category = _suggestion_category(result, rotation_crop)
         capacity_payload = _capacity_payload(service, capacities[bed.pk], needed_area_sqm)
         legume_plus = (

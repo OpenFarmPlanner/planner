@@ -1,0 +1,28 @@
+id = "3206-rotation-same-time"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Die Fruchtfolge warnt nicht mehr bei Kulturen derselben Pflanzenfamilie, die gleichzeitig auf einem Beet wachsen."
+
+[text.en]
+summary = "The crop rotation check no longer warns about crops of the same family that grow on a bed at the same time."
+
+[text.fr]
+summary = "La rotation des cultures n’avertit plus pour des cultures de la même famille présentes en même temps sur une planche."
+
+[text.es]
+summary = "La rotación de cultivos ya no avisa de cultivos de la misma familia que crecen a la vez en un bancal."
+
+[text.it]
+summary = "La rotazione colturale non avvisa più per colture della stessa famiglia che crescono insieme nella stessa aiuola."
+
+[text.pt]
+summary = "A rotação de culturas já não avisa sobre culturas da mesma família que crescem ao mesmo tempo num canteiro."
+
+[text.nl]
+summary = "De vruchtwisseling waarschuwt niet meer bij teelten van dezelfde familie die tegelijk op een bed groeien."
+
+[text.sv]
+summary = "Växtföljden varnar inte längre för grödor i samma familj som växer samtidigt i en bädd."

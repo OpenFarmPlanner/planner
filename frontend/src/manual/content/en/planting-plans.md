@@ -52,7 +52,7 @@ This also works for crops planted before your first season, such as a blackberry
 
 ## Crop rotation and suitable beds
 
-Assigning a bed checks the crop rotation. If the same crop family returns to the bed too early, a notice appears. **Show suitable beds** lists beds that are free in the period and fit the crop rotation. A perennial planting is checked too, once, when it is planted. A later crop of the same family counts its rotation break from the year of the perennial planting’s crop removal date.
+Assigning a bed checks the crop rotation. If the same crop family returns to the bed too early, a notice appears. **Show suitable beds** lists beds that are free in the period and fit the crop rotation. Crops of the same family that grow on the bed at the same time do not cause a notice for each other. If one only follows during the harvest phase of the other, it is still checked. A perennial planting is checked too, once, when it is planted. A later crop of the same family counts its rotation break from the year of the perennial planting’s crop removal date.
 
 ## Planting calendar
 

@@ -56,7 +56,7 @@ För fleråriga grödor föreslås ett röjningsdatum genom att **Produktiv livs
 
 ## Växtföljd och lämpliga bäddar
 
-När du väljer en bädd kontrolleras växtföljden. Du får ett meddelande om samma växtfamilj återkommer för tidigt i bädden. **Visa lämpliga bäddar** listar bäddar som är lediga under perioden och passar in i växtföljden. Även fleråriga odlingar kontrolleras en gång, vid planteringen. För en senare gröda i samma familj räknas odlingsuppehållet från det år då den fleråriga odlingen ska röjas.
+När du väljer en bädd kontrolleras växtföljden. Du får ett meddelande om samma växtfamilj återkommer för tidigt i bädden. **Visa lämpliga bäddar** listar bäddar som är lediga under perioden och passar in i växtföljden. Grödor i samma familj som växer samtidigt i bädden ger inget meddelande för varandra. Om den ena följer först under den andras skördeperiod kontrolleras växtföljden ändå. Även fleråriga odlingar kontrolleras en gång, vid planteringen. För en senare gröda i samma familj räknas odlingsuppehållet från det år då den fleråriga odlingen ska röjas.
 
 ## Odlingskalender
 
