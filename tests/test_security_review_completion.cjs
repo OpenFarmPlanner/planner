@@ -1958,3 +1958,322 @@ test('verifiedNativeContext rethrows transient 5xx/429 errors for retry while pr
   }
 });
 
+// Helper for realistic GitHub jobs carrying monotonic/timestamp ordering keys (#2360).
+const timedClaudeJobs = ({ id, createdAt, startedAt, completedAt, triageConclusion = 'success',
+  securityConclusion = 'success', securityStatus = 'completed', codeConclusion = 'success' }) => [
+  { id, name: 'Triage', status: 'completed', conclusion: triageConclusion,
+    created_at: createdAt, started_at: startedAt, completed_at: completedAt },
+  { id: id + 1, name: 'Claude code review', status: 'completed', conclusion: codeConclusion,
+    created_at: createdAt, started_at: startedAt, completed_at: completedAt },
+  { id: id + 2, name: 'Claude security review', status: securityStatus, conclusion: securityConclusion,
+    created_at: createdAt, started_at: startedAt, completed_at: securityStatus === 'completed' ? completedAt : null },
+];
+
+test('same-second concurrency-cancelled run with higher run ID does not shadow completed review (#2360)', async () => {
+  // Reproduces PR #2590 (security skipped) and PR #2357 (security skipped) as well as security completed,
+  // in both run ID orders and both API response orders.
+  for (const [securityRequired, expectedState] of [[true, 'claude_completed'], [false, 'triage_skipped']]) {
+    for (const cancelledHigherId of [true, false]) {
+      for (const apiOrder of ['older-first', 'newer-first']) {
+        const f = fixture();
+        const cancelledId = cancelledHigherId ? 49062045978 : 49062045970;
+        const winnerId = 49062045971;
+        const cancelledRun = { ...f.run, id: cancelledId, created_at: '2026-12-13T03:32:34Z',
+          run_started_at: '2026-12-13T03:32:34Z', status: 'completed', conclusion: 'cancelled' };
+        const winnerRun = { ...f.run, id: winnerId, created_at: '2026-12-13T03:32:34Z',
+          run_started_at: '2026-12-13T03:32:34Z', status: 'completed', conclusion: 'success' };
+        const cancelledJobs = timedClaudeJobs({ id: 150915674542, createdAt: '2026-12-13T03:32:34Z',
+          startedAt: '2026-12-13T03:32:34Z', completedAt: '2026-12-13T03:32:35Z',
+          triageConclusion: 'cancelled', codeConclusion: 'cancelled', securityConclusion: 'cancelled' });
+        const winnerJobs = timedClaudeJobs({ id: 150915680359, createdAt: '2026-12-13T03:32:36Z',
+          startedAt: '2026-12-13T03:32:38Z', completedAt: '2026-12-13T03:32:48Z',
+          securityConclusion: securityRequired ? 'success' : 'skipped' });
+        const winnerArtifacts = securityRequired
+          ? { 'security-review-triage': { ...triage, pull_request: 1, security_required: true },
+            'security-review-completion': completed }
+          : { 'security-review-triage': { ...triage, pull_request: 1, security_required: false } };
+        const runs = apiOrder === 'older-first' ? [cancelledRun, winnerRun] : [winnerRun, cancelledRun];
+        const jobsById = { [cancelledId]: cancelledJobs, [winnerId]: winnerJobs };
+        f.args.github.rest.actions.listWorkflowRuns = async () => ({ data: { workflow_runs: runs } });
+        const paginate = f.args.github.paginate;
+        f.args.github.paginate = async (method, args) => method === f.args.github.rest.actions.listJobsForWorkflowRun
+          ? jobsById[args.run_id] : paginate(method, args);
+        f.args.artifactReader = async args => args.run.id === winnerId ? winnerArtifacts[args.name] ?? null : null;
+        const result = await snapshot(f.args);
+        assert.deepEqual([result.state, result.allowed], [expectedState, true],
+          `${expectedState}/cancelledHigherId=${cancelledHigherId}/${apiOrder}`);
+      }
+    }
+  }
+});
+
+test('same-second burst with zero-job cancelled runs selects the winning completed run (#2360, PR #2551)', async () => {
+  const f = fixture();
+  const baseRun = { ...f.run, created_at: '2026-12-12T05:39:39Z', run_started_at: '2026-12-12T05:39:39Z' };
+  const runs = [
+    { ...baseRun, id: 48937386028, status: 'completed', conclusion: 'cancelled' },
+    { ...baseRun, id: 48937385703, status: 'completed', conclusion: 'cancelled' },
+    { ...baseRun, id: 48937385587, status: 'completed', conclusion: 'cancelled' },
+    { ...baseRun, id: 48937385366, status: 'completed', conclusion: 'cancelled' },
+    { ...baseRun, id: 48937385999, status: 'completed', conclusion: 'success' },
+  ];
+  const jobsById = {
+    48937386028: [],
+    48937385703: [],
+    48937385587: [],
+    48937385366: timedClaudeJobs({ id: 150513901822, createdAt: '2026-12-12T05:39:39Z',
+      startedAt: '2026-12-12T05:39:39Z', completedAt: '2026-12-12T05:39:40Z',
+      triageConclusion: 'cancelled', codeConclusion: 'cancelled', securityConclusion: 'cancelled' }),
+    48937385999: timedClaudeJobs({ id: 150513907722, createdAt: '2026-12-12T05:39:41Z',
+      startedAt: '2026-12-12T05:39:42Z', completedAt: '2026-12-12T05:39:54Z' }),
+  };
+  f.args.github.rest.actions.listWorkflowRuns = async () => ({ data: { workflow_runs: runs } });
+  const paginate = f.args.github.paginate;
+  f.args.github.paginate = async (method, args) => method === f.args.github.rest.actions.listJobsForWorkflowRun
+    ? jobsById[args.run_id] : paginate(method, args);
+  const reader = f.args.artifactReader;
+  f.args.artifactReader = async args => args.run.id === 48937385999 ? reader(args) : null;
+  assert.deepEqual([await snapshot(f.args)].map(r => [r.state, r.allowed]), [['claude_completed', true]]);
+
+  // If every same-second run is zero-job cancelled, the gate still blocks.
+  f.args.github.rest.actions.listWorkflowRuns = async () => ({ data: { workflow_runs: runs.slice(0, 2) } });
+  assert.deepEqual([await snapshot(f.args)].map(r => [r.state, r.allowed]), [['triage_pending', false]]);
+
+  // A zero-job cancelled run from a later second still beats an earlier completed run.
+  const laterCancelled = { ...baseRun, id: 48937386028, created_at: '2026-12-12T05:39:40Z',
+    run_started_at: '2026-12-12T05:39:40Z', status: 'completed', conclusion: 'cancelled' };
+  f.args.github.rest.actions.listWorkflowRuns = async () => ({ data: { workflow_runs: [runs[4], laterCancelled] } });
+  assert.deepEqual([await snapshot(f.args)].map(r => [r.state, r.allowed]), [['triage_pending', false]]);
+});
+
+test('tied job.created_at demotes only a cancelled run that finished before the active run started (#2360)', async () => {
+  const makeCase = (cancelledCompletedAt, cancelledJobId) => {
+    const f = fixture();
+    const cancelled = { ...f.run, id: 200, created_at: '2026-12-13T03:32:34Z',
+      run_started_at: '2026-12-13T03:32:34Z', status: 'completed', conclusion: 'cancelled' };
+    const active = { ...f.run, id: 199, created_at: '2026-12-13T03:32:34Z',
+      run_started_at: '2026-12-13T03:32:34Z', status: 'completed', conclusion: 'success' };
+    const jobsById = {
+      200: timedClaudeJobs({ id: cancelledJobId, createdAt: '2026-12-13T03:32:34Z',
+        startedAt: '2026-12-13T03:32:34Z', completedAt: cancelledCompletedAt,
+        triageConclusion: 'cancelled', codeConclusion: 'cancelled', securityConclusion: 'cancelled' }),
+      199: timedClaudeJobs({ id: 1000, createdAt: '2026-12-13T03:32:34Z',
+        startedAt: '2026-12-13T03:32:38Z', completedAt: '2026-12-13T03:32:48Z' }),
+    };
+    f.args.github.rest.actions.listWorkflowRuns = async () => ({ data: { workflow_runs: [cancelled, active] } });
+    const paginate = f.args.github.paginate;
+    f.args.github.paginate = async (method, args) => method === f.args.github.rest.actions.listJobsForWorkflowRun
+      ? jobsById[args.run_id] : paginate(method, args);
+    const reader = f.args.artifactReader;
+    f.args.artifactReader = async args => args.run.id === 199 ? reader(args) : null;
+    return f;
+  };
+  // Finished before active started, even with a higher job ID: concurrency-cancelled earlier event.
+  assert.equal((await snapshot(makeCase('2026-12-13T03:32:35Z', 2000).args)).state, 'claude_completed');
+  // Finished after active started with higher job ID: treat as newer cancellation and block.
+  assert.equal((await snapshot(makeCase('2026-12-13T03:32:40Z', 2000).args)).state, 'triage_failed');
+});
+
+test('newer same-second failure, pending, or cancellation with lower run ID still blocks (#2360)', async () => {
+  const triageOnly = { 'security-review-triage': { ...triage, pull_request: 1 } };
+  const cases = [
+    ['claude_failed', timedClaudeJobs({ id: 2000, createdAt: '2026-12-13T03:32:36Z',
+      startedAt: '2026-12-13T03:32:37Z', completedAt: '2026-12-13T03:32:50Z', securityConclusion: 'failure' }),
+    { ...triageOnly, 'security-review-completion': { state: 'claude_failed' } }],
+    ['review_pending', timedClaudeJobs({ id: 2000, createdAt: '2026-12-13T03:32:36Z',
+      startedAt: '2026-12-13T03:32:37Z', completedAt: '2026-12-13T03:32:40Z',
+      securityConclusion: null, securityStatus: 'in_progress' }), triageOnly],
+    ['triage_failed', timedClaudeJobs({ id: 2000, createdAt: '2026-12-13T03:32:36Z',
+      startedAt: '2026-12-13T03:32:37Z', completedAt: '2026-12-13T03:32:40Z',
+      triageConclusion: 'failure', securityConclusion: 'skipped' }), {}],
+    ['triage_failed', timedClaudeJobs({ id: 2000, createdAt: '2026-12-13T03:32:36Z',
+      startedAt: '2026-12-13T03:32:37Z', completedAt: '2026-12-13T03:32:40Z',
+      triageConclusion: 'cancelled', codeConclusion: 'cancelled', securityConclusion: 'cancelled' }), {}],
+    // A run with conclusion=cancelled that contains a failed job is never treated as concurrency-cancelled.
+    ['claude_failed', timedClaudeJobs({ id: 2000, createdAt: '2026-12-13T03:32:34Z',
+      startedAt: '2026-12-13T03:32:34Z', completedAt: '2026-12-13T03:32:35Z',
+      triageConclusion: 'cancelled', codeConclusion: 'cancelled', securityConclusion: 'failure' }), triageOnly],
+  ];
+  for (const [expectedState, newerJobs, newerArtifacts] of cases) {
+    const f = fixture();
+    const olderSuccess = { ...f.run, id: 500, created_at: '2026-12-13T03:32:34Z',
+      run_started_at: '2026-12-13T03:32:34Z', status: 'completed', conclusion: 'success' };
+    const newerBad = { ...f.run, id: 499, created_at: '2026-12-13T03:32:34Z',
+      run_started_at: '2026-12-13T03:32:34Z', status: 'completed',
+      conclusion: expectedState === 'triage_failed' ? 'cancelled' : 'failure' };
+    const jobsById = {
+      500: timedClaudeJobs({ id: 1000, createdAt: '2026-12-13T03:32:34Z',
+        startedAt: '2026-12-13T03:32:35Z', completedAt: '2026-12-13T03:32:45Z' }),
+      499: newerJobs,
+    };
+    f.args.github.rest.actions.listWorkflowRuns = async () => ({ data: { workflow_runs: [olderSuccess, newerBad] } });
+    const paginate = f.args.github.paginate;
+    f.args.github.paginate = async (method, args) => method === f.args.github.rest.actions.listJobsForWorkflowRun
+      ? jobsById[args.run_id] : paginate(method, args);
+    const reader = f.args.artifactReader;
+    f.args.artifactReader = async args => args.run.id === 499 ? newerArtifacts[args.name] ?? null : reader(args);
+    const result = await snapshot(f.args);
+    assert.deepEqual([result.state, result.allowed], [expectedState, false], expectedState);
+  }
+});
+
+test('same-second rerun started later supersedes earlier attempt, including queued zero-job rerun (#2360)', async () => {
+  const f = fixture();
+  const earlierSuccess = { ...f.run, id: 49062045978, run_attempt: 1, created_at: '2026-12-13T03:32:34Z',
+    run_started_at: '2026-12-13T03:32:34Z', status: 'completed', conclusion: 'success' };
+  const laterRerun = { ...f.run, id: 49062045971, run_attempt: 2, created_at: '2026-12-13T03:32:34Z',
+    run_started_at: '2026-12-13T04:01:18Z', status: 'queued', conclusion: null };
+  const jobsById = {
+    49062045978: timedClaudeJobs({ id: 1000, createdAt: '2026-12-13T03:32:34Z',
+      startedAt: '2026-12-13T03:32:35Z', completedAt: '2026-12-13T03:32:45Z' }),
+    49062045971: [],
+  };
+  f.args.github.rest.actions.listWorkflowRuns = async () => ({ data: { workflow_runs: [earlierSuccess, laterRerun] } });
+  const paginate = f.args.github.paginate;
+  f.args.github.paginate = async (method, args) => method === f.args.github.rest.actions.listJobsForWorkflowRun
+    ? jobsById[args.run_id] : paginate(method, args);
+  const reader = f.args.artifactReader;
+  f.args.artifactReader = async args => args.run.id === 49062045978 ? reader(args) : null;
+  assert.deepEqual([await snapshot(f.args)].map(r => [r.state, r.allowed]), [['triage_pending', false]]);
+
+  // Once the rerun finishes cleanly, it passes.
+  Object.assign(laterRerun, { status: 'completed', conclusion: 'success' });
+  jobsById[49062045971] = timedClaudeJobs({ id: 2000, createdAt: '2026-12-13T04:01:20Z',
+    startedAt: '2026-12-13T04:01:22Z', completedAt: '2026-12-13T04:02:00Z' });
+  f.args.artifactReader = async args => args.run.id === 49062045971 ? reader(args) : null;
+  assert.deepEqual([await snapshot(f.args)].map(r => [r.state, r.allowed]), [['claude_completed', true]]);
+});
+
+test('genuinely unordered or malformed same-second runs fail closed with evidence_unavailable (#2360)', async () => {
+  // Invalid run_started_at on a single run fails closed.
+  {
+    const f = fixture();
+    f.run.run_started_at = 'not-a-date';
+    const result = await snapshot(f.args);
+    assert.deepEqual([result.state, result.allowed], ['evidence_unavailable', false]);
+  }
+  // Malformed job timestamps/IDs, tied job.created_at with equal/missing job ID, and mixed job metadata fail closed.
+  const baseRun = id => ({ id, run_attempt: 1, created_at: '2026-12-13T03:32:34Z',
+    run_started_at: '2026-12-13T03:32:34Z', status: 'completed', conclusion: 'success',
+    head_sha: HEAD, head_branch: 'fix/test', head_repository: { full_name: 'owner/repo' }, pull_requests: [{ number: 1 }] });
+  const badCases = [
+    ['malformed job created_at',
+      timedClaudeJobs({ id: 100, createdAt: 'invalid', startedAt: '2026-12-13T03:32:34Z', completedAt: '2026-12-13T03:32:40Z' }),
+      timedClaudeJobs({ id: 200, createdAt: '2026-12-13T03:32:35Z', startedAt: '2026-12-13T03:32:36Z', completedAt: '2026-12-13T03:32:40Z' })],
+    ['non-integer job id',
+      timedClaudeJobs({ id: 100, createdAt: '2026-12-13T03:32:34Z', startedAt: '2026-12-13T03:32:34Z', completedAt: '2026-12-13T03:32:40Z' }),
+      [{ name: 'Triage', status: 'completed', conclusion: 'failure', id: '200' }]],
+    ['tied job created_at and missing job id',
+      [{ name: 'Triage', status: 'completed', conclusion: 'success', created_at: '2026-12-13T03:32:34Z' },
+        { name: 'Claude security review', status: 'completed', conclusion: 'success' }],
+      [{ name: 'Triage', status: 'completed', conclusion: 'failure', created_at: '2026-12-13T03:32:34Z' },
+        { name: 'Claude security review', status: 'completed', conclusion: 'skipped' }]],
+    ['tied job created_at and equal job id',
+      timedClaudeJobs({ id: 100, createdAt: '2026-12-13T03:32:34Z', startedAt: '2026-12-13T03:32:34Z', completedAt: '2026-12-13T03:32:40Z' }),
+      timedClaudeJobs({ id: 100, createdAt: '2026-12-13T03:32:34Z', startedAt: '2026-12-13T03:32:34Z', completedAt: '2026-12-13T03:32:40Z', securityConclusion: 'failure' })],
+    ['mixed job metadata (one run has timing, queued sibling has none)',
+      timedClaudeJobs({ id: 100, createdAt: '2026-12-13T03:32:34Z', startedAt: '2026-12-13T03:32:34Z', completedAt: '2026-12-13T03:32:40Z' }),
+      []],
+  ];
+  for (const [label, jobsA, jobsB] of badCases) {
+    const f = fixture();
+    const runA = baseRun(200);
+    const runB = label.includes('queued') ? { ...baseRun(199), status: 'queued', conclusion: null } : baseRun(199);
+    const jobsById = { 200: jobsA, 199: jobsB };
+    f.args.github.rest.actions.listWorkflowRuns = async () => ({ data: { workflow_runs: [runA, runB] } });
+    const paginate = f.args.github.paginate;
+    f.args.github.paginate = async (method, args) => method === f.args.github.rest.actions.listJobsForWorkflowRun
+      ? jobsById[args.run_id] : paginate(method, args);
+    const result = await snapshot(f.args);
+    assert.deepEqual([result.state, result.allowed], ['evidence_unavailable', false], label);
+  }
+});
+
+test('self_push run paired with same-second concurrency-cancelled higher-ID run resolves via original reviewer (#2360)', async () => {
+  const f = fixture();
+  const cancelled = { ...f.run, id: 300, created_at: '2026-12-13T03:32:34Z',
+    run_started_at: '2026-12-13T03:32:34Z', status: 'completed', conclusion: 'cancelled' };
+  const selfPush = { ...f.run, id: 299, created_at: '2026-12-13T03:32:34Z',
+    run_started_at: '2026-12-13T03:32:34Z', status: 'completed', conclusion: 'success' };
+  const original = { ...f.run, id: 250, head_sha: OLD, created_at: '2026-12-13T03:30:00Z',
+    run_started_at: '2026-12-13T03:30:00Z', status: 'completed', conclusion: 'success' };
+  const jobsById = {
+    300: timedClaudeJobs({ id: 1000, createdAt: '2026-12-13T03:32:34Z',
+      startedAt: '2026-12-13T03:32:34Z', completedAt: '2026-12-13T03:32:35Z',
+      triageConclusion: 'cancelled', codeConclusion: 'cancelled', securityConclusion: 'cancelled' }),
+    299: timedClaudeJobs({ id: 2000, createdAt: '2026-12-13T03:32:36Z',
+      startedAt: '2026-12-13T03:32:38Z', completedAt: '2026-12-13T03:32:48Z', securityConclusion: 'skipped' }),
+    250: timedClaudeJobs({ id: 500, createdAt: '2026-12-13T03:30:01Z',
+      startedAt: '2026-12-13T03:30:02Z', completedAt: '2026-12-13T03:33:00Z' }),
+  };
+  f.args.github.rest.actions.listWorkflowRuns = async () => ({ data: { workflow_runs: [cancelled, selfPush, original] } });
+  const paginate = f.args.github.paginate;
+  f.args.github.paginate = async (method, args) => method === f.args.github.rest.actions.listJobsForWorkflowRun
+    ? jobsById[args.run_id] : paginate(method, args);
+  f.args.artifactReader = async args => {
+    if (args.run.id === 299) {
+      return args.name === 'security-review-triage' ? { ...triage, pull_request: 1, self_push: true } : null;
+    }
+    if (args.run.id === 250) {
+      return args.name === 'security-review-triage' ? { pull_request: 1 } : completed;
+    }
+    return null;
+  };
+  assert.deepEqual([await snapshot(f.args)].map(r => [r.state, r.allowed]), [['claude_completed', true]]);
+});
+
+test('Gemini same-second concurrency-cancelled run with higher run ID does not shadow clean review (#2360)', async () => {
+  const timedGeminiJob = (id, createdAt, startedAt, completedAt, conclusion = 'success') => [
+    { id, name: 'Gemini review', status: 'completed', conclusion,
+      created_at: createdAt, started_at: startedAt, completed_at: completedAt },
+  ];
+  // Reversed run IDs: cancelled earlier event has higher run ID (201 > 200).
+  const f = geminiFixture();
+  f.geminiRuns = [
+    geminiRun({ id: 201, created_at: '2026-12-13T03:32:34Z', run_started_at: '2026-12-13T03:32:34Z', conclusion: 'cancelled' }),
+    geminiRun({ id: 200, created_at: '2026-12-13T03:32:34Z', run_started_at: '2026-12-13T03:32:34Z', conclusion: 'success' }),
+  ];
+  f.geminiJobs = {
+    201: timedGeminiJob(1000, '2026-12-13T03:32:34Z', '2026-12-13T03:32:34Z', '2026-12-13T03:32:35Z', 'cancelled'),
+    200: timedGeminiJob(2000, '2026-12-13T03:32:36Z', '2026-12-13T03:32:38Z', '2026-12-13T03:32:48Z', 'success'),
+  };
+  f.geminiEvidence = { 200: { ...geminiClean, run_id: 200 } };
+  assert.deepEqual(await geminiState(f), ['gemini_completed', true]);
+
+  // Zero-job cancelled sibling is skipped cleanly while completed sibling passes.
+  f.geminiJobs[201] = [];
+  assert.deepEqual(await geminiState(f), ['gemini_completed', true]);
+
+  // Newer failing Gemini run with LOWER run ID still beats an older clean run with higher run ID.
+  f.geminiRuns = [
+    geminiRun({ id: 201, created_at: '2026-12-13T03:32:34Z', run_started_at: '2026-12-13T03:32:34Z', conclusion: 'success' }),
+    geminiRun({ id: 200, created_at: '2026-12-13T03:32:34Z', run_started_at: '2026-12-13T03:32:34Z', conclusion: 'failure' }),
+  ];
+  f.geminiJobs = {
+    201: timedGeminiJob(1000, '2026-12-13T03:32:34Z', '2026-12-13T03:32:35Z', '2026-12-13T03:32:45Z', 'success'),
+    200: timedGeminiJob(2000, '2026-12-13T03:32:36Z', '2026-12-13T03:32:38Z', '2026-12-13T03:32:48Z', 'failure'),
+  };
+  f.geminiEvidence = {
+    201: { ...geminiClean, run_id: 201 },
+    200: { ...geminiClean, run_id: 200, state: 'gemini_failed', reason: 'quota' },
+  };
+  const failedResult = await snapshot(f.args);
+  assert.equal(failedResult.allowed, false);
+  assert.match(failedResult.reason, /Gemini review: gemini_failed/);
+
+  // Findings in ANY same-second Gemini run still block with gemini_incomplete.
+  f.geminiEvidence[201] = { ...geminiClean, run_id: 201, state: 'gemini_findings', result: 'findings', security_findings: [geminiFinding] };
+  f.geminiEvidence[200] = { ...geminiClean, run_id: 200 };
+  f.geminiJobs[200] = timedGeminiJob(2000, '2026-12-13T03:32:36Z', '2026-12-13T03:32:38Z', '2026-12-13T03:32:48Z', 'success');
+  assert.deepEqual(await geminiState(f), ['gemini_incomplete', false]);
+
+  // Tied Gemini job creation times with no job ID fail closed.
+  f.geminiEvidence = { 201: { ...geminiClean, run_id: 201 }, 200: { ...geminiClean, run_id: 200 } };
+  f.geminiJobs = {
+    201: [{ name: 'Gemini review', status: 'completed', conclusion: 'success', created_at: '2026-12-13T03:32:34Z' }],
+    200: [{ name: 'Gemini review', status: 'completed', conclusion: 'failure', created_at: '2026-12-13T03:32:34Z' }],
+  };
+  assert.deepEqual(await geminiState(f), ['evidence_unavailable', false]);
+});
+
+
