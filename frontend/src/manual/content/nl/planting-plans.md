@@ -61,6 +61,7 @@ Bij het toewijzen van een bed wordt de vruchtwisseling gecontroleerd. Komt dezel
 **Teeltplanning → Kalender** toont je teelten op een tijdlijn. Zo zie je bezetting, opkweekfasen, oogstperioden en overlappingen.
 
 - Wissel tussen de weergaven bezetting en opkweek.
+- De opkweekweergave toont uitplanten van eigen opkweek; directe zaai en gekocht plantgoed hebben geen opkweek. Ontbreekt bij een teelt de geplande plantdatum of de opkweekduur, dan meldt een regel boven de kalender het aantal en de reden, bijvoorbeeld ‘3 teelten worden niet getoond: 2 zonder geplande plantdatum, 1 zonder opkweekduur’. Klik op een reden om naar de teelt of het gewas te gaan; zijn het er meer, dan kies je eerst uit een lijst. Alleen een werkelijke datum is niet genoeg.
 - Ga met de muis over een item om details te zien.
 - Met **Periode verschuiven** sleep je een teelt naar links of rechts. Alle fasen verschuiven samen.
 - Is de vrije oppervlakte van het bed in de nieuwe periode te klein, dan omlijnt de kalender de balk rood en toont hoeveel oppervlakte ontbreekt. Na het loslaten sla je met **Resterende oppervlakte gebruiken** de nieuwe periode en de kleinere oppervlakte samen op; met **Annuleren** blijft de teelt ongewijzigd. Is er geen oppervlakte vrij, volgt de oppervlakte uit rijen, Grafisch of losse planten, of zijn er al data, oogsten of uitval vastgelegd, dan kun je alleen annuleren.

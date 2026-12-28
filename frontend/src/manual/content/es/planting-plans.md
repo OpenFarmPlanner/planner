@@ -61,6 +61,7 @@ Al asignar un bancal se comprueba la rotación de cultivos. Si la misma familia 
 **Planificación de cultivos → Calendario** muestra tus series en una línea de tiempo. Te ayuda a ver la ocupación, las fases de semillero, los periodos de cosecha y los solapamientos.
 
 - Cambia entre la vista de ocupación y la de semillero.
+- La vista de semillero muestra los trasplantes de plantel propio; las siembras directas y el plantel comprado no tienen semillero. Si a una serie le falta la fecha de plantación prevista o la duración en semillero, una línea sobre el calendario indica el número y el motivo, por ejemplo «3 series no se muestran: 2 sin fecha de plantación prevista, 1 sin duración en semillero». Pulsa un motivo para ir a la serie o al cultivo; si hay varios, eliges primero en una lista. Una fecha real no basta.
 - Pasa el ratón sobre una entrada para ver sus detalles.
 - **Mover periodo** arrastra una serie a la izquierda o a la derecha. Todas las fases se mueven juntas.
 - Si la superficie libre del bancal no basta en el nuevo periodo, el calendario rodea la barra en rojo e indica cuánta superficie falta. Al soltarla, **Usar la superficie restante** guarda juntos el nuevo periodo y la superficie reducida; **Cancelar** deja la serie sin cambios. Si no queda superficie libre, si la superficie resulta de filas, del Gráfico o de plantas individuales, o si ya hay fechas, cosechas o pérdidas registradas, solo puedes cancelar.

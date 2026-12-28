@@ -234,6 +234,11 @@ description), one level down:
   own range (`getOccupancyCalendarRange` / `getSeedlingCalendarRange` in
   `ganttChartUtils.ts`), because propagation starts before the planting date.
   The seedling view includes only the active season's own plantings.
+  It draws a home-raised transplant only with a planned planting date and a
+  propagation duration. The others are not silently dropped (#3207):
+  `getOmittedPropagationPlans` names the missing value of each, and a line above
+  the calendar counts them and links to the planting plan or the crop. Without
+  any home-raised transplant an empty state replaces the calendar.
   The zoom levels (Tag/Woche/Monat/Quartal/Jahr) only change the column
   granularity, not the anchor. When a season has no plans at all, the axis
   falls back to the season's calendar year (`displayYear`, seeded once from

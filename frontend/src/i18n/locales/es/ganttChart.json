@@ -130,8 +130,23 @@
     "seedlings": "Periodos de semillero por cultivo. Esta vista es de solo lectura y solo muestra los semilleros relevantes del año en curso."
   },
   "seedlings": {
-    "emptyState": "No hay periodos de semillero para este año.",
-    "plantsUnit": "plantas"
+    "emptyState": {
+      "title": "No hay periodos de semillero",
+      "description": "Proceden de las series con trasplante de plantel propio."
+    },
+    "noMatches": "Ningún periodo de semillero coincide con tu búsqueda.",
+    "plantsUnit": "plantas",
+    "omitted": {
+      "summary_one": "{{count}} serie no se muestra:",
+      "summary_other": "{{count}} series no se muestran:",
+      "summary_many": "{{count}} series no se muestran:",
+      "plantingDate_one": "{{count}} sin fecha de plantación prevista",
+      "plantingDate_other": "{{count}} sin fecha de plantación prevista",
+      "plantingDate_many": "{{count}} sin fecha de plantación prevista",
+      "duration_one": "{{count}} sin duración en semillero",
+      "duration_other": "{{count}} sin duración en semillero",
+      "duration_many": "{{count}} sin duración en semillero"
+    }
   },
   "requirements": {
     "field": {

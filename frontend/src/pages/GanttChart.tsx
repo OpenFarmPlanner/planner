@@ -111,6 +111,7 @@ import {
   getOccupancyTaskPhase,
   getOccupancyCalendarRange,
   getSeedlingCalendarRange,
+  getOmittedPropagationPlans,
   type CalendarDateRange,
   type GanttTask,
   type GanttTaskGroup,
@@ -130,6 +131,7 @@ import { movedOperationalDates, toOperationalPlan } from '../planting-plans/oper
 import { HierarchyLevelButtons } from '../components/hierarchy/HierarchyLevelToggle';
 import { OccupancyFilterRow } from '../components/gantt/OccupancyFilterRow';
 import { SeedlingFilters } from '../components/gantt/SeedlingFilters';
+import { PropagationOmissionNotice } from '../components/gantt/PropagationOmissionNotice';
 import { OccupancyMobileFilterBar } from '../components/gantt/OccupancyMobileFilterBar';
 import { AppTooltip } from '../components/AppTooltip';
 import { BED_CAPACITY_EXTRA_ROW_HEIGHT, BedCapacityBand, BedCapacityDetails, BedCapacityLegend } from '../components/gantt/BedCapacityBand';
@@ -899,25 +901,34 @@ function GanttChartPage() {
   }, [toggleHierarchyExpand]);
 
   const ganttTaskLabels = useMemo(() => createGanttTaskLabels(t), [t]);
-  const seedlingTaskGroups = useMemo<GanttTaskGroup[]>(() => {
-    const allGroups = buildSeedlingTaskGroups({
-      locations: [],
-      fields: [],
-      beds: [],
-      plantingPlans: plantingPlans.filter(plan => !plan.carried_over),
-      crops,
-      labels: ganttTaskLabels,
-    });
-
-    const normalizedSearch = seedlingSearchText.trim().toLowerCase();
-    if (!normalizedSearch) {
-      return allGroups;
-    }
-
-    return allGroups.filter((group) => (
-      (group.name || '').toLowerCase().includes(normalizedSearch)
-    ));
-  }, [crops, ganttTaskLabels, plantingPlans, seedlingSearchText]);
+  // Every home-raised transplant of the season is either drawn or listed as left out.
+  const seedlingSeason = useMemo(() => {
+    const seasonPlans = plantingPlans.filter(plan => !plan.carried_over);
+    return {
+      groups: buildSeedlingTaskGroups({
+        locations: [],
+        fields: [],
+        beds: [],
+        plantingPlans: seasonPlans,
+        crops,
+        labels: ganttTaskLabels,
+      }),
+      omitted: getOmittedPropagationPlans(seasonPlans, crops, ganttTaskLabels.unknownCropName),
+    };
+  }, [crops, ganttTaskLabels, plantingPlans]);
+  const seedlingSearch = seedlingSearchText.trim().toLowerCase();
+  const seedlingTaskGroups = useMemo<GanttTaskGroup[]>(() => (
+    seedlingSeason.groups.filter(group => (group.name || '').toLowerCase().includes(seedlingSearch))
+  ), [seedlingSearch, seedlingSeason]);
+  const omittedSeedlingPlans = useMemo(
+    () => seedlingSeason.omitted.filter(entry => entry.cropLabel.toLowerCase().includes(seedlingSearch)),
+    [seedlingSearch, seedlingSeason],
+  );
+  const seedlingSearchHasNoMatch = seedlingSearch !== ''
+    && seedlingTaskGroups.length === 0 && omittedSeedlingPlans.length === 0;
+  // Without any home-raised transplant an empty state takes the calendar's place.
+  const hidesSeedlingCalendar = calendarMode === 'seedlings'
+    && seedlingSeason.groups.length === 0 && seedlingSeason.omitted.length === 0;
 
   const ganttLocaleText = useMemo(() => ({
     title: calendarMode === 'seedlings'
@@ -1472,6 +1483,7 @@ function GanttChartPage() {
     endDate,
     ganttStateStorageKey,
     hasCalendarRequirements,
+    hidesSeedlingCalendar,
     loading,
     calendarDateAxis,
     startDate,
@@ -1510,7 +1522,7 @@ function GanttChartPage() {
 
     scrollContainer.addEventListener('scroll', handleTimelineScroll, { passive: true });
     return () => scrollContainer.removeEventListener('scroll', handleTimelineScroll);
-  }, [activeGanttLeftColumnWidth, calendarMode, endDate, ganttStateStorageKey, hasCalendarRequirements, loading, startDate, timelineViewMode]);
+  }, [activeGanttLeftColumnWidth, calendarMode, endDate, ganttStateStorageKey, hasCalendarRequirements, hidesSeedlingCalendar, loading, startDate, timelineViewMode]);
 
   useEffect(() => {
     if (loading || !hasCalendarRequirements || calendarMode !== 'occupancy' || !editMode) {
@@ -1707,6 +1719,8 @@ function GanttChartPage() {
     error,
     mobileSearchOpen,
     activeTaskGroups.length,
+    omittedSeedlingPlans.length,
+    seedlingSearchHasNoMatch,
   ]);
 
   useEffect(() => {
@@ -2015,6 +2029,27 @@ function GanttChartPage() {
               onOpenSearch={() => setMobileSearchOpen(true)}
             />
           )}
+          {calendarMode === 'seedlings' && (
+            <>
+              {seedlingSearchHasNoMatch ? (
+                <Typography role="status" variant="body2" color="text.secondary" sx={{ mt: 0.75, px: { xs: 1, md: 0 } }}>
+                  {t('ganttChart:seedlings.noMatches')}
+                </Typography>
+              ) : null}
+              {omittedSeedlingPlans.length > 0 ? (
+                <PropagationOmissionNotice omitted={omittedSeedlingPlans} />
+              ) : null}
+              {hidesSeedlingCalendar && !seedlingSearchHasNoMatch ? (
+                <Box sx={{ mt: { xs: 0.75, md: 2 } }}>
+                  <EmptyStateCard
+                    title={t('ganttChart:seedlings.emptyState.title')}
+                    description={t('ganttChart:seedlings.emptyState.description')}
+                  />
+                </Box>
+              ) : null}
+            </>
+          )}
+          {!hidesSeedlingCalendar && (
           <Box
             className={`gantt-container-wrapper gantt-container-wrapper--${calendarMode}`}
             sx={{
@@ -2190,6 +2225,7 @@ function GanttChartPage() {
               ) : null}
             </Box>
           </Box>
+          )}
           </PageSurface>
         )}
 

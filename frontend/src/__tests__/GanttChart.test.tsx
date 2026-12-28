@@ -776,6 +776,8 @@ describe('GanttChartPage', () => {
           id: 5,
           name: 'Salat',
           propagation_days: 28,
+          // Home-raised, so the propagation view keeps its (bar-less) calendar.
+          cultivation_type: 'pre_cultivation',
         }],
       },
     });
@@ -999,6 +1001,8 @@ describe('GanttChartPage', () => {
             id: 5,
             name: 'Salat',
             propagation_days: 28,
+            // Home-raised, so the propagation view keeps its (bar-less) calendar.
+            cultivation_type: 'pre_cultivation',
           }],
         },
       });
@@ -1321,6 +1325,108 @@ describe('GanttChartPage', () => {
     await waitFor(() => {
       expect(screen.getAllByText('Karotte').length).toBeGreaterThan(0);
       expect(screen.queryByText('Tomate')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('propagation view without bars or with plans left out', () => {
+    const crops = [
+      { id: 6, name: 'Tomate', propagation_duration_days: 21, cultivation_type: 'pre_cultivation' },
+      { id: 7, name: 'Lauch', cultivation_type: 'pre_cultivation' },
+      { id: 8, name: 'Karotte', cultivation_type: 'direct_sowing' },
+    ];
+    const complete = { id: 11, crop: 6, crop_name: 'Tomate', bed: 3, bed_name: 'Beet 1', planting_date: '2026-05-10' };
+    const undated = { id: 12, crop: 6, crop_name: 'Tomate', bed: 3, bed_name: 'Beet 1', planting_date: null };
+    const noDuration = { id: 13, crop: 7, crop_name: 'Lauch', bed: 3, bed_name: 'Beet 1', planting_date: '2026-06-01' };
+    const directSowing = { id: 14, crop: 8, crop_name: 'Karotte', bed: 3, planting_date: '2026-04-01' };
+
+    const openPropagation = async (plans: Array<Record<string, unknown>>): Promise<void> => {
+      mocks.planList.mockResolvedValue({ data: { results: plans } });
+      mocks.cropList.mockResolvedValue({ data: { results: crops } });
+      renderWithAuth();
+      await waitFor(() => expect(topbarContext.latestTitleActions).toHaveLength(2));
+      act(() => {
+        getTopbarAction('calendar-view-mode-seedlings').onClick();
+      });
+    };
+    const omissionLine = () => screen.queryByTestId('propagation-omissions');
+    const search = (value: string) => fireEvent.change(
+      screen.getByPlaceholderText('Suche nach Kultur…'),
+      { target: { value } },
+    );
+
+    it('shows the empty state for a season with direct sowings only', async () => {
+      await openPropagation([directSowing]);
+
+      expect(await screen.findByText('Keine Anzuchtzeiträume')).toBeInTheDocument();
+      expect(screen.getByText('Anzuchtzeiträume entstehen aus Anbauplänen mit Pflanzung aus eigener Anzucht.')).toBeInTheDocument();
+      expect(screen.queryByTestId('mock-gantt')).not.toBeInTheDocument();
+      expect(omissionLine()).not.toBeInTheDocument();
+    });
+
+    it('counts plans by reason and links each to where the value is entered', async () => {
+      await openPropagation([undated, noDuration]);
+
+      await waitFor(() => expect(omissionLine()).toHaveTextContent(
+        '2 Anbaupläne werden nicht angezeigt: 1 ohne geplanten Pflanztermin, 1 ohne Anzuchtdauer',
+      ));
+      expect(screen.getByRole('link', { name: '1 ohne geplanten Pflanztermin' }))
+        .toHaveAttribute('href', '/app/planting-plans?planId=12&edit=true');
+      expect(screen.getByRole('link', { name: '1 ohne Anzuchtdauer' }))
+        .toHaveAttribute('href', '/app/crops?cropId=7&action=edit&focus=propagation_duration_days');
+      expect(screen.queryByText('Keine Anzuchtzeiträume')).not.toBeInTheDocument();
+    });
+
+    it('offers a menu when one reason concerns several plans', async () => {
+      await openPropagation([undated, { ...undated, id: 15, bed_name: 'Beet 2' }]);
+
+      fireEvent.click(await screen.findByRole('button', { name: '2 ohne geplanten Pflanztermin' }));
+
+      expect(screen.getByRole('menuitem', { name: 'Tomate · Beet 1' }))
+        .toHaveAttribute('href', '/app/planting-plans?planId=12&edit=true');
+      expect(screen.getByRole('menuitem', { name: 'Tomate · Beet 2' }))
+        .toHaveAttribute('href', '/app/planting-plans?planId=15&edit=true');
+    });
+
+    it('shows the bar and the line, and the count drops once the value is added', async () => {
+      await openPropagation([complete, undated, noDuration]);
+
+      await waitFor(() => expect(omissionLine()).toHaveTextContent('2 Anbaupläne werden nicht angezeigt'));
+      expect(mocks.ganttProps.mock.calls.at(-1)?.[0].tasks).toHaveLength(1);
+
+      mocks.planList.mockResolvedValue({
+        data: { results: [complete, { ...undated, planting_date: '2026-07-01' }, noDuration] },
+      });
+      act(() => {
+        window.dispatchEvent(new Event('focus'));
+      });
+
+      await waitFor(() => expect(omissionLine()).toHaveTextContent(
+        '1 Anbauplan wird nicht angezeigt: 1 ohne Anzuchtdauer',
+      ));
+      expect(mocks.ganttProps.mock.calls.at(-1)?.[0].tasks[0].tasks).toHaveLength(2);
+    });
+
+    it('replaces the empty state with a search text when a search has no match', async () => {
+      await openPropagation([directSowing]);
+      await screen.findByText('Keine Anzuchtzeiträume');
+
+      search('Zwiebel');
+
+      expect(screen.getByText('Zu deiner Suche gibt es keine Anzuchtzeiträume.')).toBeInTheDocument();
+      expect(screen.queryByText('Keine Anzuchtzeiträume')).not.toBeInTheDocument();
+    });
+
+    it('limits the line to the searched crop', async () => {
+      await openPropagation([complete, undated, noDuration]);
+      await waitFor(() => expect(omissionLine()).toBeInTheDocument());
+
+      search('Lauch');
+      expect(omissionLine()).toHaveTextContent('1 Anbauplan wird nicht angezeigt: 1 ohne Anzuchtdauer');
+      expect(screen.queryByText('Zu deiner Suche gibt es keine Anzuchtzeiträume.')).not.toBeInTheDocument();
+
+      search('Zwiebel');
+      expect(omissionLine()).not.toBeInTheDocument();
+      expect(screen.getByText('Zu deiner Suche gibt es keine Anzuchtzeiträume.')).toBeInTheDocument();
     });
   });
 
