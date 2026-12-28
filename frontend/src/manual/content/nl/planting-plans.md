@@ -52,7 +52,7 @@ Dit werkt ook voor gewassen die al vóór je eerste seizoen zijn geplant, bijvoo
 
 ## Vruchtwisseling en geschikte bedden
 
-Bij het toewijzen van een bed wordt de vruchtwisseling gecontroleerd. Komt dezelfde plantenfamilie te vroeg op het bed terug, dan verschijnt een melding. **Geschikte bedden tonen** geeft bedden weer die in de periode vrij zijn en bij de vruchtwisseling passen. Ook een blijvende teelt wordt gecontroleerd, één keer, bij het planten. Een latere teelt van dezelfde familie telt de rotatiepauze vanaf het jaar van de einddatum teelt van de blijvende teelt.
+Bij het toewijzen van een bed wordt de vruchtwisseling gecontroleerd. Komt dezelfde plantenfamilie te vroeg op het bed terug, dan verschijnt een melding. **Geschikte bedden tonen** geeft bedden weer die in de periode vrij zijn en bij de vruchtwisseling passen. Teelten van dezelfde familie die tegelijk op het bed groeien, geven onderling geen melding. Volgt de ene pas tijdens de oogstfase van de andere, dan wordt er wel gecontroleerd. Ook een blijvende teelt wordt gecontroleerd, één keer, bij het planten. Een latere teelt van dezelfde familie telt de rotatiepauze vanaf het jaar van de einddatum teelt van de blijvende teelt.
 
 ## Teeltkalender
 

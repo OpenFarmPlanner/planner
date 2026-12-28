@@ -800,6 +800,13 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     def get_crop_cultivation_types(self, obj: PlantingPlan) -> list[str] | None:
         return self._effective_crop_value(obj, 'cultivation_types')
 
+    def _active_succession_rule(self, obj: PlantingPlan) -> SuccessionRule | None:
+        """The rule of the request's project, without a query; ``None`` for another project."""
+        active = getattr(self.context.get('request'), 'active_project', None)
+        if active is None or active.pk != obj.project_id:
+            return None
+        return SuccessionRule.for_project(active)
+
     def _rotation_result(self, obj: PlantingPlan) -> RotationResult:
         """The plan's rotation check, from one project-wide service per request."""
         services = self.context.setdefault('_rotation_service_by_project', {})
@@ -809,6 +816,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
                 language_code=self._request_language(),
                 region=self._request_region(),
                 general_crop_index=self._general_crop_index(obj),
+                succession_rule=self._active_succession_rule(obj),
             )
         results = self.context.setdefault('_rotation_result_by_plan', {})
         cache_key = obj.pk or id(obj)
@@ -874,15 +882,10 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if index_key not in indexes:
             language_code = self._request_language()
             region = self._request_region()
-            request = self.context.get('request')
-            active_project = getattr(request, 'active_project', None) if request is not None else None
             indexes[index_key] = HarvestOverlapIndex(
                 obj.project_id,
                 crop_label=lambda crop: format_crop_label(crop, language_code, region),
-                rule=(
-                    SuccessionRule.for_project(active_project)
-                    if active_project is not None and active_project.pk == obj.project_id else None
-                ),
+                rule=self._active_succession_rule(obj),
                 bed_ids=bed_ids,
             )
         results = self.context.setdefault('_harvest_overlaps_by_plan', {})

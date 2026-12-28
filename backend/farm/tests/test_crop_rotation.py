@@ -65,10 +65,11 @@ def occupancy(
     end: date | None = None,
     bed_id: int = 1,
     perennial: bool = False,
+    firm_end: date | None = None,
 ) -> RotationOccupancy:
     return RotationOccupancy(
         plan_id=plan_id, bed_id=bed_id, start=start, end=end or start, crop=crop,
-        is_perennial=perennial,
+        is_perennial=perennial, firm_end=firm_end,
     )
 
 
@@ -148,7 +149,7 @@ class RotationRuleTest(SimpleTestCase):
 
     def test_plan_across_year_boundary_conflicts_with_a_plan_in_its_second_year(self):
         garlic = occupancy(1, GARLIC, date(2025, 10, 15), date(2026, 7, 15))
-        onion = occupancy(2, ONION, date(2026, 4, 1), date(2026, 9, 1))
+        onion = occupancy(2, ONION, date(2026, 7, 16), date(2026, 9, 1))
 
         self.assertEqual(evaluate_rotation(onion, [garlic]).status, STATUS_CONFLICT)
         # Both occupy 2026, so the earlier plan is flagged for the later one too.
@@ -364,6 +365,82 @@ class RotationRuleTest(SimpleTestCase):
 
         self.assertEqual(result.status, STATUS_ACCEPTED)
         self.assertEqual(result.findings[0].kind, KIND_FAMILY_CONFLICT)
+
+
+class ConcurrentPlantingRuleTest(SimpleTestCase):
+    """Plantings that grow at the same time are no previous crop of each other (#3206)."""
+
+    LETTUCE = rotation_crop(20, 'Salat', family='Asteraceae', nutrient_demand='high')
+    ENDIVE = rotation_crop(21, 'Endivie', family='Asteraceae', nutrient_demand='high')
+
+    def test_concurrent_family_members_do_not_conflict_whichever_starts_first(self):
+        first = occupancy(1, self.LETTUCE, date(2026, 4, 1), date(2026, 6, 30))
+        second = occupancy(2, self.ENDIVE, date(2026, 6, 30), date(2026, 9, 1))
+
+        for candidate, other in ((first, second), (second, first)):
+            result = evaluate_rotation(candidate, [other])
+            self.assertEqual(result.status, STATUS_OK)
+            self.assertEqual([finding.kind for finding in result.findings], [KIND_NO_HISTORY])
+            self.assertFalse(result.family_seen_on_bed)
+
+    def test_planting_after_the_last_firm_day_still_conflicts(self):
+        first = occupancy(
+            1, self.LETTUCE, date(2026, 4, 1), date(2026, 7, 31), firm_end=date(2026, 6, 13),
+        )
+
+        in_firm_stage = occupancy(2, self.ENDIVE, date(2026, 6, 13), date(2026, 9, 1))
+        in_harvest_phase = occupancy(3, self.ENDIVE, date(2026, 6, 14), date(2026, 9, 1))
+        after = occupancy(4, self.ENDIVE, date(2026, 8, 1), date(2026, 10, 1))
+
+        self.assertEqual(evaluate_rotation(in_firm_stage, [first]).status, STATUS_OK)
+        for follower in (in_harvest_phase, after):
+            self.assertEqual(evaluate_rotation(follower, [first]).status, STATUS_CONFLICT)
+            self.assertEqual(evaluate_rotation(first, [follower]).status, STATUS_CONFLICT)
+
+    def test_each_concurrent_planting_is_checked_against_earlier_and_later_ones(self):
+        earlier = occupancy(1, self.LETTUCE, date(2025, 4, 1), date(2025, 6, 1))
+        left = occupancy(2, self.LETTUCE, date(2026, 4, 1), date(2026, 6, 1))
+        right = occupancy(3, self.ENDIVE, date(2026, 4, 15), date(2026, 6, 15))
+        later = occupancy(4, self.LETTUCE, date(2027, 4, 1), date(2027, 6, 1))
+        plans = [earlier, left, right, later]
+
+        for candidate, previous_ids in ((left, {1}), (right, {1}), (later, {1, 2, 3})):
+            result = evaluate_rotation(candidate, plans)
+            self.assertEqual(result.status, STATUS_CONFLICT)
+            self.assertEqual(
+                {f.previous_plan_id for f in result.findings if f.kind == KIND_FAMILY_CONFLICT},
+                previous_ids,
+            )
+
+    def test_concurrent_heavy_feeder_gives_no_nutrient_hint(self):
+        cabbage = occupancy(1, CABBAGE, date(2026, 4, 1), date(2026, 8, 1))
+        tomato = occupancy(2, TOMATO, date(2026, 5, 1), date(2026, 9, 1))
+
+        self.assertEqual(evaluate_rotation(tomato, [cabbage]).status, STATUS_OK)
+
+    def test_concurrent_culture_without_family_is_no_missing_data_reason(self):
+        unknown = rotation_crop(9, 'Phacelia', family=None, break_years=None)
+        neighbour = occupancy(1, unknown, date(2026, 3, 1), date(2026, 7, 1))
+
+        self.assertEqual(
+            evaluate_rotation(occupancy(2, CABBAGE, date(2026, 4, 1)), [neighbour]).status,
+            STATUS_OK,
+        )
+
+    def test_plans_without_durations_only_meet_on_the_same_day(self):
+        first = occupancy(1, self.LETTUCE, date(2026, 4, 1))
+
+        same_day = occupancy(2, self.ENDIVE, date(2026, 4, 1))
+        next_day = occupancy(3, self.ENDIVE, date(2026, 4, 2))
+
+        self.assertEqual(evaluate_rotation(same_day, [first]).status, STATUS_OK)
+        self.assertEqual(evaluate_rotation(next_day, [first]).status, STATUS_CONFLICT)
+
+    def test_accepted_conflict_that_no_longer_exists_is_ok(self):
+        first = occupancy(1, self.LETTUCE, date(2026, 4, 1), date(2026, 6, 1))
+        second = occupancy(2, self.ENDIVE, date(2026, 4, 1), date(2026, 6, 1))
+
+        self.assertEqual(evaluate_rotation(second, [first], accepted=True).status, STATUS_OK)
 
 
 class PerennialRotationRuleTest(SimpleTestCase):
@@ -636,6 +713,82 @@ class CropRotationApiTest(ProjectApiTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['status'], STATUS_CONFLICT)
         self.assertEqual(response.data['bed_history'][0]['crop_label'], 'Grünkohl')
+
+    def rotation_check(self, **params) -> dict:
+        response = self.client.get(
+            '/openfarmplanner/api/planting-plans/rotation-check/',
+            {'crop_id': self.broccoli.id, 'bed_id': self.bed.id, **params},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return response.data
+
+    def saved_status(self, plan: PlantingPlan) -> str:
+        return self.client.get(
+            f'/openfarmplanner/api/planting-plans/{plan.id}/',
+        ).data['rotation_status']
+
+    def test_concurrent_plans_match_in_live_check_saved_plan_and_suggestions(self):
+        # Kale: harvest 30 June to 30 July; firm until 13 July (14 days' gap).
+        kale = self.plan(self.kale, self.bed, date(2026, 4, 1), self.season_2026)
+        cases = (('2026-07-13', STATUS_OK), ('2026-07-14', STATUS_CONFLICT))
+        for start, expected in cases:
+            with self.subTest(start=start):
+                self.assertEqual(self.rotation_check(planting_date=start)['status'], expected)
+                options = self.client.get(
+                    '/openfarmplanner/api/planting-plans/bed-suggestions/',
+                    {'crop_id': self.broccoli.id, 'planting_date': start},
+                ).data['results']
+                row = next(row for row in options if row['bed_id'] == self.bed.id)
+                self.assertEqual(row['status'], expected)
+                saved = self.plan(
+                    self.broccoli, self.bed, date.fromisoformat(start), self.season_2026,
+                )
+                self.assertEqual(self.saved_status(saved), expected)
+                self.assertEqual(self.saved_status(kale), expected)
+                saved.delete()
+
+    def test_project_without_succession_treats_the_harvest_phase_as_concurrent(self):
+        self.plan(self.kale, self.bed, date(2026, 4, 1), self.season_2026)
+        self.project.allow_succession_during_harvest = False
+        self.project.save(update_fields=['allow_succession_during_harvest'])
+
+        self.assertEqual(self.rotation_check(planting_date='2026-07-14')['status'], STATUS_OK)
+        self.assertEqual(self.rotation_check(planting_date='2026-09-14')['status'], STATUS_CONFLICT)
+
+    def test_live_check_uses_the_edited_plans_own_harvest_start_and_removal_date(self):
+        # Broccoli from 1 March is firm until 23 May by its crop's timing.
+        early = self.plan(
+            self.broccoli, self.bed, date(2026, 3, 1), self.season_2026,
+            harvest_date=date(2026, 4, 1), harvest_date_is_explicit=True,
+            harvest_end_date=date(2026, 6, 30), harvest_end_date_is_explicit=True,
+        )
+        self.plan(self.kale, self.bed, date(2026, 5, 1), self.season_2026)
+        params = {
+            'planting_date': '2026-03-01', 'end_date': '2026-06-30', 'exclude_plan_id': early.id,
+        }
+        self.assertEqual(self.saved_status(early), STATUS_CONFLICT)
+        self.assertEqual(self.rotation_check(**params)['status'], STATUS_CONFLICT)
+
+        # A removal date keeps an annual plan firm until that day.
+        early.clearing_date = date(2026, 6, 30)
+        early.save()
+        self.assertEqual(self.saved_status(early), STATUS_OK)
+        self.assertEqual(self.rotation_check(**params)['status'], STATUS_OK)
+
+    def test_season_copy_of_concurrent_plans_reports_only_the_earlier_season(self):
+        target = Season.objects.create(
+            project=self.project, start_date=date(2030, 1, 1), end_date=date(2030, 12, 31),
+        )
+        for crop in (self.kale, self.broccoli):
+            self.plan(crop, self.bed, date(2025, 4, 1), self.season_2025)
+
+        preview = self.client.get(
+            f'/openfarmplanner/api/seasons/{target.id}/copy-preview/',
+            {'source_season_id': self.season_2025.id},
+        )
+
+        self.assertEqual(preview.data['total'], 2)
+        self.assertEqual(preview.data['conflict_count'], 0)
 
     def test_rotation_check_endpoint_validates_parameters(self):
         response = self.client.get('/openfarmplanner/api/planting-plans/rotation-check/', {

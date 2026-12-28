@@ -239,13 +239,14 @@ def load_target_index(
         project, language_code,
     )
     general_crop_index = build_general_crop_index(project.pk)
+    rule = SuccessionRule.for_project(project)
     rotation_service = RotationService(
         project.pk,
         language_code=language_code,
         region=project.region or '',
         general_crop_index=general_crop_index,
+        succession_rule=rule,
     )
-    rule = SuccessionRule.for_project(project)
     timelines = bed_area_timelines(beds)
     occupancies, duplicate_keys = _load_existing_plans_state(project, rule, crop_labels)
 
