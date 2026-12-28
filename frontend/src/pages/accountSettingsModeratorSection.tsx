@@ -299,7 +299,9 @@ export function AccountSettingsModeratorSection({
             loadingPosition="start"
             sx={actionButtonSx}
           >
-            {busy === 'apply' ? t('moderatorRequest.sending') : t('moderatorRequest.submit')}
+            <span>
+              {busy === 'apply' ? t('moderatorRequest.sending') : t('moderatorRequest.submit')}
+            </span>
           </Button>
         </Box>
       </Stack>
