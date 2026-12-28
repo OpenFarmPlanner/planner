@@ -130,10 +130,18 @@ const supplierIdentityKey = (row: CropSupplierData): string | null => {
 };
 
 /**
- * Row indexes that repeat a supplier already used by an earlier entry.
+ * Row indexes that repeat a supplier already used by another saved offer or
+ * an earlier entry in the dialog.
  */
-export function getDuplicateSupplierEntryIndexes(rows: readonly CropSupplierData[]): Set<number> {
+export function getDuplicateSupplierEntryIndexes(
+  rows: readonly CropSupplierData[],
+  existingRows: readonly CropSupplierData[] = [],
+): Set<number> {
   const seen = new Set<string>();
+  existingRows.forEach((row) => {
+    const key = supplierIdentityKey(row);
+    if (key) seen.add(key);
+  });
   const duplicates = new Set<number>();
   rows.forEach((row, index) => {
     const key = supplierIdentityKey(row);
@@ -194,9 +202,23 @@ export function getSupplierEntryIssues(
   };
 }
 
-export function getAllSupplierEntryIssues(rows: readonly CropSupplierData[]): SupplierEntryIssues[] {
-  const duplicates = getDuplicateSupplierEntryIndexes(rows);
+export function getAllSupplierEntryIssues(
+  rows: readonly CropSupplierData[],
+  existingRows: readonly CropSupplierData[] = [],
+): SupplierEntryIssues[] {
+  const duplicates = getDuplicateSupplierEntryIndexes(rows, existingRows);
   return rows.map((row, index) => getSupplierEntryIssues(row, duplicates.has(index)));
+}
+
+/** Signals that saving would duplicate a supplier offer added elsewhere after the editor opened. */
+export class DuplicateSupplierOfferError extends Error {
+  readonly indexes: number[];
+
+  constructor(indexes: number[]) {
+    super('Duplicate supplier offer');
+    this.name = 'DuplicateSupplierOfferError';
+    this.indexes = indexes;
+  }
 }
 
 export const hasSupplierEntryIssue = (
