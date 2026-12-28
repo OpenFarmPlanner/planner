@@ -31,6 +31,7 @@ export interface ResolvePlantingPlanCellLockOptions {
   getPlannedHarvestDatesCount: (row: PlantingPlanLockRow, field: 'harvest_date' | 'harvest_end_date') => number | null;
   getMissingHarvestReasonText: (row: PlantingPlanLockRow, field: 'harvest_date' | 'harvest_end_date') => string;
   getBedMetresReadOnlyReason: (row: PlantingPlanLockRow) => string | null;
+  getExpectedHarvestReasonText: (row: PlantingPlanLockRow) => string | null;
 }
 
 export interface PlantingPlanCellLockDetail {
@@ -134,7 +135,10 @@ export function resolvePlantingPlanCellLock(
     return { reason: t('plantingPlans:lockedCellReasons.seasonStatus'), originSeasonAction: false };
   }
   if (field === 'expected_harvest') {
-    return { reason: t('plantingPlans:lockedCellReasons.expectedHarvest'), originSeasonAction: false };
+    return {
+      reason: options.getExpectedHarvestReasonText(row) || t('plantingPlans:lockedCellReasons.expectedHarvest'),
+      originSeasonAction: false,
+    };
   }
   if (field === 'actual_harvest') {
     return { reason: t('plantingPlans:lockedCellReasons.actualHarvest'), originSeasonAction: false };
