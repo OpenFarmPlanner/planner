@@ -29,7 +29,15 @@ interface OverlayEntry {
   replaced: boolean;
 }
 
+/** A closed overlay entry that may still sit in the browser's Forward stack. */
+interface ClosedOverlayEntry {
+  key: string;
+  id: string;
+  url: string;
+}
+
 const DEFAULT_OVERLAY_HISTORY_KEY = 'openFarmPlannerOverlay';
+const MAX_CLOSED_ENTRIES = 100;
 
 /** Entries leaving together in the next traversal, and what runs once it landed. */
 interface PendingConsumption {
@@ -38,10 +46,13 @@ interface PendingConsumption {
 }
 
 const openEntries = new Set<OverlayEntry>();
+const closedEntries = new Map<string, ClosedOverlayEntry>();
 let nextEntryOrder = 0;
 let pendingConsumption: PendingConsumption | null = null;
 let guardedReplaceState: History['replaceState'] | null = null;
 let restoreReplaceState: (() => void) | null = null;
+let staleEntryInterceptorInstalled = false;
+let lastStalePopStateEvent: PopStateEvent | null = null;
 
 function getHistoryState(): HistoryState {
   const state = window.history.state;
@@ -50,6 +61,65 @@ function getHistoryState(): HistoryState {
 
 function isCurrentEntry(entry: OverlayEntry): boolean {
   return getHistoryState()[entry.key] === entry.id;
+}
+
+function recordClosedEntry(entry: OverlayEntry): void {
+  closedEntries.delete(entry.id);
+  closedEntries.set(entry.id, {
+    key: entry.key,
+    id: entry.id,
+    url: entry.url,
+  });
+  if (closedEntries.size > MAX_CLOSED_ENTRIES) {
+    const oldestId = closedEntries.keys().next().value;
+    if (oldestId !== undefined) {
+      closedEntries.delete(oldestId);
+    }
+  }
+}
+
+function isStaleHistoryEntry(): boolean {
+  const state = getHistoryState();
+  const href = window.location.href;
+  for (const closed of closedEntries.values()) {
+    if (state[closed.key] !== closed.id || closed.url !== href) {
+      continue;
+    }
+    const stillOpen = [...openEntries].some(
+      (open) => open.key === closed.key && open.id === closed.id,
+    );
+    if (!stillOpen) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Browsers cannot drop Forward entries after Back/Cancel/Escape leaves them
+ * behind. Bounce immediately back off a known closed overlay entry so Forward
+ * never strands the user on a dead history stop (#2190).
+ */
+function handleStaleEntryPopState(event: PopStateEvent): void {
+  if (!isStaleHistoryEntry()) {
+    return;
+  }
+  lastStalePopStateEvent = event;
+  event.stopImmediatePropagation();
+  queueMicrotask(() => {
+    if (lastStalePopStateEvent === event) {
+      lastStalePopStateEvent = null;
+    }
+  });
+  window.history.back();
+}
+
+function ensureStaleEntryInterceptor(): void {
+  if (staleEntryInterceptorInstalled || typeof window === 'undefined') {
+    return;
+  }
+  registerOverlayPopstateInterceptor(handleStaleEntryPopState);
+  staleEntryInterceptorInstalled = true;
 }
 
 function topCurrentEntry(entries: Iterable<OverlayEntry>): OverlayEntry | null {
@@ -109,6 +179,7 @@ function installReplaceStateGuard(): void {
 }
 
 function openEntry(key: string): OverlayEntry {
+  ensureStaleEntryInterceptor();
   const url = window.location.href;
   const entry: OverlayEntry = {
     key,
@@ -173,7 +244,7 @@ function leaveEntries(consumed: OverlayEntry[], afterLeaving: () => void): void 
   // `carryLatestState` first in real browsers (capture alone does not reorder
   // target-phase listeners on `window`).
   const carryLatestState = (event: PopStateEvent): void => {
-    if (carried === null || consumed.some(isCurrentEntry)) {
+    if (event === lastStalePopStateEvent || carried === null || consumed.some(isCurrentEntry)) {
       return;
     }
     event.stopImmediatePropagation();
@@ -183,6 +254,7 @@ function leaveEntries(consumed: OverlayEntry[], afterLeaving: () => void): void 
   unregisterCarry = registerOverlayPopstateInterceptor(carryLatestState);
   window.addEventListener('popstate', finishLeaving);
 
+  consumed.forEach(recordClosedEntry);
   if (consumed.length === 1) {
     window.history.back();
   } else {
@@ -263,13 +335,17 @@ export function useOverlayHistory({
     pushOverlayEntry();
 
     const handlePopState = (event: PopStateEvent): void => {
+      if (event === lastStalePopStateEvent) {
+        return;
+      }
       const entry = entryRef.current;
       if (entry === null || isCurrentEntry(entry)) {
         return;
       }
       const shouldCarry = entry.replaced && window.location.href === entry.baseUrl;
       closingFromHistoryRef.current = true;
-      if (releaseEntry() === null) {
+      const releasedEntry = releaseEntry();
+      if (releasedEntry === null) {
         closingFromHistoryRef.current = false;
         return;
       }
@@ -279,6 +355,8 @@ export function useOverlayHistory({
       }
       if (onCloseRef.current() === false) {
         pushOverlayEntry();
+      } else {
+        recordClosedEntry(releasedEntry);
       }
       queueMicrotask(() => {
         closingFromHistoryRef.current = false;

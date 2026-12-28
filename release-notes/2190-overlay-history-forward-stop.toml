@@ -1,0 +1,28 @@
+id = "2190-overlay-history-forward-stop"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Auf dem Smartphone überspringt Vorwärts geschlossene Dialoge, sodass der nächste Zurück-Tipp ohne Leerschritt direkt wirkt."
+
+[text.en]
+summary = "On phones, pressing Forward after closing a dialog with Back skips the closed step so the next Back acts immediately instead of doing nothing."
+
+[text.fr]
+summary = "Sur mobile, Avancer après avoir fermé un dialogue avec Retour ignore l'étape fermée pour que le Retour suivant agisse immédiatement."
+
+[text.es]
+summary = "En móviles, Avanzar tras cerrar un diálogo con Atrás omite el paso cerrado para que el siguiente Atrás actúe de inmediato."
+
+[text.it]
+summary = "Su mobile, Avanti dopo aver chiuso un dialogo con Indietro salta il passaggio chiuso così che l'Indietro successivo agisca subito."
+
+[text.pt]
+summary = "No telemóvel, Avançar após fechar um diálogo com Voltar ignora o passo fechado para que o Voltar seguinte atue de imediato."
+
+[text.nl]
+summary = "Op telefoons slaat Vooruit na het sluiten van een dialoog met Terug de gesloten stap over, zodat de volgende Terug direct werkt."
+
+[text.sv]
+summary = "På telefon hoppar Framåt efter att en dialog stängts med Tillbaka över det stängda steget så att nästa Tillbaka verkar direkt."
