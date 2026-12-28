@@ -1099,7 +1099,7 @@ test('a moderator approves several reviewed contributions at once and keeps a st
     await apiRequest(page, 'PATCH', `/public-crops/${stale.id}/`, { base_version: 1, growth_duration_days: 47 });
 
     const pending = await apiRequest<{
-      results: Array<{ id: number; public_crop: number; proposed_by_label?: string }>;
+      results: Array<{ id: number; public_crop: number; proposed_by_label?: string; contributor_id?: number | null }>;
     }>(page, 'GET', '/public-crops/pending-change-proposals/');
     const freshProposal = pending.results.find((row) => row.public_crop === fresh.id);
     const staleProposal = pending.results.find((row) => row.public_crop === stale.id);
@@ -1108,7 +1108,10 @@ test('a moderator approves several reviewed contributions at once and keeps a st
     // 4. The moderator narrows the queue to the contributor and selects both rows.
     await page.goto('/app/public-library-moderation');
     await waitForPageStable(page);
-    const contributor = freshProposal?.proposed_by_label || 'Anonym';
+    const contributor = freshProposal?.proposed_by_label?.trim()
+      || (typeof freshProposal?.contributor_id === 'number'
+        ? `Anonym #${freshProposal.contributor_id}`
+        : 'Anonym');
     await page.getByRole('combobox', { name: 'Eingereicht von' }).click();
     await page.getByRole('option', { name: contributor, exact: true }).click();
     const freshLabel = `${fresh.name} (${fresh.variety})`;
