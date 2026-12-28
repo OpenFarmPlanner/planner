@@ -105,3 +105,6 @@ msgstr "Total"
 
 msgid "Gezählt wird die in den Kontoeinstellungen gespeicherte Sprache, nicht das Land. Bei „Automatisch“ richtet sich die Anzeige nach dem Browser, die tatsächliche Sprache ist hier nicht bekannt."
 msgstr "Counts the language saved in account settings, not the country. With “Automatic”, the display follows the browser; the actual language is not known here."
+
+msgid "Verwaltungsübersicht"
+msgstr "Administration overview"
