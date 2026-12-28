@@ -1,8 +1,12 @@
 # Usage analytics
 
 The superuser-only Django admin includes a **Nutzungsübersicht** (engagement
-dashboard) for internal product-development decisions, reachable from the Farm
-section of the admin navigation. It derives a project's **Zuletzt aktiv**
+dashboard) for internal product-development decisions. For superusers, `/admin/`
+and default post-login redirects open directly on this overview (with its
+normal 7-day default), while the original model index remains accessible via
+**Verwaltungsübersicht** (`/admin/overview/`) and the sidebar. Non-superuser
+staff retain their normal permitted admin index and cannot access the
+dashboard. It derives a project's **Zuletzt aktiv**
 timestamp exclusively from reliable human changes:
 
 - `EntityRevision` entries with either an `actor_account` or a legacy non-empty
