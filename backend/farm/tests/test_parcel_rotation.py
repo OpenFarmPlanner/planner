@@ -2,7 +2,17 @@ from datetime import date
 from decimal import Decimal
 
 from farm.history.project_restore import capture_project_state, record_project_checkpoint
-from farm.models import Bed, Crop, Field, Location, PlantingPlan, Project, Season
+from farm.models import (
+    Bed,
+    Crop,
+    Field,
+    GrowingAreaGeometryVersion,
+    Location,
+    PlantingPlan,
+    Project,
+    Season,
+)
+from farm.services.plant_count import compute_plan_plant_count
 from farm.tests.api_base import ProjectApiTestCase
 
 GROUPS_URL = '/openfarmplanner/api/parcel-rotation-groups/'
@@ -930,3 +940,122 @@ class ParcelRotationUnequalAndLayoutsTest(ProjectApiTestCase):
         self.assertEqual(second.status_code, 200)
         self.assertEqual(len(after), len(baseline))
 
+
+    def _assert_unplaced(self, preview):
+        plans = preview['unplaced_layout_plans']
+        self.assertEqual(preview['unplaced_layout_count'], len(plans))
+        self.assertEqual(preview['parcel_rotation']['unplaced_layout_count'], len(plans))
+        return plans
+
+    def test_unplaced_layout_list_names_beds_and_matches_the_copied_quantities(self):
+        layout = {
+            'kind': 'rows', 'x_m': 0.0, 'y_m': 0.0, 'width_m': 1.2, 'length_m': 6.0,
+            'direction': 'along_length', 'margin_m': None,
+        }
+        self.crop.distance_within_row_m = Decimal('0.25')
+        self.crop.row_spacing_m = Decimal('1.0')
+        self.crop.save()
+        p1, b1 = self._parcel('Ost', 3, width=1.2, length=6.0)
+        p2, b2 = self._parcel('West', 3, area='3.6')
+        self._group('Shrink', [(p1, b1), (p2, b2)])
+        source, target = self._season(2026), self._season(2027)
+        for bed in b1:
+            self._dated_dims(bed, source.start_date, width=1.2, length=6.0)
+        # Too short, overlapping an existing plan, and without recorded dimensions.
+        self._dated_dims(b2[0], target.start_date, width=1.2, length=3.0)
+        self._dated_dims(b2[1], target.start_date, width=1.2, length=6.0)
+        self._plan(target, b2[1], area='0.10', layout=layout, notes='Existing')
+        for index, note in enumerate(('large', 'overlap', 'unmeasured')):
+            self._plan(source, b1[index], area='3.60', layout=layout, notes=note)
+
+        preview, _ = self._copy_with_rotation(source, target)
+
+        plans = self._assert_unplaced(preview)
+        copies = {
+            p.copied_from_plan_id: p
+            for p in PlantingPlan.objects.filter(season=target, copied_from_plan_id__isnull=False)
+        }
+        self.assertEqual(len(plans), 3)
+        self.assertEqual(
+            [(p['source_bed'], p['target_bed']) for p in plans],
+            [('Ost 1', 'West 1'), ('Ost 2', 'West 2'), ('Ost 3', 'West 3')],
+        )
+        for entry in plans:
+            copy = copies[entry['source_plan_id']]
+            self.assertEqual(copy.layout, {})
+            self.assertEqual(entry['target_bed_id'], copy.bed_id)
+            self.assertEqual(Decimal(str(entry['new_area_sqm'])), copy.area_usage_sqm)
+            self.assertEqual(entry['new_plant_count'], compute_plan_plant_count(copy).count)
+        self.assertEqual(
+            (Decimal(str(plans[0]['old_area_sqm'])), Decimal(str(plans[0]['new_area_sqm']))),
+            (Decimal('3.60'), Decimal('1.80')),
+        )
+        self.assertEqual((plans[0]['old_plant_count'], plans[0]['new_plant_count']), (14, 7))
+        # The list does not replace the move details.
+        self.assertEqual(len(preview['parcel_rotation']['moves']), 3)
+
+    def test_unplaced_layout_list_matches_each_rotation_conflict_treatment(self):
+        layout = {
+            'kind': 'rows', 'x_m': 0.0, 'y_m': 0.0, 'width_m': 1.0, 'length_m': 6.0,
+            'direction': 'along_length', 'margin_m': None,
+        }
+        p1, b1 = self._parcel('Nord', 3, width=1.0, length=6.0)
+        p2, b2 = self._parcel('Süd', 2, width=1.0, length=3.0)
+        self._group('Treatments', [(p1, b1), (p2, b2)])
+        previous, source, target = (self._season(y) for y in (2025, 2026, 2027))
+        self.crop.crop_family_id = 'Brassicaceae'
+        self.crop.rotation_break_years = 4
+        self.crop.save()
+        for bed in b1:
+            self._dated_dims(bed, previous.start_date, width=1.0, length=6.0)
+        for bed in b2:
+            self._dated_dims(bed, previous.start_date, width=1.0, length=3.0)
+        self._plan(previous, b2[0], area='1.00', notes='Prev')
+        self._plan(source, b1[0], area='6.00', layout=layout, notes='Conflict')
+        self._plan(source, b1[1], area='6.00', layout=layout, notes='Fine')
+        self._plan(source, b1[2], area='6.00', layout=layout, notes='NoTargetBed')
+
+        for mode, expected in (
+            ('keep', [('Nord 1', 'Süd 1'), ('Nord 2', 'Süd 2')]),
+            ('without_bed', [('Nord 1', None), ('Nord 2', 'Süd 2')]),
+            ('skip', [('Nord 2', 'Süd 2')]),
+        ):
+            with self.subTest(mode=mode):
+                preview, _ = self._copy_with_rotation(source, target, mode=mode)
+                plans = self._assert_unplaced(preview)
+                self.assertEqual([(p['source_bed'], p['target_bed']) for p in plans], expected)
+                target.planting_plans.all().delete()
+
+    def test_guided_creation_lists_unplaced_layouts_with_and_without_rotation(self):
+        layout = {
+            'kind': 'rows', 'x_m': 0.0, 'y_m': 0.0, 'width_m': 1.0, 'length_m': 6.0,
+            'direction': 'along_length', 'margin_m': None,
+        }
+        p1, b1 = self._parcel('Lang', 1, width=1.0, length=6.0)
+        p2, b2 = self._parcel('Kurz', 1, width=1.0, length=3.0)
+        self._group('Guided', [(p1, b1), (p2, b2)])
+        source = Season.objects.create(
+            project=self.project, start_date=date(2025, 9, 1), end_date=date(2026, 8, 31),
+        )
+        # Recorded before the source season, so the shrink below is the later change.
+        GrowingAreaGeometryVersion.objects.filter(bed__in=(b1[0], b2[0])).update(
+            effective_from=date(2020, 1, 1),
+        )
+        # The source bed itself shrinks before the new season, so copying without
+        # rotation loses the placement too.
+        self._dated_dims(b1[0], date(2026, 9, 1), width=1.0, length=4.0)
+        self._plan(source, b1[0], area='6.00', layout=layout, planting_date=date(2026, 4, 1))
+        options_url = f'{SEASONS_URL}creation-options/'
+
+        rotated = self.client.get(options_url, {'rotate_parcels': True}).data
+        self.assertEqual(
+            [(p['source_bed'], p['target_bed']) for p in rotated['unplaced_layout_plans']['adopt']],
+            [('Lang 1', 'Kurz 1')],
+        )
+        self.assertEqual(rotated['parcel_rotation']['adopt']['unplaced_layout_count'], 1)
+
+        same_bed = self.client.get(options_url).data['unplaced_layout_plans']['adopt']
+        self.assertEqual(
+            [(p['source_bed'], p['target_bed']) for p in same_bed], [('Lang 1', 'Lang 1')],
+        )
+        self.assertEqual(same_bed[0]['old_area_sqm'], same_bed[0]['new_area_sqm'])

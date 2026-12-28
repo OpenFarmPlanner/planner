@@ -157,6 +157,9 @@
         "copyPreviewPartial_one": "Verranno copiate {{copied}} di {{count}} serie da «{{label}}». Fuori dal periodo ({{skipped}}).",
         "copyPreviewPartial_other": "Verranno copiate {{copied}} di {{count}} serie da {{label}}. {{skipped}} non rientrano nel periodo e non verranno copiate.",
         "copyPreviewPartial_many": "Verranno copiate {{copied}} di {{count}} serie da {{label}}. {{skipped}} non rientrano nel periodo e non verranno copiate.",
+        "copyPreviewSome_one": "Verranno copiate {{copied}} di {{count}} serie da «{{label}}».",
+        "copyPreviewSome_other": "Verranno copiate {{copied}} di {{count}} serie da {{label}}.",
+        "copyPreviewSome_many": "Verranno copiate {{copied}} di {{count}} serie da {{label}}.",
         "copyPreviewFollowup_one": "Nella stagione successiva «{{label}}» verranno copiate {{copied}} di {{count}} serie.",
         "copyPreviewFollowup_other": "Stagione successiva {{label}}: verranno copiate {{copied}} di {{count}} serie.",
         "copyPreviewFollowup_many": "Stagione successiva {{label}}: verranno copiate {{copied}} di {{count}} serie."
@@ -245,12 +248,16 @@
       "continuingPlans_one": "{{count}} serie prosegue e rimane nella sua stagione di origine.",
       "continuingPlans_other": "{{count}} serie proseguono e rimangono nelle loro stagioni di origine.",
       "continuingPlans_many": "{{count}} serie proseguono e rimangono nelle loro stagioni di origine.",
+      "unavailableAreaPlans_one": "{{count}} serie non verrà copiata (superficie coltivata non disponibile).",
+      "unavailableAreaPlans_other": "{{count}} serie non verranno copiate (superficie coltivata non disponibile).",
+      "unavailableAreaPlans_many": "{{count}} serie non verranno copiate (superficie coltivata non disponibile).",
       "unconfiguredPerennials_one": "Verrà saltata una coltura perenne con date o durata produttiva mancanti o non valide.",
       "unconfiguredPerennials_other": "Verranno saltate {{count, number}} colture perenni con date o durata produttiva mancanti o non valide.",
       "unconfiguredPerennials_many": "Verranno saltate {{count, number}} colture perenni con date o durata produttiva mancanti o non valide.",
-      "unplacedLayouts_one": "{{count}} serie viene copiata senza posizionamento perché la sua disposizione non entra più nell’aiuola.",
-      "unplacedLayouts_many": "{{count}} serie vengono copiate senza posizionamento perché la loro disposizione non entra più nell’aiuola.",
-      "unplacedLayouts_other": "{{count}} serie vengono copiate senza posizionamento perché la loro disposizione non entra più nell’aiuola."
+      "unplacedLayoutWithoutBed": "Viene copiata senza aiuola",
+      "unplacedLayouts_one": "{{count}} serie viene copiata senza posizionamento",
+      "unplacedLayouts_many": "{{count}} serie vengono copiate senza posizionamento",
+      "unplacedLayouts_other": "{{count}} serie vengono copiate senza posizionamento"
     },
     "planCount_many": "{{count}} serie"
   },

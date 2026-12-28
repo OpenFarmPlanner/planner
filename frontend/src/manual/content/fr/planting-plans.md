@@ -52,7 +52,7 @@ Cela vaut aussi pour les cultures plantées avant votre première saison, par ex
 
 ## Rotation des cultures et planches adaptées
 
-L’affectation d’une planche vérifie la rotation des cultures. Si la même famille botanique revient trop tôt sur la planche, un avertissement s’affiche. **Afficher les planches adaptées** liste les planches libres sur la période et compatibles avec la rotation. Une culture permanente est également contrôlée, une seule fois, à sa plantation. Une culture ultérieure de la même famille compte son délai de retour à partir de l’année de la date de fin de culture de la culture permanente.
+L’affectation d’une planche vérifie la rotation des cultures. Si la même famille botanique revient trop tôt sur la planche, un avertissement s’affiche. **Afficher les planches adaptées** liste les planches libres sur la période et compatibles avec la rotation. Les cultures de la même famille présentes en même temps sur la planche ne déclenchent pas d’avertissement entre elles. Si l’une suit l’autre seulement pendant sa phase de récolte, la vérification a toujours lieu. Une culture permanente est également contrôlée, une seule fois, à sa plantation. Une culture ultérieure de la même famille compte son délai de retour à partir de l’année de la date de fin de culture de la culture permanente.
 
 ## Calendrier de culture
 

@@ -698,6 +698,32 @@ actual-date rules and plan history from
   viewport-sized dialog with its action footer always in view.
   The open dialog survives switching between desktop and phone layouts.
   Details: [crop-rotation.md](./crop-rotation.md#season-copy).
+- Plans whose crop layout is not copied are listed in the preview (#3237):
+  `copy-preview` returns `unplaced_layout_plans`, `creation-options` the same per
+  target (`unplaced_layout_plans.adopt|transition|manual`, a transition covering
+  both seasons), with or without parcel rotation. Each entry names the crop, the
+  source and target growing area and the old and new area and plant count.
+  `keep_fitting_layouts` picks the plans for preview and execution alike, and
+  `unplaced_layout_count` (kept for open tabs) is always the length of that
+  list. Plans copied without a bed because the target parcel has fewer beds stay
+  in `without_bed_plans` only; plans left out by the `skip` treatment are in
+  neither. The copy dialog sends `rotation_conflicts` with or without rotation,
+  so the list follows the chosen treatment.
+- What a copy leaves out (#3237): `skipped` (creation preview) and
+  `skipped_count` (copy preview and copy/create results) count the plans whose
+  shifted date is outside the target period **plus** those `_keep_available_area`
+  cannot copy because their growing area is unavailable then (individual and
+  parcel- or location-direct plans; a bed area plan is copied without the bed).
+  `unavailable_area_count` is that second part, so "outside the period" is
+  `skipped − unavailable_area_count`; the dialogs show the two on separate
+  lines. Creation preview counts come from `build_planting_plan_copies`, the
+  builder the copy itself uses.
+- The transition flow does not check area availability, neither in its preview
+  nor when creating the two seasons.
+- Season creation's `copy_preview` totals additionally leave out individual
+  plantings dropped by parcel rotation. The creation dialog adds them back from
+  `skipped_individual_plans`, so its sentence says "16 of 17" and never "all"
+  while something is left out. `skipped_count` never includes them.
 - For immediate predecessor copies, **Rotate plans to the next parcel** applies
   the project's parcel sequence and bed order to the copied plans. A valid group
   selects the option by default. The date-basis choice remains independent.

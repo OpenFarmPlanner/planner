@@ -23,6 +23,7 @@ import { ParcelRotationCopyPreview, ParcelRotationCopyToggle } from './ParcelRot
 import { SeasonCopyCheckbox, SeasonCopyPreviewSection } from './SeasonCopyPreviewSection';
 import { seasonCopyDialogActionsSx, seasonCopyDialogContentSx, seasonCopyDialogSlotProps, seasonCopyDialogTitleSx } from './seasonCopyDialogLayout';
 import { SeasonCopyTotals } from './SeasonCopyTotals';
+import { SeasonCopyUnplacedLayouts } from './SeasonCopyUnplacedLayouts';
 
 interface SeasonCopyDataDialogProps {
   targetSeason: Season;
@@ -42,8 +43,8 @@ interface PreviewRequest {
   source: Season;
   useActualDates: boolean;
   rotateParcels?: boolean;
-  /** Only sent with a requested rotation, where it decides which copies need rotated area. */
-  rotationConflicts?: SeasonCopyRotationMode;
+  /** Decides which copies need rotated area and which ones lose their placement. */
+  rotationConflicts: SeasonCopyRotationMode;
 }
 
 /** Same copies apart from the conflict treatment, so the detected conflicts still apply. */
@@ -84,7 +85,7 @@ export function SeasonCopyDataDialog({ targetSeason, seasons, onClose, onConfirm
   const source = seasons.find(season => season.id === selectedSourceId && isEarlierSource(season, targetSeason));
   const request = useMemo<PreviewRequest | null>(() => source ? ({
     target: targetSeason, source, useActualDates: options.useActualDates, rotateParcels: options.rotateParcels,
-    rotationConflicts: options.rotateParcels === false ? undefined : rotationMode,
+    rotationConflicts: rotationMode,
   }) : null, [source, targetSeason, options, rotationMode]);
 
   useEffect(() => {
@@ -122,7 +123,8 @@ export function SeasonCopyDataDialog({ targetSeason, seasons, onClose, onConfirm
     && sameCopies(request, previewState.request) ? previewState.data : null);
   const continuingCount = preview?.continuing_count ?? 0;
   const unconfiguredCount = preview?.unconfigured_perennial_count ?? 0;
-  const unplacedLayoutCount = preview?.unplaced_layout_count ?? 0;
+  const unavailableAreaCount = preview?.unavailable_area_count ?? 0;
+  const outsidePeriodCount = (preview?.skipped_count ?? 0) - unavailableAreaCount;
   const previewFailure = result && 'error' in result ? result : null;
   const previewErrorCode = extractApiErrorCode(previewFailure?.error);
   const sourceChanged = (options.sourceId !== null && !source) || isStaleSourceError(previewErrorCode);
@@ -262,9 +264,14 @@ export function SeasonCopyDataDialog({ targetSeason, seasons, onClose, onConfirm
                 skippedConflicts={skippedConflicts}
               />
             ) : null}
-            {preview && preview.skipped_count > 0 && (
+            {outsidePeriodCount > 0 && (
               <Typography variant="body2" color="warning.dark">
-                {t('navigation:seasonSwitcher.copyDialog.skippedPlans', { count: preview.skipped_count })}
+                {t('navigation:seasonSwitcher.copyDialog.skippedPlans', { count: outsidePeriodCount })}
+              </Typography>
+            )}
+            {unavailableAreaCount > 0 && (
+              <Typography variant="body2" color="warning.dark">
+                {t('navigation:seasonSwitcher.copyDialog.unavailableAreaPlans', { count: unavailableAreaCount })}
               </Typography>
             )}
             {continuingCount > 0 && (
@@ -277,11 +284,8 @@ export function SeasonCopyDataDialog({ targetSeason, seasons, onClose, onConfirm
                 {t('navigation:seasonSwitcher.copyDialog.unconfiguredPerennials', { count: unconfiguredCount })}
               </Typography>
             )}
-            {unplacedLayoutCount > 0 && (
-              <Typography variant="body2" color="text.secondary" data-testid="season-copy-unplaced-layouts">
-                {t('navigation:seasonSwitcher.copyDialog.unplacedLayouts', { count: unplacedLayoutCount })}
-              </Typography>
-            )}
+            <SeasonCopyUnplacedLayouts plans={preview?.unplaced_layout_plans ?? []}
+              testId="season-copy-unplaced-layouts" />
           </SeasonCopyPreviewSection>
         )}
         {error ? <SaveErrorAlert sx={{ mt: 2 }}>{error}</SaveErrorAlert> : null}

@@ -159,6 +159,9 @@
         "copyPreviewPartial_one": "Se copiarán {{copied}} de {{count}} serie de «{{label}}». Fuera del período ({{skipped}}).",
         "copyPreviewPartial_other": "Se copiarán {{copied}} de {{count}} series de {{label}}. {{skipped}} quedan fuera del periodo y no se copiarán.",
         "copyPreviewPartial_many": "Se copiarán {{copied}} de {{count}} series de {{label}}. {{skipped}} quedan fuera del periodo y no se copiarán.",
+        "copyPreviewSome_one": "Se copiarán {{copied}} de {{count}} serie de «{{label}}».",
+        "copyPreviewSome_other": "Se copiarán {{copied}} de {{count}} series de {{label}}.",
+        "copyPreviewSome_many": "Se copiarán {{copied}} de {{count}} series de {{label}}.",
         "copyPreviewFollowup_one": "A la temporada siguiente «{{label}}» se copiará {{copied}} de {{count}} serie.",
         "copyPreviewFollowup_other": "Temporada siguiente {{label}}: se copiarán {{copied}} de {{count}} series.",
         "copyPreviewFollowup_many": "Temporada siguiente {{label}}: se copiarán {{copied}} de {{count}} series."
@@ -246,12 +249,16 @@
       "continuingPlans_one": "{{count}} serie continúa y permanece en su temporada de origen.",
       "continuingPlans_other": "{{count}} series continúan y permanecen en sus temporadas de origen.",
       "continuingPlans_many": "{{count}} series continúan y permanecen en sus temporadas de origen.",
+      "unavailableAreaPlans_one": "{{count}} serie no se copiará (superficie de cultivo no disponible).",
+      "unavailableAreaPlans_other": "{{count}} series no se copiarán (superficie de cultivo no disponible).",
+      "unavailableAreaPlans_many": "{{count}} series no se copiarán (superficie de cultivo no disponible).",
       "unconfiguredPerennials_one": "Se omitirá un cultivo perenne cuyas fechas o vida útil falten o no sean válidas.",
       "unconfiguredPerennials_other": "Se omitirán {{count, number}} cultivos perennes cuyas fechas o vida útil falten o no sean válidas.",
       "unconfiguredPerennials_many": "Se omitirán {{count, number}} cultivos perennes cuyas fechas o vida útil falten o no sean válidas.",
-      "unplacedLayouts_one": "{{count}} serie se copia sin su ubicación porque su disposición ya no cabe en el bancal.",
-      "unplacedLayouts_many": "{{count}} series se copian sin su ubicación porque su disposición ya no cabe en el bancal.",
-      "unplacedLayouts_other": "{{count}} series se copian sin su ubicación porque su disposición ya no cabe en el bancal."
+      "unplacedLayoutWithoutBed": "Se copia sin bancal",
+      "unplacedLayouts_one": "{{count}} serie se copia sin su ubicación",
+      "unplacedLayouts_many": "{{count}} series se copian sin su ubicación",
+      "unplacedLayouts_other": "{{count}} series se copian sin su ubicación"
     }
   },
   "seasonSetup": {

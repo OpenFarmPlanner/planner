@@ -52,7 +52,7 @@ Das gilt auch für Kulturen, die schon vor deiner ersten Saison gepflanzt wurden
 
 ## Fruchtfolge und passende Beete
 
-Beim Zuordnen eines Beets wird die Fruchtfolge geprüft. Steht dieselbe Pflanzenfamilie zu früh wieder auf dem Beet, erscheint ein Hinweis. Mit **Passende Beete anzeigen** siehst du Beete, die im Zeitraum frei sind und zur Fruchtfolge passen. Auch eine Dauerkultur wird geprüft, und zwar einmal bei ihrer Pflanzung. Eine spätere Kultur derselben Familie zählt die Anbaupause ab dem Jahr des Räumungsdatums der Dauerkultur.
+Beim Zuordnen eines Beets wird die Fruchtfolge geprüft. Steht dieselbe Pflanzenfamilie zu früh wieder auf dem Beet, erscheint ein Hinweis. Mit **Passende Beete anzeigen** siehst du Beete, die im Zeitraum frei sind und zur Fruchtfolge passen. Kulturen derselben Familie, die gleichzeitig auf dem Beet wachsen, lösen untereinander keinen Hinweis aus. Folgt eine erst während der Erntephase der anderen, wird weiterhin geprüft. Auch eine Dauerkultur wird geprüft, und zwar einmal bei ihrer Pflanzung. Eine spätere Kultur derselben Familie zählt die Anbaupause ab dem Jahr des Räumungsdatums der Dauerkultur.
 
 ## Anbaukalender
 

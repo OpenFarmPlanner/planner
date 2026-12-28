@@ -1,0 +1,28 @@
+id = "3234-decided-note-language"
+category = "fixed"
+highlight = false
+link = "/app/crop-library?view=contributions"
+
+[text.de]
+summary = "„Meine Beiträge“ zeigt bei entschiedenen Beiträgen die aktuelle Notiz in der Sprache des Vorschlags."
+
+[text.en]
+summary = "“My contributions” shows the current note of a decided contribution in the language of the proposal."
+
+[text.fr]
+summary = "« Mes contributions » affiche la note actuelle d’une contribution traitée dans la langue de la proposition."
+
+[text.es]
+summary = "«Mis contribuciones» muestra la nota actual de una contribución ya decidida en el idioma de la propuesta."
+
+[text.it]
+summary = "«I miei contributi» mostra la nota attuale di un contributo già deciso nella lingua della proposta."
+
+[text.pt]
+summary = "«As minhas contribuições» mostra a nota atual de uma contribuição já decidida no idioma da proposta."
+
+[text.nl]
+summary = "‘Mijn bijdragen’ toont de huidige notitie van een beoordeelde bijdrage in de taal van het voorstel."
+
+[text.sv]
+summary = "”Mina bidrag” visar den aktuella anteckningen för ett avgjort bidrag på förslagets språk."

@@ -426,15 +426,15 @@ def _place_on_matched_bed(
     crops: GeneralCropIndex,
     allocations: dict[int, list[AreaAllocation]],
     issues: list[dict],
-) -> bool:
-    """Apply individual check, layout retention, or scaled allocation; returns True if unplaced."""
+) -> None:
+    """Apply the individual check, layout retention, or a scaled allocation."""
     if source.individual_bed:
         if not positions_fit_parent(target_bed, source.individual_positions):
             issues.append({
                 'code': 'bed_placement_incompatible', 'bed': target_bed.name,
                 'source_bed': source_bed.name,
             })
-        return False
+        return
     target_day = proposed.planting_date or proposed.season.start_date
     if source.layout:
         kept, period = _can_keep_rotated_layout(
@@ -448,16 +448,11 @@ def _place_on_matched_bed(
                 source, rotated_plan, source_bed, target_bed,
                 index, crops, allocations, issues,
             )
-            return False
+            return
         rotated_plan.layout = {}
-        _queue_scaled_allocation(
-            source, rotated_plan, source_bed, target_bed, index, crops, allocations, issues,
-        )
-        return True
     _queue_scaled_allocation(
         source, rotated_plan, source_bed, target_bed, index, crops, allocations, issues,
     )
-    return False
 
 
 def _build_rotated_pairs(pairs, mapping, index, issues, crops, excluded=frozenset()):
@@ -471,7 +466,6 @@ def _build_rotated_pairs(pairs, mapping, index, issues, crops, excluded=frozense
     rotated = []
     without_bed: list[PlanPair] = []
     skipped_individuals: list[PlanPair] = []
-    unplaced_rotated_layouts = 0
     allocations: dict[int, list[AreaAllocation]] = defaultdict(list)
     beds = {bed.pk: bed for pair in mapping.values() for bed in pair if bed is not None}
     sizes = bed_area_timelines(beds.values())
@@ -520,14 +514,13 @@ def _build_rotated_pairs(pairs, mapping, index, issues, crops, excluded=frozense
         if dated is not None:
             source_bed, target_bed = dated
             rotated_plan.bed = target_bed
-            unplaced = _place_on_matched_bed(
+            _place_on_matched_bed(
                 source, rotated_plan, source_bed, target_bed, proposed,
                 availability, bed_layouts, index, crops, allocations, issues,
             )
-            unplaced_rotated_layouts += int(unplaced)
         rotated.append((source, rotated_plan))
     _apply_allocations(allocations, index, issues)
-    return rotated, without_bed, skipped_individuals, unplaced_rotated_layouts
+    return rotated, without_bed, skipped_individuals
 
 
 def _dated_rotation_beds(
@@ -601,6 +594,8 @@ def preview_parcel_rotation(
         'moves': [],
         'without_bed_plans': [],
         'skipped_individual_plans': [],
+        # Set by callers from the list of plans that lose their placement
+        # (`farm.services.seasons.keep_fitting_layouts`).
         'unplaced_layout_count': 0,
         'fingerprint': None,
         'continuing_count': continuing_count,
@@ -628,7 +623,7 @@ def preview_parcel_rotation(
     }
     index = HarvestOverlapIndex(source.project_id, bed_ids=target_beds, crop_label=str)
     crop_index = build_general_crop_index(source.project_id)
-    rotated, without_bed_pairs, skipped_pairs, unplaced_layouts = _build_rotated_pairs(
+    rotated, without_bed_pairs, skipped_pairs = _build_rotated_pairs(
         pairs, mapping, index, issues, crop_index, excluded,
     )
     if issues:
@@ -649,7 +644,6 @@ def preview_parcel_rotation(
         moves=moves,
         without_bed_plans=without_bed_plans,
         skipped_individual_plans=skipped_individual_plans,
-        unplaced_layout_count=unplaced_layouts,
         crop_rotation=crop_rotation,
         unchanged_count=sum(
             1 for a, b in retained if b.bed_id is not None and a.bed_id == b.bed_id
@@ -664,7 +658,6 @@ def preview_parcel_rotation(
         'moves': moves,
         'without_bed_plans': without_bed_plans,
         'skipped_individual_plans': skipped_individual_plans,
-        'unplaced_layout_count': unplaced_layouts,
         'kept_layouts': [(a.pk, b.bed_id, b.layout) for a, b in retained if b.layout],
         'continuing': continuing_count,
         'copies': [
