@@ -17,6 +17,8 @@ import json
 from typing import Any
 
 from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
@@ -33,7 +35,11 @@ from farm.models import (
     PublicCropChangeProposal,
 )
 from farm.services import public_crop_proposals
-from farm.services.public_crops import queue_public_crop_version_restore
+from farm.services.public_crops import (
+    NOTES_LANGUAGE_KEY,
+    queue_public_crop_version_restore,
+    set_public_crop_note_translation,
+)
 
 User = get_user_model()
 
@@ -418,6 +424,109 @@ class CropLibraryContributionsApiTests(APITestCase):
         )
         self.assertEqual(len(res.data['group_decisions']), 2)
         self.assertEqual(len(res.data['moderator_comments']), 2)
+
+    def _propose_note(
+        self, text: str, language: str | None, *, decide: str | None = 'approve',
+    ) -> PublicCropChangeProposal:
+        """A notes proposal on the tomato entry (English original), decided unless ``None``."""
+        self.published_tomato.original_language_code = 'en'
+        self.published_tomato.save(update_fields=['original_language_code'])
+        data = {'notes': text}
+        if language is not None:
+            data[NOTES_LANGUAGE_KEY] = language
+        proposal = PublicCropChangeProposal.objects.create(
+            public_crop=self.published_tomato,
+            source_project=self.project_a,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            summary='Notes',
+            proposed_data=data,
+            proposed_by=self.member_a,
+            **public_crop_proposals.edit_proposal_base(
+                self.published_tomato, ['notes'], notes_language_code=language,
+            ),
+        )
+        if decide is not None:
+            action = {
+                'approve': public_crop_proposals.approve_change_proposal,
+                'reject': public_crop_proposals.reject_change_proposal,
+            }[decide]
+            action(
+                public_crop=self.published_tomato,
+                proposal_id=proposal.pk,
+                user=self.moderator,
+                review_note='Decided.',
+                expected_version=self.published_tomato.version,
+                expected_proposal_updated_at=proposal.updated_at.isoformat(),
+            )
+            self.published_tomato.refresh_from_db()
+        return proposal
+
+    def _notes_group(
+        self, proposal: PublicCropChangeProposal, client: APIClient | None = None,
+        url: str | None = None,
+    ) -> dict[str, Any]:
+        client = client or self._client_for(self.member_a, self.project_a)
+        res = client.get(url or _my_detail_url(proposal.pk))
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        return next(group for group in res.data['review']['groups'] if group['key'] == 'notes')
+
+    def test_approved_note_shows_the_entry_note_in_the_proposal_language(self) -> None:
+        """The current value is the approved German note, not the English original (#3234)."""
+        proposal = self._propose_note('Rotstieliger Mangold', 'de')
+        project_admin_group = self._notes_group(
+            proposal, self._client_for(self.admin_a, self.project_a),
+            _project_detail_url(proposal.pk),
+        )
+
+        for group in (self._notes_group(proposal), project_admin_group):
+            self.assertEqual(group['current']['notes']['value'], 'Rotstieliger Mangold')
+            self.assertEqual(group['notes_language_code'], 'de')
+        self.published_tomato.refresh_from_db()
+        self.assertEqual(self.published_tomato.notes, 'Original tomato note')
+
+        set_public_crop_note_translation(self.published_tomato, 'de', 'Später geändert')
+        self.assertEqual(
+            self._notes_group(proposal)['current']['notes']['value'], 'Später geändert',
+        )
+
+    def test_rejected_note_without_an_entry_note_in_its_language_shows_no_other_language(
+        self,
+    ) -> None:
+        proposal = self._propose_note('Rotstieliger Mangold', 'de', decide='reject')
+
+        group = self._notes_group(proposal)
+        self.assertEqual(group['current']['notes']['value'], '')
+        self.assertEqual(group['current']['notes']['effective'], '')
+        self.assertEqual(group['notes_language_code'], 'de')
+
+    def test_decided_note_in_the_original_language_keeps_its_value_and_names_the_language(
+        self,
+    ) -> None:
+        proposal = self._propose_note('Updated tomato note', 'en')
+
+        group = self._notes_group(proposal)
+        self.assertEqual(group['current']['notes']['value'], 'Updated tomato note')
+        self.assertEqual(group['notes_language_code'], 'en')
+
+    def test_decided_note_without_a_stored_language_shows_the_original_note(self) -> None:
+        proposal = self._propose_note('Rejected tomato note', None, decide='reject')
+        set_public_crop_note_translation(self.published_tomato, 'de', 'Deutsche Notiz')
+
+        group = self._notes_group(proposal)
+        self.assertEqual(group['current']['notes']['value'], 'Original tomato note')
+        self.assertIsNone(group['notes_language_code'])
+
+    def test_decided_note_query_count_does_not_grow_with_languages(self) -> None:
+        proposal = self._propose_note('Rotstieliger Mangold', 'de')
+        client = self._client_for(self.member_a, self.project_a)
+        self._notes_group(proposal, client)  # Fills the per-process caches.
+        with CaptureQueriesContext(connection) as few_languages:
+            self._notes_group(proposal, client)
+        for language in ('en', 'fr', 'es', 'it', 'pt', 'nl'):
+            set_public_crop_note_translation(self.published_tomato, language, f'Note {language}')
+
+        with self.assertNumQueries(len(few_languages)):
+            self._notes_group(proposal, client)
 
     def test_detail_preserves_omitted_fields_on_partially_approved_new_publish(self) -> None:
         proposal = self._create_new_publish_proposal(
