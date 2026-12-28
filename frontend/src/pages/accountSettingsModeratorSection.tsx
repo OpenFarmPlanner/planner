@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
-import { Alert, Box, Button, CircularProgress, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material';
 import { publicLibraryModeratorAPI, publicLibraryModeratorRequestAPI } from '../api/api';
 import { extractApiErrorCode } from '../api/errors';
 import type { PublicLibraryModeratorRequestMine } from '../api/types';
@@ -195,7 +195,8 @@ export function AccountSettingsModeratorSection({
               variant="contained"
               onClick={() => void saveProfile()}
               disabled={busy !== null}
-              startIcon={busy === 'saveProfile' ? <CircularProgress size={16} color="inherit" /> : undefined}
+              loading={busy === 'saveProfile'}
+              loadingPosition="start"
               sx={actionButtonSx}
               data-testid="moderator-team-save"
             >
@@ -294,7 +295,8 @@ export function AccountSettingsModeratorSection({
             variant="outlined"
             onClick={() => void apply()}
             disabled={busy !== null}
-            startIcon={busy === 'apply' ? <CircularProgress size={16} color="inherit" /> : undefined}
+            loading={busy === 'apply'}
+            loadingPosition="start"
             sx={actionButtonSx}
           >
             {busy === 'apply' ? t('moderatorRequest.sending') : t('moderatorRequest.submit')}

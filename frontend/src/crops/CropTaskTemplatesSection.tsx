@@ -336,7 +336,6 @@ function TemplateEditor({
       </Box>
     </DialogContent>
     <DialogActions><Button disabled={busy} onClick={close}>{t('common:actions.cancel')}</Button>
-      <Button type="submit" variant="contained" disabled={busy}
-        startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}>{t('common:actions.save')}</Button></DialogActions>
+      <Button type="submit" variant="contained" loading={busy} loadingPosition="start">{t('common:actions.save')}</Button></DialogActions>
   </Dialog>;
 }

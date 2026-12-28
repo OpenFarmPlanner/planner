@@ -130,10 +130,11 @@ export function CropLibraryActionButton({
       color={action.color === 'default' ? 'inherit' : action.color}
       data-testid="crop-detail-publish-action"
       data-action-kind={action.kind}
-      startIcon={loading
-        ? <CircularProgress size={14} color="inherit" />
-        : <Icon fontSize="small" />}
-      disabled={action.disabled || loading}
+      startIcon={<Icon fontSize="small" />}
+      loading={loading}
+      loadingPosition="start"
+      loadingIndicator={<CircularProgress size={14} color="inherit" />}
+      disabled={action.disabled}
       onClick={handleClick}
       // Compact next to the header's "Bearbeiten" / "Anbauplan hinzufügen":
       // the theme's default 24px side padding is too wide here, so tighten the

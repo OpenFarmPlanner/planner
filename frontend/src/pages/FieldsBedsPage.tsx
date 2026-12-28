@@ -1067,8 +1067,8 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
                 type="submit"
                 variant="contained"
                 color="success"
-                disabled={creatingLocation}
-                startIcon={creatingLocation ? <CircularProgress size={16} color="inherit" /> : undefined}
+                loading={creatingLocation}
+                loadingPosition="start"
               >
                 <span>
                   {t('hierarchy:dialogs.addAdditionalLocation.submit')}

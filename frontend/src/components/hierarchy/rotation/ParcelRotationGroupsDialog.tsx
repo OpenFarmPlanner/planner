@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import {
-  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton,
   MenuItem, Stack, TextField, Typography, useMediaQuery, useTheme,
 } from '@mui/material';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
@@ -274,7 +274,7 @@ export function ParcelRotationGroupsDialog({ groups, fields, beds, parcelId, onC
           </DisabledActionTooltip>
           <DisabledActionTooltip title={saveDisabledReason}>
             <Button type="submit" variant="contained" disabled={submitDisabled}
-              startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}>
+              loading={saving} loadingPosition="start">
               <span>
                 {t('common:actions.save')}
               </span>

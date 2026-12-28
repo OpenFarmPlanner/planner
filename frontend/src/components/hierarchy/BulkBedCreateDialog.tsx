@@ -4,7 +4,6 @@ import {
   Alert,
   Box,
   Button,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -573,7 +572,8 @@ export function BulkBedCreateDialog({
               type="submit"
               variant="contained"
               disabled={submitDisabled}
-              startIcon={isSaving ? <CircularProgress size={16} color="inherit" /> : undefined}
+              loading={isSaving}
+              loadingPosition="start"
             >
               <span>
                 {plan.names.length > 0

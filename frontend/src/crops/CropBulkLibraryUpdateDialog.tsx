@@ -1067,7 +1067,8 @@ export function CropBulkLibraryUpdateDialog({
                 variant="contained"
                 color={effectiveWork.overwriteConflicts ? 'warning' : 'primary'}
                 disabled={confirmDisabled}
-                startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}
+                loading={busy}
+                loadingPosition="start"
                 data-testid="bulk-library-confirm-button"
                 onClick={() => void handleApply()}
               >

@@ -76,6 +76,13 @@ export default defineConfig([
           },
         ],
       }],
+
+      // A spinner that appears in a button's icon slot crashes React on pages
+      // translated by the browser (docs/i18n.md, "Browser translation").
+      'no-restricted-syntax': ['error', {
+        selector: 'JSXAttribute[name.name=/^(startIcon|endIcon)$/] :matches(ConditionalExpression, LogicalExpression) JSXOpeningElement[name.name="CircularProgress"]',
+        message: 'Use the Button props `loading` and `loadingPosition="start"` instead of a conditional spinner icon - it crashes on pages translated by the browser.',
+      }],
     },
   },
   {

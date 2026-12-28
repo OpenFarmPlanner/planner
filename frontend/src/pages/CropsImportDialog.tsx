@@ -4,7 +4,6 @@ import {
   Box,
   Button,
   Checkbox,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -353,8 +352,9 @@ export function CropsImportDialog({
             <Button
               variant="contained"
               onClick={onImportStart}
-              disabled={!hasImportableEntries || isImporting}
-              startIcon={isImporting ? <CircularProgress color="inherit" size={16} /> : undefined}
+              disabled={!hasImportableEntries}
+              loading={isImporting}
+              loadingPosition="start"
             >
               <span>
                 {isImporting ? t('import.importing') : t('import.start')}

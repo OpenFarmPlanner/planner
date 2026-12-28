@@ -162,7 +162,10 @@ export default function DemoPage() {
                 variant="contained"
                 size="large"
                 disabled={isDemoButtonDisabled}
-                startIcon={isStartingDemo ? <CircularProgress color="inherit" size={18} /> : <PlayArrowIcon />}
+                startIcon={<PlayArrowIcon />}
+                loading={isStartingDemo}
+                loadingPosition="start"
+                loadingIndicator={<CircularProgress color="inherit" size={18} />}
                 onClick={() => {
                   void startDemo();
                 }}
@@ -172,6 +175,8 @@ export default function DemoPage() {
                   px: { xs: 2.4, sm: 3.5 },
                   whiteSpace: 'nowrap',
                   boxShadow: (theme) => theme.shadows[3],
+                  // The spinner takes the place of the play icon.
+                  '& .MuiButton-loadingIndicator': { left: { xs: 17, sm: 26 } },
                   // Default MUI disabled tones are dark-on-dark on this panel.
                   '&.Mui-disabled': {
                     color: (theme) => theme.palette.brandDark?.text ?? theme.palette.common.white,

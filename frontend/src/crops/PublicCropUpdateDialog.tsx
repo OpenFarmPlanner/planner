@@ -24,7 +24,6 @@ import { useMemo, useState } from 'react';
 import {
   Alert,
   Button,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -159,7 +158,8 @@ export function PublicCropUpdateDialog({ crop, controller }: PublicCropUpdateDia
             color="inherit"
             onClick={rejectUpdate}
             disabled={isBusy || update?.is_rejected}
-            startIcon={isRejecting ? <CircularProgress size={16} color="inherit" /> : undefined}
+            loading={isRejecting}
+            loadingPosition="start"
           >
             <span>
               {isRejecting ? t('library.publicUpdate.rejecting') : t('library.publicUpdate.reject')}
@@ -171,7 +171,8 @@ export function PublicCropUpdateDialog({ crop, controller }: PublicCropUpdateDia
             variant="contained"
             onClick={() => applyUpdate(buildPublicUpdateDecision(rows, choices))}
             disabled={isBusy}
-            startIcon={isApplying ? <CircularProgress size={16} color="inherit" /> : undefined}
+            loading={isApplying}
+            loadingPosition="start"
           >
             <span>
               {isApplying ? t('library.publicUpdate.applying') : t('library.publicUpdate.apply')}

@@ -357,6 +357,24 @@ const theme = createTheme({
           '&:hover, &:focus, &:focus-visible, &:active, &:visited': {
             textDecoration: 'none',
           },
+          // `loadingPosition="start"` without a start icon: MUI adds an
+          // empty placeholder icon, which widens the button while it is saving. Put
+          // the 16px spinner into the side padding next to the label instead.
+          // Buttons with less than 20px side padding use the centered spinner.
+          '& .MuiButton-startIcon:has(> span:empty)': {
+            display: 'none',
+            '& + .MuiButton-loadingWrapper > .MuiButton-loadingIndicator': {
+              position: 'static',
+              flexShrink: 0,
+              marginLeft: -20,
+              marginRight: 4,
+            },
+          },
+          // Keeps the label hidden behind a centered spinner: the disabled
+          // colors below would show it again.
+          '&.MuiButton-loading.MuiButton-loadingPositionCenter': {
+            color: 'transparent',
+          },
         },
         outlined: ({ theme }: { theme: Theme }) => ({
           color: theme.palette.primary.main,

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Alert, Box, Button, CircularProgress, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material';
 import { isAxiosError } from 'axios';
 import { plantingPlanAPI } from '../api/api';
 import type { HarvestWindowPage, HarvestWindowUpdate, Season, SeasonalHarvestPeriod } from '../api/types';
@@ -186,8 +186,8 @@ export function PerennialHarvestWindows({ planId, page, season, editable, source
               <Button type="button" onClick={close} disabled={saving}>{t('common:actions.cancel')}</Button>
             </DisabledActionTooltip>
             <DisabledActionTooltip title={saveTooltip}>
-              <Button type="submit" variant="contained" disabled={saving || unchanged}
-                startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}>
+              <Button type="submit" variant="contained" disabled={unchanged}
+                loading={saving} loadingPosition="start">
                 <span>
                   {t('common:actions.save')}
                 </span>
