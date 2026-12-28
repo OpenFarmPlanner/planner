@@ -6,7 +6,6 @@ import {
   Alert,
   Box,
   Button,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -798,9 +797,9 @@ export function MobilePlanFormDialog({
         <DisabledActionTooltip title={busyTooltip}>
           <Button
             type="submit"
-            disabled={submitting}
             variant="contained"
-            startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
+            loading={submitting}
+            loadingPosition="start"
           >
             <span>
               {submitLabel ?? (isEdit ? t("common:actions.save") : t("common:actions.add"))}

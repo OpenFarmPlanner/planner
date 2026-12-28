@@ -4,7 +4,6 @@
 import {
   Alert,
   Button,
-  CircularProgress,
   Collapse,
   Stack,
   type SxProps,
@@ -53,8 +52,8 @@ export function InlineEditor({ open, saveLabel, onSave, onCancel, submitting, sx
         {children}
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
           <DisabledActionTooltip title={submitting ? t('common:disabledReasons.busy') : ''}>
-            <Button type="submit" variant="contained" disabled={submitting} sx={actionButtonSx}
-              startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}>
+            <Button type="submit" variant="contained" loading={submitting} loadingPosition="start"
+              sx={actionButtonSx}>
               {saveLabel}
             </Button>
           </DisabledActionTooltip>

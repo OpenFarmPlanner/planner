@@ -201,6 +201,21 @@ crop's display colour (crop identity, `getGanttPhaseColors`), and task urgency
 and status, bed capacity, recorded versus planned dates and planning hints keep
 their status colours. A unit test pins that the calendar keeps crop shades.
 
+### Loading buttons
+
+A button that shows a spinner while saving uses MUI's `loading` with
+`loadingPosition="start"`, never a conditional `CircularProgress` in `startIcon`
+or `endIcon` (ESLint rejects it; it
+[crashes on translated pages](i18n.md#browser-translation), #2946). `loading`
+also disables the button. The button keeps its size while saving:
+
+- Without a start icon, `theme.ts` puts the 16px spinner into the side padding
+  next to the label. This needs at least 20px side padding.
+- A button with less padding (the Graphic dimension toolbar) omits
+  `loadingPosition`: the spinner is centered and the label hidden meanwhile.
+- With a start icon, pass the icon unconditionally; the spinner covers its place.
+  Pass `loadingIndicator` when the spinner is not 16px.
+
 ## 4. Text that can overflow
 
 Any single-line label that can be longer than its container — a table cell,

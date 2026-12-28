@@ -2,7 +2,6 @@ import {
   Alert,
   Box,
   Button,
-  CircularProgress,
   List,
   ListItem,
   ListItemText,
@@ -314,8 +313,8 @@ export default function ProjectSelectionPage() {
                     onClick={() => {
                       void createDemoProject();
                     }}
-                    disabled={isCreatingDemoProject}
-                    startIcon={isCreatingDemoProject ? <CircularProgress color="inherit" size={16} /> : undefined}
+                    loading={isCreatingDemoProject}
+                    loadingPosition="start"
                   >
                     <span>
                       {isCreatingDemoProject

@@ -284,10 +284,14 @@ test('adding a location survives a page translated by the browser (#2921)', asyn
   const dialog = page.getByRole('dialog', { name: 'Weiteren Standort hinzufügen' });
   await dialog.getByRole('textbox', { name: 'Name des Standorts' }).fill('Neuer Acker');
   await page.evaluate(translatePage, { observe: true });
+  const submit = dialog.getByRole('button', { name: 'Standort anlegen' });
+  const idleBox = await submit.boundingBox();
 
-  await dialog.getByRole('button', { name: 'Standort anlegen' }).click();
+  await submit.click();
 
-  await expect(dialog.getByRole('progressbar')).toBeVisible();
+  await expect(submit.getByRole('progressbar')).toBeVisible();
+  // The spinner sits in the button's side padding, so the button keeps its size (#2946).
+  expect(await submit.boundingBox()).toEqual(idleBox);
   await expect(dialog).not.toBeVisible();
   await expect(fallback).toHaveCount(0);
   expect(errors).toEqual([]);

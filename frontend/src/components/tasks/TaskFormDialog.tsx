@@ -1,7 +1,7 @@
 import { recordedTaskField } from './taskBoard';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
-  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem,
   TextField, useMediaQuery, useTheme,
 } from '@mui/material';
 import type { Bed, Crop, Field, PlantingPlan, PlantingPlanDetail, Task, TaskWritePayload } from '../../api/types';
@@ -244,8 +244,7 @@ export default function TaskFormDialog(props: Props) {
           <Button type="button" disabled={saving} onClick={close}>{t('common:actions.cancel')}</Button>
         </DisabledActionTooltip>
         <DisabledActionTooltip title={busyTooltip}>
-          <Button type="submit" variant="contained" disabled={saving}
-            startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}>
+          <Button type="submit" variant="contained" loading={saving} loadingPosition="start">
             <span>
               {t('common:actions.save')}
             </span>

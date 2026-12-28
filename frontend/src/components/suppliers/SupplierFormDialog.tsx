@@ -4,7 +4,6 @@ import { SaveErrorAlert } from '../../deployAnnouncement/SaveErrorAlert';
 import {
   Box,
   Button,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -255,7 +254,7 @@ export function SupplierFormDialog({
             <Button type="button" onClick={handleClose} disabled={isSaving}>{t('cancel')}</Button>
           </DisabledActionTooltip>
           <DisabledActionTooltip title={isSaving ? t('common:disabledReasons.busy') : ''}>
-            <Button type="submit" disabled={isSaving} variant="contained" startIcon={isSaving ? <CircularProgress size={16} color="inherit" /> : undefined}>
+            <Button type="submit" variant="contained" loading={isSaving} loadingPosition="start">
               <span>{submitLabel ?? t('save')}</span>
             </Button>
           </DisabledActionTooltip>

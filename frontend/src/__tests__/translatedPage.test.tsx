@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Button, ThemeProvider } from '@mui/material';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthApiError } from '../auth/authApi';
@@ -7,6 +8,7 @@ import { HighlightedText } from '../components/HighlightedText';
 import DemoPage from '../pages/public/DemoPage';
 import HomePage from '../pages/public/HomePage';
 import { SearchHighlightedText } from '../search/SearchHighlightedText';
+import theme from '../theme';
 import { translatePage } from '../test-utils/translatePage';
 
 const { startGuestDemo } = vi.hoisted(() => ({ startGuestDemo: vi.fn() }));
@@ -66,6 +68,27 @@ describe('shared components on a page translated by the browser (#2921)', () => 
     view.rerender(<div><p>Später</p><span>Danach</span></div>);
     await Promise.resolve();
     expect(view.container.querySelector('span font')).toBeNull();
+  });
+
+  it.each([
+    ['without an icon', undefined],
+    ['with an icon', <i />],
+  ])('shows and removes the saving spinner of a button %s (#2946)', (_name, startIcon) => {
+    const button = (loading: boolean) => (
+      <ThemeProvider theme={theme}>
+        <Button startIcon={startIcon} loading={loading} loadingPosition="start">Speichern</Button>
+      </ThemeProvider>
+    );
+    const view = render(button(false));
+    translatePage();
+
+    view.rerender(button(true));
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+
+    view.rerender(button(false));
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeEnabled();
   });
 
   it('keeps text next to a search hit intact when the hit appears', () => {

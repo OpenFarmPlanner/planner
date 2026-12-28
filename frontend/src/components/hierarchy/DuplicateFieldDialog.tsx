@@ -5,7 +5,6 @@ import {
   Box,
   Button,
   Checkbox,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -333,8 +332,8 @@ export function DuplicateFieldDialog({
             <Button
               type="submit"
               variant="contained"
-              disabled={isSaving}
-              startIcon={isSaving ? <CircularProgress size={16} color="inherit" /> : undefined}
+              loading={isSaving}
+              loadingPosition="start"
             >
               <span>
                 {t('dialogs.duplicateField.submit')}

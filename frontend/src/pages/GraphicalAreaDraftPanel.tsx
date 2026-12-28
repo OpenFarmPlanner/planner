@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import {
-  Alert, Box, Button, CircularProgress, IconButton, Paper, Stack, TextField, Typography,
+  Alert, Box, Button, IconButton, Paper, Stack, TextField, Typography,
 } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import OpenWithIcon from '@mui/icons-material/OpenWith';
@@ -337,7 +337,8 @@ export function GraphicalAreaDraftPanel({
               type="submit"
               variant="contained"
               disabled={saveDisabled}
-              startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
+              loading={saving}
+              loadingPosition="start"
               sx={{ minHeight: 44 }}
             >
               <span>
@@ -519,7 +520,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
               form="graphical-dimension-form"
               variant="contained"
               disabled={saveDisabled}
-              startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
+              loading={saving}
               sx={{ minHeight: 44, px: { xs: 1, sm: 2 } }}
             >
               <span>

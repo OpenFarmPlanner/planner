@@ -10,7 +10,6 @@ import {
   Button,
   Checkbox,
   Chip,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -291,8 +290,8 @@ export function FeedbackDialog({ open, projectName, route, userEmail, onClose }:
             <Button
               type="submit"
               variant="contained"
-              disabled={isSending}
-              startIcon={isSending ? <CircularProgress size={16} color="inherit" /> : undefined}
+              loading={isSending}
+              loadingPosition="start"
             >
               <span>
                 {t('dialog.submit')}

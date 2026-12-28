@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  Alert, Box, Button, Checkbox, CircularProgress, FormControlLabel, Popover, Stack, TextField, Typography,
+  Alert, Box, Button, Checkbox, FormControlLabel, Popover, Stack, TextField, Typography,
 } from '@mui/material';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import type { Location, LocationPathSpacing } from '../api/types';
@@ -170,8 +170,8 @@ export function GraphicalSettingsControl({
               <Button
                 type="submit"
                 variant="contained"
-                disabled={saving}
-                startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
+                loading={saving}
+                loadingPosition="start"
               >
                 <span>
                   {t('graphical.spacing.apply')}
