@@ -2573,7 +2573,11 @@
       "partlyPublished": "„{{name}}“ wurde abgeglichen. Ein Teil deiner Werte ist direkt veröffentlicht, der Rest wartet auf Prüfung durch die Moderation.",
       "notesLanguageAriaLabel": "Sprache der geteilten Notizen",
       "notesLanguageAdd": "Als Version auf {{language}} hinzufügen",
-      "notesLanguageImprove": "Version auf {{language}} verbessern"
+      "notesLanguageImprove": "Version auf {{language}} verbessern",
+      "notPullableOutOfRange": "Wird nicht übernommen: Der Wert in der Kulturbibliothek liegt außerhalb des erlaubten Bereichs.",
+      "notPullableOutOfRangeReason": "Der Wert in der Kulturbibliothek liegt außerhalb des erlaubten Bereichs.",
+      "summarySkippedPull_one": "{{count}} Wert wird nicht übernommen",
+      "summarySkippedPull_other": "{{count}} Werte werden nicht übernommen"
     },
     "unlink": {
       "menuItem": "Verknüpfung aufheben",
@@ -2827,7 +2831,8 @@
         "safeUpdates": "Sicher aktualisierte Werte",
         "safeFills": "Neu ergänzte fehlende Werte",
         "protectedPins": "Geschützte lokal fixierte Werte",
-        "conflicts": "Abweichende lokale Werte (Konflikte)"
+        "conflicts": "Abweichende lokale Werte (Konflikte)",
+        "blockedFields": "Nicht übernommene Felder"
       },
       "conflictStrategyTitle_one": "Umgang mit {{count}} abweichendem lokalen Wert ({{crops}} Kultur)",
       "conflictStrategyTitle_other": "Umgang mit {{count}} abweichenden lokalen Werten ({{crops}} Kulturen)",
@@ -2847,7 +2852,8 @@
         "safe_update": "Sicheres Update",
         "safe_fill": "Fehlender Wert ergänzt",
         "protected_pin": "Lokal fixiert – geschützt",
-        "conflict": "Konflikt"
+        "conflict": "Konflikt",
+        "pull_blocked": "Nicht übernommen"
       },
       "conflictReasons": {
         "both_changed": "Lokal und in Bibliothek geändert",
@@ -2889,7 +2895,9 @@
         "sowing_depth": "Saattiefe (cm)",
         "seed_rate": "Saatgutmenge",
         "seeding_requirement": "Saatgutbedarf"
-      }
+      },
+      "blockedOutcomeCount_one": "{{count}} Feld nicht übernommen.",
+      "blockedOutcomeCount_other": "{{count}} Felder nicht übernommen."
     },
     "contributions": {
       "myHeading": "Meine Beiträge",

@@ -712,6 +712,8 @@ export interface PublicCropUpdateFieldChange {
   pinnable?: boolean;
   /** Why it may not (backend `library_pin_blocked_reason`); null exactly when `pinnable`. */
   pin_blocked_reason?: PublicCropSyncPinBlockedReason | null;
+  /** Why applying the update leaves this field alone (backend `library_pull_blocked_reason`). */
+  pull_blocked_reason?: PublicCropSyncPullBlockedReason | null;
 }
 
 /** A locally pinned field whose library value moved since the copy's baseline. */
@@ -756,6 +758,8 @@ export interface PublicCropSyncFieldChange {
   pinnable?: boolean;
   /** Why it may not (backend `library_pin_blocked_reason`); null exactly when `pinnable`. */
   pin_blocked_reason?: PublicCropSyncPinBlockedReason | null;
+  /** Why taking the library value leaves the project's (backend `library_pull_blocked_reason`). */
+  pull_blocked_reason?: PublicCropSyncPullBlockedReason | null;
   /** The local value is inherited from the project's general crop, not set on the variety: never shared by default. */
   local_inherited?: boolean;
   /** Effectively protected on the entry or its species-level entry (#2418). */
@@ -774,6 +778,9 @@ export type PublicCropSyncPushBlockedReason = 'identity' | 'empty';
 
 /** `identity`: name/variety; `species_invariant`: a linked Sorte's species fields; `empty`: no local value. */
 export type PublicCropSyncPinBlockedReason = 'identity' | 'species_invariant' | 'empty';
+
+/** `library_value_out_of_range`: the library holds a number outside the allowed crop range (#1252). */
+export type PublicCropSyncPullBlockedReason = 'library_value_out_of_range';
 
 export interface CropPublicSyncPreview {
   crop_updated_at?: string;
@@ -1811,6 +1818,7 @@ export interface BulkLibraryFieldChange {
   baseline_value: unknown;
   pinnable: boolean;
   pin_blocked_reason: PublicCropSyncPinBlockedReason | null;
+  pull_blocked_reason?: PublicCropSyncPullBlockedReason | null;
   local_inherited: boolean;
 }
 
@@ -1891,6 +1899,7 @@ export interface BulkLibraryCropOutcome {
   pinned_groups: string[];
   protected_pin_groups: string[];
   remaining_conflict_count: number;
+  blocked_fields?: string[];
 }
 
 export interface CropBulkLibraryUpdateResult {
@@ -1905,6 +1914,7 @@ export interface CropBulkLibraryUpdateResult {
   kept_local_conflicts: number;
   pinned_conflicts: number;
   protected_pins: number;
+  blocked_fields_count?: number;
   outcomes: BulkLibraryCropOutcome[];
 }
 

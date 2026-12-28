@@ -82,7 +82,7 @@ export function PublicCropUpdateDialog({ crop, controller }: PublicCropUpdateDia
     () => (edited.update === update ? edited.choices : buildDefaultPublicUpdateChoices(rows)),
     [edited, update, rows],
   );
-  const { libraryFields, localFields, replacedOwnCount } = splitPublicUpdateChoices(rows, choices, ownValueFields);
+  const { libraryFields, localFields, skippedFields, replacedOwnCount } = splitPublicUpdateChoices(rows, choices, ownValueFields);
   const applyPart = libraryFields.length
     ? t('library.publicUpdate.summaryApply', { count: libraryFields.length })
     : null;
@@ -94,6 +94,7 @@ export function PublicCropUpdateDialog({ crop, controller }: PublicCropUpdateDia
       })
       : applyPart,
     localFields.length ? t('library.sync.summaryLocal', { count: localFields.length }) : null,
+    skippedFields.length ? t('library.sync.summarySkippedPull', { count: skippedFields.length }) : null,
   ]
     .filter((part): part is string => part !== null)
     .map((part) => t('library.publicUpdate.summarySingle', { part }))

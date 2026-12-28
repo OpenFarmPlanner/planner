@@ -1404,6 +1404,19 @@ def _apply_single_eligible_crop(
         decisions=decisions,
     )
     pull_fields = [field for group in pull_groups for field in group.pull_fields]
+    blocked_fields = [
+        change.field
+        for group in pull_groups
+        for change in group.changes
+        if change.pull_blocked_reason and change.field in group.pull_fields
+    ]
+    blocked_field_set = set(blocked_fields)
+    effective_pull_fields = [field for field in pull_fields if field not in blocked_field_set]
+    applied_pull_groups = [
+        group
+        for group in pull_groups
+        if any(field not in blocked_field_set for field in group.pull_fields)
+    ]
     new_pin_fields = [
         field
         for group in pin_groups
@@ -1418,22 +1431,23 @@ def _apply_single_eligible_crop(
 
     counts = {
         'applied_safe_updates': sum(
-            g.classification == CLASSIFICATION_SAFE_UPDATE for g in pull_groups
+            g.classification == CLASSIFICATION_SAFE_UPDATE for g in applied_pull_groups
         ),
         'applied_safe_fills': sum(
-            g.classification == CLASSIFICATION_SAFE_FILL for g in pull_groups
+            g.classification == CLASSIFICATION_SAFE_FILL for g in applied_pull_groups
         ),
         'applied_conflict_library': sum(
-            g.classification == CLASSIFICATION_CONFLICT for g in pull_groups
+            g.classification == CLASSIFICATION_CONFLICT for g in applied_pull_groups
         ),
         'kept_local_conflicts': len(keep_local_groups),
         'pinned_conflicts': len(pin_groups),
         'protected_pins': len(protected_pin_groups),
+        'blocked_fields_count': len(blocked_fields),
     }
     kept_names = [group.group for group in keep_local_groups]
     protected_names = [group.group for group in protected_pin_groups]
 
-    if not pull_fields and not pins_changed and not should_advance_version:
+    if not effective_pull_fields and not pins_changed and not should_advance_version:
         return _crop_outcome(
             item,
             status='skipped',
@@ -1441,13 +1455,14 @@ def _apply_single_eligible_crop(
             kept_local_groups=kept_names,
             protected_pin_groups=protected_names,
             remaining_conflict_count=len(keep_local_groups),
+            blocked_fields=blocked_fields,
         ), counts
 
     try:
         _write_single_crop_update(
             crop=crop,
             public_crop=public_crop,
-            pull_fields=pull_fields,
+            pull_fields=effective_pull_fields,
             previous_pins=previous_pins,
             next_pins=next_pins,
             pins_changed=pins_changed,
@@ -1481,15 +1496,12 @@ def _apply_single_eligible_crop(
         item,
         status='updated',
         reason=None,
-        applied_groups=[group.group for group in pull_groups],
+        applied_groups=[group.group for group in applied_pull_groups],
         kept_local_groups=kept_names,
         pinned_groups=[group.group for group in pin_groups],
         protected_pin_groups=protected_names,
         remaining_conflict_count=len(keep_local_groups),
-        blocked_fields=[
-            change.field for group in pull_groups for change in group.changes
-            if change.pull_blocked_reason and change.field in group.pull_fields
-        ],
+        blocked_fields=blocked_fields,
     ), counts
 
 
@@ -1559,6 +1571,7 @@ def _execute_plan_updates(
         'kept_local_conflicts': 0,
         'pinned_conflicts': 0,
         'protected_pins': 0,
+        'blocked_fields_count': 0,
     }
     receipt_results: list[dict[str, Any]] = []
     for item in [*eligible_generals, *eligible_varieties]:

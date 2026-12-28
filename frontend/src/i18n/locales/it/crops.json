@@ -2642,7 +2642,12 @@
       "partlyPublished": "«{{name}}» è stata sincronizzata. Una parte dei tuoi valori è stata pubblicata direttamente, il resto attende l'esame della moderazione.",
       "notesLanguageAriaLabel": "Lingua delle note condivise",
       "notesLanguageAdd": "Aggiungi come versione in {{language}}",
-      "notesLanguageImprove": "Migliora la versione in {{language}}"
+      "notesLanguageImprove": "Migliora la versione in {{language}}",
+      "notPullableOutOfRange": "Non applicato: il valore nella biblioteca delle colture è fuori dall’intervallo consentito.",
+      "notPullableOutOfRangeReason": "Il valore nella biblioteca delle colture è fuori dall’intervallo consentito.",
+      "summarySkippedPull_one": "{{count}} valore non viene applicato",
+      "summarySkippedPull_many": "{{count}} valori non vengono applicati",
+      "summarySkippedPull_other": "{{count}} valori non vengono applicati"
     },
     "unlink": {
       "menuItem": "Rimuovi collegamento",
@@ -2928,7 +2933,8 @@
         "safeUpdates": "Valori aggiornati senza conflitto",
         "safeFills": "Valori mancanti compilati",
         "protectedPins": "Valori fissati localmente protetti",
-        "conflicts": "Valori locali in conflitto"
+        "conflicts": "Valori locali in conflitto",
+        "blockedFields": "Campi non applicati"
       },
       "conflictStrategyTitle_one": "Gestione di {{count}} valore locale in conflitto ({{crops}} coltura)",
       "conflictStrategyTitle_many": "Gestione di {{count}} valori locali in conflitto ({{crops}} colture)",
@@ -2949,7 +2955,8 @@
         "safe_update": "Aggiornamento sicuro",
         "safe_fill": "Valore mancante compilato",
         "protected_pin": "Fissato localmente – protetto",
-        "conflict": "Conflitto"
+        "conflict": "Conflitto",
+        "pull_blocked": "Non applicato"
       },
       "conflictReasons": {
         "both_changed": "Modificato localmente e nella biblioteca",
@@ -2991,7 +2998,10 @@
         "sowing_depth": "Profondità di semina (cm)",
         "seed_rate": "Quantità di sementi",
         "seeding_requirement": "Fabbisogno di sementi"
-      }
+      },
+      "blockedOutcomeCount_one": "{{count}} campo non applicato.",
+      "blockedOutcomeCount_many": "{{count}} campi non applicati.",
+      "blockedOutcomeCount_other": "{{count}} campi non applicati."
     },
     "contributions": {
       "myHeading": "I miei contributi",
