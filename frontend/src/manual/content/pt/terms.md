@@ -17,7 +17,7 @@ O OpenFarmPlanner utiliza alguns termos centrais de forma consistente em todas a
 ## Projeto e época
 
 - **Projeto:** espaço de trabalho autónomo, habitualmente uma exploração com as suas áreas, culturas, séries, colheitas, fornecedores e membros. Pode pertencer a vários projetos.
-- **Época:** período regular de doze meses segundo o **Padrão de épocas** do projeto (por exemplo a partir de 1 de janeiro ou 1 de outubro). Cada série pertence a uma única época; as culturas perenes permanecem na época de origem e são apenas de leitura nas épocas seguintes. Ver [Projetos e épocas](manual:projects-and-seasons).
+- **Época:** período regular de doze meses segundo o **Padrão de épocas** do projeto (por exemplo a partir de 1 de janeiro ou 1 de outubro). Cada série pertence a uma única época; as culturas perenes permanecem na época de origem; nas épocas seguintes os dados de planeamento ficam só de leitura enquanto notas e fotos permanecem editáveis. Ver [Projetos e épocas](manual:projects-and-seasons).
 
 ## Datas planeadas e reais
 

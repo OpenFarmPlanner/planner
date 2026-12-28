@@ -1,0 +1,36 @@
+id = "2057-perennial-later-season-notes"
+category = "new"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Bei weiterlaufenden mehrjährigen Anbauplänen kannst du Notizen und Fotos jetzt auch in späteren Saisonen direkt ergänzen und bearbeiten."
+details = "Planungsdaten wie Kultur, Beet, Fläche und Termine bleiben in der Ursprungssaison geschützt. Notizen und Fotos werden am selben Anbauplan gespeichert und sind in allen passenden Saisonen sichtbar."
+
+[text.en]
+summary = "On continuing perennial planting plans, you can now add and edit notes and photos directly in later seasons."
+details = "Planning fields such as crop, bed, area and dates stay locked in the originating season. Notes and photos remain on the same planting plan and are visible across all applicable seasons."
+
+[text.fr]
+summary = "Sur les séries pluriannuelles qui se poursuivent, vous pouvez désormais ajouter et modifier des notes et des photos dans les saisons suivantes."
+details = "Les données de planification (culture, planche, surface, dates) restent protégées dans la saison d’origine. Les notes et les photos restent liées à la même série et sont visibles dans toutes les saisons concernées."
+
+[text.es]
+summary = "En las series plurianuales que continúan, ahora puedes añadir y editar notas y fotos directamente en temporadas posteriores."
+details = "Los datos de planificación (cultivo, bancal, superficie y fechas) siguen protegidos en la temporada de origen. Las notas y fotos se guardan en la misma serie y son visibles en todas las temporadas aplicables."
+
+[text.it]
+summary = "Nelle serie pluriennali che proseguono, ora puoi aggiungere e modificare note e foto direttamente nelle stagioni successive."
+details = "I dati di pianificazione (coltura, aiuola, superficie e date) restano protetti nella stagione di origine. Note e foto restano sulla stessa serie e sono visibili in tutte le stagioni applicabili."
+
+[text.pt]
+summary = "Nas séries perenes que continuam, pode agora adicionar e editar notas e fotos diretamente nas épocas seguintes."
+details = "Os dados de planeamento (cultura, canteiro, área e datas) continuam protegidos na época de origem. As notas e fotos ficam na mesma série e são visíveis em todas as épocas aplicáveis."
+
+[text.nl]
+summary = "Bij doorlopende meerjarige teelten kun je nu ook in latere seizoenen direct notities en foto’s toevoegen en bewerken."
+details = "Plangegevens zoals gewas, bed, oppervlakte en datums blijven beschermd in het oorspronkelijke seizoen. Notities en foto’s blijven bij dezelfde teelt horen en zijn in alle relevante seizoenen zichtbaar."
+
+[text.sv]
+summary = "På fleråriga odlingsplaner som fortsätter kan du nu lägga till och redigera anteckningar och foton direkt under senare säsonger."
+details = "Planeringsuppgifter som gröda, bädd, yta och datum förblir skyddade i den ursprungliga säsongen. Anteckningar och foton sparas på samma odlingsplan och syns i alla berörda säsonger."

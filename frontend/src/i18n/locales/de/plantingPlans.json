@@ -484,6 +484,7 @@
     "taskCancelled": "Abgebrochen",
     "bedArea": "Gesamte Beetfläche (m²)",
     "originReadOnly": "Anbauplan aus {{season}} · Stammdaten schreibgeschützt",
+    "originReadOnlyWithDocs": "Anbauplan aus {{season}} · Planungsdaten schreibgeschützt (Notizen und Fotos bearbeitbar)",
     "plantingDates": "Aussaat und Pflanzung",
     "seasonalRecords": "Saisondaten",
     "recordSeason": "Saison anzeigen",
@@ -630,7 +631,9 @@
   },
   "carriedOver": {
     "description": "Läuft weiter aus Saison {{season}}. Hier nur lesbar.",
+    "descriptionWithDocs": "Läuft weiter aus Saison {{season}}. Planungsdaten schreibgeschützt, Notizen und Fotos bearbeitbar.",
     "unknownDescription": "Anbauplan aus einem früheren Zeitraum. Hier nur lesbar.",
+    "unknownDescriptionWithDocs": "Anbauplan aus einem früheren Zeitraum. Planungsdaten schreibgeschützt, Notizen und Fotos bearbeitbar.",
     "otherSeasonDescription": "Anbauplan aus Saison {{season}}. Hier nur lesbar.",
     "openOrigin": "In ursprünglicher Saison öffnen",
     "count_one": "{{own}} in dieser Saison gepflanzt · {{count}} läuft weiter",

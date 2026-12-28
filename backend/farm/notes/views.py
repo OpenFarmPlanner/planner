@@ -26,6 +26,7 @@ from farm.models import (
     crop_media_upload_path,
 )
 from farm.project_context import get_active_project_or_400, resolve_season_id_from_request
+from farm.services.seasonal_harvest import scope_plans_for_documentation
 
 from .serializers import NoteAttachmentSerializer, NoteAttachmentUploadSerializer
 
@@ -126,10 +127,8 @@ class NoteAttachmentListCreateView(ProjectHistoryActorMixin, APIView):
         if is_active_guest_demo_user(request.user):
             return guest_demo_forbidden_response()
         active_project = get_active_project_or_400(request)
-        plans = PlantingPlan.objects.filter(project=active_project)
         season_id = resolve_season_id_from_request(request)
-        if season_id is not None:
-            plans = plans.filter(season_id=season_id)
+        plans = scope_plans_for_documentation(active_project.pk, season_id)
         plan = get_object_or_404(plans, pk=note_id)
 
         if plan.attachments.count() >= 10:
@@ -205,7 +204,9 @@ class NoteAttachmentDeleteView(ProjectHistoryActorMixin, APIView):
         attachments = NoteAttachment.objects.filter(project=active_project)
         season_id = resolve_season_id_from_request(request)
         if season_id is not None:
-            attachments = attachments.filter(planting_plan__season_id=season_id)
+            attachments = attachments.filter(
+                planting_plan__in=scope_plans_for_documentation(active_project.pk, season_id),
+            )
         attachment = get_object_or_404(attachments, pk=attachment_id)
         self.bind_project_history_actor(active_project)
         ensure_project_checkpoint(active_project, user_name=_current_actor_label(request))

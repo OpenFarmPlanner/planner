@@ -12,7 +12,7 @@ Planting dates must fall within the planting plan's season. Choose the right sea
 
 ## Why can't I edit a planting plan?
 
-A perennial planting plan that continues from an earlier season is read-only in later seasons. Use **Open original season** in its details to edit it. Calculated values such as the harvest forecast are read-only.
+A perennial planting plan that continues from an earlier season keeps its planning fields read-only in later seasons, while notes and photos can be added and edited directly. Use **Open original season** in its details to change planning fields. Calculated values such as the harvest forecast are read-only.
 
 ## I deleted something by mistake
 

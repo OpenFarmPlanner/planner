@@ -12,7 +12,7 @@ Le date di trapianto devono rientrare nella stagione della serie. Scegli la stag
 
 ## Perché non riesco a modificare una serie?
 
-Una serie pluriennale che prosegue da una stagione precedente è di sola lettura nelle stagioni successive. Usa **Apri la stagione di origine** nei suoi dettagli per modificarla. I valori calcolati, come la previsione di raccolta, sono di sola lettura.
+Una serie pluriennale che prosegue da una stagione precedente mantiene i dati di pianificazione in sola lettura nelle stagioni successive, ma puoi aggiungere e modificare note e foto direttamente. Usa **Apri la stagione di origine** nei suoi dettagli per cambiare i dati di pianificazione. I valori calcolati, come la previsione di raccolta, sono di sola lettura.
 
 ## Ho eliminato qualcosa per errore
 

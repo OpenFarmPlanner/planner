@@ -1,6 +1,7 @@
 """API endpoints for the planning domain (planting plans, tasks, yield calendar)."""
 
 import logging
+from collections.abc import Mapping
 from copy import copy
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -37,7 +38,7 @@ from drf_spectacular.utils import (
 )
 from rest_framework import generics, serializers, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -162,6 +163,7 @@ from farm.services.operational_dates import operational_dates, recorded_field_st
 from farm.services.planning_type import PERENNIAL, PLANNING_TYPES, resolve_crop_planning_type
 from farm.services.seasonal_harvest import (
     carried_into_season,
+    continuing_perennial_in_season_q,
     harvest_occurrence_page,
     recurring_harvest_schedule,
     seasonal_harvest_payload,
@@ -920,6 +922,8 @@ class PlantingPlanViewSet(
                 queryset = self._read_season_plans(
                     queryset, season_id, across_seasons, record_season=record_season,
                 )
+            elif self.action == 'partial_update' and self._is_later_season_documentation_request():
+                queryset = self._documentation_season_plans(queryset, season_id)
             else:
                 queryset = queryset.filter(season_id=season_id)
         elif across_seasons:
@@ -1033,11 +1037,71 @@ class PlantingPlanViewSet(
             ).exclude(carries)
             carries |= Q(pk__in=recorded_harvest_plan_ids(after_occupancy, active_season))
         carried_over = carries & ~Q(season_id=season_id)
+        continuing_perennial = continuing_perennial_in_season_q(active_season)
         if not across_seasons:
             queryset = queryset.filter(Q(season_id=season_id) | carried_over)
-        return queryset.annotate(carried_over=Case(
-            When(carried_over, then=Value(True)), default=Value(False), output_field=BooleanField(),
-        ))
+        return queryset.annotate(
+            carried_over=Case(
+                When(carried_over, then=Value(True)),
+                default=Value(False),
+                output_field=BooleanField(),
+            ),
+            can_edit_documentation=Case(
+                When(Q(season_id=season_id) | continuing_perennial, then=Value(True)),
+                default=Value(False),
+                output_field=BooleanField(),
+            ),
+        )
+
+    def _is_later_season_documentation_request(self) -> bool:
+        """True when a session PATCH only writes ``notes`` (plus optional matching ``project``)."""
+        if self.action != 'partial_update' or get_request_api_token(self.request) is not None:
+            return False
+        data = self.request.data
+        if not isinstance(data, Mapping) or 'notes' not in data:
+            return False
+        if hasattr(data, 'getlist') and len(data.getlist('notes')) != 1:
+            return False
+        extra_keys = set(data.keys()) - {'notes'}
+        if not extra_keys:
+            return True
+        if extra_keys != {'project'}:
+            return False
+        active_project = getattr(self.request, 'active_project', None)
+        if active_project is None:
+            return False
+        if hasattr(data, 'getlist'):
+            project_values = data.getlist('project')
+            if len(project_values) != 1:
+                return False
+            raw_project = project_values[0]
+        else:
+            raw_project = data.get('project')
+        if isinstance(raw_project, bool) or raw_project is None:
+            return False
+        return str(raw_project) == str(active_project.pk)
+
+    def _documentation_season_plans(
+        self, queryset: QuerySet[PlantingPlan], season_id: int,
+    ) -> QuerySet[PlantingPlan]:
+        active_season = Season.objects.filter(
+            pk=season_id, project=self.request.active_project, deleted_at__isnull=True,
+        ).first()
+        if active_season is None:
+            return queryset.none()
+        continuing_perennial = continuing_perennial_in_season_q(active_season)
+        return queryset.alias(
+            occupied_until=PlantingPlan.occupancy_end_expression(),
+        ).filter(
+            Q(season_id=season_id) | continuing_perennial,
+        ).annotate(
+            carried_over=Case(
+                When(~Q(season_id=season_id), then=Value(True)),
+                default=Value(False),
+                output_field=BooleanField(),
+            ),
+            can_edit_documentation=Value(True, output_field=BooleanField()),
+        )
 
     def _create_with_batch(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         self._created_layout_batch = None
@@ -1513,6 +1577,18 @@ class PlantingPlanViewSet(
     def perform_update(self, serializer: PlantingPlanSerializer) -> None:
         data = serializer.validated_data
         plan = serializer.instance
+        notes_only = serializer.is_notes_only_update(data)
+        season_id = resolve_season_id_from_request(self.request)
+        if season_id is not None and plan.season_id != season_id and not notes_only:
+            raise PermissionDenied('Only notes can be updated from a later season.')
+        current_user = self.request.user if self.request.user.is_authenticated else None
+        if notes_only:
+            previous_snapshot = _serialize_instance(plan)
+            instance = serializer.save(updated_by=current_user)
+            self.record_revision(
+                instance, EntityRevision.ACTION_UPDATED, previous_snapshot=previous_snapshot,
+            )
+            return
         if self.action in {'update', 'partial_update'}:
             self._require_checked_ordinary_layout(serializer)
         serializer.check_layout_occupancy(
@@ -1528,7 +1604,6 @@ class PlantingPlanViewSet(
             lock_and_check_individual_crop(crop)
         if plan.is_individual and 'individual_positions' in data:
             check_placement_on_current_parent(plan.placement_parent, data['individual_positions'])
-        current_user = self.request.user if self.request.user.is_authenticated else None
         previous_snapshot = _serialize_instance(serializer.instance)
         actual_dates_only = serializer.is_actual_date_update(serializer.validated_data)
         save_legacy_occurrence = actual_dates_only and self._apply_legacy_harvest_patch(serializer)

@@ -494,6 +494,7 @@
     "taskCancelled": "Annullata",
     "bedArea": "Superficie totale dell’aiuola (m²)",
     "originReadOnly": "Serie della stagione {{season}} · Dati della serie in sola lettura",
+    "originReadOnlyWithDocs": "Serie della stagione {{season}} · Dati di pianificazione in sola lettura (note e foto modificabili)",
     "plantingDates": "Semina e impianto",
     "seasonalRecords": "Dati della stagione",
     "recordSeason": "Stagione da visualizzare",
@@ -645,7 +646,9 @@
   },
   "carriedOver": {
     "description": "Prosegue dalla stagione {{season}}. Qui è in sola lettura.",
+    "descriptionWithDocs": "Prosegue dalla stagione {{season}}. Dati di pianificazione in sola lettura; note e foto modificabili.",
     "unknownDescription": "Serie avviata in precedenza. Qui è in sola lettura.",
+    "unknownDescriptionWithDocs": "Serie avviata in precedenza. Dati di pianificazione in sola lettura; note e foto modificabili.",
     "otherSeasonDescription": "Piano di coltivazione della stagione {{season}}. Qui è in sola lettura.",
     "openOrigin": "Apri nella stagione di origine",
     "count_one": "{{own}} avviate in questa stagione · {{count}} prosegue",

@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import TypedDict
 
-from django.db.models import F, Q
+from django.db.models import F, Q, QuerySet
 
 from farm.models import PlantingPlan, Season
 from farm.services.crop_inheritance import (
@@ -542,3 +542,38 @@ def recurring_plan_visible_in_season(
             or schedule.occupied_from != plan.planting_date
         )
     )
+
+
+def continuing_perennial_in_season_q(season: Season) -> Q:
+    """Perennial plans from an earlier season whose occupancy continues into ``season``.
+
+    Use on a queryset annotated with ``occupied_until``
+    (``PlantingPlan.occupancy_end_expression()``).
+    """
+    return (
+        Q(planning_type=PlantingPlan.PLANNING_TYPE_PERENNIAL)
+        & Q(season__deleted_at__isnull=True)
+        & Q(season__start_date__lt=season.start_date)
+        & ~Q(season_id=season.pk)
+        & carried_into_season(season)
+    )
+
+
+def scope_plans_for_documentation(project_id: int, season_id: int | None) -> QuerySet[PlantingPlan]:
+    """Return project plans whose notes/attachments may be edited in ``season_id``.
+
+    Includes plans owned by the season and continuing perennial plantings from
+    earlier seasons whose occupancy reaches into the season.
+    """
+    plans = PlantingPlan.objects.filter(project_id=project_id)
+    if season_id is None:
+        return plans
+    season = Season.objects.filter(
+        pk=season_id, project_id=project_id, deleted_at__isnull=True,
+    ).first()
+    if season is None:
+        return plans.none()
+    return plans.alias(occupied_until=PlantingPlan.occupancy_end_expression()).filter(
+        Q(season_id=season_id) | continuing_perennial_in_season_q(season),
+    )
+

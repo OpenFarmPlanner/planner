@@ -17,7 +17,7 @@ OpenFarmPlanner utilizza alcuni termini chiave in modo coerente in tutte le vist
 ## Progetto e stagione
 
 - **Progetto:** spazio di lavoro autonomo, di solito un’azienda con superfici, colture, serie, raccolte, fornitori e membri. Puoi partecipare a più progetti.
-- **Stagione:** periodo regolare di dodici mesi secondo il **Modello di stagione** del progetto (per esempio dal 1° gennaio o dal 1° ottobre). Ogni serie appartiene a una sola stagione; le colture pluriennali restano nella stagione d’origine e sono in sola lettura in quelle successive. Vedi [Progetti e stagioni](manual:projects-and-seasons).
+- **Stagione:** periodo regolare di dodici mesi secondo il **Modello di stagione** del progetto (per esempio dal 1° gennaio o dal 1° ottobre). Ogni serie appartiene a una sola stagione; le colture pluriennali restano nella stagione d’origine; nelle stagioni successive i dati di pianificazione sono in sola lettura mentre note e foto restano modificabili. Vedi [Progetti e stagioni](manual:projects-and-seasons).
 
 ## Date pianificate ed effettive
 

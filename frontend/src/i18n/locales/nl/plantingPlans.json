@@ -484,6 +484,7 @@
     "taskCancelled": "Geannuleerd",
     "bedArea": "Totale bedoppervlakte (m²)",
     "originReadOnly": "Teeltplan uit {{season}} · Plangegevens zijn alleen-lezen",
+    "originReadOnlyWithDocs": "Teeltplan uit {{season}} · Plangegevens zijn alleen-lezen (notities en foto’s bewerkbaar)",
     "plantingDates": "Zaaien en planten",
     "seasonalRecords": "Seizoensgegevens",
     "recordSeason": "Weergegeven seizoen",
@@ -630,7 +631,9 @@
   },
   "carriedOver": {
     "description": "Loopt door vanuit seizoen {{season}}. Hier alleen-lezen.",
+    "descriptionWithDocs": "Loopt door vanuit seizoen {{season}}. Plangegevens zijn alleen-lezen; notities en foto’s bewerkbaar.",
     "unknownDescription": "Eerder begonnen teelt. Hier alleen-lezen.",
+    "unknownDescriptionWithDocs": "Eerder begonnen teelt. Plangegevens zijn alleen-lezen; notities en foto’s bewerkbaar.",
     "otherSeasonDescription": "Teeltplan uit seizoen {{season}}. Hier alleen-lezen.",
     "openOrigin": "Openen in het oorspronkelijke seizoen",
     "count_one": "{{own}} gestart in dit seizoen · {{count}} loopt door",

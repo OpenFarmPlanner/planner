@@ -47,6 +47,6 @@ Sluit het patroon niet naadloos aan op het laatste seizoen, kies dan of je de tu
 3. Controleer het **Voorbeeld**. Het toont hoeveel teelten worden toegevoegd en welke niet in het doelseizoen passen.
 4. Bij conflicten in de vruchtwisseling kies je **Zonder bed kopiëren**, **Toch naar dezelfde bedden kopiëren** of **Niet kopiëren**.
 
-Meerjarige teelten lopen door en blijven in hun oorspronkelijke seizoen. In latere seizoenen zijn ze alleen-lezen; bewerk ze in het oorspronkelijke seizoen.
+Meerjarige teelten lopen door en blijven in hun oorspronkelijke seizoen. In latere seizoenen blijven de plangegevens alleen-lezen (bewerk ze in het oorspronkelijke seizoen), maar je kunt wel direct notities en foto’s toevoegen en bewerken.
 
 Met **perceelrotatie** ingeschakeld mogen percelen in een groep verschillend veel bedden hebben. Bedden worden in de ingestelde volgorde gekoppeld; teelten van overtollige bedden worden zonder bed (met ongewijzigde oppervlakte) gekopieerd en individuele beplantingen daarop worden niet gekopieerd. Grafische indelingen verhuizen ongewijzigd mee zolang alle delen zonder overlap in het doelbed passen.

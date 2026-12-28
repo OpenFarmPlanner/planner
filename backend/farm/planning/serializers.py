@@ -632,6 +632,13 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     bed_layout_period = serializers.SerializerMethodField()
     occupancy_end_date = serializers.DateField(read_only=True)
     carried_over = serializers.SerializerMethodField()
+    can_edit_documentation = serializers.SerializerMethodField(
+        read_only=True,
+        help_text=(
+            'Whether notes and photo attachments can be edited in the active season '
+            '(true for the owning season and for continuing perennial plantings in later seasons).'
+        ),
+    )
     origin_season_label = serializers.SerializerMethodField()
     created_by_user = AuditUserSerializer(source='created_by', read_only=True)
     updated_by_user = AuditUserSerializer(source='updated_by', read_only=True)
@@ -975,6 +982,12 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     def get_carried_over(self, obj: PlantingPlan) -> bool:
         return getattr(obj, 'carried_over', False)
 
+    def get_can_edit_documentation(self, obj: PlantingPlan) -> bool:
+        annotated = getattr(obj, 'can_edit_documentation', None)
+        if annotated is not None:
+            return bool(annotated)
+        return not self.get_carried_over(obj)
+
     def get_crop_life_cycle(self, obj: PlantingPlan) -> str:
         if obj.is_perennial_planting:
             return PERENNIAL
@@ -1154,10 +1167,13 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         self.layout_scene = attrs.pop('graphic_scene', None)
         attrs.pop('request_id', None)
+        notes_only = self.instance is not None and self.is_notes_only_update(attrs)
         actual_dates_only = self.instance is not None and self.is_actual_date_update(attrs)
-        if not actual_dates_only:
+        if not actual_dates_only and not notes_only:
             self._validate_minimal_identity(attrs)
         self._validate_project_scope(attrs)
+        if notes_only:
+            return attrs
         self._validate_recorded_harvest_dates(attrs)
         if actual_dates_only:
             return attrs
@@ -1607,6 +1623,11 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         fields = attrs.keys() - {'updated_by'}
         return bool(fields) and fields <= PlantingPlan.ACTUAL_DATE_FIELDS
 
+    @staticmethod
+    def is_notes_only_update(attrs: dict[str, Any]) -> bool:
+        fields = attrs.keys() - {'updated_by'}
+        return fields == {'notes'}
+
     def _apply_planned_propagation_dates(self, attrs: dict[str, Any]) -> None:
         fields = attrs.keys() & {'planned_propagation_start_date', 'planned_sowing_date'}
         if not any(attrs[field] is not None for field in fields):
@@ -1672,7 +1693,10 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             })
 
     def update(self, instance: PlantingPlan, validated_data: dict[str, Any]) -> PlantingPlan:
-        if not self.is_actual_date_update(validated_data):
+        if (
+            not self.is_actual_date_update(validated_data)
+            and not self.is_notes_only_update(validated_data)
+        ):
             cultivation = validated_data.get('cultivation_type', instance.cultivation_type)
             crop_changed = 'crop' in validated_data and validated_data['crop'] != instance.crop
             if crop_changed:

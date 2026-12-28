@@ -419,9 +419,11 @@ export const areRowsSemanticallyEqual = (
       previousRow.area_m2 === nextRow.area_m2 &&
       previousRow.plants_count === nextRow.plants_count &&
       previousRow.notes === nextRow.notes &&
+      previousRow.note_attachment_count === nextRow.note_attachment_count &&
       previousRow.crop === nextRow.crop &&
       previousRow.season === nextRow.season &&
       previousRow.carried_over === nextRow.carried_over &&
+      previousRow.can_edit_documentation === nextRow.can_edit_documentation &&
       previousRow.origin_season_label === nextRow.origin_season_label &&
       previousRow.cultivation_type === nextRow.cultivation_type &&
       (previousRow.growing_method ?? null) === (nextRow.growing_method ?? null) &&

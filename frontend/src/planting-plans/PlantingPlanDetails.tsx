@@ -64,8 +64,12 @@ interface PlantingPlanDetailsProps {
   onExpand?: () => void;
 }
 
-type PlanLoad = { plan: PlantingPlanDetail; recordSeasonId: number | undefined }
-  | { error: 'not-found' | 'load' };
+type PlanLoad = {
+  plan: PlantingPlanDetail;
+  recordSeasonId: number | undefined;
+  editSeasonId: number | undefined;
+  canDocumentInEditSeason: boolean;
+} | { error: 'not-found' | 'load' };
 type HarvestWindowSelection = { seasonId: number | undefined; year?: number; dirty: boolean };
 
 export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged, onExpand }: PlantingPlanDetailsProps) {
@@ -92,7 +96,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
   const [removingCropLayout, setRemovingCropLayout] = useState<EditableCropLayoutPlan | null>(null);
   const canUndoCropLayout = activeProjectMembership?.role === 'admin';
   const cropLayoutUndo = useCommittedGraphicUndo(canUndoCropLayout);
-  const [attachments, setAttachments] = useState<NoteAttachment[]>();
+  const [attachmentState, setAttachmentState] = useState<{ planId: number; items: NoteAttachment[] }>();
   const [attachmentLoadFailed, setAttachmentLoadFailed] = useState(false);
   const [attachmentRevision, setAttachmentRevision] = useState(0);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -123,7 +127,8 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
   const titleRef = useRef<HTMLHeadingElement>(null);
   const loadedPlan = result && 'plan' in result ? result.plan : undefined;
   const loadedPlanId = loadedPlan?.id;
-  const hasPhotos = Boolean(loadedPlan?.note_attachment_count) || attachmentRevision > 0;
+  const attachments = attachmentState?.planId === loadedPlanId ? attachmentState?.items : undefined;
+  const hasPhotos = Boolean(loadedPlan?.note_attachment_count) || Boolean(attachments?.length);
   const hasUnsavedNotes = editorOpen && draft !== (loadedPlan?.notes ?? '');
 
   const datesDirty = plantingDatesDirty || dirtyHarvestYears.size > 0;
@@ -157,8 +162,22 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
       );
       const recordSeasonId = useOrigin ? data.season! : requestedSeason;
       const plan = recordSeasonId === requestedSeason ? data : (await load(recordSeasonId)).data;
+      const nextEditableOrigin = requestedOrigin === plan.season ? requestedOrigin : undefined;
+      const nextEditSeasonId = nextEditableOrigin ?? activeSeasonId;
       if (!controller.signal.aborted) {
-        setResult({ plan, recordSeasonId });
+        setResult(current => ({
+          plan,
+          recordSeasonId,
+          editSeasonId: nextEditSeasonId,
+          canDocumentInEditSeason: recordSeasonId === nextEditSeasonId
+            ? Boolean(plan.can_edit_documentation)
+            : Boolean(
+                current && 'plan' in current
+                && current.plan.id === plan.id
+                && current.editSeasonId === nextEditSeasonId
+                && current.canDocumentInEditSeason,
+              ),
+        }));
         setRecordLoadError(undefined);
       }
     }).catch((error: unknown) => {
@@ -174,18 +193,18 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
   }, [activeProjectId, activeSeasonId, attempt, context?.activeSeasonLoading, harvestYear, planId, requestedOrigin, selectedRecordSeasonId]);
 
   useEffect(() => {
-    if (loadedPlanId === undefined || !hasPhotos) return;
+    if (loadedPlanId === undefined || (!loadedPlan?.note_attachment_count && attachmentRevision === 0)) return;
     let current = true;
     void noteAttachmentAPI.list(loadedPlanId).then(({ data }) => {
       if (current) {
-        setAttachments(data);
+        setAttachmentState({ planId: loadedPlanId, items: data });
         setAttachmentLoadFailed(false);
       }
     }).catch(() => {
       if (current) setAttachmentLoadFailed(true);
     });
     return () => { current = false; };
-  }, [attachmentRevision, hasPhotos, loadedPlanId]);
+  }, [attachmentRevision, loadedPlan?.note_attachment_count, loadedPlanId]);
 
   const locale = resolveSeasonDateLocale(i18n);
   const season = context?.projectSeasons?.find(item => item.id === loadedPlan?.season) ?? (
@@ -196,6 +215,16 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
   const editSeasonId = editableOrigin ?? activeSeasonId;
   const otherSeason = Boolean(loadedPlan && (loadedPlan.season ?? null) !== (editSeasonId ?? null));
   const canEditPlan = Boolean(loadedPlan && !otherSeason);
+  const canEditDocumentation = Boolean(
+    loadedPlan && (
+      canEditPlan
+      || (
+        result && 'plan' in result
+        && result.editSeasonId === editSeasonId
+        && result.canDocumentInEditSeason
+      )
+    ),
+  );
   const afterLayoutChange = (batchId: number | null, message: string) => {
     setAttempt(value => value + 1);
     onChanged();
@@ -274,7 +303,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
     : null;
 
   const saveNotes = async () => {
-    if (!loadedPlan || saving) return;
+    if (!loadedPlan || !canEditDocumentation || saving) return;
     setSaving(true);
     setSaveError(undefined);
     try {
@@ -390,7 +419,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
             {otherSeason && season && (
               <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
                 <Typography variant="body2" color="text.secondary">
-                  {t('details.originReadOnly', { season: season.label })}
+                  {t(canEditDocumentation ? 'details.originReadOnlyWithDocs' : 'details.originReadOnly', { season: season.label })}
                 </Typography>
                 {context?.switchActiveSeason && <Button size="small" onClick={() => context.switchActiveSeason?.(season.id)}>
                   {t(loadedPlan.carried_over ? 'carriedOver.openOrigin' : 'details.openSeason')}
@@ -464,7 +493,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
                 setAttempt(value => value + 1);
                 onChanged();
               }} />
-            {(canEditPlan || loadedPlan.notes?.trim() || hasPhotos) && (
+            {(canEditDocumentation || loadedPlan.notes?.trim() || hasPhotos) && (
               <DetailSection title={t('details.notesAndPhotos')} outlined>
                 <Stack spacing={1.5} sx={{ alignItems: 'flex-start', minWidth: 0, overflowWrap: 'anywhere' }}>
                   {loadedPlan.notes?.trim() && <RichTextViewer value={loadedPlan.notes} />}
@@ -483,7 +512,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
                     setAttachmentLoadFailed(false);
                     setAttachmentRevision(value => value + 1);
                   }} />}>{t('details.photosLoadFailed')}</Alert>}
-                  {canEditPlan && <Button onClick={() => {
+                  {canEditDocumentation && <Button onClick={() => {
                     setDraft(loadedPlan.notes ?? '');
                     setSaveError(undefined);
                     setEditorOpen(true);
@@ -600,6 +629,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
               loading={saving} noteId={loadedPlan.id} saveError={saveError}
               onAttachmentsChanged={() => {
                 setAttachmentRevision(value => value + 1);
+                setAttempt(value => value + 1);
                 onChanged();
               }} />
           </>}

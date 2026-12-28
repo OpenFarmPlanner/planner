@@ -17,7 +17,7 @@ OpenFarmPlanner uses a few core terms consistently across every view. This chapt
 ## Project and season
 
 - **Project:** a self-contained workspace—typically one farm with its growing areas, crops, planting plans, harvests, suppliers and members. You can belong to multiple projects.
-- **Season:** a regular twelve-month planning period following your project's **Season pattern** (for example starting on 1 January or 1 October). Planting plans always belong to one season; perennial plans remain in their origin season and are read-only in later seasons. See [Projects and seasons](manual:projects-and-seasons).
+- **Season:** a regular twelve-month planning period following your project's **Season pattern** (for example starting on 1 January or 1 October). Planting plans always belong to one season; perennial plans remain in their origin season; in later seasons their planning fields are read-only while notes and photos remain editable. See [Projects and seasons](manual:projects-and-seasons).
 
 ## Planned and actual dates
 

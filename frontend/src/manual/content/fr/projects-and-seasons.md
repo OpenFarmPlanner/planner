@@ -47,6 +47,6 @@ Si le modèle ne suit pas directement la dernière saison, choisissez de garder 
 3. Vérifiez l’**Aperçu**. Il indique combien de séries sont ajoutées et lesquelles ne tiennent pas dans la saison cible.
 4. En cas de conflits de rotation des cultures, choisissez **Copier sans planche**, **Copier malgré tout sur les mêmes planches** ou **Ne pas copier**.
 
-Les séries pluriannuelles se poursuivent et restent dans leur saison d’origine. Dans les saisons suivantes, elles sont en lecture seule ; modifiez-les dans leur saison d’origine.
+Les séries pluriannuelles se poursuivent et restent dans leur saison d’origine. Dans les saisons suivantes, leurs données de planification restent en lecture seule (modifiez-les dans la saison d’origine), mais vous pouvez ajouter et modifier des notes et des photos directement.
 
 Lorsque la **rotation des parcelles** est activée, les parcelles d’un groupe peuvent avoir un nombre différent de planches. Les planches sont associées dans l’ordre configuré ; les séries des planches excédentaires sont copiées sans planche (surface inchangée) et les plantations individuelles correspondantes ne sont pas copiées. Les dispositions graphiques sont conservées telles quelles dès que toutes leurs parties tiennent dans la planche cible sans chevauchement.

@@ -305,19 +305,20 @@ const DEFAULT_HIDDEN_FIELDS = [
 const PLAN_COMPANION_FIELDS = { cultivation_type: ["growing_method"] };
 const FOCUSABLE_SUMMARY_FIELDS = ["expected_harvest", "actual_harvest", "crop_loss_count"];
 const DEFAULT_PLAN_SORT: GridSortModel = [{ field: "planting_date", sort: "asc" }];
-const PLAN_NOTES = {
-  fields: [{
-    field: "notes",
-    labelKey: "common:fields.notes",
-    attachmentNoteIdField: "id",
-    attachmentCountField: "note_attachment_count",
-    compactIndicator: true,
-  }],
-};
+const PLAN_NOTES_FIELDS = [{
+  field: "notes",
+  labelKey: "common:fields.notes",
+  attachmentNoteIdField: "id",
+  attachmentCountField: "note_attachment_count",
+  compactIndicator: true,
+}];
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const isCarriedOverPlan = (row: PlantingPlanRow): boolean => Boolean(row.carried_over);
+const canDocumentPlan = (row: PlantingPlanRow): boolean => (
+  !row.carried_over || Boolean(row.can_edit_documentation)
+);
 /** The plan's area: the entered value, otherwise derived from the plant count. */
 const derivePlanAreaSqm = (row: PlantingPlanRow, plantsPerSqm: number | null): number | null => {
   if (isIndividualPlacement(row)) return null;
@@ -503,6 +504,17 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const reloadPlans = useCallback(async (): Promise<void> => {
     await gridCommandApiRef.current?.reload();
   }, []);
+  const planNotes = useMemo(() => ({
+    fields: PLAN_NOTES_FIELDS,
+    canEditRow: canDocumentPlan,
+    onSave: async ({ row, value }: { row: PlantingPlanRow; value: string }) => {
+      const { data } = await plantingPlanGridAPI.patch(row.id, { notes: value });
+      return data as PlantingPlanRow;
+    },
+    onAttachmentsChanged: async () => {
+      await reloadPlans();
+    },
+  }), [plantingPlanGridAPI, reloadPlans]);
   const loadedDetailRevision = useRef(detailRevision);
   useEffect(() => {
     if (detailRevision === loadedDetailRevision.current) return;
@@ -1353,6 +1365,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               <CarriedOverPlanIndicator
                 season={params.row.origin_season_label}
                 early={hasEarlyRecordedOccupancy(params.row)}
+                canDocument={Boolean(params.row.can_edit_documentation)}
                 tabIndex={params.hasFocus ? 0 : -1}
                 compact
               />
@@ -3519,7 +3532,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               renderHeaderAction={(item) => (
                 <Stack direction="row">
                   {item.carried_over && (
-                    <CarriedOverPlanIndicator season={item.origin_season_label} early={hasEarlyRecordedOccupancy(item)} />
+                    <CarriedOverPlanIndicator
+                      season={item.origin_season_label}
+                      early={hasEarlyRecordedOccupancy(item)}
+                      canDocument={Boolean(item.can_edit_documentation)}
+                    />
                   )}
                   <ClearingDateReviewIndicator review={item.clearing_date_review} />
                   <AppTooltip title={t("common:actions.actions")}>
@@ -4125,7 +4142,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           onColumnsPanelOpenChange={setIsColumnsPanelOpen}
           columnsPanelAnchorEl={columnsAnchorEl}
           externalFilter={gridExternalFilter}
-            notes={PLAN_NOTES}
+            notes={planNotes}
           />
           </Box>
         </PageSurface>}
@@ -4195,7 +4212,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
       <NotesDrawer
         open={mobileNotesEditor.isOpen}
-        readOnly={Boolean(mobileNotesEditor.currentRow?.carried_over)}
+        readOnly={Boolean(mobileNotesEditor.currentRow && !canDocumentPlan(mobileNotesEditor.currentRow))}
         title={t("common:fields.notes")}
         value={mobileNotesEditor.draft}
         onChange={mobileNotesEditor.setDraft}
@@ -4208,6 +4225,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         loading={mobileNotesEditor.isSaving}
         saveError={mobileNotesEditor.saveError}
         noteId={mobileNotesEditor.currentRow?.id}
+        onAttachmentsChanged={() => { void reloadPlans(); }}
         focusAttachments={mobileNotesEditor.focusAttachments}
         focusRequestId={mobileNotesEditor.focusRequestId}
       />
