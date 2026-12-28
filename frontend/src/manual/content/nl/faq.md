@@ -12,7 +12,7 @@ Plantdatums moeten binnen het seizoen van de teelt vallen. Kies het juiste seizo
 
 ## Waarom kan ik een teelt niet bewerken?
 
-Een meerjarige teelt die uit een eerder seizoen doorloopt, is in latere seizoenen alleen-lezen. Gebruik **Open het oorspronkelijke seizoen** in de details om hem te bewerken. Berekende waarden, zoals de oogstprognose, zijn alleen-lezen.
+Een meerjarige teelt die uit een eerder seizoen doorloopt, houdt zijn plangegevens in latere seizoenen alleen-lezen, maar je kunt wel direct notities en foto’s toevoegen en bewerken. Gebruik **Open het oorspronkelijke seizoen** in de details om plangegevens te wijzigen. Berekende waarden, zoals de oogstprognose, zijn alleen-lezen.
 
 ## Ik heb per ongeluk iets verwijderd
 

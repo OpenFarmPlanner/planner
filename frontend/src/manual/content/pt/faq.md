@@ -12,7 +12,7 @@ As datas de transplantação têm de ficar dentro da época da série. Escolha a
 
 ## Porque não consigo editar uma série?
 
-Uma série perene que continua de uma época anterior é só de leitura nas épocas seguintes. Para a editar, use **Abrir a época de origem** nos detalhes. Os valores calculados, como a previsão de colheita, são só de leitura.
+Uma série perene que continua de uma época anterior mantém os dados de planeamento só de leitura nas épocas seguintes, mas pode adicionar e editar notas e fotos diretamente. Para alterar os dados de planeamento, use **Abrir a época de origem** nos detalhes. Os valores calculados, como a previsão de colheita, são só de leitura.
 
 ## Eliminei algo por engano
 

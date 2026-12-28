@@ -47,6 +47,6 @@ Si el patrón no enlaza sin huecos con la última temporada, elige si mantienes 
 3. Revisa la **Vista previa**. Muestra cuántas series se añaden y cuáles no caben en la temporada de destino.
 4. Si hay conflictos de rotación de cultivos, elige **Copiar sin bancal**, **Copiar igualmente en los mismos bancales** o **No copiar**.
 
-Las series plurianuales continúan y se quedan en su temporada original. En temporadas posteriores son de solo lectura; edítalas en su temporada de origen.
+Las series plurianuales continúan y se quedan en su temporada original. En temporadas posteriores sus datos de planificación siguen siendo de solo lectura (edítalos en la temporada de origen), pero puedes añadir y editar notas y fotos directamente.
 
 Con la **rotación de parcelas** activada, las parcelas de un grupo pueden tener distinto número de bancales. Los bancales se asignan en el orden configurado; los planes de los bancales sobrantes se copian sin bancal (superficie sin cambios) y las plantaciones individuales en ellos no se copian. Las disposiciones gráficas se trasladan sin cambios cuando todas sus partes caben en el bancal de destino sin solaparse.

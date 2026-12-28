@@ -102,7 +102,8 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
   const { t } = useTranslation('common');
   const { blockInGuestDemo } = useGuestDemoGuard();
   const [activeTab, setActiveTab] = useState<'edit' | 'preview'>('edit');
-  const [attachments, setAttachments] = useState<NoteAttachment[]>([]);
+  const [attachmentState, setAttachmentState] = useState<{ noteId: number; items: NoteAttachment[] }>({ noteId: -1, items: [] });
+  const attachments = open && noteId && attachmentState.noteId === noteId ? attachmentState.items : [];
   const [uploading, setUploading] = useState<boolean>(false);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
@@ -123,15 +124,19 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
   const loadAttachments = async (): Promise<void> => {
     if (!noteId) return;
     const response = await noteAttachmentAPI.list(noteId);
-    setAttachments(response.data);
+    setAttachmentState({ noteId, items: response.data });
   };
 
   useEffect(() => {
-    if (open) {
-      setActiveTab('edit');
-      setConfirmDiscardOpen(false);
-      void loadAttachments();
-    }
+    if (!open) return;
+    setActiveTab('edit');
+    setConfirmDiscardOpen(false);
+    if (!noteId) return;
+    let cancelled = false;
+    void noteAttachmentAPI.list(noteId).then((response) => {
+      if (!cancelled) setAttachmentState({ noteId, items: response.data });
+    }).catch(() => {});
+    return () => { cancelled = true; };
   }, [open, noteId]);
 
   useEffect(() => {
@@ -391,6 +396,7 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (file) openCropDialog(file);
+                      e.target.value = '';
                     }}
                   />
                 </Button>

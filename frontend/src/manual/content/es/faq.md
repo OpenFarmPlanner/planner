@@ -12,7 +12,7 @@ Las fechas de trasplante deben quedar dentro de la temporada de la serie. Elige 
 
 ## ¿Por qué no puedo editar una serie?
 
-Una serie plurianual que continúa desde una temporada anterior es de solo lectura en las temporadas posteriores. Usa **Abrir temporada de origen** en sus detalles para editarla. Los valores calculados, como la previsión de cosecha, son de solo lectura.
+Una serie plurianual que continúa desde una temporada anterior mantiene sus datos de planificación de solo lectura en temporadas posteriores, pero puedes añadir y editar notas y fotos directamente. Usa **Abrir temporada de origen** en sus detalles para cambiar los datos de planificación. Los valores calculados, como la previsión de cosecha, son de solo lectura.
 
 ## He borrado algo por error
 

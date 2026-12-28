@@ -12,7 +12,7 @@ Pflanztermine müssen innerhalb der Saison des Anbauplans liegen. Wähle die pas
 
 ## Warum kann ich einen Anbauplan nicht bearbeiten?
 
-Läuft ein mehrjähriger Anbauplan aus einer früheren Saison weiter, ist er in späteren Saisonen nur lesbar. Öffne über die Details die **Ursprüngliche Saison**, um ihn zu bearbeiten. Berechnete Werte wie die Ernteprognose sind schreibgeschützt.
+Läuft ein mehrjähriger Anbauplan aus einer früheren Saison weiter, bleiben seine Planungsdaten in späteren Saisonen schreibgeschützt; Notizen und Fotos kannst du aber direkt ergänzen. Öffne über die Details die **Ursprüngliche Saison**, um Planungsdaten zu ändern. Berechnete Werte wie die Ernteprognose sind schreibgeschützt.
 
 ## Ich habe etwas versehentlich gelöscht
 

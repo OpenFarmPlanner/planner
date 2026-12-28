@@ -494,6 +494,7 @@
     "taskCancelled": "Annulée",
     "bedArea": "Surface totale de la planche (m²)",
     "originReadOnly": "Série de {{season}} · Données de la série en lecture seule",
+    "originReadOnlyWithDocs": "Série de {{season}} · Données de planification en lecture seule (notes et photos modifiables)",
     "plantingDates": "Semis et plantation",
     "seasonalRecords": "Données de la saison",
     "recordSeason": "Saison à afficher",
@@ -645,7 +646,9 @@
   },
   "carriedOver": {
     "description": "Se poursuit depuis la saison {{season}}. Lecture seule ici.",
+    "descriptionWithDocs": "Se poursuit depuis la saison {{season}}. Données de planification en lecture seule ; notes et photos modifiables.",
     "unknownDescription": "Série commencée précédemment. Lecture seule ici.",
+    "unknownDescriptionWithDocs": "Série commencée précédemment. Données de planification en lecture seule ; notes et photos modifiables.",
     "otherSeasonDescription": "Plan de culture de la saison {{season}}. Lecture seule ici.",
     "openOrigin": "Ouvrir dans la saison d’origine",
     "count_one": "{{own}} démarrées cette saison · {{count}} se poursuit",

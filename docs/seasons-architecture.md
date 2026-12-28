@@ -129,7 +129,11 @@ description), one level down:
   ([operational dates](./bed-occupancy.md#operational-dates-2371)).
   That view uses the same plan ID, read-only status and origin action.
   A read returns `carried_over` and the originating season label. The plan's
-  ID and season assignment stay the same. For a perennial with a configured
+  ID and season assignment stay the same. A continuing perennial planting
+  from an earlier season accepts notes and photo attachments in the later
+  season (`can_edit_documentation`): a session PATCH that writes only `notes`
+  and the note-attachment endpoints resolve it there, while every other field
+  stays read-only outside the owning season. For a perennial with a configured
   annual window, `seasonal_harvest` gives the ordered, inclusive `periods`
   that intersect the selected season, the effective `occupancy_start_date`,
   a `planting_recorded` flag for an

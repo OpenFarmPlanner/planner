@@ -17,7 +17,7 @@ OpenFarmPlanner verwendet einige zentrale Begriffe durchgängig in allen Ansicht
 ## Projekt und Saison
 
 - **Projekt:** ein eigenständiger Arbeitsbereich, meist ein Betrieb mit seinen Flächen, Kulturen, Anbauplänen, Ernten, Lieferanten und Mitgliedern. Du kannst Mitglied in mehreren Projekten sein.
-- **Saison:** ein Planungszeitraum von regulär zwölf Monaten gemäß dem **Saison-Muster** deines Projekts (zum Beispiel ab 1. Januar oder 1. Oktober). Anbaupläne gehören immer zu genau einer Saison; mehrjährige Kulturen bleiben in ihrer Ursprungssaison und sind in späteren Saisonen nur lesbar. Details siehe [Projekte und Saisonen](manual:projects-and-seasons).
+- **Saison:** ein Planungszeitraum von regulär zwölf Monaten gemäß dem **Saison-Muster** deines Projekts (zum Beispiel ab 1. Januar oder 1. Oktober). Anbaupläne gehören immer zu genau einer Saison; mehrjährige Kulturen bleiben in ihrer Ursprungssaison; in späteren Saisonen sind ihre Planungsdaten schreibgeschützt, während Notizen und Fotos bearbeitbar bleiben. Details siehe [Projekte und Saisonen](manual:projects-and-seasons).
 
 ## Geplante und tatsächliche Termine
 

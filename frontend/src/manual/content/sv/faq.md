@@ -12,7 +12,7 @@ Planteringsdatumet måste ligga inom odlingsplanens säsong. Välj rätt säsong
 
 ## Varför kan jag inte ändra en odlingsplan?
 
-En flerårig odlingsplan från en tidigare säsong är skrivskyddad under senare säsonger. Välj **Öppna i ursprunglig säsong** i uppgifterna om planen för att ändra den. Beräknade värden som skördeprognosen är skrivskyddade.
+En flerårig odlingsplan från en tidigare säsong har sina planeringsuppgifter skrivskyddade under senare säsonger, men du kan lägga till och redigera anteckningar och foton direkt. Välj **Öppna i ursprunglig säsong** i uppgifterna om planen för att ändra planeringsuppgifterna. Beräknade värden som skördeprognosen är skrivskyddade.
 
 ## Jag tog bort något av misstag
 

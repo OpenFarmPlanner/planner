@@ -17,7 +17,7 @@ OpenFarmPlanner usa varios conceptos clave de forma uniforme en todas las vistas
 ## Proyecto y temporada
 
 - **Proyecto:** espacio de trabajo independiente, normalmente una finca con sus superficies, cultivos, series, cosechas, proveedores y miembros. Puedes participar en varios proyectos.
-- **Temporada:** periodo habitual de doce meses según el **Patrón de temporadas** de tu proyecto (por ejemplo desde el 1 de enero o el 1 de octubre). Cada serie pertenece a una sola temporada; los cultivos plurianuales permanecen en su temporada de origen y son de solo lectura en temporadas posteriores. Ver [Proyectos y temporadas](manual:projects-and-seasons).
+- **Temporada:** periodo habitual de doce meses según el **Patrón de temporadas** de tu proyecto (por ejemplo desde el 1 de enero o el 1 de octubre). Cada serie pertenece a una sola temporada; los cultivos plurianuales permanecen en su temporada de origen; en temporadas posteriores sus datos de planificación son de solo lectura mientras que las notas y fotos siguen siendo editables. Ver [Proyectos y temporadas](manual:projects-and-seasons).
 
 ## Fechas previstas y reales
 

@@ -484,6 +484,7 @@
     "taskCancelled": "Avbruten",
     "bedArea": "Bäddens totala yta (m²)",
     "originReadOnly": "Odlingsplan från {{season}} · Uppgifterna kan bara läsas",
+    "originReadOnlyWithDocs": "Odlingsplan från {{season}} · Planeringsuppgifter kan bara läsas (anteckningar och foton kan redigeras)",
     "plantingDates": "Sådd och plantering",
     "seasonalRecords": "Säsongsuppgifter",
     "recordSeason": "Säsong att visa",
@@ -630,7 +631,9 @@
   },
   "carriedOver": {
     "description": "Fortsätter från säsongen {{season}}. Kan bara läsas här.",
+    "descriptionWithDocs": "Fortsätter från säsongen {{season}}. Planeringsuppgifter kan bara läsas; anteckningar och foton kan redigeras.",
     "unknownDescription": "Fortsätter från en tidigare plantering. Kan bara läsas här.",
+    "unknownDescriptionWithDocs": "Fortsätter från en tidigare plantering. Planeringsuppgifter kan bara läsas; anteckningar och foton kan redigeras.",
     "otherSeasonDescription": "Odlingsplan från säsongen {{season}}. Kan bara läsas här.",
     "openOrigin": "Öppna i ursprunglig säsong",
     "count_one": "{{own}} planterade den här säsongen · {{count}} fortsätter",

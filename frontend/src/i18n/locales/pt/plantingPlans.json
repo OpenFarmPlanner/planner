@@ -494,6 +494,7 @@
     "taskCancelled": "Cancelada",
     "bedArea": "Área total do canteiro (m²)",
     "originReadOnly": "Série da época {{season}} · Dados da série só de leitura",
+    "originReadOnlyWithDocs": "Série da época {{season}} · Dados de planeamento só de leitura (notas e fotos editáveis)",
     "plantingDates": "Sementeira e plantação",
     "seasonalRecords": "Registos da época",
     "recordSeason": "Época a consultar",
@@ -645,7 +646,9 @@
   },
   "carriedOver": {
     "description": "Continua da época {{season}}. Aqui é só de leitura.",
+    "descriptionWithDocs": "Continua da época {{season}}. Dados de planeamento só de leitura; notas e fotos editáveis.",
     "unknownDescription": "Série iniciada anteriormente. Aqui é só de leitura.",
+    "unknownDescriptionWithDocs": "Série iniciada anteriormente. Dados de planeamento só de leitura; notas e fotos editáveis.",
     "otherSeasonDescription": "Plano de cultivo da época {{season}}. Aqui é só de leitura.",
     "openOrigin": "Abrir na época de origem",
     "count_one": "{{own}} iniciadas nesta época · {{count}} continua",

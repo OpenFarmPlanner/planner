@@ -17,7 +17,7 @@ OpenFarmPlanner gebruikt een aantal kernbegrippen consequent in alle weergaven. 
 ## Project en seizoen
 
 - **Project:** een zelfstandige werkruimte, meestal één bedrijf met zijn oppervlakken, gewassen, teelten, oogsten, leveranciers en leden. Je kunt lid zijn van meerdere projecten.
-- **Seizoen:** een reguliere planningsperiode van twaalf maanden volgens het **Seizoenspatroon** van je project (bijvoorbeeld vanaf 1 januari of 1 oktober). Teelten horen altijd bij precies één seizoen; meerjarige teelten blijven in hun oorspronkelijke seizoen en zijn in latere seizoenen alleen-lezen. Zie [Projecten en seizoenen](manual:projects-and-seasons).
+- **Seizoen:** een reguliere planningsperiode van twaalf maanden volgens het **Seizoenspatroon** van je project (bijvoorbeeld vanaf 1 januari of 1 oktober). Teelten horen altijd bij precies één seizoen; meerjarige teelten blijven in hun oorspronkelijke seizoen; in latere seizoenen zijn de plangegevens alleen-lezen terwijl notities en foto’s bewerkbaar blijven. Zie [Projecten en seizoenen](manual:projects-and-seasons).
 
 ## Geplande en werkelijke datums
 

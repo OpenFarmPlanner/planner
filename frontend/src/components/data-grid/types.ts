@@ -146,6 +146,9 @@ export interface EditableDataGridProps<T extends EditableRow> {
   persistSortInUrl?: boolean;
   notes?: {
     fields: NotesFieldConfig[];
+    canEditRow?: (row: T) => boolean;
+    onSave?: (options: { row: T; field: string; value: string }) => Promise<T | void>;
+    onAttachmentsChanged?: (row: T) => void | Promise<void>;
   };
   /**
    * Fields whose value is only ever picked in a popover/dialog that the

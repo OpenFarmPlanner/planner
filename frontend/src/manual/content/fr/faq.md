@@ -12,7 +12,7 @@ Les dates de plantation doivent se situer dans la saison de la série. Choisisse
 
 ## Pourquoi ne puis-je pas modifier une série ?
 
-Une série pluriannuelle qui se poursuit depuis une saison antérieure est en lecture seule dans les saisons suivantes. Utilisez **Ouvrir la saison d’origine** dans ses détails pour la modifier. Les valeurs calculées comme la prévision de récolte sont en lecture seule.
+Une série pluriannuelle qui se poursuit depuis une saison antérieure garde ses données de planification en lecture seule dans les saisons suivantes, mais vous pouvez y ajouter et modifier des notes et des photos. Utilisez **Ouvrir la saison d’origine** dans ses détails pour modifier les données de planification. Les valeurs calculées comme la prévision de récolte sont en lecture seule.
 
 ## J’ai supprimé quelque chose par erreur
 
