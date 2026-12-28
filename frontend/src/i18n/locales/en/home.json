@@ -675,6 +675,11 @@
         "metaTitle": "Connect AI assistants – User manual – OpenFarmPlanner",
         "description": "Connect Claude, ChatGPT and other AI assistants to a project via MCP: sign-in, permissions, disconnecting and example questions."
       },
+      "libraryModeration": {
+        "title": "Moderating the crop library",
+        "metaTitle": "Moderating the crop library – User manual – OpenFarmPlanner",
+        "description": "Guide for moderating the crop library: your first review, how to decide, feedback to contributors, correcting decisions and more tools."
+      },
       "shortcutsAndGestures": {
         "title": "Keyboard shortcuts and gestures",
         "metaTitle": "Keyboard shortcuts and gestures – User manual – OpenFarmPlanner",

@@ -351,6 +351,7 @@
     "seedDemand": "Guida del fabbisogno di sementi",
     "youngPlantDemand": "Guida del fabbisogno di piantine",
     "suppliers": "Guida dei fornitori",
+    "moderation": "Guida alla moderazione",
     "openAria": "Apri {{label}}"
   },
   "cropActions": {

@@ -1,6 +1,7 @@
 # User manual
 
-The public user manual explains the grower workflows step by step. It is part
+The public user manual explains the grower workflows step by step, and in a
+chapter of its own (`library-moderation`) how to moderate the crop library. It is part
 of the public website, readable without an account, indexable, and searchable
 in all eight languages. It extends the in-app help; it does not replace it.
 
@@ -28,7 +29,9 @@ shorter one.
 | Manual | How do I do the whole workflow, with examples? | This document |
 
 The app links the manual from the menu at the top right (**Handbuch**, below
-the app help), the app help dialog and every page help. The links open the chapter in the app's language
+the app help), the app help dialog and every page help; an open moderator
+invitation in the account settings links the moderation chapter, so it can be
+read before accepting. The links open the chapter in the app's language
 in a new tab, so reading never interrupts the work on the page. The public
 topbar links the manual next to "About".
 

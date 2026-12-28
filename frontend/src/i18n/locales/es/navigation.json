@@ -351,6 +351,7 @@
     "seedDemand": "Ayuda sobre la necesidad de semillas",
     "youngPlantDemand": "Ayuda sobre la necesidad de plantel",
     "suppliers": "Ayuda sobre los proveedores",
+    "moderation": "Ayuda sobre la moderación",
     "openAria": "Abrir: {{label}}"
   },
   "cropActions": {

@@ -190,6 +190,37 @@
         "pinned": "Valeur figée localement – non écrasée par les mises à jour de la bibliothèque de cultures"
       }
     },
+    "moderation": {
+      "title": "Aide : Modérer la bibliothèque de cultures",
+      "intro": "Vous vérifiez ici les contributions à la bibliothèque de cultures.",
+      "sections": [
+        {
+          "title": "Examiner les contributions",
+          "points": [
+            "« Examiner » ouvre une contribution. Les valeurs qui vont ensemble forment un groupe, et vous décidez pour chaque groupe.",
+            "« Actuel » est dans la bibliothèque, « Proposé » est ce que la personne souhaite.",
+            "« Annuler » laisse la contribution ouverte, « Poser une question » demande des précisions.",
+            "La personne lit le retour ; les notes internes sont réservées à la modération."
+          ]
+        },
+        {
+          "title": "Termes",
+          "points": [
+            "Espèce cultivée : une plante avec sa propre culture et sa propre récolte, par exemple le poireau.",
+            "Synonyme : un autre nom de la même espèce, par exemple « doucette » pour la mâche.",
+            "Variété : une forme d’une espèce, par exemple la tomate cerise.",
+            "Publiée directement : parue sans examen. « Vue » n’est pas une approbation.",
+            "Niveau de contribution : détermine ce qu’un compte peut publier directement."
+          ]
+        },
+        {
+          "title": "Attention",
+          "points": [
+            "« Refuser » une proposition d’espèce prend effet immédiatement et ne peut pas être annulé."
+          ]
+        }
+      ]
+    },
     "cropLibrary": {
       "title": "Aide : Bibliothèque de cultures",
       "intro": "La bibliothèque de cultures contient des cultures publiées par la communauté, utilisables dans tous les projets.",

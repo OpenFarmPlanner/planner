@@ -679,6 +679,11 @@
         "metaTitle": "Collegare assistenti IA – Manuale – OpenFarmPlanner",
         "description": "Collegare Claude, ChatGPT e altri assistenti IA a un progetto tramite MCP: accesso, permessi, scollegamento e domande di esempio."
       },
+      "libraryModeration": {
+        "title": "Moderare la biblioteca delle colture",
+        "metaTitle": "Moderare la biblioteca delle colture – Manuale – OpenFarmPlanner",
+        "description": "Guida alla moderazione della biblioteca delle colture: primo esame, criteri di decisione, riscontri, correzioni e altri strumenti."
+      },
       "shortcutsAndGestures": {
         "title": "Scorciatoie da tastiera e gesti",
         "metaTitle": "Scorciatoie da tastiera e gesti – Manuale – OpenFarmPlanner",

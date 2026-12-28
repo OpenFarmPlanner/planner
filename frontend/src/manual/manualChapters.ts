@@ -25,6 +25,7 @@ export const MANUAL_CHAPTER_IDS = [
   'purchasing',
   'import-and-export',
   'ai-assistants',
+  'library-moderation',
   'shortcuts-and-gestures',
   'faq',
 ] as const;
@@ -111,6 +112,10 @@ const CHAPTER_SLUGS: Readonly<Record<Exclude<ManualChapterId, 'overview'>, Reado
     de: 'ki-assistenten', en: 'ai-assistants', fr: 'assistants-ia', es: 'asistentes-de-ia',
     it: 'assistenti-ia', pt: 'assistentes-de-ia', nl: 'ai-assistenten', sv: 'ai-assistenter',
   },
+  'library-moderation': {
+    de: 'kulturbibliothek-moderieren', en: 'moderating-the-crop-library', fr: 'moderer-la-bibliotheque-de-cultures', es: 'moderar-la-biblioteca-de-cultivos',
+    it: 'moderare-la-biblioteca-delle-colture', pt: 'moderar-a-biblioteca-de-culturas', nl: 'gewassenbibliotheek-modereren', sv: 'moderera-grodbiblioteket',
+  },
   'shortcuts-and-gestures': {
     de: 'tastenkuerzel-und-gesten', en: 'shortcuts-and-gestures', fr: 'raccourcis-et-gestes', es: 'atajos-y-gestos',
     it: 'scorciatoie-e-gesti', pt: 'atalhos-e-gestos', nl: 'sneltoetsen-en-gebaren', sv: 'kortkommandon-och-gester',
@@ -161,6 +166,7 @@ export const PAGE_HELP_MANUAL_CHAPTERS = {
   areas: 'growing-areas',
   crops: 'crops',
   cropLibrary: 'crops',
+  moderation: 'library-moderation',
   plantingPlans: 'planting-plans',
   calendar: 'planting-plans',
   seedDemand: 'purchasing',

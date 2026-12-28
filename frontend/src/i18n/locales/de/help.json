@@ -190,6 +190,37 @@
         "pinned": "Lokal fixierter Wert – wird bei Updates aus der Kulturbibliothek nicht überschrieben"
       }
     },
+    "moderation": {
+      "title": "Hilfe: Kulturbibliothek moderieren",
+      "intro": "Hier prüfst du, was andere zur Kulturbibliothek beitragen.",
+      "sections": [
+        {
+          "title": "Beiträge prüfen",
+          "points": [
+            "„Prüfen“ öffnet einen Beitrag. Zusammengehörige Werte bilden eine Gruppe, über die du einzeln entscheidest.",
+            "„Aktuell“ steht heute in der Bibliothek, „Vorschlag“ möchte die einreichende Person.",
+            "„Abbrechen“ lässt den Beitrag offen, „Rückfrage stellen“ fragt nach.",
+            "Die Rückmeldung liest die einreichende Person, interne Notizen nur die Moderation."
+          ]
+        },
+        {
+          "title": "Begriffe",
+          "points": [
+            "Kulturart: eine Pflanze mit eigenem Anbau und eigener Ernte, z. B. Lauch.",
+            "Synonym: ein anderer Name für dieselbe Kulturart, z. B. Porree.",
+            "Sorte: eine Variante einer Kulturart, z. B. Cherrytomate.",
+            "Direkt veröffentlicht: ohne Prüfung erschienen. „Gesehen“ ist keine Freigabe.",
+            "Beitragsstufe: legt fest, was ein Konto direkt veröffentlichen darf."
+          ]
+        },
+        {
+          "title": "Vorsicht",
+          "points": [
+            "„Ablehnen“ bei einem Kulturart-Vorschlag gilt sofort und lässt sich nicht rückgängig machen."
+          ]
+        }
+      ]
+    },
     "cropLibrary": {
       "title": "Hilfe: Kulturbibliothek",
       "intro": "Die Kulturbibliothek enthält gemeinschaftlich veröffentlichte Kulturen, die projektübergreifend genutzt werden können.",

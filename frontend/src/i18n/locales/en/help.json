@@ -190,6 +190,37 @@
         "pinned": "Value pinned locally – not overwritten by updates from the crop library"
       }
     },
+    "moderation": {
+      "title": "Help: Moderate crop library",
+      "intro": "Here you check what others contribute to the crop library.",
+      "sections": [
+        {
+          "title": "Reviewing contributions",
+          "points": [
+            "“Review” opens a contribution. Values that belong together form a group, and you decide on each group.",
+            "“Current” is in the library today, “Proposed” is what the contributor would like.",
+            "“Cancel” leaves the contribution open, “Ask a question” asks back.",
+            "The contributor reads the feedback; internal notes are for moderators only."
+          ]
+        },
+        {
+          "title": "Terms",
+          "points": [
+            "Crop species: a plant with its own cultivation and harvest, for example leek.",
+            "Synonym: another name for the same crop species, for example “zucchini” for courgette.",
+            "Variety: a form of a crop species, for example cherry tomato.",
+            "Published directly: appeared without review. “Seen” is not an approval.",
+            "Contribution level: decides what an account may publish directly."
+          ]
+        },
+        {
+          "title": "Caution",
+          "points": [
+            "“Reject” on a crop species proposal takes effect immediately and cannot be undone."
+          ]
+        }
+      ]
+    },
     "cropLibrary": {
       "title": "Help: Crop library",
       "intro": "The crop library contains community-published crops that can be used across projects.",

@@ -8,6 +8,7 @@ import { DEV_ONBOARDING_PREVIEW_STORAGE_KEY } from '../projects/devOnboardingPre
 import { AuthContext, type AuthContextValue } from '../auth/authContextShared';
 import { GLOBAL_SNACKBAR_EVENT, type GlobalSnackbarDetail } from '../utils/globalSnackbar';
 import { WhatsNewContext, type WhatsNewContextValue } from '../whatsNew/whatsNewContext';
+import { manualChapterPath } from '../manual/manualChapters';
 
 const authState = {
   user: {
@@ -399,6 +400,9 @@ describe('AccountSettingsPage', () => {
     await sectionsShown();
 
     expect(screen.getByText('Du wurdest eingeladen, die Kulturbibliothek zu moderieren.')).toBeInTheDocument();
+    // The guide can be read before accepting (#3214).
+    expect(screen.getByRole('link', { name: 'Mehr dazu im Handbuch' }))
+      .toHaveAttribute('href', manualChapterPath('library-moderation', 'de'));
     expect(screen.queryByRole('textbox', { name: 'Warum möchtest du moderieren?' })).not.toBeInTheDocument();
     expect(screen.getByTestId('moderator-team-hint')).toHaveTextContent('nicht deine E-Mail-Adresse');
     fireEvent.change(screen.getByLabelText(/Name im Moderationsteam/), { target: { value: 'Team Martin' } });

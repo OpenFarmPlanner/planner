@@ -190,6 +190,37 @@
         "pinned": "Valor fijado localmente: no se sobrescribe con las actualizaciones de la biblioteca de cultivos"
       }
     },
+    "moderation": {
+      "title": "Ayuda: Moderar la biblioteca de cultivos",
+      "intro": "Aquí revisas lo que otras personas aportan a la biblioteca de cultivos.",
+      "sections": [
+        {
+          "title": "Revisar contribuciones",
+          "points": [
+            "«Revisar» abre una contribución. Los valores que van juntos forman un grupo y decides sobre cada uno.",
+            "«Actual» es lo que hay en la biblioteca, «Propuesto» lo que quiere la persona.",
+            "«Cancelar» deja la contribución abierta, «Hacer una pregunta» consulta.",
+            "La persona lee los comentarios; las notas internas son solo para la moderación."
+          ]
+        },
+        {
+          "title": "Términos",
+          "points": [
+            "Especie de cultivo: una planta con su propio cultivo y cosecha, por ejemplo el puerro.",
+            "Sinónimo: otro nombre de la misma especie, por ejemplo «frutilla» para la fresa.",
+            "Variedad: una forma de una especie, por ejemplo el tomate cherry.",
+            "Publicada directamente: apareció sin revisión. «Vista» no es una aprobación.",
+            "Nivel de contribución: determina qué puede publicar directamente una cuenta."
+          ]
+        },
+        {
+          "title": "Atención",
+          "points": [
+            "«Rechazar» una propuesta de especie tiene efecto inmediato y no se puede deshacer."
+          ]
+        }
+      ]
+    },
     "cropLibrary": {
       "title": "Ayuda: Biblioteca de cultivos",
       "intro": "La biblioteca de cultivos contiene cultivos publicados por la comunidad que se pueden usar en todos los proyectos.",

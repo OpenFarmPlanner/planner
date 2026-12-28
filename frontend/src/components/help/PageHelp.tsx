@@ -61,6 +61,7 @@ export type HelpPageKey =
   | 'areas'
   | 'crops'
   | 'cropLibrary'
+  | 'moderation'
   | 'plantingPlans'
   | 'seedDemand'
   | 'youngPlantDemand'

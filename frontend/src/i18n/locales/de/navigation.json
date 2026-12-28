@@ -331,6 +331,7 @@
     "seedDemand": "Hilfe zu Saatgutbedarf",
     "youngPlantDemand": "Hilfe zu Jungpflanzenbedarf",
     "suppliers": "Hilfe zu Lieferanten",
+    "moderation": "Hilfe zur Moderation",
     "openAria": "{{label}} öffnen"
   },
   "cropActions": {
