@@ -86,7 +86,7 @@ export function AccountSettingsModeratorSection({
     if (hash !== `#${MODERATOR_ROLE_ANCHOR}`) return undefined;
     if (key !== initialKeyRef.current) void reload();
     const frame = window.requestAnimationFrame(() => {
-      headingRef.current?.scrollIntoView?.({ block: 'center' });
+      headingRef.current?.scrollIntoView?.({ block: 'start' });
       headingRef.current?.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
@@ -305,12 +305,13 @@ export function AccountSettingsModeratorSection({
   };
 
   return (
-    <Stack spacing={2} id={MODERATOR_ROLE_ANCHOR}>
+    <Stack spacing={2} id={MODERATOR_ROLE_ANCHOR} sx={settingsSectionScrollMarginSx}>
       <Typography
         ref={headingRef}
         component="h3"
         variant="subtitle1"
         tabIndex={-1}
+        sx={settingsSectionScrollMarginSx}
       >
         {t('moderatorRequest.title')}
       </Typography>
