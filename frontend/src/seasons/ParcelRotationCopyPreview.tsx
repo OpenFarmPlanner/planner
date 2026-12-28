@@ -1,7 +1,8 @@
 import { Alert, Box, Stack, Typography } from '@mui/material';
 import type { ParcelRotationIssue, ParcelRotationSummary } from '../api/types';
 import { useTranslation } from '../i18n';
-import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
+import { getActiveFormattingLocale } from '../utils/numberLocalization';
+import { formatSeasonCopyNumber as number } from './formatSeasonCopyNumber';
 import { SeasonCopyCheckbox, SeasonCopyDetails } from './SeasonCopyPreviewSection';
 import { SeasonCopyRotationSummary } from './SeasonCopyRotationSummary';
 
@@ -81,8 +82,6 @@ export function ParcelRotationCopyPreview({ report, checked, showCropRotation }:
   const { t } = useTranslation(['hierarchy', 'plantingPlans']);
   if (!report || !hasParcelRotationContent(report, checked)) return null;
   const locale = getActiveFormattingLocale();
-  const number = (value: number | null) => value === null
-    ? '–' : formatLocalizedNumber(value, locale, { maximumFractionDigits: 3 });
   const cropRotation = report.crop_rotation;
   const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const unchanged = report.unchanged_count ?? 0;

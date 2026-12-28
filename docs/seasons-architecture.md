@@ -698,6 +698,21 @@ actual-date rules and plan history from
   viewport-sized dialog with its action footer always in view.
   The open dialog survives switching between desktop and phone layouts.
   Details: [crop-rotation.md](./crop-rotation.md#season-copy).
+- Plans whose crop layout is not copied are listed in the preview (#3237):
+  `copy-preview` returns `unplaced_layout_plans`, `creation-options` the same per
+  target (`unplaced_layout_plans.adopt|transition|manual`, a transition covering
+  both seasons), with or without parcel rotation. Each entry names the crop, the
+  source and target growing area and the old and new area and plant count.
+  `keep_fitting_layouts` picks the plans for preview and execution alike, and
+  `unplaced_layout_count` (kept for open tabs) is always the length of that
+  list. Plans copied without a bed because the target parcel has fewer beds stay
+  in `without_bed_plans` only; plans left out by the `skip` treatment are in
+  neither. The copy dialog sends `rotation_conflicts` with or without rotation,
+  so the list follows the chosen treatment.
+- The API copy totals of season creation leave dropped individual plantings out.
+  The creation dialog adds them back from `skipped_individual_plans`, so its
+  sentence says "16 of 17" and never "all" while something is left out, and
+  keeps them apart from plans outside the period.
 - For immediate predecessor copies, **Rotate plans to the next parcel** applies
   the project's parcel sequence and bed order to the copied plans. A valid group
   selects the option by default. The date-basis choice remains independent.

@@ -60,6 +60,7 @@ from farm.services.seasons import (
     compute_setup_target_period,
     copy_planting_plans,
     create_or_resurrect_season,
+    describe_unplaced_layouts,
     distribute_planting_plans,
     find_due_but_missing_season,
     find_soft_deleted_season,
@@ -397,25 +398,29 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
                 region=self.request.active_project.region or '',
             )
             crop_rotation = preview_season_copy(service, parcel_rotation.pairs)
+        # Placed crop layouts (#1582) that no longer fit their bed are copied unplaced.
+        # Plans copied without a bed because parcel rotation has no target bed are
+        # reported separately (#3154).
+        unplaced_layout_plans = describe_unplaced_layouts(keep_fitting_layouts(
+            retain_after_rotation_conflicts(
+                target_season, parcel_rotation.pairs,
+                rotation_conflicts=options.validated_data['rotation_conflicts'],
+                language_code=resolve_request_language(request),
+            ),
+            excluded_from_list={
+                item['source_plan_id']
+                for item in parcel_rotation.summary.get('without_bed_plans', ())
+            },
+        ))
+        if parcel_rotation.summary['enabled']:
+            parcel_rotation.summary['unplaced_layout_count'] = len(unplaced_layout_plans)
         return Response({
             **crop_rotation,
             'skipped_count': skipped_count,
             'continuing_count': continuing_count,
             'unconfigured_perennial_count': unconfigured_count,
-            # Placed crop layouts (#1582) that no longer fit their bed are copied unplaced.
-            # Plans copied without a bed because parcel rotation has no target bed are
-            # reported separately (#3154).
-            'unplaced_layout_count': keep_fitting_layouts(
-                retain_after_rotation_conflicts(
-                    target_season, parcel_rotation.pairs,
-                    rotation_conflicts=options.validated_data['rotation_conflicts'],
-                    language_code=resolve_request_language(request),
-                ),
-                excluded_from_count={
-                    item['source_plan_id']
-                    for item in parcel_rotation.summary.get('without_bed_plans', ())
-                },
-            ),
+            'unplaced_layout_plans': unplaced_layout_plans,
+            'unplaced_layout_count': len(unplaced_layout_plans),
             'source_season_id': source_season.pk,
             'source_season_label': source_season.label,
             'is_preceding_source': source_season == preceding,

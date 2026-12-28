@@ -157,6 +157,9 @@
         "copyPreviewPartial_one": "Serão copiadas {{copied}} de {{count}} série de «{{label}}». Fora do período ({{skipped}}).",
         "copyPreviewPartial_other": "Serão copiadas {{copied}} de {{count}} séries de {{label}}. As {{skipped}} que ficam fora do período não serão copiadas.",
         "copyPreviewPartial_many": "Serão copiadas {{copied}} de {{count}} séries de {{label}}. As {{skipped}} que ficam fora do período não serão copiadas.",
+        "copyPreviewSome_one": "Serão copiadas {{copied}} de {{count}} série de «{{label}}».",
+        "copyPreviewSome_other": "Serão copiadas {{copied}} de {{count}} séries de {{label}}.",
+        "copyPreviewSome_many": "Serão copiadas {{copied}} de {{count}} séries de {{label}}.",
         "copyPreviewFollowup_one": "Para a época seguinte «{{label}}» serão copiadas {{copied}} de {{count}} série.",
         "copyPreviewFollowup_other": "Época seguinte {{label}}: serão copiadas {{copied}} de {{count}} séries.",
         "copyPreviewFollowup_many": "Época seguinte {{label}}: serão copiadas {{copied}} de {{count}} séries."
@@ -248,9 +251,10 @@
       "unconfiguredPerennials_one": "Será ignorada uma cultura perene com datas ou vida útil em falta ou inválidas.",
       "unconfiguredPerennials_other": "Serão ignoradas {{count, number}} culturas perenes com datas ou vida útil em falta ou inválidas.",
       "unconfiguredPerennials_many": "Serão ignoradas {{count, number}} culturas perenes com datas ou vida útil em falta ou inválidas.",
-      "unplacedLayouts_one": "{{count}} série é copiada sem posicionamento porque a sua disposição já não cabe no canteiro.",
-      "unplacedLayouts_many": "{{count}} séries são copiadas sem posicionamento porque a sua disposição já não cabe no canteiro.",
-      "unplacedLayouts_other": "{{count}} séries são copiadas sem posicionamento porque a sua disposição já não cabe no canteiro."
+      "unplacedLayoutWithoutBed": "É copiada sem canteiro",
+      "unplacedLayouts_one": "{{count}} série é copiada sem posicionamento",
+      "unplacedLayouts_many": "{{count}} séries são copiadas sem posicionamento",
+      "unplacedLayouts_other": "{{count}} séries são copiadas sem posicionamento"
     },
     "planCount_many": "{{count}} séries"
   },

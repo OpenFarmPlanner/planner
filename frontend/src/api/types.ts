@@ -4024,6 +4024,20 @@ export type ParcelRotationIssue =
   | { code: 'bed_unavailable'; bed: string }
   | { code: 'bed_capacity'; bed: string; parcel: string };
 
+/** A plan whose crop layout is not copied; areas are beds, else the parcel or location. */
+export interface UnplacedLayoutPlan {
+  source_plan_id: number;
+  crop: string;
+  source_bed_id: number | null;
+  source_bed: string | null;
+  target_bed_id: number | null;
+  target_bed: string | null;
+  old_area_sqm: number | null;
+  new_area_sqm: number | null;
+  old_plant_count: number | null;
+  new_plant_count: number | null;
+}
+
 export interface ParcelRotationSummary {
   eligible: boolean;
   available: boolean;
@@ -4051,7 +4065,7 @@ export interface ParcelRotationSummary {
     individual_count: number;
     planting_date: string | null;
   }[];
-  /** Rotated plans whose layout could not be kept on the target bed (#3154). */
+  /** @deprecated Use the unplaced layout list; kept for open tabs. */
   unplaced_layout_count?: number;
   issues: ParcelRotationIssue[];
   mappings: {
@@ -4089,6 +4103,8 @@ export interface SeasonCopyPreview {
   continuing_count?: number;
   unconfigured_perennial_count?: number;
   /** Placed crop layouts (#1582) that no longer fit their bed and are copied unplaced. */
+  unplaced_layout_plans?: UnplacedLayoutPlan[];
+  /** @deprecated The length of `unplaced_layout_plans`; kept for open tabs. */
   unplaced_layout_count?: number;
   source_season_id: number;
   source_season_label: string;
@@ -4183,6 +4199,7 @@ export interface SeasonCreationOptions {
     transition_followup: SeasonCopyCounts | null;
     manual: SeasonCopyCounts | null;
   };
+  unplaced_layout_plans?: Record<'adopt' | 'transition' | 'manual', UnplacedLayoutPlan[] | null>;
 }
 
 export interface SeasonPeriodEditPlantingConflict {

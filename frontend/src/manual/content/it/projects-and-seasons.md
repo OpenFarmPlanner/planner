@@ -44,7 +44,7 @@ Se il modello non segue senza interruzioni l’ultima stagione, scegli se manten
 
 1. Scegli la **Stagione di origine**.
 2. Facoltativo: **Usa le date effettive per pianificare**. Se manca una data effettiva, si usa la data pianificata precedente.
-3. Controlla l’**Anteprima**. Mostra quante serie vengono aggiunte e quali non rientrano nella stagione di destinazione.
+3. Controlla l’**Anteprima**. Mostra quante serie vengono aggiunte e quali non rientrano nella stagione di destinazione. Nell’anteprima puoi espandere le serie che perdono il posizionamento grafico: coltura, aiuole e, se cambiano, superficie e numero di piante. Lo stesso vale per l’anteprima mostrata quando crei una stagione.
 4. In caso di conflitti di rotazione colturale scegli **Copia senza aiuola**, **Copia comunque nelle stesse aiuole** o **Non copiare**.
 
 Le serie pluriennali proseguono e restano nella loro stagione originale. Nelle stagioni successive i dati di pianificazione restano in sola lettura (modificali nella stagione di origine), ma puoi aggiungere e modificare note e foto direttamente.

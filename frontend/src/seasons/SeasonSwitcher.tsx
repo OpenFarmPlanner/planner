@@ -39,6 +39,7 @@ import { FirstSeasonDialog } from './FirstSeasonDialog';
 import { ParcelRotationCopyPreview, ParcelRotationCopyToggle } from './ParcelRotationCopyPreview';
 import { SeasonCopyCheckbox, SeasonCopyPreviewSection } from './SeasonCopyPreviewSection';
 import { seasonCopyDialogActionsSx, seasonCopyDialogContentSx, seasonCopyDialogSlotProps, seasonCopyDialogTitleSx } from './seasonCopyDialogLayout';
+import { SeasonCopyUnplacedLayouts } from './SeasonCopyUnplacedLayouts';
 import { SeasonPatternHintButton } from './SeasonPatternHintButton';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { computeSeasonLabel, formatSeasonPeriod, resolveSeasonDateLocale } from './formatSeasonDate';
@@ -269,7 +270,8 @@ function SuggestedSeasonDialog({
     ? copyOptions?.parcel_rotation?.[previewChoice] ?? pendingRotation : null;
   const rotationFingerprint = rotateParcels ? parcelRotation?.fingerprint : null;
   const rotationWithoutBedCount = rotateParcels ? (parcelRotation?.without_bed_plans?.length ?? 0) : 0;
-  const rotationUnplacedLayoutCount = rotateParcels ? (parcelRotation?.unplaced_layout_count ?? 0) : 0;
+  const rotationSkippedIndividualCount = rotateParcels
+    ? (parcelRotation?.skipped_individual_plans?.length ?? 0) : 0;
   const copyFromLabel = selectedSource?.label ?? '';
   const followupCopyPreview = activeCopyPreview ? copyOptions?.copy_preview?.transition_followup : null;
   const checkingCopyOptions = Boolean(requestKey && !remoteResult);
@@ -277,8 +279,16 @@ function SuggestedSeasonDialog({
   const continuingCopyCount = activeCopyPreview?.continuing_count ?? 0;
   const unconfiguredCopyCount = activeCopyPreview?.unconfigured_perennial_count ?? 0;
   const excludedFromCopyCount = continuingCopyCount + unconfiguredCopyCount;
-  const activePreviewTotal = (activeCopyPreview?.total ?? 0) - excludedFromCopyCount;
-  const followupPreviewTotal = (followupCopyPreview?.total ?? 0) - excludedFromCopyCount;
+  // The API totals leave dropped individual plantings out; the sentence must not (#3237).
+  const activePreviewTotal = (activeCopyPreview?.total ?? 0) - excludedFromCopyCount
+    + rotationSkippedIndividualCount;
+  const followupPreviewTotal = (followupCopyPreview?.total ?? 0) - excludedFromCopyCount
+    + rotationSkippedIndividualCount;
+  const outsidePeriodCount = activeCopyPreview?.skipped ?? 0;
+  const copyPreviewKey = rotationSkippedIndividualCount > 0 ? 'copyPreviewSome'
+    : outsidePeriodCount > 0 ? 'copyPreviewPartial' : 'copyPreviewAll';
+  const unplacedLayoutPlans = previewChoice && activeCopyPreview
+    ? copyOptions?.unplaced_layout_plans?.[previewChoice] ?? [] : [];
 
   const resetTransientState = () => {
     setCreateError(null);
@@ -708,18 +718,18 @@ function SuggestedSeasonDialog({
                 {activeCopyPreview && activePreviewTotal > 0 ? (
                   <Typography
                     variant="body2"
-                    color={activeCopyPreview.skipped > 0 ? 'warning.dark' : 'text.secondary'}
+                    color={copyPreviewKey === 'copyPreviewAll' ? 'text.secondary' : 'warning.dark'}
                   >
-                    {t(
-                      activeCopyPreview.skipped > 0
-                        ? 'navigation:seasonSwitcher.suggestion.gap.copyPreviewPartial'
-                        : 'navigation:seasonSwitcher.suggestion.gap.copyPreviewAll',
-                      {
-                        ...activeCopyPreview,
-                        count: activePreviewTotal,
-                        label: copyFromLabel,
-                      },
-                    )}
+                    {t(`navigation:seasonSwitcher.suggestion.gap.${copyPreviewKey}`, {
+                      ...activeCopyPreview,
+                      count: activePreviewTotal,
+                      label: copyFromLabel,
+                    })}
+                  </Typography>
+                ) : null}
+                {rotationSkippedIndividualCount > 0 && outsidePeriodCount > 0 ? (
+                  <Typography variant="body2" color="warning.dark">
+                    {t('navigation:seasonSwitcher.copyDialog.skippedPlans', { count: outsidePeriodCount })}
                   </Typography>
                 ) : null}
                 {rotationWithoutBedCount > 0 ? (
@@ -737,11 +747,7 @@ function SuggestedSeasonDialog({
                     {t('navigation:seasonSwitcher.copyDialog.unconfiguredPerennials', { count: unconfiguredCopyCount })}
                   </Typography>
                 ) : null}
-                {rotationUnplacedLayoutCount > 0 ? (
-                  <Typography variant="body2" color="text.secondary" data-testid="guided-copy-unplaced-layouts">
-                    {t('navigation:seasonSwitcher.copyDialog.unplacedLayouts', { count: rotationUnplacedLayoutCount })}
-                  </Typography>
-                ) : null}
+                <SeasonCopyUnplacedLayouts plans={unplacedLayoutPlans} testId="guided-copy-unplaced-layouts" />
                 {isTransitionTwoSeason && followupCopyPreview && followupPreviewTotal > 0 ? (
                   <Typography
                     variant="body2"

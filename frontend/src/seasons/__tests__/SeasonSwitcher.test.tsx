@@ -744,4 +744,76 @@ describe('SeasonSwitcher', () => {
     await user.type(exactDateInput, '2026-09-15');
     expect(screen.queryByText('Gib ein Startdatum ein.')).not.toBeInTheDocument();
   });
+
+  describe('copy preview totals and lost placements (#3237)', () => {
+    const individual = (id: number) => ({
+      source_plan_id: id, crop: 'Tomate', source_bed_id: 7, source_bed: 'Nord 7',
+      individual_count: 6, planting_date: '2027-05-01',
+    });
+    const renderRotated = async (
+      adopt: { total: number; copied: number; skipped: number },
+      skippedIndividuals: ReturnType<typeof individual>[],
+    ) => {
+      const options: SeasonCreationOptions = {
+        ...consecutiveCreationOptions,
+        copy_preview: { ...consecutiveCreationOptions.copy_preview, adopt },
+        unplaced_layout_plans: {
+          adopt: [{
+            source_plan_id: 4, crop: 'Radieschen', source_bed_id: 2, source_bed: 'Ost 2',
+            target_bed_id: 3, target_bed: 'West 2', old_area_sqm: 7.2, new_area_sqm: 3.6,
+            old_plant_count: 240, new_plant_count: 120,
+          }],
+          transition: null,
+          manual: null,
+        },
+        parcel_rotation: {
+          adopt: {
+            eligible: true, available: true, enabled: true, fingerprint: 'a'.repeat(64),
+            continuing_count: 0, issues: [], moves: [], skipped_individual_plans: skippedIndividuals,
+            mappings: [{
+              group: 'G', source_parcel_id: 1, source_parcel: 'Ost',
+              target_parcel_id: 2, target_parcel: 'West',
+            }],
+          },
+          transition: null,
+          manual: null,
+        },
+      };
+      creationOptionsMock.mockReset().mockResolvedValue({ data: options });
+      const controller = {
+        seasons,
+        dueSuggestion: { due: true, start_date: '2026-09-01', end_date: '2027-08-31' },
+        seasonCreationOptions: options,
+      } as unknown as UseActiveSeasonReturn;
+      render(<SeasonCreateSuggestionDialog controller={controller} open onClose={vi.fn()} onEditSeasonPattern={vi.fn()} />);
+      return within(await screen.findByTestId('guided-copy-unplaced-layouts'));
+    };
+
+    it('counts dropped individual plantings in the total', async () => {
+      await renderRotated({ total: 16, copied: 16, skipped: 0 }, [individual(1)]);
+
+      expect(screen.getByText('16 von 17 Anbauplänen aus 25/26 werden übernommen.')).toBeVisible();
+      expect(screen.queryByText(/^Alle /)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Zeitraum/)).not.toBeInTheDocument();
+    });
+
+    it('keeps each reason with its own number when plans are also outside the period', async () => {
+      await renderRotated({ total: 18, copied: 16, skipped: 2 }, [individual(1)]);
+
+      expect(screen.getByText('16 von 19 Anbauplänen aus 25/26 werden übernommen.')).toBeVisible();
+      expect(screen.getByText('2 Anbaupläne passen zeitlich nicht in die Zielsaison.')).toBeVisible();
+      expect(screen.getByRole('button', { name: '1 Einzelpflanzung wird nicht kopiert (kein Zielbeet)' })).toBeVisible();
+    });
+
+    it('says all plans are copied when nothing is left out, and lists lost placements', async () => {
+      const user = userEvent.setup();
+      const list = await renderRotated({ total: 17, copied: 17, skipped: 0 }, []);
+
+      expect(screen.getByText('Alle 17 Anbaupläne aus 25/26 werden übernommen.')).toBeVisible();
+      await user.click(list.getByRole('button', { name: '1 Anbauplan wird ohne Platzierung kopiert' }));
+      expect(list.getByText('Radieschen · Ost 2 → West 2')).toBeVisible();
+      expect(list.getByText('Belegte Fläche 7,2 → 3,6 m²')).toBeVisible();
+      expect(list.getByText('Berechnete Pflanzenzahl 240 → 120')).toBeVisible();
+    });
+  });
 });

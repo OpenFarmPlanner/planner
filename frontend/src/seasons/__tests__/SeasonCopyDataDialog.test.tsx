@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -81,15 +81,65 @@ describe('SeasonCopyDataDialog', () => {
     expect(onConfirm).toHaveBeenCalledWith(2, 1, undefined, true);
   });
 
-  it('says how many placed crop layouts will be copied without their placement', async () => {
+  it('lists the plans that lose their placement with beds and changed quantities (#3237)', async () => {
+    const user = userEvent.setup();
     copyPreviewMock.mockResolvedValue({
-      data: { ...emptyPreview, total: 2, conflict_free_count: 2, unplaced_layout_count: 2 },
+      data: {
+        ...emptyPreview, total: 2, conflict_free_count: 2, unplaced_layout_count: 2,
+        unplaced_layout_plans: [
+          {
+            source_plan_id: 1, crop: 'Radieschen', source_bed_id: 12, source_bed: 'Ost 2',
+            target_bed_id: 22, target_bed: 'West 2', old_area_sqm: 7.2, new_area_sqm: 3.6,
+            old_plant_count: 240, new_plant_count: 120,
+          },
+          {
+            source_plan_id: 2, crop: 'Salat', source_bed_id: 13, source_bed: 'Ost 3',
+            target_bed_id: 13, target_bed: 'Ost 3', old_area_sqm: 2, new_area_sqm: 2,
+            old_plant_count: 8, new_plant_count: 8,
+          },
+        ],
+      },
     });
     render(<SeasonCopyDataDialog seasons={eligibleSeasons} targetSeason={targetSeason} onClose={vi.fn()} onConfirm={vi.fn()} />);
 
-    expect(await screen.findByText(
-      '2 Anbaupläne werden ohne Platzierung kopiert, weil ihre Anordnung nicht mehr ins Beet passt.',
-    )).toBeVisible();
+    const toggle = await screen.findByRole('button', { name: '2 Anbaupläne werden ohne Platzierung kopiert' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    const entries = within(screen.getByRole('list', { name: '2 Anbaupläne werden ohne Platzierung kopiert' }))
+      .getAllByRole('listitem');
+    expect(entries).toHaveLength(2);
+    expect(entries[0]).toHaveTextContent('Radieschen · Ost 2 → West 2');
+    expect(entries[0]).toHaveTextContent('Belegte Fläche 7,2 → 3,6 m²');
+    expect(entries[0]).toHaveTextContent('Berechnete Pflanzenzahl 240 → 120');
+    // Same bed: named once, unchanged values left out.
+    expect(entries[1]).toHaveTextContent(/^Salat · Ost 3$/);
+  });
+
+  it('asks for the list of the chosen conflict treatment without parcel rotation too', async () => {
+    const user = userEvent.setup();
+    copyPreviewMock.mockResolvedValue({
+      data: {
+        ...emptyPreview, total: 1, conflict_count: 1, conflict_free_count: 0,
+        items: [{
+          source_plan_id: 2, crop_label: 'Kohl', bed_id: 202, bed_name: 'S2',
+          status: 'conflict', findings: [],
+        }],
+        parcel_rotation: {
+          available: true, eligible: true, enabled: false, fingerprint: null,
+          continuing_count: 0, issues: [], moves: [],
+          mappings: [{
+            group: 'G', source_parcel_id: 1, source_parcel: 'A', target_parcel_id: 2, target_parcel: 'B',
+          }],
+        },
+      },
+    });
+    render(<SeasonCopyDataDialog seasons={eligibleSeasons} targetSeason={targetSeason} onClose={vi.fn()} onConfirm={vi.fn()} />);
+
+    // On, then off again: from here on no rotation is requested.
+    await user.click(await screen.findByRole('checkbox', { name: 'Parzellenrotation anwenden' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Parzellenrotation anwenden' }));
+    await user.click(await screen.findByRole('radio', { name: /Nicht übernehmen/ }));
+    expect(copyPreviewMock).toHaveBeenLastCalledWith(2, 1, false, false, 'skip');
   });
 
   it('explains when there is no earlier season and does not request a preview', () => {
@@ -388,6 +438,11 @@ describe('SeasonCopyDataDialog', () => {
       }],
       unplaced_layout_count: 1,
     };
+    const unplaced = [{
+      source_plan_id: 3, crop: 'Lauch', source_bed_id: 108, source_bed: 'N8',
+      target_bed_id: null, target_bed: null, old_area_sqm: 4, new_area_sqm: 4,
+      old_plant_count: null, new_plant_count: null,
+    }];
     copyPreviewMock.mockResolvedValue({
       data: {
         ...emptyPreview,
@@ -395,6 +450,7 @@ describe('SeasonCopyDataDialog', () => {
         conflict_count: 1,
         conflict_free_count: 2,
         unplaced_layout_count: 1,
+        unplaced_layout_plans: unplaced,
         items: [{
           source_plan_id: 2, crop_label: 'Kohl', bed_id: 202, bed_name: 'S2',
           status: 'conflict', findings: [],
@@ -410,6 +466,9 @@ describe('SeasonCopyDataDialog', () => {
     expect(totals).toHaveTextContent('+ 3 neu = 3');
     expect(totals).toHaveTextContent('2 davon ohne Beet');
     expect(screen.getByTestId('season-copy-unplaced-layouts')).toHaveTextContent('1 Anbauplan wird ohne Platzierung kopiert');
+
+    await user.click(screen.getByRole('button', { name: '1 Anbauplan wird ohne Platzierung kopiert' }));
+    expect(screen.getByText('Wird ohne Beet kopiert')).toBeVisible();
 
     const withoutBedToggle = screen.getByRole('button', { name: '1 Anbauplan wird ohne Beet kopiert' });
     await user.click(withoutBedToggle);

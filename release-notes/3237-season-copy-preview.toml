@@ -1,0 +1,35 @@
+id = "3237-season-copy-preview"
+category = "fixed"
+highlight = false
+
+[text.de]
+title = "Vorschau beim Kopieren einer Saison stimmt jetzt"
+summary = "Die Gesamtzahl zählt nicht übernommene Einzelpflanzungen mit, und du kannst aufklappen, welche Anbaupläne ihre Platzierung verlieren."
+
+[text.en]
+title = "Season copy preview is now accurate"
+summary = "The total includes individual plantings that are not copied, and you can expand which planting plans lose their placement."
+
+[text.fr]
+title = "L’aperçu de copie de saison est désormais exact"
+summary = "Le total compte les plantations individuelles non copiées, et vous pouvez déplier les séries qui perdent leur placement."
+
+[text.es]
+title = "La vista previa al copiar una temporada es correcta"
+summary = "El total incluye las plantaciones individuales que no se copian, y puedes desplegar qué series pierden su ubicación."
+
+[text.it]
+title = "L’anteprima di copia della stagione è corretta"
+summary = "Il totale include le piante singole non copiate, e puoi espandere le serie che perdono il posizionamento."
+
+[text.pt]
+title = "A pré-visualização da cópia de época está correta"
+summary = "O total inclui as plantações individuais não copiadas, e pode expandir as séries que perdem o posicionamento."
+
+[text.nl]
+title = "Voorbeeld bij het kopiëren van een seizoen klopt nu"
+summary = "Het totaal telt niet-gekopieerde individuele beplantingen mee, en je kunt uitklappen welke teelten hun plaatsing verliezen."
+
+[text.sv]
+title = "Förhandsgranskningen vid säsongskopiering stämmer"
+summary = "Totalen räknar med enskilda planteringar som inte kopieras, och du kan fälla ut vilka planer som förlorar sin placering."
