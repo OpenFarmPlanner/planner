@@ -2074,6 +2074,29 @@ test('shows dimensions along the selected Graphic location axes throughout a ful
   expect(await apiRequest(page, 'GET', `/locations/${location.id}/`)).toMatchObject(dimensions);
 });
 
+test('keeps the keyboard focus that moved on while the zoom menu was closing', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphical-zoom-focus', { loginAsAdmin: true });
+  const { results: [location] } = await apiRequest<{ results: { id: number; name: string }[] }>(page, 'GET', '/locations/');
+  await apiRequest(page, 'PATCH', `/locations/${location.id}/`, { length_m: 20, width_m: 10 });
+  await apiRequest(page, 'POST', '/fields/', { name: 'Fokusparzelle', location: location.id, length_m: 6, width_m: 4 });
+  await page.goto('/app/fields-beds');
+  await openPlanningDestination(page, 'graphic-planning');
+  const zoomTo = page.getByRole('menuitem', { name: 'Auf Auswahl zoomen', exact: true });
+  const parcelTarget = page.getByRole('button', { name: 'Parzelle · Fokusparzelle' });
+  await parcelTarget.press('Shift+F10');
+  // Moves the focus while the menu's exit transition is still running.
+  await zoomTo.evaluate(async (item: HTMLElement) => {
+    item.click();
+    await new Promise(requestAnimationFrame);
+    document.querySelector<HTMLElement>('[data-testid="graphical-display-mode"]')!.focus();
+  });
+  // The entries unmount at once; the empty menu stays until its exit transition ends.
+  await expect(page.locator('.ofp-custom-context-menu')).toHaveCount(0);
+  await expect(graphicDisplayButton(page)).toBeFocused();
+  await selectGraphicDisplay(page, 'Kulturen');
+});
+
 test('uses one metric zoom range for fitting a large site and working on a small measured bed', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphical-metric-zoom', { loginAsAdmin: true });
