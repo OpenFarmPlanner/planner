@@ -20,6 +20,7 @@ from django.db import connection
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from rest_framework.response import Response
 from rest_framework.test import APIClient
 
 from accounts.models import AccountTrustProfile, PublicProfile, UserProjectSettings
@@ -983,8 +984,9 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             self.assertTrue(rows_by_id[crop.pk]['public_update_available'])
 
     def test_library_state_of_decided_contributions_costs_constant_queries(self) -> None:
-        """Copies behind their entry whose proposed value was not accepted (#3232): the
-        earlier versions and the decisions are loaded once per page, in both lists."""
+        """Copies behind their entry after a partly accepted contribution (#3232), half of
+        them with the accepted value edited since (#3257): the earlier versions and the
+        decisions are loaded once per page, in both lists."""
         from farm.services.public_crops import ensure_public_crop_revision
 
         species = [crop.crop_species for crop in self.crops]
@@ -1001,7 +1003,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 crop = Crop.objects.create(
                     project=self.project, name=name, variety=name, crop_species=crop_species,
                     source_public_crop=entry, source_public_version=1,
-                    growth_duration_days=50, row_spacing_m=0.4,
+                    growth_duration_days=55 if index % 2 else 50, row_spacing_m=0.4,
                 )
                 Crop.objects.filter(pk=crop.pk).update(is_modified_from_source=True)
                 PublicCropChangeProposal.objects.create(
@@ -1011,14 +1013,29 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                     status=PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED,
                     proposed_by=self.user, reviewed_at=timezone.now(),
                     group_decisions=[
-                        {'group': 'row_spacing_m', 'fields': ['row_spacing_m'],
-                         'decision': 'reject', 'note': ''},
+                        {'group': field, 'fields': [field], 'decision': decision, 'note': ''}
+                        for field, decision in (
+                            ('growth_duration_days', 'accept'), ('row_spacing_m', 'reject'),
+                        )
                     ],
                 )
 
         self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
         urls = ('/openfarmplanner/api/crops/', '/openfarmplanner/api/public-crops/')
+        def preview_bulk_update() -> Response:
+            ids = Crop.objects.filter(project=self.project, name__startswith='Decided')
+            return self.client.post(
+                '/openfarmplanner/api/crops/bulk-library-update/preview/',
+                {
+                    'expected_project_id': self.project.id,
+                    'crop_ids': list(ids.values_list('pk', flat=True)),
+                },
+                format='json',
+            )
+
         add_decided_copies(0)
+        with CaptureQueriesContext(connection) as bulk_queries:
+            preview_bulk_update()
         counts = {}
         for url in urls:
             self.client.get(url)  # Warm the user's permission cache.
@@ -1036,11 +1053,19 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 ]
                 self.assertEqual(len(rows), 2 * ROW_COUNT)
                 for row in rows:
+                    edited = Crop.objects.get(
+                        pk=(row.get('project_import_status') or {}).get('crop_id', row['id']),
+                    ).growth_duration_days == 55
                     if 'project_import_status' in row:
-                        self.assertTrue(row['project_import_status']['is_up_to_date'])
+                        self.assertEqual(row['project_import_status']['is_up_to_date'], not edited)
                     else:
-                        self.assertEqual(row['public_not_accepted_count'], 1)
+                        self.assertEqual(row['public_not_accepted_count'], 0 if edited else 1)
                         self.assertFalse(row['public_update_available'])
+        # The ids of the request are read in one query, as in the first run.
+        with self.assertNumQueries(len(bulk_queries)):
+            preview = preview_bulk_update()
+        self.assertEqual(preview.status_code, 200, preview.json())
+        self.assertEqual(preview.json()['summary']['eligible_count'], 0)
 
     def test_crops_list_query_count_is_flat_with_methods_windows_and_neighbours(self) -> None:
         """The full crop list's timing fields (#3012): Kulturen with growing methods, a

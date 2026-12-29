@@ -40,7 +40,7 @@ tool, not part of the CI suite). Behaviour itself is described in
 | Private crop kind | general Kultur · Sorte with own values · Sorte inheriting from its Kultur |
 | Link kind | one-time import (provenance only, no sync) · not linked · own published entry (`origin_type` stays manual) · imported foreign entry · linked through "Mit diesem Eintrag verknüpfen" (foreign or own) |
 | Entry state | published · withdrawn · removed · restored · reverted to an older version · species relinked (with/without variety change) · species rejected · parked relink request |
-| Version state | aligned · linked without baseline · library ahead · library ahead but rejected · local changes · local and library changed · local changes after a declined update · proposed values not accepted (partly approved · completely rejected) |
+| Version state | aligned · linked without baseline · library ahead · library ahead but rejected · local changes · local and library changed · local changes after a declined update · proposed values not accepted (partly approved · completely rejected) · accepted value edited since (#3257) |
 | Local pins (`library_pinned_fields`) | none · pinned and otherwise aligned · pinned, library ahead in another field · pinned, library changed only the pinned field · pinned plus a local change elsewhere · pinned Sorte inheriting from a pinned Kultur |
 | Actor | established account · `new` trust account · API token (queued proposal) · project member without edit rights |
 | Actions | publish · link · sync (all pull / all push / all local / mixed) · pull (with/without releasing a pin, with/without keeping a local change) · unpin a field · reject update · unlink · re-link · relink species · remove · restore · revert · withdraw · rename variety · delete crop |
@@ -104,6 +104,11 @@ Rules that cut across cells:
   beitragen" back; a real library update ranks first. Keeping all of them
   "Nur lokal" ends in "Aktuell" with pins. Undoing the approval or reopening
   the rejection leads back to "Vorschlag in Prüfung".
+- **Accepted values** (#3257): after a full or partial approval the accepted
+  values count as synced. Changing one brings "Zur Bibliothek beitragen", never
+  a pull of the value the crop contributed itself; a library change of that or
+  any other field still brings the pull. Covered in
+  `test_public_crop_not_accepted_values.py`.
 - **Rejected species**: a rejected species withdraws/removes the entries under it, which
   the unpublished-link state shows.
 

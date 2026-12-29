@@ -167,7 +167,21 @@ The public Crop Library follows an open-data model:
   user's own contribution after the accepted part raised the version. Without
   a synced version or its revision, nothing can be told apart and every
   difference counts, as before. The bulk update, the library page and the
-  import endpoint use the same rule. The compared
+  import endpoint use the same rule.
+  **Accepted values count as synced** (#3257): an approval does not move the
+  copy's `source_public_version`, so the revision at that version is read with
+  the values of the copy's own contributions (`source_crop`) that a moderator
+  accepted after it was written, fully or per field group, completed as the
+  approval writes them (germination list, upper sowing depth, neighbour and
+  note languages). Editing such a value is then an own change to contribute,
+  not an update that would take the contributed value back. A later library
+  change of the field, a return to the earlier value included, is an update,
+  and so is every field the copy did not contribute. Nothing is stored and the
+  version stays, so other fields and other projects are unaffected. The
+  overlay is part of the one baseline (`synced_snapshot`), which the pull
+  dialog's "changed locally" and pinned changes and the bulk update's
+  classification read too. It applies only to a copy with changes of its own
+  (`is_modified_from_source`). The compared
   set comes from `CROP_COPY_FIELDS`. On a species-linked Sorte it excludes
   `crop_family` / `nutrient_demand` (they live on the species entry). A pull
   applies that same set, including variety renames shown in the preview.
@@ -470,7 +484,9 @@ The public Crop Library follows an open-data model:
      pending, accepted or directly published contribution of the field replaces
      the decision; withdrawn, closed and merged ones do not. Every other
      unpinned difference is a new local change and brings case 3/4 back, so
-     editing one of the values does too. Undoing an approval or reopening a
+     editing one of the values does too. A value that *was* accepted counts as
+     synced (#3257, above), so editing it also leads to case 3/4, not to a
+     pull. Undoing an approval or reopening a
      rejection returns the contribution to pending, i.e. case 2c. Lists load
      the baselines and the decisions once per page (`LibrarySyncIndex`).
      Like `no_local_changes`, the reason is a hint for the UI: proposing a
