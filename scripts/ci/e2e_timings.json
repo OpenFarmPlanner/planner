@@ -453,6 +453,10 @@
       "tests": 4,
       "duration_ms": 27940
     },
+    "e2e/planting-plans-harvest-start.spec.ts": {
+      "tests": 7,
+      "duration_ms": 34500
+    },
     "e2e/planting-plans-individual-placement.spec.ts": {
       "tests": 6,
       "duration_ms": 62541
