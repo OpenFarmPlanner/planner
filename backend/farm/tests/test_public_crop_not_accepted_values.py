@@ -1,4 +1,4 @@
-"""A linked crop after a moderator's decision on its own contribution (#3232)."""
+"""A linked crop after a moderator's decision on its own contribution (#3232, #3257)."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from crops.models import CropSpecies
 from crops.permissions import grant_public_library_moderator_access
 from farm.models import (
     Crop,
+    CropCompanion,
     Project,
     ProjectMembership,
     PublicCrop,
@@ -133,13 +134,14 @@ class NotAcceptedValuesCase(DRFAPITestCase):
         )
 
 
-class NotAcceptedValuesStateTest(NotAcceptedValuesCase):
     def _assert_state(self, blocked: str | None, *, update: bool = False, count: int = 0) -> None:
-        """The crop, the update preview, the bulk update and the library agree."""
-        data = self._crop_data()
-        self.assertEqual(data['public_publish_blocked_reason'], blocked)
-        self.assertEqual(data['public_update_available'], update)
-        self.assertEqual(data['public_not_accepted_count'], count)
+        """The crop, its list row, the preview, the bulk update and the library agree."""
+        rows = self.contributor_client.get(f'{API}/crops/').data['results']
+        row = next(row for row in rows if row['id'] == self.crop.pk)
+        for data in (self._crop_data(), row):
+            self.assertEqual(data['public_publish_blocked_reason'], blocked)
+            self.assertEqual(data['public_update_available'], update)
+            self.assertEqual(data['public_not_accepted_count'], count)
         preview = self.contributor_client.get(f'{API}/crops/{self.crop.pk}/public-update/')
         self.assertEqual(preview.data['available'], update)
         bulk = self.contributor_client.post(
@@ -156,6 +158,8 @@ class NotAcceptedValuesStateTest(NotAcceptedValuesCase):
             not update and blocked is not None,
         )
 
+
+class NotAcceptedValuesStateTest(NotAcceptedValuesCase):
     def test_a_partly_accepted_contribution_leaves_the_rejected_values(self) -> None:
         proposal = self._propose()
         self._approve(proposal, rejected=dict.fromkeys(SPACINGS, ''))
@@ -403,3 +407,244 @@ class NotAcceptedValuesFieldsTest(NotAcceptedValuesCase):
 
         self.assertEqual(data['public_publish_blocked_reason'], 'values_not_accepted')
         self.assertEqual(data['public_not_accepted_count'], len(fields))
+
+
+class AcceptedValuesTest(NotAcceptedValuesCase):
+    """Accepted values count as synced: editing one is no library update (#3257)."""
+
+    def _set(self, **values: Any) -> None:
+        for field, value in values.items():
+            setattr(self.crop, field, value)
+        self.crop.save()
+
+    def _refresh_crop(self) -> None:
+        self.crop.refresh_from_db()
+
+    def _update_changes(self) -> dict[str, dict[str, Any]]:
+        response = self.contributor_client.get(f'{API}/crops/{self.crop.pk}/public-update/')
+        return {change['field']: change for change in response.data['changes']}
+
+    def _bulk_groups(self) -> dict[str, dict[str, Any]]:
+        response = self.contributor_client.post(
+            f'{API}/crops/bulk-library-update/preview/',
+            {'expected_project_id': self.project.pk, 'crop_ids': [self.crop.pk]}, format='json',
+        )
+        return {group['group']: group for group in response.data['items'][0]['groups']}
+
+    def _approve_all_and_refresh(self) -> None:
+        self._approve(self._propose())
+        self._refresh_crop()
+
+    def test_editing_an_accepted_value_offers_the_contribution(self) -> None:
+        self._approve_all_and_refresh()
+
+        self._set(growth_duration_days=95)
+
+        self._assert_state(None)
+
+    def test_editing_a_partly_accepted_contributions_value_offers_the_contribution(self) -> None:
+        self._approve(self._propose(), rejected=dict.fromkeys(SPACINGS, ''))
+        self._refresh_crop()
+
+        self._set(growth_duration_days=95)
+
+        self._assert_state(None)
+
+    def test_going_back_to_the_earlier_value_offers_the_contribution(self) -> None:
+        self._approve_all_and_refresh()
+
+        self._set(growth_duration_days=90)
+
+        self._assert_state(None)
+
+        self._set(growth_duration_days=85)
+
+        self._assert_state('no_local_changes')
+
+    def test_another_change_of_the_library_is_still_offered(self) -> None:
+        proposal = self._propose()
+        self._library_edit(harvest_duration_days=30)
+        self._approve(proposal)
+        self._refresh_crop()
+        self._set(growth_duration_days=95)
+
+        self._assert_state(None, update=True)
+        self.assertEqual(
+            set(self._update_changes()), {'harvest_duration_days', 'growth_duration_days'},
+        )
+
+    def test_the_update_keeps_an_edited_accepted_value_as_the_own_change(self) -> None:
+        self._approve_all_and_refresh()
+        self._library_edit(harvest_duration_days=30)
+
+        for own_value in (95, 90):
+            with self.subTest(own_value=own_value):
+                self._set(growth_duration_days=own_value)
+                self._assert_state(None, update=True)
+                changes = self._update_changes()
+                self.assertTrue(changes['growth_duration_days']['locally_changed'])
+                self.assertFalse(changes['harvest_duration_days']['locally_changed'])
+                group = self._bulk_groups()['growth_duration_days']
+                self.assertEqual(group['classification'], 'conflict')
+                self.assertEqual(group['conflict_reason'], 'local_modified')
+
+    def test_a_later_library_change_of_an_accepted_value_is_an_update(self) -> None:
+        self._approve_all_and_refresh()
+
+        # The second one puts back what the entry held before the approval.
+        for library_value in (80, 90):
+            with self.subTest(library_value=library_value):
+                self._library_edit(growth_duration_days=library_value)
+                self._assert_state(None, update=True)
+                self.assertFalse(
+                    self._update_changes()['growth_duration_days']['locally_changed'],
+                )
+
+    def test_a_sync_after_the_approval_replaces_the_accepted_value(self) -> None:
+        self._approve_all_and_refresh()
+        self._library_edit(growth_duration_days=80)
+        self._sync(pull_fields=['growth_duration_days'])
+        self._refresh_crop()
+
+        self._set(growth_duration_days=95)
+
+        self._assert_state(None)
+
+    def test_the_latest_of_several_accepted_contributions_counts(self) -> None:
+        self._approve_all_and_refresh()
+        self._set(growth_duration_days=95)
+        self._approve(self._propose(['growth_duration_days']))
+        self._refresh_crop()
+        self._assert_state('no_local_changes')
+
+        self._set(growth_duration_days=85)
+
+        self._assert_state(None)
+
+    def test_a_later_rejection_keeps_the_earlier_acceptance(self) -> None:
+        self._approve_all_and_refresh()
+        synced_version = self.crop.source_public_version
+        self._set(growth_duration_days=95)
+        self._reject(self._propose(['growth_duration_days']))
+        # A contribution that did not come with a sync leaves the version behind.
+        Crop.objects.filter(pk=self.crop.pk).update(source_public_version=synced_version)
+
+        self._assert_state('values_not_accepted', count=1)
+
+        self._set(growth_duration_days=100)
+
+        self._assert_state(None)
+
+    def test_an_undone_approval_does_not_count(self) -> None:
+        proposal = self._propose()
+        approval = self._approve(proposal)
+        proposal.refresh_from_db()
+        response = self.moderator_client.post(
+            self._proposal_url(proposal, 'undo-approve'),
+            {
+                'expected_proposal_updated_at': proposal.updated_at.isoformat(),
+                'undo_token': approval.data['approval_undo']['token'],
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self._library_edit(growth_duration_days=85)
+        self._refresh_crop()
+
+        self._set(growth_duration_days=95)
+
+        self._assert_state(None, update=True)
+
+    def test_values_an_approval_completes_count_as_accepted_too(self) -> None:
+        self._set(sowing_depth_m=0.02, germination_light_requirement='light')
+        self._approve_all_after(['sowing_depth_m', 'germination_light_requirement'])
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.germination_types, ['light'])
+
+        self._set(
+            sowing_depth_m=0.04, sowing_depth_max_m=0.04, germination_light_requirement='dark',
+        )
+
+        self._assert_state(None)
+
+    def test_an_accepted_translation_of_the_note_counts(self) -> None:
+        self.entry.original_language_code = 'en'
+        self.entry.save(update_fields=['original_language_code'])
+        self._set(notes='Reihen säen.', notes_language_code='de')
+        self._approve_all_after(['notes'])
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.descriptions_by_language()['de'], 'Reihen säen.')
+
+        self._set(notes='Dicht säen.')
+
+        self._assert_state(None)
+
+    def test_accepted_neighbours_count(self) -> None:
+        relation = CropCompanion.objects.create(
+            project=self.project, crop=self.crop, companion_text='Onion', kind='good',
+        )
+        relation.companion_text = ''
+        relation.companion_crop = Crop.objects.create(
+            project=self.project, name='Onion',
+            crop_species=CropSpecies.objects.create(name='Onion'),
+        )
+        relation.save()
+        self._approve_all_after(['companions'])
+        self.entry.refresh_from_db()
+        self.assertEqual([item['kind'] for item in self.entry.companions], ['good'])
+
+        relation.kind = 'bad'
+        relation.save()
+
+        self._assert_state(None)
+
+    def test_a_pinned_accepted_value_is_no_change_of_the_library(self) -> None:
+        self._approve_all_and_refresh()
+        self._set(growth_duration_days=95, library_pinned_fields=['growth_duration_days'])
+        self._library_edit(harvest_duration_days=30)
+
+        response = self.contributor_client.get(f'{API}/crops/{self.crop.pk}/public-update/')
+
+        self.assertTrue(response.data['available'])
+        self.assertEqual(response.data['pinned_changes'], [])
+
+    def _approve_all_after(self, fields: list[str]) -> None:
+        self._approve(self._propose(fields))
+        self._refresh_crop()
+
+    def test_an_inherited_value_of_a_variety_counts(self) -> None:
+        kultur = self.crop
+        entry = PublicCrop.objects.create(
+            name='Beetroot', variety='Chioggia', status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=self.species, created_by=self.moderator, growth_duration_days=90,
+        )
+        ensure_public_crop_revision(entry)
+        self.entry = entry
+        self.crop = Crop.objects.create(
+            project=self.project, name='Beetroot', variety='Chioggia',
+            crop_species=self.species, source_public_crop=entry, source_public_version=1,
+            is_modified_from_source=True,
+        )
+        self._approve_all_after(['growth_duration_days'])
+
+        Crop.objects.filter(pk=kultur.pk).update(growth_duration_days=95)
+
+        data = self._crop_data()
+        self.assertIsNone(data['public_publish_blocked_reason'])
+        self.assertFalse(data['public_update_available'])
+
+    def test_another_project_linked_to_the_entry_is_offered_the_update(self) -> None:
+        other = Project.objects.create(name='Elsewhere', slug='elsewhere')
+        ProjectMembership.objects.create(user=self.contributor, project=other, role='member')
+        linked = Crop.objects.create(
+            project=other, name='Beetroot', crop_species=self.species,
+            source_public_crop=self.entry, source_public_version=1, growth_duration_days=95,
+            is_modified_from_source=True,
+        )
+        self._approve_all_and_refresh()
+
+        response = self.contributor_client.get(
+            f'{API}/crops/{linked.pk}/', HTTP_X_PROJECT_ID=str(other.pk),
+        )
+
+        self.assertTrue(response.data['public_update_available'])

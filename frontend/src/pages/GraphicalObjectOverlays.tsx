@@ -779,16 +779,13 @@ export function GraphicalObjectOverlays({
       <CustomContextMenu open={Boolean(menuObject)} mouseX={menu?.point.x} mouseY={menu?.point.y}
         keyboardNavigation onClose={closeMenu} container={getGraphicalPortalContainer()} disableRestoreFocus
         onTransitionExited={() => {
-          const target = zoomFocus.current;
+          const returnTarget = zoomFocus.current ?? menuReturnFocus.current;
           zoomFocus.current = null;
-          const returnTarget = menuReturnFocus.current;
           menuReturnFocus.current = null;
-          if (target?.isConnected) target.focus({ preventScroll: true });
-          else if (returnTarget?.isConnected) {
-            const active = document.activeElement;
-            if (!active || active === document.body || active.closest('.ofp-custom-context-menu')) {
-              returnTarget.focus({ preventScroll: true });
-            }
+          if (!returnTarget?.isConnected) return;
+          const active = document.activeElement;
+          if (!active || active === document.body || active.closest('.ofp-custom-context-menu')) {
+            returnTarget.focus({ preventScroll: true });
           }
         }}
         listLabel={cropLayoutMenu?.name ?? menuObject?.name}>

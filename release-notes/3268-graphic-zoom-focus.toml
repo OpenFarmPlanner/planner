@@ -1,0 +1,28 @@
+id = "3268-graphic-zoom-focus"
+category = "fixed"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Grafik: Nach „Auf Auswahl zoomen“ springt der Tastaturfokus nicht mehr von einem inzwischen gewählten Bedienelement zurück."
+
+[text.en]
+summary = "Graphic: after “Zoom to area”, the keyboard focus no longer jumps back from a control you have moved to in the meantime."
+
+[text.fr]
+summary = "Graphique : après un zoom sur la sélection, le focus clavier ne quitte plus la commande choisie entre-temps."
+
+[text.es]
+summary = "Gráfico: tras ampliar la selección, el foco del teclado ya no abandona el control elegido mientras tanto."
+
+[text.it]
+summary = "Grafica: dopo lo zoom sulla selezione, il focus della tastiera non lascia più il comando scelto nel frattempo."
+
+[text.pt]
+summary = "Gráfico: após ampliar a seleção, o foco do teclado já não abandona o controlo escolhido entretanto."
+
+[text.nl]
+summary = "Grafiek: na inzoomen op de selectie springt de toetsenbordfocus niet meer weg van het intussen gekozen bedieningselement."
+
+[text.sv]
+summary = "Grafik: efter zoomning till markeringen hoppar tangentbordsfokus inte längre bort från den kontroll du valt under tiden."
