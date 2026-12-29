@@ -1,8 +1,11 @@
+import type { UnitSystem } from '../utils/measurementConversion';
+
 export interface ProjectMembershipInfo {
   project_id: number;
   project_name: string;
   project_region?: ProjectRegion;
   project_default_currency?: string;
+  project_unit_system?: UnitSystem;
   project_default_bed_length_m?: number | null;
   project_default_bed_width_m?: number | null;
   role: 'admin' | 'member';
