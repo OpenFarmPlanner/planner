@@ -77,7 +77,7 @@ function useActiveFilterChips(props: YieldFilterBarProps): {
   remove: (key: string) => void;
 } {
   const { crops, varieties, areas, season, filters, onFiltersChange } = props;
-  const { t, i18n } = useTranslation(['yieldOverview', 'plantingPlans', 'crops']);
+  const { t } = useTranslation(['yieldOverview', 'plantingPlans', 'crops']);
   const chips: ActiveFilterChip[] = [];
   const add = (key: string, filterLabel: string, value: string | undefined) => {
     if (value) chips.push({ key, filterLabel, label: `${filterLabel}: ${value}` });
@@ -93,10 +93,7 @@ function useActiveFilterChips(props: YieldFilterBarProps): {
     areas.fields.find(field => field.id === filters.fieldId)?.name);
   add('bed', t('plantingPlans:columns.bed'), areas.beds.find(bed => bed.id === filters.bedId)?.name);
   if (hasForecastDateRange(filters) && season) {
-    add('dates', t('filters.harvestPeriod'), formatSeasonPeriod(
-      filters.startDate || season.start_date, filters.endDate || season.end_date,
-      i18n.resolvedLanguage ?? i18n.language,
-    ));
+    add('dates', t('filters.harvestPeriod'), formatSeasonPeriod(filters.startDate || season.start_date, filters.endDate || season.end_date));
   }
   const remove = (key: string) => {
     const cleared: Record<string, Partial<YieldForecastFilters>> = {

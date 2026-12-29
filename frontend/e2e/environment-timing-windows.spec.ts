@@ -222,3 +222,101 @@ test.describe('orange advisory timing-window warnings (#2504)', () => {
   }
   });
 });
+
+test('the recommended period is shown at the planned date being edited (#3209)', async ({ page, request }, info) => {
+  test.setTimeout(90_000);
+  const scenario = `recommended-period-3209-${info.workerIndex}`;
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true, languageCode: 'de' });
+    const create = (path: string, data: Record<string, unknown>) => apiRequest<{ id: number }>(page, 'POST', path, data);
+    const year = new Date().getFullYear();
+    const season = await create('/seasons/', { start_date: `${year}-01-01`, end_date: `${year}-12-31` });
+    const location = await create('/locations/', { name: 'Standort Zeitraum' });
+    const openField = await create('/fields/', { name: 'Freiland', location: location.id, cultivation_environment: 'open_field' });
+    const tunnel = await create('/fields/', { name: 'Tunnel', location: location.id, cultivation_environment: 'polytunnel' });
+    await create('/beds/', { name: 'Außenbeet', field: openField.id, area_sqm: 12 });
+    const tunnelBed = await create('/beds/', { name: 'Tunnelbeet', field: tunnel.id, area_sqm: 12 });
+    const decade = (kind: string, start: number, end: number, environment: string | null = null) => ({
+      kind, unit: 'decade', start_month: start, start_decade: 'early', end_month: end, end_decade: 'late',
+      start_week: null, end_week: null, environment,
+    });
+    const tomato = await create('/crops/', {
+      name: 'Tomate Zeitraum', cultivation_types: ['pre_cultivation'], propagation_duration_days: 40,
+      timing_windows: [
+        decade('pre_cultivation', 2, 3), decade('planting', 5, 6), decade('planting', 3, 4, 'polytunnel'),
+      ],
+    });
+    const bare = await create('/crops/', { name: 'Ohne Zeitraum', cultivation_types: ['direct_sowing'] });
+    await create('/crops/', {
+      name: 'Salat Zeitraum', cultivation_types: ['direct_sowing'],
+      timing_windows: [decade('direct_sowing', 4, 5), decade('direct_sowing', 2, 3, 'polytunnel')],
+    });
+    const plan = await create('/planting-plans/', {
+      crop: tomato.id, bed: tunnelBed.id, season: season.id, planting_date: `${year}-04-20`,
+      cultivation_type: 'pre_cultivation', area_usage_sqm: 2,
+    });
+    const barePlan = await create('/planting-plans/', {
+      crop: bare.id, bed: tunnelBed.id, season: season.id, planting_date: `${year}-04-20`,
+      cultivation_type: 'direct_sowing', area_usage_sqm: 2,
+    });
+
+    await page.goto('/app/planting-plans');
+    const row = page.locator(`[role="row"][data-id="${plan.id}"]`);
+    await row.locator('[data-field="sowing_date"]').dblclick();
+    const sowing = row.locator('[data-field="sowing_date"] input[type="text"]');
+    const planting = row.locator('[data-field="planting_date"] input[type="text"]');
+    const hint = page.getByTestId('date-edit-hint');
+    await expect(sowing).toBeFocused();
+    await expect(sowing).toHaveAccessibleDescription('Empfohlen: Februar bis März');
+    await expect(hint).toHaveText('Empfohlen: Februar bis März');
+    const rowBox = await row.boundingBox();
+    await sowing.press('Tab');
+    await expect(planting).toBeFocused();
+    await expect(planting).toHaveAccessibleDescription('Empfohlen: Folientunnel: März bis April');
+    await expect(hint).toHaveText('Empfohlen: Folientunnel: März bis April');
+    expect((await row.boundingBox())?.height).toBe(rowBox?.height);
+    await planting.press('Escape');
+    await expect(hint).toHaveCount(0);
+
+    // Without a window the editor is unchanged.
+    const bareCell = page.locator(`[role="row"][data-id="${barePlan.id}"] [data-field="sowing_date"]`);
+    await bareCell.dblclick();
+    await expect(bareCell.locator('input[type="text"]')).toBeFocused();
+    await expect(hint).toHaveCount(0);
+    await expect(bareCell.locator('input[type="text"]')).not.toHaveAttribute('aria-describedby');
+
+    // A new row shows the period before any date, for the crop and bed as entered.
+    await page.goto('/app/planting-plans');
+    await page.getByRole('button', { name: /^Anbauplan hinzufügen/ }).first().click();
+    const newRow = page.locator('.MuiDataGrid-row--editing');
+    await newRow.locator('[data-field="crop"] input').fill('Salat Zeitraum');
+    await page.getByRole('option', { name: /^Salat Zeitraum/ }).click();
+    const newSowing = newRow.locator('[data-field="sowing_date"] input[type="text"]');
+    await newSowing.click();
+    await expect(newSowing).toHaveValue('');
+    await expect(hint).toHaveText('Empfohlen: April bis Mai');
+    await newRow.locator('[data-field="bed"]').dblclick();
+    await page.getByRole('option', { name: /^Tunnelbeet/ }).click();
+    await newSowing.click();
+    await expect(hint).toHaveText('Empfohlen: Folientunnel: Februar bis März');
+
+    // On a phone the plan form carries the same text under each date field.
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/app/planting-plans');
+    const card = page.locator(`[data-mobile-card-id="${plan.id}"]`);
+    await card.getByRole('button', { name: /Aktionen/ }).click();
+    await page.getByRole('menuitem', { name: 'Bearbeiten', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('textbox', { name: 'Aussaattermin' }))
+      .toHaveAccessibleDescription('Empfohlen: Februar bis März');
+    await expect(dialog.getByRole('textbox', { name: 'Pflanztermin' }))
+      .toHaveAccessibleDescription(/^Empfohlen: Folientunnel: März bis April /);
+    await dialog.getByRole('combobox', { name: 'Beet' }).click();
+    await page.getByRole('option', { name: /Außenbeet/ }).click();
+    await expect(dialog.getByText('Empfohlen: Mai bis Juni', { exact: true })).toBeVisible();
+    await expectNoHorizontalPageOverflow(page);
+  } finally {
+    await resetE2EScenario(request, scenario);
+  }
+});

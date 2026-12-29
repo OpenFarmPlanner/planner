@@ -4,7 +4,7 @@ import { Alert, Box, Button, List, ListItem, ListItemButton, Stack, Typography }
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { useTranslation } from '../i18n';
-import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
 import {
   bedCropDisplayName, bedCropPhaseLabel, type BedCultivationEntry, type BedCultivationPlan, type CropReference,
   type PlantingLabel,
@@ -47,15 +47,14 @@ export function GraphicalCropPreview({
   reference, entries, loading, failed, refresh, arrangements, placePlans, onPlacePlan, positionedPlans, outsidePeriodLayouts,
   onSelectLayout, labels, capacity,
 }: CropPreviewData) {
-  const { t, i18n } = useTranslation(['fields', 'common', 'ganttChart']);
+  const { t } = useTranslation(['fields', 'common', 'ganttChart']);
   const headingId = useId();
-  const locale = resolveSeasonDateLocale(i18n);
-  const dateText = (date: string) => formatSeasonDate(date, locale);
-  const interval = (start: string, end: string) => formatCropInterval(start, end, locale, t);
+  const dateText = (date: string) => formatCalendarDate(date);
+  const interval = (start: string, end: string) => formatCropInterval(start, end, t);
   const referenceText = [t('graphical.display.date'), reference.kind === 'range' ? t('graphical.display.dateRange') : null,
-    formatCropReference(reference, locale, t)].filter(Boolean).join(' · ');
+    formatCropReference(reference, t)].filter(Boolean).join(' · ');
   const occupation = (plan: BedCultivationPlan) => {
-    const period = formatCropOccupation(plan, locale, t);
+    const period = formatCropOccupation(plan, t);
     return period ? `${t('graphical.display.phase.occupancy')} · ${period}` : null;
   };
   const entryDetails = (entry: BedCultivationEntry) => {

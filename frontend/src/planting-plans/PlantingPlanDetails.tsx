@@ -528,14 +528,14 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
                 {recordSeasonOptions.length > 1 && recordSeasonId !== undefined ? (
                   <TextField id={recordSeasonControlId} select size="small" label={t('details.recordSeason')}
                     value={recordSeasonId} slotProps={{ select: { native: true } }}
-                    helperText={recordSeason && formatSeasonPeriod(recordSeason.start_date, recordSeason.end_date, locale)}
+                    helperText={recordSeason && formatSeasonPeriod(recordSeason.start_date, recordSeason.end_date)}
                     disabled={datesDirty || harvestWindowDirty || plannedHarvestDirty}
                     onChange={event => { setRecordLoadError(undefined); setSelectedRecordSeasonId(Number(event.target.value)); }}
                     sx={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
                     {recordSeasonOptions.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
                   </TextField>
                 ) : recordSeason && <Typography variant="body2" color="text.secondary">
-                  {recordSeason.label} · {formatSeasonPeriod(recordSeason.start_date, recordSeason.end_date, locale)}
+                  {recordSeason.label} · {formatSeasonPeriod(recordSeason.start_date, recordSeason.end_date)}
                 </Typography>}
                 {recordLoadError === recordSeasonId && recordLoadError !== undefined ? (
                   <Alert severity="error" action={<LoadRetryButton onClick={() => {
@@ -603,7 +603,6 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
                           areaLabel: loadedPlan.bed_name || loadedPlan.parcel_name || loadedPlan.site_name,
                           seasonLabel: season?.label,
                           plantingDate: loadedPlan.planting_date,
-                          locale,
                         }),
                       } : undefined}
                       onChanged={() => { setAttempt(value => value + 1); onChanged(); }} />

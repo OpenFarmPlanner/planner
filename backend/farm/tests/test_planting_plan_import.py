@@ -1115,6 +1115,7 @@ class PlantingPlanImportTokenTests(PlantingPlanTokenTestBase):
                 self.assertIn(next_steps[code], issue['detail'])
         self.assertFalse(self._plans().exists())
 
+    @patch('farm.services.actual_dates.latest_actual_date', new=lambda: date(2031, 12, 31))
     def test_session_import_keeps_actual_dates_history_and_bed_only_rows(self) -> None:
         self.client.force_authenticate(self.user)
         response = self.client.post(

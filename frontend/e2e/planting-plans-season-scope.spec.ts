@@ -156,10 +156,10 @@ test('the Crop Calendar follows the selected season and includes carried plans',
   }
 });
 
-type PerennialScenarioOptions = { firstHarvestDelayYears?: number; clearingDate?: string };
+type PerennialScenarioOptions = { firstHarvestDelayYears?: number; clearingDate?: string; firstYear?: number };
 
 // Shared fixture of the recurring-harvest tests: four seasons, an eight-year
-// perennial plan planted in 2025 and the table and calendar locators they use.
+// perennial plan planted in the first one and the table and calendar locators they use.
 async function openPerennialScenario(
   page: Page,
   request: APIRequestContext,
@@ -169,8 +169,9 @@ async function openPerennialScenario(
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
   const create = (path: string, data: Record<string, unknown>) => apiRequest<{ id: number }>(page, 'POST', path, data);
+  const { firstYear = 2025 } = options;
   const seasons = [];
-  for (const year of [2025, 2026, 2027, 2028]) {
+  for (const year of [0, 1, 2, 3].map(offset => firstYear + offset)) {
     seasons.push(await create('/seasons/', {
       start_date: `${year}-01-01`, end_date: `${year}-12-31`, custom_label: `Obstjahr ${year}`,
     }));
@@ -184,9 +185,9 @@ async function openPerennialScenario(
     cultivation_type: 'direct_sowing', cultivation_types: ['direct_sowing'],
   });
   const plan = await create('/planting-plans/', {
-    crop: crop.id, bed: bed.id, season: seasons[0].id, planting_date: '2025-03-15',
+    crop: crop.id, bed: bed.id, season: seasons[0].id, planting_date: `${firstYear}-03-15`,
     area_usage_sqm: 8, cultivation_type: 'direct_sowing',
-    clearing_date: options.clearingDate ?? '2028-09-10', actual_harvest_start_date: '2025-10-03',
+    clearing_date: options.clearingDate ?? `${firstYear + 3}-09-10`, actual_harvest_start_date: `${firstYear}-10-03`,
   });
 
   await page.addInitScript(() => {
@@ -209,7 +210,8 @@ async function openPerennialScenario(
   const row = page.locator(`[role="row"][data-id="${plan.id}"]`);
   const harvestStart = row.locator('[data-field="harvest_date"]');
   const harvestEnd = row.locator('[data-field="harvest_end_date"]');
-  const plantingDate = row.locator('[data-field="planting_date"]');
+  // A direct sowing's one date stands under Sowing (#3208).
+  const plantingDate = row.locator('[data-field="sowing_date"]');
 
   const bar = page.getByTestId(`task-plan-${plan.id}-occupancy`);
   const phase = bar.locator('[data-rmg-component="task-phase-band"]');
@@ -255,29 +257,30 @@ test.describe('recurring harvest dates', () => {
     }
   });
 
-  test('draws the eligible harvest in the 2027 calendar and the table, and edits the actual start', async ({ page, request }, info) => {
+  // Past years: the edited actual date must not lie in the future on the day the spec runs (#3205).
+  test('draws the eligible harvest in the third season in calendar and table, and edits the actual start', async ({ page, request }, info) => {
     const scenario = `recurring-harvest-scope-${Date.now()}`;
     try {
-      const { create, crop, plan, switchSeason, selectMode, harvestStart, harvestEnd, plantingDate, bar, phase } = await openPerennialScenario(page, request, scenario);
+      const { create, crop, plan, switchSeason, selectMode, harvestStart, harvestEnd, plantingDate, bar, phase } = await openPerennialScenario(page, request, scenario, { firstYear: 2021 });
       await page.goto('/app/gantt-chart?view=field');
-      await switchSeason(2027);
-      await expect(bar).toHaveAccessibleName(/Versuchsapfel.*Obstjahr 2025.*Geplante Saisonernte.*1\.9\.2027.*15\.10\.2027/);
+      await switchSeason(2023);
+      await expect(bar).toHaveAccessibleName(/Versuchsapfel.*Obstjahr 2021.*Geplante Saisonernte.*1\.9\.2023.*15\.10\.2023/);
       await expect(phase).toHaveCount(1);
       const barBounds = (await bar.boundingBox())!;
       const phaseBounds = (await phase.boundingBox())!;
       expect(phaseBounds.x).toBeGreaterThan(barBounds.x);
       expect(phaseBounds.x + phaseBounds.width).toBeLessThan(barBounds.x + barBounds.width);
       const months = page.locator('[data-rmg-component="timeline-unit"]');
-      const september = (await months.filter({ hasText: /^Sep.*2027$/ }).boundingBox())!;
-      const october = (await months.filter({ hasText: /^Okt.*2027$/ }).boundingBox())!;
+      const september = (await months.filter({ hasText: /^Sep.*2023$/ }).boundingBox())!;
+      const october = (await months.filter({ hasText: /^Okt.*2023$/ }).boundingBox())!;
       expect(phaseBounds.x).toBeCloseTo(september.x, 0);
       expect(phaseBounds.x + phaseBounds.width).toBeCloseTo(october.x + 15 / 31 * october.width, 0);
       await bar.focus();
       const tooltip = page.getByRole('tooltip').filter({ hasText: calendar.tooltip.seasonalHarvest });
       await expect(tooltip).toBeVisible();
-      await expect(tooltip).toContainText('15.10.2027');
-      await expect(tooltip).toContainText('15.3.2025');
-      await expect(tooltip).toContainText('10.9.2028');
+      await expect(tooltip).toContainText('15.10.2023');
+      await expect(tooltip).toContainText('15.3.2021');
+      await expect(tooltip).toContainText('10.9.2024');
       await page.keyboard.press('Escape');
       await expect(tooltip).toBeHidden();
       const calendarTaskPrefix = `[data-rmg-component="task"][data-task-id^="plan-${plan.id}-"]`;
@@ -287,24 +290,24 @@ test.describe('recurring harvest dates', () => {
 
       await page.goto('/app/planting-plans');
       await selectMode('planned');
-      await expect(harvestStart).toHaveText('1.9.2027');
-      await expect(harvestEnd).toHaveText('15.10.2027');
+      await expect(harvestStart).toHaveText('1.9.2023');
+      await expect(harvestEnd).toHaveText('15.10.2023');
       await expect(harvestStart).toHaveAttribute('aria-readonly', 'true');
       await expect(harvestEnd).toHaveAttribute('aria-readonly', 'true');
       await selectMode('actual');
       await expect(harvestStart).toHaveText('—');
       await harvestStart.press('Enter');
       const actualStart = harvestStart.getByRole('textbox', { name: 'Ist-Erntebeginn' });
-      await expect(actualStart).toHaveValue('01.09.2027');
+      await expect(actualStart).toHaveValue('01.09.2023');
       const harvest = await create('/harvests/', {
-        date: '2027-09-11', crop: crop.id, quantity: '3.5', unit: 'kg',
+        date: '2023-09-11', crop: crop.id, quantity: '3.5', unit: 'kg',
         allocations: [{ planting_plan: plan.id, quantity: '3.5' }],
       });
-      await actualStart.fill('10.09.2027');
+      await actualStart.fill('10.09.2023');
       await actualStart.press('Enter');
-      await expect(harvestStart).toHaveText('10.9.2027');
+      await expect(harvestStart).toHaveText('10.9.2023');
       await selectMode('planned');
-      await expect(harvestStart).toHaveText('1.9.2027');
+      await expect(harvestStart).toHaveText('1.9.2023');
       await selectMode('actual');
       await harvestStart.press('Enter');
       await actualStart.fill('');
@@ -312,12 +315,12 @@ test.describe('recurring harvest dates', () => {
       await expect(harvestStart).toHaveText('—');
       expect(await apiRequest(page, 'GET', `/harvests/${harvest.id}/`)).toMatchObject({ quantity: '3.500', unit: 'kg' });
       await selectMode('combined');
-      await expect(harvestStart).toHaveText('1.9.2027');
+      await expect(harvestStart).toHaveText('1.9.2023');
       await expect(harvestStart).toHaveAttribute('aria-readonly', 'false');
       await expect(harvestEnd).toHaveAttribute('aria-readonly', 'false');
-      await expect(plantingDate).toHaveText('15.3.2025');
+      await expect(plantingDate).toHaveText('15.3.2021');
       await expect(plantingDate).toHaveAccessibleDescription(
-        plans.carriedOver.editInOriginSeason.replace('{{season}}', 'Obstjahr 2025'),
+        plans.carriedOver.editInOriginSeason.replace('{{season}}', 'Obstjahr 2021'),
       );
       await page.setViewportSize({ width: 1024, height: 900 });
       await expect(harvestStart).toHaveAttribute('aria-readonly', 'false');

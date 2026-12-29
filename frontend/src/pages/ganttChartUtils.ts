@@ -6,13 +6,14 @@ import { addUtcDays, formatIsoDate, parseIsoDate } from '../utils/isoDate';
 import { formatCropDisplayName, getCropDisplayName } from '../crops/cropDisplay';
 import { getCropDisplayColor } from '../crops/displayColor';
 import { getGanttPhaseColors } from '../utils/colorContrast';
-import { getPlanSowingSchedule } from './planSowingDate';
+import { getPlanPropagationInfo, getPlanSowingSchedule } from './planSowingDate';
 import { hasEarlyRecordedOccupancy } from './plantingPlansUtils';
 import {
   hasRecordedFieldStart,
   plannedStartDeviation,
   type OperationalPlantingPlan,
 } from '../planting-plans/operationalDates';
+import { formatCalendarDate } from '../utils/dateFormat';
 
 export interface GanttTask extends Task {
   plantingPlanId?: number;
@@ -352,6 +353,56 @@ export function clipPerennialOccupancyTask(task: GanttTask, axis: CalendarDateRa
   };
 }
 
+function getSeedlingCropLabel(
+  plan: PlantingPlan,
+  crop: Crop | undefined,
+  unknownCropName: GanttTaskLabels['unknownCropName'],
+): string {
+  const cropDisplayName = getPlanCropDisplayName(plan);
+  return crop
+    ? formatCropLabel(crop, cropDisplayName || null, plan.crop_variety)
+    : formatCropDisplayLabel(cropDisplayName || unknownCropName(plan.crop), plan.crop_variety);
+}
+
+export type PropagationOmissionReason = 'plantingDate' | 'duration';
+
+export interface OmittedPropagationPlan {
+  plan: PlantingPlan & { id: number };
+  reason: PropagationOmissionReason;
+  cropLabel: string;
+  /** Undefined when the plan's crop cannot be resolved, so it cannot be edited. */
+  cropId: number | undefined;
+}
+
+/**
+ * Home-raised transplants the propagation calendar cannot draw. A plan missing
+ * both values is listed once, under the planting date. Direct sowings and
+ * bought-in plants have no propagation and are not listed.
+ */
+export function getOmittedPropagationPlans(
+  plantingPlans: PlantingPlan[],
+  crops: Crop[],
+  unknownCropName: GanttTaskLabels['unknownCropName'],
+): OmittedPropagationPlan[] {
+  const cropById = buildCropById(crops);
+  return plantingPlans.flatMap((plan) => {
+    const { id } = plan;
+    if (!id || !plan.crop) {
+      return [];
+    }
+    const crop = cropById.get(plan.crop);
+    if (!getPlanPropagationInfo(plan, crop).isPreCultivation || getPlanPreCultivationDates(plan, cropById)) {
+      return [];
+    }
+    return [{
+      plan: { ...plan, id },
+      reason: plan.planting_date ? 'duration' as const : 'plantingDate' as const,
+      cropLabel: getSeedlingCropLabel(plan, crop, unknownCropName),
+      cropId: crop?.id,
+    }];
+  });
+}
+
 /**
  * Visible time axis for the seedling (Anzucht) calendar: the earliest
  * propagation start and the latest transplant date across every pre-cultivation
@@ -394,7 +445,7 @@ export function formatSeedlingTooltipTitle(task: Pick<GanttTask, 'cropName' | 'c
 }
 
 export function formatGanttDate(value: Date, timeZone?: 'UTC'): string {
-  return value.toLocaleDateString(getActiveFormattingLocale(), { timeZone });
+  return formatCalendarDate(value, { timeZone });
 }
 
 export function formatSeasonalHarvestBands(bands: NonNullable<GanttTask['phaseBands']>): string {
@@ -985,9 +1036,7 @@ export function buildSeedlingTaskGroups({
     const crop = plan.crop ? cropById.get(plan.crop) : undefined;
 
     const cropDisplayName = getPlanCropDisplayName(plan);
-    const cropLabel = crop
-      ? formatCropLabel(crop, cropDisplayName || null, plan.crop_variety)
-      : formatCropDisplayLabel(cropDisplayName || labels.unknownCropName(plan.crop), plan.crop_variety);
+    const cropLabel = getSeedlingCropLabel(plan, crop, labels.unknownCropName);
     const groupId = `crop-${plan.crop}`;
     const group = groupsByCrop.get(groupId) ?? {
       id: groupId,

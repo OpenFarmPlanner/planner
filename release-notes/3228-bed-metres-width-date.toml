@@ -1,0 +1,28 @@
+id = "3228-bed-metres-width-date"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Beetmeter zeigen beim Bearbeiten und nach dem Speichern dasselbe; gilt die Beetbreite erst ab einem späteren Datum, nennt der Hinweis dieses Datum."
+
+[text.en]
+summary = "Bed metres show the same while editing and after saving; if the bed width is only recorded from a later date, the hint names that date."
+
+[text.fr]
+summary = "Mètres de planche identiques pendant la saisie et après l’enregistrement ; si la largeur ne vaut que plus tard, l’infobulle indique la date."
+
+[text.es]
+summary = "Metros de bancal iguales al editar y al guardar; si la anchura solo consta desde una fecha posterior, la indicación muestra esa fecha."
+
+[text.it]
+summary = "Metri di aiuola uguali in modifica e dopo il salvataggio; se la larghezza vale solo da una data successiva, il suggerimento la indica."
+
+[text.pt]
+summary = "Metros de canteiro iguais ao editar e após guardar; se a largura só constar a partir de uma data posterior, a sugestão indica essa data."
+
+[text.nl]
+summary = "Bedmeters zijn gelijk tijdens bewerken en na opslaan; geldt de breedte pas vanaf een latere datum, dan noemt de aanwijzing die datum."
+
+[text.sv]
+summary = "Bäddmeter visar samma sak före och efter att du sparat. Om bredden gäller först senare visar förklaringen datumet."

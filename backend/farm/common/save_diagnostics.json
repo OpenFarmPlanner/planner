@@ -193,6 +193,7 @@
     "growing_method_cultivation_type_mismatch",
     "actual_harvest_before_planting",
     "occupancy_after_recorded_harvest",
+    "actual_date_in_future",
     "field_name_taken",
     "bed_name_taken"
   ],

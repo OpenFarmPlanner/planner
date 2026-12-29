@@ -35,7 +35,7 @@ export function YearlessDateField({
   const [month, setMonth] = useState(1);
   const [activeDay, setActiveDay] = useState(1);
   const dayButtons = useRef<(HTMLButtonElement | null)[]>([]);
-  const format = useMemo(() => createMonthDayFormat(locale), [locale]);
+  const format = createMonthDayFormat();
   const monthFormat = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }), [locale]);
   const dayLabelFormat = useMemo(() => new Intl.DateTimeFormat(locale, {
     month: 'long', day: 'numeric', timeZone: 'UTC',

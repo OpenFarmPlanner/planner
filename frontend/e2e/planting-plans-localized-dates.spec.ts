@@ -14,7 +14,7 @@ async function createLocalizedDateFixture(
   page: Page,
   request: APIRequestContext,
   scenario: string,
-  language: 'nl' | 'fr' | 'en',
+  language: 'nl' | 'fr' | 'en' | 'sv',
 ): Promise<LocalizedDateFixture> {
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
   await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: language });
@@ -86,7 +86,7 @@ test.describe('planting plans localized dates (#3073)', () => {
       await page.getByRole('menuitemradio', { name: 'Gepland', exact: true }).click();
 
       const row = page.locator(`[role="row"][data-id="${fixture.planId}"]`);
-      const cell = row.locator('[data-field="planting_date"]');
+      const cell = row.locator('[data-field="sowing_date"]');
       const input = cell.getByRole('textbox');
       await expect(cell).toHaveText('1-5-2026');
 
@@ -125,7 +125,7 @@ test.describe('planting plans localized dates (#3073)', () => {
     await page.getByRole('menuitemradio', { name: 'Prévues', exact: true }).click();
 
     const row = page.locator(`[role="row"][data-id="${fixture.planId}"]`);
-    const cell = row.locator('[data-field="planting_date"]');
+    const cell = row.locator('[data-field="sowing_date"]');
     const input = cell.getByRole('textbox');
 
     await cell.dblclick();
@@ -141,7 +141,7 @@ test.describe('planting plans localized dates (#3073)', () => {
     await expect(input).toHaveValue('31/01/2026');
   });
 
-  test('English UI rejects ambiguous slash dates and reports the date validation error', async ({ page, request }) => {
+  test('English UI shows day-first slashes, reads them as day/month/year and rejects impossible dates', async ({ page, request }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     const fixture = await createLocalizedDateFixture(page, request, `localized-dates-en-${Date.now()}`, 'en');
     await page.goto('/app/planting-plans');
@@ -149,23 +149,62 @@ test.describe('planting plans localized dates (#3073)', () => {
     await page.getByRole('menuitemradio', { name: 'Planned', exact: true }).click();
 
     const row = page.locator(`[role="row"][data-id="${fixture.planId}"]`);
-    const cell = row.locator('[data-field="planting_date"]');
+    const cell = row.locator('[data-field="sowing_date"]');
     const input = cell.getByRole('textbox');
-
-    const puts: string[] = [];
-    page.on('request', (req) => {
-      if (new URL(req.url()).pathname === `/api/planting-plans/${fixture.planId}/` && req.method() === 'PUT') {
-        puts.push(req.url());
-      }
-    });
+    await expect(cell).toHaveText('01/05/2026');
 
     await cell.dblclick();
-    await expect(input).toHaveAttribute('placeholder', 'DD.MM.YYYY');
-    await input.fill('1/2/2006');
+    await expect(input).toHaveAttribute('placeholder', 'DD/MM/YYYY');
+    await expect(input).toHaveValue('01/05/2026');
+    await input.fill('2/4/2026');
+    const save = page.waitForResponse((res) =>
+      new URL(res.url()).pathname === `/api/planting-plans/${fixture.planId}/` && res.request().method() === 'PUT');
     await input.press('Enter');
+    expect((await save).ok()).toBeTruthy();
+    await expect(cell).toHaveText('02/04/2026');
+    expect((await fixture.getPlan()).planting_date).toBe('2026-04-02');
 
-    await expect(page.getByText('Enter a valid date.')).toBeVisible();
-    expect(puts).toEqual([]);
-    expect((await fixture.getPlan()).planting_date).toBe('2026-05-01');
+    await cell.dblclick();
+    await input.fill('31/4/2026');
+    await input.press('Enter');
+    await expect(page.getByText('Enter a valid sowing date.')).toBeVisible();
+    expect((await fixture.getPlan()).planting_date).toBe('2026-04-02');
+  });
+
+  test('Swedish UI shows and reads year-month-day and moves through the segments in that order', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    const fixture = await createLocalizedDateFixture(page, request, `localized-dates-sv-${Date.now()}`, 'sv');
+    await page.goto('/app/planting-plans');
+    await page.getByRole('button', { name: /^Datumvy / }).click();
+    await page.getByRole('menuitemradio', { name: 'Planerade', exact: true }).click();
+
+    const row = page.locator(`[role="row"][data-id="${fixture.planId}"]`);
+    const cell = row.locator('[data-field="sowing_date"]');
+    const input = cell.getByRole('textbox');
+    const selected = () => input.evaluate((element: HTMLInputElement) =>
+      element.value.slice(element.selectionStart ?? 0, element.selectionEnd ?? 0));
+    await expect(cell).toHaveText('2026-05-01');
+
+    await cell.dblclick();
+    await expect(input).toHaveAttribute('placeholder', 'ÅÅÅÅ-MM-DD');
+    await expect.poll(selected).toBe('2026');
+    await input.press('ArrowRight');
+    await expect.poll(selected).toBe('05');
+    await input.press('ArrowRight');
+    await expect.poll(selected).toBe('01');
+    // The narrow cell cuts the date off, so the day at its end has to be scrolled into view.
+    await expect.poll(() => input.evaluate((element: HTMLInputElement) =>
+      element.scrollWidth - element.clientWidth - element.scrollLeft)).toBeLessThanOrEqual(1);
+    await input.press('ArrowLeft');
+    await input.press('ArrowDown');
+    await expect(input).toHaveValue('2026-04-01');
+
+    await input.fill('2026-04-02');
+    const save = page.waitForResponse((res) =>
+      new URL(res.url()).pathname === `/api/planting-plans/${fixture.planId}/` && res.request().method() === 'PUT');
+    await input.press('Enter');
+    expect((await save).ok()).toBeTruthy();
+    await expect(cell).toHaveText('2026-04-02');
+    expect((await fixture.getPlan()).planting_date).toBe('2026-04-02');
   });
 });

@@ -30,9 +30,11 @@ export function PlantsCountEditCell(props: PlantsCountEditCellProps) {
   const [inputValue, setInputValue] = useState<string>(
     typeof value === 'string' ? value : typeof value === 'number' && !isNaN(value) ? value.toString() : ''
   );
-  const displayedInputValue = hasFocus
-    ? inputValue
-    : typeof value === 'number' && !isNaN(value) ? value.toString() : typeof value === 'string' ? value : '';
+  const calculatedValue = typeof value === 'number' && !isNaN(value) ? value.toString()
+    : typeof value === 'string' ? value : '';
+  const displayedInputValue = hasFocus ? inputValue : calculatedValue;
+  // A value calculated while the cell was elsewhere is what focusing it shows (#3227).
+  if (!hasFocus && inputValue !== calculatedValue) setInputValue(calculatedValue);
 
   const selectAll = useCallback((input: HTMLInputElement): void => {
     input.select();

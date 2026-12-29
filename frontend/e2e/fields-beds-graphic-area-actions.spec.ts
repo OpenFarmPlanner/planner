@@ -604,7 +604,7 @@ test('keeps the remaining areas where Graphic showed them through removal, Undo,
     crop: crop.id, cultivation_type: 'direct_sowing', area_usage_sqm: '4', ...data,
   });
   const earlyPlan = await plan({ bed: harvested.id, season: previous.id, planting_date: `${year - 1}-04-01` });
-  const recordedPlan = await plan({ bed: harvested.id, season: current.id, planting_date: `${year}-04-01`, actual_sowing_date: `${year}-04-01` });
+  const recordedPlan = await plan({ bed: harvested.id, season: current.id, planting_date: `${year}-04-01`, actual_sowing_date: `${year}-01-01` });
   const latePlan = await plan({ bed: harvested.id, season: later.id, planting_date: `${year + 1}-09-01` });
   const south = await post('/fields/', { name: 'Süd', location: location.id, length_m: 10, width_m: 6 });
   const southBeds = [];

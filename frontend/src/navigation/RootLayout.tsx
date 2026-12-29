@@ -129,7 +129,7 @@ import { AppTooltip } from '../components/AppTooltip';
 import { OverflowTooltip } from '../components/OverflowTooltip';
 import { TruncatedTextWithTooltip } from '../components/TruncatedTextWithTooltip';
 import { MORE_MENU_BUTTON_SX, TOPBAR_BADGE_SX } from './topbarMenuStyles';
-import { getActiveFormattingLocale } from '../utils/numberLocalization';
+import { formatDateTime, TIME_WITH_SECONDS } from '../utils/dateFormat';
 
 const HIERARCHY_CREATE_LOCATION_ACTION_ID = 'fields-global-add-location';
 const TOPBAR_ACTION_GROUP_GAP = 1.25;
@@ -377,7 +377,7 @@ function RootLayout() {
     await projectHistory.openHistory();
   }, [handleGlobalMenuClose, projectHistory]);
 
-  const formatHistoryTimestamp = (value: string): string => new Date(value).toLocaleString(getActiveFormattingLocale());
+  const formatHistoryTimestamp = (value: string): string => formatDateTime(value, TIME_WITH_SECONDS);
 
   const handleOpenShortcuts = () => {
     handleGlobalMenuClose();

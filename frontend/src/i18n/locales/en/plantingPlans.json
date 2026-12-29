@@ -75,14 +75,17 @@
     "areaAutoMax": "Leave blank or enter “max” to use all remaining available area.",
     "estimatedPlantCount": "≈ indicates an estimated plant count.",
     "bedMetres": "Area ÷ bed width: the length of a fully used bed with this area. Not the occupied length of a partly used bed, and not the total row length. Entering a value changes the area.",
-    "calculatedHarvestStartDate": "Calculated automatically from the planting date and the crop's growth duration. Perennials with an annual harvest window show the dates for the selected season.",
+    "calculatedHarvestStartDate": "Calculated automatically from the planting date and the crop's growth duration. If you enter the harvest start, the planting date follows. Perennials with an annual harvest window show the dates for the selected season.",
     "calculatedHarvestEndDate": "Calculated automatically from the harvest start and the crop's harvest duration. Perennials with an annual harvest window show the dates for the selected season.",
     "noPlannedPlantingDate": "No planned planting date, so no planned harvest date.",
     "missingGrowthDuration": "Cannot be calculated because this crop has no growth duration.",
+    "fixedHarvestDate": "The harvest date is fixed. You can remove it in Plan details under “{{action}}”.",
+    "recordedFieldStart": "The harvest start can no longer be moved because propagation, sowing or transplanting is already recorded.",
     "missingHarvestDuration": "Cannot be calculated because this crop has no harvest duration.",
     "missingGrowthAndHarvestDuration": "Cannot be calculated because this crop has neither a growth duration nor a harvest duration.",
     "missingPropagationDuration": "Cannot be calculated because no propagation duration is set for this crop.",
-    "noOwnPropagation": "No own propagation, the plants are bought in."
+    "noOwnPropagation": "No own propagation, the plants are bought in.",
+    "directSowingUnderSowing": "Direct sowing: the date is shown under “Sowing”."
   },
   "hints": {
     "plantingDateSeasonRange": "Within the season: {{start}} – {{end}}"
@@ -106,6 +109,7 @@
     "bedRequired": "Bed is required",
     "cultivationTypeRequired": "Cultivation type is required",
     "plantingDateOutsideSeason": "Planting date must fall within the season ({{start}} – {{end}}).",
+    "sowingDateOutsideSeason": "Sowing date must fall within the season ({{start}} – {{end}}).",
     "plannedStartBeforeSeason": {
       "sowing": "The planned sowing date is before the {{season}} season. Is the crop already in the bed? Then enter it as the actual date.",
       "transplanting": "The planned planting date is before the {{season}} season. Is the crop already in the bed? Then enter it as the actual date."
@@ -444,7 +448,8 @@
     "direct_sowing": "The sowing date is outside the direct sowing windows ({{windows}}).",
     "pre_cultivation": "The sowing date is outside the propagation windows ({{windows}}).",
     "planting": "The planting date is outside the transplanting windows ({{windows}}).",
-    "iconAria": "Date outside the time windows"
+    "iconAria": "Date outside the time windows",
+    "recommended": "Recommended: {{windows}}"
   },
   "germination": {
     "cold_period_required": "The seed needs a cold period.",
@@ -598,6 +603,8 @@
     "onlyActualHint": "Recorded as an actual date. Shown in the “{{actual}}” and “{{combined}}” date views.",
     "recordedActualOnly": "Actual date recorded",
     "recordPlannedStart": "Use as actual date",
+    "useAsPlannedDate": "Use as planned date",
+    "futureDate": "This date is in the future.",
     "same": "On the planned date",
     "early_one": "{{count}} day early",
     "early_other": "{{count}} days early",
@@ -787,7 +794,8 @@
     },
     "unavailable": {
       "bedWithoutWidth": "This bed has no recorded width.",
-      "noWidth": "Assign a bed or set a default bed width in the project settings."
+      "noWidth": "Assign a bed or set a default bed width in the project settings.",
+      "widthRecordedLater": "The bed width is only recorded from {{date}}."
     }
   },
   "seasonChoice": {
@@ -950,6 +958,8 @@
       "harvest_before_planting": "Harvest date cannot be before planting date.",
       "harvest_end_before_start": "Harvest end cannot be before harvest start.",
       "date_outside_season": "Date {{date}} is outside season {{season}} ({{start}} – {{end}}).",
+      "actual_date_in_future": "“{{field}}”: {{date}} is in the future, so it cannot be an actual date.",
+      "future_harvest_date_not_recorded": "“{{field}}”: {{date}} is in the future, so no actual harvest date is recorded.",
       "bed_share_requires_bed_area": "Bed share requires the bed to have an area configured.",
       "conflicting_area_and_bed_share": "Area and bed share do not match the bed size.",
       "duplicate_existing": "Matching planting plan already exists in this season (skipped).",
@@ -965,6 +975,10 @@
   "lockedCellReasons": {
     "individualArea": "Individual plants have no growing area. Enter the count under “Plants”.",
     "individualBedMetres": "Individual plants have no bed metres. Enter the count under “Plants”.",
+    "individualRows": "Individual plants have no rows.",
+    "noRows": "No rows are set for this planting plan.",
+    "rowsInDetails": "Rows are set in the planting plan details.",
+    "rowsInGraphic": "This planting plan is placed in the Graphic view. Change the rows there.",
     "directAreaInGraphic": "This planting plan is placed in the Graphic view. Change the growing area there.",
     "directAreaValuesInGraphic": "This planting plan is placed in the Graphic view. Change area, plants and bed metres there.",
     "plantingPattern": "Comes from how the planting plan is placed (area allocation, rows, rectangle or individual plant).",

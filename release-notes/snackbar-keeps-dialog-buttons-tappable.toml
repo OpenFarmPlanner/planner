@@ -1,0 +1,28 @@
+id = "snackbar-keeps-dialog-buttons-tappable"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Auf dem Smartphone reagieren Dialog-Schaltflächen wie „Abbrechen“ beim ersten Tippen, auch wenn darüber gerade eine Meldung angezeigt wird."
+
+[text.en]
+summary = "On phones, dialog buttons such as \"Cancel\" respond to the first tap even while a message is shown above them."
+
+[text.fr]
+summary = "Sur mobile, les boutons des fenêtres comme « Annuler » réagissent dès le premier appui, même si un message s'affiche au-dessus."
+
+[text.es]
+summary = "En móviles, los botones de los diálogos, como «Cancelar», responden al primer toque aunque se muestre un mensaje encima."
+
+[text.it]
+summary = "Su mobile, i pulsanti delle finestre come \"Annulla\" rispondono al primo tocco anche se sopra è visibile un messaggio."
+
+[text.pt]
+summary = "No telemóvel, os botões das janelas, como \"Cancelar\", respondem ao primeiro toque mesmo com uma mensagem visível por cima."
+
+[text.nl]
+summary = "Op telefoons reageren dialoogknoppen zoals \"Annuleren\" op de eerste tik, ook als er een melding boven staat."
+
+[text.sv]
+summary = "På telefon reagerar dialogknappar som \"Avbryt\" på första trycket även när ett meddelande visas ovanför."

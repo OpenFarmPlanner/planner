@@ -34,6 +34,22 @@ describe('CropTaskTemplatesSection', () => {
     expect(await screen.findByText('Abdecken')).toBeInTheDocument();
     expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ crop: 2, day_offset: -5 }));
   });
+  it('says without templates that the basic tasks are created automatically (#3211)', async () => {
+    api.list.mockResolvedValue({ results: [] });
+    render(<CropTaskTemplatesSection cropId={2} />);
+    expect(await screen.findByText(
+      'Noch keine Aufgabenvorlagen. Aufgaben für Anzucht, Aussaat, Pflanzung und Ernte entstehen automatisch aus den Anbauplänen. Vorlagen sind für zusätzliche Arbeiten.',
+    )).toBeInTheDocument();
+  });
+  it('keeps the information in the tooltip once templates exist, also by keyboard (#3211)', async () => {
+    render(<CropTaskTemplatesSection cropId={2} />);
+    await screen.findByText('Beet vorbereiten');
+    expect(screen.queryByText(/Noch keine Aufgabenvorlagen/)).not.toBeInTheDocument();
+    await userEvent.tab();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Aufgaben für Anzucht, Aussaat, Pflanzung und Ernte entstehen automatisch.',
+    );
+  });
   it('keeps a description over the limit and names the limit at the field (#1252)', async () => {
     render(<CropTaskTemplatesSection cropId={2} />);
     await openTemplateAction('Vorlage bearbeiten: Beet vorbereiten');
@@ -100,7 +116,7 @@ describe('CropTaskTemplatesSection', () => {
     expect(await screen.findByText('Intervall: 7 Tage · 3 Aufgaben')).toBeInTheDocument();
     expect(screen.getByText('Intervall: 30 Tage · Bis Ernte abschließen')).toBeInTheDocument();
     expect(screen.getByText('Datum im Jahr')).toBeInTheDocument();
-    expect(screen.getByText('15.02.')).toBeInTheDocument();
+    expect(screen.getByText('15.2.')).toBeInTheDocument();
     expect(screen.getByText('Jedes Jahr')).toBeInTheDocument();
   });
 

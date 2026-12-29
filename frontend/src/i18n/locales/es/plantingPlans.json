@@ -76,14 +76,17 @@
     "areaAutoMax": "Deja el campo vacío o escribe «max» para usar toda la superficie restante.",
     "estimatedPlantCount": "≈ indica un número estimado de plantas.",
     "bedMetres": "Superficie ÷ anchura del bancal: longitud de un bancal usado por completo con esta superficie. No es la longitud ocupada de un bancal usado en parte ni la longitud total de filas. Si introduces un valor, cambia la superficie.",
-    "calculatedHarvestStartDate": "Calculado automáticamente a partir de la fecha de plantación y de la duración del cultivo. Para los cultivos perennes con un periodo anual de cosecha se muestran las fechas de la temporada seleccionada.",
+    "calculatedHarvestStartDate": "Calculado automáticamente a partir de la fecha de plantación y de la duración del cultivo. Si introduces el inicio de cosecha, la fecha de plantación se ajusta. Para los cultivos perennes con un periodo anual de cosecha se muestran las fechas de la temporada seleccionada.",
     "calculatedHarvestEndDate": "Calculado automáticamente a partir del inicio de cosecha y de la duración de la cosecha del cultivo. Para los cultivos perennes con un periodo anual de cosecha se muestran las fechas de la temporada seleccionada.",
     "noPlannedPlantingDate": "Sin fecha de plantación prevista, por lo que no hay fecha de cosecha prevista.",
     "missingGrowthDuration": "No se puede calcular porque este cultivo no tiene duración del cultivo.",
+    "fixedHarvestDate": "La fecha de cosecha es fija. Puedes quitarla en Detalles de la serie, en «{{action}}».",
+    "recordedFieldStart": "El inicio de cosecha ya no se puede mover porque el semillero, la siembra o el trasplante ya están registrados.",
     "missingHarvestDuration": "No se puede calcular porque este cultivo no tiene duración de la cosecha.",
     "missingGrowthAndHarvestDuration": "No se puede calcular porque este cultivo no tiene ni duración del cultivo ni duración de la cosecha.",
     "missingPropagationDuration": "No se puede calcular porque este cultivo no tiene duración en semillero.",
-    "noOwnPropagation": "Sin semillero propio, el plantel se compra."
+    "noOwnPropagation": "Sin semillero propio, el plantel se compra.",
+    "directSowingUnderSowing": "Siembra directa: la fecha figura en «Siembra»."
   },
   "hints": {
     "plantingDateSeasonRange": "Dentro de la temporada: {{start}} – {{end}}"
@@ -107,6 +110,7 @@
     "bedRequired": "El bancal es obligatorio",
     "cultivationTypeRequired": "El tipo de cultivo es obligatorio",
     "plantingDateOutsideSeason": "La fecha de plantación debe estar dentro de la temporada ({{start}} – {{end}}).",
+    "sowingDateOutsideSeason": "La fecha de siembra debe estar dentro de la temporada ({{start}} – {{end}}).",
     "plannedStartBeforeSeason": {
       "sowing": "La fecha de siembra prevista es anterior a la temporada {{season}}. ¿El cultivo ya está en el bancal? Entonces regístrala como fecha real.",
       "transplanting": "La fecha de plantación prevista es anterior a la temporada {{season}}. ¿El cultivo ya está en el bancal? Entonces regístrala como fecha real."
@@ -453,7 +457,8 @@
     "direct_sowing": "La fecha de siembra está fuera de los periodos de siembra directa ({{windows}}).",
     "pre_cultivation": "La fecha de siembra está fuera de los periodos de semillero ({{windows}}).",
     "planting": "La fecha de plantación está fuera de los periodos de trasplante ({{windows}}).",
-    "iconAria": "Fecha fuera de los periodos"
+    "iconAria": "Fecha fuera de los periodos",
+    "recommended": "Recomendado: {{windows}}"
   },
   "germination": {
     "cold_period_required": "Las semillas necesitan un periodo de frío.",
@@ -611,6 +616,8 @@
     "onlyActualHint": "Registrada como fecha real. Visible en las vistas «{{actual}}» y «{{combined}}».",
     "recordedActualOnly": "Fecha real registrada",
     "recordPlannedStart": "Registrar como fecha real",
+    "useAsPlannedDate": "Registrar como fecha prevista",
+    "futureDate": "Esta fecha está en el futuro.",
     "same": "En la fecha prevista",
     "early_one": "{{count}} día antes",
     "early_other": "{{count}} días antes",
@@ -806,7 +813,8 @@
     },
     "unavailable": {
       "bedWithoutWidth": "Este bancal no tiene anchura registrada.",
-      "noWidth": "Asigna un bancal o define una anchura predeterminada del bancal en los ajustes del proyecto."
+      "noWidth": "Asigna un bancal o define una anchura predeterminada del bancal en los ajustes del proyecto.",
+      "widthRecordedLater": "La anchura del bancal solo está registrada a partir del {{date}}."
     }
   },
   "seasonChoice": {
@@ -985,6 +993,8 @@
       "harvest_before_planting": "La fecha de cosecha no puede ser anterior a la plantación.",
       "harvest_end_before_start": "El fin de cosecha no puede ser anterior al inicio.",
       "date_outside_season": "La fecha {{date}} está fuera de la temporada {{season}} ({{start}} – {{end}}).",
+      "actual_date_in_future": "«{{field}}»: {{date}} está en el futuro y no puede ser una fecha real.",
+      "future_harvest_date_not_recorded": "«{{field}}»: {{date}} está en el futuro, así que no se registra ninguna fecha real de cosecha.",
       "bed_share_requires_bed_area": "La parte del bancal requiere una superficie definida en el bancal.",
       "conflicting_area_and_bed_share": "La superficie y la parte del bancal no coinciden.",
       "duplicate_existing": "Ya existe un plan de cultivo igual en esta temporada (omitido).",
@@ -1000,6 +1010,10 @@
   "lockedCellReasons": {
     "individualArea": "Las plantas individuales no tienen superficie de cultivo. Introduce la cantidad en «Plantas».",
     "individualBedMetres": "Las plantas individuales no tienen metros de bancal. Introduce la cantidad en «Plantas».",
+    "individualRows": "Las plantas individuales no tienen filas.",
+    "noRows": "Esta serie no tiene filas definidas.",
+    "rowsInDetails": "Las filas se definen en los detalles del plan de cultivo.",
+    "rowsInGraphic": "Esta serie está colocada en la vista gráfica. Cambia allí las filas.",
     "directAreaInGraphic": "Esta serie está colocada en la vista gráfica. Cambia allí la superficie de cultivo.",
     "directAreaValuesInGraphic": "Esta serie está colocada en la vista gráfica. Cambia allí la superficie, las plantas y los metros de bancal.",
     "plantingPattern": "Proviene de cómo está colocada la serie (superficie, filas, rectángulo o planta individual).",

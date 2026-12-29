@@ -130,8 +130,20 @@
     "seedlings": "Förkultiveringsperioder per gröda. Vyn är skrivskyddad och visar bara aktuella förkultiveringar för året."
   },
   "seedlings": {
-    "emptyState": "Inga förkultiveringsperioder finns för året.",
-    "plantsUnit": "plantor"
+    "emptyState": {
+      "title": "Inga förkultiveringsperioder",
+      "description": "De kommer från odlingsplaner med utplantering av egna plantor."
+    },
+    "noMatches": "Inga förkultiveringsperioder matchar din sökning.",
+    "plantsUnit": "plantor",
+    "omitted": {
+      "summary_one": "{{count}} odlingsplan visas inte:",
+      "summary_other": "{{count}} odlingsplaner visas inte:",
+      "plantingDate_one": "{{count}} utan planerat planteringsdatum",
+      "plantingDate_other": "{{count}} utan planerat planteringsdatum",
+      "duration_one": "{{count}} utan förkultiveringstid",
+      "duration_other": "{{count}} utan förkultiveringstid"
+    }
   },
   "requirements": {
     "field": {

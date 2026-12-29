@@ -130,8 +130,23 @@
     "seedlings": "Períodos de viveiro por cultura. Esta vista é apenas de leitura e mostra apenas os viveiros relevantes no ano atual."
   },
   "seedlings": {
-    "emptyState": "Não existem períodos de viveiro para este ano.",
-    "plantsUnit": "plantas"
+    "emptyState": {
+      "title": "Sem períodos de viveiro",
+      "description": "Resultam das séries com transplantação de plantas de viveiro próprias."
+    },
+    "noMatches": "Nenhum período de viveiro corresponde à pesquisa.",
+    "plantsUnit": "plantas",
+    "omitted": {
+      "summary_one": "{{count}} série não é apresentada:",
+      "summary_other": "{{count}} séries não são apresentadas:",
+      "summary_many": "{{count}} séries não são apresentadas:",
+      "plantingDate_one": "{{count}} sem data de transplantação planeada",
+      "plantingDate_other": "{{count}} sem data de transplantação planeada",
+      "plantingDate_many": "{{count}} sem data de transplantação planeada",
+      "duration_one": "{{count}} sem duração em viveiro",
+      "duration_other": "{{count}} sem duração em viveiro",
+      "duration_many": "{{count}} sem duração em viveiro"
+    }
   },
   "requirements": {
     "field": {

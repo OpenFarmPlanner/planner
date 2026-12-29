@@ -6,7 +6,8 @@ import type { HarvestWindowPage, HarvestWindowUpdate, Season, SeasonalHarvestPer
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { DetailGrid, DetailRow, DetailSection } from '../components/layout/DetailPrimitives';
 import { useTranslation } from '../i18n';
-import { formatSeasonDate, formatSeasonPeriod, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
+import { formatSeasonPeriod } from '../seasons/formatSeasonDate';
 import { focusFirstInvalidField } from '../utils/formValidation';
 import { ActualPlanDateField } from './PlantingPlanExecutionDates';
 
@@ -22,7 +23,7 @@ interface Props {
 }
 
 export function PerennialHarvestWindows({ planId, page, season, editable, sourceSeasonId, onSaved, onPageChange, onDirtyChange }: Props) {
-  const { t, i18n } = useTranslation(['plantingPlans', 'common']);
+  const { t } = useTranslation(['plantingPlans', 'common']);
   const [year, setYear] = useState<number>();
   const [draft, setDraft] = useState<SeasonalHarvestPeriod | null>(null);
   const [saving, setSaving] = useState(false);
@@ -61,8 +62,7 @@ export function PerennialHarvestWindows({ planId, page, season, editable, source
     ]);
   }, [invalidFocusRequest]);
 
-  const locale = resolveSeasonDateLocale(i18n);
-  const formatPeriod = (period: SeasonalHarvestPeriod) => formatSeasonPeriod(period.start_date, period.end_date, locale);
+  const formatPeriod = (period: SeasonalHarvestPeriod) => formatSeasonPeriod(period.start_date, period.end_date);
   const currentPeriod = selected?.override ?? selected?.default;
   const hasChanged = (period: SeasonalHarvestPeriod) =>
     period.start_date !== currentPeriod?.start_date || period.end_date !== currentPeriod?.end_date;
@@ -162,9 +162,9 @@ export function PerennialHarvestWindows({ planId, page, season, editable, source
             ? formatPeriod(selected.default) : t('actualDates.missing')} />
           {selected.override && <DetailRow label={t('harvestWindows.override')} value={formatPeriod(selected.override)} />}
           {selected.actual_start_date && <DetailRow label={t('actualDates.actualLabels.harvestStart')}
-            value={formatSeasonDate(selected.actual_start_date, locale)} />}
+            value={formatCalendarDate(selected.actual_start_date)} />}
           {selected.actual_end_date && <DetailRow label={t('actualDates.actualLabels.harvestEnd')}
-            value={formatSeasonDate(selected.actual_end_date, locale)} />}
+            value={formatCalendarDate(selected.actual_end_date)} />}
         </DetailGrid>
         {selected.conflict && <Alert severity="warning">{t('harvestWindows.conflict')}</Alert>}
         {error && <Alert severity="error">{t(`harvestWindows.${error}`)}</Alert>}

@@ -120,6 +120,8 @@ Biblioteket gäller alla projekt. Ett värde från en tunnel eller en höglänt 
 
 Skriv vänligt och sakligt. Säg vad du har tagit över, vad du inte har tagit och vad som skulle hjälpa. Exempel: ”Tack! Jag har tagit över avstånden. För skörden saknar jag om den gäller per planta eller per m². Kan du skicka in den igen?”
 
+Om du bara godkänner en del av ett bidrag ser bidragsgivaren alltid i bidragets samtal vilka värden som har tagits över och vilka som inte har det, även utan återkoppling från dig. Skriv därför framför allt varför du inte har tagit över något.
+
 I granskningsdialogen visas bidragsgivarens **Språkinställning**. Skriv på det språket om du behärskar det, annars på engelska. Dina texter översätts inte.
 
 | Text | Vem som kan läsa den |

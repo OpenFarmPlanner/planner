@@ -19,7 +19,7 @@ import { createMissingKeyHandler, parseMissingKey } from '../i18n/missingTransla
 import deCommon from '../i18n/locales/de/common.json';
 import deHierarchy from '../i18n/locales/de/hierarchy.json';
 import dePlantingPlans from '../i18n/locales/de/plantingPlans.json';
-import { formatSeasonDate } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import type { SaveOperation } from '../api/operatorAlerts';
 
@@ -206,6 +206,22 @@ describe('extractApiErrorMessage', () => {
       expect(extractApiErrorMessage(createAxiosError(409, {
         code: 'crop_variety_conflict',
       }), t, fallbackMessage)).toBe(expected);
+    },
+  );
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'names the field of a refused future actual date in %s (#3205)', async (language) => {
+      await loadLanguages([language]);
+      const t = i18n.getFixedT(language, 'plantingPlans');
+      const onFields = vi.fn();
+      const error = createAxiosError(400, {
+        code: 'validation_error',
+        field_errors: { actual_propagation_start_date: [{ code: 'actual_date_in_future' }] },
+      });
+      const message = t('actualDates.futureDate');
+      expect(extractApiErrorMessage(error, t, fallbackMessage, 'update', onFields))
+        .toBe(`${t('actualDates.actualLabels.propagation')}: ${message}`);
+      expect(onFields).toHaveBeenCalledWith({ actual_propagation_start_date: message });
     },
   );
 
@@ -741,13 +757,12 @@ describe('extractApiErrorMessage', () => {
       const rejected = (field: string, entry: Record<string, unknown>) => createAxiosError(400, {
         [field]: ['English text for API clients.'], code: 'validation_error', field_errors: { [field]: [entry] },
       });
-      const locale = resolveLocaleFromLanguage(language);
       const fields: Record<string, string>[] = [];
       const onFields = (messages: Record<string, string>) => { fields.push(messages); };
       const cases: [Record<string, unknown>, string, string][] = [
         [{ code: 'planting_date_outside_season', start: '2025-09-01', end: '2026-08-31' }, 'planting_date',
           t('validation.plantingDateOutsideSeason', {
-            start: formatSeasonDate('2025-09-01', locale), end: formatSeasonDate('2026-08-31', locale),
+            start: formatCalendarDate('2025-09-01', { language }), end: formatCalendarDate('2026-08-31', { language }),
           })],
         [{ code: 'productive_lifespan_missing' }, 'crop',
           `${t('columns.crop')}: ${t('validation.productiveLifespanMissing')}`],

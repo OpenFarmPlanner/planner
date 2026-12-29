@@ -134,7 +134,7 @@ export function YieldCropMatrix({ projectId, crops, seasons, groups, locale, onO
         <TableHead><TableRow>
           {sortHeader('crop', t('filters.crop'))}
           {seasons.map(season => sortHeader(season.id, season.label,
-            `${season.label} (${formatSeasonPeriod(season.start_date, season.end_date, locale)})`))}
+            `${season.label} (${formatSeasonPeriod(season.start_date, season.end_date)})`))}
           {sortHeader('trend', t('cropYields.trend'))}
         </TableRow></TableHead>
         <TableBody>{rows.map(row => <TableRow key={row.key}>

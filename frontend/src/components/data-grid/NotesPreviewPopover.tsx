@@ -6,10 +6,13 @@
  * without opening the full NotesDrawer editor. It never enters edit mode
  * itself — the only way to edit is via the explicit "Notiz öffnen" action or
  * by clicking the trigger directly.
+ *
+ * It is not modal: a MUI Popover would mark the whole app `aria-hidden` while it
+ * is open, including the focused notes cell and the cell reached next (#3235).
  */
 
 import { useEffect, useState } from 'react';
-import { Box, ButtonBase, Popover, Stack, Typography } from '@mui/material';
+import { Box, ButtonBase, Grow, Paper, Popper, Stack, Typography } from '@mui/material';
 import { getCachedNoteAttachments } from './noteAttachmentsCache';
 import { stripMarkdown } from './markdown';
 import type { NoteAttachment } from '../../api/types';
@@ -165,80 +168,79 @@ export function NotesPreviewPopover({
   const showThumbnails = open && attachmentCount > 0 && Boolean(noteId);
 
   return (
-    <Popover
+    <Popper
       open={open}
       anchorEl={anchorEl}
-      onClose={onClose}
-      anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-      transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-      disableAutoFocus
-      disableEnforceFocus
-      disableRestoreFocus
-      hideBackdrop
-      disableScrollLock
-      sx={{ pointerEvents: 'none' }}
-      slotProps={{
-        paper: {
-          role: 'dialog',
-          'aria-label': t('notesPreview.heading'),
-          onMouseEnter,
-          onMouseLeave,
-          sx: {
-            width: 360,
-            maxWidth: 'min(360px, 90vw)',
-            p: 2,
-            borderRadius: 2,
-            boxShadow: 4,
-            pointerEvents: 'auto',
-          },
-        },
-      }}
+      role="presentation"
+      // A click in the preview must not end a running row edit.
+      data-grid-view-control
+      transition
+      placement="bottom-start"
+      modifiers={[{ name: 'preventOverflow', options: { padding: 16, altAxis: true } }]}
+      sx={{ zIndex: 'modal' }}
     >
-      <Stack spacing={1.25}>
-        <Typography variant="subtitle2" component="h2">
-          {t('notesPreview.heading')}
-        </Typography>
-
-        {hasValue ? (
-          <Typography
-            variant="body2"
-            sx={{
-              whiteSpace: 'pre-line',
-              display: '-webkit-box',
-              WebkitLineClamp: 3,
-              WebkitBoxOrient: 'vertical',
-              overflow: 'hidden',
+      {({ TransitionProps }) => (
+        <Grow {...TransitionProps} style={{ transformOrigin: 'left top' }}>
+          <Paper
+            role="dialog"
+            aria-label={t('notesPreview.heading')}
+            onMouseEnter={onMouseEnter}
+            onMouseLeave={onMouseLeave}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape') return;
+              event.stopPropagation();
+              onClose();
             }}
+            sx={{ width: 360, maxWidth: 'min(360px, 90vw)', p: 2, borderRadius: 2, boxShadow: 4 }}
           >
-            {preview}
-          </Typography>
-        ) : (
-          <Typography variant="body2" color="text.secondary" sx={{ fontStyle: "italic", }} >
-            {t('notesPreview.empty')}
-          </Typography>
-        )}
+            <Stack spacing={1.25}>
+              <Typography variant="subtitle2" component="h2">
+                {t('notesPreview.heading')}
+              </Typography>
 
-        {showThumbnails ? (
-          <NotesPreviewThumbnails key={noteId} noteId={noteId as number} onOpenAttachment={onOpenAttachment} />
-        ) : null}
+              {hasValue ? (
+                <Typography
+                  variant="body2"
+                  sx={{
+                    whiteSpace: 'pre-line',
+                    display: '-webkit-box',
+                    WebkitLineClamp: 3,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                  }}
+                >
+                  {preview}
+                </Typography>
+              ) : (
+                <Typography variant="body2" color="text.secondary" sx={{ fontStyle: "italic", }} >
+                  {t('notesPreview.empty')}
+                </Typography>
+              )}
 
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 0.5 }}>
-          <ButtonBase
-            onClick={onOpenNote}
-            sx={{
-              typography: 'button',
-              color: 'primary.main',
-              fontSize: 13,
-              fontWeight: 600,
-              px: 1,
-              py: 0.5,
-              borderRadius: 1,
-            }}
-          >
-            {t('notesPreview.openNote')}
-          </ButtonBase>
-        </Box>
-      </Stack>
-    </Popover>
+              {showThumbnails ? (
+                <NotesPreviewThumbnails key={noteId} noteId={noteId as number} onOpenAttachment={onOpenAttachment} />
+              ) : null}
+
+              <Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 0.5 }}>
+                <ButtonBase
+                  onClick={onOpenNote}
+                  sx={{
+                    typography: 'button',
+                    color: 'primary.main',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    px: 1,
+                    py: 0.5,
+                    borderRadius: 1,
+                  }}
+                >
+                  {t('notesPreview.openNote')}
+                </ButtonBase>
+              </Box>
+            </Stack>
+          </Paper>
+        </Grow>
+      )}
+    </Popper>
   );
 }

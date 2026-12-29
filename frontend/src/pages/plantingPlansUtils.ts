@@ -1,4 +1,6 @@
-import type { Bed, Crop, CultivationType, Field, PlanCultivationType, PlantingPlan } from '../api/types';
+import type {
+  Bed, Crop, CultivationType, Field, PlanCultivationType, PlantingPlan, PlantingPlanActualDates,
+} from '../api/types';
 import type { EditableRow } from '../components/data-grid/types';
 import type { PlanningType } from '../crops/siteHealth';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
@@ -127,8 +129,12 @@ export interface PlantingPlanRow extends PlantingPlan, EditableRow {
   field_id?: number;
   area_m2?: number;
   plants_count?: number | null; // UI-only derived field
-  /** The bed `bed_width_m` was recorded for, so a bed changed in an edit uses its own width (#2362). */
+  /** The crop and planning type as last saved; an open edit keeps them while the crop changes (#3227). */
+  saved_crop?: PlantingPlan['crop'];
+  saved_planning_type?: PlantingPlan['planning_type'];
+  /** The bed and planting date `bed_width_m` answers for; after a change the bed's history does (#2362). */
   bed_width_bed_id?: number | null;
+  bed_width_date?: string | null;
   note_attachment_count?: number;
   generatedPositions?: import('../api/types').StemCoordinates[];
   /**
@@ -136,6 +142,10 @@ export interface PlantingPlanRow extends PlantingPlan, EditableRow {
    * Actual or Combined mode on a new row (#2371), or taken over from a rejected planned date (#2772).
    */
   actual_field_start_draft?: string | null;
+  /** A stored future actual date that "Use as planned date" empties with the next save (#3205). */
+  actual_date_clear_draft?: keyof PlantingPlanActualDates;
+  /** The row's propagation start was moved by that button, so the next save sends it. */
+  propagation_start_moved_draft?: boolean;
 }
 
 type SupplementalPlannedDates = Pick<
@@ -165,6 +175,8 @@ export interface MobileCreateFormState extends SupplementalPlannedDates {
   /** German-formatted date, using explicit propagation timing when available. */
   sowing_date: string;
   planting_date: string;
+  /** The entered start of harvest (#3212); absent while it follows from the planting date. */
+  harvest_date?: string;
   area_m2: string;
   plants_count: string;
   notes: string;
@@ -397,6 +409,7 @@ export const isEmptyNewPlantingPlanRow = (row: PlantingPlanRow): boolean =>
   !hasPositiveId(row.field_id) &&
   !hasEnteredValue(row.cultivation_type) &&
   !hasEnteredValue(row.planting_date) &&
+  !hasEnteredValue(row.harvest_date) &&
   !hasEnteredValue(row.actual_field_start_draft) &&
   !hasEnteredValue(row.quantity) &&
   !hasEnteredValue(row.area_m2) &&
@@ -418,6 +431,7 @@ export const areRowsSemanticallyEqual = (
       previousRow.bed === nextRow.bed &&
       previousRow.area_m2 === nextRow.area_m2 &&
       previousRow.plants_count === nextRow.plants_count &&
+      (previousRow.row_count ?? null) === (nextRow.row_count ?? null) &&
       previousRow.notes === nextRow.notes &&
       previousRow.note_attachment_count === nextRow.note_attachment_count &&
       previousRow.crop === nextRow.crop &&

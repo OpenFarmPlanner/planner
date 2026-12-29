@@ -867,6 +867,12 @@ def test_plan_list_carries_the_recorded_bed_width_at_the_planting_date():
     assert {name: widths[plan.pk] for name, plan in plans.items()} == {
         'before': None, 'first': 0.8, 'widened': 1.2, 'unmeasured': None, 'no bed': None,
     }
+    # The bed list carries the same history, for a plan date that is not saved yet.
+    geometry = client.get(f'/openfarmplanner/api/beds/{bed.pk}/').json()['geometry']
+    assert geometry['width_history'] == [
+        {'effective_from': '2026-01-01', 'width_m': 0.8},
+        {'effective_from': '2027-01-01', 'width_m': 1.2},
+    ]
 
 
 @pytest.mark.django_db

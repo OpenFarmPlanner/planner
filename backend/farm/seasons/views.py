@@ -671,6 +671,7 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
             'transition_copied_count': len(distribution['transition']),
             'followup_copied_count': len(distribution['followup']),
             'skipped_count': distribution['skipped'],
+            'unavailable_area_count': distribution.get('unavailable_area_count', 0),
             'continuing_count': distribution.get('continuing_count', 0),
             'unconfigured_perennial_count': distribution.get('unconfigured_perennial_count', 0),
         }, status=status.HTTP_201_CREATED)

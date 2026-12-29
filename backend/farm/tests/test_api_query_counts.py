@@ -20,6 +20,7 @@ from django.db import connection
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from rest_framework.response import Response
 from rest_framework.test import APIClient
 
 from accounts.models import AccountTrustProfile, PublicProfile, UserProjectSettings
@@ -705,6 +706,20 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         """`field_name` needs `field`, and the layout code needs `field__location`."""
         self.assert_list_query_count('/openfarmplanner/api/beds/', 6)
 
+    def test_beds_list_width_history_costs_no_query_per_bed_or_version(self):
+        for bed in Bed.objects.filter(project=self.project):
+            GrowingAreaGeometryVersion.objects.create(
+                project=self.project, bed=bed, parent_field=bed.field, width_m=1.2,
+                effective_from=date.today() + timedelta(days=30),
+                origin=GrowingAreaGeometryVersion.ORIGIN_PHYSICAL_CHANGE,
+            )
+
+        with self.assertNumQueries(6):
+            response = self.client.get('/openfarmplanner/api/beds/')
+
+        histories = [row['geometry']['width_history'] for row in response.data['results']]
+        self.assertEqual([len(history) for history in histories], [2] * ROW_COUNT)
+
     def test_structure_lists_resolve_inherited_site_conditions_without_extra_queries(self):
         """`effective_site_conditions` reads the parent chain already joined by the list."""
         Location.objects.filter(project=self.project).update(light_condition='sunny')
@@ -909,7 +924,9 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 proposed_by=self.user,
             )
 
-        with self.assertNumQueries(19):
+        # +2: the versions the copies were last synced with and the decisions on
+        # their contributions, each once for the page (#3232).
+        with self.assertNumQueries(21):
             response = self.client.get('/openfarmplanner/api/crops/')
         self.assertEqual(response.status_code, 200)
         rows = response.data['results']
@@ -972,12 +989,97 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 project=self.project, crop_id=crop.pk, companion_text=f'Neighbour {index}', kind='bad',
             )
 
-        with self.assertNumQueries(20):
+        # +1: the versions the copies were last synced with, once for the page (#3232).
+        with self.assertNumQueries(21):
             response = self.client.get('/openfarmplanner/api/crops/')
         self.assertEqual(response.status_code, 200)
         rows_by_id = {row['id']: row for row in response.data['results']}
         for crop in imported:
             self.assertTrue(rows_by_id[crop.pk]['public_update_available'])
+
+    def test_library_state_of_decided_contributions_costs_constant_queries(self) -> None:
+        """Copies behind their entry after a partly accepted contribution (#3232), half of
+        them with the accepted value edited since (#3257): the earlier versions and the
+        decisions are loaded once per page, in both lists."""
+        from farm.services.public_crops import ensure_public_crop_revision
+
+        species = [crop.crop_species for crop in self.crops]
+
+        def add_decided_copies(offset: int) -> None:
+            for index, crop_species in enumerate(species):
+                name = f'Decided {offset + index}'
+                entry = PublicCrop.objects.create(
+                    name=name, variety=name, crop_species=crop_species, version=1,
+                    status=PublicCrop.STATUS_PUBLISHED, growth_duration_days=40, row_spacing_m=0.3,
+                )
+                ensure_public_crop_revision(entry)
+                PublicCrop.objects.filter(pk=entry.pk).update(version=2, growth_duration_days=50)
+                crop = Crop.objects.create(
+                    project=self.project, name=name, variety=name, crop_species=crop_species,
+                    source_public_crop=entry, source_public_version=1,
+                    growth_duration_days=55 if index % 2 else 50, row_spacing_m=0.4,
+                )
+                Crop.objects.filter(pk=crop.pk).update(is_modified_from_source=True)
+                PublicCropChangeProposal.objects.create(
+                    public_crop=entry, source_crop=crop, source_project=self.project,
+                    kind=PublicCropChangeProposal.KIND_EDIT, summary='Decided',
+                    proposed_data={'growth_duration_days': 50, 'row_spacing_m': 0.4},
+                    status=PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED,
+                    proposed_by=self.user, reviewed_at=timezone.now(),
+                    group_decisions=[
+                        {'group': field, 'fields': [field], 'decision': decision, 'note': ''}
+                        for field, decision in (
+                            ('growth_duration_days', 'accept'), ('row_spacing_m', 'reject'),
+                        )
+                    ],
+                )
+
+        self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
+        urls = ('/openfarmplanner/api/crops/', '/openfarmplanner/api/public-crops/')
+        def preview_bulk_update() -> Response:
+            ids = Crop.objects.filter(project=self.project, name__startswith='Decided')
+            return self.client.post(
+                '/openfarmplanner/api/crops/bulk-library-update/preview/',
+                {
+                    'expected_project_id': self.project.id,
+                    'crop_ids': list(ids.values_list('pk', flat=True)),
+                },
+                format='json',
+            )
+
+        add_decided_copies(0)
+        with CaptureQueriesContext(connection) as bulk_queries:
+            preview_bulk_update()
+        counts = {}
+        for url in urls:
+            self.client.get(url)  # Warm the user's permission cache.
+            with CaptureQueriesContext(connection) as baseline:
+                self.client.get(url)
+            counts[url] = len(baseline)
+        add_decided_copies(ROW_COUNT)
+        for url in urls:
+            with self.subTest(url=url):
+                with self.assertNumQueries(counts[url]):
+                    response = self.client.get(url)
+                rows = [
+                    row for row in response.data['results']
+                    if (row['variety'] or '').startswith('Decided')
+                ]
+                self.assertEqual(len(rows), 2 * ROW_COUNT)
+                for row in rows:
+                    edited = Crop.objects.get(
+                        pk=(row.get('project_import_status') or {}).get('crop_id', row['id']),
+                    ).growth_duration_days == 55
+                    if 'project_import_status' in row:
+                        self.assertEqual(row['project_import_status']['is_up_to_date'], not edited)
+                    else:
+                        self.assertEqual(row['public_not_accepted_count'], 0 if edited else 1)
+                        self.assertFalse(row['public_update_available'])
+        # The ids of the request are read in one query, as in the first run.
+        with self.assertNumQueries(len(bulk_queries)):
+            preview = preview_bulk_update()
+        self.assertEqual(preview.status_code, 200, preview.json())
+        self.assertEqual(preview.json()['summary']['eligible_count'], 0)
 
     def test_crops_list_query_count_is_flat_with_methods_windows_and_neighbours(self) -> None:
         """The full crop list's timing fields (#3012): Kulturen with growing methods, a
@@ -1053,7 +1155,8 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
 
         for size in (ROW_COUNT, 2 * ROW_COUNT):
             add_varieties(size - ROW_COUNT)
-            with self.assertNumQueries(20):
+            # +1: the versions the copies were last synced with (#3232).
+            with self.assertNumQueries(21):
                 response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
             rows = [
@@ -2223,7 +2326,8 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             )
         self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
 
-        with self.assertNumQueries(14):
+        # +1: the versions the copies were last synced with (#3232).
+        with self.assertNumQueries(15):
             response = self.client.get('/openfarmplanner/api/public-crops/')
         self.assertEqual(response.status_code, 200)
         statuses = [row['project_import_status'] for row in response.data['results']]

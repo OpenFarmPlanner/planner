@@ -189,6 +189,7 @@ describe('perennial later-season documentation (#2057)', () => {
     } as PlantingPlanRow;
 
     expect(areRowsSemanticallyEqual([base], [{ ...base, note_attachment_count: 1 }])).toBe(false);
+    expect(areRowsSemanticallyEqual([base], [{ ...base, row_count: 4 }])).toBe(false);
     expect(areRowsSemanticallyEqual([base], [{ ...base, can_edit_documentation: false }])).toBe(false);
     expect(areRowsSemanticallyEqual([base], [{ ...base }])).toBe(true);
   });

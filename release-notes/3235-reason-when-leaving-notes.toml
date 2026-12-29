@@ -1,0 +1,28 @@
+id = "3235-reason-when-leaving-notes"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Zellen ohne Wert nennen den Grund jetzt auch, wenn du mit der Tastatur aus der Notizspalte zurückgehst."
+
+[text.en]
+summary = "Cells without a value now also show the reason when you return from the notes column with the keyboard."
+
+[text.fr]
+summary = "Les cellules sans valeur indiquent aussi la raison lorsque vous revenez de la colonne des notes au clavier."
+
+[text.es]
+summary = "Las celdas sin valor también muestran el motivo cuando vuelves de la columna de notas con el teclado."
+
+[text.it]
+summary = "Le celle senza valore mostrano il motivo anche quando torni dalla colonna delle note con la tastiera."
+
+[text.pt]
+summary = "As células sem valor mostram o motivo também quando regressa da coluna de notas com o teclado."
+
+[text.nl]
+summary = "Cellen zonder waarde tonen de reden nu ook als je met het toetsenbord terugkomt uit de notitiekolom."
+
+[text.sv]
+summary = "Celler utan värde visar nu orsaken även när du går tillbaka från anteckningskolumnen med tangentbordet."

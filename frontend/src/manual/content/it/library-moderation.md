@@ -120,6 +120,8 @@ La biblioteca vale per tutti i progetti. Un valore da un tunnel o da una zona di
 
 Scrivi in modo cordiale e concreto. Di’ cosa hai ripreso, cosa no e cosa aiuterebbe. Esempio: «Grazie! Ho ripreso le distanze. Per la resa mi manca se è per pianta o per m². Puoi inviarla di nuovo?»
 
+Se accetti un contributo solo in parte, chi contribuisce vede sempre nella conversazione del contributo quali valori sono stati ripresi e quali no, anche senza un tuo feedback. Scrivi quindi soprattutto perché non hai ripreso qualcosa.
+
 La finestra d’esame mostra la **Lingua impostata** dalla persona. Scrivi in quella lingua se la conosci, altrimenti in inglese. I tuoi testi non vengono tradotti.
 
 | Testo | Chi può leggerlo |

@@ -75,14 +75,17 @@
     "areaAutoMax": "Lämna tomt eller ange ”max” för att använda hela den återstående lediga ytan.",
     "estimatedPlantCount": "≈ anger ett uppskattat antal plantor.",
     "bedMetres": "Ytan delad med bäddens bredd ger längden på en helt utnyttjad bädd med denna yta. Måttet anger varken den upptagna längden i en delvis utnyttjad bädd eller den sammanlagda radlängden. Om du anger ett värde ändras ytan.",
-    "calculatedHarvestStartDate": "Beräknas automatiskt utifrån planteringsdatumet och grödans tillväxttid. För fleråriga grödor med årlig skördeperiod visas datumen för den valda säsongen.",
+    "calculatedHarvestStartDate": "Beräknas automatiskt utifrån planteringsdatumet och grödans tillväxttid. Om du anger skördestarten följer planteringsdatumet med. För fleråriga grödor med årlig skördeperiod visas datumen för den valda säsongen.",
     "calculatedHarvestEndDate": "Beräknas automatiskt utifrån skördestarten och skördens längd för grödan. För fleråriga grödor med årlig skördeperiod visas datumen för den valda säsongen.",
     "noPlannedPlantingDate": "Det finns inget planerat planteringsdatum och därför inget planerat skördedatum.",
     "missingGrowthDuration": "Kan inte beräknas eftersom grödans tillväxttid saknas.",
+    "fixedHarvestDate": "Skördedatumet är fast. Du kan ta bort det i Uppgifter om odlingsplanen under ”{{action}}”.",
+    "recordedFieldStart": "Skördestarten kan inte längre flyttas eftersom förkultivering, sådd eller plantering redan har registrerats.",
     "missingHarvestDuration": "Kan inte beräknas eftersom skördens längd saknas för grödan.",
     "missingGrowthAndHarvestDuration": "Kan inte beräknas eftersom både tillväxttid och skördens längd saknas för grödan.",
     "missingPropagationDuration": "Kan inte beräknas eftersom ingen förkultiveringstid har angetts för grödan.",
-    "noOwnPropagation": "Ingen egen förkultivering, plantorna köps in."
+    "noOwnPropagation": "Ingen egen förkultivering, plantorna köps in.",
+    "directSowingUnderSowing": "Direktsådd: datumet visas under ”Sådd”."
   },
   "hints": {
     "plantingDateSeasonRange": "Inom säsongen: {{start}} – {{end}}"
@@ -106,6 +109,7 @@
     "bedRequired": "Välj en bädd",
     "cultivationTypeRequired": "Välj en odlingsmetod",
     "plantingDateOutsideSeason": "Planteringsdatumet måste ligga inom säsongen ({{start}} – {{end}}).",
+    "sowingDateOutsideSeason": "Sådatumet måste ligga inom säsongen ({{start}} – {{end}}).",
     "plannedStartBeforeSeason": {
       "sowing": "Det planerade sådatumet ligger före säsongen {{season}}. Finns grödan redan i bädden? Ange i så fall datumet som faktiskt sådatum.",
       "transplanting": "Det planerade planteringsdatumet ligger före säsongen {{season}}. Finns grödan redan i bädden? Ange i så fall datumet som faktiskt planteringsdatum."
@@ -444,7 +448,8 @@
     "direct_sowing": "Sådatumet ligger utanför perioderna för direktsådd ({{windows}}).",
     "pre_cultivation": "Sådatumet ligger utanför perioderna för förkultivering ({{windows}}).",
     "planting": "Planteringsdatumet ligger utanför perioderna för utplantering ({{windows}}).",
-    "iconAria": "Datum utanför perioderna"
+    "iconAria": "Datum utanför perioderna",
+    "recommended": "Rekommenderat: {{windows}}"
   },
   "germination": {
     "cold_period_required": "Fröet behöver en köldperiod.",
@@ -598,6 +603,8 @@
     "onlyActualHint": "Registrerat som faktiskt datum. Visas i datumvyerna ”{{actual}}” och ”{{combined}}”.",
     "recordedActualOnly": "Faktiskt datum registrerat",
     "recordPlannedStart": "Använd som faktiskt datum",
+    "useAsPlannedDate": "Använd som planerat datum",
+    "futureDate": "Datumet ligger i framtiden.",
     "same": "På planerat datum",
     "early_one": "{{count}} dag tidigare",
     "early_other": "{{count}} dagar tidigare",
@@ -787,7 +794,8 @@
     },
     "unavailable": {
       "bedWithoutWidth": "Bäddens bredd har inte angetts.",
-      "noWidth": "Tilldela en bädd eller ange en standardbredd för bäddar i projektinställningarna."
+      "noWidth": "Tilldela en bädd eller ange en standardbredd för bäddar i projektinställningarna.",
+      "widthRecordedLater": "Bäddens bredd är registrerad först från {{date}}."
     }
   },
   "seasonChoice": {
@@ -950,6 +958,8 @@
       "harvest_before_planting": "Skördedatumet får inte ligga före planteringsdatumet.",
       "harvest_end_before_start": "Skörden får inte sluta före skördestarten.",
       "date_outside_season": "Datumet {{date}} ligger utanför säsongen {{season}} ({{start}} – {{end}}).",
+      "actual_date_in_future": "”{{field}}”: {{date}} ligger i framtiden och kan inte vara ett faktiskt datum.",
+      "future_harvest_date_not_recorded": "”{{field}}”: {{date}} ligger i framtiden, så inget faktiskt skördedatum registreras.",
       "bed_share_requires_bed_area": "För att ange en andel av bädden måste bäddens yta vara angiven.",
       "conflicting_area_and_bed_share": "Ytan och andelen av bädden stämmer inte överens med bäddens storlek.",
       "duplicate_existing": "En motsvarande odlingsplan finns redan i säsongen (hoppas över).",
@@ -965,6 +975,10 @@
   "lockedCellReasons": {
     "individualArea": "Enskilda plantor har ingen odlingsyta. Ange antalet under ”Plantor”.",
     "individualBedMetres": "Enskilda plantor har inga bäddmeter. Ange antalet under ”Plantor”.",
+    "individualRows": "Enskilda plantor har inga rader.",
+    "noRows": "Inga rader är angivna för den här odlingsplanen.",
+    "rowsInDetails": "Rader anges i odlingsplanens uppgifter.",
+    "rowsInGraphic": "Den här odlingsplanen är placerad i den grafiska vyn. Ändra raderna där.",
     "directAreaInGraphic": "Den här odlingsplanen är placerad i den grafiska vyn. Ändra odlingsytan där.",
     "directAreaValuesInGraphic": "Den här odlingsplanen är placerad i den grafiska vyn. Ändra yta, plantor och bäddmeter där.",
     "plantingPattern": "Bestäms av hur odlingsplanen är placerad (yta, rader, rektangel eller enskild planta).",

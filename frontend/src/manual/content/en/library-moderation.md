@@ -120,6 +120,8 @@ The library applies to all projects. A value from a polytunnel or a high-altitud
 
 Write in a friendly and factual way. Say what you took over, what you did not and what would help. Example: “Thank you! I applied the spacing. For the yield I am missing whether it is per plant or per m². Could you submit that again?”
 
+If you accept a contribution only in part, the contributor always sees in the contribution's conversation which values were applied and which were not, even without feedback from you. So focus on why you did not apply something.
+
 The review dialog shows the contributor's **Language setting**. Write in that language if you speak it, otherwise in English. Your texts are not translated.
 
 | Text | Who can read it |

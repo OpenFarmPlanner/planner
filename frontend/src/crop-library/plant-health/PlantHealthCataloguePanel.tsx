@@ -4,13 +4,13 @@ import AddIcon from '@mui/icons-material/Add';
 import { ConfirmationDialog } from '../../components/feedback/ConfirmationDialog';
 import { useTranslation } from '../../i18n';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
-import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { useDecisionFocus } from '../useDecisionFocus';
 import { plantHealthAPI } from './api';
 import { EntryCard } from './EntryCard';
 import { EntryDialog } from './EntryDialog';
 import { HostDialog } from './HostDialog';
 import type { PlantHealthEntry, PlantHealthHost, PlantHealthRevision, PlantHealthStatus } from './types';
+import { formatDateTime } from '../../utils/dateFormat';
 
 const PAGE_SIZE = 20;
 type ReviewTarget = { entry: PlantHealthEntry; action: 'reject' | 'archive' } | { entry: PlantHealthEntry; action: 'archiveHost'; host: PlantHealthHost };
@@ -180,7 +180,7 @@ export const PlantHealthCataloguePanel = memo(function PlantHealthCataloguePanel
         <Typography variant="caption" sx={{ overflowWrap: 'anywhere' }}>{row.actor_label || (row.actor_anonymous_number !== null
           ? t('crops:library.anonymousAuthorNumbered', { number: row.actor_anonymous_number })
           : t('crops:history.unknownUser'))}</Typography>
-        <Typography variant="caption">{new Intl.DateTimeFormat(resolveLocaleFromLanguage(language), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(row.created_at))}</Typography>
+        <Typography variant="caption">{formatDateTime(row.created_at)}</Typography>
         {row.snapshot.review_note ? <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{row.snapshot.review_note}</Typography> : null}
       </Stack>)}</Stack></DialogContent>
       <DialogActions><Button onClick={() => setHistory(null)}>{t('common:actions.close')}</Button></DialogActions>

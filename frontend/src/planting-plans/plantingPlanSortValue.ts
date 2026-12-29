@@ -31,6 +31,8 @@ export const createPlantingPlanSortValueReader = <Row extends Record<string, unk
 ): ((row: Row, field: string) => unknown) => (row, field) => {
     switch (field) {
       case 'planting_pattern': return readers.getPlantingPatternLabel(row);
+      // A row count of 0 is shown as empty.
+      case 'row_count': return row.row_count || null;
       case 'bed_metres': return readers.getBedMetres(row);
       case 'bed': return shownTextOrNull(readers.getBedLabel(row));
       case 'crop': return shownTextOrNull(readers.getCropLabel(row));

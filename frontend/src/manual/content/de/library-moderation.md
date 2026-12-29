@@ -120,6 +120,8 @@ Die Bibliothek gilt für alle Projekte. Ein Wert aus einem Folientunnel oder von
 
 Schreib freundlich und sachlich. Sag, was du übernommen hast, was nicht und was helfen würde. Beispiel: „Danke! Die Abstände habe ich übernommen. Beim Ertrag fehlt mir die Angabe, ob pro Pflanze oder pro m². Magst du das noch einmal einreichen?“
 
+Nimmst du einen Beitrag nur teilweise an, sieht die einreichende Person im Verlauf des Beitrags immer, welche Werte übernommen wurden und welche nicht, auch ohne Rückmeldung von dir. Schreib deshalb vor allem, warum du etwas nicht übernommen hast.
+
 Im Prüfdialog steht die **Spracheinstellung** der einreichenden Person. Schreib in dieser Sprache, wenn du sie beherrschst, sonst auf Englisch. Deine Texte werden nicht übersetzt.
 
 | Text | Wer ihn lesen kann |

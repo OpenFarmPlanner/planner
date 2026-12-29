@@ -1,0 +1,36 @@
+id = "values-not-accepted-by-moderators"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Teilweise übernommene Beiträge"
+summary = "Übernimmt die Moderation nur einen Teil deiner Werte, bietet die Kultur kein falsches Update mehr an. Du siehst den Grund und behältst deine Werte."
+
+[text.en]
+title = "Partly accepted contributions"
+summary = "When moderators accept only some of your values, the crop no longer offers a false library update. You see the feedback and keep your values."
+
+[text.es]
+title = "Contribuciones aceptadas en parte"
+summary = "Si la moderación acepta solo algunos valores, el cultivo ya no ofrece una actualización falsa. Ves el comentario y conservas tus valores."
+
+[text.fr]
+title = "Contributions acceptées en partie"
+summary = "Si la modération n’accepte qu’une partie de vos valeurs, la culture ne propose plus de fausse mise à jour. Vous voyez le retour et gardez vos valeurs."
+
+[text.it]
+title = "Contributi accettati in parte"
+summary = "Se la moderazione accetta solo alcuni valori, la coltura non propone più un falso aggiornamento. Vedi il feedback e conservi i tuoi valori."
+
+[text.pt]
+title = "Contribuições aceites em parte"
+summary = "Se a moderação aceitar só alguns valores, a cultura já não oferece uma falsa atualização. Vê o comentário e mantém os seus valores."
+
+[text.nl]
+title = "Deels overgenomen bijdragen"
+summary = "Neemt de moderatie maar een deel van je waarden over, dan biedt het gewas geen onterechte update meer aan. Je ziet de feedback en houdt je waarden."
+
+[text.sv]
+title = "Delvis godkända bidrag"
+summary = "När moderatorerna bara godkänner vissa värden erbjuder grödan inte längre en felaktig uppdatering. Du ser återkopplingen och behåller dina värden."

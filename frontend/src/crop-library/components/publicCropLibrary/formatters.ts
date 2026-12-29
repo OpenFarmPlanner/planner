@@ -424,6 +424,7 @@ export function formatPublicCropValue(field: string, value: unknown, t: TFunctio
   ) {
     return t('library.publishWizard.comparison.empty');
   }
+  if (field === 'annual_harvest_window') return formatAnnualHarvestWindow(String(normalized));
   if (field === 'seed_type') return getSeedTypeLabel(normalized, t);
   if (field === 'recommended_planning_type') return formatSiteHealthValue('planning_type', normalized, t);
   if (field in SITE_HEALTH_CHOICES || field === 'pests_diseases') return formatSiteHealthValue(field as SiteHealthField, normalized, t);
@@ -520,9 +521,6 @@ const THREE_DECIMAL_FIELDS = new Set([
 export function formatPublicCropValueInFormUnits(field: string, value: unknown, t: TFunction, locale: string): string {
   if (field === 'original_language_code' && typeof value === 'string' && value.trim() !== '') {
     return getLanguageLabel(value, locale, value);
-  }
-  if (field === 'annual_harvest_window' && typeof value === 'string' && value.trim() !== '') {
-    return formatAnnualHarvestWindow(value, locale);
   }
   const isMeterField = METER_FIELDS.has(field);
   const numeric = isMeterField || NUMERIC_FIELDS.has(field) ? toFiniteNumber(value) : null;

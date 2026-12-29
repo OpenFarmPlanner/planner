@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
-import { areaPlanInput, planFormIssue, planFormProblem, planFormStartDates, plantsPerSqmOf, validatePlanForm } from '../pages/planFormRules';
+import type { Crop } from '../api/types';
+import { areaPlanInput, planFormHarvestStart, planFormIssue, planFormProblem, planFormStartDates, plantingDateFromHarvestStart, plantsPerSqmOf, validatePlanForm } from '../pages/planFormRules';
 import { createEmptyMobileCreateForm, type MobileCreateFormState } from '../pages/plantingPlansUtils';
 
 const t = ((key: string, options?: Record<string, unknown>) => (
@@ -166,6 +167,15 @@ describe('a planted date before the season (#2772)', () => {
     expect(planFormIssue(form({ records_actual_start: true }), undefined, season(true), 'de-DE', t)).toBeNull();
   });
 
+  it('refuses a taken-over start that has not happened yet (#3205)', () => {
+    const future = form({ records_actual_start: true, planting_date: '15.05.2099' });
+    const result = validatePlanForm(future, undefined, season(true), 'de-DE', t);
+    expect(result.fieldErrors).toEqual({ planting_date: 'plantingPlans:actualDates.futureDate' });
+    expect(result.futureActualMessage).toBe('plantingPlans:actualDates.futureDate');
+    expect(validatePlanForm({ ...future, records_actual_start: false }, undefined, anySeason, 'de-DE', t).fieldErrors)
+      .toEqual({});
+  });
+
   it('sends a taken-over date as the actual start and no planned date', () => {
     expect(planFormStartDates(form({}), undefined)).toEqual({ planting_date: '2026-05-15' });
     expect(planFormStartDates(form({ records_actual_start: true }), undefined))
@@ -182,10 +192,13 @@ describe('localized editable dates in plan form rules (#3073)', () => {
     expect(planFormStartDates(form({ planting_date: '31/1/2026' }), undefined, 'fr')).toEqual({ planting_date: '2026-01-31' });
   });
 
-  it('rejects ambiguous slash dates in English while allowing dots and dashes', () => {
+  it('reads slash dates as day, month, year in English and still allows dots and dashes', () => {
     expect(validatePlanForm(form({ planting_date: '1/2/2006' }), undefined, anySeason, 'en-US', t, { language: 'en' }).fieldErrors.planting_date)
-      .toBe('plantingPlans:validation.plantingDateRequired');
+      .toBeUndefined();
     expect(planFormProblem(form({ planting_date: '1/2/2006' }), undefined, anySeason, 'en-US', t, { language: 'en' }))
+      .toBeNull();
+    expect(planFormStartDates(form({ planting_date: '1/2/2006' }), undefined, 'en')).toEqual({ planting_date: '2006-02-01' });
+    expect(validatePlanForm(form({ planting_date: '31/4/2006' }), undefined, anySeason, 'en-US', t, { language: 'en' }).fieldErrors.planting_date)
       .toBe('plantingPlans:validation.plantingDateRequired');
     expect(planFormStartDates(form({ planting_date: '31.1.2026' }), undefined, 'en')).toEqual({ planting_date: '2026-01-31' });
     expect(planFormStartDates(form({ planting_date: '31-1-2026' }), undefined, 'en')).toEqual({ planting_date: '2026-01-31' });
@@ -236,5 +249,56 @@ describe('individual plants with actual-only start date (#3105)', () => {
       planting_date: 'plantingPlans:validation.plantingDateRequired',
       plants_count: 'fields:individualPlants.exactCountRequired',
     });
+  });
+
+  it("names a direct sowing's one date as its sowing date (#3208)", () => {
+    const direct = { cultivation_type: 'direct_sowing' as const };
+    const season = { bounds: { startLabel: '1.1.2027', endLabel: '31.12.2027' }, contains: () => false };
+    expect(validatePlanForm(form({ ...direct, planting_date: '' }), undefined, anySeason, 'de-DE', t).fieldErrors)
+      .toEqual({ planting_date: 'plantingPlans:validation.sowingDateRequired' });
+    expect(validatePlanForm(form(direct), undefined, season, 'de-DE', t).fieldErrors.planting_date)
+      .toMatch(/^plantingPlans:validation.sowingDateOutsideSeason/);
+  });
+});
+
+describe('start of harvest in the plan form (#3212)', () => {
+  const crop = {
+    id: 1, name: 'Salat', growth_duration_days: 60,
+    effective_growing_methods: [{ id: 7, name: 'Lang', growth_duration_days: 90 }],
+  } as unknown as Crop;
+  const saved = { crop: 1, planting_date: '2026-05-15', harvest_date: '2026-07-14' };
+
+  it('follows the planting date until it is entered, then decides it', () => {
+    expect(planFormHarvestStart(form({}), crop, undefined, 'de')).toEqual({ value: '14.07.2026', lock: null });
+    expect(planFormHarvestStart(form({ planting_date: '' }), crop, undefined, 'de')).toEqual({ value: '', lock: null });
+    const entered = form({ harvest_date: '10.08.2026' });
+    expect(planFormHarvestStart(entered, crop, undefined, 'de')?.value).toBe('10.08.2026');
+    expect(plantingDateFromHarvestStart(entered, crop, 'de')).toBe('11.06.2026');
+    expect(plantingDateFromHarvestStart({ ...entered, growing_method: '7' }, crop, 'de')).toBe('12.05.2026');
+  });
+
+  it('keeps the planting date while the harvest start is blank or unreadable', () => {
+    for (const harvest_date of ['', '10.']) {
+      expect(plantingDateFromHarvestStart(form({ harvest_date }), crop, 'de')).toBe('15.05.2026');
+    }
+    expect(validatePlanForm(form({ harvest_date: '' }), crop, anySeason, 'de-DE', t).fieldErrors).toEqual({});
+    expect(validatePlanForm(form({ harvest_date: '10.' }), crop, anySeason, 'de-DE', t).fieldErrors)
+      .toEqual({ harvest_date: 'plantingPlans:actualDates.invalidDate' });
+  });
+
+  it('shows the locked date with its reason', () => {
+    expect(planFormHarvestStart(form({ crop: '' }), undefined, undefined, 'de')).toEqual({ value: '', lock: 'noCrop' });
+    expect(planFormHarvestStart(form({}), { id: 1, name: 'Neu' } as Crop, undefined, 'de'))
+      .toEqual({ value: '', lock: 'missingGrowthDuration' });
+    expect(planFormHarvestStart(form({}), crop, { ...saved, harvest_date: '2026-09-01', harvest_date_is_explicit: true }, 'de'))
+      .toEqual({ value: '01.09.2026', lock: 'fixedHarvestDate' });
+    expect(planFormHarvestStart(form({}), crop, { ...saved, actual_transplanting_date: '2026-05-16' }, 'de'))
+      .toEqual({ value: '14.07.2026', lock: 'recordedFieldStart' });
+    expect(planFormHarvestStart(form({ records_actual_start: true }), crop, undefined, 'de')?.lock).toBe('recordedFieldStart');
+  });
+
+  it('has no harvest start for a perennial', () => {
+    expect(planFormHarvestStart(form({ planning_type: 'perennial' }), crop, undefined, 'de')).toBeNull();
+    expect(planFormHarvestStart(form({}), { ...crop, planning_type: 'perennial' } as Crop, undefined, 'de')).toBeNull();
   });
 });

@@ -10,7 +10,8 @@ import type { CropLoss } from '../api/types';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { DetailSection } from '../components/layout/DetailPrimitives';
 import { useTranslation } from '../i18n';
-import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
+import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { CropLossDialog } from './CropLossDialog';
 import { formatCropLossExtent } from './cropLossDisplay';
 
@@ -79,7 +80,7 @@ export function CropLosses({ planId, recordSeasonId, initialDate, onChanged }: C
       {rows?.length === 0 && <Typography variant="body2" color="text.secondary">{t('cropLosses.empty')}</Typography>}
       {!!rows?.length && <List disablePadding aria-label={t('cropLosses.title')}>
         {rows.map(row => {
-          const date = formatSeasonDate(row.date, locale);
+          const date = formatCalendarDate(row.date);
           const cause = t(`cropLosses.causes.${row.cause}`);
           const extent = formatCropLossExtent(row, locale, t);
           return <ListItem key={row.id} divider disableGutters sx={{ py: 0.75, gap: 1, alignItems: 'flex-start' }}>
@@ -108,7 +109,7 @@ export function CropLosses({ planId, recordSeasonId, initialDate, onChanged }: C
     <Dialog open={!!deleting} onClose={saving ? undefined : () => setDeleting(null)} aria-labelledby={deleteTitle}>
       <DialogTitle id={deleteTitle}>{t('cropLosses.delete')}</DialogTitle>
       <DialogContent>
-        {deleting && <Typography>{t('cropLosses.confirmDelete', { date: formatSeasonDate(deleting.date, locale) })}</Typography>}
+        {deleting && <Typography>{t('cropLosses.confirmDelete', { date: formatCalendarDate(deleting.date) })}</Typography>}
         {deleteError && <Alert severity="error" sx={{ mt: 1 }}>{t('cropLosses.errors.delete')}</Alert>}
       </DialogContent>
       <DialogActions>

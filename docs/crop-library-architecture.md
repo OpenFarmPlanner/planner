@@ -159,7 +159,29 @@ The public Crop Library follows an open-data model:
   `version` moved past the copy's `source_public_version` **and**
   `public_crop_update_changes()` finds an actual compared-field difference — a
   translation-only bump, or a value the copy already matches, is not a pending
-  update (nothing to review, nothing to disable the push over). The compared
+  update (nothing to review, nothing to disable the push over). The **library
+  itself must have changed** one of the differing fields since that version
+  (`is_library_update()`, #3232): each differing value is compared with the
+  entry's `PublicCropRevision` at `source_public_version`, so a value only the
+  copy changed never reads as an update, such as the rejected part of the
+  user's own contribution after the accepted part raised the version. Without
+  a synced version or its revision, nothing can be told apart and every
+  difference counts, as before. The bulk update, the library page and the
+  import endpoint use the same rule.
+  **Accepted values count as synced** (#3257): an approval does not move the
+  copy's `source_public_version`, so the revision at that version is read with
+  the values of the copy's own contributions (`source_crop`) that a moderator
+  accepted after it was written, fully or per field group, completed as the
+  approval writes them (germination list, upper sowing depth, neighbour and
+  note languages). Editing such a value is then an own change to contribute,
+  not an update that would take the contributed value back. A later library
+  change of the field, a return to the earlier value included, is an update,
+  and so is every field the copy did not contribute. Nothing is stored and the
+  version stays, so other fields and other projects are unaffected. The
+  overlay is part of the one baseline (`synced_snapshot`), which the pull
+  dialog's "changed locally" and pinned changes and the bulk update's
+  classification read too. It applies only to a copy with changes of its own
+  (`is_modified_from_source`). The compared
   set comes from `CROP_COPY_FIELDS`. On a species-linked Sorte it excludes
   `crop_family` / `nutrient_demand` (they live on the species entry). A pull
   applies that same set, including variety renames shown in the preview.
@@ -227,18 +249,23 @@ The public Crop Library follows an open-data model:
   pull, and the copy stays "modified" because the field still differs. The
   previews mark the field with `pull_blocked_reason:
   "library_value_out_of_range"`, the bulk result lists it per crop in
-  `blocked_fields` (`library_pull_blocked_reason`). Importing such an entry
+  `blocked_fields` (`library_pull_blocked_reason`). The bulk preview's
+  safe update and safe fill counts leave out a group whose every field is
+  skipped, and such a conflict does not count as something the update would
+  apply (#3236). Importing such an entry
   as a new crop is refused with a field error.
 - The library page's "Im Projekt aktualisieren" button is disabled when there
   is nothing to pull. `PublicCropSerializer.project_import_status` carries
   `is_up_to_date`, computed by `is_project_crop_up_to_date()` — the same
   predicate `import_public_crop_into_project()` uses to decide its `unchanged`
   outcome, so the button state and the endpoint can never disagree. A locally
-  modified copy is deliberately *not* up to date: re-importing it raises the
-  confirm-required conflict, which is a real choice to offer. The field
-  comparison behind it runs against the general-crop index the serializer
-  builds once per page, and only for copies that are actually behind their
-  entry's `version` — `test_public_crops_list_query_count` pins that it stays
+  modified copy with values worth contributing is deliberately *not* up to
+  date: re-importing it raises the confirm-required conflict, which is a real
+  choice to offer. A modified copy that matches the entry again, or differs
+  only in values a moderator did not accept (case 4b below), is up to date. The
+  field comparison behind it runs against the general-crop index the serializer
+  builds once per page, and not at all for pristine copies at their entry's
+  `version` — `test_public_crops_list_query_count` pins that it stays
   one query per page rather than one per imported copy. The library page
   replaces its row from the response of an edit, a version revert or a
   status change, so `PublicCropViewSet._public_crop_response` re-attaches
@@ -432,7 +459,8 @@ The public Crop Library follows an open-data model:
      the crop's linked or owned entry, resolved with one query per response
      (only when a row on the page is linked at all). Once a moderator applies
      the proposal the crop resolves to case 5 on its own (the values now
-     match); a rejection brings the push back.
+     match); a complete or partial rejection leads to case 4b. Values that were
+     not accepted do not count as newer local changes of a later proposal.
   3./4. **linked with local changes** (`public_publish_blocked_reason` is
      `null` — the `update_pending` reason always coincides with case 2 and
      `update_rejected` with case 2b, which also catches an imported foreign
@@ -443,6 +471,26 @@ The public Crop Library follows an open-data model:
      "Mit Kulturbibliothek abgleichen" (§7, "Field-by-field sync"). Own entry
      vs a foreign one is the same direct-update path, so the label does not
      distinguish them.
+  4b. **only values a moderator did not accept are left**
+     (`public_publish_blocked_reason` `values_not_accepted`, #3232) -> no
+     button, only a neutral status chip "{n} Werte nicht übernommen"
+     (`public_not_accepted_count`, minus icon in the crop list). It opens the
+     sync of case 3/4. The rule lives in `public_crop_sync_state.py` and needs
+     no stored state: the crop's own contributions (`source_crop`) to the
+     linked entry are read newest first, and the first one that contains a
+     field settles it. The value counts as not accepted when that contribution
+     was rejected as a whole or in the field's group, the crop still holds
+     exactly the proposed value and the library a different one. A newer
+     pending, accepted or directly published contribution of the field replaces
+     the decision; withdrawn, closed and merged ones do not. Every other
+     unpinned difference is a new local change and brings case 3/4 back, so
+     editing one of the values does too. A value that *was* accepted counts as
+     synced (#3257, above), so editing it also leads to case 3/4, not to a
+     pull. Undoing an approval or reopening a
+     rejection returns the contribution to pending, i.e. case 2c. Lists load
+     the baselines and the decisions once per page (`LibrarySyncIndex`).
+     Like `no_local_changes`, the reason is a hint for the UI: proposing a
+     value again stays possible through `public-sync` and `publish-public`.
   5. **linked, nothing pending, nothing to contribute** -> not a button but a
      plain "Aktuell" status chip (`crop-detail-library-status`), tooltip
      "Diese Kultur entspricht dem aktuellen Stand in der Kulturbibliothek."
@@ -460,8 +508,8 @@ The public Crop Library follows an open-data model:
      its label nor its tooltip mentions the pins.
 
   A crop species still under moderation (`public_crop_species_pending`) freezes
-  cases 2-4 as a disabled button with the existing "Vorschlag in Prüfung"
-  tooltip (case 2b as an inert, non-clickable chip carrying the same tooltip);
+  cases 2-4b as a disabled button with the existing "Vorschlag in Prüfung"
+  tooltip (cases 2b and 4b as an inert, non-clickable chip carrying the same tooltip);
   the `CropSpeciesPendingChip` stays in the row as the explanation.
 
   **The crop list shows the same state per row.** `CropLibraryStatusIcon` is
@@ -476,7 +524,7 @@ The public Crop Library follows an open-data model:
   itself via `readCropLibrarySyncFlags`, which the controller also uses — and
   `resolveCropLibraryStatusVisual` maps the result to a look: dashed circle
   (not linked), blue down arrow (pull), orange up arrow (push), grey
-  sync-disabled (declined), a bare green check (in sync — no filled circle, so
+  sync-disabled (declined), grey minus (values not accepted), a bare green check (in sync — no filled circle, so
   synced rows stay quiet) and a brown clock for any state frozen by a species
   under moderation. Tooltips are the button's tooltips. Clicking opens the
   same dialog as the button; both dialogs act on the selected crop, so the
@@ -677,7 +725,8 @@ The public Crop Library follows an open-data model:
     *Preselection* (`publicCropUpdateChoices.ts`): the library value, except
     when it is empty or the field is already pinned — then the project value
     ("Nur lokal"), so confirming alone never replaces a value with an empty
-    one. A field that cannot be pinned, or has no project value, stays on the
+    one — or a moderator did not accept the project's value (`not_accepted`,
+    marked as in the sync, see §7). A field that cannot be pinned, or has no project value, stays on the
     library side with the "Nur lokal" option disabled and the sync dialog's
     reason as tooltip. Choosing "Nur lokal" on a field that is not pinned yet
     sends it as `pin_fields`; choosing "Bibliothek" on a pinned field sends
@@ -784,7 +833,8 @@ The public Crop Library follows an open-data model:
     Kultur later clears the field, the Sorte's pin is dropped on its next save.
 - `CropSerializer.public_publish_blocked_reason` reports why a *push* is not on
   offer: `update_pending` / `update_rejected` (the library is ahead — the
-  button shows case 2 instead) and `no_local_changes` (aligned copy with
+  button shows case 2 instead), `values_not_accepted` (only values a moderator
+  did not accept differ — case 4b) and `no_local_changes` (aligned copy with
   nothing to contribute — case 5). The lock is not only cosmetic:
   `publish_crop_to_public_library()` raises `PublicCropUpdateBlockedError`
   (409 `public_crop_update_blocked`) for the two divergence cases before the
@@ -2815,12 +2865,25 @@ also disables "Meine Kultur", see the empty-value rule above), and
 for species-invariant fields on a Sorte. On phones the three headings put the
 icon in front of the label. The link confirmation and the add-crop dialog
 keep the two choices.
+
+**Values a moderator did not accept (#3232).** `public-sync` and
+`public-update` mark such a field (case 4b above) with `not_accepted` and
+`moderator_note`: the note of the field's group, otherwise the contribution's
+general one. The row says "Vorschlag nicht übernommen" and shows the note
+below it; "Meine Kultur" is described as "Erneut vorschlagen" and submits the
+value like any other contribution, with its sources. The note is only sent to
+the contributor and to admins of the project the contribution came from, the
+same readers as in "Beiträge aus diesem Projekt"
+(`can_read_project_contributions`); other members get the mark with an empty
+note. A pinned field is not marked: that decision is already made.
+
 Preselection (`getDefaultSyncChoice` in `crops/publicCropSync.ts`), the same
 when linking and in the sync of a linked crop: only the library has a value
 -> library; only the local crop has one -> mine; both set and different ->
 library (library entries are reviewed data, #730, which replaced an earlier
 link/update mode that preselected mine in the update flow); an already
-pinned field -> "Nur lokal". A field the user may not push (`name`, a
+pinned field -> "Nur lokal"; in the sync of a linked crop also a value a
+moderator did not accept, unless it cannot be pinned. A field the user may not push (`name`, a
 foreign `variety`, an empty local value) always starts on, and stays on, the
 library side with a tooltip on the disabled option. Whenever a link is
 recorded for values that differ from the entry (a link without

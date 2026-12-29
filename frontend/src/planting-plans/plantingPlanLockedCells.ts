@@ -8,6 +8,7 @@ import {
   getPlanDateReadOnlyReason,
   PLANTING_PLAN_DATE_COLUMNS,
   type DateReadOnlyReason,
+  type HarvestStartLock,
   type PlantingPlanDateColumn,
   type PlantingPlanDateMode,
 } from './plantingPlanActualDates';
@@ -26,6 +27,8 @@ export interface ResolvePlantingPlanCellLockOptions {
   dateMode: PlantingPlanDateMode;
   hasActiveSeason: boolean;
   crop?: Crop;
+  /** Whether the Sowing column is shown, which then holds a direct sowing's date (#3208). */
+  sowingColumnVisible?: boolean;
   hasPlannedHarvestDate: (row: PlantingPlanLockRow, field: 'harvest_date' | 'harvest_end_date') => boolean;
   hasActualHarvestDate: (row: PlantingPlanLockRow, field: 'harvest_date' | 'harvest_end_date') => boolean;
   getPlannedHarvestDatesCount: (row: PlantingPlanLockRow, field: 'harvest_date' | 'harvest_end_date') => number | null;
@@ -46,6 +49,32 @@ export const PLANTING_PLAN_SUMMARY_LOCKED_FIELDS = new Set([
   'actual_harvest',
   'crop_loss_count',
 ]);
+
+const HARVEST_START_LOCKS: readonly string[] = [
+  'noCrop', 'missingGrowthDuration', 'fixedHarvestDate', 'recordedFieldStart',
+] satisfies HarvestStartLock[];
+const isHarvestStartLock = (code: string): code is HarvestStartLock => HARVEST_START_LOCKS.includes(code);
+
+/** Why the harvest start cannot be entered, in the table and in the plan form (#3212). */
+export function harvestStartLockText(lock: HarvestStartLock, t: TFunction): string {
+  switch (lock) {
+    case 'noCrop': return t('fields:individualPlants.chooseCropFirst');
+    case 'missingGrowthDuration': return t('plantingPlans:tooltips.missingGrowthDuration');
+    case 'fixedHarvestDate':
+      return t('plantingPlans:tooltips.fixedHarvestDate', { action: t('plantingPlans:plannedHarvest.edit') });
+    case 'recordedFieldStart': return t('plantingPlans:tooltips.recordedFieldStart');
+  }
+}
+
+/** Why the row count is read-only, and why it is missing when the plan has none (#3210). */
+export function getRowCountLockReason(row: PlantingPlanLockRow, t: TFunction): string {
+  if (isIndividualPlacement(row as Pick<PlantingPlan, 'placement_mode' | 'parcel' | 'site'>)) {
+    return t('plantingPlans:lockedCellReasons.individualRows');
+  }
+  const change = row.layout ? null : t('plantingPlans:lockedCellReasons.rowsInDetails');
+  if (row.row_count) return change ?? t('plantingPlans:lockedCellReasons.rowsInGraphic');
+  return [t('plantingPlans:lockedCellReasons.noRows'), change].filter(Boolean).join(' ');
+}
 
 export function getCarriedOverCellReason(row: PlantingPlanLockRow, t: TFunction): string {
   if (row.origin_season_label) {
@@ -95,8 +124,11 @@ function getDateReasonDetail(
       originSeasonAction: false,
     };
   }
-  if (code === 'noOwnPropagation' || code === 'missingPropagationDuration') {
+  if (code === 'noOwnPropagation' || code === 'missingPropagationDuration' || code === 'directSowingUnderSowing') {
     return { reason: t(`plantingPlans:tooltips.${code}`), originSeasonAction: false };
+  }
+  if (isHarvestStartLock(code)) {
+    return { reason: harvestStartLockText(code, t), originSeasonAction: false };
   }
   return {
     reason: t(`plantingPlans:actualDates.readOnlyReasons.${code}`),
@@ -124,6 +156,7 @@ export function resolvePlantingPlanCellLock(
       options.dateMode,
       options.hasActiveSeason,
       options.crop,
+      options.sowingColumnVisible,
     );
     return code === null ? null : getDateReasonDetail(code, dateField, options);
   }
@@ -145,6 +178,10 @@ export function resolvePlantingPlanCellLock(
   }
   if (field === 'crop_loss_count') {
     return { reason: t('plantingPlans:lockedCellReasons.cropLosses'), originSeasonAction: false };
+  }
+
+  if (field === 'row_count' && !(row.carried_over && row.row_count)) {
+    return { reason: getRowCountLockReason(row, t), originSeasonAction: false };
   }
 
   if (row.carried_over) {

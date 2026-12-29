@@ -23,6 +23,7 @@ import {
 
 import type { Crop, PlanCultivationType } from "../../api/types";
 import type { PlanningType } from "../../crops/siteHealth";
+import type { PlantDensity } from "../../planting-plans/plantDensity";
 import { useTranslation } from "../../i18n";
 import {
   formatLocalizedNumberForInput,
@@ -34,6 +35,7 @@ import { formatEditableDate, parseEditableDateText } from "../data-grid/dateEdit
 import { toIsoDateString } from "../data-grid/dateEditCellUtils";
 import { DisabledActionTooltip } from "../DisabledActionTooltip";
 import type { PlanFormFieldErrors } from "../../pages/planFormRules";
+import { isDirectSowingPlan } from "../../pages/planSowingDate";
 import type { MobileCreateFormState } from "../../pages/plantingPlansUtils";
 import { clearSupplementalPlannedDates, toAreaNumericValue } from "../../pages/plantingPlansUtils";
 import type { CultivationTypeSelectOption } from "../../pages/usePlantingPlanHierarchy";
@@ -52,6 +54,7 @@ import {
   useHarvestOverlapCheck,
   useTimingWindowCheck,
 } from "./rotation/useRotationQueries";
+import { HarvestStartField } from "./HarvestStartField";
 import { TimingWindowAlert } from "./TimingWindowInfo";
 import { HarvestOverlapAlert } from "./HarvestOverlapInfo";
 import { type PlacementParent, readIndividualPlacementChoice } from '../../pages/individualPlantGeometry';
@@ -90,6 +93,8 @@ interface MobilePlanFormDialogProps {
   fieldErrors?: PlanFormFieldErrors;
   /** Incremented on invalid submit to scroll and focus the first invalid field (#2711). */
   invalidFocusSeq?: number;
+  /** Bumped to move focus to the planting-date field. */
+  plantingDateFocusSeq?: number;
   cropOptions: SearchableSelectOption[];
   /** The chosen crop, whose growing methods the form offers (#2912). */
   findCrop?: (cropId: string) => Crop | undefined;
@@ -106,7 +111,7 @@ interface MobilePlanFormDialogProps {
   plantingDateHelperText?: string;
   /** Replaces the planting date label, e.g. once the date is recorded as an actual one (#2772). */
   plantingDateLabel?: string;
-  getPlantsPerSqm: (cropId: string, growingMethod?: string) => number | null;
+  getPlantDensity: (cropId: string, growingMethod?: string) => PlantDensity | null;
   cultivationForCrop?: (cropId: string, value: MobileCreateFormState['cultivation_type']) => MobileCreateFormState['cultivation_type'];
   onCultivationChange?: (method: PlanCultivationType) => void;
   /**
@@ -120,6 +125,12 @@ interface MobilePlanFormDialogProps {
   getSowingDateFromPlantingDate: (form: MobileCreateFormState) => string;
   /** Recomputes the planting date text from the form's current Aussaattermin. */
   getPlantingDateFromSowingDate: (form: MobileCreateFormState) => string;
+  /** The start of harvest and why it is locked (#3212); null or omitted leaves the field out. */
+  getHarvestStart?: (form: MobileCreateFormState) => { value: string; disabledReason: string | null } | null;
+  /** Recomputes the planting date text from the form's entered start of harvest. */
+  getPlantingDateFromHarvestStart?: (form: MobileCreateFormState) => string;
+  /** What follows from another crop or growing method: area or plant count, saved planning type (#3227). */
+  getRecalculatedValues?: (form: MobileCreateFormState) => Partial<Pick<MobileCreateFormState, "area_m2" | "plants_count" | "planning_type">>;
   /** Called when the user edits one of the two linked area/plants inputs. */
   onLinkedFieldEdited: (field: "area_m2" | "plants_count") => void;
   /** The plan has explicit rows: they decide the count, so area and count are not linked. */
@@ -132,6 +143,12 @@ interface MobilePlanFormDialogProps {
    * and count: their inputs are left out and this area feeds the capacity check.
    */
   placementAreaSqm?: number | null;
+  /** The parcel of a plan placed on a parcel without a bed; its environment selects the windows. */
+  placementParcelId?: number | null;
+  /** The recommended period per planned date for the form as entered (#3209). */
+  getRecommendedPeriodHints?: (
+    form: MobileCreateFormState, area: TimingWindowCheckTarget,
+  ) => { sowing?: string; planting?: string };
   /** Crop rotation check and bed suggestions; omitted, the dialog shows neither. */
   rotation?: MobilePlanRotationProps;
   onClose: () => void;
@@ -140,14 +157,16 @@ interface MobilePlanFormDialogProps {
 }
 
 /** The bed or parcel whose growing environment selects the crop's timing windows. */
-function timingWindowCheckTarget(bedId: number | null, individual: PlacementParent | null): TimingWindowCheckTarget {
+function timingWindowCheckTarget(
+  bedId: number | null, individual: PlacementParent | null, parcelId: number | null | undefined,
+): TimingWindowCheckTarget {
   if (individual?.kind === 'bed') {
     return { bedId: individual.id };
   }
   if (individual?.kind === 'field') {
     return { parcelId: individual.id };
   }
-  return { bedId };
+  return !bedId && parcelId ? { parcelId } : { bedId };
 }
 
 /**
@@ -169,6 +188,7 @@ export function MobilePlanFormDialog({
   errorAction,
   fieldErrors = {},
   invalidFocusSeq = 0,
+  plantingDateFocusSeq = 0,
   cropOptions,
   findCrop,
   cropHelperText,
@@ -180,10 +200,13 @@ export function MobilePlanFormDialog({
   numberLocale,
   plantingDateHelperText,
   plantingDateLabel,
-  getPlantsPerSqm,
+  getPlantDensity,
   getSowingDateDisabledReason,
   getSowingDateFromPlantingDate,
   getPlantingDateFromSowingDate,
+  getHarvestStart,
+  getPlantingDateFromHarvestStart,
+  getRecalculatedValues,
   onLinkedFieldEdited,
   plantsFromRows = false,
   placement,
@@ -191,6 +214,8 @@ export function MobilePlanFormDialog({
   cultivationForCrop,
   onCultivationChange,
   placementAreaSqm = null,
+  placementParcelId = null,
+  getRecommendedPeriodHints,
   rotation,
   onClose,
   onSubmit,
@@ -206,11 +231,13 @@ export function MobilePlanFormDialog({
   const planningTypeLabelId = useId();
   const plantingDateErrorId = useId();
   const plantingDateHintId = useId();
+  const plantingDatePeriodId = useId();
   const areaErrorId = useId();
   const areaHintId = useId();
   const { t, i18n } = useTranslation(["plantingPlans", "common", "fields"]);
   const language = i18n.resolvedLanguage ?? i18n.language;
   const plantingDatePickerRef = useRef<HTMLInputElement | null>(null);
+  const plantingDateInputRef = useRef<HTMLInputElement | null>(null);
   const sowingDatePickerRef = useRef<HTMLInputElement | null>(null);
   const errorAlertRef = useRef<HTMLDivElement | null>(null);
   const formFieldsRef = useRef<HTMLDivElement | null>(null);
@@ -243,6 +270,11 @@ export function MobilePlanFormDialog({
     }
     focusFirstInvalidField([target]);
   }, [invalidFocusSeq, error, errorAction]);
+
+  // Hands focus back to the date once the alert button that moved it has gone (#3205).
+  useEffect(() => {
+    if (plantingDateFocusSeq > 0) plantingDateInputRef.current?.focus();
+  }, [plantingDateFocusSeq]);
 
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   // Every opening starts with the suggestions closed (state adjusted during
@@ -278,6 +310,7 @@ export function MobilePlanFormDialog({
   const showSuggestions = Boolean(rotation) && !individual && isSuggestionsOpen;
   const harvestOverlapCheck = useHarvestOverlapCheck(rotationInput);
   const sowingPickerValue = toIsoDateString(parseEditableDateText(form.sowing_date, language)) ?? "";
+  const areaTarget = timingWindowCheckTarget(rotationInput.bedId, individualChoice, placementParcelId);
   const timingWindowCheck = useTimingWindowCheck(
     rotationInput.cropId,
     rotationInput.plantingDate,
@@ -288,7 +321,7 @@ export function MobilePlanFormDialog({
         : undefined,
       planned_sowing_date: form.planned_sowing_date,
     },
-    timingWindowCheckTarget(rotationInput.bedId, individualChoice),
+    areaTarget,
     growingMethodId,
   );
 
@@ -309,9 +342,35 @@ export function MobilePlanFormDialog({
 
   const sowingDateDisabledReason = form.records_actual_start ? null : getSowingDateDisabledReason(form);
   const sowingDateDisabled = sowingDateDisabledReason !== null || Boolean(form.records_actual_start);
+  // A direct sowing has one date: the field below, named as its sowing date (#3208).
+  const directSowing = isDirectSowingPlan(form);
+  // Planned dates only: a recorded start is in the past, a disabled field is not being entered.
+  const periodHints = form.records_actual_start ? undefined : getRecommendedPeriodHints?.(form, areaTarget);
+  const sowingPeriodHint = sowingDateDisabled ? undefined : periodHints?.sowing;
+  const plantingPeriodHint = periodHints?.planting;
+  const sowingDateMessage = fieldErrors.sowing_date ?? sowingDateDisabledReason;
   // A recorded start has no planned sowing date to derive from or into.
   const withLinkedSowingDate = (next: MobileCreateFormState): MobileCreateFormState => (
     next.records_actual_start ? next : { ...next, sowing_date: getSowingDateFromPlantingDate(next) }
+  );
+  // Without an entered harvest start the field follows the planting date (#3212).
+  const withLinkedDates = (next: MobileCreateFormState): MobileCreateFormState => (
+    withLinkedSowingDate({ ...next, harvest_date: undefined })
+  );
+  const harvestStart = getHarvestStart?.(form);
+  // An entered harvest start stays while it can be entered, also with another crop or method.
+  const withEnteredHarvestStart = (next: MobileCreateFormState): MobileCreateFormState => {
+    if (next.harvest_date === undefined || getHarvestStart?.(next)?.disabledReason !== null) return withLinkedDates(next);
+    return withLinkedSowingDate({
+      ...next, planting_date: getPlantingDateFromHarvestStart?.(next) ?? next.planting_date,
+    });
+  };
+  // Another crop or method brings its own durations and spacing (#3227).
+  const withChosenCrop = (next: MobileCreateFormState): MobileCreateFormState => (
+    withEnteredHarvestStart({ ...next, ...getRecalculatedValues?.(next) })
+  );
+  const enterHarvestStart = (value: string): void => (
+    setForm((previous) => withEnteredHarvestStart({ ...previous, harvest_date: value }))
   );
   const openSowingDatePicker = (): void => {
     const pickerInput = sowingDatePickerRef.current;
@@ -333,6 +392,7 @@ export function MobilePlanFormDialog({
   ].filter(Boolean).join(" ") || undefined;
   const plantingDateDescribedBy = [
     fieldErrors.planting_date ? plantingDateErrorId : "",
+    plantingPeriodHint ? plantingDatePeriodId : "",
     plantingDateHelperText ? plantingDateHintId : "",
   ].filter(Boolean).join(" ") || undefined;
   const areaDescribedBy = [
@@ -425,7 +485,7 @@ export function MobilePlanFormDialog({
                     // Another crop brings its own default planning type.
                     ...(crop !== previous.crop ? { planning_type: "" as const } : {}),
                   };
-                  return withLinkedSowingDate(next);
+                  return withChosenCrop(next);
                 })
               }
             >
@@ -519,7 +579,7 @@ export function MobilePlanFormDialog({
                     cultivation_type: cultivationType,
                     growing_method: String(chosen.methodId ?? ""),
                   };
-                  return withLinkedSowingDate(next);
+                  return withChosenCrop(next);
                 });
               }}
             >
@@ -550,6 +610,7 @@ export function MobilePlanFormDialog({
             </Select>
           </FormControl>
           <Box sx={formRowSx}>
+            {!directSowing && <>
             <TextField
               type="text"
               label={t("plantingPlans:columns.sowingDate")}
@@ -559,11 +620,16 @@ export function MobilePlanFormDialog({
               error={Boolean(fieldErrors.sowing_date)}
               onChange={(event) =>
                 setForm((previous) => {
-                  const next = { ...previous, sowing_date: event.target.value };
+                  const next = { ...previous, harvest_date: undefined, sowing_date: event.target.value };
                   return { ...next, planting_date: getPlantingDateFromSowingDate(next) };
                 })
               }
-              helperText={fieldErrors.sowing_date ?? sowingDateDisabledReason ?? undefined}
+              helperText={sowingDateMessage || sowingPeriodHint ? <>
+                {sowingDateMessage}
+                {sowingPeriodHint && (
+                  <Box component="span" sx={{ display: "block", color: "text.secondary" }}>{sowingPeriodHint}</Box>
+                )}
+              </> : undefined}
               sx={compactFieldSx}
               slotProps={{
                 htmlInput: { inputMode: "numeric" },
@@ -595,7 +661,7 @@ export function MobilePlanFormDialog({
               onChange={(event) => {
                 const nextValue = event.target.value ? new Date(`${event.target.value}T00:00:00`) : null;
                 setForm((previous) => {
-                  const next = { ...previous, sowing_date: formatEditableDate(nextValue, language) };
+                  const next = { ...previous, harvest_date: undefined, sowing_date: formatEditableDate(nextValue, language) };
                   return { ...next, planting_date: getPlantingDateFromSowingDate(next) };
                 });
               }}
@@ -607,16 +673,19 @@ export function MobilePlanFormDialog({
                 pointerEvents: "none",
               }}
             />
+            </>}
             <Box sx={compactFieldSx} data-invalid-scroll-target="">
               <TextField
                 fullWidth
                 type="text"
-                label={plantingDateLabel ?? t("plantingPlans:columns.plantingDate")}
+                label={plantingDateLabel ?? t(directSowing
+                  ? "plantingPlans:columns.sowingDate" : "plantingPlans:columns.plantingDate")}
                 placeholder={t('common:dateFormatPlaceholder')}
                 value={form.planting_date}
+                inputRef={plantingDateInputRef}
                 error={Boolean(fieldErrors.planting_date)}
                 onChange={(event) =>
-                  setForm((previous) => withLinkedSowingDate({ ...previous, planting_date: event.target.value }))
+                  setForm((previous) => withLinkedDates({ ...previous, planting_date: event.target.value }))
                 }
                 slotProps={{
                   htmlInput: {
@@ -649,7 +718,7 @@ export function MobilePlanFormDialog({
                 value={pickerValue}
                 onChange={(event) => {
                   const nextValue = event.target.value ? new Date(`${event.target.value}T00:00:00`) : null;
-                  setForm((previous) => withLinkedSowingDate({ ...previous, planting_date: formatEditableDate(nextValue, language) }));
+                  setForm((previous) => withLinkedDates({ ...previous, planting_date: formatEditableDate(nextValue, language) }));
                 }}
                 style={{
                   position: "absolute",
@@ -664,12 +733,25 @@ export function MobilePlanFormDialog({
                   {fieldErrors.planting_date}
                 </FormHelperText>
               )}
+              {plantingPeriodHint && (
+                <FormHelperText id={plantingDatePeriodId} sx={{ mx: 1.75 }}>
+                  {plantingPeriodHint}
+                </FormHelperText>
+              )}
               {plantingDateHelperText && (
                 <FormHelperText id={plantingDateHintId} sx={{ mx: 1.75 }}>
                   {plantingDateHelperText}
                 </FormHelperText>
               )}
             </Box>
+            {harvestStart && (
+              <HarvestStartField
+                value={harvestStart.value}
+                onChange={enterHarvestStart}
+                disabledReason={harvestStart.disabledReason}
+                error={fieldErrors.harvest_date}
+              />
+            )}
             {placementAreaSqm == null && <>
             <Box sx={compactFieldSx} data-invalid-scroll-target="">
               <TextField
@@ -683,7 +765,7 @@ export function MobilePlanFormDialog({
                 error={Boolean(fieldErrors.area_m2)}
                 onChange={(event) => {
                   const nextArea = event.target.value;
-                  const plantsPerSqm = getPlantsPerSqm(form.crop, form.growing_method);
+                  const density = getPlantDensity(form.crop, form.growing_method);
                   const normalizedArea = nextArea.trim().toLowerCase();
                   const maxKeyword = t("plantingPlans:placeholders.maxKeyword").toLowerCase();
                   const parsedArea = normalizedArea === maxKeyword ? null : parseLocalizedNumber(nextArea, numberLocale);
@@ -691,9 +773,9 @@ export function MobilePlanFormDialog({
                     ...previous,
                     area_m2: nextArea,
                     plants_count:
-                      !plantsFromRows && plantsPerSqm && parsedArea !== null
+                      !plantsFromRows && density && parsedArea !== null
                         ? formatLocalizedNumberForInput(
-                            Math.round(parsedArea * plantsPerSqm),
+                            density.plantsFor(parsedArea),
                             numberLocale,
                             { maximumFractionDigits: 0 },
                           )
@@ -730,14 +812,14 @@ export function MobilePlanFormDialog({
               helperText={fieldErrors.plants_count ?? (plantsFromRows && !individual ? t('plantingPlans:rows.countFromRows') : undefined)}
               onChange={(event) => {
                 const nextPlants = event.target.value;
-                const plantsPerSqm = getPlantsPerSqm(form.crop, form.growing_method);
+                const density = getPlantDensity(form.crop, form.growing_method);
                 const parsedPlants = parseLocalizedNumber(nextPlants, numberLocale);
                 setForm((previous) => ({
                   ...previous,
                   plants_count: nextPlants,
                   area_m2:
-                    !individual && plantsPerSqm && parsedPlants !== null
-                      ? formatLocalizedNumberForInput(parsedPlants / plantsPerSqm, numberLocale, {
+                    !individual && density && parsedPlants !== null
+                      ? formatLocalizedNumberForInput(density.areaFor(parsedPlants), numberLocale, {
                           maximumFractionDigits: 2,
                         })
                       : previous.area_m2,

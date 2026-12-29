@@ -11,7 +11,8 @@ import { formatCropLossExtent } from '../planting-plans/cropLossDisplay';
 import { getPlanActivityDates, type PlantingPlanDateComparison } from '../planting-plans/plantingPlanActualDates';
 import { PlanDateComparisonText } from '../planting-plans/PlantingPlanExecutionDates';
 import { plantingPlanDetailPath } from '../planting-plans/plantingPlanDetailRoutes';
-import { formatSeasonDate, formatSeasonPeriod, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
+import { formatSeasonPeriod, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 
 const numericOptions = { maximumFractionDigits: 6 };
@@ -47,7 +48,7 @@ function SeasonObservations({ row, plans, locale }: {
       <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2.5 }}>
         {row.harvested_areas.map(area => <Box component="li" key={area.id} sx={{ mb: 0.5 }}>
           {[
-            formatSeasonDate(area.date, locale),
+            formatCalendarDate(area.date),
             area.bed_name || area.parcel_name || area.site_name,
             `${number(area.area_sqm, locale)} m²`,
             area.kg_per_sqm === null ? t('comparison.noMass') : area.estimated
@@ -62,7 +63,7 @@ function SeasonObservations({ row, plans, locale }: {
       <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2.5 }}>
         {row.losses.map(loss => <Box component="li" key={loss.id} sx={{ mb: 0.5 }}>
           {[
-            formatSeasonDate(loss.date, locale), loss.bed_name || loss.parcel_name || loss.site_name,
+            formatCalendarDate(loss.date), loss.bed_name || loss.parcel_name || loss.site_name,
             planting(`cropLosses.types.${loss.loss_type}`),
             planting(`cropLosses.causes.${loss.cause}`),
             formatCropLossExtent(loss, locale, planting),
@@ -92,7 +93,7 @@ function SeasonSummary({ row, timing, locale }: {
       <TableCell component="th" scope="row">
         <Typography variant="body2" sx={{ fontWeight: 600 }}>{row.label}</Typography>
         <Typography component="div" variant="caption" color="text.secondary">
-          {formatSeasonPeriod(row.start_date, row.end_date, locale)}
+          {formatSeasonPeriod(row.start_date, row.end_date)}
         </Typography>
       </TableCell>
       <TableCell>

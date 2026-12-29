@@ -143,6 +143,30 @@ exactly one bed, parcel or site, so there is no plan spanning areas in
 different environments. Changing the bed or the parcel's environment changes
 the hints on the next read; the plan's dates are never changed.
 
+## Recommended period at the date
+
+While a planned sowing or planting date is edited, the field shows the windows
+that date is recommended to lie in, for example "Recommended: early March to
+mid May" (#3209): in the planting-plan table as a passive note below the
+focused date input, in the plan form as a helper line under the field. Both are
+the input's accessible description. It is a recommendation only, nothing is
+filled in or blocked, and without a window nothing is shown.
+
+`planting-plans/recommendedPeriod.ts` picks the windows with the helpers above
+(the method's windows per kind, otherwise the effective crop windows, then
+[environment applicability](#growing-environments) of the bed's or parcel's
+parcel) from the values as entered, so an unsaved crop, cultivation type,
+growing method or bed counts at once. Which date gets which kind follows the
+check (`dates_to_check`), pinned by the fixture's `planDates` cases:
+
+| Plan | Sowing date | Planting date |
+| --- | --- | --- |
+| Direct sowing (one date, #3208) | Direktsaat | Direktsaat |
+| Own transplants | Anzucht | Pflanzung |
+| Bought-in plants | no sowing date | Pflanzung |
+
+Actual dates, read-only and disabled date fields and harvest dates show none.
+
 ## Canonical text
 
 Used for display, the planting hints and the spreadsheet export, in the UI
@@ -421,9 +445,10 @@ environment (see [Growing environments](#growing-environments)). A date is check
 such windows of the matching kind exist:
 
 - direct sowing: the planting date (= sowing date) against Direktsaat;
-- transplanting from own propagation: the planting date against Pflanzung.
-  Only when the crop has no effective Pflanzung windows is the sowing date
-  checked against Anzucht. Use the planned nursery sowing date when present,
+- transplanting from own propagation: the planting date against Pflanzung and
+  the sowing date against Anzucht, one hint per wrong date (#3209; before, the
+  sowing date was checked only without Pflanzung windows).
+  Use the planned nursery sowing date when present,
   then the planned propagation start, then the planting date minus the
   effective propagation duration (Sorte before Kultur). Germination uses
   the same date for expected emergence and cold-period hints;
@@ -463,7 +488,10 @@ the session (`sowingEnvironment`; older sessions without it read as all).
 Open the non-perennial planting plan's details and choose **Edit harvest dates**.
 Enter a start and end for this plan. A blank date uses the existing duration
 calculation if the inputs are available. When no exact date is available,
-the existing missing-duration hint remains visible. Tasks and yield forecasts
+the existing missing-duration hint remains visible. A start entered in the
+table or the plan form is different: it moves the planting date and never fixes
+the harvest date ([planning from the harvest start](datagrid-architecture.md#planning-from-the-harvest-start-3212)).
+Tasks and yield forecasts
 use concrete plan dates. Neither consumes the crop's general harvest windows.
 Recorded harvest dates stay independent of these planned values.
 

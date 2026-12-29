@@ -66,7 +66,7 @@ import {
 } from './SeedDemandCells';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { CropSupplierOfferEditor } from '../crops/CropSupplierOfferEditor';
-import { getActiveFormattingLocale } from '../utils/numberLocalization';
+import { formatCalendarDate } from '../utils/dateFormat';
 
 // Stable identity so the memos downstream do not see a new array on every
 // render while no project is selected.
@@ -85,10 +85,6 @@ interface OfferEditorState {
 }
 
 type OfferNotice = 'unavailable' | 'loadError';
-
-const formatPlanDate = (isoDate: string): string => (
-  new Date(`${isoDate}T00:00:00`).toLocaleDateString(getActiveFormattingLocale())
-);
 
 const columnDivider = (theme: Theme): string => `1px solid ${theme.palette.divider}`;
 
@@ -177,7 +173,7 @@ export default function SeedDemandPage() {
   const theme = useTheme();
   const isCompactLayout = useMediaQuery(compactLayoutQuery(theme));
   const inputLabelContext = useMemo<SeedDemandInputLabelContext>(
-    () => ({ cropLabels, formatDate: formatPlanDate }),
+    () => ({ cropLabels, formatDate: formatCalendarDate }),
     [cropLabels],
   );
   // Without a project nothing is fetched, so the page reports an empty,

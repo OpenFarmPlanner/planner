@@ -29,6 +29,7 @@ import {
   extractRoutingReasons,
 } from '../routingReasons';
 import ChangeProposalGroupReview from './ChangeProposalGroupReview';
+import ContributionDecisionSummary from './ContributionDecisionSummary';
 import ContributionMessageThread from './ContributionMessageThread';
 import { contributionStatusColor } from './contributionStatus';
 
@@ -269,7 +270,7 @@ export function ContributionDetailDialog({
             ) : null}
 
             {isProjectView ? (
-              detail.review_note ? (
+              detail.review_note || detail.status === 'partially_approved' ? (
                 <Paper
                   variant="outlined"
                   sx={{ p: 1.5, borderRadius: 1, bgcolor: 'action.hover' }}
@@ -278,16 +279,15 @@ export function ContributionDetailDialog({
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
                     {t('library.contributions.moderatorCommentLabel')}
                   </Typography>
-                  <Typography
-                    variant="body2"
-                    sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
-                  >
-                    {detail.review_note}
-                  </Typography>
+                  <ContributionDecisionSummary
+                    status={detail.status}
+                    groups={detail.group_decisions}
+                    note={detail.review_note ?? ''}
+                  />
                 </Paper>
               ) : null
             ) : (
-              // The contributor's own view shows the decision note inside the
+              // The contributor's own view shows the decision inside the
               // conversation with the moderators, at its place in time (#2753).
               <ContributionMessageThread
                 key={detail.id}

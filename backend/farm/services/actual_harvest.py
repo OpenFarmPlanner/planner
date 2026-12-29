@@ -7,6 +7,11 @@ from django.core.exceptions import ValidationError
 from django.db.models import QuerySet
 
 from farm.models import PlantingPlan, Season
+from farm.services.actual_dates import (
+    FUTURE_ACTUAL_DATE_CODE,
+    FUTURE_ACTUAL_DATE_MESSAGE,
+    is_future_actual_date,
+)
 from farm.services.seasonal_harvest import (
     HarvestActualDates,
     HarvestActualOccurrencePayload,
@@ -135,6 +140,13 @@ def update_harvest_actuals(
     updated = replace(previous, **changes)
     if updated == previous:
         return ()
+    storage = plan.harvest_occurrence_actuals
+    legacy_year = legacy_actual_occurrence_year(plan, schedule) if schedule else (
+        storage.get('legacy_year')
+    )
+    # The legacy occurrence also stores its dates on the plan itself.
+    stored = (previous, one_off_harvest_actuals(plan)) if year == legacy_year else (previous,)
+    _validate_not_in_future(changes, *stored)
     # A shorter forecast cannot invalidate a record already saved for that
     # occurrence. Corrections still have to fit its cycle and recorded neighbours.
     window = schedule.eligible_window(year) if schedule else None
@@ -148,10 +160,6 @@ def update_harvest_actuals(
             _validate_occurrence_cycle(schedule, year, changes)
         _validate_neighbouring_actuals(year, boundary, dates_by_year)
 
-    storage = plan.harvest_occurrence_actuals
-    legacy_year = legacy_actual_occurrence_year(plan, schedule) if schedule else (
-        storage.get('legacy_year')
-    )
     occurrences = dict(storage.get('occurrences', {}))
     if updated or year == legacy_year:
         # A cleared legacy entry still overrides the legacy plan-level dates.
@@ -184,6 +192,7 @@ def _update_one_off_actuals(
     updated = replace(previous, **changes)
     if updated == previous:
         return ()
+    _validate_not_in_future(changes, previous, raw)
     planting = harvest_occupancy_start(
         plan.planting_date, plan.actual_sowing_date, plan.actual_transplanting_date,
     )
@@ -201,6 +210,20 @@ def _serialize_actuals(actual: HarvestActualDates) -> dict[str, str | None]:
         'start_date': actual.start_date.isoformat() if actual.start_date else None,
         'end_date': actual.end_date.isoformat() if actual.end_date else None,
     }
+
+
+def _validate_not_in_future(
+    changes: dict[str, date | None], *stored: HarvestActualDates,
+) -> None:
+    """Refuse a harvest date nobody has reached yet (#3205); a stored one may be repeated."""
+    errors = {
+        field: ValidationError(FUTURE_ACTUAL_DATE_MESSAGE, code=FUTURE_ACTUAL_DATE_CODE)
+        for field, value in changes.items()
+        if is_future_actual_date(value)
+        and all(getattr(dates, field) != value for dates in stored)
+    }
+    if errors:
+        raise ValidationError(errors)
 
 
 def _validate_dates(

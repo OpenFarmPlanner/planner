@@ -369,6 +369,26 @@ test('publication returns keyboard focus to the crop row when its status changes
 test.describe('quick import dialog on touch phones', () => {
   test.use({ hasTouch: true });
 
+  // The touch itself dismisses the message, which must not slide over the button
+  // on its way out and swallow the click that follows.
+  test('one tap on Abbrechen closes the dialog while the import message is shown', async ({ page, request }) => {
+    const scenarioId = `public-crop-library-message-${Date.now()}`;
+    try {
+      await page.setViewportSize({ width: 375, height: 800 });
+      await loginWithDeterministicProject(page, request, scenarioId, { loginAsAdmin: true });
+      const label = `E2E Meldung ${Date.now()}`;
+      const [entry] = await publishTwoEntriesForAnotherProject(page, label);
+      await openQuickImportDialog(page, label);
+      await openLibraryEntry(page, entry.variety);
+      await importOpenLibraryEntry(page, entry);
+      await expect(page.getByRole('alert').filter({ hasText: 'wurde in dieses Projekt importiert' })).toBeVisible();
+      await quickImportDialog(page).getByRole('button', { name: 'Abbrechen', exact: true }).tap();
+      await expect(quickImportDialog(page)).toBeHidden();
+    } finally {
+      await resetE2EScenario(request, scenarioId);
+    }
+  });
+
   for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }]) {
     test(`returns from an entry to the results at ${viewport.width}x${viewport.height}`, async ({ page, request }) => {
       const scenarioId = `public-crop-library-back-${viewport.width}-${Date.now()}`;

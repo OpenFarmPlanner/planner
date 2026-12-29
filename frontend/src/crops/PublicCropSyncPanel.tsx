@@ -218,6 +218,8 @@ const OPTION_SX = {
   alignItems: 'flex-start',
   gap: 0.75,
   minWidth: 0,
+  // Fills the tooltip wrapper of an option that cannot be chosen (a flex box).
+  flexGrow: 1,
   px: 1,
   py: 0.75,
   border: '1px solid',
@@ -492,10 +494,15 @@ function SyncFieldRow({
       value="mine"
       checked={choice === 'mine'}
       disabled={disabled || !change.pushable}
-      label={t(keepMineLocally ? 'library.linkExisting.keepLocal' : 'library.sync.chooseMine')}
+      label={t(keepMineLocally ? 'library.linkExisting.keepLocal' : change.not_accepted ? 'library.sync.proposeAgain' : 'library.sync.chooseMine')}
       onSelect={() => onChoiceChange('mine')}
     >
       {mineValue}
+      {change.not_accepted && !keepMineLocally ? (
+        <Typography variant="caption" color="text.secondary" component="div" aria-hidden sx={wholeWordWrapSx}>
+          {t('library.sync.proposeAgain')}
+        </Typography>
+      ) : null}
     </SyncOption>
   );
   const canKeepLocally = canKeepSyncFieldLocally(change);
@@ -558,6 +565,17 @@ function SyncFieldRow({
             {t('library.sync.previouslyPinned')}
           </Typography>
         ) : null}
+        {change.not_accepted ? (
+          <Typography
+            component="span"
+            variant="caption"
+            color="text.secondary"
+            data-testid={`public-crop-sync-not-accepted-hint-${change.field}`}
+            sx={{ ml: 1, fontWeight: 400 }}
+          >
+            {t('library.sync.notAccepted')}
+          </Typography>
+        ) : null}
         {change.local_inherited ? (
           <Typography
             component="span"
@@ -592,6 +610,17 @@ function SyncFieldRow({
           </Typography>
         ) : null}
       </Typography>
+      {change.moderator_note ? (
+        <Typography
+          component="dd"
+          variant="body2"
+          color="text.secondary"
+          data-testid={`public-crop-sync-moderator-note-${change.field}`}
+          sx={{ ...wholeWordWrapSx, m: 0, whiteSpace: 'pre-line' }}
+        >
+          {t('library.sync.moderatorNote', { note: change.moderator_note })}
+        </Typography>
+      ) : null}
       <Box
         component="dd"
         role="radiogroup"

@@ -795,6 +795,8 @@ describe('PublicCropSyncPanel', () => {
       const libraryRadio = within(blockedRow).getByRole('radio', { name: 'Aus Bibliothek übernehmen' });
       expect(libraryRadio).toBeDisabled();
       expect(libraryRadio).not.toBeChecked();
+      // Its tooltip wrapper is a flex box the option has to fill (#3236).
+      expect(libraryOption).toHaveStyle({ flexGrow: '1' });
       expect(screen.getByTestId('public-crop-sync-pull-blocked-hint-growth_duration_days'))
         .toHaveTextContent('Wird nicht übernommen: Der Wert in der Kulturbibliothek liegt außerhalb des erlaubten Bereichs.');
       expect(await tooltipOf(user, libraryOption))
@@ -806,6 +808,45 @@ describe('PublicCropSyncPanel', () => {
       await user.click(within(blockedRow).getByRole('radio', { name: 'Nur lokal behalten' }));
       expect(screen.getByTestId('public-crop-sync-summary'))
         .toHaveTextContent('1 Wert wird in deine Kultur übernommen, 1 Wert bleibt nur lokal.');
+    });
+  });
+
+  describe('values a moderator did not accept (#3232)', () => {
+    const NOT_ACCEPTED: PublicCropSyncFieldChange[] = [
+      {
+        field: 'growth_duration_days', local_value: 60, public_value: 50, pushable: true, pinnable: true,
+        not_accepted: true, moderator_note: 'Bitte eine Quelle angeben.',
+      },
+      {
+        field: 'harvest_duration_days', local_value: 20, public_value: 25, pushable: true, pinnable: true,
+        not_accepted: true, moderator_note: '',
+      },
+      { field: 'notes', local_value: 'Mein Text', public_value: 'Text', pushable: true, pinnable: true },
+    ];
+    const row = (field: string) => screen.getByTestId(`public-crop-sync-row-${field}`);
+
+    it('marks the field, shows the moderator note there and preselects "Nur lokal"', () => {
+      render(<Harness changes={NOT_ACCEPTED} allowLocal />);
+
+      expect(within(row('growth_duration_days')).getByText('Vorschlag nicht übernommen')).toBeInTheDocument();
+      expect(screen.getByTestId('public-crop-sync-moderator-note-growth_duration_days'))
+        .toHaveTextContent('Rückmeldung der Moderation: Bitte eine Quelle angeben.');
+      expect(within(row('harvest_duration_days')).getByText('Vorschlag nicht übernommen')).toBeInTheDocument();
+      expect(screen.queryByTestId('public-crop-sync-moderator-note-harvest_duration_days')).not.toBeInTheDocument();
+      expect(within(row('notes')).queryByText('Vorschlag nicht übernommen')).not.toBeInTheDocument();
+      for (const field of ['growth_duration_days', 'harvest_duration_days']) {
+        expect(within(row(field)).getByRole('radio', { name: 'Nur lokal behalten' })).toBeChecked();
+      }
+      expect(within(row('notes')).getByRole('radio', { name: 'Aus Bibliothek übernehmen' })).toBeChecked();
+    });
+
+    it('describes "Meine Kultur" as proposing again and submits only the chosen value', () => {
+      render(<Harness changes={NOT_ACCEPTED.slice(0, 2)} allowLocal requiresModeration />);
+
+      fireEvent.click(within(row('growth_duration_days')).getByRole('radio', { name: 'Erneut vorschlagen' }));
+
+      expect(within(row('growth_duration_days')).getByText('Erneut vorschlagen')).toBeInTheDocument();
+      expect(summary()).toHaveTextContent('1 Wert wird zur Prüfung eingereicht, 1 Wert bleibt nur lokal.');
     });
   });
 });

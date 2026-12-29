@@ -452,7 +452,7 @@ async function seedRemovedBed(page: Page, request: APIRequestContext, scenario: 
   await plan({ bed: herbs.id, season: previous.id, planting_date: `${year - 1}-05-01` });
   const spring = await plan({
     bed: harvested.id, season: current.id, planting_date: `${year}-04-01`,
-    actual_sowing_date: `${year}-04-01`, area_usage_sqm: '8',
+    actual_sowing_date: `${year}-01-01`, area_usage_sqm: '8',
   });
   const neighbour = await plan({ bed: south.id, season: current.id, planting_date: `${year}-09-01` });
   const autumn = await plan({ bed: harvested.id, season: later.id, planting_date: `${year + 1}-09-01` });

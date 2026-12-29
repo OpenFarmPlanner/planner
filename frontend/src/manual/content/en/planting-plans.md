@@ -5,21 +5,25 @@ A planting plan sets which crop grows in which bed and when. You plan in three v
 1. Open **Planting planning → Table** and add a row with the plus icon.
 2. Choose the crop and variety.
 3. Choose the **cultivation type**: **Direct sowing**, **Transplant (home-raised)** or **Transplant with bought-in plants**.
-4. Enter the planting date and choose the bed.
+4. Enter the planting date – for direct sowing the sowing date – and choose the bed.
 5. Enter the area used or the plant count. The other value is calculated from the spacing.
 
 Right-click to duplicate a planting plan, for example for a succession sowing. The search field and **Filter** find individual entries again.
 
-Each planting plan has its own **Planning type**, initially that of its crop. Show the **Planning type** column through **Columns** to change it or filter by it; on a phone you choose it in the plan form. You can change it only in the season the plan was created in and as long as no harvest is recorded.
+Each planting plan has its own **Planning type**, initially that of its crop. Show the **Planning type** column through **Columns** to change it or filter by it; on a phone you choose it in the plan form. You can change it only in the season the plan was created in and as long as no harvest is recorded. When you choose a crop, the row shows its planning type; a type you pick yourself stays until you change the crop.
 
 If the crop offers [growing methods](manual:crops), choose one under **Cultivation type**, in the table or in the plan form, for example “Direct sowing · Seed onion”. The plan then uses the method's cultivation type, durations, spacings and seasonal time windows; calculated dates are recalculated, harvest dates you entered stay. An entry with “no method” uses the crop's values. Switching to a crop that does not have the method removes it.
 
+When you change the crop, cultivation type or growing method in a row, the sowing date, harvest start, harvest end and the plant count or area update at once. Of area and plant count, the value you entered last stays and the other is calculated; recalculated cells are highlighted. What cannot be calculated without a spacing or duration stays empty. **Esc** restores all values. The plan form calculates the same way.
+
 ## Dates
 
-- Sowing date and planting date are linked: when you change one, the other follows.
+- Sowing date, planting date and harvest start are linked: when you change one, the others follow.
 - For your own transplants, an explicitly planned propagation start takes precedence. Otherwise the sowing date follows from the planting date and propagation duration.
-- For direct sowing, the planting date is also the sowing date.
+- A direct sowing has only one date, the sowing date. It is listed under **Sowing**, and **Planting** shows “—”. If only one of the two columns is visible, that column shows the date. The plan form has only the sowing date field for it.
+- If the harvest should start on a certain day, enter it under **Harvest start**, in the table or in the plan form. The planting date follows from the growth duration and, for your own transplants, the sowing date from the propagation duration. The harvest end is calculated. The harvest start is locked if the growth duration is missing, if the plan has a fixed harvest date (remove it in **Plan details** under **Edit harvest dates**), or if propagation, sowing or transplanting is already recorded. Perennial plantings use their annual harvest months.
 - Planting dates fall within the active season.
+- While you enter a planned sowing or planting date, the field shows the recommended period, if the crop has one. For your own transplants, sowing shows the propagation window and planting the transplanting window. The warning checks both dates.
 - If a sowing or planting date falls outside the crop's applicable seasonal time windows (for the parcel's cultivation environment, otherwise general), an orange warning shows the recommended window. With a growing method, its time windows apply. Saving remains possible without extra confirmation.
 
 ## Area and plant count
@@ -32,7 +36,9 @@ Without rows, the plant count is estimated from the area and spacing (≈). If y
 
 When you change the row count, row length or row spacing in the details, the editable **Occupied area (m²)** field follows rows × row length × row spacing (rounded to 0.01 m², at most the measured bed area). If the strip left beside the rows is narrower than one row spacing, that side of the bed counts as full. In-row spacing does not affect the area; without a known row spacing the area stays unchanged. A value you type into the area field wins until the row count, row length or row spacing changes again. Rows and area are saved together, and an enlargement is checked against the free bed area. Existing plans never change on their own: if a saved row plan’s stored area differs from this rule, a neutral notice offers a one-click adjustment without changing rows, spacings or plant count.
 
-Show the **Bed metres** column through **Columns**. It shows area ÷ bed width: how long a fully used bed with this area would be – not the occupied length of a partly used bed, and not the total row length. Entering bed metres changes the area and the plant count. The width of the bed on the planting date applies; without a bed, the default bed width from the project settings (≈). If the bed has no recorded width, the field stays empty.
+Show the **Bed metres** column through **Columns**. It shows area ÷ bed width: how long a fully used bed with this area would be – not the occupied length of a partly used bed, and not the total row length. Entering bed metres changes the area and the plant count. The width of the bed on the planting date applies; without a bed, the default bed width from the project settings (≈). If the bed has no recorded width, the field stays empty. The same applies if the width is only recorded from a date after the planting date; the hint names that date.
+
+The read-only **Rows** column is also shown through **Columns**. It shows the planting plan's number of rows. Without rows it shows “—” with a hint. You set rows in the details, or in the Graphic view for placed plans.
 
 You can also show the read-only **Expected harvest** column through **Columns**. It shows the calculated amount in the crop's **Default harvest unit** (whole pieces or bunches via the average weight, grams directly, otherwise kg) and sorts by the calculated amount. Non-perennial plantings show the whole planting even before harvest dates are known; perennials show the active season's projection. Changes to area, bed metres, plant count, crop or planning type update the value as soon as the row is saved. When data such as expected yield, yield unit, area or plant count is missing, no amount is shown and the tooltip (reachable by keyboard) gives the reason. The same amount appears in the **planting-plan details** on desktop and phone.
 
@@ -48,6 +54,8 @@ Edit actual dates in **Actual** and **Actual or planned**. The table remembers t
 
 If a crop is already in the ground, add a row in **Actual** or **Actual or planned** and enter the actual sowing or transplanting date. The row is saved without a planned date; add further actual dates afterwards. If the date lies in another season, you choose the season. Actual dates move the calendar, occupancy and yield forecast; the planned dates stay unchanged. If they reveal a conflict with other planting plans, the row is still saved and a notice appears. Propagation alone does not occupy any area yet. If you enter a planned date before the season in **Planned** that is not in the future, the error notice asks whether the crop is already in the bed. **Use as actual date** turns the date into the actual date and removes the planned date; the row stays in edit mode and is saved only afterwards. For a saved planting plan this is one step you can undo. On a phone, the form offers the same button.
 
+An actual date cannot lie in the future. If you enter one, nothing is saved. For the propagation start, sowing date and planting date the error notice offers **Use as planned date**: the date becomes the planned date and the table switches to **Planned**, so the following rows are planned too; saving stays with you. Harvest dates have no such button, because the planned harvest follows the planting date. The planting plan details and the import refuse future actual dates as well.
+
 This also works for crops planted before your first season, such as a blackberry hedge from 2006: enter the real actual date. The planting plan belongs to the first season, keeps its date and needs no earlier season; if you add it in a later season, the first season is offered. The calendar and the Graphic show it from the start of the selected season, and it creates no tasks and no seed or young plant demand. For perennial crops the crop removal date is proposed from the actual planting date plus the **Productive lifespan**, and the bearing age counts from planting. If that date already lies before the season, a warning icon appears next to the crop and the plan does not occupy the area yet. If the crop is still standing, open **Plan details** and enter the expected date with **Edit crop removal date**. In later seasons it then continues like other perennial crops.
 
 ## Crop rotation and suitable beds
@@ -59,6 +67,7 @@ Assigning a bed checks the crop rotation. If the same crop family returns to the
 **Planting planning → Calendar** shows your planting plans on a timeline. It helps you spot occupancy, propagation phases, harvest periods and overlaps.
 
 - Switch between the occupancy and propagation views.
+- The propagation view shows home-raised transplants; direct sowings and bought-in plants have no propagation. If a planting plan has no planned planting date or no propagation duration, a line above the calendar gives the number and the reason, for example “3 plans are not shown: 2 without a planned planting date, 1 without a propagation duration”. Select a reason to get to the planting plan or the crop; if there are several, you choose from a list first. An actual date alone is not enough.
 - Hover over an entry to see details.
 - **Move period** drags a planting plan to the left or right. All phases move together.
 - If the bed's free area is too small in the new period, the calendar outlines the bar in red and shows how much area is missing. After you release it, **Use remaining area** saves the new period and the reduced area together; **Cancel** leaves the planting plan unchanged. If no area is free, if the area comes from rows, the Graphic or individual plants, or if dates, harvests or crop losses are already recorded, you can only cancel.

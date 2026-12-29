@@ -1,7 +1,8 @@
 import type { PlantingPlan, Season } from '../api/types';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { AREA_LABEL_SEPARATOR, getPlanOccupancyEndIso, toPlanIsoDate } from '../pages/plantingPlansUtils';
-import { formatSeasonDate, initialSeasonRecordDate } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
+import { initialSeasonRecordDate } from '../seasons/formatSeasonDate';
 
 export type PlanRecordSource = Pick<
   PlantingPlan,
@@ -133,13 +134,12 @@ export function buildPlanRecordDetailsLabel(options: {
   areaLabel?: string | null;
   seasonLabel?: string | null;
   plantingDate?: unknown;
-  locale: string;
 }): string {
   const isoDate = toPlanIsoDate(options.plantingDate);
   return [
     options.areaLabel?.trim() || '',
     options.seasonLabel?.trim() || '',
-    isoDate ? formatSeasonDate(isoDate, options.locale) : '',
+    isoDate ? formatCalendarDate(isoDate) : '',
   ].filter(Boolean).join(' · ');
 }
 
@@ -150,7 +150,6 @@ export function buildCropLossPlanContext(
     fallbackCropLabel: string;
     areaLabel?: string | null;
     seasonLabel?: string | null;
-    locale: string;
   },
 ): CropLossPlanContext {
   const cropLabel = options.cropLabel?.trim()
@@ -161,7 +160,6 @@ export function buildCropLossPlanContext(
     areaLabel: options.areaLabel ?? buildPlanAreaHierarchyLabel(plan),
     seasonLabel,
     plantingDate: plan.planting_date,
-    locale: options.locale,
   });
   return { cropLabel, details };
 }

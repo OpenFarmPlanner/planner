@@ -606,7 +606,7 @@ describe('formatPublicCropValue', () => {
 
   it('localizes original_language_code and annual_harvest_window in form units', () => {
     expect(formatPublicCropValueInFormUnits('original_language_code', 'fr', t, 'de-DE')).toBe('Französisch');
-    expect(formatPublicCropValueInFormUnits('annual_harvest_window', '09-01/10-15', t, 'en-US')).toBe('Sep 1 – Oct 15');
+    expect(formatPublicCropValueInFormUnits('annual_harvest_window', '09-01/10-15', t, 'de-DE')).toBe('1.9. – 15.10.');
   });
 });
 

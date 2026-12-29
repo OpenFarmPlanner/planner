@@ -294,7 +294,7 @@
     "planned_harvest_start_date": "Harvest start",
     "notes": "Notes"
   },
-  "dateFormatPlaceholder": "DD.MM.YYYY",
+  "dateFormatPlaceholder": "DD/MM/YYYY",
   "disabledReasons": {
     "busy": "The action is currently being processed.",
     "noChanges": "There are no unsaved changes.",

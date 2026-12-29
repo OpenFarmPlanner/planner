@@ -26,9 +26,9 @@ import { SettingsSection, SettingsSubsection } from '../components/settings/Sett
 import { settingsActionButtonSx, settingsFlatAlertSx } from '../components/settings/settingsStyles';
 import { useTranslation } from '../i18n';
 import { focusFirstInvalidField } from '../utils/formValidation';
-import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import { ProjectRolePermissionsOverview } from './ProjectRolePermissionsOverview';
 import { EMAIL_PATTERN, memberInitials, type MembersFeedback, type ProjectRole } from './projectSettingsMembers';
+import { formatDateTime, TIME_WITH_SECONDS } from '../utils/dateFormat';
 
 interface ProjectSettingsMembersSectionProps {
   currentUserId: number | undefined;
@@ -456,7 +456,7 @@ export function ProjectSettingsMembersSection({
                     <Box sx={{ minWidth: 0 }}>
                       <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{invitation.email}</Typography>
                       <Typography variant="body2" color="text.secondary">
-                        {t('expiresAt', { date: new Date(invitation.expires_at).toLocaleString(getActiveFormattingLocale()) })}
+                        {t('expiresAt', { date: formatDateTime(invitation.expires_at, TIME_WITH_SECONDS) })}
                         {' · '}
                         {invitation.role === 'admin' ? t('roleAdmin') : t('roleMember')}
                       </Typography>

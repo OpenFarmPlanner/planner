@@ -148,12 +148,12 @@ export default function YoungPlantDemandPage() {
   const getRowClipboardValues = useCallback((row: YoungPlantDemand): string[] => [
     getYoungPlantCropLabel(row),
     row.variety,
-    [formatPlantingWeekLabel(row.planting_week, t), formatPlantingWeekRange(row.planting_week, locale, t)]
+    [formatPlantingWeekLabel(row.planting_week, t), formatPlantingWeekRange(row.planting_week, t)]
       .filter((part) => part.length > 0)
       .join(' '),
     getPlantCountLabel(row),
     getPlansSummary(row),
-  ], [getPlansSummary, getPlantCountLabel, locale, t]);
+  ], [getPlansSummary, getPlantCountLabel, t]);
 
   const getTableClipboardRows = useCallback((records = rows): string[][] => [
     [
@@ -295,11 +295,11 @@ export default function YoungPlantDemandPage() {
             <TableCell>
               {formatPlanLocation(plan)}
               <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'block', sm: 'none' } }}>
-                {formatPlantingDate(plan.planting_date, locale)}
+                {formatPlantingDate(plan.planting_date)}
               </Typography>
             </TableCell>
             <TableCell sx={{ whiteSpace: 'nowrap', display: { xs: 'none', sm: 'table-cell' } }}>
-              {formatPlantingDate(plan.planting_date, locale)}
+              {formatPlantingDate(plan.planting_date)}
             </TableCell>
             <TableCell align="right" sx={{ display: { xs: 'none', sm: 'table-cell' } }}>
               {plan.area_usage_sqm === null ? '—' : formatLocalizedNumber(plan.area_usage_sqm, locale)}
@@ -398,7 +398,7 @@ export default function YoungPlantDemandPage() {
                 <TableBody>
                   {rows.map((row) => {
                     const isExpanded = expandedKeys.has(row.key);
-                    const weekRange = formatPlantingWeekRange(row.planting_week, locale, t);
+                    const weekRange = formatPlantingWeekRange(row.planting_week, t);
                     return (
                       <Fragment key={row.key}>
                         <TableRow

@@ -91,6 +91,14 @@ export interface PlanPropagationInfo {
   propagationDurationDays: number | null;
 }
 
+/**
+ * A direct sowing is one step, so its sowing and planting date are the same
+ * value (#3208). A plan without a cultivation type is not treated as one.
+ */
+export const isDirectSowingPlan = (plan: { cultivation_type?: string | null }): boolean => (
+  plan.cultivation_type === DIRECT_SOWING
+);
+
 const isPurchasedTransplantPlan = (plan: PlanCultivationFields): boolean => (
   plan.cultivation_type === PURCHASED_TRANSPLANT
 );
@@ -192,4 +200,41 @@ export function getPlantingDateFromSowingDate(
   }
 
   return formatIsoDate(addUtcDays(sowingDate, propagationDurationDays));
+}
+
+type PlanTimingFields = { growing_method?: PlanGrowingMethodValue };
+
+const shiftIsoDate = (iso: string, days: number): string | null => {
+  const date = parseIsoDate(iso);
+  return date && formatIsoDate(addUtcDays(date, days));
+};
+
+export interface PlanHarvestDates {
+  harvest_date: string | null;
+  harvest_end_date: string | null;
+}
+
+/**
+ * The harvest a field start on `plantingDateIso` leads to, as the backend's
+ * `PlantingPlan.harvest_dates_from`; both are pinned by
+ * `tests/fixtures/plan_harvest_dates.json` (#3212).
+ */
+export function getHarvestDatesFromPlantingDate(
+  plantingDateIso: string, plan: PlanTimingFields, crop: Crop | undefined,
+): PlanHarvestDates {
+  const growthDays = planCropDuration(crop, plan.growing_method, 'growth_duration_days');
+  const start = typeof growthDays === 'number' ? shiftIsoDate(plantingDateIso, growthDays) : null;
+  const harvestDays = planCropDuration(crop, plan.growing_method, 'harvest_duration_days');
+  return {
+    harvest_date: start,
+    harvest_end_date: start && typeof harvestDays === 'number' ? shiftIsoDate(start, harvestDays) : null,
+  };
+}
+
+/** Inverse of the harvest start above: the planting date to store, or null without a growth duration. */
+export function getPlantingDateFromHarvestStart(
+  harvestStartIso: string, plan: PlanTimingFields, crop: Crop | undefined,
+): string | null {
+  const growthDays = planCropDuration(crop, plan.growing_method, 'growth_duration_days');
+  return typeof growthDays === 'number' ? shiftIsoDate(harvestStartIso, -growthDays) : null;
 }

@@ -234,6 +234,11 @@ description), one level down:
   own range (`getOccupancyCalendarRange` / `getSeedlingCalendarRange` in
   `ganttChartUtils.ts`), because propagation starts before the planting date.
   The seedling view includes only the active season's own plantings.
+  It draws a home-raised transplant only with a planned planting date and a
+  propagation duration. The others are not silently dropped (#3207):
+  `getOmittedPropagationPlans` names the missing value of each, and a line above
+  the calendar counts them and links to the planting plan or the crop. Without
+  any home-raised transplant an empty state replaces the calendar.
   The zoom levels (Tag/Woche/Monat/Quartal/Jahr) only change the column
   granularity, not the anchor. When a season has no plans at all, the axis
   falls back to the season's calendar year (`displayYear`, seeded once from
@@ -561,6 +566,17 @@ dates:
   `ganttChartUtils.ts`); Graphic and the capacity band already clip to the
   season.
 
+An actual date records what has happened, so none may lie in the future
+(#3205). The API refuses it with `actual_date_in_future` on the affected field:
+on plan writes, the recurring-harvest action and the planting-plan import.
+`farm/services/actual_dates.py` is the one definition. A user's calendar day
+can be ahead of the server's, so it refuses only a day that has not begun
+anywhere, that is one later than today at UTC+14; the app compares with the
+user's local day. A stored value that a request repeats unchanged passes, so
+dates stored before the rule neither block other edits nor are converted. Code
+that copies stored values (history restore, season copy, moving or splitting a
+plan) does not check them again.
+
 The planting-plan import applies the same rule to actual-only rows (see
 [import](./planting-plan-import-export.md#plantings-established-before-the-first-season-2700)).
 The phone has no date view and creates plans with planned dates; actual dates
@@ -716,10 +732,12 @@ actual-date rules and plan history from
   parcel- or location-direct plans; a bed area plan is copied without the bed).
   `unavailable_area_count` is that second part, so "outside the period" is
   `skipped − unavailable_area_count`; the dialogs show the two on separate
-  lines. Creation preview counts come from `build_planting_plan_copies`, the
-  builder the copy itself uses.
-- The transition flow does not check area availability, neither in its preview
-  nor when creating the two seasons.
+  lines. Creation preview counts come from the builder the copy itself uses:
+  `build_planting_plan_copies`, or `_build_distributed_plan_copies` for a
+  transition and follow-up season.
+- The transition flow applies the same area rule (#3247), judged on each copy's
+  date in the season it is placed in. `create-transition` also returns
+  `skipped_count` and `unavailable_area_count`.
 - Season creation's `copy_preview` totals additionally leave out individual
   plantings dropped by parcel rotation. The creation dialog adds them back from
   `skipped_individual_plans`, so its sentence says "16 of 17" and never "all"

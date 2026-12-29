@@ -1,10 +1,10 @@
 import { useEffect, useId, useState } from 'react';
 import { Stack, Typography } from '@mui/material';
 import { useTranslation } from '../i18n';
-import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import { detailParagraphs, whatsNewLanguage } from '../whatsNew/whatsNewText';
 import { getConsentChanges } from './authApi';
 import type { ConsentChange } from './types';
+import { formatCalendarDate } from '../utils/dateFormat';
 
 const textSx = { overflowWrap: 'anywhere', whiteSpace: 'pre-line' } as const;
 
@@ -35,11 +35,6 @@ export function ConsentChangeSummary({ document }: { document: string }) {
     return null;
   }
 
-  const dateFormat = new Intl.DateTimeFormat(resolveLocaleFromLanguage(language), {
-    dateStyle: 'long',
-    timeZone: 'UTC',
-  });
-
   return (
     <Stack component="section" aria-labelledby={headingId} spacing={1.5}>
       <Typography id={headingId} variant="h6" component="h2">
@@ -48,7 +43,7 @@ export function ConsentChangeSummary({ document }: { document: string }) {
       {changes.map((change) => (
         <Stack key={change.id} spacing={0.75}>
           <Typography variant="subtitle2" component="h3">
-            {t('reconsent.changes.version', { date: dateFormat.format(new Date(change.version)) })}
+            {t('reconsent.changes.version', { date: formatCalendarDate(change.version, { language, timeZone: 'UTC' }) })}
           </Typography>
           {change.title ? (
             <Typography variant="body2" sx={{ ...textSx, fontWeight: 600 }}>{change.title}</Typography>

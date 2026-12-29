@@ -10,15 +10,15 @@ import { formatCropDisplayName } from '../crops/cropDisplay';
 import { useCompactMobileLayout } from '../hooks/useCompactMobileLayout';
 import { useTranslation } from '../i18n';
 import { plantingPlanDetailPath } from '../planting-plans/plantingPlanDetailRoutes';
+import { formatCalendarDate } from '../utils/dateFormat';
 
 export function YieldForecastWarning({ plans }: { plans: IncompleteYieldPlan[] }) {
-  const { t, i18n } = useTranslation(['yieldOverview', 'common']);
+  const { t } = useTranslation(['yieldOverview', 'common']);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const fullScreen = useCompactMobileLayout();
   const id = useId();
   const titleId = `${id}-title`;
   const count = plans.length;
-  const dateFormatter = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeZone: 'UTC' });
   const close = () => setAnchor(null);
 
   const title = (
@@ -35,7 +35,7 @@ export function YieldForecastWarning({ plans }: { plans: IncompleteYieldPlan[] }
     <Stack component="ul" spacing={1} sx={{ m: 0, pl: 2.5 }}>
       {plans.map(plan => {
         const date = plan.planting_date
-          ? dateFormatter.format(new Date(`${plan.planting_date}T00:00:00Z`))
+          ? formatCalendarDate(plan.planting_date)
           : null;
         const planLabel = [
           formatCropDisplayName(plan) || t('diagnostics.unnamedPlan'),

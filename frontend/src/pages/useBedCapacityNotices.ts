@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import type { Bed, PlantingPlan, Season } from '../api/types';
 import { useTranslation } from '../i18n';
 import { bedCapacitySummary, capacityWindow, type BedCapacitySummary } from '../planting-plans/bedCapacityStatus';
-import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
 import { cropReferenceRange, type BedCultivationEntry, type CropReference } from './graphicalCultivation';
 import { formatCropInterval } from './graphicalCropTimeLabels';
@@ -26,8 +25,7 @@ interface Options {
 /** One concise capacity notice per bed with a firm excess or a permitted harvest overlap (#2313). */
 export function useBedCapacityNotices({ plans, beds, shown, reference, season, enabled }: Options):
 ReadonlyMap<number, BedCapacityNotice> {
-  const { t, i18n } = useTranslation(['fields', 'common']);
-  const dateLocale = resolveSeasonDateLocale(i18n);
+  const { t } = useTranslation(['fields', 'common']);
   const numberLocale = getActiveFormattingLocale();
   return useMemo(() => {
     const result = new Map<number, BedCapacityNotice>();
@@ -50,11 +48,11 @@ ReadonlyMap<number, BedCapacityNotice> {
       result.set(bed.id!, {
         kind: summary.kind,
         text: t(summary.kind === 'overAllocated' ? 'graphical.capacity.overAllocated' : 'graphical.capacity.succession', {
-          dates: formatCropInterval(start, end, dateLocale, t),
+          dates: formatCropInterval(start, end, t),
           required: sqm(requiredSqm), available: sqm(availableSqm), excess: sqm(excessSqm),
         }),
       });
     }
     return result;
-  }, [beds, dateLocale, enabled, numberLocale, plans, reference, season, shown, t]);
+  }, [beds, enabled, numberLocale, plans, reference, season, shown, t]);
 }

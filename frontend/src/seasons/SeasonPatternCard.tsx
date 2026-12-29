@@ -18,7 +18,7 @@ import type { Season, SeasonPatternPreviewResponse } from '../api/types';
 import { useTranslation } from '../i18n';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { extractApiErrorMessage } from '../api/errors';
-import { formatSeasonPeriod, resolveSeasonDateLocale } from './formatSeasonDate';
+import { formatSeasonPeriod } from './formatSeasonDate';
 import { LegacySeasonPatternNote, SeasonStartMonthField } from './SeasonStartMonthField';
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { settingsActionButtonSx, settingsFlatAlertSx } from '../components/settings/settingsStyles';
@@ -27,8 +27,7 @@ import { buildSeasonPreviewRows } from './seasonPreviewRows';
 
 /** The project-settings section that sets when each season starts. */
 export function SeasonPatternCard({ id = 'season-pattern', onSaved }: { id?: string; onSaved?: () => void }) {
-  const { t, i18n } = useTranslation(['navigation', 'common']);
-  const locale = resolveSeasonDateLocale(i18n);
+  const { t } = useTranslation(['navigation', 'common']);
   const [startDay, setStartDay] = useState(1);
   const [startMonth, setStartMonth] = useState(1);
   const [savedStartDay, setSavedStartDay] = useState(1);
@@ -179,7 +178,7 @@ export function SeasonPatternCard({ id = 'season-pattern', onSaved }: { id?: str
                 </Stack>
               </TableCell>
               <TableCell sx={{ color: 'warning.dark' }}>
-                {formatSeasonPeriod(row.transition.start_date, row.transition.end_date, locale)}
+                {formatSeasonPeriod(row.transition.start_date, row.transition.end_date)}
                 {' '}
                 <Typography component="span" variant="caption" color="warning.dark">
                   {t('navigation:seasonPattern.transition.rowHint')}
@@ -193,7 +192,7 @@ export function SeasonPatternCard({ id = 'season-pattern', onSaved }: { id?: str
                 {row.isCurrent ? ` ${t('navigation:seasonPattern.current')}` : ''}
               </TableCell>
               <TableCell>
-                {formatSeasonPeriod(row.startDate, row.endDate, locale)}
+                {formatSeasonPeriod(row.startDate, row.endDate)}
                 {row.isLatestExisting ? (
                   <>
                     {' '}

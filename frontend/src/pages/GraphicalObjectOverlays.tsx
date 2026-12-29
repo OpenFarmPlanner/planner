@@ -35,7 +35,8 @@ import { useTranslation } from '../i18n';
 import { hasPersistedPlanId } from '../planting-plans/planRecordContext';
 import { formatDateToAPI } from '../utils/isoDate';
 import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
-import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
+import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import type { useBedTasks } from '../components/tasks/useBedTasks';
 import type { Rect } from './graphicalLayoutUtils';
@@ -113,7 +114,7 @@ function CropLayoutFacts({ crop, bed, phase, editable }: {
     return <SelectionLines lines={[
       joinFacts(crop.proposed ? t('graphical.cropLayout.automatic') : t('graphical.objects.layoutType'), bed, dimensions),
       crop.proposed && t('graphical.cropLayout.automaticHint'),
-      joinFacts(phase, plan.planting_date && t('graphical.objects.plantingDate', { date: formatSeasonDate(plan.planting_date, locale) }), losses),
+      joinFacts(phase, plan.planting_date && t('graphical.objects.plantingDate', { date: formatCalendarDate(plan.planting_date) }), losses),
     ]} />;
   }
   return <SelectionLines lines={[
@@ -123,7 +124,7 @@ function CropLayoutFacts({ crop, bed, phase, editable }: {
     joinFacts(plan.row_count != null && plan.planned_row_metres != null
       && t('graphical.cropLayout.allocationRows', { count: format(plan.row_count, 0), metres: format(plan.planned_row_metres) }),
     plants),
-    joinFacts(phase, plan.planting_date && t('graphical.objects.plantingDate', { date: formatSeasonDate(plan.planting_date, locale) }), losses),
+    joinFacts(phase, plan.planting_date && t('graphical.objects.plantingDate', { date: formatCalendarDate(plan.planting_date) }), losses),
   ]} />;
 }
 
@@ -273,7 +274,7 @@ export function GraphicalObjectOverlays({
   selectedEditPlant, inspectorTarget, bedCapacityWarnings, onDismiss,
   canEditAreas = false, onEnterParcelDimensions,
 }: OverlayProps) {
-  const { t, i18n } = useTranslation(['fields', 'hierarchy', 'common', 'dashboard', 'plantingPlans']);
+  const { t } = useTranslation(['fields', 'hierarchy', 'common', 'dashboard', 'plantingPlans']);
   const titleId = useId();
   const preview = useRef<HTMLDivElement>(null);
   const keyboardPreview = useRef<HTMLButtonElement | null>(null);
@@ -380,7 +381,7 @@ export function GraphicalObjectOverlays({
   const plantFacts = (plant: GraphicalIndividualPlant) => {
     const parent = objects.get(graphicalObjectKey(plant.parent.kind, plant.parent.id));
     const occupation = cropReference?.kind === 'range' && plant.cropProjected
-      ? formatCropOccupation(plant.crop.plan, resolveSeasonDateLocale(i18n), t) : null;
+      ? formatCropOccupation(plant.crop.plan, t) : null;
     const outside = Boolean(cropReference && !plant.cropProjected && taskLayer);
     return <>
       <SelectionLines lines={[
@@ -779,16 +780,13 @@ export function GraphicalObjectOverlays({
       <CustomContextMenu open={Boolean(menuObject)} mouseX={menu?.point.x} mouseY={menu?.point.y}
         keyboardNavigation onClose={closeMenu} container={getGraphicalPortalContainer()} disableRestoreFocus
         onTransitionExited={() => {
-          const target = zoomFocus.current;
+          const returnTarget = zoomFocus.current ?? menuReturnFocus.current;
           zoomFocus.current = null;
-          const returnTarget = menuReturnFocus.current;
           menuReturnFocus.current = null;
-          if (target?.isConnected) target.focus({ preventScroll: true });
-          else if (returnTarget?.isConnected) {
-            const active = document.activeElement;
-            if (!active || active === document.body || active.closest('.ofp-custom-context-menu')) {
-              returnTarget.focus({ preventScroll: true });
-            }
+          if (!returnTarget?.isConnected) return;
+          const active = document.activeElement;
+          if (!active || active === document.body || active.closest('.ofp-custom-context-menu')) {
+            returnTarget.focus({ preventScroll: true });
           }
         }}
         listLabel={cropLayoutMenu?.name ?? menuObject?.name}>

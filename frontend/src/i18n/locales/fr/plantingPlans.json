@@ -76,14 +76,17 @@
     "areaAutoMax": "Laissez le champ vide ou saisissez « max » pour utiliser toute la surface disponible restante.",
     "estimatedPlantCount": "≈ indique un nombre estimé de plants.",
     "bedMetres": "Surface ÷ largeur de planche : longueur d’une planche entièrement utilisée avec cette surface. Ni la longueur occupée d’une planche partiellement utilisée, ni la longueur totale des rangs. Une saisie modifie la surface.",
-    "calculatedHarvestStartDate": "Calculé automatiquement à partir de la date de plantation et de la durée de culture. Pour les cultures vivaces avec une période annuelle de récolte, les dates correspondent à la saison sélectionnée.",
+    "calculatedHarvestStartDate": "Calculé automatiquement à partir de la date de plantation et de la durée de culture. Si vous saisissez le début de récolte, la date de plantation suit. Pour les cultures vivaces avec une période annuelle de récolte, les dates correspondent à la saison sélectionnée.",
     "calculatedHarvestEndDate": "Calculé automatiquement à partir du début de récolte et de la durée de récolte de la culture. Pour les cultures vivaces avec une période annuelle de récolte, les dates correspondent à la saison sélectionnée.",
     "noPlannedPlantingDate": "Pas de date de plantation prévue, donc pas de date de récolte prévue.",
     "missingGrowthDuration": "Calcul impossible, car aucune durée de culture n'est indiquée pour cette culture.",
+    "fixedHarvestDate": "La date de récolte est fixe. Vous pouvez la supprimer dans Détails de la série, sous « {{action}} ».",
+    "recordedFieldStart": "Le début de récolte ne peut plus être déplacé, car la pépinière, le semis ou la plantation est déjà enregistré.",
     "missingHarvestDuration": "Calcul impossible, car aucune durée de récolte n'est indiquée pour cette culture.",
     "missingGrowthAndHarvestDuration": "Calcul impossible, car ni la durée de culture ni la durée de récolte ne sont indiquées pour cette culture.",
     "missingPropagationDuration": "Calcul impossible, car aucune durée en pépinière n'est indiquée pour cette culture.",
-    "noOwnPropagation": "Pas de pépinière, les plants sont achetés."
+    "noOwnPropagation": "Pas de pépinière, les plants sont achetés.",
+    "directSowingUnderSowing": "Semis direct : la date figure sous « Semis »."
   },
   "hints": {
     "plantingDateSeasonRange": "Dans la saison : {{start}} – {{end}}"
@@ -107,6 +110,7 @@
     "bedRequired": "La planche est obligatoire",
     "cultivationTypeRequired": "Le mode de culture est obligatoire",
     "plantingDateOutsideSeason": "La date de plantation doit se situer dans la saison ({{start}} – {{end}}).",
+    "sowingDateOutsideSeason": "La date de semis doit se situer dans la saison ({{start}} – {{end}}).",
     "plannedStartBeforeSeason": {
       "sowing": "La date de semis prévue est antérieure à la saison {{season}}. La culture est-elle déjà en place ? Alors enregistrez-la comme date réelle.",
       "transplanting": "La date de plantation prévue est antérieure à la saison {{season}}. La culture est-elle déjà en place ? Alors enregistrez-la comme date réelle."
@@ -453,7 +457,8 @@
     "direct_sowing": "La date de semis est en dehors des périodes de semis direct ({{windows}}).",
     "pre_cultivation": "La date de semis est en dehors des périodes de pépinière ({{windows}}).",
     "planting": "La date de plantation est en dehors des périodes de plantation ({{windows}}).",
-    "iconAria": "Date en dehors des périodes"
+    "iconAria": "Date en dehors des périodes",
+    "recommended": "Recommandé : {{windows}}"
   },
   "germination": {
     "cold_period_required": "Les semences ont besoin d’une période de froid.",
@@ -611,6 +616,8 @@
     "onlyActualHint": "Enregistrée comme date réelle. Visible dans les affichages « {{actual}} » et « {{combined}} ».",
     "recordedActualOnly": "Date réelle enregistrée",
     "recordPlannedStart": "Enregistrer comme date réelle",
+    "useAsPlannedDate": "Enregistrer comme date prévue",
+    "futureDate": "Cette date est dans le futur.",
     "same": "À la date prévue",
     "early_one": "{{count}} jour d’avance",
     "early_other": "{{count}} jours d’avance",
@@ -806,7 +813,8 @@
     },
     "unavailable": {
       "bedWithoutWidth": "Aucune largeur n’est enregistrée pour cette planche.",
-      "noWidth": "Attribuez une planche ou définissez une largeur de planche par défaut dans les paramètres du projet."
+      "noWidth": "Attribuez une planche ou définissez une largeur de planche par défaut dans les paramètres du projet.",
+      "widthRecordedLater": "La largeur de la planche n’est enregistrée qu’à partir du {{date}}."
     }
   },
   "seasonChoice": {
@@ -985,6 +993,8 @@
       "harvest_before_planting": "La récolte ne peut pas précéder la plantation.",
       "harvest_end_before_start": "La fin de récolte ne peut pas précéder le début.",
       "date_outside_season": "La date {{date}} est hors de la saison {{season}} ({{start}} – {{end}}).",
+      "actual_date_in_future": "« {{field}} » : {{date}} est dans le futur et ne peut pas être une date réelle.",
+      "future_harvest_date_not_recorded": "« {{field}} » : {{date}} est dans le futur, aucune date réelle de récolte n’est donc enregistrée.",
       "bed_share_requires_bed_area": "La part de planche nécessite une surface définie sur la planche.",
       "conflicting_area_and_bed_share": "La surface et la part de planche ne concordent pas.",
       "duplicate_existing": "Un plan de culture identique existe déjà dans cette saison (ignoré).",
@@ -1000,6 +1010,10 @@
   "lockedCellReasons": {
     "individualArea": "Les plantes individuelles n’ont pas de surface de culture. Saisissez le nombre sous « Plants ».",
     "individualBedMetres": "Les plantes individuelles n’ont pas de mètres de planche. Saisissez le nombre sous « Plants ».",
+    "individualRows": "Les plantes individuelles n’ont pas de rangs.",
+    "noRows": "Aucun rang n’est défini pour cette série.",
+    "rowsInDetails": "Les rangs se définissent dans les détails du plan de culture.",
+    "rowsInGraphic": "Cette série est placée dans la vue graphique. Modifiez-y les rangs.",
     "directAreaInGraphic": "Cette série est placée dans la vue graphique. Modifiez-y la surface de culture.",
     "directAreaValuesInGraphic": "Cette série est placée dans la vue graphique. Modifiez-y la surface, les plants et les mètres de planche.",
     "plantingPattern": "Déterminé par le placement de la série (surface, rangs, rectangle ou plante individuelle).",

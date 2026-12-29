@@ -1022,6 +1022,58 @@ describe('PlantingPlanImportDialog', () => {
     expect(alert).not.toHaveTextContent('Beet 1');
   });
 
+  it('explains a refused future actual date and a future harvest left out (#3205)', async () => {
+    await i18n.changeLanguage('de');
+    const user = userEvent.setup();
+    const row = {
+      assignment_open: false, source_sheet: null, season: '2027', season_key: '2027-01-01..2027-12-31',
+      crop_id: 1, crop: 'Tomate', variety: null, bed_id: 2, bed: 'Beet 1', cultivation_type: null,
+      area_usage_sqm: 1, planting_date: null, is_history: true,
+    };
+    vi.mocked(plantingPlanImportAPI.preview).mockResolvedValueOnce({
+      data: {
+        project: { id: 5, name: 'Pilotbetrieb' },
+        active_season: null,
+        can_apply: true,
+        summary: {
+          total: 2, create: 1, duplicate: 0, skipped: 0, error: 1, open_assignment_rows: 0,
+          warning_rows: 1, history_rows: 1, missing_seasons: 0,
+        },
+        seasons: [],
+        missing_seasons: [],
+        unresolved_references: { crops: [], beds: [] },
+        items: [
+          {
+            ...row, index: 0, source_row: 2, status: 'error' as const, warnings: [],
+            errors: [{
+              code: 'actual_date_in_future', severity: 'error' as const, detail: '',
+              field: 'actual_harvest_start', params: { date: '2099-07-01' },
+            }],
+          },
+          {
+            ...row, index: 1, source_row: 3, status: 'create' as const, errors: [],
+            warnings: [{
+              code: 'future_harvest_date_not_recorded', severity: 'warning' as const, detail: '',
+              field: 'planned_harvest_end', params: { date: '2099-08-01' },
+            }],
+          },
+        ],
+      } satisfies PlantingPlanImportPreviewResponse,
+    } as never);
+
+    const { container } = render(
+      <PlantingPlanImportDialog open projectId={5} season={null} onClose={vi.fn()} onImported={vi.fn()} />,
+    );
+    await uploadTemplateAndOpenPreview(user, container, 'de');
+
+    expect(screen.getByText(/2099-08-01 liegt in der Zukunft, daher wird kein Ist-Erntetermin gespeichert/))
+      .toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '1 Fehler anzeigen' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /„[^“]+“: 2099-07-01 liegt in der Zukunft und kann kein Ist-Termin sein\./,
+    );
+  });
+
   it('names open rows next to faulty ones in the partial import notice (#2939)', async () => {
     await i18n.changeLanguage('de');
     const user = userEvent.setup();

@@ -1,0 +1,183 @@
+{
+  "_comment": "Shared cases for a planting plan that gets another growing method (#3227). Read by frontend/src/__tests__/planAreaPlants.test.ts and backend/farm/tests/test_plan_method_change.py: what the open row shows before saving must be what the server reports afterwards. The plan is saved with 'from', then changed to 'to' with the value entered last ('entered'). Null dates and counts cannot be calculated. Spacings are in cm, durations in days.",
+  "crop": {
+    "row_spacing_cm": null,
+    "distance_within_row_cm": null,
+    "methods": [
+      {
+        "key": "seed_onion", "cultivation_type": "direct_sowing", "growth_duration_days": 150,
+        "harvest_duration_days": 21, "propagation_duration_days": null,
+        "row_spacing_cm": 10, "distance_within_row_cm": 25
+      },
+      {
+        "key": "young_plants", "cultivation_type": "pre_cultivation", "growth_duration_days": 100,
+        "harvest_duration_days": 21, "propagation_duration_days": 50,
+        "row_spacing_cm": 20, "distance_within_row_cm": 25
+      },
+      {
+        "key": "wide", "cultivation_type": "pre_cultivation", "growth_duration_days": 90,
+        "harvest_duration_days": null, "propagation_duration_days": null,
+        "row_spacing_cm": 30, "distance_within_row_cm": 30
+      },
+      {
+        "key": "untimed", "cultivation_type": "direct_sowing", "growth_duration_days": null,
+        "harvest_duration_days": null, "propagation_duration_days": null,
+        "row_spacing_cm": null, "distance_within_row_cm": null
+      },
+      {
+        "key": "dense", "cultivation_type": "direct_sowing", "growth_duration_days": 150,
+        "harvest_duration_days": 21, "propagation_duration_days": null,
+        "row_spacing_cm": 10, "distance_within_row_cm": 5
+      },
+      {
+        "key": "dense_transplant", "cultivation_type": "pre_cultivation", "growth_duration_days": 100,
+        "harvest_duration_days": 21, "propagation_duration_days": 50,
+        "row_spacing_cm": 10, "distance_within_row_cm": 5
+      },
+      {
+        "key": "seven", "cultivation_type": "pre_cultivation", "growth_duration_days": 100,
+        "harvest_duration_days": 21, "propagation_duration_days": 50,
+        "row_spacing_cm": 7, "distance_within_row_cm": 50
+      },
+      {
+        "key": "sixty", "cultivation_type": "pre_cultivation", "growth_duration_days": 100,
+        "harvest_duration_days": 21, "propagation_duration_days": 50,
+        "row_spacing_cm": 60, "distance_within_row_cm": 50
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "area stays, plants and dates follow the young plants",
+      "from": { "method": "seed_onion", "cultivation_type": "direct_sowing", "area": 5 },
+      "to": { "method": "young_plants", "cultivation_type": "pre_cultivation" },
+      "entered": "area_m2",
+      "planting_date": "2026-04-01",
+      "expected": {
+        "sowing_date": "2026-02-10", "harvest_date": "2026-07-10", "harvest_end_date": "2026-07-31",
+        "area": 5, "plants": 100
+      }
+    },
+    {
+      "name": "entered plant count stays, the area follows",
+      "from": { "method": "seed_onion", "cultivation_type": "direct_sowing", "plants": 200 },
+      "to": { "method": "young_plants", "cultivation_type": "pre_cultivation" },
+      "entered": "plants_count",
+      "planting_date": "2026-04-01",
+      "expected": {
+        "sowing_date": "2026-02-10", "harvest_date": "2026-07-10", "harvest_end_date": "2026-07-31",
+        "area": 10, "plants": 200
+      }
+    },
+    {
+      "name": "back to direct sowing",
+      "from": { "method": "young_plants", "cultivation_type": "pre_cultivation", "area": 5 },
+      "to": { "method": "seed_onion", "cultivation_type": "direct_sowing" },
+      "entered": "area_m2",
+      "planting_date": "2026-04-01",
+      "expected": {
+        "sowing_date": "2026-04-01", "harvest_date": "2026-08-29", "harvest_end_date": "2026-09-19",
+        "area": 5, "plants": 200
+      }
+    },
+    {
+      "name": "bought-in young plants have no sowing date",
+      "from": { "method": "seed_onion", "cultivation_type": "direct_sowing", "area": 5 },
+      "to": { "method": "young_plants", "cultivation_type": "purchased_transplant" },
+      "entered": "area_m2",
+      "planting_date": "2026-04-01",
+      "expected": {
+        "sowing_date": null, "harvest_date": "2026-07-10", "harvest_end_date": "2026-07-31",
+        "area": 5, "plants": 100
+      }
+    },
+    {
+      "name": "a density without a finite decimal, no propagation or harvest duration",
+      "from": { "method": "seed_onion", "cultivation_type": "direct_sowing", "area": 900 },
+      "to": { "method": "wide", "cultivation_type": "pre_cultivation" },
+      "entered": "area_m2",
+      "planting_date": "2026-04-01",
+      "expected": {
+        "sowing_date": null, "harvest_date": "2026-06-30", "harvest_end_date": null,
+        "area": 900, "plants": 10000
+      }
+    },
+    {
+      "name": "no spacing and no growth duration invent nothing",
+      "from": { "method": "seed_onion", "cultivation_type": "direct_sowing", "area": 5 },
+      "to": { "method": "untimed", "cultivation_type": "direct_sowing" },
+      "entered": "area_m2",
+      "planting_date": "2026-04-01",
+      "expected": {
+        "sowing_date": "2026-04-01", "harvest_date": null, "harvest_end_date": null,
+        "area": 5, "plants": null
+      }
+    },
+    {
+      "name": "a stored plant count survives a method without spacing",
+      "from": { "method": "seed_onion", "cultivation_type": "direct_sowing", "plants": 200 },
+      "to": { "method": "untimed", "cultivation_type": "direct_sowing" },
+      "entered": "area_m2",
+      "planting_date": "2026-04-01",
+      "expected": {
+        "sowing_date": "2026-04-01", "harvest_date": null, "harvest_end_date": null,
+        "area": 5, "plants": 200
+      }
+    },
+    {
+      "name": "half a hundredth of a square metre rounds to the even one, here down",
+      "from": { "method": "young_plants", "cultivation_type": "pre_cultivation", "plants": 1 },
+      "to": { "method": "seed_onion", "cultivation_type": "direct_sowing" },
+      "entered": "plants_count",
+      "planting_date": "2026-04-01",
+      "expected": {
+        "sowing_date": "2026-04-01", "harvest_date": "2026-08-29", "harvest_end_date": "2026-09-19",
+        "area": 0.02, "plants": 1
+      }
+    },
+    {
+      "name": "half a hundredth of a square metre rounds to the even one, here up",
+      "from": { "method": "young_plants", "cultivation_type": "pre_cultivation", "plants": 3 },
+      "to": { "method": "seed_onion", "cultivation_type": "direct_sowing" },
+      "entered": "plants_count",
+      "planting_date": "2026-04-01",
+      "expected": {
+        "sowing_date": "2026-04-01", "harvest_date": "2026-08-29", "harvest_end_date": "2026-09-19",
+        "area": 0.08, "plants": 3
+      }
+    },
+    {
+      "name": "a stored count stays on a footprint rounded down to even",
+      "from": { "method": "dense", "cultivation_type": "direct_sowing", "plants": 5 },
+      "to": { "method": "dense_transplant", "cultivation_type": "pre_cultivation" },
+      "entered": "area_m2",
+      "planting_date": "2026-04-01",
+      "expected": {
+        "sowing_date": "2026-02-10", "harvest_date": "2026-07-10", "harvest_end_date": "2026-07-31",
+        "area": 0.02, "plants": 5
+      }
+    },
+    {
+      "name": "a spacing that is inexact in binary metres tips a half upwards",
+      "from": { "method": "young_plants", "cultivation_type": "pre_cultivation", "plants": 3 },
+      "to": { "method": "seven", "cultivation_type": "pre_cultivation" },
+      "entered": "plants_count",
+      "planting_date": "2026-04-01",
+      "expected": {
+        "sowing_date": "2026-02-10", "harvest_date": "2026-07-10", "harvest_end_date": "2026-07-31",
+        "area": 0.11, "plants": 3
+      }
+    },
+    {
+      "name": "half a plant rounds up although the density has no finite decimal",
+      "from": { "method": "seed_onion", "cultivation_type": "direct_sowing", "area": 0.15 },
+      "to": { "method": "sixty", "cultivation_type": "pre_cultivation" },
+      "entered": "area_m2",
+      "planting_date": "2026-04-01",
+      "expected": {
+        "sowing_date": "2026-02-10", "harvest_date": "2026-07-10", "harvest_end_date": "2026-07-31",
+        "area": 0.15, "plants": 1
+      }
+    }
+  ]
+}

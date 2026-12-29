@@ -1,3 +1,4 @@
+import { formatAnnualHarvestWindow } from '../crops/annualHarvestWindow';
 import { HISTORY_FIELD_LABEL_KEYS } from '../crops/historyFieldLabels';
 import { formatSpecificProperties, type SpecificProperties } from '../crops/specificProperties';
 import { isAxiosError } from 'axios';
@@ -9,6 +10,7 @@ import { HARVEST_UNITS } from '../harvests/harvestDisplay';
 import { getSeedTypeLabel } from '../crops/seedType';
 import { TIMING_WINDOW_KINDS, formatTimingWindows, windowsOfKind } from '../crops/timingWindows';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
+import { formatDateTime, TIME_WITH_SECONDS } from '../utils/dateFormat';
 
 export type HistoryScope = 'crop' | 'global' | 'project';
 
@@ -129,7 +131,7 @@ export function getHistoryEntryMeta(
   t: TFunction<'crops'>,
 ): string {
   const actorLabel = getHistoryActorLabel(entry, t('history.unknownUser'), t);
-  const timestamp = new Date(entry.history_date).toLocaleString(getActiveFormattingLocale());
+  const timestamp = formatDateTime(entry.history_date, TIME_WITH_SECONDS);
   return t('history.meta', { actor: actorLabel, timestamp });
 }
 
@@ -253,6 +255,7 @@ export function formatHistoryChangeValue(
     return formatGrowingMethodNames(value);
   }
   if (typeof value === 'string') {
+    if (field === 'annual_harvest_window') return formatAnnualHarvestWindow(value);
     if (field === 'water_requirement' || field === 'life_cycle' || field === 'winter_hardiness') {
       return formatSiteHealthValue(field, value, t);
     }

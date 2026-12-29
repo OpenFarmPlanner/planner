@@ -21,6 +21,7 @@ export type CropLibraryActionKind =
   | 'entryReplaced'
   | 'updateRejected'
   | 'proposalPending'
+  | 'valuesNotAccepted'
   | 'upToDate';
 
 export interface CropLibraryAction {
@@ -32,9 +33,11 @@ export interface CropLibraryAction {
   variant: 'button' | 'chip';
   /** i18n key under the `library` namespace for the button label. */
   labelKey: string;
+  /** The `count` of a pluralized label. */
+  labelCount?: number;
   /**
    * MUI colour: `primary` (green) for publish/push, `info` (blue) for a pull or
-   * the "Aktuell" chip, `default` for the neutral declined-update chip.
+   * the "Aktuell" chip, `default` for the neutral status chips.
    */
   color: 'primary' | 'info' | 'default';
   /**
@@ -123,10 +126,14 @@ export function readCropLibrarySyncFlags(crop: Crop | null | undefined): CropLib
  * 3./4. Connected (own entry or imported) with local changes to contribute
  *    -> push. `public_publish_blocked_reason` is `null` exactly then; the
  *    `update_pending` reason always coincides with case 2 and is handled there.
+ * 4b. Every open difference is a value a moderator did not accept
+ *    (`values_not_accepted`, #3232) -> a neutral "{n} Werte nicht übernommen"
+ *    chip opening the sync dialog, where each value can be kept locally,
+ *    replaced or proposed again.
  * 5. Connected, nothing pending and nothing to contribute -> a plain "Aktuell"
  *    status chip, not a button (there is no action to offer).
  *
- * A crop species still awaiting moderation freezes library sync, so cases 2-4
+ * A crop species still awaiting moderation freezes library sync, so cases 2-4b
  * render disabled with the existing "proposal under review" tooltip instead.
  */
 export function resolveCropLibraryAction(
@@ -282,6 +289,19 @@ export function resolveCropLibraryAction(
     };
   }
 
+  if (crop.public_publish_blocked_reason === 'values_not_accepted') {
+    return {
+      kind: 'valuesNotAccepted',
+      variant: 'chip',
+      labelKey: 'libraryAction.valuesNotAccepted',
+      labelCount: crop.public_not_accepted_count ?? 0,
+      color: 'default',
+      disabled: speciesPending,
+      tooltipKey: frozenTooltipKey ?? 'libraryAction.valuesNotAcceptedTooltip',
+      trigger: speciesPending ? null : 'publish',
+    };
+  }
+
   return {
     kind: 'upToDate',
     variant: 'chip',
@@ -291,6 +311,11 @@ export function resolveCropLibraryAction(
     tooltipKey: 'publicUpdate.markerUpToDateTooltip',
     trigger: null,
   };
+}
+
+/** The localized label of a resolved action. */
+export function resolveCropLibraryLabel(action: CropLibraryAction, t: TFunction<'crops'>): string {
+  return t(`library.${action.labelKey}`, { count: action.labelCount });
 }
 
 /**
@@ -314,6 +339,7 @@ export type CropLibraryStatusVisual =
   | 'push'
   | 'pull'
   | 'rejected'
+  | 'notAccepted'
   | 'unavailable'
   | 'pending';
 
@@ -333,6 +359,8 @@ export function resolveCropLibraryStatusVisual(action: CropLibraryAction): CropL
       return 'push';
     case 'updateRejected':
       return 'rejected';
+    case 'valuesNotAccepted':
+      return 'notAccepted';
     case 'entryWithdrawn':
     case 'entryRemoved':
     case 'entryReplaced':

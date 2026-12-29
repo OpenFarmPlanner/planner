@@ -1,0 +1,28 @@
+id = "3250-demo-no-future-records"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Neue Demoprojekte enthalten keine Ist-Termine, Ernten oder Ausfälle mehr, die in der Zukunft liegen."
+
+[text.en]
+summary = "New demo projects no longer contain actual dates, harvests or crop losses that lie in the future."
+
+[text.fr]
+summary = "Les nouveaux projets de démonstration ne contiennent plus de dates réelles, récoltes ou pertes dans le futur."
+
+[text.es]
+summary = "Los nuevos proyectos de demostración ya no contienen fechas reales, cosechas ni pérdidas futuras."
+
+[text.it]
+summary = "I nuovi progetti demo non contengono più date effettive, raccolte o perdite che si trovano nel futuro."
+
+[text.pt]
+summary = "Os novos projetos de demonstração já não contêm datas efetivas, colheitas nem perdas no futuro."
+
+[text.nl]
+summary = "Nieuwe demoprojecten bevatten geen werkelijke datums, oogsten of uitval meer die in de toekomst liggen."
+
+[text.sv]
+summary = "Nya demoprojekt innehåller inte längre faktiska datum, skördar eller bortfall som ligger i framtiden."
