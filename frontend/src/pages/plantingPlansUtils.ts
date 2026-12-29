@@ -129,6 +129,9 @@ export interface PlantingPlanRow extends PlantingPlan, EditableRow {
   field_id?: number;
   area_m2?: number;
   plants_count?: number | null; // UI-only derived field
+  /** The crop and planning type as last saved; an open edit keeps them while the crop changes (#3227). */
+  saved_crop?: PlantingPlan['crop'];
+  saved_planning_type?: PlantingPlan['planning_type'];
   /** The bed `bed_width_m` was recorded for, so a bed changed in an edit uses its own width (#2362). */
   bed_width_bed_id?: number | null;
   note_attachment_count?: number;

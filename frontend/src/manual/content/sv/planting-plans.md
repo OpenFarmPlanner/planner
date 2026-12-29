@@ -10,9 +10,11 @@ En odlingsplan anger vilken gröda som växer i vilken bädd och när. Under **O
 
 Högerklicka för att kopiera en odlingsplan, till exempel för att så en ny omgång. Använd sökfältet och **Filter** för att hitta enskilda poster.
 
-Varje odlingsplan har en egen **planeringstyp**, från början samma som grödans. Visa kolumnen **Planeringstyp** via **Kolumner** för att ändra typen eller filtrera efter den. På telefonen väljer du den i odlingsplanens formulär. Du kan bara ändra planeringstypen under den säsong då planen skapades och så länge ingen skörd har registrerats.
+Varje odlingsplan har en egen **planeringstyp**, från början samma som grödans. Visa kolumnen **Planeringstyp** via **Kolumner** för att ändra typen eller filtrera efter den. På telefonen väljer du den i odlingsplanens formulär. Du kan bara ändra planeringstypen under den säsong då planen skapades och så länge ingen skörd har registrerats. När du väljer en gröda visar raden grödans planeringstyp. En typ som du själv väljer behålls tills du byter gröda.
 
 Om grödan erbjuder [odlingssätt](manual:crops) väljer du ett under **Odlingsmetod**, i tabellen eller i planformuläret, till exempel ”Direktsådd · Frösådd lök”. Planen använder då odlingssättets odlingsmetod, tider, avstånd och odlingsperioder; beräknade datum räknas om, men skördedatum som du själv har angett behålls. En post med ”inget odlingssätt” använder grödans värden. Om du byter till en gröda som saknar odlingssättet tas det bort.
+
+Om du byter gröda, odlingsmetod eller odlingssätt på en rad uppdateras sådatum, skördestart, skördens slut och antalet plantor eller ytan direkt. Av yta och antal plantor behålls det värde du angav senast och det andra beräknas. Omräknade celler markeras. Det som inte kan beräknas utan plantavstånd eller odlingstid lämnas tomt. **Esc** återställer alla värden. Odlingsplanens formulär räknar på samma sätt.
 
 ## Datum
 

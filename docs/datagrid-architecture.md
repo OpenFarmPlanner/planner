@@ -550,12 +550,48 @@ the growth duration is missing, the plan has a fixed harvest date
 sowing or transplanting is recorded. Perennials keep their calculated annual
 harvest. A recorded harvest alone does not lock the planned start.
 
-A change of crop, cultivation or planning type can lock or unlock the cell and
-brings other durations. `syncDateEditCells` then keeps the date entered last and
-writes the linked ones into the open editors (`setEditCellValues`). It restarts
-the edit session (see below) only when a lock changed. The plan form follows the
-same rules in `planFormRules.ts` (`planFormHarvestStart`); it leaves the field out
-for perennials and does not list the harvest end.
+The plan form follows the same rules in `planFormRules.ts`
+(`planFormHarvestStart`); it leaves the field out for perennials and does not
+list the harvest end.
+
+### Another crop, cultivation type or growing method (#3227)
+
+A change in the open row can lock or unlock date cells, and brings other
+durations and, with the crop or growing method, another spacing.
+`syncDependentEditCells` updates the row before it is saved:
+
+- **Dates:** the date entered last stays and the linked ones follow
+  (`setEditCellValues`); with none entered, the planting date stays. The edit
+  session restarts (see below) only when a lock changed.
+- **Area and plants** (crop or method, not planning type): the value entered last
+  in this edit stays, otherwise the area; the other follows
+  (`getLinkedAreaOrPlants` in `planting-plans/planAreaPlants.ts`). Where the
+  spacing is missing it is left empty, except a plant count the plan already
+  stores. A count entered last without spacing is saved as entered, so the server
+  reports the missing spacing instead of the save taking the largest free area.
+  Individual placements, explicit rows and a direct area layout are not touched.
+- **Rounding:** every area/plants conversion of the table and the plan form goes
+  through `planPlantDensity` (`planting-plans/plantDensity.ts`), which repeats
+  the server's decimal arithmetic (28 significant digits, half to even for the
+  area, half up for the plant count). Binary floats differ in exact half cases.
+- **Highlight:** every cell whose shown value was recalculated gets
+  `ofp-cell-linked-highlight`, including the harvest end, which has no editor.
+- **Planning type:** another crop resets the editor to "no type of its own", which
+  shows that crop's default and lets the server apply it. A type picked
+  afterwards stays until the crop changes again. Back on the saved plan's crop,
+  the saved type returns (`saved_crop`/`saved_planning_type` on the row,
+  `planFormSavedPlanningType` in the form), because the server keeps it for an
+  unchanged crop and refuses a change of it once harvests are recorded.
+
+The grid calls a cell's `preProcessEditCellProps` and `renderEditCell` with the
+row as it was before the edit session. Anything that depends on the chosen crop
+or method reads the draft instead (`getRowWithUpdatedValues`, or
+`otherFieldsProps` in a validation). `AreaM2EditCell` and `PlantsCountEditCell`
+keep typed text only while focused, so a calculated value replaces it.
+
+The plan form recalculates area and plants through the same function
+(`planFormAreaAndPlants`). `tests/fixtures/plan_method_change.json` pins the
+browser preview and the saved result to the same cases.
 
 ### Direct sowing: one date, one column (#3208)
 
@@ -680,8 +716,8 @@ different theme colour from the `primary`-based focus ring on the cell the
 user is actually typing into. `PlantingPlans.tsx` tracks this as one
 `{ rowId, fields }` value (`linkedPartnerHighlight`), and the `cellClassName`
 also requires `api.getCellMode(id, field) === 'edit'` — so the highlight
-disappears by itself once the row is saved or the edit is cancelled, with no
-separate cleanup effect needed. It's cleared immediately on any further real
+disappears once the row is saved or the edit is cancelled; saving and discarding
+also reset the value, so the next edit starts without it. It's cleared immediately on any further real
 edit to a coupled field (including editing the highlighted cell itself), and
 re-set to whichever field the computation just wrote.
 
