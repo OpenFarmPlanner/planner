@@ -177,12 +177,24 @@ describe('locked-cell reason completeness', () => {
     expect(typeof actualOnly?.reason).toBe('string');
     expect(actualOnly?.reason.length).toBeGreaterThan(0);
     expect(actualOnly?.reason).not.toContain('plantingPlans:');
-    const plannedListNonEmpty = resolve({ id: 4, crop: 1, planting_date: '2026-04-01', harvest_date: null }, 'harvest_date', 'planned', { plannedDatesCount: 2 });
+    const plannedListNonEmpty = resolve({ id: 4, crop: 1, planning_type: 'perennial', planting_date: '2026-04-01', harvest_date: null }, 'harvest_date', 'planned', { plannedDatesCount: 2 });
     expect(plannedListNonEmpty?.reason).toBe(t('plantingPlans:actualDates.readOnlyReasons.calculated'));
     expect(plannedListNonEmpty?.reason).not.toContain('plantingPlans:');
-    const plannedListEmpty = resolve({ id: 4, crop: 1, planting_date: '2026-04-01', harvest_date: null }, 'harvest_date', 'planned', { plannedDatesCount: 0 });
+    const plannedListEmpty = resolve({ id: 4, crop: 1, planning_type: 'perennial', planting_date: '2026-04-01', harvest_date: null }, 'harvest_date', 'planned', { plannedDatesCount: 0 });
     expect(plannedListEmpty?.reason).toBe(t('plantingPlans:actualDates.readOnlyReasons.noHarvestOccurrence'));
     expect(plannedListEmpty?.reason).not.toContain('plantingPlans:');
+
+    // The harvest start moves the planting date unless one of these holds (#3212).
+    const planned = { id: 4, crop: 1, planting_date: '2026-04-01', harvest_date: '2026-05-31' };
+    expect(resolve(planned, 'harvest_date')).toBeNull();
+    expect(resolve({ ...planned, harvest_date_is_explicit: true }, 'harvest_date')?.reason)
+      .toBe('Der Erntetermin ist fest eingetragen. Entfernen kannst du ihn in den Anbauplan-Details unter „Erntetermine bearbeiten“.');
+    for (const recorded of ['actual_propagation_start_date', 'actual_sowing_date', 'actual_transplanting_date']) {
+      expect(resolve({ ...planned, [recorded]: '2026-04-02' }, 'harvest_date')?.reason)
+        .toBe('Der Erntebeginn lässt sich nicht mehr verschieben, weil Anzucht, Aussaat oder Pflanzung schon erfasst ist.');
+    }
+    expect(resolve({ ...planned, crop: 0, isNew: true }, 'harvest_date')?.reason).toBe('Wähle zuerst eine Kultur.');
+    expect(resolve(planned, 'harvest_end_date')?.reason).toBeTruthy();
 
     // Explicit rows, bed metres missing width, purchased transplant, missing propagation duration.
     expect(resolve({ id: 5, plant_count_method: 'rows', row_count: 3, row_length_m: '5.00' }, 'plants_count')?.reason).toBeTruthy();
@@ -239,8 +251,11 @@ describe('locked-cell reason completeness', () => {
     callPlan({ id: 6, crop: 1, cultivation_type: 'purchased_transplant' }, 'sowing_date');
     callPlan({ id: 7, crop: 1, cultivation_type: 'pre_cultivation' }, 'sowing_date');
     callPlan({ id: 8, crop: 1, actual_harvest_start_date: '2026-06-05' }, 'harvest_date', 'planned', { hasActual: true });
-    callPlan({ id: 9, crop: 1 }, 'harvest_date', 'planned', { plannedDatesCount: 2 });
-    callPlan({ id: 10, crop: 1 }, 'harvest_date', 'planned', { plannedDatesCount: 0 });
+    callPlan({ id: 9, crop: 1, planning_type: 'perennial' }, 'harvest_date', 'planned', { plannedDatesCount: 2 });
+    callPlan({ id: 10, crop: 1, planning_type: 'perennial' }, 'harvest_date', 'planned', { plannedDatesCount: 0 });
+    callPlan({ id: 14, crop: 1, harvest_date_is_explicit: true, harvest_date: '2026-06-05' }, 'harvest_date');
+    callPlan({ id: 15, crop: 1, planting_date: '2026-04-01', actual_transplanting_date: '2026-04-02' }, 'harvest_date');
+    callPlan({ id: 16, crop: 0, isNew: true }, 'harvest_date');
     callPlan({ id: 11, carried_over: true, origin_season_label: '2025' }, 'planting_date', 'planned');
     callPlan({ id: 12, carried_over: true }, 'harvest_date', 'actual');
     callPlan({ id: 13, isNew: true }, 'harvest_date', 'actual');

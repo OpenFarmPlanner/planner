@@ -5,9 +5,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { TFunction } from "i18next";
 
 import { MobilePlanFormDialog } from "../components/planting-plans/MobilePlanFormDialog";
-import { validatePlanForm, type PlanFormField, type PlanFormFieldErrors } from "../pages/planFormRules";
+import { planFormHarvestStart, plantingDateFromHarvestStart, validatePlanForm, type PlanFormField, type PlanFormFieldErrors } from "../pages/planFormRules";
 import type { MobileCreateFormState } from "../pages/plantingPlansUtils";
-import type { Crop } from "../api/types";
+import type { Crop, PlantingPlan } from "../api/types";
+import { harvestStartLockText } from "../planting-plans/plantingPlanLockedCells";
 import {
   getPlanPropagationInfo,
   getPlanSowingSchedule,
@@ -27,7 +28,9 @@ vi.mock("../components/planting-plans/rotation/useRotationQueries", async (impor
   };
 });
 
-const anzuchtCrop: Crop = { id: 1, name: "Tomate", cultivation_types: ["pre_cultivation"], propagation_duration_days: 20 };
+const anzuchtCrop: Crop = {
+  id: 1, name: "Tomate", cultivation_types: ["pre_cultivation"], propagation_duration_days: 20, growth_duration_days: 60,
+};
 const anzuchtCropWithoutDuration: Crop = { id: 2, name: "Mystery", cultivation_types: ["pre_cultivation"] };
 const directCrop: Crop = { id: 3, name: "Karotte", cultivation_types: ["direct_sowing"] };
 const methodFields = {
@@ -100,6 +103,8 @@ function renderDialog(
     submitting?: boolean;
     onSubmit?: () => void;
     validateWithRules?: boolean;
+    withHarvestStart?: boolean;
+    plan?: PlantingPlan;
     placementParcelId?: number;
     getRecommendedPeriodHints?: ComponentProps<typeof MobilePlanFormDialog>["getRecommendedPeriodHints"];
   } = {},
@@ -186,6 +191,14 @@ function renderDialog(
         getSowingDateDisabledReason={getSowingDateDisabledReason}
         getSowingDateFromPlantingDate={getSowingDateFromPlantingDate}
         getPlantingDateFromSowingDate={getPlantingDateFromSowingDate}
+        getHarvestStart={options.withHarvestStart ? (candidate) => {
+          const harvest = planFormHarvestStart(candidate, findCrop(candidate), options.plan, "de");
+          return harvest && {
+            value: harvest.value,
+            disabledReason: harvest.lock && harvestStartLockText(harvest.lock, t as unknown as TFunction),
+          };
+        } : undefined}
+        getPlantingDateFromHarvestStart={(candidate) => plantingDateFromHarvestStart(candidate, findCrop(candidate), "de")}
         onLinkedFieldEdited={vi.fn()}
         onClose={vi.fn()}
         onSubmit={handleSubmit}
@@ -379,6 +392,96 @@ describe("MobilePlanFormDialog", () => {
 
     fireEvent.change(pickerInput, { target: { value: "2026-08-05" } });
     expect(screen.getByRole("textbox", { name: "Pflanztermin" })).toHaveValue("05.08.2026");
+  });
+
+  describe("start of harvest (#3212)", () => {
+    const field = (name: string) => screen.getByRole("textbox", { name });
+
+    it("fills in planting and sowing date from the entered harvest start, and follows them", () => {
+      renderDialog(initialForm, { withHarvestStart: true });
+      expect(field("Erntebeginn")).toHaveValue("30.09.2026");
+
+      fireEvent.change(field("Erntebeginn"), { target: { value: "10.08.2026" } });
+      expect(field("Pflanztermin")).toHaveValue("11.06.2026");
+      expect(field("Aussaattermin")).toHaveValue("22.05.2026");
+
+      fireEvent.change(field("Pflanztermin"), { target: { value: "12.06.2026" } });
+      expect(field("Erntebeginn")).toHaveValue("11.08.2026");
+      fireEvent.change(field("Aussaattermin"), { target: { value: "22.05.2026" } });
+      expect(field("Erntebeginn")).toHaveValue("10.08.2026");
+    });
+
+    it("takes the date from the calendar picker", () => {
+      renderDialog(initialForm, { withHarvestStart: true });
+      const picker = field("Erntebeginn").closest(".MuiFormControl-root")!.parentElement!
+        .querySelector('input[type="date"]')!;
+      fireEvent.change(picker, { target: { value: "2026-08-10" } });
+      expect(field("Erntebeginn")).toHaveValue("10.08.2026");
+      expect(field("Pflanztermin")).toHaveValue("11.06.2026");
+    });
+
+    it("moves the one date of a direct sowing by the growing method's duration", () => {
+      renderDialog({
+        ...initialForm, crop: "4", cultivation_type: "direct_sowing", growing_method: "41", planting_date: "", sowing_date: "",
+      }, { withHarvestStart: true });
+      fireEvent.change(field("Erntebeginn"), { target: { value: "10.08.2026" } });
+      expect(field("Aussaattermin")).toHaveValue("23.03.2026");
+    });
+
+    it("keeps the entered harvest start with another crop, and lets it go with a crop without a growth duration", async () => {
+      const user = userEvent.setup();
+      const choose = async (from: string, to: string) => {
+        await user.click(screen.getAllByRole("combobox").find((select) => select.textContent === from)!);
+        await user.click(screen.getByRole("option", { name: to }));
+      };
+      renderDialog({ ...initialForm, crop: "4", cultivation_type: "direct_sowing", growing_method: "41" }, { withHarvestStart: true });
+      fireEvent.change(field("Erntebeginn"), { target: { value: "10.08.2026" } });
+      await choose("Zwiebel", "Tomate (Moneymaker)");
+      expect(field("Erntebeginn")).toHaveValue("10.08.2026");
+      expect(field("Aussaattermin")).toHaveValue("11.06.2026");
+
+      await choose("Tomate (Moneymaker)", "Karotte");
+      expect(field("Aussaattermin")).toHaveValue("11.06.2026");
+      expect(field("Erntebeginn")).toBeDisabled();
+      expect(field("Erntebeginn")).toHaveValue("");
+      expect(field("Erntebeginn")).toHaveAccessibleDescription(/keine Wachstumsdauer/);
+    });
+
+    it.each([
+      ["a fixed harvest date", { harvest_date_is_explicit: true }, /^Der Erntetermin ist fest eingetragen\./],
+      ["a recorded planting", { actual_transplanting_date: "2026-08-02" }, /^Der Erntebeginn lässt sich nicht mehr verschieben/],
+    ])("is disabled and explained for %s", (_label, values, reason) => {
+      renderDialog(initialForm, {
+        withHarvestStart: true, plan: { crop: 1, planting_date: "2026-08-01", harvest_date: "2026-09-30", ...values },
+      });
+      expect(field("Erntebeginn")).toBeDisabled();
+      expect(field("Erntebeginn")).toHaveValue("30.09.2026");
+      expect(field("Erntebeginn")).toHaveAccessibleDescription(reason);
+    });
+
+    it("reports an unreadable date at the field and a planting date outside the season at the planting date", async () => {
+      const user = userEvent.setup();
+      const { onSubmitSpy } = renderDialog(initialForm, { withHarvestStart: true, validateWithRules: true });
+      fireEvent.change(field("Erntebeginn"), { target: { value: "10.x" } });
+      await user.click(screen.getByRole("button", { name: "Hinzufügen" }));
+      expect(field("Erntebeginn")).toHaveAccessibleDescription(/Datum/);
+      expect(field("Erntebeginn")).toBeInvalid();
+
+      fireEvent.change(field("Erntebeginn"), { target: { value: "10.01.2026" } });
+      await user.click(screen.getByRole("button", { name: "Hinzufügen" }));
+      expect(field("Erntebeginn")).toBeValid();
+      expect(field("Pflanztermin")).toHaveValue("11.11.2025");
+      expect(field("Pflanztermin")).toHaveAccessibleDescription(/1\.1\.2026.*31\.12\.2026/);
+      expect(onSubmitSpy).not.toHaveBeenCalled();
+    });
+
+    it("is left out for a perennial", async () => {
+      const user = userEvent.setup();
+      renderDialog(initialForm, { withHarvestStart: true });
+      await user.click(screen.getByRole("combobox", { name: "Planungsart" }));
+      await user.click(screen.getByRole("option", { name: "Dauerkultur" }));
+      expect(screen.queryByRole("textbox", { name: "Erntebeginn" })).not.toBeInTheDocument();
+    });
   });
 
   it("recomputes the planting date from an edited sowing date for Anzucht", () => {

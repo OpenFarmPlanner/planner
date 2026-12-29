@@ -508,7 +508,8 @@ describe("PlantingPlans save-time area validation", () => {
     // calculated harvest columns.
     const [, plantingDateColumn, ...harvestColumns] = dateColumns;
     expect(typeof plantingDateColumn?.renderEditCell).toBe("function");
-    expect(harvestColumns.every((column) => !column?.editable && typeof column?.renderCell === 'function')).toBe(true);
+    expect(harvestColumns.map((column) => column?.editable)).toEqual([true, false]);
+    expect(harvestColumns.every((column) => typeof column?.renderCell === 'function')).toBe(true);
     for (const column of harvestColumns) {
       expect(latestProps?.isStandaloneEditCell({ id: 1 }, column.field)).toBe(true);
       expect(latestProps?.isStandaloneEditCell({ id: 1, seasonal_harvest: {} }, column.field)).toBe(false);
@@ -773,11 +774,17 @@ describe("PlantingPlans save-time area validation", () => {
       })
     );
 
-    expect(latestProps?.getCellReadOnlyReason({ id: 1, crop: 4, harvest_date: '2026-05-01' }, 'harvest_date')).toBe(
+    // The harvest start can be entered and moves the planting date (#3212); the end stays calculated.
+    expect(latestProps?.getCellReadOnlyReason({ id: 1, crop: 4, harvest_date: '2026-05-01' }, 'harvest_date')).toBeNull();
+    expect(latestProps?.getCellReadOnlyReason({ id: 1, crop: 4 }, 'harvest_date')).toBeNull();
+    expect(latestProps?.getCellReadOnlyReason({ id: 1, crop: 4, harvest_end_date: '2026-05-01' }, 'harvest_end_date')).toBe(
       'Der geplante Erntetermin wird berechnet.',
     );
-    expect(latestProps?.getCellReadOnlyReason({ id: 1, crop: 2 }, 'harvest_date')).toBe(
+    expect(latestProps?.getCellReadOnlyReason({ id: 1, crop: 2 }, 'harvest_end_date')).toBe(
       'Kein geplanter Pflanztermin, daher kein geplanter Erntetermin.',
+    );
+    expect(latestProps?.getCellReadOnlyReason({ id: 1, crop: 2 }, 'harvest_date')).toBe(
+      'Nicht berechenbar, da für diese Kultur keine Wachstumsdauer hinterlegt ist.',
     );
     expect(latestProps?.getCellReadOnlyReason({ id: 1, crop: 2, planting_date: '2026-03-20' }, 'harvest_date')).toBe(
       'Nicht berechenbar, da für diese Kultur keine Wachstumsdauer hinterlegt ist.',
@@ -787,24 +794,28 @@ describe("PlantingPlans save-time area validation", () => {
     }, 'harvest_date')).toBe(
       'Kein geplanter Erntetermin. Bearbeite den Ist-Termin in den Ansichten „Tatsächlich“ oder „Plan mit Ist“.',
     );
-    expect(harvestStartColumn.cellClassName).toBe("ofp-cell-full-tooltip");
+    expect(harvestStartColumn.cellClassName({ id: 1, field: "harvest_date" })).toBe("ofp-cell-full-tooltip");
 
-    // Case 3: planned harvest date exists, no deviation.
-    const completeStart = render(<>{renderCell(harvestStartColumn, {
+    // Case 3: planned harvest date exists, no deviation. The editable start needs no explanation.
+    const completeRow = {
       id: 1,
       crop: 4,
       planting_date: "2026-04-01",
       harvest_date: "2026-05-01",
       harvest_end_date: "2026-05-08",
-    })}</>);
+    };
+    const completeStart = render(<>{renderCell(harvestStartColumn, completeRow)}</>);
     expect(completeStart.getByText("1.5.2026")).toBeInTheDocument();
-    await userEvent.hover(completeStart.getByText("1.5.2026"));
+    expect(completeStart.container.querySelector(".ofp-full-cell-tooltip-trigger")).toBeNull();
+    completeStart.unmount();
+    const completeEnd = render(<>{renderCell(harvestEndColumn, completeRow)}</>);
+    await userEvent.hover(completeEnd.getByText("8.5.2026"));
     const completeTooltip = await screen.findByRole("tooltip");
-    expect(completeTooltip).toHaveTextContent("Erntebeginn");
+    expect(completeTooltip).toHaveTextContent("Ernteende");
     expect(completeTooltip).toHaveTextContent("Der geplante Erntetermin wird berechnet.");
     expect(completeTooltip).not.toHaveTextContent("Kein Datum");
     expect(completeTooltip).not.toHaveTextContent("Plan");
-    completeStart.unmount();
+    completeEnd.unmount();
 
     // Case 4: planned planting date, crop lacks needed duration.
     const missingStart = render(<>{renderCell(harvestStartColumn, {
@@ -916,7 +927,7 @@ describe("PlantingPlans save-time area validation", () => {
     const shiftedTooltip = await screen.findByRole("tooltip");
     expect(shiftedTooltip).toHaveTextContent("Erntebeginn");
     expect(shiftedTooltip).toHaveTextContent("Voraussichtlich 5.5.2026, berechnet ab Ist-Pflanztermin (5.4.2026).");
-    expect(shiftedTooltip).toHaveTextContent("Der geplante Erntetermin wird berechnet.");
+    expect(shiftedTooltip).toHaveTextContent("weil Anzucht, Aussaat oder Pflanzung schon erfasst ist.");
     expect(shiftedTooltip).not.toHaveTextContent("Kein Datum");
     shiftedPlanned.unmount();
 
@@ -953,7 +964,7 @@ describe("PlantingPlans save-time area validation", () => {
     const cappedTooltip = await screen.findByRole("tooltip");
     expect(cappedTooltip).toHaveTextContent("Voraussichtlich 28.4.2026.");
     expect(cappedTooltip).not.toHaveTextContent("berechnet ab");
-    expect(cappedTooltip).toHaveTextContent("Der geplante Erntetermin wird berechnet.");
+    expect(cappedTooltip).toHaveTextContent("weil Anzucht, Aussaat oder Pflanzung schon erfasst ist.");
     cappedStart.unmount();
 
     // Perennial plan with several planned harvest periods keeps the full list without empty Ist line.
@@ -996,7 +1007,7 @@ describe("PlantingPlans save-time area validation", () => {
     expect(actualOnlyTooltip).not.toHaveTextContent("Der geplante Erntetermin wird berechnet.");
     actualOnlyHarvest.unmount();
 
-    // Planned harvest date with actual harvest date keeps comparison and calculated line.
+    // Planned harvest start with an actual one keeps the comparison; the start can still be planned (#3212).
     const plannedAndActualHarvest = render(<>{harvestStartColumn.renderCell?.({
       field: "harvest_date",
       hasFocus: true,
@@ -1013,7 +1024,7 @@ describe("PlantingPlans save-time area validation", () => {
     expect(comparisonTooltip).toHaveTextContent("Plan 1.5.2026");
     expect(comparisonTooltip).toHaveTextContent("Ist 4.5.2026");
     expect(comparisonTooltip).toHaveTextContent("3 Tage später");
-    expect(comparisonTooltip).toHaveTextContent("Der geplante Erntetermin wird berechnet.");
+    expect(comparisonTooltip).not.toHaveTextContent("Der geplante Erntetermin wird berechnet.");
     plannedAndActualHarvest.unmount();
   });
 

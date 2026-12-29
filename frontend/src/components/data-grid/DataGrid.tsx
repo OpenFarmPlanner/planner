@@ -354,6 +354,7 @@ export function EditableDataGrid<T extends EditableRow>({
   clipboardColumns,
   onRowsStateChange,
   onLoadStateChange,
+  onRowChangesDiscarded,
   onBeforeSaveRow,
   isNewRowEmpty = isEmptyNewDraftRow,
   isSaveErrorHandled,
@@ -464,6 +465,7 @@ export function EditableDataGrid<T extends EditableRow>({
   const [saveStatus] = useState(createGridRowSaveStatus);
   const canceledRowIdsRef = useRef<Set<string>>(new Set());
   const internalEditNavigationRowIdRef = useRef<string | null>(null);
+  const restoringEditFocusRef = useRef(false);
   const activeEditCellRef = useRef<{ id: GridRowId; field: string } | null>(null);
   const gridSurfaceRef = useRef<HTMLDivElement | null>(null);
   const pageContentRef = useRef<HTMLDivElement | null>(null);
@@ -1228,6 +1230,7 @@ export function EditableDataGrid<T extends EditableRow>({
     const currentRow = rowsById.get(rowKey) ?? snapshot;
     const resolvedRowId = currentRow?.id ?? rowId;
     canceledRowIdsRef.current.add(rowKey);
+    onRowChangesDiscarded?.(resolvedRowId);
     clearRejectedSaveForRow(rowKey);
     setError('');
     setSaveErrorAction(null);
@@ -1270,7 +1273,7 @@ export function EditableDataGrid<T extends EditableRow>({
         gridApiRef.current?.getCellElement?.(resolvedRowId, fieldToRestoreFocus)?.focus({ preventScroll: true });
       });
     }
-  }, [clearRejectedSaveForRow, clearSavedRowInteractionState, columns, forgetRows, gridApiRef, rowModesModel, rowsById]);
+  }, [clearRejectedSaveForRow, clearSavedRowInteractionState, columns, forgetRows, gridApiRef, onRowChangesDiscarded, rowModesModel, rowsById]);
 
   const handleDiscardActiveRowEdits = useCallback((): void => {
     const editIds = Object.entries(rowModesModel)
@@ -2039,6 +2042,7 @@ export function EditableDataGrid<T extends EditableRow>({
     request: selectEditOpenRequest,
     consumeRequest: consumeSelectEditOpenRequest,
     onMenuClose: handleSelectEditMenuClose,
+    restoringFocusRef: restoringEditFocusRef,
   }), [consumeSelectEditOpenRequest, handleSelectEditMenuClose, selectEditOpenRequest]);
 
   const saveEditedRowAndFocusTarget = useCallback(async (
@@ -2491,7 +2495,9 @@ export function EditableDataGrid<T extends EditableRow>({
     });
   }, [setRowModesModel]);
 
-  const restartRowEdits = useCallback((matches: (row: T) => boolean, options: { keepFocus?: boolean } = {}): void => {
+  const restartRowEdits = useCallback((
+    matches: (row: T) => boolean, options: { keepFocus?: boolean; getValues?: (row: T) => Partial<T> } = {},
+  ): void => {
     const api = gridApiRef.current;
     if (!api) return;
     Object.entries(rowModesModel).forEach(([rowKey, mode]) => {
@@ -2512,17 +2518,32 @@ export function EditableDataGrid<T extends EditableRow>({
         rememberRowBeforeDraftSync(rowKey);
         markRowDirty(rowKey);
       }
-      closeRowEditKeepingValues(rowId, touched ? current : {});
-      setRowModesModel((previousModel) => ({
+      closeRowEditKeepingValues(rowId, { ...(touched ? current : {}), ...options.getValues?.(current) } as Partial<T>);
+      // Opened again before the next key press, so a Tab cannot fall into the gap and lose its target.
+      restoringEditFocusRef.current = true;
+      flushSync(() => setRowModesModel((previousModel) => ({
         ...previousModel,
         [rowId]: { mode: GridRowModes.Edit, ...(options.keepFocus ? { fieldToFocus: focusedField } : {}) },
-      }));
+      })));
+      restoringEditFocusRef.current = false;
       // A rejected cell's marker moves along if the page now shows that value elsewhere.
       if (saveErrorFields[rowKey]) {
         setRowSaveErrorFields(rowKey, pickIdentifiableFieldErrors(saveErrorFields[rowKey], current));
       }
     });
   }, [closeRowEditKeepingValues, gridApiRef, markRowDirty, pickIdentifiableFieldErrors, rememberRowBeforeDraftSync, rowModesModel, rowsById, saveErrorFields, setRowModesModel, setRowSaveErrorFields]);
+
+  const setEditCellValues = useCallback(async (
+    rowId: GridRowId, getValues: (row: T) => Partial<T>,
+  ): Promise<void> => {
+    const api = gridApiRef.current;
+    if (!api || !rowsById.has(String(rowId)) || api.getRowMode(rowId) !== GridRowModes.Edit) return;
+    const values = getValues(api.getRowWithUpdatedValues(rowId, '') as T);
+    for (const [field, value] of Object.entries(values)) {
+      if (!gridEditRowsStateSelector(gridApiRef)[rowId]?.[field]) continue;
+      await api.setEditCellValue({ id: rowId, field, value: toEditCellValue(field, value) });
+    }
+  }, [gridApiRef, rowsById, toEditCellValue]);
 
   const resolveSaveError = useCallback(async (
     rowId: GridRowId, values: Partial<T>, focusField: string,
@@ -2574,6 +2595,7 @@ export function EditableDataGrid<T extends EditableRow>({
     applySavedRowValues,
     resolveSaveError,
     restartRowEdits,
+    setEditCellValues,
     showEditError,
     clearEditError,
     focusEditErrorAction: focusEditErrorAlertAction,

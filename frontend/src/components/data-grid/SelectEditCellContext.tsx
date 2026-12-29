@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef } from 'react';
+import type { RefObject } from 'react';
 import type { GridRowId } from '@mui/x-data-grid';
 
 export interface SelectEditCellOpenRequest {
@@ -10,6 +11,8 @@ export interface SelectEditCellContextValue {
   request: SelectEditCellOpenRequest | null;
   consumeRequest: (token: number) => void;
   onMenuClose?: (rowId: GridRowId, field: string, event: unknown) => void;
+  /** True while a restarted edit session gives the focus back: that must not open a menu. */
+  restoringFocusRef?: RefObject<boolean>;
 }
 
 export const buildSelectEditCellKey = (rowId: GridRowId, field: string): string =>

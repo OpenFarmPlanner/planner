@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Crop, PlantingPlan } from '../api/types';
-import { getPlanPropagationInfo, getPlanSowingSchedule, getPlantingDateFromSowingDate } from '../pages/planSowingDate';
+import type { Crop, PlanCultivationType, PlantingPlan } from '../api/types';
+import {
+  getHarvestDatesFromPlantingDate, getPlanPropagationInfo, getPlanSowingSchedule, getPlantingDateFromHarvestStart,
+  getPlantingDateFromSowingDate,
+} from '../pages/planSowingDate';
+import harvestFixture from '../../../tests/fixtures/plan_harvest_dates.json';
 
 const anzuchtCrop: Crop = {
   id: 1,
@@ -174,5 +178,34 @@ describe('getPlantingDateFromSowingDate', () => {
   it('is the identity when the propagation duration cannot be resolved', () => {
     const plan: PlantingPlan = { crop: 3, planting_date: null, cultivation_type: 'pre_cultivation' };
     expect(getPlantingDateFromSowingDate('2026-05-01', plan, anzuchtCropWithoutDuration)).toBe('2026-05-01');
+  });
+});
+
+describe('planning from the harvest start (#3212)', () => {
+  // The backend saves the same cases in farm/tests/test_plan_harvest_dates.py.
+  it.each(harvestFixture.cases.map((entry) => [entry.name, entry] as const))('derives the dates: %s', (_name, entry) => {
+    const cultivationType = entry.cultivation_type as PlanCultivationType;
+    const crop = {
+      id: 1, name: 'Crop', ...entry.crop,
+      effective_growing_methods: entry.method ? [{ id: 7, name: 'Method', ...entry.method }] : [],
+    } as unknown as Crop;
+    const plan = { crop: 1, cultivation_type: cultivationType, growing_method: entry.method ? 7 : null };
+
+    const planting = getPlantingDateFromHarvestStart(entry.harvest_date, plan, crop);
+    expect(planting).toBe(entry.planting_date);
+    expect(getHarvestDatesFromPlantingDate(planting!, plan, crop))
+      .toEqual({ harvest_date: entry.harvest_date, harvest_end_date: entry.harvest_end_date });
+    const schedule = getPlanSowingSchedule({ ...plan, planting_date: planting }, crop);
+    const sowing = cultivationType === 'direct_sowing' ? planting : schedule?.sowingDate ?? null;
+    expect(sowing).toBe(entry.sowing_date);
+  });
+
+  it('computes nothing without a growth duration or a valid date', () => {
+    const plan = { crop: 1, cultivation_type: 'direct_sowing' as const };
+    expect(getPlantingDateFromHarvestStart('2026-08-10', plan, directCrop)).toBeNull();
+    expect(getPlantingDateFromHarvestStart('2026-08-10', plan, undefined)).toBeNull();
+    expect(getPlantingDateFromHarvestStart('10.', plan, { ...directCrop, growth_duration_days: 60 })).toBeNull();
+    expect(getHarvestDatesFromPlantingDate('2026-08-10', plan, directCrop))
+      .toEqual({ harvest_date: null, harvest_end_date: null });
   });
 });

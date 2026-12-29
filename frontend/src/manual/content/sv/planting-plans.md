@@ -16,9 +16,10 @@ Om grödan erbjuder [odlingssätt](manual:crops) väljer du ett under **Odlingsm
 
 ## Datum
 
-- Sådatum och planteringsdatum hör ihop. Ändrar du det ena följer det andra med.
+- Sådatum, planteringsdatum och skördestart hör ihop. Ändrar du ett av dem följer de andra med.
 - Om du själv drar upp plantor och har angett ett startdatum för förkultiveringen gäller det i första hand. Annars beräknas sådatumet utifrån planteringsdatumet och förkultiveringstiden.
 - En direktsådd har bara ett datum, sådatumet. Det står under **Sådd**, och **Plantering** visar ”—”. Om bara en av de två kolumnerna visas är det den som visar datumet. Formuläret har bara fältet för sådatum.
+- Om skörden ska börja en viss dag anger du den under **Skördestart**, i tabellen eller i odlingsplanens formulär. Planteringsdatumet beräknas utifrån tillväxttiden. Om du själv drar upp plantor beräknas sådatumet utifrån förkultiveringstiden. Skördens slut beräknas. Skördestarten är låst om tillväxttiden saknas, om odlingsplanen har ett fast skördedatum (ta bort det i **Uppgifter om odlingsplanen** under **Redigera skördedatum**) eller om förkultivering, sådd eller plantering redan har registrerats. För fleråriga odlingar gäller de årliga skördemånaderna.
 - Planteringsdatum ska ligga inom den aktiva säsongen.
 - Medan du anger ett planerat så- eller planteringsdatum visar fältet den rekommenderade perioden, om grödan har en. Om du själv drar upp plantor visar sådden perioden för förkultivering och planteringen perioden för utplantering. Varningen kontrollerar båda datumen.
 - Om ett så- eller planteringsdatum ligger utanför grödans rekommenderade perioder visar en orange varning vilken period som gäller. I första hand används perioderna för skiftets odlingsmiljö, annars de allmänna perioderna. Om ett odlingssätt används gäller dess perioder. Du kan ändå spara utan extra bekräftelse.
@@ -49,7 +50,7 @@ Du kan ändra faktiska datum i vyerna **Faktiska** och **Faktiska eller planerad
 
 Om grödan redan är i jorden lägger du till en rad i **Faktiska** eller **Faktiska eller planerade** och anger det faktiska så- eller utplanteringsdatumet. Raden sparas utan planerat datum. Du kan lägga till fler faktiska datum senare. Om datumet ligger i en annan säsong får du välja säsong. Faktiska datum påverkar kalendern, beläggningen och avkastningsprognosen. De planerade datumen förblir oförändrade. Om datumen visar att det finns en konflikt med andra odlingsplaner sparas raden ändå och ett meddelande visas. Enbart förkultivering tar ännu ingen yta i anspråk.
 
-Ett faktiskt datum kan inte ligga i framtiden. Om du anger ett sådant sparas ingenting. För förkultiveringsstart, sådatum och utplanteringsdatum erbjuder felmeddelandet **Använd som planerat datum**: datumet blir det planerade och tabellen byter till **Planerade**, så att även följande rader planeras. Du sparar sedan själv. Skördedatum har inte den knappen, eftersom tabellen beräknar den planerade skörden. Även odlingsplanens detaljer och importen avvisar faktiska datum i framtiden.
+Ett faktiskt datum kan inte ligga i framtiden. Om du anger ett sådant sparas ingenting. För förkultiveringsstart, sådatum och utplanteringsdatum erbjuder felmeddelandet **Använd som planerat datum**: datumet blir det planerade och tabellen byter till **Planerade**, så att även följande rader planeras. Du sparar sedan själv. Skördedatum har inte den knappen, eftersom den planerade skörden följer planteringsdatumet. Även odlingsplanens detaljer och importen avvisar faktiska datum i framtiden.
 
 Om du i **Planerade** anger ett datum före säsongen som redan har infallit får du ett felmeddelande med frågan om grödan redan finns i bädden. **Använd som faktiskt datum** gör om datumet till ett faktiskt datum och tar bort det planerade. Raden är kvar i redigeringsläge tills du sparar den. Om odlingsplanen redan är sparad kan du ångra ändringen i ett steg. På telefonen finns samma knapp i formuläret.
 

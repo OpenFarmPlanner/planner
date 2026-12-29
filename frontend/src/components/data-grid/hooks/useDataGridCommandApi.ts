@@ -17,7 +17,10 @@ interface UseDataGridCommandApiParams<T extends EditableRow> {
   applyDialogEditValues: (rowId: GridRowId, values: Partial<T>) => Promise<boolean>;
   applySavedRowValues: (rowId: GridRowId, values: Partial<T>) => void;
   resolveSaveError: (rowId: GridRowId, values: Partial<T>, focusField: string) => Promise<void>;
-  restartRowEdits: (matches: (row: T) => boolean, options?: { keepFocus?: boolean }) => void;
+  restartRowEdits: (
+    matches: (row: T) => boolean, options?: { keepFocus?: boolean; getValues?: (row: T) => Partial<T> },
+  ) => void;
+  setEditCellValues: (rowId: GridRowId, getValues: (row: T) => Partial<T>) => Promise<void>;
   showEditError: (message: string, action: ReactNode) => void;
   clearEditError: (message: string) => void;
   focusEditErrorAction: () => void;
@@ -40,6 +43,7 @@ export function useDataGridCommandApi<T extends EditableRow>({
   applySavedRowValues,
   resolveSaveError,
   restartRowEdits,
+  setEditCellValues,
   showEditError,
   clearEditError,
   focusEditErrorAction,
@@ -74,7 +78,11 @@ export function useDataGridCommandApi<T extends EditableRow>({
       applyDialogEditValues: (rowId, values) => applyDialogEditValues(rowId, values as Partial<T>),
       applySavedRowValues: (rowId, values) => applySavedRowValues(rowId, values as Partial<T>),
       resolveSaveError: (rowId, values, focusField) => resolveSaveError(rowId, values as Partial<T>, focusField),
-      restartRowEdits: (matches, options) => restartRowEdits(matches as (row: T) => boolean, options),
+      restartRowEdits: (matches, options) => restartRowEdits(
+        matches as (row: T) => boolean,
+        options as { keepFocus?: boolean; getValues?: (row: T) => Partial<T> } | undefined,
+      ),
+      setEditCellValues: (rowId, getValues) => setEditCellValues(rowId, (row) => getValues(row) as Partial<T>),
       showEditError,
       clearEditError,
       focusEditErrorAction,
@@ -101,6 +109,7 @@ export function useDataGridCommandApi<T extends EditableRow>({
     reload,
     resolveSaveError,
     restartRowEdits,
+    setEditCellValues,
     showEditError,
     clearEditError,
     focusEditErrorAction,
