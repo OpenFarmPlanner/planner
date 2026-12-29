@@ -69,14 +69,16 @@
     "dragCancelled": "Déplacement annulé.",
     "resetFilters": "Réinitialiser les filtres",
     "invalidRange": "La date de fin doit suivre la date de début.",
+    "invalidRangeState": "Période non valide : la date de fin précède la date de début. Corrigez les dates dans les filtres.",
     "noMatches": "Aucune tâche ne correspond aux filtres. Réinitialisez-les pour voir toutes les tâches.",
     "empty": "Aucune tâche pour cette saison. Retrouvez ici les travaux à venir.",
     "emptyColumn": "Aucune tâche",
     "showMore": "Afficher plus de tâches",
     "saveError": "Le statut n’a pas pu être enregistré. La modification a été annulée. Veuillez réessayer.",
     "dragHint": {
-      "desktop": "Faites glisser les cartes vers une autre colonne ; sur écran tactile, maintenez d’abord la carte appuyée. Vous pouvez aussi changer le statut dans le menu.",
-      "mobile": "Changez le statut dans le menu de la tâche. Sur grand écran, vous pouvez aussi déplacer les tâches.",
+      "desktop": "Faites glisser les tâches d’une colonne à l’autre pour changer leur statut.",
+      "touch": "Maintenez une tâche appuyée, puis faites-la glisser vers une autre colonne.",
+      "mobile": "Changez le statut d’une tâche avec son menu.",
       "saveError": "Impossible de masquer définitivement ce conseil. Réessayez."
     }
   },
