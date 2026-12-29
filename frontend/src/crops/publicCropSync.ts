@@ -35,6 +35,13 @@ export function isPullBlocked(change: Pick<PublicCropSyncFieldChange, 'pull_bloc
   return Boolean(change.pull_blocked_reason);
 }
 
+/** Whether taking the library side of a bulk update group would write nothing. */
+export function isGroupPullBlocked(
+  group: { changes: ReadonlyArray<Pick<PublicCropSyncFieldChange, 'pull_blocked_reason'>> },
+): boolean {
+  return group.changes.length > 0 && group.changes.every(isPullBlocked);
+}
+
 /** One tooltip for both disabled options of a row without a local value. */
 const EMPTY_LOCAL_VALUE_KEY = 'library.sync.emptyLocalValue';
 

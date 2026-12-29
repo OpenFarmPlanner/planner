@@ -966,3 +966,63 @@ class BulkLibraryUpdateTests(APITestCase):
         crop.refresh_from_db()
         self.assertEqual(crop.growth_duration_days, 60)
         self.assertEqual(crop.notes, 'Local note')
+
+    def test_preview_counts_leave_out_values_the_update_skips(self) -> None:
+        """The preview announces only what applying then writes (#3236)."""
+        pub_both, crop_both = self._make_linked_pair(name='Both Bean')
+        self._bump_public_crop(pub_both, growth_duration_days=75, harvest_duration_days=40)
+        pub_part, crop_part = self._make_linked_pair(name='Partly Pea')
+        self._bump_public_crop(pub_part, harvest_duration_days=45, row_spacing_m=0.4)
+        PublicCrop.objects.filter(pk=pub_part.pk).update(growth_duration_days=4000)
+        pub_fill, crop_fill = self._make_linked_pair(
+            name='Fill Fennel', public_fields={'growth_duration_days': None},
+        )
+        self._bump_public_crop(pub_fill, harvest_duration_days=50)
+        PublicCrop.objects.filter(pk=pub_fill.pk).update(growth_duration_days=4000)
+        pub_conflict, crop_conflict = self._make_linked_pair(
+            name='Conflict Chard', local_overrides={'growth_duration_days': 90},
+        )
+        self._bump_public_crop(pub_conflict, notes='Library note')
+        PublicCrop.objects.filter(pk=pub_conflict.pk).update(growth_duration_days=4000)
+        crop_ids = [crop_both.pk, crop_part.pk, crop_fill.pk, crop_conflict.pk]
+
+        preview = self._preview(crop_ids)
+
+        self.assertEqual(preview.status_code, 200, preview.json())
+        summary = preview.json()['summary']
+        self.assertEqual(summary['safe_update_count'], 4)
+        self.assertEqual(summary['safe_fill_count'], 2)  # row spacing and note
+        # A blocked conflict stays listed: it can still be kept or pinned.
+        self.assertEqual(summary['conflict_count'], 1)
+        by_id = {item['crop_id']: item for item in preview.json()['items']}
+        self.assertEqual(by_id[crop_part.pk]['safe_update_count'], 1)
+        self.assertEqual(by_id[crop_fill.pk]['safe_fill_count'], 0)
+
+        applied = self._apply(crop_ids, preview.json()['preview_token'])
+
+        self.assertEqual(applied.status_code, 200, applied.json())
+        self.assertEqual(applied.json()['applied_safe_updates'], summary['safe_update_count'])
+        self.assertEqual(applied.json()['applied_safe_fills'], summary['safe_fill_count'])
+
+    def test_partly_blocked_group_still_counts_as_an_update(self) -> None:
+        pub, crop = self._make_linked_pair(
+            name='Sprouting Spinach',
+            public_fields={'germination_days_min': 5, 'germination_days_max': 10},
+        )
+        self._bump_public_crop(pub, germination_days_min=6, germination_days_max=12)
+
+        # No grouped field has a value range today, so block one member directly.
+        with patch(
+            'farm.services.public_crop_bulk_update.library_pull_blocked_reason',
+            side_effect=lambda _crop, field, _value: (
+                'library_value_out_of_range' if field == 'germination_days_max' else None
+            ),
+        ):
+            preview = self._preview([crop.pk])
+            summary = preview.json()['summary']
+            applied = self._apply([crop.pk], preview.json()['preview_token'])
+
+        self.assertEqual(summary['safe_update_count'], 1)
+        self.assertEqual(applied.json()['applied_safe_updates'], 1)
+        crop.refresh_from_db()
+        self.assertEqual((crop.germination_days_min, crop.germination_days_max), (6, 10))

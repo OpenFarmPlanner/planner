@@ -795,6 +795,8 @@ describe('PublicCropSyncPanel', () => {
       const libraryRadio = within(blockedRow).getByRole('radio', { name: 'Aus Bibliothek übernehmen' });
       expect(libraryRadio).toBeDisabled();
       expect(libraryRadio).not.toBeChecked();
+      // Its tooltip wrapper is a flex box the option has to fill (#3236).
+      expect(libraryOption).toHaveStyle({ flexGrow: '1' });
       expect(screen.getByTestId('public-crop-sync-pull-blocked-hint-growth_duration_days'))
         .toHaveTextContent('Wird nicht übernommen: Der Wert in der Kulturbibliothek liegt außerhalb des erlaubten Bereichs.');
       expect(await tooltipOf(user, libraryOption))

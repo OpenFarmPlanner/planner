@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import type { Crop, CropBulkLibraryUpdatePreview, CropBulkLibraryUpdateResult } from '../api/types';
 import { CropBulkLibraryUpdateDialog } from '../crops/CropBulkLibraryUpdateDialog';
@@ -596,5 +597,64 @@ describe('CropBulkLibraryUpdateDialog', () => {
     const partial = await screen.findByTestId('bulk-library-partial-outcome');
     expect(within(partial).getByRole('alert')).toHaveClass('MuiAlert-colorWarning');
     expect(partial).toHaveTextContent('1 Feld nicht übernommen.');
+  });
+
+  it('counts only applicable values, so a run that would write nothing cannot be started (#3236)', async () => {
+    const preview = makeConflictPreview();
+    const [crop] = preview.items;
+    // Only a skipped safe value and conflicts are left; every conflict is skipped too.
+    const groups = [crop.groups[0], ...crop.groups.filter((group) => group.classification === 'conflict')];
+    for (const group of groups) {
+      group.changes[0].pull_blocked_reason = 'library_value_out_of_range';
+    }
+    api.bulkLibraryUpdatePreview.mockResolvedValue({
+      data: {
+        ...preview,
+        summary: { ...preview.summary, safe_update_count: 0, safe_fill_count: 0, protected_pin_count: 0 },
+        items: [{ ...crop, groups, safe_update_count: 0, safe_fill_count: 0 }],
+      },
+    });
+
+    render(
+      <CropBulkLibraryUpdateDialog
+        target={{ expected_project_id: 7, crop_ids: [10] }}
+        onClose={vi.fn()}
+        onComplete={vi.fn()}
+      />,
+    );
+
+    const summary = await screen.findByTestId('bulk-library-summary');
+    expect(within(summary).getByText('Sicher aktualisierte Werte').nextElementSibling).toHaveTextContent('0');
+    expect(within(summary).getByText('Nicht übernommene Felder').nextElementSibling).toHaveTextContent('3');
+    const confirm = screen.getByTestId('bulk-library-confirm-button');
+    expect(confirm).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('radio', { name: /Bibliothekswerte übernehmen/i }));
+    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveClass('MuiButton-colorPrimary');
+    const user = userEvent.setup();
+    await user.hover(confirm.parentElement as HTMLElement);
+    expect(await screen.findByRole('tooltip'))
+      .toHaveTextContent('Mit der aktuellen Einstellung würden keine Änderungen übernommen');
+  });
+
+  it('lets an option that cannot be chosen fill its column like the others (#3236)', async () => {
+    const preview = makeConflictPreview();
+    preview.items[0].groups[3].changes[0].pull_blocked_reason = 'library_value_out_of_range';
+    api.bulkLibraryUpdatePreview.mockResolvedValue({ data: preview });
+
+    render(
+      <CropBulkLibraryUpdateDialog
+        target={{ expected_project_id: 7, crop_ids: [10] }}
+        onClose={vi.fn()}
+        onComplete={vi.fn()}
+      />,
+    );
+
+    await screen.findByTestId('bulk-library-summary');
+    fireEvent.click(screen.getByRole('radio', { name: /Einzeln entscheiden/i }));
+    expect(await screen.findByTestId('bulk-library-decision-10-expected_yield-library'))
+      .toHaveStyle({ flexGrow: '1' });
+    expect(screen.getByTestId('bulk-library-decision-10-notes-pin')).toHaveStyle({ flexGrow: '1' });
   });
 });
