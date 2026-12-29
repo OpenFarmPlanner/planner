@@ -549,6 +549,15 @@ def demo_current_year() -> int:
     return timezone.localdate().year
 
 
+def _has_happened(day: date) -> bool:
+    """Whether a demo may record something for `day`; nothing lies ahead (#3250)."""
+    return day <= timezone.localdate()
+
+
+def _reached_actual_dates(dates: dict[str, date]) -> dict[str, date]:
+    return {field: day for field, day in dates.items() if _has_happened(day)}
+
+
 def reset_project_demo_data(project: Project) -> None:
     """Remove farm-planning records from one project before recreating the demo."""
     Task.objects.filter(project=project).delete()
@@ -2286,7 +2295,7 @@ def _create_planting_plans(
             rotation_conflict_accepted_at=timezone.now() if spec.rotation_conflict_accepted else None,
             project=project,
             season=season,
-            **(spec.actual_dates or {}),
+            **_reached_actual_dates(spec.actual_dates or {}),
         )
 
 
@@ -2324,22 +2333,27 @@ def _create_demo_harvests(project: Project, crops, beds, language: str, year: in
         'pt': 'Colheita das duas linhas de tomate.',
         'nl': 'Geoogst uit beide tomatenrijen.',
     }
-    batch = HarvestRecord.objects.create(
-        project=project, crop=tomato, date=date(year, 7, 26), quantity=12,
-        unit=HarvestUnit.KILOGRAM, note=notes.get(language, notes[DEMO_LANGUAGE_FALLBACK]),
-    )
-    HarvestAllocation.objects.bulk_create([
-        HarvestAllocation(
-            project=project, harvest=batch, planting_plan=first, quantity=8, harvested_area_sqm=5,
-        ),
-        HarvestAllocation(project=project, harvest=batch, planting_plan=second, quantity=3),
-    ])
+    batch_day = date(year, 7, 26)
+    if _has_happened(batch_day):
+        batch = HarvestRecord.objects.create(
+            project=project, crop=tomato, date=batch_day, quantity=12,
+            unit=HarvestUnit.KILOGRAM, note=notes.get(language, notes[DEMO_LANGUAGE_FALLBACK]),
+        )
+        HarvestAllocation.objects.bulk_create([
+            HarvestAllocation(
+                project=project, harvest=batch, planting_plan=first, quantity=8,
+                harvested_area_sqm=5,
+            ),
+            HarvestAllocation(project=project, harvest=batch, planting_plan=second, quantity=3),
+        ])
     for plan, day, quantity, unit, grams_per_unit in (
         (first, date(year, 8, 4), 8, HarvestUnit.PIECE, tomato.average_harvest_piece_weight_g),
         (second, date(year, 8, 5), 1800, HarvestUnit.GRAM, None),
         (garlic, date(year, 6, 28), 5, HarvestUnit.BUNCH, None),
         (rhubarb, date(year, 4, 22), Decimal('3.5'), HarvestUnit.KILOGRAM, None),
     ):
+        if not _has_happened(day):
+            continue
         record = HarvestRecord.objects.create(
             project=project, crop_id=plan.crop_id, date=day, quantity=quantity, unit=unit,
             grams_per_unit=grams_per_unit,
@@ -2348,10 +2362,12 @@ def _create_demo_harvests(project: Project, crops, beds, language: str, year: in
         HarvestAllocation.objects.create(
             project=project, harvest=record, planting_plan=plan, quantity=quantity,
         )
-    HarvestRecord.objects.create(
-        project=project, crop=tomato, date=date(year, 8, 14), quantity=2,
-        unit=HarvestUnit.KILOGRAM,
-    )
+    unassigned_day = date(year, 8, 14)
+    if _has_happened(unassigned_day):
+        HarvestRecord.objects.create(
+            project=project, crop=tomato, date=unassigned_day, quantity=2,
+            unit=HarvestUnit.KILOGRAM,
+        )
     # Two complete measured potato seasons, with a gap in the record between them.
     for offset, bed_key, amount, harvested_area in (
         (0, 'kartoffel-1', '46.75', '16.5'), (0, 'kartoffel-2', '41.75', None),
@@ -2361,10 +2377,13 @@ def _create_demo_harvests(project: Project, crops, beds, language: str, year: in
             crop=crops['kartoffel'], bed=beds[bed_key], planting_date__year=year + offset,
         )
         day = date(year + offset, 8, 5)
-        plans.filter(pk=plan.pk).update(
-            actual_sowing_date=plan.planting_date + timedelta(days=2),
-            actual_harvest_start_date=day, recorded_harvest_end_date=day,
-        )
+        plans.filter(pk=plan.pk).update(**_reached_actual_dates({
+            'actual_sowing_date': plan.planting_date + timedelta(days=2),
+            'actual_harvest_start_date': day,
+            'recorded_harvest_end_date': day,
+        }))
+        if not _has_happened(day):
+            continue
         record = HarvestRecord.objects.create(
             project=project, crop_id=plan.crop_id, date=day,
             quantity=amount, unit=HarvestUnit.KILOGRAM,
@@ -2389,7 +2408,7 @@ def _create_demo_crop_losses(project: Project, crops, beds, language: str, year:
         'pt': 'As plantas no fim da linha foram afetadas.',
         'nl': 'De planten aan het einde van de rij waren getroffen.',
     }
-    CropLoss.objects.bulk_create([
+    losses = [
         CropLoss(
             project=project, planting_plan=first, date=date(year, 5, 25),
             loss_type=CropLossType.PARTIAL, cause=CropLossCause.FROST,
@@ -2410,7 +2429,10 @@ def _create_demo_crop_losses(project: Project, crops, beds, language: str, year:
             loss_type=CropLossType.PARTIAL, cause=CropLossCause.WATERLOGGING,
             extent_value=Decimal('1.5'), extent_unit=CropLossUnit.SQUARE_METRES,
         ),
-    ])
+    ]
+    CropLoss.objects.bulk_create(
+        [loss for loss in losses if _has_happened(loss.date)],
+    )
 
 
 def _create_demo_previous_season_reference(project: Project, crops, beds, year: int) -> None:
@@ -2420,21 +2442,25 @@ def _create_demo_previous_season_reference(project: Project, crops, beds, year: 
     plans.filter(bed=beds['karotte-2'], planting_date__year=year).update(
         copied_from_plan_id=source.pk,
     )
-    plans.filter(pk=source.pk).update(
-        actual_harvest_start_date=date(year - 1, 6, 28),
-        recorded_harvest_end_date=date(year - 1, 7, 15),
-    )
+    plans.filter(pk=source.pk).update(**_reached_actual_dates({
+        'actual_harvest_start_date': date(year - 1, 6, 28),
+        'recorded_harvest_end_date': date(year - 1, 7, 15),
+    }))
     for day, quantity, unit in (
         (28, 2, HarvestUnit.KILOGRAM), (29, 750, HarvestUnit.GRAM), (30, 6, HarvestUnit.BUNCH),
     ):
+        if not _has_happened(date(year - 1, 6, day)):
+            continue
         harvest = HarvestRecord.objects.create(
             project=project, crop=carrot, date=date(year - 1, 6, day), quantity=quantity, unit=unit,
         )
         HarvestAllocation.objects.create(
             project=project, harvest=harvest, planting_plan=source, quantity=quantity,
         )
-    CropLoss.objects.create(
-        project=project, planting_plan=source, date=date(year - 1, 4, 8),
-        loss_type=CropLossType.PARTIAL, cause=CropLossCause.DROUGHT,
-        extent_value=10, extent_unit=CropLossUnit.PERCENT,
-    )
+    loss_day = date(year - 1, 4, 8)
+    if _has_happened(loss_day):
+        CropLoss.objects.create(
+            project=project, planting_plan=source, date=loss_day,
+            loss_type=CropLossType.PARTIAL, cause=CropLossCause.DROUGHT,
+            extent_value=10, extent_unit=CropLossUnit.PERCENT,
+        )
