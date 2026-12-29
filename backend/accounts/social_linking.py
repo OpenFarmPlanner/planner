@@ -17,6 +17,12 @@ from .models import AccountDeletionRequest
 
 User = get_user_model()
 
+# Display names of the supported providers, keyed by allauth provider id.
+PROVIDER_NAMES: dict[str, str] = {
+    'google': 'Google',
+    'microsoft': 'Microsoft',
+}
+
 # Error codes handed to the frontend as `?social_error=<code>`. The frontend
 # maps them to localized messages (auth:socialLogin.errors.*).
 ERROR_CANCELLED = 'cancelled'

@@ -108,3 +108,12 @@ msgstr "Viene conteggiata la lingua salvata nelle impostazioni dell’account, n
 
 msgid "Verwaltungsübersicht"
 msgstr "Panoramica dell’amministrazione"
+
+msgid "Nutzer mit SSO-Verknüpfung"
+msgstr "Utenti con SSO collegato"
+
+msgid "Nutzer ohne SSO-Verknüpfung"
+msgstr "Utenti senza SSO collegato"
+
+msgid "SSO-Zahlen erfassen verknüpfte Anmeldemethoden, nicht tatsächliche Anmeldungen. Ein Konto mit mehreren Anbietern zählt bei jedem davon, die Anbieterzahlen können sich daher überschneiden."
+msgstr "I dati SSO contano i metodi di accesso collegati, non gli accessi effettivi. Un account con più provider conta per ciascuno di essi, quindi i numeri per provider possono sovrapporsi."

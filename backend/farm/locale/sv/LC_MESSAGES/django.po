@@ -112,3 +112,12 @@ msgstr "Det språk som sparats i kontoinställningarna räknas, inte landet. Med
 
 msgid "Verwaltungsübersicht"
 msgstr "Administrationsöversikt"
+
+msgid "Nutzer mit SSO-Verknüpfung"
+msgstr "Användare med kopplad SSO"
+
+msgid "Nutzer ohne SSO-Verknüpfung"
+msgstr "Användare utan kopplad SSO"
+
+msgid "SSO-Zahlen erfassen verknüpfte Anmeldemethoden, nicht tatsächliche Anmeldungen. Ein Konto mit mehreren Anbietern zählt bei jedem davon, die Anbieterzahlen können sich daher überschneiden."
+msgstr "SSO-siffrorna räknar kopplade inloggningsmetoder, inte faktiska inloggningar. Ett konto med flera leverantörer räknas för var och en av dem, så antalen per leverantör kan överlappa."
