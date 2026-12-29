@@ -12,9 +12,17 @@ import {
   isDirectSowingPlan, getPlanSowingSchedule, getPlantingDateFromSowingDate,
 } from '../pages/planSowingDate';
 import { formatDateToAPI, parseIsoDate } from '../utils/isoDate';
-import type { ActualPlanDateDrafts } from './PlantingPlanDateCells';
 
 export type PlantingPlanDateMode = 'planned' | 'actual' | 'combined';
+
+/** `notice` is the refusal shown in the grid's error alert, `offersPlanned` whether it has the button. */
+export interface ActualPlanDateDraft {
+  text?: string;
+  notice?: string;
+  offersPlanned?: boolean;
+}
+
+export type ActualPlanDateDrafts = Map<string, ActualPlanDateDraft>;
 
 export const ACTUAL_DATE_FIELDS = {
   propagation: 'actual_propagation_start_date',
