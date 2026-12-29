@@ -1351,7 +1351,10 @@ Any column listed in `EditableDataGrid`'s `notes` prop renders through
 `NotesCell.tsx` instead of a normal edit cell: an icon, a plain-text
 excerpt, and (unless `compactIndicator`) a hover/focus/touch-triggered
 preview popover (`NotesPreviewPopover.tsx` — one shared popover instance
-per grid, not one per row, opened after a 250ms hover delay). Notes are
+per grid, not one per row, opened after a 250ms hover delay). The preview is a
+non-modal `Popper`: a MUI `Popover` marks the whole app `aria-hidden` while it is
+open, so the cell reached next would count as covered and show no reason on
+focus (#3235). Notes are
 *not* edited inline — clicking opens `NotesDrawer.tsx`, a full markdown
 editor (Edit/Preview tabs, a formatting toolbar) that additionally supports
 photo attachments when the column has an `attachmentNoteIdField`: capture

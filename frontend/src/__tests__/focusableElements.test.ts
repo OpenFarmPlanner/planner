@@ -264,9 +264,10 @@ describe('getTabbableBeyond', () => {
       <div id="grid"><div tabindex="0">Zelle</div></div>
       <div class="MuiPopover-root MuiModal-root">
         <div tabindex="0" data-testid="sentinelStart"></div>
-        <div class="MuiPopover-paper"><button id="preview">Notiz öffnen</button></div>
+        <div class="MuiPopover-paper"><button>Filtern</button></div>
         <div tabindex="0" data-testid="sentinelEnd"></div>
       </div>
+      <div class="MuiPopper-root"><div role="dialog"><button id="preview">Notiz öffnen</button></div></div>
     `);
 
     expect(getTabbableBeyond(at(container, 'grid'), 1)).toBeNull();
