@@ -966,6 +966,11 @@ async function prepareSelectedVarietyParent(
   return apiRequest<CarrotEntry>(page, 'GET', `/public-crops/${published.public_crop.id}/`);
 }
 
+/** The dialog grows when its field preview arrives, so a click before that can miss its button (#3277). */
+async function expectComparisonLoaded(comparison: Locator) {
+  await expect(comparison.locator('button[type="submit"]')).toBeEnabled();
+}
+
 async function expectSearchToolbar(input: Locator, filter: Locator, selection: Locator) {
   await expect(input).toBeVisible();
   await expect(filter).toBeVisible();
@@ -1470,10 +1475,12 @@ test.describe('bulk library import', () => {
       const comparison = page.getByRole('dialog', { name: germanCrops.library.importDecision.title });
       await synonymRow.getByRole('button', { name: text.reviewNamed.replace('{{name}}', synonymParent.name), exact: true }).click();
       await expect(comparison).toContainText(synonymQuestion);
+      await expectComparisonLoaded(comparison);
       await comparison.getByRole('button', { name: 'Abbrechen', exact: true }).click();
 
       await multiRow.getByRole('button', { name: text.reviewNamed.replace('{{name}}', multiParent.name), exact: true }).click();
       await expect(comparison).toContainText(multiQuestion);
+      await expectComparisonLoaded(comparison);
       await comparison.getByRole('button', { name: 'Abbrechen', exact: true }).click();
 
       // Importing directly links localExact, keeps 65 & 21, fills empty notes, creates both varieties, and excludes unresolved rows.
@@ -1598,6 +1605,7 @@ test.describe('selected library varieties', () => {
         await selector.getByRole('button', { name: '1 Sorte importieren', exact: true }).click();
         const comparison = page.getByRole('dialog', { name: germanCrops.library.importDecision.title });
         await expect(comparison).toBeVisible();
+        await expectComparisonLoaded(comparison);
         await comparison.getByRole('button', { name: 'Abbrechen', exact: true }).click();
         expect((await apiRequest<LinkedCrop>(page, 'GET', `/crops/${local.id}/`)).source_public_crop).toBeNull();
         await browser.getByRole('button', { name: germanCrops.library.varietyImport.action, exact: true }).click();
