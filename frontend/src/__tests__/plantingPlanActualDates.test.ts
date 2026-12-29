@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Crop, PlantingPlan, Season } from '../api/types';
 import {
-  actualFieldStartFields, actualFieldStartPayload, displayedPlanDate, displayedPlanDates, getPlanDateReadOnlyReason, PLANTING_PLAN_DATE_COLUMNS, getDetailHarvestDates, getHarvestStartLock, getPlanActivityDates, getPlanColumnDates, hasInformativeDateComparison, isFutureActualDate, isRecordablePlannedStart, plannedDatesFromColumn, planDateDeviation, plantingDateActivity, showsActualOnlyHint,
+  actualFieldStartFields, actualFieldStartPayload, displayedPlanDate, displayedPlanDates, getPlanDateReadOnlyReason, PLANTING_PLAN_DATE_COLUMNS, getDetailHarvestDates, getHarvestStartLock, getPlanActivityDates, getPlanColumnDates, hasInformativeDateComparison, isFutureActualDate, isRecordablePlannedStart, plannedDatesFromColumn, planDateDeviation, plantingDateActivity, readPendingActualStart, showsActualOnlyHint,
 } from '../planting-plans/plantingPlanActualDates';
 
 const plan: PlantingPlan = {
@@ -501,5 +501,27 @@ describe('planning from the harvest start (#3212)', () => {
   it('leaves a locked harvest start alone when the planting date moves', () => {
     expect(plannedDatesFromColumn({ ...editable, harvest_date_is_explicit: true }, 'planting_date', '2026-06-11', crop))
       .toEqual({ planting_date: '2026-06-11', sowing_date: '2026-05-14' });
+  });
+});
+
+describe('readPendingActualStart (#3252)', () => {
+  const read = (text: string | undefined, key = '7:sowing_date') => (
+    readPendingActualStart(new Map([[key, { text }]]), 7, 'de')
+  );
+
+  it('reads the date typed in either field-start column of that row', () => {
+    expect(read('10.04.2026')).toEqual({ field: 'sowing_date', value: '2026-04-10' });
+    expect(read('10.04.2026', '7:planting_date')).toEqual({ field: 'planting_date', value: '2026-04-10' });
+    expect(read('10.04.2026', '8:planting_date')).toBeNull();
+  });
+
+  it('takes an emptied editor as no date and an untouched suggestion as nothing entered', () => {
+    expect(read('')).toEqual({ field: 'sowing_date', value: null });
+    expect(read(undefined)).toBeNull();
+  });
+
+  it('refuses text that is no date and a date in the future', () => {
+    expect(read('31.02.2026')).toEqual({ field: 'sowing_date', value: null, refusal: 'invalid' });
+    expect(read('01.01.2999')).toEqual({ field: 'sowing_date', value: '2999-01-01', refusal: 'future' });
   });
 });
