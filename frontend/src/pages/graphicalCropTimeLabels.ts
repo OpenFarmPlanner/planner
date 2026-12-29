@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { formatSeasonDate } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
 import type { BedCultivationPlan, CropReference } from './graphicalCultivation';
 
 const monthFormatters = new Map<string, Intl.DateTimeFormat>();
@@ -13,22 +13,22 @@ export function formatCropTimelineMonths(dates: readonly string[], locale: strin
   return [...new Set(dates.map(date => formatter.format(new Date(date))))];
 }
 
-export function formatCropInterval(start: string, end: string, locale: string, t: TFunction, compact = false): string {
-  const first = formatSeasonDate(start, locale, compact);
+export function formatCropInterval(start: string, end: string, t: TFunction, compact = false): string {
+  const first = formatCalendarDate(start, { compact });
   return start === end ? first : t('graphical.display.range', {
-    start: first, end: formatSeasonDate(end, locale, compact),
+    start: first, end: formatCalendarDate(end, { compact }),
   });
 }
 
-export function formatCropReference(reference: CropReference, locale: string, t: TFunction, compact = false): string {
+export function formatCropReference(reference: CropReference, t: TFunction, compact = false): string {
   if (reference.kind === 'season') return t('graphical.display.entireSeason');
-  if (reference.kind === 'range') return formatCropInterval(reference.start, reference.end, locale, t, compact);
-  return formatSeasonDate(reference.date, locale, compact);
+  if (reference.kind === 'range') return formatCropInterval(reference.start, reference.end, t, compact);
+  return formatCalendarDate(reference.date, { compact });
 }
 
-export function formatCropOccupation(plan: BedCultivationPlan, locale: string, t: TFunction): string | null {
-  if (plan.start && plan.end) return formatCropInterval(plan.start, plan.end, locale, t);
-  if (plan.start) return t('graphical.display.occupationFrom', { date: formatSeasonDate(plan.start, locale) });
-  if (plan.end) return t('graphical.display.occupationUntil', { date: formatSeasonDate(plan.end, locale) });
+export function formatCropOccupation(plan: BedCultivationPlan, t: TFunction): string | null {
+  if (plan.start && plan.end) return formatCropInterval(plan.start, plan.end, t);
+  if (plan.start) return t('graphical.display.occupationFrom', { date: formatCalendarDate(plan.start) });
+  if (plan.end) return t('graphical.display.occupationUntil', { date: formatCalendarDate(plan.end) });
   return null;
 }

@@ -285,7 +285,7 @@ describe("PlantingPlans coupled-field live link", () => {
       expect(cellOf("sowing_date")?.textContent).toBe(new Date(2026, 3, 11).toLocaleDateString("de-DE"));
     });
 
-    it("rejects an ambiguous slash date in English without crashing or saving", async () => {
+    it("rejects an impossible slash date in English without crashing or saving", async () => {
       const { default: i18n } = await import("../i18n");
       await i18n.changeLanguage("en");
       try {
@@ -297,7 +297,7 @@ describe("PlantingPlans coupled-field live link", () => {
         await user.dblClick(cellOf("planting_date")!);
         await waitFor(() => expect(document.querySelector(".MuiDataGrid-row--editing")).toBeTruthy());
         const plantingInput = within(cellOf("planting_date")!).getByRole("textbox");
-        fireEvent.change(plantingInput, { target: { value: "1/2/2006" } });
+        fireEvent.change(plantingInput, { target: { value: "31/4/2006" } });
         await user.keyboard("{Enter}");
 
         expect(await screen.findByText("Enter a valid date.")).toBeInTheDocument();

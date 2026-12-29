@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { formatEditableDate } from '../components/data-grid/dateEditCellUtils';
+import i18n from '../i18n/config';
 import {
   EMPTY_PLANTING_PLAN_FILTERS,
   clearPlantingPlanFilterGroup,
@@ -401,6 +403,21 @@ describe('planting plan sorting', () => {
 describe('buildDateSearchTexts', () => {
   it('builds the displayed, zero-padded and ISO forms', () => {
     expect(buildDateSearchTexts('2026-02-08')).toEqual(['8.2.2026', '08.02.2026', '2026-02-08']);
+  });
+
+  it.each([
+    ['de', '8.2.2026'],
+    ['en', '08/02/2026'],
+    ['fr', '08/02/2026'],
+    ['es', '8/2/2026'],
+    ['it', '08/02/2026'],
+    ['pt', '08/02/2026'],
+    ['nl', '8-2-2026'],
+    ['sv', '2026-02-08'],
+  ])('finds a date as the %s table shows it', async (language, shown) => {
+    await i18n.changeLanguage(language);
+    expect(buildDateSearchTexts('2026-02-08')).toContain(shown);
+    expect(buildDateSearchTexts('2026-02-08')).toContain(formatEditableDate('2026-02-08', language));
   });
 
   it('returns nothing for a missing or malformed date', () => {

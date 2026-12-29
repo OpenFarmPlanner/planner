@@ -16,7 +16,7 @@ import { getNextFromSearch } from '../invitationAcceptance';
 import AuthPageShell from './AuthPageShell';
 import { authFormSx, authPrimaryButtonSx, authSecondaryButtonSx, authTextButtonSx, authTextFieldSx } from './authPageStyles';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
-import { getActiveFormattingLocale } from '../../utils/numberLocalization';
+import { formatDateTime, TIME_WITH_SECONDS } from '../../utils/dateFormat';
 
 export default function LoginPage() {
   const { user, isLoading, isSessionUnchecked, retryAuthCheck, login, restoreAccount } = useAuth();
@@ -132,7 +132,7 @@ export default function LoginPage() {
           ) : null}
           {pendingDeletionAt ? (
             <Alert severity="warning">
-              {t('auth:login.pendingDeletion', { date: new Date(pendingDeletionAt).toLocaleString(getActiveFormattingLocale()) })}
+              {t('auth:login.pendingDeletion', { date: formatDateTime(pendingDeletionAt, TIME_WITH_SECONDS) })}
             </Alert>
           ) : null}
           <TextField

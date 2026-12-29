@@ -19,7 +19,6 @@ import { useTranslation } from '../../../i18n';
 import { RotationStatusIcon } from './RotationStatusIcon';
 import { SiteSuitabilityHints } from './SiteSuitabilityHints';
 import {
-  formatIsoDate,
   getConflictText,
   getCropSettingsPath,
   getInfoText,
@@ -29,6 +28,7 @@ import {
 } from './rotationCopy';
 import { useFamilyNameResolver } from './useFamilyNameResolver';
 import { useRotationCheck, useUndatedSiteSuitabilityCheck, type RotationInput } from './useRotationQueries';
+import { formatCalendarDate } from '../../../utils/dateFormat';
 
 export interface RotationAcceptanceControls {
   /** Current (possibly unsaved) acceptance in the form. */
@@ -165,7 +165,7 @@ function RotationResult({
   showConflictActions,
   data,
 }: RotationCheckPanelProps & { data: RotationCheckResponse }) {
-  const { t, i18n } = useTranslation('plantingPlans');
+  const { t } = useTranslation('plantingPlans');
   const familyName = useFamilyNameResolver();
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
@@ -177,7 +177,7 @@ function RotationResult({
   const family = familyName(finding.family_key, finding.family_name);
 
   if (data.status === 'conflict' && acceptance?.accepted && acceptance.persisted && !showConflictActions) {
-    const date = formatIsoDate(acceptance.persisted.acceptedAt, i18n.language);
+    const date = formatCalendarDate(acceptance.persisted.acceptedAt);
     const values = { previousCulture: finding.previous_crop_label ?? '', year: finding.year, date };
     return (
       <Alert

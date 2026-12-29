@@ -11,6 +11,7 @@ import {
 import { useTranslation } from "../../i18n";
 import { formatAreaM2 } from "../../pages/plantingPlansUtils";
 import { areaValidationAcceptedArea, type AreaValidationDialogState } from "../../pages/useAreaValidationDialog";
+import { formatCalendarDate } from '../../utils/dateFormat';
 
 interface AreaValidationDialogProps {
   dialog: AreaValidationDialogState;
@@ -65,7 +66,7 @@ export function AreaValidationDialog({
               {t("plantingPlans:areaValidation.successionLimit", {
                 count: dialog.successionLimit.min_days_after_harvest_start,
                 crop: dialog.successionLimit.crop_label,
-                date: new Date(`${dialog.successionLimit.harvest_start_date}T00:00:00`).toLocaleDateString(numberLocale),
+                date: formatCalendarDate(dialog.successionLimit.harvest_start_date),
               })}
             </Typography>
           ) : null}

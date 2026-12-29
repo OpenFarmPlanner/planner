@@ -96,7 +96,6 @@ import {
   formatLocalizedNumber,
   formatLocalizedNumberForInput,
   parseLocalizedNumber,
-  resolveLocaleFromLanguage,
 } from "../utils/numberLocalization";
 import { AreaM2EditCell } from "../components/data-grid/AreaM2EditCell";
 import { PlantsCountEditCell } from "../components/data-grid/PlantsCountEditCell";
@@ -124,7 +123,7 @@ import { DateEditCell } from "../components/data-grid/DateEditCell";
 import { GridTooltipScope } from "../components/data-grid/GridTooltipScope";
 import { CellHint } from "../components/data-grid/CellHint";
 import { cellHintUnderlineSx } from "../components/data-grid/styles";
-import { formatCalendarDate, formatSeasonDate, resolveSeasonDateLocale } from "../seasons/formatSeasonDate";
+import { formatCalendarDate } from "../utils/dateFormat";
 import { usePlantingPlanGridAPI, type PlantingPlanWriteHandlers } from "../planting-plans/usePlantingPlanGridAPI";
 import { useRecordedStartSeasonChoice } from "../planting-plans/RecordedStartSeasonDialog";
 import { isRecordedStartSeasonCanceled } from "../planting-plans/recordedStartSeason";
@@ -415,17 +414,16 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const { t: tHarvest } = useTranslation("harvests");
   const { t: tYieldOverview } = useTranslation("yieldOverview");
   const uiLanguage = i18n.resolvedLanguage ?? i18n.language;
-  const dateLocale = resolveSeasonDateLocale(i18n);
   const formatGridDate = useCallback(
     (date: Date | string | null | undefined) => {
       if (!date) return "";
       if (date instanceof Date) {
-        return Number.isNaN(date.getTime()) ? "" : formatCalendarDate(date, dateLocale);
+        return formatCalendarDate(date, { language: uiLanguage });
       }
       const parsed = toGridDateValue(date, uiLanguage);
-      return parsed ? formatCalendarDate(parsed, dateLocale) : String(date);
+      return parsed ? formatCalendarDate(parsed, { language: uiLanguage }) : String(date);
     },
-    [dateLocale, uiLanguage],
+    [uiLanguage],
   );
   const outletContext = useOutletContext<RootLayoutOutletContext | null>();
   const activeSeason = outletContext?.activeSeason ?? null;
@@ -439,10 +437,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return {
       minDate: activeSeason.start_date,
       maxDate: activeSeason.end_date,
-      startLabel: formatSeasonDate(activeSeason.start_date, dateLocale),
-      endLabel: formatSeasonDate(activeSeason.end_date, dateLocale),
+      startLabel: formatCalendarDate(activeSeason.start_date, { language: uiLanguage }),
+      endLabel: formatCalendarDate(activeSeason.end_date, { language: uiLanguage }),
     };
-  }, [activeSeason, dateLocale]);
+  }, [activeSeason, uiLanguage]);
   const isPlantingDateWithinSeason = useCallback(
     (isoDate: string | null | undefined): boolean => {
       if (!seasonBounds || !isoDate) {
@@ -1266,8 +1264,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (!value) {
       return "—";
     }
-    const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
-    return formatSeasonDate(value, locale);
+    return formatCalendarDate(value, { language: i18n.resolvedLanguage ?? i18n.language });
   }, [i18n.language, i18n.resolvedLanguage]);
 
   /** Why bed metres are assumed or missing; empty for a recorded bed width. */
@@ -3040,7 +3037,6 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 areaLabel,
                 seasonLabel: planSeasonLabel,
                 plantingDate: row.planting_date,
-                locale: numberLocale,
               }),
             },
             initialDate: resolvePlanHarvestInitialDate(row, activeSeason),
@@ -3063,7 +3059,6 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               fallbackCropLabel: tHarvest('planNumber', { id: planId }),
               areaLabel,
               seasonLabel: planSeasonLabel,
-              locale: numberLocale,
             }),
             returnFocusAnchor: anchor ?? null,
           });

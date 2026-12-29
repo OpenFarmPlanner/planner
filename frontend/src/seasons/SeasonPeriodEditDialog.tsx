@@ -27,7 +27,8 @@ import { useTranslation } from '../i18n';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { extractApiErrorMessage } from '../api/errors';
 import { focusFirstInvalidField } from '../utils/formValidation';
-import { formatSeasonDate, formatSeasonPeriod, resolveSeasonDateLocale } from './formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
+import { formatSeasonPeriod } from './formatSeasonDate';
 
 interface SeasonPeriodEditDialogProps {
   open: boolean;
@@ -54,7 +55,6 @@ function parsePeriodEditConflict(error: unknown): SeasonPeriodEditConflict | nul
 
 export function SeasonPeriodEditDialog({ open, season, onClose, onConfirm }: SeasonPeriodEditDialogProps) {
   const { t, i18n } = useTranslation(['navigation', 'common']);
-  const locale = resolveSeasonDateLocale(i18n);
   const endInputId = useId();
   const endErrorId = `${endInputId}-error`;
   const currentPeriodHintId = `${endInputId}-hint`;
@@ -142,8 +142,8 @@ export function SeasonPeriodEditDialog({ open, season, onClose, onConfirm }: Sea
   };
 
   const currentPeriod = useMemo(
-    () => (season ? formatSeasonPeriod(season.start_date, season.end_date, locale) : ''),
-    [season, locale],
+    () => (season ? formatSeasonPeriod(season.start_date, season.end_date, i18n.resolvedLanguage) : ''),
+    [season, i18n.resolvedLanguage],
   );
 
   if (!season) {
@@ -218,7 +218,7 @@ export function SeasonPeriodEditDialog({ open, season, onClose, onConfirm }: Sea
                       primary={t('navigation:seasonSwitcher.periodEditDialog.plantingConflictItem', {
                         crop: item.crop
                           || t('navigation:seasonSwitcher.periodEditDialog.unknownCrop'),
-                        date: formatSeasonDate(item.planting_date, locale),
+                        date: formatCalendarDate(item.planting_date),
                       })}
                     />
                   </ListItem>
@@ -236,7 +236,7 @@ export function SeasonPeriodEditDialog({ open, season, onClose, onConfirm }: Sea
                     <ListItemText
                       primary={t('navigation:seasonSwitcher.periodEditDialog.overlapConflictItem', {
                         label: item.season_label,
-                        period: formatSeasonPeriod(item.overlap_start_date, item.overlap_end_date, locale),
+                        period: formatSeasonPeriod(item.overlap_start_date, item.overlap_end_date),
                       })}
                     />
                   </ListItem>

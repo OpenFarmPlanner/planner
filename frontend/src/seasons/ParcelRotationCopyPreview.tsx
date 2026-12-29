@@ -1,10 +1,10 @@
 import { Alert, Box, Stack, Typography } from '@mui/material';
 import type { ParcelRotationIssue, ParcelRotationSummary } from '../api/types';
 import { useTranslation } from '../i18n';
-import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import { formatSeasonCopyNumber as number } from './formatSeasonCopyNumber';
 import { SeasonCopyCheckbox, SeasonCopyDetails } from './SeasonCopyPreviewSection';
 import { SeasonCopyRotationSummary } from './SeasonCopyRotationSummary';
+import { formatCalendarDate } from '../utils/dateFormat';
 
 /** Whether the rotation option and its preview have anything to show. */
 function hasParcelRotationContent(report: ParcelRotationSummary | null | undefined, checked: boolean) {
@@ -81,9 +81,7 @@ interface ParcelRotationCopyPreviewProps {
 export function ParcelRotationCopyPreview({ report, checked, showCropRotation }: ParcelRotationCopyPreviewProps) {
   const { t } = useTranslation(['hierarchy', 'plantingPlans']);
   if (!report || !hasParcelRotationContent(report, checked)) return null;
-  const locale = getActiveFormattingLocale();
   const cropRotation = report.crop_rotation;
-  const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const unchanged = report.unchanged_count ?? 0;
   const withoutBedPlans = report.without_bed_plans ?? [];
   const skippedIndividuals = report.skipped_individual_plans ?? [];
@@ -164,7 +162,7 @@ export function ParcelRotationCopyPreview({ report, checked, showCropRotation }:
                     <Typography variant="body2">
                       {t(move.planting_date === move.planned_sowing_date
                         ? 'plantingPlans:columns.sowingDate' : 'plantingPlans:columns.plantingDate')}
-                      {' · '}{dateFormat.format(new Date(move.planting_date))}
+                      {' · '}{formatCalendarDate(move.planting_date)}
                     </Typography>
                   )}
                   {move.seed_requirement !== null && (

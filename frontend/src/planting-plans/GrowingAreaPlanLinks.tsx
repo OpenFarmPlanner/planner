@@ -5,7 +5,8 @@ import { formatCropDisplayName } from '../crops/cropDisplay';
 import { useTranslation } from '../i18n';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 import { isIndividualPlacement } from '../pages/individualPlantGeometry';
-import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
+import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { plantingPlanDetailPath, PLANTING_PLANS_PATH } from './plantingPlanDetailRoutes';
 
 interface GrowingAreaPlanLinksProps {
@@ -33,7 +34,7 @@ export function GrowingAreaPlanLinks({ plans, showBed, keepTableLinks = false, s
             <Typography variant="body2" color="text.secondary" component="span">
               {[
                 showBed ? plan.bed_name || plan.parcel_name || plan.site_name : null,
-                plan.planting_date ? formatSeasonDate(plan.planting_date, locale) : null,
+                plan.planting_date ? formatCalendarDate(plan.planting_date) : null,
                 count != null ? t('fields:individualPlants.count', { count, formatted: formatLocalizedNumber(count, locale) }) : null,
                 pending != null && pending > 0
                   ? t('fields:individualPlants.pendingCount', { count: pending, formatted: formatLocalizedNumber(pending, locale) }) : null,

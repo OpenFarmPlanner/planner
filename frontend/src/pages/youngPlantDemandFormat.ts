@@ -1,6 +1,7 @@
 import type { YoungPlantDemand, YoungPlantDemandPlan, YoungPlantDemandWeek } from '../api/types';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
+import { formatCalendarDate, formatDayMonth, getDateNotation } from '../utils/dateFormat';
 import { parseIsoDate } from '../utils/isoDate';
 import { AREA_LABEL_SEPARATOR } from './plantingPlansUtils';
 
@@ -11,19 +12,6 @@ const BLOCKER_LABEL_KEYS: Record<string, string> = {
   missing_area: 'youngPlantDemand.calculationBlockers.missing_area',
 };
 
-const formatDayMonth = (isoDate: string, locale: string, withYear: boolean): string => {
-  const date = parseIsoDate(isoDate);
-  if (!date) {
-    return isoDate;
-  }
-  return date.toLocaleDateString(locale, {
-    day: '2-digit',
-    month: '2-digit',
-    ...(withYear ? { year: 'numeric' } : {}),
-    timeZone: 'UTC',
-  });
-};
-
 /** "KW 15" / "Wk 15" etc. */
 export const formatPlantingWeekLabel = (
   week: YoungPlantDemandWeek | null,
@@ -32,31 +20,25 @@ export const formatPlantingWeekLabel = (
   week ? t('youngPlantDemand.weekLabel', { week: week.iso_week }) : t('youngPlantDemand.noPlantingDate')
 );
 
-/** Monday to Sunday of the planting week, localized ("06.04. – 12.04.2026"). */
+/** Monday to Sunday of the planting week ("6.4. – 12.4.2026"). */
 export const formatPlantingWeekRange = (
   week: YoungPlantDemandWeek | null,
-  locale: string,
   t: YoungPlantDemandTranslator,
 ): string => {
   if (!week) return '';
-  // Swedish numeric dates otherwise mix day/month and year-month-day in the same range.
-  if (locale === 'sv-SE') {
-    const start = parseIsoDate(week.start_date);
-    const end = parseIsoDate(week.end_date);
-    if (start && end && start <= end) {
-      return new Intl.DateTimeFormat(locale, {
-        day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
-      }).formatRange(start, end);
-    }
-  }
+  const start = parseIsoDate(week.start_date);
+  // A year-first notation cannot leave the year off the first date.
+  const withoutYear = start && getDateNotation().order[0] !== 'year';
   return t('youngPlantDemand.weekRange', {
-    start: formatDayMonth(week.start_date, locale, false),
-    end: formatDayMonth(week.end_date, locale, true),
+    start: withoutYear
+      ? formatDayMonth(start.getUTCMonth() + 1, start.getUTCDate())
+      : formatCalendarDate(week.start_date),
+    end: formatCalendarDate(week.end_date),
   });
 };
 
-export const formatPlantingDate = (isoDate: string | null, locale: string): string => (
-  isoDate ? formatDayMonth(isoDate, locale, true) : '—'
+export const formatPlantingDate = (isoDate: string | null): string => (
+  isoDate ? formatCalendarDate(isoDate) : '—'
 );
 
 /** "Stückzahl nicht berechenbar: Pflanzabstand fehlt" for a row or plan without a count. */

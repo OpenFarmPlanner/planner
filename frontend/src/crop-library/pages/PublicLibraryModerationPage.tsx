@@ -53,7 +53,6 @@ import { useSubmitFieldErrors } from '../../hooks/useSubmitFieldErrors';
 import { useTranslation } from '../../i18n';
 import { getLanguageDisplayName, normalizeLanguageTag, SUPPORTED_LANGUAGES } from '../../i18n/languages';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
-import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { AppTooltip } from '../../components/AppTooltip';
 import { DELETE_UNDO_DURATION_MS, DeleteUndoSnackbar } from '../../components/data-grid/DeleteUndoSnackbar';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
@@ -102,6 +101,7 @@ import {
   type SpeciesApprovalTranslations,
   mapRequiredSpeciesLanguages,
 } from '../../crops/cropSpeciesMatching';
+import { formatCalendarDate } from '../../utils/dateFormat';
 
 const ALIAS_SEARCH_DEBOUNCE_MS = 250;
 const SHARED_NAME_LOOKUP_DEBOUNCE_MS = 300;
@@ -836,7 +836,6 @@ export default function PublicLibraryModerationPage() {
   const canModerate = Boolean(user?.is_public_library_moderator || user?.is_staff || user?.is_superuser);
   const contributorTrustEnabled = isContributorTrustEnabled(user);
   const canManageRequests = Boolean(user?.is_staff || user?.is_superuser);
-  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage);
   const showContributorsTab = canModerate;
   const availableTabs = MODERATION_TABS.filter((tab) => tab !== 'contributors' || showContributorsTab);
   const activeTab = resolveModerationTab(searchParams, availableTabs);
@@ -852,16 +851,12 @@ export default function PublicLibraryModerationPage() {
     });
   }, [setSearchParams]);
 
-  const dateFormatter = useMemo(
-    () => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }),
-    [locale],
-  );
   const formatDate = useCallback((value?: string | null): string => {
     if (!value) {
       return t('library.moderation.unknownDate');
     }
-    return dateFormatter.format(new Date(value));
-  }, [dateFormatter, t]);
+    return formatCalendarDate(value);
+  }, [t]);
 
   const fetchProposalsForStatus = useCallback(async (statusView: ChangeProposalQueueStatusView): Promise<PublicCropChangeProposal[]> => {
     // Prepared changes are listed in their package rows instead (#2931).

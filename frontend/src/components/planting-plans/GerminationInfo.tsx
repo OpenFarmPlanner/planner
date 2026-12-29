@@ -3,6 +3,7 @@ import { Alert, Box, Typography } from '@mui/material';
 import type { PlantingPlan } from '../../api/types';
 import { useTranslation } from '../../i18n';
 import { useGerminationFindingLines } from './useGerminationFindingLines';
+import { formatCalendarDate } from '../../utils/dateFormat';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -17,19 +18,19 @@ type Props = Pick<PlantingPlan, 'germination_findings' | 'expected_emergence'> &
 
 /** The plan dialog's and expanded card's germination hints and expected emergence. */
 export function GerminationInfo({ germination_findings, expected_emergence, sowingDate }: Props) {
-  const { t, i18n } = useTranslation('plantingPlans');
+  const { t } = useTranslation('plantingPlans');
   const findings = useGerminationFindingLines(germination_findings);
   let emergence: string | null = null;
   if (expected_emergence) {
-    const format = (iso: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' })
-      .format(new Date(`${iso}T12:00:00`));
-    const window = { from: format(expected_emergence.min), to: format(expected_emergence.max) };
+    const window = {
+      from: formatCalendarDate(expected_emergence.min), to: formatCalendarDate(expected_emergence.max),
+    };
     if (sowingDate) {
       const minimum = daysBetween(sowingDate, expected_emergence.min);
       const maximum = daysBetween(sowingDate, expected_emergence.max);
       emergence = t('plantingPlans:germination.emergenceWithBasis', {
         ...window,
-        sowing: format(sowingDate),
+        sowing: formatCalendarDate(sowingDate),
         days: minimum === maximum ? String(maximum) : `${minimum}–${maximum}`,
         count: maximum,
       });

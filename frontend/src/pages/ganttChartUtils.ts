@@ -13,6 +13,7 @@ import {
   plannedStartDeviation,
   type OperationalPlantingPlan,
 } from '../planting-plans/operationalDates';
+import { formatCalendarDate } from '../utils/dateFormat';
 
 export interface GanttTask extends Task {
   plantingPlanId?: number;
@@ -444,7 +445,7 @@ export function formatSeedlingTooltipTitle(task: Pick<GanttTask, 'cropName' | 'c
 }
 
 export function formatGanttDate(value: Date, timeZone?: 'UTC'): string {
-  return value.toLocaleDateString(getActiveFormattingLocale(), { timeZone });
+  return formatCalendarDate(value, { timeZone });
 }
 
 export function formatSeasonalHarvestBands(bands: NonNullable<GanttTask['phaseBands']>): string {

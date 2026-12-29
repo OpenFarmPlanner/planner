@@ -1,7 +1,7 @@
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import type { PlantingPlan } from '../../api/types';
 import { useTranslation } from '../../i18n';
-import { formatSeasonDate, resolveSeasonDateLocale } from '../../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../../utils/dateFormat';
 import { PlanStatusIndicator } from './PlanStatusIndicator';
 
 /**
@@ -13,11 +13,11 @@ export function ClearingDateReviewIndicator({ review, tabIndex = 0, compact = fa
   tabIndex?: number;
   compact?: boolean;
 }) {
-  const { t, i18n } = useTranslation('plantingPlans');
+  const { t } = useTranslation('plantingPlans');
   if (!review) return null;
   const description = review.standing_time_end
     ? t('perennial.standingTimeExpiredHint', {
-      date: formatSeasonDate(review.standing_time_end, resolveSeasonDateLocale(i18n)),
+      date: formatCalendarDate(review.standing_time_end),
     })
     : t('perennial.clearingDateBeforeSeasonHint');
   return (

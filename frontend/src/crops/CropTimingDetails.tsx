@@ -48,7 +48,7 @@ export function CropTimingDetails({
     </Box> : null}
     {isPerennial && annualWindow ? <Box>
       <Typography variant="body2" color="text.secondary">{t('annualHarvest.window')}</Typography>
-      {fieldValue(formatAnnualHarvestWindow(annualWindow, locale), source?.('annual_harvest_window'), pin?.('annual_harvest_window'), valueEndAdornment?.('annual_harvest_window', t('annualHarvest.window')))}
+      {fieldValue(formatAnnualHarvestWindow(annualWindow), source?.('annual_harvest_window'), pin?.('annual_harvest_window'), valueEndAdornment?.('annual_harvest_window', t('annualHarvest.window')))}
     </Box> : null}
     {isPerennial && delay != null ? <Box>
       <Typography variant="body2" color="text.secondary">{t('annualHarvest.delay')}</Typography>

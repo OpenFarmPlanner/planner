@@ -103,6 +103,7 @@ export function useYieldChartData(
         primaryLabel: isoWeek.split("-W")[1]
           ? `W${isoWeek.split("-W")[1]}`
           : isoWeek,
+        // eslint-disable-next-line no-restricted-syntax -- a month name, not a date
         secondaryLabel: currentDate.toLocaleDateString(locale, {
           month: "short",
           timeZone: "UTC",
@@ -129,6 +130,7 @@ export function useYieldChartData(
             months.set(monthId, {
               id: monthId,
               startDate: `${monthId}-01`,
+              // eslint-disable-next-line no-restricted-syntax -- a month name, not a date
               primaryLabel: sourceDate.toLocaleDateString(locale, {
                 month: "short",
                 timeZone: "UTC",

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography, useMediaQuery, useTheme } from '@mui/material';
@@ -9,13 +9,14 @@ import type { PlanningType } from './siteHealth';
 import { useTranslation } from '../i18n';
 import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { exceedsFreeTextLimit, MAX_FREE_TEXT_LENGTH } from '../utils/formValidation';
-import { createMonthDayFormat, parseMonthDay } from '../utils/monthDay';
+import { parseMonthDay } from '../utils/monthDay';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { YearlessDateField } from '../components/inputs/YearlessDateField';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { formGridSx, formGridFieldSx, formGridFullRowSx } from '../components/forms/formLayout';
 import { CropDetailList, CropDetailListRow } from './CropDetailList';
+import { formatDayMonth } from '../utils/dateFormat';
 
 const EVENTS: TaskReferenceEvent[] = ['propagation_start', 'sowing', 'planting', 'harvest_start', 'harvest_end'];
 /** Long enough to read the hint after a tap. */
@@ -42,7 +43,6 @@ export function CropTaskTemplatesSection({
 }) {
   const { t, i18n } = useTranslation(['crops', 'dashboard', 'common']);
   const dateLocale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
-  const monthDayFormat = useMemo(() => createMonthDayFormat(dateLocale), [dateLocale]);
   const [rows, setRows] = useState<CropTaskTemplate[]>([]);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -85,9 +85,9 @@ export function CropTaskTemplatesSection({
         : null;
     return [interval, end].filter(Boolean).join(' · ');
   };
-  const formatCalendarDate = (value?: string) => {
+  const formatTemplateDate = (value?: string) => {
     const parsed = value ? parseMonthDay(value) : null;
-    return parsed ? monthDayFormat.format(...parsed) : value ?? '';
+    return parsed ? formatDayMonth(...parsed) : value ?? '';
   };
   return <Box component="section" aria-labelledby={titleId}
     sx={{ mb: 3, p: { xs: 1.25, sm: 2 }, border: '1px solid', borderColor: 'surface.surfaceBorder', borderRadius: 2, minWidth: 0 }}>
@@ -114,7 +114,7 @@ export function CropTaskTemplatesSection({
         metadata={<>
           <Typography variant="body2" color="text.secondary">{t(`dashboard:events.${row.reference_event}`)}</Typography>
           {row.reference_event === 'calendar_date'
-            ? <Typography variant="body2" color="text.secondary">{formatCalendarDate(row.calendar_month_day)}</Typography>
+            ? <Typography variant="body2" color="text.secondary">{formatTemplateDate(row.calendar_month_day)}</Typography>
             : <Typography variant="body2" color="text.secondary">{t('crops:taskTemplates.offsetValue', { days: row.day_offset })}</Typography>}
           <Typography variant="body2" color="text.secondary">{recurrenceSummary(row)}</Typography>
         </>}

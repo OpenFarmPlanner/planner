@@ -251,7 +251,7 @@ describe('RotationCheckPanel', () => {
 
     const bad = await screen.findByTestId('companion-check-bad');
     expect(bad).toHaveTextContent('Schlechte Nachbarn auf diesem Beet');
-    expect(bad).toHaveTextContent('Kartoffel (01.04.2026 bis 31.07.2026) – Gleiche Schädlinge oder Krankheiten: Krautfäule');
+    expect(bad).toHaveTextContent('Kartoffel (1.4.2026 bis 31.7.2026) – Gleiche Schädlinge oder Krankheiten: Krautfäule');
     expect(screen.getByTestId('companion-check-good')).toHaveTextContent('Gute Nachbarn auf diesem Beet: Basilikum');
     expect(screen.getByTestId('rotation-check-ok')).toBeInTheDocument();
   });

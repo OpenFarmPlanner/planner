@@ -11,7 +11,7 @@ import type {
   GeometryFinding, SuggestedSeason,
 } from '../../../api/types';
 import { useTranslation } from '../../../i18n';
-import { formatSeasonDate } from '../../../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../../../utils/dateFormat';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../../utils/numberLocalization';
 import { ConfirmationDialog } from '../../feedback/ConfirmationDialog';
 import { taskDependencyPath } from '../../tasks/taskDependencyRoutes';
@@ -87,7 +87,9 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
   });
   const followDependency = () => { openedDependency.current = true; };
   const number = useCallback((value: number) => formatLocalizedNumber(value, locale), [locale]);
-  const date = useCallback((value: string) => formatSeasonDate(value, locale), [locale]);
+  const date = useCallback(
+    (value: string) => formatCalendarDate(value, { language: i18n.resolvedLanguage }), [i18n.resolvedLanguage],
+  );
   const describeProblem = useCallback((error: unknown, fallbackKey: 'commitFailed' | 'checkFailed'): RemovalProblem => {
     const status = axios.isAxiosError(error) ? error.response?.status : undefined;
     const code = errorCode(error);

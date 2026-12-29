@@ -1,59 +1,70 @@
-import i18n from 'i18next';
+import { formatCalendarDate, getDateNotation, type DatePart } from '../../utils/dateFormat';
 
-const getBaseLanguage = (language?: string): string => {
-  const raw = language ?? i18n.resolvedLanguage ?? i18n.language ?? 'de';
-  return raw.toLowerCase().replace(/_/g, '-').split('-')[0];
+/** Separator shown in editable date inputs for a UI language. */
+export const getDateInputSeparator = (language?: string): '.' | '-' | '/' => (
+  getDateNotation(language).separator
+);
+
+const DAY_MONTH_YEAR_TEXT = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4})$/;
+const YEAR_MONTH_DAY_TEXT = /^(\d{4})([./-])(\d{1,2})\2(\d{1,2})$/;
+
+/** The local date of the parts, or null when no such day exists. */
+const toExistingDate = (year: number, month: number, day: number): Date | null => {
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
 };
 
 /**
- * Separator shown in editable date inputs and placeholders for a UI language.
- * Matches the day-first numeric notation used across the supported locales.
- */
-export const getDateInputSeparator = (language?: string): '.' | '-' | '/' => {
-  const base = getBaseLanguage(language);
-  if (base === 'nl') {
-    return '-';
-  }
-  if (base === 'fr' || base === 'es' || base === 'it' || base === 'pt') {
-    return '/';
-  }
-  return '.';
-};
-
-/**
- * Parses a day-first editable date string for the given UI language.
- * Dots and dashes are accepted in every language; slashes are accepted
- * everywhere except English, where M/D/Y vs D/M/Y is ambiguous.
+ * Parses an editable date string for the given UI language. Day-month-year is
+ * accepted with dots, dashes or slashes in every language; a language that
+ * writes the year first also accepts year-month-day.
  */
 export const parseEditableDateText = (text: string, language?: string): Date | null => {
-  const base = getBaseLanguage(language);
-  const pattern = base === 'en'
-    ? /^(\d{1,2})([.-])(\d{1,2})\2(\d{4})$/
-    : /^(\d{1,2})([./-])(\d{1,2})\2(\d{4})$/;
-  const match = pattern.exec(text.trim());
-  if (!match) return null;
-  const day = Number(match[1]);
-  const month = Number(match[3]);
-  const year = Number(match[4]);
-  const d = new Date(year, month - 1, day);
-  if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return null;
-  return d;
+  const trimmed = text.trim();
+  const dayFirst = DAY_MONTH_YEAR_TEXT.exec(trimmed);
+  if (dayFirst) return toExistingDate(Number(dayFirst[4]), Number(dayFirst[3]), Number(dayFirst[1]));
+  if (getDateNotation(language).order[0] !== 'year') return null;
+  const yearFirst = YEAR_MONTH_DAY_TEXT.exec(trimmed);
+  return yearFirst ? toExistingDate(Number(yearFirst[1]), Number(yearFirst[3]), Number(yearFirst[4])) : null;
 };
 
 /**
- * Formats a date as zero-padded `DD<sep>MM<sep>YYYY` (always 10 characters so
- * `DateEditCell` segment ranges stay aligned) for the given UI language.
+ * Formats a date with two-digit day and month in the order and separator of the
+ * given UI language (always 10 characters).
  */
 export const formatEditableDate = (
   value: Date | string | null | undefined,
   language?: string,
-): string => {
-  const d = toGridDateValue(value, language);
-  if (!d) return '';
-  const day = String(d.getDate()).padStart(2, '0');
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const sep = getDateInputSeparator(language);
-  return `${day}${sep}${month}${sep}${d.getFullYear()}`;
+): string => formatCalendarDate(toGridDateValue(value, language), { language, padded: true });
+
+export interface DateTextSegment {
+  part: DatePart;
+  start: number;
+  end: number;
+}
+
+/**
+ * Where day, month and year stand in an editor's text, in the order they are
+ * written there. Incomplete text gets the positions of the language's notation.
+ */
+export const getDateTextSegments = (text: string, language?: string): DateTextSegment[] => {
+  const { order } = getDateNotation(language);
+  const runs = [...text.matchAll(/\d+/g)];
+  if (runs.length === 3) {
+    const yearFirst = runs[0][0].length === 4;
+    const written: readonly DatePart[] = yearFirst
+      ? ['year', 'month', 'day']
+      : order[0] === 'year' ? ['day', 'month', 'year'] : order;
+    return written.map((part, index) => ({
+      part, start: runs[index].index, end: runs[index].index + runs[index][0].length,
+    }));
+  }
+  let start = 0;
+  return order.map((part) => {
+    const segment = { part, start, end: start + (part === 'year' ? 4 : 2) };
+    start = segment.end + 1;
+    return segment;
+  });
 };
 
 export const toIsoDateString = (value: unknown): string | null => {
@@ -91,9 +102,10 @@ export const toGridDateValue = (value: unknown, language?: string): Date | null 
   if (typeof value !== 'string') {
     return null;
   }
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const localDate = new Date(`${value}T00:00:00`);
-    return Number.isNaN(localDate.getTime()) ? null : localDate;
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (iso) {
+    // `new Date` would roll a typed 31 February over into March.
+    return toExistingDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
   }
   const editableDate = parseEditableDateText(value, language);
   if (editableDate) {

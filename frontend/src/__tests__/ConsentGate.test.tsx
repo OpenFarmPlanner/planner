@@ -104,7 +104,7 @@ describe('ConsentGate', () => {
 
     const section = await screen.findByRole('region', { name: 'Was sich geändert hat' });
     expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent))
-      .toEqual(['Fassung vom 1. Mai 2027', 'Fassung vom 31. Januar 2027']);
+      .toEqual(['Fassung vom 1.5.2027', 'Fassung vom 31.1.2027']);
     for (const text of ['Lizenz', 'Neue Regel.', 'Absatz eins.', 'Absatz zwei.', 'Ältere Regel.']) {
       expect(within(section).getByText(text)).toBeInTheDocument();
     }
