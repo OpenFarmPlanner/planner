@@ -75,7 +75,7 @@ Under **Odlingsplanering → Kalender** ser du dina odlingsplaner på en tidslin
 - Håll pekaren över en post för att se detaljer.
 - Med **Flytta period** kan du dra en odlingsplan åt vänster eller höger. Alla faser flyttas tillsammans.
 - Om den lediga ytan i bädden är för liten under den nya perioden får stapeln en röd ram och kalendern visar hur mycket yta som saknas. När du släpper stapeln kan du välja **Använd återstående yta** för att spara den nya perioden och den minskade ytan samtidigt. Välj **Avbryt** för att lämna odlingsplanen oförändrad. Du kan bara avbryta om ingen yta är ledig, om ytan bestäms av rader, grafikvyn eller enskilda plantor eller om datum, skördar eller bortfall redan har registrerats.
-- Om en stapel börjar med ett faktiskt datum visar en streckad linje om det planerade startdatumet skiljer sig från det faktiska. En sådan stapel kan du inte flytta i kalendern. Ändra det faktiska datumet i tabellen i stället.
+- Börjar en stapel med ett faktiskt datum markerar en streckad linje en avvikande planerad start. Är den faktiska starten senare går en streckad kontur från den planerade starten till stapeln. Stapelns verktygstips anger avvikelsen i dagar. En sådan stapel kan du inte flytta i kalendern. Ändra det faktiska datumet i tabellen.
 
 ## Anteckningar och foton
 

@@ -1,10 +1,70 @@
 import { type Task, ViewMode } from "../types";
 import { packIntoNonOverlappingRows } from "../utils/rowPacking";
-import { hasValidTaskDates } from "../utils/taskUtils";
+import { getTaskGhost, hasValidTaskDates, type DateRange } from "../utils/taskUtils";
 
 const MILLISECONDS_PER_MINUTE = 60_000;
 const MINUTES_PER_HOUR = 60;
 const HOURS_PER_DAY = 24;
+const MILLISECONDS_PER_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR * MILLISECONDS_PER_MINUTE;
+
+/** The tasks sharing one `linkGroupId` (or a single unlinked task), placed as a whole. */
+interface LaneUnit {
+  tasks: Task[];
+  /** A stand-in task covering every bar, ghost and marker of the unit. */
+  span: Task;
+  ghosts: DateRange[];
+}
+
+function toLaneUnit(tasks: Task[]): LaneUnit {
+  const dates = tasks.flatMap((task) => [
+    task.startDate,
+    task.endDate,
+    ...(task.marker ? [task.marker.date] : []),
+  ]).map((date) => date.getTime());
+  return {
+    tasks,
+    span: { ...tasks[0], startDate: new Date(Math.min(...dates)), endDate: new Date(Math.max(...dates)) },
+    ghosts: tasks.flatMap((task) => getTaskGhost(task) ?? []),
+  };
+}
+
+function toLaneUnits(tasks: Task[]): LaneUnit[] {
+  const groups = new Map<string | Task, Task[]>();
+  for (const task of tasks) {
+    if (!hasValidTaskDates(task)) continue;
+    const key = task.linkGroupId ?? task;
+    const group = groups.get(key);
+    if (group) {
+      group.push(task);
+    } else {
+      groups.set(key, [task]);
+    }
+  }
+  return [...groups.values()]
+    .map(toLaneUnit)
+    .sort((a, b) => a.span.startDate.getTime() - b.span.startDate.getTime());
+}
+
+/**
+ * A ghost is never drawn over another unit, not even on a shared boundary day
+ * that the buffered bar comparison lets through.
+ */
+function ghostCovers(unit: LaneUnit, other: LaneUnit): boolean {
+  if (!unit.ghosts.length) return false;
+  const occupied: DateRange[] = [
+    ...other.ghosts,
+    // An end date is drawn including its day unless the task says otherwise.
+    ...other.tasks.map((task) => ({
+      startDate: task.startDate,
+      endDate: task.endDateIsExclusive
+        ? task.endDate
+        : new Date(task.endDate.getTime() + MILLISECONDS_PER_DAY),
+    })),
+  ];
+  return unit.ghosts.some((ghost) => occupied.some(
+    (range) => ghost.startDate < range.endDate && range.startDate < ghost.endDate,
+  ));
+}
 
 /**
  * Service for detecting and resolving task collisions/overlaps
@@ -12,8 +72,8 @@ const HOURS_PER_DAY = 24;
  */
 export class CollisionService {
   /**
-   * Detects overlapping tasks and organizes them into rows
-   * Using precise visual overlap detection
+   * Organizes tasks into rows that do not visually overlap. Tasks sharing a
+   * `linkGroupId` always land in the same row, with their ghosts and markers.
    */
   public static detectOverlaps(
     tasks: Task[],
@@ -23,18 +83,14 @@ export class CollisionService {
       return [];
     }
 
-    // Sort tasks by start date to optimize row placement
-    const sortedTasks = [...tasks].sort((a, b) => {
-      if (!a.startDate || !b.startDate) return 0;
-      return a.startDate.getTime() - b.startDate.getTime();
-    });
-
     return packIntoNonOverlappingRows(
-      sortedTasks,
-      hasValidTaskDates,
-      (task, existingTask) =>
-        this.tasksVisuallyOverlap(task, existingTask, viewMode),
-    );
+      toLaneUnits(tasks),
+      () => true,
+      (unit, existing) =>
+        this.tasksVisuallyOverlap(unit.span, existing.span, viewMode)
+        || ghostCovers(unit, existing)
+        || ghostCovers(existing, unit),
+    ).map((row) => row.flatMap((unit) => unit.tasks));
   }
 
   /**

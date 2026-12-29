@@ -1842,6 +1842,10 @@ function GanttChartPage() {
       {buildOccupancyTooltipDetails(task).map((detail) => (
         <Typography key={`${task.id}-${detail.labelKey}`} variant="body2" sx={{ display: 'block', lineHeight: 1.4 }}>
           {t(`ganttChart:tooltip.${detail.labelKey}`)}: {detail.value}
+          {detail.deviationDays
+            ? ` (${t(`ganttChart:tooltip.${detail.deviationDays > 0 ? 'actualLater' : 'actualEarlier'}`,
+              { count: Math.abs(detail.deviationDays) })})`
+            : null}
         </Typography>
       ))}
     </Box>
