@@ -156,6 +156,8 @@ interface SeedlingTooltipDetail {
 export interface OccupancyTooltipDetail {
   labelKey: 'plantingDate' | 'plannedStart' | 'clearingDate' | 'harvestDate' | 'firstHarvest' | 'lastHarvest' | 'actualHarvestEnd' | 'seasonalHarvest' | 'areaUsage' | 'notes';
   value: string;
+  /** Days the actual start lies after the planned one (negative: before), for `plannedStart`. */
+  deviationDays?: number;
 }
 
 /**
@@ -553,7 +555,11 @@ export function buildOccupancyTooltipDetails(task: Pick<
       : null,
     // The bar follows a recorded start; the plan's own start stays readable (#2371).
     !isHarvestTask && task.marker
-      ? { labelKey: 'plannedStart', value: formatGanttDate(task.marker.date, 'UTC') }
+      ? {
+        labelKey: 'plannedStart',
+        value: formatGanttDate(task.marker.date, 'UTC'),
+        deviationDays: getDayDelta(task.marker.date, task.plantingAnchor ?? task.startDate),
+      }
       : null,
     task.clearingDate
       ? { labelKey: 'clearingDate', value: formatDate(addUtcDays(task.clearingDate, harvestShiftDays)) }

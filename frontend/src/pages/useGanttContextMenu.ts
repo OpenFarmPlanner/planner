@@ -19,7 +19,10 @@ import {
 export function useGanttContextMenu(callbacks: GanttContextMenuCallbacks, t: TFunction) {
   const isGanttContextMenuTarget = useCallback((target: EventTarget | null): boolean => (
     shouldOpenCustomContextMenu(target)
-    && closestContextMenuElement(target, '[data-rmg-component="task"], [data-rmg-component="task-group"]') !== null
+    && closestContextMenuElement(
+      target,
+      '[data-rmg-component="task"], [data-rmg-component="task-ghost"], [data-rmg-component="task-marker"], [data-rmg-component="task-group"]',
+    ) !== null
   ), []);
 
   const {

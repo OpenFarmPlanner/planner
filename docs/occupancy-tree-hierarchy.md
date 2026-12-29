@@ -155,6 +155,17 @@ The growth and harvest bars of a plan carry the same `linkGroupId` (`plan-<id>`,
 - **Cancel and rollback.** Escape during a drag (a capture-phase `keydown` listener on `window`, removed with the other drag listeners) restores the grabbed bar and clears the preview, so all linked bars return to their stored dates and nothing is committed. A rejected update (e.g. season or area validation) rolls back through `refreshPlantingPlans()` as before, which restores all phases together.
 - Drags stay within one bed row; the library has no vertical move to another bed.
 
+### A planting plan stays in one lane
+
+`CollisionService.detectOverlaps` packs one unit per `linkGroupId`, not single
+bars (#2597): growth, harvest and ghost of a plan always share a lane, even
+when an earlier lane is free during the harvest. A unit spans all its bars and
+`Task.marker` dates, so a ghost reserves its range; a ghost additionally never
+shares a lane with a bar ending on its first day. Tasks without a `linkGroupId`
+are packed one by one. Row heights in `TaskList`, `TaskRow`, the today marker
+and the render window all come from this one function, so change the rule only
+there.
+
 ## Performance
 
 `TaskItem`, `TaskRow`, and `TaskList` are now wrapped in `React.memo`, and the three task-interaction handlers in `GanttChart.tsx` (`handleTaskUpdate`, `handleTaskClick`, `handleTaskSelect`) are wrapped in `useCallback`. This was a targeted fix, not a blanket pass: before it, hovering a single bar (to drive the row hover-link above) would set `hoveredGroupId` state in the top-level `GanttChart` component, which — with zero memoization anywhere in the render tree — re-rendered *every* `TaskRow` and `TaskItem` in the chart on every mouseenter/mouseleave, regardless of dataset size. That's now scoped to just the rows whose actual props changed. Re-renders still legitimately cascade on expand/collapse, filter, and search changes (the visible row set itself changes then), which is expected and not something this pass tried to eliminate.

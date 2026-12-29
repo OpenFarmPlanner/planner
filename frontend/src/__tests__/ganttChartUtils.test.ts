@@ -155,6 +155,7 @@ describe('buildOccupancyTooltipDetails', () => {
     expect(details.map(detail => detail.labelKey).slice(0, 2)).toEqual(['plantingDate', 'plannedStart']);
     expect(valueOf(details, 'plantingDate')).toBe(formatted('2026-04-01'));
     expect(valueOf(details, 'plannedStart')).toBe('4.4.2026');
+    expect(details.find(detail => detail.labelKey === 'plannedStart')?.deviationDays).toBe(-3);
   });
 });
 

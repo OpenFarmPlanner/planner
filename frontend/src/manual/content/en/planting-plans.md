@@ -71,7 +71,7 @@ Assigning a bed checks the crop rotation. If the same crop family returns to the
 - Hover over an entry to see details.
 - **Move period** drags a planting plan to the left or right. All phases move together.
 - If the bed's free area is too small in the new period, the calendar outlines the bar in red and shows how much area is missing. After you release it, **Use remaining area** saves the new period and the reduced area together; **Cancel** leaves the planting plan unchanged. If no area is free, if the area comes from rows, the Graphic or individual plants, or if dates, harvests or crop losses are already recorded, you can only cancel.
-- If a bar starts with an actual date, a dashed line marks a different planned start. You do not move such a bar in the calendar; change the actual date in the table instead.
+- If a bar starts with an actual date, a dashed line marks a different planned start. If the actual start is later, a dashed outline reaches from the planned start to the bar. The bar’s tooltip gives the difference in days. You do not move such a bar in the calendar; change the actual date in the table instead.
 
 ## Notes and photos
 

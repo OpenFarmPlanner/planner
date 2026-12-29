@@ -259,6 +259,8 @@ export interface TaskItemProps {
   leftPx: number;
   widthPx: number;
   topPx: number;
+  /** Position of `task.marker`, if it has one. */
+  markerLeftPx?: number | null;
   phaseBands?: { timelineLeft: number; width: number; color: string }[];
   isHovered: boolean;
   isDragging: boolean;
