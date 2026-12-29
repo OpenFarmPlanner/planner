@@ -71,7 +71,7 @@ Beim Zuordnen eines Beets wird die Fruchtfolge geprüft. Steht dieselbe Pflanzen
 - Fahre über einen Eintrag, um Details zu sehen.
 - Mit **Zeitraum verschieben** ziehst du einen Anbauplan nach links oder rechts. Alle Phasen werden gemeinsam verschoben.
 - Reicht die freie Beetfläche im neuen Zeitraum nicht, umrandet der Kalender den Balken rot und zeigt, wie viel Fläche fehlt. Nach dem Loslassen speicherst du mit **Restfläche übernehmen** den neuen Zeitraum und die verkleinerte Fläche gemeinsam; mit **Abbrechen** bleibt der Anbauplan unverändert. Ist keine Fläche frei, ergibt sich die Fläche aus Reihen, der Grafik oder Einzelpflanzen, oder sind schon Termine, Ernten oder Ausfälle erfasst, kannst du nur abbrechen.
-- Beginnt ein Balken mit einem Ist-Termin, markiert eine gestrichelte Linie einen abweichenden Plantermin. Diesen Balken verschiebst du nicht im Kalender, sondern änderst den Ist-Termin in der Tabelle.
+- Beginnt ein Balken mit einem Ist-Termin, markiert eine gestrichelte Linie einen abweichenden Plantermin. Liegt der Ist-Termin später, reicht ein gestrichelter Rahmen vom Plantermin bis zum Balken. Der Hinweis zum Balken nennt die Abweichung in Tagen. Diesen Balken verschiebst du nicht im Kalender, sondern änderst den Ist-Termin in der Tabelle.
 
 ## Notizen und Fotos
 
