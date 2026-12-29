@@ -264,7 +264,7 @@
     },
     "calendar": {
       "title": "Help: Planting calendar",
-      "intro": "The planting calendar shows the timeline of your planting plans. It helps you spot occupancy, propagation phases, harvest periods, and possible overlaps.\n\nHover over entries to see more details.\n\nWith “Move period” you drag a planting plan to the left or right. All phases of the planting plan move together. If the bed's free area is too small, the bar is outlined in red and the missing area is shown. When you release it, you can use the remaining area or cancel.",
+      "intro": "The planting calendar shows the timeline of your planting plans. It helps you spot occupancy, propagation phases, harvest periods, and possible overlaps.\n\nHover over entries to see more details.\n\nWith “Move period” you drag a planting plan to the left or right. All phases of the planting plan move together. If the bed's free area is too small, the bar is outlined in red and the missing area is shown. When you release it, you can use the remaining area or cancel.\n\nIn the propagation view, a line above the calendar says how many plans are missing and why. Select it to get to the missing value.",
       "symbolsTitle": "Icons and controls",
       "symbols": {
         "tabs": "Switch between occupancy and propagation views",

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { GridRenderCellParams } from '@mui/x-data-grid';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -27,22 +27,33 @@ const localizedLabels = [
   ['nl', 'Werkelijke uitplantdatum'],
 ];
 
-function Harness({ activity = 'transplanting', actual = null, suggested = planned, save }: {
+function Harness({ activity = 'transplanting', actual = null, suggested = planned, save, applyPlanned }: {
   activity?: PlantingPlanActivity;
   actual?: string | null;
   suggested?: string | null;
   save: (value: string | null) => Promise<void>;
+  /** Present where the Planned view has a date to take a refused one. */
+  applyPlanned?: (value: string) => void;
 }) {
+  const [alert, setAlert] = useState<{ message: string; action: ReactNode } | null>(null);
+  const alertRef = useRef<HTMLDivElement>(null);
   const [requests] = useState(createDialogEditCellRequests);
   const [drafts] = useState<ActualPlanDateDrafts>(() => new Map());
   const cell = useRef<HTMLDivElement>(null);
   const api = { setCellFocus: vi.fn(), getCellElement: () => cell.current };
   const params = { id: 1, field: 'date', hasFocus: true, api } as unknown as GridRenderCellParams;
   return <DialogEditCellContext.Provider value={requests}>
+    {alert && <div ref={alertRef} role="alert">{alert.message}{alert.action}</div>}
     <button onClick={() => requests.open(1, 'date')}>Edit cell</button>
     <div ref={cell} role="gridcell" tabIndex={-1}>
       <ActualPlanDateCell drafts={drafts} params={params} getEditDates={() => ({ activity, actual, planned: suggested })}
-        onSaveActual={(_activity, value) => save(value)}>
+        onSaveActual={(_activity, value) => save(value)}
+        getUseAsPlanned={(_dates, value) => applyPlanned ? () => applyPlanned(value) : null}
+        futureAlert={{
+          show: (message, action) => setAlert({ message, action }),
+          clear: message => setAlert(current => current?.message === message ? null : current),
+          focusAction: () => alertRef.current?.querySelector('button')?.focus(),
+        }}>
         {actual ?? '—'}
       </ActualPlanDateCell>
     </div>
@@ -111,6 +122,80 @@ describe('inline actual date editor', () => {
     expect(save).toHaveBeenCalledTimes(2);
     expect(save).toHaveBeenLastCalledWith('2026-07-07');
     await waitFor(() => expect(input).not.toBeInTheDocument());
+  });
+
+  it.each(activities)('refuses a future %s date and hands it to the planned one (#3205)', async (activity, label) => {
+    const user = userEvent.setup();
+    const save = vi.fn();
+    const applyPlanned = vi.fn();
+    render(<Harness activity={activity} save={save} applyPlanned={applyPlanned} />);
+    const input = await openCell(user, label);
+    fireEvent.change(input, { target: { value: '15.07.2099' } });
+    await user.keyboard('{Enter}');
+
+    expect(save).not.toHaveBeenCalled();
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription(`${label}: Dieses Datum liegt in der Zukunft.`);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('alert')).toHaveTextContent(`${label}: Dieses Datum liegt in der Zukunft.`);
+
+    await user.keyboard('{Tab}');
+    const action = screen.getByRole('button', { name: 'Als Plandatum übernehmen' });
+    await waitFor(() => expect(action).toHaveFocus());
+    await user.keyboard('{Enter}');
+    expect(applyPlanned).toHaveBeenCalledExactlyOnceWith('2099-07-15');
+    expect(save).not.toHaveBeenCalled();
+    expect(input).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('refuses a future date without a button where no planned date can take it', async () => {
+    const user = userEvent.setup();
+    const save = vi.fn().mockResolvedValue(undefined);
+    render(<Harness activity="harvestStart" save={save} />);
+    const input = await openCell(user, 'Ist-Erntebeginn');
+    fireEvent.change(input, { target: { value: '15.07.2099' } });
+    await user.keyboard('{Tab}');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Ist-Erntebeginn: Dieses Datum liegt in der Zukunft.');
+    expect(screen.queryByRole('button', { name: 'Als Plandatum übernehmen' })).not.toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
+
+    // Correcting the date withdraws the refusal.
+    fireEvent.change(input, { target: { value: '15.07.2026' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    expect(save).toHaveBeenCalledExactlyOnceWith('2026-07-15');
+  });
+
+  it('offers the button for an already stored future date and keeps it on an unchanged save', async () => {
+    const user = userEvent.setup();
+    const save = vi.fn();
+    render(<Harness actual="2099-07-15" save={save} applyPlanned={vi.fn()} />);
+    const input = await openCell(user);
+    expect(screen.getByRole('button', { name: 'Als Plandatum übernehmen' })).toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    expect(save).not.toHaveBeenCalled();
+    expect(input).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it("saves the user's own today", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      // Shortly after local midnight, when UTC may still be on the day before.
+      vi.setSystemTime(new Date(2026, 6, 15, 0, 5));
+      const user = userEvent.setup();
+      const save = vi.fn().mockResolvedValue(undefined);
+      render(<Harness save={save} />);
+      const input = await openCell(user);
+      fireEvent.change(input, { target: { value: '15.07.2026' } });
+      await user.keyboard('{Enter}');
+      expect(save).toHaveBeenCalledExactlyOnceWith('2026-07-15');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('starts blank without stored or planned data and confirms the native picker selection', async () => {

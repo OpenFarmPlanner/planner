@@ -7,6 +7,7 @@ the ``remaining-area`` endpoint and the planting-plan list.
 
 from datetime import date
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.test import SimpleTestCase
 from rest_framework import status
@@ -380,6 +381,10 @@ class EndOfCalendarBedOccupancyApiTest(ProjectApiTestCase):
 
     def setUp(self):
         super().setUp()
+        # Only a clock at the end of the calendar accepts these actual dates (#3205).
+        clock = patch('farm.services.actual_dates.latest_actual_date', return_value=date.max)
+        clock.start()
+        self.addCleanup(clock.stop)
         season = Season.objects.create(
             project=self.project, start_date=date(9999, 1, 1), end_date=date.max,
         )

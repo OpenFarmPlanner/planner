@@ -42,10 +42,11 @@ test('a Pflanztermin entered in the UI is stored as the same calendar day', asyn
     await expect(cell).toHaveText('—');
     await cell.dblclick();
     await expect(cell.getByRole('textbox', { name: 'Ist-Pflanztermin' })).toHaveValue('15.06.2026');
-    await cell.locator('input[type="date"]').fill('2026-06-20');
-    await expect(cell).toHaveText('20.6.2026');
+    // Not later than the suite's fixed today: an actual date in the future is refused (#3205).
+    await cell.locator('input[type="date"]').fill('2026-05-12');
+    await expect(cell).toHaveText('12.5.2026');
     expect(await getPlantingPlan(page, plan.id)).toMatchObject({
-      planting_date: '2026-06-15', actual_transplanting_date: '2026-06-20',
+      planting_date: '2026-06-15', actual_transplanting_date: '2026-05-12',
     });
     return;
   }

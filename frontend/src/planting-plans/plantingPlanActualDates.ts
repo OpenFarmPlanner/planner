@@ -3,7 +3,9 @@ import type { Crop, HarvestActualOccurrence, PlantingPlan, PlantingPlanActualDat
 import { toIsoDateString } from '../components/data-grid/dateEditCellUtils';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
 import { planCropDuration } from './planGrowingMethod';
-import { getExplicitPropagationStart, getPlanPropagationInfo, getPlanSowingSchedule } from '../pages/planSowingDate';
+import {
+  getExplicitPropagationStart, getPlanPropagationInfo, getPlanSowingSchedule, getPlantingDateFromSowingDate,
+} from '../pages/planSowingDate';
 import { parseIsoDate } from '../utils/isoDate';
 
 export type PlantingPlanDateMode = 'planned' | 'actual' | 'combined';
@@ -362,6 +364,31 @@ export function isRecordablePlannedStart(
   todayIso: string,
 ): boolean {
   return Boolean(plannedIso && seasonStartIso && plannedIso < seasonStartIso && plannedIso <= todayIso);
+}
+
+/** An actual date records what happened, so the user's calendar must have reached it (#3205). */
+export function isFutureActualDate(iso: string | null | undefined, todayIso: string): boolean {
+  return Boolean(iso && iso > todayIso);
+}
+
+/**
+ * The planned dates a date typed as an actual one moves to with "Use as planned
+ * date" (#3205), with the linked sowing or planting date. An explicit propagation
+ * start is planned on its own. The column must be editable in the Planned view.
+ */
+export function plannedDatesFromColumn(
+  plan: PlantingPlan, field: 'sowing_date' | 'planting_date', value: string, crop?: Crop,
+): { planting_date?: string; sowing_date?: string; planned_propagation_start_date?: string } {
+  if (getExplicitPropagationStart(plan, crop)) {
+    // The sowing cell reads the stored start, so that moves along with the typed value.
+    return field === 'sowing_date'
+      ? { sowing_date: value, planned_propagation_start_date: value } : { planting_date: value };
+  }
+  if (field === 'sowing_date') {
+    return { planting_date: getPlantingDateFromSowingDate(value, plan, crop), sowing_date: value };
+  }
+  const sowing = getPlanSowingSchedule({ ...plan, planting_date: value }, crop)?.sowingDate;
+  return { planting_date: value, ...(sowing ? { sowing_date: sowing } : {}) };
 }
 
 export function displayedPlanDate(dates: PlantingPlanDateComparison, mode: PlantingPlanDateMode): string | null {

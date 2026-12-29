@@ -264,7 +264,7 @@
     },
     "calendar": {
       "title": "Hjälp om odlingskalendern",
-      "intro": "Odlingskalendern visar dina odlingsplaner på en tidslinje. Där får du en överblick över beläggning, förkultivering, skördeperioder och eventuella överlappningar.\n\nHåll pekaren över en post för att se fler uppgifter.\n\nMed ”Flytta period” kan du dra en odlingsplan åt vänster eller höger. Alla faser i planen flyttas tillsammans. Om den lediga ytan i bädden är för liten får stapeln en röd ram och kalendern visar hur mycket yta som saknas. När du släpper stapeln kan du använda den återstående ytan eller avbryta.",
+      "intro": "Odlingskalendern visar dina odlingsplaner på en tidslinje. Där får du en överblick över beläggning, förkultivering, skördeperioder och eventuella överlappningar.\n\nHåll pekaren över en post för att se fler uppgifter.\n\nMed ”Flytta period” kan du dra en odlingsplan åt vänster eller höger. Alla faser i planen flyttas tillsammans. Om den lediga ytan i bädden är för liten får stapeln en röd ram och kalendern visar hur mycket yta som saknas. När du släpper stapeln kan du använda den återstående ytan eller avbryta.\n\nI förkultiveringsvyn visar en rad ovanför kalendern hur många odlingsplaner som saknas och varför. Välj den för att komma till det värde som saknas.",
       "symbolsTitle": "Ikoner och reglage",
       "symbols": {
         "tabs": "Växla mellan vyerna för beläggning och förkultivering",

@@ -1,0 +1,28 @@
+id = "3205-future-actual-dates"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Ist-Termine in der Zukunft werden nicht mehr gespeichert; in der Tabelle übernimmst du das Datum mit einem Klick als Plandatum."
+
+[text.en]
+summary = "Actual dates in the future are no longer saved; in the table you can use the date as the planned date with one click."
+
+[text.fr]
+summary = "Les dates réelles futures ne sont plus enregistrées ; dans le tableau, un clic en fait la date prévue."
+
+[text.es]
+summary = "Ya no se guardan fechas reales futuras; en la tabla, con un clic pasas la fecha a ser la prevista."
+
+[text.it]
+summary = "Le date effettive future non vengono più salvate; nella tabella con un clic la data diventa quella pianificata."
+
+[text.pt]
+summary = "As datas efetivas no futuro deixam de ser guardadas; na tabela, um clique passa a data a ser a planeada."
+
+[text.nl]
+summary = "Werkelijke datums in de toekomst worden niet meer opgeslagen; in de tabel maak je er met één klik de geplande datum van."
+
+[text.sv]
+summary = "Faktiska datum i framtiden sparas inte längre. I tabellen gör du datumet till planerat datum med ett klick."

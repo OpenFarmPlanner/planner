@@ -1,4 +1,5 @@
 from datetime import date
+from unittest.mock import patch
 
 from django.urls import reverse
 from django.utils import timezone
@@ -10,6 +11,15 @@ PLANS = "/openfarmplanner/api/planting-plans/"
 
 
 class ActualHarvestDatesTest(ProjectApiTestCase):
+    def setUp(self):
+        super().setUp()
+        # Recording later perennial years needs a clock that has reached them (#3205).
+        clock = patch(
+            "farm.services.actual_dates.latest_actual_date", return_value=date(2052, 12, 31),
+        )
+        clock.start()
+        self.addCleanup(clock.stop)
+
     def season(self, start: str, end: str) -> Season:
         return Season.objects.create(project=self.project, start_date=start, end_date=end)
 

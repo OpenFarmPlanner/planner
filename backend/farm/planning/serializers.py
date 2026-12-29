@@ -47,6 +47,11 @@ from farm.planning.individual_planting import (
     validate_individual_planting,
 )
 from farm.project_context import resolve_season_id_from_request
+from farm.services.actual_dates import (
+    FUTURE_ACTUAL_DATE_CODE,
+    FUTURE_ACTUAL_DATE_MESSAGE,
+    is_future_actual_date,
+)
 from farm.services.actual_harvest import (
     harvest_actual_occurrences,
     harvest_occupancy_start,
@@ -1177,6 +1182,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         self._validate_project_scope(attrs)
         if notes_only:
             return attrs
+        self._validate_actual_dates_not_in_future(attrs)
         self._validate_recorded_harvest_dates(attrs)
         if actual_dates_only:
             return attrs
@@ -1199,6 +1205,17 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         self._apply_rotation_acceptance(attrs)
         self._run_model_clean(attrs)
         return attrs
+
+    def _validate_actual_dates_not_in_future(self, attrs: dict[str, Any]) -> None:
+        """Refuse an actual date nobody has reached yet (#3205); a stored one may be repeated."""
+        errors = {
+            field: coded(FUTURE_ACTUAL_DATE_MESSAGE, FUTURE_ACTUAL_DATE_CODE)
+            for field in sorted(PlantingPlan.ACTUAL_DATE_FIELDS)
+            if is_future_actual_date(attrs.get(field))
+            and not repeats_stored_value(self, field, attrs[field])
+        }
+        if errors:
+            raise serializers.ValidationError(errors)
 
     def _validate_recorded_harvest_dates(self, attrs: dict[str, Any]) -> None:
         """A recorded one-off harvest starts and ends within the crop's occupancy (#1252).

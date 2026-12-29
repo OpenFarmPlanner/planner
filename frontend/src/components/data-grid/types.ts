@@ -83,6 +83,15 @@ export interface EditableDataGridCommandApi {
    * the given draft values and returns keyboard focus to `focusField`.
    */
   resolveSaveError?: (rowId: GridRowId, values: Partial<EditableRow>, focusField: string) => Promise<void>;
+  /**
+   * Shows `message` and `action` in the grid's error alert for an input the page
+   * refuses before saving, such as an actual date in the future (#3205).
+   */
+  showEditError?: (message: string, action: ReactNode) => void;
+  /** Removes that alert again, unless another error has replaced `message`. */
+  clearEditError?: (message: string) => void;
+  /** Moves keyboard focus to the alert's first action. */
+  focusEditErrorAction?: () => void;
   /** Merge a successfully saved external edit without resetting other rows or drafts. */
   applySavedRowValues?: (rowId: GridRowId, values: Partial<EditableRow>) => void;
 }

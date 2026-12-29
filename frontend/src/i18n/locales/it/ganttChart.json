@@ -130,8 +130,23 @@
     "seedlings": "Periodi in vivaio per coltura. Questa vista è di sola lettura e mostra solo i vivai pertinenti all'anno attuale."
   },
   "seedlings": {
-    "emptyState": "Nessun periodo in vivaio disponibile per quest'anno.",
-    "plantsUnit": "piante"
+    "emptyState": {
+      "title": "Nessun periodo in vivaio",
+      "description": "Derivano dalle serie con trapianto di piantine autoprodotte."
+    },
+    "noMatches": "Nessun periodo in vivaio corrisponde alla ricerca.",
+    "plantsUnit": "piante",
+    "omitted": {
+      "summary_one": "{{count}} serie non è mostrata:",
+      "summary_other": "{{count}} serie non sono mostrate:",
+      "summary_many": "{{count}} serie non sono mostrate:",
+      "plantingDate_one": "{{count}} senza data di trapianto pianificata",
+      "plantingDate_other": "{{count}} senza data di trapianto pianificata",
+      "plantingDate_many": "{{count}} senza data di trapianto pianificata",
+      "duration_one": "{{count}} senza durata in vivaio",
+      "duration_other": "{{count}} senza durata in vivaio",
+      "duration_many": "{{count}} senza durata in vivaio"
+    }
   },
   "requirements": {
     "field": {

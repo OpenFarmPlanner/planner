@@ -15,6 +15,7 @@ import {
   getMovedPlanDates,
   getOccupancyTaskPhase,
   getSeedlingCalendarRange,
+  getOmittedPropagationPlans,
   getHarvestCutShort,
 } from '../pages/ganttChartUtils';
 import theme from '../theme';
@@ -329,6 +330,46 @@ describe('getSeedlingCalendarRange', () => {
       seedlingCrops,
     );
     expect(range).toBeNull();
+  });
+});
+
+describe('getOmittedPropagationPlans', () => {
+  const omissionCrops = [
+    { id: 7, name: 'Tomate', propagation_duration_days: 21, cultivation_type: 'pre_cultivation' },
+    { id: 8, name: 'Lauch', cultivation_type: 'pre_cultivation' },
+  ];
+  const omitted = (plans: Parameters<typeof getOmittedPropagationPlans>[0]) => (
+    getOmittedPropagationPlans(plans, omissionCrops, (id) => `#${id}`)
+      .map(({ plan, reason }) => [plan.id, reason])
+  );
+
+  it('names the missing value of every home-raised transplant it cannot draw', () => {
+    expect(omitted([
+      { id: 1, crop: 7, planting_date: null },
+      { id: 2, crop: 8, planting_date: '2026-05-10' },
+    ])).toEqual([[1, 'plantingDate'], [2, 'duration']]);
+  });
+
+  it('counts a plan missing both values once, under the planting date', () => {
+    expect(omitted([{ id: 3, crop: 8, planting_date: null }])).toEqual([[3, 'plantingDate']]);
+  });
+
+  it('leaves out drawn plans, direct sowings and bought-in plants', () => {
+    expect(omitted([
+      { id: 1, crop: 7, planting_date: '2026-05-10' },
+      { id: 2, crop: 8, planting_date: '2026-05-10', planned_propagation_start_date: '2026-04-01' },
+      { id: 3, crop: 8, planting_date: null, cultivation_type: 'direct_sowing' },
+      { id: 4, crop: 8, planting_date: null, cultivation_type: 'purchased_transplant' },
+    ])).toEqual([]);
+  });
+
+  it('keeps the plan when its crop cannot be resolved, without a crop to edit', () => {
+    const [entry] = getOmittedPropagationPlans(
+      [{ id: 5, crop: 99, crop_name: 'Sellerie', planting_date: '2026-05-10', cultivation_type: 'pre_cultivation' }],
+      omissionCrops,
+      (id) => `#${id}`,
+    );
+    expect(entry).toMatchObject({ reason: 'duration', cropLabel: 'Sellerie', cropId: undefined });
   });
 });
 
