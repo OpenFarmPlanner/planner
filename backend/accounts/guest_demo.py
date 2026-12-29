@@ -8,7 +8,11 @@ from django.db.models import F
 from django.utils import timezone
 from django.utils.crypto import get_random_string
 
-from config.languages import normalize_language_tag
+from config.languages import (
+    UI_LANGUAGE_AUTO,
+    new_account_ui_language,
+    normalize_language_tag,
+)
 from farm.models import Project, ProjectMembership
 from farm.services.demo_project import (
     DEMO_LANGUAGE_DEFAULT,
@@ -26,11 +30,22 @@ User = get_user_model()
 GUEST_DEMO_RETENTION = timedelta(hours=8)
 
 
-def create_guest_demo_session(*, language_code: str | None = None) -> GuestDemoSession:
-    """Create an isolated, short-lived guest workspace from the demo template."""
+def create_guest_demo_session(
+    *, language_code: str | None = None, requested_preference: str | None = None,
+) -> GuestDemoSession:
+    """Create an isolated, short-lived guest workspace from the demo template.
+
+    :param language_code: the request's resolved language, for the demo content.
+    :param requested_preference: the client's ``?language=`` value; 'auto' or
+        'en-US' is stored instead of the resolved language.
+    """
     suffix = get_random_string(16).lower()
     ui_language = normalize_language_tag(language_code) or DEMO_LANGUAGE_DEFAULT
     language = resolve_demo_language(ui_language)
+    if (requested_preference or '').strip().lower() == UI_LANGUAGE_AUTO:
+        ui_preference = UI_LANGUAGE_AUTO
+    else:
+        ui_preference = new_account_ui_language(requested_preference) or ui_language
     project_name = get_demo_project_name(language)
     project_description = get_demo_project_description(language)
     with transaction.atomic():
@@ -48,7 +63,7 @@ def create_guest_demo_session(*, language_code: str | None = None) -> GuestDemoS
         )
         ProjectMembership.objects.create(user=user, project=project, role=ProjectMembership.ROLE_ADMIN)
         UserProjectSettings.objects.create(
-            user=user, default_project=project, last_project=project, ui_language=ui_language,
+            user=user, default_project=project, last_project=project, ui_language=ui_preference,
         )
         populate_demo_project(project, owner=user, language_code=language)
         _increment_usage_counter(timezone.localdate(), 'started')

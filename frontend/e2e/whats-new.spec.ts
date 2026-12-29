@@ -150,7 +150,7 @@ test('overview, history and account isolation follow the activated timeline', as
     // Switching the language keeps the account state; the history follows the new language.
     await other.goto('/app/account-settings#whats-new');
     await other.getByRole('combobox', { name: 'Sprache' }).click();
-    await other.getByRole('option', { name: 'English', exact: true }).click();
+    await other.getByRole('option', { name: 'English (UK)', exact: true }).click();
     await expect(other.locator('html')).toHaveAttribute('lang', 'en');
     const toggle = other.getByRole('switch', { name: 'Show updates automatically' });
     await toggle.click();

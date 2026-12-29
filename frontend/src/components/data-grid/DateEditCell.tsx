@@ -21,6 +21,7 @@ import { useTranslation } from '../../i18n';
 import { DateEditHint } from './DateEditHint';
 import {
   formatEditableDate,
+  getDatePlaceholder,
   getDateTextSegments,
   parseEditableDateText,
   toGridDateValue,
@@ -289,7 +290,7 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
         inputRef={inputRef}
         error={Boolean(params.standalone?.errorId || cellError.errorMessage)}
         value={displayedText}
-        placeholder={t('common:dateFormatPlaceholder')}
+        placeholder={getDatePlaceholder(t('common:dateFormatPlaceholder'), language)}
         sx={{
           ...(standalone && {
             '& .MuiOutlinedInput-root': { height: 28, paddingInlineEnd: 0.5 },

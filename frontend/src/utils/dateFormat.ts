@@ -4,7 +4,8 @@
  * browser. Numbers and currencies are not formatted here.
  */
 import i18n from 'i18next';
-import { FALLBACK_LANGUAGE, normalizeLanguageTag, type SupportedLanguage } from '../i18n/languages';
+import { getActiveEnglishVariant } from '../i18n/englishVariant';
+import { FALLBACK_LANGUAGE, US_ENGLISH, normalizeLanguageTag, type SupportedLanguage } from '../i18n/languages';
 import { resolveLocaleFromLanguage } from './numberLocalization';
 
 export type DatePart = 'day' | 'month' | 'year';
@@ -17,6 +18,8 @@ export interface DateNotation {
   padded: boolean;
   /** German ends a date without a year with a dot ("1.4."). */
   yearlessSuffix?: '.';
+  /** Placeholder of date editors where the translated one of the language does not fit. */
+  placeholder?: string;
 }
 
 const DAY_MONTH_YEAR: readonly DatePart[] = ['day', 'month', 'year'];
@@ -33,11 +36,21 @@ const DATE_NOTATIONS: Record<SupportedLanguage, DateNotation> = {
   sv: { order: YEAR_MONTH_DAY, separator: '-', padded: true },
 };
 
-/** `language` is a UI language or a tag of one; the active UI language by default. */
+/** The same English texts as `en`, with the month first. */
+const US_DATE_NOTATION: DateNotation = {
+  order: ['month', 'day', 'year'], separator: '/', padded: false, placeholder: 'MM/DD/YYYY',
+};
+
+/**
+ * `language` is a UI language or a tag of one; the active UI language by
+ * default. British or US English is never taken from the tag but from the
+ * user's variant (`i18n/englishVariant.ts`).
+ */
 export function getDateNotation(
   language: string | undefined = i18n.resolvedLanguage ?? i18n.language,
 ): DateNotation {
-  return DATE_NOTATIONS[normalizeLanguageTag(language) ?? FALLBACK_LANGUAGE];
+  const code = normalizeLanguageTag(language) ?? FALLBACK_LANGUAGE;
+  return code === 'en' && getActiveEnglishVariant() === US_ENGLISH ? US_DATE_NOTATION : DATE_NOTATIONS[code];
 }
 
 const pad = (value: number): string => String(value).padStart(2, '0');

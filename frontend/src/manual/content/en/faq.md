@@ -30,7 +30,7 @@ During an update, OpenFarmPlanner cannot save for a short time. Your input stays
 
 ## How do I change the language?
 
-Choose the app language in the **Account settings**. Without a choice, it follows your browser. Choose the manual's language with the language selector at the top of the page.
+Choose the app language in the **Account settings**. Without a choice, it follows your browser. Choose the manual's language with the language selector at the top of the page. English comes as **English (UK)** and **English (US)** with the same texts; only the way dates are written differs (1 April 2026 is `01/04/2026` or `4/1/2026`). Without a choice, each device picks English (US) if its browser is set to `en-US` and its time zone is in the United States, otherwise English (UK).
 
 ## Are my demo data saved?
 

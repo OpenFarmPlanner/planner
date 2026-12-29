@@ -31,7 +31,7 @@ import {
 } from "../../utils/numberLocalization";
 import { findFirstInvalidControl, focusFirstInvalidField } from "../../utils/formValidation";
 import type { SearchableSelectOption } from "../data-grid";
-import { formatEditableDate, parseEditableDateText } from "../data-grid/dateEditCellUtils";
+import { formatEditableDate, getDatePlaceholder, parseEditableDateText } from "../data-grid/dateEditCellUtils";
 import { toIsoDateString } from "../data-grid/dateEditCellUtils";
 import { DisabledActionTooltip } from "../DisabledActionTooltip";
 import type { PlanFormFieldErrors } from "../../pages/planFormRules";
@@ -614,7 +614,7 @@ export function MobilePlanFormDialog({
             <TextField
               type="text"
               label={t("plantingPlans:columns.sowingDate")}
-              placeholder={t('common:dateFormatPlaceholder')}
+              placeholder={getDatePlaceholder(t('common:dateFormatPlaceholder'), language)}
               value={form.sowing_date}
               disabled={sowingDateDisabled}
               error={Boolean(fieldErrors.sowing_date)}
@@ -680,7 +680,7 @@ export function MobilePlanFormDialog({
                 type="text"
                 label={plantingDateLabel ?? t(directSowing
                   ? "plantingPlans:columns.sowingDate" : "plantingPlans:columns.plantingDate")}
-                placeholder={t('common:dateFormatPlaceholder')}
+                placeholder={getDatePlaceholder(t('common:dateFormatPlaceholder'), language)}
                 value={form.planting_date}
                 inputRef={plantingDateInputRef}
                 error={Boolean(fieldErrors.planting_date)}

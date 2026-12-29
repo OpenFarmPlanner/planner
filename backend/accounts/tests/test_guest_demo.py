@@ -144,6 +144,19 @@ class GuestDemoApiTests(TestCase):
                     client.get('/openfarmplanner/api/auth/me/').data['ui_language'], expected,
                 )
 
+    def test_start_stores_an_automatic_or_us_english_preference_as_sent(self) -> None:
+        for sent in ('auto', 'en-US'):
+            with self.subTest(sent=sent):
+                client = APIClient()
+                response = client.post(
+                    f'/openfarmplanner/api/auth/guest-demo/start/?language={sent}',
+                    {}, format='json', HTTP_ACCEPT_LANGUAGE='en',
+                )
+                self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+                self.assertEqual(response.data['ui_language'], sent)
+                project = Project.objects.get(id=response.data['resolved_project_id'])
+                self.assertEqual(project.name, DEMO_PROJECT_NAME_EN)
+
     def test_guest_demo_service_normalizes_ui_independently_of_content(self) -> None:
         for tag, expected in (('pt-BR', 'pt'), ('it-CH', 'it'), ('nl-BE', 'nl'), ('sv-SE', 'sv')):
             with self.subTest(tag=tag):

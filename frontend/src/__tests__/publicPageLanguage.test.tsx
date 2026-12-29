@@ -107,7 +107,7 @@ describe('public page language', () => {
     renderAt('/impressum', <PublicLanguageSwitcher />);
 
     await user.click(screen.getByRole('button', { name: /Deutsch/ }));
-    await user.click(within(screen.getByRole('menu')).getByRole('menuitemradio', { name: 'English' }));
+    await user.click(within(screen.getByRole('menu')).getByRole('menuitemradio', { name: 'English (UK)' }));
 
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/en/legal-notice'));
     await waitFor(() => expect(i18n.resolvedLanguage).toBe('en'));

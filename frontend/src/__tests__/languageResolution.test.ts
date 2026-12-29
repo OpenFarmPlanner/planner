@@ -177,7 +177,7 @@ describe('normalizeLanguagePreference', () => {
 describe('getLanguageLabel', () => {
   it('names each language in that language, not in the UI language', () => {
     expect(getLanguageLabel('de')).toBe('Deutsch');
-    expect(getLanguageLabel('en')).toBe('English');
+    expect(getLanguageLabel('en')).toBe('English (UK)');
     expect(getLanguageLabel('fr')).toBe('Français');
     expect(getLanguageLabel('es')).toBe('Español');
   });
