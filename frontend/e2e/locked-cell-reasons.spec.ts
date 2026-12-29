@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import type { Bed, Crop, Field, PlantingPlan, Season } from '../src/api/types';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
@@ -168,4 +168,77 @@ test('shows locked-cell reason bubble inside viewport on tablet single tap', asy
   expect(box!.y + box!.height).toBeLessThanOrEqual(900);
 
   await context.close();
+});
+
+/** The colour the user sees once its transition has ended: the cell's background over the one of its row. */
+async function paintedBackground(cell: Locator): Promise<number[]> {
+  return cell.evaluate(async (element) => {
+    await Promise.allSettled(element.getAnimations()
+      .filter((animation) => animation instanceof CSSTransition)
+      .map((animation) => animation.finished));
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext('2d')!;
+    const layers: string[] = [];
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      layers.unshift(getComputedStyle(node).backgroundColor);
+    }
+    for (const layer of ['white', ...layers]) {
+      context.fillStyle = layer;
+      context.fillRect(0, 0, 1, 1);
+    }
+    return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
+  });
+}
+
+/** How much darker the locked cell is than the editable one, per colour channel. */
+async function lockedContrast(locked: Locator, editable: Locator): Promise<number> {
+  const [lockedColor, editableColor] = [await paintedBackground(locked), await paintedBackground(editable)];
+  return Math.min(...editableColor.map((channel, index) => channel - lockedColor[index]));
+}
+
+test('keeps locked cells grey at rest, on hover, in the selected row and while editing (#3225)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'locked-cells-grey', {
+    demoProject: true,
+    demoYear: 2026,
+    loginAsAdmin: true,
+  });
+  const heading = page.getByRole('banner');
+
+  await page.goto('/app/planting-plans');
+  const row = page.locator('[role="row"][data-id]')
+    .filter({ has: page.locator('[data-field="planting_date"][aria-readonly="false"]') })
+    .filter({ has: page.locator('[data-field="harvest_date"][aria-readonly="true"]') })
+    .first();
+  await expect(row).toBeVisible();
+  const planRow = page.locator(`[role="row"][data-id="${await row.getAttribute('data-id')}"]`);
+  const harvestStart = planRow.locator('[data-field="harvest_date"]');
+  const plantingDate = planRow.locator('[data-field="planting_date"]');
+  const isGrey = () => expect.poll(() => lockedContrast(harvestStart, plantingDate)).toBeGreaterThan(15);
+
+  await heading.hover();
+  await isGrey();
+  const atRest = await paintedBackground(harvestStart);
+
+  await planRow.locator('[data-field="crop"]').hover();
+  await isGrey();
+  await expect.poll(async () => (await paintedBackground(harvestStart))[0]).toBeLessThan(atRest[0]);
+
+  await harvestStart.click();
+  await expect(planRow).toHaveClass(/Mui-selected/);
+  await isGrey();
+
+  await plantingDate.dblclick();
+  await expect(planRow).toHaveClass(/MuiDataGrid-row--editing/);
+  await isGrey();
+  await heading.hover();
+  await isGrey();
+
+  await page.goto('/app/fields-beds');
+  const bedRow = page.locator('.ofp-hierarchy-row-bed').first();
+  const bedArea = bedRow.locator('[data-field="area_sqm"]');
+  await bedRow.locator('[data-field="name"]').hover();
+  await expect.poll(() => lockedContrast(bedArea, bedRow.locator('[data-field="length_m"]'))).toBeGreaterThan(15);
 });

@@ -288,8 +288,10 @@ export const dataGridSx = {
     backgroundColor: 'action.disabledBackground',
     color: 'text.primary',
   },
+  // Translucent, so it lies over the hover background of the row: the cell stays
+  // recognizable as locked and turns slightly darker with the row (#3225).
   [cellBackgroundSelector(READ_ONLY_CELL_SELECTORS, '& .MuiDataGrid-row:hover ')]: {
-    backgroundColor: 'surface.surfaceHoverBackground',
+    backgroundColor: 'action.disabledBackground',
   },
   [EDITING_ROW_HOVER_CELL_SELECTOR]: {
     backgroundColor: (theme: Theme) => getPrimaryOverlay(theme, EDITING_ROW_BACKGROUND_ALPHA),
@@ -349,7 +351,7 @@ export const dataGridSx = {
     color: 'text.primary',
   },
   [SELECTED_ROW_READ_ONLY_CELL_HOVER_SELECTOR]: {
-    backgroundColor: 'surface.surfaceHoverBackground',
+    backgroundColor: 'action.disabledBackground',
   },
 };
 
