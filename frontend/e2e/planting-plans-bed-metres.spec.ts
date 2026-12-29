@@ -275,3 +275,73 @@ test('expected harvest column shows converted amounts, updates after edit, expla
   await detail.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('expected-harvest-detail-1440.png'), animations: 'disabled' });
 });
+
+test('a cell without a value shows its reason when the keyboard comes back from the notes (#3235)', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'plan-reason-from-notes', { loginAsAdmin: true });
+  const { narrow: planId } = await seedPlans(page);
+  await page.goto('/app/planting-plans');
+  await expect(cell(page, planId, 'area_m2')).toBeVisible();
+  await toggleColumn(page, 'Erwartete Ernte', true);
+
+  const tooltip = page.getByRole('tooltip');
+  const preview = page.getByRole('dialog', { name: 'Notiz', exact: true });
+  const notes = cell(page, planId, 'notes');
+  const expectNotesFocused = async () => {
+    await expect.poll(() => notes.evaluate(element => element.contains(document.activeElement))).toBe(true);
+    await expect(preview).toBeVisible();
+    // The preview is not modal: the focused table must stay available.
+    await expect(page.locator('body > [aria-hidden="true"]:has([role="grid"])')).toHaveCount(0);
+  };
+  const missingYield = /Erwarteter Ertrag fehlt oder ist ungültig/;
+  const expected = cell(page, planId, 'expected_harvest');
+  await expect(expected).toHaveText('—');
+  await expected.click();
+  for (const [forward, back] of [['ArrowRight', 'ArrowLeft'], ['Tab', 'Shift+Tab']] as const) {
+    await page.keyboard.press(forward);
+    await expectNotesFocused();
+    await page.keyboard.press(back);
+    await expect(expected).toBeFocused();
+    await expect(tooltip).toContainText(missingYield);
+    await expect(preview).toHaveCount(0);
+    await expect(tooltip).toContainText(missingYield);
+  }
+  await page.screenshot({ path: testInfo.outputPath('reason-from-notes-1440.png'), animations: 'disabled' });
+
+  // The preview still opens the note, and closing the note brings no tooltip back.
+  await page.keyboard.press('ArrowRight');
+  await expectNotesFocused();
+  await page.screenshot({ path: testInfo.outputPath('notes-preview-1440.png'), animations: 'disabled' });
+  await preview.getByRole('button', { name: 'Notiz öffnen' }).click();
+  await expect(page.getByRole('textbox')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(tooltip).toHaveCount(0);
+
+  // The harvest dates next to the notes; the crop has no harvest duration.
+  for (const name of ['Erwartete Ernte', 'Pflanzen', 'Fläche (m²)']) await toggleColumn(page, name, false);
+  const harvestEnd = cell(page, planId, 'harvest_end_date');
+  await expect(harvestEnd).toHaveText('—');
+  await harvestEnd.click();
+  await page.keyboard.press('ArrowRight');
+  await expectNotesFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(harvestEnd).toBeFocused();
+  await expect(tooltip).toContainText('keine Erntedauer hinterlegt');
+});
+
+test('a cell with a value shows no tooltip when the keyboard comes back from the notes (#3235)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'plan-no-reason-from-notes', { loginAsAdmin: true });
+  const { narrow: planId } = await seedPlans(page);
+  await page.goto('/app/planting-plans');
+  const plants = cell(page, planId, 'plants_count');
+  await expect(plants).toBeVisible();
+  await plants.click();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('dialog', { name: 'Notiz', exact: true })).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(plants).toBeFocused();
+  await expect(page.getByRole('dialog', { name: 'Notiz', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+});
