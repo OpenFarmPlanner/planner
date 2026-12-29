@@ -1460,8 +1460,17 @@ export interface ContributionMessageEntry {
   is_self: boolean;
   status: PublicCropChangeProposalStatus | null;
   body: string;
+  /** Decision entries only: the outcome per field group of a partial approval (#3233). */
+  groups?: ContributionDecisionGroupOutcome[];
   created_at: string;
   handled: boolean;
+}
+
+/** What a field-group review did with some proposed fields, with the moderator's note. */
+export interface ContributionDecisionGroupOutcome {
+  fields: string[];
+  decision: PublicCropProposalGroupDecisionValue;
+  note?: string;
 }
 
 export type ContributionReplyUnavailableReason = 'closed' | 'not_available' | 'limit_reached';

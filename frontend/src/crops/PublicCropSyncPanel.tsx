@@ -218,6 +218,8 @@ const OPTION_SX = {
   alignItems: 'flex-start',
   gap: 0.75,
   minWidth: 0,
+  // Fills the tooltip wrapper of an option that cannot be chosen (a flex box).
+  flexGrow: 1,
   px: 1,
   py: 0.75,
   border: '1px solid',

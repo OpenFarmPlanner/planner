@@ -183,6 +183,10 @@ const DECISION_ENTRY: ContributionMessageEntry = {
   is_self: false,
   status: 'partially_approved',
   body: 'Danke für die Beschreibung.',
+  groups: [
+    { fields: ['notes'], decision: 'accept' },
+    { fields: ['growth_duration_days'], decision: 'reject', note: 'Bewährter Wert' },
+  ],
   created_at: '2026-12-10T12:00:00Z',
   handled: true,
 };
@@ -524,6 +528,64 @@ describe('MyContributionsView', () => {
       expect(within(dialog).getByText('Danke für die Beschreibung.')).toBeInTheDocument();
       expect(within(dialog).queryByRole('button', { name: 'Antworten' })).not.toBeInTheDocument();
     });
+
+    it('shows a partial decision without a general note above the reply button (#3233)', async () => {
+      apiMocks.myContributionMessages.mockResolvedValue({
+        data: messageThread({ entries: [{ ...DECISION_ENTRY, body: '' }] }),
+      });
+      const { dialog } = await openPartialDetail();
+
+      const entry = within(dialog).getByTestId('contribution-moderator-comment');
+      expect(entry).toHaveTextContent('Rückmeldung der Moderation');
+      expect(within(entry).getByText('Teilweise angenommen')).toBeInTheDocument();
+      expect(within(entry).getByText('Übernommen: Notizen')).toBeInTheDocument();
+      expect(within(entry).getByText('Nicht übernommen: Wachstumsdauer (Tage) – Bewährter Wert')).toBeInTheDocument();
+      const reply = within(dialog).getByRole('button', { name: 'Antworten' });
+      expect(entry.compareDocumentPosition(reply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('shows the general note once, in the same entry as the partial decision (#3233)', async () => {
+      const { dialog } = await openPartialDetail();
+
+      const entry = within(dialog).getByTestId('contribution-moderator-comment');
+      expect(within(entry).getByText('Übernommen: Notizen')).toBeInTheDocument();
+      expect(within(dialog).getAllByText('Danke für die Beschreibung.')).toHaveLength(1);
+    });
+
+    it('shows only the note for a complete decision (#3233)', async () => {
+      apiMocks.myContributionMessages.mockResolvedValue({
+        data: messageThread({
+          status: 'approved',
+          entries: [{ ...DECISION_ENTRY, status: 'approved', groups: [] }],
+        }),
+      });
+      const { dialog } = await openPartialDetail();
+
+      const entry = within(dialog).getByTestId('contribution-moderator-comment');
+      expect(entry).toHaveTextContent('Danke für die Beschreibung.');
+      expect(entry).not.toHaveTextContent('Übernommen');
+      expect(entry).not.toHaveTextContent('angenommen');
+    });
+
+    it.each(['', 'Danke für die Beschreibung.'])(
+      'summarizes a partial decision in the read-only project view, note "%s" (#3233)',
+      async (note) => {
+        authState.user.memberships = [{ project_id: 1, project_name: 'Pilot Farm', role: 'admin' }];
+        apiMocks.projectContribution.mockResolvedValue({ data: { ...PARTIAL_DETAIL, review_note: note } });
+        const user = userEvent.setup();
+        renderView();
+        const toggle = await screen.findByTestId('contributions-scope-toggle');
+        await user.click(within(toggle).getByRole('button', { name: /Beiträge aus diesem Projekt/ }));
+        await user.click(await screen.findByTestId('contribution-open-201'));
+
+        const dialog = await screen.findByTestId('contribution-detail-dialog');
+        const box = await within(dialog).findByTestId('contribution-moderator-comment');
+        expect(within(box).getByText('Teilweise angenommen')).toBeInTheDocument();
+        expect(within(box).getByText('Übernommen: Notizen')).toBeInTheDocument();
+        expect(within(box).getByText('Nicht übernommen: Wachstumsdauer (Tage) – Bewährter Wert')).toBeInTheDocument();
+        expect(within(box).queryAllByText('Danke für die Beschreibung.')).toHaveLength(note ? 1 : 0);
+      },
+    );
 
     it('never loads the conversation in the read-only project view', async () => {
       authState.user.memberships = [{ project_id: 1, project_name: 'Pilot Farm', role: 'admin' }];

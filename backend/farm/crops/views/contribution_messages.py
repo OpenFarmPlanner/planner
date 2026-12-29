@@ -34,7 +34,13 @@ from farm.crops.serializers.public import PublicCropChangeProposalSerializer
 from farm.models import PublicCropChangeProposal
 from farm.services import contribution_messages
 
-_THREAD_RESPONSE = OpenApiResponse(description='The thread of the contribution.')
+_THREAD_RESPONSE = OpenApiResponse(
+    description=(
+        'The thread of the contribution: messages and, at its place in time, the decision. '
+        'A partial approval always has a decision entry, with the outcome per field group '
+        'in ``groups``.'
+    ),
+)
 
 
 def _not_found() -> Response:

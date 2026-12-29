@@ -7076,6 +7076,7 @@ def notify_change_proposal_reviewed(
     visible_at: Any = None,
 ) -> Any:
     """Tell the proposer how their proposal was decided, with the moderator's notes."""
+    from farm.services.contributions import decision_group_outcomes
     from notifications.models import Notification
     from notifications.services import create_notification
 
@@ -7099,14 +7100,7 @@ def notify_change_proposal_reviewed(
         message = f'{message} Moderator note: {proposal.review_note}'
     if proposal.group_decisions:
         # Which proposed values were taken over and which were not (#2415).
-        context['groups'] = [
-            {
-                'fields': record['fields'],
-                'decision': record['decision'],
-                **({'note': record['note']} if record.get('note') else {}),
-            }
-            for record in proposal.group_decisions
-        ]
+        context['groups'] = decision_group_outcomes(proposal)
     # A rejected draft or an entry no longer in the library cannot be opened;
     # the notification itself then carries the whole decision.
     linked = public_crop.status == PublicCrop.STATUS_PUBLISHED
