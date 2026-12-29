@@ -70,7 +70,9 @@ colour, violet, for a crop-library value kept locally against the library —
 the pin in the sync and pull dialogs and on pinned crop-form fields; it stays apart
 from pull `info`, push `warning` and in-sync `success`, and `main` is ≥ 4.5:1
 against white), and `cropActivity` (the four seasonal crop activities, see
-[Crop activity colours](#crop-activity-colours)). Read it before introducing a
+[Crop activity colours](#crop-activity-colours)), and `taskStatus` (the task
+board's column `background` and status `accent` for pending, in progress and
+completed; each accent is ≥ 3:1 and body text ≥ 4.5:1 on its background). Read it before introducing a
 colour — there is very likely already a token for what you need.
 
 **Main navigation sections** (#2337): Overview stands alone, the other

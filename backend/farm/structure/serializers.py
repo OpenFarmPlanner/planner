@@ -6,6 +6,7 @@ from rest_framework import serializers
 
 from farm.common.serializer_fields import (
     CentimetersField,
+    DeclaredAreaSerializerMixin,
     KeepStoredValuesMixin,
     _resolve_active_project_from_serializer,
     text_length_kwargs,
@@ -66,7 +67,7 @@ BOUNDARY_ON_CREATE_ONLY = (
 )
 
 
-class StorableAreaMixin:
+class StorableAreaMixin(DeclaredAreaSerializerMixin):
     """Dimensions that never reach the database as a number it cannot store (#2593).
 
     There is no fixed upper size; only an area beyond what the column holds, or
@@ -270,8 +271,6 @@ class FieldSerializer(
                 raise serializers.ValidationError(
                     f'Area must be at least {Field.MIN_AREA_SQM} sqm.'
                 )
-            if value.as_tuple().exponent < -1:
-                raise serializers.ValidationError('Area must have at most one decimal place for fields.')
         return value
 
     def validate_length_m(self, value):
@@ -348,8 +347,6 @@ class BedSerializer(
                 raise serializers.ValidationError(
                     f'Area must be at least {Bed.MIN_AREA_SQM} sqm.'
                 )
-            if value.as_tuple().exponent < -1:
-                raise serializers.ValidationError('Area must have at most one decimal place for beds.')
         return value
 
     def validate_length_m(self, value):

@@ -6,9 +6,14 @@ from typing import Any
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 
+from farm.measurements import AREA_PLACES, area_from_sides, foot_grid_area
+
 from .base import TimestampedModel
+from .measurement_fields import MeasurementDecimalField
 from .projects import Project
 
+# Parcels and beds show their area at one decimal, a location's area at two.
+AREA_METRIC_PLACES = 1
 SOIL_TYPE_CHOICES = [
     ('sand', 'Sand'),
     ('loam', 'Loam'),
@@ -196,7 +201,8 @@ class Location(GeometryTimelineMixin, SiteConditionsMixin, TimestampedModel):
         """Gross area in m² (length × width), or None while either is unknown."""
         if self.length_m is None or self.width_m is None:
             return None
-        return round(self.length_m * self.width_m, 2)
+        exact = foot_grid_area(self.length_m, self.width_m)
+        return round(self.length_m * self.width_m, 2) if exact is None else float(exact)
 
     class Meta:
         ordering = ['name']
@@ -210,7 +216,10 @@ class Field(GeometryTimelineMixin, SiteConditionsMixin, TimestampedModel):
     
     name = models.CharField(max_length=200)
     location = models.ForeignKey(Location, on_delete=models.CASCADE, related_name='fields')
-    area_sqm = models.DecimalField(max_digits=10, decimal_places=1, null=True, blank=True)
+    area_sqm = MeasurementDecimalField(
+        max_digits=19, decimal_places=AREA_PLACES, metric_places=AREA_METRIC_PLACES,
+        null=True, blank=True,
+    )
     length_m = models.FloatField(null=True, blank=True)
     width_m = models.FloatField(null=True, blank=True)
     notes = models.TextField(blank=True)
@@ -241,8 +250,7 @@ class Field(GeometryTimelineMixin, SiteConditionsMixin, TimestampedModel):
     def save(self, *args: Any, **kwargs: Any) -> None:
         """Persist field and derive area from dimensions when both values are set."""
         if self.length_m is not None and self.width_m is not None:
-            computed_area = Decimal(str(self.length_m * self.width_m)).quantize(Decimal('0.1'))
-            self.area_sqm = computed_area
+            self.area_sqm = area_from_sides(self.length_m, self.width_m, AREA_METRIC_PLACES)
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -269,7 +277,10 @@ class Bed(GeometryTimelineMixin, SiteConditionsMixin, TimestampedModel):
     
     name = models.CharField(max_length=200)
     field = models.ForeignKey(Field, on_delete=models.CASCADE, related_name='beds', verbose_name='Parzelle')
-    area_sqm = models.DecimalField(max_digits=10, decimal_places=1, null=True, blank=True)
+    area_sqm = MeasurementDecimalField(
+        max_digits=19, decimal_places=AREA_PLACES, metric_places=AREA_METRIC_PLACES,
+        null=True, blank=True,
+    )
     length_m = models.FloatField(null=True, blank=True)
     width_m = models.FloatField(null=True, blank=True)
     notes = models.TextField(blank=True)
@@ -294,8 +305,7 @@ class Bed(GeometryTimelineMixin, SiteConditionsMixin, TimestampedModel):
     def save(self, *args: Any, **kwargs: Any) -> None:
         """Persist bed and derive area from dimensions when both values are set."""
         if self.length_m is not None and self.width_m is not None:
-            computed_area = Decimal(str(self.length_m * self.width_m)).quantize(Decimal('0.1'))
-            self.area_sqm = computed_area
+            self.area_sqm = area_from_sides(self.length_m, self.width_m, AREA_METRIC_PLACES)
         super().save(*args, **kwargs)
 
     def get_total_area(self) -> float | None:

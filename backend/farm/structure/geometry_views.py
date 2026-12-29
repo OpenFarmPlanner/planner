@@ -19,10 +19,13 @@ from rest_framework.views import APIView
 
 from config.pagination import OpenFarmPlannerPageNumberPagination
 from config.responses import api_error_response
+from farm.common.serializer_fields import DeclaredAreaField
 from farm.history import _current_actor_label
 from farm.history.actors import ProjectHistoryActorMixin
 from farm.history.project_restore import ensure_project_checkpoint
+from farm.measurements import AREA_PLACES
 from farm.models import Bed, Field, GrowingAreaGeometryVersion
+from farm.models.structure import AREA_METRIC_PLACES
 from farm.project_context import get_active_project_or_400, resolve_season_id_from_request
 from farm.services.area_containment import saved_area
 from farm.services.area_removal import (
@@ -295,8 +298,9 @@ class GeometryChangeSerializer(serializers.Serializer):
     revision = serializers.IntegerField(min_value=1, required=False, allow_null=True)
     length_m = serializers.FloatField(required=False, allow_null=True)
     width_m = serializers.FloatField(required=False, allow_null=True)
-    area_sqm = serializers.DecimalField(
-        max_digits=10, decimal_places=1, required=False, allow_null=True,
+    area_sqm = DeclaredAreaField(
+        max_digits=19, decimal_places=AREA_PLACES, metric_places=AREA_METRIC_PLACES,
+        required=False, allow_null=True,
     )
     parent_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
     graphic_position_edit = serializers.BooleanField(required=False)

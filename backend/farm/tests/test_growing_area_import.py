@@ -436,6 +436,27 @@ class GrowingAreaImportTests(APITestCase):
     def _error_codes(item: dict) -> list[str]:
         return [error['code'] for error in item['errors']]
 
+    def test_areas_measured_in_feet_import_exactly_and_others_keep_one_decimal(self) -> None:
+        areas = [
+            {'type': 'location', 'name': 'US'},
+            {'type': 'field', 'location': 'US', 'name': 'Declared', 'area_sqm': 23.22576},
+            {'type': 'bed', 'location': 'US', 'field': 'Declared', 'bed': 'Sides', 'name': 'Sides',
+             'length_m': 30.48, 'width_m': 0.762, 'area_sqm': 23.22576},
+        ]
+        self.assertEqual([item['errors'] for item in self._preview_items(areas)], [[], [], []])
+        applied = self.client.post(
+            APPLY_URL, {'request_id': str(uuid4()), 'areas': areas}, format='json',
+            **self._headers(),
+        )
+        self.assertEqual(applied.status_code, status.HTTP_200_OK, applied.data)
+        for model, name in ((Field, 'Declared'), (Bed, 'Sides')):
+            area = model.objects.get(project=self.project, name=name).area_sqm
+            self.assertEqual(area, Decimal('23.22576'))
+        rejected = self._preview_items(
+            [areas[0], {**areas[1], 'name': 'Metric', 'area_sqm': 23.25}],
+        )
+        self.assertEqual(self._error_codes(rejected[1]), ['area_precision'])
+
     def test_sizes_have_no_fixed_limit_but_children_must_fit_their_parent(self) -> None:
         areas = [
             {'type': 'location', 'name': 'Unmeasured'},

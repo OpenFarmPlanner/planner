@@ -69,14 +69,16 @@
     "dragCancelled": "Flytten avbröts.",
     "resetFilters": "Återställ filter",
     "invalidRange": "Slutdatumet måste infalla efter startdatumet.",
+    "invalidRangeState": "Ogiltig period: slutdatumet infaller före startdatumet. Rätta datumen i filtren.",
     "noMatches": "Inga uppgifter matchar filtren. Återställ filtren för att visa alla uppgifter.",
     "empty": "Inga uppgifter den här säsongen ännu. Här kan du hålla reda på kommande arbete.",
     "emptyColumn": "Inga uppgifter",
     "showMore": "Visa fler uppgifter",
     "saveError": "Det gick inte att spara statusen. Ändringen ångrades. Försök igen.",
     "dragHint": {
-      "desktop": "Dra ett uppgiftskort till en annan kolumn. På en pekskärm håller du först ned fingret på kortet. Du kan också ändra status via uppgiftsmenyn.",
-      "mobile": "Ändra status via uppgiftens meny. På större skärmar kan du också dra uppgifterna.",
+      "desktop": "Dra uppgifter mellan kolumnerna för att ändra status.",
+      "touch": "Håll fingret på en uppgift och dra den sedan till en annan kolumn.",
+      "mobile": "Ändra en uppgifts status via uppgiftens meny.",
       "saveError": "Det gick inte att dölja det här tipset permanent. Försök igen."
     }
   },

@@ -22,6 +22,7 @@ from typing import Any, Literal
 from django.db.models import Case, F, Model, Q, When, Window
 from django.db.models.functions import RowNumber
 
+from farm.measurements import area_from_sides, is_area_notation, trim_measurement
 from farm.models import (
     Bed,
     Field,
@@ -30,6 +31,7 @@ from farm.models import (
     Project,
     Season,
 )
+from farm.models.structure import AREA_METRIC_PLACES
 
 AreaKind = Literal['location', 'field', 'bed']
 AREA_KINDS: tuple[AreaKind, ...] = ('location', 'field', 'bed')
@@ -44,8 +46,9 @@ _VERSION_PARENT_ATTNAME: dict[AreaKind, str | None] = {
     'location': None, 'field': 'parent_location_id', 'bed': 'parent_field_id',
 }
 # Locations derive their area at two decimals; parcels and beds store one.
-_AREA_QUANTUM: dict[AreaKind, Decimal] = {
-    'location': Decimal('0.01'), 'field': Decimal('0.1'), 'bed': Decimal('0.1'),
+# Finer areas come from feet and stay exact (docs/units.md).
+_AREA_METRIC_PLACES: dict[AreaKind, int] = {
+    'location': 2, 'field': AREA_METRIC_PLACES, 'bed': AREA_METRIC_PLACES,
 }
 
 STATUS_ACTIVE = 'active'
@@ -97,8 +100,14 @@ class GeometryFacts:
         declared = _positive_decimal(stored_area)
         if length is not None and width is not None:
             derived = derive_area(kind, length, width)
-            if declared is not None and declared.quantize(_AREA_QUANTUM[kind]) != derived:
-                return cls(None, None, None, Version.BASIS_UNKNOWN, parent_id)
+            if declared is not None:
+                quantum = Decimal(1).scaleb(-_AREA_METRIC_PLACES[kind])
+                rounded = derived.quantize(quantum)
+                if declared.quantize(quantum) != rounded:
+                    return cls(None, None, None, Version.BASIS_UNKNOWN, parent_id)
+                # An area recorded before exact ones were stored keeps its rounding.
+                if derived != rounded:
+                    derived = declared
             return cls(length, width, derived, Version.BASIS_DIMENSIONS, parent_id)
         if declared is not None:
             return cls(length, width, declared, Version.BASIS_DECLARED_AREA, parent_id)
@@ -152,7 +161,15 @@ def merge_facts(kind: AreaKind, base: GeometryFacts, values: dict[str, Any]) -> 
 
 def derive_area(kind: AreaKind, length_m: float, width_m: float) -> Decimal:
     """Area from two sides with the same rounding as the present model saves."""
-    return Decimal(str(length_m * width_m)).quantize(_AREA_QUANTUM[kind])
+    return area_from_sides(length_m, width_m, _AREA_METRIC_PLACES[kind])
+
+
+def area_in_notation(kind: AreaKind, area_sqm: Decimal) -> Decimal:
+    """A recorded area rounded to the notation of its kind; exact when measured in feet."""
+    places = _AREA_METRIC_PLACES[kind]
+    if is_area_notation(area_sqm, places):
+        return trim_measurement(area_sqm, places)
+    return area_sqm.quantize(Decimal(1).scaleb(-places))
 
 
 def _positive_float(value: Any) -> float | None:
@@ -928,7 +945,7 @@ def align_area_rows_to_timeline(
         area['length_m'], area['width_m'] = facts.length_m, facts.width_m
         if kind != 'location':
             area['area_sqm'] = (
-                str(facts.area_sqm.quantize(Decimal('0.1'))) if facts.area_sqm is not None
+                str(area_in_notation(kind, facts.area_sqm)) if facts.area_sqm is not None
                 else None
             )
             area[parent_attname] = facts.parent_id
@@ -1017,7 +1034,7 @@ def write_present_facts(area: Model, facts: GeometryFacts) -> list[str]:
     values: dict[str, Any] = {'length_m': facts.length_m, 'width_m': facts.width_m}
     if kind != 'location':
         values['area_sqm'] = (
-            facts.area_sqm.quantize(Decimal('0.1')) if facts.area_sqm is not None else None
+            area_in_notation(kind, facts.area_sqm) if facts.area_sqm is not None else None
         )
         values['location_id' if kind == 'field' else 'field_id'] = facts.parent_id
     changed = [name for name, value in values.items() if getattr(area, name) != value]
