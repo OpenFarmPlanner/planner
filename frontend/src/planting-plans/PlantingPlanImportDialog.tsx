@@ -58,6 +58,7 @@ import {
   type PlantingPlanClientParseError,
   type PlantingPlanExportFormat,
 } from './plantingPlanExchange';
+import { formatCalendarDate } from '../utils/dateFormat';
 
 export const MAX_PLANTING_PLAN_IMPORT_COUNT = 5000;
 
@@ -780,7 +781,7 @@ export function PlantingPlanImportDialog({
                           {entry.label}
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
-                          ({entry.start_date} – {entry.end_date})
+                          ({formatCalendarDate(entry.start_date)} – {formatCalendarDate(entry.end_date)})
                         </Typography>
                         <Chip
                           size="small"
@@ -844,7 +845,7 @@ export function PlantingPlanImportDialog({
                   </Typography>
                   <Typography variant="body2" gutterBottom>
                     {t('plantingPlans:import.missingSeasonsList', {
-                      seasons: preview.missing_seasons.map(s => `${s.label} (${s.start_date} – ${s.end_date})`).join(', '),
+                      seasons: preview.missing_seasons.map(s => `${s.label} (${formatCalendarDate(s.start_date)} – ${formatCalendarDate(s.end_date)})`).join(', '),
                     })}
                   </Typography>
                   <FormControl error={Boolean(seasonsError)}>

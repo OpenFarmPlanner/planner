@@ -9,7 +9,7 @@ import axios, { AxiosError } from 'axios';
 import i18n from 'i18next';
 import saveDiagnostics from '../../../backend/farm/common/save_diagnostics.json';
 import { isExpectedTransportFailure, reportApplicationIncident, type ApiCategory, type SaveOperation } from './operatorAlerts';
-import { formatSeasonDate } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import { isKnownUpdateInProgress } from '../deployAnnouncement/deployStatusStore';
 
@@ -261,11 +261,11 @@ function structuredParams(value: object): StructuredParams | undefined {
 /** `text` with the parameters filled in, formatted for the language of `t`. */
 function interpolateParams(text: string, params: StructuredParams | undefined, t: TFunction): string {
   if (!params) return text;
-  const locale = resolveLocaleFromLanguage((t as { lng?: string }).lng ?? i18n.resolvedLanguage);
+  const language = (t as { lng?: string }).lng ?? i18n.resolvedLanguage;
   const values: Record<string, string> = {};
-  if (params.limit !== undefined) values.limit = new Intl.NumberFormat(locale).format(params.limit);
-  if (params.start) values.start = formatSeasonDate(params.start, locale);
-  if (params.end) values.end = formatSeasonDate(params.end, locale);
+  if (params.limit !== undefined) values.limit = new Intl.NumberFormat(resolveLocaleFromLanguage(language)).format(params.limit);
+  if (params.start) values.start = formatCalendarDate(params.start, { language });
+  if (params.end) values.end = formatCalendarDate(params.end, { language });
   return Object.entries(values).reduce((result, [name, value]) => result.replaceAll(`{{${name}}}`, value), text);
 }
 const expectedFallbackCodes = new Set(['public_crop_publishing_checks_failed']);

@@ -3,8 +3,7 @@ import { Button } from '@mui/material';
 import { plantingPlanAPI } from '../api/api';
 import type { PlantingPlan, PreviousRowSettings } from '../api/types';
 import { useTranslation } from '../i18n';
-import { formatSeasonDate } from '../seasons/formatSeasonDate';
-import { getActiveFormattingLocale } from '../utils/numberLocalization';
+import { formatCalendarDate } from '../utils/dateFormat';
 import { compatibleRowSettings } from './explicitRows';
 
 export type RowSettingsSuggestion = NonNullable<ReturnType<typeof compatibleRowSettings>>;
@@ -38,7 +37,7 @@ export function ReuseRowSettings({ projectId, plan, target, onApply, disabled }:
     if (suggestion) return <Button type="button" size="small" disabled={disabled}
       sx={{ minHeight: 44, alignSelf: 'flex-start' }} onClick={() => onApply(suggestion)}>
       {t('rows.reuse', { source: suggestion.date
-        ? formatSeasonDate(suggestion.date, getActiveFormattingLocale()) : `#${suggestion.sourceId}` })}
+        ? formatCalendarDate(suggestion.date) : `#${suggestion.sourceId}` })}
     </Button>;
   }
   return null;

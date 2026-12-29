@@ -1,3 +1,5 @@
+import { formatDayMonth, getDateNotation } from './dateFormat';
+
 // A leap year lets a recurring date represent February 29 without storing a year.
 export const MONTH_DAY_REFERENCE_YEAR = 2000;
 
@@ -15,21 +17,23 @@ export function toMonthDay(month: number, day: number): string {
   return `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-export function createMonthDayFormat(locale: string) {
-  const format = new Intl.DateTimeFormat(locale, { month: '2-digit', day: '2-digit', timeZone: 'UTC' });
-  const parts = format.formatToParts(Date.UTC(MONTH_DAY_REFERENCE_YEAR, 3, 1));
-  const pattern = new RegExp(`^${parts.map((part, index) => {
-    if (part.type === 'day' || part.type === 'month') return `(?<${part.type}>[0-9]{1,2})`;
-    const literal = part.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return index === parts.length - 1 ? `(?:${literal})?` : literal;
-  }).join('')}$`);
+/** The yearless date of a date editor in the notation of a UI language: "01.04.", "01/04", "04-01". */
+export function createMonthDayFormat(language?: string) {
+  const notation = getDateNotation(language);
+  const parts = notation.order.filter(part => part !== 'year');
+  const separator = notation.separator.replace(/[.]/g, '\\$&');
+  const suffix = notation.yearlessSuffix ? '\\.?' : '';
+  const patterns = [new RegExp(`^${parts.map(part => `(?<${part}>[0-9]{1,2})`).join(separator)}${suffix}$`)];
+  // A year-first language also reads day/month, as its date fields do.
+  if (notation.order[0] === 'year') patterns.push(/^(?<day>[0-9]{1,2})\/(?<month>[0-9]{1,2})$/);
+  const format = (month: number, day: number): string => formatDayMonth(month, day, { language, padded: true });
 
   return {
-    example: parts.map(part => part.value).join(''),
-    format: (month: number, day: number) => format.format(Date.UTC(MONTH_DAY_REFERENCE_YEAR, month - 1, day)),
+    example: format(4, 1),
+    format,
     parse: (text: string): string | null => {
       if (!text.trim()) return '';
-      const match = pattern.exec(text.trim());
+      const match = patterns.map(pattern => pattern.exec(text.trim())).find(Boolean);
       if (!match?.groups) return null;
       const value = toMonthDay(Number(match.groups.month), Number(match.groups.day));
       return parseMonthDay(value) ? value : null;

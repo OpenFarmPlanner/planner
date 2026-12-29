@@ -1177,8 +1177,8 @@ describe('PublicCropLibraryPage', () => {
 
     const overviewText = container.textContent ?? '';
     expect(overviewText.indexOf('TKG ok?')).toBeLessThan(overviewText.indexOf('Allgemeine Diskussion'));
-    expect(screen.getByText('Martin Public · 1 Beitrag · zuletzt aktiv 28.07.2026')).toBeInTheDocument();
-    expect(screen.getByText('Martin Public · 3 Beiträge · zuletzt aktiv 27.07.2026')).toBeInTheDocument();
+    expect(screen.getByText('Martin Public · 1 Beitrag · zuletzt aktiv 28.7.2026')).toBeInTheDocument();
+    expect(screen.getByText('Martin Public · 3 Beiträge · zuletzt aktiv 27.7.2026')).toBeInTheDocument();
     expect(screen.getByText('Was ist die Quelle für das TKG?')).toBeInTheDocument();
     expect(screen.getByText('Da stimmt was nicht')).toBeInTheDocument();
     expect(screen.getByText('Version 4')).toBeInTheDocument();
@@ -2163,9 +2163,9 @@ describe('PublicCropLibraryPage', () => {
     expect(metadata.getByText('Originalsprache')).toBeInTheDocument();
     expect(metadata.getByText('Deutsch')).toBeInTheDocument();
     expect(metadata.getByText('Veröffentlicht am')).toBeInTheDocument();
-    expect(metadata.getByText('23.07.2026')).toBeInTheDocument();
+    expect(metadata.getByText('23.7.2026')).toBeInTheDocument();
     expect(metadata.getByText('Zuletzt geändert')).toBeInTheDocument();
-    expect(metadata.getByText('27.07.2026')).toBeInTheDocument();
+    expect(metadata.getByText('27.7.2026')).toBeInTheDocument();
     expect(metadata.queryByText('Version')).not.toBeInTheDocument();
     expect(metadata.queryByText('Angelegt am')).not.toBeInTheDocument();
     expect(metadata.queryByText('Status')).not.toBeInTheDocument();

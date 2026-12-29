@@ -7,7 +7,7 @@ import { findFirstInvalidControl, focusFirstInvalidField } from '../utils/formVa
 import { Disclosure } from '../components/Disclosure';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { LocalizedDecimalField } from '../components/inputs/LocalizedDecimalField';
-import { formatSeasonDate } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
 import {
   formatLocalizedNumber, formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber,
 } from '../utils/numberLocalization';
@@ -430,7 +430,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
           sx={{ width: '100%', minWidth: 0 }} aria-label={t('fields:individualPlants.planSection')}>
           <Typography component="h3" variant="subtitle2">{t('fields:individualPlants.planSection')}</Typography>
           {edit.plan.planting_date && <Typography variant="body2" color="text.secondary">
-            {formatSeasonDate(edit.plan.planting_date, locale)}
+            {formatCalendarDate(edit.plan.planting_date)}
           </Typography>}
           {hasPlacementOptions && recommendedPlantSpacing !== null && <Typography variant="body2" color="text.secondary">
             {t('fields:individualPlants.spacing', { distance: number(recommendedPlantSpacing, 3) })}

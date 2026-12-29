@@ -24,7 +24,7 @@ import { PROVIDER_ICONS } from '../components/auth/socialProviderIcons';
 import { socialLoginErrorKey } from '../components/auth/socialLoginErrors';
 import { useTranslation } from '../i18n';
 import { actionButtonSx } from './accountSettingsForm';
-import { getActiveFormattingLocale } from '../utils/numberLocalization';
+import { formatCalendarDate } from '../utils/dateFormat';
 
 export function AccountSettingsSocialMethods() {
   const { t } = useTranslation(['account', 'auth']);
@@ -135,7 +135,7 @@ export function AccountSettingsSocialMethods() {
                   {
                     provider: connection.provider_name,
                     email: connection.email,
-                    date: new Date(connection.connected_at).toLocaleDateString(getActiveFormattingLocale()),
+                    date: formatCalendarDate(connection.connected_at),
                   },
                 )}
               </Typography>

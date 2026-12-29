@@ -12,9 +12,9 @@ import { formatPublicCropFieldChanges } from '../crop-library/components/publicC
 import { MODERATION_PAGE_PATH, moderationTabPath } from '../crop-library/moderationTabs';
 import { MODERATOR_ROLE_SETTINGS_PATH } from '../crop-library/moderatorRole';
 import { ACCOUNT_SETTINGS_PATH } from '../components/settings/settingsSearchEntries';
-import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import { getCropFieldLabel } from '../pages/cropsHistoryUtils';
 import { SPECIES_REVIEW_PARAM } from '../crops/speciesReview/speciesReviewModel';
+import { formatCalendarDate } from '../utils/dateFormat';
 
 /**
  * `context`, with any `changed_fields` diff rendered into a `changes` string.
@@ -60,7 +60,7 @@ function withFormattedTokenExpiry(
   }
   return {
     ...context,
-    date: parsed.toLocaleDateString(getActiveFormattingLocale()),
+    date: formatCalendarDate(parsed),
   };
 }
 

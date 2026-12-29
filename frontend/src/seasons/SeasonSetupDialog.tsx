@@ -6,7 +6,7 @@ import { useTranslation } from '../i18n';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { extractApiErrorMessage } from '../api/errors';
 import { SaveErrorAlert } from '../deployAnnouncement/SaveErrorAlert';
-import { computeSeasonLabel, formatSeasonPeriod, resolveSeasonDateLocale } from './formatSeasonDate';
+import { computeSeasonLabel, formatSeasonPeriod } from './formatSeasonDate';
 import { LegacySeasonPatternNote, SeasonStartMonthField } from './SeasonStartMonthField';
 
 interface SeasonSetupDialogProps {
@@ -19,8 +19,7 @@ interface SeasonSetupDialogProps {
 /** First-run migration modal (see Saisonen spec §4): sets the season pattern and
  * assigns all of a project's still-unassigned planting plans to the resulting season. */
 export function SeasonSetupDialog({ open, status, onApplied, onCancel }: SeasonSetupDialogProps) {
-  const { t, i18n } = useTranslation(['navigation', 'common']);
-  const locale = resolveSeasonDateLocale(i18n);
+  const { t } = useTranslation(['navigation', 'common']);
   const [startDay, setStartDay] = useState(status.start_day);
   const [startMonth, setStartMonth] = useState(status.start_month);
   const [submitting, setSubmitting] = useState(false);
@@ -45,7 +44,7 @@ export function SeasonSetupDialog({ open, status, onApplied, onCancel }: SeasonS
   }, [startDay, startMonth]);
 
   const label = computeSeasonLabel(previewStartDate, previewEndDate);
-  const period = formatSeasonPeriod(previewStartDate, previewEndDate, locale);
+  const period = formatSeasonPeriod(previewStartDate, previewEndDate);
 
   const handleSubmit = async () => {
     setSubmitting(true);

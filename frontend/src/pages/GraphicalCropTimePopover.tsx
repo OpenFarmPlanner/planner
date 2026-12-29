@@ -4,7 +4,8 @@ import KeyboardArrowLeftIcon from '@mui/icons-material/KeyboardArrowLeft';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import type { Season } from '../api/types';
 import { useTranslation } from '../i18n';
-import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
+import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { formatDateToAPI } from '../utils/isoDate';
 import {
   cropDateOffset, isCropDateInSeason, isCropRangeInSeason, stepCropDate,
@@ -32,7 +33,7 @@ function CropTimePanel({ reference, season, onSelect, onClose, id }: CropTimePan
     ? 'entireSeason' : reference.today ? 'today' : 'specificDate';
   const date = reference.kind === 'date' ? reference.date
     : reference.kind === 'range' ? reference.start : season.start_date;
-  const fullDate = (value: string) => formatSeasonDate(value, locale);
+  const fullDate = (value: string) => formatCalendarDate(value);
   const { start_date: start, end_date: end } = season;
   const [range, setRange] = useState(() => reference.kind === 'range'
     ? { start: reference.start, end: reference.end } : { start: date, end: reference.kind === 'season' ? end : date });
@@ -96,7 +97,7 @@ function CropTimePanel({ reference, season, onSelect, onClose, id }: CropTimePan
           <Slider min={0} max={steps} step={1} value={cropDateOffset(start, date)}
             aria-label={t('graphical.display.seasonTimeline')}
             getAriaValueText={offset => fullDate(stepCropDate(start, offset, season))}
-            slotProps={{ input: { 'aria-description': formatCropInterval(start, end, locale, t) } }}
+            slotProps={{ input: { 'aria-description': formatCropInterval(start, end, t) } }}
             sx={{ minHeight: 4, py: 2.5, touchAction: 'none' }}
             onChange={(_, value) => { if (typeof value === 'number') selectDate(stepCropDate(start, value, season)); }} />
           <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 0.5 }} aria-hidden>
@@ -120,7 +121,7 @@ function CropTimePanel({ reference, season, onSelect, onClose, id }: CropTimePan
           {t(`graphical.display.${rangeError}`)}
         </Typography>}
         {reference.kind === 'range' && <Typography variant="body2" color="text.secondary">
-          {t('graphical.display.appliedRange', { range: formatCropInterval(reference.start, reference.end, locale, t) })}
+          {t('graphical.display.appliedRange', { range: formatCropInterval(reference.start, reference.end, t) })}
         </Typography>}
       </>}
     </Stack>

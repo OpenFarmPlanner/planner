@@ -1,14 +1,8 @@
 import { useMediaQuery, useTheme } from '@mui/material';
 
-import { getActiveFormattingLocale } from '../utils/numberLocalization';
+import { formatDateTime, TIME_WITH_SECONDS } from '../utils/dateFormat';
 
-const SHORT_MOMENT_OPTIONS: Intl.DateTimeFormatOptions = {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-};
+const SHORT_TIME_OPTIONS: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
 
 /** Table cells of the API-access tables: every cell of a row is centred vertically. */
 export const settingsAccessTableSx = {
@@ -41,10 +35,11 @@ function parseMoment(value: string | null): Date | null {
 /** Date and time without seconds, so a column stays narrow; `null` yields the placeholder. */
 export function formatMoment(value: string | null, fallback: string): string {
   const parsed = parseMoment(value);
-  return parsed ? parsed.toLocaleString(getActiveFormattingLocale(), SHORT_MOMENT_OPTIONS) : fallback;
+  return parsed ? formatDateTime(parsed, SHORT_TIME_OPTIONS) : fallback;
 }
 
 /** Date and time including seconds, shown as the tooltip of a shortened moment. */
 export function formatMomentWithSeconds(value: string | null): string | null {
-  return parseMoment(value)?.toLocaleString(getActiveFormattingLocale()) ?? null;
+  const parsed = parseMoment(value);
+  return parsed ? formatDateTime(parsed, TIME_WITH_SECONDS) : null;
 }

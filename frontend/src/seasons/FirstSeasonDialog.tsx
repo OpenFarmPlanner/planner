@@ -5,7 +5,7 @@ import { SaveErrorAlert } from '../deployAnnouncement/SaveErrorAlert';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { useTranslation } from '../i18n';
 import { focusFirstInvalidField } from '../utils/formValidation';
-import { computeSeasonLabel, formatSeasonPeriod, resolveSeasonDateLocale } from './formatSeasonDate';
+import { computeSeasonLabel, formatSeasonPeriod } from './formatSeasonDate';
 import { computeFirstSeasonPeriod } from './seasonPeriodMath';
 import { LegacySeasonPatternNote, SeasonStartMonthField } from './SeasonStartMonthField';
 
@@ -16,7 +16,7 @@ export function FirstSeasonDialog({ defaultYear, defaultMonth, existingDay, onCr
   onCreate: (year: number, month: number) => Promise<void>;
   onClose: () => void;
 }) {
-  const { t, i18n } = useTranslation(['navigation', 'common']);
+  const { t } = useTranslation(['navigation', 'common']);
   const titleId = useId();
   const [year, setYear] = useState(String(defaultYear));
   const [month, setMonth] = useState(defaultMonth);
@@ -71,7 +71,7 @@ export function FirstSeasonDialog({ defaultYear, defaultMonth, existingDay, onCr
             {preview && <Typography aria-live="polite" sx={{ fontWeight: 600 }}>
               {computeSeasonLabel(preview.start_date, preview.end_date)}
               {' · '}
-              {formatSeasonPeriod(preview.start_date, preview.end_date, resolveSeasonDateLocale(i18n))}
+              {formatSeasonPeriod(preview.start_date, preview.end_date)}
             </Typography>}
             <Typography variant="body2" color="text.secondary">{t('navigation:firstSeason.recurs')}</Typography>
             <LegacySeasonPatternNote day={existingDay} month={defaultMonth} />

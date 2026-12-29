@@ -11,7 +11,8 @@ import type { Crop, HarvestPlanSuggestion, HarvestRecord, HarvestUnit, HarvestWr
 import { getCropDisplayName } from '../crops/cropDisplay';
 import { useTranslation } from '../i18n';
 import { ActualPlanDateField } from '../planting-plans/PlantingPlanExecutionDates';
-import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
+import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { formatLocalizedNumberForInput, parseLocalizedNumber } from '../utils/numberLocalization';
 import { formatHarvestQuantity, HARVEST_UNITS } from './harvestDisplay';
 
@@ -161,7 +162,7 @@ export function HarvestDialog({ record, plan, initialCrops, initialDate, onClose
   const suggestionLabel = (suggestion: HarvestPlanSuggestion): string => [
     suggestion.site_name || [suggestion.field_name, suggestion.bed_name].filter(Boolean).join(' | ') || t('noBed'),
     suggestion.season_label,
-    suggestion.planting_date ? formatSeasonDate(suggestion.planting_date, locale) : '',
+    suggestion.planting_date ? formatCalendarDate(suggestion.planting_date) : '',
   ].filter(Boolean).join(' · ');
 
   const changeAllocation = (key: number, update: Partial<AllocationDraft>) => {

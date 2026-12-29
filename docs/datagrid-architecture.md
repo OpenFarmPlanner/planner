@@ -745,10 +745,12 @@ MUI's stock edit cells didn't fit a few OpenFarmPlanner-specific needs:
   at save time, not on each keypress.
 - **`DateEditCell`** (the default for any `type: 'date'` column, applied
   automatically by `dataGridUtils.tsx`'s `applyDefaultDateEditCell`) — a
-  from-scratch segmented `TT.MM.JJJJ` editor: per-segment cursor tracking,
+  from-scratch segmented editor in the date notation of the UI language
+  ([i18n](i18n.md#formatting)): per-segment cursor tracking,
   Up/Down arrows increment/decrement the active day/month/year segment
   (with correct month-length/rollover handling), Left/Right move between
-  segments, plus a hidden native `<input type="date">` behind a calendar
+  segments in the order of the text (`getDateTextSegments`: year first in
+  Swedish), plus a hidden native `<input type="date">` behind a calendar
   icon as a picker fallback. An optional `hint` (the recommended period of a
   planned date, [timing windows](timing-windows.md#recommended-period-at-the-date))
   is shown by `DateEditHint.tsx` below the input while it has DOM focus. It is
@@ -758,8 +760,10 @@ MUI's stock edit cells didn't fit a few OpenFarmPlanner-specific needs:
 - **`dateEditCellUtils.ts`** no longer exports an edit-cell component —
   the component itself was confirmed unused as a `renderEditCell` anywhere
   and removed. The file now only holds the shared
-  `parseEditableDateText`/`formatEditableDate` helpers (language-aware
-  separator: `.` de/en, `/` fr/es/it/pt, `-` nl) that `DateEditCell` imports.
+  `parseEditableDateText`/`formatEditableDate`/`getDateTextSegments` helpers
+  that `DateEditCell` imports; order and separator come from
+  `utils/dateFormat.ts`. The parser takes day-month-year with `.`, `-` or `/`
+  in every language, and year-month-day in a year-first language.
 - **`SearchableSelectEditCell`** wraps an MUI Autocomplete for single-select
   columns with large option lists (crops, suppliers) that a plain
   `singleSelect` dropdown wouldn't make browsable; `columns.tsx` also

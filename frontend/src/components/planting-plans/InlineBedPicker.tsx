@@ -17,11 +17,12 @@ import { SearchHighlightContext } from '../../search/SearchHighlightContext';
 import { formatLocalizedNumber } from '../../utils/numberLocalization';
 import { ALL_BEDS, BED_PATH_SEPARATOR, isBedInScope, type BedPickerOption, type BedPickerResult, type BedPickerScope } from './bedPickerOptions';
 import { RotationStatusIcon } from './rotation/RotationStatusIcon';
-import { formatIsoDate, getBedCapacityText, getPrimaryFinding } from './rotation/rotationCopy';
+import { getBedCapacityText, getPrimaryFinding } from './rotation/rotationCopy';
 import { useFamilyNameResolver } from './rotation/useFamilyNameResolver';
 import { useBedSuggestions, type RotationInput } from './rotation/useRotationQueries';
 import { IndividualPlantIcon } from '../../planting-plans/individualPlantActions';
 import { placementLabelKey, type PlacementParent } from '../../pages/individualPlantGeometry';
+import { formatCalendarDate } from '../../utils/dateFormat';
 
 type AreaOption = BedPickerResult;
 type PickerOption = BedPickerResult | { kind: 'individual'; id: number; area: AreaOption };
@@ -64,7 +65,7 @@ const historicalScope = (historical: BedPickerResult | undefined, options: BedPi
 };
 
 export function InlineBedPicker({ anchor, initialQuery, options, selected, historical, rotation, numberLocale, onClose, onSelect, individual }: InlineBedPickerProps) {
-  const { t, i18n } = useTranslation('plantingPlans');
+  const { t } = useTranslation('plantingPlans');
   const familyName = useFamilyNameResolver();
   const listId = useId();
   const scopeId = useId();
@@ -384,7 +385,7 @@ export function InlineBedPicker({ anchor, initialQuery, options, selected, histo
                     free: formatLocalizedNumber(free, numberLocale, { maximumFractionDigits: 2 }),
                     needed: formatLocalizedNumber(needed, numberLocale, { maximumFractionDigits: 2 }),
                   })
-                  : suggestion && getBedCapacityText(suggestion, rotation.areaSqm, t, numberLocale, i18n.language);
+                  : suggestion && getBedCapacityText(suggestion, rotation.areaSqm, t, numberLocale);
                 const blocker = insufficient ? suggestion.blocking_plan : null;
                 const context = areaContext(option);
                 const Icon = icons[option.kind];
@@ -426,7 +427,7 @@ export function InlineBedPicker({ anchor, initialQuery, options, selected, histo
                       {blocker && (
                         <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
                           {t('bedPicker.occupiedUntil', {
-                            culture: blocker.crop_label, date: formatIsoDate(blocker.end_date, i18n.language),
+                            culture: blocker.crop_label, date: formatCalendarDate(blocker.end_date),
                           })}
                         </Typography>
                       )}

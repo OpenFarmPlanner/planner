@@ -17,6 +17,7 @@ import {
 } from './explicitRows';
 import { ReuseRowSettings } from './ReuseRowSettings';
 import { preferredRowDirection, type RowDirection } from './plantLayouts';
+import { formatCalendarDate } from '../utils/dateFormat';
 
 interface PlantingPlanRowsProps {
   plan: PlantingPlanDetail;
@@ -195,7 +196,7 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
             const limit = t('areaValidation.successionLimit', {
               count: capacity.succession_limit.min_days_after_harvest_start,
               crop: capacity.succession_limit.crop_label,
-              date: new Date(`${capacity.succession_limit.harvest_start_date}T00:00:00`).toLocaleDateString(locale),
+              date: formatCalendarDate(capacity.succession_limit.harvest_start_date),
             });
             return `${message} ${limit}`;
           }

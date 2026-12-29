@@ -11,7 +11,8 @@ import { harvestAPI } from '../api/api';
 import type { HarvestRecord, HarvestTotals, PlanActualHarvest } from '../api/types';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { useTranslation } from '../i18n';
-import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
+import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 import { HarvestDialog, type HarvestPlanContext } from './HarvestDialog';
 import { formatHarvestQuantity, formatHarvestTotals, formatYieldPerAreaValue } from './harvestDisplay';
@@ -143,7 +144,7 @@ export function HarvestRecords({ exportProjectId, scope, initialDate, plan, plan
           return (
             <ListItem key={row.id} divider disableGutters sx={{ gap: 1, alignItems: 'flex-start', py: 1.25 }}>
               <Stack spacing={0.25} sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-                <Typography variant="body2" color="text.secondary">{formatSeasonDate(row.date, locale)}</Typography>
+                <Typography variant="body2" color="text.secondary">{formatCalendarDate(row.date)}</Typography>
                 <Typography variant="subtitle2">{row.crop_label}</Typography>
                 <Typography variant="body2">{allocation
                   ? t('planShare', { assigned: quantity(allocation.quantity, row.unit), total: quantity(row.quantity, row.unit) })
@@ -161,7 +162,7 @@ export function HarvestRecords({ exportProjectId, scope, initialDate, plan, plan
                 </Typography>}
                 {row.note && <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{row.note}</Typography>}
               </Stack>
-              <IconButton aria-label={t('actionsFor', { crop: row.crop_label, date: formatSeasonDate(row.date, locale) })}
+              <IconButton aria-label={t('actionsFor', { crop: row.crop_label, date: formatCalendarDate(row.date) })}
                 aria-haspopup="menu" aria-expanded={menu?.record.id === row.id}
                 onClick={event => setMenu({ anchor: event.currentTarget, record: row })} sx={{ width: 44, height: 44 }}>
                 <MoreVertIcon />
@@ -179,7 +180,7 @@ export function HarvestRecords({ exportProjectId, scope, initialDate, plan, plan
       <Dialog open={!!deleting} onClose={saving ? undefined : () => setDeleting(null)} aria-labelledby={deleteTitle}>
         <DialogTitle id={deleteTitle}>{t('delete')}</DialogTitle>
         <DialogContent>
-          {deleting && <Typography>{t('confirmDelete', { crop: deleting.crop_label, date: formatSeasonDate(deleting.date, locale) })}</Typography>}
+          {deleting && <Typography>{t('confirmDelete', { crop: deleting.crop_label, date: formatCalendarDate(deleting.date) })}</Typography>}
           {deleteError && <Alert severity="error" sx={{ mt: 1 }}>{t('errors.delete')}</Alert>}
         </DialogContent>
         <DialogActions>

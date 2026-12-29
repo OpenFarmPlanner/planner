@@ -530,7 +530,7 @@ export function PublicCropLibraryDialog({
                 <Box sx={{ display: 'grid', gap: 0.5, mb: 1.5 }}>
                   {isPerennial && annualWindow ? (
                     <Typography variant="body2" sx={{ lineHeight: 1.35 }}>
-                      <strong>{t('annualHarvest.window')}:</strong> {formatAnnualHarvestWindow(annualWindow, language)}
+                      <strong>{t('annualHarvest.window')}:</strong> {formatAnnualHarvestWindow(annualWindow)}
                     </Typography>
                   ) : (
                     <>

@@ -184,6 +184,7 @@ import {
   storePublicCropLibraryViewState,
   type PublicCropLibraryViewState,
 } from '../components/publicCropLibrary/formatters';
+import { formatCalendarDate } from '../../utils/dateFormat';
 
 type PublicCropLoadStatus = 'loading' | 'success' | 'error';
 
@@ -655,8 +656,8 @@ export default function PublicCropLibraryPage() {
     if (!value) {
       return t('library.page.unknownDate');
     }
-    return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(value));
-  }, [locale, t]);
+    return formatCalendarDate(value);
+  }, [t]);
   const libraryFilterOptions = useMemo(() => getPublicCropFilterOptions(crops), [crops]);
   const normalizedSearchQuery = normalizePublicCropSearchQuery(query);
   const filterMatchingLibraryCrops = useMemo(

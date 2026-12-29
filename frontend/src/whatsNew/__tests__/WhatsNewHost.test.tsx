@@ -81,8 +81,8 @@ describe('WhatsNewHost', () => {
   it('shows one overview at a safe opening, names the update and leads to the history', async () => {
     const value = context();
     const dialog = await openOverview(value);
-    expect(dialog).toHaveAccessibleDescription('Version 1.8.0 · 1. Dezember 2026');
-    expect(within(dialog).getByText('Version 1.8.0 · 1. Dezember 2026')).toBeInTheDocument();
+    expect(dialog).toHaveAccessibleDescription('Version 1.8.0 · 1.12.2026');
+    expect(within(dialog).getByText('Version 1.8.0 · 1.12.2026')).toBeInTheDocument();
     // A single update needs no per-highlight attribution.
     expect(within(dialog).queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
     expect(screen.getByText('Neu: a <b>bleibt Text</b>')).toBeInTheDocument();
@@ -128,15 +128,15 @@ describe('WhatsNewHost', () => {
         status: { ...status, unread: 12 },
       }),
     }));
-    expect(dialog).toHaveAccessibleDescription('Versionen 1.8.0 und 1.9.0 · 1.–4. Dezember 2026');
-    const newest = within(dialog).getByRole('region', { name: 'Version 1.9.0 · 4. Dezember 2026' });
-    const earlier = within(dialog).getByRole('region', { name: 'Version 1.8.0 · 1. Dezember 2026' });
+    expect(dialog).toHaveAccessibleDescription('Versionen 1.8.0 und 1.9.0 · 1.12.2026 – 4.12.2026');
+    const newest = within(dialog).getByRole('region', { name: 'Version 1.9.0 · 4.12.2026' });
+    const earlier = within(dialog).getByRole('region', { name: 'Version 1.8.0 · 1.12.2026' });
     expect(within(newest).getAllByRole('listitem')).toHaveLength(1);
     expect(within(newest).getByText('Neu: b <b>bleibt Text</b>')).toBeInTheDocument();
     expect(within(earlier).getAllByRole('listitem')).toHaveLength(2);
     expect(within(earlier).getByText('Verbessert')).toBeInTheDocument();
     expect(within(dialog).getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual([
-      'Version 1.9.0 · 4. Dezember 2026', 'Version 1.8.0 · 1. Dezember 2026',
+      'Version 1.9.0 · 4.12.2026', 'Version 1.8.0 · 1.12.2026',
     ]);
     expect(within(dialog).getByRole('button', { name: '12 weitere Neuerungen ansehen' })).toBeInTheDocument();
   });
@@ -154,7 +154,7 @@ describe('WhatsNewHost', () => {
     expect(screen.getByRole('button', { name: '3 weitere Neuerungen ansehen' })).toBeInTheDocument();
     await act(async () => { await i18n.changeLanguage('en'); });
     const dialog = screen.getByRole('dialog', { name: 'OpenFarmPlanner has been updated' });
-    expect(dialog).toHaveAccessibleDescription('Version 1.8.0 · December 1, 2026');
+    expect(dialog).toHaveAccessibleDescription('Version 1.8.0 · 01/12/2026');
     expect(within(dialog).getByText('New: a')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'See 3 more updates' })).toBeInTheDocument();
     await act(async () => { vi.advanceTimersByTime(OPENING_SETTLE_MS * 2); });
@@ -168,7 +168,7 @@ describe('WhatsNewHost', () => {
       }),
     });
     const dialog = await openOverview(value);
-    expect(dialog).toHaveAccessibleDescription('Version 1.8.0 · 1. Dezember 2026');
+    expect(dialog).toHaveAccessibleDescription('Version 1.8.0 · 1.12.2026');
     const items = within(dialog).getAllByRole('listitem');
     expect(items.map(item => item.textContent)).toEqual([
       'Import und Export: Import und Export: neuer Satz <i>als Text</i>.',
@@ -201,10 +201,10 @@ describe('WhatsNewHost', () => {
       }),
     });
     const dialog = await openOverview(value);
-    expect(dialog).toHaveAccessibleDescription('Versionen 1.8.0 und 1.9.0 · 1.–4. Dezember 2026');
+    expect(dialog).toHaveAccessibleDescription('Versionen 1.8.0 und 1.9.0 · 1.12.2026 – 4.12.2026');
     const headings = within(dialog).getAllByRole('heading', { level: 3 });
     expect(headings.map(heading => heading.textContent)).toEqual([
-      'Version 1.9.0 · 4. Dezember 2026', 'Version 1.8.0 · 1. Dezember 2026',
+      'Version 1.9.0 · 4.12.2026', 'Version 1.8.0 · 1.12.2026',
     ]);
     const sections = within(dialog).getAllByRole('region');
     expect(within(sections[0]).getAllByRole('listitem')).toHaveLength(1);
@@ -225,7 +225,7 @@ describe('WhatsNewHost', () => {
     const dialog = await openOverview(value);
     const headings = within(dialog).getAllByRole('heading', { level: 3 });
     expect(headings.map(heading => heading.textContent)).toEqual([
-      'Version 1.9.0 · 4. Dezember 2026', 'Version 1.8.0 · 1. Dezember 2026',
+      'Version 1.9.0 · 4.12.2026', 'Version 1.8.0 · 1.12.2026',
     ]);
     const sections = within(dialog).getAllByRole('region');
     expect(within(sections[0]).getAllByText(/^Neu: hotfix/)).toHaveLength(2);
@@ -506,7 +506,7 @@ describe('WhatsNewHost', () => {
     }]);
 
     const dialog = await screen.findByRole('dialog', { name: 'Was ist neu?' });
-    expect(await within(dialog).findByRole('region', { name: '1. Dezember 2026 v1.8.0' })).toBeInTheDocument();
+    expect(await within(dialog).findByRole('region', { name: '1.12.2026 v1.8.0' })).toBeInTheDocument();
     expect(within(dialog).getByText('Pflanzungen direkt im Beet planen')).toBeInTheDocument();
     expect(within(dialog).getByText('In der Grafik planst du Pflanzungen direkt im Beet. Noch in Arbeit.')).toBeInTheDocument();
     expect(within(dialog).getByText('Beta')).toBeInTheDocument();
@@ -551,7 +551,7 @@ describe('WhatsNewHost', () => {
       entries: [entry('a'), entry('fix', { category: 'fixed', highlight: false })],
     }]);
     const dialog = await screen.findByRole('dialog', { name: 'Was ist neu?' });
-    const section = await within(dialog).findByRole('region', { name: '1. Dezember 2026 v1.8.0' });
+    const section = await within(dialog).findByRole('region', { name: '1.12.2026 v1.8.0' });
     expect(within(section).getAllByRole('heading', { level: 4 }).map(heading => heading.textContent))
       .toEqual(['Auf einen Blick', 'Neu', 'Behoben']);
     const [summaryList] = within(section).getAllByRole('list');
@@ -573,14 +573,14 @@ describe('WhatsNewHost', () => {
     const headings = screen.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent ?? '');
     expect(headings).toHaveLength(2);
     expect(new Set(headings).size).toBe(2);
-    headings.forEach(heading => expect(heading).toMatch(/^1\. Dezember 2026 um \d{2}:\d{2} v1\.8\.0$/));
+    headings.forEach(heading => expect(heading).toMatch(/^1\.12\.2026, \d{2}:\d{2} v1\.8\.0$/));
     expect(consoleError.mock.calls.flat().join(' ')).not.toContain('same key');
 
     readFeedMock.mockResolvedValue({
       ...status, language: 'en', releases: [{ ...release190, entries: [entry('b', { release: release190.id })] }],
     });
     await act(async () => { await i18n.changeLanguage('en'); });
-    expect(await screen.findByRole('region', { name: 'December 4, 2026 v1.9.0' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: '04/12/2026 v1.9.0' })).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: "What's new?" })).toBeInTheDocument();
     consoleError.mockRestore();
   });

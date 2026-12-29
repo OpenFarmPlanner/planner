@@ -22,7 +22,6 @@ import {
   buildCropLossPlanContext, buildPlanAreaHierarchyLabel, hasPersistedPlanId,
   resolvePlanLossInitialDate, type CropLossPlanContext,
 } from "../planting-plans/planRecordContext";
-import { resolveSeasonDateLocale } from "../seasons/formatSeasonDate";
 import { trackGraphicalMouseBox } from './trackGraphicalMouseBox';
 import { useGraphicalExplicitPan } from './useGraphicalExplicitPan';
 import { createPlantingTools, resolveDrawingTarget, type PlantingTools, type ToolArea } from './graphicalPlantingTools';
@@ -89,7 +88,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { formatCropDisplayName, getCropDisplayName } from '../crops/cropDisplay';
-import { formatSeasonDate } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
 import {
   layoutExceedsBed, layoutIntersectsRect, layoutRect, layoutRowPattern, MAX_LAYOUT_PARTS, plantLayoutPieces, preferredRowDirection, rowFootprint,
   type LayoutRect,
@@ -389,7 +388,7 @@ export default function GraphicalFields({
   onCameraStateChange,
   onSaveStatusChange,
 }: GraphicalFieldsProps) {
-  const { t, i18n } = useTranslation(["fields", "common", "ganttChart", "plantingPlans", "harvests"]);
+  const { t } = useTranslation(["fields", "common", "ganttChart", "plantingPlans", "harvests"]);
   const theme = useTheme();
   const getOutlineProps = (kind: OutlineKind | undefined, color: string, width: number, scale: number, approximate: boolean) => {
     const outline = kind ? graphicalGeometryOutline(theme, kind)
@@ -1678,8 +1677,7 @@ export default function GraphicalFields({
     selectObject(key, [planId]);
   });
   const planChoice = (plan: CropLayoutEntry['plan']) => {
-    const locale = getActiveFormattingLocale();
-    const date = plan.planting_date ? formatSeasonDate(plan.planting_date, locale) : null;
+    const date = plan.planting_date ? formatCalendarDate(plan.planting_date) : null;
     return [formatCropDisplayName(plan), date, t('fields:graphical.cropLayout.planNumber', { id: plan.id })].filter(Boolean).join(' · ');
   };
   const cropLayoutAreaActions = (key: string): HierarchyRowAction[] => {
@@ -6625,7 +6623,6 @@ export default function GraphicalFields({
             options?: { suggestedAffectedPlants?: number; trigger?: HTMLElement | null },
           ) => {
             if (!canRecordLoss || !hasPersistedPlanId(plan)) return;
-            const locale = resolveSeasonDateLocale(i18n);
             const planBed = plan.bed != null ? beds.find(item => item.id === plan.bed) : undefined;
             const planFieldId = planBed?.field ?? plan.parcel ?? undefined;
             const planField = planFieldId != null ? fields.find(item => item.id === planFieldId) : undefined;
@@ -6646,7 +6643,6 @@ export default function GraphicalFields({
                 fallbackCropLabel: t('harvests:planNumber', { id: plan.id }),
                 areaLabel,
                 seasonLabel: plan.origin_season_label ?? individualSeason?.label,
-                locale,
               }),
               suggestedAffectedPlants: options?.suggestedAffectedPlants,
               returnFocusTarget,

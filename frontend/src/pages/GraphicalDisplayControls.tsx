@@ -6,7 +6,6 @@ import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import { AppTooltip } from '../components/AppTooltip';
 import { useContextMenuOpenRegistration } from '../components/contextMenu/contextMenuOpenState';
 import { useTranslation } from '../i18n';
-import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import type { Season } from '../api/types';
 import {
   GRAPHICAL_DISPLAY_MODES,
@@ -68,12 +67,11 @@ export function GraphicalCropDateControl({ season, reference, onDate, compact = 
   compact?: boolean;
   fullscreen?: boolean;
 }) {
-  const { t, i18n } = useTranslation('fields');
+  const { t } = useTranslation('fields');
   const dateId = useId();
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   useContextMenuOpenRegistration(Boolean(anchor));
-  const locale = resolveSeasonDateLocale(i18n);
-  const dateValue = formatCropReference(reference, locale, t);
+  const dateValue = formatCropReference(reference, t);
   const today = reference.kind === 'date' && reference.today;
   const dateText = today ? t('graphical.display.today') : dateValue;
   const dateLabel = [t('graphical.display.date'), reference.kind === 'range' ? t('graphical.display.dateRange') : null,
@@ -95,7 +93,7 @@ export function GraphicalCropDateControl({ season, reference, onDate, compact = 
         {compact && <Box component="span" aria-hidden
           sx={{ display: 'none', whiteSpace: 'nowrap',
             '@container growing-areas-toolbar (min-width: 22rem)': { display: 'inline' } }}>
-          {today ? dateText : formatCropReference(reference, locale, t, true)}
+          {today ? dateText : formatCropReference(reference, t, true)}
         </Box>}
       </Button>
       <GraphicalCropTimePopover anchor={anchor} onClose={() => setAnchor(null)}

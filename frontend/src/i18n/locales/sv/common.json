@@ -294,7 +294,7 @@
     "planned_harvest_start_date": "Skördestart",
     "notes": "Anteckningar"
   },
-  "dateFormatPlaceholder": "DD.MM.ÅÅÅÅ",
+  "dateFormatPlaceholder": "ÅÅÅÅ-MM-DD",
   "disabledReasons": {
     "busy": "Åtgärden bearbetas.",
     "noChanges": "Det finns inga osparade ändringar.",

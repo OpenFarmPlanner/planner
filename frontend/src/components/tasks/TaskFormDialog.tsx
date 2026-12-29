@@ -8,13 +8,13 @@ import type { Bed, Crop, Field, PlantingPlan, PlantingPlanDetail, Task, TaskWrit
 import { projectAPI, type ProjectMemberPayload } from '../../api/api';
 import { useTranslation } from '../../i18n';
 import { exceedsFreeTextLimit, focusFirstInvalidField, MAX_FREE_TEXT_LENGTH } from '../../utils/formValidation';
-import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { formatCropDisplayName } from '../../crops/cropDisplay';
 import { formGridSx, formGridFieldSx, formGridFullRowSx } from '../forms/formLayout';
 import { DisabledActionTooltip } from '../DisabledActionTooltip';
 import LoadRetryButton from '../LoadRetryButton';
 import { taskDisplayTitle } from './taskTitles';
 import { BOARD_STATUSES } from './taskBoard';
+import { formatCalendarDate } from '../../utils/dateFormat';
 
 type TaskContext = {
   planContext: { plan: PlantingPlanDetail; projectId: number; seasonId: number; seasonLabel: string };
@@ -37,18 +37,17 @@ type Props = TaskContext & {
   onDelete?: () => void;
 };
 
-function planLabel(plan: PlantingPlan, locale: string) {
+function planLabel(plan: PlantingPlan) {
   return [formatCropDisplayName(plan), plan.bed_name || plan.parcel_name || plan.site_name, plan.planting_date
-    ? new Date(`${plan.planting_date}T00:00:00`).toLocaleDateString(locale) : null].filter(Boolean).join(' · ');
+    ? formatCalendarDate(plan.planting_date) : null].filter(Boolean).join(' · ');
 }
 
 export default function TaskFormDialog(props: Props) {
   const { task, planContext, onSave, onClose, onDelete } = props;
-  const { t, i18n } = useTranslation(['dashboard', 'common', 'crops', 'plantingPlans', 'projectInvitations']);
+  const { t } = useTranslation(['dashboard', 'common', 'crops', 'plantingPlans', 'projectInvitations']);
   const theme = useTheme();
   const compact = useMediaQuery(theme.breakpoints.down('md'));
   const titleId = useId();
-  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage);
   const initialPlan = planContext ? planContext.plan : props.initialPlan;
   const initialCrop = planContext && !planContext.plan.crop_available ? null : initialPlan?.crop ?? null;
   const seasonId = planContext ? planContext.seasonId : props.seasonId;
@@ -194,7 +193,7 @@ export default function TaskFormDialog(props: Props) {
             setMemberAttempt(value => value + 1);
           }} />}>{t('projectInvitations:memberListLoadFailed')}</Alert>}
           {planContext ? <>
-            <TextField multiline label={t('crops:history.objectTypes.plantingPlan')} value={planLabel(planContext.plan, locale)}
+            <TextField multiline label={t('crops:history.objectTypes.plantingPlan')} value={planLabel(planContext.plan)}
               sx={formGridFullRowSx} slotProps={{ input: { readOnly: true } }} />
             <TextField multiline label={t('plantingPlans:details.season')} value={planContext.seasonLabel}
               sx={formGridFieldSx} slotProps={{ input: { readOnly: true } }} />
@@ -216,7 +215,7 @@ export default function TaskFormDialog(props: Props) {
               {!selectedPlan && task?.planting_plan && draft.planting_plan === task.planting_plan && (
                 <MenuItem value={task.planting_plan}>{task.planting_plan_name || t('dashboard:form.plan')}</MenuItem>
               )}
-              {props.plans.map((plan) => <MenuItem key={plan.id} value={plan.id}>{planLabel(plan, locale)}</MenuItem>)}
+              {props.plans.map((plan) => <MenuItem key={plan.id} value={plan.id}>{planLabel(plan)}</MenuItem>)}
             </TextField>
             <TextField select label={t('dashboard:board.filters.crop')} value={draft.crop ?? ''}
               disabled={saving || Boolean(draft.planting_plan) || Boolean(task?.source_key)} sx={formGridFieldSx}

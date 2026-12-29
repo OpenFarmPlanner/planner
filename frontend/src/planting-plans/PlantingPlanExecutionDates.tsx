@@ -6,7 +6,7 @@ import { extractApiErrorMessage } from '../api/errors';
 import type { HarvestActualOccurrence, PlantingPlan, PlantingPlanActualDates, Season } from '../api/types';
 import { DetailSection } from '../components/layout/DetailPrimitives';
 import { useTranslation } from '../i18n';
-import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
 import {
   ACTUAL_DATE_FIELDS, getDetailHarvestDates, getPlanActivityDates, isFutureActualDate, planDateDeviationLabel,
   type PlantingPlanDateComparison,
@@ -50,9 +50,8 @@ export function PlanDateComparisonText({ dates, omitMissing = false }: {
   dates: PlantingPlanDateComparison;
   omitMissing?: boolean;
 }) {
-  const { t, i18n } = useTranslation('plantingPlans');
-  const locale = resolveSeasonDateLocale(i18n);
-  const dateLabel = (value: string | null) => value ? formatSeasonDate(value, locale) : t('actualDates.missing');
+  const { t } = useTranslation('plantingPlans');
+  const dateLabel = (value: string | null) => value ? formatCalendarDate(value) : t('actualDates.missing');
   const plannedLabel = dates.plannedDates?.length
     ? dates.plannedDates.map(dateLabel).join(' · ') : dateLabel(dates.planned);
   const difference = planDateDeviationLabel(dates, t);
@@ -92,13 +91,12 @@ interface PlantingPlanExecutionDatesProps {
 export function PlantingPlanExecutionDates({
   plan, group, sourceSeasonId, season, occurrence, showOccurrenceYear, observedFirstHarvest, children, editable, onSaved, onDirtyChange,
 }: PlantingPlanExecutionDatesProps) {
-  const { t, i18n } = useTranslation(['plantingPlans', 'common']);
+  const { t } = useTranslation(['plantingPlans', 'common']);
   const [draft, setDraft] = useState<PlantingPlanActualDates | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const editButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
-  const locale = resolveSeasonDateLocale(i18n);
   const isHarvest = group === 'harvest';
   const dates = isHarvest ? getDetailHarvestDates(plan, season, occurrence)
     : getPlanActivityDates(plan).filter(({ activity }) => activity !== 'harvestStart' && activity !== 'harvestEnd');
@@ -203,7 +201,7 @@ export function PlantingPlanExecutionDates({
                   inputRef={fieldErrors.inputRefFor(field)}
                   error={Boolean(fieldErrors.messageFor(field))}
                   helperText={fieldErrors.messageFor(field) || (date.planned
-                    ? `${t('actualDates.modes.planned')} ${formatSeasonDate(date.planned, locale)}` : undefined)}
+                    ? `${t('actualDates.modes.planned')} ${formatCalendarDate(date.planned)}` : undefined)}
                 />
               );
             })}
@@ -228,7 +226,7 @@ export function PlantingPlanExecutionDates({
             <Typography variant="body2" color="text.secondary">{t('details.noPlannedHarvest')}</Typography>
           )}
           {showObserved && <Typography variant="body2">
-            {t('details.observedFirstHarvest', { date: formatSeasonDate(observedFirstHarvest, locale) })}
+            {t('details.observedFirstHarvest', { date: formatCalendarDate(observedFirstHarvest) })}
           </Typography>}
           {editable && <Button ref={editButton} onClick={() => setDraft({})}>{t('actualDates.edit')}</Button>}
         </Stack>
