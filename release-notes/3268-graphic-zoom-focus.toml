@@ -7,7 +7,7 @@ link = "/app/graphic-planning"
 summary = "Grafik: Nach „Auf Auswahl zoomen“ springt der Tastaturfokus nicht mehr von einem inzwischen gewählten Bedienelement zurück."
 
 [text.en]
-summary = "Graphic: after “Zoom to selection”, the keyboard focus no longer jumps back from a control you have moved to in the meantime."
+summary = "Graphic: after “Zoom to area”, the keyboard focus no longer jumps back from a control you have moved to in the meantime."
 
 [text.fr]
 summary = "Graphique : après un zoom sur la sélection, le focus clavier ne quitte plus la commande choisie entre-temps."
