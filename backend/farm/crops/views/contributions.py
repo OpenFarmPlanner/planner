@@ -29,7 +29,7 @@ from farm.crops.serializers.contributions import (
     ContributionListPageSerializer,
     ContributionListSerializer,
 )
-from farm.models import Project, ProjectMembership, PublicCropChangeProposal
+from farm.models import Project, PublicCropChangeProposal
 from farm.project_context import get_active_project_or_400
 from farm.services import contributions, public_crop_proposals
 
@@ -143,12 +143,7 @@ def _resolve_admin_project(request: Request) -> Project:
     project-bound API/MCP tokens (always locked to ``token.project``).
     """
     project = get_active_project_or_400(request)
-    is_admin = ProjectMembership.objects.filter(
-        user=request.user,
-        project_id=project.pk,
-        role=ProjectMembership.ROLE_ADMIN,
-    ).exists()
-    if not is_admin:
+    if not contributions.can_read_project_contributions(request.user, project.pk):
         raise exceptions.PermissionDenied('Project admin role required.')
     return project
 

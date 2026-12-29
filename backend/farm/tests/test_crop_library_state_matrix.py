@@ -14,6 +14,7 @@ from rest_framework.test import APITestCase as DRFAPITestCase
 from crops.permissions import grant_public_library_moderator_access
 from farm.dev_fixtures.library_state_matrix import (
     CELL_SPECS,
+    CONTRIBUTION_NOTE,
     ESTABLISHED_USERNAME,
     PINNED_FIELD,
     PINNED_HARVEST_DAYS,
@@ -211,6 +212,23 @@ class LibraryStateMatrixTest(DRFAPITestCase):
         self.assertFalse(data['public_change_proposal_pending'])
         self.assertIsNone(data['public_publish_blocked_reason'])
         self.assertTrue(data['is_modified_from_source'])
+
+    def test_decided_contributions_mark_the_values_that_were_not_accepted(self) -> None:
+        for key, fields in (
+            ('contribution_partly_accepted', {'harvest_duration_days'}),
+            ('contribution_rejected', {'growth_duration_days', 'harvest_duration_days'}),
+        ):
+            cell = self.fixture.cells[key]
+            with self.subTest(cell=key):
+                self._login(cell)
+                changes = self.client.get(
+                    f'{API}/crops/{cell.crop_id}/public-sync/',
+                    {'public_crop_id': cell.public_crop_id},
+                ).data['changes']
+                self.assertEqual({change['field'] for change in changes}, fields)
+                for change in changes:
+                    self.assertTrue(change['not_accepted'])
+                    self.assertEqual(change['moderator_note'], CONTRIBUTION_NOTE)
 
     def test_pinned_cells_keep_the_pinned_value_out_of_every_diff(self):
         for key, cell in self.fixture.cells.items():

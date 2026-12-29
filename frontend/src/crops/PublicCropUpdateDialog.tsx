@@ -16,8 +16,9 @@
  * holds every differing field and every pinned field the library changed.
  * "Nur lokal" keeps the project value and pins the field; "Bibliothek" on a
  * pinned field releases the pin. The library value is preselected unless it is
- * empty or the field is already pinned, so confirming never replaces a value
- * with an empty one by itself (`publicCropUpdateChoices.ts`).
+ * empty, the field is already pinned or a moderator did not accept the project
+ * value, so confirming never replaces one of those by itself
+ * (`publicCropUpdateChoices.ts`).
  */
 
 import { useMemo, useState } from 'react';

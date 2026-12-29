@@ -1804,6 +1804,8 @@ class CropViewSet(
                     'push_review_reason': change.push_review_reason,
                     'push_live_reason': change.push_live_reason,
                     'provenance': change.provenance,
+                    'not_accepted': change.not_accepted,
+                    'moderator_note': change.moderator_note,
                 }
                 for change in changes
             ],
@@ -1979,7 +1981,7 @@ class CropViewSet(
         import/update model.
         """
         crop = self.get_object()
-        update_status = build_public_crop_update_status(crop)
+        update_status = build_public_crop_update_status(crop, user=request.user)
         if update_status is None:
             return Response({'available': False})
         public_crop = update_status.public_crop
@@ -2002,6 +2004,8 @@ class CropViewSet(
                     'pinnable': change.pinnable,
                     'pin_blocked_reason': change.pin_blocked_reason,
                     'pull_blocked_reason': change.pull_blocked_reason,
+                    'not_accepted': change.not_accepted,
+                    'moderator_note': change.moderator_note,
                 }
                 for change in update_status.changes
             ],

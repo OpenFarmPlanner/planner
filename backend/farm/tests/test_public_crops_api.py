@@ -4553,6 +4553,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
                 'field': 'variety', 'local_value': 'Nantes', 'public_value': 'Nantes II',
                 'locally_changed': False, 'can_keep_local': False,
                 'pinnable': False, 'pin_blocked_reason': 'identity', 'pull_blocked_reason': None,
+                'not_accepted': False, 'moderator_note': '',
             }],
         )
         imported.refresh_from_db()
@@ -4698,6 +4699,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
                 'field': 'variety', 'local_value': 'Nantes', 'public_value': 'Nantes II',
                 'locally_changed': False, 'can_keep_local': False,
                 'pinnable': False, 'pin_blocked_reason': 'identity', 'pull_blocked_reason': None,
+                'not_accepted': False, 'moderator_note': '',
             }],
         )
 
@@ -10678,6 +10680,8 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
             'pinnable': True,
             'pin_blocked_reason': None,
             'pull_blocked_reason': None,
+            'not_accepted': False,
+            'moderator_note': '',
         }])
 
     def test_pull_keep_local_pins_the_field_and_does_not_overwrite_it(self):

@@ -94,7 +94,8 @@ export function getDefaultSyncChoice(
   { allowLocal = false, keepPrivateValuesLocally = false }: PublicCropSyncChoiceOptions = {},
 ): PublicCropSyncChoice {
   // A field the user already pinned stays pinned unless they release it here.
-  if (allowLocal && change.pinned && canKeepSyncFieldLocally(change)) return 'local';
+  // So does a value a moderator did not accept: confirming never replaces it.
+  if (allowLocal && (change.pinned || change.not_accepted) && canKeepSyncFieldLocally(change)) return 'local';
   if (!change.pushable) return 'library';
   // A value the variety only inherits from the private general crop is a
   // project default, not variety data: sharing it is an explicit choice.

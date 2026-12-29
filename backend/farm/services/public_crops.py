@@ -135,6 +135,13 @@ from farm.services.public_crop_name_suggestions import (
     find_name_suggestions,
     find_type_name_match,
 )
+from farm.services.public_crop_sync_state import (
+    NotAcceptedValue,
+    is_derived_germination_difference,
+    is_library_update,
+    not_accepted_values,
+    readable_decision_notes,
+)
 from farm.services.public_crop_trade_names import (
     find_variety_identity_conflict,
     matched_trade_name,
@@ -2863,6 +2870,10 @@ class PublicCropSyncField:
     # ``None`` when it would wait for review or contributor trust is inactive.
     push_live_reason: str | None = None
     provenance: dict[str, Any] | None = None
+    # The project's value is one a moderator did not accept (#3232), with the
+    # note on that decision when the reader may see it.
+    not_accepted: bool = False
+    moderator_note: str = ''
 
 
 @dataclass(frozen=True)
@@ -3019,7 +3030,6 @@ def build_public_crop_sync_preview(
     without a local value can only take the library's value: it is neither
     ``pushable`` nor ``pinnable`` (reason ``empty``).
     """
-    from farm.germination import REQUIREMENT_LEGACY_VALUES
     from farm.services.public_crop_provenance import (
         can_write_protected_public_crop,
         effective_group_provenance,
@@ -3050,13 +3060,13 @@ def build_public_crop_sync_preview(
             if field in pushable and not is_unset_crop_value(local_value)
         },
     )
+    not_accepted = not_accepted_values(
+        crop, public_crop, (change for change in sync_changes if change[0] not in pinned),
+    )
+    notes = readable_decision_notes(crop, not_accepted, user)
     preview = []
     for field, local_value, public_value in sync_changes:
-        if field == 'germination_types' and not any(
-            sum(kind in (value or []) for kind in axis.values()) > 1
-            for value in (local_value, public_value)
-            for axis in REQUIREMENT_LEGACY_VALUES.values()
-        ):
+        if is_derived_germination_difference(field, local_value, public_value):
             # Canonical axes already express this decision independently.
             # Preserve ambiguous historical flags as a reviewable difference.
             continue
@@ -3103,6 +3113,8 @@ def build_public_crop_sync_preview(
                 if trust_active and push_blocked_reason is None else None
             ),
             provenance=provenance,
+            not_accepted=field in not_accepted,
+            moderator_note=notes.get(field, ''),
         ))
     return preview
 
@@ -7660,6 +7672,9 @@ class PublicCropFieldChange:
     pin_blocked_reason: str | None = None
     # Why applying the update leaves this field alone (``PULL_BLOCKED_*``, #1252).
     pull_blocked_reason: str | None = None
+    # See :class:`PublicCropSyncField`.
+    not_accepted: bool = False
+    moderator_note: str = ''
 
 
 @dataclass(frozen=True)
@@ -7805,14 +7820,30 @@ def is_project_crop_up_to_date(
     Mirrors the ``unchanged`` outcome of
     :func:`import_public_crop_into_project` in ``auto`` mode, so the UI can
     disable the "update in project" action up front instead of letting the user
-    discover the no-op by clicking. A locally modified copy is *not* up to date:
-    that import path raises the conflict the dialog resolves.
+    discover the no-op by clicking. A locally modified copy with changes of its
+    own is *not* up to date: that import path raises the conflict the dialog
+    resolves. One that matches the entry is, and so is one whose only
+    differences were not accepted by a moderator (#3232).
     """
-    if crop.is_modified_from_source:
-        return False
-    if crop.source_public_version == public_crop.version:
+    same_version = crop.source_public_version == public_crop.version
+    if same_version and not crop.is_modified_from_source:
         return True
-    return not public_crop_field_changes(crop, public_crop, index)
+    changes = public_crop_field_changes(crop, public_crop, index)
+    if not same_version and is_library_update(crop, changes):
+        return False
+    return (
+        not crop.is_modified_from_source or not changes
+        or bool(_all_not_accepted_values(crop, public_crop, changes))
+    )
+
+
+def _all_not_accepted_values(
+    crop: Crop, public_crop: PublicCrop, changes: Sequence[tuple[str, Any, Any]],
+) -> dict[str, NotAcceptedValue]:
+    """The not accepted value of every difference, or nothing when another one is open."""
+    changes = [change for change in changes if not is_derived_germination_difference(*change)]
+    values = not_accepted_values(crop, public_crop, changes)
+    return values if len(values) == len(changes) else {}
 
 
 def has_pending_public_crop_update(
@@ -7824,15 +7855,17 @@ def has_pending_public_crop_update(
     Version-based first — the entry moved past the version this copy imported —
     but a bump that changed none of the compared fields (a translation-only
     edit, or a value the copy already matches) is not a pending update: there is
-    nothing to review, to block a push over, or to announce. Both checks run
-    in memory over the already-``select_related``-ed ``source_public_crop``.
+    nothing to review, to block a push over, or to announce. Neither is a
+    difference only the copy made: the library must have changed a differing
+    field since that version (:func:`is_library_update`, #3232). Lists attach a
+    ``LibrarySyncIndex`` so the baseline costs no query per row.
     """
     public_crop = crop.source_public_crop
     if public_crop is None or public_crop.status != PublicCrop.STATUS_PUBLISHED:
         return False
     if crop.source_public_version == public_crop.version:
         return False
-    return bool(public_crop_update_changes(crop, index))
+    return is_library_update(crop, public_crop_update_changes(crop, index))
 
 
 def is_public_crop_update_rejected(
@@ -7860,6 +7893,9 @@ def has_open_public_crop_update(
     return not is_public_crop_update_rejected(crop, index)
 
 
+VALUES_NOT_ACCEPTED = 'values_not_accepted'
+
+
 def resolve_public_publish_block(
     crop: Crop,
     owned_public_crop: PublicCrop | None,
@@ -7882,6 +7918,9 @@ def resolve_public_publish_block(
       pushing would silently undo the very change they declined.
     - ``no_local_changes``: the copy's published fields already match the
       public entry, so there is nothing to contribute.
+    - ``values_not_accepted``: every difference is a value a moderator did not
+      accept (#3232). A hint for the UI like ``no_local_changes``: proposing
+      one of them again stays possible.
 
     ``entry_withdrawn`` / ``entry_removed`` rank before all of them: the link
     is kept but the entry is not published, so neither pushing nor pulling is
@@ -7895,9 +7934,9 @@ def resolve_public_publish_block(
         # No entry of the user's own to update. A push would fork a new entry,
         # so it is only worth offering when the copy actually diverges from the
         # public source it was imported from.
-        if crop.source_public_crop_id and not public_crop_update_changes(crop, index):
-            return 'no_local_changes'
-        return None
+        if not crop.source_public_crop_id or has_open_public_crop_update(crop, index):
+            return None
+        return _linked_entry_publish_block(crop, index)
 
     if crop.source_public_crop_id == owned_public_crop.id:
         if has_pending_public_crop_update(crop, index):
@@ -7909,9 +7948,9 @@ def resolve_public_publish_block(
         # apply clears it) — a copy edited then edited back, or overtaken by a
         # matching public edit, still carries it. Compare the actual fields so
         # a copy that matches the entry reports nothing to contribute.
-        if not crop.is_modified_from_source or not public_crop_update_changes(crop, index):
+        if not crop.is_modified_from_source:
             return 'no_local_changes'
-        return None
+        return _linked_entry_publish_block(crop, index)
 
     pinned = effective_library_pinned_fields(crop)
     local = _comparable_copy_fields(_resolved_comparison_fields(crop, index))
@@ -7929,6 +7968,23 @@ def resolve_public_publish_block(
     ):
         return 'no_local_changes'
     return None
+
+
+def _linked_entry_publish_block(crop: Crop, index: GeneralCropIndex | None) -> str | None:
+    """Whether the copy differs from its linked entry by anything still worth contributing."""
+    changes = public_crop_update_changes(crop, index)
+    if not changes:
+        return 'no_local_changes'
+    if _all_not_accepted_values(crop, crop.source_public_crop, changes):
+        return VALUES_NOT_ACCEPTED
+    return None
+
+
+def not_accepted_value_count(crop: Crop, index: GeneralCropIndex | None = None) -> int:
+    """How many values a copy in the ``values_not_accepted`` state has."""
+    return len(_all_not_accepted_values(
+        crop, crop.source_public_crop, public_crop_update_changes(crop, index),
+    ))
 
 
 def reject_public_crop_update(crop: Crop, *, user: User | None = None) -> Crop:
@@ -7949,18 +8005,24 @@ def reject_public_crop_update(crop: Crop, *, user: User | None = None) -> Crop:
     return crop
 
 
-def build_public_crop_update_status(crop: Crop) -> PublicCropUpdateStatus | None:
+def build_public_crop_update_status(
+    crop: Crop, *, user: User | None = None,
+) -> PublicCropUpdateStatus | None:
     """The field-level preview of the pending library update, or None if there is none.
 
     Still built after a rejection so the user can reopen the diff and change
     their mind without waiting for another public edit. Returns None when the
     linked entry only bumped its version without changing a compared field.
+    ``user`` is the reader, who decides which moderator notes are included.
     """
     if not has_pending_public_crop_update(crop):
         return None
     public_crop = crop.source_public_crop
     local_changes = public_update_local_changes(crop, public_crop)
     keepable = public_update_keepable_fields(crop, public_crop)
+    field_changes = public_crop_update_changes(crop)
+    not_accepted = not_accepted_values(crop, public_crop, field_changes)
+    notes = readable_decision_notes(crop, not_accepted, user)
     changes = [
         PublicCropFieldChange(
             field=field,
@@ -7974,8 +8036,10 @@ def build_public_crop_update_status(crop: Crop) -> PublicCropUpdateStatus | None
                 else library_pin_blocked_reason(crop, field, local_value) or PIN_BLOCKED_EMPTY
             ),
             pull_blocked_reason=library_pull_blocked_reason(crop, field, public_value),
+            not_accepted=field in not_accepted,
+            moderator_note=notes.get(field, ''),
         )
-        for field, local_value, public_value in public_crop_update_changes(crop)
+        for field, local_value, public_value in field_changes
     ]
     return PublicCropUpdateStatus(
         public_crop=public_crop,
@@ -8303,9 +8367,6 @@ def import_public_crop_into_project(
     if pin_fields:
         raise LibraryPinnedFieldsError(pin_fields, code='library_pin_field_not_in_update')
 
-    if existing.is_modified_from_source:
-        raise PublicCropImportConfirmationRequiredError(existing_crop=existing)
-
     # A version bump that changed none of the compared fields (a
     # translation-only edit, or values this copy already matches) is not a real
     # update: applying it would clear species-invariant overrides and record a
@@ -8315,6 +8376,8 @@ def import_public_crop_into_project(
     # `project_import_status.is_up_to_date` reads it to disable the action.
     if is_project_crop_up_to_date(existing, public_crop) and not unpin_fields:
         return existing, 'unchanged'
+    if existing.is_modified_from_source:
+        raise PublicCropImportConfirmationRequiredError(existing_crop=existing)
 
     with revision_actor(user):
         crop = _apply_public_crop_update(
