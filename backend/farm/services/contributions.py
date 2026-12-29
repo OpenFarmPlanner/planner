@@ -140,6 +140,22 @@ def status_counts_for_queryset(queryset: QuerySet[PublicCropChangeProposal]) -> 
     return {CONTRIBUTION_STATUS_ALL: total, **counts}
 
 
+def decision_group_outcomes(proposal: PublicCropChangeProposal) -> list[dict[str, Any]]:
+    """Which proposed values a field-group review took over, with the contributor-visible notes.
+
+    Shared by the decision notification and the conversation, so both list the
+    same result (#3233). Empty when the proposal was not decided group by group.
+    """
+    return [
+        {
+            'fields': record['fields'],
+            'decision': record['decision'],
+            **({'note': record['note']} if record.get('note') else {}),
+        }
+        for record in proposal.group_decisions or []
+    ]
+
+
 def serialize_contribution_contributor(
     proposal: PublicCropChangeProposal,
     *,
