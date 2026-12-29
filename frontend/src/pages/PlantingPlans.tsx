@@ -176,6 +176,7 @@ import { resolveSpacingEditCropId } from "../crops/varietyValueSource";
 import {
   getExplicitPropagationStart,
   getPlanSowingSchedule,
+  getPlantingDateFromHarvestStart,
   getPlantingDateFromSowingDate,
   isDirectSowingPlan,
   PURCHASED_TRANSPLANT,
@@ -183,7 +184,9 @@ import {
 import {
   areaPlanInput,
   findPlanCrop,
+  planFormHarvestStart,
   planFormStartDates,
+  plantingDateFromHarvestStart,
   plantingDateFromSowingDate,
   propagationChange,
   sowingDateDisabledReason,
@@ -228,14 +231,14 @@ import {
 import { individualPlantGraphicPath } from "../planting-plans/individualPlantRoutes";
 import { explicitRowFields, hasExplicitRows, type ExplicitRowFields } from "../planting-plans/explicitRows";
 import { isDirectAreaPlacement } from "../planting-plans/cropLayoutPlacement";
-import { resolvePlantingPlanCellLock, type PlantingPlanLockRow } from "../planting-plans/plantingPlanLockedCells";
+import { harvestStartLockText, resolvePlantingPlanCellLock, type PlantingPlanLockRow } from "../planting-plans/plantingPlanLockedCells";
 import { createPlantingPlanSortValueReader } from "../planting-plans/plantingPlanSortValue";
 import { getPlantingPattern, PLANTING_PATTERN_LABELS, type PlantingPattern } from "../planting-plans/plantingPattern";
 import { useIndividualPlanGeneration } from '../planting-plans/useIndividualPlanGeneration';
 import { IndividualPlanGenerationRequest } from '../planting-plans/IndividualPlanGenerationRequest';
 import {
   ACTUAL_DATE_FIELDS, displayedPlanDate, displayedPlanDates, getMissingPlannedHarvestReason, getPlanColumnDates, PLANTING_PLAN_DATE_COLUMNS,
-  actualFieldStartPayload, isFutureActualDate, isRecordablePlannedStart, plannedDatesFromColumn, plantingDateActivity, getPlanDateReadOnlyReason, hasInformativeDateComparison, hasOnlyActualDate, showsActualOnlyHint, planDateDeviation, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
+  actualFieldStartPayload, isFutureActualDate, isHarvestStartLinked, isRecordablePlannedStart, plannedDatesFromColumn, plantingDateActivity, getPlanDateReadOnlyReason, hasInformativeDateComparison, hasOnlyActualDate, showsActualOnlyHint, planDateDeviation, withLinkedHarvestDates, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
 } from "../planting-plans/plantingPlanActualDates";
 import { usePlantingPlanDateMode } from "../planting-plans/usePlantingPlanDateMode";
 import { ActualOnlyPlanDateCell, ActualPlanDateCell, DateComparisonTooltipText, PlannedHarvestTooltipText, PlantingPlanDateModeSelect, RecordedPlanDateCell, type ActualPlanDateDrafts, type FutureActualDateAlert } from "../planting-plans/PlantingPlanDateCells";
@@ -309,7 +312,10 @@ const DEFAULT_HIDDEN_FIELDS = [
   "season_status", "expected_harvest", "actual_harvest", "crop_loss_count", "planting_pattern", "bed_metres", "planning_type",
 ];
 // The cultivation-type column chooses the growing method too (#2912).
-const PLAN_COMPANION_FIELDS = { cultivation_type: ["growing_method"] };
+const PLAN_COMPANION_FIELDS = {
+  crop: ["planned_propagation_start_date"],
+  cultivation_type: ["growing_method", "planned_propagation_start_date"],
+};
 const FOCUSABLE_SUMMARY_FIELDS = ["expected_harvest", "actual_harvest", "crop_loss_count"];
 const DEFAULT_PLAN_SORT: GridSortModel = [{ field: "planting_date", sort: "asc" }];
 const PLAN_NOTES_FIELDS = [{
@@ -321,6 +327,12 @@ const PLAN_NOTES_FIELDS = [{
 }];
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A typed date that is not one (yet), as `DateEditCell` leaves it in the row. */
+const hasInvalidDateText = (value: unknown, language?: string): boolean => (
+  Boolean(value) && toGridDateValue(value, language) === null
+);
+type LinkedDateField = "sowing_date" | "planting_date" | "harvest_date";
 
 const isCarriedOverPlan = (row: PlantingPlanRow): boolean => Boolean(row.carried_over);
 const canDocumentPlan = (row: PlantingPlanRow): boolean => (
@@ -473,15 +485,6 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (!isDirectSowingPlan(row) || !errors[hidden]) return errors;
     const { [hidden]: moved, ...rest } = errors;
     return { ...rest, [shown]: rest[shown] ?? moved };
-  }, []);
-  // A crop or cultivation type change that makes a plan a direct sowing, or ends one, changes
-  // which date cells take an editor, so the open edit session starts again (#3208).
-  const syncDirectSowingEditCells = useCallback((before: PlantingPlanRow): void => {
-    window.setTimeout(() => gridCommandApiRef.current?.restartRowEdits?.(
-      (row) => row.id === before.id
-        && isDirectSowingPlan(row as PlantingPlanRow) !== isDirectSowingPlan(before),
-      { keepFocus: true },
-    ), 0);
   }, []);
   const bedPickerOptions = useMemo(() => buildBedPickerResults(beds, fields, locations, numberLocale), [beds, fields, locations, numberLocale]);
   const bedPickerOptionsById = useMemo(() => new Map(
@@ -777,14 +780,14 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   // Track which field was last edited (for determining API payload)
   const lastEditedFieldRef = useRef<"area_m2" | "plants_count" | null>(null);
   const lastSubmittedAreaFieldRef = useRef<"area_m2" | "plants_count">("area_m2");
-  // Same idea for the Aussaattermin/Pflanztermin pair: only planting_date is
-  // persisted, so mapToApiData recomputes it from sowing_date itself rather
+  // Same idea for the linked Aussaattermin/Pflanztermin/Erntebeginn: only planting_date
+  // is persisted, so mapToApiData recomputes it from the edited date itself rather
   // than trusting the grid's own row assembly for the edited field — MUI's
   // internal row-edit-state replay doesn't reliably keep a derived sibling
   // field in sync when both columns carry their own preProcessEditCellProps
   // (confirmed via trace: the sibling revalidation pass it triggers on every
   // keystroke re-asserts a stale snapshot of the other field's value).
-  const lastEditedDateFieldRef = useRef<"sowing_date" | "planting_date" | null>(null);
+  const lastEditedDateFieldRef = useRef<{ rowId: GridRowId; field: LinkedDateField } | null>(null);
   // Set for the duration of a programmatic setEditCellValue call that
   // live-carries a coupled partner field (see applyLinkedAreaPlantsValue /
   // applyLinkedDateValue below). setEditCellValue re-runs that field's own
@@ -799,7 +802,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   // below) and implicitly hidden once the row leaves edit mode, since the
   // cellClassName checks below also require api.getCellMode === 'edit'.
   const [linkedPartnerHighlight, setLinkedPartnerHighlight] = useState<
-    { rowId: GridRowId; field: "sowing_date" | "planting_date" | "area_m2" | "plants_count" } | null
+    { rowId: GridRowId; fields: readonly string[] } | null
   >(null);
   const {
     areaValidationDialog,
@@ -893,12 +896,15 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
   // A copy is a new plan, so it starts unassigned instead of reusing a removed bed.
   const duplicateWithoutRemovedArea = useCallback((row: PlantingPlanRow): PlantingPlanRow => {
-    const copy = { ...duplicatePlanRow(row), historical_area: false };
+    // Only the planting date is copied, so a fixed harvest date gives way to the calculated one (#3212).
+    const copy = withLinkedHarvestDates(
+      { ...duplicatePlanRow(row), historical_area: false }, cropById.get(row.crop ?? undefined),
+    );
     return getHistoricalAreaKind(row) ? {
       ...copy, bed: 0, bed_name: "", field_id: undefined, field_name: undefined,
       location_id: undefined, location_name: undefined,
     } : copy;
-  }, [getHistoricalAreaKind]);
+  }, [cropById, getHistoricalAreaKind]);
 
   const projectDefaultBedWidthM = activeProjectMembership?.project_default_bed_width_m;
   const getBedMetresWidth = useCallback((row: PlantingPlanRow): BedMetresWidth => resolveBedMetresWidth(
@@ -988,12 +994,61 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return typeof count === 'number' && Number.isSafeInteger(count) && count > 0 ? count : null;
   };
 
-  const getPlantingDateToSave = (row: PlantingPlanRow, crop: Crop | undefined) => {
+  /** The stored planting date: from the linked date entered last in this row, else as it stands. */
+  const getPlantingDateToSave = useCallback((row: PlantingPlanRow, crop: Crop | undefined): string | null => {
+    const planting = toIsoDateString(row.planting_date);
+    const source = lastEditedDateFieldRef.current?.rowId === row.id ? lastEditedDateFieldRef.current.field : null;
+    if (source === 'harvest_date') {
+      const harvestStart = toIsoDateString(toGridDateValue(row.harvest_date, uiLanguage));
+      return harvestStart && isHarvestStartLinked(row, crop)
+        ? getPlantingDateFromHarvestStart(harvestStart, row, crop) : planting;
+    }
     const sowing = toIsoDateString(row.sowing_date);
-    return sowing && !getExplicitPropagationStart(row, crop) && lastEditedDateFieldRef.current === 'sowing_date'
+    return sowing && !getExplicitPropagationStart(row, crop) && source === 'sowing_date'
       && row.cultivation_type !== PURCHASED_TRANSPLANT
-      ? getPlantingDateFromSowingDate(sowing, row, crop) : toIsoDateString(row.planting_date);
-  };
+      ? getPlantingDateFromSowingDate(sowing, row, crop) : planting;
+  }, [uiLanguage]);
+
+  // A change of crop, cultivation or planning type can lock or unlock a date cell, for a direct
+  // sowing (#3208) or the harvest start (#3212), and brings its own durations. The date entered
+  // last stays and the linked ones follow; only a changed lock starts the edit session again.
+  const syncDateEditCells = useCallback((before: PlantingPlanRow): void => {
+    const cropOf = (row: PlantingPlanRow) => cropById.get(row.crop ?? undefined);
+    const linkedDatesOf = (row: PlantingPlanRow): Partial<PlantingPlanRow> => {
+      const planting = getPlantingDateToSave(row, cropOf(row));
+      if (!isHarvestStartLinked(row, cropOf(row))) {
+        return isHarvestStartLinked(before, cropOf(before)) ? { harvest_date: null, harvest_end_date: null } : {};
+      }
+      const { harvest_date, harvest_end_date } = withLinkedHarvestDates({ ...row, planting_date: planting }, cropOf(row));
+      return { planting_date: planting, harvest_date, harvest_end_date };
+    };
+    const movedDatesOf = (row: PlantingPlanRow): Partial<PlantingPlanRow> => {
+      const dates = linkedDatesOf(row);
+      const sowing = getExplicitPropagationStart(row, cropOf(row))
+        ? null : getPlanSowingSchedule({ ...row, ...dates }, cropOf(row))?.sowingDate;
+      return Object.fromEntries(Object.entries(sowing ? { ...dates, sowing_date: sowing } : dates)
+        .filter(([field, value]) => toIsoDateString(value) !== toIsoDateString(row[field as LinkedDateField])));
+    };
+    const lockedDatesOf = (row: PlantingPlanRow): string => [
+      isHarvestStartLinked(row, cropOf(row)), isDirectSowingPlan(row),
+      getPlanDateReadOnlyReason(row, 'sowing_date', 'planned', true, cropOf(row)) === null,
+    ].join();
+    window.setTimeout(() => {
+      const grid = gridCommandApiRef.current;
+      grid?.restartRowEdits?.(
+        (current) => {
+          const row = current as PlantingPlanRow;
+          return row.id === before.id && (lockedDatesOf(row) !== lockedDatesOf(before)
+            // Its planting date has no editor to write into.
+            || (isDirectSowingPlan(row) && 'planting_date' in movedDatesOf(row)));
+        },
+        { keepFocus: true, getValues: (row) => linkedDatesOf(row as PlantingPlanRow) },
+      );
+      linkedPartnerUpdateInProgressRef.current = true;
+      void Promise.resolve(grid?.setEditCellValues?.(before.id, (row) => movedDatesOf(row as PlantingPlanRow)))
+        .finally(() => { linkedPartnerUpdateInProgressRef.current = false; });
+    }, 0);
+  }, [cropById, getPlantingDateToSave]);
 
   const generateIndividualPositions = (
     parent: PlacementParent, crop: Crop, date: string, countValue: unknown,
@@ -1183,7 +1238,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   }, [activeSeasonId, applySavedActualDates, plantingPlanGridAPI, reloadPlans]);
 
   // "Use as planned date" for a date no one has reached yet (#3205). Null where the Planned
-  // view has no date to edit: harvest dates are calculated there.
+  // view has no date of its own to edit: the harvest follows the planting date there.
   const getUseAsPlannedDate = useCallback((
     row: PlantingPlanRow, field: PlantingPlanDateColumn, dates: PlantingPlanDateComparison, value: string,
   ): (() => void) | null => {
@@ -1259,9 +1314,12 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     renderPlanned: (comparison: ReactNode, row: PlantingPlanRow, markComparison: boolean) => ReactNode,
   ) => {
     const field = params.field as PlantingPlanDateColumn;
-    const getCurrentRow = () => params.api?.getRowMode?.(params.id) === 'edit'
+    const isEditing = params.api?.getRowMode?.(params.id) === 'edit';
+    const getCurrentRow = () => isEditing
       ? params.api.getRowWithUpdatedValues(params.id, field) as PlantingPlanRow : params.row;
-    const row = getCurrentRow();
+    // The calculated harvest end follows the dates being edited (#3212).
+    const row = isEditing && field === 'harvest_end_date' && displayDateMode === 'planned'
+      ? withLinkedHarvestDates(getCurrentRow(), cropById.get(getCurrentRow().crop ?? undefined)) : getCurrentRow();
     if (field === 'sowing_date' || field === 'planting_date') moveFieldStartDraft(params.id, row);
     const dates = getColumnDates(row, field);
     const crop = cropById.get(row.crop ?? undefined);
@@ -1330,21 +1388,23 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return `${t('plantingPlans:actualDates.modes.planned')} ${t(`plantingPlans:actualDates.activities.${activity}`)}`;
   }, [getColumnDates, t]);
 
-  const renderCalculatedHarvestDateCell = useCallback((
+  const renderHarvestDateCell = useCallback((
     params: GridRenderCellParams<PlantingPlanRow, Date | null>,
   ) => renderDateCell(params, (comparison, row, markComparison) => {
     const field = params.field as 'harvest_date' | 'harvest_end_date';
     const dates = getColumnDates(row, field);
     const compactPlannedTooltip = displayDateMode === 'planned' && !dates.actual;
     const hasPlannedHarvest = Boolean(dates.planned) || (dates.plannedDates?.length ?? 0) > 0;
-    const calculatedReason = hasPlannedHarvest ? t('plantingPlans:actualDates.readOnlyReasons.calculated') : null;
+    // Null for a harvest start that can be entered (#3212).
+    const lockReason = displayDateMode === 'planned' ? getDateReadOnlyReason(row, field) ?? null : null;
+    const plannedReason = hasPlannedHarvest ? lockReason : null;
 
     if (dates.plannedDates) {
       const labels = dates.plannedDates.map(formatDateForDisplay);
       const hidesDates = labels.length > 1;
       const text = <SearchHighlightedText text={labels[0] ?? '—'} />;
       const tooltip = compactPlannedTooltip
-        ? (hasPlannedHarvest ? <PlannedHarvestTooltipText dates={dates} readOnlyReason={calculatedReason} /> : null)
+        ? (hasPlannedHarvest ? <PlannedHarvestTooltipText dates={dates} readOnlyReason={plannedReason} /> : null)
         : (comparison ?? (hidesDates ? labels.join(' · ') : null));
       return tooltip
         ? <FullCellTooltip describeChild touchPreview={compactPlannedTooltip || Boolean(comparison)} title={tooltip} cellHasFocus={params.hasFocus}>
@@ -1357,7 +1417,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     const value = (displayDateMode === 'combined' ? dates.estimate : null) ?? plannedValue;
 
     if (!value) {
-      const missingDurationTooltip = getMissingHarvestTooltipText(row, field);
+      const missingDurationTooltip = lockReason ?? getMissingHarvestTooltipText(row, field);
       const tooltip = compactPlannedTooltip
         ? <PlannedHarvestTooltipText dates={dates} missingReason={missingDurationTooltip} />
         : <>{comparison}{missingDurationTooltip}</>;
@@ -1369,15 +1429,15 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     }
 
     const overlaps = field === "harvest_end_date" ? getRowHarvestOverlaps(row) : null;
-    const tooltipContent = compactPlannedTooltip
-      ? <PlannedHarvestTooltipText dates={dates} readOnlyReason={calculatedReason} />
-      : comparison;
+    const plannedTooltip = plannedReason || dates.estimate
+      ? <PlannedHarvestTooltipText dates={dates} readOnlyReason={plannedReason} /> : null;
+    const tooltipContent = compactPlannedTooltip ? plannedTooltip : comparison;
     return (
       <HarvestOverlapDateCell overlaps={overlaps} cellHasFocus={params.hasFocus} tooltipContent={tooltipContent} markTooltipContent={markComparison}>
         <SearchHighlightedText text={formatDateForDisplay(value)} />
       </HarvestOverlapDateCell>
     );
-  }), [displayDateMode, formatDateForDisplay, getColumnDates, getMissingHarvestTooltipText, getRowHarvestOverlaps, renderDateCell, t]);
+  }), [displayDateMode, formatDateForDisplay, getColumnDates, getDateReadOnlyReason, getMissingHarvestTooltipText, getRowHarvestOverlaps, renderDateCell]);
 
   // Read as primitive booleans, not the `columnVisibilityModel` object
   // itself, in the columns useMemo's dependency array below: the model's
@@ -1497,7 +1557,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         ...cropColumn,
         // Another crop can end a direct sowing: it clears a type it does not offer.
         preProcessEditCellProps: (params) => {
-          if (params.hasChanged) syncDirectSowingEditCells(params.row as PlantingPlanRow);
+          if (params.hasChanged) syncDateEditCells(params.row as PlantingPlanRow);
           return cropColumn.preProcessEditCellProps!(params);
         },
         width: dynamicWidths.crop,
@@ -1596,7 +1656,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           };
         },
         preProcessEditCellProps: (params) => {
-          if (params.hasChanged) syncDirectSowingEditCells(params.row as PlantingPlanRow);
+          if (params.hasChanged) syncDateEditCells(params.row as PlantingPlanRow);
           return { ...params.props, error: !params.props.value };
         },
       },
@@ -1614,6 +1674,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           // An untouched cell leaves the row alone, so a crop change can reset the type.
           if (!isPlanningType(value) || (original && value === getRowPlanningType(original))) return row;
           return { ...row, planning_type: value };
+        },
+        preProcessEditCellProps: (params) => {
+          if (params.hasChanged) syncDateEditCells(params.row as PlantingPlanRow);
+          return params.props;
         },
       },
       {
@@ -1663,7 +1727,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 bedId: bedId || null,
                 cropId: typeof draft.crop === "number" && draft.crop > 0 ? draft.crop : null,
                 plantingDate: toPlanIsoDate(draft.planting_date),
-                endDate: getPlanOccupancyEndIso(draft),
+                endDate: getPlanOccupancyEndIso(
+                  isEditing ? withLinkedHarvestDates(draft, cropById.get(draft.crop ?? undefined)) : draft,
+                ),
                 areaSqm: toAreaNumericValue(draft.area_m2 ?? draft.area_usage_sqm, numberLocale),
                 planId: row.isNew ? null : row.id,
                 cultivationType: draft.cultivation_type,
@@ -1735,7 +1801,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             return { ...params.props, error: false };
           }
           if (params.hasChanged && !linkedPartnerUpdateInProgressRef.current) {
-            lastEditedDateFieldRef.current = "sowing_date";
+            lastEditedDateFieldRef.current = { rowId: params.row.id, field: "sowing_date" };
           }
           const isoValue = toIsoDateString(toGridDateValue(params.props.value, uiLanguage));
           if (!isoValue || !ISO_DATE_RE.test(isoValue)) {
@@ -1787,7 +1853,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         },
         preProcessEditCellProps: (params) => {
           if (params.hasChanged && !linkedPartnerUpdateInProgressRef.current) {
-            lastEditedDateFieldRef.current = "planting_date";
+            lastEditedDateFieldRef.current = { rowId: params.row.id, field: "planting_date" };
           }
           const isoValue = toIsoDateString(toGridDateValue(params.props.value, uiLanguage));
           const hasError =
@@ -1803,12 +1869,29 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         width: dynamicWidths.harvestDate,
         renderHeader: () => <GridHeaderHelp label={t("plantingPlans:tableHeaders.harvestStartDate")}
           description={t("plantingPlans:tooltips.calculatedHarvestStartDate")} />,
-        editable: false,
+        editable: true,
         type: "date",
         valueGetter: (_value, row) => toGridDateValue(getColumnDates(row, 'harvest_date').planned, uiLanguage),
         valueFormatter: formatGridDate,
-        cellClassName: FULL_CELL_TOOLTIP_CELL_CLASS,
-        renderCell: renderCalculatedHarvestDateCell,
+        cellClassName: (params) => [
+          FULL_CELL_TOOLTIP_CELL_CLASS, getLinkedPartnerHighlightClassName(params),
+        ].filter(Boolean).join(" "),
+        renderCell: renderHarvestDateCell,
+        renderEditCell: (params) => {
+          const editedRow = params.api.getRowWithUpdatedValues(params.id, params.field) as PlantingPlanRow;
+          if (isActualDateEditor(editedRow, params.field) || getDateReadOnlyReason(editedRow, params.field)) {
+            return renderHarvestDateCell(params);
+          }
+          return <DateEditCell {...params} ariaLabel={plannedDateLabel(editedRow, 'harvest_date')}
+            onCommitted={value => applyLinkedDateValue(params, "harvest_date", value)} />;
+        },
+        // Moves the planting date (#3212), whose own cell reports a date outside the season.
+        preProcessEditCellProps: (params) => {
+          if (params.hasChanged && !linkedPartnerUpdateInProgressRef.current) {
+            lastEditedDateFieldRef.current = { rowId: params.row.id, field: "harvest_date" };
+          }
+          return { ...params.props, error: hasInvalidDateText(params.props.value, uiLanguage) };
+        },
       },
       {
         field: "harvest_end_date",
@@ -1823,7 +1906,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         valueGetter: (_value, row) => toGridDateValue(getColumnDates(row, 'harvest_end_date').planned, uiLanguage),
         valueFormatter: formatGridDate,
         cellClassName: FULL_CELL_TOOLTIP_CELL_CLASS,
-        renderCell: renderCalculatedHarvestDateCell,
+        renderCell: renderHarvestDateCell,
       },
       {
         field: "area_m2",
@@ -2093,7 +2176,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       getRowHarvestOverlaps,
       getRowPlanningType,
       planningTypeOptions,
-      renderCalculatedHarvestDateCell,
+      renderHarvestDateCell,
       getRowSowingSchedule,
       isActualDateEditor,
       displayDateMode,
@@ -2108,7 +2191,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       isPlantingDateWithinSeason,
       isSowingDatePartnerVisible,
       isSowingColumnVisible,
-      syncDirectSowingEditCells,
+      syncDateEditCells,
       getRowPeriodHint,
       isAreaPartnerVisible,
       isPlantsPartnerVisible,
@@ -2152,7 +2235,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const getLinkedPartnerHighlightClassName = (params: GridCellParams<PlantingPlanRow>): string =>
     linkedPartnerHighlight !== null
       && linkedPartnerHighlight.rowId === params.id
-      && linkedPartnerHighlight.field === params.field
+      && linkedPartnerHighlight.fields.includes(params.field)
       && params.api.getCellMode(params.id, params.field) === "edit"
       ? "ofp-cell-linked-highlight"
       : "";
@@ -2217,7 +2300,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (partnerField === "area_m2") {
       await setBedMetresFromArea(params, partnerValue);
     }
-    setLinkedPartnerHighlight({ rowId: params.id, field: partnerField });
+    setLinkedPartnerHighlight({ rowId: params.id, fields: [partnerField] });
   };
 
   const isMaxAreaKeyword = (rawValue: string): boolean => (
@@ -2271,7 +2354,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       linkedPartnerUpdateInProgressRef.current = false;
     }
     await applyLinkedAreaPlantsValue(params, "area_m2", areaInput, false);
-    setLinkedPartnerHighlight({ rowId: params.id, field: "area_m2" });
+    setLinkedPartnerHighlight({ rowId: params.id, fields: ["area_m2"] });
   };
 
   const getBedMetresReadOnlyReason = (row: PlantingPlanRow): string | null => {
@@ -2280,16 +2363,14 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   };
 
   /**
-   * Live-carries the Aussaattermin/Pflanztermin pair, using the same
-   * `getPlanSowingSchedule`/`getPlantingDateFromSowingDate` helpers the save
-   * path and the Anbaukalender use (see planSowingDate.ts). Skips silently
-   * for a crop with no resolvable propagation duration — `getPlanSowingSchedule`
-   * then returns a null `sowingDate`, the same condition that already makes
-   * the Aussaattermin cell itself non-editable.
+   * Live-carries the linked Aussaattermin, Pflanztermin and Erntebeginn (#3212), using
+   * the same helpers the save path and the Anbaukalender use (see planSowingDate.ts).
+   * Skips silently what cannot be computed: a sowing date without a propagation
+   * duration, a harvest start without a growth duration. Those cells have no editor.
    */
   const applyLinkedDateValue = async (
     params: GridRenderEditCellParams<PlantingPlanRow>,
-    source: "sowing_date" | "planting_date",
+    source: LinkedDateField,
     value: Date | null,
   ): Promise<void> => {
     setLinkedPartnerHighlight(null);
@@ -2297,43 +2378,24 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (!isoValue) {
       return;
     }
-    const row = params.row as PlantingPlanRow;
-    const crop = crops.find((item) => item.id === row.crop);
-    if (getExplicitPropagationStart(row, crop)) {
-      return;
-    }
-    const editedRow = params.api.getRowWithUpdatedValues(params.id, params.field) as PlantingPlanRow;
-    if (source === "sowing_date" && isDirectSowingPlan(editedRow)) {
+    const row = params.api.getRowWithUpdatedValues(params.id, params.field) as PlantingPlanRow;
+    const linkedDates = plannedDatesFromColumn(row, source, isoValue, cropById.get(row.crop ?? undefined));
+    if (linkedDates.planting_date && source !== "planting_date" && isDirectSowingPlan(row) && isSowingColumnVisible) {
       // Planting shows "—" and has no editor, so the row itself takes the date (#3208).
-      await gridCommandApiRef.current?.setDraftValues(params.id, { planting_date: isoValue });
-      return;
+      await gridCommandApiRef.current?.setDraftValues(params.id, { planting_date: linkedDates.planting_date });
     }
-
-    let partnerField: "sowing_date" | "planting_date";
-    let partnerValue: string;
-    if (source === "sowing_date") {
-      partnerField = "planting_date";
-      partnerValue = getPlantingDateFromSowingDate(isoValue, row, crop);
-    } else {
-      const schedule = getPlanSowingSchedule({ ...row, planting_date: isoValue }, crop);
-      if (!schedule?.sowingDate) {
-        return;
-      }
-      partnerField = "sowing_date";
-      partnerValue = schedule.sowingDate;
-    }
-
+    const carriedFields: string[] = [];
     linkedPartnerUpdateInProgressRef.current = true;
     try {
-      await params.api.setEditCellValue({
-        id: params.id,
-        field: partnerField,
-        value: toGridDateValue(partnerValue, uiLanguage),
-      });
+      for (const [field, partnerValue] of Object.entries(linkedDates)) {
+        if (field === source || params.api.getCellMode(params.id, field) !== "edit") continue;
+        await params.api.setEditCellValue({ id: params.id, field, value: toGridDateValue(partnerValue, uiLanguage) });
+        carriedFields.push(field);
+      }
     } finally {
       linkedPartnerUpdateInProgressRef.current = false;
     }
-    setLinkedPartnerHighlight({ rowId: params.id, field: partnerField });
+    if (carriedFields.length > 0) setLinkedPartnerHighlight({ rowId: params.id, fields: carriedFields });
   };
 
   const getMobileSowingDateDisabledReason = (form: MobileCreateFormState): string | null =>
@@ -2342,6 +2404,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     sowingDateFromPlantingDate(form, findPlanCrop(crops, form.crop), uiLanguage);
   const getMobilePlantingDateFromSowingDate = (form: MobileCreateFormState): string =>
     plantingDateFromSowingDate(form, findPlanCrop(crops, form.crop), uiLanguage);
+  const getMobileHarvestStart = (form: MobileCreateFormState) => {
+    const harvest = planFormHarvestStart(form, findPlanCrop(crops, form.crop), mobileEditRow, uiLanguage);
+    return harvest && { value: harvest.value, disabledReason: harvest.lock && harvestStartLockText(harvest.lock, t) };
+  };
   const getMobilePropagationChange = (form: MobileCreateFormState): Partial<PlantingPlan> =>
     propagationChange(form, findPlanCrop(crops, form.crop), uiLanguage);
   // A recorded start has no planned dates to send along (#2772).
@@ -2912,7 +2978,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
    * rejected here. Null skips the check (no bed, no bed area, or the check
    * failed: a failed check never blocks a save).
    */
-  const fetchCapacityForRow = async (row: PlantingPlanRow): Promise<AreaCapacity | null> => {
+  const fetchCapacityForRow = async (editedRow: PlantingPlanRow): Promise<AreaCapacity | null> => {
+    // The bed is asked about the period the edited dates lead to (#3212).
+    const row = withLinkedHarvestDates(editedRow, cropById.get(editedRow.crop ?? undefined));
     const rowBedId = getPlanBedId(row);
     if (rowBedId === null) {
       return null;
@@ -3025,7 +3093,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       return next;
     });
     setMobileCreateForm((previous) => ({
-      ...previous, records_actual_start: true, sowing_date: "", ...clearSupplementalPlannedDates,
+      ...previous, records_actual_start: true, sowing_date: "", harvest_date: undefined, ...clearSupplementalPlannedDates,
     }));
   };
 
@@ -3531,6 +3599,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (row.sowing_date && row.cultivation_type !== PURCHASED_TRANSPLANT
       && (!sowingDateIso || !ISO_DATE_RE.test(sowingDateIso))) {
       errors.sowing_date = t("plantingPlans:validation.sowingDateRequired");
+    }
+    if (hasInvalidDateText(row.harvest_date, uiLanguage)) {
+      errors.harvest_date = t("plantingPlans:actualDates.invalidDate");
     }
     if (!row.crop || row.crop === 0) {
       errors.crop = t("plantingPlans:validation.cropRequired");
@@ -4125,6 +4196,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               && (!sowingDateIso || !ISO_DATE_RE.test(sowingDateIso))) {
               return t("plantingPlans:validation.sowingDateRequired");
             }
+            if (hasInvalidDateText(row.harvest_date, uiLanguage)) {
+              return t("plantingPlans:actualDates.invalidDate");
+            }
 
             return null;
           }}
@@ -4198,7 +4272,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             }
             if (original && !row.isNew && !row.actual_date_clear_draft && !row.propagation_start_moved_draft &&
               DIRECT_PLAN_EDIT_FIELDS.every(field => row[field] === original[field]) &&
-              toIsoDateString(row.planting_date) === toIsoDateString(original.planting_date) &&
+              getPlantingDateToSave(row, cropById.get(row.crop ?? undefined)) === toIsoDateString(original.planting_date) &&
+              !hasInvalidDateText(row.harvest_date, uiLanguage) &&
               (row.sowing_date === undefined ||
                 toIsoDateString(row.sowing_date) === (getRowSowingSchedule(original)?.sowingDate ?? null))
             ) {
@@ -4386,6 +4461,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         placementParcelId={mobileDirectArea?.parcel}
         getSowingDateFromPlantingDate={getMobileSowingDateFromPlantingDate}
         getPlantingDateFromSowingDate={getMobilePlantingDateFromSowingDate}
+        getHarvestStart={getMobileHarvestStart}
+        getPlantingDateFromHarvestStart={(form) =>
+          plantingDateFromHarvestStart(form, findPlanCrop(crops, form.crop), uiLanguage)}
         onLinkedFieldEdited={handleMobileLinkedFieldEdited}
         plantsFromRows={mobileFormRows !== null}
         rotation={mobileDirectArea ? undefined : {

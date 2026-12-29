@@ -6,10 +6,15 @@ import {
   getExplicitPropagationStart,
   getPlanPropagationInfo,
   getPlanSowingSchedule,
+  getHarvestDatesFromPlantingDate,
+  getPlantingDateFromHarvestStart,
   getPlantingDateFromSowingDate,
   isDirectSowingPlan,
 } from './planSowingDate';
-import { actualFieldStartFields, isFutureActualDate, plantingDateActivity } from '../planting-plans/plantingPlanActualDates';
+import {
+  actualFieldStartFields, getHarvestStartLock, isFutureActualDate, isPerennialRow, plantingDateActivity, type HarvestStartLock,
+} from '../planting-plans/plantingPlanActualDates';
+import { toGrowingMethodId } from '../planting-plans/planGrowingMethod';
 import { formatDateToAPI } from '../utils/isoDate';
 import { isAutoAreaRequest, toAreaNumericValue, type MobileCreateFormState } from './plantingPlansUtils';
 
@@ -26,6 +31,7 @@ export type PlanFormField =
   | 'cultivation_type'
   | 'sowing_date'
   | 'planting_date'
+  | 'harvest_date'
   | 'area_m2'
   | 'plants_count';
 
@@ -95,6 +101,40 @@ export function plantingDateFromSowingDate(
   const sowingDate = toIsoDateString(parseEditableDateText(form.sowing_date, language));
   if (!sowingDate) return form.planting_date;
   return formatEditableDate(getPlantingDateFromSowingDate(sowingDate, form, crop), language);
+}
+
+export interface PlanFormHarvestStart {
+  value: string;
+  lock: HarvestStartLock | null;
+}
+
+/**
+ * The form's start of harvest (#3212): the entered one, else the one that follows
+ * from the planting date. Null for a perennial, whose harvest has its own months.
+ * `plan` is the saved plan being edited.
+ */
+export function planFormHarvestStart(
+  form: MobileCreateFormState, crop: Crop | undefined, plan: PlantingPlan | undefined, language?: string,
+): PlanFormHarvestStart | null {
+  const edited = {
+    ...plan, crop: form.crop, planning_type: form.planning_type || undefined,
+    growing_method: toGrowingMethodId(form.growing_method),
+  };
+  if (plan?.seasonal_harvest || isPerennialRow(edited, crop)) return null;
+  const lock = getHarvestStartLock(edited, crop) ?? (form.records_actual_start ? 'recordedFieldStart' : null);
+  if (lock) return { value: formatEditableDate(plan?.harvest_date ?? null, language), lock };
+  const planting = toIsoDateString(parseEditableDateText(form.planting_date, language));
+  const calculated = planting ? getHarvestDatesFromPlantingDate(planting, edited, crop).harvest_date : null;
+  return { value: form.harvest_date ?? formatEditableDate(calculated, language), lock };
+}
+
+/** The planting date text that follows from the form's harvest start. */
+export function plantingDateFromHarvestStart(
+  form: MobileCreateFormState, crop: Crop | undefined, language?: string,
+): string {
+  const harvestStart = toIsoDateString(parseEditableDateText(form.harvest_date ?? '', language));
+  const planting = harvestStart && getPlantingDateFromHarvestStart(harvestStart, form, crop);
+  return planting ? formatEditableDate(planting, language) : form.planting_date;
 }
 
 export function propagationChange(
@@ -173,6 +213,10 @@ export function validatePlanForm(
         end: season.bounds.endLabel,
       });
     }
+  }
+
+  if (form.harvest_date?.trim() && !parseEditableDateText(form.harvest_date, language)) {
+    fieldErrors.harvest_date = t('plantingPlans:actualDates.invalidDate');
   }
 
   if (!hideAreaAndPlants) {

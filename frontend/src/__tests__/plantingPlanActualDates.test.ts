@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { PlantingPlan, Season } from '../api/types';
+import type { Crop, PlantingPlan, Season } from '../api/types';
 import {
-  actualFieldStartFields, actualFieldStartPayload, displayedPlanDate, displayedPlanDates, getPlanDateReadOnlyReason, PLANTING_PLAN_DATE_COLUMNS, getDetailHarvestDates, getPlanActivityDates, getPlanColumnDates, hasInformativeDateComparison, isFutureActualDate, isRecordablePlannedStart, plannedDatesFromColumn, planDateDeviation, plantingDateActivity, showsActualOnlyHint,
+  actualFieldStartFields, actualFieldStartPayload, displayedPlanDate, displayedPlanDates, getPlanDateReadOnlyReason, PLANTING_PLAN_DATE_COLUMNS, getDetailHarvestDates, getHarvestStartLock, getPlanActivityDates, getPlanColumnDates, hasInformativeDateComparison, isFutureActualDate, isRecordablePlannedStart, plannedDatesFromColumn, planDateDeviation, plantingDateActivity, showsActualOnlyHint,
 } from '../planting-plans/plantingPlanActualDates';
 
 const plan: PlantingPlan = {
@@ -440,5 +440,66 @@ describe('direct sowing: one date, one column (#3208)', () => {
     const untyped = { ...direct, cultivation_type: '' as const, isNew: true };
     expect(reasons(untyped, 'planned', true)).toEqual([null, null]);
     expect(reasons(untyped, 'actual', true)).toEqual(['afterSaving', null]);
+  });
+});
+
+describe('planning from the harvest start (#3212)', () => {
+  const crop = {
+    id: 1, name: 'Salat', growth_duration_days: 60, harvest_duration_days: 14, propagation_duration_days: 28,
+    effective_growing_methods: [{ id: 7, name: 'Lang', growth_duration_days: 90 }],
+  } as unknown as Crop;
+  const editable: PlantingPlan = {
+    crop: 1, cultivation_type: 'pre_cultivation', planting_date: '2026-04-01',
+    harvest_date: '2026-05-31', harvest_end_date: '2026-06-14',
+  };
+  const lockOf = (row: PlantingPlan & { isNew?: boolean }, rowCrop: Crop | undefined = crop) => (
+    getPlanDateReadOnlyReason(row, 'harvest_date', 'planned', true, rowCrop)
+  );
+
+  it('opens the start, but never the end, of a planned harvest', () => {
+    expect(lockOf(editable)).toBeNull();
+    expect(lockOf({ ...editable, isNew: true, planting_date: null, harvest_date: null })).toBeNull();
+    expect(lockOf({ ...editable, harvest_end_date_is_explicit: true })).toBeNull();
+    expect(lockOf({ ...editable, actual_harvest_start_date: '2026-06-02' })).toBeNull();
+    expect(getPlanDateReadOnlyReason(editable, 'harvest_end_date', 'planned', true, crop)).toBe('calculated');
+  });
+
+  it.each([
+    ['no crop yet', { crop: 0 }, undefined, 'noCrop'],
+    ['no growth duration', { harvest_date: null }, { ...crop, growth_duration_days: null }, 'missingGrowthDuration'],
+    ['a fixed harvest date', { harvest_date_is_explicit: true }, crop, 'fixedHarvestDate'],
+    ['a recorded propagation', { actual_propagation_start_date: '2026-03-04' }, crop, 'recordedFieldStart'],
+    ['a recorded sowing', { actual_sowing_date: '2026-04-01' }, crop, 'recordedFieldStart'],
+    ['a recorded planting', { actual_transplanting_date: '2026-04-01' }, crop, 'recordedFieldStart'],
+    ['a perennial', { planning_type: 'perennial' }, crop, 'calculated'],
+    ['an earlier season', { carried_over: true }, crop, 'calculated'],
+  ] as const)('locks the start for %s', (_label, values, rowCrop, reason) => {
+    expect(lockOf({ ...editable, ...values }, rowCrop as Crop | undefined)).toBe(reason);
+  });
+
+  it("uses the growing method's growth duration and the crop's planning type for a new row", () => {
+    const withoutDuration = { ...crop, growth_duration_days: null };
+    expect(lockOf({ ...editable, growing_method: 7 }, withoutDuration)).toBeNull();
+    expect(lockOf({ ...editable, isNew: true }, { ...crop, planning_type: 'perennial' } as Crop)).toBe('calculated');
+  });
+
+  it('lets a copy that is not saved yet drop the fixed date of its source', () => {
+    expect(getHarvestStartLock({ ...editable, harvest_date_is_explicit: true, isNew: true }, crop)).toBeNull();
+  });
+
+  it('moves sowing, planting and harvest start together, without a fixed harvest date', () => {
+    expect(plannedDatesFromColumn(editable, 'harvest_date', '2026-08-10', crop))
+      .toEqual({ harvest_date: '2026-08-10', planting_date: '2026-06-11', sowing_date: '2026-05-14' });
+    expect(plannedDatesFromColumn(editable, 'planting_date', '2026-06-11', crop))
+      .toEqual({ harvest_date: '2026-08-10', planting_date: '2026-06-11', sowing_date: '2026-05-14' });
+    expect(plannedDatesFromColumn(editable, 'sowing_date', '2026-05-14', crop))
+      .toEqual({ harvest_date: '2026-08-10', planting_date: '2026-06-11', sowing_date: '2026-05-14' });
+    expect(plannedDatesFromColumn({ ...editable, growing_method: 7 }, 'harvest_date', '2026-08-10', crop))
+      .toMatchObject({ planting_date: '2026-05-12' });
+  });
+
+  it('leaves a locked harvest start alone when the planting date moves', () => {
+    expect(plannedDatesFromColumn({ ...editable, harvest_date_is_explicit: true }, 'planting_date', '2026-06-11', crop))
+      .toEqual({ planting_date: '2026-06-11', sowing_date: '2026-05-14' });
   });
 });

@@ -1,0 +1,28 @@
+id = "3212-plan-from-harvest"
+category = "new"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Plane vom Erntebeginn aus: Trage ihn in der Tabelle oder im Formular ein, Pflanz- und Aussaattermin werden daraus berechnet."
+
+[text.en]
+summary = "Plan from the harvest start: enter it in the table or the form, and the planting and sowing dates are calculated from it."
+
+[text.fr]
+summary = "Planifiez à partir du début de récolte : saisissez-le dans le tableau ou le formulaire, les dates de plantation et de semis sont calculées."
+
+[text.es]
+summary = "Planifica desde el inicio de cosecha: introdúcelo en la tabla o el formulario y se calculan las fechas de plantación y siembra."
+
+[text.it]
+summary = "Pianifica dall’inizio della raccolta: inseriscilo nella tabella o nel modulo e le date di trapianto e di semina vengono calcolate."
+
+[text.pt]
+summary = "Planeie a partir do início da colheita: introduza-o na tabela ou no formulário e as datas de transplantação e sementeira são calculadas."
+
+[text.nl]
+summary = "Plan vanaf het begin van de oogst: voer dat in de tabel of het formulier in en de plant- en zaaidatum worden berekend."
+
+[text.sv]
+summary = "Planera från skördestarten: ange den i tabellen eller formuläret så beräknas planterings- och sådatum."

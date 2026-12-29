@@ -171,6 +171,8 @@ export interface MobileCreateFormState extends SupplementalPlannedDates {
   /** German-formatted date, using explicit propagation timing when available. */
   sowing_date: string;
   planting_date: string;
+  /** The entered start of harvest (#3212); absent while it follows from the planting date. */
+  harvest_date?: string;
   area_m2: string;
   plants_count: string;
   notes: string;
@@ -403,6 +405,7 @@ export const isEmptyNewPlantingPlanRow = (row: PlantingPlanRow): boolean =>
   !hasPositiveId(row.field_id) &&
   !hasEnteredValue(row.cultivation_type) &&
   !hasEnteredValue(row.planting_date) &&
+  !hasEnteredValue(row.harvest_date) &&
   !hasEnteredValue(row.actual_field_start_draft) &&
   !hasEnteredValue(row.quantity) &&
   !hasEnteredValue(row.area_m2) &&

@@ -262,13 +262,14 @@ duration) when no planned harvest date exists, the expected harvest date with
 its single recorded basis (actual planting date, actual sowing date for direct
 sowing, or actual harvest start for an expected harvest end matching backend
 `_with_recorded_harvest`; or only the expected date when no single recorded
-date explains it), and the calculated-date reason only when a planned harvest
-date exists. Perennial plans with several planned harvest periods keep their
+date explains it), and the read-only reason (calculated, fixed, or start already
+recorded) only when a planned harvest date exists. Perennial plans with several planned harvest periods keep their
 full planned-date list in the tooltip, and harvest cells with a recorded actual
 harvest date keep their comparison and #2659 hint while omitting the
-calculated-date reason when no planned harvest date exists. Harvest cells stay
-read-only in Planned mode (grey background, `aria-readonly="true"`, focus and
-touch tooltip) even when no calculated-date reason applies. Which field a mode
+read-only reason when no planned harvest date exists. In Planned mode the
+harvest end is read-only (grey background, `aria-readonly="true"`, focus and
+touch tooltip); the harvest start can be entered unless one of its
+[locks](#planning-from-the-harvest-start-3212) applies. Which field a mode
 edits is explained by the date-mode menu
 and page help, not per cell. Touch users
 can press and hold a comparison cell for the preview and use the rest of the row
@@ -521,6 +522,35 @@ helper with its own two columns.
   separate date nor a usable duration exists, the Planned-mode sowing cell
   shows "—" and explains the missing timing.
 
+### Planning from the harvest start (#3212)
+
+In the Planned view of a non-perennial plan, **Erntebeginn (`harvest_date`)** joins
+the sowing/planting pair: any of the three editors moves the other two
+(`plannedDatesFromColumn`). An entered harvest start gives the planting date
+(minus the growth duration), which gives the sowing date as above. The growing
+method's durations win over the crop's. An explicit propagation start stays where
+it is. The harvest end has no editor; while the row is edited it follows the draft
+(`withLinkedHarvestDates`), and so do the capacity check and the bed suggestions.
+
+The plan stores only the resulting `planting_date`. Neither the table nor the plan
+form sends `planned_harvest_start_date`, which would fix the harvest date. The
+server calculates the harvest again (`PlantingPlan.harvest_dates_from`), and
+`tests/fixtures/plan_harvest_dates.json` pins both sides to the same cases.
+Season, capacity, rotation and timing-window checks run on the planting date.
+
+`getHarvestStartLock` locks the start, with a reason, when the row has no crop,
+the growth duration is missing, the plan has a fixed harvest date
+(`harvest_date_is_explicit`, removed in the plan details), or its propagation,
+sowing or transplanting is recorded. Perennials keep their calculated annual
+harvest. A recorded harvest alone does not lock the planned start.
+
+A change of crop, cultivation or planning type can lock or unlock the cell and
+brings other durations. `syncDateEditCells` then keeps the date entered last and
+writes the linked ones into the open editors (`setEditCellValues`). It restarts
+the edit session (see below) only when a lock changed. The plan form follows the
+same rules in `planFormRules.ts` (`planFormHarvestStart`); it leaves the field out
+for perennials and does not list the harvest end.
+
 ### Direct sowing: one date, one column (#3208)
 
 A direct sowing stores its date as `planting_date` (actual:
@@ -545,6 +575,8 @@ MUI creates a row's editors only when its edit starts. A column-visibility
 change, or a change of cultivation type that turns a row into or out of a direct
 sowing, therefore restarts the edit session with the current values
 (`restartRowEdits` on the command API), so the newly editable cell has an editor.
+The restart is synchronous, so a quick Tab keeps its target, and giving the focus
+back does not open the crop list again.
 
 ### Marking the pair in the header
 
@@ -599,7 +631,8 @@ can use it without a circular import.
 Editing one field of a pair recomputes and writes the other field's edit
 value immediately, using the exact same calculation helpers the save path
 uses (`buildAreaAndPlantsDraft`'s plants-per-m² math for Fläche/Pflanzen;
-`getPlanSowingSchedule`/`getPlantingDateFromSowingDate` for the date pair) —
+`getPlanSowingSchedule`/`getPlantingDateFromSowingDate`/`getPlantingDateFromHarvestStart`
+for the dates) —
 there is deliberately no second implementation of either formula.
 `PlantingPlans.tsx`'s `applyLinkedAreaPlantsValue`/`applyLinkedDateValue` call
 `params.api.setEditCellValue` directly on the partner field (not
@@ -612,8 +645,8 @@ Three things make this safe rather than merely functional:
 
 - **Skip silently when nothing is computable.** The "max" keyword (resolved
   only at save), an empty/unparsable value, a crop with no plant spacing, or
-  — for the date pair — no resolvable propagation duration (the same
-  condition that makes `sowing_date` non-editable in the first place) all
+  — for the dates — no resolvable propagation or growth duration (the same
+  conditions that make `sowing_date` and `harvest_date` non-editable) all
   leave the partner and the highlight untouched.
 - **`linkedPartnerUpdateInProgressRef` guards `lastEditedFieldRef`/
   `lastEditedDateFieldRef`.** `setEditCellValue` re-runs the target field's
@@ -639,16 +672,16 @@ The partner cell that was just carried along shows `ofp-cell-linked-highlight`
 (`styles.ts`): a `secondary`-coloured background/border, deliberately a
 different theme colour from the `primary`-based focus ring on the cell the
 user is actually typing into. `PlantingPlans.tsx` tracks this as one
-`{ rowId, field }` value (`linkedPartnerHighlight`), and the `cellClassName`
+`{ rowId, fields }` value (`linkedPartnerHighlight`), and the `cellClassName`
 also requires `api.getCellMode(id, field) === 'edit'` — so the highlight
 disappears by itself once the row is saved or the edit is cancelled, with no
 separate cleanup effect needed. It's cleared immediately on any further real
 edit to a coupled field (including editing the highlighted cell itself), and
 re-set to whichever field the computation just wrote.
 
-Escape needs no special handling for this pair: `DataGrid.tsx`'s row cancel
+Escape needs no special handling for linked fields: `DataGrid.tsx`'s row cancel
 already restores the *entire* row from the snapshot taken when edit mode
-started, which reverts both fields of a pair together since the live-carried
+started, which reverts all of them together since the live-carried
 write only ever touched the in-progress edit session, never the saved row.
 
 ## Custom edit cells

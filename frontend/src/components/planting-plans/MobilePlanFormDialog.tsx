@@ -53,6 +53,7 @@ import {
   useHarvestOverlapCheck,
   useTimingWindowCheck,
 } from "./rotation/useRotationQueries";
+import { HarvestStartField } from "./HarvestStartField";
 import { TimingWindowAlert } from "./TimingWindowInfo";
 import { HarvestOverlapAlert } from "./HarvestOverlapInfo";
 import { type PlacementParent, readIndividualPlacementChoice } from '../../pages/individualPlantGeometry';
@@ -123,6 +124,10 @@ interface MobilePlanFormDialogProps {
   getSowingDateFromPlantingDate: (form: MobileCreateFormState) => string;
   /** Recomputes the planting date text from the form's current Aussaattermin. */
   getPlantingDateFromSowingDate: (form: MobileCreateFormState) => string;
+  /** The start of harvest and why it is locked (#3212); null or omitted leaves the field out. */
+  getHarvestStart?: (form: MobileCreateFormState) => { value: string; disabledReason: string | null } | null;
+  /** Recomputes the planting date text from the form's entered start of harvest. */
+  getPlantingDateFromHarvestStart?: (form: MobileCreateFormState) => string;
   /** Called when the user edits one of the two linked area/plants inputs. */
   onLinkedFieldEdited: (field: "area_m2" | "plants_count") => void;
   /** The plan has explicit rows: they decide the count, so area and count are not linked. */
@@ -196,6 +201,8 @@ export function MobilePlanFormDialog({
   getSowingDateDisabledReason,
   getSowingDateFromPlantingDate,
   getPlantingDateFromSowingDate,
+  getHarvestStart,
+  getPlantingDateFromHarvestStart,
   onLinkedFieldEdited,
   plantsFromRows = false,
   placement,
@@ -342,6 +349,21 @@ export function MobilePlanFormDialog({
   const withLinkedSowingDate = (next: MobileCreateFormState): MobileCreateFormState => (
     next.records_actual_start ? next : { ...next, sowing_date: getSowingDateFromPlantingDate(next) }
   );
+  // Without an entered harvest start the field follows the planting date (#3212).
+  const withLinkedDates = (next: MobileCreateFormState): MobileCreateFormState => (
+    withLinkedSowingDate({ ...next, harvest_date: undefined })
+  );
+  const harvestStart = getHarvestStart?.(form);
+  // An entered harvest start stays while it can be entered, also with another crop or method.
+  const withEnteredHarvestStart = (next: MobileCreateFormState): MobileCreateFormState => {
+    if (next.harvest_date === undefined || getHarvestStart?.(next)?.disabledReason !== null) return withLinkedDates(next);
+    return withLinkedSowingDate({
+      ...next, planting_date: getPlantingDateFromHarvestStart?.(next) ?? next.planting_date,
+    });
+  };
+  const enterHarvestStart = (value: string): void => (
+    setForm((previous) => withEnteredHarvestStart({ ...previous, harvest_date: value }))
+  );
   const openSowingDatePicker = (): void => {
     const pickerInput = sowingDatePickerRef.current;
     if (!pickerInput) {
@@ -455,7 +477,7 @@ export function MobilePlanFormDialog({
                     // Another crop brings its own default planning type.
                     ...(crop !== previous.crop ? { planning_type: "" as const } : {}),
                   };
-                  return withLinkedSowingDate(next);
+                  return withEnteredHarvestStart(next);
                 })
               }
             >
@@ -549,7 +571,7 @@ export function MobilePlanFormDialog({
                     cultivation_type: cultivationType,
                     growing_method: String(chosen.methodId ?? ""),
                   };
-                  return withLinkedSowingDate(next);
+                  return withEnteredHarvestStart(next);
                 });
               }}
             >
@@ -590,7 +612,7 @@ export function MobilePlanFormDialog({
               error={Boolean(fieldErrors.sowing_date)}
               onChange={(event) =>
                 setForm((previous) => {
-                  const next = { ...previous, sowing_date: event.target.value };
+                  const next = { ...previous, harvest_date: undefined, sowing_date: event.target.value };
                   return { ...next, planting_date: getPlantingDateFromSowingDate(next) };
                 })
               }
@@ -631,7 +653,7 @@ export function MobilePlanFormDialog({
               onChange={(event) => {
                 const nextValue = event.target.value ? new Date(`${event.target.value}T00:00:00`) : null;
                 setForm((previous) => {
-                  const next = { ...previous, sowing_date: formatEditableDate(nextValue, language) };
+                  const next = { ...previous, harvest_date: undefined, sowing_date: formatEditableDate(nextValue, language) };
                   return { ...next, planting_date: getPlantingDateFromSowingDate(next) };
                 });
               }}
@@ -655,7 +677,7 @@ export function MobilePlanFormDialog({
                 inputRef={plantingDateInputRef}
                 error={Boolean(fieldErrors.planting_date)}
                 onChange={(event) =>
-                  setForm((previous) => withLinkedSowingDate({ ...previous, planting_date: event.target.value }))
+                  setForm((previous) => withLinkedDates({ ...previous, planting_date: event.target.value }))
                 }
                 slotProps={{
                   htmlInput: {
@@ -688,7 +710,7 @@ export function MobilePlanFormDialog({
                 value={pickerValue}
                 onChange={(event) => {
                   const nextValue = event.target.value ? new Date(`${event.target.value}T00:00:00`) : null;
-                  setForm((previous) => withLinkedSowingDate({ ...previous, planting_date: formatEditableDate(nextValue, language) }));
+                  setForm((previous) => withLinkedDates({ ...previous, planting_date: formatEditableDate(nextValue, language) }));
                 }}
                 style={{
                   position: "absolute",
@@ -714,6 +736,14 @@ export function MobilePlanFormDialog({
                 </FormHelperText>
               )}
             </Box>
+            {harvestStart && (
+              <HarvestStartField
+                value={harvestStart.value}
+                onChange={enterHarvestStart}
+                disabledReason={harvestStart.disabledReason}
+                error={fieldErrors.harvest_date}
+              />
+            )}
             {placementAreaSqm == null && <>
             <Box sx={compactFieldSx} data-invalid-scroll-target="">
               <TextField

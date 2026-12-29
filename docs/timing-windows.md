@@ -488,7 +488,10 @@ the session (`sowingEnvironment`; older sessions without it read as all).
 Open the non-perennial planting plan's details and choose **Edit harvest dates**.
 Enter a start and end for this plan. A blank date uses the existing duration
 calculation if the inputs are available. When no exact date is available,
-the existing missing-duration hint remains visible. Tasks and yield forecasts
+the existing missing-duration hint remains visible. A start entered in the
+table or the plan form is different: it moves the planting date and never fixes
+the harvest date ([planning from the harvest start](datagrid-architecture.md#planning-from-the-harvest-start-3212)).
+Tasks and yield forecasts
 use concrete plan dates. Neither consumes the crop's general harvest windows.
 Recorded harvest dates stay independent of these planned values.
 

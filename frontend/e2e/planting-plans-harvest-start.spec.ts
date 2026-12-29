@@ -1,0 +1,245 @@
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import type { PlantingPlan } from '../src/api/types';
+import { loginWithDeterministicProject } from './utils';
+
+const apiBase = `http://127.0.0.1:${process.env.BACKEND_PORT ?? '8000'}/api`;
+
+interface HarvestFixture {
+  createCrop: (values: Record<string, unknown>) => Promise<number>;
+  bedId: number;
+  cropId: number;
+  methodId: number;
+  createPlan: (values?: Record<string, unknown>) => Promise<number>;
+  getPlan: (id: number) => Promise<PlantingPlan>;
+}
+
+/** A lettuce with 60 days of growth, 28 of propagation and 14 of harvest, and a slower growing method. */
+async function createHarvestFixture(page: Page, request: APIRequestContext, scenario: string): Promise<HarvestFixture> {
+  await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+  const projectId = Number(await page.evaluate(() => window.localStorage.getItem('activeProjectId')));
+  const csrfToken = await page.evaluate(() =>
+    document.cookie.split('; ').find((row) => row.startsWith('csrftoken='))?.split('=')[1] ?? '');
+  const api = async <T,>(path: string, data: Record<string, unknown>): Promise<T> => {
+    const response = await page.request.post(`${apiBase}${path}`, {
+      headers: { 'X-CSRFToken': csrfToken, 'X-Project-Id': String(projectId) },
+      data: { ...data, project: projectId },
+    });
+    expect(response.ok(), `${path} -> ${response.status()}: ${await response.text()}`).toBeTruthy();
+    return response.json() as Promise<T>;
+  };
+
+  const season = await api<{ id: number }>('/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+  const location = await api<{ id: number }>('/locations/', { name: 'Erntehof' });
+  const field = await api<{ id: number }>('/fields/', { name: 'Erntefeld', location: location.id });
+  const bed = await api<{ id: number }>('/beds/', { name: 'Erntebeet', field: field.id, area_sqm: 40 });
+  const crop = await api<{ id: number; growing_methods: { id: number }[] }>('/crops/', {
+    name: 'Erntesalat', cultivation_type: 'pre_cultivation', cultivation_types: ['pre_cultivation', 'direct_sowing'],
+    propagation_duration_days: 28, growth_duration_days: 60, harvest_duration_days: 14, plants_per_m2: 10,
+    growing_methods: [{ name: 'Langsam', cultivation_type: 'pre_cultivation', growth_duration_days: 90 }],
+  });
+
+  return {
+    createCrop: async (values) => (await api<{ id: number }>('/crops/', values)).id,
+    bedId: bed.id,
+    cropId: crop.id,
+    methodId: crop.growing_methods[0].id,
+    createPlan: async (values = {}) => (await api<{ id: number }>('/planting-plans/', {
+      bed: bed.id, crop: crop.id, season: season.id, cultivation_type: 'pre_cultivation',
+      planting_date: '2026-04-10', area_usage_sqm: 1, ...values,
+    })).id,
+    getPlan: async (id) => {
+      const response = await page.request.get(`${apiBase}/planting-plans/${id}/`, {
+        headers: { 'X-Project-Id': String(projectId) },
+      });
+      expect(response.ok()).toBeTruthy();
+      return response.json() as Promise<PlantingPlan>;
+    },
+  };
+}
+
+const rowOf = (page: Page, planId: number): Locator => page.locator(`[role="row"][data-id="${planId}"]`);
+const cellOf = (row: Locator, field: string): Locator => row.locator(`[data-field="${field}"]`);
+const inputOf = (row: Locator, field: string): Locator => cellOf(row, field).getByRole('textbox');
+
+async function enterHarvestStart(row: Locator, value: string): Promise<void> {
+  await cellOf(row, 'harvest_date').dblclick();
+  await expect(inputOf(row, 'harvest_date')).toBeFocused();
+  await inputOf(row, 'harvest_date').fill(value);
+}
+
+test.describe('planning from the harvest start (#3212)', () => {
+  test('moves planting and sowing date with the entered harvest start, and Escape restores them all', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fixture = await createHarvestFixture(page, request, 'harvest-start-table');
+    const planId = await fixture.createPlan();
+    await page.goto('/app/planting-plans');
+    const row = rowOf(page, planId);
+    const shownDates = () => Promise.all(
+      ['sowing_date', 'planting_date', 'harvest_date', 'harvest_end_date'].map((field) => cellOf(row, field).innerText()),
+    );
+    const before = ['13.3.2026', '10.4.2026', '9.6.2026', '23.6.2026'];
+    await expect.poll(shownDates).toEqual(before);
+
+    await enterHarvestStart(row, '10.08.2026');
+    await expect(inputOf(row, 'planting_date')).toHaveValue('11.06.2026');
+    await expect(inputOf(row, 'sowing_date')).toHaveValue('14.05.2026');
+    for (const field of ['planting_date', 'sowing_date']) {
+      await expect(cellOf(row, field)).toHaveClass(/ofp-cell-linked-highlight/);
+    }
+    await expect(cellOf(row, 'harvest_end_date')).toHaveText('24.8.2026');
+    await expect(inputOf(row, 'harvest_end_date')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect.poll(shownDates).toEqual(before);
+    expect(await fixture.getPlan(planId)).toMatchObject({ planting_date: '2026-04-10' });
+
+    const write = page.waitForRequest((sent) => sent.method() === 'PUT' && sent.url().includes(`/planting-plans/${planId}/`));
+    await enterHarvestStart(row, '10.08.2026');
+    await inputOf(row, 'harvest_date').press('Enter');
+    const payload = (await write).postDataJSON() as Record<string, unknown>;
+    expect(payload).toMatchObject({ planting_date: '2026-06-11' });
+    expect(Object.keys(payload).filter((key) => key.includes('harvest'))).toEqual([]);
+    await expect.poll(shownDates).toEqual(['14.5.2026', '11.6.2026', '10.8.2026', '24.8.2026']);
+    expect(await fixture.getPlan(planId)).toMatchObject({
+      planting_date: '2026-06-11', harvest_date: '2026-08-10', harvest_end_date: '2026-08-24', harvest_date_is_explicit: false,
+    });
+  });
+
+  test('saves the entered harvest start for every cultivation type and a growing method', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fixture = await createHarvestFixture(page, request, 'harvest-start-types');
+    const cases = [
+      { values: { cultivation_type: 'direct_sowing' }, planting: '2026-06-11' },
+      { values: { cultivation_type: 'purchased_transplant' }, planting: '2026-06-11' },
+      { values: { growing_method: fixture.methodId }, planting: '2026-05-12' },
+    ];
+    const plans = [];
+    for (const { values, planting } of cases) plans.push({ id: await fixture.createPlan(values), planting });
+    await page.goto('/app/planting-plans');
+    for (const { id, planting } of plans) {
+      const row = rowOf(page, id);
+      await enterHarvestStart(row, '10.08.2026');
+      await inputOf(row, 'harvest_date').press('Enter');
+      await expect(inputOf(row, 'harvest_date')).toHaveCount(0);
+      await expect.poll(async () => {
+        const plan = await fixture.getPlan(id);
+        return [plan.planting_date, plan.harvest_date];
+      }).toEqual([planting, '2026-08-10']);
+    }
+  });
+
+  test('plans a new row from its harvest start', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fixture = await createHarvestFixture(page, request, 'harvest-start-new-row');
+    await page.goto(`/app/planting-plans?bedId=${fixture.bedId}&cropId=${fixture.cropId}`);
+    const row = page.locator('.MuiDataGrid-row--editing');
+    await cellOf(row, 'cultivation_type').getByRole('combobox').click();
+    await page.getByRole('option', { name: 'Pflanzung · ohne Verfahren', exact: true }).click();
+    await inputOf(row, 'harvest_date').fill('10.08.2026');
+    await expect(inputOf(row, 'planting_date')).toHaveValue('11.06.2026');
+    await expect(inputOf(row, 'sowing_date')).toHaveValue('14.05.2026');
+    const created = page.waitForResponse((response) => response.request().method() === 'POST'
+      && new URL(response.url()).pathname === '/api/planting-plans/');
+    await inputOf(row, 'harvest_date').press('Enter');
+    expect(await (await created).json()).toMatchObject({
+      planting_date: '2026-06-11', harvest_date: '2026-08-10', harvest_date_is_explicit: false,
+    });
+  });
+
+  test('opens the harvest start with the chosen crop and keeps the keyboard focus', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fixture = await createHarvestFixture(page, request, 'harvest-start-unlock');
+    const untimed = await fixture.createCrop({
+      name: 'Zeitlos', cultivation_type: 'pre_cultivation', cultivation_types: ['pre_cultivation'], plants_per_m2: 10,
+    });
+    const planId = await fixture.createPlan({ crop: untimed });
+    await page.goto('/app/planting-plans');
+    const row = rowOf(page, planId);
+    await expect(cellOf(row, 'harvest_date')).toHaveAttribute('aria-readonly', 'true');
+    await cellOf(row, 'crop').dblclick();
+    const crop = cellOf(row, 'crop').getByRole('combobox');
+    const cultivation = cellOf(row, 'cultivation_type').getByRole('combobox');
+    const chooseCrop = async (name: string) => {
+      await expect(crop).toBeFocused();
+      await crop.fill(name);
+      await expect(page.getByRole('option', { name })).toBeVisible();
+      await page.keyboard.press('Enter');
+    };
+
+    await chooseCrop('Erntesalat');
+    await page.keyboard.press('Tab');
+    await expect(inputOf(row, 'harvest_date')).toHaveValue('09.06.2026');
+    await expect(cultivation).toBeFocused();
+
+    await page.keyboard.press('Shift+Tab');
+    await chooseCrop('Zeitlos');
+    await expect(inputOf(row, 'harvest_date')).toHaveCount(0);
+    await expect(crop).toBeFocused();
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+    await page.keyboard.press('Tab');
+    await expect(cultivation).toBeFocused();
+  });
+
+  test('reports a planting date outside the season and saves nothing', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fixture = await createHarvestFixture(page, request, 'harvest-start-season');
+    const planId = await fixture.createPlan();
+    await page.goto('/app/planting-plans');
+    const row = rowOf(page, planId);
+    await enterHarvestStart(row, '20.03.2027');
+    await expect(inputOf(row, 'planting_date')).toHaveValue('19.01.2027');
+    await inputOf(row, 'harvest_date').press('Enter');
+    await expect(page.getByText('Pflanztermin muss innerhalb der Saison liegen (1.1.2026 – 31.12.2026).').first()).toBeVisible();
+    await expect(inputOf(row, 'planting_date')).toHaveAttribute('aria-invalid', 'true');
+    await expect(row).toHaveClass(/MuiDataGrid-row--editing/);
+    expect(await fixture.getPlan(planId)).toMatchObject({ planting_date: '2026-04-10', harvest_date: '2026-06-09' });
+  });
+
+  test('locks a fixed harvest date and a recorded start with their reason', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fixture = await createHarvestFixture(page, request, 'harvest-start-locks');
+    const locks = [
+      { id: await fixture.createPlan({ planned_harvest_start_date: '2026-06-20' }), reason: /in den Anbauplan-Details unter „Erntetermine bearbeiten“/ },
+      { id: await fixture.createPlan({ actual_transplanting_date: '2026-04-11' }), reason: /weil Anzucht, Aussaat oder Pflanzung schon erfasst ist/ },
+    ];
+    await page.goto('/app/planting-plans');
+    for (const { id, reason } of locks) {
+      const cell = cellOf(rowOf(page, id), 'harvest_date');
+      await expect(cell).toHaveAttribute('aria-readonly', 'true');
+      await cell.hover();
+      await expect(page.getByRole('tooltip').filter({ hasText: reason })).toBeVisible();
+      await page.mouse.move(0, 0);
+      await expect(page.getByRole('tooltip')).toHaveCount(0);
+    }
+  });
+
+  test('plans from the harvest start in the phone form', async ({ page, request }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    const fixture = await createHarvestFixture(page, request, 'harvest-start-form');
+    const planId = await fixture.createPlan();
+    const fixedId = await fixture.createPlan({ planned_harvest_start_date: '2026-06-20' });
+    await page.goto('/app/planting-plans');
+    const openForm = async (id: number): Promise<Locator> => {
+      await page.locator(`[data-mobile-card-id="${id}"]`).getByRole('button', { name: /Aktionen für Anbauplan/ }).click();
+      await page.getByRole('menuitem', { name: 'Bearbeiten', exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: 'Anbauplan bearbeiten' });
+      await expect(dialog).toBeVisible();
+      return dialog;
+    };
+
+    const dialog = await openForm(planId);
+    await expect(dialog.getByRole('textbox', { name: 'Erntebeginn' })).toHaveValue('09.06.2026');
+    await dialog.getByRole('textbox', { name: 'Erntebeginn' }).fill('10.08.2026');
+    await expect(dialog.getByRole('textbox', { name: 'Pflanztermin' })).toHaveValue('11.06.2026');
+    await expect(dialog.getByRole('textbox', { name: 'Aussaattermin' })).toHaveValue('14.05.2026');
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+    await expect(dialog).toBeHidden();
+    expect(await fixture.getPlan(planId)).toMatchObject({
+      planting_date: '2026-06-11', harvest_date: '2026-08-10', harvest_date_is_explicit: false,
+    });
+
+    const locked = (await openForm(fixedId)).getByRole('textbox', { name: 'Erntebeginn' });
+    await expect(locked).toBeDisabled();
+    await expect(locked).toHaveValue('20.06.2026');
+    await expect(locked).toHaveAccessibleDescription(/Erntetermine bearbeiten/);
+  });
+});
