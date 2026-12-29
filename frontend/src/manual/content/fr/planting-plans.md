@@ -20,7 +20,7 @@ Si la culture propose des [méthodes de culture](manual:crops), choisissez-en un
 - Pour les plants autoproduits, un début de pépinière saisi a priorité. Sinon, la date de semis découle de la date de plantation et de la durée en pépinière.
 - Un semis direct n’a qu’une date, la date de semis. Elle figure sous **Semis**, et **Plantation** affiche « — ». Si une seule des deux colonnes est affichée, c’est elle qui montre la date. Le formulaire n’a que le champ de la date de semis.
 - Les dates de plantation se situent dans la saison active.
-- Pendant que vous saisissez une date de semis ou de plantation prévue, le champ affiche la période recommandée, si la culture en a une. Pour les plants autoproduits, le semis affiche la période de pépinière et la plantation la période de plantation ; s’il y a une période de plantation, l’avertissement vérifie la date de plantation.
+- Pendant que vous saisissez une date de semis ou de plantation prévue, le champ affiche la période recommandée, si la culture en a une. Pour les plants autoproduits, le semis affiche la période de pépinière et la plantation la période de plantation. L’avertissement vérifie les deux dates.
 - Si une date de semis ou de plantation se situe hors des périodes saisonnières applicables de la culture (pour l’environnement de culture de la parcelle, sinon générales), un avertissement orange indique la période recommandée. Avec une méthode de culture, ses périodes s’appliquent. L’enregistrement reste possible sans confirmation supplémentaire.
 
 ## Surface et nombre de plants

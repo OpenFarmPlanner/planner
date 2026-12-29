@@ -20,7 +20,7 @@ Se a cultura oferecer [métodos de cultivo](manual:crops), é escolhido um em **
 - No viveiro próprio, um início de viveiro planeado explicitamente tem prioridade. Caso contrário, a data de sementeira resulta da data de transplantação e da duração do viveiro.
 - Uma sementeira direta tem uma única data, a de sementeira. Aparece em **Sementeira**, e **Transplantação** mostra «—». Se só uma das duas colunas estiver visível, é essa que mostra a data. O formulário tem apenas o campo da data de sementeira.
 - As datas de transplantação ficam dentro da época ativa.
-- Enquanto introduz uma data planeada de sementeira ou de transplantação, o campo mostra o período recomendado, se a cultura tiver um. No viveiro próprio, a sementeira mostra o período de viveiro e a transplantação o de transplantação; se houver um período de transplantação, o aviso verifica a data de transplantação.
+- Enquanto introduz uma data planeada de sementeira ou de transplantação, o campo mostra o período recomendado, se a cultura tiver um. No viveiro próprio, a sementeira mostra o período de viveiro e a transplantação o de transplantação. O aviso verifica ambas as datas.
 - Se uma data de sementeira ou de transplantação ficar fora dos períodos sazonais aplicáveis da cultura (para o ambiente de cultivo da parcela ou, na ausência deste, os gerais), surge um aviso cor de laranja com o período recomendado. Com um método de cultivo aplicam-se os seus períodos. Continua a ser possível guardar sem confirmação adicional.
 
 ## Área e número de plantas

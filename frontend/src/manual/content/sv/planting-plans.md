@@ -20,7 +20,7 @@ Om grödan erbjuder [odlingssätt](manual:crops) väljer du ett under **Odlingsm
 - Om du själv drar upp plantor och har angett ett startdatum för förkultiveringen gäller det i första hand. Annars beräknas sådatumet utifrån planteringsdatumet och förkultiveringstiden.
 - En direktsådd har bara ett datum, sådatumet. Det står under **Sådd**, och **Plantering** visar ”—”. Om bara en av de två kolumnerna visas är det den som visar datumet. Formuläret har bara fältet för sådatum.
 - Planteringsdatum ska ligga inom den aktiva säsongen.
-- Medan du anger ett planerat så- eller planteringsdatum visar fältet den rekommenderade perioden, om grödan har en. Om du själv drar upp plantor visar sådden perioden för förkultivering och planteringen perioden för utplantering. Finns det en period för utplantering kontrollerar varningen planteringsdatumet.
+- Medan du anger ett planerat så- eller planteringsdatum visar fältet den rekommenderade perioden, om grödan har en. Om du själv drar upp plantor visar sådden perioden för förkultivering och planteringen perioden för utplantering. Varningen kontrollerar båda datumen.
 - Om ett så- eller planteringsdatum ligger utanför grödans rekommenderade perioder visar en orange varning vilken period som gäller. I första hand används perioderna för skiftets odlingsmiljö, annars de allmänna perioderna. Om ett odlingssätt används gäller dess perioder. Du kan ändå spara utan extra bekräftelse.
 
 ## Yta och antal plantor

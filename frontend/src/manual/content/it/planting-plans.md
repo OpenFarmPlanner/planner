@@ -20,7 +20,7 @@ Se la coltura offre [metodi di coltivazione](manual:crops), scegline uno in **Ti
 - Con piantine autoprodotte ha la precedenza un inizio del vivaio indicato espressamente. Altrimenti la data di semina deriva dalla data di trapianto e dalla durata in vivaio.
 - Una semina diretta ha una sola data, quella di semina. È indicata in **Semina**, mentre **Trapianto** mostra «—». Se è visibile solo una delle due colonne, è quella a mostrare la data. Il modulo ha solo il campo della data di semina.
 - Le date di trapianto rientrano nella stagione attiva.
-- Mentre inserisci una data di semina o di trapianto pianificata, il campo mostra il periodo consigliato, se la coltura ne ha uno. Con piantine autoprodotte, la semina mostra il periodo di vivaio e il trapianto quello di trapianto; se c’è un periodo di trapianto, l’avviso controlla la data di trapianto.
+- Mentre inserisci una data di semina o di trapianto pianificata, il campo mostra il periodo consigliato, se la coltura ne ha uno. Con piantine autoprodotte, la semina mostra il periodo di vivaio e il trapianto quello di trapianto. L’avviso controlla entrambe le date.
 - Se una data di semina o di trapianto cade fuori dai periodi stagionali applicabili della coltura (per l’ambiente di coltivazione dell’appezzamento, altrimenti quelli generali), compare un avviso arancione con il periodo consigliato. Con un metodo di coltivazione valgono i suoi periodi. Il salvataggio resta possibile senza ulteriori conferme.
 
 ## Superficie e numero di piante

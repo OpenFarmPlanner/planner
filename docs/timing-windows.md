@@ -165,10 +165,6 @@ check (`dates_to_check`), pinned by the fixture's `planDates` cases:
 | Own transplants | Anzucht | Pflanzung |
 | Bought-in plants | no sowing date | Pflanzung |
 
-The check is narrower in one case: for own transplants with a planting window
-it checks only the planting date, so a sowing date outside the shown Anzucht
-window gets no warning.
-
 Actual dates, read-only and disabled date fields and harvest dates show none.
 
 ## Canonical text
@@ -449,9 +445,10 @@ environment (see [Growing environments](#growing-environments)). A date is check
 such windows of the matching kind exist:
 
 - direct sowing: the planting date (= sowing date) against Direktsaat;
-- transplanting from own propagation: the planting date against Pflanzung.
-  Only when the crop has no effective Pflanzung windows is the sowing date
-  checked against Anzucht. Use the planned nursery sowing date when present,
+- transplanting from own propagation: the planting date against Pflanzung and
+  the sowing date against Anzucht, one hint per wrong date (#3209; before, the
+  sowing date was checked only without Pflanzung windows).
+  Use the planned nursery sowing date when present,
   then the planned propagation start, then the planting date minus the
   effective propagation duration (Sorte before Kultur). Germination uses
   the same date for expected emergence and cold-period hints;
