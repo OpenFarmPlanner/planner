@@ -473,6 +473,64 @@ test('refuses an unconfirmed invalid or future actual date instead of dropping i
   }
 });
 
+test('offers the planned date editors after switching to Planned during a row edit (#3251)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { season, bed, create } = await seed(page, request, 'actual-only-switch-to-planned');
+  const transplant = await create('/crops/', {
+    name: 'Anzucht-Salat', cultivation_type: 'pre_cultivation', cultivation_types: ['pre_cultivation'],
+    propagation_duration_days: 14, growth_duration_days: 60, harvest_duration_days: 10,
+  });
+  const plan = await create<PlantingPlan & { id: number }>('/planting-plans/', {
+    season: season.id, crop: transplant.id, bed: bed.id, cultivation_type: 'pre_cultivation',
+    planting_date: '2026-05-01', area_usage_sqm: 1,
+  });
+  await openPlans(page, season.id);
+  const modes = page.getByRole('button', { name: /^Terminansicht / });
+  const row = page.locator(`[role="row"][data-id="${plan.id}"]`);
+  const saved = (field: string) => row.locator(`[data-field="${field}"]`);
+  const editor = (cell: ReturnType<Page['locator']>) => cell.locator('input[type="text"]');
+  await expect(row).toBeVisible();
+
+  await selectMode(page, 'Tatsächlich');
+  await saved('area_m2').dblclick();
+  await saved('area_m2').getByRole('textbox').fill('2');
+  await selectMode(page, 'Geplant');
+  // The menu's focus stays where it was.
+  await expect(modes).toBeFocused();
+  await expect(row).toHaveClass(/MuiDataGrid-row--editing/);
+  await expect(editor(saved('sowing_date'))).toHaveValue('17.04.2026');
+  await expect(editor(saved('planting_date'))).toHaveValue('01.05.2026');
+  await expect(saved('area_m2').getByRole('textbox')).toHaveValue('2');
+
+  // Back and forth keeps the session, then the date is entered by keyboard.
+  await selectMode(page, 'Tatsächlich');
+  await selectMode(page, 'Geplant');
+  await saved('area_m2').getByRole('textbox').click();
+  await tabUntilFocusedField(page, 'planting_date', 'Shift+Tab');
+  await expect(editor(saved('planting_date'))).toBeFocused();
+  await editor(saved('planting_date')).fill('08.05.2026');
+  await editor(saved('planting_date')).press('Enter');
+  await expect.poll(() => apiRequest<PlantingPlan>(page, 'GET', `/planting-plans/${plan.id}/`)).toMatchObject({
+    planting_date: '2026-05-08', area_usage_sqm: '2.00',
+  });
+
+  // A new row, edited from the combined view and saved with the date typed by mouse.
+  await selectMode(page, 'Plan mit Ist');
+  const { draft, cell } = await openDraft(page);
+  await cell('area_m2').dblclick();
+  await cell('area_m2').getByRole('textbox').fill('3');
+  await selectMode(page, 'Geplant');
+  await expect(draft).toHaveClass(/MuiDataGrid-row--editing/);
+  await expect(cell('area_m2').getByRole('textbox')).toHaveValue('3');
+  await cell('sowing_date').dblclick();
+  await editor(cell('sowing_date')).fill('10.05.2026');
+  const save = planCreate(page);
+  await editor(cell('sowing_date')).press('Enter');
+  const response = await save;
+  expect(response.status(), await response.text()).toBe(201);
+  expect(response.request().postDataJSON()).toMatchObject({ planting_date: '2026-05-10', area_input_value: 3 });
+});
+
 test('mobile form takes a planned start before the season over as the actual one', async ({ page, request }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   const { season, bed, crop, create } = await seed(page, request, 'actual-only-mobile');

@@ -1291,6 +1291,15 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
   const getColumnDates = useMemo(() => createPlanColumnDateReader(cropById), [cropById]);
   const displayDateMode = isMobile ? 'planned' : dateMode;
+  const previousDateModeRef = useRef(displayDateMode);
+  useEffect(() => {
+    if (previousDateModeRef.current === displayDateMode) return;
+    previousDateModeRef.current = displayDateMode;
+    // Another view can make cells of an open row editable (#3251). Deferred, as for the columns above.
+    window.setTimeout(() => gridCommandApiRef.current?.restartRowEdits?.(
+      () => true, { onlyMissingEditors: true },
+    ), 0);
+  }, [displayDateMode]);
   // A date-mode change can move a row out of the grid's rendered window or
   // replace its cell renderer while a planned row draft is open.
   const actualDateDraftState = useMemo<{

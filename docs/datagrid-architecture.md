@@ -483,7 +483,10 @@ table, so their refusal has no button. A stored actual date that is still in
 the future shows the same alert when its editor opens, and the button then
 empties it with the same save. A past actual date stays. A row already in edit
 mode has no editor for cells that only the new view makes editable, so
-`resolveSaveError` starts its edit session again with the current values. The
+`resolveSaveError` starts its edit session again with the current values.
+Changing the view by hand does the same (#3251), through
+`restartRowEdits(..., { onlyMissingEditors: true })`, which leaves a row alone
+while every editable cell has its editor; focus stays on the view menu. The
 phone form offers the button when a date it took over as actual is in the
 future; the plan details show the refusal at the field.
 
