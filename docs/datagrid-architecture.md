@@ -248,7 +248,12 @@ Actual and combined open the shared inline date control for the actual field.
 An empty actual editor suggests the plan date. Enter confirms that suggestion,
 while Tab leaves it unrecorded unless the input was edited. Escape cancels the
 draft. Switching between Actual and Combined keeps the draft. Planned hides it
-while the planned cell is shown. Actual date saves patch the selected field.
+while the planned cell is shown. The editor hands its text to the row on Enter,
+Tab or when focus moves to another cell. Focus that leaves through the date-view
+menu does none of these, so saving a new plan reads the pending text itself
+(`readPendingActualStart`): a valid date is saved, also from the Planned view,
+and an invalid or future one blocks the save with its message at the cell
+(#3252). Actual date saves patch the selected field.
 Only a genuine deviation is bold. The comparison tooltip shows both dates and
 their difference when available, but only when it tells more than the cell:
 a recorded date that differs from the plan, an expected harvest, or a locked

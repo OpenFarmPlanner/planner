@@ -116,6 +116,8 @@ import {
   FULL_CELL_TOOLTIP_CELL_CLASS,
   stripMarkdown,
   rejectSaveWithFieldErrors,
+  isRowSaveFieldErrors,
+  type EditableDataGridProps,
   type ExternalRowFilter,
 } from "../components/data-grid";
 import { getCoupledFieldHeaderClassName } from "../components/data-grid/coupledFieldHeader";
@@ -242,6 +244,7 @@ import { IndividualPlanGenerationRequest } from '../planting-plans/IndividualPla
 import {
   ACTUAL_DATE_FIELDS, displayedPlanDate, displayedPlanDates, getMissingPlannedHarvestReason, getPlanColumnDates, PLANTING_PLAN_DATE_COLUMNS,
   actualFieldStartPayload, isFutureActualDate, isHarvestStartLinked, isRecordablePlannedStart, plannedDatesFromColumn, plantingDateActivity, getPlanDateReadOnlyReason, hasInformativeDateComparison, hasOnlyActualDate, showsActualOnlyHint, planDateDeviation, withLinkedHarvestDates, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
+  readPendingActualStart,
 } from "../planting-plans/plantingPlanActualDates";
 import { usePlantingPlanDateMode } from "../planting-plans/usePlantingPlanDateMode";
 import { ActualOnlyPlanDateCell, ActualPlanDateCell, DateComparisonTooltipText, PlannedHarvestTooltipText, PlantingPlanDateModeSelect, RecordedPlanDateCell, type ActualPlanDateDrafts, type FutureActualDateAlert } from "../planting-plans/PlantingPlanDateCells";
@@ -388,6 +391,8 @@ const duplicatePlanRow = (row: PlantingPlanRow): PlantingPlanRow => ({
 const DIRECT_PLAN_EDIT_FIELDS = [
   "crop", "bed", "cultivation_type", "growing_method", "quantity", "notes", "area_m2", "plants_count", "planning_type",
 ] as const;
+
+type BeforeSavePlanRow = NonNullable<EditableDataGridProps<PlantingPlanRow>["onBeforeSaveRow"]>;
 
 function createPlanColumnDateReader(cropById: ReadonlyMap<Crop["id"], Crop>) {
   const byRow = new WeakMap<PlantingPlanRow, Partial<Record<PlantingPlanDateColumn, PlantingPlanDateComparison>>>();
@@ -3759,6 +3764,27 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     toVisibleDateErrors(row, getRowDateValidationErrors(row))
   );
 
+  /** Saves a new plan with the actual date still standing in its editor, or says why not (#3252). */
+  const withPendingActualStart = (beforeSave: BeforeSavePlanRow): BeforeSavePlanRow => async (row, original) => {
+    const pending = row.isNew ? readPendingActualStart(actualDateDraftState.drafts, row.id, uiLanguage) : null;
+    if (!pending) return beforeSave(row, original);
+    if (pending.refusal) {
+      const { activity } = getColumnDates(row, pending.field);
+      const reason = t(`plantingPlans:actualDates.${pending.refusal === "invalid" ? "invalidDate" : "futureDate"}`);
+      return rejectSaveWithFieldErrors(
+        { [pending.field]: `${t(`plantingPlans:actualDates.actualLabels.${activity}`)}: ${reason}` },
+      );
+    }
+    // As when the editor confirms it: an actual start replaces a planned one the season rejects (#2772).
+    if (pending.value !== null && !isPlantingDateWithinSeason(toIsoDateString(row.planting_date))) {
+      rejectedPlannedStartRowsRef.current.add(row.id);
+    }
+    const started = { actual_field_start_draft: pending.value };
+    const decision = await beforeSave({ ...row, ...started }, original);
+    if (decision === true) return started;
+    return typeof decision === "object" && !isRowSaveFieldErrors(decision) ? { ...started, ...decision } : decision;
+  };
+
   return (
     <SearchHighlightContext.Provider value={search.terms}>
     <PlantingPlanSearchMatchContext.Provider value={search.matchById}>
@@ -4315,7 +4341,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             return null;
           }}
           getRowValidationErrors={getRowValidationErrorsForRow}
-          onBeforeSaveRow={async (row, original) => {
+          onBeforeSaveRow={withPendingActualStart(async (row, original) => {
             if (areaValidationDialogRef.current || suppressAreaValidationSaveRef.current) {
               return false;
             }
@@ -4455,7 +4481,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               ...(mode === "bedLimit" ? {} : { successionLimit: capacity.successionLimit }),
             });
             return false;
-          }}
+          })}
           loadErrorMessage={t("plantingPlans:errors.load")}
           saveErrorMessage={t("plantingPlans:errors.save")}
           deleteErrorMessage={t("plantingPlans:errors.delete")}

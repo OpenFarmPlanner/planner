@@ -1,0 +1,28 @@
+id = "3252-unconfirmed-actual-date"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Ein eingetippter Ist-Termin einer neuen Zeile geht beim Öffnen der Terminansicht nicht mehr verloren."
+
+[text.en]
+summary = "A typed actual date in a new row is no longer lost when you open the date view."
+
+[text.fr]
+summary = "La date réelle saisie dans une nouvelle ligne n’est plus perdue quand vous ouvrez l’affichage des dates."
+
+[text.es]
+summary = "La fecha real escrita en una fila nueva ya no se pierde al abrir la vista de fechas."
+
+[text.it]
+summary = "La data effettiva digitata in una nuova riga non va più persa quando apri la vista delle date."
+
+[text.pt]
+summary = "A data efetiva escrita numa linha nova já não se perde ao abrir a vista de datas."
+
+[text.nl]
+summary = "Een getypte werkelijke datum in een nieuwe rij gaat niet meer verloren als je de datumweergave opent."
+
+[text.sv]
+summary = "Ett inskrivet faktiskt datum i en ny rad går inte längre förlorat när du öppnar datumvyn."

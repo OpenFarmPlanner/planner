@@ -1,6 +1,8 @@
 import type { TFunction } from 'i18next';
 import type { Crop, HarvestActualOccurrence, PlantingPlan, PlantingPlanActualDates, Season } from '../api/types';
-import { toIsoDateString } from '../components/data-grid/dateEditCellUtils';
+import type { GridRowId } from '@mui/x-data-grid';
+import { parseEditableDateText, toIsoDateString } from '../components/data-grid/dateEditCellUtils';
+import { buildDialogEditCellKey } from '../components/data-grid/DialogEditCellContext';
 import { effectiveCropPlanningType, isPerennialPlan } from '../crops/planningType';
 import { isPlanningType } from '../crops/siteHealth';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
@@ -9,7 +11,8 @@ import {
   getExplicitPropagationStart, getHarvestDatesFromPlantingDate, getPlanPropagationInfo, getPlantingDateFromHarvestStart,
   isDirectSowingPlan, getPlanSowingSchedule, getPlantingDateFromSowingDate,
 } from '../pages/planSowingDate';
-import { parseIsoDate } from '../utils/isoDate';
+import { formatDateToAPI, parseIsoDate } from '../utils/isoDate';
+import type { ActualPlanDateDrafts } from './PlantingPlanDateCells';
 
 export type PlantingPlanDateMode = 'planned' | 'actual' | 'combined';
 
@@ -546,4 +549,30 @@ export function planDateDeviationLabel(dates: PlantingPlanDateComparison, t: TFu
   return deviation < 0
     ? t('plantingPlans:actualDates.early', { count: -deviation })
     : t('plantingPlans:actualDates.late', { count: deviation });
+}
+
+/** An actual field start typed into a new plan's editor and not yet confirmed there. */
+export interface PendingActualStart {
+  field: 'sowing_date' | 'planting_date';
+  /** Null for an emptied editor. */
+  value: string | null;
+  refusal?: 'invalid' | 'future';
+}
+
+/**
+ * The editor only hands a date to the row on Enter, Tab or leaving it for another cell.
+ * Focus that left through the date-view menu never does, so the row save reads it here (#3252).
+ */
+export function readPendingActualStart(
+  drafts: ActualPlanDateDrafts, rowId: GridRowId, language: string,
+): PendingActualStart | null {
+  for (const field of ['sowing_date', 'planting_date'] as const) {
+    const text = drafts.get(buildDialogEditCellKey(rowId, field))?.text;
+    if (text === undefined) continue;
+    const value = toIsoDateString(parseEditableDateText(text, language));
+    if (text.trim() && !value) return { field, value: null, refusal: 'invalid' };
+    return isFutureActualDate(value, formatDateToAPI(new Date()))
+      ? { field, value, refusal: 'future' } : { field, value };
+  }
+  return null;
 }
