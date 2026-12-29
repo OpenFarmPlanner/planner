@@ -5,7 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import { createDialogEditCellRequests, DialogEditCellContext } from '../components/data-grid/DialogEditCellContext';
-import { ActualPlanDateCell, type ActualPlanDateDrafts } from '../planting-plans/PlantingPlanDateCells';
+import { ActualPlanDateCell } from '../planting-plans/PlantingPlanDateCells';
+import type { ActualPlanDateDrafts } from '../planting-plans/plantingPlanActualDates';
 import type { PlantingPlanActivity } from '../planting-plans/plantingPlanActualDates';
 
 const planned = '2026-07-01';

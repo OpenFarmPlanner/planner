@@ -87,11 +87,16 @@ export interface EditableDataGridCommandApi {
    * Starts the edit session of every editing row that matches again with its
    * current values, so cells that became editable get an editor and locked ones
    * lose theirs. `keepFocus` returns to the row's focused cell; `getValues` adds
-   * values that follow from the current ones.
+   * values that follow from the current ones. `onlyMissingEditors` leaves a row
+   * alone while every cell that is editable now already has an editor.
    */
   restartRowEdits?: (
     matches: (row: EditableRow) => boolean,
-    options?: { keepFocus?: boolean; getValues?: (row: EditableRow) => Partial<EditableRow> },
+    options?: {
+      keepFocus?: boolean;
+      getValues?: (row: EditableRow) => Partial<EditableRow>;
+      onlyMissingEditors?: boolean;
+    },
   ) => void;
   /** Writes values that follow from the current ones into the open editors of an editing row. */
   setEditCellValues?: (
