@@ -41,6 +41,8 @@ Gute und schlechte Nachbarn einer Kultur nutzt die Planung, um Mischkultur auf d
 
 ## Aufgabenvorlagen und wiederkehrende Aufgaben
 
+Aufgaben für Anzucht, Aussaat, Pflanzung und Erntebeginn entstehen automatisch aus den geplanten Terminen jedes Anbauplans. Lege dafür keine Vorlage an, sonst erscheinen sie doppelt.
+
 Unter **Aufgabenvorlagen** direkt an einer Kultur legst du Pflege- und Arbeitsgänge fest, die für alle Anbaupläne dieser Kultur automatisch als einzelne Aufgaben in der **Übersicht** entstehen:
 
 1. Wähle bei der Kultur **Vorlage hinzufügen** und gib **Titel** sowie optional eine Beschreibung ein.

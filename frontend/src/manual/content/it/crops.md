@@ -41,6 +41,8 @@ La pianificazione usa i buoni e cattivi vicini di una coltura per verificare la 
 
 ## Modelli di attività e attività ricorrenti
 
+Le attività di vivaio, semina, trapianto e inizio raccolta vengono create automaticamente dalle date pianificate di ogni serie. Non aggiungere modelli per queste attività, altrimenti compaiono due volte.
+
 In **Modelli di attività** su una coltura definisci lavori singoli o periodici che vengono creati automaticamente come attività individuali nella **Panoramica** per ogni serie di quella coltura:
 
 1. Scegli **Aggiungi modello** sulla coltura e inserisci un **Titolo** e una descrizione facoltativa.

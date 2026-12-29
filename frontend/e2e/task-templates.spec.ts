@@ -313,3 +313,27 @@ test('perennial yearly calendar-date templates appear in each future season', as
     await resetE2EScenario(request, scenario);
   }
 });
+
+test('says that the basic tasks are created automatically, also on tap (#3211)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await loginWithDeterministicProject(page, request, 'automatic-tasks-hint', { loginAsAdmin: true });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', { name: 'Synthetic crop without templates' });
+  await page.goto('/app/crops?cropId=' + crop.id);
+
+  const section = page.getByRole('region', { name: de.taskTemplates.title });
+  await expect(section.getByText(de.taskTemplates.empty)).toBeVisible();
+  await expect(section.getByRole('button', { name: de.taskTemplates.add })).toBeVisible();
+  await expectNoHorizontalPageOverflow(page);
+
+  // `tap()` lifts the finger before the tooltip's timer can run, unlike a real tap.
+  const hint = section.getByLabel(de.taskTemplates.hint);
+  await hint.scrollIntoViewIfNeeded();
+  const box = (await hint.boundingBox())!;
+  const touch = await page.context().newCDPSession(page);
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+  });
+  await expect(page.getByRole('tooltip')).toHaveText(de.taskTemplates.hint);
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(page.getByRole('tooltip')).toBeVisible();
+});

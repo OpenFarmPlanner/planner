@@ -41,6 +41,8 @@ La planificación usa los buenos y malos vecinos de un cultivo para comprobar la
 
 ## Plantillas de tareas y tareas recurrentes
 
+Las tareas de semillero, siembra, trasplante e inicio de cosecha se crean automáticamente a partir de las fechas previstas de cada serie. No añadas plantillas para ellas; de lo contrario, aparecen duplicadas.
+
 En **Plantillas de tareas** dentro de un cultivo defines labores puntuales o periódicas que se generan automáticamente como tareas individuales en el **Resumen** para cada serie de ese cultivo:
 
 1. Elige **Añadir plantilla** en el cultivo e introduce un **Título** y una descripción opcional.

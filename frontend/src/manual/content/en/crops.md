@@ -41,6 +41,8 @@ Planning uses a crop's good and bad neighbours to check companion planting on th
 
 ## Task templates and recurring tasks
 
+Tasks for propagation, sowing, planting and the start of harvest are created automatically from the planned dates of every planting plan. Do not add templates for them, or they appear twice.
+
 Under **Task templates** on a crop, you define recurring or one-off care steps that are generated automatically as individual tasks in the **Overview** for every planting plan of that crop:
 
 1. Choose **Add template** on the crop and enter a **Title** and optional description.
