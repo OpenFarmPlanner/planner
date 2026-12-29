@@ -112,6 +112,15 @@ under all dates. Metrics reflect the filtered subset and count only unfinished
 work. All filtering uses the complete fetched collection, not just visible
 cards. Each column initially renders 30 cards and exposes a show-more control.
 
+Each column is tinted by status (`palette.taskStatus`, #974); cards stay white.
+"Reset filters" belongs to the filter area: beside the filter fields from `md`
+(its place is kept while no filter is active, so the fields do not resize), and
+beside the disclosure of the collapsed filter panel below `md`, so it works
+without opening the panel. The board tells three empty outcomes apart: an
+inverted custom date range (named as invalid, with counts shown as "–" and the
+entered dates kept), no match for the active filters, and a season without
+board tasks.
+
 From the MUI `md` breakpoint (900px), the whole card is the dnd-kit drag
 activator (there is no separate handle, #948): a mouse drag starts after 8px of
 movement, a touch drag after a 250 ms long press, so quick swipes still scroll
@@ -120,14 +129,16 @@ card menu) or inside a portal opened from it never start a drag
 (`components/tasks/taskDragSensors.ts`). Empty columns are valid drop targets. Below that width, including phone
 landscape, the view is a single-column compact list with collapsible filters.
 Every card has a keyboard-accessible status menu at every breakpoint. Visible
-and screen-reader text is translated in de/en/fr/es. Load failures hide the
+and screen-reader text is translated in every supported UI language. Load failures hide the
 board and retain the shared retry flow; filters survive retry.
 
 
 ## Optional task-moving introduction (#897)
 
-A dismissible, localized hint explains card dragging and the always-available
-status menu. Compact views explain the menu first. The authenticated user's
+A dismissible, localized hint names one action the current layout offers: from
+`md`, dragging between columns (worded as a long press when the primary pointer
+is coarse); below `md`, where dragging is disabled, the card's status menu
+(#974). The authenticated user's
 `UserProjectSettings.task_drag_hint_done` flag persists through
 `/auth/account/task-drag-hint/` and is included in `/auth/me/`. GET never creates
 settings. POST accepts `moved` or `dismissed`, sets only that user's flag and is

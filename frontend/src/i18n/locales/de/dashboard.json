@@ -69,14 +69,16 @@
     "dragCancelled": "Verschieben abgebrochen.",
     "resetFilters": "Filter zurücksetzen",
     "invalidRange": "Das Enddatum muss nach dem Startdatum liegen.",
+    "invalidRangeState": "Ungültiger Zeitraum: Das Enddatum liegt vor dem Startdatum. Korrigiere die Daten in den Filtern.",
     "noMatches": "Keine Aufgaben passen zu diesen Filtern. Setze die Filter zurück, um alle Aufgaben zu sehen.",
     "empty": "Noch keine Aufgaben in dieser Saison. Hier behältst du die anstehenden Arbeiten im Blick.",
     "emptyColumn": "Keine Aufgaben",
     "showMore": "Weitere Aufgaben anzeigen",
     "saveError": "Der Status konnte nicht gespeichert werden. Die Änderung wurde zurückgenommen. Versuche es erneut.",
     "dragHint": {
-      "desktop": "Ziehe Aufgabenkarten in eine andere Spalte; auf Touchgeräten hältst du die Karte dafür kurz gedrückt. Alternativ kannst du den Status über das Aufgabenmenü ändern.",
-      "mobile": "Ändere den Status einer Aufgabe über ihr Menü. Auf größeren Ansichten kannst du Aufgaben auch ziehen.",
+      "desktop": "Ziehe Aufgaben in eine andere Spalte, um ihren Status zu ändern.",
+      "touch": "Halte eine Aufgabe gedrückt und ziehe sie in eine andere Spalte.",
+      "mobile": "Ändere den Status einer Aufgabe über ihr Menü.",
       "saveError": "Der Hinweis konnte nicht dauerhaft ausgeblendet werden. Bitte versuche es erneut."
     }
   },
