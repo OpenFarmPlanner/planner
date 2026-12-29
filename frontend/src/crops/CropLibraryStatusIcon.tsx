@@ -5,6 +5,7 @@ import type { SvgIconComponent } from '@mui/icons-material';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import CheckIcon from '@mui/icons-material/Check';
+import RemoveIcon from '@mui/icons-material/Remove';
 import SyncDisabledOutlinedIcon from '@mui/icons-material/SyncDisabledOutlined';
 import LinkOffOutlinedIcon from '@mui/icons-material/LinkOffOutlined';
 import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
@@ -13,6 +14,7 @@ import { AppTooltip } from '../components/AppTooltip';
 import type { Crop } from '../api/types';
 import {
   resolveCropLibraryAction,
+  resolveCropLibraryLabel,
   resolveCropLibraryTooltip,
   resolveCropLibraryStatusVisual,
   type CropLibraryStatusVisual,
@@ -28,6 +30,7 @@ const GLYPHS: Record<CropLibraryStatusVisual, SvgIconComponent | null> = {
   push: ArrowUpwardIcon,
   pull: ArrowDownwardIcon,
   rejected: SyncDisabledOutlinedIcon,
+  notAccepted: RemoveIcon,
   unavailable: LinkOffOutlinedIcon,
   pending: ScheduleOutlinedIcon,
 };
@@ -44,6 +47,7 @@ function statusColor(theme: Theme, visual: CropLibraryStatusVisual): string {
       // Yellowish brown: kept apart from the orange push state.
       return darken(theme.palette.warning.light, 0.4);
     case 'rejected':
+    case 'notAccepted':
     case 'unavailable':
     case 'notLinked':
       return theme.palette.text.disabled;
@@ -111,7 +115,7 @@ export function CropLibraryStatusIcon({ crop, onActivate, tabIndex }: CropLibrar
   const { t } = useTranslation('crops');
   const action = resolveCropLibraryAction(crop);
   const visual = resolveCropLibraryStatusVisual(action);
-  const label = t(`library.${action.labelKey}`);
+  const label = resolveCropLibraryLabel(action, t);
   const tooltip = resolveCropLibraryTooltip(action, crop, t) || label;
   const circle = <CropLibraryStatusCircle visual={visual} />;
   const dataProps = {

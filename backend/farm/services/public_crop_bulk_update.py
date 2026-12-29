@@ -19,11 +19,7 @@ from rest_framework.exceptions import ValidationError as ApiValidationError
 from config.languages import DEFAULT_LANGUAGE_CODE
 from crops.plant_health_values import plant_health_identities
 from crops.specific_properties import crop_specific_property_errors
-from farm.germination import (
-    REQUIREMENT_LEGACY_VALUES,
-    germination_errors,
-    requirement_from_legacy,
-)
+from farm.germination import germination_errors
 from farm.history.import_operations import execute_import_request
 from farm.history.records import (
     _serialize_instance,
@@ -35,13 +31,11 @@ from farm.models import (
     CropLibraryUsageDay,
     Project,
     PublicCrop,
-    PublicCropRevision,
 )
 from farm.services.crop_companions import (
     _RELATION_INDEX_ATTR,
     CompanionRelationIndex,
     attach_relation_index,
-    entry_companions_for,
     is_kultur,
     kultur_relations,
 )
@@ -56,6 +50,15 @@ from farm.services.crop_inheritance import (
     is_variety_crop,
 )
 from farm.services.crop_library_usage import record_crop_library_outcome
+from farm.services.public_crop_sync_state import (
+    LibrarySyncIndex,
+    attach_library_sync_index,
+    baseline_value_for_field,
+    crop_baseline,
+    is_derived_germination_difference,
+    is_library_update,
+    same_as_baseline,
+)
 from farm.services.public_crop_values import (
     LEGACY_SEED_RATE_FIELDS as _LEGACY_SEED_RATE_FIELDS,
 )
@@ -69,9 +72,6 @@ from farm.services.public_crop_values import (
     same_public_field_value as _same_public_field_value,
 )
 from farm.services.public_crop_values import (
-    same_snapshot_value as _same_snapshot_value,
-)
-from farm.services.public_crop_values import (
     skip_legacy_seed_rate_fields as _skip_legacy_seed_rate_fields,
 )
 from farm.services.public_crops import (
@@ -79,7 +79,6 @@ from farm.services.public_crops import (
     VARIETY_ONLY_COPY_FIELDS,
     LibraryPinnedFieldsError,
     _add_companion_values,
-    _companion_key,
     _compared_public_update_fields,
     _compares_companions,
     _copy_fields,
@@ -96,6 +95,7 @@ from farm.services.public_crops import (
     library_pinnable_fields,
     library_pull_blocked_reason,
     public_crop_field_changes,
+    public_crop_note_in_language,
     unpublished_reason_for_status,
     validate_library_pinned_fields,
     variety_fields_left_to_general_entry,
@@ -354,58 +354,6 @@ def _is_empty_effective_value(field: str, value: Any) -> bool:
     return is_unset_crop_value(value)
 
 
-def _baseline_value_for_field(
-    baseline: Mapping[str, Any] | None,
-    field: str,
-    crop: Crop,
-) -> tuple[bool, Any]:
-    """Return ``(has_trusted_baseline, value)`` for one field from a revision snapshot."""
-    if baseline is None:
-        return False, None
-    if field in baseline:
-        value = baseline[field]
-        if field == COMPANIONS_FIELD:
-            return True, entry_companions_for(crop, value)
-        return True, value
-    if field in REQUIREMENT_LEGACY_VALUES and 'germination_types' in baseline:
-        legacy = baseline.get('germination_types') or []
-        if isinstance(legacy, list):
-            flags = [kind for kind in REQUIREMENT_LEGACY_VALUES[field].values() if kind in legacy]
-            if len(flags) <= 1:
-                return True, requirement_from_legacy(
-                    legacy,
-                    field,
-                    override_missing=bool(legacy and crop.variety and crop.crop_species_id),
-                )
-    return False, None
-
-
-def _same_as_baseline(field: str, value: Any, baseline_value: Any, crop: Crop) -> bool:
-    if field == COMPANIONS_FIELD:
-        return _companion_key(value) == _companion_key(baseline_value)
-    return _same_snapshot_value(_json_safe(value), baseline_value, field=field)
-
-
-def _normalize_baseline_snapshot(baseline: Mapping[str, Any] | None) -> dict[str, Any] | None:
-    if baseline is None:
-        return None
-    normalized = dict(baseline)
-    if normalized.get('seed_rate_value') is None and not normalized.get('seed_rate_by_cultivation'):
-        if 'seed_rate_unit' in normalized:
-            normalized['seed_rate_unit'] = None
-    return normalized
-
-
-def _skip_derived_germination_types(field: str, local_value: Any, public_value: Any) -> bool:
-    if field != 'germination_types':
-        return False
-    return not any(
-        sum(kind in (value or []) for kind in axis.values()) > 1
-        for value in (local_value, public_value)
-        for axis in REQUIREMENT_LEGACY_VALUES.values()
-    )
-
-
 def _eligible_compared_fields(
     crop: Crop,
     public_crop: PublicCrop,
@@ -462,14 +410,15 @@ def _classify_field_difference(
         if has_baseline:
             if _is_empty_effective_value(field, baseline_value):
                 return CLASSIFICATION_SAFE_FILL, None, True
-            return CLASSIFICATION_CONFLICT, CONFLICT_REASON_LOCALLY_CLEARED, True
+            library_moved = not same_as_baseline(field, public_value, baseline_value, crop)
+            return CLASSIFICATION_CONFLICT, CONFLICT_REASON_LOCALLY_CLEARED, library_moved
         if not crop.is_modified_from_source:
             return CLASSIFICATION_SAFE_FILL, None, True
         return CLASSIFICATION_CONFLICT, CONFLICT_REASON_MISSING_BASELINE, True
 
     if has_baseline:
-        local_matches = _same_as_baseline(field, local_value, baseline_value, crop)
-        remote_matches = _same_as_baseline(field, public_value, baseline_value, crop)
+        local_matches = same_as_baseline(field, local_value, baseline_value, crop)
+        remote_matches = same_as_baseline(field, public_value, baseline_value, crop)
         if local_matches and not remote_matches:
             return CLASSIFICATION_SAFE_UPDATE, None, True
         if remote_matches:
@@ -530,7 +479,7 @@ def _group_compared_fields(
     seen: dict[str, list[str]] = {}
     skip_legacy_seed_rate = _skip_legacy_seed_rate_fields(local, remote)
     for field in all_fields:
-        if _skip_derived_germination_types(field, local[field], remote[field]):
+        if is_derived_germination_difference(field, local[field], remote[field]):
             continue
         if (
             skip_legacy_seed_rate
@@ -556,8 +505,8 @@ def _pinned_group_library_moved(
     if normalized_baseline is None:
         return False
     for field in member_fields:
-        has_b, b_val = _baseline_value_for_field(normalized_baseline, field, crop)
-        if has_b and not _same_as_baseline(field, remote[field], b_val, crop):
+        has_b, b_val = baseline_value_for_field(normalized_baseline, field, crop)
+        if has_b and not same_as_baseline(field, remote[field], b_val, crop):
             return True
     return False
 
@@ -621,7 +570,7 @@ def _evaluate_unpinned_group(
     field_results: list[tuple[str, str | None, bool]] = []
     local_only_fields: list[str] = []
     for field in differing_fields:
-        has_b, b_val = _baseline_value_for_field(normalized_baseline, field, crop)
+        has_b, b_val = baseline_value_for_field(normalized_baseline, field, crop)
         own_local[field] = _own_comparison_value(
             field=field,
             local_value=local[field],
@@ -707,9 +656,10 @@ def _evaluate_crop_groups(
 
     Returns ``(groups, has_actionable_incoming_change)``.
     """
-    normalized_baseline = _normalize_baseline_snapshot(baseline)
     local = _comparable_copy_fields(_resolved_comparison_fields(crop, index))
     remote = _comparable_copy_fields(_copy_fields(public_crop))
+    if crop.notes_language_code:
+        remote['notes'], _ = public_crop_note_in_language(public_crop, crop.notes_language_code)
     all_fields = _eligible_compared_fields(crop, public_crop, index, include_pinned=True)
     if COMPANIONS_FIELD in all_fields:
         _add_companion_values(local, remote, crop, public_crop)
@@ -735,7 +685,7 @@ def _evaluate_crop_groups(
                 differing_fields=differing_fields,
                 local=local,
                 remote=remote,
-                normalized_baseline=normalized_baseline,
+                normalized_baseline=baseline,
                 inherited=inherited,
             )
             if pinned_group is not None:
@@ -750,7 +700,7 @@ def _evaluate_crop_groups(
             differing_fields=differing_fields,
             local=local,
             remote=remote,
-            normalized_baseline=normalized_baseline,
+            normalized_baseline=baseline,
             inherited=inherited,
         )
         if incoming:
@@ -770,7 +720,7 @@ def _build_field_change(
     baseline: Mapping[str, Any] | None,
     inherited: set[str],
 ) -> BulkFieldChange:
-    has_baseline, baseline_value = _baseline_value_for_field(baseline, field, crop)
+    has_baseline, baseline_value = baseline_value_for_field(baseline, field, crop)
     pin_blocked = library_pin_blocked_reason(crop, field, local_value)
     return BulkFieldChange(
         field=field,
@@ -856,27 +806,6 @@ def _build_preview_token(
     return Signer(salt=_TOKEN_SALT).sign(digest)
 
 
-def _load_baselines(crops: Sequence[Crop]) -> dict[tuple[int, int], dict[str, Any]]:
-    pairs = {
-        (crop.source_public_crop_id, crop.source_public_version)
-        for crop in crops
-        if crop.source_public_crop_id is not None and crop.source_public_version is not None
-    }
-    if not pairs:
-        return {}
-    public_ids = {pair[0] for pair in pairs}
-    versions = {pair[1] for pair in pairs}
-    rows = PublicCropRevision.objects.filter(
-        public_crop_id__in=public_ids,
-        version__in=versions,
-    ).values_list('public_crop_id', 'version', 'snapshot')
-    return {
-        (public_crop_id, version): snapshot
-        for public_crop_id, version, snapshot in rows
-        if (public_crop_id, version) in pairs and isinstance(snapshot, dict)
-    }
-
-
 def _simulate_parent_safe_updates(
     parent: Crop,
     public_crop: PublicCrop,
@@ -956,7 +885,6 @@ def _evaluate_crop_plan_item(
     general_index: GeneralCropIndex,
     simulated_index: GeneralCropIndex,
     eligible_parent_species: set[int],
-    baselines: Mapping[tuple[int, int], dict[str, Any]],
 ) -> BulkCropPlanItem:
     is_variety = is_variety_crop(crop)
     parent = get_general_crop(crop, general_index) if is_variety else None
@@ -987,12 +915,18 @@ def _evaluate_crop_plan_item(
             has_trusted_baseline=True,
         )
 
-    baseline = (
-        baselines.get((public_crop.pk, crop.source_public_version))
-        if crop.source_public_version is not None
-        else None
-    )
+    baseline = crop_baseline(crop)
     raw_changes = public_crop_field_changes(crop, public_crop, general_index)
+    if raw_changes and not is_library_update(crop, raw_changes):
+        return _plan_item(
+            crop=crop,
+            display_name=display_name,
+            parent=parent,
+            status='up_to_date',
+            public_crop=public_crop,
+            public_crop_name=public_crop_name,
+            has_trusted_baseline=baseline is not None,
+        )
     if crop.rejected_public_version == public_crop.version and raw_changes:
         return _plan_item(
             crop=crop,
@@ -1079,10 +1013,11 @@ def _build_plan(
     crops = list(crops_by_id.values())
     general_index = build_general_crop_index(project.pk)
     relation_index = CompanionRelationIndex(project.pk)
+    sync_index = LibrarySyncIndex(lambda: crops)
     for crop in crops:
         attach_relation_index(crop, relation_index)
+        attach_library_sync_index(crop, sync_index)
 
-    baselines = _load_baselines(crops)
     names = {
         crop.pk: resolve_crop_display_name(crop, language_code, project.region)[0] or crop.name
         for crop in crops
@@ -1117,7 +1052,6 @@ def _build_plan(
             general_index=general_index,
             simulated_index=simulated_index,
             eligible_parent_species=eligible_parent_species,
-            baselines=baselines,
         )
         for crop in [*general_crops, *variety_crops]
     }

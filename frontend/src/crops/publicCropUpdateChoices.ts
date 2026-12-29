@@ -23,6 +23,8 @@ export function buildPublicUpdateRows(update: CropPublicUpdate | null): PublicCr
     pinnable: change.pinnable === true,
     pin_blocked_reason: change.pin_blocked_reason ?? null,
     pull_blocked_reason: change.pull_blocked_reason ?? null,
+    not_accepted: change.not_accepted === true,
+    moderator_note: change.moderator_note ?? '',
   }));
   const pinned = (update?.pinned_changes ?? []).map<PublicCropSyncFieldChange>((change) => ({
     field: change.field,
@@ -51,14 +53,14 @@ export function getPublicUpdateOwnValueFields(update: CropPublicUpdate | null): 
 
 /**
  * The library value is preselected. The project value is preselected when the
- * field is already pinned or the library value is empty, so confirming alone
- * never replaces a value with an empty one. A field that cannot be kept
- * locally always takes the library side.
+ * field is already pinned, the library value is empty or a moderator did not
+ * accept the project value (#3232), so confirming alone never replaces such a
+ * value. A field that cannot be kept locally always takes the library side.
  */
 export function getDefaultPublicUpdateChoice(change: PublicCropSyncFieldChange): PublicCropUpdateChoice {
   if (isPullBlocked(change)) return change.pinned && canKeepSyncFieldLocally(change) ? 'local' : 'library';
   if (!canKeepSyncFieldLocally(change)) return 'library';
-  return change.pinned || isEmptyPublicValue(change.public_value) ? 'local' : 'library';
+  return change.pinned || change.not_accepted || isEmptyPublicValue(change.public_value) ? 'local' : 'library';
 }
 
 export function buildDefaultPublicUpdateChoices(rows: readonly PublicCropSyncFieldChange[]): PublicCropSyncChoices {

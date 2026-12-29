@@ -37,6 +37,14 @@ const upToDateCrop: Crop = {
   public_publish_blocked_reason: 'no_local_changes',
 };
 
+const notAcceptedCrop: Crop = {
+  ...baseCrop,
+  source_public_crop: 9,
+  is_modified_from_source: true,
+  public_publish_blocked_reason: 'values_not_accepted',
+  public_not_accepted_count: 2,
+};
+
 function renderIcon(crop: Crop) {
   const onActivate = vi.fn();
   render(<CropLibraryStatusIcon crop={crop} onActivate={onActivate} />);
@@ -142,5 +150,14 @@ describe('CropLibraryStatusIcon', () => {
 
     expect(screen.queryByTestId('PushPinIcon')).not.toBeInTheDocument();
     expect(screen.getByTestId('crop-list-library-status')).toHaveAttribute('aria-label', PUSH_TOOLTIP);
+  });
+
+  it('shows values a moderator did not accept as a neutral icon that opens the sync dialog (#3232)', () => {
+    const { onActivate, icon } = renderIcon(notAcceptedCrop);
+
+    expect(icon).toHaveAttribute('data-status', 'notAccepted');
+    expect(icon).toHaveAccessibleName(expect.stringContaining('Die Moderation hat vorgeschlagene Werte nicht übernommen.'));
+    fireEvent.click(icon);
+    expect(onActivate).toHaveBeenCalledWith('publish');
   });
 });

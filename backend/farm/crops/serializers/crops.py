@@ -114,7 +114,9 @@ from farm.services.planning_type import (
     apply_legacy_planning_type,
     resolve_crop_planning_type,
 )
+from farm.services.public_crop_sync_state import LibrarySyncIndex, attach_library_sync_index
 from farm.services.public_crops import (
+    VALUES_NOT_ACCEPTED,
     LibraryPinnedFieldsError,
     can_republish_withdrawn_entry,
     derive_written_link_markers,
@@ -125,6 +127,7 @@ from farm.services.public_crops import (
     library_pinnable_fields,
     library_pinned_public_values,
     link_project_crop_to_public_reference,
+    not_accepted_value_count,
     resolve_public_crop_unlink_block,
     resolve_public_publish_block,
     validate_library_pinned_fields,
@@ -610,6 +613,12 @@ class CropSerializer(serializers.ModelSerializer):
         ),
     )
     public_publish_blocked_reason = serializers.SerializerMethodField()
+    public_not_accepted_count = serializers.SerializerMethodField(
+        help_text=(
+            'Number of values a moderator did not accept, when public_publish_blocked_reason '
+            'is values_not_accepted; otherwise 0.'
+        ),
+    )
     public_crop_species_pending = serializers.SerializerMethodField()
     public_change_proposal_pending = serializers.SerializerMethodField()
     public_change_proposal_has_updates = serializers.SerializerMethodField()
@@ -821,15 +830,20 @@ class CropSerializer(serializers.ModelSerializer):
             cache[obj.project_id] = build_general_crop_index(obj.project_id)
         return cache[obj.project_id]
 
-    def _with_companion_index(self, obj: Crop) -> Crop:
+    def _with_library_indexes(self, obj: Crop) -> Crop:
         """``obj`` with the project's neighbour relations attached, loaded once per request.
 
-        The library comparisons below include a Kultur's neighbours; the index
-        is only queried when one of them gets that far.
+        The library comparisons below include a Kultur's neighbours, the
+        entries' earlier versions and the moderators' decisions; each index is
+        only queried when one of them gets that far.
         """
         cache = self.context.setdefault('_companion_relation_index_by_project', {})
         if obj.project_id not in cache:
             cache[obj.project_id] = CompanionRelationIndex(obj.project_id)
+        sync_index = self.context.setdefault(
+            '_library_sync_index', LibrarySyncIndex(lambda: serialized_siblings(self)),
+        )
+        attach_library_sync_index(obj, sync_index)
         return attach_relation_index(obj, cache[obj.project_id])
 
     def _resolve_general_crop(self, obj: Crop) -> Crop | None:
@@ -1132,13 +1146,13 @@ class CropSerializer(serializers.ModelSerializer):
         visible so the diff stays reachable.
         """
         return has_open_public_crop_update(
-            self._with_companion_index(obj), self._general_crop_index(obj),
+            self._with_library_indexes(obj), self._general_crop_index(obj),
         )
 
     def get_public_update_rejected(self, obj: Crop) -> bool:
         """Whether the pending library version was explicitly declined by the user."""
         return is_public_crop_update_rejected(
-            self._with_companion_index(obj), self._general_crop_index(obj),
+            self._with_library_indexes(obj), self._general_crop_index(obj),
         )
 
     def get_library_species_review(self, obj: Crop) -> bool:
@@ -1199,6 +1213,7 @@ class CropSerializer(serializers.ModelSerializer):
         self, obj: Crop, target: PublicCrop, proposed_data: dict[str, Any],
     ) -> bool:
         from farm.services.crop_inheritance import is_unset_crop_value
+        from farm.services.public_crop_sync_state import not_accepted_values
         from farm.services.public_crop_values import json_safe, same_snapshot_value
         from farm.services.public_crops import (
             PUBLIC_CROP_EDITABLE_FIELDS,
@@ -1208,13 +1223,16 @@ class CropSerializer(serializers.ModelSerializer):
         )
 
         changes = public_crop_field_changes(
-            self._with_companion_index(obj),
+            self._with_library_indexes(obj),
             target,
             index=self._general_crop_index(obj),
             include_pinned=False,
         )
+        not_accepted = not_accepted_values(obj, target, changes)
         species_level = is_species_level_entry(target)
         for field, local_value, _public_value in changes:
+            if field in not_accepted:
+                continue
             if field not in PUBLIC_CROP_EDITABLE_FIELDS or field in {'name', 'variety'}:
                 continue
             if species_level and field in VARIETY_ONLY_COPY_FIELDS:
@@ -1294,10 +1312,20 @@ class CropSerializer(serializers.ModelSerializer):
 
     def get_public_publish_blocked_reason(self, obj: Crop) -> str | None:
         """Why publishing/updating the public entry from this copy is blocked, if it is."""
-        return resolve_public_publish_block(
-            self._with_companion_index(obj),
-            self._resolve_owned_public_crop(obj),
-            self._general_crop_index(obj),
+        cached = getattr(obj, '_resolved_publish_block', _UNRESOLVED)
+        if cached is _UNRESOLVED:
+            cached = obj._resolved_publish_block = resolve_public_publish_block(
+                self._with_library_indexes(obj),
+                self._resolve_owned_public_crop(obj),
+                self._general_crop_index(obj),
+            )
+        return cached
+
+    def get_public_not_accepted_count(self, obj: Crop) -> int:
+        if self.get_public_publish_blocked_reason(obj) != VALUES_NOT_ACCEPTED:
+            return 0
+        return not_accepted_value_count(
+            self._with_library_indexes(obj), self._general_crop_index(obj),
         )
 
     def get_library_pinnable_fields(self, obj: Crop) -> list[str]:
@@ -1305,7 +1333,7 @@ class CropSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.DictField(child=serializers.JSONField()))
     def get_library_pinned_values(self, obj: Crop) -> dict[str, Any]:
-        return library_pinned_public_values(self._with_companion_index(obj))
+        return library_pinned_public_values(self._with_library_indexes(obj))
 
     def get_source_public_crop_status(self, obj: Crop) -> str | None:
         """Lifecycle status of the linked entry, so the client never needs the

@@ -655,4 +655,29 @@ describe('PublicCropUpdateDialog', () => {
       42, 'update', { unpinFields: [], pinFields: [], baseVersion: 2, targetCropId: 7 },
     ));
   });
+
+  it('marks a value a moderator did not accept and keeps it local by default (#3232)', async () => {
+    apiMocks.importToProject.mockResolvedValue({ data: importedCrop });
+    await openDialog({
+      ...varietyRenameUpdate,
+      changes: [
+        {
+          field: 'growth_duration_days', local_value: 70, public_value: 80, locally_changed: true, pinnable: true,
+          not_accepted: true, moderator_note: 'Zu kurz.',
+        },
+        { field: 'harvest_duration_days', local_value: 20, public_value: 30, pinnable: true },
+      ],
+    });
+
+    expect(within(row('growth_duration_days')).getByText(t.sync.notAccepted)).toBeInTheDocument();
+    expect(screen.getByTestId('public-crop-sync-moderator-note-growth_duration_days')).toHaveTextContent('Zu kurz.');
+    expect(radio('growth_duration_days', keepLocal)).toBeChecked();
+    expect(radio('harvest_duration_days', takeLibrary)).toBeChecked();
+
+    await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
+    await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
+      42, 'update',
+      { unpinFields: [], pinFields: ['growth_duration_days'], baseVersion: 2, targetCropId: 7 },
+    ));
+  });
 });

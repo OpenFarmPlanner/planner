@@ -67,6 +67,7 @@ from farm.services.crop_plant_health import canonical_public_plant_health
 from farm.services.crop_species_change_pointers import cached_species_change_pointer
 from farm.services.planning_type import PERENNIAL, apply_legacy_planning_type
 from farm.services.public_crop_proposals import proposal_base_status
+from farm.services.public_crop_sync_state import LibrarySyncIndex, attach_library_sync_index
 from farm.services.public_crops import (
     IMPORT_CANDIDATE_MATCH_TYPE_CHOICES,
     PUBLIC_CROP_EDITABLE_FIELDS,
@@ -504,12 +505,12 @@ class PublicCropSerializer(serializers.ModelSerializer):
         if crop.project_id not in relation_indexes:
             relation_indexes[crop.project_id] = CompanionRelationIndex(crop.project_id)
         attach_relation_index(crop, relation_indexes[crop.project_id])
-        # `is_project_crop_up_to_date` answers from these two fields alone
-        # unless the copy is pristine *and* behind the library version, so the
-        # index query is only worth paying for in that case.
+        attach_library_sync_index(crop, self._library_sync_index())
+        # `is_project_crop_up_to_date` answers from these two fields alone for
+        # a pristine copy at the library version, so the index query is only
+        # worth paying for otherwise.
         needs_field_diff = (
-            not crop.is_modified_from_source
-            and crop.source_public_version != obj.version
+            crop.is_modified_from_source or crop.source_public_version != obj.version
         )
         return {
             'crop_id': crop.id,
@@ -521,6 +522,13 @@ class PublicCropSerializer(serializers.ModelSerializer):
                 self._general_crop_index(crop.project_id) if needs_field_diff else None,
             ),
         }
+
+    def _library_sync_index(self) -> LibrarySyncIndex:
+        """Baselines and contribution decisions of every project copy on the page."""
+        return self.context.setdefault('_library_sync_index', LibrarySyncIndex(lambda: [
+            crop for entry in serialized_siblings(self)
+            for crop in getattr(entry, 'prefetched_project_crops', None) or ()
+        ]))
 
     def _language(self) -> str:
         request = self.context.get('request')
