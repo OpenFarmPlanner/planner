@@ -20,6 +20,7 @@ Bietet die Kultur [Anbauverfahren](manual:crops) an, wählst du eines unter **An
 - Bei eigener Anzucht hat ein ausdrücklich geplanter Anzuchtbeginn Vorrang. Sonst ergibt sich der Aussaattermin aus Pflanztermin und Anzuchtdauer.
 - Eine Direktsaat hat nur ein Datum, den Aussaattermin. Er steht unter **Aussaat**, unter **Pflanzung** steht „—“. Ist nur eine der beiden Spalten eingeblendet, zeigt diese das Datum. Das Formular hat dafür nur das Feld für den Aussaattermin.
 - Pflanztermine liegen innerhalb der aktiven Saison.
+- Während du einen geplanten Aussaat- oder Pflanztermin eingibst, steht am Feld der empfohlene Zeitraum, sofern die Kultur einen hat. Bei eigener Anzucht zeigt die Aussaat das Anzuchtfenster und die Pflanzung das Pflanzfenster. Die Warnung prüft beide Termine.
 - Liegt ein Aussaat- oder Pflanztermin außerhalb der passenden saisonalen Zeiträume der Kultur (für die Anbauumgebung der Parzelle, sonst allgemein), erscheint eine orange Warnung mit dem empfohlenen Zeitraum. Mit einem Anbauverfahren gelten dessen Zeiträume. Speichern bleibt ohne zusätzliche Bestätigung möglich.
 
 ## Fläche und Pflanzenanzahl

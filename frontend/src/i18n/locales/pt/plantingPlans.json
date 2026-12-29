@@ -455,7 +455,8 @@
     "direct_sowing": "A data de sementeira está fora dos períodos de sementeira direta ({{windows}}).",
     "pre_cultivation": "A data de sementeira está fora dos períodos de sementeira em viveiro ({{windows}}).",
     "planting": "A data de transplantação está fora dos períodos de transplantação ({{windows}}).",
-    "iconAria": "Data fora dos períodos"
+    "iconAria": "Data fora dos períodos",
+    "recommended": "Recomendado: {{windows}}"
   },
   "germination": {
     "cold_period_required": "A semente necessita de um período de frio.",
