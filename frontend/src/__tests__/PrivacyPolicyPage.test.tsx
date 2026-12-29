@@ -298,7 +298,7 @@ describe('PrivacyPolicyPage', () => {
     expect(role).toHaveTextContent(/Art\. 6\(1\)\(f\) DSGVO/);
   });
 
-  it('discloses storing and counting the interface language and the local-storage exception (#3157)', () => {
+  it('discloses the counted interface languages and linked sign-in services, and the local-storage exception (#3157, #1563)', () => {
     renderPrivacyPolicyPage();
 
     const registrationParagraph = screen.getByText(
@@ -314,12 +314,12 @@ describe('PrivacyPolicyPage', () => {
 
     expect(
       screen.getByText(
-        /Außerdem zählen wir, wie viele Konten welche Sprache eingestellt haben\. Angezeigt werden nur Summen pro Sprache\./,
+        /Außerdem zählen wir, wie viele Konten welche Sprache eingestellt haben\. Ebenso zählen wir, wie viele Konten mit einem externen Anmeldedienst \(Google oder Microsoft\) verknüpft sind\. Angezeigt werden nur Summen pro Sprache und Anmeldedienst\./,
       ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /Unser berechtigtes Interesse liegt darin, die Nutzung der Planungsfunktionen und Sprachversionen zu verstehen und die Anwendung gezielt zu verbessern\./,
+        /Unser berechtigtes Interesse liegt darin, die Nutzung der Planungsfunktionen, Sprachversionen und Anmeldemethoden zu verstehen und die Anwendung gezielt zu verbessern\./,
       ),
     ).toBeInTheDocument();
     expect(
