@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { GridRenderEditCellParams } from '@mui/x-data-grid';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -297,6 +297,27 @@ describe('DateEditCell', () => {
     } finally {
       await i18n.changeLanguage('de');
     }
+  });
+
+  it('announces a hint with the field and shows it only while the field has focus', async () => {
+    const hint = 'Empfohlen: März bis Mai';
+    const params = {
+      id: 1, field: 'planting_date', value: null, hasFocus: true, api: { setEditCellValue: vi.fn() }, hint,
+    } as unknown as ComponentProps<typeof DateEditCell>;
+    render(<><DateEditCell {...params} /><button type="button">next</button></>);
+    const input = screen.getByRole('textbox');
+
+    expect(input).toHaveAccessibleDescription(hint);
+    await waitFor(() => expect(screen.getByTestId('date-edit-hint')).toHaveTextContent(hint));
+
+    act(() => screen.getByRole('button', { name: 'next' }).focus());
+    await waitFor(() => expect(screen.queryByTestId('date-edit-hint')).not.toBeInTheDocument());
+  });
+
+  it('adds nothing without a hint', () => {
+    const { input } = renderDateEditCell();
+    expect(input).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByTestId('date-edit-hint')).not.toBeInTheDocument();
   });
 
   it('rejects ambiguous slash dates in English', async () => {

@@ -135,6 +135,12 @@ interface MobilePlanFormDialogProps {
    * and count: their inputs are left out and this area feeds the capacity check.
    */
   placementAreaSqm?: number | null;
+  /** The parcel of a plan placed on a parcel without a bed; its environment selects the windows. */
+  placementParcelId?: number | null;
+  /** The recommended period per planned date for the form as entered (#3209). */
+  getRecommendedPeriodHints?: (
+    form: MobileCreateFormState, area: TimingWindowCheckTarget,
+  ) => { sowing?: string; planting?: string };
   /** Crop rotation check and bed suggestions; omitted, the dialog shows neither. */
   rotation?: MobilePlanRotationProps;
   onClose: () => void;
@@ -143,14 +149,16 @@ interface MobilePlanFormDialogProps {
 }
 
 /** The bed or parcel whose growing environment selects the crop's timing windows. */
-function timingWindowCheckTarget(bedId: number | null, individual: PlacementParent | null): TimingWindowCheckTarget {
+function timingWindowCheckTarget(
+  bedId: number | null, individual: PlacementParent | null, parcelId: number | null | undefined,
+): TimingWindowCheckTarget {
   if (individual?.kind === 'bed') {
     return { bedId: individual.id };
   }
   if (individual?.kind === 'field') {
     return { parcelId: individual.id };
   }
-  return { bedId };
+  return !bedId && parcelId ? { parcelId } : { bedId };
 }
 
 /**
@@ -195,6 +203,8 @@ export function MobilePlanFormDialog({
   cultivationForCrop,
   onCultivationChange,
   placementAreaSqm = null,
+  placementParcelId = null,
+  getRecommendedPeriodHints,
   rotation,
   onClose,
   onSubmit,
@@ -210,6 +220,7 @@ export function MobilePlanFormDialog({
   const planningTypeLabelId = useId();
   const plantingDateErrorId = useId();
   const plantingDateHintId = useId();
+  const plantingDatePeriodId = useId();
   const areaErrorId = useId();
   const areaHintId = useId();
   const { t, i18n } = useTranslation(["plantingPlans", "common", "fields"]);
@@ -288,6 +299,7 @@ export function MobilePlanFormDialog({
   const showSuggestions = Boolean(rotation) && !individual && isSuggestionsOpen;
   const harvestOverlapCheck = useHarvestOverlapCheck(rotationInput);
   const sowingPickerValue = toIsoDateString(parseEditableDateText(form.sowing_date, language)) ?? "";
+  const areaTarget = timingWindowCheckTarget(rotationInput.bedId, individualChoice, placementParcelId);
   const timingWindowCheck = useTimingWindowCheck(
     rotationInput.cropId,
     rotationInput.plantingDate,
@@ -298,7 +310,7 @@ export function MobilePlanFormDialog({
         : undefined,
       planned_sowing_date: form.planned_sowing_date,
     },
-    timingWindowCheckTarget(rotationInput.bedId, individualChoice),
+    areaTarget,
     growingMethodId,
   );
 
@@ -321,6 +333,11 @@ export function MobilePlanFormDialog({
   const sowingDateDisabled = sowingDateDisabledReason !== null || Boolean(form.records_actual_start);
   // A direct sowing has one date: the field below, named as its sowing date (#3208).
   const directSowing = isDirectSowingPlan(form);
+  // Planned dates only: a recorded start is in the past, a disabled field is not being entered.
+  const periodHints = form.records_actual_start ? undefined : getRecommendedPeriodHints?.(form, areaTarget);
+  const sowingPeriodHint = sowingDateDisabled ? undefined : periodHints?.sowing;
+  const plantingPeriodHint = periodHints?.planting;
+  const sowingDateMessage = fieldErrors.sowing_date ?? sowingDateDisabledReason;
   // A recorded start has no planned sowing date to derive from or into.
   const withLinkedSowingDate = (next: MobileCreateFormState): MobileCreateFormState => (
     next.records_actual_start ? next : { ...next, sowing_date: getSowingDateFromPlantingDate(next) }
@@ -345,6 +362,7 @@ export function MobilePlanFormDialog({
   ].filter(Boolean).join(" ") || undefined;
   const plantingDateDescribedBy = [
     fieldErrors.planting_date ? plantingDateErrorId : "",
+    plantingPeriodHint ? plantingDatePeriodId : "",
     plantingDateHelperText ? plantingDateHintId : "",
   ].filter(Boolean).join(" ") || undefined;
   const areaDescribedBy = [
@@ -576,7 +594,12 @@ export function MobilePlanFormDialog({
                   return { ...next, planting_date: getPlantingDateFromSowingDate(next) };
                 })
               }
-              helperText={fieldErrors.sowing_date ?? sowingDateDisabledReason ?? undefined}
+              helperText={sowingDateMessage || sowingPeriodHint ? <>
+                {sowingDateMessage}
+                {sowingPeriodHint && (
+                  <Box component="span" sx={{ display: "block", color: "text.secondary" }}>{sowingPeriodHint}</Box>
+                )}
+              </> : undefined}
               sx={compactFieldSx}
               slotProps={{
                 htmlInput: { inputMode: "numeric" },
@@ -678,6 +701,11 @@ export function MobilePlanFormDialog({
               {fieldErrors.planting_date && (
                 <FormHelperText id={plantingDateErrorId} error sx={{ mx: 1.75 }}>
                   {fieldErrors.planting_date}
+                </FormHelperText>
+              )}
+              {plantingPeriodHint && (
+                <FormHelperText id={plantingDatePeriodId} sx={{ mx: 1.75 }}>
+                  {plantingPeriodHint}
                 </FormHelperText>
               )}
               {plantingDateHelperText && (

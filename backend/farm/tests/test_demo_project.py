@@ -1573,6 +1573,7 @@ class DemoLettuceTests(TestCase):
                 spring = plans.get(bed__name='Salat 1', planting_date=date(2026, 2, 18))
 
                 self.assertEqual(findings, {
+                    ('Pflücksalat', 'pre_cultivation', date(2026, 1, 25)),
                     ('Pflücksalat', 'planting', date(2026, 2, 18)),
                     ('Kopfsalat', 'direct_sowing', date(2026, 11, 14)),
                 })

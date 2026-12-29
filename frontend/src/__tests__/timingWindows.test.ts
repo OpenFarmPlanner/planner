@@ -1,10 +1,13 @@
 import i18n from '../i18n/config';
-import type { CropTimingWindow, CultivationEnvironment, CultivationType } from '../api/types';
+import type {
+  Crop, CropTimingWindow, CultivationEnvironment, CultivationType, EffectiveCropGrowingMethod,
+} from '../api/types';
 import {
   annualHarvestYearSegments,
   applicableTimingWindows,
   canBeSownInMonth,
   computedHarvestYearSegments,
+  emptyTimingWindow,
   formatTimingWindowEnvironmentGroup,
   formatTimingWindow,
   formatTimingWindows,
@@ -18,6 +21,7 @@ import {
 // The cases the backend's farm/services/timing_windows.py is tested against, too.
 import cases from '../../../tests/fixtures/timing_windows.json';
 import { growingMethodWindowKinds } from '../crops/growingMethods';
+import { formatRecommendedPeriod, getPlanEnvironment, getRecommendedPeriods } from '../planting-plans/recommendedPeriod';
 
 type FixtureWindow = Omit<CropTimingWindow, 'kind'>;
 const LANGUAGES = ['de', 'en', 'fr', 'es', 'it', 'pt', 'nl', 'sv'] as const;
@@ -250,5 +254,83 @@ describe('annualHarvestYearSegments (#3121)', () => {
     expect(annualHarvestYearSegments('/10-15', YEAR)).toEqual([]);
     expect(annualHarvestYearSegments('13-01/02-01', YEAR)).toEqual([]);
     expect(annualHarvestYearSegments('02-30/03-01', YEAR)).toEqual([]);
+  });
+});
+
+describe('recommended period at a planned date (#3209)', () => {
+  const t = i18n.getFixedT('en');
+  const window = (
+    kind: CropTimingWindow['kind'], startMonth: number, endMonth: number,
+    environment: CultivationEnvironment | null = null,
+  ): CropTimingWindow => ({
+    ...emptyTimingWindow(kind, 'decade', environment),
+    start_month: startMonth, start_decade: 'early', end_month: endMonth, end_decade: 'late',
+  });
+  const crop = (overrides: Partial<Crop>): Crop => ({ name: 'Lettuce', ...overrides }) as Crop;
+  const effective = (...windows: CropTimingWindow[]) => windows.map((entry) => ({ ...entry, inherited: false }));
+  const texts = (periods: ReturnType<typeof getRecommendedPeriods>) => ({
+    sowing: formatRecommendedPeriod(periods.sowing, t),
+    planting: formatRecommendedPeriod(periods.planting, t),
+  });
+
+  it('reads the environment from the plan area and gives none for an area that is not loaded', () => {
+    const beds = new Map([[1, { field: 10 }]]);
+    const fields = new Map([[10, { cultivation_environment: 'polytunnel' as const }]]);
+
+    expect(getPlanEnvironment({ bedId: 1 }, beds, fields)).toBe('polytunnel');
+    expect(getPlanEnvironment({ parcelId: 10 }, beds, fields)).toBe('polytunnel');
+    expect(getPlanEnvironment({ bedId: null, parcelId: null }, beds, fields)).toBeNull();
+    // A removed bed: the server still checks against its parcel.
+    expect(getPlanEnvironment({ bedId: 2 }, beds, fields)).toBeUndefined();
+  });
+
+  it.each(cases.planDates)('uses the kinds the planning check uses: $name', (testCase) => {
+    const windows = testCase.windowKinds.map((kind) => window(kind as CropTimingWindow['kind'], 3, 5));
+    const periods = getRecommendedPeriods(
+      { cultivation_type: testCase.cultivation_type as CultivationType },
+      crop({
+        effective_timing_windows: effective(...windows),
+        cultivation_types: testCase.crop_cultivation_types as CultivationType[],
+      }),
+      null,
+    );
+    expect(periods.sowing[0]?.kind ?? null).toBe(testCase.sowing);
+    expect(periods.planting[0]?.kind ?? null).toBe(testCase.planting);
+  });
+
+  it('lists several windows on one line and names their growing environment', () => {
+    const lettuce = crop({ effective_timing_windows: effective(
+      window('direct_sowing', 4, 5),
+      window('direct_sowing', 2, 3, 'polytunnel'),
+      window('direct_sowing', 9, 10, 'polytunnel'),
+    ) });
+    const plan = { cultivation_type: 'direct_sowing' } as const;
+
+    expect(texts(getRecommendedPeriods(plan, lettuce, 'polytunnel')).sowing)
+      .toBe('Recommended: Polytunnel: February to March; September to October');
+    expect(texts(getRecommendedPeriods(plan, lettuce, 'open_field')).sowing).toBe('Recommended: April to May');
+    expect(texts(getRecommendedPeriods(plan, lettuce, null)).planting).toBe('Recommended: April to May');
+  });
+
+  it("prefers the growing method's windows, per kind, over the inherited ones", () => {
+    const variety = crop({
+      timing_windows: [],
+      effective_timing_windows: [window('pre_cultivation', 2, 3), window('planting', 5, 6)]
+        .map((entry) => ({ ...entry, inherited: true })),
+      effective_growing_methods: [{
+        id: 7, name: 'Early', cultivation_type: 'pre_cultivation', timing_windows: [window('planting', 4, 4)],
+      } as EffectiveCropGrowingMethod],
+    });
+
+    expect(texts(getRecommendedPeriods({ cultivation_type: 'pre_cultivation' }, variety, null)))
+      .toEqual({ sowing: 'Recommended: February to March', planting: 'Recommended: May to June' });
+    expect(texts(getRecommendedPeriods({ cultivation_type: 'pre_cultivation', growing_method: '7' }, variety, null)))
+      .toEqual({ sowing: 'Recommended: February to March', planting: 'Recommended: April' });
+  });
+
+  it('gives no text without a window or without a crop', () => {
+    const empty = { sowing: undefined, planting: undefined };
+    expect(texts(getRecommendedPeriods({ cultivation_type: 'direct_sowing' }, crop({}), null))).toEqual(empty);
+    expect(texts(getRecommendedPeriods({ cultivation_type: 'direct_sowing' }, undefined, null))).toEqual(empty);
   });
 });
