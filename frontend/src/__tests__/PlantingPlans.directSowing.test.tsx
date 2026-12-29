@@ -419,9 +419,15 @@ describe("PlantingPlans direct sowing shows its date once (#3208)", () => {
 
     expect(cellOf("sowing_date")?.textContent).toBe(SOWING);
     expect(cellOf("planting_date")?.textContent).toBe("—");
+    await user.hover(cellOf("planting_date")!.querySelector(".ofp-full-cell-tooltip-trigger")!);
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip).toHaveTextContent(DIRECT_EXPLANATION);
+    expect(tooltip).toHaveTextContent(/Saison „?2025/);
+
+    // An edit attempt replaces the tooltip with the lock reason alone.
     await user.dblClick(cellOf("planting_date")!);
-    expect(await screen.findAllByText(DIRECT_EXPLANATION)).not.toHaveLength(0);
-    expect(screen.getAllByText(/Saison „?2025/)).not.toHaveLength(0);
+    await waitFor(() => expect(screen.queryByText(DIRECT_EXPLANATION)).toBeNull());
+    expect(await screen.findByText(/Saison „?2025/)).toBeInTheDocument();
   });
 
   it("sorts by Planting as before", async () => {
