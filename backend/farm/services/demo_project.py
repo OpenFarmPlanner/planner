@@ -47,7 +47,6 @@ from farm.models import (
 from farm.models.crop_losses import CropLossCause, CropLossType, CropLossUnit
 from farm.models.crops import get_crop_field_value, set_crop_field_value
 from farm.models.harvests import HarvestConversionSource, HarvestUnit
-from farm.services.actual_dates import is_future_actual_date
 from farm.services.crop_companions import library_companions
 from farm.services.crop_inheritance import CROP_INHERITABLE_FIELDS
 from farm.services.data_ceilings import ensure_project_capacity
@@ -550,9 +549,13 @@ def demo_current_year() -> int:
     return timezone.localdate().year
 
 
+def _has_happened(day: date) -> bool:
+    """Whether a demo may record something for `day`; nothing lies ahead (#3250)."""
+    return day <= timezone.localdate()
+
+
 def _reached_actual_dates(dates: dict[str, date]) -> dict[str, date]:
-    """Keep the actual dates that have happened; a demo records nothing ahead (#3250)."""
-    return {field: day for field, day in dates.items() if not is_future_actual_date(day)}
+    return {field: day for field, day in dates.items() if _has_happened(day)}
 
 
 def reset_project_demo_data(project: Project) -> None:
@@ -2331,7 +2334,7 @@ def _create_demo_harvests(project: Project, crops, beds, language: str, year: in
         'nl': 'Geoogst uit beide tomatenrijen.',
     }
     batch_day = date(year, 7, 26)
-    if not is_future_actual_date(batch_day):
+    if _has_happened(batch_day):
         batch = HarvestRecord.objects.create(
             project=project, crop=tomato, date=batch_day, quantity=12,
             unit=HarvestUnit.KILOGRAM, note=notes.get(language, notes[DEMO_LANGUAGE_FALLBACK]),
@@ -2349,7 +2352,7 @@ def _create_demo_harvests(project: Project, crops, beds, language: str, year: in
         (garlic, date(year, 6, 28), 5, HarvestUnit.BUNCH, None),
         (rhubarb, date(year, 4, 22), Decimal('3.5'), HarvestUnit.KILOGRAM, None),
     ):
-        if is_future_actual_date(day):
+        if not _has_happened(day):
             continue
         record = HarvestRecord.objects.create(
             project=project, crop_id=plan.crop_id, date=day, quantity=quantity, unit=unit,
@@ -2360,7 +2363,7 @@ def _create_demo_harvests(project: Project, crops, beds, language: str, year: in
             project=project, harvest=record, planting_plan=plan, quantity=quantity,
         )
     unassigned_day = date(year, 8, 14)
-    if not is_future_actual_date(unassigned_day):
+    if _has_happened(unassigned_day):
         HarvestRecord.objects.create(
             project=project, crop=tomato, date=unassigned_day, quantity=2,
             unit=HarvestUnit.KILOGRAM,
@@ -2379,7 +2382,7 @@ def _create_demo_harvests(project: Project, crops, beds, language: str, year: in
             'actual_harvest_start_date': day,
             'recorded_harvest_end_date': day,
         }))
-        if is_future_actual_date(day):
+        if not _has_happened(day):
             continue
         record = HarvestRecord.objects.create(
             project=project, crop_id=plan.crop_id, date=day,
@@ -2428,7 +2431,7 @@ def _create_demo_crop_losses(project: Project, crops, beds, language: str, year:
         ),
     ]
     CropLoss.objects.bulk_create(
-        [loss for loss in losses if not is_future_actual_date(loss.date)],
+        [loss for loss in losses if _has_happened(loss.date)],
     )
 
 
@@ -2446,7 +2449,7 @@ def _create_demo_previous_season_reference(project: Project, crops, beds, year: 
     for day, quantity, unit in (
         (28, 2, HarvestUnit.KILOGRAM), (29, 750, HarvestUnit.GRAM), (30, 6, HarvestUnit.BUNCH),
     ):
-        if is_future_actual_date(date(year - 1, 6, day)):
+        if not _has_happened(date(year - 1, 6, day)):
             continue
         harvest = HarvestRecord.objects.create(
             project=project, crop=carrot, date=date(year - 1, 6, day), quantity=quantity, unit=unit,
@@ -2455,7 +2458,7 @@ def _create_demo_previous_season_reference(project: Project, crops, beds, year: 
             project=project, harvest=harvest, planting_plan=source, quantity=quantity,
         )
     loss_day = date(year - 1, 4, 8)
-    if not is_future_actual_date(loss_day):
+    if _has_happened(loss_day):
         CropLoss.objects.create(
             project=project, planting_plan=source, date=loss_day,
             loss_type=CropLossType.PARTIAL, cause=CropLossCause.DROUGHT,

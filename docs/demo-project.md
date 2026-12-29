@@ -182,6 +182,19 @@ season. The following season starts with no copied plans.
   [bed-occupancy.md](./bed-occupancy.md)); with "Folgekultur während der
   Erntephase erlauben" off, "Bohnen" is the bed without enough room.
 
+### Recorded history never lies ahead
+
+Actual dates, harvest records and crop losses are seeded only up to the day the
+demo is created (server date, without the time-zone tolerance that
+`farm/services/actual_dates.py` grants to user input). A crop that is sown but
+not yet harvested keeps its past dates and has no later ones. A demo created
+early in the year therefore has few or no records for the current season
+([#3250](https://github.com/OpenFarmPlanner/planner/issues/3250)); the earlier
+seasons still show recorded sowing, planting, harvests and losses. Task statuses
+stay as described here; they are teaching examples, not recorded history.
+Existing demo projects are not changed. A time-pinned `current_year` follows the
+same cut-off, so its data is stable only once that year's records are past.
+
 ### Bought-in young plants
 
 Three current-season plans use the cultivation type "Pflanzung mit gekauften
@@ -274,20 +287,6 @@ For time-pinned callers, `current_year` also fixes the task reference date to
 May 15 of that year. This keeps fixture data independent of the day tests run.
 Stored example text follows the selected German, English, French or Spanish
 demo template.
-
-### Recorded history never lies ahead
-
-Actual dates, harvest records and crop losses are seeded only up to the day the
-demo is created, using the same "today" that refuses a future actual date
-([#3205](https://github.com/OpenFarmPlanner/planner/issues/3205),
-`farm/services/actual_dates.py`). A crop that is sown but not yet harvested
-keeps its past dates and has no later ones. A demo created early in the year
-therefore has few or no records for the current season
-([#3250](https://github.com/OpenFarmPlanner/planner/issues/3250)); the earlier
-seasons still show recorded sowing, planting, harvests and losses. Task statuses
-stay as described here; they are teaching examples, not recorded history.
-Existing demo projects are not changed. A time-pinned `current_year` follows the
-same cut-off, so its data is stable only once that year's records are past.
 
 Open Farm Garden in the graphical Growing areas view. Choose **Graphic display** →
 **Tasks**.

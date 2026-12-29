@@ -100,10 +100,10 @@ User = get_user_model()
 
 
 def _clock_at(day: date):
-    """Freeze the whole server clock; at 09:00 UTC the date is the same up to UTC+14."""
+    """Freeze the server clock late in the day, when it is already tomorrow in UTC+14."""
     return patch(
         'farm.services.demo_project.timezone.now',
-        return_value=datetime(day.year, day.month, day.day, 9, tzinfo=UTC),
+        return_value=datetime(day.year, day.month, day.day, 20, tzinfo=UTC),
     )
 
 
@@ -736,8 +736,10 @@ class DemoProjectServiceTests(TestCase):
 
     def test_demo_records_nothing_in_the_future_on_any_date(self) -> None:
         for today in (
-            date(2031, 1, 1), date(2031, 3, 12), date(2031, 5, 10), date(2031, 7, 31),
+            date(2031, 1, 1), date(2031, 3, 12), date(2031, 7, 31),
             date(2031, 12, 31), date(2032, 2, 29),
+            # The day before a recorded planting and before a recorded harvest.
+            date(2031, 5, 20), date(2031, 7, 25),
         ):
             with self.subTest(today=today):
                 with _clock_at(today):
