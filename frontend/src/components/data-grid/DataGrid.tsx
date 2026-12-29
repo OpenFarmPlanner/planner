@@ -24,6 +24,7 @@
 import { useState, useEffect, useCallback, useId, useRef, useMemo, forwardRef, type KeyboardEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { isRowSaveEnterShortcut, isRowSaveShortcut } from './rowSaveShortcut';
+import { selectEditingRow } from './selectEditingRow';
 import {
   DataGrid,
   GridCell,
@@ -250,8 +251,6 @@ const isDialogInteraction = (event: unknown): boolean => {
 const isUnsavedNewRow = <T extends EditableRow>(row: T): boolean =>
   Boolean(row.isNew) || Number(row.id) < 0;
 
-const selectEditingRow = (api: ReturnType<typeof useGridApiContext>, id: GridRowId) => gridEditRowsStateSelector(api)[id];
-
 function GridCellErrorTooltip({
   rowId,
   field,
@@ -333,6 +332,7 @@ export function EditableDataGrid<T extends EditableRow>({
   isStandaloneEditCell,
   getCellReadOnlyReason,
   getCellReadOnlyAction,
+  keepsEditorWhileLocked,
   focusableReadOnlyFields,
   companionFields,
   commandApiRef,
@@ -3426,7 +3426,9 @@ export function EditableDataGrid<T extends EditableRow>({
           onRowEditStop={handleEditableRowEditStop}
           processRowUpdate={processRowUpdate}
           onProcessRowUpdateError={handleProcessRowUpdateError}
-          isCellEditable={params => !isReadOnlyRow?.(params.row) && !isReadOnlyCell(params)
+          isCellEditable={params => !isReadOnlyRow?.(params.row)
+            && (!isReadOnlyCell(params) || (rowModesModel[params.id]?.mode === GridRowModes.Edit
+              && Boolean(keepsEditorWhileLocked?.(getRowForCellEditability(params.row, params.field), params.field))))
             && !isStandaloneEditCell?.(getRowForCellEditability(params.row, params.field), params.field)}
           loading={loading}
           editMode="row"

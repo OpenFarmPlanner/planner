@@ -132,8 +132,9 @@ export interface PlantingPlanRow extends PlantingPlan, EditableRow {
   /** The crop and planning type as last saved; an open edit keeps them while the crop changes (#3227). */
   saved_crop?: PlantingPlan['crop'];
   saved_planning_type?: PlantingPlan['planning_type'];
-  /** The bed `bed_width_m` was recorded for, so a bed changed in an edit uses its own width (#2362). */
+  /** The bed and planting date `bed_width_m` answers for; after a change the bed's history does (#2362). */
   bed_width_bed_id?: number | null;
+  bed_width_date?: string | null;
   note_attachment_count?: number;
   generatedPositions?: import('../api/types').StemCoordinates[];
   /**

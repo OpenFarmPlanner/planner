@@ -504,12 +504,20 @@ helper with its own two columns.
   used bed and not the row metres. Typing it sets the Fläche edit value to
   length × width (rounded to two decimals) and marks Fläche as last edited,
   so the plant count, capacity check, unchanged detection and `M2` save run
-  unchanged; Fläche and Pflanzen edits keep the Beetmeter editor in step. The
-  width comes from `planting-plans/bedMetres.ts`: the saved bed's
-  `bed_width_m` (recorded on the plan date), a bed picked in the open edit
-  from the season's bed list, and without a bed the project default bed width
-  as an explicit assumption (≈). An assigned bed without a width makes the
-  cell read-only rather than falling back to the default. Only the assumed
+  unchanged. `planting-plans/bedMetres.ts` resolves the width for open and saved
+  rows by one rule, the server's `BedWidthIndex`: the width recorded on the
+  planting date the row is saved with (`getPlantingDateToSave`), without a date
+  on the season's view date, and never a later width (#2362, #3228). The
+  unchanged saved bed and date use the plan's `bed_width_m`; any other
+  combination reads the season bed list's `geometry.width_history`. Without a
+  bed the project default bed width is an explicit assumption (≈). An assigned
+  bed without a width on that date makes the cell read-only rather than falling
+  back to the default; the tooltip says whether the bed has no width or names
+  the date it is recorded from.
+  In an open row the width depends on the bed and the dates and the value on the
+  area, so `BedMetresEditCell` derives both from the edited row instead of being
+  written to; `keepsEditorWhileLocked` leaves a width-locked cell in the edit
+  session so that a new date or bed can unlock it. Only the assumed
   default-width (`≈`) and unavailable-width (`—`) cells carry the dotted hint
   underline and explanatory tooltip; values computed from a recorded bed width
   render as ordinary cells (#2596).

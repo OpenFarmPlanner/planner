@@ -194,6 +194,8 @@ class ResolvedGeometry:
     revision: int | None
     assignable: bool
     timeline_revision: str
+    # Beds only: the recorded width from each observation on (see ``width_history``).
+    width_history: tuple[tuple[date, float | None], ...] = ()
 
     @property
     def capacity_known(self) -> bool:
@@ -269,11 +271,13 @@ def _resolve_one(
             break
     next_from = upcoming.effective_from if upcoming else None
     timeline_revision = geometry_timeline_revision(versions)
+    widths = width_history(versions) if kind == 'bed' else ()
     if current is None:
         status = _status_before_first(versions[0]) if versions else STATUS_UNKNOWN
         return ResolvedGeometry(
             kind, area_id, status, None, None, next_from, current_parent_id,
             None, None, None, Version.BASIS_UNKNOWN, None, None, False, timeline_revision,
+            widths,
         )
     status = STATUS_ACTIVE if current.state == Version.STATE_ACTIVE else STATUS_RETIRED
     evidence = (
@@ -297,6 +301,7 @@ def _resolve_one(
         current.revision,
         False,
         timeline_revision,
+        widths,
     )
 
 
@@ -382,19 +387,43 @@ class BedWidthIndex:
 
     def width(self, bed_id: int, day: date) -> float | None:
         """The bed's recorded positive width in metres on ``day``, or None when unknown."""
-        version = _physical_at(self._timelines.get(bed_id, []), day)
-        width = version.width_m if version else None
-        return float(width) if width and width > 0 else None
+        return _recorded_width(_physical_at(self._timelines.get(bed_id, []), day))
+
+
+def width_history(versions: list[Version]) -> tuple[tuple[date, float | None], ...]:
+    """``BedWidthIndex.width`` for every day: each entry holds from its date to the next.
+
+    ``versions`` are one bed's, ordered by ``(effective_from, pk)``. Before the
+    first entry the width is unknown; of two entries on one day the later wins.
+    """
+    return tuple(
+        (version.effective_from, _recorded_width(version))
+        for version in _physical_versions(versions)
+    )
+
+
+def _recorded_width(version: Version | None) -> float | None:
+    if version is None or version.state != Version.STATE_ACTIVE:
+        return None
+    width = version.width_m
+    return float(width) if width and width > 0 else None
+
+
+def _physical_versions(versions: list[Version]) -> list[Version]:
+    """The versions that count as observations of the area itself."""
+    removals = [v for v in versions if v.origin == Version.ORIGIN_PLANNING_REMOVAL]
+    return [
+        v for v in versions
+        if v.origin != Version.ORIGIN_PLANNING_REMOVAL and (
+            not v.superseded or any(r.effective_from <= v.effective_from for r in removals)
+        )
+    ]
 
 
 def _physical_at(versions: list[Version], day: date) -> Version | None:
-    removals = [v for v in versions if v.origin == Version.ORIGIN_PLANNING_REMOVAL]
-    physical = next((
-        v for v in reversed(versions)
-        if v.effective_from <= day and v.origin != Version.ORIGIN_PLANNING_REMOVAL and (
-            not v.superseded or any(r.effective_from <= v.effective_from for r in removals)
-        )
-    ), None)
+    physical = next(
+        (v for v in reversed(_physical_versions(versions)) if v.effective_from <= day), None,
+    )
     return physical if physical and physical.state == Version.STATE_ACTIVE else None
 
 

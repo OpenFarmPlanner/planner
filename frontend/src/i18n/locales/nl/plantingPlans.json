@@ -794,7 +794,8 @@
     },
     "unavailable": {
       "bedWithoutWidth": "Voor dit bed is geen breedte vastgelegd.",
-      "noWidth": "Wijs een bed toe of stel in de projectinstellingen een standaardbedbreedte in."
+      "noWidth": "Wijs een bed toe of stel in de projectinstellingen een standaardbedbreedte in.",
+      "widthRecordedLater": "De bedbreedte is pas vanaf {{date}} vastgelegd."
     }
   },
   "seasonChoice": {

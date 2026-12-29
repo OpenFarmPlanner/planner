@@ -813,7 +813,8 @@
     },
     "unavailable": {
       "bedWithoutWidth": "Este bancal no tiene anchura registrada.",
-      "noWidth": "Asigna un bancal o define una anchura predeterminada del bancal en los ajustes del proyecto."
+      "noWidth": "Asigna un bancal o define una anchura predeterminada del bancal en los ajustes del proyecto.",
+      "widthRecordedLater": "La anchura del bancal solo está registrada a partir del {{date}}."
     }
   },
   "seasonChoice": {

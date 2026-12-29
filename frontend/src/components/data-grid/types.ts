@@ -189,6 +189,11 @@ export interface EditableDataGridProps<T extends EditableRow> {
   getCellReadOnlyReason?: (row: T, field: string) => string | null | undefined;
   /** Optional action button shown inside the locked-cell reason bubble (e.g. open a continued plan in its originating season). */
   getCellReadOnlyAction?: (row: T, field: string) => { label: string; onClick: () => void } | undefined;
+  /**
+   * A locked cell that another edit of its open row can unlock still gets its editor
+   * when the row edit starts; `renderEditCell` shows the locked state itself.
+   */
+  keepsEditorWhileLocked?: (row: T, field: string) => boolean;
   /** Row fields a column's editor writes besides its own; keep the object stable across renders. */
   companionFields?: CompanionFields;
   /** Read-only summary columns that can receive focus by click, Tab, or arrow keys. */

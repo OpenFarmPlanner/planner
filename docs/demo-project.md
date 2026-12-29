@@ -131,6 +131,12 @@ its positions alongside the existing beds.
 
 ### Dated growing-area geometry
 
+Every demo area is recorded from the start of the earliest demo season, three
+seasons before the current one (`DEMO_PAST_SEASONS`), so each demo plan on a
+bed finds that bed's width on its planting date
+([#3228](https://github.com/OpenFarmPlanner/planner/issues/3228)). Demo projects
+created before that keep the dates they were seeded with.
+
 Pachtacker Lindenhof → Schlag Nord (North Plot) holds two beds that show dated
 geometry ([#1634](https://github.com/OpenFarmPlanner/planner/issues/1634)).
 **Erweitertes Beet** (Widened bed) was 10 × 1 m in the previous season and is

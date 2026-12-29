@@ -813,7 +813,8 @@
     },
     "unavailable": {
       "bedWithoutWidth": "Per questa aiuola non è registrata una larghezza.",
-      "noWidth": "Assegna un’aiuola o imposta una larghezza predefinita aiuola nelle impostazioni progetto."
+      "noWidth": "Assegna un’aiuola o imposta una larghezza predefinita aiuola nelle impostazioni progetto.",
+      "widthRecordedLater": "La larghezza dell’aiuola è registrata solo dal {{date}}."
     }
   },
   "seasonChoice": {

@@ -2657,6 +2657,13 @@ export interface GrowingAreaGeometry {
   origin: string | null;
   /** True when no geometry is recorded for the date and the present values are shown. */
   reference: boolean;
+  /** Beds only: the recorded width from each observation on, for plans on other dates. */
+  width_history?: BedWidthRecord[];
+}
+
+export interface BedWidthRecord {
+  effective_from: string;
+  width_m: number | null;
 }
 
 export type GeometryEditMatch = Pick<GrowingAreaGeometry, 'as_of' | 'version_id' | 'revision'> & {

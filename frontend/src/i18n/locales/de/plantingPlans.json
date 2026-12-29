@@ -794,7 +794,8 @@
     },
     "unavailable": {
       "bedWithoutWidth": "Für dieses Beet ist keine Breite erfasst.",
-      "noWidth": "Weise ein Beet zu oder lege in den Projekteinstellungen eine Standard-Beetbreite fest."
+      "noWidth": "Weise ein Beet zu oder lege in den Projekteinstellungen eine Standard-Beetbreite fest.",
+      "widthRecordedLater": "Die Beetbreite ist erst ab dem {{date}} erfasst."
     }
   },
   "seasonChoice": {
