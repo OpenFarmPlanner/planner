@@ -540,7 +540,7 @@ test.describe('selection restored by an Undo on touch', () => {
     await expectNothingSelected();
   });
 
-  test('a one-finger pan keeps a restored group and a tap ends it (#2180)', async ({ page, request }) => {
+  test('panning, two fingers and a right-click keep a restored group, a tap ends it (#2180)', async ({ page, request }) => {
     const {
       beds: [first, second], expectNothingSelected,
     } = await openHistoryWorkspace(page, request, 'graphic-area-undo-touch-pan', ['Beet A', 'Beet B']);
@@ -559,6 +559,16 @@ test.describe('selection restored by an Undo on touch', () => {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: empty.x + 60, y: empty.y + 30 }] });
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     // A tap selects or clears only after the double-click window; wait that out before asserting it stayed.
+    await page.waitForTimeout(600);
+    await expect(restoredGroup).toBeVisible();
+
+    const fingers = [{ x: empty.x, y: empty.y, id: 0 }, { x: empty.x + 20, y: empty.y, id: 1 }];
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(600);
+    await expect(restoredGroup).toBeVisible();
+
+    await page.mouse.click(empty.x, empty.y, { button: 'right' });
     await page.waitForTimeout(600);
     await expect(restoredGroup).toBeVisible();
 

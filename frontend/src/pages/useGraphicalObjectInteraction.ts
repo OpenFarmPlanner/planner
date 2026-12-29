@@ -238,15 +238,15 @@ export function useGraphicalObjectInteraction(
       if (!menuOnly && (resolveTarget?.(event) ?? graphicalObjectAt(event))) setDevice('desktop');
     },
     endTouch: (event: TouchEvent) => endTouch(event),
-    /** Returns whether the press ended as a drag rather than a click or tap. */
+    /** Returns whether this ended a click or tap, not a drag, a second finger or another button. */
     releaseStage: (event: StagePressEvent, click?: StageClick): boolean => {
       if (!enabled) return false;
       const point = eventPoint(event.evt);
       const resolved = isSelectionHandle(event.target) ? null : (resolveTarget?.(event) ?? null);
       if (!point) return false;
-      const dragged = moved(point);
+      const clicked = press.current !== null && !moved(point);
       release(resolved ?? graphicalObjectAt(event), point, isAdditiveClick(event.evt), click, 'touches' in event.evt);
-      return dragged;
+      return clicked;
     },
     contextStage: (event: KonvaEventObject<MouseEvent>) => {
       if (!enabled) return;
