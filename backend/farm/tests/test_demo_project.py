@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections import Counter
 from copy import deepcopy
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
 from unittest.mock import patch
@@ -97,6 +97,14 @@ from farm.services.timing_windows import TimingWindow, validate_timing_window, w
 from farm.services.young_plant_demand import build_young_plant_demand_rows
 
 User = get_user_model()
+
+
+def _clock_at(day: date):
+    """Freeze the whole server clock; at 09:00 UTC the date is the same up to UTC+14."""
+    return patch(
+        'farm.services.demo_project.timezone.now',
+        return_value=datetime(day.year, day.month, day.day, 9, tzinfo=UTC),
+    )
 
 
 class DemoFeatureCoverageTests(TestCase):
@@ -614,8 +622,10 @@ class DemoProjectServiceTests(TestCase):
         self.assertFalse(BatchOperation.objects.filter(id=stale_batch.id).exists())
 
     def test_demo_project_has_multiple_seasons(self) -> None:
-        result = create_or_reset_demo_project()
-        current_year = demo_current_year()
+        # The record counts below hold once the whole demo year has happened.
+        with _clock_at(date(2031, 12, 31)):
+            result = create_or_reset_demo_project()
+        current_year = 2031
 
         seasons = Season.objects.filter(project=result.project).order_by('start_date')
         self.assertEqual(
@@ -675,7 +685,7 @@ class DemoProjectServiceTests(TestCase):
         self.assertEqual(source.crop_losses.count(), 1)
 
     def test_demo_seasons_follow_the_current_date(self) -> None:
-        with patch('farm.services.demo_project.demo_current_year', return_value=2031):
+        with _clock_at(date(2031, 12, 31)):
             result = create_or_reset_demo_project()
 
         self.assertEqual(
@@ -696,6 +706,57 @@ class DemoProjectServiceTests(TestCase):
             planting_date=date(2030, 4, 28), actual_transplanting_date=date(2030, 5, 2),
             actual_harvest_start_date=date(2030, 7, 10), recorded_harvest_end_date__isnull=True,
         ).exists())
+
+    def _assert_no_future_actuals(self, project: Project, today: date) -> None:
+        plans = PlantingPlan.objects.filter(project=project)
+        for field in PlantingPlan.ACTUAL_DATE_FIELDS:
+            self.assertFalse(plans.filter(**{f'{field}__gt': today}).exists(), field)
+        self.assertFalse(plans.exclude(harvest_occurrence_actuals={}).exists())
+        self.assertFalse(HarvestRecord.objects.filter(project=project, date__gt=today).exists())
+        self.assertFalse(project.crop_losses.filter(date__gt=today).exists())
+        self.assertFalse(plans.filter(
+            recorded_harvest_end_date__isnull=False, actual_harvest_start_date__isnull=True,
+        ).exists())
+        # At least one plan shows the whole story from sowing to harvest.
+        self.assertTrue(plans.filter(
+            actual_propagation_start_date__isnull=False,
+            actual_transplanting_date__isnull=False,
+            actual_harvest_start_date__isnull=False,
+        ).exists())
+        self.assertTrue(HarvestRecord.objects.filter(
+            project=project, allocations__isnull=False,
+        ).exists())
+
+    def test_demo_created_in_january_records_nothing_in_the_future(self) -> None:
+        today = date(2031, 1, 10)
+        with _clock_at(today):
+            result = create_or_reset_demo_project()
+
+        self._assert_no_future_actuals(result.project, today)
+
+    def test_demo_records_nothing_in_the_future_on_any_date(self) -> None:
+        for today in (
+            date(2031, 1, 1), date(2031, 3, 12), date(2031, 5, 10), date(2031, 7, 31),
+            date(2031, 12, 31), date(2032, 2, 29),
+        ):
+            with self.subTest(today=today):
+                with _clock_at(today):
+                    result = create_or_reset_demo_project()
+                self._assert_no_future_actuals(result.project, today)
+
+    def test_demo_keeps_the_past_dates_of_a_crop_that_is_not_yet_harvested(self) -> None:
+        with _clock_at(date(2031, 5, 25)):
+            result = create_or_reset_demo_project()
+
+        zucchini = PlantingPlan.objects.get(
+            project=result.project, planting_date=date(2031, 5, 18), bed__name='Zucchini',
+        )
+        self.assertEqual(
+            (zucchini.actual_propagation_start_date, zucchini.actual_transplanting_date),
+            (date(2031, 4, 26), date(2031, 5, 21)),
+        )
+        self.assertIsNone(zucchini.actual_harvest_start_date)
+        self.assertIsNone(zucchini.recorded_harvest_end_date)
 
     def test_demo_widens_one_bed_and_retires_another_in_every_language(self) -> None:
         """Same IDs across seasons (#1634): 10 then 15 m², and a retired bed, plans intact."""
