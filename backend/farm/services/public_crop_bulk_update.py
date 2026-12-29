@@ -204,6 +204,12 @@ class BulkFieldGroup:
         """The member fields a library pull of this group writes."""
         return tuple(field for field in self.fields if field not in self.local_only_fields)
 
+    @property
+    def applies_library_value(self) -> bool:
+        """Whether a pull writes any member, i.e. not every one is blocked (#3236)."""
+        blocked = {change.field for change in self.changes if change.pull_blocked_reason}
+        return any(field not in blocked for field in self.pull_fields)
+
     def to_dict(self) -> dict[str, Any]:
         return {
             'group': self.group,
@@ -251,11 +257,17 @@ class BulkCropPlanItem:
 
     @property
     def safe_update_count(self) -> int:
-        return sum(g.classification == CLASSIFICATION_SAFE_UPDATE for g in self.groups)
+        return sum(
+            g.classification == CLASSIFICATION_SAFE_UPDATE and g.applies_library_value
+            for g in self.groups
+        )
 
     @property
     def safe_fill_count(self) -> int:
-        return sum(g.classification == CLASSIFICATION_SAFE_FILL for g in self.groups)
+        return sum(
+            g.classification == CLASSIFICATION_SAFE_FILL and g.applies_library_value
+            for g in self.groups
+        )
 
     @property
     def protected_pin_count(self) -> int:
@@ -1346,11 +1358,7 @@ def _apply_single_eligible_crop(
     ]
     blocked_field_set = set(blocked_fields)
     effective_pull_fields = [field for field in pull_fields if field not in blocked_field_set]
-    applied_pull_groups = [
-        group
-        for group in pull_groups
-        if any(field not in blocked_field_set for field in group.pull_fields)
-    ]
+    applied_pull_groups = [group for group in pull_groups if group.applies_library_value]
     new_pin_fields = [
         field
         for group in pin_groups
