@@ -309,7 +309,27 @@
   },
   "units": {
     "squareMeters": "m²",
-    "kilograms": "kg"
+    "kilograms": "kg",
+    "meters": "m",
+    "centimeters": "cm",
+    "grams": "g",
+    "kilogramsPerSquareMeter": "kg/m²",
+    "gramsPerSquareMeter": "g/m²",
+    "gramsPerMeter": "g/m",
+    "perSquareMeter": "/m²",
+    "perMeter": "/m",
+    "celsius": "°C",
+    "feet": "ft",
+    "inches": "pol.",
+    "squareFeet": "ft²",
+    "pounds": "lb",
+    "ounces": "oz",
+    "poundsPerSquareFoot": "lb/ft²",
+    "ouncesPer100SquareFeet": "oz/100 ft²",
+    "ouncesPer100Feet": "oz/100 ft",
+    "perSquareFoot": "/ft²",
+    "perFoot": "/ft",
+    "fahrenheit": "°F"
   },
   "requirements": {
     "satisfied": "{{label}} disponível",

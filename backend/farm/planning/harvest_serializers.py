@@ -5,6 +5,8 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from config.languages import resolve_request_language
+from farm.common.serializer_fields import MeasurementField, MeasurementSerializerMixin
+from farm.measurements import AREA_PLACES, QUANTITY_PLACES
 from farm.models import Crop, HarvestAllocation, HarvestRecord
 from farm.models.harvests import MIN_HARVEST_QUANTITY, HarvestConversionSource
 from farm.services.crop_display import format_crop_label
@@ -21,12 +23,14 @@ from farm.services.harvests import (
 class HarvestAllocationSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     planting_plan = serializers.IntegerField(source="planting_plan_id", min_value=1)
-    quantity = serializers.DecimalField(
-        max_digits=12, decimal_places=3, min_value=MIN_HARVEST_QUANTITY
+    quantity = MeasurementField(
+        max_digits=21, decimal_places=QUANTITY_PLACES, metric_places=3,
+        min_value=MIN_HARVEST_QUANTITY,
     )
-    harvested_area_sqm = serializers.DecimalField(
-        max_digits=10,
-        decimal_places=3,
+    harvested_area_sqm = MeasurementField(
+        max_digits=17,
+        decimal_places=AREA_PLACES,
+        metric_places=3,
         min_value=MIN_HARVEST_QUANTITY,
         allow_null=True,
         required=False,
@@ -58,7 +62,7 @@ class HarvestAllocationSerializer(serializers.Serializer):
         )
 
 
-class HarvestRecordSerializer(serializers.ModelSerializer):
+class HarvestRecordSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
     allocations = HarvestAllocationSerializer(many=True, required=False, max_length=200)
     crop_label = serializers.SerializerMethodField()
     measured_kg = serializers.SerializerMethodField()

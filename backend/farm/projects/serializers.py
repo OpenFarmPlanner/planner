@@ -27,7 +27,7 @@ class ProjectSerializer(KeepStoredValuesMixin, serializers.ModelSerializer):
         model = Project
         fields = [
             'id', 'name', 'slug', 'description', 'region', 'default_currency',
-            'is_active', 'deleted_at',
+            'unit_system', 'is_active', 'deleted_at',
             'created_at', 'updated_at',
             'allow_succession_during_harvest', 'succession_min_days_after_harvest_start',
             'default_bed_length_m', 'default_bed_width_m',

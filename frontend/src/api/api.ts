@@ -1,5 +1,6 @@
 import type { CompanionPairPlan, StagedPlantHealthMapping } from './types';
 import http from './httpClient';
+import type { UnitSystem } from '../utils/measurementConversion';
 import { getCurrentUiLanguage } from '../i18n';
 import type {
   Task,
@@ -1408,6 +1409,7 @@ export interface ProjectPayload {
   description: string;
   region: ProjectRegion;
   default_currency: string;
+  unit_system: UnitSystem;
   default_bed_length_m: number | null;
   default_bed_width_m: number | null;
   is_active: boolean;
@@ -1482,7 +1484,7 @@ export const projectAPI = {
   get: (projectId: number) =>
     http.get<ProjectPayload>(`/projects/${projectId}/`),
   update: (projectId: number, data: Partial<Pick<
-    ProjectPayload, 'name' | 'region' | 'default_currency' | 'default_bed_length_m' | 'default_bed_width_m'
+    ProjectPayload, 'name' | 'region' | 'default_currency' | 'unit_system' | 'default_bed_length_m' | 'default_bed_width_m'
   >> & Partial<ProjectSchedulingSettings>) =>
     http.patch<ProjectPayload>(`/projects/${projectId}/`, data),
   delete: (projectId: number) =>

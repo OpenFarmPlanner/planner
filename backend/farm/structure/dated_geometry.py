@@ -45,6 +45,7 @@ from farm.services.growing_area_geometry import (
     GeometryFacts,
     GeometryResolution,
     ResolvedGeometry,
+    area_in_notation,
     area_kind,
     correct_version,
     geometry_view_date,
@@ -120,8 +121,8 @@ def _area_number(value: Decimal | None, kind: AreaKind) -> Any:
     if value is None:
         return None
     if kind == 'location':
-        return float(round(value, 2))
-    return str(value.quantize(Decimal('0.1')))
+        return float(area_in_notation(kind, value))
+    return str(area_in_notation(kind, value))
 
 
 class DatedGeometrySerializerMixin:

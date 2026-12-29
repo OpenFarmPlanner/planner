@@ -14,6 +14,7 @@ from django.core.validators import (
     MinLengthValidator,
     MinValueValidator,
 )
+from django.db import models
 from django.db.models import QuerySet
 from drf_spectacular.extensions import OpenApiSerializerFieldExtension
 from drf_spectacular.utils import extend_schema_serializer
@@ -21,7 +22,9 @@ from rest_framework import serializers
 
 from farm.agent_api.permissions import get_request_api_token
 from farm.crop_light import CROP_LIGHT_VALUES, normalize_crop_light, validate_crop_light
+from farm.measurements import is_area_notation, trim_measurement
 from farm.models import Project
+from farm.models.measurement_fields import MeasurementDecimalField
 
 if TYPE_CHECKING:
     from drf_spectacular.openapi import AutoSchema
@@ -254,6 +257,57 @@ class CentimetersField(serializers.FloatField):
     def to_internal_value(self, data):
         cm_value = super().to_internal_value(data)
         return cm_value / 100.0
+
+
+class MeasurementField(serializers.DecimalField):
+    """A decimal answered in its metric notation, with more places only when it has them.
+
+    Counterpart of the model's ``MeasurementDecimalField``: 12.5 m² reads ``"12.50"``
+    although finer values are accepted and stored (docs/units.md).
+    """
+
+    def __init__(self, *, metric_places: int, **kwargs: Any) -> None:
+        self.metric_places = metric_places
+        super().__init__(**kwargs)
+
+    def quantize(self, value: Decimal) -> Decimal:
+        return trim_measurement(super().quantize(value), self.metric_places)
+
+
+class DeclaredAreaField(MeasurementField):
+    """An area a user states: metric notation, or an exact area in ft²."""
+
+    def validate_precision(self, value: Decimal) -> Decimal:
+        value = super().validate_precision(value)
+        if not is_area_notation(value, self.metric_places):
+            self.fail('max_decimal_places', max_decimal_places=self.metric_places)
+        return value
+
+
+class MeasurementSerializerMixin:
+    """Serialize every ``MeasurementDecimalField`` of the model with ``MeasurementField``."""
+
+    serializer_field_mapping = {
+        **serializers.ModelSerializer.serializer_field_mapping,
+        MeasurementDecimalField: MeasurementField,
+    }
+
+    def build_standard_field(
+        self, field_name: str, model_field: models.Field,
+    ) -> tuple[type[serializers.Field], dict[str, Any]]:
+        field_class, field_kwargs = super().build_standard_field(field_name, model_field)  # type: ignore[misc]
+        if isinstance(model_field, MeasurementDecimalField):
+            field_kwargs['metric_places'] = model_field.metric_places
+        return field_class, field_kwargs
+
+
+class DeclaredAreaSerializerMixin(MeasurementSerializerMixin):
+    """Like ``MeasurementSerializerMixin``, with every measurement a ``DeclaredAreaField``."""
+
+    serializer_field_mapping = {
+        **MeasurementSerializerMixin.serializer_field_mapping,
+        MeasurementDecimalField: DeclaredAreaField,
+    }
 
 
 class LocalizedDecimalField(serializers.DecimalField):
