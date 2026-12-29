@@ -188,6 +188,22 @@ describe("PlantingPlans plans from the harvest start (#3212)", () => {
     await expectSaved({ planting_date: "2026-06-11" });
   });
 
+  it("forgets a canceled harvest start, so another crop keeps the planting date", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    await startEditing(user, "harvest_date");
+    enterDate("harvest_date", "10.08.2026");
+    await waitFor(() => expect(inputOf("planting_date")).toHaveValue("11.06.2026"));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(inputOf("planting_date")).toBeNull());
+
+    await user.dblClick(cellOf("crop")!);
+    await waitFor(() => expect(inputOf("planting_date")).toHaveValue("10.04.2026"));
+    await choose(user, "crop", /Zuckerhut/);
+    await waitFor(() => expect(inputOf("harvest_date")).toHaveValue("29.06.2026"));
+    expect(inputOf("planting_date")).toHaveValue("10.04.2026");
+  });
+
   it.each([
     ["sowing_date", "14.05.2026", "planting_date", "11.06.2026"],
     ["planting_date", "11.06.2026", "sowing_date", "14.05.2026"],

@@ -354,6 +354,7 @@ export function EditableDataGrid<T extends EditableRow>({
   clipboardColumns,
   onRowsStateChange,
   onLoadStateChange,
+  onRowChangesDiscarded,
   onBeforeSaveRow,
   isNewRowEmpty = isEmptyNewDraftRow,
   isSaveErrorHandled,
@@ -1229,6 +1230,7 @@ export function EditableDataGrid<T extends EditableRow>({
     const currentRow = rowsById.get(rowKey) ?? snapshot;
     const resolvedRowId = currentRow?.id ?? rowId;
     canceledRowIdsRef.current.add(rowKey);
+    onRowChangesDiscarded?.(resolvedRowId);
     clearRejectedSaveForRow(rowKey);
     setError('');
     setSaveErrorAction(null);
@@ -1271,7 +1273,7 @@ export function EditableDataGrid<T extends EditableRow>({
         gridApiRef.current?.getCellElement?.(resolvedRowId, fieldToRestoreFocus)?.focus({ preventScroll: true });
       });
     }
-  }, [clearRejectedSaveForRow, clearSavedRowInteractionState, columns, forgetRows, gridApiRef, rowModesModel, rowsById]);
+  }, [clearRejectedSaveForRow, clearSavedRowInteractionState, columns, forgetRows, gridApiRef, onRowChangesDiscarded, rowModesModel, rowsById]);
 
   const handleDiscardActiveRowEdits = useCallback((): void => {
     const editIds = Object.entries(rowModesModel)

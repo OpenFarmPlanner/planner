@@ -788,6 +788,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   // (confirmed via trace: the sibling revalidation pass it triggers on every
   // keystroke re-asserts a stale snapshot of the other field's value).
   const lastEditedDateFieldRef = useRef<{ rowId: GridRowId; field: LinkedDateField } | null>(null);
+  const forgetEditedDate = useCallback((): void => { lastEditedDateFieldRef.current = null; }, []);
   // Set for the duration of a programmatic setEditCellValue call that
   // live-carries a coupled partner field (see applyLinkedAreaPlantsValue /
   // applyLinkedDateValue below). setEditCellValue re-runs that field's own
@@ -4014,6 +4015,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             commandApiRef={gridCommandApiRef}
             onSelectedRowChange={setSelectedPlan}
             onRowsStateChange={syncGridRows}
+            onRowChangesDiscarded={forgetEditedDate}
             onLoadStateChange={({ loading, dataFetched }) => {
               setIsPlansLoading(loading || !dataFetched);
               if (dataFetched) setHasLoadedPlans(true);

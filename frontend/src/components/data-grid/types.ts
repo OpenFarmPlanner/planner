@@ -220,6 +220,8 @@ export interface EditableDataGridProps<T extends EditableRow> {
   clipboardColumns?: EditableDataGridClipboardColumn<T>[];
   onRowsStateChange?: (rows: T[], orderedRows: readonly T[]) => void;
   onLoadStateChange?: (state: { loading: boolean; dataFetched: boolean; error: string }) => void;
+  /** Called when the edits of a row are discarded, with Escape or from the error alert. */
+  onRowChangesDiscarded?: (rowId: GridRowId) => void;
   /** Return 'unchanged' to end editing without writing the original row. */
   onBeforeSaveRow?: (row: T, original?: T) =>
     boolean | 'unchanged' | Partial<T> | RowSaveFieldErrors
