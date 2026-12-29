@@ -909,7 +909,9 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 proposed_by=self.user,
             )
 
-        with self.assertNumQueries(19):
+        # +2: the versions the copies were last synced with and the decisions on
+        # their contributions, each once for the page (#3232).
+        with self.assertNumQueries(21):
             response = self.client.get('/openfarmplanner/api/crops/')
         self.assertEqual(response.status_code, 200)
         rows = response.data['results']
@@ -972,12 +974,73 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 project=self.project, crop_id=crop.pk, companion_text=f'Neighbour {index}', kind='bad',
             )
 
-        with self.assertNumQueries(20):
+        # +1: the versions the copies were last synced with, once for the page (#3232).
+        with self.assertNumQueries(21):
             response = self.client.get('/openfarmplanner/api/crops/')
         self.assertEqual(response.status_code, 200)
         rows_by_id = {row['id']: row for row in response.data['results']}
         for crop in imported:
             self.assertTrue(rows_by_id[crop.pk]['public_update_available'])
+
+    def test_library_state_of_decided_contributions_costs_constant_queries(self) -> None:
+        """Copies behind their entry whose proposed value was not accepted (#3232): the
+        earlier versions and the decisions are loaded once per page, in both lists."""
+        from farm.services.public_crops import ensure_public_crop_revision
+
+        species = [crop.crop_species for crop in self.crops]
+
+        def add_decided_copies(offset: int) -> None:
+            for index, crop_species in enumerate(species):
+                name = f'Decided {offset + index}'
+                entry = PublicCrop.objects.create(
+                    name=name, variety=name, crop_species=crop_species, version=1,
+                    status=PublicCrop.STATUS_PUBLISHED, growth_duration_days=40, row_spacing_m=0.3,
+                )
+                ensure_public_crop_revision(entry)
+                PublicCrop.objects.filter(pk=entry.pk).update(version=2, growth_duration_days=50)
+                crop = Crop.objects.create(
+                    project=self.project, name=name, variety=name, crop_species=crop_species,
+                    source_public_crop=entry, source_public_version=1,
+                    growth_duration_days=50, row_spacing_m=0.4,
+                )
+                Crop.objects.filter(pk=crop.pk).update(is_modified_from_source=True)
+                PublicCropChangeProposal.objects.create(
+                    public_crop=entry, source_crop=crop, source_project=self.project,
+                    kind=PublicCropChangeProposal.KIND_EDIT, summary='Decided',
+                    proposed_data={'growth_duration_days': 50, 'row_spacing_m': 0.4},
+                    status=PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED,
+                    proposed_by=self.user, reviewed_at=timezone.now(),
+                    group_decisions=[
+                        {'group': 'row_spacing_m', 'fields': ['row_spacing_m'],
+                         'decision': 'reject', 'note': ''},
+                    ],
+                )
+
+        self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
+        urls = ('/openfarmplanner/api/crops/', '/openfarmplanner/api/public-crops/')
+        add_decided_copies(0)
+        counts = {}
+        for url in urls:
+            self.client.get(url)  # Warm the user's permission cache.
+            with CaptureQueriesContext(connection) as baseline:
+                self.client.get(url)
+            counts[url] = len(baseline)
+        add_decided_copies(ROW_COUNT)
+        for url in urls:
+            with self.subTest(url=url):
+                with self.assertNumQueries(counts[url]):
+                    response = self.client.get(url)
+                rows = [
+                    row for row in response.data['results']
+                    if (row['variety'] or '').startswith('Decided')
+                ]
+                self.assertEqual(len(rows), 2 * ROW_COUNT)
+                for row in rows:
+                    if 'project_import_status' in row:
+                        self.assertTrue(row['project_import_status']['is_up_to_date'])
+                    else:
+                        self.assertEqual(row['public_not_accepted_count'], 1)
+                        self.assertFalse(row['public_update_available'])
 
     def test_crops_list_query_count_is_flat_with_methods_windows_and_neighbours(self) -> None:
         """The full crop list's timing fields (#3012): Kulturen with growing methods, a
@@ -1053,7 +1116,8 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
 
         for size in (ROW_COUNT, 2 * ROW_COUNT):
             add_varieties(size - ROW_COUNT)
-            with self.assertNumQueries(20):
+            # +1: the versions the copies were last synced with (#3232).
+            with self.assertNumQueries(21):
                 response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
             rows = [
@@ -2223,7 +2287,8 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             )
         self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
 
-        with self.assertNumQueries(14):
+        # +1: the versions the copies were last synced with (#3232).
+        with self.assertNumQueries(15):
             response = self.client.get('/openfarmplanner/api/public-crops/')
         self.assertEqual(response.status_code, 200)
         statuses = [row['project_import_status'] for row in response.data['results']]

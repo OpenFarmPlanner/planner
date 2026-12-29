@@ -1,0 +1,325 @@
+"""What a linked crop's history says about its differences to its library entry (#3232).
+
+Two facts decide what a difference means. The entry's revision at the version
+the crop was last synced with tells whether the *library* changed the value
+since. The moderators' decisions on the crop's own contributions tell whether
+the difference is a proposed value that was not accepted. Both are read through
+:class:`LibrarySyncIndex`, so a list resolves them once for all its rows.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from farm.germination import REQUIREMENT_LEGACY_VALUES, requirement_from_legacy
+from farm.models import Crop, PublicCrop, PublicCropChangeProposal, PublicCropRevision
+from farm.services.crop_companions import entry_companions_for
+from farm.services.public_crop_values import json_safe, same_snapshot_value
+
+_SYNC_INDEX_ATTR = '_library_sync_index'
+# Every contribution that settles or reopens the question of a proposed value.
+# A withdrawn, closed or merged one was never decided on.
+_REPLACING_STATUSES = (
+    PublicCropChangeProposal.STATUS_PENDING,
+    PublicCropChangeProposal.STATUS_APPROVED,
+    PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED,
+    PublicCropChangeProposal.STATUS_REJECTED,
+    PublicCropChangeProposal.STATUS_LIVE,
+    PublicCropChangeProposal.STATUS_REVERTED,
+)
+REJECTED_NEW_ENTRY_VALUES_KEY = '_rejected_new_entry_values'
+
+BaselineKey = tuple[int, int]
+
+
+@dataclass(frozen=True)
+class NotAcceptedValue:
+    """A value of the crop's own contribution that a moderator did not accept."""
+
+    proposed_value: Any
+    # Private: only for readers :func:`readable_decision_notes` lets through.
+    note: str
+    proposed_by_id: int | None
+    source_project_id: int | None
+
+
+class LibrarySyncIndex:
+    """Baseline revisions and contribution decisions of ``crops``, each loaded once on demand.
+
+    ``crops`` yields the rows handled together. A crop outside them is still
+    answered, with a query of its own.
+    """
+
+    def __init__(self, crops: Callable[[], Iterable[Crop]]) -> None:
+        self._crops = crops
+        self._baselines: dict[BaselineKey, dict[str, Any] | None] = {}
+        self._decisions: dict[int, dict[int, dict[str, NotAcceptedValue]]] = {}
+
+    def baseline(self, crop: Crop) -> dict[str, Any] | None:
+        """The entry's snapshot at the version ``crop`` was last synced with, if known."""
+        key = _baseline_key(crop)
+        if key is None:
+            return None
+        if key not in self._baselines:
+            behind = {_baseline_key(row) for row in self._crops() if _is_behind_entry(row)}
+            self._baselines.update(_load_baselines((behind | {key}) - {None}))
+        return self._baselines[key]
+
+    def not_accepted(self, crop: Crop) -> dict[str, NotAcceptedValue]:
+        """The latest contributed value per field that was not accepted for ``crop``'s entry."""
+        if crop.pk not in self._decisions:
+            crop_ids = {row.pk for row in self._crops() if row.source_public_crop_id} | {crop.pk}
+            self._decisions.update(_load_not_accepted(crop_ids))
+        return self._decisions[crop.pk].get(crop.source_public_crop_id, {})
+
+
+def attach_library_sync_index(crop: Crop, index: LibrarySyncIndex) -> Crop:
+    setattr(crop, _SYNC_INDEX_ATTR, index)
+    return crop
+
+
+def _sync_index(crop: Crop) -> LibrarySyncIndex:
+    index: LibrarySyncIndex | None = getattr(crop, _SYNC_INDEX_ATTR, None)
+    return index if index is not None else LibrarySyncIndex(lambda: (crop,))
+
+
+def _baseline_key(crop: Crop) -> BaselineKey | None:
+    if crop.source_public_crop_id is None or crop.source_public_version is None:
+        return None
+    return crop.source_public_crop_id, crop.source_public_version
+
+
+def _is_behind_entry(crop: Crop) -> bool:
+    """Whether a baseline can matter: at the entry's own version nothing has moved."""
+    entry = crop.source_public_crop if crop.source_public_crop_id else None
+    return entry is not None and entry.version != crop.source_public_version
+
+
+def _load_baselines(keys: set[BaselineKey]) -> dict[BaselineKey, dict[str, Any] | None]:
+    rows = PublicCropRevision.objects.filter(
+        public_crop_id__in={pair[0] for pair in keys}, version__in={pair[1] for pair in keys},
+    ).values_list('public_crop_id', 'version', 'snapshot')
+    found = {
+        (entry_id, version): snapshot for entry_id, version, snapshot in rows
+        if isinstance(snapshot, dict)
+    }
+    return {pair: found.get(pair) for pair in keys}
+
+
+def _load_not_accepted(
+    crop_ids: Iterable[int],
+) -> dict[int, dict[int, dict[str, NotAcceptedValue]]]:
+    result: dict[int, dict[int, dict[str, NotAcceptedValue]]] = {pk: {} for pk in crop_ids}
+    rows = PublicCropChangeProposal.objects.filter(
+        source_crop_id__in=result,
+        kind__in=(PublicCropChangeProposal.KIND_EDIT, PublicCropChangeProposal.KIND_NEW_PUBLISH),
+        status__in=_REPLACING_STATUSES,
+    ).values(
+        'id', 'source_crop_id', 'public_crop_id', 'status', 'proposed_data', 'group_decisions',
+        'review_note', 'proposed_by_id', 'source_project_id', 'reviewed_at', 'created_at',
+    )
+    decided: set[tuple[int, int, str]] = set()
+    for row in sorted(rows, key=_decision_order, reverse=True):
+        crop_id, entry_id = row['source_crop_id'], row['public_crop_id']
+        not_accepted = _not_accepted_of(row)
+        for field in {*_contributed_values(row), *not_accepted}:
+            if (crop_id, entry_id, field) in decided:
+                continue
+            decided.add((crop_id, entry_id, field))
+            if field in not_accepted:
+                result[crop_id].setdefault(entry_id, {})[field] = not_accepted[field]
+    return result
+
+
+def _decision_order(row: Mapping[str, Any]) -> tuple[bool, Any, int]:
+    """A contribution under review replaces every decision; otherwise the latest one counts."""
+    return (
+        row['status'] == PublicCropChangeProposal.STATUS_PENDING,
+        row['reviewed_at'] or row['created_at'],
+        row['id'],
+    )
+
+
+def _contributed_values(row: Mapping[str, Any]) -> dict[str, Any]:
+    data = row['proposed_data'] if isinstance(row['proposed_data'], dict) else {}
+    omitted = data.get(REJECTED_NEW_ENTRY_VALUES_KEY)
+    return {
+        **{field: value for field, value in data.items() if not str(field).startswith('_')},
+        **(omitted if isinstance(omitted, dict) else {}),
+    }
+
+
+def _not_accepted_of(row: Mapping[str, Any]) -> dict[str, NotAcceptedValue]:
+    """The values this contribution proposed in vain, each with the note that applies to it."""
+    values = _contributed_values(row)
+    general_note = row['review_note'] or ''
+    if row['status'] == PublicCropChangeProposal.STATUS_REJECTED:
+        notes = dict.fromkeys(values, general_note)
+    elif row['status'] == PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED:
+        notes = {
+            field: record.get('note') or general_note
+            for record in row['group_decisions'] or ()
+            if record.get('decision') == 'reject'
+            for field in record.get('fields') or ()
+        }
+    else:
+        notes = {}
+    return {
+        field: NotAcceptedValue(
+            proposed_value=values[field], note=note,
+            proposed_by_id=row['proposed_by_id'], source_project_id=row['source_project_id'],
+        )
+        for field, note in notes.items() if field in values
+    }
+
+
+def is_derived_germination_difference(field: str, local_value: Any, public_value: Any) -> bool:
+    """Whether a ``germination_types`` difference only repeats the canonical requirement fields.
+
+    Ambiguous historical flags (several of one axis) stay a difference of their own.
+    """
+    return field == 'germination_types' and not any(
+        sum(kind in (value or []) for kind in axis.values()) > 1
+        for value in (local_value, public_value)
+        for axis in REQUIREMENT_LEGACY_VALUES.values()
+    )
+
+
+def not_accepted_values(
+    crop: Crop, public_crop: PublicCrop, changes: Iterable[tuple[str, Any, Any]],
+) -> dict[str, NotAcceptedValue]:
+    """The differing fields whose value is exactly what a moderator did not accept.
+
+    ``changes`` are the differences between ``crop`` and ``public_crop``
+    (``(field, local value, public value)``); an edited value, or one the
+    library holds by now, is no longer covered by the decision.
+    """
+    changes = list(changes)
+    if not changes or crop.source_public_crop_id != public_crop.pk:
+        return {}
+    decisions = _sync_index(crop).not_accepted(crop)
+    return {
+        field: decisions[field] for field, local_value, _public_value in changes
+        if field in decisions
+        and _same_as_proposed(field, local_value, decisions[field].proposed_value, crop)
+    }
+
+
+def _same_as_proposed(field: str, value: Any, proposed: Any, crop: Crop) -> bool:
+    from farm.services.public_crops import COMPANIONS_FIELD
+
+    if field == COMPANIONS_FIELD:
+        proposed = entry_companions_for(crop, proposed)
+    return same_as_baseline(field, value, proposed, crop)
+
+
+def readable_decision_notes(
+    crop: Crop, values: Mapping[str, NotAcceptedValue], user: Any,
+) -> dict[str, str]:
+    """The moderator's note per field, for the contributor and the project's admins only.
+
+    The same readers as "My contributions" and "Contributions from this project".
+    """
+    from farm.services.contributions import can_read_project_contributions
+
+    user_id = getattr(user, 'pk', None)
+    notes = {field: value for field, value in values.items() if value.note}
+    if user_id is None or not notes:
+        return {}
+    reads_project = any(value.proposed_by_id != user_id for value in notes.values()) and (
+        can_read_project_contributions(user, crop.project_id)
+    )
+    return {
+        field: value.note for field, value in notes.items()
+        if value.proposed_by_id == user_id
+        or (reads_project and value.source_project_id == crop.project_id)
+    }
+
+
+def crop_baseline(crop: Crop) -> dict[str, Any] | None:
+    """The normalized snapshot ``crop`` was last synced with, or ``None`` when unknown.
+
+    A seed-rate unit without a seed rate carries no information, as in
+    :func:`farm.services.public_crop_values.comparable_copy_fields`.
+    """
+    baseline = _sync_index(crop).baseline(crop)
+    if baseline is None:
+        return None
+    normalized = dict(baseline)
+    if (
+        normalized.get('seed_rate_value') is None
+        and not normalized.get('seed_rate_by_cultivation')
+        and 'seed_rate_unit' in normalized
+    ):
+        normalized['seed_rate_unit'] = None
+    return normalized
+
+
+def baseline_value_for_field(
+    baseline: Mapping[str, Any] | None, field: str, crop: Crop,
+) -> tuple[bool, Any]:
+    """Return ``(is_known, value)`` for one field of a baseline snapshot."""
+    from farm.services.public_crops import COMPANIONS_FIELD
+
+    if baseline is None:
+        return False, None
+    if field == 'notes' and crop.notes_language_code:
+        return _baseline_note(baseline, crop.notes_language_code)
+    if field in baseline:
+        value = baseline[field]
+        if field == COMPANIONS_FIELD:
+            return True, entry_companions_for(crop, value)
+        return True, value
+    if field in REQUIREMENT_LEGACY_VALUES and 'germination_types' in baseline:
+        legacy = baseline.get('germination_types') or []
+        if isinstance(legacy, list):
+            flags = [kind for kind in REQUIREMENT_LEGACY_VALUES[field].values() if kind in legacy]
+            if len(flags) <= 1:
+                return True, requirement_from_legacy(
+                    legacy,
+                    field,
+                    override_missing=bool(legacy and crop.variety and crop.crop_species_id),
+                )
+    return False, None
+
+
+def _baseline_note(baseline: Mapping[str, Any], language_code: str) -> tuple[bool, Any]:
+    """``public_crop_note_in_language`` for a snapshot."""
+    from farm.services.public_crops import _snapshot_translations, normalize_language_code
+
+    language = normalize_language_code(language_code)
+    original = normalize_language_code(baseline.get('original_language_code'))
+    translations = _snapshot_translations(baseline)
+    if translations is not None and language in translations:
+        return True, translations[language]
+    if not language or language == original:
+        return 'notes' in baseline, baseline.get('notes')
+    return translations is not None, ''
+
+
+def same_as_baseline(field: str, value: Any, baseline_value: Any, crop: Crop) -> bool:
+    from farm.services.public_crops import COMPANIONS_FIELD, _companion_key
+
+    if field == COMPANIONS_FIELD:
+        return _companion_key(value) == _companion_key(baseline_value)
+    return same_snapshot_value(json_safe(value), baseline_value, field=field)
+
+
+def is_library_update(crop: Crop, changes: Iterable[tuple[str, Any, Any]]) -> bool:
+    """Whether the library itself changed one of the differing fields since the last sync.
+
+    ``changes`` are the ``(field, local value, public value)`` differences to
+    the entry ``crop`` is linked to. A field whose earlier library value is
+    unknown counts: without it a real update could go unnoticed.
+    """
+    changes = list(changes)
+    if not changes:
+        return False
+    baseline = crop_baseline(crop)
+    for field, _local_value, public_value in changes:
+        known, value = baseline_value_for_field(baseline, field, crop)
+        if not known or not same_as_baseline(field, public_value, value, crop):
+            return True
+    return False

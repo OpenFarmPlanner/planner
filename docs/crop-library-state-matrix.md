@@ -40,7 +40,7 @@ tool, not part of the CI suite). Behaviour itself is described in
 | Private crop kind | general Kultur · Sorte with own values · Sorte inheriting from its Kultur |
 | Link kind | one-time import (provenance only, no sync) · not linked · own published entry (`origin_type` stays manual) · imported foreign entry · linked through "Mit diesem Eintrag verknüpfen" (foreign or own) |
 | Entry state | published · withdrawn · removed · restored · reverted to an older version · species relinked (with/without variety change) · species rejected · parked relink request |
-| Version state | aligned · linked without baseline · library ahead · library ahead but rejected · local changes · local and library changed · local changes after a rejection |
+| Version state | aligned · linked without baseline · library ahead · library ahead but rejected · local changes · local and library changed · local changes after a declined update · proposed values not accepted (partly approved · completely rejected) |
 | Local pins (`library_pinned_fields`) | none · pinned and otherwise aligned · pinned, library ahead in another field · pinned, library changed only the pinned field · pinned plus a local change elsewhere · pinned Sorte inheriting from a pinned Kultur |
 | Actor | established account · `new` trust account · API token (queued proposal) · project member without edit rights |
 | Actions | publish · link · sync (all pull / all push / all local / mixed) · pull (with/without releasing a pin, with/without keeping a local change) · unpin a field · reject update · unlink · re-link · relink species · remove · restore · revert · withdraw · rename variety · delete crop |
@@ -67,6 +67,8 @@ columns are what the crop serializer must report.
 | `foreign_removed` | foreign, removed | aligned | `entry_removed` | yes | chip "Eintrag entfernt" |
 | `foreign_restored` | foreign, published again | aligned | `no_local_changes` | yes | chip "Aktuell" (as if never removed) |
 | `new_account_proposal_pending` | foreign, published | local changes + queued proposal | `null`, `public_change_proposal_pending` | yes | chip "Vorschlag in Prüfung" |
+| `contribution_partly_accepted` | foreign, published | proposal partly approved: the accepted value raised the version, one value is still different | `values_not_accepted`, `public_not_accepted_count` 1 | yes | chip "1 Wert nicht übernommen" |
+| `contribution_rejected` | foreign, published | proposal with two values completely rejected | `values_not_accepted`, `public_not_accepted_count` 2 | yes | chip "2 Werte nicht übernommen" |
 | `pinned_aligned` | foreign, published | harvest duration pinned and different, everything else aligned | `no_local_changes` | yes | chip "Aktuell" + chip "1 Feld lokal fixiert" |
 | `pinned_library_ahead_other_field` | foreign, published | pinned; library ahead in an unpinned field | `null`, `public_update_available` | yes | button "Kultur aktualisieren" (the pinned field is not in the diff) |
 | `pinned_library_changed_pinned_only` | foreign, published | pinned; library changed only the pinned field | `no_local_changes` | yes | chip "Aktuell" (no pull, no notice) |
@@ -93,10 +95,16 @@ Rules that cut across cells:
   dialog's "Bibliothek" choice on a pinned value, "Fixierung lösen" in the form pin's popover, clearing
   the field — or by an unlink. They are set only in the sync ("Nur lokal")
   and in the pull dialog ("Nur lokal" on any differing value).
-- **Rejected proposal**: when a moderated edit proposal is rejected the
-  `proposalPending` chip disappears and the crop, which still differs from the
-  entry, resolves to "Zur Bibliothek beitragen" again — it never reads as
-  synced. A rejected species withdraws/removes the entries under it, which
+- **Values a moderator did not accept** (#3232): after a partial approval or a
+  complete rejection the `proposalPending` chip disappears. A crop that differs
+  from the entry only in values that were not accepted shows the neutral chip
+  "{n} Werte nicht übernommen", which opens the sync — never a pull (the
+  library did not change those values) and never "Aktuell". Every other local
+  difference, including a new value in such a field, brings "Zur Bibliothek
+  beitragen" back; a real library update ranks first. Keeping all of them
+  "Nur lokal" ends in "Aktuell" with pins. Undoing the approval or reopening
+  the rejection leads back to "Vorschlag in Prüfung".
+- **Rejected species**: a rejected species withdraws/removes the entries under it, which
   the unpublished-link state shows.
 
 ## Collapsed combinations

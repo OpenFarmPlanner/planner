@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 
 from accounts.consent import record_acceptance
 from accounts.models import DocumentConsent
@@ -44,6 +45,9 @@ PINNED_FIELD = 'harvest_duration_days'
 PINNED_HARVEST_DAYS = 21
 LIBRARY_HARVEST_DAYS = 28
 PINNED_SORTE_VARIETY = 'Fixiert'
+# What the crops of the decided-contribution cells hold and proposed.
+CONTRIBUTED_VALUES = {'growth_duration_days': 107, 'harvest_duration_days': 21}
+CONTRIBUTION_NOTE = 'Bitte eine Quelle angeben.'
 # Helper rows of a cell (the general Kultur of the pinned-Sorte cell) are named
 # apart from the "Matrix " cells, so counting cells by name stays exact.
 HELPER_PREFIX = 'Matrix-helper'
@@ -78,11 +82,13 @@ def _expected(
     proposal_pending: bool = False,
     can_republish: bool = False,
     pinned: tuple[str, ...] = (),
+    not_accepted: int = 0,
 ) -> dict[str, Any]:
     return {
         'library_pinned_fields': list(pinned),
         'source_public_crop_status': status,
         'public_publish_blocked_reason': blocked,
+        'public_not_accepted_count': not_accepted,
         'can_unlink_public_crop': can_unlink,
         'public_update_available': update_available,
         'public_update_rejected': update_rejected,
@@ -94,7 +100,8 @@ def _expected(
 # Cell key -> (owner of the entry, entry status, entry version, crop state, expectation).
 # owner: 'self' (the crop's user), 'other' (the publisher account) or None (no link).
 # state: 'aligned', 'local_changes', 'baseline_withheld', 'library_ahead',
-# 'library_ahead_rejected', 'library_ahead_local_changes', 'proposal', and the
+# 'library_ahead_rejected', 'library_ahead_local_changes', 'proposal', the decided
+# contributions 'contribution_partly_accepted', 'contribution_rejected', and the
 # pinned states 'pinned_aligned', 'pinned_library_ahead', 'pinned_library_pinned_only',
 # 'pinned_local_changes', 'pinned_sorte'.
 CELL_SPECS: dict[str, tuple[str | None, str, str, dict[str, Any]]] = {
@@ -165,6 +172,19 @@ CELL_SPECS: dict[str, tuple[str | None, str, str, dict[str, Any]]] = {
         'other', 'published', 'proposal',
         _expected(
             status='published', blocked=None, can_unlink=True, proposal_pending=True,
+        ),
+    ),
+    # A moderator accepted the growth duration but not the harvest duration.
+    'contribution_partly_accepted': (
+        'other', 'published', 'contribution_partly_accepted',
+        _expected(
+            status='published', blocked='values_not_accepted', can_unlink=True, not_accepted=1,
+        ),
+    ),
+    'contribution_rejected': (
+        'other', 'published', 'contribution_rejected',
+        _expected(
+            status='published', blocked='values_not_accepted', can_unlink=True, not_accepted=2,
         ),
     ),
     # Pinned harvest duration that differs from the entry: still "Aktuell".
@@ -290,6 +310,39 @@ def _apply_state(crop: Crop, entry: PublicCrop, state: str, owner: User, user: U
             origin_api=True, summary='Matrix proposal', proposed_data={},
             **edit_proposal_base(PublicCrop.objects.get(pk=entry.pk), ()),
         )
+    _apply_decided_contribution(crop, entry, state, owner, user)
+
+
+def _apply_decided_contribution(
+    crop: Crop, entry: PublicCrop, state: str, reviewer: User, user: User,
+) -> None:
+    """A reviewed contribution of :data:`CONTRIBUTED_VALUES`; other states have none."""
+    if not state.startswith('contribution_'):
+        return
+    partly = state == 'contribution_partly_accepted'
+    ensure_public_crop_revision(entry)
+    if partly:
+        PublicCrop.objects.filter(pk=entry.pk).update(
+            version=2, growth_duration_days=CONTRIBUTED_VALUES['growth_duration_days'],
+        )
+    Crop.objects.filter(pk=crop.pk).update(**CONTRIBUTED_VALUES, is_modified_from_source=True)
+    PublicCropChangeProposal.objects.create(
+        public_crop=entry, kind=PublicCropChangeProposal.KIND_EDIT, proposed_by=user,
+        source_crop=crop, source_project=crop.project, summary='Matrix contribution',
+        proposed_data=CONTRIBUTED_VALUES, reviewed_by=reviewer, reviewed_at=timezone.now(),
+        review_note=CONTRIBUTION_NOTE,
+        status=(
+            PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED if partly
+            else PublicCropChangeProposal.STATUS_REJECTED
+        ),
+        group_decisions=[
+            {
+                'group': field_name, 'fields': [field_name], 'note': '',
+                'decision': 'reject' if field_name == 'harvest_duration_days' else 'accept',
+            }
+            for field_name in CONTRIBUTED_VALUES
+        ] if partly else [],
+    )
 
 
 def build_library_state_matrix() -> MatrixFixture:
