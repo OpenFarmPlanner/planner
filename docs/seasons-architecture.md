@@ -732,10 +732,12 @@ actual-date rules and plan history from
   parcel- or location-direct plans; a bed area plan is copied without the bed).
   `unavailable_area_count` is that second part, so "outside the period" is
   `skipped − unavailable_area_count`; the dialogs show the two on separate
-  lines. Creation preview counts come from `build_planting_plan_copies`, the
-  builder the copy itself uses.
-- The transition flow does not check area availability, neither in its preview
-  nor when creating the two seasons.
+  lines. Creation preview counts come from the builder the copy itself uses:
+  `build_planting_plan_copies`, or `_build_distributed_plan_copies` for a
+  transition and follow-up season.
+- The transition flow applies the same area rule (#3247), judged on each copy's
+  date in the season it is placed in. `create-transition` also returns
+  `skipped_count` and `unavailable_area_count`.
 - Season creation's `copy_preview` totals additionally leave out individual
   plantings dropped by parcel rotation. The creation dialog adds them back from
   `skipped_individual_plans`, so its sentence says "16 of 17" and never "all"

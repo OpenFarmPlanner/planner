@@ -2,11 +2,12 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Any
 from unittest.mock import patch
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from django.db import connection
+from django.db import connection, transaction
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
@@ -19,6 +20,7 @@ from farm.models import (
     EntityRevision,
     Field,
     GrowingAreaGeometryVersion,
+    Location,
     NoteAttachment,
     PlantingPlan,
     Project,
@@ -569,6 +571,172 @@ class SeasonGapDecisionApiTest(ProjectApiTestCase):
             self.assertIsNone(plan.actual_sowing_date)
         self.assertEqual(PlantingPlan.objects.filter(season=older).count(), 2)
         self.assertEqual(PlantingPlan.objects.get(season=latest).planting_date, date(2026, 6, 1))
+
+
+class SeasonTransitionAreaAvailabilityTest(ProjectApiTestCase):
+    """A transition copy never lands on an area retired on the copy's own date (#3247)."""
+
+    OPTIONS_URL = '/openfarmplanner/api/seasons/creation-options/'
+    CREATE_URL = '/openfarmplanner/api/seasons/create-transition/'
+
+    def setUp(self) -> None:
+        super().setUp()
+        SeasonPattern.objects.create(project=self.project, start_day=1, start_month=1)
+        self.source = Season.objects.create(
+            project=self.project, start_date=date(2025, 9, 1), end_date=date(2026, 8, 31),
+        )
+
+    def _observe_since_2020(self, **owner: Any) -> None:
+        GrowingAreaGeometryVersion.objects.filter(**owner).update(effective_from=date(2020, 1, 1))
+
+    def _retire(self, day: date, **owner: Any) -> None:
+        self._observe_since_2020(**owner)
+        ((kind, area),) = owner.items()
+        parent = (
+            {'parent_field': area.field} if kind == 'bed'
+            else {'parent_location': area.location} if kind == 'field'
+            else {}
+        )
+        GrowingAreaGeometryVersion.objects.create(
+            project=self.project, effective_from=day,
+            state=GrowingAreaGeometryVersion.STATE_RETIRED,
+            origin=GrowingAreaGeometryVersion.ORIGIN_RETIREMENT, **owner, **parent,
+        )
+
+    def _bed(self, name: str) -> Bed:
+        return Bed.objects.create(
+            name=name, field=self.field, project=self.project, length_m=4, width_m=1,
+        )
+
+    def _plan(self, planting_date: date, **fields: Any) -> PlantingPlan:
+        return PlantingPlan.objects.create(
+            crop=self.crop, project=self.project, season=self.source,
+            planting_date=planting_date, cultivation_type='direct_sowing', **fields,
+        )
+
+    def _individual_plan(self, bed: Bed, planting_date: date, **fields: Any) -> PlantingPlan:
+        return self._plan(
+            planting_date, bed=bed, individual_bed=True, individual_count=1,
+            individual_positions=[{'id': 'p1', 'x_m': 0.5, 'y_m': 1.0}], **fields,
+        )
+
+    def _plans_on_areas(self, planting_date: date, suffix: str) -> tuple[Bed, Field, Location]:
+        """An area plan and an individual planting on a bed, and two direct plans."""
+        bed = self._bed(f'Old bed {suffix}')
+        location = Location.objects.create(name=f'Old location {suffix}', project=self.project)
+        parcel = Field.objects.create(
+            name=f'Old parcel {suffix}', location=self.location, project=self.project,
+            length_m=5, width_m=4,
+        )
+        self._plan(planting_date, bed=bed, area_usage_sqm=Decimal('1'))
+        self._individual_plan(bed, planting_date)
+        for owner in ({'parcel': parcel}, {'site': location}):
+            self._plan(planting_date, direct_area=True, area_usage_sqm=Decimal('2'), **owner)
+        return bed, parcel, location
+
+    def _retired_areas(self, day: date, suffix: str = '') -> tuple[Bed, Field, Location]:
+        bed, parcel, location = self._plans_on_areas(date(2026, 4, 1), suffix)
+        self._retire(day, bed=bed)
+        self._retire(day, field=parcel)
+        self._retire(day, location=location)
+        return bed, parcel, location
+
+    def _preview(self, use_actual_dates: bool) -> dict:
+        response = self.client.get(self.OPTIONS_URL, {
+            'source_season_id': self.source.pk, 'copy_target': 'transition',
+            'use_actual_dates': use_actual_dates,
+        })
+        self.assertEqual(response.status_code, 200, response.data)
+        return response.data['copy_preview']
+
+    def _create(self, use_actual_dates: bool) -> dict:
+        response = self.client.post(self.CREATE_URL, {
+            'copy': True, 'source_season_id': self.source.pk,
+            'use_actual_dates': use_actual_dates,
+        }, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        return response.data
+
+    def test_transition_leaves_no_copy_on_a_retired_area(self) -> None:
+        bed, parcel, location = self._retired_areas(date(2026, 9, 1))
+        kept = self._plan(date(2026, 4, 1), bed=self.bed, area_usage_sqm=Decimal('1'))
+
+        for use_actual_dates in (False, True):
+            with self.subTest(use_actual_dates=use_actual_dates), transaction.atomic():
+                preview = self._preview(use_actual_dates)
+                summary = {'total': 5, 'skipped': 3, 'unavailable_area_count': 3}
+                self.assertEqual(preview['transition'], {**summary, 'copied': 0})
+                self.assertEqual(preview['transition_followup'], {**summary, 'copied': 2})
+
+                result = self._create(use_actual_dates)
+
+                self.assertEqual(
+                    (result['transition_copied_count'], result['followup_copied_count']), (0, 2),
+                )
+                self.assertEqual(
+                    (result['skipped_count'], result['unavailable_area_count']), (3, 3),
+                )
+                copies = PlantingPlan.objects.filter(
+                    season_id=result['followup_season']['id'],
+                )
+                self.assertEqual(
+                    sorted(copy.bed_id or 0 for copy in copies), [0, kept.bed_id],
+                )
+                new_plans = PlantingPlan.objects.exclude(season=self.source)
+                self.assertFalse(new_plans.filter(bed=bed).exists())
+                self.assertFalse(new_plans.filter(parcel=parcel).exists())
+                self.assertFalse(new_plans.filter(site=location).exists())
+                transaction.set_rollback(True)
+
+    def test_transition_judges_availability_on_each_copys_own_date(self) -> None:
+        bed = self._bed('Old bed')
+        self._retire(date(2026, 11, 1), bed=bed)
+        for planted in (date(2025, 10, 1), date(2025, 12, 1)):
+            self._plan(planted, bed=bed, area_usage_sqm=Decimal('1'))
+            self._individual_plan(bed, planted)
+        # Planned before the retirement, but recorded after it.
+        self._individual_plan(bed, date(2025, 10, 15), actual_sowing_date=date(2025, 12, 15))
+
+        for use_actual_dates, copied, unavailable in ((False, 4, 1), (True, 3, 2)):
+            with self.subTest(use_actual_dates=use_actual_dates), transaction.atomic():
+                preview = self._preview(use_actual_dates)
+                self.assertEqual(preview['transition'], {
+                    'total': 5, 'copied': copied, 'skipped': unavailable,
+                    'unavailable_area_count': unavailable,
+                })
+
+                result = self._create(use_actual_dates)
+
+                self.assertEqual(result['transition_copied_count'], copied)
+                self.assertEqual(result['followup_copied_count'], 0)
+                self.assertEqual(result['unavailable_area_count'], unavailable)
+                on_bed = PlantingPlan.objects.exclude(season=self.source).filter(bed=bed)
+                self.assertTrue(all(plan.planting_date < date(2026, 11, 1) for plan in on_bed))
+                self.assertEqual(on_bed.count(), copied - 1)
+                transaction.set_rollback(True)
+
+    def test_transition_preview_query_count_is_constant(self) -> None:
+        def add_plans(suffix: str) -> None:
+            self._retired_areas(date(2026, 9, 1), suffix)
+            self._plans_on_areas(date(2026, 4, 1), f'kept {suffix}')
+
+        add_plans('0')
+        baselines = {}
+        for use_actual_dates in (False, True):
+            self._preview(use_actual_dates)  # warm up
+            with CaptureQueriesContext(connection) as queries:
+                self._preview(use_actual_dates)
+            baselines[use_actual_dates] = len(queries)
+
+        for index in range(1, 4):
+            add_plans(str(index))
+
+        for use_actual_dates, baseline in baselines.items():
+            with self.subTest(use_actual_dates=use_actual_dates):
+                with self.assertNumQueries(baseline):
+                    preview = self._preview(use_actual_dates)
+                self.assertEqual(preview['transition']['unavailable_area_count'], 12)
+                self.assertEqual(preview['transition_followup']['copied'], 20)
 
 
 class SeasonCopyServiceTest(ProjectApiTestCase):

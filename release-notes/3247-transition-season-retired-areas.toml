@@ -1,0 +1,28 @@
+id = "3247-transition-season-retired-areas"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Beim Anlegen einer Übergangssaison werden Anbaupläne nicht mehr auf bis dahin entfernte Anbauflächen kopiert."
+
+[text.en]
+summary = "Creating a transition season no longer copies planting plans onto growing areas that have been removed by then."
+
+[text.fr]
+summary = "La création d’une saison de transition ne copie plus de séries sur des surfaces de culture retirées d’ici là."
+
+[text.es]
+summary = "Al crear una temporada de transición ya no se copian series a superficies de cultivo retiradas para entonces."
+
+[text.it]
+summary = "Creando una stagione di transizione, le serie non vengono più copiate su superfici coltivate rimosse entro allora."
+
+[text.pt]
+summary = "Ao criar uma época de transição, as séries já não são copiadas para áreas de cultivo retiradas até lá."
+
+[text.nl]
+summary = "Een overgangsseizoen maken kopieert geen teelten meer naar teeltoppervlakken die dan al verwijderd zijn."
+
+[text.sv]
+summary = "När en övergångssäsong skapas kopieras planer inte längre till odlingsytor som då har tagits bort."
