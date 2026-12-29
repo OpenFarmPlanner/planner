@@ -56,6 +56,11 @@ describe('planting-plan sort values (#2862)', () => {
     expect(sort('cultivation_type')).toEqual([3, 2, 1, 4]);
   });
 
+  it('sorts Rows by number, plans without rows last (#3210)', () => {
+    const counted = [10, null, 2, 0].map((row_count, index) => ({ ...rows[index], id: index + 1, row_count }));
+    expect(getSortedRowIds(counted, [{ field: 'row_count', sort: 'asc' }], getValue, 'de')).toEqual([3, 1, 2, 4]);
+  });
+
   it('sorts Expected harvest numerically by kilograms, missing values last', () => {
     expect(sort('expected_harvest')).toEqual([2, 3, 1, 4]);
     expect(sort('expected_harvest', 'desc')).toEqual([4, 1, 3, 2]);

@@ -1009,6 +1009,10 @@
   "lockedCellReasons": {
     "individualArea": "Las plantas individuales no tienen superficie de cultivo. Introduce la cantidad en «Plantas».",
     "individualBedMetres": "Las plantas individuales no tienen metros de bancal. Introduce la cantidad en «Plantas».",
+    "individualRows": "Las plantas individuales no tienen filas.",
+    "noRows": "Esta serie no tiene filas definidas.",
+    "rowsInDetails": "Las filas se definen en los detalles del plan de cultivo.",
+    "rowsInGraphic": "Esta serie está colocada en la vista gráfica. Cambia allí las filas.",
     "directAreaInGraphic": "Esta serie está colocada en la vista gráfica. Cambia allí la superficie de cultivo.",
     "directAreaValuesInGraphic": "Esta serie está colocada en la vista gráfica. Cambia allí la superficie, las plantas y los metros de bancal.",
     "plantingPattern": "Proviene de cómo está colocada la serie (superficie, filas, rectángulo o planta individual).",

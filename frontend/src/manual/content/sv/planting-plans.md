@@ -36,6 +36,8 @@ När du ändrar radantal, radlängd eller radavstånd i detaljerna följer det r
 
 Visa kolumnen **Bäddmeter** via **Kolumner**. Den visar ytan delad med bäddens bredd, alltså hur lång en helt utnyttjad bädd med den ytan skulle vara. Måttet anger varken den upptagna längden i en delvis utnyttjad bädd eller den sammanlagda radlängden. När du anger bäddmeter ändras ytan och antalet plantor. Beräkningen använder bäddens bredd på planteringsdagen. Om du inte har valt någon bädd används standardbredden i projektinställningarna (≈). Om den valda bädden saknar uppgift om bredd lämnas fältet tomt.
 
+Den skrivskyddade kolumnen **Rader** visas också via **Kolumner**. Den visar odlingsplanens antal rader. Utan rader står det ”—” med en förklaring. Rader anges i uppgifterna, eller i den grafiska vyn för placerade odlingsplaner.
+
 Du kan även visa den skrivskyddade kolumnen **Förväntad skörd** via **Kolumner**. Den visar den beräknade mängden i grödans **Förvalda skördeenhet** (hela styck eller knippen via medelvikt, gram direkt, annars kg) och sorteras efter den beräknade mängden. Ettåriga och övriga icke-fleråriga planteringar visar hela planteringen även utan skördedatum; fleråriga visar prognosen för den aktiva säsongen. Ändringar av yta, bäddmeter, antal plantor, gröda eller planeringstyp uppdaterar värdet senast när raden sparas. När uppgifter som förväntad avkastning, avkastningsenhet, yta eller antal plantor saknas visas ingen mängd och hjälptexten (nåbar med tangentbord) anger orsaken. Samma mängd visas i **planens detaljer** på dator och mobil.
 
 ## Planerade och faktiska datum

@@ -36,6 +36,8 @@ Wanneer je in de details het aantal rijen, de rijlengte of de rijafstand wijzigt
 
 Toon de kolom **Bedmeters** via **Kolommen**. Die geeft oppervlakte ÷ bedbreedte: hoe lang een volledig gebruikt bed met deze oppervlakte zou zijn – niet de bezette lengte van een gedeeltelijk gebruikt bed en niet de totale rijlengte. Voer je bedmeters in, dan veranderen de oppervlakte en het aantal planten. De breedte van het bed op de plantdatum geldt; zonder bed de standaardbedbreedte uit de projectinstellingen (≈). Heeft het bed geen vastgelegde breedte, dan blijft het veld leeg.
 
+De alleen-lezenkolom **Rijen** toon je ook via **Kolommen**. Die geeft het aantal rijen van de teelt. Zonder rijen staat er ‘—’ met een toelichting. Rijen stel je in bij de details, of bij geplaatste teelten in de grafische weergave.
+
 Je kunt de alleen-lezen kolom **Verwachte oogst** ook via **Kolommen** tonen. Deze toont de berekende hoeveelheid in de **Standaardoogsteenheid** van het gewas (hele stuks of bossen via het gemiddeld gewicht, grammen direct, anders kg) en sorteert op de berekende hoeveelheid. Niet-meerjarige teelten tonen de hele aanplant, ook zonder oogstdata; meerjarige teelten tonen de prognose voor het actieve seizoen. Wijzigingen aan oppervlak, bedmeters, aantal planten, gewas of planningstype werken het bedrag bij zodra de rij is opgeslagen. Als gegevens zoals verwachte opbrengst, opbrengsteenheid, oppervlak of aantal planten ontbreken, wordt geen hoeveelheid getoond en geeft de tooltip (bereikbaar met het toetsenbord) de reden. Dezelfde hoeveelheid staat in de **teeltdetails** op desktop en telefoon.
 
 ## Gepland en werkelijk

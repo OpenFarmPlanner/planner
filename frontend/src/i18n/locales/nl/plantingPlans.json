@@ -974,6 +974,10 @@
   "lockedCellReasons": {
     "individualArea": "Individuele planten hebben geen teeltoppervlak. Vul het aantal in onder “Planten”.",
     "individualBedMetres": "Individuele planten hebben geen bedmeters. Vul het aantal in onder “Planten”.",
+    "individualRows": "Individuele planten hebben geen rijen.",
+    "noRows": "Voor deze teelt zijn geen rijen ingesteld.",
+    "rowsInDetails": "Rijen stel je in bij de details van het teeltplan.",
+    "rowsInGraphic": "Deze teelt is in de grafische weergave geplaatst. Wijzig daar de rijen.",
     "directAreaInGraphic": "Deze teelt is in de grafische weergave geplaatst. Wijzig daar het teeltoppervlak.",
     "directAreaValuesInGraphic": "Deze teelt is in de grafische weergave geplaatst. Wijzig daar oppervlak, planten en bedmeters.",
     "plantingPattern": "Volgt uit de plaatsing van de teelt (oppervlak, rijen, rechthoek of individuele plant).",

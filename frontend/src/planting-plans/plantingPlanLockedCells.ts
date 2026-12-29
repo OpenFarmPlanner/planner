@@ -66,6 +66,16 @@ export function harvestStartLockText(lock: HarvestStartLock, t: TFunction): stri
   }
 }
 
+/** Why the row count is read-only, and why it is missing when the plan has none (#3210). */
+export function getRowCountLockReason(row: PlantingPlanLockRow, t: TFunction): string {
+  if (isIndividualPlacement(row as Pick<PlantingPlan, 'placement_mode' | 'parcel' | 'site'>)) {
+    return t('plantingPlans:lockedCellReasons.individualRows');
+  }
+  const change = row.layout ? null : t('plantingPlans:lockedCellReasons.rowsInDetails');
+  if (row.row_count) return change ?? t('plantingPlans:lockedCellReasons.rowsInGraphic');
+  return [t('plantingPlans:lockedCellReasons.noRows'), change].filter(Boolean).join(' ');
+}
+
 export function getCarriedOverCellReason(row: PlantingPlanLockRow, t: TFunction): string {
   if (row.origin_season_label) {
     return t(
@@ -168,6 +178,10 @@ export function resolvePlantingPlanCellLock(
   }
   if (field === 'crop_loss_count') {
     return { reason: t('plantingPlans:lockedCellReasons.cropLosses'), originSeasonAction: false };
+  }
+
+  if (field === 'row_count' && !(row.carried_over && row.row_count)) {
+    return { reason: getRowCountLockReason(row, t), originSeasonAction: false };
   }
 
   if (row.carried_over) {

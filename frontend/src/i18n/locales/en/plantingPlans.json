@@ -974,6 +974,10 @@
   "lockedCellReasons": {
     "individualArea": "Individual plants have no growing area. Enter the count under “Plants”.",
     "individualBedMetres": "Individual plants have no bed metres. Enter the count under “Plants”.",
+    "individualRows": "Individual plants have no rows.",
+    "noRows": "No rows are set for this planting plan.",
+    "rowsInDetails": "Rows are set in the planting plan details.",
+    "rowsInGraphic": "This planting plan is placed in the Graphic view. Change the rows there.",
     "directAreaInGraphic": "This planting plan is placed in the Graphic view. Change the growing area there.",
     "directAreaValuesInGraphic": "This planting plan is placed in the Graphic view. Change area, plants and bed metres there.",
     "plantingPattern": "Comes from how the planting plan is placed (area allocation, rows, rectangle or individual plant).",

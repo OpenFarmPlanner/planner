@@ -36,6 +36,8 @@ Quando altera o número de linhas, o comprimento ou a distância entre linhas no
 
 A coluna **Metros de canteiro** é apresentada através de **Colunas**. Indica área ÷ largura do canteiro, ou seja, o comprimento de um canteiro totalmente utilizado com esta área; não é o comprimento ocupado de um canteiro parcialmente utilizado nem o comprimento total das linhas. Ao introduzir metros de canteiro, a área e o número de plantas mudam. Aplica-se a largura do canteiro na data de transplantação; sem canteiro, a largura predefinida do canteiro das definições do projeto (≈). Se o canteiro não tiver largura registada, o campo fica vazio.
 
+A coluna só de leitura **Linhas** também é apresentada através de **Colunas**. Indica o número de linhas da série. Sem linhas, mostra «—» com uma explicação. As linhas são definidas nos detalhes ou, nas séries posicionadas, na vista gráfica.
+
 A coluna só de leitura **Colheita esperada** também pode ser apresentada através de **Colunas**. Mostra a quantidade calculada na **Unidade de colheita predefinida** da cultura (peças ou molhos inteiros através do peso médio, gramas diretamente; caso contrário, kg) e ordena pela quantidade calculada. As culturas não perenes mostram toda a plantação mesmo sem datas de colheita; as perenes mostram a projeção da época ativa. As alterações a área, metros de canteiro, número de plantas, cultura ou tipo de planeamento atualizam o valor ao guardar a linha. Quando faltam dados como rendimento esperado, unidade de rendimento, área ou número de plantas, não é mostrada nenhuma quantidade e a dica (acessível por teclado) indica o motivo. O mesmo valor aparece nos **detalhes da série** no computador e no telemóvel.
 
 ## Planeado e real

@@ -513,6 +513,11 @@ helper with its own two columns.
   default-width (`≈`) and unavailable-width (`—`) cells carry the dotted hint
   underline and explanatory tooltip; values computed from a recorded bed width
   render as ordinary cells (#2596).
+  The optional, read-only **Reihen (`row_count`)** column (#3210, hidden by
+  default) shows the stored row count. Row count, row length, row spacing and
+  area belong together (#3177), so it has no editor: `getRowCountLockReason`
+  says where the rows are set, or why the cell shows "—". It joins the copied
+  row only while it is shown.
 - **Aussaattermin (`sowing_date`) / Pflanztermin (`planting_date`)** —
   Direct sowing has one date, shown once (see below). For standard Anzucht,
   the sowing date is the planting date minus the crop's propagation duration
