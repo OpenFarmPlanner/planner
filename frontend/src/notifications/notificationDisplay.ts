@@ -186,20 +186,15 @@ function isGroupOutcome(value: unknown): value is NotificationGroupOutcome {
 /**
  * Which proposed values a field-group review took over and which it did not
  * (#2415), one line per outcome; a group with the moderator's note gets a
- * line of its own. Empty for every other notification.
+ * line of its own. Shared by the decision notification and the conversation
+ * on the contribution (#3233). `t` reads the `notifications` namespace.
  */
-export function getNotificationGroupOutcomes(
-  notification: AppNotification,
+export function formatGroupOutcomes(
+  groups: unknown,
   t: TFunction,
   tCrops: TFunction,
 ): string[] {
-  const groups = notification.context?.groups;
-  if (
-    notification.notification_type !== 'public_crop_change_proposal_reviewed'
-    || !Array.isArray(groups)
-  ) {
-    return [];
-  }
+  if (!Array.isArray(groups)) return [];
   const outcomes = groups.filter(isGroupOutcome);
   const label = (outcome: NotificationGroupOutcome): string => (
     outcome.fields.map((field) => getCropFieldLabel(field, tCrops as TFunction<'crops'>)).join(' / ')
@@ -215,6 +210,16 @@ export function getNotificationGroupOutcomes(
         .map((outcome) => t(`${key}WithNote`, { fields: label(outcome), note: outcome.note })),
     ];
   });
+}
+
+/** The field-group outcomes of a decision notification; empty for every other one. */
+export function getNotificationGroupOutcomes(
+  notification: AppNotification,
+  t: TFunction,
+  tCrops: TFunction,
+): string[] {
+  if (notification.notification_type !== 'public_crop_change_proposal_reviewed') return [];
+  return formatGroupOutcomes(notification.context?.groups, t, tCrops);
 }
 
 /** The full notification history — where both dropdowns link to. */

@@ -25,6 +25,7 @@ import { useTranslation } from '../../i18n';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { formatModeratedContributorLabel } from '../moderatedContributorLabel';
+import ContributionDecisionSummary from './ContributionDecisionSummary';
 
 /** The backend's bound for one message (#2753); the thread payload repeats it. */
 const DEFAULT_MAX_LENGTH = 2000;
@@ -49,7 +50,7 @@ export type ContributionMessageThreadProps = {
   contributionId: number;
   /** Disables writing while the surrounding dialog is busy. */
   disabled?: boolean;
-  /** Whether the decision note is part of the list; off where the dialog already shows it. */
+  /** Whether the decision is part of the list; off where the dialog already shows it. */
   showDecision?: boolean;
 } & (
   | { role: 'contributor'; onChanged?: (thread: ContributorMessageThread) => void }
@@ -62,7 +63,7 @@ function isModeratorThread(thread: Thread): thread is ModeratorMessageThread {
 
 /**
  * The conversation on one crop-library contribution (#2753): the contributor
- * and the moderators only, in time order, with the decision note at its place.
+ * and the moderators only, in time order, with the decision at its place.
  * Message texts are shown verbatim as plain text and never translated.
  * Render it with `key={contributionId}` so another contribution starts fresh.
  */
@@ -256,9 +257,13 @@ export default function ContributionMessageThread(props: ContributionMessageThre
                   date: formatDateTime(entry.created_at),
                 })}
               </Typography>
-              <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-                {entry.body}
-              </Typography>
+              {entry.kind === 'decision' ? (
+                <ContributionDecisionSummary status={entry.status} groups={entry.groups} note={entry.body} />
+              ) : (
+                <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                  {entry.body}
+                </Typography>
+              )}
             </Paper>
           ))}
         </Stack>
