@@ -45,7 +45,7 @@ function SeasonChartGroup({ row, series, scale, unit, locale }: {
   const { t } = useTranslation('yieldOverview');
   const { t: harvest } = useTranslation('harvests');
   const [preview, setPreview] = useState<'closed' | 'open' | 'dismissed'>('closed');
-  const period = formatSeasonPeriod(row.start_date, row.end_date, locale);
+  const period = formatSeasonPeriod(row.start_date, row.end_date);
   const descriptions = series.map(item => {
     const value = item.value === null
       ? t(item.kind === 'forecast' ? 'comparison.noForecast' : 'comparison.notRecorded')

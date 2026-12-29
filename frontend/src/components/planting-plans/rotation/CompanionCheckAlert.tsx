@@ -5,8 +5,8 @@ import type { CompanionFinding } from '../../../api/types';
 import { companionReasonLabelKey } from '../../../crops/companions';
 import { useTranslation } from '../../../i18n';
 import { AppTooltip } from '../../AppTooltip';
-import { formatIsoDate } from './rotationCopy';
 import { useFamilyNameResolver } from './useFamilyNameResolver';
+import { formatCalendarDate } from '../../../utils/dateFormat';
 
 interface CompanionCheckAlertProps {
   findings: CompanionFinding[];
@@ -18,7 +18,7 @@ interface CompanionCheckAlertProps {
  * Never blocks saving.
  */
 export function CompanionCheckAlert({ findings }: CompanionCheckAlertProps) {
-  const { t, i18n } = useTranslation('crops');
+  const { t } = useTranslation('crops');
   const familyName = useFamilyNameResolver();
   const bad = findings.filter((finding) => finding.kind === 'bad');
   const good = findings.filter((finding) => finding.kind === 'good');
@@ -26,8 +26,8 @@ export function CompanionCheckAlert({ findings }: CompanionCheckAlertProps) {
   const describe = (finding: CompanionFinding): string => {
     const period = t('companions.planning.period', {
       crop: finding.other_crop_label,
-      start: formatIsoDate(finding.other_start, i18n.language),
-      end: formatIsoDate(finding.other_end, i18n.language),
+      start: formatCalendarDate(finding.other_start),
+      end: formatCalendarDate(finding.other_end),
     });
     const reason = finding.reason === 'other' ? '' : t(companionReasonLabelKey(finding.reason));
     const family = finding.via_family_key

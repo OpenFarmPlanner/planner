@@ -23,9 +23,9 @@ import type {
 import { AuthContext } from '../../auth/authContextShared';
 import { useTranslation } from '../../i18n';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
-import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { formatModeratedContributorLabel } from '../moderatedContributorLabel';
 import ContributionDecisionSummary from './ContributionDecisionSummary';
+import { formatDateTime } from '../../utils/dateFormat';
 
 /** The backend's bound for one message (#2753); the thread payload repeats it. */
 const DEFAULT_MAX_LENGTH = 2000;
@@ -69,7 +69,7 @@ function isModeratorThread(thread: Thread): thread is ModeratorMessageThread {
  */
 export default function ContributionMessageThread(props: ContributionMessageThreadProps) {
   const { contributionId, role, disabled = false, showDecision = true } = props;
-  const { t, i18n } = useTranslation('crops');
+  const { t } = useTranslation('crops');
   const auth = useContext(AuthContext);
   const moderatorSenderName = auth?.user?.public_display_name?.trim() || t('library.contributionMessages.moderators');
   const headingId = useId();
@@ -80,7 +80,6 @@ export default function ContributionMessageThread(props: ContributionMessageThre
   const [draft, setDraft] = useState('');
   const [fieldError, setFieldError] = useState('');
   const [sending, setSending] = useState(false);
-  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage);
 
   const notifyChanged = useCallback((next: Thread): void => {
     if (props.role === 'moderator' && isModeratorThread(next)) props.onChanged?.(next);
@@ -101,10 +100,6 @@ export default function ContributionMessageThread(props: ContributionMessageThre
       });
     return () => { cancelled = true; };
   }, [contributionId, role, reloadToken]);
-
-  const formatDateTime = (value: string): string => (
-    new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
-  );
 
   const authorName = (entry: ContributionMessageEntry): string => {
     if (entry.kind === 'decision') return t('library.contributions.moderatorCommentLabel');

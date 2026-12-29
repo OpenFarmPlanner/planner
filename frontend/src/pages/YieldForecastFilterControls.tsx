@@ -170,14 +170,14 @@ export function ForecastDateRange({ filters, onChange, sx, season, fieldSx }: Fo
   season: ForecastSeasonBounds | null;
   fieldSx?: SxProps<Theme>;
 }) {
-  const { t, i18n } = useTranslation('yieldOverview');
+  const { t } = useTranslation('yieldOverview');
   const error = forecastDateRangeError(filters, season);
   const helperId = useId();
   const helper = error === 'order'
     ? t('filters.invalidDateRange')
     : error === 'outsideSeason' && season
       ? t('filters.dateOutsideSeason', {
-        period: formatSeasonPeriod(season.start_date, season.end_date, i18n.resolvedLanguage ?? i18n.language),
+        period: formatSeasonPeriod(season.start_date, season.end_date),
       })
       : null;
   const bounds = season ? { min: season.start_date, max: season.end_date } : {};

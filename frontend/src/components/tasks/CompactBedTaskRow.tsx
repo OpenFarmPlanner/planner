@@ -4,7 +4,8 @@ import { visuallyHidden } from '@mui/utils';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 import type { Task } from '../../api/types';
 import { useTranslation } from '../../i18n';
-import { formatSeasonDate, resolveSeasonDateLocale } from '../../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../../utils/dateFormat';
+import { resolveSeasonDateLocale } from '../../seasons/formatSeasonDate';
 import { bedTaskDueUrgency, type bedTaskDateBounds } from './bedTaskUrgency';
 import { taskDisplayTitle } from './taskTitles';
 
@@ -32,7 +33,7 @@ export function CompactBedTaskRow({ task, bounds, saving, updating = false, onTo
   const urgency = bedTaskDueUrgency(task.due_date, bounds);
   const dueLabel = () => {
     if (!task.due_date) return t('dashboard:board.noDate');
-    if (urgency !== 'upcoming') return formatSeasonDate(task.due_date, locale);
+    if (urgency !== 'upcoming') return formatCalendarDate(task.due_date);
     const days = differenceInCalendarDays(parseISO(task.due_date), parseISO(bounds.today));
     if (days === 0) return t('dashboard:board.metrics.today');
     if (days === 1) return t('graphical.taskLayer.tomorrow');

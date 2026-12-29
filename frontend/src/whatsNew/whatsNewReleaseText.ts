@@ -1,24 +1,27 @@
 import type { TFunction } from 'i18next';
 import { useMemo } from 'react';
 import { useTranslation } from '../i18n';
+import { formatCalendarDate, formatCalendarRange, formatDateTime, TIME_WITH_SECONDS } from '../utils/dateFormat';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import type { WhatsNewPublication } from './types';
 
-const DAY: Intl.DateTimeFormatOptions = { dateStyle: 'long' };
+type FormatDate = (date: string, language: string) => string;
+
+const DAY: FormatDate = (date, language) => formatCalendarDate(date, { language });
 /** Ever finer dates, used only for publications whose coarser label is shared. */
-const LABEL_PRECISIONS: readonly Intl.DateTimeFormatOptions[] = [
+const LABEL_PRECISIONS: readonly FormatDate[] = [
   DAY,
-  { dateStyle: 'long', timeStyle: 'short' },
-  { dateStyle: 'long', timeStyle: 'medium' },
+  (date, language) => formatDateTime(date, undefined, { language }),
+  (date, language) => formatDateTime(date, TIME_WITH_SECONDS, { language }),
 ];
 
 type NavigationT = TFunction<'navigation'>;
 
-function releaseLine(t: NavigationT, locale: string, versions: string[], date: string): string {
+function releaseLine(t: NavigationT, language: string, versions: string[], date: string): string {
   if (versions.length === 0) return date;
   return t('whatsNew.releaseMeta', {
     count: versions.length,
-    versions: new Intl.ListFormat(locale, { type: 'conjunction' }).format(versions),
+    versions: new Intl.ListFormat(resolveLocaleFromLanguage(language), { type: 'conjunction' }).format(versions),
     date,
   });
 }
@@ -31,16 +34,15 @@ function releaseLine(t: NavigationT, locale: string, versions: string[], date: s
  * separate sections never look duplicated.
  */
 export function releaseLabels(
-  releases: readonly WhatsNewPublication[], t: NavigationT, locale: string,
+  releases: readonly WhatsNewPublication[], t: NavigationT, language: string,
 ): Map<number, string> {
-  const label = (release: WhatsNewPublication, options: Intl.DateTimeFormatOptions) => releaseLine(
-    t, locale, release.version ? [release.version] : [],
-    new Intl.DateTimeFormat(locale, options).format(new Date(release.date)),
+  const label = (release: WhatsNewPublication, format: FormatDate) => releaseLine(
+    t, language, release.version ? [release.version] : [], format(release.date, language),
   );
   const labels = new Map<number, string>();
   let ambiguous = [...releases];
-  LABEL_PRECISIONS.forEach(options => {
-    const texts = ambiguous.map(release => label(release, options));
+  LABEL_PRECISIONS.forEach(format => {
+    const texts = ambiguous.map(release => label(release, format));
     ambiguous = ambiguous.filter((release, index) => {
       if (texts.indexOf(texts[index]) !== texts.lastIndexOf(texts[index])) return true;
       labels.set(release.id, texts[index]);
@@ -74,19 +76,17 @@ export interface WhatsNewReleaseHeading {
  * same version would share the same heading.
  */
 export function releaseHeadings(
-  releases: readonly WhatsNewPublication[], t: NavigationT, locale: string,
+  releases: readonly WhatsNewPublication[], t: NavigationT, language: string,
 ): Map<number, WhatsNewReleaseHeading> {
   const versionLabel = (version: string) => (version ? t('whatsNew.versionShort', { version }) : null);
-  const formatDate = (release: WhatsNewPublication, options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale, options).format(new Date(release.date));
   const disambiguationKey = (release: WhatsNewPublication, dateText: string) =>
     `${release.version}\0${dateText}`;
 
   const resolved = new Map<number, WhatsNewReleaseHeading>();
   let ambiguous = [...releases];
-  LABEL_PRECISIONS.forEach(options => {
+  LABEL_PRECISIONS.forEach(format => {
     const pairs = ambiguous.map(release => {
-      const dateText = formatDate(release, options);
+      const dateText = format(release.date, language);
       return { release, dateText, key: disambiguationKey(release, dateText) };
     });
     const keys = pairs.map(pair => pair.key);
@@ -102,7 +102,7 @@ export function releaseHeadings(
   [...ambiguous]
     .sort((a, b) => Date.parse(a.date) - Date.parse(b.date) || a.id - b.id)
     .forEach(release => {
-      const dateText = formatDate(release, finest);
+      const dateText = finest(release.date, language);
       const key = disambiguationKey(release, dateText);
       const position = (positions.get(key) ?? 0) + 1;
       positions.set(key, position);
@@ -124,23 +124,22 @@ export function releaseHeadings(
  * rollback can go back), followed by the publication date or date range.
  */
 export function overviewMetadata(
-  releases: readonly WhatsNewPublication[], t: NavigationT, locale: string,
+  releases: readonly WhatsNewPublication[], t: NavigationT, language: string,
 ): string | null {
   if (releases.length === 0) return null;
   const chronological = [...releases].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
   const versions = [...new Set(chronological.map(release => release.version).filter(Boolean))];
-  const first = new Date(chronological[0].date);
-  const last = new Date(chronological[chronological.length - 1].date);
-  return releaseLine(t, locale, versions, new Intl.DateTimeFormat(locale, DAY).formatRange(first, last));
+  const dates = formatCalendarRange(chronological[0].date, chronological[chronological.length - 1].date, { language });
+  return releaseLine(t, language, versions, dates);
 }
 
 /** Release labels in the active UI language; a language switch only re-renders them. */
 export function useWhatsNewReleaseText() {
   const { t, i18n } = useTranslation('navigation');
-  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
+  const language = i18n.resolvedLanguage ?? i18n.language;
   return useMemo(() => ({
-    labels: (releases: readonly WhatsNewPublication[]) => releaseLabels(releases, t, locale),
-    headings: (releases: readonly WhatsNewPublication[]) => releaseHeadings(releases, t, locale),
-    metadata: (releases: readonly WhatsNewPublication[]) => overviewMetadata(releases, t, locale),
-  }), [locale, t]);
+    labels: (releases: readonly WhatsNewPublication[]) => releaseLabels(releases, t, language),
+    headings: (releases: readonly WhatsNewPublication[]) => releaseHeadings(releases, t, language),
+    metadata: (releases: readonly WhatsNewPublication[]) => overviewMetadata(releases, t, language),
+  }), [language, t]);
 }

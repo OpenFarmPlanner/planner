@@ -5,7 +5,7 @@ import { formatHarvestQuantity } from '../harvests/harvestDisplay';
 import { useTranslation } from '../i18n';
 import { formatCropLossExtent } from '../planting-plans/cropLossDisplay';
 import { plantingPlanDetailPath } from '../planting-plans/plantingPlanDetailRoutes';
-import { formatSeasonDate } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
 import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 
@@ -21,7 +21,7 @@ export function IndividualMoveDialog({ assessment, onClose }: {
   const locale = getActiveFormattingLocale();
   const { records } = assessment;
   const describe = (row: IndividualMoveFact) => {
-    const date = row.date && formatSeasonDate(row.date, locale);
+    const date = row.date && formatCalendarDate(row.date);
     if (row.kind === 'harvest') return [t('fields:graphical.cropLayout.corrections.harvest', {
       date, quantity: formatHarvestQuantity(row.quantity, row.unit, locale, harvests),
     }), row.area_sqm !== null && `${harvests('harvestedArea')} · ${formatLocalizedNumber(Number(row.area_sqm), locale)}`]

@@ -5,7 +5,7 @@ import type { PlantingPlan } from '../api/types';
 import { DetailGrid, DetailRow, DetailSection } from '../components/layout/DetailPrimitives';
 import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { useTranslation } from '../i18n';
-import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
 import { ActualPlanDateField } from './PlantingPlanExecutionDates';
 import { isPerennialPlan } from '../crops/planningType';
 
@@ -18,11 +18,10 @@ interface PerennialPlanDatesProps {
 }
 
 export function PerennialPlanDates({ plan, editable, sourceSeasonId, onSaved, onDirtyChange }: PerennialPlanDatesProps) {
-  const { t, i18n } = useTranslation(['plantingPlans', 'common']);
+  const { t } = useTranslation(['plantingPlans', 'common']);
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const locale = resolveSeasonDateLocale(i18n);
   // A planting recorded only by its actual establishment (#2700) counts from that day.
   const plantedOn = plan.planting_date ?? plan.operational_start_date ?? null;
   const invalidDate = draft !== null && (!draft || !plantedOn || draft < plantedOn);
@@ -73,7 +72,7 @@ export function PerennialPlanDates({ plan, editable, sourceSeasonId, onSaved, on
         {review && draft === null && (
           <Alert severity="warning" sx={{ width: '100%' }}>
             {review.standing_time_end
-              ? t('perennial.standingTimeExpired', { date: formatSeasonDate(review.standing_time_end, locale) })
+              ? t('perennial.standingTimeExpired', { date: formatCalendarDate(review.standing_time_end) })
               : t('perennial.clearingDateBeforeSeason')}
           </Alert>
         )}
@@ -81,7 +80,7 @@ export function PerennialPlanDates({ plan, editable, sourceSeasonId, onSaved, on
           <DetailRow label={t('perennial.productiveLifespan')} value={plan.crop_standing_time_years
             ? t('perennial.years', { count: plan.crop_standing_time_years }) : t('actualDates.missing')} />
           <DetailRow label={t('perennial.clearingDate')} value={plan.clearing_date
-            ? formatSeasonDate(plan.clearing_date, locale) : t('actualDates.missing')} />
+            ? formatCalendarDate(plan.clearing_date) : t('actualDates.missing')} />
         </DetailGrid>
         {draft !== null ? (
           <Stack component="form" noValidate spacing={1.25} sx={{ width: '100%' }} onSubmit={event => { void save(event); }}>

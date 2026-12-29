@@ -6,9 +6,9 @@ import { useDraggable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import type { Task } from '../../api/types';
 import { useTranslation } from '../../i18n';
-import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { taskDisplayTitle } from './taskTitles';
 import { BOARD_STATUS_COLOR, BOARD_STATUSES, type BoardStatus } from './taskBoard';
+import { formatCalendarDate } from '../../utils/dateFormat';
 
 interface TaskCardProps {
   task: Task;
@@ -26,7 +26,7 @@ interface TaskCardProps {
 export default function TaskCard({
   task, compact, saving, cropName, areaId, areaName, personName, onStatusChange, onEdit, onDelete,
 }: TaskCardProps) {
-  const { t, i18n } = useTranslation('dashboard');
+  const { t } = useTranslation('dashboard');
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const moveHeadingId = useId();
   const targetStatuses = BOARD_STATUSES.filter((status) => status !== task.status);
@@ -35,13 +35,12 @@ export default function TaskCard({
     id: task.id, disabled: dragDisabled,
   });
   const title = taskDisplayTitle(task, t);
-  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage);
   const contextLinks = [
     cropName && task.crop != null && { key: 'crop', label: cropName, to: `/app/crops?cropId=${task.crop}` },
     areaName && areaId != null && { key: 'area', label: areaName, to: `/app/fields-beds?highlight=field:${areaId}` },
   ].filter((link): link is { key: string; label: string; to: string } => Boolean(link));
   const dueDate = task.due_date
-    ? new Date(`${task.due_date}T00:00:00`).toLocaleDateString(locale)
+    ? formatCalendarDate(task.due_date)
     : t('board.noDate');
   return (
     <Card ref={setNodeRef} {...listeners} variant="outlined" component="article" aria-label={title}

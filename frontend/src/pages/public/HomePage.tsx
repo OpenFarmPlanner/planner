@@ -53,6 +53,7 @@ import { AREA_LABEL_SEPARATOR } from '../plantingPlansUtils';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { alpha } from '@mui/material/styles';
 import type { SxProps, Theme } from '@mui/material/styles';
+import { formatCalendarDate } from '../../utils/dateFormat';
 
 // Hero panel text sits on an opaque-leaning white background (see
 // HERO_CARD_SX), so unlike a dark-glass version it no longer needs a shadow
@@ -255,7 +256,7 @@ export default function HomePage() {
 
   const githubUrl = t('github.url');
   const illustrationLocale = resolveLocaleFromLanguage(i18n.resolvedLanguage);
-  const formatIllustrationDate = (isoDate: string): string => new Date(`${isoDate}T00:00:00`).toLocaleDateString(illustrationLocale);
+  const formatIllustrationDate = (isoDate: string): string => formatCalendarDate(isoDate, { language: i18n.resolvedLanguage });
   const formatIllustrationNumber = (value: number): string => formatLocalizedNumber(value, illustrationLocale);
   const illustrationFieldBed = (fieldKey: string, bedKey: string): string =>
     `${t(`features.illustration.rows.${fieldKey}`)}${AREA_LABEL_SEPARATOR}${t(`features.illustration.rows.${bedKey}`)}`;

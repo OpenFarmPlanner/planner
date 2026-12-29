@@ -3,7 +3,7 @@ import { Link as RouterLink } from 'react-router';
 import type { CropLayoutPlacementPreview } from '../api/types';
 import { formatHarvestQuantity } from '../harvests/harvestDisplay';
 import { useTranslation } from '../i18n';
-import { formatSeasonDate } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
 import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
 import { formatCropLossExtent } from './cropLossDisplay';
 
@@ -37,7 +37,7 @@ export function CropLayoutCorrectionContent({ preview, planId }: {
   const afterRowLength = preview.after_details?.row_length_m ?? null;
   const remaining = work ? [work.events, work.harvests, work.losses]
     .reduce((sum, item) => sum + item.count - item.items.length, 0) : 0;
-  const date = (value: string) => formatSeasonDate(value, locale);
+  const date = (value: string) => formatCalendarDate(value);
   return <Stack spacing={1}>
     {before.area_sqm !== after.area_sqm && <Typography>
       {t(`${prefix}.allocationArea`, { value: change(before.area_sqm, after.area_sqm) })}

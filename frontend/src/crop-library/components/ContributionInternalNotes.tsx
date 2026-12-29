@@ -21,7 +21,7 @@ import type {
 import { ConfirmationDialog } from '../../components/feedback/ConfirmationDialog';
 import { useTranslation } from '../../i18n';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
-import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
+import { formatDateTime } from '../../utils/dateFormat';
 
 const DEFAULT_MAX_LENGTH = 2000;
 
@@ -49,7 +49,7 @@ export default function ContributionInternalNotes({
   disabled = false,
   onCountChange,
 }: ContributionInternalNotesProps) {
-  const { t, i18n } = useTranslation(['crops', 'common']);
+  const { t } = useTranslation(['crops', 'common']);
   const headingId = useId();
   const [payload, setPayload] = useState<ContributionInternalNotesPayload | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -58,7 +58,6 @@ export default function ContributionInternalNotes({
   const [fieldError, setFieldError] = useState('');
   const [saving, setSaving] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<ContributionInternalNote | null>(null);
-  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,10 +72,6 @@ export default function ContributionInternalNotes({
       });
     return () => { cancelled = true; };
   }, [contributionId, reloadToken]);
-
-  const formatDateTime = (value: string): string => (
-    new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
-  );
 
   const authorName = (note: ContributionInternalNote): string => {
     if (note.author_state === 'deleted') return t('library.internalNotes.deletedAccount');

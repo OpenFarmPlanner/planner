@@ -8,7 +8,7 @@ import LoadRetryButton from '../components/LoadRetryButton';
 import TaskFormDialog from '../components/tasks/TaskFormDialog';
 import { taskDisplayTitle } from '../components/tasks/taskTitles';
 import { useTranslation } from '../i18n';
-import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
 
 interface Props {
   plan: PlantingPlanDetail;
@@ -18,8 +18,7 @@ interface Props {
 }
 
 export function PlantingPlanTasks({ plan, projectId, recordSeasonId, editableSeasonLabel }: Props) {
-  const { t, i18n } = useTranslation(['plantingPlans', 'dashboard']);
-  const locale = resolveSeasonDateLocale(i18n);
+  const { t } = useTranslation(['plantingPlans', 'dashboard']);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -64,7 +63,7 @@ export function PlantingPlanTasks({ plan, projectId, recordSeasonId, editableSea
           <Stack spacing={0.25} sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
             <Typography variant="body1">{taskDisplayTitle(task, t)}</Typography>
             <Typography variant="body2" color="text.secondary">
-              {[task.due_date ? formatSeasonDate(task.due_date, locale) : '', task.status === 'cancelled'
+              {[task.due_date ? formatCalendarDate(task.due_date) : '', task.status === 'cancelled'
                 ? t('details.taskCancelled') : t(`dashboard:board.status.${task.status}`)].filter(Boolean).join(' · ')}
             </Typography>
           </Stack>

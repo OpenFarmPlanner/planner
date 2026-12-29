@@ -192,10 +192,13 @@ describe('localized editable dates in plan form rules (#3073)', () => {
     expect(planFormStartDates(form({ planting_date: '31/1/2026' }), undefined, 'fr')).toEqual({ planting_date: '2026-01-31' });
   });
 
-  it('rejects ambiguous slash dates in English while allowing dots and dashes', () => {
+  it('reads slash dates as day, month, year in English and still allows dots and dashes', () => {
     expect(validatePlanForm(form({ planting_date: '1/2/2006' }), undefined, anySeason, 'en-US', t, { language: 'en' }).fieldErrors.planting_date)
-      .toBe('plantingPlans:validation.plantingDateRequired');
+      .toBeUndefined();
     expect(planFormProblem(form({ planting_date: '1/2/2006' }), undefined, anySeason, 'en-US', t, { language: 'en' }))
+      .toBeNull();
+    expect(planFormStartDates(form({ planting_date: '1/2/2006' }), undefined, 'en')).toEqual({ planting_date: '2006-02-01' });
+    expect(validatePlanForm(form({ planting_date: '31/4/2006' }), undefined, anySeason, 'en-US', t, { language: 'en' }).fieldErrors.planting_date)
       .toBe('plantingPlans:validation.plantingDateRequired');
     expect(planFormStartDates(form({ planting_date: '31.1.2026' }), undefined, 'en')).toEqual({ planting_date: '2026-01-31' });
     expect(planFormStartDates(form({ planting_date: '31-1-2026' }), undefined, 'en')).toEqual({ planting_date: '2026-01-31' });

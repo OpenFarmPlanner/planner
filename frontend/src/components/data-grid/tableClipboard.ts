@@ -1,6 +1,6 @@
 import { showGlobalSnackbar, type GlobalSnackbarSeverity } from '../../utils/globalSnackbar';
-import { getActiveFormattingLocale } from '../../utils/numberLocalization';
 import type { EditableDataGridClipboardColumn, EditableRow } from './types';
+import { formatCalendarDate } from '../../utils/dateFormat';
 
 export type TableClipboardRow = readonly string[];
 
@@ -23,7 +23,7 @@ export function formatClipboardValue(value: unknown): string {
     return '';
   }
   if (value instanceof Date) {
-    return Number.isNaN(value.getTime()) ? '' : value.toLocaleDateString(getActiveFormattingLocale());
+    return formatCalendarDate(value);
   }
   if (typeof value === 'string') {
     return value;

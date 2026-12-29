@@ -45,11 +45,11 @@ import LoadRetryButton from '../../components/LoadRetryButton';
 import { loadRetryAlertSx } from '../../components/loadRetryStyles';
 import { useTranslation } from '../../i18n';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
-import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { ContributionDetailDialog } from './ContributionDetailDialog';
 import { contributionStatusColor } from './contributionStatus';
 import { isContributorTrustEnabled } from '../contributorTrust';
 import { LIVE_ROUTING_REASONS, extractRoutingReasons } from '../routingReasons';
+import { formatDateTime } from '../../utils/dateFormat';
 
 export type ContributionsScope = 'mine' | 'project';
 
@@ -127,6 +127,8 @@ export interface MyContributionsViewProps {
   onBack?: () => void;
 }
 
+const formatDate = (value?: string | null): string => (value && formatDateTime(value)) || '—';
+
 export function MyContributionsView({
   initialScope = 'mine',
   initialContributionId = null,
@@ -141,7 +143,7 @@ export function MyContributionsView({
   const statusFilters = isContributorTrustEnabled(user)
     ? STATUS_FILTER_ORDER
     : STATUS_FILTER_ORDER.filter((statusKey) => !LIVE_STATUS_FILTERS.has(statusKey));
-  const { t, i18n } = useTranslation('crops');
+  const { t } = useTranslation('crops');
   const theme = useTheme();
   const isCompactLayout = useMediaQuery(theme.breakpoints.down('lg'));
   const isLandscapePhone = useMediaQuery(
@@ -149,7 +151,6 @@ export function MyContributionsView({
   );
   const useCardList = isCompactLayout || isLandscapePhone;
   const headingId = useId();
-  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
 
   const activeMembership = useMemo(() => {
     const memberships = user?.memberships ?? [];
@@ -214,16 +215,6 @@ export function MyContributionsView({
     }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
-
-  const formatDate = useCallback((value?: string | null): string => {
-    if (!value) return '—';
-    const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime())) return '—';
-    return new Intl.DateTimeFormat(locale, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(parsed);
-  }, [locale]);
 
   const fetchList = useCallback(async () => {
     const requestId = ++listRequestIdRef.current;

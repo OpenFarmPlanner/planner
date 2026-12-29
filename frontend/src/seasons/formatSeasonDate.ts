@@ -1,33 +1,16 @@
 import type { i18n as I18nInstance } from 'i18next';
 import type { Season } from '../api/types';
 import { toIsoDateString } from '../components/data-grid/dateEditCellUtils';
+import { formatCalendarDate } from '../utils/dateFormat';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 
-/** Formatting locale of the resolved UI language. */
+/** Formatting locale of the resolved UI language, for numbers and sorting next to dates. */
 export function resolveSeasonDateLocale(i18nInstance: I18nInstance): string {
   return resolveLocaleFromLanguage(i18nInstance.resolvedLanguage);
 }
 
-const dateFormatters = new Map<string | undefined, Intl.DateTimeFormat>();
-const compactDateFormatters = new Map<string | undefined, Intl.DateTimeFormat>();
-
-export function formatCalendarDate(date: Date, locale?: string, compact = false): string {
-  if (Number.isNaN(date.getTime())) return date.toLocaleDateString(locale);
-  const cache = compact ? compactDateFormatters : dateFormatters;
-  let formatter = cache.get(locale);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat(locale, compact ? { day: '2-digit', month: '2-digit', year: '2-digit' } : undefined);
-    cache.set(locale, formatter);
-  }
-  return formatter.format(date);
-}
-
-export function formatSeasonDate(isoDate: string, locale: string, compact = false): string {
-  return formatCalendarDate(new Date(`${isoDate}T00:00:00`), locale, compact);
-}
-
-export function formatSeasonPeriod(startDate: string, endDate: string, locale: string): string {
-  return `${formatSeasonDate(startDate, locale)} – ${formatSeasonDate(endDate, locale)}`;
+export function formatSeasonPeriod(startDate: string, endDate: string, language?: string): string {
+  return `${formatCalendarDate(startDate, { language })} – ${formatCalendarDate(endDate, { language })}`;
 }
 
 export function initialSeasonRecordDate(season: Season | null | undefined, planned?: string | null): string {

@@ -100,7 +100,7 @@ describe('mergeVisibleDateEditInputValues', () => {
     expect(draft.sownAt).toBe('unchanged');
   });
 
-  it('parses localized separators according to the UI language and keeps ambiguous EN slashes raw', () => {
+  it('parses localized separators according to the UI language, EN slashes as day/month/year', () => {
     const nlRoot = document.createElement('div');
     nlRoot.innerHTML = `
       <div role="row" data-id="1">
@@ -132,7 +132,7 @@ describe('mergeVisibleDateEditInputValues', () => {
       </div>
     `;
     expect(mergeVisibleDateEditInputValues(enRoot, columns, 1, { id: 1, name: 'x' }, 'en').sownAt)
-      .toBe('1/2/2006');
+      .toEqual(new Date(2006, 1, 1));
   });
 });
 

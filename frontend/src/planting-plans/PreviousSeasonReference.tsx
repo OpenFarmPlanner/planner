@@ -6,7 +6,8 @@ import type { PlantingPlanPreviousSeasonReference } from '../api/types';
 import { DetailGrid, DetailRow } from '../components/layout/DetailPrimitives';
 import { formatHarvestTotals } from '../harvests/harvestDisplay';
 import { useTranslation } from '../i18n';
-import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
+import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { ACTUAL_DATE_FIELDS } from './plantingPlanActualDates';
 import { plantingPlanDetailPath } from './plantingPlanDetailRoutes';
 
@@ -52,7 +53,7 @@ export function PreviousSeasonReference({ reference, activeSeasonId, switchSeaso
         {reference.available ? <>
           {hasActuals ? <DetailGrid>
             {dates.map(({ activity, value }) => <DetailRow key={activity} label={t(`actualDates.actualLabels.${activity}`)}
-              value={formatSeasonDate(value, locale)} />)}
+              value={formatCalendarDate(value)} />)}
             {hasHarvests && <DetailRow label={tHarvest('title')}
               value={formatHarvestTotals(reference.harvest_quantities, locale, tHarvest)} />}
             {hasLosses && <DetailRow label={t('cropLosses.title')}

@@ -6,6 +6,7 @@ import type {
   RotationStatus,
 } from '../../../api/types';
 import { formatLocalizedNumber } from '../../../utils/numberLocalization';
+import { formatCalendarDate } from '../../../utils/dateFormat';
 
 /**
  * Name of a plant family in the UI language, from its botanical key. Rotation
@@ -250,24 +251,6 @@ export function getSuggestionReason(
   }
 }
 
-/**
- * Formats an ISO date (or date-time) in the UI language. Date-only values are
- * read as local calendar dates, so they never shift by a day.
- */
-export const formatIsoDate = (iso: string | null | undefined, language: string): string => {
-  if (!iso) {
-    return '';
-  }
-  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  const parsed = dateOnly
-    ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
-    : new Date(iso);
-  if (Number.isNaN(parsed.getTime())) {
-    return '';
-  }
-  return new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(parsed);
-};
-
 const formatSquareMeters = (value: number, locale: string): string => (
   formatLocalizedNumber(value, locale, { maximumFractionDigits: 2 })
 );
@@ -282,7 +265,6 @@ export function getBedCapacityText(
   neededAreaSqm: number | null | undefined,
   t: TFunction,
   numberLocale: string,
-  language: string,
 ): string {
   if (suggestion.has_unmeasured_placement) return t('plantingPlans:rotation.capacity.unknownIndividual');
   const free = suggestion.free_area_sqm;
@@ -296,7 +278,7 @@ export function getBedCapacityText(
       ? t('plantingPlans:rotation.capacity.insufficient', {
         ...values,
         blockingCulture: blocker.crop_label,
-        date: formatIsoDate(blocker.end_date, language),
+        date: formatCalendarDate(blocker.end_date),
       })
       : t('plantingPlans:rotation.capacity.insufficientWithoutBlocker', values);
   }

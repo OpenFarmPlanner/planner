@@ -9,6 +9,7 @@ import { useTranslation } from '../../i18n';
 import { bedCapacityDayToDate, type BedCapacityInterval, type BedCapacityStatus, type BedCapacityTimeline } from '../../pages/bedCapacityIntervals';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { AppTooltip } from '../AppTooltip';
+import { formatCalendarRange } from '../../utils/dateFormat';
 
 const BAND_HEIGHT = 24;
 export const BED_CAPACITY_EXTRA_ROW_HEIGHT = 14;
@@ -47,9 +48,9 @@ function describeCapacity(interval: BedCapacityInterval, t: TFunction<'ganttChar
   return t('capacity.incomplete', { used: usedLabel, total: totalLabel });
 }
 
-function formatRange(interval: BedCapacityInterval, formatter: Intl.DateTimeFormat): string {
-  return formatter.formatRange(
-    bedCapacityDayToDate(interval.startDay), bedCapacityDayToDate(interval.endDayExclusive - 1),
+function formatRange(interval: BedCapacityInterval): string {
+  return formatCalendarRange(
+    bedCapacityDayToDate(interval.startDay), bedCapacityDayToDate(interval.endDayExclusive - 1), { timeZone: 'UTC' },
   );
 }
 
@@ -84,7 +85,7 @@ export function BedCapacityBand({ timeline, positionDate, onOpenDetails }: {
   return (
     <AppTooltip
       title={hovered ? <>
-        {formatRange(hovered, new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }))}
+        {formatRange(hovered)}
         <br />
         {describeCapacity(hovered, t, locale)}
       </> : ''}
@@ -159,7 +160,6 @@ export function BedCapacityDetails({ timeline, selectedDay, onClose }: {
 }) {
   const { t, i18n } = useTranslation(['ganttChart', 'common']);
   const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
-  const dates = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }), [locale]);
   const selectedRef = useRef<HTMLLIElement>(null);
   return (
     <Dialog
@@ -176,7 +176,7 @@ export function BedCapacityDetails({ timeline, selectedDay, onClose }: {
               ref={interval.startDay === selectedDay ? selectedRef : undefined}
               sx={{ display: 'block', bgcolor: interval.startDay === selectedDay ? 'action.selected' : undefined }}
             >
-              <Typography variant="body2" sx={{ fontWeight: 600 }}>{formatRange(interval, dates)}</Typography>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>{formatRange(interval)}</Typography>
               <Typography variant="body2">{describeCapacity(interval, t, locale)}</Typography>
             </ListItem>
           ))}

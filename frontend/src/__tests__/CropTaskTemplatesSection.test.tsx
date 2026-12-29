@@ -116,7 +116,7 @@ describe('CropTaskTemplatesSection', () => {
     expect(await screen.findByText('Intervall: 7 Tage · 3 Aufgaben')).toBeInTheDocument();
     expect(screen.getByText('Intervall: 30 Tage · Bis Ernte abschließen')).toBeInTheDocument();
     expect(screen.getByText('Datum im Jahr')).toBeInTheDocument();
-    expect(screen.getByText('15.02.')).toBeInTheDocument();
+    expect(screen.getByText('15.2.')).toBeInTheDocument();
     expect(screen.getByText('Jedes Jahr')).toBeInTheDocument();
   });
 

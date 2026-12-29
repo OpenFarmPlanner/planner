@@ -16,7 +16,7 @@ import type {
   SuggestedSeason,
 } from '../../../api/types';
 import { useTranslation } from '../../../i18n';
-import { formatSeasonDate } from '../../../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../../../utils/dateFormat';
 import { showGlobalSnackbar } from '../../../utils/globalSnackbar';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../../utils/numberLocalization';
 import { ConfirmationDialog } from '../../feedback/ConfirmationDialog';
@@ -131,7 +131,7 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
   const number = useCallback(
     (value: number) => formatLocalizedNumber(value, locale, { maximumFractionDigits: 2 }), [locale],
   );
-  const date = useCallback((value: string) => formatSeasonDate(value, locale), [locale]);
+  const date = useCallback((value: string) => formatCalendarDate(value, { language }), [language]);
   const facts = useCallback((value: GeometryFactsPayload) => {
     const area = value.area_sqm === null ? t('hierarchy:geometryChange.unknownArea')
       : t('hierarchy:geometryChange.area', { area: number(value.area_sqm) });
