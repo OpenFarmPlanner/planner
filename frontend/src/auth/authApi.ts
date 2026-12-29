@@ -9,7 +9,7 @@ import type {
   TableEditHintState,
 } from './types';
 import i18n, { getCurrentUiLanguage } from '../i18n';
-import type { SupportedLanguage } from '../i18n/languages';
+import { AUTO_LANGUAGE, US_ENGLISH, getAccountLanguageParam, type SupportedLanguage } from '../i18n/languages';
 import { computeBaseURL } from '../api/httpClient';
 import { GUEST_DEMO_RESTRICTED_CODE } from '../api/errors';
 import { readCookie } from '../utils/cookies';
@@ -271,6 +271,11 @@ function withEmailLanguage(path: string): string {
   return `${path}?language=${encodeURIComponent(getCurrentUiLanguage())}`;
 }
 
+/** `path` with the language a new account is to store (`getAccountLanguageParam`). */
+function withAccountLanguage(path: string): string {
+  return `${path}?language=${encodeURIComponent(getAccountLanguageParam(getCurrentUiLanguage()))}`;
+}
+
 export async function register(
   email: string,
   password: string,
@@ -284,7 +289,7 @@ export async function register(
   turnstileToken = '',
 ): Promise<RegisterResponse> {
   await ensureCsrfCookie();
-  return request<RegisterResponse>(withEmailLanguage('/auth/register/'), {
+  return request<RegisterResponse>(withAccountLanguage('/auth/register/'), {
     method: 'POST',
     headers: csrfHeader(),
     body: JSON.stringify({
@@ -353,8 +358,12 @@ export async function login(email: string, password: string): Promise<AuthUser> 
 
 export async function startGuestDemo(): Promise<AuthUser> {
   await ensureCsrfCookie();
+  // The backend stores the request's language for the demo account; only where
+  // that would differ from what this device shows is it told so.
+  const accountLanguage = getAccountLanguageParam(getCurrentUiLanguage());
+  const body = accountLanguage === AUTO_LANGUAGE || accountLanguage === US_ENGLISH ? { ui_language: accountLanguage } : {};
   try {
-    return await request<AuthUser>('/auth/guest-demo/start/', { method: 'POST', headers: csrfHeader(), body: JSON.stringify({}) });
+    return await request<AuthUser>('/auth/guest-demo/start/', { method: 'POST', headers: csrfHeader(), body: JSON.stringify(body) });
   } catch (error) {
     if (error instanceof AuthApiError && error.status === 429) {
       error.retryAfterSeconds = getGuestDemoRetryAfterSeconds(error);

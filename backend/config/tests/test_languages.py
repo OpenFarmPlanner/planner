@@ -8,6 +8,7 @@ from config.languages import (
     SUPPORTED_LANGUAGE_CODES,
     UI_LANGUAGE_AUTO,
     build_fallback_chain,
+    new_account_ui_language,
     normalize_language_tag,
     normalize_ui_language_preference,
     parse_accept_language,
@@ -150,3 +151,21 @@ class ResolveTranslationTest(SimpleTestCase):
         text, used = resolve_translation({}, 'de')
         self.assertEqual(text, '')
         self.assertEqual(used, '')
+
+
+class UsEnglishPreferenceTest(SimpleTestCase):
+    def test_the_preference_keeps_us_english_apart(self):
+        for value in ('en-US', 'en-us', ' EN-US '):
+            self.assertEqual(normalize_ui_language_preference(value), 'en-US', value)
+        self.assertEqual(normalize_ui_language_preference('en'), 'en')
+
+    def test_the_language_itself_stays_en(self):
+        self.assertEqual(normalize_language_tag('en-US'), 'en')
+        self.assertEqual(build_fallback_chain('en-US')[0], 'en')
+
+    def test_a_new_account_stores_the_variant_only_when_it_was_chosen(self):
+        for sent, stored in (
+            ('en-US', 'en-US'), ('en', 'en'), ('en-GB', 'en'), ('sv-SE', 'sv'),
+            ('auto', ''), ('ja', ''), (None, ''),
+        ):
+            self.assertEqual(new_account_ui_language(sent), stored, sent)

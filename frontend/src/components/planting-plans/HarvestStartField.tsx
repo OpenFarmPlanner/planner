@@ -2,7 +2,7 @@ import { useRef } from "react";
 import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
 import { Box, IconButton, InputAdornment, TextField } from "@mui/material";
 import { useTranslation } from "react-i18next";
-import { formatEditableDate, parseEditableDateText, toIsoDateString } from "../data-grid/dateEditCellUtils";
+import { formatEditableDate, getDatePlaceholder, parseEditableDateText, toIsoDateString } from "../data-grid/dateEditCellUtils";
 import { compactFieldSx } from "../forms/formLayout";
 
 interface HarvestStartFieldProps {
@@ -31,7 +31,7 @@ export function HarvestStartField({ value, onChange, disabledReason, error }: Ha
         fullWidth
         type="text"
         label={t("plantingPlans:columns.harvestStartDate")}
-        placeholder={t("common:dateFormatPlaceholder")}
+        placeholder={getDatePlaceholder(t("common:dateFormatPlaceholder"), language)}
         value={value}
         disabled={disabled}
         error={Boolean(error)}

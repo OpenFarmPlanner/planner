@@ -3070,6 +3070,19 @@ class InterfaceLanguageUsageTests(TestCase):
             self.assertEqual(usage_all.total.active_users, trends_all.active_users)
             self.assertEqual(by_code_all['de'].active_users, 2)  # hidden demo activity included
 
+    def test_us_english_counts_as_english(self) -> None:
+        def english_users() -> int:
+            usage = build_interface_language_usage(
+                timezone.now(), days=30, include_hidden=True,
+                excluded_project_ids=set(), coverage_started_at=None,
+            )
+            return next(row for row in usage.rows if row.code == 'en').users.count
+
+        before = english_users()
+        self._create_user('us-english', 'en-US')
+
+        self.assertEqual(english_users(), before + 1)
+
     def test_language_names_follow_active_admin_language(self) -> None:
         self._create_user('de1', 'de')
         with translation.override('en'):

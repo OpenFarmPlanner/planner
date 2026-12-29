@@ -175,6 +175,21 @@ class LocalizedAccountEmailTests(APITestCase):
         self.assertIn('/activate?uid=', html_body)
         self.assertEqual(User.objects.get(email='en-guest@example.com').project_settings.ui_language, 'en')
 
+    def test_registration_keeps_an_automatic_english_automatic(self) -> None:
+        self._register('auto-guest@example.com', query='?language=auto', HTTP_ACCEPT_LANGUAGE='en')
+
+        self.assertEqual(mail.outbox[-1].subject, ACTIVATION_SUBJECTS['en'])
+        self.assertFalse(
+            UserProjectSettings.objects.filter(user__email='auto-guest@example.com').exists(),
+        )
+
+    def test_registration_stores_a_chosen_us_english_and_sends_english_mail(self) -> None:
+        self._register('us-guest@example.com', query='?language=en-US', HTTP_ACCEPT_LANGUAGE='de')
+
+        self.assertEqual(mail.outbox[-1].subject, ACTIVATION_SUBJECTS['en'])
+        user = User.objects.get(email='us-guest@example.com')
+        self.assertEqual(user.project_settings.ui_language, 'en-US')
+
     def test_registration_without_language_uses_accept_language_and_stores_nothing(self) -> None:
         self._register('header-guest@example.com', HTTP_ACCEPT_LANGUAGE='de-AT,de;q=0.9')
 

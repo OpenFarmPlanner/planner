@@ -35,7 +35,7 @@ from django.http import HttpRequest, HttpResponseRedirect
 from django.urls import reverse
 
 from config.frontend_urls import build_public_frontend_url
-from config.languages import SUPPORTED_LANGUAGE_CODES
+from config.languages import SUPPORTED_LANGUAGE_CODES, UI_LANGUAGE_US_ENGLISH
 
 from .consent import record_acceptance
 from .models import DocumentConsent, GuestDemoSession, UserProjectSettings
@@ -66,15 +66,18 @@ SOCIAL_UI_LANGUAGE_STATE_KEY = 'ui_language'
 
 
 def _normalize_social_ui_language(value: object) -> str:
-    """Return an exact supported UI language code, or '' when absent or invalid.
+    """Return the UI preference to store for a new account, or ''.
 
-    Only exact supported codes (not ``auto`` and not regional subtags such as
-    ``sv-SE``) are accepted so a missing, unsupported or manipulated value
-    leaves a new account on ``auto`` without failing sign-in.
+    Only exact supported codes and ``en-US`` (not other regional subtags such
+    as ``sv-SE``) are accepted, so a missing, unsupported or manipulated value
+    (``auto`` included) leaves a new account on ``auto`` without failing
+    sign-in.
     """
     if not isinstance(value, str):
         return ''
     normalized = value.strip().lower()
+    if normalized == UI_LANGUAGE_US_ENGLISH.lower():
+        return UI_LANGUAGE_US_ENGLISH
     return normalized if normalized in SUPPORTED_LANGUAGE_CODES else ''
 
 

@@ -1,0 +1,36 @@
+id = "3230-english-us"
+category = "new"
+highlight = false
+link = "/app/account-settings"
+
+[text.de]
+summary = "Englisch gibt es jetzt auch als English (US): Datumsangaben stehen dann mit dem Monat zuerst, etwa 4/1/2026."
+details = "Du wählst English (US) in den Kontoeinstellungen. Ohne Sprachauswahl wird es genutzt, wenn der Browser auf en-US steht und die Zeitzone in den USA liegt."
+
+[text.en]
+summary = "English is now also available as English (US): dates are then written with the month first, such as 4/1/2026."
+details = "Choose English (US) in the account settings. Without a language choice it is used when the browser is set to en-US and the time zone is in the United States."
+
+[text.fr]
+summary = "L’anglais existe aussi en English (US) : les dates s’écrivent alors avec le mois en premier, par exemple 4/1/2026."
+details = "Choisissez English (US) dans les paramètres du compte. Sans choix de langue, il s’applique si le navigateur est en en-US et le fuseau horaire aux États-Unis."
+
+[text.es]
+summary = "El inglés está también como English (US): las fechas se escriben entonces con el mes primero, por ejemplo 4/1/2026."
+details = "Elige English (US) en los ajustes de la cuenta. Sin elegir idioma, se usa si el navegador está en en-US y la zona horaria es de Estados Unidos."
+
+[text.it]
+summary = "L’inglese è disponibile anche come English (US): le date si scrivono allora con il mese per primo, per esempio 4/1/2026."
+details = "Scegli English (US) nelle impostazioni account. Senza una scelta della lingua si usa se il browser è su en-US e il fuso orario è negli Stati Uniti."
+
+[text.pt]
+summary = "O inglês também existe como English (US): as datas passam a ter o mês primeiro, por exemplo 4/1/2026."
+details = "Escolha English (US) nas definições da conta. Sem escolha de idioma, é usado quando o navegador está em en-US e o fuso horário é dos Estados Unidos."
+
+[text.nl]
+summary = "Engels is er nu ook als English (US): datums staan dan met de maand voorop, bijvoorbeeld 4/1/2026."
+details = "Kies English (US) in de accountinstellingen. Zonder taalkeuze wordt het gebruikt als de browser op en-US staat en de tijdzone in de Verenigde Staten ligt."
+
+[text.sv]
+summary = "Engelska finns nu även som English (US): datum skrivs då med månaden först, till exempel 4/1/2026."
+details = "Välj English (US) i kontoinställningarna. Utan språkval används det när webbläsaren är inställd på en-US och tidszonen ligger i USA."

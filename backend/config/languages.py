@@ -35,12 +35,17 @@ REQUIRED_PUBLIC_CROP_SPECIES_LANGUAGE_CODES: tuple[str, ...] = ('de', 'en', 'fr'
 # Last-resort UI language, and the second step of the content fallback chain.
 DEFAULT_LANGUAGE_CODE = 'en'
 
-# Stored UI preference: an explicit code, or 'auto' = follow the browser.
+# Stored UI preference: an explicit choice, or 'auto' = follow the browser.
 UI_LANGUAGE_AUTO = 'auto'
+# US English is a choice of date notation, not a language: everything that looks
+# something up by language reduces it to 'en' (normalize_language_tag). A stored
+# 'en' is British English.
+UI_LANGUAGE_US_ENGLISH = 'en-US'
 UI_LANGUAGE_CHOICES = [
     (UI_LANGUAGE_AUTO, 'Automatic (browser language)'),
     ('de', 'Deutsch'),
-    ('en', 'English'),
+    ('en', 'English (UK)'),
+    (UI_LANGUAGE_US_ENGLISH, 'English (US)'),
     ('fr', 'Français'),
     ('es', 'Español'),
     ('it', 'Italiano'),
@@ -48,7 +53,9 @@ UI_LANGUAGE_CHOICES = [
     ('nl', 'Nederlands'),
     ('sv', 'Svenska'),
 ]
-UI_LANGUAGE_VALUES = frozenset({UI_LANGUAGE_AUTO, *SUPPORTED_LANGUAGE_CODES})
+UI_LANGUAGE_VALUES = frozenset(
+    {UI_LANGUAGE_AUTO, UI_LANGUAGE_US_ENGLISH, *SUPPORTED_LANGUAGE_CODES}
+)
 
 
 def normalize_language_tag(value: str | None) -> str:
@@ -111,11 +118,25 @@ def parse_accept_languages(header: str | None) -> frozenset[str]:
 
 
 def normalize_ui_language_preference(value: str | None) -> str:
-    """Validate a stored UI preference value ('auto' or a supported code)."""
+    """Validate a stored UI preference value ('auto', 'en-US' or a supported code)."""
     normalized = (value or '').strip().lower()
+    if normalized == UI_LANGUAGE_US_ENGLISH.lower():
+        return UI_LANGUAGE_US_ENGLISH
     if normalized in UI_LANGUAGE_VALUES:
         return normalized
     raise ValueError(f'Unsupported UI language preference: {value!r}')
+
+
+def new_account_ui_language(value: str | None) -> str:
+    """The preference to store for a new account, or '' to leave it on 'auto'.
+
+    ``value`` is what the client sends at registration or guest-demo start: its
+    interface language (a regional tag is reduced to the base code), 'en-US'
+    for an explicit US English choice, or 'auto'.
+    """
+    if (value or '').strip().lower() == UI_LANGUAGE_US_ENGLISH.lower():
+        return UI_LANGUAGE_US_ENGLISH
+    return normalize_language_tag(value)
 
 
 def explicit_ui_language(user) -> str:

@@ -38,6 +38,7 @@ from django.db.models import (
 )
 from django.db.models.functions import Coalesce, Greatest
 
+from config.languages import explicit_ui_language
 from farm.models import PublicCrop
 from farm.services.public_crop_trade_names import variety_identity_query, variety_search_query
 from farm.utils import normalize_search_text, normalize_text
@@ -773,12 +774,7 @@ def notify_species_proposal_reviewed(species: CropSpecies) -> None:
         .first()
     )
     accepted = notification_type == Notification.TYPE_CROP_SPECIES_PROPOSAL_ACCEPTED
-    try:
-        preferred_language = getattr(species.proposed_by.project_settings, 'ui_language', '')
-    except Exception:  # noqa: BLE001
-        preferred_language = ''
-    if preferred_language == 'auto':
-        preferred_language = ''
+    preferred_language = explicit_ui_language(species.proposed_by)
     species_label = species.localized_name(preferred_language, None)[0]
     create_notification(
         recipient=species.proposed_by,

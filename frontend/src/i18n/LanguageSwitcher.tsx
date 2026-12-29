@@ -34,10 +34,11 @@ import { Link as RouterLink } from 'react-router';
 
 import {
   AUTO_LANGUAGE,
-  SUPPORTED_LANGUAGES,
+  LANGUAGE_OPTIONS,
+  type LanguageChoice,
   type LanguagePreference,
-  type SupportedLanguage,
   getLanguageLabel,
+  getLanguageName,
 } from './languages';
 import { useLanguagePreference } from './useLanguagePreference';
 import { useCurrentPublicPage } from './routeLanguage';
@@ -65,8 +66,11 @@ function appRootContainer(): HTMLElement | null {
  */
 export function PublicLanguageSwitcher({ dense = false, sx }: { dense?: boolean; sx?: SxProps<Theme> }) {
   const { t } = useTranslation('common');
-  const { language, setPreference } = useLanguagePreference();
+  const { language, choice, setPreference } = useLanguagePreference();
   const publicPage = useCurrentPublicPage()?.page ?? null;
+  // Public pages read the same in British and US English, and their phone
+  // header has no room for the longer name next to the wordmark.
+  const visibleLabel = publicPage ? getLanguageName(language) : getLanguageLabel(choice);
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const menuId = useId();
   const buttonId = useId();
@@ -91,7 +95,7 @@ export function PublicLanguageSwitcher({ dense = false, sx }: { dense?: boolean;
         aria-expanded={anchorEl ? true : undefined}
         // The visible text is the current language; the accessible name adds
         // what the control does, so it is never just "Deutsch".
-        aria-label={t('language.switcherLabel', { language: getLanguageLabel(language) })}
+        aria-label={t('language.switcherLabel', { language: getLanguageLabel(choice) })}
         sx={[
           {
             minWidth: 0,
@@ -115,7 +119,7 @@ export function PublicLanguageSwitcher({ dense = false, sx }: { dense?: boolean;
           ...(Array.isArray(sx) ? sx : [sx]),
         ]}
       >
-        {getLanguageLabel(language)}
+        {visibleLabel}
       </Button>
       <Menu
         id={menuId}
@@ -128,29 +132,30 @@ export function PublicLanguageSwitcher({ dense = false, sx }: { dense?: boolean;
           list: { 'aria-labelledby': buttonId, role: 'menu' }
         }}
       >
-        {SUPPORTED_LANGUAGES.map((entry) => (
+        {LANGUAGE_OPTIONS.map((entry) => (
           publicPage ? (
             <MenuItem
-              key={entry.code}
+              key={entry.value}
               component={RouterLink}
               to={publicPage.paths[entry.code]}
-              hrefLang={entry.code}
+              // One `hreflang` link per language: US English shares the `en` page.
+              hrefLang={entry.value === entry.code ? entry.code : undefined}
               lang={entry.code}
               role="menuitemradio"
-              aria-checked={language === entry.code}
-              selected={language === entry.code}
-              onClick={() => choose(entry.code)}
+              aria-checked={choice === entry.value}
+              selected={choice === entry.value}
+              onClick={() => choose(entry.value)}
               sx={MIN_TOUCH_TARGET_SX}
             >
               <ListItemText primary={entry.label} />
             </MenuItem>
           ) : (
             <MenuItem
-              key={entry.code}
+              key={entry.value}
               role="menuitemradio"
-              aria-checked={language === entry.code}
-              selected={language === entry.code}
-              onClick={() => choose(entry.code)}
+              aria-checked={choice === entry.value}
+              selected={choice === entry.value}
+              onClick={() => choose(entry.value)}
               sx={MIN_TOUCH_TARGET_SX}
             >
               <ListItemText primary={entry.label} />
@@ -188,8 +193,8 @@ export function AccountLanguageSelect() {
         <MenuItem value={AUTO_LANGUAGE} sx={MIN_TOUCH_TARGET_SX}>
           {t('language.auto')}
         </MenuItem>
-        {SUPPORTED_LANGUAGES.map((entry) => (
-          <MenuItem key={entry.code} value={entry.code} sx={MIN_TOUCH_TARGET_SX}>
+        {LANGUAGE_OPTIONS.map((entry) => (
+          <MenuItem key={entry.value} value={entry.value} sx={MIN_TOUCH_TARGET_SX}>
             {entry.label}
           </MenuItem>
         ))}
@@ -206,13 +211,13 @@ export function AccountLanguageSelect() {
  * Render it behind `import.meta.env.DEV` so production builds drop it.
  */
 export function DevLanguageMenuItem({ label, onSelected }: { label: string; onSelected?: () => void }) {
-  const { language: current, setPreference } = useLanguagePreference();
+  const { choice: current, setPreference } = useLanguagePreference();
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const itemId = useId();
   const menuId = useId();
 
-  const choose = (code: SupportedLanguage) => {
-    setPreference(code);
+  const choose = (next: LanguageChoice) => {
+    setPreference(next);
     setAnchorEl(null);
     onSelected?.();
   };
@@ -242,17 +247,17 @@ export function DevLanguageMenuItem({ label, onSelected }: { label: string; onSe
         transformOrigin={{ vertical: 'top', horizontal: 'left' }}
         slotProps={{ list: { 'aria-labelledby': itemId, role: 'menu' } }}
       >
-        {SUPPORTED_LANGUAGES.map((entry) => (
+        {LANGUAGE_OPTIONS.map((entry) => (
           <MenuItem
-            key={entry.code}
+            key={entry.value}
             role="menuitemradio"
             lang={entry.code}
-            aria-checked={current === entry.code}
-            onClick={() => choose(entry.code)}
+            aria-checked={current === entry.value}
+            onClick={() => choose(entry.value)}
             sx={MIN_TOUCH_TARGET_SX}
           >
             <ListItemIcon sx={{ minWidth: 32 }}>
-              {current === entry.code ? <CheckIcon fontSize="small" /> : null}
+              {current === entry.value ? <CheckIcon fontSize="small" /> : null}
             </ListItemIcon>
             <ListItemText primary={entry.label} />
           </MenuItem>

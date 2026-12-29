@@ -126,6 +126,7 @@ import { GridTooltipScope } from "../components/data-grid/GridTooltipScope";
 import { CellHint } from "../components/data-grid/CellHint";
 import { cellHintUnderlineSx } from "../components/data-grid/styles";
 import { formatCalendarDate } from "../utils/dateFormat";
+import { useDateLanguage } from "../i18n/englishVariant";
 import { usePlantingPlanGridAPI, type PlantingPlanWriteHandlers } from "../planting-plans/usePlantingPlanGridAPI";
 import { useRecordedStartSeasonChoice } from "../planting-plans/RecordedStartSeasonDialog";
 import { isRecordedStartSeasonCanceled } from "../planting-plans/recordedStartSeason";
@@ -415,10 +416,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   detailRevision?: number;
   restoredView?: PlantingPlanSearchSnapshot;
 } = {}) {
-  const { t, i18n } = useTranslation(["plantingPlans", "common", "fields"]);
+  const { t } = useTranslation(["plantingPlans", "common", "fields"]);
   const { t: tHarvest } = useTranslation("harvests");
   const { t: tYieldOverview } = useTranslation("yieldOverview");
-  const uiLanguage = i18n.resolvedLanguage ?? i18n.language;
+  const uiLanguage = useDateLanguage();
   const formatGridDate = useCallback(
     (date: Date | string | null | undefined) => {
       if (!date) return "";
@@ -1269,8 +1270,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (!value) {
       return "—";
     }
-    return formatCalendarDate(value, { language: i18n.resolvedLanguage ?? i18n.language });
-  }, [i18n.language, i18n.resolvedLanguage]);
+    return formatCalendarDate(value, { language: uiLanguage });
+  }, [uiLanguage]);
 
   /** Why bed metres are assumed or missing; empty for a recorded bed width. */
   const getBedMetresHint = useCallback((width: BedMetresWidth): string => {
@@ -2627,6 +2628,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       bedName: linkedBed?.name ?? toOptionalString(row.bed_name) ?? "",
       plantingPattern: getPlantingPattern(row),
       notesText: stripMarkdown(row.notes ?? ""),
+      dateLanguage: uiLanguage,
       plantingDate: getDisplayedDate(row, 'planting_date'),
       sowingDate: getDisplayedDate(row, 'sowing_date'),
       harvestDate: getDisplayedDate(row, 'harvest_date'),
@@ -2636,7 +2638,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       carriedOver: row.carried_over,
       hasTimingWindowFinding: (getRowTimingWindowFindings(row)?.length ?? 0) > 0,
     };
-  }, [bedById, cropById, cropOptions, cultivationTypeOptions, fieldById, locationById, getPlanCultivationLabel, getDisplayedDate, getRowHarvestOverlaps, getRowTimingWindowFindings]);
+  }, [bedById, cropById, cropOptions, cultivationTypeOptions, fieldById, locationById, getPlanCultivationLabel, getDisplayedDate, getRowHarvestOverlaps, getRowTimingWindowFindings, uiLanguage]);
   const persistedRows = useMemo(() => getVisibleMobileRows(mobileRows), [mobileRows]);
   const search = usePlantingPlanSearch({
     rows: persistedRows,
