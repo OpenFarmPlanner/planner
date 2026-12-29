@@ -21,7 +21,7 @@ export function toMonthDay(month: number, day: number): string {
 export function createMonthDayFormat(language?: string) {
   const notation = getDateNotation(language);
   const parts = notation.order.filter(part => part !== 'year');
-  const separator = notation.separator.replace(/[.]/g, '\\$&');
+  const separator = `[${notation.separator}]`;
   const suffix = notation.yearlessSuffix ? '\\.?' : '';
   const patterns = [new RegExp(`^${parts.map(part => `(?<${part}>[0-9]{1,2})`).join(separator)}${suffix}$`)];
   // A year-first language also reads day/month, as its date fields do.
