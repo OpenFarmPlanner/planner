@@ -143,6 +143,34 @@ exactly one bed, parcel or site, so there is no plan spanning areas in
 different environments. Changing the bed or the parcel's environment changes
 the hints on the next read; the plan's dates are never changed.
 
+## Recommended period at the date
+
+While a planned sowing or planting date is edited, the field shows the windows
+that date is recommended to lie in, for example "Recommended: early March to
+mid May" (#3209): in the planting-plan table as a passive note below the
+focused date input, in the plan form as a helper line under the field. Both are
+the input's accessible description. It is a recommendation only, nothing is
+filled in or blocked, and without a window nothing is shown.
+
+`planting-plans/recommendedPeriod.ts` picks the windows with the helpers above
+(the method's windows per kind, otherwise the effective crop windows, then
+[environment applicability](#growing-environments) of the bed's or parcel's
+parcel) from the values as entered, so an unsaved crop, cultivation type,
+growing method or bed counts at once. Which date gets which kind follows the
+check (`dates_to_check`), pinned by the fixture's `planDates` cases:
+
+| Plan | Sowing date | Planting date |
+| --- | --- | --- |
+| Direct sowing (one date, #3208) | Direktsaat | Direktsaat |
+| Own transplants | Anzucht | Pflanzung |
+| Bought-in plants | no sowing date | Pflanzung |
+
+The check is narrower in one case: for own transplants with a planting window
+it checks only the planting date, so a sowing date outside the shown Anzucht
+window gets no warning.
+
+Actual dates, read-only and disabled date fields and harvest dates show none.
+
 ## Canonical text
 
 Used for display, the planting hints and the spreadsheet export, in the UI

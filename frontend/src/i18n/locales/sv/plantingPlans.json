@@ -446,7 +446,8 @@
     "direct_sowing": "Sådatumet ligger utanför perioderna för direktsådd ({{windows}}).",
     "pre_cultivation": "Sådatumet ligger utanför perioderna för förkultivering ({{windows}}).",
     "planting": "Planteringsdatumet ligger utanför perioderna för utplantering ({{windows}}).",
-    "iconAria": "Datum utanför perioderna"
+    "iconAria": "Datum utanför perioderna",
+    "recommended": "Rekommenderat: {{windows}}"
   },
   "germination": {
     "cold_period_required": "Fröet behöver en köldperiod.",

@@ -446,7 +446,8 @@
     "direct_sowing": "De zaaidatum valt buiten de periodes voor directe zaai ({{windows}}).",
     "pre_cultivation": "De zaaidatum valt buiten de opkweekperiodes ({{windows}}).",
     "planting": "De plantdatum valt buiten de periodes voor uitplanten ({{windows}}).",
-    "iconAria": "Datum buiten de periodes"
+    "iconAria": "Datum buiten de periodes",
+    "recommended": "Aanbevolen: {{windows}}"
   },
   "germination": {
     "cold_period_required": "Het zaad heeft een koudeperiode nodig.",

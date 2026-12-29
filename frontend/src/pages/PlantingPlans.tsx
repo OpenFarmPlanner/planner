@@ -246,6 +246,10 @@ import { SiteSuitabilityHints } from "../components/planting-plans/rotation/Site
 import { HarvestOverlapDateCell, HarvestOverlapIcon } from "../components/planting-plans/HarvestOverlapInfo";
 import { TimingWindowAlert, TimingWindowDateCell, TimingWindowIcon } from "../components/planting-plans/TimingWindowInfo";
 import { TIMING_WINDOW_KINDS_BY_DATE_FIELD } from "../components/planting-plans/useTimingWindowLines";
+import type { TimingWindowCheckTarget } from "../components/planting-plans/rotation/useRotationQueries";
+import {
+  formatRecommendedPeriod, getPlanEnvironment, getRecommendedPeriods, type RecommendedPeriods,
+} from "../planting-plans/recommendedPeriod";
 import {
   getTableRotationStatus,
   isFlaggedRotationStatus,
@@ -1419,6 +1423,21 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       .filter(Boolean).join(" · ")
   ), [cultivationTypeOptions, getGrowingMethodLabel]);
 
+  // The recommended period at each planned date (#3209), for the values as entered.
+  const getRecommendedPeriodHints = useCallback((
+    plan: Parameters<typeof getRecommendedPeriods>[0],
+    cropId: number | null,
+    area: TimingWindowCheckTarget,
+  ): Partial<Record<keyof RecommendedPeriods, string>> => {
+    const environment = getPlanEnvironment(area, bedById, fieldById);
+    if (environment === undefined) return {};
+    const periods = getRecommendedPeriods(plan, cropById.get(cropId ?? undefined), environment);
+    return { sowing: formatRecommendedPeriod(periods.sowing, t), planting: formatRecommendedPeriod(periods.planting, t) };
+  }, [bedById, cropById, fieldById, t]);
+  const getRowPeriodHint = useCallback((row: PlantingPlanRow, date: keyof RecommendedPeriods): string | undefined => (
+    getRecommendedPeriodHints(row, Number(row.crop) || null, { bedId: Number(row.bed) || null, parcelId: row.parcel })[date]
+  ), [getRecommendedPeriodHints]);
+
   const columns: GridColDef[] = useMemo(() => {
     const formatPlannedGridDate = (params: GridRenderCellParams<PlantingPlanRow>, row: PlantingPlanRow) => {
       const value = row === params.row
@@ -1707,6 +1726,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             return renderSowingDate(params);
           }
           return <DateEditCell {...params} ariaLabel={plannedDateLabel(editedRow, 'sowing_date')}
+            hint={getRowPeriodHint(editedRow, 'sowing')}
             onCommitted={value => applyLinkedDateValue(params, "sowing_date", value)} />;
         },
         preProcessEditCellProps: (params) => {
@@ -1759,6 +1779,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           return <DateEditCell
             {...params}
             ariaLabel={plannedDateLabel(editedRow, 'planting_date')}
+            hint={getRowPeriodHint(editedRow, 'planting')}
             minDate={seasonBounds?.minDate}
             maxDate={seasonBounds?.maxDate}
             onCommitted={(value) => applyLinkedDateValue(params, "planting_date", value)}
@@ -2088,6 +2109,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       isSowingDatePartnerVisible,
       isSowingColumnVisible,
       syncDirectSowingEditCells,
+      getRowPeriodHint,
       isAreaPartnerVisible,
       isPlantsPartnerVisible,
       linkedPartnerHighlight,
@@ -4360,6 +4382,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           : undefined}
         getPlantsPerSqm={getPlantsPerSqmForCrop}
         getSowingDateDisabledReason={getMobileSowingDateDisabledReason}
+        getRecommendedPeriodHints={(form, area) => getRecommendedPeriodHints(form, Number(form.crop) || null, area)}
+        placementParcelId={mobileDirectArea?.parcel}
         getSowingDateFromPlantingDate={getMobileSowingDateFromPlantingDate}
         getPlantingDateFromSowingDate={getMobilePlantingDateFromSowingDate}
         onLinkedFieldEdited={handleMobileLinkedFieldEdited}

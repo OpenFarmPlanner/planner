@@ -1,0 +1,28 @@
+id = "3209-recommended-period"
+category = "new"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Beim Eingeben eines geplanten Aussaat- oder Pflanztermins zeigt das Feld den empfohlenen Zeitraum der Kultur."
+
+[text.en]
+summary = "While you enter a planned sowing or planting date, the field shows the crop’s recommended period."
+
+[text.fr]
+summary = "Pendant la saisie d’une date de semis ou de plantation prévue, le champ affiche la période recommandée de la culture."
+
+[text.es]
+summary = "Al introducir una fecha prevista de siembra o trasplante, el campo muestra el periodo recomendado del cultivo."
+
+[text.it]
+summary = "Quando inserisci una data di semina o di trapianto pianificata, il campo mostra il periodo consigliato della coltura."
+
+[text.pt]
+summary = "Ao introduzir uma data planeada de sementeira ou de transplantação, o campo mostra o período recomendado da cultura."
+
+[text.nl]
+summary = "Terwijl je een geplande zaai- of plantdatum invoert, toont het veld de aanbevolen periode van het gewas."
+
+[text.sv]
+summary = "När du anger ett planerat så- eller planteringsdatum visar fältet grödans rekommenderade period."

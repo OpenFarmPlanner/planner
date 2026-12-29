@@ -20,6 +20,7 @@ Biedt het gewas [teeltmethoden](manual:crops), kies er dan een onder **Teeltwijz
 - Bij eigen opkweek gaat een expliciet gepland begin van de opkweek voor. Anders volgt de zaaidatum uit de plantdatum en de opkweekduur.
 - Directe zaai heeft maar één datum, de zaaidatum. Die staat onder **Zaaien**, en **Planten** toont “—”. Is maar een van de twee kolommen zichtbaar, dan toont die de datum. Het formulier heeft hiervoor alleen het veld voor de zaaidatum.
 - Plantdatums vallen binnen het actieve seizoen.
+- Terwijl je een geplande zaai- of plantdatum invoert, toont het veld de aanbevolen periode, als het gewas er een heeft. Bij eigen opkweek toont het zaaien de opkweekperiode en het planten de periode voor uitplanten; is er een periode voor uitplanten, dan controleert de waarschuwing de plantdatum.
 - Valt een zaai- of plantdatum buiten de geldende seizoensperioden van het gewas (voor de teeltomgeving van het perceel, anders de algemene), dan verschijnt een oranje waarschuwing met de aanbevolen periode. Met een teeltmethode gelden haar perioden. Opslaan blijft zonder extra bevestiging mogelijk.
 
 ## Oppervlakte en aantal planten

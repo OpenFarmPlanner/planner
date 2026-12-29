@@ -20,6 +20,7 @@ If the crop offers [growing methods](manual:crops), choose one under **Cultivati
 - For your own transplants, an explicitly planned propagation start takes precedence. Otherwise the sowing date follows from the planting date and propagation duration.
 - A direct sowing has only one date, the sowing date. It is listed under **Sowing**, and **Planting** shows “—”. If only one of the two columns is visible, that column shows the date. The plan form has only the sowing date field for it.
 - Planting dates fall within the active season.
+- While you enter a planned sowing or planting date, the field shows the recommended period, if the crop has one. For your own transplants, sowing shows the propagation window and planting the transplanting window; where there is a transplanting window, the warning checks the planting date.
 - If a sowing or planting date falls outside the crop's applicable seasonal time windows (for the parcel's cultivation environment, otherwise general), an orange warning shows the recommended window. With a growing method, its time windows apply. Saving remains possible without extra confirmation.
 
 ## Area and plant count

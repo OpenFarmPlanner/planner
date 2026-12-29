@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { TFunction } from "i18next";
 
@@ -100,6 +100,8 @@ function renderDialog(
     submitting?: boolean;
     onSubmit?: () => void;
     validateWithRules?: boolean;
+    placementParcelId?: number;
+    getRecommendedPeriodHints?: ComponentProps<typeof MobilePlanFormDialog>["getRecommendedPeriodHints"];
   } = {},
 ) {
   const onSubmitSpy = options.onSubmit ?? vi.fn();
@@ -179,6 +181,8 @@ function renderDialog(
         getPlantsPerSqm={options.getPlantsPerSqm ?? (() => null)}
         plantsFromRows={options.plantsFromRows}
         placementAreaSqm={options.placementAreaSqm}
+        placementParcelId={options.placementParcelId}
+        getRecommendedPeriodHints={options.getRecommendedPeriodHints}
         getSowingDateDisabledReason={getSowingDateDisabledReason}
         getSowingDateFromPlantingDate={getSowingDateFromPlantingDate}
         getPlantingDateFromSowingDate={getPlantingDateFromSowingDate}
@@ -220,6 +224,43 @@ describe("MobilePlanFormDialog", () => {
 
     expect(screen.getByRole("textbox", { name: "Pflanztermin" })).toHaveValue("1.8.2026");
     expect(screen.getByRole("textbox", { name: "Aussaattermin" })).toHaveValue("12.06.2026");
+  });
+
+  it("describes each planned date field with its recommended period (#3209)", () => {
+    renderDialog(initialForm, {
+      plantingDateHelperText: "Saison 2026",
+      getRecommendedPeriodHints: () => ({ sowing: "Empfohlen: März", planting: "Empfohlen: Mai" }),
+    });
+
+    expect(screen.getByRole("textbox", { name: "Aussaattermin" })).toHaveAccessibleDescription("Empfohlen: März");
+    expect(screen.getByRole("textbox", { name: "Pflanztermin" }))
+      .toHaveAccessibleDescription("Empfohlen: Mai Saison 2026");
+  });
+
+  it("keeps the recommended period beside a field error (#3209)", () => {
+    renderDialog(initialForm, {
+      fieldErrors: { sowing_date: "Ungültig" },
+      getRecommendedPeriodHints: () => ({ sowing: "Empfohlen: März" }),
+    });
+
+    expect(screen.getByRole("textbox", { name: "Aussaattermin" }))
+      .toHaveAccessibleDescription("Ungültig Empfohlen: März");
+  });
+
+  it("shows no recommended period for a recorded start (#3209)", () => {
+    renderDialog({ ...initialForm, records_actual_start: true }, {
+      getRecommendedPeriodHints: () => ({ sowing: "Empfohlen: März", planting: "Empfohlen: Mai" }),
+    });
+
+    expect(screen.queryByText(/Empfohlen/)).not.toBeInTheDocument();
+  });
+
+  it("checks and recommends against the parcel of a plan without a bed (#3209)", () => {
+    const getRecommendedPeriodHints = vi.fn(() => ({}));
+    renderDialog({ ...initialForm, bed: "" }, { placementParcelId: 7, getRecommendedPeriodHints });
+
+    expect(getRecommendedPeriodHints).toHaveBeenLastCalledWith(expect.anything(), { parcelId: 7 });
+    expect(vi.mocked(useTimingWindowCheck).mock.lastCall?.[4]).toEqual({ parcelId: 7 });
   });
 
   it("chooses cultivation type and growing method in one field (#2912)", async () => {

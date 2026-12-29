@@ -32,6 +32,7 @@ from farm.services.crop_import.timing_windows import (
     parse_timing_window_cell,
 )
 from farm.services.growing_methods import METHOD_WINDOW_KINDS
+from farm.services.timing_window_check import dates_to_check
 from farm.services.timing_windows import (
     DECADES,
     MAX_ISO_WEEK,
@@ -131,6 +132,31 @@ class SharedFixtureTest(SimpleTestCase):
                     method_timing_windows(sources['crop'], sources['method']),
                     [sources[source][index] for source, index in case['expected']],
                 )
+
+
+class PlanDateKindsTest(SimpleTestCase):
+    """The period recommended at a date is the one the planning check uses (#3209)."""
+
+    def test_checked_kinds_match_the_recommended_ones(self):
+        sowing, planting = date(2026, 3, 1), date(2026, 5, 1)
+        for case in FIXTURE['planDates']:
+            plan = PlantingPlan(
+                cultivation_type=case['cultivation_type'],
+                planned_sowing_date=sowing,
+                planting_date=planting,
+            )
+            crop = Crop(
+                cultivation_type=next(iter(case['crop_cultivation_types']), ''),
+                cultivation_types=case['crop_cultivation_types'],
+            )
+            with self.subTest(case=case['name']):
+                checked = {
+                    kind for kind, _date in dates_to_check(plan, crop, case['windowKinds'])
+                    if kind in case['windowKinds']
+                }
+                # A propagation window beside a planting window is recommended only.
+                expected = case['planting'] or case['sowing']
+                self.assertEqual(checked, {expected} - {None})
 
 
 class MonthsCoveredTest(SimpleTestCase):

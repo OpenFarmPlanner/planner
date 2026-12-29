@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared cases for the timing-window rules. Read by backend/farm/tests/test_timing_windows.py and frontend/src/__tests__/timingWindows.test.ts so both implementations stay equivalent. Windows have no kind here except in 'applicable', which lists the indexes of the windows that apply in a growing environment (null: unknown), and 'method'; a window without 'environment' is general; ranges are inclusive ISO dates. 'method' lists, per case, the windows a plan with a growing method uses before environment applicability, as references to the crop's or the method's windows by index, in order. 'methodWindowKinds' lists, per cultivation type, the window kinds a growing method of that type keeps (#2912).",
+  "_comment": "Shared cases for the timing-window rules. Read by backend/farm/tests/test_timing_windows.py and frontend/src/__tests__/timingWindows.test.ts so both implementations stay equivalent. Windows have no kind here except in 'applicable', which lists the indexes of the windows that apply in a growing environment (null: unknown), and 'method'; a window without 'environment' is general; ranges are inclusive ISO dates. 'method' lists, per case, the windows a plan with a growing method uses before environment applicability, as references to the crop's or the method's windows by index, in order. 'methodWindowKinds' lists, per cultivation type, the window kinds a growing method of that type keeps (#2912). 'planDates' lists, per plan, which window kind is recommended at the sowing and at the planting date (#3209), for a crop with windows of 'windowKinds'.",
   "format": [
     {
       "window": {
@@ -1385,6 +1385,16 @@
         ]
       ]
     }
+  ],
+  "planDates": [
+    {"name": "direct sowing", "cultivation_type": "direct_sowing", "crop_cultivation_types": [], "windowKinds": ["pre_cultivation", "direct_sowing", "planting"], "sowing": "direct_sowing", "planting": "direct_sowing"},
+    {"name": "direct sowing without a direct sowing window", "cultivation_type": "direct_sowing", "crop_cultivation_types": [], "windowKinds": ["pre_cultivation", "planting"], "sowing": null, "planting": null},
+    {"name": "home-raised transplant", "cultivation_type": "pre_cultivation", "crop_cultivation_types": [], "windowKinds": ["pre_cultivation", "direct_sowing", "planting"], "sowing": "pre_cultivation", "planting": "planting"},
+    {"name": "home-raised transplant without a planting window", "cultivation_type": "pre_cultivation", "crop_cultivation_types": [], "windowKinds": ["pre_cultivation"], "sowing": "pre_cultivation", "planting": null},
+    {"name": "home-raised transplant without a propagation window", "cultivation_type": "pre_cultivation", "crop_cultivation_types": [], "windowKinds": ["planting"], "sowing": null, "planting": "planting"},
+    {"name": "bought-in plants", "cultivation_type": "purchased_transplant", "crop_cultivation_types": ["pre_cultivation"], "windowKinds": ["pre_cultivation", "planting"], "sowing": null, "planting": "planting"},
+    {"name": "no type, crop raises its own plants", "cultivation_type": "", "crop_cultivation_types": ["pre_cultivation", "direct_sowing"], "windowKinds": ["pre_cultivation", "direct_sowing", "planting"], "sowing": "pre_cultivation", "planting": "planting"},
+    {"name": "no type, crop is sown directly", "cultivation_type": "", "crop_cultivation_types": ["direct_sowing"], "windowKinds": ["direct_sowing", "planting"], "sowing": "direct_sowing", "planting": "direct_sowing"}
   ],
   "methodWindowKinds": {
     "pre_cultivation": ["pre_cultivation", "planting", "harvest"],
