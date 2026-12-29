@@ -2,22 +2,23 @@ import type { Crop } from '../api/types';
 import { isIndividualPlacement } from '../pages/individualPlantGeometry';
 import { toAreaNumericValue, toNumericValue, type PlantingPlanRow } from '../pages/plantingPlansUtils';
 import { hasExplicitRows } from './explicitRows';
-import { type PlanGrowingMethodValue, planPlantsPerSqm } from './planGrowingMethod';
+import { type PlantDensity, planPlantDensity } from './plantDensity';
+import type { PlanGrowingMethodValue } from './planGrowingMethod';
 
 /** The one of the linked area and plant count a user enters; the other follows. */
 export type AreaPlantsField = 'area_m2' | 'plants_count';
 
 /** The plan's area: the entered value, otherwise derived from the plant count. */
-export const derivePlanAreaSqm = (row: PlantingPlanRow, plantsPerSqm: number | null): number | null => {
+export const derivePlanAreaSqm = (row: PlantingPlanRow, density: PlantDensity | null): number | null => {
   if (isIndividualPlacement(row)) return null;
   const explicitArea = toNumericValue(row.area_m2);
   if (explicitArea !== null) {
     return explicitArea;
   }
-  if (typeof row.plants_count !== 'number' || hasExplicitRows(row) || !plantsPerSqm) {
+  if (typeof row.plants_count !== 'number' || hasExplicitRows(row) || !density) {
     return null;
   }
-  return Number((row.plants_count / plantsPerSqm).toFixed(2));
+  return density.areaFor(row.plants_count);
 };
 
 interface AreaPlantsInput {
@@ -41,11 +42,11 @@ export function getLinkedAreaOrPlants(
   enteredLast: AreaPlantsField,
   locale: string,
 ): { area_m2?: number | null; plants_count?: number | null } {
-  const plantsPerSqm = planPlantsPerSqm(crop, plan.growing_method);
+  const density = planPlantDensity(crop, plan.growing_method);
   if (enteredLast === 'plants_count') {
     const plants = toAreaNumericValue(plan.plants_count, locale);
     if (plants === null) return {};
-    return { area_m2: plantsPerSqm ? Number((plants / plantsPerSqm).toFixed(2)) : null };
+    return { area_m2: density ? density.areaFor(plants) : null };
   }
   const area = toAreaNumericValue(plan.area_m2, locale);
   if (area === null) {
@@ -53,7 +54,5 @@ export function getLinkedAreaOrPlants(
     return String(plan.area_m2 ?? '').trim() ? { plants_count: null } : {};
   }
   const stored = plan.quantity && plan.quantity > 0 ? plan.quantity : null;
-  if (!plantsPerSqm) return { plants_count: stored };
-  const holdsStored = stored !== null && Number((stored / plantsPerSqm).toFixed(2)) === area;
-  return { plants_count: holdsStored ? stored : Math.round(area * plantsPerSqm) };
+  return { plants_count: density ? density.plantsFor(area, stored) : stored };
 }

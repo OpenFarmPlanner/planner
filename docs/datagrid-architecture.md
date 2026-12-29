@@ -570,11 +570,18 @@ durations and, with the crop or growing method, another spacing.
   stores. A count entered last without spacing is saved as entered, so the server
   reports the missing spacing instead of the save taking the largest free area.
   Individual placements, explicit rows and a direct area layout are not touched.
+- **Rounding:** every area/plants conversion of the table and the plan form goes
+  through `planPlantDensity` (`planting-plans/plantDensity.ts`), which repeats
+  the server's decimal arithmetic (28 significant digits, half to even for the
+  area, half up for the plant count). Binary floats differ in exact half cases.
 - **Highlight:** every cell whose shown value was recalculated gets
   `ofp-cell-linked-highlight`, including the harvest end, which has no editor.
 - **Planning type:** another crop resets the editor to "no type of its own", which
   shows that crop's default and lets the server apply it. A type picked
-  afterwards stays until the crop changes again.
+  afterwards stays until the crop changes again. Back on the saved plan's crop,
+  the saved type returns (`saved_crop`/`saved_planning_type` on the row,
+  `planFormSavedPlanningType` in the form), because the server keeps it for an
+  unchanged crop and refuses a change of it once harvests are recorded.
 
 The grid calls a cell's `preProcessEditCellProps` and `renderEditCell` with the
 row as it was before the edit session. Anything that depends on the chosen crop

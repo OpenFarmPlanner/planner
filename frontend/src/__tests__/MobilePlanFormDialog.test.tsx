@@ -8,6 +8,7 @@ import { MobilePlanFormDialog } from "../components/planting-plans/MobilePlanFor
 import { planFormHarvestStart, plantingDateFromHarvestStart, validatePlanForm, type PlanFormField, type PlanFormFieldErrors } from "../pages/planFormRules";
 import type { MobileCreateFormState } from "../pages/plantingPlansUtils";
 import type { Crop, PlantingPlan } from "../api/types";
+import { planPlantDensity } from "../planting-plans/plantDensity";
 import { harvestStartLockText } from "../planting-plans/plantingPlanLockedCells";
 import {
   getPlanPropagationInfo,
@@ -91,8 +92,8 @@ function renderDialog(
   form: MobileCreateFormState = initialForm,
   options: {
     plantsFromRows?: boolean;
-    getPlantsPerSqm?: (cropId: string) => number | null;
-    getAreaAndPlants?: ComponentProps<typeof MobilePlanFormDialog>["getAreaAndPlants"];
+    getPlantDensity?: ComponentProps<typeof MobilePlanFormDialog>["getPlantDensity"];
+    getRecalculatedValues?: ComponentProps<typeof MobilePlanFormDialog>["getRecalculatedValues"];
     placementAreaSqm?: number | null;
     bedOptions?: { value: string | number; label: string; historicalSuffix?: string }[];
     cropHelperText?: string;
@@ -184,8 +185,8 @@ function renderDialog(
         getCropPlanningType={(cropId) => (cropId === "2" ? "perennial" : cropId ? "single_cycle" : "")}
         numberLocale="de-DE"
         plantingDateHelperText={options.plantingDateHelperText}
-        getPlantsPerSqm={options.getPlantsPerSqm ?? (() => null)}
-        getAreaAndPlants={options.getAreaAndPlants}
+        getPlantDensity={options.getPlantDensity ?? (() => null)}
+        getRecalculatedValues={options.getRecalculatedValues}
         plantsFromRows={options.plantsFromRows}
         placementAreaSqm={options.placementAreaSqm}
         placementParcelId={options.placementParcelId}
@@ -319,7 +320,7 @@ describe("MobilePlanFormDialog", () => {
     const user = userEvent.setup();
     renderDialog(
       { ...initialForm, crop: "4", cultivation_type: "direct_sowing", growing_method: "41", area_m2: "5", plants_count: "200" },
-      { getAreaAndPlants: (next) => ({ plants_count: next.crop === "4" ? `${next.growing_method}0` : "" }) },
+      { getRecalculatedValues: (next) => ({ plants_count: next.crop === "4" ? `${next.growing_method}0` : "" }) },
     );
     const plants = () => screen.getByRole("textbox", { name: "Pflanzen (≈)" });
     const choose = async (from: string, to: string) => {
@@ -385,7 +386,7 @@ describe("MobilePlanFormDialog", () => {
   });
 
   it("keeps the count of a plan with explicit rows out of the area link", () => {
-    renderDialog({ ...initialForm, area_m2: "4", plants_count: "48" }, { plantsFromRows: true, getPlantsPerSqm: () => 80 });
+    renderDialog({ ...initialForm, area_m2: "4", plants_count: "48" }, { plantsFromRows: true, getPlantDensity: () => planPlantDensity({ id: 9, name: "Dicht", plants_per_m2: 80 }, null) });
 
     const plants = screen.getByRole("textbox", { name: "Pflanzen (≈)" });
     expect(plants).toBeDisabled();

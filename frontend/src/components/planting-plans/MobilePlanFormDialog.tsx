@@ -23,6 +23,7 @@ import {
 
 import type { Crop, PlanCultivationType } from "../../api/types";
 import type { PlanningType } from "../../crops/siteHealth";
+import type { PlantDensity } from "../../planting-plans/plantDensity";
 import { useTranslation } from "../../i18n";
 import {
   formatLocalizedNumberForInput,
@@ -110,7 +111,7 @@ interface MobilePlanFormDialogProps {
   plantingDateHelperText?: string;
   /** Replaces the planting date label, e.g. once the date is recorded as an actual one (#2772). */
   plantingDateLabel?: string;
-  getPlantsPerSqm: (cropId: string, growingMethod?: string) => number | null;
+  getPlantDensity: (cropId: string, growingMethod?: string) => PlantDensity | null;
   cultivationForCrop?: (cropId: string, value: MobileCreateFormState['cultivation_type']) => MobileCreateFormState['cultivation_type'];
   onCultivationChange?: (method: PlanCultivationType) => void;
   /**
@@ -128,8 +129,8 @@ interface MobilePlanFormDialogProps {
   getHarvestStart?: (form: MobileCreateFormState) => { value: string; disabledReason: string | null } | null;
   /** Recomputes the planting date text from the form's entered start of harvest. */
   getPlantingDateFromHarvestStart?: (form: MobileCreateFormState) => string;
-  /** The area or plant count that follows from another crop or growing method (#3227). */
-  getAreaAndPlants?: (form: MobileCreateFormState) => Partial<Pick<MobileCreateFormState, "area_m2" | "plants_count">>;
+  /** What follows from another crop or growing method: area or plant count, saved planning type (#3227). */
+  getRecalculatedValues?: (form: MobileCreateFormState) => Partial<Pick<MobileCreateFormState, "area_m2" | "plants_count" | "planning_type">>;
   /** Called when the user edits one of the two linked area/plants inputs. */
   onLinkedFieldEdited: (field: "area_m2" | "plants_count") => void;
   /** The plan has explicit rows: they decide the count, so area and count are not linked. */
@@ -199,13 +200,13 @@ export function MobilePlanFormDialog({
   numberLocale,
   plantingDateHelperText,
   plantingDateLabel,
-  getPlantsPerSqm,
+  getPlantDensity,
   getSowingDateDisabledReason,
   getSowingDateFromPlantingDate,
   getPlantingDateFromSowingDate,
   getHarvestStart,
   getPlantingDateFromHarvestStart,
-  getAreaAndPlants,
+  getRecalculatedValues,
   onLinkedFieldEdited,
   plantsFromRows = false,
   placement,
@@ -366,7 +367,7 @@ export function MobilePlanFormDialog({
   };
   // Another crop or method brings its own durations and spacing (#3227).
   const withChosenCrop = (next: MobileCreateFormState): MobileCreateFormState => (
-    withEnteredHarvestStart({ ...next, ...getAreaAndPlants?.(next) })
+    withEnteredHarvestStart({ ...next, ...getRecalculatedValues?.(next) })
   );
   const enterHarvestStart = (value: string): void => (
     setForm((previous) => withEnteredHarvestStart({ ...previous, harvest_date: value }))
@@ -764,7 +765,7 @@ export function MobilePlanFormDialog({
                 error={Boolean(fieldErrors.area_m2)}
                 onChange={(event) => {
                   const nextArea = event.target.value;
-                  const plantsPerSqm = getPlantsPerSqm(form.crop, form.growing_method);
+                  const density = getPlantDensity(form.crop, form.growing_method);
                   const normalizedArea = nextArea.trim().toLowerCase();
                   const maxKeyword = t("plantingPlans:placeholders.maxKeyword").toLowerCase();
                   const parsedArea = normalizedArea === maxKeyword ? null : parseLocalizedNumber(nextArea, numberLocale);
@@ -772,9 +773,9 @@ export function MobilePlanFormDialog({
                     ...previous,
                     area_m2: nextArea,
                     plants_count:
-                      !plantsFromRows && plantsPerSqm && parsedArea !== null
+                      !plantsFromRows && density && parsedArea !== null
                         ? formatLocalizedNumberForInput(
-                            Math.round(parsedArea * plantsPerSqm),
+                            density.plantsFor(parsedArea),
                             numberLocale,
                             { maximumFractionDigits: 0 },
                           )
@@ -811,14 +812,14 @@ export function MobilePlanFormDialog({
               helperText={fieldErrors.plants_count ?? (plantsFromRows && !individual ? t('plantingPlans:rows.countFromRows') : undefined)}
               onChange={(event) => {
                 const nextPlants = event.target.value;
-                const plantsPerSqm = getPlantsPerSqm(form.crop, form.growing_method);
+                const density = getPlantDensity(form.crop, form.growing_method);
                 const parsedPlants = parseLocalizedNumber(nextPlants, numberLocale);
                 setForm((previous) => ({
                   ...previous,
                   plants_count: nextPlants,
                   area_m2:
-                    !individual && plantsPerSqm && parsedPlants !== null
-                      ? formatLocalizedNumberForInput(parsedPlants / plantsPerSqm, numberLocale, {
+                    !individual && density && parsedPlants !== null
+                      ? formatLocalizedNumberForInput(density.areaFor(parsedPlants), numberLocale, {
                           maximumFractionDigits: 2,
                         })
                       : previous.area_m2,

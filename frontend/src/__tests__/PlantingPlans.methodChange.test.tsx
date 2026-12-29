@@ -113,6 +113,9 @@ const ASPARAGUS = {
   propagation_duration_days: 28, plants_per_m2: 4, effective_planning_type: "perennial",
 };
 
+/** Another single-cycle crop with a growth duration, so its harvest start can be entered. */
+const LEEK = { id: 5, name: "Lauch", cultivation_types: ["direct_sowing"], growth_duration_days: 100 };
+
 const PLAN = {
   id: 9, bed: 101, crop: 2, cultivation_type: "direct_sowing", growing_method: 7, planting_date: "2026-04-01",
   harvest_date: "2026-08-29", harvest_end_date: "2026-09-19", area_usage_sqm: 5, plants_count: 200,
@@ -188,7 +191,7 @@ describe("PlantingPlans updates the open row for another crop or method (#3227)"
     apiMocks.locationList.mockResolvedValue({ data: { results: [{ id: 1, name: "Hof" }] } });
     apiMocks.fieldList.mockResolvedValue({ data: { results: [{ id: 11, name: "Parzelle 1", location: 1 }] } });
     apiMocks.bedList.mockResolvedValue({ data: { results: [{ id: 101, name: "Beet A", field: 11, area_sqm: 20 }] } });
-    apiMocks.cropList.mockResolvedValue({ data: { results: [ONION, BARE, ASPARAGUS] } });
+    apiMocks.cropList.mockResolvedValue({ data: { results: [ONION, BARE, ASPARAGUS, LEEK] } });
     planWith({});
     apiMocks.planUpdate.mockImplementation(async (_id: number, data: Record<string, unknown>) => (
       { data: { ...PLAN, ...data } }
@@ -359,6 +362,59 @@ describe("PlantingPlans updates the open row for another crop or method (#3227)"
     await user.click(document.body);
 
     expect(await savedPayload()).toEqual(expect.objectContaining({ crop: 4, planning_type: "single_cycle" }));
+  });
+
+  // A stored type that is not the crop's default; A -> B -> A must show what saving keeps.
+  it.each([
+    ["the dates lock anew", /Lauch/],
+    ["no date lock changes", /Ohne Angaben/],
+  ])("shows the saved plan's type again for its crop, when %s", async (_name, other) => {
+    planWith({ planning_type: "perennial" });
+    const user = userEvent.setup();
+    await renderPage();
+    await startEditing(user, "crop");
+    await choose(user, "crop", other);
+    await expectValues({ planning_type: "Satzkultur" });
+    await choose(user, "crop", /Zwiebel/);
+
+    await expectValues({ planning_type: "Dauerkultur" });
+    // Something to save even where the round trip leaves the row as it was.
+    await typeInto(user, "plants_count", "80");
+    await user.click(document.body);
+    expect(await savedPayload()).toEqual(expect.objectContaining({ crop: 2, planning_type: "perennial" }));
+  });
+
+  it("drops a type picked for the saved crop once the crop changes, also after returning", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    await startEditing(user, "planning_type");
+    // A perennial locks the harvest start, so the edit session starts again with the pick in the row.
+    await choose(user, "planning_type", /Dauerkultur/);
+    await expectValues({ planning_type: "Dauerkultur" });
+    await choose(user, "crop", /Lauch/);
+    await expectValues({ planning_type: "Satzkultur" });
+    await choose(user, "crop", /Zwiebel/);
+
+    await expectValues({ planning_type: "Satzkultur" });
+    await typeInto(user, "plants_count", "80");
+    await user.click(document.body);
+    expect(await savedPayload()).toEqual(expect.objectContaining({ crop: 2, planning_type: "single_cycle" }));
+  });
+
+  it("restores the saved plan with Escape after another crop and back", async () => {
+    planWith({ planning_type: "perennial" });
+    const user = userEvent.setup();
+    await renderPage();
+    await startEditing(user, "crop");
+    await choose(user, "crop", /Lauch/);
+    await expectValues({ planning_type: "Satzkultur" });
+    await choose(user, "crop", /Zwiebel/);
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(editingCell("crop")).toBeNull());
+    expect(cellOf("planning_type")).toHaveTextContent("Dauerkultur");
+    expect(cellOf("crop")).toHaveTextContent("Zwiebel");
+    expect(apiMocks.planUpdate).not.toHaveBeenCalled();
   });
 
   it("fills a new row: planning type, then harvest dates and plant count once known", async () => {

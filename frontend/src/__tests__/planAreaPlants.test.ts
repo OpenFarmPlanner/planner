@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import fixture from '../../../tests/fixtures/plan_method_change.json';
 import type { Crop, PlanCultivationType } from '../api/types';
-import { planFormAreaAndPlants, planFormHarvestStart } from '../pages/planFormRules';
+import { planFormAreaAndPlants, planFormHarvestStart, planFormSavedPlanningType } from '../pages/planFormRules';
 import { getHarvestDatesFromPlantingDate, getPlanSowingSchedule } from '../pages/planSowingDate';
 import { createEmptyMobileCreateForm } from '../pages/plantingPlansUtils';
 import { getLinkedAreaOrPlants, type AreaPlantsField } from '../planting-plans/planAreaPlants';
-import { planPlantsPerSqm } from '../planting-plans/planGrowingMethod';
+import { planPlantDensity } from '../planting-plans/plantDensity';
 
 const crop = {
   id: 1,
@@ -20,10 +20,10 @@ interface Start { method: string; area?: number; plants?: number }
 
 /** The plan as the server serves it after saving the case's starting values. */
 function savedPlan(from: Start): { area: number; plants: number; quantity: number | null } {
-  const density = planPlantsPerSqm(crop, methodId(from.method))!;
+  const density = planPlantDensity(crop, methodId(from.method))!;
   return from.plants !== undefined
-    ? { area: Number((from.plants / density).toFixed(2)), plants: from.plants, quantity: from.plants }
-    : { area: from.area!, plants: Math.round(from.area! * density), quantity: null };
+    ? { area: density.areaFor(from.plants), plants: from.plants, quantity: from.plants }
+    : { area: from.area!, plants: density.plantsFor(from.area!), quantity: null };
 }
 
 // The backend saves the same cases in farm/tests/test_plan_method_change.py.
@@ -81,5 +81,15 @@ describe('a plan that gets another growing method (#3227)', () => {
 
     expect(planFormHarvestStart(form(saved), crop, plan, 'de')?.value).toBe('29.08.2026');
     expect(planFormHarvestStart(form(saved), crop, { ...plan, growing_method: methodId('seed_onion') }, 'de')?.value).toBe('');
+  });
+
+  it('returns the saved planning type in the form with the saved crop only (#3227)', () => {
+    const plan = { crop: 1, planning_type: 'perennial' as const, planting_date: '2026-04-01' };
+
+    expect(planFormSavedPlanningType(form({}), plan)).toEqual({ planning_type: 'perennial' });
+    expect(planFormSavedPlanningType(form({ crop: '2' }), plan)).toEqual({});
+    // A type picked in the form stays.
+    expect(planFormSavedPlanningType(form({ planning_type: 'single_cycle' }), plan)).toEqual({});
+    expect(planFormSavedPlanningType(form({}), undefined)).toEqual({});
   });
 });

@@ -104,6 +104,14 @@ export function plantingDateFromSowingDate(
   return formatEditableDate(getPlantingDateFromSowingDate(sowingDate, form, crop), language);
 }
 
+/** Back on the saved plan's crop, its stored planning type returns, as the server keeps it (#3227). */
+export function planFormSavedPlanningType(
+  form: MobileCreateFormState, plan: PlantingPlan | undefined,
+): Partial<Pick<MobileCreateFormState, 'planning_type'>> {
+  return !form.planning_type && plan?.planning_type && String(plan.crop) === form.crop
+    ? { planning_type: plan.planning_type } : {};
+}
+
 /**
  * The form's area or plant count after another crop or growing method (#3227): the one
  * entered last stays. `plan` is the saved plan being edited, as a table row.

@@ -187,6 +187,7 @@ import {
   findPlanCrop,
   planFormAreaAndPlants,
   planFormHarvestStart,
+  planFormSavedPlanningType,
   planFormStartDates,
   plantingDateFromHarvestStart,
   plantingDateFromSowingDate,
@@ -217,7 +218,6 @@ import {
   planGrowingMethod,
   type PlanCultivationOption,
   type PlanGrowingMethodValue,
-  planPlantsPerSqm,
   toGrowingMethodId,
 } from "../planting-plans/planGrowingMethod";
 import { CropSpacingEditAction } from "../components/planting-plans/CropSpacingEditAction";
@@ -233,6 +233,7 @@ import {
 import { individualPlantGraphicPath } from "../planting-plans/individualPlantRoutes";
 import { explicitRowFields, hasExplicitRows, type ExplicitRowFields } from "../planting-plans/explicitRows";
 import { derivePlanAreaSqm, getLinkedAreaOrPlants, type AreaPlantsField } from "../planting-plans/planAreaPlants";
+import { planPlantDensity, type PlantDensity } from "../planting-plans/plantDensity";
 import { isDirectAreaPlacement } from "../planting-plans/cropLayoutPlacement";
 import { getRowCountLockReason, harvestStartLockText, resolvePlantingPlanCellLock, type PlantingPlanLockRow } from "../planting-plans/plantingPlanLockedCells";
 import { createPlantingPlanSortValueReader } from "../planting-plans/plantingPlanSortValue";
@@ -950,7 +951,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const getRowBedMetres = useCallback((row: PlantingPlanRow): number | null => {
     const width = getBedMetresWidth(row);
     if (width.kind === "unavailable") return null;
-    const area = derivePlanAreaSqm(row, planPlantsPerSqm(findPlanCrop(crops, String(row.crop ?? "")), row.growing_method));
+    const area = derivePlanAreaSqm(row, planPlantDensity(findPlanCrop(crops, String(row.crop ?? "")), row.growing_method));
     return bedMetresFromArea(area, width.widthM);
   }, [crops, getBedMetresWidth]);
 
@@ -1664,8 +1665,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           return {
             ...nextRow,
             ...(cropChanged ? clearSupplementalPlannedDates : {}),
-            // Another crop brings its own default planning type, resolved on save (#2395).
-            ...(cropChanged ? { planning_type: undefined } : {}),
+            // Another crop brings its own default planning type, resolved on save (#2395). The saved
+            // plan's crop keeps the saved type, as the server does, also after another one (#3227).
+            ...(numericValue === nextRow.saved_crop ? { planning_type: nextRow.saved_planning_type }
+              : cropChanged ? { planning_type: undefined } : {}),
             crop: numericValue,
             cultivation_type: cultivationType,
             // A method the new crop does not offer is cleared, as the API does (#2912).
@@ -2328,8 +2331,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   }, [cropOptions, crops]);
 
   // The plan's growing method's spacing wins over the crop's (#2912).
-  const getPlantsPerSqmForCrop = (cropId: string, growingMethod?: PlanGrowingMethodValue): number | null => (
-    planPlantsPerSqm(findPlanCrop(crops, cropId), growingMethod)
+  const getPlantDensityForCrop = (cropId: string, growingMethod?: PlanGrowingMethodValue): PlantDensity | null => (
+    planPlantDensity(findPlanCrop(crops, cropId), growingMethod)
   );
 
   /**
@@ -2367,9 +2370,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (source === "area_m2" && syncBedMetres && !isMaxAreaKeyword(rawValue)) {
       await setBedMetresFromArea(params, parseLocalizedNumber(rawValue, numberLocale));
     }
-    const plantsPerSqm = getPlantsPerSqmForCrop(String(row.crop ?? ""), row.growing_method);
     // Explicit rows decide the count; the area stays the plan's allocation only.
-    if (!plantsPerSqm || hasExplicitRows(row)) {
+    if (!getPlantDensityForCrop(String(row.crop ?? ""), row.growing_method) || hasExplicitRows(row)) {
       return;
     }
 
@@ -2511,10 +2513,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     sowingDateFromPlantingDate(form, findPlanCrop(crops, form.crop), uiLanguage);
   const getMobilePlantingDateFromSowingDate = (form: MobileCreateFormState): string =>
     plantingDateFromSowingDate(form, findPlanCrop(crops, form.crop), uiLanguage);
-  const getMobileAreaAndPlants = (form: MobileCreateFormState) => (
-    readIndividualPlacementChoice(form.bed) || mobileFormRows || mobileDirectArea?.layout ? {}
-      : planFormAreaAndPlants(form, findPlanCrop(crops, form.crop), mobileEditRow, mobileLastEditedField, numberLocale)
-  );
+  const getMobileRecalculatedValues = (form: MobileCreateFormState) => ({
+    ...planFormSavedPlanningType(form, mobileEditRow),
+    ...(readIndividualPlacementChoice(form.bed) || mobileFormRows || mobileDirectArea?.layout ? {}
+      : planFormAreaAndPlants(form, findPlanCrop(crops, form.crop), mobileEditRow, mobileLastEditedField, numberLocale)),
+  });
   const getMobileHarvestStart = (form: MobileCreateFormState) => {
     const harvest = planFormHarvestStart(form, findPlanCrop(crops, form.crop), mobileEditRow, uiLanguage);
     return harvest && { value: harvest.value, disabledReason: harvest.lock && harvestStartLockText(harvest.lock, t) };
@@ -2532,9 +2535,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       return formatAreaM2(explicitArea, numberLocale);
     }
     if (typeof row.plants_count === "number" && !hasExplicitRows(row)) {
-      const plantsPerSqm = getPlantsPerSqmForCrop(String(row.crop), row.growing_method);
-      if (plantsPerSqm) {
-        return formatAreaM2(row.plants_count / plantsPerSqm, numberLocale);
+      const density = getPlantDensityForCrop(String(row.crop), row.growing_method);
+      if (density) {
+        return formatAreaM2(density.areaFor(row.plants_count), numberLocale);
       }
     }
     return "—";
@@ -2729,6 +2732,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     const linkedLocation = locationId === undefined ? undefined : locationById.get(locationId);
     return {
       ...plan,
+      saved_crop: plan.crop,
+      saved_planning_type: plan.planning_type,
       id: plan.id!,
       crop: plan.crop,
       cultivation_type: plan.cultivation_type ?? "",
@@ -3051,15 +3056,15 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   };
 
   const getDerivedAreaFromRow = (row: PlantingPlanRow): number | null => (
-    derivePlanAreaSqm(row, getPlantsPerSqmForCrop(String(row.crop ?? ""), row.growing_method))
+    derivePlanAreaSqm(row, getPlantDensityForCrop(String(row.crop ?? ""), row.growing_method))
   );
 
   const getRequestedAreaForValidation = (row: PlantingPlanRow): number | null => {
     if (lastEditedFieldRef.current === "plants_count") {
       const plantsCount = toAreaNumericValue(row.plants_count, numberLocale);
-      const plantsPerSqm = getPlantsPerSqmForCrop(String(row.crop ?? ""), row.growing_method);
-      if (plantsCount !== null && plantsPerSqm) {
-        return Number((plantsCount / plantsPerSqm).toFixed(2));
+      const density = getPlantDensityForCrop(String(row.crop ?? ""), row.growing_method);
+      if (plantsCount !== null && density) {
+        return density.areaFor(plantsCount);
       }
     }
 
@@ -3135,7 +3140,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   };
 
   const buildAreaAndPlantsDraft = (
-    row: Pick<PlantingPlanRow, "crop" | "plants_count" | "growing_method"> | undefined,
+    row: Pick<PlantingPlanRow, "crop" | "plants_count" | "growing_method" | "quantity"> | undefined,
     nextArea: number,
     fallbackCropId?: number,
     fallbackPlantsCount?: number | null,
@@ -3143,10 +3148,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     const normalizedArea = Number(nextArea.toFixed(2));
     const cropId = row?.crop ?? fallbackCropId;
     const crop = crops.find((item) => item.id === cropId);
-    const plantsPerSqm = planPlantsPerSqm(crop, row?.growing_method);
+    const density = planPlantDensity(crop, row?.growing_method);
     return {
       area_m2: normalizedArea,
-      plants_count: plantsPerSqm && plantsPerSqm > 0 ? Math.round(normalizedArea * plantsPerSqm) : row?.plants_count ?? fallbackPlantsCount,
+      plants_count: density ? density.plantsFor(normalizedArea, row?.quantity) : row?.plants_count ?? fallbackPlantsCount,
     };
   };
 
@@ -4410,7 +4415,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             // The count entered for a crop without spacing left no area: the save reports that
             // instead of taking the largest free one (#3227).
             if (lastEditedFieldRef.current === "plants_count" && row.area_m2 === null
-              && !getPlantsPerSqmForCrop(String(row.crop ?? ""), row.growing_method)) {
+              && !getPlantDensityForCrop(String(row.crop ?? ""), row.growing_method)) {
               return true;
             }
             const requestedAreaBeforeCheck = getRequestedAreaForValidation(row);
@@ -4587,14 +4592,14 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             mobileCreateForm, findPlanCrop(crops, mobileCreateForm.crop),
           )}`)
           : undefined}
-        getPlantsPerSqm={getPlantsPerSqmForCrop}
+        getPlantDensity={getPlantDensityForCrop}
         getSowingDateDisabledReason={getMobileSowingDateDisabledReason}
         getRecommendedPeriodHints={(form, area) => getRecommendedPeriodHints(form, Number(form.crop) || null, area)}
         placementParcelId={mobileDirectArea?.parcel}
         getSowingDateFromPlantingDate={getMobileSowingDateFromPlantingDate}
         getPlantingDateFromSowingDate={getMobilePlantingDateFromSowingDate}
         getHarvestStart={getMobileHarvestStart}
-        getAreaAndPlants={getMobileAreaAndPlants}
+        getRecalculatedValues={getMobileRecalculatedValues}
         getPlantingDateFromHarvestStart={(form) =>
           plantingDateFromHarvestStart(form, findPlanCrop(crops, form.crop), uiLanguage)}
         onLinkedFieldEdited={handleMobileLinkedFieldEdited}
