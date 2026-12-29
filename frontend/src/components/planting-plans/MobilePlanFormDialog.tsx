@@ -128,6 +128,8 @@ interface MobilePlanFormDialogProps {
   getHarvestStart?: (form: MobileCreateFormState) => { value: string; disabledReason: string | null } | null;
   /** Recomputes the planting date text from the form's entered start of harvest. */
   getPlantingDateFromHarvestStart?: (form: MobileCreateFormState) => string;
+  /** The area or plant count that follows from another crop or growing method (#3227). */
+  getAreaAndPlants?: (form: MobileCreateFormState) => Partial<Pick<MobileCreateFormState, "area_m2" | "plants_count">>;
   /** Called when the user edits one of the two linked area/plants inputs. */
   onLinkedFieldEdited: (field: "area_m2" | "plants_count") => void;
   /** The plan has explicit rows: they decide the count, so area and count are not linked. */
@@ -203,6 +205,7 @@ export function MobilePlanFormDialog({
   getPlantingDateFromSowingDate,
   getHarvestStart,
   getPlantingDateFromHarvestStart,
+  getAreaAndPlants,
   onLinkedFieldEdited,
   plantsFromRows = false,
   placement,
@@ -361,6 +364,10 @@ export function MobilePlanFormDialog({
       ...next, planting_date: getPlantingDateFromHarvestStart?.(next) ?? next.planting_date,
     });
   };
+  // Another crop or method brings its own durations and spacing (#3227).
+  const withChosenCrop = (next: MobileCreateFormState): MobileCreateFormState => (
+    withEnteredHarvestStart({ ...next, ...getAreaAndPlants?.(next) })
+  );
   const enterHarvestStart = (value: string): void => (
     setForm((previous) => withEnteredHarvestStart({ ...previous, harvest_date: value }))
   );
@@ -477,7 +484,7 @@ export function MobilePlanFormDialog({
                     // Another crop brings its own default planning type.
                     ...(crop !== previous.crop ? { planning_type: "" as const } : {}),
                   };
-                  return withEnteredHarvestStart(next);
+                  return withChosenCrop(next);
                 })
               }
             >
@@ -571,7 +578,7 @@ export function MobilePlanFormDialog({
                     cultivation_type: cultivationType,
                     growing_method: String(chosen.methodId ?? ""),
                   };
-                  return withEnteredHarvestStart(next);
+                  return withChosenCrop(next);
                 });
               }}
             >

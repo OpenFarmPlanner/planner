@@ -10,9 +10,11 @@ Ein Anbauplan legt fest, welche Kultur wann auf welchem Beet wächst. Du planst 
 
 Per Rechtsklick duplizierst du einen Anbauplan, zum Beispiel für eine Folgesaat. Über das Suchfeld und **Filter** findest du einzelne Einträge wieder.
 
-Jeder Anbauplan hat seine eigene **Planungsart**, anfangs die seiner Kultur. Blende die Spalte **Planungsart** über **Spalten** ein, um sie zu ändern oder danach zu filtern; auf dem Handy wählst du sie im Formular des Anbauplans. Ändern kannst du sie nur in der Saison, in der der Anbauplan angelegt wurde, und solange keine Ernte erfasst ist.
+Jeder Anbauplan hat seine eigene **Planungsart**, anfangs die seiner Kultur. Blende die Spalte **Planungsart** über **Spalten** ein, um sie zu ändern oder danach zu filtern; auf dem Handy wählst du sie im Formular des Anbauplans. Ändern kannst du sie nur in der Saison, in der der Anbauplan angelegt wurde, und solange keine Ernte erfasst ist. Wählst du eine Kultur, zeigt die Zeile deren Planungsart; eine selbst gewählte bleibt, bis du die Kultur wechselst.
 
 Bietet die Kultur [Anbauverfahren](manual:crops) an, wählst du eines unter **Anbauart**, in der Tabelle oder im Formular des Anbauplans, zum Beispiel „Direktsaat · Säzwiebel“. Der Anbauplan übernimmt dessen Anbauart, Kulturdauern, Abstände und saisonale Zeiträume; berechnete Termine werden neu berechnet, eingetragene Erntetermine bleiben. Mit einem Eintrag „ohne Verfahren“ gelten die Werte der Kultur. Wechselst du zu einer Kultur, die das Verfahren nicht hat, wird es entfernt.
+
+Wechselst du in einer Zeile die Kultur, die Anbauart oder das Anbauverfahren, passen sich Aussaattermin, Erntebeginn, Ernteende sowie Pflanzenanzahl oder Fläche sofort an. Von Fläche und Pflanzenanzahl bleibt der zuletzt eingegebene Wert, der andere wird berechnet; neu berechnete Zellen sind hervorgehoben. Was sich ohne Pflanzabstand oder Dauer nicht berechnen lässt, bleibt leer. **Esc** stellt alle Werte wieder her. Das Formular des Anbauplans rechnet genauso.
 
 ## Termine
 

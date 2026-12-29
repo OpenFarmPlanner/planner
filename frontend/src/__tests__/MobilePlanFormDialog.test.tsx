@@ -92,6 +92,7 @@ function renderDialog(
   options: {
     plantsFromRows?: boolean;
     getPlantsPerSqm?: (cropId: string) => number | null;
+    getAreaAndPlants?: ComponentProps<typeof MobilePlanFormDialog>["getAreaAndPlants"];
     placementAreaSqm?: number | null;
     bedOptions?: { value: string | number; label: string; historicalSuffix?: string }[];
     cropHelperText?: string;
@@ -184,6 +185,7 @@ function renderDialog(
         numberLocale="de-DE"
         plantingDateHelperText={options.plantingDateHelperText}
         getPlantsPerSqm={options.getPlantsPerSqm ?? (() => null)}
+        getAreaAndPlants={options.getAreaAndPlants}
         plantsFromRows={options.plantsFromRows}
         placementAreaSqm={options.placementAreaSqm}
         placementParcelId={options.placementParcelId}
@@ -311,6 +313,24 @@ describe("MobilePlanFormDialog", () => {
     await user.click(screen.getByRole("option", { name: "Karotte" }));
     expect(cultivationType).not.toHaveTextContent("Säzwiebel");
     expect(vi.mocked(useTimingWindowCheck).mock.lastCall?.[5]).toBeNull();
+  });
+
+  it("takes over the area or plant count of another method and another crop (#3227)", async () => {
+    const user = userEvent.setup();
+    renderDialog(
+      { ...initialForm, crop: "4", cultivation_type: "direct_sowing", growing_method: "41", area_m2: "5", plants_count: "200" },
+      { getAreaAndPlants: (next) => ({ plants_count: next.crop === "4" ? `${next.growing_method}0` : "" }) },
+    );
+    const plants = () => screen.getByRole("textbox", { name: "Pflanzen (≈)" });
+    const choose = async (from: string, to: string) => {
+      await user.click(screen.getAllByRole("combobox").find((select) => select.textContent?.includes(from))!);
+      await user.click(screen.getByRole("option", { name: new RegExp(to) }));
+    };
+
+    await choose("Säzwiebel", "^Vorkultur · Pflanzzwiebel");
+    expect(plants()).toHaveValue("420");
+    await choose("Zwiebel", "Karotte");
+    expect(plants()).toHaveValue("");
   });
 
   it("checks bed capacity with the placement's area when the placement decides the quantities", () => {

@@ -11,6 +11,7 @@ interface HarvestFixture {
   methodId: number;
   createPlan: (values?: Record<string, unknown>) => Promise<number>;
   getPlan: (id: number) => Promise<PlantingPlan>;
+  getMethodIds: (cropId: number) => Promise<number[]>;
 }
 
 /** A lettuce with 60 days of growth, 28 of propagation and 14 of harvest, and a slower growing method. */
@@ -53,6 +54,13 @@ async function createHarvestFixture(page: Page, request: APIRequestContext, scen
       });
       expect(response.ok()).toBeTruthy();
       return response.json() as Promise<PlantingPlan>;
+    },
+    getMethodIds: async (cropId) => {
+      const response = await page.request.get(`${apiBase}/crops/${cropId}/`, {
+        headers: { 'X-Project-Id': String(projectId) },
+      });
+      expect(response.ok()).toBeTruthy();
+      return (await response.json() as { growing_methods: { id: number }[] }).growing_methods.map((item) => item.id);
     },
   };
 }
@@ -241,5 +249,105 @@ test.describe('planning from the harvest start (#3212)', () => {
     await expect(locked).toBeDisabled();
     await expect(locked).toHaveValue('20.06.2026');
     await expect(locked).toHaveAccessibleDescription(/Erntetermine bearbeiten/);
+  });
+});
+
+/** The onion of the issue: sown directly, or planted out with other durations and spacing. */
+async function createOnionPlan(fixture: HarvestFixture) {
+  const cropId = await fixture.createCrop({
+    name: 'Methodenzwiebel', cultivation_type: 'direct_sowing', cultivation_types: ['direct_sowing', 'pre_cultivation'],
+    growing_methods: [
+      {
+        name: 'Saatzwiebel', cultivation_type: 'direct_sowing', growth_duration_days: 150, harvest_duration_days: 21,
+        row_spacing_cm: 10, distance_within_row_cm: 25,
+      },
+      {
+        name: 'Jungpflanzen', cultivation_type: 'pre_cultivation', growth_duration_days: 100,
+        propagation_duration_days: 50, harvest_duration_days: 21, row_spacing_cm: 20, distance_within_row_cm: 25,
+      },
+    ],
+  });
+  const [seedOnion] = await fixture.getMethodIds(cropId);
+  const planId = await fixture.createPlan({
+    crop: cropId, cultivation_type: 'direct_sowing', growing_method: seedOnion,
+    planting_date: '2026-04-01', area_usage_sqm: 5,
+  });
+  return { cropId, planId };
+}
+
+test.describe('another growing method updates the open plan (#3227)', () => {
+  test('shows dates and plant count before saving, restores them with Escape and saves what it showed', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fixture = await createHarvestFixture(page, request, 'method-change-table');
+    const { planId } = await createOnionPlan(fixture);
+    await page.goto('/app/planting-plans');
+    const row = rowOf(page, planId);
+    const chooseTransplant = async (): Promise<void> => {
+      await cellOf(row, 'cultivation_type').dblclick();
+      await page.getByRole('option', { name: 'Pflanzung · Jungpflanzen', exact: true }).click();
+      await expect(inputOf(row, 'sowing_date')).toHaveValue('10.02.2026');
+      await expect(inputOf(row, 'harvest_date')).toHaveValue('10.07.2026');
+      await expect(cellOf(row, 'harvest_end_date')).toContainText('31.7.2026');
+      await expect(cellOf(row, 'plants_count').locator('input')).toHaveValue('100');
+      for (const field of ['sowing_date', 'harvest_date', 'harvest_end_date', 'plants_count']) {
+        await expect(cellOf(row, field)).toHaveClass(/ofp-cell-linked-highlight/);
+      }
+    };
+
+    await expect(cellOf(row, 'plants_count')).toContainText('200');
+    await chooseTransplant();
+    await page.keyboard.press('Escape');
+    await expect(row).not.toHaveClass(/MuiDataGrid-row--editing/);
+    await expect(cellOf(row, 'sowing_date')).toContainText('1.4.2026');
+    await expect(cellOf(row, 'harvest_date')).toContainText('29.8.2026');
+    await expect(cellOf(row, 'plants_count')).toContainText('200');
+
+    await chooseTransplant();
+    const saved = page.waitForResponse((response) => response.request().method() === 'PUT'
+      && new URL(response.url()).pathname === `/api/planting-plans/${planId}/`);
+    await cellOf(row, 'plants_count').locator('input').press('Enter');
+    expect(await (await saved).json()).toMatchObject({
+      planting_date: '2026-04-01', harvest_date: '2026-07-10', harvest_end_date: '2026-07-31', plants_count: 100,
+    });
+    await expect(cellOf(row, 'sowing_date')).toContainText('10.2.2026');
+    await expect(cellOf(row, 'harvest_end_date')).toContainText('31.7.2026');
+    await expect(cellOf(row, 'plants_count')).toContainText('100');
+  });
+
+  test('shows the chosen crop’s planning type and, with a planting date, the harvest of a new row', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fixture = await createHarvestFixture(page, request, 'method-change-new-row');
+    const { cropId } = await createOnionPlan(fixture);
+    await page.goto('/app/planting-plans');
+    await page.getByRole('button', { name: 'Spalten' }).click();
+    await page.getByRole('checkbox', { name: 'Planungsart' }).check();
+    await page.keyboard.press('Escape');
+    await page.goto(`/app/planting-plans?bedId=${fixture.bedId}&cropId=${cropId}`);
+    const row = page.locator('.MuiDataGrid-row--editing');
+    await expect(cellOf(row, 'planning_type')).toContainText('Satzkultur');
+    await cellOf(row, 'cultivation_type').getByRole('combobox').click();
+    await page.getByRole('option', { name: 'Pflanzung · Jungpflanzen', exact: true }).click();
+    await inputOf(row, 'planting_date').fill('01.04.2026');
+    await expect(inputOf(row, 'harvest_date')).toHaveValue('10.07.2026');
+    await expect(cellOf(row, 'harvest_end_date')).toContainText('31.7.2026');
+  });
+
+  test('shows the same values in the phone form', async ({ page, request }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    const fixture = await createHarvestFixture(page, request, 'method-change-form');
+    const { planId } = await createOnionPlan(fixture);
+    await page.goto('/app/planting-plans');
+    await page.locator(`[data-mobile-card-id="${planId}"]`).getByRole('button', { name: /Aktionen für Anbauplan/ }).click();
+    await page.getByRole('menuitem', { name: 'Bearbeiten', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Anbauplan bearbeiten' });
+    await expect(dialog.getByRole('textbox', { name: 'Pflanzen (≈)' })).toHaveValue('200');
+    await dialog.getByRole('combobox').filter({ hasText: 'Saatzwiebel' }).click();
+    await page.getByRole('option', { name: 'Pflanzung · Jungpflanzen', exact: true }).click();
+    await expect(dialog.getByRole('textbox', { name: 'Aussaattermin' })).toHaveValue('10.02.2026');
+    await expect(dialog.getByRole('textbox', { name: 'Erntebeginn' })).toHaveValue('10.07.2026');
+    await expect(dialog.getByRole('textbox', { name: 'Pflanzen (≈)' })).toHaveValue('100');
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+    await expect(dialog).toBeHidden();
+    expect(await fixture.getPlan(planId)).toMatchObject({ harvest_date: '2026-07-10', plants_count: 100 });
   });
 });

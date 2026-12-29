@@ -10,9 +10,11 @@ Uma série define que cultura cresce em que canteiro e quando. Planeia em três 
 
 Com o botão direito, duplica uma série, por exemplo para uma sementeira escalonada. O campo de pesquisa e **Filtrar** voltam a encontrar registos individuais.
 
-Cada série tem o seu próprio **Tipo de planeamento**, inicialmente o da sua cultura. A coluna **Tipo de planeamento** é apresentada através de **Colunas** para o alterar ou filtrar; no telemóvel, é escolhido no formulário da série. Só pode ser alterado na época em que a série foi criada e enquanto não houver colheitas registadas.
+Cada série tem o seu próprio **Tipo de planeamento**, inicialmente o da sua cultura. A coluna **Tipo de planeamento** é apresentada através de **Colunas** para o alterar ou filtrar; no telemóvel, é escolhido no formulário da série. Só pode ser alterado na época em que a série foi criada e enquanto não houver colheitas registadas. Ao escolher uma cultura, a linha mostra o respetivo tipo de planeamento; um tipo escolhido manualmente mantém-se até a cultura mudar.
 
 Se a cultura oferecer [métodos de cultivo](manual:crops), é escolhido um em **Tipo de cultivo**, na tabela ou no formulário da série, por exemplo «Sementeira direta · Cebola de semente». A série usa então o tipo de cultivo, as durações, os espaçamentos e os períodos sazonais do método; as datas calculadas são recalculadas e as datas de colheita introduzidas mantêm-se. Uma entrada «sem método» usa os valores da cultura. Ao mudar para uma cultura que não tem o método, este é removido.
+
+Ao mudar numa linha a cultura, o tipo de cultivo ou o método de cultivo, a data de sementeira, o início e o fim da colheita e o número de plantas ou a área são atualizados de imediato. Entre a área e o número de plantas, mantém-se o último valor introduzido e o outro é calculado; as células recalculadas ficam destacadas. O que não puder ser calculado sem espaçamento ou duração fica vazio. **Esc** repõe todos os valores. O formulário da série calcula da mesma forma.
 
 ## Datas
 

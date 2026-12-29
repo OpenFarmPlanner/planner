@@ -124,11 +124,11 @@ export function planCropSpacing(
 /** Plants per m² from the spacing the plan uses: its method's, else the crop's effective one. */
 export function planPlantsPerSqm(crop: Crop | null | undefined, value: PlanGrowingMethodValue): number | null {
   const method = planGrowingMethod(crop, value);
-  if (!method || (method.row_spacing_cm == null && method.distance_within_row_cm == null)) {
-    return crop?.plants_per_m2 && crop.plants_per_m2 > 0 ? crop.plants_per_m2 : null;
-  }
   const rowCm = planCropSpacing(crop, value, 'row_spacing_cm');
   const plantCm = planCropSpacing(crop, value, 'distance_within_row_cm');
-  if (!rowCm || !plantCm || !(rowCm > 0) || !(plantCm > 0)) return null;
-  return 10000 / (rowCm * plantCm);
+  const spaced = rowCm && plantCm && rowCm > 0 && plantCm > 0 ? 10000 / (rowCm * plantCm) : null;
+  if (method && (method.row_spacing_cm != null || method.distance_within_row_cm != null)) return spaced;
+  const served = crop?.plants_per_m2 && crop.plants_per_m2 > 0 ? crop.plants_per_m2 : null;
+  // The served density is rounded to two decimals; the server calculates with the spacing itself.
+  return served && spaced && Math.round(spaced * 100) === Math.round(served * 100) ? spaced : served;
 }

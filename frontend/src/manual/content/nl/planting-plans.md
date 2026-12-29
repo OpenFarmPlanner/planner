@@ -10,9 +10,11 @@ Een teelt legt vast welk gewas wanneer op welk bed staat. Je plant in drie weerg
 
 Met de rechtermuisknop dupliceer je een teelt, bijvoorbeeld voor een opeenvolgende zaai. Het zoekveld en **Filteren** vinden afzonderlijke items terug.
 
-Elke teelt heeft een eigen **Planningstype**, eerst dat van het gewas. Toon de kolom **Planningstype** via **Kolommen** om het te wijzigen of erop te filteren; op een telefoon kies je het in het formulier van de teelt. Je kunt het alleen wijzigen in het seizoen waarin de teelt is aangemaakt en zolang er geen oogst is geregistreerd.
+Elke teelt heeft een eigen **Planningstype**, eerst dat van het gewas. Toon de kolom **Planningstype** via **Kolommen** om het te wijzigen of erop te filteren; op een telefoon kies je het in het formulier van de teelt. Je kunt het alleen wijzigen in het seizoen waarin de teelt is aangemaakt en zolang er geen oogst is geregistreerd. Kies je een gewas, dan toont de rij het planningstype daarvan; een type dat je zelf kiest, blijft tot je van gewas wisselt.
 
 Biedt het gewas [teeltmethoden](manual:crops), kies er dan een onder **Teeltwijze**, in de tabel of in het formulier van de teelt, bijvoorbeeld ‘Directe zaai · Zaaiui’. De teelt gebruikt dan de teeltwijze, teeltduren, afstanden en seizoensperioden van die methode; berekende datums worden opnieuw berekend, ingevoerde oogstdatums blijven staan. Een keuze ‘zonder methode’ gebruikt de waarden van het gewas. Kies je een gewas dat de methode niet heeft, dan wordt ze verwijderd.
+
+Wijzig je in een rij het gewas, de teeltwijze of de teeltmethode, dan passen de zaaidatum, het begin en einde van de oogst en het aantal planten of de oppervlakte zich meteen aan. Van oppervlakte en aantal planten blijft de laatst ingevoerde waarde staan en wordt de andere berekend; opnieuw berekende cellen zijn gemarkeerd. Wat zonder plantafstand of teeltduur niet te berekenen is, blijft leeg. **Esc** herstelt alle waarden. Het formulier van de teelt rekent op dezelfde manier.
 
 ## Datums
 

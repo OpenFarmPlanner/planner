@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import fixture from '../../../tests/fixtures/plan_method_change.json';
+import type { Crop, PlanCultivationType } from '../api/types';
+import { planFormAreaAndPlants, planFormHarvestStart } from '../pages/planFormRules';
+import { getHarvestDatesFromPlantingDate, getPlanSowingSchedule } from '../pages/planSowingDate';
+import { createEmptyMobileCreateForm } from '../pages/plantingPlansUtils';
+import { getLinkedAreaOrPlants, type AreaPlantsField } from '../planting-plans/planAreaPlants';
+import { planPlantsPerSqm } from '../planting-plans/planGrowingMethod';
+
+const crop = {
+  id: 1,
+  cultivation_types: ['direct_sowing', 'pre_cultivation'],
+  effective_growing_methods: fixture.crop.methods.map((method, index) => ({
+    ...method, id: index + 1, name: method.key, timing_windows: [], inherited: false,
+  })),
+} as unknown as Crop;
+const methodId = (key: string): number => fixture.crop.methods.findIndex((method) => method.key === key) + 1;
+
+interface Start { method: string; area?: number; plants?: number }
+
+/** The plan as the server serves it after saving the case's starting values. */
+function savedPlan(from: Start): { area: number; plants: number; quantity: number | null } {
+  const density = planPlantsPerSqm(crop, methodId(from.method))!;
+  return from.plants !== undefined
+    ? { area: Number((from.plants / density).toFixed(2)), plants: from.plants, quantity: from.plants }
+    : { area: from.area!, plants: Math.round(from.area! * density), quantity: null };
+}
+
+// The backend saves the same cases in farm/tests/test_plan_method_change.py.
+describe('a plan that gets another growing method (#3227)', () => {
+  it.each(fixture.cases)('$name', ({ from, to, entered, planting_date: plantingDate, expected }) => {
+    const saved = savedPlan(from);
+    const plan = {
+      planting_date: plantingDate,
+      cultivation_type: to.cultivation_type as PlanCultivationType,
+      growing_method: methodId(to.method),
+    };
+
+    const harvest = getHarvestDatesFromPlantingDate(plantingDate, plan, crop);
+    const linked = getLinkedAreaOrPlants(
+      { ...plan, area_m2: saved.area, plants_count: saved.plants, quantity: saved.quantity },
+      crop, entered as AreaPlantsField, 'de-DE',
+    );
+
+    expect({
+      sowing_date: getPlanSowingSchedule(plan, crop)?.sowingDate ?? null,
+      ...harvest,
+      area: saved.area, plants: saved.plants, ...{
+        ...(linked.area_m2 !== undefined ? { area: linked.area_m2 } : {}),
+        ...(linked.plants_count !== undefined ? { plants: linked.plants_count } : {}),
+      },
+    }).toEqual(expected);
+  });
+
+  const form = (values: Record<string, string>) => ({
+    ...createEmptyMobileCreateForm(), crop: '1', growing_method: String(methodId('young_plants')), ...values,
+  });
+
+  it.each([
+    ['the area that was entered', 'area_m2' as const, { area_m2: '5,00', plants_count: '200' }, { plants_count: '100' }],
+    ['the count that was entered', 'plants_count' as const, { area_m2: '5,00', plants_count: '200' }, { area_m2: '10' }],
+    ['the area of an untouched plan', null, { area_m2: '5,00', plants_count: '200' }, { plants_count: '100' }],
+    ['a count typed into an empty form', null, { area_m2: '', plants_count: '30' }, { area_m2: '1,5' }],
+    ['the largest free area, known on save only', null, { area_m2: 'max', plants_count: '200' }, { plants_count: '' }],
+    ['an empty form', null, { area_m2: '', plants_count: '' }, {}],
+  ])('lets the plan form keep %s', (_name, lastEdited, values, expected) => {
+    expect(planFormAreaAndPlants(form(values), crop, undefined, lastEdited, 'de-DE')).toEqual(expected);
+  });
+
+  it('shows no area or count for a method without spacing', () => {
+    const untimed = { growing_method: String(methodId('untimed')) };
+    const values = { ...untimed, area_m2: '5', plants_count: '200' };
+
+    expect(planFormAreaAndPlants(form(values), crop, undefined, null, 'de-DE')).toEqual({ plants_count: '' });
+    expect(planFormAreaAndPlants(form(values), crop, undefined, 'plants_count', 'de-DE')).toEqual({ area_m2: '' });
+  });
+
+  it('keeps a saved harvest in the form only for the crop and method it was calculated for', () => {
+    const plan = { crop: 1, growing_method: methodId('untimed'), planting_date: '2026-04-01', harvest_date: '2026-08-29' };
+    const saved = { growing_method: String(methodId('untimed')) };
+
+    expect(planFormHarvestStart(form(saved), crop, plan, 'de')?.value).toBe('29.08.2026');
+    expect(planFormHarvestStart(form(saved), crop, { ...plan, growing_method: methodId('seed_onion') }, 'de')?.value).toBe('');
+  });
+});

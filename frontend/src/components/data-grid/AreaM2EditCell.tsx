@@ -40,9 +40,10 @@ function AreaM2EditCellComponent(props: AreaM2EditCellProps) {
   const [inputValue, setInputValue] = useState<string>(
     () => getInitialInputValue(value, fallbackValue, locale)
   );
-  const displayedInputValue = hasFocus
-    ? inputValue
-    : getInitialInputValue(value, fallbackValue, locale);
+  const calculatedValue = getInitialInputValue(value, fallbackValue, locale);
+  const displayedInputValue = hasFocus ? inputValue : calculatedValue;
+  // A value calculated while the cell was elsewhere is what focusing it shows (#3227).
+  if (!hasFocus && inputValue !== calculatedValue) setInputValue(calculatedValue);
 
   const selectAll = useCallback((input: HTMLInputElement): void => {
     input.select();
