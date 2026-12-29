@@ -117,8 +117,8 @@ describe('the US English choice', () => {
 
   it('is reduced to en by the preboot resolver in index.html, which sets <html lang="en">', () => {
     const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
-    const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-      .map((match) => match[1]).find((body) => body.includes('ui.language'))!;
+    const script = [...new DOMParser().parseFromString(html, 'text/html').scripts]
+      .map((element) => element.text).find((body) => body.includes('ui.language'))!;
     for (const stored of ['en-US', 'auto', 'en']) {
       const root = { lang: '', dataset: {}, classList: { add: () => undefined }, getAttribute: () => null };
       const documentStub = { documentElement: root };
