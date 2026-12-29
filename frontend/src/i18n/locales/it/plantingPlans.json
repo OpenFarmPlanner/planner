@@ -455,7 +455,8 @@
     "direct_sowing": "La data di semina non rientra nei periodi di semina diretta ({{windows}}).",
     "pre_cultivation": "La data di semina non rientra nei periodi di semina in vivaio ({{windows}}).",
     "planting": "La data di trapianto non rientra nei periodi di trapianto ({{windows}}).",
-    "iconAria": "Data fuori dai periodi"
+    "iconAria": "Data fuori dai periodi",
+    "recommended": "Consigliato: {{windows}}"
   },
   "germination": {
     "cold_period_required": "Il seme richiede un periodo di freddo.",

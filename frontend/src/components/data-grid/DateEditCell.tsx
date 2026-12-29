@@ -8,6 +8,7 @@ import type { GridRenderEditCellParams } from '@mui/x-data-grid';
 import {
   memo,
   useCallback,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -17,6 +18,7 @@ import {
   type MouseEvent,
 } from 'react';
 import { useTranslation } from '../../i18n';
+import { DateEditHint } from './DateEditHint';
 import { formatEditableDate, parseEditableDateText, toGridDateValue, toIsoDateString } from './dateEditCellUtils';
 import { useEditCellNavigation } from './EditCellNavigationContext';
 import { useEditCellTabNavigation } from './useEditCellTabNavigation';
@@ -83,6 +85,8 @@ export interface DateEditCellBoundsProps {
    */
   onCommitted?: (value: Date | null) => void;
   ariaLabel?: string;
+  /** A short note about the date being edited, shown below the field and announced with it. */
+  hint?: string;
   standalone?: {
     initialText?: string;
     onChange: (text: string) => void;
@@ -99,6 +103,8 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
   const language = i18n.resolvedLanguage ?? i18n.language;
   const editCellNavigation = useEditCellNavigation();
   const cellError = useGridEditCellError(params.id, params.field);
+  const hintId = useId();
+  const [fieldElement, setFieldElement] = useState<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const pickerInputRef = useRef<HTMLInputElement | null>(null);
   const isProgrammaticFocusRef = useRef(false);
@@ -263,9 +269,15 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
   const pickerMin = params.minDate != null ? toIsoDateString(params.minDate) ?? undefined : undefined;
   const pickerMax = params.maxDate != null ? toIsoDateString(params.maxDate) ?? undefined : undefined;
 
+  const describedBy = [
+    params.standalone?.errorId ?? cellError.alertId,
+    params.hint ? hintId : undefined,
+  ].filter(Boolean).join(' ') || undefined;
+
   return (
     <>
       <TextField
+        ref={setFieldElement}
         type="text"
         fullWidth
         size="small"
@@ -288,7 +300,7 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
           htmlInput: {
             'aria-label': params.ariaLabel,
             'aria-invalid': Boolean(params.standalone?.errorId || cellError.errorMessage) || undefined,
-            'aria-describedby': params.standalone?.errorId ?? cellError.alertId,
+            'aria-describedby': describedBy,
             tabIndex: params.hasFocus ? 0 : -1,
             inputMode: 'numeric',
             enterKeyHint: params.standalone ? 'done' : undefined,
@@ -347,6 +359,7 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
           pointerEvents: 'none',
         }}
       />
+      {params.hint && <DateEditHint id={hintId} anchor={fieldElement} text={params.hint} />}
     </>
   );
 }
@@ -359,5 +372,6 @@ export const DateEditCell = memo(DateEditCellComponent, (previous, next) => (
   && previous.minDate === next.minDate
   && previous.maxDate === next.maxDate
   && previous.ariaLabel === next.ariaLabel
+  && previous.hint === next.hint
   && previous.standalone === next.standalone
 ));

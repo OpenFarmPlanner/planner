@@ -666,7 +666,12 @@ MUI's stock edit cells didn't fit a few OpenFarmPlanner-specific needs:
   Up/Down arrows increment/decrement the active day/month/year segment
   (with correct month-length/rollover handling), Left/Right move between
   segments, plus a hidden native `<input type="date">` behind a calendar
-  icon as a picker fallback.
+  icon as a picker fallback. An optional `hint` (the recommended period of a
+  planned date, [timing windows](timing-windows.md#recommended-period-at-the-date))
+  is shown by `DateEditHint.tsx` below the input while it has DOM focus. It is
+  a `Popper` without pointer or keyboard handling rather than a tooltip, so
+  it shifts no row, blocks no click and is not dismissed by scrolling; it
+  describes the input through `aria-describedby`.
 - **`dateEditCellUtils.ts`** no longer exports an edit-cell component —
   the component itself was confirmed unused as a `renderEditCell` anywhere
   and removed. The file now only holds the shared

@@ -32,6 +32,7 @@ from farm.services.crop_import.timing_windows import (
     parse_timing_window_cell,
 )
 from farm.services.growing_methods import METHOD_WINDOW_KINDS
+from farm.services.timing_window_check import dates_to_check
 from farm.services.timing_windows import (
     DECADES,
     MAX_ISO_WEEK,
@@ -131,6 +132,29 @@ class SharedFixtureTest(SimpleTestCase):
                     method_timing_windows(sources['crop'], sources['method']),
                     [sources[source][index] for source, index in case['expected']],
                 )
+
+
+class PlanDateKindsTest(SimpleTestCase):
+    """The period recommended at a date is the one the planning check uses (#3209)."""
+
+    def test_checked_kinds_match_the_recommended_ones(self):
+        sowing, planting = date(2026, 3, 1), date(2026, 5, 1)
+        for case in FIXTURE['planDates']:
+            plan = PlantingPlan(
+                cultivation_type=case['cultivation_type'],
+                planned_sowing_date=sowing,
+                planting_date=planting,
+            )
+            crop = Crop(
+                cultivation_type=next(iter(case['crop_cultivation_types']), ''),
+                cultivation_types=case['crop_cultivation_types'],
+            )
+            with self.subTest(case=case['name']):
+                checked = {
+                    kind for kind, _date in dates_to_check(plan, crop)
+                    if kind in case['windowKinds']
+                }
+                self.assertEqual(checked, {case['sowing'], case['planting']} - {None})
 
 
 class MonthsCoveredTest(SimpleTestCase):
@@ -940,18 +964,22 @@ class TimingWindowPlanningHintTest(PlanningWindowsTestCase):
         self.assertEqual(self.findings_for('direct_sowing', date(2026, 4, 1)), [])
         self.assertEqual(self.findings_for('direct_sowing', date(2026, 8, 1)), [('direct_sowing', '2026-08-01')])
 
-    def test_own_propagation_checks_only_the_planting_date_when_there_are_planting_windows(self):
+    def test_own_propagation_checks_the_sowing_and_the_planting_date_each_against_its_window(self):
         self.add_windows(
             decade(3, 'early', 3, 'late', kind='pre_cultivation'),
             weeks(17, 19, kind='planting'),
         )
-        # Planted 2026-04-29 (week 18): fine, although sown 2026-04-01, after the
-        # Anzucht window; the Anzucht window is not checked at all.
-        self.assertEqual(self.findings_for('pre_cultivation', date(2026, 4, 29)), [])
-        # Planted 2026-06-01: one hint, for the planting date only.
+        # Planted 2026-04-22 (week 17), sown 2026-03-25: both inside.
+        self.assertEqual(self.findings_for('pre_cultivation', date(2026, 4, 22)), [])
+        # Planted 2026-04-29 (week 18): fine, but sown 2026-04-01, after the Anzucht window.
+        self.assertEqual(
+            self.findings_for('pre_cultivation', date(2026, 4, 29)),
+            [('pre_cultivation', '2026-04-01')],
+        )
+        # Planted 2026-06-01, sown 2026-05-04: one hint per date.
         self.assertEqual(
             self.findings_for('pre_cultivation', date(2026, 6, 1)),
-            [('planting', '2026-06-01')],
+            [('pre_cultivation', '2026-05-04'), ('planting', '2026-06-01')],
         )
 
     def test_own_propagation_checks_the_sowing_date_without_planting_windows(self):
@@ -1178,9 +1206,13 @@ class TimingWindowEnvironmentPlanningTest(PlanningWindowsTestCase):
             decade(3, 'early', 3, 'late', kind='pre_cultivation'),
             weeks(10, 12, kind='planting', environment='polytunnel'),
         )
-        # In the tunnel the planting date is checked against the tunnel window.
+        # In the tunnel the planting date is checked against the tunnel window and
+        # the sowing date against the general one, as there is no tunnel window for it.
         self.set_environment('polytunnel')
-        self.assertEqual(self.hints('pre_cultivation', date(2026, 3, 16)), [])
+        self.assertEqual(
+            self.hints('pre_cultivation', date(2026, 3, 16)),
+            [('pre_cultivation', '2026-02-16', None)],
+        )
         self.assertEqual(
             self.hints('pre_cultivation', date(2026, 4, 20)),
             [('planting', '2026-04-20', 'polytunnel')],

@@ -446,7 +446,8 @@
     "direct_sowing": "Aussaattermin liegt außerhalb der Direktsaatfenster ({{windows}}).",
     "pre_cultivation": "Aussaattermin liegt außerhalb der Anzuchtfenster ({{windows}}).",
     "planting": "Pflanztermin liegt außerhalb der Pflanzfenster ({{windows}}).",
-    "iconAria": "Termin außerhalb der Zeiträume"
+    "iconAria": "Termin außerhalb der Zeiträume",
+    "recommended": "Empfohlen: {{windows}}"
   },
   "germination": {
     "cold_period_required": "Das Saatgut benötigt eine Kälteperiode.",

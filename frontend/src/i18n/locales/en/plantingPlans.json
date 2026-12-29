@@ -446,7 +446,8 @@
     "direct_sowing": "The sowing date is outside the direct sowing windows ({{windows}}).",
     "pre_cultivation": "The sowing date is outside the propagation windows ({{windows}}).",
     "planting": "The planting date is outside the transplanting windows ({{windows}}).",
-    "iconAria": "Date outside the time windows"
+    "iconAria": "Date outside the time windows",
+    "recommended": "Recommended: {{windows}}"
   },
   "germination": {
     "cold_period_required": "The seed needs a cold period.",
