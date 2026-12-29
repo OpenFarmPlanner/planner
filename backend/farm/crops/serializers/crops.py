@@ -26,6 +26,7 @@ from farm.common.serializer_fields import (
     CentimetersField,
     CropLightField,
     LocalizedDecimalField,
+    MeasurementSerializerMixin,
     _resolve_active_project_from_serializer,
     keep_stored_values,
     text_length_kwargs,
@@ -261,7 +262,7 @@ def serialized_siblings(serializer: serializers.BaseSerializer) -> list[Any]:
     return list(rows.all() if isinstance(rows, models.manager.BaseManager) else rows)
 
 
-class CropSerializer(serializers.ModelSerializer):
+class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
     """Serializer for crop data with unit conversion and supplier helpers."""
     crop_display_name = serializers.SerializerMethodField(read_only=True)
     crop_display_language_code = serializers.SerializerMethodField(read_only=True)

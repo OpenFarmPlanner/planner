@@ -10,6 +10,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import serializers
 
+from farm.common.serializer_fields import MeasurementField
 from farm.history import _current_actor_label, _serialize_instance
 from farm.history.project_restore import (
     capture_project_state,
@@ -17,6 +18,7 @@ from farm.history.project_restore import (
     record_project_checkpoint,
 )
 from farm.history.records import revision_batch, start_batch_operation
+from farm.measurements import LENGTH_PLACES
 from farm.models import BatchOperation, EntityRevision, PlantingPlan
 from farm.services.crop_inheritance import lock_crop_project
 
@@ -96,9 +98,10 @@ class GraphicPlacementRequestSerializer(serializers.Serializer):
     cultivation_type = serializers.ChoiceField(
         choices=PlantingPlan.CULTIVATION_TYPE_CHOICES, required=False
     )
-    estimated_canopy_diameter_m = serializers.DecimalField(
-        max_digits=7,
-        decimal_places=2,
+    estimated_canopy_diameter_m = MeasurementField(
+        max_digits=11,
+        decimal_places=LENGTH_PLACES,
+        metric_places=2,
         allow_null=True,
         required=False,
     )

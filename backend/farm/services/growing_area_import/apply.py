@@ -13,6 +13,7 @@ from farm.models import Bed, BedLayout, Field, FieldLayout, Location, Project, S
 from farm.services.bed_capacity import lock_crop_layout_project
 from farm.services.growing_area_geometry import (
     batched_initial_versions,
+    derive_area,
     geometry_creation_season,
     sync_saved_area,
 )
@@ -66,9 +67,9 @@ def _build_location(project: Project, parsed: ParsedArea) -> Location:
     )
 
 
-def _computed_area(parsed: ParsedArea):
+def _computed_area(parsed: ParsedArea) -> Decimal | None:
     if parsed.length_m is not None and parsed.width_m is not None:
-        return Decimal(str(parsed.length_m * parsed.width_m)).quantize(Decimal('0.1'))
+        return derive_area('bed', parsed.length_m, parsed.width_m)
     return parsed.area_sqm
 
 

@@ -12,9 +12,11 @@ from django.db.models import Q
 from django.db.models.functions import Coalesce
 
 from farm.harvest_window import validate_month_day
+from farm.measurements import AREA_PLACES, LENGTH_PLACES
 
 from .base import TimestampedModel
 from .crops import Crop, CropGrowingMethod
+from .measurement_fields import MeasurementDecimalField
 from .projects import Project
 from .seasons import Season
 from .structure import Bed, Field, Location
@@ -131,8 +133,8 @@ class PlantingPlan(TimestampedModel):
         default=list, blank=True,
         help_text='Stem IDs and coordinates in metres relative to the assigned growing area.',
     )
-    estimated_canopy_diameter_m = models.DecimalField(
-        max_digits=7, decimal_places=2, null=True, blank=True,
+    estimated_canopy_diameter_m = MeasurementDecimalField(
+        max_digits=11, decimal_places=LENGTH_PLACES, metric_places=2, null=True, blank=True,
         validators=[MinValueValidator(Decimal('0.01'))],
         help_text='Optional estimated canopy diameter in metres for each plant in this plan.',
     )
@@ -216,9 +218,10 @@ class PlantingPlan(TimestampedModel):
         help_text='Recorded or estimated harvest end following the operational start.',
     )
     quantity = models.IntegerField(null=True, blank=True, help_text="Number of plants or seeds")
-    area_usage_sqm = models.DecimalField(
-        max_digits=10, 
-        decimal_places=2, 
+    area_usage_sqm = MeasurementDecimalField(
+        max_digits=18,
+        decimal_places=AREA_PLACES,
+        metric_places=2,
         null=True, 
         blank=True,
         help_text="Area in square meters used by this planting plan"
@@ -229,19 +232,19 @@ class PlantingPlan(TimestampedModel):
         null=True, blank=True, validators=[MinValueValidator(1)],
         help_text='Number of planting rows in the bed for this plan; null estimates from the area.',
     )
-    # Millimetres, so a generated layout's plants × in-row spacing is exact (#1582).
-    row_length_m = models.DecimalField(
-        max_digits=8, decimal_places=3, null=True, blank=True,
+    # As fine as the spacing, so a generated layout's plants × in-row spacing is exact (#1582).
+    row_length_m = MeasurementDecimalField(
+        max_digits=11, decimal_places=LENGTH_PLACES, metric_places=3, null=True, blank=True,
         validators=[MinValueValidator(Decimal('0.001'))],
         help_text='Planned length of each row in metres.',
     )
-    row_spacing_m = models.DecimalField(
-        max_digits=6, decimal_places=3, null=True, blank=True,
+    row_spacing_m = MeasurementDecimalField(
+        max_digits=9, decimal_places=LENGTH_PLACES, metric_places=3, null=True, blank=True,
         validators=[MinValueValidator(Decimal('0.001'))],
         help_text='Distance between the rows in metres for this plan; null uses the crop value.',
     )
-    in_row_spacing_m = models.DecimalField(
-        max_digits=6, decimal_places=3, null=True, blank=True,
+    in_row_spacing_m = MeasurementDecimalField(
+        max_digits=9, decimal_places=LENGTH_PLACES, metric_places=3, null=True, blank=True,
         validators=[MinValueValidator(Decimal('0.001'))],
         help_text=(
             'Distance between plants within a row in metres for this plan; '

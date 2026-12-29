@@ -17,6 +17,8 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 
 from config.responses import api_error_response
+from farm.common.serializer_fields import MeasurementField
+from farm.measurements import AREA_PLACES
 from farm.models import PlantingPlan
 from farm.planning.crop_layout_consequences import area_reduction_blocker
 from farm.services.actual_harvest import HARVEST_DATE_FIELDS
@@ -99,8 +101,9 @@ class PlantingPlanCredentialUpdateSerializer(serializers.Serializer):
             'and recalculates its calculated harvest dates.'
         ),
     )
-    area_usage_sqm = serializers.DecimalField(
-        max_digits=10, decimal_places=2, min_value=Decimal('0.01'), required=False,
+    area_usage_sqm = MeasurementField(
+        max_digits=18, decimal_places=AREA_PLACES, metric_places=2,
+        min_value=Decimal('0.01'), required=False,
         help_text='Area of the plan in m²; it must fit the free area of the bed.',
     )
     notes = serializers.CharField(required=False, allow_blank=True, help_text='Plan notes.')
