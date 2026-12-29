@@ -45,7 +45,7 @@ import { formatLocalizedNumber, getActiveFormattingLocale, resolveLocaleFromLang
 import { getPublicCropFormUnitFieldLabel } from '../crop-library/components/publicCropLibrary/formatters';
 import { formatBulkLibraryGroupValue, getBulkLibraryGroupLabel } from './bulkLibraryUpdateFormatters';
 import { MAX_BULK_LIBRARY_UPDATE_CROPS } from './CropBulkSelectionControls';
-import { getSyncPullBlockedReasonKey, isPullBlocked, type PublicCropSyncChoice } from './publicCropSync';
+import { getSyncPullBlockedReasonKey, isGroupPullBlocked, isPullBlocked, type PublicCropSyncChoice } from './publicCropSync';
 import { syncColumnAccent, syncColumnTextColor, syncColumnTint } from './publicCropSyncStyles';
 import type { CropLibraryUpdateTarget } from './useProjectCropSelection';
 
@@ -107,6 +107,8 @@ const OPTION_CARD_SX = {
   alignItems: 'flex-start',
   gap: 0.75,
   minWidth: 0,
+  // Fills the tooltip wrapper of an option that cannot be chosen (a flex box).
+  flexGrow: 1,
   minHeight: 44,
   px: 1,
   py: 0.75,
@@ -220,7 +222,7 @@ function ConflictGroupReviewRow({
     ? PIN_BLOCKED_KEYS[group.pin_blocked_reason] ?? 'library.sync.notPinnableIdentity'
     : null;
   const blockedChanges = group.changes.filter((change) => isPullBlocked(change));
-  const allPullBlocked = group.changes.length > 0 && blockedChanges.length === group.changes.length;
+  const allPullBlocked = isGroupPullBlocked(group);
   const pullBlockedKey = blockedChanges.length > 0
     ? getSyncPullBlockedReasonKey(blockedChanges[0])
     : null;
@@ -455,7 +457,7 @@ export function CropBulkLibraryUpdateDialog({
     const updates: Record<string, BulkLibraryGroupDecision> = {};
     for (const group of item.groups) {
       if (group.classification !== 'conflict') continue;
-      const allPullBlocked = group.changes.length > 0 && group.changes.every((change) => isPullBlocked(change));
+      const allPullBlocked = isGroupPullBlocked(group);
       if (decision === 'keep_local_and_pin' && !group.pinnable) {
         updates[group.group] = 'keep_local';
       } else if (decision === 'take_library' && allPullBlocked) {
@@ -502,14 +504,18 @@ export function CropBulkLibraryUpdateDialog({
 
     if (hasConflicts) {
       if (conflictStrategy === 'take_library') {
-        applyCount += preview.summary.conflict_count;
-        overwriteConflicts = true;
+        const applicable = conflictItems
+          .flatMap((item) => item.groups)
+          .filter((group) => group.classification === 'conflict' && !isGroupPullBlocked(group))
+          .length;
+        applyCount += applicable;
+        overwriteConflicts = applicable > 0;
       } else if (conflictStrategy === 'individual') {
         for (const item of conflictItems) {
           for (const group of item.groups) {
             if (group.classification !== 'conflict') continue;
             const choice = individualDecisions[item.crop_id]?.[group.group] ?? 'keep_local';
-            if (choice === 'take_library') {
+            if (choice === 'take_library' && !isGroupPullBlocked(group)) {
               applyCount += 1;
               overwriteConflicts = true;
             } else if (choice === 'keep_local_and_pin') {
@@ -959,8 +965,7 @@ export function CropBulkLibraryUpdateDialog({
                                   <Box component="ul" sx={{ m: 0, pl: 2, typography: 'body2' }}>
                                     {item.groups.map((group) => {
                                       const blockedChanges = group.changes.filter((change) => isPullBlocked(change));
-                                      const allPullBlocked = group.changes.length > 0
-                                        && blockedChanges.length === group.changes.length;
+                                      const allPullBlocked = isGroupPullBlocked(group);
                                       const pullBlockedKey = blockedChanges.length > 0
                                         ? getSyncPullBlockedReasonKey(blockedChanges[0])
                                         : null;
