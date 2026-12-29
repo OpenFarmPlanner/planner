@@ -28,7 +28,8 @@ class PlanMethodChangeTest(ProjectApiTestCase):
     def _crop(self, number: int) -> tuple[Crop, dict[str, int]]:
         crop = Crop.objects.create(
             project=self.project, name=f'Method crop {number}',
-            cultivation_types=['direct_sowing', 'pre_cultivation'], cultivation_type='direct_sowing',
+            cultivation_types=['direct_sowing', 'pre_cultivation'],
+            cultivation_type='direct_sowing',
         )
         methods = {}
         for position, values in enumerate(FIXTURE['crop']['methods']):
