@@ -30,7 +30,7 @@ Durante uma atualização, o OpenFarmPlanner não consegue guardar durante pouco
 
 ## Como mudo o idioma?
 
-Escolha o idioma da aplicação nas **Definições da conta**. Sem escolha, segue o navegador. O idioma do manual escolhe-se com o seletor de idioma no topo da página.
+Escolha o idioma da aplicação nas **Definições da conta**. Sem escolha, segue o navegador. O idioma do manual escolhe-se com o seletor de idioma no topo da página. O inglês existe como **English (UK)** e **English (US)** com os mesmos textos; só muda a forma de escrever as datas (1 de abril de 2026 é `01/04/2026` ou `4/1/2026`). Sem escolha, cada dispositivo usa English (US) se o navegador estiver em `en-US` e o fuso horário for dos Estados Unidos; caso contrário, English (UK).
 
 ## Os dados da demonstração são guardados?
 

@@ -33,6 +33,8 @@ import { updateUiLanguage } from '../auth/authApi';
 import { useRouteLanguage } from './routeLanguage';
 import {
   AUTO_LANGUAGE,
+  US_ENGLISH,
+  type LanguageChoice,
   type LanguagePreference,
   type SupportedLanguage,
   detectBrowserLanguage,
@@ -43,10 +45,13 @@ import {
   writePendingLanguageChoice,
   writeStoredLanguagePreference,
 } from './languages';
+import { resolveEnglishVariant, setEnglishVariant } from './englishVariant';
 
 export interface LanguagePreferenceState {
   /** The language currently rendered: the URL's on public pages, otherwise the preference's. */
   language: SupportedLanguage;
+  /** The entry of a language selection that is in effect: `language`, or US English. */
+  choice: LanguageChoice;
   /** The stored preference, which may be `auto`. */
   preference: LanguagePreference;
   /** Whether the preference is persisted to the account (vs. local only). */
@@ -81,6 +86,12 @@ export function useLanguagePreference(): LanguagePreferenceState {
   // untouched and applies again on the next non-public route.
   const routeLanguage = useRouteLanguage();
   const language = routeLanguage ?? resolveLanguage(preference);
+  const englishVariant = resolveEnglishVariant(preference);
+  const choice: LanguageChoice = language === 'en' && englishVariant === US_ENGLISH ? US_ENGLISH : language;
+
+  useEffect(() => {
+    setEnglishVariant(englishVariant);
+  }, [englishVariant]);
 
   // Keep i18next in step with the resolved preference. Guarded so an
   // unchanged language never triggers a re-render loop.
@@ -180,6 +191,7 @@ export function useLanguagePreference(): LanguagePreferenceState {
       // Pending until the account holds it: saved right away when signed in,
       // otherwise (or if that save fails) on the next signed-in load.
       writePendingLanguageChoice(normalized);
+      setEnglishVariant(resolveEnglishVariant(normalized));
       // On a public page the switcher also navigates to the counterpart URL,
       // which then fixes the language; don't flip the current page's text
       // ahead of that navigation.
@@ -196,6 +208,7 @@ export function useLanguagePreference(): LanguagePreferenceState {
 
   return {
     language,
+    choice,
     preference,
     isPersistedToAccount: Boolean(user),
     setPreference,

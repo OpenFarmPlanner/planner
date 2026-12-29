@@ -9,6 +9,7 @@
  */
 import { csrfHeader, ensureCsrfCookie, request } from './authApi';
 import { getCurrentUiLanguage } from '../i18n';
+import { getAccountLanguageParam } from '../i18n/languages';
 import { readCookie } from '../utils/cookies';
 
 export type SocialProviderId = 'google' | 'microsoft';
@@ -84,7 +85,7 @@ export async function startSocialLogin(
   // Only login can create a new account; send the displayed UI language so the
   // backend can store it instead of leaving new accounts on `auto`.
   if (process === 'login') {
-    appendHiddenField(form, 'language', getCurrentUiLanguage());
+    appendHiddenField(form, 'language', getAccountLanguageParam(getCurrentUiLanguage()));
   }
 
   document.body.appendChild(form);

@@ -14,7 +14,6 @@ from dataclasses import field as dataclass_field
 from typing import Any
 
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ObjectDoesNotExist
 from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import transaction
 from django.db.models import Q
@@ -24,7 +23,11 @@ from rest_framework.exceptions import ValidationError as ApiValidationError
 
 from accounts.public_identity import get_public_user_label
 from accounts.trust import contributor_trust_enabled
-from config.languages import SUPPORTED_LANGUAGE_CODES, normalize_language_tag
+from config.languages import (
+    SUPPORTED_LANGUAGE_CODES,
+    explicit_ui_language,
+    normalize_language_tag,
+)
 from crops.models import CropSpecies
 from crops.permissions import (
     is_public_library_admin,
@@ -7064,11 +7067,7 @@ def dismiss_change_proposal_notifications(proposal: PublicCropChangeProposal) ->
 
 def _recipient_language(user: User) -> str:
     """The recipient's chosen UI language, or '' when it follows the browser."""
-    try:
-        language = user.project_settings.ui_language
-    except ObjectDoesNotExist:
-        return ''
-    return '' if language == 'auto' else language
+    return explicit_ui_language(user)
 
 
 def notify_change_proposal_reviewed(

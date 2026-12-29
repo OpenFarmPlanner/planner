@@ -9,7 +9,7 @@ test('releases the demo bed preview on picker cancel, pointer movement, scroll a
   });
   await page.goto('/app/account-settings');
   await page.getByRole('combobox', { name: 'Sprache' }).click();
-  await page.getByRole('option', { name: 'English', exact: true }).click();
+  await page.getByRole('option', { name: 'English (UK)', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await page.goto('/app/planting-plans');
   const grid = page.getByRole('grid');

@@ -32,9 +32,36 @@ export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number]['code'];
 /** Last resort when nothing else resolves — matches the backend default. */
 export const FALLBACK_LANGUAGE: SupportedLanguage = 'en';
 
-/** Stored preference: an explicit language, or "follow the browser". */
+/**
+ * US English: not a language of its own (texts, crop names, emails and public
+ * pages are those of `en`), only a choice that changes how dates are written
+ * (`englishVariant.ts`). A plain `en` is British English.
+ */
+export const US_ENGLISH = 'en-US';
+
+/** What can be picked in a language selection. */
+export type LanguageChoice = SupportedLanguage | typeof US_ENGLISH;
+
+/** Stored preference: an explicit choice, or "follow the browser". */
 export const AUTO_LANGUAGE = 'auto';
-export type LanguagePreference = SupportedLanguage | typeof AUTO_LANGUAGE;
+export type LanguagePreference = LanguageChoice | typeof AUTO_LANGUAGE;
+
+/** The entries of every language selection, each named in its own language. */
+interface LanguageOption {
+  value: LanguageChoice;
+  code: SupportedLanguage;
+  label: string;
+}
+
+export const LANGUAGE_OPTIONS: readonly LanguageOption[] =
+  SUPPORTED_LANGUAGES.flatMap(({ code, label }): LanguageOption[] => (
+    code === 'en'
+      ? [
+        { value: code, code, label: 'English (UK)' },
+        { value: US_ENGLISH, code, label: 'English (US)' },
+      ]
+      : [{ value: code, code, label }]
+  ));
 
 export const LANGUAGE_STORAGE_KEY = 'ui.language';
 
@@ -74,13 +101,20 @@ export function supportsRegionalCropNames(language: string | null | undefined): 
   return normalized !== null && REGIONAL_CROP_NAME_LANGUAGES.has(normalized);
 }
 
+/** Like {@link normalizeLanguageTag}, but keeps the US English choice apart. */
+function normalizeLanguageChoice(value: string): LanguageChoice | null {
+  return value.trim().toLowerCase().replace(/_/g, '-') === US_ENGLISH.toLowerCase()
+    ? US_ENGLISH
+    : normalizeLanguageTag(value);
+}
+
 /** Validate a stored/served preference value, defaulting to `auto`. */
 export function normalizeLanguagePreference(value: string | null | undefined): LanguagePreference {
   const normalized = (value ?? '').trim().toLowerCase();
   if (normalized === AUTO_LANGUAGE) {
     return AUTO_LANGUAGE;
   }
-  return normalizeLanguageTag(normalized) ?? AUTO_LANGUAGE;
+  return normalizeLanguageChoice(normalized) ?? AUTO_LANGUAGE;
 }
 
 /**
@@ -119,7 +153,7 @@ export function readStoredLanguagePreference(): LanguagePreference | null {
     if (normalized === AUTO_LANGUAGE) {
       return AUTO_LANGUAGE;
     }
-    return normalizeLanguageTag(normalized);
+    return normalizeLanguageChoice(normalized);
   } catch {
     // Private mode / storage disabled: fall back to browser detection rather
     // than breaking the app.
@@ -207,7 +241,7 @@ export function resolveLanguage(
   browserLanguage: SupportedLanguage = detectBrowserLanguage(),
 ): SupportedLanguage {
   if (preference && preference !== AUTO_LANGUAGE) {
-    return preference;
+    return preference === US_ENGLISH ? 'en' : preference;
   }
   return browserLanguage;
 }
@@ -223,9 +257,33 @@ export function resolveInitialLanguage(): SupportedLanguage {
   return resolveLanguage(readStoredLanguagePreference());
 }
 
-/** Human-readable label for a language, in that language. */
-export function getLanguageLabel(code: SupportedLanguage): string {
+/** The name of a language in that language, without a regional variant. */
+export function getLanguageName(code: SupportedLanguage): string {
   return SUPPORTED_LANGUAGES.find((entry) => entry.code === code)?.label ?? code;
+}
+
+/** The entry of the language selections for a choice, in its own language. */
+export function getLanguageLabel(choice: LanguageChoice): string {
+  return LANGUAGE_OPTIONS.find((entry) => entry.value === choice)?.label ?? choice;
+}
+
+/**
+ * The language to send when an account is created (registration, social
+ * sign-in, guest demo), which the backend stores as its preference.
+ *
+ * An English that only follows the browser is sent as `auto`, so every device
+ * keeps deciding between British and US notation; other languages are stored
+ * as displayed.
+ */
+export function getAccountLanguageParam(uiLanguage: SupportedLanguage): LanguagePreference {
+  if (uiLanguage !== 'en') {
+    return uiLanguage;
+  }
+  const preference = readPendingLanguageChoice() ?? readStoredLanguagePreference();
+  if (preference === US_ENGLISH || preference === 'en') {
+    return preference;
+  }
+  return detectBrowserLanguage() === 'en' ? AUTO_LANGUAGE : 'en';
 }
 
 /** All supported languages with the current UI language first, followed by the rest in shared order. */

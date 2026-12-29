@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
 import type { PlantingPlan } from '../src/api/types';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
@@ -14,7 +14,7 @@ async function createLocalizedDateFixture(
   page: Page,
   request: APIRequestContext,
   scenario: string,
-  language: 'nl' | 'fr' | 'en' | 'sv',
+  language: 'nl' | 'fr' | 'en' | 'sv' | 'auto',
 ): Promise<LocalizedDateFixture> {
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
   await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: language });
@@ -206,5 +206,90 @@ test.describe('planting plans localized dates (#3073)', () => {
     expect((await save).ok()).toBeTruthy();
     await expect(cell).toHaveText('2026-04-02');
     expect((await fixture.getPlan()).planting_date).toBe('2026-04-02');
+  });
+
+  test('automatic English follows a US browser in a US time zone, and an explicit choice travels with the account (#3230)', async ({ browser, request }) => {
+    const viewport = { width: 1400, height: 900 };
+    const boston = await browser.newContext({ locale: 'en-US', timezoneId: 'America/New_York', viewport });
+    const vienna = await browser.newContext({ locale: 'en-US', timezoneId: 'Europe/Vienna', viewport });
+    const toronto = await browser.newContext({ locale: 'en-CA', timezoneId: 'America/Toronto', viewport });
+    // The sign-in helper reads German labels; the fixture then switches this device to automatic.
+    await boston.addInitScript(() => {
+      if (!window.localStorage.getItem('ui.language')) window.localStorage.setItem('ui.language', 'de');
+    });
+    try {
+      const page = await boston.newPage();
+      const scenario = `localized-dates-us-${Date.now()}`;
+      const fixture = await createLocalizedDateFixture(page, request, scenario, 'auto');
+      const sowingCell = (target: Page) =>
+        target.locator(`[role="row"][data-id="${fixture.planId}"] [data-field="sowing_date"]`);
+      const openPlans = async (target: Page) => {
+        await target.goto('/app/planting-plans');
+        await target.getByRole('button', { name: /^Date view / }).click();
+        await target.getByRole('menuitemradio', { name: 'Planned', exact: true }).click();
+      };
+      /** Signs in on another device with the account the first one created. */
+      const signInElsewhere = async (context: BrowserContext) => {
+        const other = await context.newPage();
+        await other.goto('/login');
+        await other.context().addCookies(await boston.cookies());
+        await other.evaluate(
+          (projectId) => window.localStorage.setItem('activeProjectId', projectId),
+          await page.evaluate(() => window.localStorage.getItem('activeProjectId') ?? ''),
+        );
+        return other;
+      };
+
+      await openPlans(page);
+      const cell = sowingCell(page);
+      const input = cell.getByRole('textbox');
+      await expect(cell).toHaveText('5/1/2026');
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+      await cell.dblclick();
+      await expect(input).toHaveAttribute('placeholder', 'MM/DD/YYYY');
+      await expect(input).toHaveValue('05/01/2026');
+      await input.fill('4/1/2026');
+      const save = page.waitForResponse((res) =>
+        new URL(res.url()).pathname === `/api/planting-plans/${fixture.planId}/` && res.request().method() === 'PUT');
+      await input.press('Enter');
+      expect((await save).ok()).toBeTruthy();
+      await expect(cell).toHaveText('4/1/2026');
+      expect((await fixture.getPlan()).planting_date).toBe('2026-04-01');
+
+      await cell.dblclick();
+      await input.fill('13/1/2026');
+      await input.press('Enter');
+      await expect(page.getByText('Enter a valid sowing date.')).toBeVisible();
+      expect((await fixture.getPlan()).planting_date).toBe('2026-04-01');
+      await input.press('Escape');
+
+      const search = page.getByRole('searchbox', { name: 'Search planting plans' });
+      await search.fill('4/1/2026');
+      await expect(cell).toHaveText('4/1/2026');
+      await search.fill('1/4/2026');
+      await expect(cell).toHaveCount(0);
+
+      for (const context of [vienna, toronto]) {
+        const other = await signInElsewhere(context);
+        await openPlans(other);
+        await expect(sowingCell(other)).toHaveText('01/04/2026');
+        await other.close();
+      }
+
+      // An explicit choice wins over the device, at once and on the next one.
+      await page.goto('/app/account-settings');
+      await page.getByRole('combobox', { name: 'Language' }).click();
+      const stored = page.waitForResponse((res) => res.url().includes('/auth/account/language/'));
+      await page.getByRole('option', { name: 'English (US)' }).click();
+      expect((await stored).ok()).toBeTruthy();
+      await expect(page.getByRole('combobox', { name: 'Language' })).toHaveText('English (US)');
+
+      const elsewhere = await signInElsewhere(vienna);
+      await openPlans(elsewhere);
+      await expect(sowingCell(elsewhere)).toHaveText('4/1/2026');
+    } finally {
+      await Promise.all([boston.close(), vienna.close(), toronto.close()]);
+    }
   });
 });
