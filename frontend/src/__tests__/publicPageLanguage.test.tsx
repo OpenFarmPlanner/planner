@@ -11,7 +11,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import i18n from '../i18n/config';
-import { LANGUAGE_STORAGE_KEY, readStoredLanguagePreference } from '../i18n/languages';
+import { LANGUAGE_STORAGE_KEY, readStoredLanguagePreference, writeStoredLanguagePreference } from '../i18n/languages';
 import RouteLanguageSync from '../i18n/RouteLanguageSync';
 import LanguageSynchronizer from '../i18n/LanguageSynchronizer';
 import { PublicLanguageSwitcher } from '../i18n/LanguageSwitcher';
@@ -112,6 +112,15 @@ describe('public page language', () => {
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/en/legal-notice'));
     await waitFor(() => expect(i18n.resolvedLanguage).toBe('en'));
     expect(readStoredLanguagePreference()).toBe('en');
+  });
+
+  it.each(['en', 'en-US'] as const)('keeps the short language name on the button with "%s" stored', async (stored) => {
+    writeStoredLanguagePreference(stored);
+    renderAt('/en/legal-notice', <PublicLanguageSwitcher />);
+
+    const label = stored === 'en' ? 'English (UK)' : 'English (US)';
+    const button = await screen.findByRole('button', { name: (name) => name.includes(label) });
+    expect(button).toHaveTextContent(/^English$/);
   });
 
   it('points internal links at the URLs of the page language', async () => {

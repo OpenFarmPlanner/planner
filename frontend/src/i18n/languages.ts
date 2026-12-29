@@ -257,6 +257,11 @@ export function resolveInitialLanguage(): SupportedLanguage {
   return resolveLanguage(readStoredLanguagePreference());
 }
 
+/** The name of a language in that language, without a regional variant. */
+export function getLanguageName(code: SupportedLanguage): string {
+  return SUPPORTED_LANGUAGES.find((entry) => entry.code === code)?.label ?? code;
+}
+
 /** The entry of the language selections for a choice, in its own language. */
 export function getLanguageLabel(choice: LanguageChoice): string {
   return LANGUAGE_OPTIONS.find((entry) => entry.value === choice)?.label ?? choice;

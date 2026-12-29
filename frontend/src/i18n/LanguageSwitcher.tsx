@@ -38,6 +38,7 @@ import {
   type LanguageChoice,
   type LanguagePreference,
   getLanguageLabel,
+  getLanguageName,
 } from './languages';
 import { useLanguagePreference } from './useLanguagePreference';
 import { useCurrentPublicPage } from './routeLanguage';
@@ -65,8 +66,11 @@ function appRootContainer(): HTMLElement | null {
  */
 export function PublicLanguageSwitcher({ dense = false, sx }: { dense?: boolean; sx?: SxProps<Theme> }) {
   const { t } = useTranslation('common');
-  const { choice, setPreference } = useLanguagePreference();
+  const { language, choice, setPreference } = useLanguagePreference();
   const publicPage = useCurrentPublicPage()?.page ?? null;
+  // Public pages read the same in British and US English, and their phone
+  // header has no room for the longer name next to the wordmark.
+  const visibleLabel = publicPage ? getLanguageName(language) : getLanguageLabel(choice);
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const menuId = useId();
   const buttonId = useId();
@@ -115,7 +119,7 @@ export function PublicLanguageSwitcher({ dense = false, sx }: { dense?: boolean;
           ...(Array.isArray(sx) ? sx : [sx]),
         ]}
       >
-        {getLanguageLabel(choice)}
+        {visibleLabel}
       </Button>
       <Menu
         id={menuId}
