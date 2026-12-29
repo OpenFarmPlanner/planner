@@ -10,15 +10,11 @@ from rest_framework import permissions, status
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
 from config.responses import api_error_response
 
-from .social_linking import has_other_login_method
+from .social_linking import PROVIDER_NAMES, has_other_login_method
 from .social_urls import PROVIDER_ADAPTERS
-
-PROVIDER_NAMES = {
-    'google': 'Google',
-    'microsoft': 'Microsoft',
-}
 
 
 def _de(message: str) -> str:

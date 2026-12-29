@@ -108,3 +108,12 @@ msgstr "Compte la langue enregistrée dans les paramètres du compte, et non le 
 
 msgid "Verwaltungsübersicht"
 msgstr "Vue d’ensemble d’administration"
+
+msgid "Nutzer mit SSO-Verknüpfung"
+msgstr "Utilisateurs avec SSO associé"
+
+msgid "Nutzer ohne SSO-Verknüpfung"
+msgstr "Utilisateurs sans SSO associé"
+
+msgid "SSO-Zahlen erfassen verknüpfte Anmeldemethoden, nicht tatsächliche Anmeldungen. Ein Konto mit mehreren Anbietern zählt bei jedem davon, die Anbieterzahlen können sich daher überschneiden."
+msgstr "Les chiffres SSO comptent les méthodes de connexion associées, pas les connexions effectives. Un compte avec plusieurs fournisseurs compte pour chacun d’eux ; les chiffres par fournisseur peuvent donc se chevaucher."

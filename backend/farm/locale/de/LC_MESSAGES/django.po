@@ -108,3 +108,12 @@ msgstr "Gezählt wird die in den Kontoeinstellungen gespeicherte Sprache, nicht 
 
 msgid "Verwaltungsübersicht"
 msgstr "Verwaltungsübersicht"
+
+msgid "Nutzer mit SSO-Verknüpfung"
+msgstr "Nutzer mit SSO-Verknüpfung"
+
+msgid "Nutzer ohne SSO-Verknüpfung"
+msgstr "Nutzer ohne SSO-Verknüpfung"
+
+msgid "SSO-Zahlen erfassen verknüpfte Anmeldemethoden, nicht tatsächliche Anmeldungen. Ein Konto mit mehreren Anbietern zählt bei jedem davon, die Anbieterzahlen können sich daher überschneiden."
+msgstr "SSO-Zahlen erfassen verknüpfte Anmeldemethoden, nicht tatsächliche Anmeldungen. Ein Konto mit mehreren Anbietern zählt bei jedem davon, die Anbieterzahlen können sich daher überschneiden."
