@@ -4,6 +4,12 @@ import type { GridRowId, GridRowModesModel } from '@mui/x-data-grid';
 import type { Dispatch, MutableRefObject, ReactNode, SetStateAction } from 'react';
 import type { EditableDataGridCommandApi, EditableRow } from '../types';
 
+type RestartRowEditsOptions<T> = {
+  keepFocus?: boolean;
+  getValues?: (row: T) => Partial<T>;
+  onlyMissingEditors?: boolean;
+};
+
 interface UseDataGridCommandApiParams<T extends EditableRow> {
   commandApiRef?: MutableRefObject<EditableDataGridCommandApi | null>;
   selectedRowIds: GridRowId[];
@@ -18,7 +24,8 @@ interface UseDataGridCommandApiParams<T extends EditableRow> {
   applySavedRowValues: (rowId: GridRowId, values: Partial<T>) => void;
   resolveSaveError: (rowId: GridRowId, values: Partial<T>, focusField: string) => Promise<void>;
   restartRowEdits: (
-    matches: (row: T) => boolean, options?: { keepFocus?: boolean; getValues?: (row: T) => Partial<T> },
+    matches: (row: T) => boolean,
+    options?: RestartRowEditsOptions<T>,
   ) => void;
   setEditCellValues: (rowId: GridRowId, getValues: (row: T) => Partial<T>) => Promise<void>;
   showEditError: (message: string, action: ReactNode) => void;
@@ -80,7 +87,7 @@ export function useDataGridCommandApi<T extends EditableRow>({
       resolveSaveError: (rowId, values, focusField) => resolveSaveError(rowId, values as Partial<T>, focusField),
       restartRowEdits: (matches, options) => restartRowEdits(
         matches as (row: T) => boolean,
-        options as { keepFocus?: boolean; getValues?: (row: T) => Partial<T> } | undefined,
+        options as RestartRowEditsOptions<T> | undefined,
       ),
       setEditCellValues: (rowId, getValues) => setEditCellValues(rowId, (row) => getValues(row) as Partial<T>),
       showEditError,

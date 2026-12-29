@@ -20,7 +20,7 @@ import { formatCalendarDate } from '../utils/dateFormat';
 import { PlanDateComparisonText } from './PlantingPlanExecutionDates';
 import {
   hasInformativeDateComparison, isFutureActualDate, planDateDeviation,
-  type PlantingPlanDateComparison, type PlantingPlanDateMode,
+  type ActualPlanDateDraft, type ActualPlanDateDrafts, type PlantingPlanDateComparison, type PlantingPlanDateMode,
 } from './plantingPlanActualDates';
 import { formatDateToAPI } from '../utils/isoDate';
 
@@ -178,15 +178,6 @@ export const ActualOnlyPlanDateCell = memo(function ActualOnlyPlanDateCell({ dat
     </CellHint>
   </FullCellTooltip>;
 });
-
-/** `notice` is the refusal shown in the grid's error alert, `offersPlanned` whether it has the button. */
-interface ActualPlanDateDraft {
-  text?: string;
-  notice?: string;
-  offersPlanned?: boolean;
-}
-
-export type ActualPlanDateDrafts = Map<string, ActualPlanDateDraft>;
 
 /** The grid's error alert, which refuses a date in the future and offers the planned one (#3205). */
 export interface FutureActualDateAlert {
