@@ -9,6 +9,8 @@ is a short exchange on one contribution, not a chat:
   deleted after sending.
 - Only the contributor and moderators read or send them, through browser
   sessions only: no API token, MCP client or project admin reaches a thread.
+- The list also holds the moderator's decision at its place in time: always
+  for a partial approval, otherwise only when it came with a note.
 - A message never changes the contribution's status, values or revision. The
   proposal row is only locked (``SELECT ... FOR UPDATE``), like a decision,
   withdrawal or merge locks it, so a message and such an action are
@@ -195,10 +197,18 @@ def _author_label(message: Message, viewer: Any) -> tuple[str | None, bool]:
 
 
 def _decision_entry(proposal: PublicCropChangeProposal) -> dict[str, Any] | None:
-    """The moderator's decision note at its place in time, when there is one."""
+    """The moderator's decision at its place in time.
+
+    A partial approval always has one, with the outcome per field group (#3233).
+    A complete decision has one only with a note; its status says the rest.
+    """
     if proposal.status not in _DECISION_STATUSES or proposal.reviewed_at is None:
         return None
-    if not proposal.review_note:
+    # Imported late: ``contributions`` reaches back here through the proposal services.
+    from farm.services.contributions import decision_group_outcomes
+
+    partial = proposal.status == Proposal.STATUS_PARTIALLY_APPROVED
+    if not partial and not proposal.review_note:
         return None
     return {
         'id': None,
@@ -208,6 +218,7 @@ def _decision_entry(proposal: PublicCropChangeProposal) -> dict[str, Any] | None
         'is_self': False,
         'status': proposal.status,
         'body': proposal.review_note,
+        'groups': decision_group_outcomes(proposal) if partial else [],
         'created_at': proposal.reviewed_at,
         'handled': True,
     }

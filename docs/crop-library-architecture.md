@@ -235,7 +235,10 @@ The public Crop Library follows an open-data model:
   pull, and the copy stays "modified" because the field still differs. The
   previews mark the field with `pull_blocked_reason:
   "library_value_out_of_range"`, the bulk result lists it per crop in
-  `blocked_fields` (`library_pull_blocked_reason`). Importing such an entry
+  `blocked_fields` (`library_pull_blocked_reason`). The bulk preview's
+  safe update and safe fill counts leave out a group whose every field is
+  skipped, and such a conflict does not count as something the update would
+  apply (#3236). Importing such an entry
   as a new crop is refused with a field error.
 - The library page's "Im Projekt aktualisieren" button is disabled when there
   is nothing to pull. `PublicCropSerializer.project_import_status` carries

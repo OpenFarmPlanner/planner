@@ -31,6 +31,7 @@ from farm.models import (
     ProjectMembership,
     PublicCrop,
     PublicCropChangeProposal,
+    PublicCropChangeProposalInternalNote,
     PublicCropChangeProposalMessage,
 )
 from farm.services import contribution_messages
@@ -40,6 +41,7 @@ from farm.services.public_crop_proposal_bulk import (
     preview_bulk_approval,
 )
 from farm.services.public_crop_proposals import edit_proposal_base, withdraw_change_proposal
+from farm.services.public_crops import notify_change_proposal_reviewed
 from notifications.models import Notification
 
 User = get_user_model()
@@ -156,6 +158,20 @@ class ContributionMessagesTestBase(APITestCase):
         return self._session(self.contributor).post(
             _contributor_url(proposal.pk), {'body': body}, format='json',
         )
+
+    def _decide_partially(self, proposal: PublicCropChangeProposal, review_note: str) -> None:
+        proposal.status = PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED
+        proposal.review_note = review_note
+        proposal.group_decisions = [
+            {'group': 'notes', 'fields': ['notes'], 'decision': 'accept', 'note': ''},
+            {
+                'group': 'seed_depth_cm', 'fields': ['seed_depth_cm'], 'decision': 'reject',
+                'note': 'No source.',
+            },
+        ]
+        proposal.reviewed_by = self.moderator
+        proposal.reviewed_at = timezone.now()
+        proposal.save()
 
     def _notifications(self, user: Any, notification_type: str) -> list[Notification]:
         return list(
@@ -329,6 +345,69 @@ class ContributorReplyTests(ContributionMessagesTestBase):
         self.assertEqual(entries[0]['author_label'], 'Mona Reviewer')
         self.assertTrue(entries[1]['is_self'])
         self.assertNotIn('email', str(entries))
+
+    def test_thread_shows_a_partial_decision_with_and_without_note_at_its_place(self) -> None:
+        for note in ('', 'Please cite a source.'):
+            with self.subTest(note=note):
+                proposal = self._proposal()
+                self._ask(proposal, 'Question')
+                self._decide_partially(proposal, note)
+                self._reply(proposal, 'Here is one')
+                thread = self._session(self.contributor).get(_contributor_url(proposal.pk)).data
+                entries = thread['entries']
+                self.assertEqual(
+                    [(entry['kind'], entry['body']) for entry in entries],
+                    [('message', 'Question'), ('decision', note), ('message', 'Here is one')],
+                )
+                self.assertEqual(entries[1]['status'], 'partially_approved')
+                self.assertEqual(entries[1]['groups'], [
+                    {'fields': ['notes'], 'decision': 'accept'},
+                    {'fields': ['seed_depth_cm'], 'decision': 'reject', 'note': 'No source.'},
+                ])
+                self.assertNotIn('groups', entries[0])
+
+    def test_thread_and_notification_list_the_same_partial_decision(self) -> None:
+        proposal = self._proposal()
+        self._decide_partially(proposal, '')
+        notify_change_proposal_reviewed(proposal)
+        notification = self._notifications(
+            self.contributor, Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
+        )[0]
+        entries = self._session(self.contributor).get(_contributor_url(proposal.pk)).data['entries']
+        self.assertEqual(entries[0]['groups'], notification.context['groups'])
+
+    def test_complete_decisions_add_an_entry_only_with_a_note(self) -> None:
+        for status_value in (
+            PublicCropChangeProposal.STATUS_APPROVED, PublicCropChangeProposal.STATUS_REJECTED,
+        ):
+            for note, count in (('', 0), ('Thanks', 1)):
+                with self.subTest(status=status_value, note=note):
+                    proposal = self._proposal(status_value=status_value, review_note=note)
+                    PublicCropChangeProposal.objects.filter(pk=proposal.pk).update(
+                        group_decisions=[{
+                            'group': 'notes', 'fields': ['notes'], 'decision': 'reject',
+                            'note': 'No source.',
+                        }],
+                    )
+                    client = self._session(self.contributor)
+                    entries = client.get(_contributor_url(proposal.pk)).data['entries']
+                    self.assertEqual(len(entries), count)
+                    if entries:
+                        self.assertEqual(entries[0]['groups'], [])
+
+    def test_partial_decision_thread_never_contains_internal_notes(self) -> None:
+        proposal = self._proposal()
+        self._decide_partially(proposal, '')
+        PublicCropChangeProposalInternalNote.objects.create(
+            proposal=proposal, author=self.moderator, body='Internal remark',
+        )
+        for client, url in (
+            (self._session(self.contributor), _contributor_url(proposal.pk)),
+            (self._session(self.moderator), _moderator_url(proposal.pk)),
+        ):
+            response = client.get(url)
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            self.assertNotIn('Internal remark', str(response.data['entries']))
 
     def test_thread_stays_when_a_pending_contribution_gets_a_new_revision(self) -> None:
         from farm.services.public_crop_proposal_dedupe import submit_edit_proposal

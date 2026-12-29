@@ -1,0 +1,28 @@
+id = "3211-automatic-tasks-hint"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Bei den Aufgabenvorlagen einer Kultur steht jetzt, dass Aufgaben für Anzucht, Aussaat, Pflanzung und Ernte automatisch entstehen."
+
+[text.en]
+summary = "The task templates of a crop now say that tasks for propagation, sowing, planting and harvest are created automatically."
+
+[text.fr]
+summary = "Les modèles de tâches d’une culture précisent que les tâches de pépinière, semis, plantation et récolte sont créées automatiquement."
+
+[text.es]
+summary = "Las plantillas de tareas de un cultivo indican que las tareas de semillero, siembra, trasplante y cosecha se crean automáticamente."
+
+[text.it]
+summary = "I modelli di attività di una coltura indicano che le attività di vivaio, semina, trapianto e raccolta vengono create automaticamente."
+
+[text.pt]
+summary = "Os modelos de tarefas de uma cultura indicam que as tarefas de viveiro, sementeira, transplantação e colheita são automáticas."
+
+[text.nl]
+summary = "Bij de taaksjablonen van een gewas staat nu dat taken voor opkweek, zaaien, uitplanten en oogsten automatisch ontstaan."
+
+[text.sv]
+summary = "Vid grödans uppgiftsmallar står nu att uppgifter för förkultivering, sådd, utplantering och skörd skapas automatiskt."

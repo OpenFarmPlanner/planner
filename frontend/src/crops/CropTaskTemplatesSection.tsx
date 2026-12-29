@@ -18,6 +18,8 @@ import { formGridSx, formGridFieldSx, formGridFullRowSx } from '../components/fo
 import { CropDetailList, CropDetailListRow } from './CropDetailList';
 
 const EVENTS: TaskReferenceEvent[] = ['propagation_start', 'sowing', 'planting', 'harvest_start', 'harvest_end'];
+/** Long enough to read the hint after a tap. */
+const HINT_TOUCH_DURATION = 8000;
 type RepeatMode = 'once' | 'yearly' | 'interval';
 
 function repeatModeOf(template: CropTaskTemplate | null, defaultPlanningType?: PlanningType): RepeatMode {
@@ -92,7 +94,7 @@ export function CropTaskTemplatesSection({
     <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 1 }}>
       <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
         <Typography id={titleId} variant="h6">{t('crops:taskTemplates.title')}</Typography>
-        <AppTooltip title={t('crops:taskTemplates.hint')}>
+        <AppTooltip title={t('crops:taskTemplates.hint')} enterTouchDelay={0} leaveTouchDelay={HINT_TOUCH_DURATION}>
           <Box component="span" tabIndex={0} sx={{ display: 'inline-flex', color: 'text.secondary' }}>
             <InfoOutlinedIcon fontSize="small" />
           </Box>
