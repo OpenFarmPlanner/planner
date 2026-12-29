@@ -122,6 +122,7 @@ import {
 } from "../components/data-grid";
 import { getCoupledFieldHeaderClassName } from "../components/data-grid/coupledFieldHeader";
 import { DateEditCell } from "../components/data-grid/DateEditCell";
+import { ACTUAL_DATE_EDITOR_CHROME_WIDTH, DATE_EDITOR_CHROME_WIDTH, getDatePlaceholder } from "../components/data-grid/dateEditCellUtils";
 import { GridTooltipScope } from "../components/data-grid/GridTooltipScope";
 import { CellHint } from "../components/data-grid/CellHint";
 import { cellHintUnderlineSx } from "../components/data-grid/styles";
@@ -2850,9 +2851,15 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       harvest_date: t('plantingPlans:tableHeaders.harvestStartDate'),
       harvest_end_date: t('plantingPlans:tableHeaders.harvestEndDate'),
     };
+    // The placeholder is at least as wide as any date, so a column that shows it shows both (#3259).
+    const dateEditor = {
+      text: getDatePlaceholder(t('common:dateFormatPlaceholder'), uiLanguage),
+      extra: displayDateMode === 'planned' ? DATE_EDITOR_CHROME_WIDTH : ACTUAL_DATE_EDITOR_CHROME_WIDTH,
+    };
     for (const field of PLANTING_PLAN_DATE_COLUMNS) {
       measurements[field] = {
         header: { text: dateHeaders[field] },
+        editor: dateEditor,
         cell: row => {
           const dates = getColumnDates(row, field);
           const hasTimingWarning = (field === 'sowing_date' || field === 'planting_date')
@@ -2866,10 +2873,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       };
     }
     return { rows: persistedRows, ready: !isPlansLoading && !isHierarchyLoading,
-      scope: `${numberLocale}:${activeSeasonId ?? ''}:${displayDateMode}:${hasCoarsePointer}`, measurements };
+      scope: `${numberLocale}:${uiLanguage}:${activeSeasonId ?? ''}:${displayDateMode}:${hasCoarsePointer}`, measurements };
   }, [activeSeasonId, clipboardColumns, displayDateMode, formatDateForDisplay, getBedPath, getColumnDates, getCropLabel,
     getDisplayedDate, getGridBedLabel, getPlanCultivationLabel, getRowHarvestOverlaps, hasCoarsePointer, hasTimingWindowFinding, isHierarchyLoading,
-    isPlansLoading, numberLocale, persistedRows, t]);
+    isPlansLoading, numberLocale, persistedRows, t, uiLanguage]);
   const columnSizing = useGridColumnSizing<PlantingPlanRow>(columns, "plantingPlans", userId, activeProjectId, sizingContents);
 
   const getClipboardRowValues = useCallback((row: PlantingPlanRow): string[] => (

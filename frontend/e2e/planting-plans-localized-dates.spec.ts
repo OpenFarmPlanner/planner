@@ -1,9 +1,36 @@
-import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import type { PlantingPlan } from '../src/api/types';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
 const backendPort = process.env.BACKEND_PORT ?? '8000';
 const apiBase = `http://127.0.0.1:${backendPort}/api`;
+
+async function chooseLanguage(page: Page, language: string): Promise<void> {
+  await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: language });
+  await page.evaluate((code) => {
+    localStorage.setItem('ui.language', code);
+    localStorage.setItem('ui.language.pendingChoice', code);
+  }, language);
+}
+
+/** Neither the date nor the placeholder overflows the input, and the calendar button stays in the cell. */
+async function expectWholeDateVisible(cell: Locator): Promise<void> {
+  const input = cell.getByRole('textbox');
+  await expect(input).toBeVisible();
+  await expect.poll(() => input.evaluate((element: HTMLInputElement) => {
+    const value = element.value;
+    const overflows = [value, element.placeholder].map((text) => {
+      element.value = text;
+      return element.scrollWidth - element.clientWidth;
+    });
+    element.value = value;
+    return Math.max(...overflows);
+  })).toBeLessThanOrEqual(0);
+  const cellBox = (await cell.boundingBox())!;
+  const buttonBox = (await cell.getByRole('button').boundingBox())!;
+  expect(buttonBox.x).toBeGreaterThanOrEqual(cellBox.x);
+  expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(cellBox.x + cellBox.width);
+}
 
 interface LocalizedDateFixture {
   planId: number;
@@ -17,11 +44,7 @@ async function createLocalizedDateFixture(
   language: 'nl' | 'fr' | 'en' | 'sv' | 'auto',
 ): Promise<LocalizedDateFixture> {
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
-  await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: language });
-  await page.evaluate((code) => {
-    localStorage.setItem('ui.language', code);
-    localStorage.setItem('ui.language.pendingChoice', code);
-  }, language);
+  await chooseLanguage(page, language);
 
   const projectId = Number(await page.evaluate(() => window.localStorage.getItem('activeProjectId')));
   const csrfToken = await page.evaluate(() =>
@@ -291,5 +314,56 @@ test.describe('planting plans localized dates (#3073)', () => {
     } finally {
       await Promise.all([boston.close(), vienna.close(), toronto.close()]);
     }
+  });
+
+  test('the table date editor shows the whole date and keeps a width set by hand (#3259)', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fixture = await createLocalizedDateFixture(page, request, `date-editor-width-${Date.now()}`, 'de');
+    const row = page.locator(`[role="row"][data-id="${fixture.planId}"]`);
+    const cell = row.locator('[data-field="sowing_date"]');
+    const input = cell.getByRole('textbox');
+    const header = page.locator('.MuiDataGrid-columnHeader[data-field="sowing_date"]');
+    const headerWidth = async () => (await header.boundingBox())!.width;
+    const openPlans = async () => {
+      await page.goto('/app/planting-plans');
+      await expect(page.locator('.MuiDataGrid-root')).toHaveAttribute('aria-busy', 'false');
+    };
+
+    // The languages with the widest placeholders, and German as reported.
+    for (const language of ['de', 'en', 'it', 'sv']) {
+      await chooseLanguage(page, language);
+      for (const width of [1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await openPlans();
+        const rowHeight = (await row.boundingBox())!.height;
+        await cell.dblclick();
+        await expectWholeDateVisible(cell);
+        expect((await row.boundingBox())!.height).toBe(rowHeight);
+        await input.press('Escape');
+      }
+    }
+
+    // The editor of a recorded date is a variant of its own.
+    await chooseLanguage(page, 'de');
+    await openPlans();
+    await page.getByRole('button', { name: /^Terminansicht / }).click();
+    await page.getByRole('menuitemradio', { name: 'Tatsächlich', exact: true }).click();
+    await cell.dblclick();
+    await expectWholeDateVisible(cell);
+    await input.press('Escape');
+
+    await header.hover();
+    const divider = (await header.locator('.MuiDataGrid-columnSeparator--resizable').boundingBox())!;
+    await page.mouse.move(divider.x + divider.width / 2, divider.y + divider.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(divider.x - 200, divider.y + divider.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(headerWidth).toBeLessThan(100);
+    const chosenWidth = await headerWidth();
+    await openPlans();
+    await expect.poll(headerWidth).toBe(chosenWidth);
+    await cell.dblclick();
+    await expect(input).toBeVisible();
+    expect(await headerWidth()).toBe(chosenWidth);
   });
 });
