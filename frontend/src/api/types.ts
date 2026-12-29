@@ -4255,7 +4255,9 @@ export interface SeasonCreateTransitionResponse {
   followup_season: Season;
   transition_copied_count: number;
   followup_copied_count: number;
+  /** Plans outside both periods plus those counted in `unavailable_area_count`. */
   skipped_count: number;
+  unavailable_area_count?: number;
   continuing_count?: number;
   unconfigured_perennial_count?: number;
 }
