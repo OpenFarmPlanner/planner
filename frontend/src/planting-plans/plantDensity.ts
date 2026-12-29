@@ -82,12 +82,16 @@ export function planPlantDensity(crop: Crop | null | undefined, method: PlanGrow
   const density = fromSpacing
     ? divide(toDecimal(10_000), multiply(toDecimal(serverSpacingCm(rowCm)), toDecimal(serverSpacingCm(plantCm))))
     : toDecimal(perSqm);
-  const areaFor = (plants: number): number => round(divide(toDecimal(plants), density), 2);
+  // An empty number cell holds NaN, which has no decimal: nothing follows from it.
+  const areaFor = (plants: number): number => (
+    Number.isFinite(plants) ? round(divide(toDecimal(plants), density), 2) : Number.NaN
+  );
   return {
     areaFor,
-    plantsFor: (area, storedCount) => (
-      storedCount && storedCount > 0 && areaFor(storedCount) === area
-        ? storedCount : round(multiply(toDecimal(area), density), 0, true)
-    ),
+    plantsFor: (area, storedCount) => {
+      if (!Number.isFinite(area)) return Number.NaN;
+      return storedCount && storedCount > 0 && areaFor(storedCount) === area
+        ? storedCount : round(multiply(toDecimal(area), density), 0, true);
+    },
   };
 }

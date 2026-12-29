@@ -3,8 +3,8 @@ import fixture from '../../../tests/fixtures/plan_method_change.json';
 import type { Crop, PlanCultivationType } from '../api/types';
 import { planFormAreaAndPlants, planFormHarvestStart, planFormSavedPlanningType } from '../pages/planFormRules';
 import { getHarvestDatesFromPlantingDate, getPlanSowingSchedule } from '../pages/planSowingDate';
-import { createEmptyMobileCreateForm } from '../pages/plantingPlansUtils';
-import { getLinkedAreaOrPlants, type AreaPlantsField } from '../planting-plans/planAreaPlants';
+import { createEmptyMobileCreateForm, type PlantingPlanRow } from '../pages/plantingPlansUtils';
+import { derivePlanAreaSqm, getLinkedAreaOrPlants, type AreaPlantsField } from '../planting-plans/planAreaPlants';
 import { planPlantDensity } from '../planting-plans/plantDensity';
 
 const crop = {
@@ -91,5 +91,14 @@ describe('a plan that gets another growing method (#3227)', () => {
     // A type picked in the form stays.
     expect(planFormSavedPlanningType(form({ planning_type: 'single_cycle' }), plan)).toEqual({});
     expect(planFormSavedPlanningType(form({}), undefined)).toEqual({});
+  });
+
+  it('does not fail on the NaN an empty count cell of a new row holds', () => {
+    const density = planPlantDensity(crop, methodId('seed_onion'))!;
+    const draft = { id: -1, crop: 1, plants_count: Number.NaN } as PlantingPlanRow;
+
+    expect(derivePlanAreaSqm(draft, density)).toBeNaN();
+    expect(density.plantsFor(Number.NaN)).toBeNaN();
+    expect(density.areaFor(Number.POSITIVE_INFINITY)).toBeNaN();
   });
 });
