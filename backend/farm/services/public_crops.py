@@ -141,6 +141,7 @@ from farm.services.public_crop_sync_state import (
     is_library_update,
     not_accepted_values,
     readable_decision_notes,
+    synced_snapshot,
 )
 from farm.services.public_crop_trade_names import (
     find_variety_identity_conflict,
@@ -8046,20 +8047,13 @@ def build_public_crop_update_status(
     )
 
 
-def _public_crop_baseline_snapshot(crop: Crop, public_crop: PublicCrop) -> dict[str, Any] | None:
-    """The entry's snapshot at the copy's baseline version, or None when it is unknown."""
-    if crop.source_public_version is None:
-        return None
-    baseline = public_crop.revisions.filter(version=crop.source_public_version).first()
-    return baseline.snapshot if baseline is not None else None
-
-
 def public_update_local_changes(crop: Crop, public_crop: PublicCrop) -> set[str]:
-    """Fields of a pending update the copy changed locally since its baseline version.
+    """Fields of a pending update the copy changed locally since it was last synced.
 
     A field qualifies when the copy differs from the entry now *and* from the
-    entry's baseline version — a local edit, whether or not the library changed
-    the same field too. A field only the library changed is a plain update.
+    entry's value it holds as synced (:func:`synced_snapshot`) — a local edit,
+    whether or not the library changed the same field too. A field only the
+    library changed is a plain update.
     Without a known baseline every differing field of a locally modified copy
     counts, so a local edit is never silently treated as a library change.
     A Sorte value that is only inherited from its Kultur, where the baseline
@@ -8068,7 +8062,7 @@ def public_update_local_changes(crop: Crop, public_crop: PublicCrop) -> set[str]
     if not crop.is_modified_from_source:
         return set()
     differing = {field for field, _local, _public in public_crop_field_changes(crop, public_crop)}
-    baseline = _public_crop_baseline_snapshot(crop, public_crop)
+    baseline = synced_snapshot(crop)
     if baseline is None:
         return differing
     local = _resolved_comparison_fields(crop)
@@ -8123,7 +8117,7 @@ def _pinned_public_crop_changes(
 ) -> list[PublicCropPinnedFieldChange]:
     """Pinned fields whose library value changed between the copy's baseline and now.
 
-    The old value comes from the entry's revision at ``source_public_version``.
+    The old value is the one the copy holds as synced (:func:`synced_snapshot`).
     Without a baseline (or its revision) nothing is known to have changed "in
     this version", so nothing is listed: the pin is not a notice, only the
     pull is.
@@ -8131,7 +8125,7 @@ def _pinned_public_crop_changes(
     pinned = get_library_pinned_fields(crop)
     if not pinned:
         return []
-    baseline = _public_crop_baseline_snapshot(crop, public_crop)
+    baseline = synced_snapshot(crop)
     if baseline is None:
         return []
     local = _resolved_copy_fields(crop)

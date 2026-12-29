@@ -1,0 +1,28 @@
+id = "3257-accepted-values-no-false-update"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Änderst du einen Wert, den die Moderation übernommen hat, wird dir kein Update mehr angeboten, das deine Änderung ersetzt. Du kannst sie beitragen."
+
+[text.en]
+summary = "Changing a value that moderators accepted from you no longer offers a library update that replaces your change. You can contribute it instead."
+
+[text.fr]
+summary = "Si vous modifiez une valeur acceptée par la modération, la culture ne propose plus une mise à jour qui l’écraserait. Vous pouvez la contribuer."
+
+[text.es]
+summary = "Si cambias un valor que la moderación aceptó, ya no se ofrece una actualización que sustituya tu cambio. Puedes contribuirlo."
+
+[text.it]
+summary = "Se cambi un valore accettato dalla moderazione, non viene più proposto un aggiornamento che sostituisce la tua modifica. Puoi contribuirla."
+
+[text.pt]
+summary = "Se alterar um valor aceite pela moderação, já não é proposta uma atualização que substitua a sua alteração. Pode contribuí-la."
+
+[text.nl]
+summary = "Wijzig je een waarde die de moderatie overnam, dan volgt geen update meer die je wijziging vervangt. Je kunt de wijziging bijdragen."
+
+[text.sv]
+summary = "Ändrar du ett värde som moderatorerna godkänt erbjuds inte längre en uppdatering som ersätter din ändring. Du kan bidra med den."
