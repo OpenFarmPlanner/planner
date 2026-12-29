@@ -2309,10 +2309,12 @@ export default function GraphicalFields({
     if (!nameTarget && selectionInspector.kind === 'single' && currentPlantSelection.keys.length && event.target === event.target.getStage()
       && 'button' in event.evt && !isAdditiveClick(event.evt)) clearPlantSelection();
     if (!nameTarget && 'button' in event.evt && isAdditiveClick(event.evt) && graphicalObjectAt(event)?.startsWith('plant:')) keepClickedLayout();
-    objects.releaseStage(event, selectGraphicEditTarget);
+    const dragged = objects.releaseStage(event, selectGraphicEditTarget);
     if (!nameTarget && isLocationEditMode(locationId) && event.target === event.target.getStage() && leaveDimensions()) {
       setDimensionEdit(null);
       moveSelection.clear();
+      // Areas held after Undo or Duplicate end with a click like other selections, not with a pan (#2180).
+      if (!dragged && !currentAreaSelection.mode) clearAreaSelection();
       setGraphicEditPlant(null);
     }
   };
