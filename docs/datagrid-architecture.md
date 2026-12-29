@@ -273,8 +273,9 @@ edits is explained by the date-mode menu
 and page help, not per cell. Touch users
 can press and hold a comparison cell for the preview and use the rest of the row
 to open its actions. Each date cell reflects whether the active mode can edit
-that field. Locked cells have a grey background, the gridcell’s `aria-readonly`
-attribute and a specific explanation string from `getCellReadOnlyReason`
+that field. Locked cells have a grey background, also while their row is
+hovered, selected or edited (translucent grey over the row's own background,
+`data-grid/styles.ts`, #3225), the gridcell’s `aria-readonly` attribute and a specific explanation string from `getCellReadOnlyReason`
 (boolean `true` without a message is no longer permitted). Arrow keys can reach
 them. Tab and Shift+Tab during editing skip them. An unsaved new row uses the
 planned date controls until the plan exists.
