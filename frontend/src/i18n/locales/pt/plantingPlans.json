@@ -1009,6 +1009,10 @@
   "lockedCellReasons": {
     "individualArea": "As plantas individuais não têm área de cultivo. Indique o número em «Plantas».",
     "individualBedMetres": "As plantas individuais não têm metros de canteiro. Indique o número em «Plantas».",
+    "individualRows": "As plantas individuais não têm linhas.",
+    "noRows": "Esta série não tem linhas definidas.",
+    "rowsInDetails": "As linhas são definidas nos detalhes do plano de cultivo.",
+    "rowsInGraphic": "Esta série está posicionada na vista gráfica. Altere aí as linhas.",
     "directAreaInGraphic": "Esta série está posicionada na vista gráfica. Altere aí a área de cultivo.",
     "directAreaValuesInGraphic": "Esta série está posicionada na vista gráfica. Altere aí a área, as plantas e os metros de canteiro.",
     "plantingPattern": "Resulta do posicionamento da série (área, linhas, retângulo ou planta individual).",

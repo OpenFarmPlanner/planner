@@ -427,6 +427,7 @@ export const areRowsSemanticallyEqual = (
       previousRow.bed === nextRow.bed &&
       previousRow.area_m2 === nextRow.area_m2 &&
       previousRow.plants_count === nextRow.plants_count &&
+      (previousRow.row_count ?? null) === (nextRow.row_count ?? null) &&
       previousRow.notes === nextRow.notes &&
       previousRow.note_attachment_count === nextRow.note_attachment_count &&
       previousRow.crop === nextRow.crop &&

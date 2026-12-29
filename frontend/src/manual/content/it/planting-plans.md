@@ -36,6 +36,8 @@ Quando modifichi il numero di file, la lunghezza o la distanza tra le file nei d
 
 Mostra la colonna **Metri di aiuola** da **Colonne**. Indica superficie ÷ larghezza dell’aiuola, cioè la lunghezza di un’aiuola usata per intero con questa superficie: non è la lunghezza occupata di un’aiuola usata in parte né la lunghezza totale delle file. Se inserisci i metri di aiuola, cambiano la superficie e il numero di piante. Vale la larghezza dell’aiuola alla data di trapianto; senza aiuola, la larghezza predefinita aiuola delle impostazioni progetto (≈). Se l’aiuola non ha una larghezza registrata, il campo resta vuoto.
 
+Anche la colonna di sola lettura **File** si mostra da **Colonne**. Indica il numero di file della serie. Senza file mostra «—» con una spiegazione. Le file si impostano nei dettagli o, per le serie posizionate, nella vista grafica.
+
 Puoi anche mostrare la colonna di sola lettura **Raccolta attesa** da **Colonne**. Mostra la quantità calcolata nell’**Unità di raccolta predefinita** della coltura (pezzi o mazzi interi tramite il peso medio, grammi direttamente, altrimenti kg) e si ordina per la quantità calcolata. Le colture non perenni mostrano l’intera piantagione anche senza date di raccolta; le perenni mostrano la proiezione della stagione attiva. Le modifiche a superficie, metri di aiuola, numero di piante, coltura o tipo di pianificazione aggiornano il valore al salvataggio della riga. Se mancano dati come resa prevista, unità di resa, superficie o numero di piante, non compare alcuna quantità e il suggerimento (raggiungibile da tastiera) indica il motivo. Lo stesso valore è visibile nei **dettagli della serie** su desktop e telefono.
 
 ## Date pianificate ed effettive

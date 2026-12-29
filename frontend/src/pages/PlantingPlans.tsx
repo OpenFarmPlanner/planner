@@ -231,7 +231,7 @@ import {
 import { individualPlantGraphicPath } from "../planting-plans/individualPlantRoutes";
 import { explicitRowFields, hasExplicitRows, type ExplicitRowFields } from "../planting-plans/explicitRows";
 import { isDirectAreaPlacement } from "../planting-plans/cropLayoutPlacement";
-import { harvestStartLockText, resolvePlantingPlanCellLock, type PlantingPlanLockRow } from "../planting-plans/plantingPlanLockedCells";
+import { getRowCountLockReason, harvestStartLockText, resolvePlantingPlanCellLock, type PlantingPlanLockRow } from "../planting-plans/plantingPlanLockedCells";
 import { createPlantingPlanSortValueReader } from "../planting-plans/plantingPlanSortValue";
 import { getPlantingPattern, PLANTING_PATTERN_LABELS, type PlantingPattern } from "../planting-plans/plantingPattern";
 import { useIndividualPlanGeneration } from '../planting-plans/useIndividualPlanGeneration';
@@ -309,14 +309,15 @@ const PLANTING_PLAN_DIALOG_EDIT_FIELDS = ["bed"];
  */
 const DEFAULT_HIDDEN_FIELDS_ON_SMALL_SCREEN = ["harvest_date", "harvest_end_date"];
 const DEFAULT_HIDDEN_FIELDS = [
-  "season_status", "expected_harvest", "actual_harvest", "crop_loss_count", "planting_pattern", "bed_metres", "planning_type",
+  "season_status", "expected_harvest", "actual_harvest", "crop_loss_count", "planting_pattern", "bed_metres", "row_count",
+  "planning_type",
 ];
 // The cultivation-type column chooses the growing method too (#2912).
 const PLAN_COMPANION_FIELDS = {
   crop: ["planned_propagation_start_date"],
   cultivation_type: ["growing_method", "planned_propagation_start_date"],
 };
-const FOCUSABLE_SUMMARY_FIELDS = ["expected_harvest", "actual_harvest", "crop_loss_count"];
+const FOCUSABLE_SUMMARY_FIELDS = ["expected_harvest", "actual_harvest", "crop_loss_count", "row_count"];
 const DEFAULT_PLAN_SORT: GridSortModel = [{ field: "planting_date", sort: "asc" }];
 const PLAN_NOTES_FIELDS = [{
   field: "notes",
@@ -466,6 +467,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const gridCommandApiRef = useRef<EditableDataGridCommandApi | null>(null);
   // Read as a primitive so the columns do not depend on the model's reference.
   const isSowingColumnVisible = columnVisibilityModel.sowing_date !== false;
+  const isRowCountColumnVisible = columnVisibilityModel.row_count === true;
   const isSowingColumnVisibleRef = useRef(isSowingColumnVisible);
   useEffect(() => {
     if (isSowingColumnVisibleRef.current === isSowingColumnVisible) return;
@@ -2058,6 +2060,27 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         cellClassName: (params) => getLinkedPartnerHighlightClassName(params),
       },
       {
+        field: "row_count",
+        headerName: t("plantingPlans:rows.layout"),
+        flex: 0,
+        minWidth: 72,
+        width: 88,
+        type: "number",
+        editable: false,
+        disableExport: true,
+        cellClassName: ({ row }) => (row.row_count ? "" : FULL_CELL_TOOLTIP_CELL_CLASS),
+        valueGetter: (_value, row: PlantingPlanRow) => row.row_count || null,
+        valueFormatter: (value: number | null) => (
+          value === null ? "—" : formatLocalizedNumber(value, numberLocale)
+        ),
+        renderCell: ({ row, value, formattedValue, hasFocus }) => value === null ? (
+          <FullCellTooltip describeChild touchPreview title={getRowCountLockReason(row, t)} cellHasFocus={hasFocus}
+            triggerSx={{ justifyContent: "flex-end" }}>
+            <CellHint marked>—</CellHint>
+          </FullCellTooltip>
+        ) : formattedValue,
+      },
+      {
         field: "season_status",
         headerName: t("plantingPlans:seasonStatus.column"),
         width: 156,
@@ -2583,6 +2606,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       headerName: t("plantingPlans:columns.plantsCount"),
       getValue: getPlantsCountLabel,
     },
+    ...(isRowCountColumnVisible ? [{
+      field: "row_count",
+      headerName: t("plantingPlans:rows.layout"),
+      getValue: (row: PlantingPlanRow) => row.row_count ? formatLocalizedNumber(row.row_count, numberLocale) : "—",
+    }] : []),
     {
       field: "notes",
       headerName: t("common:fields.notes"),
@@ -2600,6 +2628,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     getColumnDates,
     displayDateMode,
     formatDateForDisplay,
+    isRowCountColumnVisible,
+    numberLocale,
     t,
   ]);
 
@@ -3725,6 +3755,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 const pattern = columnVisibilityModel.planting_pattern === true ? getPlantingPattern(item) : null;
                 const bedMetres = columnVisibilityModel.bed_metres === true && !isIndividualPlacement(item)
                   ? getRowBedMetres(item) : null;
+                const rowCount = isRowCountColumnVisible ? item.row_count : null;
                 return (
                   <>
                     {dates.planned && <span>
@@ -3782,6 +3813,12 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                         {formatBedMetres(bedMetres, numberLocale, getBedMetresWidth(item).kind === 'assumed')}
                       </Box>
                     )}
+                    {rowCount ? (
+                      <Box component="span" sx={{ display: 'block' }}>
+                        <strong>{t('plantingPlans:rows.layout')}</strong>{' '}
+                        {formatLocalizedNumber(rowCount, numberLocale)}
+                      </Box>
+                    ) : null}
                   </>
                 );
               }}

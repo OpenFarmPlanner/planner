@@ -109,6 +109,52 @@ test('sets 3 rows of 5 m in the plan details and keeps an area plan independent'
   });
 });
 
+test('compares the row counts in the optional Rows column (#3210)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'plan-rows-column', { loginAsAdmin: true });
+  const { area, rows } = await seedPlans(page);
+  await apiRequest(page, 'PATCH', `/planting-plans/${rows.id}/`, { row_count: 2, row_length_m: 3 });
+  const rowsCell = (planId: number) => page.locator(`[data-id="${planId}"] [data-field="row_count"]`);
+
+  await page.goto('/app/planting-plans');
+  await expect(plantsCell(page, rows.id)).toBeVisible();
+  await expect(page.locator('[role="columnheader"][data-field="row_count"]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Spalten', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Reihen', exact: true }).check();
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await expect(rowsCell(rows.id)).toHaveText('2');
+  await expect(rowsCell(area.id)).toHaveText('—');
+
+  await rowsCell(area.id).hover();
+  await expect(page.getByRole('tooltip')).toHaveText(
+    'Für diesen Anbauplan sind keine Reihen festgelegt. Reihen legst du in den Details des Anbauplans fest.',
+  );
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await rowsCell(rows.id).dblclick();
+  await expect(page.getByTestId('locked-cell-reason-bubble')).toHaveText('Reihen legst du in den Details des Anbauplans fest.');
+  await expect(rowsCell(rows.id).getByRole('textbox')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  const tableRow = page.getByRole('grid').locator(`[role="row"][data-id="${rows.id}"]`);
+  await tableRow.hover();
+  await tableRow.getByRole('button', { name: 'Aktionen', exact: true }).press('Enter');
+  await page.getByRole('menuitem', { name: 'Anbauplan-Details', exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: 'Anbauplan-Details' });
+  await drawer.getByRole('button', { name: 'Reihen bearbeiten' }).click();
+  const form = drawer.getByRole('form');
+  await form.getByRole('textbox', { name: 'Reihenanzahl' }).fill('4');
+  await form.getByRole('button', { name: 'Speichern' }).click();
+  await expect(form).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+  await expect(rowsCell(rows.id)).toHaveText('4');
+  await test.info().attach('plan-rows-column', {
+    body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
+  });
+});
+
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, viewport: { width: 375, height: 800 } });
 

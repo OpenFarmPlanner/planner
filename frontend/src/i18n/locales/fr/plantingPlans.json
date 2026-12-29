@@ -1009,6 +1009,10 @@
   "lockedCellReasons": {
     "individualArea": "Les plantes individuelles n’ont pas de surface de culture. Saisissez le nombre sous « Plants ».",
     "individualBedMetres": "Les plantes individuelles n’ont pas de mètres de planche. Saisissez le nombre sous « Plants ».",
+    "individualRows": "Les plantes individuelles n’ont pas de rangs.",
+    "noRows": "Aucun rang n’est défini pour cette série.",
+    "rowsInDetails": "Les rangs se définissent dans les détails du plan de culture.",
+    "rowsInGraphic": "Cette série est placée dans la vue graphique. Modifiez-y les rangs.",
     "directAreaInGraphic": "Cette série est placée dans la vue graphique. Modifiez-y la surface de culture.",
     "directAreaValuesInGraphic": "Cette série est placée dans la vue graphique. Modifiez-y la surface, les plants et les mètres de planche.",
     "plantingPattern": "Déterminé par le placement de la série (surface, rangs, rectangle ou plante individuelle).",

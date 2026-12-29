@@ -974,6 +974,10 @@
   "lockedCellReasons": {
     "individualArea": "Einzelpflanzen haben keine Anbaufläche. Trage die Anzahl unter „Pflanzen“ ein.",
     "individualBedMetres": "Einzelpflanzen haben keine Beetmeter. Trage die Anzahl unter „Pflanzen“ ein.",
+    "individualRows": "Einzelpflanzen haben keine Reihen.",
+    "noRows": "Für diesen Anbauplan sind keine Reihen festgelegt.",
+    "rowsInDetails": "Reihen legst du in den Details des Anbauplans fest.",
+    "rowsInGraphic": "Dieser Anbauplan ist in der Grafik platziert. Ändere die Reihen dort.",
     "directAreaInGraphic": "Dieser Anbauplan ist in der Grafik platziert. Ändere die Anbaufläche dort.",
     "directAreaValuesInGraphic": "Dieser Anbauplan ist in der Grafik platziert. Ändere Fläche, Pflanzen und Beetmeter dort.",
     "plantingPattern": "Ergibt sich aus der Platzierung des Anbauplans (Flächenanbau, Reihen, Rechteck oder Einzelpflanze).",

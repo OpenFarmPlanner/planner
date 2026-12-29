@@ -974,6 +974,10 @@
   "lockedCellReasons": {
     "individualArea": "Enskilda plantor har ingen odlingsyta. Ange antalet under ”Plantor”.",
     "individualBedMetres": "Enskilda plantor har inga bäddmeter. Ange antalet under ”Plantor”.",
+    "individualRows": "Enskilda plantor har inga rader.",
+    "noRows": "Inga rader är angivna för den här odlingsplanen.",
+    "rowsInDetails": "Rader anges i odlingsplanens uppgifter.",
+    "rowsInGraphic": "Den här odlingsplanen är placerad i den grafiska vyn. Ändra raderna där.",
     "directAreaInGraphic": "Den här odlingsplanen är placerad i den grafiska vyn. Ändra odlingsytan där.",
     "directAreaValuesInGraphic": "Den här odlingsplanen är placerad i den grafiska vyn. Ändra yta, plantor och bäddmeter där.",
     "plantingPattern": "Bestäms av hur odlingsplanen är placerad (yta, rader, rektangel eller enskild planta).",

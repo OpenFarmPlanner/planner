@@ -1009,6 +1009,10 @@
   "lockedCellReasons": {
     "individualArea": "Le piante singole non hanno una superficie coltivata. Inserisci il numero in «Piante».",
     "individualBedMetres": "Le piante singole non hanno metri di aiuola. Inserisci il numero in «Piante».",
+    "individualRows": "Le piante singole non hanno file.",
+    "noRows": "Per questa serie non sono impostate file.",
+    "rowsInDetails": "Le file si impostano nei dettagli del piano di coltivazione.",
+    "rowsInGraphic": "Questa serie è posizionata nella vista grafica. Modifica lì le file.",
     "directAreaInGraphic": "Questa serie è posizionata nella vista grafica. Modifica lì la superficie coltivata.",
     "directAreaValuesInGraphic": "Questa serie è posizionata nella vista grafica. Modifica lì superficie, piante e metri di aiuola.",
     "plantingPattern": "Deriva da come è posizionata la serie (superficie, file, rettangolo o pianta singola).",

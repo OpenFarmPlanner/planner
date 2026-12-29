@@ -100,12 +100,23 @@ describe('locked-cell reason completeness', () => {
       getExpectedHarvestReasonText: () => options.expectedHarvestReason ?? null,
     });
 
-    const summaryFields = ['planting_pattern', 'season_status', 'expected_harvest', 'actual_harvest', 'crop_loss_count'];
+    const summaryFields = ['planting_pattern', 'season_status', 'expected_harvest', 'actual_harvest', 'crop_loss_count', 'row_count'];
     for (const field of summaryFields) {
       const lock = resolve({ id: 1, crop: 1 }, field);
       expect(lock?.reason, `Missing reason for summary field ${field}`).toBeTruthy();
       expect(lock?.originSeasonAction).toBe(false);
     }
+
+    // Rows (#3210): where they are set, or why there are none.
+    const key = (name: string): string => t(`plantingPlans:lockedCellReasons.${name}`);
+    const layout = { kind: 'rows', x_m: 0, y_m: 0, width_m: 1, length_m: 2 } as const;
+    expect(resolve({ id: 1, row_count: 4 }, 'row_count')?.reason).toBe(key('rowsInDetails'));
+    expect(resolve({ id: 1, row_count: 4, layout }, 'row_count')?.reason).toBe(key('rowsInGraphic'));
+    expect(resolve({ id: 1, row_count: null }, 'row_count')?.reason).toBe(`${key('noRows')} ${key('rowsInDetails')}`);
+    expect(resolve({ id: 1, layout: { ...layout, kind: 'area' } }, 'row_count')?.reason).toBe(key('noRows'));
+    expect(resolve({ id: 1, placement_mode: 'individual_parcel', parcel: 1 }, 'row_count')?.reason).toBe(key('individualRows'));
+    expect(resolve({ id: 1, carried_over: true, row_count: 4 }, 'row_count')?.originSeasonAction).toBe(true);
+    expect(resolve({ id: 1, carried_over: true }, 'row_count')?.reason).toContain(key('noRows'));
 
     // Expected harvest: blocker reason wins over the general explanation (#3204).
     const generalExpectedReason = t('plantingPlans:lockedCellReasons.expectedHarvest');
@@ -236,7 +247,7 @@ describe('locked-cell reason completeness', () => {
       getBedMetresReadOnlyReason: () => null,
       getExpectedHarvestReasonText: () => null,
     });
-    for (const field of ['planting_pattern', 'season_status', 'expected_harvest', 'actual_harvest', 'crop_loss_count']) {
+    for (const field of ['planting_pattern', 'season_status', 'expected_harvest', 'actual_harvest', 'crop_loss_count', 'row_count']) {
       callPlan({ id: 1, crop: 1 }, field);
     }
     callPlan({ id: 2, carried_over: true, origin_season_label: '2025' }, 'crop');
