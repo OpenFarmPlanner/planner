@@ -361,9 +361,9 @@ export async function startGuestDemo(): Promise<AuthUser> {
   // The backend stores the request's language for the demo account; only where
   // that would differ from what this device shows is it told so.
   const accountLanguage = getAccountLanguageParam(getCurrentUiLanguage());
-  const query = accountLanguage === AUTO_LANGUAGE || accountLanguage === US_ENGLISH ? `?language=${accountLanguage}` : '';
+  const body = accountLanguage === AUTO_LANGUAGE || accountLanguage === US_ENGLISH ? { ui_language: accountLanguage } : {};
   try {
-    return await request<AuthUser>(`/auth/guest-demo/start/${query}`, { method: 'POST', headers: csrfHeader(), body: JSON.stringify({}) });
+    return await request<AuthUser>('/auth/guest-demo/start/', { method: 'POST', headers: csrfHeader(), body: JSON.stringify(body) });
   } catch (error) {
     if (error instanceof AuthApiError && error.status === 429) {
       error.retryAfterSeconds = getGuestDemoRetryAfterSeconds(error);

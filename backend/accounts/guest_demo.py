@@ -36,7 +36,7 @@ def create_guest_demo_session(
     """Create an isolated, short-lived guest workspace from the demo template.
 
     :param language_code: the request's resolved language, for the demo content.
-    :param requested_preference: the client's ``?language=`` value; 'auto' or
+    :param requested_preference: the client's ``ui_language`` value; 'auto' or
         'en-US' is stored instead of the resolved language.
     """
     suffix = get_random_string(16).lower()

@@ -134,7 +134,8 @@ export function PublicLanguageSwitcher({ dense = false, sx }: { dense?: boolean;
               key={entry.value}
               component={RouterLink}
               to={publicPage.paths[entry.code]}
-              hrefLang={entry.code}
+              // One `hreflang` link per language: US English shares the `en` page.
+              hrefLang={entry.value === entry.code ? entry.code : undefined}
               lang={entry.code}
               role="menuitemradio"
               aria-checked={choice === entry.value}

@@ -149,8 +149,8 @@ class GuestDemoApiTests(TestCase):
             with self.subTest(sent=sent):
                 client = APIClient()
                 response = client.post(
-                    f'/openfarmplanner/api/auth/guest-demo/start/?language={sent}',
-                    {}, format='json', HTTP_ACCEPT_LANGUAGE='en',
+                    '/openfarmplanner/api/auth/guest-demo/start/',
+                    {'ui_language': sent}, format='json', HTTP_ACCEPT_LANGUAGE='en',
                 )
                 self.assertEqual(response.status_code, status.HTTP_201_CREATED)
                 self.assertEqual(response.data['ui_language'], sent)

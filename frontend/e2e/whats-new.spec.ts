@@ -642,7 +642,7 @@ test('announces privacy policy and terms changes in their own overview block, al
     await timeline.getByRole('button', { name: 'Schließen' }).click();
 
     // English, updates switched off: only the legal block, never the summary or highlights.
-    await switchLanguage(page, 'English');
+    await switchLanguage(page, 'English (UK)');
     const toggle = page.getByRole('switch', { name: 'Show updates automatically' });
     await toggle.click();
     await expect(toggle).not.toBeChecked();

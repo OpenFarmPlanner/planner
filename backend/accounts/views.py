@@ -336,6 +336,12 @@ class ActivateView(RegistrationAlertMixin, AccountAPIView):
         return Response(UserSerializer(user).data)
 
 
+def _requested_demo_preference(request: Request) -> str | None:
+    """The optional ``ui_language`` of a guest-demo start ('auto' or 'en-US')."""
+    value = request.data.get('ui_language') if isinstance(request.data, Mapping) else None
+    return value if isinstance(value, str) else None
+
+
 class GuestDemoStartView(AccountAPIView):
     """Start an isolated, anonymous demo session."""
 
@@ -354,7 +360,7 @@ class GuestDemoStartView(AccountAPIView):
             delete_guest_demo_session(existing_guest_demo)
         demo_session = create_guest_demo_session(
             language_code=resolve_request_language(request, default=DEMO_LANGUAGE_DEFAULT),
-            requested_preference=request.query_params.get('language'),
+            requested_preference=_requested_demo_preference(request),
         )
         login(request, demo_session.user)
         request.session['guest_demo_session_id'] = demo_session.id

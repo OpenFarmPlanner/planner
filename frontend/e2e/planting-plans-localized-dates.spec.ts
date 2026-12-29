@@ -213,11 +213,10 @@ test.describe('planting plans localized dates (#3073)', () => {
     const boston = await browser.newContext({ locale: 'en-US', timezoneId: 'America/New_York', viewport });
     const vienna = await browser.newContext({ locale: 'en-US', timezoneId: 'Europe/Vienna', viewport });
     const toronto = await browser.newContext({ locale: 'en-CA', timezoneId: 'America/Toronto', viewport });
-    for (const context of [boston, vienna, toronto]) {
-      await context.addInitScript(() => {
-        if (!window.localStorage.getItem('ui.language')) window.localStorage.setItem('ui.language', 'auto');
-      });
-    }
+    // The sign-in helper reads German labels; the fixture then switches this device to automatic.
+    await boston.addInitScript(() => {
+      if (!window.localStorage.getItem('ui.language')) window.localStorage.setItem('ui.language', 'de');
+    });
     try {
       const page = await boston.newPage();
       const scenario = `localized-dates-us-${Date.now()}`;
