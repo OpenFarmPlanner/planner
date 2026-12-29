@@ -176,6 +176,7 @@ class UserSerializer(serializers.ModelSerializer):
                 'project_name': row.project.name,
                 'project_region': row.project.region,
                 'project_default_currency': row.project.default_currency,
+                'project_unit_system': row.project.unit_system,
                 'project_default_bed_length_m': row.project.default_bed_length_m,
                 'project_default_bed_width_m': row.project.default_bed_width_m,
                 'role': row.role,

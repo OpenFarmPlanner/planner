@@ -467,6 +467,28 @@ class ProjectsApiTests(APITestCase):
         self.assertEqual(self.project.default_currency, '')
         self.assertEqual(self.project.region, Project.REGION_SWITZERLAND)
 
+    def test_unit_system_is_metric_until_an_admin_changes_it(self) -> None:
+        url = f'/openfarmplanner/api/projects/{self.project.id}/'
+        self.assertEqual(self.client.get(url).data['unit_system'], 'metric')
+        for unit_system in ('us_customary', 'metric'):
+            response = self.client.patch(url, {'unit_system': unit_system}, format='json')
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            self.assertEqual(response.data['unit_system'], unit_system)
+            me = self.client.get('/openfarmplanner/api/auth/me/')
+            membership = next(row for row in me.data['memberships']
+                              if row['project_id'] == self.project.id)
+            self.assertEqual(membership['project_unit_system'], unit_system)
+        response = self.client.patch(url, {'unit_system': 'imperial'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('unit_system', response.data)
+
+    def test_new_project_is_metric(self) -> None:
+        response = self.client.post(
+            '/openfarmplanner/api/projects/', {'name': 'New farm'}, format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data['unit_system'], 'metric')
+
     def test_bed_defaults_are_optional_project_settings_and_do_not_change_beds(self) -> None:
         project_url = f'/openfarmplanner/api/projects/{self.project.id}/'
         location = Location.objects.create(name='Location', project=self.project)
@@ -573,6 +595,7 @@ class ProjectsApiTests(APITestCase):
             {
                 'allow_succession_during_harvest': False, 'name': 'Renamed',
                 'default_currency': 'CHF',
+                'unit_system': 'us_customary',
                 'default_bed_length_m': 10,
                 'confirm_crop_library_changes': True,
             },
@@ -585,6 +608,7 @@ class ProjectsApiTests(APITestCase):
         self.assertFalse(self.project.confirm_crop_library_changes)
         self.assertEqual(self.project.name, 'P1')
         self.assertEqual(self.project.default_currency, '')
+        self.assertEqual(self.project.unit_system, Project.UNIT_SYSTEM_METRIC)
         self.assertIsNone(self.project.default_bed_length_m)
 
     def test_create_project_with_duplicate_name_assigns_unique_slug(self) -> None:
