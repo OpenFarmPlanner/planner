@@ -257,10 +257,15 @@
             <tbody>
               <tr><th scope="row">{% translate "Projekte gesamt" %}</th><td class="usage-num">{{ dashboard.total_projects }}</td></tr>
               <tr><th scope="row">{% translate "Registrierte Nutzer" %}</th><td class="usage-num">{{ dashboard.total_users }}</td></tr>
+              <tr><th scope="row">{% translate "Nutzer mit SSO-Verknüpfung" %}</th><td class="usage-num usage-nowrap">{{ dashboard.sso.linked.count }} ({{ dashboard.sso.linked.percent }}&nbsp;%)</td></tr>
+              {% for provider in dashboard.sso.providers %}
+              <tr class="usage-subrow"><th scope="row">{{ provider.label }}</th><td class="usage-num">{{ provider.users }}</td></tr>
+              {% endfor %}
+              <tr><th scope="row">{% translate "Nutzer ohne SSO-Verknüpfung" %}</th><td class="usage-num">{{ dashboard.sso.unlinked }}</td></tr>
               <tr><th scope="row">{% translate "Nutzer mit Login (letzte 30 Tage)" %}</th><td class="usage-num">{{ dashboard.users_logged_in_30_days }}</td></tr>
-              {# Place reserved for SSO rows (#1563). #}
             </tbody>
           </table>
+          <p class="help usage-help">{% translate "SSO-Zahlen erfassen verknüpfte Anmeldemethoden, nicht tatsächliche Anmeldungen. Ein Konto mit mehreren Anbietern zählt bei jedem davon, die Anbieterzahlen können sich daher überschneiden." %}</p>
         </div>
       </div>
     </details>

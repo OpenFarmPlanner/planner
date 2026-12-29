@@ -84,6 +84,18 @@ The page follows this order:
    control inside an open section keeps it open, and jump links automatically
    open their target section.
 
+The **Gesamtübersicht** section (`#section-overview`) shows, directly below
+**Registrierte Nutzer**, how many of those users have at least one linked
+external login identity (**Nutzer mit SSO-Verknüpfung**, with its share), one
+indented distinct-user count per provider (Google and Microsoft are listed even
+at zero; any other provider found in the records follows under its stored id),
+and **Nutzer ohne SSO-Verknüpfung** (which says nothing about whether a
+password is set). The figures come from the existing allauth `SocialAccount`
+records over `usage_users(include_hidden=...)`: a user counts once overall and
+once per linked provider, so provider counts can overlap. They are current
+linked methods, not sign-in events, have no period filter, and only aggregated
+counts are queried (a fixed number of queries, no new tracking).
+
 The **Sprachen** section (`#section-languages`) reports how many accounts use
 each supported interface language from `backend/config/languages.py` (showing
 language names in the admin page language, including zero-count languages,

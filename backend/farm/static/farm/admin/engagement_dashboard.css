@@ -496,6 +496,12 @@ details.usage-section[open] > summary {
   max-width: 100%;
 }
 
+/* Breakdown rows that belong to the row above them. */
+#content-main .usage-subrow th {
+  padding-left: 1.75rem;
+  font-weight: 400;
+}
+
 .usage-help {
   margin: .5rem .75rem .75rem;
   color: var(--body-quiet-color, var(--body-fg));
