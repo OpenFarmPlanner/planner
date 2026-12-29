@@ -102,6 +102,10 @@ describe("PlantingPlans bed_metres cell (#2596)", () => {
         results: [
           { id: 101, name: "Schmalbeet", field: 11, field_name: "Feld", area_sqm: 10, width_m: 0.8 },
           { id: 102, name: "Beet ohne Breite", field: 11, field_name: "Feld", area_sqm: 10, width_m: null },
+          {
+            id: 103, name: "Spät vermessen", field: 11, field_name: "Feld", area_sqm: 10, width_m: 1.2,
+            geometry: { as_of: "2026-09-01", width_history: [{ effective_from: "2026-08-15", width_m: 1.2 }] },
+          },
         ],
       },
     });
@@ -128,6 +132,11 @@ describe("PlantingPlans bed_metres cell (#2596)", () => {
             crop: 5, cultivation_type: "direct_sowing",
             planting_date: "2026-07-01", harvest_date: "2026-08-01", area_usage_sqm: 2,
             placement_mode: "individual", notes: "",
+          },
+          {
+            id: 50, bed: 103, bed_width_bed_id: 103, bed_width_m: null,
+            crop: 5, cultivation_type: "direct_sowing",
+            planting_date: "2026-04-01", harvest_date: "2026-05-01", area_usage_sqm: 2, notes: "",
           },
         ],
       },
@@ -168,6 +177,18 @@ describe("PlantingPlans bed_metres cell (#2596)", () => {
 
     expect(individual).toHaveTextContent("");
     expect(individual.querySelector('[data-testid="cell-hint"]')).toBeNull();
+  });
+
+  it("names the date a width is recorded from when the plan is older (#3228)", async () => {
+    render(<MemoryRouter><PlantingPlans /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByTestId("bed-metres-cell-50")).toBeInTheDocument());
+
+    const recordedLater = screen.getByTestId("bed-metres-cell-50");
+    expect(recordedLater).toHaveTextContent("—");
+    fireEvent.mouseOver(recordedLater.querySelector('[data-testid="cell-hint"]')!);
+    expect(await screen.findByRole("tooltip", {}, { timeout: 2000 })).toHaveTextContent(
+      "Die Beetbreite ist erst ab dem 15.8.2026 erfasst.",
+    );
   });
 
   it("keeps the noWidth hint when neither bed nor project default width is set", async () => {

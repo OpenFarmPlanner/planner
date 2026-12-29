@@ -4,17 +4,31 @@
  * partly used bed nor the plan's row metres, and it is never stored: an edit
  * becomes an area edit.
  */
+import type { BedWidthRecord } from '../api/types';
 
 export type BedMetresWidth =
   | { kind: 'bed' | 'assumed'; widthM: number }
-  | { kind: 'unavailable'; reason: 'bedWithoutWidth' | 'noWidth' };
+  | { kind: 'unavailable'; reason: 'bedWithoutWidth' | 'noWidth' }
+  | { kind: 'unavailable'; reason: 'widthRecordedLater'; recordedFrom: string };
 
 export interface BedMetresWidthSource {
   /** The bed the row is assigned to right now, or null. */
   bedId: number | null;
-  /** The bed whose recorded width the plan response carried, and that width. */
+  /** The planting date the row is saved with; null reads the season's view date. */
+  planDate: string | null;
+  /** The bed and date the plan response carried a width for, and that width. */
   savedBedId: number | null | undefined;
+  savedPlanDate: string | null | undefined;
   savedBedWidthM: number | null | undefined;
+}
+
+/** What the season's bed list knows about a bed. */
+export interface SeasonBedWidth {
+  /** The width at the season's view date. */
+  widthM: number | null | undefined;
+  viewDate: string | undefined;
+  /** Recorded widths, each holding from its date until the next one. */
+  history: readonly BedWidthRecord[] | undefined;
 }
 
 const positive = (value: number | null | undefined): value is number => (
@@ -22,19 +36,44 @@ const positive = (value: number | null | undefined): value is number => (
 );
 
 /**
- * The width bed metres divide by. A saved bed uses the width recorded on the
- * plan date; a bed chosen in an unsaved edit uses the season's bed list width.
- * Without a bed the project default is an explicit assumption. An assigned bed
- * without a width never falls back to the default.
+ * The width recorded on the plan date, as the server resolves it
+ * (`BedWidthIndex` in `growing_area_geometry.py`): a plan never reads a later width.
+ */
+function resolveRecordedWidth(
+  { bedId, planDate, savedBedId, savedPlanDate, savedBedWidthM }: BedMetresWidthSource,
+  bed: SeasonBedWidth | undefined,
+): BedMetresWidth {
+  const day = planDate ?? bed?.viewDate;
+  const history = bed?.history;
+  let width: number | null | undefined;
+  if (bedId === savedBedId && planDate === savedPlanDate) {
+    width = savedBedWidthM;
+  } else if (history) {
+    width = day === undefined ? null
+      : [...history].reverse().find((record) => record.effective_from <= day)?.width_m;
+  } else {
+    width = bed?.widthM;
+  }
+  if (positive(width)) return { kind: 'bed', widthM: width };
+  const later = day === undefined ? undefined
+    : history?.find((record) => record.effective_from > day && positive(record.width_m));
+  return later
+    ? { kind: 'unavailable', reason: 'widthRecordedLater', recordedFrom: later.effective_from }
+    : { kind: 'unavailable', reason: 'bedWithoutWidth' };
+}
+
+/**
+ * The width bed metres divide by, for open and saved rows alike. Without a bed
+ * the project default is an explicit assumption. An assigned bed without a
+ * width never falls back to the default.
  */
 export function resolveBedMetresWidth(
-  { bedId, savedBedId, savedBedWidthM }: BedMetresWidthSource,
-  seasonBedWidthM: (bedId: number) => number | null | undefined,
+  source: BedMetresWidthSource,
+  seasonBed: (bedId: number) => SeasonBedWidth | undefined,
   projectDefaultWidthM: number | null | undefined,
 ): BedMetresWidth {
-  if (bedId !== null) {
-    const width = bedId === savedBedId ? savedBedWidthM : seasonBedWidthM(bedId);
-    return positive(width) ? { kind: 'bed', widthM: width } : { kind: 'unavailable', reason: 'bedWithoutWidth' };
+  if (source.bedId !== null) {
+    return resolveRecordedWidth(source, seasonBed(source.bedId));
   }
   return positive(projectDefaultWidthM)
     ? { kind: 'assumed', widthM: projectDefaultWidthM }

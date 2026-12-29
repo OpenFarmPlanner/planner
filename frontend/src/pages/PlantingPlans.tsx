@@ -289,6 +289,7 @@ import {
 } from './plantingPlansUtils';
 import { AppTooltip } from '../components/AppTooltip';
 import { areaFromBedMetres, bedMetresFromArea, resolveBedMetresWidth, type BedMetresWidth } from '../planting-plans/bedMetres';
+import { BedMetresEditCell, BedMetresHint } from '../planting-plans/BedMetresCell';
 import { TruncatedTextWithTooltip } from "../components/TruncatedTextWithTooltip";
 import { dataGridHeaderLabelSx } from "../components/data-grid/dataGridHeaderLabelSx";
 import { GridHeaderHelp } from "../components/data-grid/GridHeaderHelp";
@@ -938,22 +939,58 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     } : copy;
   }, [cropById, getHistoricalAreaKind]);
 
+  /** The stored planting date: from the linked date entered last in this row, else as it stands. */
+  const getPlantingDateToSave = useCallback((row: PlantingPlanRow, crop: Crop | undefined): string | null => {
+    const planting = toIsoDateString(row.planting_date);
+    const source = lastEditedDateFieldRef.current?.rowId === row.id ? lastEditedDateFieldRef.current.field : null;
+    if (source === 'harvest_date') {
+      const harvestStart = toIsoDateString(toGridDateValue(row.harvest_date, uiLanguage));
+      return harvestStart && isHarvestStartLinked(row, crop)
+        ? getPlantingDateFromHarvestStart(harvestStart, row, crop) : planting;
+    }
+    const sowing = toIsoDateString(row.sowing_date);
+    return sowing && !getExplicitPropagationStart(row, crop) && source === 'sowing_date'
+      && row.cultivation_type !== PURCHASED_TRANSPLANT
+      ? getPlantingDateFromSowingDate(sowing, row, crop) : planting;
+  }, [uiLanguage]);
+
+  /** The planting date the row is saved with, on which its bed's width is read (#2362). */
+  const getBedMetresPlanDate = useCallback((row: PlantingPlanRow): string | null => {
+    const date = getPlantingDateToSave(row, cropById.get(row.crop ?? undefined));
+    // A planned start the season rejects is dropped on save (#2772); a half-typed one is no date.
+    const dropped = rejectedPlannedStartRowsRef.current.has(row.id) && !isPlantingDateWithinSeason(date);
+    return date && ISO_DATE_RE.test(date) && !dropped ? date : null;
+  }, [cropById, getPlantingDateToSave, isPlantingDateWithinSeason]);
+
   const projectDefaultBedWidthM = activeProjectMembership?.project_default_bed_width_m;
   const getBedMetresWidth = useCallback((row: PlantingPlanRow): BedMetresWidth => resolveBedMetresWidth(
     {
       bedId: resolveBedCellValue(row.bed, row) || null,
+      planDate: getBedMetresPlanDate(row),
       savedBedId: row.bed_width_bed_id,
+      savedPlanDate: row.bed_width_date,
       savedBedWidthM: row.bed_width_m,
     },
-    (bedId) => toNumericValue(bedById.get(bedId)?.width_m),
+    (bedId) => {
+      const bed = bedById.get(bedId);
+      return bed && {
+        widthM: toNumericValue(bed.width_m),
+        viewDate: bed.geometry?.as_of,
+        history: bed.geometry?.width_history,
+      };
+    },
     projectDefaultBedWidthM,
-  ), [bedById, projectDefaultBedWidthM]);
+  ), [bedById, getBedMetresPlanDate, projectDefaultBedWidthM]);
   const getRowBedMetres = useCallback((row: PlantingPlanRow): number | null => {
     const width = getBedMetresWidth(row);
     if (width.kind === "unavailable") return null;
-    const area = derivePlanAreaSqm(row, planPlantDensity(findPlanCrop(crops, String(row.crop ?? "")), row.growing_method));
+    // The area as typed in an open row; "max" is only resolved on save.
+    const area = derivePlanAreaSqm(
+      { ...row, area_m2: toAreaNumericValue(row.area_m2, numberLocale) ?? undefined },
+      planPlantDensity(findPlanCrop(crops, String(row.crop ?? "")), row.growing_method),
+    );
     return bedMetresFromArea(area, width.widthM);
-  }, [crops, getBedMetresWidth]);
+  }, [crops, getBedMetresWidth, numberLocale]);
 
   const applyBedSelection = useCallback(
     async (
@@ -985,10 +1022,6 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       );
       const autofilledArea = shouldAutofillArea && autofillArea !== undefined && autofillArea !== null && autofillArea > 0
         ? autofillArea : undefined;
-      // The same area on a bed of another width is a different bed length.
-      const nextArea = autofilledArea !== undefined
-        ? toNumericValue(autofilledArea) : toAreaNumericValue(row.area_m2, numberLocale);
-      const bedMetres = getRowBedMetres({ ...row, bed: toNumericValue(bed), area_m2: nextArea ?? undefined });
 
       return gridCommandApiRef.current?.applyDialogEditValues(rowId, {
         location_id,
@@ -1001,10 +1034,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         rotation_status: undefined,
         rotation_findings: undefined,
         ...(autofilledArea !== undefined ? { area_m2: autofilledArea } : {}),
-        bed_metres: bedMetres,
       }) ?? false;
     },
-    [bedById, beds, fields, getRowBedMetres, numberLocale],
+    [bedById, beds, fields],
   );
 
   const applyIndividualSelection = useCallback(async (rowId: GridRowId, parent: PlacementParent): Promise<boolean> => {
@@ -1025,21 +1057,6 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     const count = toAreaNumericValue(value, numberLocale);
     return typeof count === 'number' && Number.isSafeInteger(count) && count > 0 ? count : null;
   };
-
-  /** The stored planting date: from the linked date entered last in this row, else as it stands. */
-  const getPlantingDateToSave = useCallback((row: PlantingPlanRow, crop: Crop | undefined): string | null => {
-    const planting = toIsoDateString(row.planting_date);
-    const source = lastEditedDateFieldRef.current?.rowId === row.id ? lastEditedDateFieldRef.current.field : null;
-    if (source === 'harvest_date') {
-      const harvestStart = toIsoDateString(toGridDateValue(row.harvest_date, uiLanguage));
-      return harvestStart && isHarvestStartLinked(row, crop)
-        ? getPlantingDateFromHarvestStart(harvestStart, row, crop) : planting;
-    }
-    const sowing = toIsoDateString(row.sowing_date);
-    return sowing && !getExplicitPropagationStart(row, crop) && source === 'sowing_date'
-      && row.cultivation_type !== PURCHASED_TRANSPLANT
-      ? getPlantingDateFromSowingDate(sowing, row, crop) : planting;
-  }, [uiLanguage]);
 
   // A change of crop, cultivation or planning type can lock or unlock a date cell, for a direct
   // sowing (#3208) or the harvest start (#3212), and brings its own durations and, with the crop
@@ -1070,7 +1087,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       const moved = Object.fromEntries(Object.entries(linked).filter(([field, value]) => (
         value !== toAreaNumericValue(row[field as AreaPlantsField], numberLocale)
       ))) as Partial<PlantingPlanRow>;
-      return "area_m2" in moved ? { ...moved, bed_metres: getRowBedMetres({ ...row, ...moved }) } : moved;
+      return moved;
     };
     if (change === "crop") pickedPlanningTypeRowRef.current = null;
     window.setTimeout(async () => {
@@ -1117,7 +1134,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         linkedPartnerUpdateInProgressRef.current = false;
       }
     }, 0);
-  }, [cropById, getPlantingDateToSave, getRowBedMetres, numberLocale]);
+  }, [cropById, getPlantingDateToSave, numberLocale]);
 
   const generateIndividualPositions = (
     parent: PlacementParent, crop: Crop, date: string, countValue: unknown,
@@ -1252,6 +1269,18 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
     return formatSeasonDate(value, locale);
   }, [i18n.language, i18n.resolvedLanguage]);
+
+  /** Why bed metres are assumed or missing; empty for a recorded bed width. */
+  const getBedMetresHint = useCallback((width: BedMetresWidth): string => {
+    if (width.kind !== "unavailable") {
+      return width.kind === "bed" ? "" : t("plantingPlans:bedMetres.width.assumed", {
+        width: formatLocalizedNumber(width.widthM, numberLocale, { maximumFractionDigits: 2 }),
+      });
+    }
+    return width.reason === "widthRecordedLater"
+      ? t("plantingPlans:bedMetres.unavailable.widthRecordedLater", { date: formatDateForDisplay(width.recordedFrom) })
+      : t(`plantingPlans:bedMetres.unavailable.${width.reason}`);
+  }, [formatDateForDisplay, numberLocale, t]);
 
   const getRowSowingSchedule = useCallback(
     (row: PlantingPlanRow) => getPlanSowingSchedule(row, cropById.get(row.crop ?? undefined)),
@@ -2115,29 +2144,17 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         renderCell: ({ row, formattedValue, hasFocus }) => {
           if (isIndividualPlacement(row)) return null;
           const width = getBedMetresWidth(row);
-          if (width.kind === "bed") return formattedValue;
-          const title = width.kind === "unavailable"
-            ? t(`plantingPlans:bedMetres.unavailable.${width.reason}`)
-            : t("plantingPlans:bedMetres.width.assumed", {
-              width: formatLocalizedNumber(width.widthM, numberLocale, { maximumFractionDigits: 2 }),
-            });
-          return (
-            <AppTooltip title={title} describeChild explanatory>
-              <Typography component="span" variant="inherit" noWrap tabIndex={hasFocus ? 0 : -1}
-                data-testid="cell-hint" sx={cellHintUnderlineSx}>
-                {formattedValue}
-              </Typography>
-            </AppTooltip>
-          );
+          return width.kind === "bed" ? formattedValue
+            : <BedMetresHint title={getBedMetresHint(width)} value={formattedValue ?? ""} hasFocus={hasFocus} />;
         },
         renderEditCell: (params) => (
-          <AreaM2EditCell
+          <BedMetresEditCell
             {...params}
-            fallbackValue={null}
+            getWidth={getBedMetresWidth}
+            getMetres={getRowBedMetres}
+            getHint={getBedMetresHint}
             locale={numberLocale}
-            maxKeyword=""
-            maxPlaceholder=""
-            onLastEditedFieldChange={(_field, value) => {
+            onTyped={(value) => {
               void applyBedMetresValue(params, value);
             }}
           />
@@ -2268,6 +2285,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       fieldById,
       locationById,
       getBedMetresWidth,
+      getBedMetresHint,
       getRowBedMetres,
       bedColumnLabel,
       bedLabelById,
@@ -2362,14 +2380,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     params: GridRenderEditCellParams<PlantingPlanRow>,
     source: "area_m2" | "plants_count",
     rawValue: string,
-    syncBedMetres = true,
   ): Promise<void> => {
     setLinkedPartnerHighlight(null);
     // As chosen in this edit: another crop or method brings another spacing.
     const row = params.api.getRowWithUpdatedValues(params.id, params.field) as PlantingPlanRow;
-    if (source === "area_m2" && syncBedMetres && !isMaxAreaKeyword(rawValue)) {
-      await setBedMetresFromArea(params, parseLocalizedNumber(rawValue, numberLocale));
-    }
     // Explicit rows decide the count; the area stays the plan's allocation only.
     if (!getPlantDensityForCrop(String(row.crop ?? ""), row.growing_method) || hasExplicitRows(row)) {
       return;
@@ -2406,9 +2420,6 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     } finally {
       linkedPartnerUpdateInProgressRef.current = false;
     }
-    if (partnerField === "area_m2") {
-      await setBedMetresFromArea(params, partnerValue);
-    }
     setLinkedPartnerHighlight({ rowId: params.id, fields: [partnerField] });
   };
 
@@ -2420,23 +2431,6 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const getEditedBedMetresWidth = (params: GridRenderEditCellParams<PlantingPlanRow>): BedMetresWidth => (
     getBedMetresWidth(params.api.getRowWithUpdatedValues(params.id, "bed") as PlantingPlanRow)
   );
-
-  /** Keeps the bed-metres editor in step with a typed or derived area. */
-  const setBedMetresFromArea = async (
-    params: GridRenderEditCellParams<PlantingPlanRow>,
-    area: number | null,
-  ): Promise<void> => {
-    const width = getEditedBedMetresWidth(params);
-    if (area === null || width.kind === "unavailable" || params.api.getCellMode(params.id, "bed_metres") !== "edit") {
-      return;
-    }
-    linkedPartnerUpdateInProgressRef.current = true;
-    try {
-      await params.api.setEditCellValue({ id: params.id, field: "bed_metres", value: bedMetresFromArea(area, width.widthM) });
-    } finally {
-      linkedPartnerUpdateInProgressRef.current = false;
-    }
-  };
 
   /**
    * A typed bed length becomes an area edit (length × width), so the plant
@@ -2462,14 +2456,36 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     } finally {
       linkedPartnerUpdateInProgressRef.current = false;
     }
-    await applyLinkedAreaPlantsValue(params, "area_m2", areaInput, false);
+    await applyLinkedAreaPlantsValue(params, "area_m2", areaInput);
     setLinkedPartnerHighlight({ rowId: params.id, fields: ["area_m2"] });
   };
 
   const getBedMetresReadOnlyReason = (row: PlantingPlanRow): string | null => {
     const width = getBedMetresWidth(row);
-    return width.kind === "unavailable" ? t(`plantingPlans:bedMetres.unavailable.${width.reason}`) : null;
+    return width.kind === "unavailable" ? getBedMetresHint(width) : null;
   };
+
+  /** Why a table cell is locked for a row, saved or as currently edited. */
+  const resolveCellLock = (
+    row: PlantingPlanRow, field: string, getRowBedMetresReason: (row: PlantingPlanRow) => string | null,
+  ) => resolvePlantingPlanCellLock({
+    row,
+    field,
+    t,
+    dateMode: displayDateMode,
+    hasActiveSeason: Boolean(activeSeasonId),
+    crop: cropById.get(row.crop ?? undefined),
+    sowingColumnVisible: isSowingColumnVisible,
+    hasPlannedHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).planned),
+    hasActualHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).actual),
+    getPlannedHarvestDatesCount: (targetRow, harvestField) => {
+      const list = getColumnDates(targetRow as PlantingPlanRow, harvestField).plannedDates;
+      return list ? list.length : null;
+    },
+    getMissingHarvestReasonText: (targetRow, harvestField) => getMissingHarvestTooltipText(targetRow as PlantingPlanRow, harvestField),
+    getBedMetresReadOnlyReason: (targetRow) => getRowBedMetresReason(targetRow as PlantingPlanRow),
+    getExpectedHarvestReasonText: getExpectedHarvestBlockerReason,
+  });
 
   /**
    * Live-carries the linked Aussaattermin, Pflanztermin and Erntebeginn (#3212), using
@@ -2740,6 +2756,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       crop_name: plan.crop_name || "",
       bed: plan.bed,
       bed_width_bed_id: plan.bed ?? null,
+      bed_width_date: plan.planting_date ?? null,
       bed_name: plan.bed_name || "",
       field_id: linkedFieldId,
       field_name: linkedField?.name ?? plan.parcel_name ?? undefined,
@@ -4089,43 +4106,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             api={plantingPlanGridAPI}
             dialogEditFields={PLANTING_PLAN_DIALOG_EDIT_FIELDS}
             isStandaloneEditCell={isActualDateEditor}
-            getCellReadOnlyReason={(row, field) => resolvePlantingPlanCellLock({
-              row,
-              field,
-              t,
-              dateMode: displayDateMode,
-              hasActiveSeason: Boolean(activeSeasonId),
-              crop: cropById.get(row.crop ?? undefined),
-              sowingColumnVisible: isSowingColumnVisible,
-              hasPlannedHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).planned),
-              hasActualHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).actual),
-              getPlannedHarvestDatesCount: (targetRow, harvestField) => {
-        const list = getColumnDates(targetRow as PlantingPlanRow, harvestField).plannedDates;
-        return list ? list.length : null;
-      },
-              getMissingHarvestReasonText: (targetRow, harvestField) => getMissingHarvestTooltipText(targetRow as PlantingPlanRow, harvestField),
-              getBedMetresReadOnlyReason: (targetRow) => getBedMetresReadOnlyReason(targetRow as PlantingPlanRow),
-              getExpectedHarvestReasonText: getExpectedHarvestBlockerReason,
-            })?.reason ?? null}
+            getCellReadOnlyReason={(row, field) => resolveCellLock(row, field, getBedMetresReadOnlyReason)?.reason ?? null}
+            // Only the bed width, which the open row's own edits change, leaves bed metres an editor.
+            keepsEditorWhileLocked={(row, field) => field === 'bed_metres' && !resolveCellLock(row, field, () => null)}
             getCellReadOnlyAction={(row, field) => {
-              const lock = resolvePlantingPlanCellLock({
-                row,
-                field,
-                t,
-                dateMode: displayDateMode,
-                hasActiveSeason: Boolean(activeSeasonId),
-                crop: cropById.get(row.crop ?? undefined),
-                sowingColumnVisible: isSowingColumnVisible,
-                hasPlannedHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).planned),
-                hasActualHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).actual),
-                getPlannedHarvestDatesCount: (targetRow, harvestField) => {
-        const list = getColumnDates(targetRow as PlantingPlanRow, harvestField).plannedDates;
-        return list ? list.length : null;
-      },
-                getMissingHarvestReasonText: (targetRow, harvestField) => getMissingHarvestTooltipText(targetRow as PlantingPlanRow, harvestField),
-                getBedMetresReadOnlyReason: (targetRow) => getBedMetresReadOnlyReason(targetRow as PlantingPlanRow),
-                getExpectedHarvestReasonText: getExpectedHarvestBlockerReason,
-              });
+              const lock = resolveCellLock(row, field, getBedMetresReadOnlyReason);
               const planId = hasPersistedPlanId(row) ? row.id : null;
               const originSeasonId = row.carried_over ? row.season : null;
               if (!lock?.originSeasonAction || !planId || !originSeasonId || !outletContext?.switchActiveSeason) {

@@ -154,7 +154,7 @@ class DatedGeometrySerializerMixin:
 
 
 def _geometry_block(entry: ResolvedGeometry, as_of: date, recorded: bool) -> dict[str, Any]:
-    return {
+    block = {
         'as_of': as_of,
         'status': entry.status,
         'assignable': entry.assignable,
@@ -169,6 +169,12 @@ def _geometry_block(entry: ResolvedGeometry, as_of: date, recorded: bool) -> dic
         # Present measurements shown for a date without recorded geometry.
         'reference': not recorded,
     }
+    if entry.kind == 'bed':
+        # Widths by date for plans on other days than ``as_of`` (bed metres, #2362).
+        block['width_history'] = [
+            {'effective_from': day, 'width_m': width} for day, width in entry.width_history
+        ]
+    return block
 
 
 _GEOMETRY_KEYS = ('length_m', 'width_m', 'area_sqm')

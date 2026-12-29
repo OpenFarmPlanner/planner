@@ -706,6 +706,20 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         """`field_name` needs `field`, and the layout code needs `field__location`."""
         self.assert_list_query_count('/openfarmplanner/api/beds/', 6)
 
+    def test_beds_list_width_history_costs_no_query_per_bed_or_version(self):
+        for bed in Bed.objects.filter(project=self.project):
+            GrowingAreaGeometryVersion.objects.create(
+                project=self.project, bed=bed, parent_field=bed.field, width_m=1.2,
+                effective_from=date.today() + timedelta(days=30),
+                origin=GrowingAreaGeometryVersion.ORIGIN_PHYSICAL_CHANGE,
+            )
+
+        with self.assertNumQueries(6):
+            response = self.client.get('/openfarmplanner/api/beds/')
+
+        histories = [row['geometry']['width_history'] for row in response.data['results']]
+        self.assertEqual([len(history) for history in histories], [2] * ROW_COUNT)
+
     def test_structure_lists_resolve_inherited_site_conditions_without_extra_queries(self):
         """`effective_site_conditions` reads the parent chain already joined by the list."""
         Location.objects.filter(project=self.project).update(light_condition='sunny')

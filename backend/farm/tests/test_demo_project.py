@@ -86,7 +86,7 @@ from farm.services.demo_project import (
     resolve_demo_request_language,
 )
 from farm.services.germination_check import check_germination
-from farm.services.growing_area_geometry import resolve_geometry
+from farm.services.growing_area_geometry import BedWidthIndex, resolve_geometry
 from farm.services.parcel_rotation_copy import preview_parcel_rotation
 from farm.services.plant_count import compute_plan_plant_count
 from farm.services.seasons import build_planting_plan_copies
@@ -797,6 +797,22 @@ class DemoProjectServiceTests(TestCase):
                 )
                 self.assertFalse(geometry_plans.filter(cultivation_type='').exists())
                 self.assertTrue(widened.notes and retired.notes)
+
+    def test_every_demo_plan_on_a_bed_finds_its_recorded_width(self) -> None:
+        """Demo beds exist from the earliest demo season on, so bed metres show (#3228)."""
+        project = create_or_reset_demo_project().project
+        widths = BedWidthIndex(project.pk)
+        plans = PlantingPlan.objects.filter(project=project, bed__isnull=False)
+        bed_plans = plans.exclude(PlantingPlan.individual_placements()).select_related('bed')
+
+        unknown = [
+            (plan.bed.name, plan.planting_date)
+            for plan in bed_plans
+            if widths.width(plan.bed_id, plan.planting_date) is None
+        ]
+
+        self.assertEqual(unknown, [])
+        self.assertTrue(plans.filter(planting_date__year=demo_current_year() - 3).exists())
 
     def test_long_running_beds_have_planting_history(self) -> None:
         result = create_or_reset_demo_project()

@@ -813,7 +813,8 @@
     },
     "unavailable": {
       "bedWithoutWidth": "Este canteiro não tem largura registada.",
-      "noWidth": "Atribuir um canteiro ou definir uma largura predefinida do canteiro nas definições do projeto."
+      "noWidth": "Atribuir um canteiro ou definir uma largura predefinida do canteiro nas definições do projeto.",
+      "widthRecordedLater": "A largura do canteiro só está registada a partir de {{date}}."
     }
   },
   "seasonChoice": {

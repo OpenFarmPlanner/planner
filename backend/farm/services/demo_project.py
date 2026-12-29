@@ -55,6 +55,7 @@ from farm.services.demo_features import (
     populate_demo_crop_features,
     populate_demo_tasks,
 )
+from farm.services.growing_area_geometry import geometry_creation_season
 from farm.services.plant_count import effective_in_row_spacing_m, effective_row_spacing_m
 from farm.services.plant_layouts import LAYOUT_ROWS, generate_rows
 from farm.services.project_users import get_or_create_project_user
@@ -119,6 +120,9 @@ DEMO_ROTATION_GROUP_NAMES = {
     'pt': 'Horta da quinta Norte–Sul',
     'nl': 'Boerderijtuin Noord–Zuid',
 }
+
+# The demo's plans reach this many seasons back from the current one.
+DEMO_PAST_SEASONS = 3
 
 # Dated growing-area geometry (#1634): one bed widened between seasons under
 # the same identity, one retired from the next season; both keep their plans.
@@ -836,7 +840,13 @@ def populate_demo_project(
         reset_project_demo_data(project)
 
         suppliers = _create_suppliers(project)
-        locations, fields, beds = _create_area_hierarchy(project, language_code=language)
+        # The areas exist from the earliest season with demo plans, so plans of
+        # every demo season find their recorded measurements.
+        first_demo_season = get_or_create_season_for_date(
+            project, date(year - DEMO_PAST_SEASONS, 5, 15), created_by=owner,
+        )
+        with geometry_creation_season(first_demo_season):
+            locations, fields, beds = _create_area_hierarchy(project, language_code=language)
         _create_layouts(project, fields, beds)
         _create_parcel_rotation(project, fields, beds, language)
         crops = _create_crops(project, suppliers, language_code=language)
@@ -2120,7 +2130,7 @@ def _create_planting_plans(
     # across the beds so the current season's plans mostly check "ok"; the
     # few exceptions are the deliberate teaching cases marked below.
     current = current_year
-    three_back = current - 3
+    three_back = current - DEMO_PAST_SEASONS
     two_back = current - 2
     last = current - 1
     plan_specs = [

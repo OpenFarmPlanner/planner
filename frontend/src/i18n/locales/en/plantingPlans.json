@@ -794,7 +794,8 @@
     },
     "unavailable": {
       "bedWithoutWidth": "This bed has no recorded width.",
-      "noWidth": "Assign a bed or set a default bed width in the project settings."
+      "noWidth": "Assign a bed or set a default bed width in the project settings.",
+      "widthRecordedLater": "The bed width is only recorded from {{date}}."
     }
   },
   "seasonChoice": {

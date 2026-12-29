@@ -794,7 +794,8 @@
     },
     "unavailable": {
       "bedWithoutWidth": "Bäddens bredd har inte angetts.",
-      "noWidth": "Tilldela en bädd eller ange en standardbredd för bäddar i projektinställningarna."
+      "noWidth": "Tilldela en bädd eller ange en standardbredd för bäddar i projektinställningarna.",
+      "widthRecordedLater": "Bäddens bredd är registrerad först från {{date}}."
     }
   },
   "seasonChoice": {

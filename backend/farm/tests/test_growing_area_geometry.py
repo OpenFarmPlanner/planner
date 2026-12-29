@@ -31,6 +31,7 @@ from farm.services.growing_area_geometry import (
     STATUS_NOT_YET_AVAILABLE,
     STATUS_RETIRED,
     STATUS_UNKNOWN,
+    BedWidthIndex,
     GeometryFacts,
     batched_initial_versions,
     geometry_creation_season,
@@ -260,6 +261,47 @@ class ResolverTest(GeometryTimelineTestCase):
         with CaptureQueriesContext(connection) as many:
             resolve_geometry(self.project, date(2026, 12, 1), beds=[bed.pk for bed in beds])
         self.assertEqual(len(few), len(many))
+
+
+class WidthHistoryTest(GeometryTimelineTestCase):
+    """The bed list's history answers like ``BedWidthIndex`` on every day (bed metres)."""
+
+    def assert_history_matches_index(self) -> list[tuple[date, float | None]]:
+        history = list(resolve_geometry(self.project, date(2026, 6, 1), beds=[self.bed.pk])
+                       .get('bed', self.bed.pk).width_history)
+        index = BedWidthIndex(self.project.pk)
+        first = Version.objects.filter(bed=self.bed).earliest('effective_from').effective_from
+        days = {first - timedelta(days=1)}
+        for version in Version.objects.filter(bed=self.bed):
+            days |= {version.effective_from + timedelta(days=offset) for offset in (-1, 0, 1)}
+        for day in sorted(days):
+            listed = next((width for start, width in reversed(history) if start <= day), None)
+            self.assertEqual(listed, index.width(self.bed.pk, day), day)
+        return history
+
+    def test_each_observation_holds_until_the_next_one(self):
+        Version.objects.filter(bed=self.bed).update(effective_from=date(2025, 1, 1))
+        _version(self.bed, date(2026, 1, 1), length_m=10, width_m=1.5)
+        _version(self.bed, date(2027, 1, 1), length_m=None, width_m=None)
+        _version(self.bed, date(2028, 1, 1), length_m=10, width_m=1.2,
+                 state=Version.STATE_RETIRED)
+
+        self.assertEqual(self.assert_history_matches_index(), [
+            (date(2025, 1, 1), 1.0), (date(2026, 1, 1), 1.5),
+            (date(2027, 1, 1), None), (date(2028, 1, 1), None),
+        ])
+
+    def test_superseded_records_and_planning_removals_follow_the_same_rule(self):
+        Version.objects.filter(bed=self.bed).update(effective_from=date(2025, 1, 1))
+        setup = {'length_m': 10, 'origin': Version.ORIGIN_NEW_AREA, 'superseded': True}
+        _version(self.bed, date(2026, 1, 1), width_m=9, **setup)
+        _version(self.bed, date(2027, 1, 1), width_m=1.4, **setup)
+        _version(self.bed, date(2026, 6, 1), origin=Version.ORIGIN_PLANNING_REMOVAL,
+                 state=Version.STATE_RETIRED, width_m=7)
+
+        self.assertEqual(self.assert_history_matches_index(), [
+            (date(2025, 1, 1), 1.0), (date(2027, 1, 1), 1.4),
+        ])
 
 
 class ViewDateTest(TestCase):
