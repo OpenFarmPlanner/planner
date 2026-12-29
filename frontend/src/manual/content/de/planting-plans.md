@@ -5,7 +5,7 @@ Ein Anbauplan legt fest, welche Kultur wann auf welchem Beet wächst. Du planst 
 1. Öffne **Anbauplanung → Tabelle** und füge mit dem Plus-Symbol eine Zeile hinzu.
 2. Wähle Kultur und Sorte.
 3. Wähle die **Anbauart**: **Direktsaat**, **Pflanzung (eigene Anzucht)** oder **Pflanzung mit gekauften Pflanzen**.
-4. Trage den Pflanztermin ein und wähle das Beet.
+4. Trage den Pflanztermin ein – bei Direktsaat den Aussaattermin – und wähle das Beet.
 5. Gib die genutzte Fläche oder die Pflanzenanzahl ein. Der jeweils andere Wert wird aus den Pflanzabständen berechnet.
 
 Per Rechtsklick duplizierst du einen Anbauplan, zum Beispiel für eine Folgesaat. Über das Suchfeld und **Filter** findest du einzelne Einträge wieder.
@@ -18,7 +18,7 @@ Bietet die Kultur [Anbauverfahren](manual:crops) an, wählst du eines unter **An
 
 - Aussaat- und Pflanztermin sind gekoppelt: Änderst du einen, wird der andere mitgeführt.
 - Bei eigener Anzucht hat ein ausdrücklich geplanter Anzuchtbeginn Vorrang. Sonst ergibt sich der Aussaattermin aus Pflanztermin und Anzuchtdauer.
-- Bei Direktsaat ist der Pflanztermin zugleich der Aussaattermin.
+- Eine Direktsaat hat nur ein Datum, den Aussaattermin. Er steht unter **Aussaat**, unter **Pflanzung** steht „—“. Ist nur eine der beiden Spalten eingeblendet, zeigt diese das Datum. Das Formular hat dafür nur das Feld für den Aussaattermin.
 - Pflanztermine liegen innerhalb der aktiven Saison.
 - Liegt ein Aussaat- oder Pflanztermin außerhalb der passenden saisonalen Zeiträume der Kultur (für die Anbauumgebung der Parzelle, sonst allgemein), erscheint eine orange Warnung mit dem empfohlenen Zeitraum. Mit einem Anbauverfahren gelten dessen Zeiträume. Speichern bleibt ohne zusätzliche Bestätigung möglich.
 

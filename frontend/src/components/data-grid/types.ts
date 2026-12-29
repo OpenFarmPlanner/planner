@@ -84,6 +84,12 @@ export interface EditableDataGridCommandApi {
    */
   resolveSaveError?: (rowId: GridRowId, values: Partial<EditableRow>, focusField: string) => Promise<void>;
   /**
+   * Starts the edit session of every editing row that matches again with its
+   * current values, so cells that became editable get an editor and locked ones
+   * lose theirs. `keepFocus` returns to the row's focused cell.
+   */
+  restartRowEdits?: (matches: (row: EditableRow) => boolean, options?: { keepFocus?: boolean }) => void;
+  /**
    * Shows `message` and `action` in the grid's error alert for an input the page
    * refuses before saving, such as an actual date in the future (#3205).
    */

@@ -4,7 +4,7 @@ import { toIsoDateString } from '../components/data-grid/dateEditCellUtils';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
 import { planCropDuration } from './planGrowingMethod';
 import {
-  getExplicitPropagationStart, getPlanPropagationInfo, getPlanSowingSchedule, getPlantingDateFromSowingDate,
+  getExplicitPropagationStart, getPlanPropagationInfo, isDirectSowingPlan, getPlanSowingSchedule, getPlantingDateFromSowingDate,
 } from '../pages/planSowingDate';
 import { parseIsoDate } from '../utils/isoDate';
 
@@ -48,7 +48,7 @@ type ActivityDatePlan = PlantingPlanActualDates & Pick<PlantingPlan,
   | 'operational_harvest_start_date' | 'operational_harvest_end_date'>;
 
 export type DateReadOnlyReason = 'originSeason' | 'calculated' | 'noPlannedHarvest' | 'noHarvestOccurrence'
-  | 'noOwnPropagation' | 'missingPropagationDuration' | 'afterSaving';
+  | 'noOwnPropagation' | 'missingPropagationDuration' | 'afterSaving' | 'directSowingUnderSowing';
 
 export type MissingPlannedHarvestReason =
   | 'noPlannedPlantingDate'
@@ -80,11 +80,19 @@ export function getPlanDateReadOnlyReason(
   mode: PlantingPlanDateMode,
   hasActiveSeason: boolean,
   crop?: Crop,
+  sowingColumnVisible = false,
 ): DateReadOnlyReason | null {
+  const isDirect = isDirectSowingPlan(plan);
+  // A direct sowing's date is shown once: under Sowing while that column is visible (#3208).
+  // A carried-over plan keeps naming its originating season, which offers to go there.
+  if (field === 'planting_date' && isDirect && sowingColumnVisible && (plan.isNew || !plan.carried_over)) {
+    return 'directSowingUnderSowing';
+  }
   const isHarvest = field === 'harvest_date' || field === 'harvest_end_date';
   if (plan.isNew && mode !== 'planned') {
     // A new row records its actual field start; its other actual dates follow once it exists (#2371).
-    if (field === 'planting_date') return null;
+    // A direct sowing's field start is its sowing, so either visible column takes it.
+    if (field === 'planting_date' || (field === 'sowing_date' && isDirect)) return null;
     return field === 'sowing_date' && getPlanPropagationInfo(plan, crop).isPurchasedTransplant
       ? 'noOwnPropagation' : 'afterSaving';
   }

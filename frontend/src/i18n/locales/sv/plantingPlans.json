@@ -82,7 +82,8 @@
     "missingHarvestDuration": "Kan inte beräknas eftersom skördens längd saknas för grödan.",
     "missingGrowthAndHarvestDuration": "Kan inte beräknas eftersom både tillväxttid och skördens längd saknas för grödan.",
     "missingPropagationDuration": "Kan inte beräknas eftersom ingen förkultiveringstid har angetts för grödan.",
-    "noOwnPropagation": "Ingen egen förkultivering, plantorna köps in."
+    "noOwnPropagation": "Ingen egen förkultivering, plantorna köps in.",
+    "directSowingUnderSowing": "Direktsådd: datumet visas under ”Sådd”."
   },
   "hints": {
     "plantingDateSeasonRange": "Inom säsongen: {{start}} – {{end}}"
@@ -106,6 +107,7 @@
     "bedRequired": "Välj en bädd",
     "cultivationTypeRequired": "Välj en odlingsmetod",
     "plantingDateOutsideSeason": "Planteringsdatumet måste ligga inom säsongen ({{start}} – {{end}}).",
+    "sowingDateOutsideSeason": "Sådatumet måste ligga inom säsongen ({{start}} – {{end}}).",
     "plannedStartBeforeSeason": {
       "sowing": "Det planerade sådatumet ligger före säsongen {{season}}. Finns grödan redan i bädden? Ange i så fall datumet som faktiskt sådatum.",
       "transplanting": "Det planerade planteringsdatumet ligger före säsongen {{season}}. Finns grödan redan i bädden? Ange i så fall datumet som faktiskt planteringsdatum."

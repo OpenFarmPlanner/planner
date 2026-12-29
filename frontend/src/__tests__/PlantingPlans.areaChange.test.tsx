@@ -196,7 +196,7 @@ describe("PlantingPlans growing-area change", () => {
     // grid's edit state, and MUI's date column threw while rendering the open
     // editor — taking the whole page down through the error boundary.
     expect(document.querySelector(".MuiDataGrid-row--editing")).toBeTruthy();
-    expect(within(cellOf("planting_date")!).getByRole("textbox")).toHaveValue("10.04.2026");
+    expect(within(cellOf("sowing_date")!).getByRole("textbox")).toHaveValue("10.04.2026");
     expect(cellOf("bed")?.textContent).toContain("Beet B");
   });
 });

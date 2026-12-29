@@ -91,6 +91,14 @@ export interface PlanPropagationInfo {
   propagationDurationDays: number | null;
 }
 
+/**
+ * A direct sowing is one step, so its sowing and planting date are the same
+ * value (#3208). A plan without a cultivation type is not treated as one.
+ */
+export const isDirectSowingPlan = (plan: { cultivation_type?: string | null }): boolean => (
+  plan.cultivation_type === DIRECT_SOWING
+);
+
 const isPurchasedTransplantPlan = (plan: PlanCultivationFields): boolean => (
   plan.cultivation_type === PURCHASED_TRANSPLANT
 );

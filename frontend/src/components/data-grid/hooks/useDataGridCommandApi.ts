@@ -17,6 +17,7 @@ interface UseDataGridCommandApiParams<T extends EditableRow> {
   applyDialogEditValues: (rowId: GridRowId, values: Partial<T>) => Promise<boolean>;
   applySavedRowValues: (rowId: GridRowId, values: Partial<T>) => void;
   resolveSaveError: (rowId: GridRowId, values: Partial<T>, focusField: string) => Promise<void>;
+  restartRowEdits: (matches: (row: T) => boolean, options?: { keepFocus?: boolean }) => void;
   showEditError: (message: string, action: ReactNode) => void;
   clearEditError: (message: string) => void;
   focusEditErrorAction: () => void;
@@ -38,6 +39,7 @@ export function useDataGridCommandApi<T extends EditableRow>({
   applyDialogEditValues,
   applySavedRowValues,
   resolveSaveError,
+  restartRowEdits,
   showEditError,
   clearEditError,
   focusEditErrorAction,
@@ -72,6 +74,7 @@ export function useDataGridCommandApi<T extends EditableRow>({
       applyDialogEditValues: (rowId, values) => applyDialogEditValues(rowId, values as Partial<T>),
       applySavedRowValues: (rowId, values) => applySavedRowValues(rowId, values as Partial<T>),
       resolveSaveError: (rowId, values, focusField) => resolveSaveError(rowId, values as Partial<T>, focusField),
+      restartRowEdits: (matches, options) => restartRowEdits(matches as (row: T) => boolean, options),
       showEditError,
       clearEditError,
       focusEditErrorAction,
@@ -97,6 +100,7 @@ export function useDataGridCommandApi<T extends EditableRow>({
     openRowById,
     reload,
     resolveSaveError,
+    restartRowEdits,
     showEditError,
     clearEditError,
     focusEditErrorAction,

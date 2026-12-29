@@ -246,4 +246,13 @@ describe('individual plants with actual-only start date (#3105)', () => {
       plants_count: 'fields:individualPlants.exactCountRequired',
     });
   });
+
+  it("names a direct sowing's one date as its sowing date (#3208)", () => {
+    const direct = { cultivation_type: 'direct_sowing' as const };
+    const season = { bounds: { startLabel: '1.1.2027', endLabel: '31.12.2027' }, contains: () => false };
+    expect(validatePlanForm(form({ ...direct, planting_date: '' }), undefined, anySeason, 'de-DE', t).fieldErrors)
+      .toEqual({ planting_date: 'plantingPlans:validation.sowingDateRequired' });
+    expect(validatePlanForm(form(direct), undefined, season, 'de-DE', t).fieldErrors.planting_date)
+      .toMatch(/^plantingPlans:validation.sowingDateOutsideSeason/);
+  });
 });

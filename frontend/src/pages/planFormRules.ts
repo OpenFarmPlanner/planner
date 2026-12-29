@@ -7,6 +7,7 @@ import {
   getPlanPropagationInfo,
   getPlanSowingSchedule,
   getPlantingDateFromSowingDate,
+  isDirectSowingPlan,
 } from './planSowingDate';
 import { actualFieldStartFields, isFutureActualDate, plantingDateActivity } from '../planting-plans/plantingPlanActualDates';
 import { formatDateToAPI } from '../utils/isoDate';
@@ -149,9 +150,12 @@ export function validatePlanForm(
     fieldErrors.sowing_date = t('plantingPlans:validation.sowingDateRequired');
   }
 
+  // A direct sowing's one date field is its sowing date (#3208).
+  const direct = isDirectSowingPlan(form);
   const plantingDate = toIsoDateString(parseEditableDateText(form.planting_date, language));
   if (!form.planting_date.trim() || !plantingDate) {
-    fieldErrors.planting_date = t('plantingPlans:validation.plantingDateRequired');
+    fieldErrors.planting_date = t(direct
+      ? 'plantingPlans:validation.sowingDateRequired' : 'plantingPlans:validation.plantingDateRequired');
   } else if (form.records_actual_start && isFutureActualDate(plantingDate, formatDateToAPI(new Date()))) {
     futureActualMessage = t('plantingPlans:actualDates.futureDate');
     fieldErrors.planting_date = futureActualMessage;
@@ -163,7 +167,8 @@ export function validatePlanForm(
       fieldErrors.planting_date = message;
       recordableStartMessage = message;
     } else {
-      fieldErrors.planting_date = t('plantingPlans:validation.plantingDateOutsideSeason', {
+      fieldErrors.planting_date = t(direct
+        ? 'plantingPlans:validation.sowingDateOutsideSeason' : 'plantingPlans:validation.plantingDateOutsideSeason', {
         start: season.bounds.startLabel,
         end: season.bounds.endLabel,
       });

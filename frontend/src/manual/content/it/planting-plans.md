@@ -5,7 +5,7 @@ Una serie stabilisce quale coltura cresce in quale aiuola e quando. Pianifichi i
 1. Apri **Pianificazione colturale → Tabella** e aggiungi una riga con l’icona più.
 2. Scegli coltura e varietà.
 3. Scegli il **tipo di coltivazione**: **Semina diretta**, **Trapianto di piantine autoprodotte** o **Trapianto di piantine acquistate**.
-4. Inserisci la data di trapianto e scegli l’aiuola.
+4. Inserisci la data di trapianto (per la semina diretta, la data di semina) e scegli l’aiuola.
 5. Inserisci la superficie usata o il numero di piante. L’altro valore viene calcolato dalle distanze.
 
 Con il clic destro duplichi una serie, ad esempio per una semina scalare. Il campo di ricerca e **Filtra** ritrovano ogni voce.
@@ -18,7 +18,7 @@ Se la coltura offre [metodi di coltivazione](manual:crops), scegline uno in **Ti
 
 - La data di semina e quella di trapianto sono collegate: se ne cambi una, l’altra segue.
 - Con piantine autoprodotte ha la precedenza un inizio del vivaio indicato espressamente. Altrimenti la data di semina deriva dalla data di trapianto e dalla durata in vivaio.
-- Con la semina diretta, la data di trapianto è anche la data di semina.
+- Una semina diretta ha una sola data, quella di semina. È indicata in **Semina**, mentre **Trapianto** mostra «—». Se è visibile solo una delle due colonne, è quella a mostrare la data. Il modulo ha solo il campo della data di semina.
 - Le date di trapianto rientrano nella stagione attiva.
 - Se una data di semina o di trapianto cade fuori dai periodi stagionali applicabili della coltura (per l’ambiente di coltivazione dell’appezzamento, altrimenti quelli generali), compare un avviso arancione con il periodo consigliato. Con un metodo di coltivazione valgono i suoi periodi. Il salvataggio resta possibile senza ulteriori conferme.
 

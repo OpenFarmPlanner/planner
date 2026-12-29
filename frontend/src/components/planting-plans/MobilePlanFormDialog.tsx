@@ -34,6 +34,7 @@ import { formatEditableDate, parseEditableDateText } from "../data-grid/dateEdit
 import { toIsoDateString } from "../data-grid/dateEditCellUtils";
 import { DisabledActionTooltip } from "../DisabledActionTooltip";
 import type { PlanFormFieldErrors } from "../../pages/planFormRules";
+import { isDirectSowingPlan } from "../../pages/planSowingDate";
 import type { MobileCreateFormState } from "../../pages/plantingPlansUtils";
 import { clearSupplementalPlannedDates, toAreaNumericValue } from "../../pages/plantingPlansUtils";
 import type { CultivationTypeSelectOption } from "../../pages/usePlantingPlanHierarchy";
@@ -318,6 +319,8 @@ export function MobilePlanFormDialog({
 
   const sowingDateDisabledReason = form.records_actual_start ? null : getSowingDateDisabledReason(form);
   const sowingDateDisabled = sowingDateDisabledReason !== null || Boolean(form.records_actual_start);
+  // A direct sowing has one date: the field below, named as its sowing date (#3208).
+  const directSowing = isDirectSowingPlan(form);
   // A recorded start has no planned sowing date to derive from or into.
   const withLinkedSowingDate = (next: MobileCreateFormState): MobileCreateFormState => (
     next.records_actual_start ? next : { ...next, sowing_date: getSowingDateFromPlantingDate(next) }
@@ -559,6 +562,7 @@ export function MobilePlanFormDialog({
             </Select>
           </FormControl>
           <Box sx={formRowSx}>
+            {!directSowing && <>
             <TextField
               type="text"
               label={t("plantingPlans:columns.sowingDate")}
@@ -616,11 +620,13 @@ export function MobilePlanFormDialog({
                 pointerEvents: "none",
               }}
             />
+            </>}
             <Box sx={compactFieldSx} data-invalid-scroll-target="">
               <TextField
                 fullWidth
                 type="text"
-                label={plantingDateLabel ?? t("plantingPlans:columns.plantingDate")}
+                label={plantingDateLabel ?? t(directSowing
+                  ? "plantingPlans:columns.sowingDate" : "plantingPlans:columns.plantingDate")}
                 placeholder={t('common:dateFormatPlaceholder')}
                 value={form.planting_date}
                 inputRef={plantingDateInputRef}

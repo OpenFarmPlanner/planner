@@ -83,7 +83,8 @@
     "missingHarvestDuration": "No se puede calcular porque este cultivo no tiene duración de la cosecha.",
     "missingGrowthAndHarvestDuration": "No se puede calcular porque este cultivo no tiene ni duración del cultivo ni duración de la cosecha.",
     "missingPropagationDuration": "No se puede calcular porque este cultivo no tiene duración en semillero.",
-    "noOwnPropagation": "Sin semillero propio, el plantel se compra."
+    "noOwnPropagation": "Sin semillero propio, el plantel se compra.",
+    "directSowingUnderSowing": "Siembra directa: la fecha figura en «Siembra»."
   },
   "hints": {
     "plantingDateSeasonRange": "Dentro de la temporada: {{start}} – {{end}}"
@@ -107,6 +108,7 @@
     "bedRequired": "El bancal es obligatorio",
     "cultivationTypeRequired": "El tipo de cultivo es obligatorio",
     "plantingDateOutsideSeason": "La fecha de plantación debe estar dentro de la temporada ({{start}} – {{end}}).",
+    "sowingDateOutsideSeason": "La fecha de siembra debe estar dentro de la temporada ({{start}} – {{end}}).",
     "plannedStartBeforeSeason": {
       "sowing": "La fecha de siembra prevista es anterior a la temporada {{season}}. ¿El cultivo ya está en el bancal? Entonces regístrala como fecha real.",
       "transplanting": "La fecha de plantación prevista es anterior a la temporada {{season}}. ¿El cultivo ya está en el bancal? Entonces regístrala como fecha real."

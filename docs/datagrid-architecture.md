@@ -229,8 +229,9 @@ so opening and using the menu preserves the active row draft. The existing
 page help explains the modes. The date mode controls display, ordering, filter
 input and clipboard export. Combined shows recorded dates first and falls back
 to the plan. Actual shows a dash for unrecorded dates. The sowing column uses the
-start of propagation for a home-raised crop. The existing planting-date column
-also represents the start on the bed for direct sowing. In Planned, a date cell
+start of propagation for a home-raised crop. The planting-date column is the
+start on the bed; a direct sowing has only that one date, shown once (see
+[Direct sowing](#direct-sowing-one-date-one-column-3208)). In Planned, a date cell
 without a planned date but with an actual date for the same activity (imported
 history rows, #2659) renders the marked empty cell `ActualOnlyPlanDateCell`: the
 existing comparison tooltip, reachable by focus and long press, names the actual
@@ -511,7 +512,7 @@ helper with its own two columns.
   underline and explanatory tooltip; values computed from a recorded bed width
   render as ordinary cells (#2596).
 - **Aussaattermin (`sowing_date`) / Pflanztermin (`planting_date`)** —
-  Direct sowing uses the same date for both columns. For standard Anzucht,
+  Direct sowing has one date, shown once (see below). For standard Anzucht,
   the sowing date is the planting date minus the crop's propagation duration
   and the two editors update each other. When a plan has a separate
   `planned_propagation_start_date`, the sowing cell edits that date and the
@@ -519,6 +520,31 @@ helper with its own two columns.
   resolves the schedule shared by the grid and Anbaukalender. If neither a
   separate date nor a usable duration exists, the Planned-mode sowing cell
   shows "—" and explains the missing timing.
+
+### Direct sowing: one date, one column (#3208)
+
+A direct sowing stores its date as `planting_date` (actual:
+`actual_sowing_date`), and `sowing_date` reads the same value. The plan's own
+`cultivation_type` decides (`isDirectSowingPlan`); a row without one keeps both
+cells. Stored data, sorting, filters, search and export use both columns as
+before. Only the table cells and the plan form differ:
+
+- **Both columns visible:** Sowing shows and edits the date. Planting shows "—"
+  with an explanation and is locked (`directSowingUnderSowing` in
+  `getPlanDateReadOnlyReason`), so Tab skips it while editing. A carried-over
+  plan keeps naming its originating season as the lock reason.
+- **One column visible:** that column shows the date and stays editable, so
+  hiding Sowing never hides the date.
+- **Errors and warnings** follow the visible cell: backend errors on
+  `planting_date` are moved to `sowing_date` while Sowing is visible, and the
+  messages name the sowing date. The timing-window warning appears once.
+- **Plan form:** only the sowing date field; it writes `planting_date`.
+- **Phone cards** list the date once.
+
+MUI creates a row's editors only when its edit starts. A column-visibility
+change, or a change of cultivation type that turns a row into or out of a direct
+sowing, therefore restarts the edit session with the current values
+(`restartRowEdits` on the command API), so the newly editable cell has an editor.
 
 ### Marking the pair in the header
 

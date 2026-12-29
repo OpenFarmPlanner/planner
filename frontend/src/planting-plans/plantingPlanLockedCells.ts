@@ -26,6 +26,8 @@ export interface ResolvePlantingPlanCellLockOptions {
   dateMode: PlantingPlanDateMode;
   hasActiveSeason: boolean;
   crop?: Crop;
+  /** Whether the Sowing column is shown, which then holds a direct sowing's date (#3208). */
+  sowingColumnVisible?: boolean;
   hasPlannedHarvestDate: (row: PlantingPlanLockRow, field: 'harvest_date' | 'harvest_end_date') => boolean;
   hasActualHarvestDate: (row: PlantingPlanLockRow, field: 'harvest_date' | 'harvest_end_date') => boolean;
   getPlannedHarvestDatesCount: (row: PlantingPlanLockRow, field: 'harvest_date' | 'harvest_end_date') => number | null;
@@ -95,7 +97,7 @@ function getDateReasonDetail(
       originSeasonAction: false,
     };
   }
-  if (code === 'noOwnPropagation' || code === 'missingPropagationDuration') {
+  if (code === 'noOwnPropagation' || code === 'missingPropagationDuration' || code === 'directSowingUnderSowing') {
     return { reason: t(`plantingPlans:tooltips.${code}`), originSeasonAction: false };
   }
   return {
@@ -124,6 +126,7 @@ export function resolvePlantingPlanCellLock(
       options.dateMode,
       options.hasActiveSeason,
       options.crop,
+      options.sowingColumnVisible,
     );
     return code === null ? null : getDateReasonDetail(code, dateField, options);
   }

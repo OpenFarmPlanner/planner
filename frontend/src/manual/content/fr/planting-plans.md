@@ -5,7 +5,7 @@ Une série définit quelle culture pousse sur quelle planche, et quand. Vous pla
 1. Ouvrez **Planification des cultures → Tableau** et ajoutez une ligne avec l’icône plus.
 2. Choisissez la culture et la variété.
 3. Choisissez le **mode de culture** : **Semis direct**, **Plantation (plants autoproduits)** ou **Plantation de plants achetés**.
-4. Saisissez la date de plantation et choisissez la planche.
+4. Saisissez la date de plantation – pour un semis direct, la date de semis – et choisissez la planche.
 5. Saisissez la surface occupée ou le nombre de plants. L’autre valeur est calculée à partir de l’espacement.
 
 Un clic droit duplique une série, par exemple pour un semis échelonné. Le champ de recherche et **Filtrer** retrouvent une entrée.
@@ -18,7 +18,7 @@ Si la culture propose des [méthodes de culture](manual:crops), choisissez-en un
 
 - La date de semis et la date de plantation sont liées : si vous modifiez l’une, l’autre suit.
 - Pour les plants autoproduits, un début de pépinière saisi a priorité. Sinon, la date de semis découle de la date de plantation et de la durée en pépinière.
-- En semis direct, la date de plantation est aussi la date de semis.
+- Un semis direct n’a qu’une date, la date de semis. Elle figure sous **Semis**, et **Plantation** affiche « — ». Si une seule des deux colonnes est affichée, c’est elle qui montre la date. Le formulaire n’a que le champ de la date de semis.
 - Les dates de plantation se situent dans la saison active.
 - Si une date de semis ou de plantation se situe hors des périodes saisonnières applicables de la culture (pour l’environnement de culture de la parcelle, sinon générales), un avertissement orange indique la période recommandée. Avec une méthode de culture, ses périodes s’appliquent. L’enregistrement reste possible sans confirmation supplémentaire.
 
