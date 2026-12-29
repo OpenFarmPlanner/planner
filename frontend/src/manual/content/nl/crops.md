@@ -41,6 +41,8 @@ De planning gebruikt de goede en slechte buren van een gewas om de combinatietee
 
 ## Taaksjablonen en terugkerende taken
 
+Taken voor opkweek, zaaien, uitplanten en het begin van de oogst ontstaan automatisch uit de geplande datums van elke teelt. Maak daarvoor geen sjabloon aan, anders verschijnen ze dubbel.
+
 Onder **Taaksjablonen** bij een gewas leg je losse of terugkerende verzorgingsstappen vast die voor elke teelt van dat gewas automatisch als afzonderlijke taken in het **Overzicht** ontstaan:
 
 1. Kies **Sjabloon toevoegen** bij het gewas en vul een **Titel** en optioneel een beschrijving in.

@@ -45,6 +45,8 @@ Om namnet på en granne i ett kalkylblad motsvarar en artgrupp kopplas grannen d
 
 ## Uppgiftsmallar och återkommande uppgifter
 
+Uppgifter för förkultivering, sådd, utplantering och skördestart skapas automatiskt från de planerade datumen i varje odlingsplan. Lägg inte upp mallar för dem, annars visas de dubbelt.
+
 Under **Uppgiftsmallar** på grödan anger du vilka skötselåtgärder du vill utföra en gång eller regelbundet. För varje odlingsplan för grödan skapas då automatiskt enskilda uppgifter i **Översikt**.
 
 1. Välj **Lägg till mall** på grödan. Ange en **Rubrik** och eventuellt en beskrivning.

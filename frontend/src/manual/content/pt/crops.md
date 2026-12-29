@@ -41,6 +41,8 @@ O planeamento usa os bons e maus vizinhos de uma cultura para verificar a consoc
 
 ## Modelos de tarefas e tarefas recorrentes
 
+As tarefas de viveiro, sementeira, transplantação e início da colheita são criadas automaticamente a partir das datas planeadas de cada série. Não adicione modelos para elas, caso contrário aparecem em duplicado.
+
 Em **Modelos de tarefas** numa cultura define operações culturais pontuais ou periódicas que são criadas automaticamente como tarefas individuais na **Visão geral** para cada série dessa cultura:
 
 1. Escolha **Adicionar modelo** na cultura e introduza um **Título** e uma descrição opcional.

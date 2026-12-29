@@ -41,6 +41,8 @@ La planification utilise les bons et mauvais voisins d’une culture pour vérif
 
 ## Modèles de tâches et tâches récurrentes
 
+Les tâches de pépinière, de semis, de plantation et de début de récolte sont créées automatiquement à partir des dates prévues de chaque série. N’ajoutez pas de modèle pour elles, sinon elles apparaissent en double.
+
 Sous **Modèles de tâches** sur une culture, vous définissez les opérations d’entretien qui seront générées automatiquement comme tâches individuelles dans la **Vue d’ensemble** pour chaque série de cette culture :
 
 1. Choisissez **Ajouter un modèle** sur la culture et saisissez un **Titre** ainsi qu’une description facultative.
