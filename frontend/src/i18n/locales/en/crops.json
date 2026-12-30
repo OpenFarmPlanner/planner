@@ -1843,6 +1843,7 @@
         "restore": "Restore",
         "restoreSuccess": "\"{{name}}\" has been restored and is published again.",
         "restoreError": "The crop could not be restored.",
+        "restoreSpeciesRejected": "The crop species was rejected. The entry cannot be published under it.",
         "restoreSpeciesRetired": "The crop belongs to a crop species that was merged or replaced and cannot be restored.",
         "loadError": "The removed crops could not be loaded.",
         "reason": "Reason",
