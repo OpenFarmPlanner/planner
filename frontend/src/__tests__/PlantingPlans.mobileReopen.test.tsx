@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import PlantingPlans from "../pages/PlantingPlans";
+import { UsCustomaryProject } from "./helpers/unitSystem";
 
 const apiMocks = vi.hoisted(() => ({
   cropList: vi.fn(),
@@ -11,6 +12,8 @@ const apiMocks = vi.hoisted(() => ({
   bedList: vi.fn(),
   planList: vi.fn(),
   planUpdate: vi.fn(),
+  planCreate: vi.fn(),
+  remainingArea: vi.fn(),
 }));
 
 vi.mock("../hooks/useProjectRequirement", () => ({
@@ -44,7 +47,7 @@ vi.mock("../api/api", async () => {
     locationAPI: { ...actual.locationAPI, list: apiMocks.locationList, listAll: async () => (await apiMocks.locationList()).data },
     fieldAPI: { ...actual.fieldAPI, list: apiMocks.fieldList, listAll: async () => (await apiMocks.fieldList()).data },
     bedAPI: { ...actual.bedAPI, list: apiMocks.bedList, listAll: async () => (await apiMocks.bedList()).data },
-    plantingPlanAPI: { ...actual.plantingPlanAPI, list: apiMocks.planList, listAll: async () => (await apiMocks.planList()).data, update: apiMocks.planUpdate },
+    plantingPlanAPI: { ...actual.plantingPlanAPI, list: apiMocks.planList, listAll: async () => (await apiMocks.planList()).data, update: apiMocks.planUpdate, create: apiMocks.planCreate, remainingArea: apiMocks.remainingArea },
   };
 });
 
@@ -186,5 +189,78 @@ describe("PlantingPlans mobile edit after a save", () => {
     await release();
 
     expect(plantingDateOf(screen.getByRole("dialog", { name: "Anbauplan bearbeiten" }))).toHaveValue("20.06.2026");
+  });
+});
+
+describe("PlantingPlans phone form in a US customary project (#3231)", () => {
+  const FREE_AREA = {
+    data: {
+      bed_id: 101, bed_area_sqm: 10, has_bed_area: true, area_capacity_known: true, overlapping_used_area_sqm: 5,
+      remaining_area_sqm: 5, unallocated_measured_area_sqm: 5, start_date: "2026-05-10", end_date: "2026-07-01",
+      harvest_start_date: null, succession_limit: null,
+    },
+  };
+  let restoreViewport: () => void;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    apiMocks.planList.mockReset();
+    apiMocks.planUpdate.mockReset();
+    restoreViewport = withPhoneViewport();
+    apiMocks.cropList.mockResolvedValue({ data: { results: [{ id: 5, name: "Salat" }] } });
+    apiMocks.locationList.mockResolvedValue({ data: { results: [{ id: 1, name: "Hofgarten" }] } });
+    apiMocks.fieldList.mockResolvedValue({ data: { results: [{ id: 11, name: "Nordfeld", location: 1 }] } });
+    apiMocks.bedList.mockResolvedValue({
+      data: { results: [{ id: 101, name: "Beet 1", field: 11, field_name: "Nordfeld", area_sqm: 10 }] },
+    });
+    apiMocks.planList.mockResolvedValue(planResponse(PLAN_BEFORE));
+    apiMocks.planUpdate.mockResolvedValue({ data: PLAN_BEFORE });
+    apiMocks.planCreate.mockResolvedValue({ data: { ...PLAN_BEFORE, id: 11 } });
+    apiMocks.remainingArea.mockResolvedValue(FREE_AREA);
+  });
+  afterEach(() => restoreViewport());
+
+  const saveArea = async (squareFeet: string | null) => {
+    render(<MemoryRouter><UsCustomaryProject><PlantingPlans /></UsCustomaryProject></MemoryRouter>);
+    await actionsButton();
+    const user = userEvent.setup();
+    await user.click(await actionsButton());
+    const dialog = await chooseEdit(user);
+    if (squareFeet !== null) {
+      const area = within(dialog).getByRole("textbox", { name: /ft²/ });
+      await user.clear(area);
+      await user.type(area, squareFeet);
+    }
+    await user.click(within(dialog).getByRole("button", { name: "Speichern", exact: true }));
+    await waitFor(() => expect(apiMocks.planUpdate).toHaveBeenCalledTimes(1));
+    return apiMocks.planUpdate.mock.calls[0][1];
+  };
+
+  it("saves the free area when its shown number is typed", async () => {
+    expect(await saveArea("53,82")).toMatchObject({ area_input_value: 5, area_input_unit: "M2" });
+    expect(apiMocks.remainingArea).toHaveBeenCalledWith(expect.objectContaining({ bed_id: 101, exclude_plan_id: 10 }));
+  });
+
+  it("saves any other entry as typed", async () => {
+    expect(await saveArea("50")).toMatchObject({ area_usage_sqm: 4.645152 });
+  });
+
+  it("saves the free area for a new plan too", async () => {
+    render(
+      <MemoryRouter initialEntries={["/app/planting-plans?create=true&cropId=5&bedId=101"]}>
+        <UsCustomaryProject><PlantingPlans /></UsCustomaryProject>
+      </MemoryRouter>,
+    );
+    const dialog = await screen.findByRole("dialog");
+    const user = userEvent.setup();
+    await user.type(within(dialog).getByRole("textbox", { name: /Pflanztermin/ }), "10.05.2026");
+    await user.type(within(dialog).getByRole("textbox", { name: /ft²/ }), "53,82");
+    await user.click(within(dialog).getByRole("button", { name: /Hinzufügen|Erstellen/ }));
+    await waitFor(() => expect(apiMocks.planCreate).toHaveBeenCalledTimes(1));
+    expect(apiMocks.planCreate.mock.calls[0][0]).toMatchObject({ area_input_value: 5, area_input_unit: "M2" });
+  });
+
+  it("keeps the stored area without an edit", async () => {
+    expect(await saveArea(null)).toMatchObject({ area_input_value: 3, area_input_unit: "M2" });
+    expect(apiMocks.remainingArea).not.toHaveBeenCalled();
   });
 });

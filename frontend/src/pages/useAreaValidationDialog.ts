@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { BedCapacityConflict, RemainingAreaResponse, SuccessionLimit } from "../api/types";
-import { exceedsArea } from "../utils/measurementConversion";
+import { exceedsArea, isSameMeasurement, type UnitSystem } from "../utils/measurementConversion";
 
 /**
  * State and timer lifecycle for the planting-plan area-validation dialog.
@@ -76,6 +76,19 @@ export function areaValidationMode(
 /** The area "Use remaining area" / "Use bed area" applies. */
 export function areaValidationAcceptedArea(dialog: Pick<AreaValidationDialogState, "mode" | "bedArea" | "availableArea">): number {
   return dialog.mode === "bedLimit" ? dialog.bedArea : dialog.availableArea;
+}
+
+/**
+ * The bed's free (or whole) area when an entry in ft² reads like it, else null. The shown
+ * number can be a little more than what is free, so the entry means exactly that area.
+ */
+export function matchingFreeArea(
+  capacity: AreaCapacity, requestedArea: number, system: UnitSystem,
+): number | null {
+  const mode = areaValidationMode(capacity, requestedArea);
+  if (system === "metric" || mode === null || mode === "noRemainingArea" || !capacity.areaCapacityKnown) return null;
+  const freeArea = areaValidationAcceptedArea({ ...capacity, mode });
+  return isSameMeasurement(requestedArea, freeArea, "area", system) ? freeArea : null;
 }
 
 export interface UseAreaValidationDialogResult {

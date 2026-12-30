@@ -98,7 +98,6 @@ import {
   formatLocalizedNumberForInput,
   parseLocalizedNumber,
 } from "../utils/numberLocalization";
-import { isSameMeasurement } from "../utils/measurementConversion";
 import { AreaM2EditCell } from "../components/data-grid/AreaM2EditCell";
 import { PlantsCountEditCell } from "../components/data-grid/PlantsCountEditCell";
 import {
@@ -208,6 +207,7 @@ import {
   areaCapacityFromResponse,
   areaValidationAcceptedArea,
   areaValidationMode,
+  matchingFreeArea,
   useAreaValidationDialog,
   type AreaCapacity,
   type AreaValidationDialogState,
@@ -3187,6 +3187,24 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     }
   };
 
+  /** The phone form's area input, with an entry that reads like the bed's free area as exactly that area. */
+  const withMatchingFreeArea = async (areaPayload: Partial<PlantingPlan>): Promise<Partial<PlantingPlan>> => {
+    const requestedArea = areaPayload.area_usage_sqm
+      ?? (areaPayload.area_input_unit === "M2" ? areaPayload.area_input_value : undefined);
+    if (measurements.system === "metric" || typeof requestedArea !== "number"
+      || (mobileEditRow && requestedArea === getDerivedAreaFromRow(mobileEditRow))) return areaPayload;
+    const capacity = await fetchCapacityForRow({
+      ...(mobileEditRow ?? { id: 0, isNew: true }),
+      crop: Number(mobileCreateForm.crop),
+      bed: Number(mobileCreateForm.bed),
+      planting_date: toIsoDateString(parseEditableDateText(mobileCreateForm.planting_date, uiLanguage)),
+      cultivation_type: mobileCreateForm.cultivation_type,
+      growing_method: toGrowingMethodId(mobileCreateForm.growing_method),
+    } as PlantingPlanRow);
+    const freeArea = capacity && matchingFreeArea(capacity, requestedArea, measurements.system);
+    return freeArea === null ? areaPayload : planAreaInput(freeArea, true);
+  };
+
   const buildAreaAndPlantsDraft = (
     row: Pick<PlantingPlanRow, "crop" | "plants_count" | "growing_method" | "quantity"> | undefined,
     nextArea: number,
@@ -3457,7 +3475,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         growing_method: toGrowingMethodId(mobileCreateForm.growing_method),
         ...mobilePlanningTypeChange(mobileCreateForm),
         notes: mobileCreateForm.notes || "",
-        ...areaPayload,
+        ...await withMatchingFreeArea(areaPayload),
         ...getRotationAcceptancePayload(mobileRotationKey),
       } as PlantingPlanRow);
       if (typeof response.data.id === "number") {
@@ -3651,7 +3669,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         growing_method: toGrowingMethodId(mobileCreateForm.growing_method),
         ...mobilePlanningTypeChange(mobileCreateForm),
         notes: mobileCreateForm.notes || "",
-        ...areaPayload,
+        ...await withMatchingFreeArea(areaPayload),
         ...getRotationAcceptancePayload(mobileRotationKey),
       } as PlantingPlanRow);
       // Reopening the plan before the refresh arrives must show the saved values.
@@ -4503,11 +4521,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             if (mode === null) {
               return true;
             }
-            // The free area as it is shown in ft² can be a little more than what is free.
-            if (measurements.system !== "metric" && mode !== "noRemainingArea" && capacity.areaCapacityKnown
-              && isSameMeasurement(requestedArea, areaValidationAcceptedArea({ ...capacity, mode }), "area", measurements.system)) {
+            const freeArea = matchingFreeArea(capacity, requestedArea, measurements.system);
+            if (freeArea !== null) {
               lastEditedFieldRef.current = "area_m2";
-              return { area_m2: areaValidationAcceptedArea({ ...capacity, mode }) };
+              return { area_m2: freeArea };
             }
             openAreaValidationDialog({
               rowId: row.id,
