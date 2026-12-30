@@ -3786,7 +3786,10 @@ inactive ones are hidden, so filters and search text survive a switch; nothing
 is stored in the browser. Counts are server counts (`page_size=1` or the
 list's `count`), so they also cover rows beyond the shown page; the open
 contributions count is shared with the crop library's topbar badge
-(`moderationCounts.ts`). Removed crops appear after the live feed above them
+(`moderationCounts.ts`). The same count fetch provides the total shown on the
+*New replies* view switch (every contribution with an unhandled reply,
+including open ones; hidden when zero, while *Pending* and *Rejected* show no
+number; #3359). Removed crops appear after the live feed above them
 has loaded, so it cannot push them away (#2730).
 
 `/app/public-library-moderation` (`PublicLibraryModerationPage.tsx`) shows
@@ -3810,7 +3813,7 @@ contributions, contribution rules). Three rules keep this safe:
 The "new replies" view keeps a decided contribution with its new status, as
 it still waits for the reply to be handled.
 
-#### Sorting and complete lists (#3223)
+#### Sorting and complete lists (#3223, #3359)
 
 The column headers of the moderation tables sort in the browser
 (`crop-library/moderationSort.ts`, `SortableTableCell`):
@@ -3824,16 +3827,20 @@ The column headers of the moderation tables sort in the browser
 
 - Text is compared as the row shows it, with the UI locale and numbers by
   value ("#2" before "#12"); dates by the value the view's date column shows.
-  Rows with the same value keep the server's order in both directions, rows
-  without a value come last in both.
+  Rows with the same value keep the table's default order in both directions,
+  rows without a value come last in both.
 - The default of the contributions, species proposals and requests leaves the
-  server's order untouched. Removed crops are always sorted here, because the
-  server orders them by their stored name, not the localized one.
+  server's order untouched. Removed crops are always pre-sorted by their
+  localized display name here, because the server orders them by their stored
+  name; rows with the same reason or date therefore stay in alphabetical name
+  order in both directions (#3359).
 - The order is remembered per table and browser (`moderationSort.<table>`,
   `viewStateStorage.ts`), the three contribution views separately. Filters are
   not stored ([search](./search.md)).
-- Below `md` the contributions table hides columns, so its filters add a
-  *Sort by* field over the same state.
+- Below `md` the contributions table hides the *Proposed by* and *Date*
+  columns, shows both values in a small secondary line below the entry's name
+  (using the view's date), and adds a *Sort by* field over the same state to
+  the filters (#3223, #3359).
 - The bulk approval dialog lists the selection in the visible order. Changes
   of the **same entry** are still approved in the queue's order, so sorting
   never applies an older change on top of a newer one.

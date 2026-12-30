@@ -167,6 +167,8 @@ export interface ChangeProposalQueueProps {
   /** Active queue status tab; defaults to `pending` (#2603). */
   statusView?: ChangeProposalQueueStatusView;
   onStatusViewChange?: (status: ChangeProposalQueueStatusView) => void;
+  /** Number of rows in the "New replies" view; omitted when zero (#3359). */
+  newRepliesCount?: number;
   /** Reopens a rejected proposal back to pending (#2603). */
   onReopen?: (proposal: PublicCropChangeProposal) => Promise<boolean | void>;
   onMerge?: (
@@ -277,6 +279,7 @@ function ChangeProposalQueue({
   onReview,
   statusView = 'pending',
   onStatusViewChange,
+  newRepliesCount = 0,
   onReopen,
   onMerge,
   loadBulkPreview,
@@ -684,7 +687,12 @@ function ChangeProposalQueue({
         direction={{ xs: 'column', sm: 'row' }}
         spacing={1}
         useFlexGap
-        sx={{ mb: 0.5, alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between' }}
+        sx={{
+          mb: 0.5,
+          alignItems: { xs: 'flex-start', sm: 'center' },
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+        }}
       >
         <Typography component="h2" id={titleId} variant="h6" tabIndex={-1} data-decision-heading>
           {t('library.moderation.contributions.title')}
@@ -696,7 +704,16 @@ function ChangeProposalQueue({
             value={statusView}
             onChange={handleStatusChange}
             aria-label={t('library.moderation.contributions.statusFilter.label')}
-            sx={{ '& .MuiToggleButton-root': { minHeight: 36, px: 1.5, textTransform: 'none', fontWeight: 600 } }}
+            sx={{
+              maxWidth: '100%',
+              '& .MuiToggleButton-root': {
+                minHeight: 36,
+                px: { xs: 1, sm: 1.5 },
+                textTransform: 'none',
+                fontWeight: 600,
+                lineHeight: 1.25,
+              },
+            }}
           >
             <ToggleButton value="pending" disabled={busyAction !== null}>
               {t('library.moderation.contributions.statusFilter.pending')}
@@ -705,7 +722,12 @@ function ChangeProposalQueue({
               {t('library.moderation.contributions.statusFilter.rejected')}
             </ToggleButton>
             <ToggleButton value="new_replies" disabled={busyAction !== null}>
-              {t('library.moderation.contributions.statusFilter.new_replies')}
+              {newRepliesCount > 0
+                ? t('library.moderation.tabs.withCount', {
+                  label: t('library.moderation.contributions.statusFilter.new_replies'),
+                  total: newRepliesCount,
+                })
+                : t('library.moderation.contributions.statusFilter.new_replies')}
             </ToggleButton>
           </ToggleButtonGroup>
         ) : null}
@@ -811,7 +833,12 @@ function ChangeProposalQueue({
               </TableRow>
             </TableHead>
             <TableBody>
-              {shown.map((proposal) => (
+              {shown.map((proposal) => {
+                const contributorLabel = formatModeratedContributorLabel(
+                  t, proposal.proposed_by_label, proposal.contributor_id,
+                );
+                const dateLabel = formatDate(shownDate(proposal, statusView));
+                return (
                 <TableRow
                   key={proposal.id}
                   selected={bulkEnabled && selectedIds.has(proposal.id)}
@@ -836,6 +863,16 @@ function ChangeProposalQueue({
                     {proposal.public_crop_original_name ? (
                       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', overflowWrap: 'anywhere' }}>
                         {originalNameLine(proposal)}
+                      </Typography>
+                    ) : null}
+                    {isNarrow ? (
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{ display: 'block', overflowWrap: 'anywhere' }}
+                        data-testid={`proposal-narrow-meta-${proposal.id}`}
+                      >
+                        {[contributorLabel, dateLabel].filter(Boolean).join(' · ')}
                       </Typography>
                     ) : null}
                     {(isNewRepliesView && proposal.status !== 'pending')
@@ -899,14 +936,12 @@ function ChangeProposalQueue({
                       </Box>
                     </Stack>
                   </TableCell>
-                  {/* Both repeat inside the review dialog, so dropping them
-                      here costs a phone user nothing and keeps the action
-                      on-screen. */}
+                  {/* Shown in the entry cell's secondary line below `md` so sorted rows stay readable (#3359). */}
                   <TableCell sx={{ display: { xs: 'none', md: 'table-cell' } }}>
-                    {formatModeratedContributorLabel(t, proposal.proposed_by_label, proposal.contributor_id)}
+                    {contributorLabel}
                   </TableCell>
                   <TableCell sx={{ display: { xs: 'none', md: 'table-cell' } }}>
-                    {formatDate(shownDate(proposal, statusView))}
+                    {dateLabel}
                   </TableCell>
                   <TableCell align="right">
                     {isDecidedRow(proposal) ? (
@@ -948,6 +983,7 @@ function ChangeProposalQueue({
                           startIcon={<RateReviewOutlinedIcon />}
                           disabled={busyAction !== null}
                           onClick={() => openReview(proposal)}
+                          sx={{ px: { xs: 1, sm: 3 }, minWidth: 0 }}
                         >
                           {t('library.moderation.contributions.review')}
                         </Button>
@@ -955,7 +991,8 @@ function ChangeProposalQueue({
                     )}
                   </TableCell>
                 </TableRow>
-              ))}
+                );
+              })}
             </TableBody>
           </Table>
         </TableContainer>

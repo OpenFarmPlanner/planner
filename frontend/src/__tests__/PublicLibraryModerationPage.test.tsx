@@ -497,7 +497,7 @@ describe('PublicLibraryModerationPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole('button', { name: 'Neue Antworten' }));
+    await user.click(await screen.findByRole('button', { name: 'Neue Antworten (1)' }));
     await waitFor(() => expect(apiMocks.pendingChangeProposals).toHaveBeenCalledWith({ status: 'new_replies' }));
   });
 
@@ -2754,7 +2754,7 @@ describe('PublicLibraryModerationPage', () => {
     it('keeps a decided contribution in the view of new replies', async () => {
       const user = userEvent.setup();
       renderPage();
-      await user.click(await screen.findByRole('button', { name: 'Neue Antworten' }));
+      await user.click(await screen.findByRole('button', { name: 'Neue Antworten (1)' }));
       await waitFor(() => expect(apiMocks.pendingChangeProposals).toHaveBeenCalledWith({ status: 'new_replies' }));
 
       await approveFirst(user);
@@ -2871,6 +2871,7 @@ describe('PublicLibraryModerationPage sorting (#3223)', () => {
     window.localStorage.clear();
     authUser.is_public_library_moderator = true;
     authUser.is_staff = true;
+    authUser.crop_library_contributor_trust_enabled = false;
     apiMocks.moderatorOverview.mockResolvedValue({ data: { moderators: [], invitations: [] } });
     apiMocks.moderatorTeam.mockResolvedValue({ data: { members: [] } });
     apiMocks.moderatorRoleEvents.mockResolvedValue({ data: { results: [], next: null } });
@@ -2878,6 +2879,7 @@ describe('PublicLibraryModerationPage sorting (#3223)', () => {
     apiMocks.cropSpeciesList.mockResolvedValue({ data: { count: 0, results: [] } });
     apiMocks.moderatorRequestList.mockResolvedValue({ data: { count: 0, results: [] } });
     apiMocks.publicCropList.mockResolvedValue({ data: { results: [] } });
+    apiMocks.speciesChanges.mockResolvedValue({ data: { count: 0, results: [] } });
     apiMocks.changePackages.mockResolvedValue({ data: { results: [] } });
     apiMocks.pendingChangeProposals.mockResolvedValue({ data: { count: 0, results: [] } });
     apiMocks.moderationSuggestionEvaluation.mockResolvedValue({
@@ -2993,5 +2995,157 @@ describe('PublicLibraryModerationPage sorting (#3223)', () => {
     expect(rowNames('Moderator-Anfragen')).toEqual(['Ada', 'Cem']);
     await sortBy(user, 'Moderator-Anfragen', 'Datum');
     expect(rowNames('Moderator-Anfragen')).toEqual(['Ada', 'Cem']);
+  });
+
+  it('orders removed crops with the same reason or date by their shown name in both directions (#3359)', async () => {
+    const user = userEvent.setup();
+    // Server delivers rows ordered by their stored name (in different languages),
+    // while the UI displays their localized `display_name`.
+    const removed = [
+      {
+        id: 1, name: 'Carrot', display_name: 'Karotte', variety: '', status: 'removed',
+        removal_reason: 'spam', updated_at: '2026-02-01T00:00:00Z',
+      },
+      {
+        id: 2, name: 'Lettuce', display_name: 'Salat', variety: 'Saladin', status: 'removed',
+        removal_reason: 'duplicate', updated_at: '2026-03-01T00:00:00Z',
+      },
+      {
+        id: 3, name: 'Salat', display_name: 'Salat', variety: 'Grazer Krauthäuptel', status: 'removed',
+        removal_reason: 'duplicate', updated_at: '2026-03-01T00:00:00Z',
+      },
+      {
+        id: 4, name: 'Sla', display_name: 'Salat', variety: 'Lollo Rosso', status: 'removed',
+        removal_reason: 'duplicate', updated_at: '2026-03-01T00:00:00Z',
+      },
+    ];
+    apiMocks.publicCropList.mockResolvedValue({ data: { results: removed } });
+    renderPage(tabPath('published'));
+
+    await screen.findByRole('table', { name: 'Entfernte Kulturen' });
+    const alphaSalads = ['Salat · Grazer Krauthäuptel', 'Salat · Lollo Rosso', 'Salat · Saladin'];
+    expect(rowNames('Entfernte Kulturen')).toEqual(['Karotte', ...alphaSalads]);
+
+    // First click on Grund: Doppelter Eintrag before Spam, salads alphabetically inside.
+    await sortBy(user, 'Entfernte Kulturen', 'Grund');
+    expect(rowNames('Entfernte Kulturen')).toEqual([...alphaSalads, 'Karotte']);
+
+    // Second click on Grund: Spam before Doppelter Eintrag, salads still alphabetically inside.
+    await sortBy(user, 'Entfernte Kulturen', 'Grund');
+    expect(rowNames('Entfernte Kulturen')).toEqual(['Karotte', ...alphaSalads]);
+
+    // Same date: salads stay alphabetically ordered in both directions.
+    await sortBy(user, 'Entfernte Kulturen', 'Datum');
+    expect(rowNames('Entfernte Kulturen')).toEqual(['Karotte', ...alphaSalads]);
+    await sortBy(user, 'Entfernte Kulturen', 'Datum');
+    expect(rowNames('Entfernte Kulturen')).toEqual([...alphaSalads, 'Karotte']);
+  });
+
+  it('shows the count of new replies on its view switch and updates it after marking replies done (#3359)', async () => {
+    const user = userEvent.setup();
+    const makeReplyProposal = (id: number, status: 'pending' | 'approved') => ({
+      id,
+      public_crop: 100 + id,
+      public_crop_label: `Kultur ${id}`,
+      kind: 'edit',
+      status,
+      proposed_by_label: 'Mara',
+      created_at: '2026-12-01T08:00:00Z',
+      updated_at: '2026-12-10T08:00:00Z',
+      reply_waiting_since: `2026-12-1${id}T08:00:00Z`,
+      message_state: 'reply_received',
+      proposed_data: {},
+    });
+    let replies = [
+      makeReplyProposal(1, 'pending'),
+      makeReplyProposal(2, 'approved'),
+      makeReplyProposal(3, 'approved'),
+      makeReplyProposal(4, 'approved'),
+      makeReplyProposal(5, 'approved'),
+    ];
+    apiMocks.pendingChangeProposals.mockImplementation((params?: { status?: string; page_size?: number }) => {
+      if (params?.status === 'new_replies') {
+        const decidedCount = replies.filter((item) => item.status !== 'pending').length;
+        return Promise.resolve({
+          data: {
+            count: replies.length,
+            decided_count: decidedCount,
+            results: params.page_size === 1 ? replies.slice(0, 1) : replies,
+          },
+        });
+      }
+      return Promise.resolve({
+        data: { count: 79, results: [replies[0]].filter(Boolean) },
+      });
+    });
+    apiMocks.moderatorContributionMessages.mockImplementation((contributionId: number) => Promise.resolve({
+      data: {
+        contribution: contributionId,
+        status: 'approved',
+        entries: [{
+          id: 900 + contributionId,
+          kind: 'message',
+          author_role: 'contributor',
+          author_label: 'Mara',
+          is_self: false,
+          status: null,
+          body: 'Nachgereichte Quelle.',
+          created_at: '2026-12-15T08:00:00Z',
+          handled: false,
+        }],
+        state: 'reply_received',
+        max_length: 2000,
+        can_send: true,
+        has_unhandled_reply: true,
+      },
+    }));
+    apiMocks.markContributionRepliesDone.mockImplementation((contributionId: number) => {
+      replies = replies.filter((item) => item.id !== contributionId);
+      return Promise.resolve({
+        data: {
+          contribution: contributionId,
+          status: 'approved',
+          entries: [],
+          state: 'reply_handled',
+          max_length: 2000,
+          can_send: true,
+          has_unhandled_reply: false,
+        },
+      });
+    });
+    apiMocks.contributionInternalNotes.mockResolvedValue({
+      data: { contribution: 2, status: 'approved', can_write: true, max_length: 2000, notes: [] },
+    });
+
+    renderPage();
+
+    // Tab counts 79 open + 4 decided with new replies = 83; button shows all 5 new replies.
+    expect(await screen.findByRole('tab', { name: 'Beiträge (83)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Offen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abgelehnt' })).toBeInTheDocument();
+    const newRepliesButton = screen.getByRole('button', { name: 'Neue Antworten (5)' });
+
+    await user.click(newRepliesButton);
+    await waitFor(() => expect(rowNames('Beiträge zur Kulturbibliothek')).toHaveLength(5));
+
+    // Mark one decided contribution's reply as done -> both button and list show 4, tab shows 82.
+    const row2 = screen.getByRole('row', { name: 'Kultur 2' });
+    await user.click(within(row2).getByRole('button', { name: 'Details' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+    await user.click(await within(dialog).findByRole('button', { name: 'Als erledigt markieren' }));
+    await waitFor(() => expect(apiMocks.markContributionRepliesDone).toHaveBeenCalledWith(2));
+    await user.click(within(dialog).getByRole('button', { name: 'Schließen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Neue Antworten (4)' })).toBeInTheDocument());
+    expect(rowNames('Beiträge zur Kulturbibliothek')).toHaveLength(4);
+    expect(screen.getByRole('tab', { name: 'Beiträge (82)' })).toBeInTheDocument();
+
+    // Once no new replies remain, the button drops the number.
+    replies = [];
+    await user.click(screen.getByRole('button', { name: 'Offen' }));
+    await user.click(screen.getByRole('button', { name: 'Neue Antworten (4)' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Neue Antworten' })).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: /Neue Antworten \(/ })).not.toBeInTheDocument();
   });
 });
