@@ -1977,7 +1977,10 @@ test('saves a new crop footprint on release and edits its margins and spacing li
     season: season.id, crop: blockerCrop.id, bed: bed.id, cultivation_type: 'direct_sowing',
     planting_date: `${year}-05-15`, area_usage_sqm: '0.20',
   });
-  const plans = () => apiRequest<{ results: { id: number }[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}&crop=${crop.id}`);
+  const plans = async () => {
+    const response = await apiRequest<{ results: { id: number; crop: number }[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
+    return { ...response, results: response.results.filter(plan => plan.crop === crop.id) };
+  };
 
   await page.goto('/app/fields-beds');
   await openPlanningDestination(page, 'graphic-planning');
@@ -2116,8 +2119,8 @@ test('saves a new crop footprint on release and edits its margins and spacing li
   await openSpacing.click();
   await activateCanvasTool(page, 'Vollbild schließen');
   await page.getByRole('button', { name: 'Fertig', exact: true }).click();
-  const saved = await apiRequest<{ results: Record<string, unknown>[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}&crop=${crop.id}`);
-  expect(saved.results).toEqual([expect.objectContaining({
+  const saved = await apiRequest<{ results: Record<string, unknown>[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
+  expect(saved.results.filter(plan => plan.crop === crop.id)).toEqual([expect.objectContaining({
     crop: crop.id, bed: bed.id, planting_date: `${year}-05-15`, plants_count: 1, area_usage_sqm: '0.81',
     layout: expect.objectContaining({
       kind: 'rows', length_m: '0.90', width_m: '0.90', margin_width_m: '0.290', margin_length_m: '0.290',
