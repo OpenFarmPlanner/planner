@@ -45,7 +45,7 @@ async function seedFarm(page: Page) {
     season: season.id, bed: bed.id, crop: crop.id, planting_date: `${year}-${month}-01`,
     cultivation_type: 'direct_sowing', area_usage_sqm: areaSqm,
   });
-  return { field, bed, plan };
+  return { season, field, bed, plan };
 }
 
 test('a bed of 100 x 2.5 ft keeps its numbers and has exactly 250 ft²', async ({ page, request }) => {
@@ -138,6 +138,121 @@ test('five plans of 50 ft² fill the bed, and one more square foot is too much',
   await expect(dialog).toContainText('51 ft²');
   await expect(dialog).toContainText('50 ft²');
   await expect(dialog).not.toContainText('m²');
+});
+
+test('a crop keeps the inches, ounces and pounds typed into its form', async ({ page, request }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'us-units-crop', { loginAsAdmin: true });
+  await setUnits(page, 'us_customary');
+  await page.goto('/app/crops');
+  await page.getByRole('button', { name: 'Kultur hinzufügen', exact: true }).click();
+  const typed: Record<string, string> = {
+    'Abstand in der Reihe (in)': '2,5', 'Reihenabstand (in)': '10',
+    'Saattiefe von (in)': '0,125', 'Saattiefe bis (in)': '0,25',
+    'Optimale Keimtemperatur von (°F)': '50',
+    'Durchschnittsgewicht (oz je Stück)': '1,25',
+  };
+  const create = page.getByRole('dialog', { name: 'Kultur hinzufügen' });
+  await create.getByLabel(/^Name/).fill('Inch Radish');
+  await create.getByLabel(/^Name/).press('Escape');
+  for (const [label, value] of Object.entries(typed)) await create.getByLabel(label, { exact: true }).fill(value);
+  await expect(create).not.toContainText(/\bcm\b|°C|m²/);
+  const created = written(page, '/crops/');
+  await create.getByRole('button', { name: 'Erstellen', exact: true }).click();
+  const { id } = await (await created).json() as Id;
+  const load = () => apiRequest<Record<string, unknown>>(page, 'GET', `/crops/${id}/`);
+  const stored = await load();
+  expect([stored.distance_within_row_m, stored.row_spacing_m, stored.sowing_depth_m]).toEqual([0.0635, 0.254, 0.003175]);
+  expect(stored.germination_temperature_optimal_min_c).toBe(10);
+
+  await page.goto(`/app/crops?cropId=${id}`);
+  await expect(page.getByText(/^2,5\sin$/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).first().click();
+  const edit = page.getByRole('dialog', { name: 'Kultur bearbeiten' });
+  for (const [label, value] of Object.entries(typed)) await expect(edit.getByLabel(label, { exact: true })).toHaveValue(value);
+  // Nothing was edited: closing asks nothing.
+  await edit.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const unchanged = await load();
+  for (const field of ['distance_within_row_m', 'row_spacing_m', 'sowing_depth_m', 'sowing_depth_max_m']) {
+    expect(unchanged[field]).toBe(stored[field]);
+  }
+});
+
+test('a metric library entry has no difference to its crop in a US customary project', async ({ page, request }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, `us-units-library-${Date.now()}`, { loginAsAdmin: true });
+  const { results: [species] } = await apiRequest<{ results: (Id & { name: string })[] }>(page, 'GET', '/crop-species/');
+  const crop = await apiRequest<Id>(page, 'POST', '/crops/', {
+    name: species.name, variety: `Inch ${Date.now()}`, crop_species: species.id, cultivation_types: ['pre_cultivation'],
+    growth_duration_days: 42, harvest_duration_days: 14, distance_within_row_m: 0.25, row_spacing_m: 0.3,
+    sowing_depth_m: 0.01, harvest_method: 'per_sqm', expected_yield: 3.5,
+  });
+  await apiRequest(page, 'POST', `/crops/${crop.id}/publish-public/`, {
+    accepted_public_library_terms: true, crop_species_id: species.id, original_language_code: 'de',
+  });
+  const load = () => apiRequest<Record<string, unknown>>(page, 'GET', `/crops/${crop.id}/`);
+  await setUnits(page, 'us_customary');
+
+  // Saving the form with the same shown number keeps the metric value and the state "up to date".
+  await page.goto(`/app/crops?cropId=${crop.id}`);
+  const status = page.getByTestId('crop-detail-library-status');
+  await expect(status).toHaveText('Aktuell');
+  const edit = async (changes: Record<string, string>) => {
+    await page.getByRole('button', { name: 'Bearbeiten', exact: true }).first().click();
+    const form = page.getByRole('dialog').filter({ has: page.getByLabel('Reihenabstand (in)', { exact: true }) });
+    for (const [label, value] of Object.entries(changes)) await form.getByLabel(label, { exact: true }).fill(value);
+    const saved = written(page, `/crops/${crop.id}/`);
+    await form.getByRole('button', { name: 'Speichern', exact: true }).click();
+    expect((await saved).status()).toBe(200);
+    await expect(form).toBeHidden();
+  };
+  await edit({ 'Reihenabstand (in)': '12', 'Abstand in der Reihe (in)': '9,84' });
+  await edit({ 'Reihenabstand (in)': '11,81' });
+  expect([(await load()).row_spacing_m, (await load()).distance_within_row_m]).toEqual([0.3, 0.25]);
+  await expect(status).toHaveText('Aktuell');
+
+  // A value from elsewhere that only rounds differently is no difference next to a real one.
+  await apiRequest(page, 'PATCH', `/crops/${crop.id}/`, { row_spacing_m: 0.29997, distance_within_row_m: 0.254 });
+  await page.reload();
+  await page.getByTestId('crop-detail-publish-action').click();
+  const comparison = page.getByRole('dialog', { name: 'Mit Kulturbibliothek abgleichen' });
+  const row = comparison.getByTestId('public-crop-sync-row-distance_within_row_m');
+  await expect(row).toContainText('9,84');
+  await expect(row).toContainText('10');
+  await expect(comparison.locator('[data-testid^="public-crop-sync-row-"]')).toHaveCount(1);
+});
+
+test('seed demand is shown in ounces and pounds, packages as they were typed', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'us-units-seed-demand', { loginAsAdmin: true });
+  const { bed, season } = await seedFarm(page);
+  const supplier = await apiRequest<Id>(page, 'POST', '/suppliers/', { name: 'Ounce Seeds' });
+  // 0.25 and 7 oz/100 ft² on 250 ft².
+  for (const [name, rate, month] of [['Ounce Cress', 0.7628792, '05'], ['Pound Peas', 21.360618, '09']] as const) {
+    const crop = await apiRequest<Id>(page, 'POST', '/crops/', {
+      name, cultivation_types: ['direct_sowing'], growth_duration_days: 60,
+      seed_rate_direct_value: rate, seed_rate_direct_unit: 'g_per_m2',
+    });
+    await apiRequest(page, 'POST', '/crop-supplier-data/', {
+      crop: crop.id, supplier_id: supplier.id, packaging_sizes: [{ size_value: 35.437, size_unit: 'g' }],
+    });
+    await apiRequest(page, 'POST', '/planting-plans/', {
+      season: season.id, bed: bed.id, crop: crop.id, cultivation_type: 'direct_sowing', area_usage_sqm: 23.22576,
+      planting_date: `${new Date().getFullYear()}-${month}-01`,
+    });
+  }
+  await page.evaluate(id => localStorage.setItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`, String(id)), season.id);
+  await setUnits(page, 'us_customary');
+
+  await page.goto('/app/seed-demand');
+  const cells = (name: string) => page.getByRole('row', { name: new RegExp(`^${name}`) }).getByRole('cell');
+  await expect(cells('Ounce Cress').nth(1)).toHaveText(/^0,625\soz$/);
+  await expect(cells('Ounce Cress').nth(3)).toContainText(/1,25\soz/);
+  await expect(cells('Pound Peas').nth(1)).toHaveText(/^1,09\slb$/);
+  await expect(page.getByRole('table')).not.toContainText(/\d\s?g\b/);
 });
 
 test('switching to US customary units and back changes no stored value', async ({ page, request }) => {
