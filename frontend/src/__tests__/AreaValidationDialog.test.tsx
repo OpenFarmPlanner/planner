@@ -1,8 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AreaValidationDialog } from '../components/planting-plans/AreaValidationDialog';
 import type { AreaValidationDialogState } from '../pages/useAreaValidationDialog';
+import i18n from '../i18n/config';
+import { UsCustomaryProject } from './helpers/unitSystem';
 
 type Mode = AreaValidationDialogState['mode'];
 
@@ -16,13 +18,12 @@ const state = (mode: Mode, partial: Partial<AreaValidationDialogState> = {}): Ar
   ...partial,
 });
 
-const renderDialog = (dialog: AreaValidationDialogState, numberLocale = 'de-DE') => {
+const renderDialog = (dialog: AreaValidationDialogState) => {
   const onClose = vi.fn();
   const onCommit = vi.fn(async () => {});
   const view = render(
     <AreaValidationDialog
       dialog={dialog}
-      numberLocale={numberLocale}
       onClose={onClose}
       onCommit={onCommit}
     />,
@@ -188,9 +189,23 @@ describe('AreaValidationDialog', () => {
       expect(row(`Angefragt: ${area('12,35')}`)).toBeInTheDocument();
     });
 
-    it('follows the locale it was handed', () => {
-      renderDialog(state('bedLimit', { bedArea: 1234.5 }), 'en-US');
-      expect(row(`Beetfläche: ${area('1,234.50')}`)).toBeInTheDocument();
+    it('follows the interface language', async () => {
+      await i18n.changeLanguage('en');
+      try {
+        renderDialog(state('bedLimit', { bedArea: 1234.5 }));
+        expect(row(`Bed area: ${area('1,234.50')}`)).toBeInTheDocument();
+      } finally {
+        await act(() => i18n.changeLanguage('de'));
+      }
+    });
+
+    it('shows square feet in a project with US customary units (#3231)', () => {
+      render(<UsCustomaryProject>
+        <AreaValidationDialog dialog={state('bedLimit', { requestedArea: 24, bedArea: 23.22576 })}
+          onClose={vi.fn()} onCommit={vi.fn(async () => {})} />
+      </UsCustomaryProject>);
+      expect(row(`Beetfläche: 250${NON_BREAKING_SPACE}ft²`)).toBeInTheDocument();
+      expect(screen.getByRole('dialog')).not.toHaveTextContent('m²');
     });
 
     /**

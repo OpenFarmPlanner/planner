@@ -370,4 +370,25 @@ describe('locked-cell reason completeness', () => {
       expect(lock?.reason, `Missing locked-cell reason for Planting Plans column "${field}"`).toBeTruthy();
     }
   });
+
+  it.each([
+    ['metric', 'plantingPlans:lockedCellReasons.individualBedMetres'],
+    ['us_customary', 'plantingPlans:lockedCellReasons.individualBedFeet'],
+  ] as const)('names the bed length column of a %s project (#3231)', (unitSystem, key) => {
+    const lock = resolvePlantingPlanCellLock({
+      row: { id: 1, crop: 1, bed: 1, placement_mode: 'individual_bed' },
+      field: 'bed_metres',
+      t: ((name: string) => name) as never,
+      dateMode: 'planned',
+      hasActiveSeason: true,
+      unitSystem,
+      hasPlannedHarvestDate: () => true,
+      hasActualHarvestDate: () => false,
+      getPlannedHarvestDatesCount: () => null,
+      getMissingHarvestReasonText: () => '',
+      getBedMetresReadOnlyReason: () => null,
+      getExpectedHarvestReasonText: () => null,
+    });
+    expect(lock?.reason).toBe(key);
+  });
 });

@@ -45,8 +45,10 @@ import {
 } from '../components/ImportDialogLayout';
 import { FOREIGN_FILE_CODES } from '../export/foreignImportFile';
 import { useTranslation } from '../i18n';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { showGlobalSnackbar } from '../utils/globalSnackbar';
+import { metricUnit, type Measurements } from '../utils/measurements';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import {
   downloadPlantingPlanTemplate,
@@ -112,12 +114,28 @@ function formatFieldLabel(t: TFunction, field: string | undefined): string {
   }
 }
 
-function formatIssueMessage(t: TFunction, issue: PlantingPlanImportIssue): string {
+const MIN_IMPORT_AREA_SQM = 0.01;
+const AREA_ISSUE_PARAMS = ['requested_area', 'used_area', 'bed_area'] as const;
+
+/** Bed capacity follows the project units; the smallest area refers to the metric file column. */
+function areaIssueParams(issue: PlantingPlanImportIssue, measurements: Measurements, t: TFunction): Record<string, unknown> {
+  if (issue.code === 'min_value') {
+    return { minimum: formatLocalizedNumber(MIN_IMPORT_AREA_SQM, measurements.locale), unit: metricUnit('area', t) };
+  }
+  const shown = measurements.system === 'metric' ? [] : AREA_ISSUE_PARAMS.flatMap((name) => {
+    const value = issue.params?.[name];
+    return typeof value === 'number' ? [[name, measurements.number(value, 'area')]] : [];
+  });
+  return { unit: measurements.unit('area'), ...Object.fromEntries(shown) };
+}
+
+function formatIssueMessage(t: TFunction, issue: PlantingPlanImportIssue, measurements: Measurements): string {
   const fieldLabel = formatFieldLabel(t, issue.field);
   const key = `plantingPlans:import.issueCodes.${issue.code}`;
   const translated = t(key, {
     field: fieldLabel,
     ...(issue.params ?? {}),
+    ...areaIssueParams(issue, measurements, t),
     defaultValue: '',
   });
   if (translated) return translated;
@@ -315,6 +333,7 @@ export function PlantingPlanImportDialog({
   onImported,
 }: PlantingPlanImportDialogProps) {
   const { t, i18n } = useTranslation(['plantingPlans', 'crops', 'hierarchy', 'navigation', 'common']);
+  const measurements = useMeasurements();
   const maxPlansLabel = formatLocalizedNumber(
     MAX_PLANTING_PLAN_IMPORT_COUNT,
     resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language),
@@ -917,7 +936,7 @@ export function PlantingPlanImportDialog({
                             primary={formatItemTitle(item, parsed.format, t)}
                             secondary={item.errors
                               .filter(err => !ASSIGNMENT_ISSUE_CODES.has(err.code))
-                              .map(err => formatIssueMessage(t, err))
+                              .map(err => formatIssueMessage(t, err, measurements))
                               .join(' · ')}
                             slotProps={{
                               primary: { variant: 'body2', sx: { fontWeight: 500 } },
@@ -940,7 +959,7 @@ export function PlantingPlanImportDialog({
                       <ListItem key={item.index} disableGutters sx={{ py: 0.25 }}>
                         <ListItemText
                           primary={formatItemTitle(item, parsed.format, t)}
-                          secondary={item.warnings.map(w => formatIssueMessage(t, w)).join(' · ')}
+                          secondary={item.warnings.map(w => formatIssueMessage(t, w, measurements)).join(' · ')}
                           slotProps={{
                             primary: { variant: 'body2', sx: { fontWeight: 500 } },
                             secondary: { variant: 'caption' },

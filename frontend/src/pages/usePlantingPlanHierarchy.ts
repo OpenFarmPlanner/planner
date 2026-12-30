@@ -14,7 +14,7 @@ import {
 } from './plantingPlansUtils';
 import {
   toNumericValue,
-  formatAreaM2,
+  formatPlanArea,
   buildBedDisplayLabel,
   CROP_COLUMN_MAX_WIDTH,
 } from './plantingPlansUtils';
@@ -23,6 +23,7 @@ import { collectHierarchyAvailability } from '../components/planting-plans/areaH
 import { BED_PATH_SEPARATOR } from '../components/planting-plans/bedPickerOptions';
 import type { SearchableSelectOption } from '../components/data-grid';
 import type { TFunction } from 'i18next';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { widthForHeaderTitles } from '../components/data-grid/columnHeaderWidth';
@@ -117,6 +118,7 @@ export function usePlantingPlanHierarchy(shouldShowProjectRequiredState: boolean
   const { t } = useTranslation(['plantingPlans', 'common']);
   const { i18n } = useTranslation();
   const numberLocale = resolveLocaleFromLanguage(i18n.language);
+  const measurements = useMeasurements();
 
   const [loadedCrops, setCrops] = useState<Crop[]>([]);
   const [loadedLocations, setLocations] = useState<Location[]>([]);
@@ -218,11 +220,11 @@ export function usePlantingPlanHierarchy(shouldShowProjectRequiredState: boolean
             b.name,
             normalizedAreaSqm,
             includeLocation,
-            numberLocale,
+            measurements,
           ),
         };
       });
-  }, [beds, fieldById, hierarchyAvailability.fieldIdsWithBeds, locationById, numberLocale]);
+  }, [beds, fieldById, hierarchyAvailability.fieldIdsWithBeds, locationById, measurements]);
 
   // A bed removed from planning in the selected season is no new destination (#2130).
   const bedOptions = useMemo(
@@ -305,10 +307,10 @@ export function usePlantingPlanHierarchy(shouldShowProjectRequiredState: boolean
       harvestEndDate: estimateDateColumnWidth(t('plantingPlans:tableHeaders.harvestEndDate')),
       area: estimateColumnWidth(
         [
-          t('plantingPlans:columns.areaM2'),
+          t('plantingPlans:columns.areaM2', { unit: measurements.unit('area') }),
           ...beds
             .filter((bed) => typeof bed.area_sqm === 'number')
-            .map((bed) => formatAreaM2(bed.area_sqm as number, numberLocale)),
+            .map((bed) => formatPlanArea(bed.area_sqm as number, measurements)),
         ],
         95,
         120,
@@ -316,7 +318,7 @@ export function usePlantingPlanHierarchy(shouldShowProjectRequiredState: boolean
       plants: estimateColumnWidth([t('plantingPlans:tableHeaders.plantsCount'), '≈ 9999'], 96, 122),
       notes: 220,
     };
-  }, [bedColumnLabel, beds, crops, cultivationTypeOptions, cropOptions, numberLocale, t, typography]);
+  }, [bedColumnLabel, beds, crops, cultivationTypeOptions, cropOptions, measurements, t, typography]);
 
   return {
     crops,

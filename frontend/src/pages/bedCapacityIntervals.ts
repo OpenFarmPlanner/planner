@@ -1,8 +1,8 @@
 import type { Bed, PlantingPlan } from '../api/types';
 import { parseIsoDate } from '../utils/isoDate';
+import { AREA_UNIT_NOISE, AREA_UNITS_PER_SQM, toAreaUnits, toCapacityUnits } from '../planting-plans/areaUnits';
 
 const DAY_MS = 86_400_000;
-const AREA_SCALE = 100;
 
 export type BedCapacityStatus = 'free' | 'partial' | 'occupied' | 'unknown' | 'overallocated';
 
@@ -35,27 +35,31 @@ export function bedCapacityDayToDate(day: number): Date {
   return new Date(day * DAY_MS);
 }
 
-function areaInHundredths(value: number | string | null | undefined): number | null {
+function countedArea(
+  value: number | string | null | undefined, toUnits: (areaSqm: number) => number,
+): number | null {
   const area = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
   if (typeof area !== 'number' || area < 0) return null;
-  const units = Math.round(area * AREA_SCALE);
+  const units = toUnits(area);
   return Number.isSafeInteger(units) ? units : null;
 }
 
 function makeInterval(
   startDay: number, endDayExclusive: number, total: number | null, used: number, unknown: number,
 ): BedCapacityInterval {
-  const free = total !== null && unknown === 0 && used <= total ? total - used : null;
-  const status = total !== null && used > total ? 'overallocated'
+  const rest = total === null ? null : total - used;
+  const exceeded = rest !== null && rest < -AREA_UNIT_NOISE;
+  const free = rest === null || unknown > 0 || exceeded ? null : rest > AREA_UNIT_NOISE ? rest : 0;
+  const status = exceeded ? 'overallocated'
     : free === null ? 'unknown'
       : free === 0 ? 'occupied'
         : used === 0 ? 'free' : 'partial';
   return {
     startDay,
     endDayExclusive,
-    totalArea: total === null ? null : total / AREA_SCALE,
-    knownUsedArea: used / AREA_SCALE,
-    freeArea: free === null ? null : free / AREA_SCALE,
+    totalArea: total === null ? null : total / AREA_UNITS_PER_SQM,
+    knownUsedArea: used / AREA_UNITS_PER_SQM,
+    freeArea: free === null ? null : free / AREA_UNITS_PER_SQM,
     hasUnknownUsage: unknown > 0,
     status,
   };
@@ -95,7 +99,7 @@ export function buildBedCapacityTimelines(
     if (end <= start) continue;
     if (plan.id !== undefined) seenPlans.add(plan.id);
 
-    const area = individualBed ? null : areaInHundredths(plan.area_usage_sqm);
+    const area = individualBed ? null : countedArea(plan.area_usage_sqm, toAreaUnits);
     for (const [day, direction] of [[start, 1], [end, -1]]) {
       const change = events.get(day) ?? { area: 0, unknown: 0 };
       change.area += (area ?? 0) * direction;
@@ -107,7 +111,7 @@ export function buildBedCapacityTimelines(
   for (const bed of beds) {
     if (bed.id === undefined) continue;
     const events = eventsByBed.get(bed.id)!;
-    const total = areaInHundredths(bed.area_sqm) || null;
+    const total = countedArea(bed.area_sqm, toCapacityUnits) || null;
     const intervals: BedCapacityInterval[] = [];
     let used = 0;
     let unknown = 0;

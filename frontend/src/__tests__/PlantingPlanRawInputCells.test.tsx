@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GridRenderEditCellParams } from '@mui/x-data-grid';
 import { AreaM2EditCell } from '../components/data-grid/AreaM2EditCell';
@@ -105,6 +105,36 @@ describe('planting plan raw input edit cells', () => {
       field: 'area_m2',
       value: '0,5',
     });
+  });
+
+  it('writes the metric area of a number typed in square feet and keeps other text (#3231)', async () => {
+    const onLastEditedFieldChange = vi.fn();
+    render(
+      <AreaM2EditCell
+        {...baseEditParams}
+        field="area_m2"
+        value={10}
+        locale="en-US"
+        system="us_customary"
+        maxKeyword="max"
+        maxPlaceholder="max"
+        onLastEditedFieldChange={onLastEditedFieldChange}
+      />,
+    );
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    expect(input.value).toBe('107.64');
+    const type = (value: string) => {
+      fireEvent.change(input, { target: { value } });
+      return gridApiMock.setEditCellValue.mock.lastCall?.[0].value as unknown;
+    };
+
+    expect(type('250')).toBe(23.22576);
+    expect(input.value).toBe('250');
+    await waitFor(() => expect(onLastEditedFieldChange).toHaveBeenLastCalledWith('area_m2', 23.22576));
+    // The stored 10 m² are finer than their text.
+    expect(type('107.64')).toBe(10);
+    expect(type('max')).toBe('max');
+    expect(type('')).toBe('');
   });
 
   it('keeps an empty plants input while editing', () => {

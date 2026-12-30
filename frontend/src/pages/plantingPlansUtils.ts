@@ -5,6 +5,7 @@ import type { EditableRow } from '../components/data-grid/types';
 import type { PlanningType } from '../crops/siteHealth';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
 import { ACTUAL_DATE_FIELDS } from '../planting-plans/plantingPlanActualDates';
+import type { Measurements } from '../utils/measurements';
 import { formatLocalizedNumber, parseLocalizedNumber } from '../utils/numberLocalization';
 
 export const AREA_LABEL_SEPARATOR = ' | ';
@@ -21,12 +22,19 @@ export const toNumericValue = (value: unknown): number | null => {
   return null;
 };
 
-export const formatAreaM2 = (value: number, locale: string): string =>
-  `${formatLocalizedNumber(value, locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${UNIT_NON_BREAKING_SPACE}m²`;
+const METRIC_TWO_DECIMALS = { minimumFractionDigits: 2, maximumFractionDigits: 2 } as const;
 
-/** Bed metres with two decimals; `assumed` marks a project-default width with ≈. */
-export const formatBedMetres = (value: number, locale: string, assumed: boolean): string =>
-  `${assumed ? '≈ ' : ''}${formatLocalizedNumber(value, locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${UNIT_NON_BREAKING_SPACE}m`;
+/** Always metric, for the Crop Calendar until it is converted (docs/units.md, part 3). */
+export const formatAreaM2 = (value: number, locale: string): string =>
+  `${formatLocalizedNumber(value, locale, METRIC_TWO_DECIMALS)}${UNIT_NON_BREAKING_SPACE}m²`;
+
+/** An area in m² with its unit, in the units of the project. */
+export const formatPlanArea = (areaSqm: number, { number, unit }: Measurements): string =>
+  `${number(areaSqm, 'area', METRIC_TWO_DECIMALS)}${UNIT_NON_BREAKING_SPACE}${unit('area')}`;
+
+/** Bed metres (or bed feet) with their unit; `assumed` marks a project-default width with ≈. */
+export const formatBedMetres = (metres: number, { number, unit }: Measurements, assumed: boolean): string =>
+  `${assumed ? '≈ ' : ''}${number(metres, 'length', METRIC_TWO_DECIMALS)}${UNIT_NON_BREAKING_SPACE}${unit('length')}`;
 
 export const buildBedDisplayLabel = (
   locationName: string | null | undefined,
@@ -34,7 +42,7 @@ export const buildBedDisplayLabel = (
   bedName: string | null | undefined,
   areaSqm: number | null,
   includeLocation: boolean,
-  locale: string,
+  measurements: Measurements,
 ): string => {
   const normalizedLocationName = (locationName ?? '').trim();
   const normalizedBedName = (bedName ?? '').trim();
@@ -49,7 +57,7 @@ export const buildBedDisplayLabel = (
 
   if (!combinedName) return '—';
   if (areaSqm === null) return combinedName;
-  return `${combinedName} (${formatAreaM2(areaSqm, locale)})`;
+  return `${combinedName} (${formatPlanArea(areaSqm, measurements)})`;
 };
 
 /**

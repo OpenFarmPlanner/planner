@@ -5,7 +5,7 @@ import type {
   RotationFinding,
   RotationStatus,
 } from '../../../api/types';
-import { formatLocalizedNumber } from '../../../utils/numberLocalization';
+import type { Measurements } from '../../../utils/measurements';
 import { formatCalendarDate } from '../../../utils/dateFormat';
 
 /**
@@ -251,10 +251,6 @@ export function getSuggestionReason(
   }
 }
 
-const formatSquareMeters = (value: number, locale: string): string => (
-  formatLocalizedNumber(value, locale, { maximumFractionDigits: 2 })
-);
-
 /**
  * The capacity part of a bed option's secondary line: the reason a bed cannot
  * hold the plan, or how much of a partly occupied bed is still free. Empty
@@ -264,14 +260,17 @@ export function getBedCapacityText(
   suggestion: BedSuggestion,
   neededAreaSqm: number | null | undefined,
   t: TFunction,
-  numberLocale: string,
+  measurements: Measurements,
 ): string {
   if (suggestion.has_unmeasured_placement) return t('plantingPlans:rotation.capacity.unknownIndividual');
   const free = suggestion.free_area_sqm;
+  const unit = measurements.unit('area');
+  const area = (value: number) => measurements.number(value, 'area', { maximumFractionDigits: 2 });
   if (!suggestion.has_enough_area && free !== null && neededAreaSqm) {
     const values = {
-      free: formatSquareMeters(free, numberLocale),
-      needed: formatSquareMeters(neededAreaSqm, numberLocale),
+      free: area(free),
+      needed: area(neededAreaSqm),
+      unit,
     };
     const blocker = suggestion.blocking_plan;
     return blocker
@@ -284,8 +283,9 @@ export function getBedCapacityText(
   }
   if (suggestion.is_partially_occupied && free !== null && suggestion.bed_area_sqm !== null) {
     return t('plantingPlans:rotation.capacity.partial', {
-      free: formatSquareMeters(free, numberLocale),
-      total: formatSquareMeters(suggestion.bed_area_sqm, numberLocale),
+      free: area(free),
+      total: area(suggestion.bed_area_sqm),
+      unit,
     });
   }
   return '';

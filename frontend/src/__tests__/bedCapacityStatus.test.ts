@@ -46,6 +46,20 @@ describe('bed capacity status (#2313)', () => {
       .toMatchObject({ kind: 'overAllocated', excess: { start: '2026-05-15', end: '2026-05-15' } });
   });
 
+  it('fills a bed of 250 ft² with five plans of 50 ft² (#3231)', () => {
+    const footBed: Bed = { ...bed, length_m: 30.48, width_m: 0.762, area_sqm: 23.22576 };
+    const plans = [1, 2, 3, 4, 5].map(id => plan(id, 4.645152, may));
+    expect(bedCapacitySummary(plans, footBed, may)).toBeNull();
+    expect(firmAreaShortage(plans, footBed, 5)).toBeNull();
+    // One more square foot is too much.
+    expect(bedCapacitySummary([...plans, plan(6, 0.09290304, may)], footBed, may))
+      .toMatchObject({ kind: 'overAllocated', excess: { requiredSqm: 23.31866304, availableSqm: 23.22576 } });
+  });
+
+  it('accepts a plan that was rounded up to the area of a metric bed', () => {
+    expect(bedCapacitySummary([plan(1, 3.34, may)], { ...bed, area_sqm: 3.336 }, may)).toBeNull();
+  });
+
   it('never counts unknown areas or stems as zero-risk proof or as claimed ground', () => {
     const stems = plan(3, 9, { start: '2026-05-01', end: '2026-05-31' }, { placement_mode: 'individual_bed' });
     const unknown = plan(4, null, { start: '2026-05-01', end: '2026-05-31' });

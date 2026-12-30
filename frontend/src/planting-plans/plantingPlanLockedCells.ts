@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import type { UnitSystem } from '../utils/measurementConversion';
 import type { Crop, PlantingPlan } from '../api/types';
 import { isIndividualPlacement } from '../pages/individualPlantGeometry';
 import { isDirectAreaPlacement } from './cropLayoutPlacement';
@@ -26,6 +27,8 @@ export interface ResolvePlantingPlanCellLockOptions {
   t: TFunction;
   dateMode: PlantingPlanDateMode;
   hasActiveSeason: boolean;
+  /** Names the length column in the units of the project; metric when omitted. */
+  unitSystem?: UnitSystem;
   crop?: Crop;
   /** Whether the Sowing column is shown, which then holds a direct sowing's date (#3208). */
   sowingColumnVisible?: boolean;
@@ -193,7 +196,9 @@ export function resolvePlantingPlanCellLock(
       return { reason: t('plantingPlans:lockedCellReasons.directAreaInGraphic'), originSeasonAction: false };
     }
     if (row.layout && (field === 'area_m2' || field === 'plants_count' || field === 'bed_metres')) {
-      return { reason: t('plantingPlans:lockedCellReasons.directAreaValuesInGraphic'), originSeasonAction: false };
+      return { reason: t(options.unitSystem === 'us_customary'
+        ? 'plantingPlans:lockedCellReasons.directAreaValuesInGraphicFeet'
+        : 'plantingPlans:lockedCellReasons.directAreaValuesInGraphic'), originSeasonAction: false };
     }
   }
 
@@ -202,7 +207,9 @@ export function resolvePlantingPlanCellLock(
       return { reason: t('plantingPlans:lockedCellReasons.individualArea'), originSeasonAction: false };
     }
     if (field === 'bed_metres') {
-      return { reason: t('plantingPlans:lockedCellReasons.individualBedMetres'), originSeasonAction: false };
+      return { reason: t(options.unitSystem === 'us_customary'
+        ? 'plantingPlans:lockedCellReasons.individualBedFeet'
+        : 'plantingPlans:lockedCellReasons.individualBedMetres'), originSeasonAction: false };
     }
     if (!row.isNew && field === 'bed') {
       return { reason: t('fields:individualPlants.editInGraphic'), originSeasonAction: false };
