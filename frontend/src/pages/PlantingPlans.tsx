@@ -48,11 +48,12 @@ import ReportProblemOutlinedIcon from "@mui/icons-material/ReportProblemOutlined
 import ShoppingBasketOutlinedIcon from "@mui/icons-material/ShoppingBasketOutlined";
 import { useGridColumnSizing } from "../components/data-grid/useGridColumnSizing";
 import type { ColumnMeasurement, GridSizingContents } from "../components/data-grid/gridContentWidths";
+import { useMeasurements } from "../hooks/useMeasurements";
 import { useTranslation } from "../i18n";
 import {
   normalizeCultivationType,
   toNumericValue,
-  formatAreaM2,
+  formatPlanArea,
   formatBedMetres,
   buildBedDisplayLabel,
   getAllowedCultivationTypesForCrop,
@@ -97,6 +98,7 @@ import {
   formatLocalizedNumberForInput,
   parseLocalizedNumber,
 } from "../utils/numberLocalization";
+import { isSameMeasurement } from "../utils/measurementConversion";
 import { AreaM2EditCell } from "../components/data-grid/AreaM2EditCell";
 import { PlantsCountEditCell } from "../components/data-grid/PlantsCountEditCell";
 import {
@@ -122,10 +124,12 @@ import {
 } from "../components/data-grid";
 import { getCoupledFieldHeaderClassName } from "../components/data-grid/coupledFieldHeader";
 import { DateEditCell } from "../components/data-grid/DateEditCell";
+import { ACTUAL_DATE_EDITOR_CHROME_WIDTH, DATE_EDITOR_CHROME_WIDTH, getDatePlaceholder } from "../components/data-grid/dateEditCellUtils";
 import { GridTooltipScope } from "../components/data-grid/GridTooltipScope";
 import { CellHint } from "../components/data-grid/CellHint";
 import { cellHintUnderlineSx } from "../components/data-grid/styles";
 import { formatCalendarDate } from "../utils/dateFormat";
+import { useDateLanguage } from "../i18n/englishVariant";
 import { usePlantingPlanGridAPI, type PlantingPlanWriteHandlers } from "../planting-plans/usePlantingPlanGridAPI";
 import { useRecordedStartSeasonChoice } from "../planting-plans/RecordedStartSeasonDialog";
 import { isRecordedStartSeasonCanceled } from "../planting-plans/recordedStartSeason";
@@ -233,7 +237,10 @@ import {
 } from "./individualPlantGeometry";
 import { individualPlantGraphicPath } from "../planting-plans/individualPlantRoutes";
 import { explicitRowFields, hasExplicitRows, type ExplicitRowFields } from "../planting-plans/explicitRows";
-import { derivePlanAreaSqm, getLinkedAreaOrPlants, type AreaPlantsField } from "../planting-plans/planAreaPlants";
+import {
+  derivePlanAreaSqm, enteredPlanArea, fittingPlanArea, getLinkedAreaOrPlants, PLAN_AREA_INPUT_FORMAT, planAreaInput,
+  readPlanArea, type AreaPlantsField,
+} from "../planting-plans/planAreaPlants";
 import { planPlantDensity, type PlantDensity } from "../planting-plans/plantDensity";
 import { isDirectAreaPlacement } from "../planting-plans/cropLayoutPlacement";
 import { getRowCountLockReason, harvestStartLockText, resolvePlantingPlanCellLock, type PlantingPlanLockRow } from "../planting-plans/plantingPlanLockedCells";
@@ -415,10 +422,13 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   detailRevision?: number;
   restoredView?: PlantingPlanSearchSnapshot;
 } = {}) {
-  const { t, i18n } = useTranslation(["plantingPlans", "common", "fields"]);
+  const { t } = useTranslation(["plantingPlans", "common", "fields"]);
+  const measurements = useMeasurements();
+  const bedMetresLabel = t(measurements.system === "metric"
+    ? "plantingPlans:columns.bedMetres" : "plantingPlans:columns.bedFeet");
   const { t: tHarvest } = useTranslation("harvests");
   const { t: tYieldOverview } = useTranslation("yieldOverview");
-  const uiLanguage = i18n.resolvedLanguage ?? i18n.language;
+  const uiLanguage = useDateLanguage();
   const formatGridDate = useCallback(
     (date: Date | string | null | undefined) => {
       if (!date) return "";
@@ -884,7 +894,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           linkedBed.name,
           historical ? null : toNumericValue(linkedBed.area_sqm),
           hasMultipleLocationsWithBeds,
-          numberLocale,
+          measurements,
         );
       }
 
@@ -894,7 +904,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         toOptionalString(row.bed_name),
         null,
         hasMultipleLocationsWithBeds,
-        numberLocale,
+        measurements,
       );
     },
     [
@@ -903,7 +913,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       getHistoricalAreaKind,
       hasMultipleLocationsWithBeds,
       locationById,
-      numberLocale,
+      measurements,
     ],
   );
 
@@ -1008,7 +1018,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       // A new row takes the area that is still free in its period, so the
       // save check accepts the picked bed; with nothing free,
       // the area stays empty.
-      const autofillArea = freeAreaSqm ?? selectedBed?.area_sqm;
+      const offeredArea = freeAreaSqm ?? selectedBed?.area_sqm;
+      const autofillArea = offeredArea == null ? offeredArea : fittingPlanArea(offeredArea, measurements.system);
       const changingFromIndividual = Boolean(row.isNew && isIndividualPlacement(row));
       if (changingFromIndividual) lastEditedFieldRef.current = null;
       // Only the hierarchy fields the selection actually changes are written
@@ -1039,7 +1050,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         ...(autofilledArea !== undefined ? { area_m2: autofilledArea } : {}),
       }) ?? false;
     },
-    [bedById, beds, fields],
+    [bedById, beds, fields, measurements.system],
   );
 
   const applyIndividualSelection = useCallback(async (rowId: GridRowId, parent: PlacementParent): Promise<boolean> => {
@@ -1269,20 +1280,21 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (!value) {
       return "—";
     }
-    return formatCalendarDate(value, { language: i18n.resolvedLanguage ?? i18n.language });
-  }, [i18n.language, i18n.resolvedLanguage]);
+    return formatCalendarDate(value, { language: uiLanguage });
+  }, [uiLanguage]);
 
   /** Why bed metres are assumed or missing; empty for a recorded bed width. */
   const getBedMetresHint = useCallback((width: BedMetresWidth): string => {
     if (width.kind !== "unavailable") {
       return width.kind === "bed" ? "" : t("plantingPlans:bedMetres.width.assumed", {
-        width: formatLocalizedNumber(width.widthM, numberLocale, { maximumFractionDigits: 2 }),
+        width: measurements.number(width.widthM, "length", { maximumFractionDigits: 2 }),
+        unit: measurements.unit("length"),
       });
     }
     return width.reason === "widthRecordedLater"
       ? t("plantingPlans:bedMetres.unavailable.widthRecordedLater", { date: formatDateForDisplay(width.recordedFrom) })
       : t(`plantingPlans:bedMetres.unavailable.${width.reason}`);
-  }, [formatDateForDisplay, numberLocale, t]);
+  }, [formatDateForDisplay, measurements, t]);
 
   const getRowSowingSchedule = useCallback(
     (row: PlantingPlanRow) => getPlanSowingSchedule(row, cropById.get(row.crop ?? undefined)),
@@ -1836,7 +1848,6 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 canChoose: () => true,
                 onSelect: parent => applyIndividualSelection(params.id, parent),
               } : undefined}
-              numberLocale={numberLocale}
               hasFocus={params.hasFocus}
               readOnly={Boolean(row.carried_over || (parent && !row.isNew))}
               rowId={params.id}
@@ -2035,13 +2046,13 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       },
       {
         field: "area_m2",
-        headerName: t("plantingPlans:columns.areaM2"),
+        headerName: t("plantingPlans:columns.areaM2", { unit: measurements.unit("area") }),
         flex: 0,
         minWidth: 72,
         width: dynamicWidths.area,
         editable: true,
         renderHeader: () => (
-          <GridHeaderHelp label={t("plantingPlans:columns.areaM2")}
+          <GridHeaderHelp label={t("plantingPlans:columns.areaM2", { unit: measurements.unit("area") })}
             description={t("plantingPlans:tooltips.areaAutoMax")} />
         ),
         preProcessEditCellProps: (params) => {
@@ -2062,6 +2073,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               {...params}
               fallbackValue={derivedArea}
               locale={numberLocale}
+              system={measurements.system}
               maxKeyword={t("plantingPlans:placeholders.maxKeyword")}
               maxPlaceholder={t("plantingPlans:placeholders.maxKeyword")}
               onLastEditedFieldChange={(field, value) => {
@@ -2076,7 +2088,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           if (isIndividualPlacement(row as PlantingPlanRow)) return '—';
           const numericValue = Number(value);
           if (!Number.isNaN(numericValue)) {
-            return formatAreaM2(numericValue, numberLocale);
+            return formatPlanArea(numericValue, measurements);
           }
           return "";
         },
@@ -2134,14 +2146,14 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       },
       {
         field: "bed_metres",
-        headerName: t("plantingPlans:columns.bedMetres"),
+        headerName: bedMetresLabel,
         flex: 0,
         minWidth: 80,
         width: 104,
         editable: true,
         disableExport: true,
         renderHeader: () => (
-          <GridHeaderHelp label={t("plantingPlans:columns.bedMetres")}
+          <GridHeaderHelp label={bedMetresLabel}
             description={t("plantingPlans:tooltips.bedMetres")} />
         ),
         valueGetter: (_value, row: PlantingPlanRow) => getRowBedMetres(row),
@@ -2150,7 +2162,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         valueFormatter: (value: number | null, row: PlantingPlanRow) => {
           if (isIndividualPlacement(row)) return "";
           return typeof value === "number"
-            ? formatBedMetres(value, numberLocale, getBedMetresWidth(row).kind === "assumed") : "—";
+            ? formatBedMetres(value, measurements, getBedMetresWidth(row).kind === "assumed") : "—";
         },
         renderCell: ({ row, formattedValue, hasFocus }) => {
           if (isIndividualPlacement(row)) return null;
@@ -2165,6 +2177,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             getMetres={getRowBedMetres}
             getHint={getBedMetresHint}
             locale={numberLocale}
+            system={measurements.system}
             onTyped={(value) => {
               void applyBedMetresValue(params, value);
             }}
@@ -2223,11 +2236,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         ),
         renderHeader: () => (
           <GridHeaderHelp label={tHarvest("expectedColumn")}
-            description={tHarvest("expectedColumnHelp")} />
+            description={tHarvest("expectedColumnHelp", { unit: measurements.unit("weight") })} />
         ),
         valueGetter: (_value, row: PlantingPlanRow) => row.expected_harvest ?? null,
         valueFormatter: (value: PlanExpectedHarvest | null | undefined) => (
-          formatExpectedHarvest(value, numberLocale, tHarvest) ?? "—"
+          formatExpectedHarvest(value, numberLocale, tHarvest, measurements) ?? "—"
         ),
         renderCell: ({ value, formattedValue, hasFocus }) => {
           const expected = value as PlanExpectedHarvest | null | undefined;
@@ -2253,7 +2266,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         editable: false,
         sortable: false,
         valueFormatter: (value: PlanActualHarvest | null | undefined) => value
-          ? formatHarvestTotals(value.quantities, numberLocale, tHarvest) : "—",
+          ? formatHarvestTotals(value.quantities, numberLocale, tHarvest, measurements) : "—",
         renderCell: ({ value, formattedValue, hasFocus }) => {
           const actual = value as PlanActualHarvest | null | undefined;
           const comparable = actual?.forecast_kg && actual.forecast_percentage && actual.quantities.length === 1
@@ -2263,7 +2276,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             {formattedValue ?? "—"}
           </Typography>;
           return comparable ? <AppTooltip describeChild explanatory title={tHarvest('forecastComparison', {
-            forecast: formatHarvestQuantity(actual.forecast_kg!, 'kg', numberLocale, tHarvest),
+            forecast: formatHarvestQuantity(actual.forecast_kg!, 'kg', numberLocale, tHarvest, measurements),
             percent: formatLocalizedNumber(Number(actual.forecast_percentage) / 100, numberLocale, {
               style: 'percent', maximumFractionDigits: 1,
             }),
@@ -2317,6 +2330,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       renderHarvestDateCell,
       getRowSowingSchedule,
       isActualDateEditor,
+      measurements,
       displayDateMode,
       getColumnDates,
       getDateReadOnlyReason,
@@ -2390,7 +2404,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const applyLinkedAreaPlantsValue = async (
     params: GridRenderEditCellParams<PlantingPlanRow>,
     source: "area_m2" | "plants_count",
-    rawValue: string,
+    entered: string | number,
   ): Promise<void> => {
     setLinkedPartnerHighlight(null);
     // As chosen in this edit: another crop or method brings another spacing.
@@ -2403,17 +2417,14 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     let partnerField: "area_m2" | "plants_count";
     let partnerValue: number;
     if (source === "area_m2") {
-      if (isMaxAreaKeyword(rawValue)) {
-        return;
-      }
-      const numericArea = parseLocalizedNumber(rawValue, numberLocale);
+      const numericArea = enteredNumber(entered);
       if (numericArea === null) {
         return;
       }
       partnerField = "plants_count";
-      partnerValue = buildAreaAndPlantsDraft(row, numericArea).plants_count as number;
+      partnerValue = buildAreaAndPlantsDraft(row, enteredPlanArea(numericArea, measurements.system)).plants_count as number;
     } else {
-      const numericPlants = parseLocalizedNumber(rawValue, numberLocale);
+      const numericPlants = enteredNumber(entered);
       if (numericPlants === null) {
         return;
       }
@@ -2434,8 +2445,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     setLinkedPartnerHighlight({ rowId: params.id, fields: [partnerField] });
   };
 
-  const isMaxAreaKeyword = (rawValue: string): boolean => (
-    rawValue.trim().toLowerCase() === t("plantingPlans:placeholders.maxKeyword").toLowerCase()
+  /** The number an editor reports: metric already, or the text typed in a metric project; null for "max". */
+  const enteredNumber = (entered: string | number): number | null => (
+    typeof entered === "number" ? entered : parseLocalizedNumber(entered, numberLocale)
   );
 
   /** Width of the bed the edited row is assigned to right now (#2362). */
@@ -2451,15 +2463,15 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
    */
   const applyBedMetresValue = async (
     params: GridRenderEditCellParams<PlantingPlanRow>,
-    rawValue: string,
+    entered: string | number,
   ): Promise<void> => {
     setAreaNotice(null);
-    const metres = parseLocalizedNumber(rawValue, numberLocale);
+    const metres = enteredNumber(entered);
     const width = getEditedBedMetresWidth(params);
     if (metres === null || width.kind === "unavailable" || params.api.getCellMode(params.id, "area_m2") !== "edit") {
       return;
     }
-    const areaInput = formatLocalizedNumberForInput(areaFromBedMetres(metres, width.widthM), numberLocale);
+    const areaInput = areaFromBedMetres(metres, width.widthM);
     lastEditedFieldRef.current = "area_m2";
     linkedPartnerUpdateInProgressRef.current = true;
     try {
@@ -2485,6 +2497,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     t,
     dateMode: displayDateMode,
     hasActiveSeason: Boolean(activeSeasonId),
+    unitSystem: measurements.system,
     crop: cropById.get(row.crop ?? undefined),
     sowingColumnVisible: isSowingColumnVisible,
     hasPlannedHarvestDate: (targetRow, harvestField) => Boolean(getColumnDates(targetRow as PlantingPlanRow, harvestField).planned),
@@ -2543,7 +2556,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const getMobileRecalculatedValues = (form: MobileCreateFormState) => ({
     ...planFormSavedPlanningType(form, mobileEditRow),
     ...(readIndividualPlacementChoice(form.bed) || mobileFormRows || mobileDirectArea?.layout ? {}
-      : planFormAreaAndPlants(form, findPlanCrop(crops, form.crop), mobileEditRow, mobileLastEditedField, numberLocale)),
+      : planFormAreaAndPlants(form, findPlanCrop(crops, form.crop), mobileEditRow, mobileLastEditedField, measurements)),
   });
   const getMobileHarvestStart = (form: MobileCreateFormState) => {
     const harvest = planFormHarvestStart(form, findPlanCrop(crops, form.crop), mobileEditRow, uiLanguage);
@@ -2559,12 +2572,12 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (isIndividualPlacement(row)) return "—";
     const explicitArea = toNumericValue(row.area_m2);
     if (explicitArea !== null) {
-      return formatAreaM2(explicitArea, numberLocale);
+      return formatPlanArea(explicitArea, measurements);
     }
     if (typeof row.plants_count === "number" && !hasExplicitRows(row)) {
       const density = getPlantDensityForCrop(String(row.crop), row.growing_method);
       if (density) {
-        return formatAreaM2(density.areaFor(row.plants_count), numberLocale);
+        return formatPlanArea(density.areaFor(row.plants_count), measurements);
       }
     }
     return "—";
@@ -2627,6 +2640,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       bedName: linkedBed?.name ?? toOptionalString(row.bed_name) ?? "",
       plantingPattern: getPlantingPattern(row),
       notesText: stripMarkdown(row.notes ?? ""),
+      dateLanguage: uiLanguage,
       plantingDate: getDisplayedDate(row, 'planting_date'),
       sowingDate: getDisplayedDate(row, 'sowing_date'),
       harvestDate: getDisplayedDate(row, 'harvest_date'),
@@ -2636,7 +2650,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       carriedOver: row.carried_over,
       hasTimingWindowFinding: (getRowTimingWindowFindings(row)?.length ?? 0) > 0,
     };
-  }, [bedById, cropById, cropOptions, cultivationTypeOptions, fieldById, locationById, getPlanCultivationLabel, getDisplayedDate, getRowHarvestOverlaps, getRowTimingWindowFindings]);
+  }, [bedById, cropById, cropOptions, cultivationTypeOptions, fieldById, locationById, getPlanCultivationLabel, getDisplayedDate, getRowHarvestOverlaps, getRowTimingWindowFindings, uiLanguage]);
   const persistedRows = useMemo(() => getVisibleMobileRows(mobileRows), [mobileRows]);
   const search = usePlantingPlanSearch({
     rows: persistedRows,
@@ -2715,7 +2729,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     },
     {
       field: "area_m2",
-      headerName: t("plantingPlans:columns.areaM2"),
+      headerName: t("plantingPlans:columns.areaM2", { unit: measurements.unit("area") }),
       getValue: getDisplayArea,
     },
     {
@@ -2746,6 +2760,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     displayDateMode,
     formatDateForDisplay,
     isRowCountColumnVisible,
+    measurements,
     numberLocale,
     t,
   ]);
@@ -2811,12 +2826,12 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     </>
   );
   const sizingContents = useMemo<GridSizingContents<PlantingPlanRow>>(() => {
-    const measurements: Record<string, ColumnMeasurement<PlantingPlanRow>> = Object.fromEntries(clipboardColumns.map(column => [
+    const columnMeasurements: Record<string, ColumnMeasurement<PlantingPlanRow>> = Object.fromEntries(clipboardColumns.map(column => [
       column.field, { cell: (row: PlantingPlanRow) => ({ text: column.getValue(row) }) },
     ]));
-    measurements.crop = { cell: row => ({ text: getCropLabel(row), extra: row.carried_over ? 24 : 0 }), defaultMax: 280 };
-    measurements.cultivation_type = { cell: row => ({ text: getPlanCultivationLabel(row) }) };
-    measurements.bed = {
+    columnMeasurements.crop = { cell: row => ({ text: getCropLabel(row), extra: row.carried_over ? 24 : 0 }), defaultMax: 280 };
+    columnMeasurements.cultivation_type = { cell: row => ({ text: getPlanCultivationLabel(row) }) };
+    columnMeasurements.bed = {
       cell: row => {
         const status = getTableRotationStatus(row.rotation_status, row.rotation_findings);
         const individual = isIndividualPlacement(row);
@@ -2835,7 +2850,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       },
       defaultMax: 320,
     };
-    measurements.notes = {
+    columnMeasurements.notes = {
       cell: row => {
         const iconCount = Number(Boolean(row.notes?.trim())) + Number((row.note_attachment_count ?? 0) > 0);
         return { text: iconCount ? '' : '—', extra: iconCount * 22 };
@@ -2848,9 +2863,15 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       harvest_date: t('plantingPlans:tableHeaders.harvestStartDate'),
       harvest_end_date: t('plantingPlans:tableHeaders.harvestEndDate'),
     };
+    // The placeholder is at least as wide as any date, so a column that shows it shows both (#3259).
+    const dateEditor = {
+      text: getDatePlaceholder(t('common:dateFormatPlaceholder'), uiLanguage),
+      extra: displayDateMode === 'planned' ? DATE_EDITOR_CHROME_WIDTH : ACTUAL_DATE_EDITOR_CHROME_WIDTH,
+    };
     for (const field of PLANTING_PLAN_DATE_COLUMNS) {
-      measurements[field] = {
+      columnMeasurements[field] = {
         header: { text: dateHeaders[field] },
+        editor: dateEditor,
         cell: row => {
           const dates = getColumnDates(row, field);
           const hasTimingWarning = (field === 'sowing_date' || field === 'planting_date')
@@ -2864,10 +2885,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       };
     }
     return { rows: persistedRows, ready: !isPlansLoading && !isHierarchyLoading,
-      scope: `${numberLocale}:${activeSeasonId ?? ''}:${displayDateMode}:${hasCoarsePointer}`, measurements };
+      scope: `${numberLocale}:${uiLanguage}:${activeSeasonId ?? ''}:${displayDateMode}:${hasCoarsePointer}:${measurements.system}`,
+      measurements: columnMeasurements };
   }, [activeSeasonId, clipboardColumns, displayDateMode, formatDateForDisplay, getBedPath, getColumnDates, getCropLabel,
     getDisplayedDate, getGridBedLabel, getPlanCultivationLabel, getRowHarvestOverlaps, hasCoarsePointer, hasTimingWindowFinding, isHierarchyLoading,
-    isPlansLoading, numberLocale, persistedRows, t]);
+    isPlansLoading, measurements.system, numberLocale, persistedRows, t, uiLanguage]);
   const columnSizing = useGridColumnSizing<PlantingPlanRow>(columns, "plantingPlans", userId, activeProjectId, sizingContents);
 
   const getClipboardRowValues = useCallback((row: PlantingPlanRow): string[] => (
@@ -3171,13 +3193,12 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     fallbackCropId?: number,
     fallbackPlantsCount?: number | null,
   ): Pick<PlantingPlanRow, "area_m2" | "plants_count"> => {
-    const normalizedArea = Number(nextArea.toFixed(2));
     const cropId = row?.crop ?? fallbackCropId;
     const crop = crops.find((item) => item.id === cropId);
     const density = planPlantDensity(crop, row?.growing_method);
     return {
-      area_m2: normalizedArea,
-      plants_count: density ? density.plantsFor(normalizedArea, row?.quantity) : row?.plants_count ?? fallbackPlantsCount,
+      area_m2: nextArea,
+      plants_count: density ? density.plantsFor(nextArea, row?.quantity) : row?.plants_count ?? fallbackPlantsCount,
     };
   };
 
@@ -3189,11 +3210,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       return null;
     }
 
-    return buildAreaAndPlantsDraft(row, capacity.availableArea);
+    return buildAreaAndPlantsDraft(row, fittingPlanArea(capacity.availableArea, measurements.system));
   };
 
   const commitAreaValidationDialogValue = async (dialog: AreaValidationDialogState): Promise<void> => {
-    const nextArea = areaValidationAcceptedArea(dialog);
+    const nextArea = fittingPlanArea(areaValidationAcceptedArea(dialog), measurements.system);
     const row = mobileRows.find((item) => item.id === dialog.rowId);
     const draftValues = buildAreaAndPlantsDraft(row, nextArea, dialog.cropId, dialog.plantsCount);
 
@@ -3216,6 +3237,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
   // The edited plan's own removed bed stays its current value, shown but not selectable.
   const mobileEditRow = mobileEditId === null ? undefined : mobileRows.find((row) => row.id === mobileEditId);
+  const mobileKnownAreasSqm = [
+    mobileEditRow && getDerivedAreaFromRow(mobileEditRow),
+    // The size of a bed measured in metres has no exact text in ft².
+    measurements.system === "metric" ? null : toNumericValue(bedById.get(Number(mobileCreateForm.bed))?.area_sqm),
+  ].filter((area): area is number => typeof area === "number");
   const mobileDirectArea = mobileEditRow && isDirectAreaPlacement(mobileEditRow) ? mobileEditRow : null;
   const mobileEditBedOptions = mobileEditRow && getHistoricalAreaKind(mobileEditRow) === "bed"
     ? [{
@@ -3414,8 +3440,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       return;
     }
     const areaPayload = mobileFormRows
-      ? { ...areaPlanInput({ ...mobileCreateForm, plants_count: "" }, "area_m2", numberLocale, t), ...mobileFormRows }
-      : areaPlanInput(mobileCreateForm, mobileLastEditedField, numberLocale, t);
+      ? { ...areaPlanInput({ ...mobileCreateForm, plants_count: "" }, "area_m2", measurements, t, mobileKnownAreasSqm), ...mobileFormRows }
+      : areaPlanInput(mobileCreateForm, mobileLastEditedField, measurements, t, mobileKnownAreasSqm);
 
     mobileSaveRef.current = true;
     setSavingMobile(true);
@@ -3477,7 +3503,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       planting_date: formatEditableDate(row.planting_date, uiLanguage),
       area_m2:
         derivedArea !== null
-          ? formatLocalizedNumberForInput(derivedArea, numberLocale, { maximumFractionDigits: 2 })
+          ? measurements.input(derivedArea, "area", PLAN_AREA_INPUT_FORMAT)
           : "",
       plants_count:
         typeof row.plants_count === "number"
@@ -3578,7 +3604,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       planting_date: formatEditableDate(row.planting_date, uiLanguage),
       area_m2:
         derivedArea !== null
-          ? formatLocalizedNumberForInput(derivedArea, numberLocale, { maximumFractionDigits: 2 })
+          ? measurements.input(derivedArea, "area", PLAN_AREA_INPUT_FORMAT)
           : "",
       plants_count:
         typeof row.plants_count === "number"
@@ -3598,17 +3624,17 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     }
     const hasAreaInput = mobileCreateForm.area_m2.trim() !== "";
     const hasPlantsInput = mobileCreateForm.plants_count.trim() !== "";
-    const parsedArea = parseLocalizedNumber(mobileCreateForm.area_m2, numberLocale);
+    const parsedArea = readPlanArea(mobileCreateForm.area_m2, mobileKnownAreasSqm, measurements);
     const parsedPlants = parseLocalizedNumber(mobileCreateForm.plants_count, numberLocale);
     const usePlantsInput = !mobileFormRows && (
       mobileLastEditedField === "plants_count" ||
       (!mobileLastEditedField && !hasAreaInput && hasPlantsInput));
     let areaPayload: Partial<PlantingPlan> = {};
     if (!mobileDirectArea?.layout && (hasAreaInput || (hasPlantsInput && usePlantsInput))) {
-      areaPayload = {
-        area_input_value: usePlantsInput
-          ? parsedPlants ?? undefined
-          : parsedArea ?? undefined,
+      areaPayload = !usePlantsInput && parsedArea !== null ? planAreaInput(
+        parsedArea, measurements.system !== "metric" || mobileKnownAreasSqm.includes(parsedArea),
+      ) : {
+        area_input_value: usePlantsInput ? parsedPlants ?? undefined : undefined,
         area_input_unit: usePlantsInput ? "PLANTS" : "M2",
       };
     }
@@ -3948,8 +3974,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                     )}
                     {bedMetres !== null && (
                       <Box component="span" sx={{ display: 'block' }}>
-                        <strong>{t('plantingPlans:columns.bedMetres')}</strong>{' '}
-                        {formatBedMetres(bedMetres, numberLocale, getBedMetresWidth(item).kind === 'assumed')}
+                        <strong>{bedMetresLabel}</strong>{' '}
+                        {formatBedMetres(bedMetres, measurements, getBedMetresWidth(item).kind === 'assumed')}
                       </Box>
                     )}
                     {rowCount ? (
@@ -4013,7 +4039,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                       <SearchHighlightedText text={displayed.map(formatDateForDisplay).join(' · ')} />
                     </Typography>;
                   })}
-                  {!isIndividualPlacement(item) && <Typography variant="body2"><strong>{t("plantingPlans:columns.areaM2")}:</strong> {getDisplayArea(item)}</Typography>}
+                  {!isIndividualPlacement(item) && <Typography variant="body2"><strong>{t("plantingPlans:columns.areaM2", { unit: measurements.unit("area") })}:</strong> {getDisplayArea(item)}</Typography>}
                   <Typography variant="body2">
                     <strong>{t("plantingPlans:columns.plantsCount")}:</strong>{' '}
                     {typeof item.plants_count === "number"
@@ -4023,7 +4049,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                   {item.actual_harvest && (
                     <Typography variant="body2">
                       <strong>{tHarvest("tableColumn")}:</strong>{' '}
-                      {formatHarvestTotals(item.actual_harvest.quantities, numberLocale, tHarvest)}
+                      {formatHarvestTotals(item.actual_harvest.quantities, numberLocale, tHarvest, measurements)}
                     </Typography>
                   )}
                   {Boolean(item.crop_loss_count) && (
@@ -4307,8 +4333,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
             if (source === "area_m2" && typeof areaInputValue === "number") {
               // Persist direct and automatically applied area values through the same m² payload.
-              apiData.area_input_value = areaInputValue;
-              apiData.area_input_unit = "M2";
+              // A typed metric area is still text here.
+              Object.assign(apiData, planAreaInput(areaInputValue, autoAreaDraft !== null || typeof row.area_m2 === "number"));
             } else if (
               source === "plants_count" &&
               typeof plantsInputValue === "number"
@@ -4462,10 +4488,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               if (capacity.availableArea > 0) {
                 setAreaNotice({
                   severity: "info",
-                  message: t("plantingPlans:areaValidation.maxAreaApplied", { area: formatAreaM2(capacity.availableArea, numberLocale) }),
+                  message: t("plantingPlans:areaValidation.maxAreaApplied", { area: formatPlanArea(capacity.availableArea, measurements) }),
                 });
                 lastEditedFieldRef.current = "area_m2";
-                return buildAreaAndPlantsDraft(row, capacity.availableArea);
+                return buildAreaAndPlantsDraft(row, fittingPlanArea(capacity.availableArea, measurements.system));
               }
               return false;
             }
@@ -4476,6 +4502,12 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             const mode = areaValidationMode(capacity, requestedArea);
             if (mode === null) {
               return true;
+            }
+            // The free area as it is shown in ft² can be a little more than what is free.
+            if (measurements.system !== "metric" && mode !== "noRemainingArea" && capacity.areaCapacityKnown
+              && isSameMeasurement(requestedArea, areaValidationAcceptedArea({ ...capacity, mode }), "area", measurements.system)) {
+              lastEditedFieldRef.current = "area_m2";
+              return { area_m2: areaValidationAcceptedArea({ ...capacity, mode }) };
             }
             openAreaValidationDialog({
               rowId: row.id,
@@ -4589,6 +4621,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           {markHistoricalArea(getGridBedLabel(mobileDirectArea), mobileDirectArea)}
         </Typography>}
         placementAreaSqm={mobileDirectArea?.layout ? getDerivedAreaFromRow(mobileDirectArea) : null}
+        knownAreasSqm={mobileKnownAreasSqm}
         submitting={savingMobile}
         cultivationTypeOptions={cultivationTypeOptions}
         planningTypeOptions={planningTypeOptions}
@@ -4631,7 +4664,6 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       {areaValidationDialog && (
         <AreaValidationDialog
           dialog={areaValidationDialog}
-          numberLocale={numberLocale}
           onClose={closeAreaValidationDialog}
           onCommit={commitAreaValidationDialogValue}
         />

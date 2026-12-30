@@ -3,6 +3,7 @@ import type { Bed, Crop, Field, Location, PlantingPlan } from '../api/types';
 import type { Task } from '../gantt-chart/src/types';
 import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
 import { addUtcDays, formatIsoDate, parseIsoDate } from '../utils/isoDate';
+import type { Measurements } from '../utils/measurements';
 import { formatCropDisplayName, getCropDisplayName } from '../crops/cropDisplay';
 import { getCropDisplayColor } from '../crops/displayColor';
 import { getGanttPhaseColors } from '../utils/colorContrast';
@@ -156,6 +157,8 @@ interface SeedlingTooltipDetail {
 export interface OccupancyTooltipDetail {
   labelKey: 'plantingDate' | 'plannedStart' | 'clearingDate' | 'harvestDate' | 'firstHarvest' | 'lastHarvest' | 'actualHarvestEnd' | 'seasonalHarvest' | 'areaUsage' | 'notes';
   value: string;
+  /** Days the actual start lies after the planned one (negative: before), for `plannedStart`. */
+  deviationDays?: number;
 }
 
 /**
@@ -454,10 +457,6 @@ export function formatSeasonalHarvestBands(bands: NonNullable<GanttTask['phaseBa
     ? dateLabel(startDate) : `${dateLabel(startDate)} – ${dateLabel(endDate)}`).join(' · ');
 }
 
-export function formatAreaSquareMeters(value: number): string {
-  return `${formatLocalizedNumber(value, getActiveFormattingLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²`;
-}
-
 export function formatPlantCount(value: number): string {
   return formatLocalizedNumber(value, getActiveFormattingLocale(), { maximumFractionDigits: 0 });
 }
@@ -524,7 +523,7 @@ export function buildOccupancyTooltipDetails(task: Pick<
   'id' | 'startDate' | 'endDate' | 'harvestStartDate' | 'harvestEndDate' | 'actualHarvestEndDate'
   | 'areaUsage' | 'notes' | 'readOnly' | 'plantingAnchor' | 'clearingDate' | 'phaseBands' | 'positionLocked'
   | 'useCalendarDateScale' | 'marker'
->): OccupancyTooltipDetail[] {
+>, measurements: Measurements): OccupancyTooltipDetail[] {
   const phase = getOccupancyTaskPhase(task);
   const formatDate = (date: Date) => formatGanttDate(date, task.useCalendarDateScale || task.phaseBands ? 'UTC' : undefined);
   const isHarvestTask = phase === 'harvest';
@@ -553,7 +552,11 @@ export function buildOccupancyTooltipDetails(task: Pick<
       : null,
     // The bar follows a recorded start; the plan's own start stays readable (#2371).
     !isHarvestTask && task.marker
-      ? { labelKey: 'plannedStart', value: formatGanttDate(task.marker.date, 'UTC') }
+      ? {
+        labelKey: 'plannedStart',
+        value: formatGanttDate(task.marker.date, 'UTC'),
+        deviationDays: getDayDelta(task.marker.date, task.plantingAnchor ?? task.startDate),
+      }
       : null,
     task.clearingDate
       ? { labelKey: 'clearingDate', value: formatDate(addUtcDays(task.clearingDate, harvestShiftDays)) }
@@ -574,7 +577,7 @@ export function buildOccupancyTooltipDetails(task: Pick<
       ? { labelKey: 'seasonalHarvest', value: formatSeasonalHarvestBands(task.phaseBands) }
       : null,
     typeof task.areaUsage === 'number'
-      ? { labelKey: 'areaUsage', value: formatAreaSquareMeters(task.areaUsage) }
+      ? { labelKey: 'areaUsage', value: measurements.text(task.areaUsage, 'area', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }
       : null,
     task.notes?.trim()
       ? { labelKey: 'notes', value: task.notes.trim() }

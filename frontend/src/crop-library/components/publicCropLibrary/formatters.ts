@@ -14,7 +14,20 @@ import { formatPlantHealthValue, formatSeedRateByCultivation } from '../../../pa
 import { getNutrientDemandLabel } from '../../../crops/nutrientDemand';
 import { getSeedTypeLabel } from '../../../crops/seedType';
 import { readWithLegacyKey } from '../../../compat/legacyCropNames';
-import { formatCropDetailRange } from '../../../crops/cropDetailFormatters';
+import {
+  expectedYieldUnitLabel,
+  formatCropDetailRange,
+  formatExpectedYield,
+  formatSeedUnitLabel,
+} from '../../../crops/cropDetailFormatters';
+import {
+  cropFieldKind,
+  cropFieldNumber,
+  isSpacingInMeters,
+  readsTheSame,
+  toFiniteNumber,
+} from '../../../crops/cropMeasurements';
+import { metricUnit, type Measurements } from '../../../utils/measurements';
 import { formatAnnualHarvestWindow } from '../../../crops/annualHarvestWindow';
 
 export type PublicCropTab = 'details' | 'versions' | 'discussion';
@@ -225,34 +238,40 @@ export function formatDays(value: number | null | undefined, locale: string, fal
     : `${formatLocalizedNumber(value, locale, fallback)} ${dayLabel}`;
 }
 
-export function formatMetersAsCentimeters(value: number | null | undefined, locale: string, fallback: string): string {
+/** A spacing stored in metres, shown in centimetres or inches. */
+export function formatSpacingInMeters(
+  value: number | null | undefined,
+  fallback: string,
+  measurements: Measurements,
+): string {
   return value === null || value === undefined
     ? fallback
-    : `${formatLocalizedNumber(value * 100, locale, fallback, { maximumFractionDigits: 1 })} cm`;
+    : measurements.text(value * 100, 'smallLength', { maximumFractionDigits: 1 });
 }
 
 /** A sowing depth range stored in metres: "2 cm" for one depth, "2–3 cm" for a range. */
-export function formatMetersRangeAsCentimeters(
+export function formatDepthRangeInMeters(
   lower: number | null | undefined,
   upper: number | null | undefined,
-  locale: string,
   t: TFunction<'crops'>,
+  measurements: Measurements,
 ): string {
   const from = lower == null ? null : lower * 100;
   const to = upper == null ? null : upper * 100;
-  return formatCropDetailRange(from, to, 'centimeters', t, locale);
+  return formatCropDetailRange(from, to, 'centimeters', t, measurements);
 }
 
 export function getHarvestMethodLabel(
   value: PublicCrop['harvest_method'],
   t: (key: string, options?: Record<string, unknown>) => string,
   fallback: string,
+  measurements: Measurements,
 ): string {
   if (value === 'per_plant') {
     return t('library.page.harvestMethods.perPlant');
   }
   if (value === 'per_sqm') {
-    return t('library.page.harvestMethods.perSqm');
+    return t('library.page.harvestMethods.perSqm', { area: measurements.unit('area') });
   }
   return fallback;
 }
@@ -391,16 +410,62 @@ const normalizeComparisonValue = (value: unknown): unknown => {
   return value;
 };
 
-/** Label for one changed public-crop field, shared by every diff surface. */
-export function getPublicCropComparisonFieldLabel(field: string, t: TFunction): string {
+/**
+ * Label for one changed public-crop field, shared by every diff surface. A
+ * spacing in metres is named in metres in a metric project only; US customary
+ * units always read in inches.
+ */
+export function getPublicCropComparisonFieldLabel(field: string, t: TFunction, measurements: Measurements): string {
+  const kind = cropFieldKind(field);
+  const unit = kind ? measurements.unit(
+    isSpacingInMeters(field) && measurements.system === 'metric' ? 'length' : kind,
+  ) : undefined;
   if (COMPARISON_NAMESPACE_FIELDS.has(field)) {
-    return t(`library.publishWizard.comparison.fields.${field}`);
+    return t(`library.publishWizard.comparison.fields.${field}`, { unit });
   }
   if (Object.prototype.hasOwnProperty.call(PUBLIC_CROP_FIELD_LABEL_KEYS, field)) {
-    return t(PUBLIC_CROP_FIELD_LABEL_KEYS[field]);
+    return t(PUBLIC_CROP_FIELD_LABEL_KEYS[field], { unit });
   }
   return formatFallbackFieldLabel(field);
 }
+
+/** Units and methods written into a comparison text, e.g. "g/m²" and "Per square metre". */
+function formatComparisonUnit(value: string, t: TFunction, measurements: Measurements): string {
+  if (measurements.system !== 'metric') {
+    if (value === 'per_sqm') return t('form.yieldUnitPerSqm', { area: measurements.unit('area') });
+    const label = formatSeedUnitLabel(value, t, measurements);
+    if (label !== value) return label;
+  }
+  return t(`library.publishWizard.comparison.values.${value}`, {
+    defaultValue: value, weight: measurements.unit('smallWeight'), area: measurements.unit('area'),
+  });
+}
+
+/**
+ * A measurement in US customary units. `values` hold the fields its unit
+ * depends on; a yield without its harvest method keeps the kilograms it is
+ * stored in, named as such. Null for everything that is no measurement.
+ */
+function formatUsMeasurement(
+  field: string,
+  value: unknown,
+  t: TFunction,
+  measurements: Measurements,
+  values?: PublicCropValues,
+): string | null {
+  const number = cropFieldNumber(field, value);
+  if (number === null) return null;
+  if (field === 'expected_yield') {
+    return values?.harvest_method
+      ? `${formatExpectedYield(number, values.harvest_method, '', measurements)} ${expectedYieldUnitLabel(values.harvest_method, t, measurements)}`
+      : `${formatLocalizedNumber(number, measurements.locale, '', { maximumFractionDigits: 3 })} ${metricUnit('weight', t)}`;
+  }
+  const kind = cropFieldKind(field, values);
+  return kind ? measurements.number(number, kind) : null;
+}
+
+/** Other values of the same crop or change, which can name the unit of a value. */
+export type PublicCropValues = Readonly<Record<string, unknown>>;
 
 /**
  * Renders one public-crop field value for a diff row.
@@ -409,7 +474,17 @@ export function getPublicCropComparisonFieldLabel(field: string, t: TFunction): 
  * library-update dialog (public → private) so both directions localize enum
  * values, booleans and empty values identically.
  */
-export function formatPublicCropValue(field: string, value: unknown, t: TFunction): string {
+export function formatPublicCropValue(
+  field: string,
+  value: unknown,
+  t: TFunction,
+  measurements: Measurements,
+  values?: PublicCropValues,
+): string {
+  if (measurements.system !== 'metric') {
+    const measured = formatUsMeasurement(field, value, t, measurements, values);
+    if (measured !== null) return measured;
+  }
   if (field === 'plant_health') return value == null ? t('library.publishWizard.comparison.empty') : formatPlantHealthValue(value, t);
   if (field === 'specific_properties' && value && typeof value === 'object' && Object.keys(value).length > 0) return formatSpecificProperties(value as SpecificProperties, t);
   if (field === 'companions' && Array.isArray(value) && value.length > 0) {
@@ -437,11 +512,11 @@ export function formatPublicCropValue(field: string, value: unknown, t: TFunctio
       return t(`library.publishWizard.comparison.values.${String(item)}`, String(item));
     }).join(', ');
   }
-  if (field === 'seed_rate_by_cultivation') return formatSeedRateByCultivation(normalized, t);
+  if (field === 'seed_rate_by_cultivation') return formatSeedRateByCultivation(normalized, t, measurements);
   if (typeof normalized === 'object') return JSON.stringify(normalized);
   if (field === 'nutrient_demand') return getNutrientDemandLabel(normalized, t, String(normalized));
   if (['cultivation_type', 'harvest_method', 'seed_rate_unit', 'seeding_requirement_type'].includes(field)) {
-    return t(`library.publishWizard.comparison.values.${String(normalized)}`, String(normalized));
+    return formatComparisonUnit(String(normalized), t, measurements);
   }
   return String(normalized);
 }
@@ -466,9 +541,6 @@ function formatCompanionsValue(items: PublicCropCompanion[], t: TFunction): stri
     .filter(Boolean)
     .join('; ');
 }
-
-/** Compared distance fields: stored in metres, entered in the crop form in centimetres. */
-const METER_FIELDS = new Set(['distance_within_row_m', 'row_spacing_m', 'sowing_depth_m', 'sowing_depth_max_m']);
 
 /** Compared numeric fields; decimals arrive from the API as strings ("16.00"). */
 const NUMERIC_FIELDS = new Set([
@@ -495,16 +567,11 @@ const NUMERIC_FIELDS = new Set([
   'rotation_break_years',
 ]);
 
-const toFiniteNumber = (value: unknown): number | null => {
-  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-  if (typeof value !== 'string' || value.trim() === '') return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-};
-
 /** {@link getPublicCropComparisonFieldLabel} with the crop form's units (distances in cm). */
-export function getPublicCropFormUnitFieldLabel(field: string, t: TFunction): string {
-  return getPublicCropComparisonFieldLabel(METER_FIELDS.has(field) ? field.replace(/_m$/, '_cm') : field, t);
+export function getPublicCropFormUnitFieldLabel(field: string, t: TFunction, measurements: Measurements): string {
+  return getPublicCropComparisonFieldLabel(
+    isSpacingInMeters(field) ? field.replace(/_m$/, '_cm') : field, t, measurements,
+  );
 }
 
 const THREE_DECIMAL_FIELDS = new Set([
@@ -518,13 +585,22 @@ const THREE_DECIMAL_FIELDS = new Set([
  * centimetres, numbers in the UI locale (decimal comma in German) without
  * trailing zeros. Pair it with {@link getPublicCropFormUnitFieldLabel}.
  */
-export function formatPublicCropValueInFormUnits(field: string, value: unknown, t: TFunction, locale: string): string {
+export function formatPublicCropValueInFormUnits(
+  field: string,
+  value: unknown,
+  t: TFunction,
+  measurements: Measurements,
+  values?: PublicCropValues,
+): string {
+  const { locale } = measurements;
   if (field === 'original_language_code' && typeof value === 'string' && value.trim() !== '') {
     return getLanguageLabel(value, locale, value);
   }
-  const isMeterField = METER_FIELDS.has(field);
+  const isMeterField = isSpacingInMeters(field);
   const numeric = isMeterField || NUMERIC_FIELDS.has(field) ? toFiniteNumber(value) : null;
-  if (numeric === null) return formatPublicCropValue(field, value, t);
+  const measured = numeric !== null && measurements.system !== 'metric'
+    && (field === 'expected_yield' || cropFieldKind(field, values) !== null);
+  if (numeric === null || measured) return formatPublicCropValue(field, value, t, measurements, values);
   const maximumFractionDigits = THREE_DECIMAL_FIELDS.has(field) ? 3 : 2;
   return formatLocalizedNumber(isMeterField ? numeric * 100 : numeric, locale, '', { maximumFractionDigits });
 }
@@ -539,20 +615,31 @@ export function formatPublicCropValueInFormUnits(field: string, value: unknown, 
 export function formatPublicCropFieldChange(
   change: PublicCropFieldChange,
   t: TFunction,
+  measurements: Measurements,
+  oldValues?: PublicCropValues,
+  newValues?: PublicCropValues,
 ): string {
   return t('library.publishWizard.comparison.changeEntry', {
-    label: getPublicCropComparisonFieldLabel(change.field, t),
-    oldValue: formatPublicCropValue(change.field, change.old_value, t),
-    newValue: formatPublicCropValue(change.field, change.new_value, t),
+    label: getPublicCropComparisonFieldLabel(change.field, t, measurements),
+    oldValue: formatPublicCropValue(change.field, change.old_value, t, measurements, oldValues),
+    newValue: formatPublicCropValue(change.field, change.new_value, t, measurements, newValues),
   });
 }
 
-/** Several field changes as one readable line. */
+/** Several field changes as one readable line, without those that only differ by rounding. */
 export function formatPublicCropFieldChanges(
   changes: PublicCropFieldChange[],
   t: TFunction,
+  measurements: Measurements,
 ): string {
-  return changes.map((change) => formatPublicCropFieldChange(change, t)).join('; ');
+  const oldValues = Object.fromEntries(changes.map((change) => [change.field, change.old_value]));
+  const newValues = Object.fromEntries(changes.map((change) => [change.field, change.new_value]));
+  return changes
+    .filter((change) => !readsTheSame(
+      change.field, change.old_value, change.new_value, measurements, oldValues, newValues,
+    ))
+    .map((change) => formatPublicCropFieldChange(change, t, measurements, oldValues, newValues))
+    .join('; ');
 }
 
 export function getRevisionValueLabel(value: unknown, fallback: string): string {

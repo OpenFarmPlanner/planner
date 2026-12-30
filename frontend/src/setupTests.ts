@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import i18n, { i18nReady, loadLanguages } from './i18n/config';
+import { resetEnglishVariant } from './i18n/englishVariant';
 import { LANGUAGE_STORAGE_KEY } from './i18n/languages';
 import { setCurrentRoute } from './i18n/routeLanguage';
 
@@ -40,6 +41,7 @@ Object.defineProperty(window.navigator, 'language', {
 
 beforeEach(() => {
   window.localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+  resetEnglishVariant();
   // jsdom starts at "/", the German landing page, which would pin every test
   // to the URL-fixed public-page language. Tests that render a public route
   // through the router (RouteLanguageSync) set it themselves.

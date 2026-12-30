@@ -69,14 +69,16 @@
     "dragCancelled": "Move cancelled.",
     "resetFilters": "Reset filters",
     "invalidRange": "The end date must follow the start date.",
+    "invalidRangeState": "Invalid date range: the end date is before the start date. Correct the dates in the filters.",
     "noMatches": "No tasks match these filters. Reset the filters to see all tasks.",
     "empty": "No tasks in this season yet. Keep track of upcoming work here.",
     "emptyColumn": "No tasks",
     "showMore": "Show more tasks",
     "saveError": "The status could not be saved. The change was reverted. Please try again.",
     "dragHint": {
-      "desktop": "Drag task cards into another column; on touch devices, press and hold a card first. You can also change status through the task menu.",
-      "mobile": "Change a task’s status through its menu. On larger screens, you can also drag tasks.",
+      "desktop": "Drag tasks between columns to change their status.",
+      "touch": "Touch and hold a task, then drag it to another column.",
+      "mobile": "Change a task’s status using its menu.",
       "saveError": "Could not hide this hint permanently. Please try again."
     }
   },

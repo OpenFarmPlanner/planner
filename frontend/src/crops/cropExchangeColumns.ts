@@ -6,6 +6,7 @@ import { formatIsoDate } from '../utils/isoDate';
 import { PORTABLE_OFFER_VALUE_KEYS, toPortableOffers, type PortableOffer } from './supplierOffers';
 import { exportedPlantHealth } from './plantHealthExchange';
 import { formatTimingWindows, TIMING_WINDOW_KINDS, windowsOfKind } from './timingWindows';
+import { cropFileLabel } from './cropFileLabels';
 
 /**
  * The tables of the portable crop export (#2000, #2135): one row per culture,
@@ -49,7 +50,7 @@ const status = (prefix: string, codes: readonly string[]) => (
 
 export const SEED_STATUS_OPTIONS = status('form.seedStatusOptions', ['organic', 'in_conversion', 'conventional', 'unknown']);
 export const SEED_EXEMPTION_OPTIONS = status('form.seedExemptionStatusOptions', ['approved', 'not_approved', 'not_required', 'unknown']);
-export const PACKAGE_UNIT_OPTIONS = { g: 'form.packageUnitGram', seeds: 'form.packageUnitSeeds' };
+export const PACKAGE_UNIT_OPTIONS = { g: 'common:units.grams', seeds: 'form.packageUnitSeeds' };
 
 const OFFER_VALUE_HEADERS: Record<(typeof PORTABLE_OFFER_VALUE_KEYS)[number], Omit<ExchangeColumn, 'key'>> = {
   supplier_name: { headerKey: 'export.columns.supplier', type: 'string' },
@@ -180,7 +181,7 @@ export const decimalCell = (value: string | number | null): number | null => {
 
 /** The sheet columns with their localized, per-sheet distinct headings. */
 export const tabularColumns = (columns: readonly ExchangeColumn[], t: T): TabularColumn<string>[] => {
-  const headings = distinctHeadings(columns.map(column => t(column.headerKey)));
+  const headings = distinctHeadings(columns.map(column => cropFileLabel(t, column.headerKey)));
   return columns.map((column, index) => ({
     key: column.key, header: headings[index], type: column.type === 'enum' ? 'string' : column.type,
   }));

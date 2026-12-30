@@ -42,6 +42,11 @@ erDiagram
   role, remove a member, send invitations, restore-from-history) requires
   the `admin` role — enforced in view code (`require_project_admin()` in
   `backend/farm/project_context.py`), not a DB constraint.
+- `Project.unit_system` (`metric` by default, `us_customary`) says in which units
+  clients show and accept measurements. Stored values, calculations and API
+  answers are SI in both cases. Areas, plan rows, canopy and harvest quantities
+  are stored finer than they read (`MeasurementDecimalField`), so US amounts are
+  exact: [units of measurement](units.md).
 - `UserProjectSettings.ui_language` is an account preference (`auto`, de/en/fr/es/it/pt/nl),
   independent of project membership and project content. The Italian (0017),
   Portuguese (0018) and Dutch (0019) migrations extend choices only; forward and reverse SQL are
@@ -549,7 +554,7 @@ erDiagram
   side and no count is suggested. Saved rows are never changed by this rule.
   In the row editor (#3177), changing the row count, row length or row spacing
   updates the occupied area to `rows × row length × row spacing`, rounded to
-  0.01 m² (spacings entered only in the plan count the same as crop or method
+  0.01 m², or exact for [sides in inches](units.md#calculated-areas-and-comparisons) (spacings entered only in the plan count the same as crop or method
   spacings; in-row spacing does not affect the area). When the strip left
   beside the rows is narrower than one row spacing, the rows count as filling
   that side of the bed, and the result never exceeds the measured bed area.
@@ -583,7 +588,7 @@ erDiagram
   in-row spacing, so the plant count still comes from `plants_in_rows()`
   (`farm/services/plant_layouts.py`, frontend twin
   `planting-plans/plantLayouts.ts`, pinned by `tests/fixtures/plant_layouts.json`).
-  `row_length_m` therefore has millimetre precision. While placed, a plan's
+  `row_length_m` is therefore as precise as the spacing (six decimals). While placed, a plan's
   bed, area and numeric rows follow the layout and changed spacings regenerate its
   rows; `layout: null` removes the placement and keeps the numeric rows and
   area. Remove the placement before editing numeric rows in the plan details.

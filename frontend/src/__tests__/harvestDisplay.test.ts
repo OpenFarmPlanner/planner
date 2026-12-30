@@ -5,10 +5,12 @@ import {
   formatExpectedHarvestBlockers,
   formatHarvestQuantity,
   formatHarvestTotals,
+  formatYieldPerArea,
   formatYieldPerAreaValue,
   getExpectedHarvestSortValue,
 } from '../harvests/harvestDisplay';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
+import { testMeasurements } from './helpers/measurements';
 
 describe('harvest quantities', () => {
   it.each([
@@ -33,6 +35,34 @@ describe('harvest quantities', () => {
       { unit: 'kg', quantity: '1.125' }, { unit: 'piece', quantity: '2' },
     ], locale, t)).toBe(`${formatHarvestQuantity('1.125', 'kg', locale, t)} + ${pieces}`);
     expect(formatHarvestTotals([], locale, t)).toBe('');
+  });
+});
+
+describe('harvests in US units', () => {
+  const us = testMeasurements('us_customary', 'en-US');
+  const t = i18n.getFixedT('en', 'harvests');
+
+  it('converts kg and g and keeps counts', async () => {
+    await i18n.loadLanguages('en');
+    expect(formatHarvestQuantity('1.36077711', 'kg', 'en-US', t, us)).toBe('3\u00a0lb');
+    expect(formatHarvestQuantity('28.349523125', 'g', 'en-US', t, us)).toBe('1\u00a0oz');
+    expect(formatHarvestQuantity('2', 'piece', 'en-US', t, us)).toBe('2 pieces');
+    expect(formatHarvestTotals([
+      { unit: 'kg', quantity: '1000' }, { unit: 'bunch', quantity: '1' },
+    ], 'en-US', t, us)).toBe('2,204.62\u00a0lb + 1 bunch');
+  });
+
+  it('never shows an amount as zero', () => {
+    expect(formatHarvestQuantity('0.001', 'kg', 'en-US', t, us)).toBe('< 0.01\u00a0lb');
+    expect(formatHarvestQuantity('0', 'kg', 'en-US', t, us)).toBe('0\u00a0lb');
+    expect(formatYieldPerArea('0.004', us)).toBe('< 0.01 lb/ft²');
+    expect(formatYieldPerArea('4.882', us)).toBe('1 lb/ft²');
+  });
+
+  it('is the same with metric measurements as without', () => {
+    const metric = testMeasurements('metric', 'en-US');
+    expect(formatHarvestQuantity('1.125', 'kg', 'en-US', t, metric)).toBe(formatHarvestQuantity('1.125', 'kg', 'en-US', t));
+    expect(formatYieldPerArea('11.3691', metric)).toBe('11.37 kg/m²');
   });
 });
 

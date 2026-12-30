@@ -34,11 +34,12 @@ def divide_by_plant_count(
 
     Shares are truncated to the stored precision and the remaining steps go to the
     largest remainders, earlier groups first on ties (5 kg over 2 and 1 plants gives
-    3.333 and 1.667).
+    3.333 and 1.667). A total recorded with finer places is split at its own precision.
     """
     plants = sum(counts)
     if plants <= 0 or any(count < 0 for count in counts):
         raise ValueError('Plant counts must be non-negative and include at least one plant.')
+    step = min(step, Decimal(1).scaleb(int(total.as_tuple().exponent)))
     units = int((total / step).to_integral_value())
     exact = [Decimal(units) * count / plants for count in counts]
     shares = [int(value.to_integral_value(rounding=ROUND_DOWN)) for value in exact]

@@ -19,6 +19,7 @@ from typing import Any
 from rest_framework import serializers
 
 from farm.common.validation_codes import coded
+from farm.measurements import round_area
 from farm.models import Bed, Field, GrowingAreaGeometryVersion, Location, Project
 from farm.services.growing_area_geometry import (
     STATUS_ACTIVE,
@@ -32,7 +33,7 @@ from farm.services.growing_area_geometry import (
 BED_LARGER_THAN_PARCEL = 'bed_larger_than_parcel'
 PARCEL_LARGER_THAN_LOCATION = 'parcel_larger_than_location'
 AREA_TOO_LARGE = 'area_too_large'
-# The stored areas are rounded to 0.1 m²; half of that never counts as larger.
+# Metric areas are stored rounded to 0.1 m²; half of that never counts as larger.
 ROUNDING_TOLERANCE_SQM = Decimal('0.05')
 AREA_ERROR_FIELD = 'area_sqm'
 
@@ -44,8 +45,8 @@ def decimal_column_max(column: Any) -> Decimal:
     )
 
 
-# Beds and parcels store their area in `area_sqm` (max_digits=10, decimal_places=1); a
-# location's area exists only as a dated version's `confirmed_area_sqm` (max_digits=14).
+# Beds and parcels store their area in `area_sqm`; a location's area exists only as a
+# dated version's `confirmed_area_sqm`, which holds more whole digits.
 AREA_COLUMN_MAX: dict[AreaKind, Decimal] = {
     'bed': decimal_column_max(Bed._meta.get_field('area_sqm')),
     'field': decimal_column_max(Field._meta.get_field('area_sqm')),
@@ -74,7 +75,7 @@ class AreaRuleError(serializers.ValidationError):
         self.code = code
         self.limit = limit
         self.error_params = (
-            {code: {'limit': str(limit.quantize(Decimal('0.1')))}} if limit is not None else {}
+            {code: {'limit': str(round_area(limit, 1))}} if limit is not None else {}
         )
 
 

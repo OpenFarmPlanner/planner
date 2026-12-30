@@ -273,7 +273,9 @@
     },
     "seedDemand": {
       "title": "Aide : Besoin en semences",
-      "intro": "Vous voyez ici la quantité de semences nécessaire aux plans de culture de la saison active : pour le semis direct et pour les plantations de plants autoproduits. Selon l’unité de la dose de semis, le calcul utilise la surface prévue (p. ex. g/m²), la longueur ou l’écartement des rangs (p. ex. graines/m linéaire) ou le nombre de plants visé (p. ex. graines/plant).\n\nLes plantations de plants achetés n’y figurent pas : vous les trouverez dans le besoin en plants. La date du semis direct figure sur le plan de culture dans le calendrier de culture ; la vue Pépinière ne concerne que les plants autoproduits.",
+      "intro": "Vous voyez ici la quantité de semences nécessaire aux plans de culture de la saison active : pour le semis direct et pour les plantations de plants autoproduits. Selon l’unité de la dose de semis, le calcul utilise la surface prévue (p. ex. {{weightPerArea}}), la longueur ou l’écartement des rangs (p. ex. {{seedsPerRow}}) ou le nombre de plants visé (p. ex. graines/plant).\n\nLes plantations de plants achetés n’y figurent pas : vous les trouverez dans le besoin en plants. La date du semis direct figure sur le plan de culture dans le calendrier de culture ; la vue Pépinière ne concerne que les plants autoproduits.",
+      "seedsPerRunningMeter": "graines/m linéaire",
+      "seedsPerRunningFoot": "graines/{{length}}",
       "symbolsTitle": "Icônes et commandes",
       "symbols": {
         "supplierSelect": "Définir le fournisseur par culture",
@@ -346,13 +348,13 @@
     },
     "yieldOverview": {
       "title": "Aide : Aperçu des rendements",
-      "intro": "Pour chaque plan de culture de la saison active, la prévision multiplie le rendement prévu par m² par la surface planifiée, ou le rendement prévu par plant par le nombre de plants calculé. La quantité ainsi obtenue est répartie sur les jours de la période de récolte. L’avertissement signale les plans de culture dont les données sont manquantes ou non valides.\n\nLimitez l’affichage à des cultures, variétés, étiquettes, une surface de culture ou une période de récolte, ou passez des semaines aux mois dans « Affichage ». Une période de récolte ne compte que ses propres jours de récolte, sans recalculer le rendement d’un plan. Survolez une barre ou appuyez sur la barre d’espace lorsqu’elle a le focus, pour voir la période, la culture et la quantité prévue. Retrouvez les récoltes saisies dans « Comparer les saisons ».",
+      "intro": "Pour chaque plan de culture de la saison active, la prévision multiplie le rendement prévu par {{areaUnit}} par la surface planifiée, ou le rendement prévu par plant par le nombre de plants calculé. La quantité ainsi obtenue est répartie sur les jours de la période de récolte. L’avertissement signale les plans de culture dont les données sont manquantes ou non valides.\n\nLimitez l’affichage à des cultures, variétés, étiquettes, une surface de culture ou une période de récolte, ou passez des semaines aux mois dans « Affichage ». Une période de récolte ne compte que ses propres jours de récolte, sans recalculer le rendement d’un plan. Survolez une barre ou appuyez sur la barre d’espace lorsqu’elle a le focus, pour voir la période, la culture et la quantité prévue. Retrouvez les récoltes saisies dans « Comparer les saisons ».",
       "points": [
         "La surface de culture prévue additionne les surfaces des séries filtrées sur les saisons sélectionnées. Une série qui se poursuit compte une fois. Si plusieurs séries utilisent la même planche, chacune apporte sa propre surface.",
         "La quantité récoltée saisie suit la date de récolte. Les quantités pesées, les pièces et les bottes restent séparées. Un filtre par site, parcelle ou planche ne retient que les quantités affectées et signale les affectations manquantes.",
         "Le suivi compte les cultures ayant au moins une récolte saisie. Le total comprend les cultures avec une série ou une récolte saisie correspondant aux filtres. D’autres récoltes peuvent encore manquer.",
-        "Les barres affichent les prévisions en kg et les quantités saisies par unité. Les hachures indiquent une valeur partielle. Un tiret signale une valeur manquante et un zéro saisi apparaît sous la forme 0. Les poids estimés figurent séparément dans les détails et sont exclus des poids mesurés.",
-        "Le rendement par m² et par culture utilise les récoltes affectées et les surfaces des mêmes séries. L’évolution compare la première et la dernière saison avec des poids mesurés comparables. Les valeurs partielles et les estimations sont exclues de la comparaison."
+        "Les barres affichent les prévisions en {{weightUnit}} et les quantités saisies par unité. Les hachures indiquent une valeur partielle. Un tiret signale une valeur manquante et un zéro saisi apparaît sous la forme 0. Les poids estimés figurent séparément dans les détails et sont exclus des poids mesurés.",
+        "Le rendement par {{areaUnit}} et par culture utilise les récoltes affectées et les surfaces des mêmes séries. L’évolution compare la première et la dernière saison avec des poids mesurés comparables. Les valeurs partielles et les estimations sont exclues de la comparaison."
       ]
     }
   },

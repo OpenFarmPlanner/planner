@@ -27,6 +27,7 @@ import { formatExpectedHarvest, formatExpectedHarvestBlockers } from '../harvest
 import { HarvestRecords } from '../harvests/HarvestRecords';
 import { useNavigationBlocker } from '../hooks/useNavigationBlocker';
 import { useProjectRequirement } from '../hooks/useProjectRequirement';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
 import { isIndividualPlacement, planPlacementParent } from "../pages/individualPlantGeometry";
 import { individualPlantGraphicPath } from './individualPlantRoutes';
@@ -207,6 +208,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
   }, [attachmentRevision, loadedPlan?.note_attachment_count, loadedPlanId]);
 
   const locale = resolveSeasonDateLocale(i18n);
+  const measurements = useMeasurements();
   const season = context?.projectSeasons?.find(item => item.id === loadedPlan?.season) ?? (
     context?.activeSeason?.id === loadedPlan?.season ? context?.activeSeason ?? undefined : undefined
   );
@@ -289,14 +291,16 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
     { label: t('columns.location'), value: areaName('location', loadedPlan.location_name) },
     { label: t('columns.field'), value: areaName('field', loadedPlan.field_name) },
     { label: t('columns.bed'), value: areaName('bed', loadedPlan.bed_name) },
-    { label: t('columns.areaM2'), value: area == null ? '' : formatLocalizedNumber(Number(area), locale) },
-    { label: t('details.bedArea'), value: loadedPlan.bed_area_sqm == null ? '' : formatLocalizedNumber(loadedPlan.bed_area_sqm, locale) },
+    { label: t('columns.areaM2', { unit: measurements.unit('area') }),
+      value: area == null ? '' : measurements.number(Number(area), 'area') },
+    { label: t('details.bedArea', { unit: measurements.unit('area') }),
+      value: loadedPlan.bed_area_sqm == null ? '' : measurements.number(loadedPlan.bed_area_sqm, 'area') },
     { label: t('columns.cultivationType'), value: cultivationLabel },
     { label: t('columns.growingMethod'), value: loadedPlan.growing_method_name },
     { label: t('columns.planningType'), value: t(`planningTypes.${planPlanningType(loadedPlan)}`) },
   ].filter(row => row.value) : [];
   const expectedHarvestText = loadedPlan
-    ? formatExpectedHarvest(loadedPlan.expected_harvest, locale, tHarvest)
+    ? formatExpectedHarvest(loadedPlan.expected_harvest, locale, tHarvest, measurements)
     : null;
   const expectedHarvestBlockers = loadedPlan
     ? formatExpectedHarvestBlockers(loadedPlan.expected_harvest, tYieldOverview)

@@ -15,8 +15,11 @@ import {
   actualFieldStartFields, getHarvestStartLock, isFutureActualDate, isPerennialRow, plantingDateActivity, type HarvestStartLock,
 } from '../planting-plans/plantingPlanActualDates';
 import { toGrowingMethodId } from '../planting-plans/planGrowingMethod';
-import { getLinkedAreaOrPlants, type AreaPlantsField } from '../planting-plans/planAreaPlants';
+import {
+  getLinkedAreaOrPlants, PLAN_AREA_INPUT_FORMAT, planAreaInput, readPlanArea, type AreaPlantsField,
+} from '../planting-plans/planAreaPlants';
 import { formatDateToAPI } from '../utils/isoDate';
+import type { Measurements } from '../utils/measurements';
 import { isAutoAreaRequest, toAreaNumericValue, toNumericValue, type MobileCreateFormState } from './plantingPlansUtils';
 
 /**
@@ -118,23 +121,27 @@ export function planFormSavedPlanningType(
  */
 export function planFormAreaAndPlants(
   form: MobileCreateFormState, crop: Crop | undefined, plan: (PlantingPlan & { area_m2?: number }) | undefined,
-  lastEdited: LinkedPlanField | null, numberLocale: string,
+  lastEdited: LinkedPlanField | null, measurements: Measurements,
 ): Partial<Pick<MobileCreateFormState, 'area_m2' | 'plants_count'>> {
   const enteredLast: AreaPlantsField = lastEdited
     ?? (!form.area_m2.trim() && form.plants_count.trim() ? 'plants_count' : 'area_m2');
-  const read = (text: string) => parseLocalizedNumber(text, numberLocale) ?? text;
-  const area = read(form.area_m2);
+  const { locale } = measurements;
+  const stored = toNumericValue(plan?.area_m2);
+  const area = readPlanArea(form.area_m2, stored === null ? [] : [stored], measurements) ?? form.area_m2;
   // The server keeps the stored count only while the area stays as saved.
   const quantity = plan && area === toNumericValue(plan.area_m2) ? plan.quantity : undefined;
   const linked = getLinkedAreaOrPlants({
-    growing_method: form.growing_method, area_m2: area, plants_count: read(form.plants_count), quantity,
-  }, crop, enteredLast, numberLocale);
-  const format = (value: number | null, maximumFractionDigits: number): string => (
-    value === null ? '' : formatLocalizedNumberForInput(value, numberLocale, { maximumFractionDigits })
-  );
+    growing_method: form.growing_method, area_m2: area,
+    plants_count: parseLocalizedNumber(form.plants_count, locale) ?? form.plants_count, quantity,
+  }, crop, enteredLast, locale);
   return {
-    ...(linked.area_m2 !== undefined ? { area_m2: format(linked.area_m2, 2) } : {}),
-    ...(linked.plants_count !== undefined ? { plants_count: format(linked.plants_count, 0) } : {}),
+    ...(linked.area_m2 !== undefined ? {
+      area_m2: linked.area_m2 === null ? '' : measurements.input(linked.area_m2, 'area', PLAN_AREA_INPUT_FORMAT),
+    } : {}),
+    ...(linked.plants_count !== undefined ? {
+      plants_count: linked.plants_count === null ? ''
+        : formatLocalizedNumberForInput(linked.plants_count, locale, { maximumFractionDigits: 0 }),
+    } : {}),
   };
 }
 
@@ -341,19 +348,26 @@ export function planFormStartDates(
     : { planting_date: text };
 }
 
-/** The area input of an area plan: the field edited last wins, as in the table. */
+/**
+ * The area input of an area plan: the field edited last wins, as in the table.
+ * `knownAreasSqm`: see `readPlanArea`.
+ */
 export function areaPlanInput(
-  form: MobileCreateFormState, lastEdited: LinkedPlanField | null, numberLocale: string, t: TFunction,
+  form: MobileCreateFormState, lastEdited: LinkedPlanField | null, measurements: Measurements, t: TFunction,
+  knownAreasSqm: readonly number[] = [],
 ): Partial<PlantingPlan> {
   const maxArea = isMaxKeyword(form.area_m2, t);
   const hasArea = form.area_m2.trim() !== '' && !maxArea;
   const hasPlants = form.plants_count.trim() !== '';
   if (!hasArea && !hasPlants) return {};
   const usePlants = lastEdited === 'plants_count' || (!lastEdited && !hasArea && hasPlants);
-  const area = maxArea ? null : parseLocalizedNumber(form.area_m2, numberLocale);
-  const plants = parseLocalizedNumber(form.plants_count, numberLocale);
-  return {
-    area_input_value: (usePlants ? plants : area) ?? undefined,
-    area_input_unit: usePlants ? 'PLANTS' : 'M2',
-  };
+  if (usePlants) {
+    return {
+      area_input_value: parseLocalizedNumber(form.plants_count, measurements.locale) ?? undefined,
+      area_input_unit: 'PLANTS',
+    };
+  }
+  const area = maxArea ? null : readPlanArea(form.area_m2, knownAreasSqm, measurements);
+  return area === null
+    ? { area_input_value: undefined, area_input_unit: 'M2' } : planAreaInput(area, measurements.system !== 'metric' || knownAreasSqm.includes(area));
 }

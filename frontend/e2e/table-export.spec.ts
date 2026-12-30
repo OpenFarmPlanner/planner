@@ -144,7 +144,7 @@ test('language change localizes the filename and columns, and project permission
   await page.goto('/app/account-settings');
   await page.getByRole('combobox', { name: 'Sprache', exact: true }).click();
   const saved = page.waitForResponse(response => response.url().includes('/auth/account/language/') && response.request().method() === 'PUT');
-  await page.getByRole('option', { name: 'English', exact: true }).click();
+  await page.getByRole('option', { name: 'English (UK)', exact: true }).click();
   expect((await saved).ok()).toBe(true);
   await page.goto('/app/suppliers');
   const action = page.getByRole('button', { name: 'Export table' });

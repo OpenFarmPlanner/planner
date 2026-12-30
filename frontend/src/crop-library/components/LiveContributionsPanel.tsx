@@ -33,6 +33,7 @@ import { useDecisionFocus } from '../useDecisionFocus';
 import { isSafeHttpUrl } from '../provenanceGroups';
 import { LIVE_ROUTING_REASONS, extractRoutingReasons } from '../routingReasons';
 import { formatModeratedContributorLabel } from '../moderatedContributorLabel';
+import { useMeasurements } from '../../hooks/useMeasurements';
 
 const PAGE_SIZE = 20;
 const ALL = '__all__';
@@ -405,10 +406,11 @@ function LiveContributionRow({
   onManageContributor,
 }: LiveContributionRowProps) {
   const { t } = useTranslation(['crops', 'common']);
+  const measurements = useMeasurements();
   const prefix = 'library.moderation.live';
   const busyReason = busy ? t('common:disabledReasons.busy') : '';
   const contributorName = formatModeratedContributorLabel(t, row.contributor.display_name, row.contributor.id);
-  const fields = row.changed_fields.map((field) => getCropFieldLabel(field, t)).join(', ');
+  const fields = row.changed_fields.map((field) => getCropFieldLabel(field, t, measurements)).join(', ');
   const sources = summarizeProposedProvenance(row.proposed_provenance);
   const contributorId = row.contributor.id;
   return (

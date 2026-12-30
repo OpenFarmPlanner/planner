@@ -34,6 +34,7 @@ import {
   type ContributorSourcesValidation,
 } from '../crop-library/contributorSources';
 import { useTranslation } from '../i18n';
+import { useMeasurements } from '../hooks/useMeasurements';
 
 export interface ContributorSourceSectionProps {
   value: ContributorSourcesState;
@@ -217,6 +218,7 @@ function SpecificSourceBlock({
   onRemove,
 }: SpecificSourceBlockProps) {
   const { t } = useTranslation('crops');
+  const measurements = useMeasurements();
   const appliesToId = `${idPrefix}-applies-to`;
   const appliesToErrorId = `${idPrefix}-applies-to-error`;
   const appliesToHintId = `${idPrefix}-applies-to-hint`;
@@ -275,7 +277,7 @@ function SpecificSourceBlock({
             {groups.map((group) => (
               <ChoiceChip
                 key={group.key}
-                label={groupLabel(group.fields, t)}
+                label={groupLabel(group.fields, t, measurements)}
                 selected={selected.has(group.key)}
                 disabled={disabled}
                 onClick={() => toggleGroup(group.key)}

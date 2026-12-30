@@ -6,8 +6,11 @@ import math
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from farm.measurements import is_area_notation
 from farm.models import Bed, Field
+from farm.models.structure import AREA_METRIC_PLACES
 from farm.services.area_containment import AREA_COLUMN_MAX, AreaRuleError, saved_area
+from farm.services.growing_area_geometry import area_in_notation
 
 from .limits import (
     AREA_TYPES,
@@ -158,12 +161,12 @@ def _check_area_bounds(
             ImportIssue('area_too_large', 'area_sqm', 'Area is too large to be stored.'),
         )
         return None
-    if parsed.normalize().as_tuple().exponent < -1:
+    if not is_area_notation(parsed, AREA_METRIC_PLACES):
         errors.append(
             ImportIssue('area_precision', 'area_sqm', 'Area may have at most one decimal place.'),
         )
         return None
-    return parsed.quantize(Decimal('0.1'))
+    return area_in_notation(area_type or 'bed', parsed)
 
 
 def _parse_enum(value: Any, field: str, errors: list[ImportIssue]) -> str | None:
@@ -324,7 +327,7 @@ def _validate_area_consistency(
                 return None
         if area_sqm is not None:
             quantum = Decimal('0.01') if area_type == 'location' else Decimal('0.1')
-            if abs(area_sqm.quantize(quantum) - derived) > quantum:
+            if abs(area_sqm.quantize(quantum) - derived.quantize(quantum)) > quantum:
                 errors.append(
                     ImportIssue('area_mismatch', 'area_sqm', 'Area does not match length x width.'),
                 )

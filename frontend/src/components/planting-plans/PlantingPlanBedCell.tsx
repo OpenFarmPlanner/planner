@@ -34,7 +34,6 @@ interface PlantingPlanBedCellProps {
     findings?: RotationFinding[] | null;
     cultureLabel: string;
   };
-  numberLocale: string;
   onSelect: (bedId: number, freeAreaSqm: number | null) => Promise<boolean>;
   onAccept: (accepted: boolean) => Promise<void>;
   endAdornment?: ReactNode;
@@ -42,7 +41,7 @@ interface PlantingPlanBedCellProps {
 }
 
 export function PlantingPlanBedCell({
-  rowId, field, hasFocus, readOnly, path, options, selected, historical, rotation, numberLocale,
+  rowId, field, hasFocus, readOnly, path, options, selected, historical, rotation,
   onSelect, onAccept, endAdornment, individualChoices,
 }: PlantingPlanBedCellProps) {
   const { t } = useTranslation('plantingPlans');
@@ -124,7 +123,6 @@ export function PlantingPlanBedCell({
           selected={selected}
           historical={historical}
           rotation={rotation}
-          numberLocale={numberLocale}
           onClose={closeEditor}
           onSelect={submitBed}
           individual={individualChoices}

@@ -30,7 +30,7 @@ Tijdens een update kan OpenFarmPlanner korte tijd niets opslaan. Je invoer blijf
 
 ## Hoe wijzig ik de taal?
 
-Kies de taal van de app in de **Accountinstellingen**. Zonder keuze volgt de app je browser. De taal van de handleiding kies je met de taalkiezer bovenaan de pagina.
+Kies de taal van de app in de **Accountinstellingen**. Zonder keuze volgt de app je browser. De taal van de handleiding kies je met de taalkiezer bovenaan de pagina. Engels is er als **English (UK)** en **English (US)** met dezelfde teksten; alleen de schrijfwijze van datums verschilt (1 april 2026 is `01/04/2026` of `4/1/2026`). Zonder keuze gebruikt elk apparaat English (US) als de browser op `en-US` staat en de tijdzone in de Verenigde Staten ligt, anders English (UK).
 
 ## Worden mijn demogegevens opgeslagen?
 

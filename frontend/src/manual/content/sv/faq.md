@@ -30,7 +30,7 @@ Under en uppdatering kan OpenFarmPlanner inte spara ändringar under en kort stu
 
 ## Hur byter jag språk?
 
-Välj språk för appen under **Kontoinställningar**. Om du inte väljer språk följer appen webbläsarens språkinställning. Välj språk för handboken med språkväljaren högst upp på sidan.
+Välj språk för appen under **Kontoinställningar**. Om du inte väljer språk följer appen webbläsarens språkinställning. Välj språk för handboken med språkväljaren högst upp på sidan. Engelska finns som **English (UK)** och **English (US)** med samma texter. Bara datumformatet skiljer sig (1 april 2026 skrivs `01/04/2026` eller `4/1/2026`). Om du inte väljer språk använder varje enhet English (US) när webbläsaren är inställd på `en-US` och tidszonen ligger i USA, annars English (UK).
 
 ## Sparas mina demouppgifter?
 

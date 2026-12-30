@@ -20,7 +20,7 @@ import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@te
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import FieldsBedsHierarchy from '../pages/FieldsBedsHierarchy';
-import { mockT } from './helpers/testI18n';
+import { mockUseTranslationReturn } from './helpers/testI18n';
 import { useEditHint } from '../components/data-grid/useEditHint';
 import { createHintHarness } from './helpers/accountHints';
 import { EDIT_HINT_DELAY_MS } from '../components/data-grid/useSpreadsheetCellEditing';
@@ -78,7 +78,7 @@ const {
   };
 });
 
-vi.mock('../i18n', () => ({ useTranslation: () => ({ t: mockT }) }));
+vi.mock('../i18n', () => ({ useTranslation: () => mockUseTranslationReturn }));
 vi.mock('../commands/useCommandContext', () => ({
   useCommandContextTag: vi.fn(),
   useRegisterCommands: vi.fn(),

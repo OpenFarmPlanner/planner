@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { BedCapacityConflict, RemainingAreaResponse, SuccessionLimit } from "../api/types";
+import { exceedsArea } from "../utils/measurementConversion";
 
 /**
  * State and timer lifecycle for the planting-plan area-validation dialog.
@@ -66,10 +67,10 @@ export function areaValidationMode(
   if (isRemainingAreaLimited && capacity.availableArea <= 0) {
     return "noRemainingArea";
   }
-  if (isRemainingAreaLimited && requestedArea > capacity.availableArea) {
+  if (isRemainingAreaLimited && exceedsArea(requestedArea, capacity.availableArea)) {
     return "remainingLimit";
   }
-  return requestedArea > capacity.bedArea ? "bedLimit" : null;
+  return exceedsArea(requestedArea, capacity.bedArea) ? "bedLimit" : null;
 }
 
 /** The area "Use remaining area" / "Use bed area" applies. */

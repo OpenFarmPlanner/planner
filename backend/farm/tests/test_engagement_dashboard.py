@@ -5,6 +5,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
+from allauth.socialaccount.models import SocialAccount
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.management import call_command
@@ -111,13 +112,13 @@ class EngagementDashboardTests(TestCase):
         Location.objects.filter(pk=self.location.pk).update(updated_at=recent_time)
         self._record_human_revision(self.active_project, recent_time, user=self.member)
 
-        with self.assertNumQueries(len(ENGAGEMENT_MODELS) + 18):
+        with self.assertNumQueries(len(ENGAGEMENT_MODELS) + 20):
             dashboard = build_engagement_dashboard()
         for index in range(5):
             project = Project.objects.create(name=f'Farm {index}', slug=f'count-{index}')
             location = Location.objects.create(name='Farm', project=project)
             Field.objects.create(name='Parcel', location=location, project=project, area_sqm=50)
-        with self.assertNumQueries(len(ENGAGEMENT_MODELS) + 18):
+        with self.assertNumQueries(len(ENGAGEMENT_MODELS) + 20):
             build_engagement_dashboard()
 
         projects_by_slug = {row.project.slug: row for row in dashboard.projects}
@@ -3069,6 +3070,19 @@ class InterfaceLanguageUsageTests(TestCase):
             self.assertEqual(usage_all.total.active_users, trends_all.active_users)
             self.assertEqual(by_code_all['de'].active_users, 2)  # hidden demo activity included
 
+    def test_us_english_counts_as_english(self) -> None:
+        def english_users() -> int:
+            usage = build_interface_language_usage(
+                timezone.now(), days=30, include_hidden=True,
+                excluded_project_ids=set(), coverage_started_at=None,
+            )
+            return next(row for row in usage.rows if row.code == 'en').users.count
+
+        before = english_users()
+        self._create_user('us-english', 'en-US')
+
+        self.assertEqual(english_users(), before + 1)
+
     def test_language_names_follow_active_admin_language(self) -> None:
         self._create_user('de1', 'de')
         with translation.override('en'):
@@ -3162,3 +3176,115 @@ class InterfaceLanguageUsageTests(TestCase):
                 excluded_project_ids=set(),
                 coverage_started_at=None,
             )
+
+
+class SsoAdoptionTests(TestCase):
+    """Tests for the linked-login figures in the usage overview (#1563)."""
+
+    def setUp(self) -> None:
+        self.superuser = get_user_model().objects.create_superuser(
+            username='sso-admin', email='sso-admin@example.com', password='test-password',
+        )
+
+    def _create_user(self, username: str, *providers: str, **fields: object) -> object:
+        user = get_user_model().objects.create_user(
+            username=username, email=f'{username}@example.com', **fields,
+        )
+        for index, provider in enumerate(providers):
+            SocialAccount.objects.create(
+                user=user, provider=provider, uid=f'uid-{username}-{index}',
+            )
+        return user
+
+    def _figures(self, *, include_hidden: bool = False) -> tuple[int, int, int, dict[str, int]]:
+        """Return (total, linked, unlinked, per-provider) figures."""
+        dashboard = build_engagement_dashboard(include_hidden=include_hidden)
+        return (
+            dashboard.total_users,
+            dashboard.sso.linked.count,
+            dashboard.sso.unlinked,
+            {row.label: row.users for row in dashboard.sso.providers},
+        )
+
+    def test_users_count_once_overall_and_once_per_provider(self) -> None:
+        self._create_user('both', 'google', 'microsoft')
+        self._create_user('twice', 'google', 'google')
+        self._create_user('password-and-sso', 'microsoft', password='test-password')
+        self._create_user('unlinked')
+
+        self.assertEqual(self._figures(), (4, 3, 1, {'Google': 2, 'Microsoft': 2}))
+        self.assertEqual(build_engagement_dashboard().sso.linked.percent, 75.0)
+
+    def test_empty_population_lists_supported_providers_at_zero(self) -> None:
+        self.assertEqual(self._figures(), (0, 0, 0, {'Google': 0, 'Microsoft': 0}))
+        self.assertEqual(build_engagement_dashboard().sso.linked.percent, 0.0)
+
+    def test_additional_provider_is_listed_after_the_supported_ones(self) -> None:
+        self._create_user('other', 'example-idp')
+        self._create_user('mixed', 'example-idp', 'google')
+
+        total, linked, unlinked, providers = self._figures()
+
+        self.assertEqual((total, linked, unlinked), (2, 2, 0))
+        self.assertEqual(
+            list(providers.items()), [('Google', 1), ('Microsoft', 0), ('example-idp', 2)],
+        )
+
+    def test_follows_the_user_population_filter(self) -> None:
+        self._create_user('regular', 'google')
+        self._create_user('staff', 'microsoft', is_staff=True)
+        guest = self._create_user('guest', 'google')
+        GuestDemoSession.objects.create(
+            user=guest,
+            project=Project.objects.create(name='Guest', slug='guest'),
+            expires_at=timezone.now() + timedelta(hours=8),
+        )
+        SocialAccount.objects.create(user=self.superuser, provider='google', uid='uid-admin')
+
+        self.assertEqual(self._figures(), (1, 1, 0, {'Google': 1, 'Microsoft': 0}))
+        self.assertEqual(
+            self._figures(include_hidden=True), (3, 3, 0, {'Google': 2, 'Microsoft': 1}),
+        )
+
+    def test_link_changes_show_up_without_query_growth(self) -> None:
+        user = self._create_user('changing')
+        with CaptureQueriesContext(connection) as original_queries:
+            self.assertEqual(self._figures()[1:3], (0, 1))
+
+        account = SocialAccount.objects.create(user=user, provider='google', uid='uid-changing')
+        for index in range(5):
+            self._create_user(f'bulk-{index}', 'google', 'microsoft')
+        with self.assertNumQueries(len(original_queries)):
+            self.assertEqual(self._figures()[1:3], (6, 0))
+
+        account.delete()
+        self.assertEqual(self._figures()[1:3], (5, 1))
+
+    def test_overview_renders_the_rows_below_registered_users_without_identities(self) -> None:
+        self._create_user('private-person', 'google')
+        self.client.force_login(self.superuser)
+
+        with translation.override('de'):
+            body = self.client.get(reverse('admin:farm_project_engagement')).content.decode()
+
+        overview = body.split('id="section-overview"', 1)[1].split('</details>', 1)[0]
+        labels = [
+            'Registrierte Nutzer',
+            'Nutzer mit SSO-Verknüpfung',
+            '>Google</th>',
+            '>Microsoft</th>',
+            'Nutzer ohne SSO-Verknüpfung',
+            'Nutzer mit Login (letzte 30 Tage)',
+        ]
+        positions = [overview.index(label) for label in labels]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn('nicht tatsächliche Anmeldungen', overview)
+        self.assertNotIn('private-person', overview)
+        self.assertNotIn('uid-private-person', overview)
+
+    def test_staff_users_cannot_see_the_figures(self) -> None:
+        self.client.force_login(self._create_user('plain-staff', is_staff=True))
+
+        response = self.client.get(reverse('admin:farm_project_engagement'))
+
+        self.assertNotContains(response, 'SSO', status_code=403)

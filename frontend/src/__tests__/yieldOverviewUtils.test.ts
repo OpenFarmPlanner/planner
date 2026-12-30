@@ -7,10 +7,13 @@ import {
   formatYieldAxisTick,
   getYieldAxisLabelStep,
   mergeCropYields,
+  shownYield,
+  yieldAxis,
   type YieldCalendarCrop,
 } from '../pages/yieldOverviewUtils';
 import { formatDateToAPI } from '../utils/isoDate';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
+import { testMeasurements } from './helpers/measurements';
 
 describe('formatCompactYield', () => {
   it('keeps one fraction digit for small values', () => {
@@ -69,6 +72,37 @@ describe.each(YIELD_LABELS_BY_LANGUAGE)('yield labels in $language', ({ language
   it('formats an exact segment yield with two fraction digits', () => {
     expect(formatSegmentYield(0.75, locale)).toBe(segment);
     expect(formatSegmentYield(4, locale)).toBe(language === 'en' ? '4.00' : '4,00');
+  });
+});
+
+describe('yields in US units', () => {
+  const us = testMeasurements('us_customary', 'en-US');
+  const pounds = (value: number) => us.toMetric(value, 'weight');
+
+  it('formats pounds and never a small forecast as zero', () => {
+    expect(formatCompactYield(pounds(4.25), 'en-US', us)).toBe('4.3');
+    expect(formatCompactYield(pounds(12.7), 'en-US', us)).toBe('13');
+    expect(formatCompactYield(pounds(0.04), 'en-US', us)).toBe('0.04');
+    expect(formatCompactYield(0.001, 'en-US', us)).toBe('< 0.01');
+    expect(formatSegmentYield(pounds(0.75), 'en-US', us)).toBe('0.75');
+    expect(formatForecastTableYield(0.001, 'en-US', us)).toBe('< 0.01');
+    expect(formatForecastTableYield(0, 'en-US', us)).toBe('0');
+  });
+
+  it.each([
+    [10, ['0', '2.5', '5', '7.5', '10']], [17, ['0', '5', '10', '15', '20']], [0.37, ['0', '0.1', '0.2', '0.3', '0.4']],
+    [4321, ['0', '1,500', '3,000', '4,500', '6,000']],
+  ])('ends the axis for %s lb at a round number', (peak, ticks) => {
+    const axis = yieldAxis(pounds(peak), us);
+    expect(axis.ticks).toEqual(ticks);
+    expect(axis.top).toBeGreaterThanOrEqual(pounds(peak) - 1e-9);
+    expect(shownYield(axis.top, us)).toBe(Number(ticks[4].replace(',', '')));
+  });
+
+  it('keeps the metric axis at the tallest column', () => {
+    expect(yieldAxis(6, testMeasurements())).toEqual({ top: 6, ticks: ['0,0', '1,5', '3,0', '4,5', '6,0'] });
+    expect(yieldAxis(0, testMeasurements())).toEqual({ top: 0, ticks: ['0,0'] });
+    expect(yieldAxis(0, us)).toEqual({ top: 0, ticks: ['0'] });
   });
 });
 

@@ -273,7 +273,9 @@
     },
     "seedDemand": {
       "title": "Ajuda: necessidades de sementes",
-      "intro": "Veja aqui a quantidade de sementes necessária para as séries da época ativa: para sementeira direta e para transplantações de viveiro próprio. Consoante a unidade da dose de sementeira, o cálculo usa a área planeada (por ex., g/m²), o comprimento ou o espaçamento entre linhas (por ex., sementes/m linear) ou o número de plantas previsto (por ex., sementes/planta).\n\nAs transplantações com plantas compradas não são incluídas aqui, mas nas necessidades de plantas de viveiro. A data da sementeira direta aparece na própria série no calendário de cultivo; a vista de viveiro mostra apenas as plantas de viveiro próprio.",
+      "intro": "Veja aqui a quantidade de sementes necessária para as séries da época ativa: para sementeira direta e para transplantações de viveiro próprio. Consoante a unidade da dose de sementeira, o cálculo usa a área planeada (por ex., {{weightPerArea}}), o comprimento ou o espaçamento entre linhas (por ex., {{seedsPerRow}}) ou o número de plantas previsto (por ex., sementes/planta).\n\nAs transplantações com plantas compradas não são incluídas aqui, mas nas necessidades de plantas de viveiro. A data da sementeira direta aparece na própria série no calendário de cultivo; a vista de viveiro mostra apenas as plantas de viveiro próprio.",
+      "seedsPerRunningMeter": "sementes/m linear",
+      "seedsPerRunningFoot": "sementes/{{length}}",
       "symbolsTitle": "Ícones e controlos",
       "symbols": {
         "supplierSelect": "Definir fornecedor por cultura",
@@ -346,13 +348,13 @@
     },
     "yieldOverview": {
       "title": "Ajuda: visão geral dos rendimentos",
-      "intro": "Para cada série da época ativa, a previsão multiplica o rendimento esperado por m² pela área planeada ou o rendimento esperado por planta pelo número de plantas calculado. A quantidade é distribuída pelos dias do período de colheita. O aviso indica as séries com dados em falta ou inválidos.\n\nFiltre por culturas, variedades, etiquetas, uma área de cultivo ou um período de colheita, ou alterne entre semanas e meses em «Visualização». Um período de colheita conta apenas os seus próprios dias de colheita, sem recalcular o rendimento de uma série. Passe o rato sobre uma barra ou prima a barra de espaço quando a barra estiver em foco para ver o período, a cultura e a quantidade esperada. Consulte as colheitas registadas em «Comparar épocas».",
+      "intro": "Para cada série da época ativa, a previsão multiplica o rendimento esperado por {{areaUnit}} pela área planeada ou o rendimento esperado por planta pelo número de plantas calculado. A quantidade é distribuída pelos dias do período de colheita. O aviso indica as séries com dados em falta ou inválidos.\n\nFiltre por culturas, variedades, etiquetas, uma área de cultivo ou um período de colheita, ou alterne entre semanas e meses em «Visualização». Um período de colheita conta apenas os seus próprios dias de colheita, sem recalcular o rendimento de uma série. Passe o rato sobre uma barra ou prima a barra de espaço quando a barra estiver em foco para ver o período, a cultura e a quantidade esperada. Consulte as colheitas registadas em «Comparar épocas».",
       "points": [
         "A área de cultivo planeada soma as áreas das séries filtradas nas épocas selecionadas. Uma série que continua conta uma vez. Se várias séries utilizarem o mesmo canteiro, cada série contribui com a sua área.",
         "A quantidade colhida registada segue a data da colheita. As quantidades pesadas, as unidades e os molhos ficam separados. Um filtro por exploração, parcela ou canteiro inclui apenas as quantidades atribuídas e indica as atribuições em falta.",
         "O registo conta as culturas com pelo menos uma colheita registada. O total inclui as culturas com uma série ou colheita que corresponde aos filtros. Pode haver outras colheitas por registar.",
-        "As barras mostram as previsões em kg e as quantidades registadas por unidade. O tracejado assinala um valor parcial. Um travessão indica que falta um valor e um zero registado aparece como 0. Os pesos estimados aparecem em separado nos detalhes e ficam excluídos dos pesos medidos.",
-        "O rendimento por m² e por cultura usa as colheitas atribuídas e as áreas das mesmas séries. A evolução compara a primeira e a última época com pesos medidos comparáveis. Os valores parciais e as estimativas ficam fora da comparação."
+        "As barras mostram as previsões em {{weightUnit}} e as quantidades registadas por unidade. O tracejado assinala um valor parcial. Um travessão indica que falta um valor e um zero registado aparece como 0. Os pesos estimados aparecem em separado nos detalhes e ficam excluídos dos pesos medidos.",
+        "O rendimento por {{areaUnit}} e por cultura usa as colheitas atribuídas e as áreas das mesmas séries. A evolução compara a primeira e a última época com pesos medidos comparáveis. Os valores parciais e as estimativas ficam fora da comparação."
       ]
     }
   },

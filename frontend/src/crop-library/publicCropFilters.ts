@@ -2,6 +2,8 @@ import type { PlantHealthSelection, PlantHealthSelections, PublicCrop } from '..
 import { matchesSeedTypeFilter } from '../crops/seedType';
 import { getCropSpeciesKey } from '../crops/cropHierarchy';
 import { matchesPlantHealthFilter, normalizePlantHealthSelections } from '../crops/plantHealth';
+import type { Measurements } from '../utils/measurements';
+import { matchesYieldBounds } from '../crops/cropMeasurements';
 
 export interface PublicCropFilterState {
   cropFamily: string;
@@ -62,11 +64,9 @@ export function getPublicCropFilterOptions(crops: readonly PublicCrop[]): Public
 
 /** Whether a single public crop entry matches the given attribute filters (text search is handled separately by each caller). */
 export function matchesPublicCropFilters(crop: PublicCrop, filters: PublicCropFilterState,
-  plantHealthValues?: ReadonlyMap<number, PlantHealthSelections | null>): boolean {
+  measurements: Measurements, plantHealthValues?: ReadonlyMap<number, PlantHealthSelections | null>): boolean {
   const parsedGrowthDaysMin = filters.growthDaysMin ? Number(filters.growthDaysMin) : null;
   const parsedGrowthDaysMax = filters.growthDaysMax ? Number(filters.growthDaysMax) : null;
-  const parsedYieldMin = filters.yieldMin ? Number(filters.yieldMin) : null;
-  const parsedYieldMax = filters.yieldMax ? Number(filters.yieldMax) : null;
 
   const familyMatches = !filters.cropFamily || (crop.crop_family || '') === filters.cropFamily;
   const varietyMatches = !filters.variety || (crop.variety || '') === filters.variety;
@@ -88,11 +88,7 @@ export function matchesPublicCropFilters(crop: PublicCrop, filters: PublicCropFi
     && (parsedGrowthDaysMax === null || (growthValue !== null && growthValue <= parsedGrowthDaysMax))
   );
 
-  const yieldValue = typeof crop.expected_yield === 'number' ? crop.expected_yield : null;
-  const yieldMatches = (
-    (parsedYieldMin === null || (yieldValue !== null && yieldValue >= parsedYieldMin))
-    && (parsedYieldMax === null || (yieldValue !== null && yieldValue <= parsedYieldMax))
-  );
+  const yieldMatches = matchesYieldBounds(crop.expected_yield, filters, measurements);
 
   const seedTypeMatches = matchesSeedTypeFilter(crop, filters.seedType);
 

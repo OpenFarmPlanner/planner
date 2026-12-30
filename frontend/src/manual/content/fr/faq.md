@@ -30,7 +30,7 @@ Pendant une mise à jour, OpenFarmPlanner ne peut pas enregistrer pendant un cou
 
 ## Comment changer la langue ?
 
-Choisissez la langue de l’application dans les **Paramètres du compte**. Sans choix, elle suit votre navigateur. La langue du manuel se choisit avec le sélecteur de langue en haut de la page.
+Choisissez la langue de l’application dans les **Paramètres du compte**. Sans choix, elle suit votre navigateur. La langue du manuel se choisit avec le sélecteur de langue en haut de la page. L’anglais existe en **English (UK)** et **English (US)** avec les mêmes textes ; seule l’écriture des dates diffère (le 1er avril 2026 s’écrit `01/04/2026` ou `4/1/2026`). Sans choix, chaque appareil prend English (US) si son navigateur est réglé sur `en-US` et que son fuseau horaire se trouve aux États-Unis, sinon English (UK).
 
 ## Mes données de démo sont-elles conservées ?
 

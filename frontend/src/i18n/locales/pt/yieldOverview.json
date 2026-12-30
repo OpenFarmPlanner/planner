@@ -50,7 +50,7 @@
   "chart": {
     "forecastTable": "Tabela de previsões",
     "title": "Distribuição dos rendimentos",
-    "tooltip": "{{period}} · {{crop}}: {{yield}} kg",
+    "tooltip": "{{period}} · {{crop}}: {{yield}} {{unit}}",
     "tooltipPeriod": "Período",
     "tooltipYield": "Rendimento esperado",
     "yearBoundary": "Mudança de ano: {{year1}} → {{year2}}"
@@ -96,7 +96,7 @@
     }
   },
   "cropYields": {
-    "title": "Rendimento por m² e por cultura",
+    "title": "Rendimento por {{unit}} e por cultura",
     "trend": "Evolução",
     "noTrend": "Sem evolução comparável",
     "unassigned": "Sem atribuição"
@@ -139,19 +139,19 @@
     "estimated": "{{value}} de peso estimado",
     "unassigned": "{{value}} por atribuir",
     "assignedPlans": "Séries com colheita atribuída ({{count}})",
-    "noAreaYield": "Rendimento por m² indisponível",
+    "noAreaYield": "Rendimento por {{unit}} indisponível",
     "noMass": "Peso indisponível",
     "details": "Datas e observações",
     "activityDates": "Datas das atividades na época de cultivo",
     "openPlan": "Abrir a série",
-    "harvestedAreaYield": "Rendimento por m² de área colhida",
+    "harvestedAreaYield": "Rendimento por {{unit}} de área colhida",
     "chartTitle": "Quantidades colhidas por época",
     "chartEmpty": "Não há quantidades colhidas nem previsões para esta seleção.",
     "chartValues": "Rendimento de {{season}} ({{period}})",
     "partialValue": "Valor parcial",
     "missingMark": "– Valor indisponível",
-    "forecastMassOnly": "Previsão apenas em kg",
+    "forecastMassOnly": "Previsão apenas em {{unit}}",
     "axis": "Quantidade colhida ({{unit}})",
-    "tableScope": "As quantidades colhidas contam na época da data da colheita. O rendimento registado por m² usa a área total das séries com colheita atribuída."
+    "tableScope": "As quantidades colhidas contam na época da data da colheita. O rendimento registado por {{unit}} usa a área total das séries com colheita atribuída."
   }
 }

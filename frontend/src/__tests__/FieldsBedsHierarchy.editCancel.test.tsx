@@ -10,7 +10,7 @@ import {
   isPartiallyFilledNamelessNewHierarchyRow,
 } from '../components/hierarchy/utils/hierarchyRowDraft';
 import { hasPersistedEntityId } from '../components/hierarchy/utils/hierarchyUtils';
-import { mockT } from './helpers/testI18n';
+import { mockT, mockUseTranslationReturn } from './helpers/testI18n';
 import { registerAreaRemovalHandler } from '../components/hierarchy/geometryChange/geometryChangeBridge';
 
 const {
@@ -50,7 +50,7 @@ const {
 }));
 
 vi.mock('../i18n', () => ({
-  useTranslation: () => ({ t: mockT }),
+  useTranslation: () => mockUseTranslationReturn,
 }));
 
 vi.mock('../components/data-grid/RichTextEditor', () => ({

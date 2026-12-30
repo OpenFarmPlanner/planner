@@ -6,6 +6,8 @@ import {
   toTimingWindowPayload,
   windowsOfGroup,
 } from './timingWindows';
+import type { Measurements } from '../utils/measurements';
+import { readsTheSame } from './cropMeasurements';
 
 export type CropValueSource = 'ownValue' | null;
 
@@ -229,6 +231,7 @@ export function getVarietyOwnValueSource(
   crop: Partial<Crop> | null | undefined,
   speciesCrop: Partial<Crop> | null | undefined,
   field: keyof Crop,
+  measurements: Measurements,
 ): CropValueSource {
   if (!crop?.variety || !speciesCrop) {
     return null;
@@ -239,7 +242,9 @@ export function getVarietyOwnValueSource(
   }
   if (SELF_INHERITING_FIELDS.has(field)) return 'ownValue';
   const cropValue = speciesCrop[field];
-  return areCropValuesEqual(ownValue, cropValue) ? null : 'ownValue';
+  return areCropValuesEqual(ownValue, cropValue)
+    || readsTheSame(field, ownValue, cropValue, measurements, crop as Record<string, unknown>, speciesCrop as Record<string, unknown>)
+    ? null : 'ownValue';
 }
 
 const SPACING_FIELDS = ['row_spacing_cm', 'distance_within_row_cm'] as const;

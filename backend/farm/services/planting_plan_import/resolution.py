@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, NamedTuple
 
+from farm.measurements import round_area
 from farm.models import Bed, Crop, CropGrowingMethod, PlantingPlan, Project, Season
 from farm.services.actual_dates import (
     FUTURE_ACTUAL_DATE_CODE,
@@ -462,7 +463,7 @@ def _resolve_area(
             detail='The selected bed has no area configured for calculating bed share.',
         ))
         return None
-    from_share = (bed_area * parsed.bed_share).quantize(MIN_AREA_USAGE_SQM)
+    from_share = round_area(bed_area * parsed.bed_share, 2)
     if parsed.area_usage_sqm is None and from_share < MIN_AREA_USAGE_SQM:
         errors.append(ImportIssue.area_below_minimum('bed_share'))
         return None

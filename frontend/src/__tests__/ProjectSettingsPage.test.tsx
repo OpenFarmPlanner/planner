@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { GLOBAL_SNACKBAR_EVENT, type GlobalSnackbarDetail } from '../utils/globalSnackbar';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
+import { UsCustomaryProject } from './helpers/unitSystem';
 import ProjectSettingsPage from '../pages/ProjectSettingsPage';
 import type { RootLayoutOutletContext } from '../navigation/topbarTypes';
 import { AuthContext, type AuthContextValue } from '../auth/authContextShared';
@@ -557,6 +558,23 @@ describe('ProjectSettingsPage', () => {
       default_bed_length_m: null, default_bed_width_m: 1.7,
     }));
     await waitFor(() => expect(refreshUserMock).toHaveBeenCalled());
+  });
+
+  it('shows and saves the default bed in feet without changing an untouched side (#3231)', async () => {
+    authState.user = {
+      id: 1,
+      memberships: [{
+        project_id: 1, project_name: 'Alpha', role: 'admin',
+        project_default_bed_length_m: 10, project_default_bed_width_m: 1.2,
+      }],
+    };
+    render(<UsCustomaryProject><MemoryRouter><ProjectSettingsPage /></MemoryRouter></UsCustomaryProject>);
+
+    const settings = await screen.findByRole('group', { name: 'Standardmaße für Beete' });
+    expect(within(settings).getByRole('textbox', { name: 'Länge (ft)' })).toHaveValue('32,81');
+    fireEvent.change(within(settings).getByRole('textbox', { name: 'Breite (ft)' }), { target: { value: '2,5' } });
+    fireEvent.click(within(screen.getByRole('region', { name: 'Allgemein' })).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(updateProjectMock).toHaveBeenCalledWith(1, { default_bed_width_m: 0.762 }));
   });
 
   it('shows all general form errors at once and focuses the first invalid field in visual order', async () => {

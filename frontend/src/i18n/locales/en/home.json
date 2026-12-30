@@ -306,7 +306,7 @@
     },
     "privacy": {
       "title": "Privacy policy",
-      "version": "Status: December 27, 2026",
+      "version": "Status: December 29, 2026",
       "sections": {
         "controller": {
           "title": "Controller",
@@ -368,8 +368,8 @@
         },
         "serviceUsage": {
           "title": "Internal usage statistics",
-          "content": "To improve OpenFarmPlanner, we count changes completed by signed-in users by day and workflow. To count distinct active users, we store the internal account ID, project ID and UTC day once per project and day. The dashboard is restricted to superusers and displays aggregate figures. The statistics collect no clicks, page visits, navigation history or edited record contents. We delete the daily data after 90 days and remove the associated account IDs when an account deletion is finalized. We also count how many accounts use each language setting. Only totals per language are displayed.",
-          "legalBasis": "The legal basis is Art. 6(1)(f) GDPR. Our legitimate interest is understanding how the planning features and language versions are used so we can improve the application."
+          "content": "To improve OpenFarmPlanner, we count changes completed by signed-in users by day and workflow. To count distinct active users, we store the internal account ID, project ID and UTC day once per project and day. The dashboard is restricted to superusers and displays aggregate figures. The statistics collect no clicks, page visits, navigation history or edited record contents. We delete the daily data after 90 days and remove the associated account IDs when an account deletion is finalized. We also count how many accounts use each language setting. In the same way, we count how many accounts are linked to an external sign-in service (Google or Microsoft). Only totals per language and sign-in service are displayed.",
+          "legalBasis": "The legal basis is Art. 6(1)(f) GDPR. Our legitimate interest is understanding how the planning features, language versions and sign-in methods are used so we can improve the application."
         },
         "publicLibrary": {
           "title": "Public crop library",

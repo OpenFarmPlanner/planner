@@ -26,6 +26,7 @@ import { ResizableGridColumnMenu, ResizableGridColumnsManagement } from "../comp
 import { resizableGridHeaderSx, useGridColumnSizing } from "../components/data-grid/useGridColumnSizing";
 import { GridColumnAutoFitContext, useGridColumnAutoFit } from "../components/data-grid/gridColumnAutoFit";
 import type { GridSizingContents } from "../components/data-grid/gridContentWidths";
+import { useMeasurements } from "../hooks/useMeasurements";
 import { useTranslation } from "../i18n";
 import {
   DataGrid,
@@ -142,6 +143,7 @@ import {
   createHierarchyColumns,
 } from "../components/hierarchy/HierarchyColumns";
 import type { HierarchyRow } from "../components/hierarchy/utils/types";
+import { calculateAreaValue, parseNumericValue } from "../components/hierarchy/utils/dimensionCellState";
 import { measureHierarchyName } from "../components/hierarchy/utils/hierarchyNameColumnWidth";
 import {
   isCompletelyEmptyNewHierarchyRow,
@@ -235,6 +237,7 @@ function FieldsBedsHierarchy({
   const HEADER_ROW_HEIGHT = 40;
 
   const { t, i18n } = useTranslation(["hierarchy", "common"]);
+  const measurements = useMeasurements();
   const gridLocale = i18n?.resolvedLanguage ?? i18n?.language;
   const gridLocaleText = useMemo(
     () => getDataGridLocaleText(),
@@ -1792,6 +1795,7 @@ function FieldsBedsHierarchy({
       t,
       undefined,
       {
+        measurements,
         graphicalRotation,
         disableInlineHoverActions: showPersistentContextMenuButton,
         onOpenContextMenuFromButton: handleContextMenuButtonOpen,
@@ -1829,6 +1833,7 @@ function FieldsBedsHierarchy({
     handleContextMenuButtonOpen,
     openNotesFromColumn,
     t,
+    measurements,
     graphicalRotation,
     showPersistentContextMenuButton,
     showInlinePlantCount,
@@ -1843,7 +1848,7 @@ function FieldsBedsHierarchy({
   const sizingContents = useMemo<GridSizingContents<HierarchyRow>>(() => ({
     rows: sizingRows,
     ready: !loading && !plantingPlanHierarchyLoading && rotationStatus !== 'loading',
-    scope: `${gridLocale}:${activeSeasonId ?? ''}:${isMobileViewport}:${showInlinePlantCount}`,
+    scope: `${gridLocale}:${activeSeasonId ?? ''}:${isMobileViewport}:${showInlinePlantCount}:${measurements.system}`,
     measurements: {
       name: {
         cell: row => measureHierarchyName(row, t, showInlinePlantCount),
@@ -1861,7 +1866,7 @@ function FieldsBedsHierarchy({
       },
     },
   }), [sizingRows, loading, plantingPlanHierarchyLoading, rotationStatus, gridLocale, activeSeasonId,
-    showInlinePlantCount, isMobileViewport, t]);
+    showInlinePlantCount, isMobileViewport, measurements.system, t]);
   const columnSizing = useGridColumnSizing(columns, "fieldsBedsHierarchy", userId, projectId, sizingContents);
   useGridColumnAutoFit(gridApiRef, columnSizing.autoFit);
 
@@ -2104,28 +2109,26 @@ function FieldsBedsHierarchy({
   const contextMenuActions = contextMenuState
     ? getHierarchyRowActions(contextMenuState.row)
     : [];
-  const formatHierarchyValue = useCallback((value: unknown): string => {
+  const formatHierarchyValue = useCallback((value: unknown, kind: "length" | "area"): string => {
     if (value === null || value === undefined || value === "") {
       return "—";
     }
-    return String(value);
-  }, []);
+    const metricValue = measurements.system === "metric" ? undefined : parseNumericValue(value);
+    return String(metricValue === undefined ? value : measurements.toDisplay(metricValue, kind));
+  }, [measurements]);
 
   const getHierarchyAreaValue = useCallback((row: HierarchyRow): string => {
     if (row.type === "location") {
       return "—";
     }
-    if (typeof row.length_m === "number" && typeof row.width_m === "number") {
-      return String(Math.round(row.length_m * row.width_m * 10) / 10);
-    }
-    return formatHierarchyValue(row.area_sqm);
-  }, [formatHierarchyValue]);
+    return formatHierarchyValue(calculateAreaValue(row, measurements.system), "area");
+  }, [formatHierarchyValue, measurements.system]);
 
   const getHierarchyRowClipboardValues = useCallback((row: HierarchyRow): string[] => row.type === 'plantingPlan'
     ? [row.name ?? '', '', '', '', ''] : [
     row.name ?? "",
-    row.type === "location" ? "—" : formatHierarchyValue(row.length_m),
-    row.type === "location" ? "—" : formatHierarchyValue(row.width_m),
+    row.type === "location" ? "—" : formatHierarchyValue(row.length_m, "length"),
+    row.type === "location" ? "—" : formatHierarchyValue(row.width_m, "length"),
     getHierarchyAreaValue(row),
     getPlainExcerpt(row.notes ?? "", 120),
   ], [formatHierarchyValue, getHierarchyAreaValue]);
@@ -2133,13 +2136,13 @@ function FieldsBedsHierarchy({
   const getHierarchyTableClipboardRows = useCallback((): string[][] => [
     [
       t("hierarchy:columns.name"),
-      t("columns.length"),
-      t("columns.width"),
-      t("hierarchy:columns.area"),
+      t("columns.length", { unit: measurements.unit("length") }),
+      t("columns.width", { unit: measurements.unit("length") }),
+      t("hierarchy:columns.area", { unit: measurements.unit("area") }),
       t("common:fields.notes"),
     ],
     ...rows.map(getHierarchyRowClipboardValues),
-  ], [getHierarchyRowClipboardValues, rows, t]);
+  ], [getHierarchyRowClipboardValues, measurements, rows, t]);
 
   return (
     <GridTooltipScope editing={Object.values(rowModesModel).some(mode => mode.mode === GridRowModes.Edit)}>

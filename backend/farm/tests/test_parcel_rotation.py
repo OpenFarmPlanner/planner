@@ -111,11 +111,24 @@ class ParcelRotationApiTest(ProjectApiTestCase):
         self.assertEqual(self.client.get(GROUPS_URL).data, [])
 
     def test_three_steps_restore_exact_areas_and_preserve_quantity_override(self):
+        self._assert_three_steps_restore_areas('3.33', '3.33', '3.34')
+
+    def test_three_steps_restore_exact_areas_measured_in_feet(self):
+        square_foot = Decimal('0.09290304')
+        for beds, square_feet in zip(self.rotation_beds, (250, 300, 175), strict=True):
+            for bed in beds:
+                bed.area_sqm = square_feet * square_foot
+                bed.save()
+        self._assert_three_steps_restore_areas(
+            *(str(area * square_foot) for area in (83, 83, 84)),
+        )
+
+    def _assert_three_steps_restore_areas(self, *areas: str) -> None:
         self._create_group()
         source = self._season(2026)
         originals = [
             self._plan(source, self.rotation_beds[0][0], area, notes=area, quantity=25)
-            for area in ('3.33', '3.33', '3.34')
+            for area in areas
         ]
         for dest_index, year in zip((1, 2, 0), (2027, 2028, 2029), strict=True):
             target = self._season(year)

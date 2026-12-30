@@ -69,14 +69,16 @@
     "dragCancelled": "Verplaatsen geannuleerd.",
     "resetFilters": "Filters herstellen",
     "invalidRange": "De einddatum moet na de begindatum liggen.",
+    "invalidRangeState": "Ongeldige periode: de einddatum ligt vóór de begindatum. Corrigeer de datums in de filters.",
     "noMatches": "Geen taken komen overeen met deze filters. Herstel de filters om alle taken te zien.",
     "empty": "Nog geen taken in dit seizoen. Houd hier komende werkzaamheden bij.",
     "emptyColumn": "Geen taken",
     "showMore": "Meer taken tonen",
     "saveError": "De status kon niet worden opgeslagen. De wijziging is teruggedraaid. Probeer het opnieuw.",
     "dragHint": {
-      "desktop": "Sleep taakkaarten naar een andere kolom. Houd op aanraakapparaten eerst een kaart ingedrukt. Je kunt de status ook via het taakmenu wijzigen.",
-      "mobile": "Wijzig de status van een taak via het menu. Op grotere schermen kun je taken ook verslepen.",
+      "desktop": "Sleep taken naar een andere kolom om hun status te wijzigen.",
+      "touch": "Houd een taak ingedrukt en sleep deze naar een andere kolom.",
+      "mobile": "Wijzig de status van een taak via het menu.",
       "saveError": "Deze tip kon niet blijvend worden verborgen. Probeer het opnieuw."
     }
   },

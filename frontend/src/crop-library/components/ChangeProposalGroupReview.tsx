@@ -51,6 +51,8 @@ import {
   type GroupProvenanceDrafts,
 } from '../provenanceGroups';
 import { FieldProvenanceIndicator } from './FieldProvenanceIndicator';
+import { useMeasurements } from '../../hooks/useMeasurements';
+import type { Measurements } from '../../utils/measurements';
 
 /** The backend's bound for a note to the contributor (#2422). */
 const GROUP_NOTE_MAX_LENGTH = 2000;
@@ -85,14 +87,27 @@ function initialProvenanceDraft(group: PublicCropProposalGroupReview): GroupProv
   };
 }
 
-function formatState(field: string, state: PublicCropProposalFieldState | undefined, t: Translate): string {
+type FieldStates = Readonly<Record<string, PublicCropProposalFieldState | undefined>>;
+
+/** The effective values of a set of field states; they name the unit of a value next to them. */
+const effectiveValues = (states: FieldStates | null | undefined): Record<string, unknown> => (
+  Object.fromEntries(Object.entries(states ?? {}).map(([field, state]) => [field, state?.effective]))
+);
+
+function formatState(
+  field: string,
+  states: FieldStates | null | undefined,
+  t: Translate,
+  measurements: Measurements,
+): string {
+  const state = states?.[field];
   if (!state) return t('history.emptyValue');
   if (state.inherited_from !== null) {
     return t('library.moderation.contributions.groups.inheritedValue', {
-      value: formatHistoryChangeValue(state.effective, field, t),
+      value: formatHistoryChangeValue(state.effective, field, t, measurements, effectiveValues(states)),
     });
   }
-  return formatHistoryChangeValue(state.value, field, t);
+  return formatHistoryChangeValue(state.value, field, t, measurements, effectiveValues(states));
 }
 
 function ChangeChip({ change, t }: { change: string | undefined; t: Translate }) {
@@ -115,6 +130,7 @@ function GroupFieldValues({
   readOnly?: boolean;
   t: Translate;
 }) {
+  const measurements = useMeasurements();
   const current = group.current[field];
   const base = group.base?.[field];
   const showBase = (readOnly || group.status === 'conflict') && base !== undefined;
@@ -123,7 +139,7 @@ function GroupFieldValues({
     <Box>
       {showLabel ? (
         <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-          <Typography variant="body2" sx={{ fontWeight: 500 }}>{getCropFieldLabel(field, t)}</Typography>
+          <Typography variant="body2" sx={{ fontWeight: 500 }}>{getCropFieldLabel(field, t, measurements)}</Typography>
           <ChangeChip change={group.changes[field]} t={t} />
         </Stack>
       ) : null}
@@ -131,21 +147,23 @@ function GroupFieldValues({
         {showBase ? (
           <>
             <Typography component="dt" variant="body2">{t('library.moderation.contributions.groups.base')}</Typography>
-            <Typography component="dd" variant="body2">{formatState(field, base, t)}</Typography>
+            <Typography component="dd" variant="body2">{formatState(field, group.base, t, measurements)}</Typography>
           </>
         ) : null}
         <Typography component="dt" variant="body2">{t('library.moderation.contributions.groups.proposed')}</Typography>
-        <Typography component="dd" variant="body2">{formatHistoryChangeValue(group.proposed[field], field, t)}</Typography>
+        <Typography component="dd" variant="body2">{formatHistoryChangeValue(group.proposed[field], field, t, measurements, {
+          ...effectiveValues(group.current), ...group.proposed,
+        })}</Typography>
         {isNewEntry ? null : (
           <>
             <Typography component="dt" variant="body2">{t('library.moderation.contributions.groups.current')}</Typography>
-            <Typography component="dd" variant="body2">{formatState(field, current, t)}</Typography>
+            <Typography component="dd" variant="body2">{formatState(field, group.current, t, measurements)}</Typography>
           </>
         )}
         {fallback ? (
           <>
             <Typography component="dt" variant="body2">{t('library.moderation.contributions.groups.withoutValue')}</Typography>
-            <Typography component="dd" variant="body2">{formatState(field, fallback, t)}</Typography>
+            <Typography component="dd" variant="body2">{formatState(field, group.current, t, measurements)}</Typography>
           </>
         ) : null}
       </Box>
@@ -187,9 +205,10 @@ function GroupDecisionCard({
   onProvenanceChange?: (draft: GroupProvenanceDraft | null) => void;
 }) {
   const { t, i18n } = useTranslation('crops');
+  const measurements = useMeasurements();
   const headingId = useId();
   const fields = proposedGroupFields(group);
-  const label = groupLabel(fields, t);
+  const label = groupLabel(fields, t, measurements);
   const value = decision?.decision ?? 'accept';
   const singleField = fields.length === 1 ? fields[0] : null;
   const readOnlyDecision = readOnly ? resolveReadOnlyDecision(recordedDecision, proposalStatus) : null;
@@ -481,12 +500,13 @@ function GroupDecisionCard({
 }
 
 function NoOpGroups({ groups, t }: { groups: PublicCropProposalGroupReview[]; t: Translate }) {
+  const measurements = useMeasurements();
   return (
     <Stack spacing={0.5} data-testid="proposal-no-op-groups">
       {groups.map((group) => (
         <Typography key={group.key} variant="body2" color="text.secondary">
           {t('library.moderation.contributions.groups.noOpGroup', {
-            group: groupLabel(proposedGroupFields(group), t),
+            group: groupLabel(proposedGroupFields(group), t, measurements),
             status: t(`library.moderation.contributions.groups.status.${group.status}`),
           })}
         </Typography>
@@ -496,13 +516,14 @@ function NoOpGroups({ groups, t }: { groups: PublicCropProposalGroupReview[]; t:
 }
 
 function InheritedValues({ review, t }: { review: PublicCropProposalReview; t: Translate }) {
+  const measurements = useMeasurements();
   return (
     <Box component="dl" sx={VALUE_GRID_SX} data-testid="proposal-inherited-values">
       {Object.entries(review.inherited).map(([field, state]) => (
         <Box key={field} sx={{ display: 'contents' }}>
-          <Typography component="dt" variant="body2">{getCropFieldLabel(field, t)}</Typography>
+          <Typography component="dt" variant="body2">{getCropFieldLabel(field, t, measurements)}</Typography>
           <Typography component="dd" variant="body2">
-            {formatHistoryChangeValue(state.effective, field, t)}
+            {formatHistoryChangeValue(state.effective, field, t, measurements, effectiveValues(review.inherited))}
           </Typography>
         </Box>
       ))}

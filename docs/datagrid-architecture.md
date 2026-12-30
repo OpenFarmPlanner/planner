@@ -750,7 +750,10 @@ MUI's stock edit cells didn't fit a few OpenFarmPlanner-specific needs:
   the user is typing (including a mid-typed decimal separator or a
   temporarily invalid/partial value) instead of coercing on every
   keystroke like MUI's built-in number editor does; normalization happens
-  at save time, not on each keypress.
+  at save time, not on each keypress. In a project with US customary units
+  `AreaM2EditCell` (also the editor of bed metres, `kind="length"`) shows and
+  takes ft² or ft and writes the metric number, so the draft, the linked cells
+  and the save stay metric ([units](units.md#calculated-areas-and-comparisons)).
 - **`DateEditCell`** (the default for any `type: 'date'` column, applied
   automatically by `dataGridUtils.tsx`'s `applyDefaultDateEditCell`) — a
   from-scratch segmented editor in the date notation of the UI language
@@ -1629,6 +1632,11 @@ the automatic limit. **Auto-fit column width** is also available in each
 resizable grid column's header menu. In the varieties comparison, focus the
 divider and press Enter to auto-fit or an arrow key to resize. The variety
 name stays pinned while there is enough room to reach the other columns.
+
+Planting-plan date columns are never fitted narrower than their editor needs
+for the date placeholder of the UI language (`ColumnMeasurement.editor`; more
+in the views that record actual dates). A width the user set wins, even when it
+is narrower.
 
 Widths are stored by stable field ID under
 `tableColumnWidths.<user>.<project>.<table>`, independently of column

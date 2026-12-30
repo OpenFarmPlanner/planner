@@ -306,7 +306,7 @@
     },
     "privacy": {
       "title": "Integritetspolicy",
-      "version": "Senast uppdaterad den 27 december 2026",
+      "version": "Senast uppdaterad den 29 december 2026",
       "sections": {
         "controller": {
           "title": "Personuppgiftsansvarig",
@@ -368,8 +368,8 @@
         },
         "serviceUsage": {
           "title": "Intern användningsstatistik",
-          "content": "För att förbättra OpenFarmPlanner räknar vi de ändringar som inloggade användare slutför per dag och arbetsflöde. För att räkna unika aktiva användare lagrar vi internt konto-ID, projekt-ID och datum enligt UTC en gång per projekt och dag. Bara superanvändare har tillgång till översikten, som visar sammanställda siffror. Statistiken omfattar inga klick, sidbesök, navigeringshistorik eller innehåll i redigerade poster. Vi raderar dagsuppgifterna efter 90 dagar och tar bort tillhörande konto-ID:n när ett konto raderas permanent. Vi räknar också hur många konton som har valt respektive språk. Endast totalsummor per språk visas.",
-          "legalBasis": "Den rättsliga grunden är Art. 6(1)(f) GDPR. Vårt berättigade intresse är att förstå hur planeringsfunktionerna och språkversionerna används för att kunna förbättra applikationen på ett riktat sätt."
+          "content": "För att förbättra OpenFarmPlanner räknar vi de ändringar som inloggade användare slutför per dag och arbetsflöde. För att räkna unika aktiva användare lagrar vi internt konto-ID, projekt-ID och datum enligt UTC en gång per projekt och dag. Bara superanvändare har tillgång till översikten, som visar sammanställda siffror. Statistiken omfattar inga klick, sidbesök, navigeringshistorik eller innehåll i redigerade poster. Vi raderar dagsuppgifterna efter 90 dagar och tar bort tillhörande konto-ID:n när ett konto raderas permanent. Vi räknar också hur många konton som har valt respektive språk. På samma sätt räknar vi hur många konton som är kopplade till en extern inloggningstjänst (Google eller Microsoft). Endast totalsummor per språk och inloggningstjänst visas.",
+          "legalBasis": "Den rättsliga grunden är Art. 6(1)(f) GDPR. Vårt berättigade intresse är att förstå hur planeringsfunktionerna, språkversionerna och inloggningsmetoderna används för att kunna förbättra applikationen på ett riktat sätt."
         },
         "publicLibrary": {
           "title": "Offentligt grödbibliotek",

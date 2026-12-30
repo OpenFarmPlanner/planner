@@ -11,6 +11,8 @@ import {
   normalizeSelectionAfterLocationChange,
   resolveBedCellValue,
 } from "../pages/plantingPlansUtils";
+import type { UnitSystem } from "../utils/measurementConversion";
+import { testMeasurements } from "./helpers/measurements";
 
 const fields: Field[] = [
   { id: 10, name: "Parzelle Nord", location: 1 },
@@ -24,16 +26,16 @@ const beds: Bed[] = [
 
 describe("PlantingPlans hierarchy normalization", () => {
   it("builds combined bed labels with optional area", () => {
-    expect(
-      buildBedDisplayLabel(
-        "Sonnengarten",
-        "Parzelle Nord",
-        "Beet 1",
-        7,
-        true,
-        "de-DE",
-      ),
-    ).toBe("Sonnengarten | Parzelle Nord | Beet 1 (7,00\u00a0m²)");
+    const label = (areaSqm: number, system: UnitSystem) => buildBedDisplayLabel(
+      "Sonnengarten",
+      "Parzelle Nord",
+      "Beet 1",
+      areaSqm,
+      true,
+      testMeasurements(system),
+    );
+    expect(label(7, "metric")).toBe("Sonnengarten | Parzelle Nord | Beet 1 (7,00\u00a0m²)");
+    expect(label(23.22576, "us_customary")).toBe("Sonnengarten | Parzelle Nord | Beet 1 (250\u00a0ft²)");
   });
 
   it("keeps the numeric bed ID when the grid cell value is a composed label", () => {

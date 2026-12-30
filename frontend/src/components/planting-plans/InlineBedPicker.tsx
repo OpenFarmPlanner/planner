@@ -10,11 +10,11 @@ import { Link as RouterLink } from 'react-router';
 
 import type { BedSuggestion } from '../../api/types';
 import { useTranslation } from '../../i18n';
-import { formatAreaM2 } from '../../pages/plantingPlansUtils';
+import { useMeasurements } from '../../hooks/useMeasurements';
+import { formatPlanArea } from '../../pages/plantingPlansUtils';
 import { SearchHighlightedText } from '../../search/SearchHighlightedText';
 import { tokenizeSearchQuery } from '../../search/searchText';
 import { SearchHighlightContext } from '../../search/SearchHighlightContext';
-import { formatLocalizedNumber } from '../../utils/numberLocalization';
 import { ALL_BEDS, BED_PATH_SEPARATOR, isBedInScope, type BedPickerOption, type BedPickerResult, type BedPickerScope } from './bedPickerOptions';
 import { RotationStatusIcon } from './rotation/RotationStatusIcon';
 import { getBedCapacityText, getPrimaryFinding } from './rotation/rotationCopy';
@@ -41,7 +41,6 @@ interface InlineBedPickerProps {
   /** The plan's own retained area, removed in this season: its current value, never a destination (#2130). */
   historical?: BedPickerResult;
   rotation: RotationInput;
-  numberLocale: string;
   onClose: (restoreFocus: boolean) => void;
   onSelect: (bedId: number, freeAreaSqm: number | null) => Promise<boolean>;
   individual?: IndividualPickerChoices;
@@ -64,8 +63,9 @@ const historicalScope = (historical: BedPickerResult | undefined, options: BedPi
   return offered('location', historical.locationId) ? { locationId: historical.locationId, fieldId: null } : undefined;
 };
 
-export function InlineBedPicker({ anchor, initialQuery, options, selected, historical, rotation, numberLocale, onClose, onSelect, individual }: InlineBedPickerProps) {
+export function InlineBedPicker({ anchor, initialQuery, options, selected, historical, rotation, onClose, onSelect, individual }: InlineBedPickerProps) {
   const { t } = useTranslation('plantingPlans');
+  const measurements = useMeasurements();
   const familyName = useFamilyNameResolver();
   const listId = useId();
   const scopeId = useId();
@@ -382,10 +382,11 @@ export function InlineBedPicker({ anchor, initialQuery, options, selected, histo
                 const insufficient = suggestion?.has_enough_area === false && free !== null && needed != null;
                 const capacity = insufficient
                   ? t('bedPicker.insufficientArea', {
-                    free: formatLocalizedNumber(free, numberLocale, { maximumFractionDigits: 2 }),
-                    needed: formatLocalizedNumber(needed, numberLocale, { maximumFractionDigits: 2 }),
+                    free: measurements.number(free, 'area', { maximumFractionDigits: 2 }),
+                    needed: measurements.number(needed, 'area', { maximumFractionDigits: 2 }),
+                    unit: measurements.unit('area'),
                   })
-                  : suggestion && getBedCapacityText(suggestion, rotation.areaSqm, t, numberLocale);
+                  : suggestion && getBedCapacityText(suggestion, rotation.areaSqm, t, measurements);
                 const blocker = insufficient ? suggestion.blocking_plan : null;
                 const context = areaContext(option);
                 const Icon = icons[option.kind];
@@ -440,7 +441,7 @@ export function InlineBedPicker({ anchor, initialQuery, options, selected, histo
                     </Box>
                     <Typography variant="caption" color="text.secondary" sx={{ maxWidth: '32%', overflowWrap: 'anywhere' }}>
                       {bed
-                        ? option.areaSqm === null ? t('columns.bed') : formatAreaM2(option.areaSqm, numberLocale)
+                        ? option.areaSqm === null ? t('columns.bed') : formatPlanArea(option.areaSqm, measurements)
                         : t(option.kind === 'location' ? 'columns.location' : 'columns.field')}
                     </Typography>
                     {selectedBed && <CheckIcon sx={{ fontSize: 18, flexShrink: 0 }} color="success" />}

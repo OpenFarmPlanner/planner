@@ -217,7 +217,7 @@ test.describe('public page prerendering', () => {
     await page.goto('/ueber');
     await expect(page.locator('a[hreflang="en"][href="/en/about"]')).toHaveCount(1);
     await page.getByRole('button', { name: /Sprache/ }).first().click();
-    await page.getByRole('menuitemradio', { name: 'English' }).click();
+    await page.getByRole('menuitemradio', { name: 'English (UK)' }).click();
     await expect(page).toHaveURL(/\/en\/about$/);
     await expect(page.locator('h1')).toHaveText('How OpenFarmPlanner came to be');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');

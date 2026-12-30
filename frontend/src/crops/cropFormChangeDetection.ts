@@ -10,6 +10,8 @@ import { normalizePlantHealthSelections } from './plantHealth';
 import { toTimingWindowPayload } from './timingWindows';
 import { isEmptySupplierDataRow } from './supplierDataRows';
 import { normalizeLightRequirements } from './siteHealth';
+import type { Measurements } from '../utils/measurements';
+import { keepStoredMeasurements } from './cropMeasurements';
 
 type SupplierDataDraft = CropSupplierData | CropSupplierDataInput;
 
@@ -215,6 +217,8 @@ export function normalizeCropFormData(crop: Partial<Crop>): Record<string, unkno
 export function hasEffectiveCropFormChanges(
   initialData: Partial<Crop>,
   currentData: Partial<Crop>,
+  measurements: Measurements,
 ): boolean {
-  return JSON.stringify(normalizeCropFormData(initialData)) !== JSON.stringify(normalizeCropFormData(currentData));
+  const comparedData = keepStoredMeasurements(currentData, initialData, measurements);
+  return JSON.stringify(normalizeCropFormData(initialData)) !== JSON.stringify(normalizeCropFormData(comparedData));
 }

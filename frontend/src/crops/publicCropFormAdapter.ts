@@ -10,14 +10,20 @@ import {
 } from './enumNormalization';
 import { buildInitialFormData } from './cropFormDraft';
 import { buildSeedRateByCultivation } from './seedRatePayload';
-import { centimetersToMeters, metersToRoundedCentimeters } from '../utils/measurementConversion';
+import {
+  centimetersToMeters, metersToCentimeters, metersToRoundedCentimeters, type UnitSystem,
+} from '../utils/measurementConversion';
+import type { Measurements } from '../utils/measurements';
+import { keepStoredMeasurements } from './cropMeasurements';
 
 const publicCropCentimeters = (
   centimeters: number | null | undefined,
   meters: number | null | undefined,
-): number | undefined => (
-  centimeters === null || centimeters === undefined ? metersToRoundedCentimeters(meters) : centimeters
-);
+  system: UnitSystem,
+): number | undefined => {
+  if (centimeters !== null && centimeters !== undefined) return centimeters;
+  return system === 'metric' ? metersToRoundedCentimeters(meters) : metersToCentimeters(meters);
+};
 
 const seedRateUnitOrNull = (value: unknown): SeedRateUnit | null => normalizeSeedRateUnit(value) ?? null;
 
@@ -57,7 +63,7 @@ const resolveDraftCultivationTypes = (draft: Crop): CultivationType[] => {
   return isCultivationType(normalized) ? [normalized] : ['pre_cultivation'];
 };
 
-export function publicCropToCropFormData(crop: PublicCrop): Crop {
+export function publicCropToCropFormData(crop: PublicCrop, system: UnitSystem): Crop {
   const cultivationTypes = resolveCultivationTypes(crop);
   const directRate = directSeedRate(crop, 'direct_sowing');
   const preCultivationRate = directSeedRate(crop, 'pre_cultivation');
@@ -111,10 +117,10 @@ export function publicCropToCropFormData(crop: PublicCrop): Crop {
     expected_yield: crop.expected_yield ?? undefined,
     average_harvest_piece_weight_g: crop.average_harvest_piece_weight_g ?? null,
     average_harvest_bunch_weight_g: crop.average_harvest_bunch_weight_g ?? null,
-    distance_within_row_cm: publicCropCentimeters(crop.distance_within_row_cm, crop.distance_within_row_m),
-    row_spacing_cm: publicCropCentimeters(crop.row_spacing_cm, crop.row_spacing_m),
-    sowing_depth_cm: publicCropCentimeters(crop.sowing_depth_cm, crop.sowing_depth_m),
-    sowing_depth_max_cm: publicCropCentimeters(crop.sowing_depth_max_cm, crop.sowing_depth_max_m),
+    distance_within_row_cm: publicCropCentimeters(crop.distance_within_row_cm, crop.distance_within_row_m, system),
+    row_spacing_cm: publicCropCentimeters(crop.row_spacing_cm, crop.row_spacing_m, system),
+    sowing_depth_cm: publicCropCentimeters(crop.sowing_depth_cm, crop.sowing_depth_m, system),
+    sowing_depth_max_cm: publicCropCentimeters(crop.sowing_depth_max_cm, crop.sowing_depth_max_m, system),
     seed_rate_value: crop.seed_rate_value ?? null,
     seed_rate_unit: normalizeSeedRateUnit(crop.seed_rate_unit),
     seed_rate_by_cultivation: crop.seed_rate_by_cultivation ?? null,
@@ -222,13 +228,19 @@ export function buildPublicCropUpdatePayload(
   };
 }
 
-export function buildPublicCropEditChanges(initial: Crop, draft: Crop, version: number): Partial<PublicCrop> {
-  const baseline = buildPublicCropUpdatePayload({
+export function buildPublicCropEditChanges(
+  initial: Crop,
+  draft: Crop,
+  version: number,
+  measurements: Measurements,
+): Partial<PublicCrop> {
+  const stored: Crop = {
     ...initial,
-    ...buildInitialFormData(initial),
+    ...buildInitialFormData(initial, undefined, measurements.system),
     notes: initial.notes,
-  }, version);
-  const payload = buildPublicCropUpdatePayload(draft, version);
+  };
+  const baseline = buildPublicCropUpdatePayload(stored, version);
+  const payload = buildPublicCropUpdatePayload(keepStoredMeasurements(draft, stored, measurements), version);
   const changes: Partial<PublicCrop> = Object.fromEntries(
     Object.entries(payload).filter(([field, value]) =>
       JSON.stringify(value) !== JSON.stringify(baseline[field as keyof typeof baseline])),

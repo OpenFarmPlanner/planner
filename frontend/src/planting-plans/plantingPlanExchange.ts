@@ -28,6 +28,7 @@ import type { TabularCell, TabularSheet } from '../export/tabularSheet';
 import { getCropDisplayName } from '../crops/cropDisplay';
 import { buildLocalizedDownloadFilename } from '../utils/downloadFilename';
 import { parseIsoDate } from '../utils/isoDate';
+import { metricUnit } from '../utils/measurements';
 import { planPlanningType } from '../crops/planningType';
 import { PLANNING_TYPES, isPlanningType, type PlanningType } from '../crops/siteHealth';
 
@@ -171,7 +172,7 @@ export function getPlantingPlanColumnHeader(t: TFunction, field: PlantingPlanCan
     case 'planned_planting_date': return t('plantingPlans:import.columns.plannedPlantingDate');
     case 'planned_harvest_start': return t('plantingPlans:import.columns.plannedHarvestStart');
     case 'planned_harvest_end': return t('plantingPlans:import.columns.plannedHarvestEnd');
-    case 'area_usage_sqm': return t('plantingPlans:columns.areaM2');
+    case 'area_usage_sqm': return t('plantingPlans:columns.areaM2', { unit: metricUnit('area', t) });
     case 'bed_share': return t('plantingPlans:import.columns.bedShare');
     case 'actual_planting_date': return t('plantingPlans:import.columns.actualPlantingDate');
     case 'actual_harvest_start': return t('plantingPlans:import.columns.actualHarvestStart');

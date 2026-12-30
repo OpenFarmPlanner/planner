@@ -5,6 +5,8 @@ import {
   isEmptyPublicValue,
 } from '../crop-library/components/publicCropLibrary/formatters';
 import type { PublicCropSyncChoices } from './publicCropSync';
+import type { Measurements } from '../utils/measurements';
+import { readsTheSame } from './cropMeasurements';
 
 /**
  * The Kultur form fields a library link compares and fills. Identity fields
@@ -86,10 +88,15 @@ export interface LibraryLinkPlan {
 
 /**
  * What linking `libraryValues` into `formValues` does: empty fields take the
- * library value, a value the user entered that differs becomes a conflict for
+ * library value, and so does a value that reads the same after converting it;
+ * a value the user entered that differs becomes a conflict for
  * the per-field sync choice. Nothing is overwritten here.
  */
-export function planLibraryLink(formValues: Partial<Crop>, libraryValues: Partial<Crop>): LibraryLinkPlan {
+export function planLibraryLink(
+  formValues: Partial<Crop>,
+  libraryValues: Partial<Crop>,
+  measurements: Measurements,
+): LibraryLinkPlan {
   const fills: Partial<Crop> = {};
   const conflicts: PublicCropSyncFieldChange[] = [];
   LIBRARY_LINK_FIELDS.forEach((field) => {
@@ -109,7 +116,9 @@ export function planLibraryLink(formValues: Partial<Crop>, libraryValues: Partia
     if (isEmptyPublicValue(libraryValue) || arePublicValuesEqual(formValue, libraryValue)) {
       return;
     }
-    if (isEmptyFormValue(field, formValue)) {
+    if (isEmptyFormValue(field, formValue) || readsTheSame(
+      field, formValue, libraryValue, measurements, { ...formValues }, { ...libraryValues },
+    )) {
       (fills as Record<string, unknown>)[field] = libraryValue;
       return;
     }

@@ -163,4 +163,15 @@ describe('bed capacity intervals', () => {
     ], [bed(1, 0.3)]).get(1)?.intervals;
     expect(result).toMatchObject([{ totalArea: 0.3, knownUsedArea: 0.3, freeArea: 0, status: 'occupied' }]);
   });
+
+  it('fills a bed of 250 ft² with five plans of 50 ft² and reports one more square foot (#3231)', () => {
+    const start = '2026-03-25';
+    const end = '2026-04-30';
+    const plans = [1, 2, 3, 4].map((id) => plan(id, start, end, 4.645152));
+    const of = (last: number) => (
+      intervals([...plans, plan(5, start, end, last)], [bed(1, 23.22576)]).get(1)?.intervals
+    );
+    expect(of(4.645152)).toMatchObject([{ freeArea: 0, status: 'occupied' }]);
+    expect(of(4.73805504)).toMatchObject([{ freeArea: null, status: 'overallocated' }]);
+  });
 });

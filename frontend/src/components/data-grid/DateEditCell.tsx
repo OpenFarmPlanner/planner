@@ -21,6 +21,7 @@ import { useTranslation } from '../../i18n';
 import { DateEditHint } from './DateEditHint';
 import {
   formatEditableDate,
+  getDatePlaceholder,
   getDateTextSegments,
   parseEditableDateText,
   toGridDateValue,
@@ -289,16 +290,16 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
         inputRef={inputRef}
         error={Boolean(params.standalone?.errorId || cellError.errorMessage)}
         value={displayedText}
-        placeholder={t('common:dateFormatPlaceholder')}
+        placeholder={getDatePlaceholder(t('common:dateFormatPlaceholder'), language)}
         sx={{
-          ...(standalone && {
-            '& .MuiOutlinedInput-root': { height: 28, paddingInlineEnd: 0.5 },
-            '& .MuiInputAdornment-root': { marginInlineStart: 0 },
-          }),
+          // Compact so that a whole date fits a table column, see DATE_EDITOR_CHROME_WIDTH.
+          '& .MuiOutlinedInput-root': { paddingInlineEnd: 0.5, ...(standalone && { height: 28 }) },
+          '& .MuiInputAdornment-root': { marginInlineStart: 0 },
           '& .MuiInputBase-input': {
             paddingInline: 1,
             paddingInlineEnd: 0,
-            ...(standalone && { paddingBlock: 0, fontSize: '0.875rem' }),
+            fontSize: '0.875rem',
+            ...(standalone && { paddingBlock: 0 }),
           },
         }}
         slotProps={{
@@ -325,12 +326,11 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
               <InputAdornment position="end">
                 <IconButton
                   aria-label={t('dateEditor.openCalendar')}
-                  edge={standalone ? false : 'end'}
                   size="small"
                   tabIndex={-1}
                   disabled={params.standalone?.readOnly}
                   onClick={handleCalendarButtonClick}
-                  sx={standalone && { p: 0.5 }}
+                  sx={{ p: 0.5 }}
                 >
                   <CalendarTodayIcon fontSize="small" />
                 </IconButton>

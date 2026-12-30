@@ -50,6 +50,7 @@ import type { IndividualPlacementAction } from './useIndividualPlants';
 import { individualPositionLimit } from './individualPlantGeneration';
 import type { CropLayoutEntry } from './GraphicalCropLayouts';
 import { GraphicalParentAreaLink, type GraphicalParentArea } from './GraphicalParentAreaLink';
+import { metricUnit } from '../utils/measurements';
 
 
 export interface GraphicalAreaObject {
@@ -138,7 +139,7 @@ function ObjectFacts({ object }: { object: GraphicalAreaObject }) {
   const single = width ?? length;
   const dimensions = width !== null && length !== null
     ? t('graphical.objects.dimensions', { width: numberText(width), length: numberText(length) })
-    : single !== null && `${t(width !== null ? 'hierarchy:columns.width' : 'hierarchy:columns.length')}: ${numberText(single)}`;
+    : single !== null && `${t(width !== null ? 'hierarchy:columns.width' : 'hierarchy:columns.length', { unit: metricUnit('length', t) })}: ${numberText(single)}`;
   return (
     <>
       <SelectionLines lines={[

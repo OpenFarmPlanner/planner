@@ -10,12 +10,14 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { harvestAPI } from '../api/api';
 import type { HarvestRecord, HarvestTotals, PlanActualHarvest } from '../api/types';
 import LoadRetryButton from '../components/LoadRetryButton';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
 import { formatCalendarDate } from '../utils/dateFormat';
 import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { metricUnit } from '../utils/measurements';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 import { HarvestDialog, type HarvestPlanContext } from './HarvestDialog';
-import { formatHarvestQuantity, formatHarvestTotals, formatYieldPerAreaValue } from './harvestDisplay';
+import { formatHarvestQuantity, formatHarvestTotals, formatYieldPerAreaValue, harvestUnitLabel } from './harvestDisplay';
 
 interface HarvestRecordsProps {
   exportProjectId?: number;
@@ -33,6 +35,7 @@ type LoadResult = { rows: HarvestRecord[]; totals?: HarvestTotals; scope: string
 export function HarvestRecords({ exportProjectId, scope, initialDate, plan, planId, planTotals, recordSeasonId, onChanged }: HarvestRecordsProps) {
   const { t, i18n } = useTranslation(['harvests', 'common']);
   const locale = resolveSeasonDateLocale(i18n);
+  const measurements = useMeasurements();
   const deleteTitle = useId();
   const [result, setResult] = useState<LoadResult>();
   const [revision, setRevision] = useState(0);
@@ -80,9 +83,9 @@ export function HarvestRecords({ exportProjectId, scope, initialDate, plan, plan
   };
 
   const quantity = (value: string, unit: HarvestRecord['unit'] = 'kg') => (
-    formatHarvestQuantity(value, unit, locale, t)
+    formatHarvestQuantity(value, unit, locale, t, measurements)
   );
-  const totalsText = totals?.quantities.length ? formatHarvestTotals(totals.quantities, locale, t) : '';
+  const totalsText = totals?.quantities.length ? formatHarvestTotals(totals.quantities, locale, t, measurements) : '';
 
   return (
     <Stack spacing={1.5}>
@@ -93,9 +96,9 @@ export function HarvestRecords({ exportProjectId, scope, initialDate, plan, plan
           load={async ({ list }) => [
             [t('date'), t('crop'), t('quantity'), t('unit'), t('common:tableExport.unitWeight'),
               t('common:tableExport.measured'), t('common:tableExport.estimated'), t('common:tableExport.unallocated'),
-              t('assignments'), t('assignedQuantity'), t('harvestedArea'), t('note')],
+              t('assignments'), t('assignedQuantity'), t('harvestedArea', { unit: metricUnit('area', t) }), t('note')],
             ...(await list<HarvestRecord>('/harvests/')).map(row => [
-              parseIsoDate(row.date), row.crop_label, Number(row.quantity), t(`units.${row.unit}`),
+              parseIsoDate(row.date), row.crop_label, Number(row.quantity), harvestUnitLabel(row.unit, t),
               row.grams_per_unit === null ? null : Number(row.grams_per_unit),
               row.measured_kg === null ? null : Number(row.measured_kg), row.estimated_kg === null ? null : Number(row.estimated_kg),
               Number(row.unallocated_quantity),
@@ -111,7 +114,7 @@ export function HarvestRecords({ exportProjectId, scope, initialDate, plan, plan
       </Box>}
       {planTotals && <Stack spacing={0.25}>
         <Typography variant="subtitle2">{t('planTotal', {
-          quantity: formatHarvestTotals(planTotals.quantities, locale, t),
+          quantity: formatHarvestTotals(planTotals.quantities, locale, t, measurements),
         })}</Typography>
         {planTotals.measured_kg && planTotals.estimated_kg && <Typography variant="body2" color="text.secondary">
           {t('measuredWeight', { quantity: quantity(planTotals.measured_kg) })}
@@ -121,7 +124,8 @@ export function HarvestRecords({ exportProjectId, scope, initialDate, plan, plan
         </Typography>}
         {planTotals.actual_kg_per_sqm && <Typography variant="body2">
           {t(planTotals.estimated_kg ? 'estimatedYieldPerPlanArea' : 'yieldPerPlanArea', {
-            value: formatYieldPerAreaValue(planTotals.actual_kg_per_sqm, locale),
+            value: formatYieldPerAreaValue(planTotals.actual_kg_per_sqm, locale, false, measurements),
+            unit: measurements.unit('yieldPerArea'),
           })}
         </Typography>}
         {planTotals.forecast_kg && planTotals.forecast_percentage && <Typography variant="body2">
@@ -157,7 +161,8 @@ export function HarvestRecords({ exportProjectId, scope, initialDate, plan, plan
                 </Typography>}
                 {allocation?.kilograms_per_harvested_sqm && <Typography variant="body2" color="text.secondary">
                   {t(row.estimated_kg ? 'estimatedYieldPerHarvestedArea' : 'yieldPerHarvestedArea', {
-                    value: formatYieldPerAreaValue(allocation.kilograms_per_harvested_sqm, locale),
+                    value: formatYieldPerAreaValue(allocation.kilograms_per_harvested_sqm, locale, false, measurements),
+                    unit: measurements.unit('yieldPerArea'),
                   })}
                 </Typography>}
                 {row.note && <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{row.note}</Typography>}

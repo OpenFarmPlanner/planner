@@ -7,6 +7,8 @@ export interface ColumnMeasurement<R extends GridValidRowModel> {
   header?: ColumnText;
   headerExtra?: number;
   defaultMax?: number;
+  /** Text the column's editor must show uncut; `extra` is the editor's own width around it. */
+  editor?: ColumnText;
 }
 
 export interface GridSizingContents<R extends GridValidRowModel> {
@@ -70,10 +72,12 @@ export function measureGridColumn<R extends GridValidRowModel>(
   const heading = Math.ceil(measure({ fontWeight: 600, ...header }) + HEADER_PADDING + (header.extra ?? 0)
     + (column.sortable === false ? 0 : SORT_CONTROL) + (column.disableColumnMenu ? 0 : MENU_CONTROL)
     + (config?.headerExtra ?? 0));
+  const editor = config?.editor ? Math.ceil(measure(config.editor) + (config.editor.extra ?? 0)) : 0;
   const min = column.minWidth ?? 72;
   const max = column.maxWidth ?? Infinity;
-  const cap = Math.max(min, heading, config?.defaultMax ?? AUTO_WIDTH_MAX);
-  let width = Math.max(min, heading);
+  const floor = Math.max(min, heading, editor);
+  const cap = Math.max(floor, config?.defaultMax ?? AUTO_WIDTH_MAX);
+  let width = floor;
   for (const row of rows) {
     const content = config?.cell ? config.cell(row) : displayValue(column, row);
     width = Math.max(width, Math.ceil(CELL_PADDING + (content.extra ?? 0) + measure(content)));

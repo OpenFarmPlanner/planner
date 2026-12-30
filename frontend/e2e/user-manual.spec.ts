@@ -84,7 +84,7 @@ test.describe('user manual', () => {
     await page.goto('/handbuch/anbauflaechen');
 
     await page.getByRole('banner').getByRole('button', { name: /Sprache ändern/ }).click();
-    await page.getByRole('menuitemradio', { name: 'English' }).click();
+    await page.getByRole('menuitemradio', { name: 'English (UK)' }).click();
 
     await expect(page).toHaveURL(/\/en\/manual\/growing-areas$/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');

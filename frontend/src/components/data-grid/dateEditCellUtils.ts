@@ -5,7 +5,7 @@ export const getDateInputSeparator = (language?: string): '.' | '-' | '/' => (
   getDateNotation(language).separator
 );
 
-const DAY_MONTH_YEAR_TEXT = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4})$/;
+const YEAR_LAST_TEXT = /^(\d{1,2})([./-])(\d{1,2})\2(\d{4})$/;
 const YEAR_MONTH_DAY_TEXT = /^(\d{4})([./-])(\d{1,2})\2(\d{1,2})$/;
 
 /** The local date of the parts, or null when no such day exists. */
@@ -15,18 +15,36 @@ const toExistingDate = (year: number, month: number, day: number): Date | null =
 };
 
 /**
- * Parses an editable date string for the given UI language. Day-month-year is
- * accepted with dots, dashes or slashes in every language; a language that
- * writes the year first also accepts year-month-day.
+ * Parses an editable date string for the given UI language. With the year last,
+ * dots, dashes and slashes are accepted in every language, read as
+ * day-month-year, in US English as month-day-year. A language that writes the
+ * year first also accepts year-month-day.
  */
 export const parseEditableDateText = (text: string, language?: string): Date | null => {
   const trimmed = text.trim();
-  const dayFirst = DAY_MONTH_YEAR_TEXT.exec(trimmed);
-  if (dayFirst) return toExistingDate(Number(dayFirst[4]), Number(dayFirst[3]), Number(dayFirst[1]));
-  if (getDateNotation(language).order[0] !== 'year') return null;
+  const { order } = getDateNotation(language);
+  const yearLast = YEAR_LAST_TEXT.exec(trimmed);
+  if (yearLast) {
+    const [first, second, year] = [Number(yearLast[1]), Number(yearLast[3]), Number(yearLast[4])];
+    return order[0] === 'month' ? toExistingDate(year, first, second) : toExistingDate(year, second, first);
+  }
+  if (order[0] !== 'year') return null;
   const yearFirst = YEAR_MONTH_DAY_TEXT.exec(trimmed);
   return yearFirst ? toExistingDate(Number(yearFirst[1]), Number(yearFirst[3]), Number(yearFirst[4])) : null;
 };
+
+/**
+ * What the table's date editor takes of its column besides the text: cell
+ * border, input start padding, calendar button and end padding. The editor of a
+ * recorded date also stands inside the cell's own side padding.
+ */
+export const DATE_EDITOR_CHROME_WIDTH = 44;
+export const ACTUAL_DATE_EDITOR_CHROME_WIDTH = DATE_EDITOR_CHROME_WIDTH + 18;
+
+/** Placeholder of a date editor; `translated` is `common:dateFormatPlaceholder`. */
+export const getDatePlaceholder = (translated: string, language?: string): string => (
+  getDateNotation(language).placeholder ?? translated
+);
 
 /**
  * Formats a date with two-digit day and month in the order and separator of the

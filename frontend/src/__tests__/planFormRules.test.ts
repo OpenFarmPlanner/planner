@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import type { Crop } from '../api/types';
 import { areaPlanInput, planFormHarvestStart, planFormIssue, planFormProblem, planFormStartDates, plantingDateFromHarvestStart, plantsPerSqmOf, validatePlanForm } from '../pages/planFormRules';
 import { createEmptyMobileCreateForm, type MobileCreateFormState } from '../pages/plantingPlansUtils';
+import { testMeasurements } from './helpers/measurements';
 
 const t = ((key: string, options?: Record<string, unknown>) => (
   key === 'plantingPlans:placeholders.maxKeyword' ? 'max' : options ? `${key} ${JSON.stringify(options)}` : key
@@ -34,13 +35,22 @@ describe('planting-plan form rules shared by the plans page and Graphic (#1637)'
   });
 
   it('sends the field edited last, plants only when chosen or alone', () => {
-    expect(areaPlanInput(form({ area_m2: '2,5', plants_count: '40' }), null, 'de-DE', t))
+    expect(areaPlanInput(form({ area_m2: '2,5', plants_count: '40' }), null, testMeasurements(), t))
       .toEqual({ area_input_value: 2.5, area_input_unit: 'M2' });
-    expect(areaPlanInput(form({ area_m2: '2,5', plants_count: '40' }), 'plants_count', 'de-DE', t))
+    expect(areaPlanInput(form({ area_m2: '2,5', plants_count: '40' }), 'plants_count', testMeasurements(), t))
       .toEqual({ area_input_value: 40, area_input_unit: 'PLANTS' });
-    expect(areaPlanInput(form({ plants_count: '40' }), null, 'de-DE', t))
+    expect(areaPlanInput(form({ plants_count: '40' }), null, testMeasurements(), t))
       .toEqual({ area_input_value: 40, area_input_unit: 'PLANTS' });
-    expect(areaPlanInput(form({ area_m2: 'max' }), null, 'de-DE', t)).toEqual({});
+    expect(areaPlanInput(form({ area_m2: 'max' }), null, testMeasurements(), t)).toEqual({});
+  });
+
+  it('sends an area in square feet exactly (#3231)', () => {
+    const us = testMeasurements('us_customary', 'en-US');
+    expect(areaPlanInput(form({ area_m2: '50' }), null, us, t)).toEqual({ area_usage_sqm: 4.645152 });
+    expect(areaPlanInput(form({ area_m2: '107.64' }), null, us, t, [10]))
+      .toEqual({ area_input_value: 10, area_input_unit: 'M2' });
+    expect(areaPlanInput(form({ plants_count: '900' }), null, us, t))
+      .toEqual({ area_input_value: 900, area_input_unit: 'PLANTS' });
   });
 
   it('reads a positive plant density only', () => {

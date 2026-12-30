@@ -108,3 +108,12 @@ msgstr "É contabilizado o idioma guardado nas definições da conta, não o pa�
 
 msgid "Verwaltungsübersicht"
 msgstr "Visão geral da administração"
+
+msgid "Nutzer mit SSO-Verknüpfung"
+msgstr "Utilizadores com SSO associado"
+
+msgid "Nutzer ohne SSO-Verknüpfung"
+msgstr "Utilizadores sem SSO associado"
+
+msgid "SSO-Zahlen erfassen verknüpfte Anmeldemethoden, nicht tatsächliche Anmeldungen. Ein Konto mit mehreren Anbietern zählt bei jedem davon, die Anbieterzahlen können sich daher überschneiden."
+msgstr "Os valores de SSO contam métodos de início de sessão associados, não inícios de sessão reais. Uma conta com vários fornecedores conta em cada um deles, pelo que os valores por fornecedor podem sobrepor-se."

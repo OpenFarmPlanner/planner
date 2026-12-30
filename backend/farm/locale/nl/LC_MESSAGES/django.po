@@ -108,3 +108,12 @@ msgstr "Geteld wordt de taal die in de accountinstellingen is opgeslagen, niet h
 
 msgid "Verwaltungsübersicht"
 msgstr "Beheeroverzicht"
+
+msgid "Nutzer mit SSO-Verknüpfung"
+msgstr "Gebruikers met gekoppelde SSO"
+
+msgid "Nutzer ohne SSO-Verknüpfung"
+msgstr "Gebruikers zonder gekoppelde SSO"
+
+msgid "SSO-Zahlen erfassen verknüpfte Anmeldemethoden, nicht tatsächliche Anmeldungen. Ein Konto mit mehreren Anbietern zählt bei jedem davon, die Anbieterzahlen können sich daher überschneiden."
+msgstr "De SSO-cijfers tellen gekoppelde aanmeldmethoden, niet daadwerkelijke aanmeldingen. Een account met meerdere providers telt bij elk daarvan mee, dus de aantallen per provider kunnen elkaar overlappen."

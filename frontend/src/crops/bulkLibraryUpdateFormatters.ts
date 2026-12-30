@@ -1,11 +1,13 @@
 import type { TFunction } from 'i18next';
 import type { BulkLibraryFieldChange, BulkLibraryFieldGroup } from '../api/types';
+import type { Measurements } from '../utils/measurements';
 import { formatCropDetailRange } from './cropDetailFormatters';
 import {
-  formatMetersRangeAsCentimeters,
+  formatDepthRangeInMeters,
   formatPublicCropValueInFormUnits,
   getPublicCropFormUnitFieldLabel,
   isEmptyPublicValue,
+  type PublicCropValues,
 } from '../crop-library/components/publicCropLibrary/formatters';
 
 const LOGICAL_GROUP_LABEL_KEYS: Record<string, string> = {
@@ -39,12 +41,16 @@ function findFieldValue(
 }
 
 /** Localized label for one logical field group (single field or inseparable group). */
-export function getBulkLibraryGroupLabel(group: BulkLibraryFieldGroup, t: TFunction<'crops'>): string {
+export function getBulkLibraryGroupLabel(
+  group: BulkLibraryFieldGroup,
+  t: TFunction<'crops'>,
+  measurements: Measurements,
+): string {
   const groupKey = LOGICAL_GROUP_LABEL_KEYS[group.group];
   if (groupKey) {
-    return t(groupKey);
+    return t(groupKey, { unit: measurements.unit(group.group === 'sowing_depth' ? 'smallLength' : 'temperature') });
   }
-  return getPublicCropFormUnitFieldLabel(group.fields[0] ?? group.group, t);
+  return getPublicCropFormUnitFieldLabel(group.fields[0] ?? group.group, t, measurements);
 }
 
 /** Formats one side (local or library) of a logical field group in form units and active locale. */
@@ -52,8 +58,13 @@ export function formatBulkLibraryGroupValue(
   group: BulkLibraryFieldGroup,
   side: 'local' | 'public',
   t: TFunction<'crops'>,
-  locale: string,
+  measurements: Measurements,
+  cropValues?: PublicCropValues,
 ): string {
+  // Values of the group itself name the unit before those of the crop.
+  const values = { ...cropValues, ...Object.fromEntries(group.changes.map((change) => [
+    change.field, side === 'local' ? change.local_value : change.public_value,
+  ])) };
   const emptyLabel = t('library.publishWizard.comparison.empty');
   const read = (field: string) => findFieldValue(group.changes, field, side);
 
@@ -63,7 +74,8 @@ export function formatBulkLibraryGroupValue(
       change.field,
       side === 'local' ? change.local_value : change.public_value,
       t,
-      locale,
+      measurements,
+      values,
     );
   }
 
@@ -72,64 +84,64 @@ export function formatBulkLibraryGroupValue(
       const lower = toNumberOrNull(read('sowing_depth_m'));
       const upper = toNumberOrNull(read('sowing_depth_max_m'));
       if (lower === null && upper === null) return emptyLabel;
-      return formatMetersRangeAsCentimeters(lower, upper, locale, t) || emptyLabel;
+      return formatDepthRangeInMeters(lower, upper, t, measurements) || emptyLabel;
     }
     case 'germination_temperature_optimal': {
       const lower = toNumberOrNull(read('germination_temperature_optimal_min_c'));
       const upper = toNumberOrNull(read('germination_temperature_optimal_max_c'));
       if (lower === null && upper === null) return emptyLabel;
-      return formatCropDetailRange(lower, upper, 'celsius', t, locale) || emptyLabel;
+      return formatCropDetailRange(lower, upper, 'celsius', t, measurements) || emptyLabel;
     }
     case 'germination_days': {
       const lower = toNumberOrNull(read('germination_days_min'));
       const upper = toNumberOrNull(read('germination_days_max'));
       if (lower === null && upper === null) return emptyLabel;
-      return formatCropDetailRange(lower, upper, 'days', t, locale) || emptyLabel;
+      return formatCropDetailRange(lower, upper, 'days', t, measurements) || emptyLabel;
     }
     case 'stratification_days': {
       const lower = toNumberOrNull(read('stratification_days_min'));
       const upper = toNumberOrNull(read('stratification_days_max'));
       if (lower === null && upper === null) return emptyLabel;
-      return formatCropDetailRange(lower, upper, 'days', t, locale) || emptyLabel;
+      return formatCropDetailRange(lower, upper, 'days', t, measurements) || emptyLabel;
     }
     case 'stratification_temperature': {
       const lower = toNumberOrNull(read('stratification_temperature_min_c'));
       const upper = toNumberOrNull(read('stratification_temperature_max_c'));
       if (lower === null && upper === null) return emptyLabel;
-      return formatCropDetailRange(lower, upper, 'celsius', t, locale) || emptyLabel;
+      return formatCropDetailRange(lower, upper, 'celsius', t, measurements) || emptyLabel;
     }
     case 'cultivation': {
       const types = read('cultivation_types');
       if (!isEmptyPublicValue(types)) {
-        return formatPublicCropValueInFormUnits('cultivation_types', types, t, locale);
+        return formatPublicCropValueInFormUnits('cultivation_types', types, t, measurements, values);
       }
       const single = read('cultivation_type');
       return isEmptyPublicValue(single)
         ? emptyLabel
-        : formatPublicCropValueInFormUnits('cultivation_type', single, t, locale);
+        : formatPublicCropValueInFormUnits('cultivation_type', single, t, measurements, values);
     }
     case 'seed_rate': {
       const byCultivation = read('seed_rate_by_cultivation');
       if (!isEmptyPublicValue(byCultivation)) {
-        return formatPublicCropValueInFormUnits('seed_rate_by_cultivation', byCultivation, t, locale);
+        return formatPublicCropValueInFormUnits('seed_rate_by_cultivation', byCultivation, t, measurements, values);
       }
       const val = read('seed_rate_value');
       const unit = read('seed_rate_unit');
       if (isEmptyPublicValue(val)) return emptyLabel;
-      const formattedVal = formatPublicCropValueInFormUnits('seed_rate_value', val, t, locale);
+      const formattedVal = formatPublicCropValueInFormUnits('seed_rate_value', val, t, measurements, values);
       const formattedUnit = isEmptyPublicValue(unit)
         ? ''
-        : formatPublicCropValueInFormUnits('seed_rate_unit', unit, t, locale);
+        : formatPublicCropValueInFormUnits('seed_rate_unit', unit, t, measurements, values);
       return formattedUnit ? `${formattedVal} ${formattedUnit}` : formattedVal;
     }
     case 'seeding_requirement': {
       const val = read('seeding_requirement');
       const reqType = read('seeding_requirement_type');
       if (isEmptyPublicValue(val)) return emptyLabel;
-      const formattedVal = formatPublicCropValueInFormUnits('seeding_requirement', val, t, locale);
+      const formattedVal = formatPublicCropValueInFormUnits('seeding_requirement', val, t, measurements, values);
       const formattedType = isEmptyPublicValue(reqType)
         ? ''
-        : formatPublicCropValueInFormUnits('seeding_requirement_type', reqType, t, locale);
+        : formatPublicCropValueInFormUnits('seeding_requirement_type', reqType, t, measurements, values);
       return formattedType ? `${formattedVal} (${formattedType})` : formattedVal;
     }
     default: {
@@ -137,7 +149,7 @@ export function formatBulkLibraryGroupValue(
         .map((change) => {
           const val = side === 'local' ? change.local_value : change.public_value;
           if (isEmptyPublicValue(val)) return null;
-          return `${getPublicCropFormUnitFieldLabel(change.field, t)}: ${formatPublicCropValueInFormUnits(change.field, val, t, locale)}`;
+          return `${getPublicCropFormUnitFieldLabel(change.field, t, measurements)}: ${formatPublicCropValueInFormUnits(change.field, val, t, measurements, values)}`;
         })
         .filter((part): part is string => part !== null);
       return parts.length > 0 ? parts.join(' · ') : emptyLabel;

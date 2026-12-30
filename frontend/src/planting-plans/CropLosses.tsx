@@ -9,6 +9,7 @@ import { cropLossAPI } from '../api/api';
 import type { CropLoss } from '../api/types';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { DetailSection } from '../components/layout/DetailPrimitives';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
 import { formatCalendarDate } from '../utils/dateFormat';
 import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
@@ -27,6 +28,7 @@ type IncidentsResult = { revision: number; rows: CropLoss[] } | { revision: numb
 export function CropLosses({ planId, recordSeasonId, initialDate, onChanged }: CropLossesProps) {
   const { t, i18n } = useTranslation(['plantingPlans', 'common']);
   const locale = resolveSeasonDateLocale(i18n);
+  const measurements = useMeasurements();
   const deleteTitle = useId();
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<IncidentsResult>();
@@ -82,7 +84,7 @@ export function CropLosses({ planId, recordSeasonId, initialDate, onChanged }: C
         {rows.map(row => {
           const date = formatCalendarDate(row.date);
           const cause = t(`cropLosses.causes.${row.cause}`);
-          const extent = formatCropLossExtent(row, locale, t);
+          const extent = formatCropLossExtent(row, locale, t, measurements);
           return <ListItem key={row.id} divider disableGutters sx={{ py: 0.75, gap: 1, alignItems: 'flex-start' }}>
             <Stack spacing={0.25} sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
               <Typography variant="subtitle2">{[t(`cropLosses.types.${row.loss_type}`), cause, extent].filter(Boolean).join(' · ')}</Typography>

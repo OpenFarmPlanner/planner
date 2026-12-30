@@ -50,7 +50,7 @@
   "chart": {
     "forecastTable": "Tableau des prévisions",
     "title": "Répartition des rendements",
-    "tooltip": "{{period}} · {{crop}} : {{yield}} kg",
+    "tooltip": "{{period}} · {{crop}} : {{yield}} {{unit}}",
     "tooltipPeriod": "Période",
     "tooltipYield": "Rendement prévu",
     "yearBoundary": "Changement d'année : {{year1}} → {{year2}}"
@@ -96,7 +96,7 @@
     }
   },
   "cropYields": {
-    "title": "Rendement par m² et par culture",
+    "title": "Rendement par {{unit}} et par culture",
     "trend": "Évolution",
     "noTrend": "Aucune évolution comparable",
     "unassigned": "Sans affectation"
@@ -139,19 +139,19 @@
     "estimated": "{{value}} estimés",
     "unassigned": "{{value}} sans affectation",
     "assignedPlans": "Séries avec récolte affectée ({{count}})",
-    "noAreaYield": "Rendement par m² indisponible",
+    "noAreaYield": "Rendement par {{unit}} indisponible",
     "noMass": "Poids indisponible",
     "details": "Dates et observations",
     "activityDates": "Dates des activités selon la saison de culture",
     "openPlan": "Ouvrir la série",
-    "harvestedAreaYield": "Rendement par m² de surface récoltée",
+    "harvestedAreaYield": "Rendement par {{unit}} de surface récoltée",
     "chartTitle": "Quantités récoltées par saison",
     "chartEmpty": "Aucune quantité récoltée ni prévision pour cette sélection.",
     "chartValues": "Rendement pour {{season}} ({{period}})",
     "partialValue": "Valeur partielle",
     "missingMark": "– Valeur indisponible",
-    "forecastMassOnly": "Prévisions en kg uniquement",
+    "forecastMassOnly": "Prévisions en {{unit}} uniquement",
     "axis": "Quantité récoltée ({{unit}})",
-    "tableScope": "Les quantités récoltées sont rattachées à la saison de leur date. Le rendement enregistré par m² utilise la surface totale des séries auxquelles une récolte a été affectée."
+    "tableScope": "Les quantités récoltées sont rattachées à la saison de leur date. Le rendement enregistré par {{unit}} utilise la surface totale des séries auxquelles une récolte a été affectée."
   }
 }

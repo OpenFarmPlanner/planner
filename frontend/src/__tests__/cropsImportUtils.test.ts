@@ -16,6 +16,7 @@ import {
 import {
   buildImportPreviewMessages, groupImportPreview, hasActionableImportRows, isImportPreviewCurrent,
 } from '../pages/cropImportPreview';
+import { testMeasurements } from './helpers/measurements';
 
 const t = (key: string): string => key;
 
@@ -79,8 +80,8 @@ it.each(SUPPORTED_LANGUAGES)('uses the crop detail labels in import diffs and hi
     ['default_harvest_unit', 'piece', 'form.defaultHarvestUnit', 'form.harvestUnits.piece'],
   ]) {
     const label = translate(valueKey);
-    expect(formatHistoryChangeValue(raw, field, translate)).toBe(label);
-    expect(formatHistoryChangeValue(null, field, translate)).toBe(empty);
+    expect(formatHistoryChangeValue(raw, field, translate, testMeasurements())).toBe(label);
+    expect(formatHistoryChangeValue(null, field, translate, testMeasurements())).toBe(empty);
     expect(formatImportDiffChange({ field, current: '', new: raw }, translate, code))
       .toBe(`${translate(labelKey)}: ${empty} → ${label}`);
   }

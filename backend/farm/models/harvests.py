@@ -5,7 +5,10 @@ from decimal import Decimal
 from django.core.validators import MinValueValidator
 from django.db import models
 
+from farm.measurements import AREA_PLACES, QUANTITY_PLACES
+
 from .base import TimestampedModel
+from .measurement_fields import MeasurementDecimalField
 
 
 class HarvestUnit(models.TextChoices):
@@ -30,9 +33,10 @@ class HarvestRecord(TimestampedModel):
     project = models.ForeignKey("Project", on_delete=models.CASCADE, related_name="harvest_records")
     crop = models.ForeignKey("Crop", on_delete=models.CASCADE, related_name="harvest_records")
     date = models.DateField()
-    quantity = models.DecimalField(
-        max_digits=12,
-        decimal_places=3,
+    quantity = MeasurementDecimalField(
+        max_digits=21,
+        decimal_places=QUANTITY_PLACES,
+        metric_places=3,
         validators=[MinValueValidator(MIN_HARVEST_QUANTITY)],
     )
     unit = models.CharField(max_length=5, choices=HarvestUnit.choices)
@@ -88,14 +92,16 @@ class HarvestAllocation(TimestampedModel):
         on_delete=models.CASCADE,
         related_name="harvest_allocations",
     )
-    quantity = models.DecimalField(
-        max_digits=12,
-        decimal_places=3,
+    quantity = MeasurementDecimalField(
+        max_digits=21,
+        decimal_places=QUANTITY_PLACES,
+        metric_places=3,
         validators=[MinValueValidator(MIN_HARVEST_QUANTITY)],
     )
-    harvested_area_sqm = models.DecimalField(
-        max_digits=10,
-        decimal_places=3,
+    harvested_area_sqm = MeasurementDecimalField(
+        max_digits=17,
+        decimal_places=AREA_PLACES,
+        metric_places=3,
         null=True,
         blank=True,
         validators=[MinValueValidator(MIN_HARVEST_QUANTITY)],

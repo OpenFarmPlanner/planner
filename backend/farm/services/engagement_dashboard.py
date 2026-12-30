@@ -15,12 +15,14 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
+from allauth.socialaccount.models import SocialAccount
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Exists, F, Max, Min, Model, OuterRef, Q, QuerySet, Sum
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from accounts.models import GuestDemoSession, GuestDemoUsageDay
+from accounts.social_linking import PROVIDER_NAMES
 from farm.history.project_restore import CHECKPOINT_KEY
 from farm.models import (
     Bed,
@@ -125,6 +127,32 @@ class Share:
         if self.total == 0:
             return 0.0
         return round(100 * self.count / self.total, 1)
+
+
+@dataclass(frozen=True)
+class SsoProviderCount:
+    """Number of distinct users with an identity of one provider linked."""
+
+    label: str
+    users: int
+
+
+@dataclass(frozen=True)
+class SsoAdoption:
+    """Linked external login identities among registered users.
+
+    These are linked sign-in methods, not sign-in events. A user can appear
+    under several providers, so provider counts may add up to more than
+    `linked.count`.
+    """
+
+    linked: Share
+    providers: tuple[SsoProviderCount, ...]
+
+    @property
+    def unlinked(self) -> int:
+        """Return the number of users without any linked identity."""
+        return self.linked.total - self.linked.count
 
 
 @dataclass(frozen=True)
@@ -404,6 +432,7 @@ class EngagementDashboard:
     active_projects_7_days: int
     active_projects_30_days: int
     total_users: int
+    sso: SsoAdoption
     users_logged_in_30_days: int
     adoption: FeatureAdoption
     monthly_growth: list[MonthlyGrowth]
@@ -777,6 +806,32 @@ def usage_users(*, include_hidden: bool = False) -> QuerySet:
     return users if include_hidden else users.filter(is_superuser=False, is_staff=False)
 
 
+def _build_sso_adoption(users: QuerySet, total_users: int) -> SsoAdoption:
+    """Count linked login identities among `users` in two grouped queries.
+
+    Supported providers are always listed, even at zero; any other provider
+    found in the records follows them under its stored id.
+    """
+    identities = SocialAccount.objects.filter(user__in=users)
+    linked = identities.aggregate(users=Count('user_id', distinct=True))['users']
+    per_provider = dict(
+        identities.values('provider')
+        .annotate(users=Count('user_id', distinct=True))
+        .values_list('provider', 'users'),
+    )
+    provider_ids = [*PROVIDER_NAMES, *sorted(per_provider.keys() - PROVIDER_NAMES.keys())]
+    return SsoAdoption(
+        linked=Share(count=linked, total=total_users),
+        providers=tuple(
+            SsoProviderCount(
+                label=PROVIDER_NAMES.get(provider_id, provider_id),
+                users=per_provider.get(provider_id, 0),
+            )
+            for provider_id in provider_ids
+        ),
+    )
+
+
 def build_engagement_dashboard(
     now: datetime | None = None,
     *,
@@ -809,6 +864,7 @@ def build_engagement_dashboard(
     )
     total_projects = len(projects)
     user_qs = usage_users(include_hidden=include_hidden)
+    total_users = user_qs.count()
 
     return EngagementDashboard(
         projects=projects,
@@ -820,7 +876,8 @@ def build_engagement_dashboard(
         active_projects_30_days=sum(
             row.last_active is not None and row.last_active >= cutoff_30_days for row in projects
         ),
-        total_users=user_qs.count(),
+        total_users=total_users,
+        sso=_build_sso_adoption(user_qs, total_users),
         users_logged_in_30_days=user_qs.filter(last_login__gte=cutoff_30_days).count(),
         adoption=_build_adoption(projects),
         monthly_growth=_build_monthly_growth(projects),

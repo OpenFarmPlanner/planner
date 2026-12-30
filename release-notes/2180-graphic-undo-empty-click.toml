@@ -1,0 +1,28 @@
+id = "2180-graphic-undo-empty-click"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "In der Grafik hebt ein Klick ins Leere die Auswahl jetzt auch nach Rückgängig oder nach dem Duplizieren mehrerer Anbauflächen auf."
+
+[text.en]
+summary = "In the graphic view, a click on empty space now also clears the selection after undoing a removal or duplicating several areas."
+
+[text.fr]
+summary = "Dans la vue graphique, un clic dans le vide désélectionne désormais aussi après une suppression annulée ou la duplication de plusieurs surfaces."
+
+[text.es]
+summary = "En la vista gráfica, un clic en el vacío ahora también anula la selección tras deshacer una eliminación o duplicar varias superficies."
+
+[text.it]
+summary = "Nella vista grafica, un clic nel vuoto ora annulla la selezione anche dopo aver annullato una rimozione o duplicato più superfici."
+
+[text.pt]
+summary = "Na vista gráfica, um clique no vazio agora também limpa a seleção depois de anular uma remoção ou duplicar várias áreas."
+
+[text.nl]
+summary = "In de grafische weergave heft een klik op lege ruimte de selectie nu ook op na ongedaan verwijderen of na het dupliceren van meerdere teeltoppervlakken."
+
+[text.sv]
+summary = "I den grafiska vyn avmarkerar ett klick på tom yta nu även efter att en borttagning ångrats eller flera ytor duplicerats."

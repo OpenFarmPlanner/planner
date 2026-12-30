@@ -11,6 +11,7 @@ from typing import Any
 
 from django.utils import timezone
 
+from farm.measurements import area_from_sides
 from farm.models import Bed, Crop, Location, PlantingPlan, Project, Season, SeasonPattern
 from farm.services.bed_capacity import BedOccupancy, SuccessionRule, build_occupancy
 from farm.services.crop_display import format_crop_label, resolve_crop_display_name
@@ -569,5 +570,5 @@ def bed_area_on_date(bed: Bed, day: date, target: TargetIndex) -> Decimal | None
     if bed.area_sqm is not None:
         return Decimal(str(bed.area_sqm))
     if bed.length_m is not None and bed.width_m is not None:
-        return Decimal(str(bed.length_m * bed.width_m)).quantize(Decimal('0.01'))
+        return area_from_sides(bed.length_m, bed.width_m, 2)
     return None

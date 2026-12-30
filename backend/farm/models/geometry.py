@@ -10,7 +10,10 @@ presentation data and never live here. See docs/growing-area-geometry-history.md
 from django.db import models
 from django.db.models import Q
 
+from farm.measurements import AREA_PLACES
+
 from .base import TimestampedModel
+from .measurement_fields import MeasurementDecimalField
 from .projects import Project
 from .seasons import Season
 from .structure import Bed, Field, Location
@@ -124,8 +127,8 @@ class GrowingAreaGeometryVersion(TimestampedModel):
     state = models.CharField(max_length=10, choices=STATE_CHOICES, default=STATE_ACTIVE)
     length_m = models.FloatField(null=True, blank=True, help_text='Recorded length in metres.')
     width_m = models.FloatField(null=True, blank=True, help_text='Recorded width in metres.')
-    confirmed_area_sqm = models.DecimalField(
-        max_digits=14, decimal_places=2, null=True, blank=True,
+    confirmed_area_sqm = MeasurementDecimalField(
+        max_digits=22, decimal_places=AREA_PLACES, metric_places=2, null=True, blank=True,
         help_text='Recorded area in square metres; null when unknown.',
     )
     measurement_basis = models.CharField(

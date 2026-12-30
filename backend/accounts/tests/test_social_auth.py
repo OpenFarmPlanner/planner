@@ -788,6 +788,12 @@ class SocialInterfaceLanguageTest(SocialLoginTestCase):
                 self.assertEqual(UserProjectSettings.objects.get(user=user).ui_language, code)
                 self.client.logout()
 
+    def test_google_signup_saves_a_chosen_us_english(self) -> None:
+        response = self.complete_login('google', google_claims(locale='de'), language='en-US')
+
+        self.assertRedirectsToFrontend(response, '/app')
+        self.assertEqual(self.client.get('/api/auth/me/').json()['ui_language'], 'en-US')
+
     def test_google_signup_never_uses_google_profile_locale(self) -> None:
         response = self.complete_login('google', google_claims(locale='de'))
 

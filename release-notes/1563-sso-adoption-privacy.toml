@@ -1,0 +1,37 @@
+id = "1563-sso-adoption-privacy"
+category = "improved"
+highlight = false
+legal = true
+legal_document = "privacy"
+
+[text.de]
+summary = "Die Datenschutzerklärung nennt jetzt, dass wir zählen, wie viele Konten mit Google oder Microsoft verknüpft sind."
+details = "Im Abschnitt „Interne Nutzungsstatistik“ steht nun, dass wir verknüpfte Anmeldedienste als Summen zählen. Einzelne Anmeldungen erfassen wir dafür nicht."
+
+[text.en]
+summary = "The privacy policy now states that we count how many accounts are linked to Google or Microsoft."
+details = "The \"Internal usage statistics\" section now says that we count linked sign-in services as totals. We do not record individual sign-ins for this."
+
+[text.fr]
+summary = "La politique de confidentialité indique désormais que nous comptons les comptes associés à Google ou à Microsoft."
+details = "La section « Statistiques internes d’utilisation » précise désormais que nous comptons les services de connexion associés sous forme de totaux. Nous n’enregistrons pas les connexions individuelles à cette fin."
+
+[text.es]
+summary = "La política de privacidad indica ahora que contamos cuántas cuentas están vinculadas a Google o Microsoft."
+details = "La sección «Estadísticas internas de uso» indica ahora que contamos los servicios de inicio de sesión vinculados como totales. Para ello no registramos inicios de sesión individuales."
+
+[text.it]
+summary = "L’informativa sulla privacy indica ora che contiamo quanti account sono collegati a Google o Microsoft."
+details = "La sezione «Statistiche interne di utilizzo» indica ora che contiamo i servizi di accesso collegati in forma aggregata. A questo scopo non registriamo i singoli accessi."
+
+[text.pt]
+summary = "A política de privacidade indica agora que contamos quantas contas estão associadas ao Google ou à Microsoft."
+details = "A secção «Estatísticas internas de utilização» indica agora que contamos os serviços de início de sessão associados como totais. Para isso, não registamos inícios de sessão individuais."
+
+[text.nl]
+summary = "De privacyverklaring vermeldt nu dat we tellen hoeveel accounts aan Google of Microsoft zijn gekoppeld."
+details = "Het gedeelte „Interne gebruiksstatistieken” vermeldt nu dat we gekoppelde aanmelddiensten als totalen tellen. Afzonderlijke aanmeldingen leggen we daarvoor niet vast."
+
+[text.sv]
+summary = "Integritetspolicyn anger nu att vi räknar hur många konton som är kopplade till Google eller Microsoft."
+details = "Avsnittet ”Intern användningsstatistik” anger nu att vi räknar kopplade inloggningstjänster som totalsummor. Enskilda inloggningar registreras inte för detta."

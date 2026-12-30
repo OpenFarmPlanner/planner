@@ -25,11 +25,8 @@ import {
   type HierarchyRowSaveDeps,
   type HierarchyValidationErrorField,
 } from "../utils/hierarchyRowSave";
-import {
-  formatLocalizedNumberForInput,
-  parseLocalizedNumber,
-  resolveLocaleFromLanguage,
-} from "../../../utils/numberLocalization";
+import { useMeasurements } from "../../../hooks/useMeasurements";
+import type { Measurements } from "../../../utils/measurements";
 import type { HierarchyRow } from "../utils/types";
 import type { MobileHierarchyRow } from "../hooks/useMobileHierarchyRows";
 import type { HierarchyRowAction } from "../hooks/useMobileHierarchyRowOperations";
@@ -69,21 +66,30 @@ interface SheetFormValues {
   notes: string;
 }
 
+/** The dimensions the sheet opens with: the row's, or the defaults of a new bed. */
+function getInitialDimensions(
+  mode: "edit" | "create",
+  row: MobileHierarchyRow | null,
+  createContext?: HierarchyEditSheetCreateContext,
+): BedDimensions {
+  return (mode === "edit" ? row : null) ?? getNewBedDimensions(
+    mode === "create" && createContext?.nodeType === "bed" ? createContext.bedDefaults : undefined,
+  );
+}
+
 function buildInitialValues(
   mode: "edit" | "create",
   row: MobileHierarchyRow | null,
-  locale: string,
+  measurements: Measurements,
   createContext?: HierarchyEditSheetCreateContext,
 ): SheetFormValues {
   const existing = mode === "edit" ? row : null;
-  const dimensions = existing ?? getNewBedDimensions(
-    mode === "create" && createContext?.nodeType === "bed" ? createContext.bedDefaults : undefined,
-  );
+  const dimensions = getInitialDimensions(mode, row, createContext);
   const format = (existing?.type ?? createContext?.nodeType) === "bed" ? bedDimensionInputFormat : undefined;
   return {
     name: existing?.name ?? "",
-    length: typeof dimensions.length_m === "number" ? formatLocalizedNumberForInput(dimensions.length_m, locale, format) : "",
-    width: typeof dimensions.width_m === "number" ? formatLocalizedNumberForInput(dimensions.width_m, locale, format) : "",
+    length: typeof dimensions.length_m === "number" ? measurements.input(dimensions.length_m, "length", format) : "",
+    width: typeof dimensions.width_m === "number" ? measurements.input(dimensions.width_m, "length", format) : "",
     notes: existing?.notes ?? "",
   };
 }
@@ -99,14 +105,14 @@ export function HierarchyEditSheet({
   onSaved,
   saveDeps,
 }: HierarchyEditSheetProps) {
-  const { t, i18n } = useTranslation(["hierarchy", "common"]);
+  const { t } = useTranslation(["hierarchy", "common"]);
   const titleId = useId();
-  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
+  const measurements = useMeasurements();
 
   const nodeType = mode === "create" ? createContext?.nodeType ?? "field" : row?.type ?? "field";
 
-  const [values, setValues] = useState<SheetFormValues>(() => buildInitialValues(mode, row, locale, createContext));
-  const [initialValues, setInitialValues] = useState<SheetFormValues>(() => buildInitialValues(mode, row, locale, createContext));
+  const [values, setValues] = useState<SheetFormValues>(() => buildInitialValues(mode, row, measurements, createContext));
+  const [initialValues, setInitialValues] = useState<SheetFormValues>(() => buildInitialValues(mode, row, measurements, createContext));
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<HierarchyValidationErrorField, string>>>({});
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [pendingCloseAction, setPendingCloseAction] = useState<HierarchyRowAction | null>(null);
@@ -117,7 +123,7 @@ export function HierarchyEditSheet({
     if (!open) {
       return;
     }
-    const nextValues = buildInitialValues(mode, row, locale, createContext);
+    const nextValues = buildInitialValues(mode, row, measurements, createContext);
     setValues(nextValues);
     setInitialValues(nextValues);
     setFieldErrors({});
@@ -170,9 +176,11 @@ export function HierarchyEditSheet({
     setConfirmDiscardOpen(true);
   };
 
+  const initialDimensions = getInitialDimensions(mode, row, createContext);
+  const parsedLength = measurements.parse(values.length, "length", initialDimensions.length_m);
+  const parsedWidth = measurements.parse(values.width, "length", initialDimensions.width_m);
+
   const liveArea = useMemo(() => {
-    const parsedLength = parseLocalizedNumber(values.length, locale);
-    const parsedWidth = parseLocalizedNumber(values.width, locale);
     const probeRow: HierarchyRow = {
       id: "probe",
       type: nodeType,
@@ -181,10 +189,10 @@ export function HierarchyEditSheet({
       width_m: parsedWidth,
       area_sqm: mode === "edit" ? row?.area_sqm : undefined,
     };
-    const area = calculateAreaValue(probeRow);
+    const area = calculateAreaValue(probeRow, measurements.system);
     const numericArea = typeof area === "number" ? area : Number(area);
     return Number.isFinite(numericArea) ? numericArea : undefined;
-  }, [nodeType, values.length, values.width, locale, mode, row?.area_sqm]);
+  }, [nodeType, parsedLength, parsedWidth, measurements.system, mode, row?.area_sqm]);
 
   const breadcrumb = ancestors.length
     ? ancestors.map((ancestor) => ancestor.name).join(" › ")
@@ -197,8 +205,6 @@ export function HierarchyEditSheet({
       : t("hierarchy:mobile.sheet.createTitle", { type: typeLabel });
 
   const buildRowForSave = (): HierarchyRow => {
-    const parsedLength = parseLocalizedNumber(values.length, locale);
-    const parsedWidth = parseLocalizedNumber(values.width, locale);
     if (values.length.trim() !== "" && (parsedLength === null || !Number.isFinite(parsedLength))) {
       throw new Error(t("validation.lengthNotANumber"));
     }
@@ -335,7 +341,7 @@ export function HierarchyEditSheet({
             <Stack direction="row" spacing={2}>
               <TextField
                 sx={{ flex: 1 }}
-                label={t("hierarchy:columns.length")}
+                label={t("hierarchy:columns.length", { unit: measurements.unit("length") })}
                 value={values.length}
                 onChange={(event) => setValues((prev) => ({ ...prev, length: event.target.value }))}
                 error={Boolean(fieldErrors.length)}
@@ -344,7 +350,7 @@ export function HierarchyEditSheet({
               />
               <TextField
                 sx={{ flex: 1 }}
-                label={t("hierarchy:columns.width")}
+                label={t("hierarchy:columns.width", { unit: measurements.unit("length") })}
                 value={values.width}
                 onChange={(event) => setValues((prev) => ({ ...prev, width: event.target.value }))}
                 error={Boolean(fieldErrors.width)}
@@ -355,7 +361,7 @@ export function HierarchyEditSheet({
             <Typography variant="body2" color={fieldErrors.area ? "error" : "text.secondary"}>
               {t("hierarchy:mobile.sheet.calculatedArea")}:{" "}
               {liveArea !== undefined
-                ? `${formatLocalizedNumberForInput(liveArea, locale)} ${t("common:units.squareMeters")}`
+                ? `${measurements.input(liveArea, "area")} ${measurements.unit("area")}`
                 : "—"}
             </Typography>
             {fieldErrors.area ? (

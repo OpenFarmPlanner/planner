@@ -6,6 +6,7 @@ import {
 import { isAxiosError } from 'axios';
 import { cropLossAPI } from '../api/api';
 import type { CropLoss, CropLossCause, CropLossType, CropLossUnit } from '../api/types';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
 import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { formatLocalizedNumberForInput, parseLocalizedNumber } from '../utils/numberLocalization';
@@ -35,14 +36,20 @@ export function CropLossDialog({
 }: CropLossDialogProps) {
   const { t, i18n } = useTranslation(['plantingPlans', 'common']);
   const locale = resolveSeasonDateLocale(i18n);
+  const measurements = useMeasurements();
   const titleId = useId();
   const small = useMediaQuery(theme => theme.breakpoints.down('sm'));
   const [date, setDate] = useState(incident?.date ?? initialDate);
   const [lossType, setLossType] = useState<CropLossType>(incident?.loss_type ?? 'partial');
   const [cause, setCause] = useState<CropLossCause | ''>(incident?.cause ?? '');
   const [unit, setUnit] = useState<CropLossUnit>(incident?.extent_unit || 'percent');
-  const [extent, setExtent] = useState(() => incident?.extent_value != null
-    ? formatLocalizedNumberForInput(Number(incident.extent_value), locale) : '');
+  const [storedExtent] = useState(() => {
+    if (incident?.extent_value == null) return null;
+    const { extent_value: value, extent_unit: storedUnit } = incident;
+    return { value, unit: storedUnit, text: storedUnit === 'sqm'
+      ? measurements.input(Number(value), 'area') : formatLocalizedNumberForInput(Number(value), locale) };
+  });
+  const [extent, setExtent] = useState(storedExtent?.text ?? '');
   const [note, setNote] = useState(incident?.note ?? '');
   const [error, setError] = useState<FormError>();
   const [saving, setSaving] = useState(false);
@@ -62,15 +69,24 @@ export function CropLossDialog({
     if (!cause) { setError('cause'); return; }
     const raw = partial ? extent.trim() : '';
     const amount = raw ? parseLocalizedNumber(raw, locale) : null;
+    // The stored value can be finer than its text and than an entry.
+    const unchanged = storedExtent?.unit === unit && storedExtent.text === raw;
     if (raw && (amount === null || amount < 0 || amount >= 1_000_000_000
-      || Math.round(amount * 1_000) / 1_000 !== amount
+      || (!unchanged && Math.round(amount * 1_000) / 1_000 !== amount)
       || (unit === 'percent' && amount > 100) || (unit === 'plants' && !Number.isInteger(amount)))) {
       setError('extent');
       return;
     }
+    // Areas in ft² have the two decimals they are shown with.
+    const area = (value: number) => measurements.toMetric(
+      measurements.system === 'metric' ? value : Number(value.toFixed(2)), 'area',
+    );
+    const extentValue = amount === null ? null
+      : unchanged && storedExtent ? storedExtent.value
+        : String(unit === 'sqm' ? area(amount) : amount);
     const data = {
       date, loss_type: lossType, cause, note,
-      extent_value: amount === null ? null : String(amount),
+      extent_value: extentValue,
       extent_unit: amount === null ? '' as const : unit,
     };
     setSaving(true);
@@ -140,7 +156,7 @@ export function CropLossDialog({
             <TextField fullWidth select label={t('cropLosses.unit')} value={unit} disabled={saving}
               slotProps={selectMenuProps}
               onChange={event => { setUnit(event.target.value as CropLossUnit); }}>
-              {LOSS_UNITS.map(value => <MenuItem key={value} value={value}>{t(`cropLosses.units.${value}`)}</MenuItem>)}
+              {LOSS_UNITS.map(value => <MenuItem key={value} value={value}>{t(`cropLosses.units.${value}`, { unit: measurements.unit('area') })}</MenuItem>)}
             </TextField>
           </Stack>
           {canApplySuggestedPlants && suggestedAffectedPlants != null && (

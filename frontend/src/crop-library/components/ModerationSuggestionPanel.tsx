@@ -10,6 +10,7 @@ import { useTranslation } from '../../i18n';
 import { aiSuggestionLabelKey } from '../changeProposalBulk';
 import { groupLabel } from '../changeProposalReview';
 import { isPublicHttpUrl } from '../provenanceGroups';
+import { useMeasurements } from '../../hooks/useMeasurements';
 
 const PREFIX = 'library.moderation.contributions.aiSuggestion';
 
@@ -80,6 +81,7 @@ export default function ModerationSuggestionPanel({
   onUse,
 }: ModerationSuggestionPanelProps) {
   const { t } = useTranslation('crops');
+  const measurements = useMeasurements();
   const titleId = useId();
   const labelKey = aiSuggestionLabelKey(suggestion);
   const groupsByKey = new Map(review.groups.map((group) => [group.key, group]));
@@ -143,7 +145,7 @@ export default function ModerationSuggestionPanel({
               {groupDecisions.map((item) => (
                 <Typography component="li" variant="body2" key={item.group} sx={{ overflowWrap: 'anywhere' }}>
                   {t(`${PREFIX}.groupDecision.${item.decision}`, {
-                    group: groupLabel(groupsByKey.get(item.group)?.fields ?? [], t),
+                    group: groupLabel(groupsByKey.get(item.group)?.fields ?? [], t, measurements),
                   })}
                   {item.note ? (
                     <Box component="span" sx={{ display: 'block', whiteSpace: 'pre-wrap', color: 'text.secondary' }}>
