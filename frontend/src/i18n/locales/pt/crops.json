@@ -1679,7 +1679,12 @@
           "rejectOnly": "Esta contribuição só pode ser rejeitada.",
           "approvePartial": "Aprovar em parte",
           "partialSuccess": "A contribuição foi aprovada em parte.",
-          "resultInvalid": "Os valores aprovados não formam sozinhos um registo válido. Aprova ou rejeita em conjunto os grupos relacionados."
+          "resultInvalid": "Os valores aprovados não formam sozinhos um registo válido. Aprova ou rejeita em conjunto os grupos relacionados.",
+          "earlierDeclined": {
+            "labelWithDate": "Não aceite anteriormente · {{date}}",
+            "label": "Não aceite anteriormente",
+            "openContribution": "Abrir contribuição anterior"
+          }
         },
         "revisionChip": "Rev. {{revision}}",
         "mergeCandidates": {

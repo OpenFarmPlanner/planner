@@ -160,6 +160,8 @@ const canonicalFields: Record<string, string> = {
   soil_description: 'hierarchy:siteConditions.labels.soil_description',
   wind_exposure: 'hierarchy:siteConditions.labels.wind_exposure',
   water_supply: 'hierarchy:siteConditions.labels.water_supply',
+  crop_family: 'crops:form.cropFamily',
+  nutrient_demand: 'crops:form.nutrientDemand',
   rotation_break_years: 'crops:form.rotationBreakYears',
   expected_yield: 'crops:form.expectedYield',
   thousand_kernel_weight_g: 'crops:form.thousandKernelWeightLabel',
@@ -233,6 +235,8 @@ const structuredValidationKeys: Record<string, string> = {
   rows_not_for_individual_plants: 'plantingPlans:validation.rowsNotForIndividualPlants',
   // Every planting-plan write path, spreadsheet import aside (`farm/services/actual_dates.py`, #3205).
   actual_date_in_future: 'plantingPlans:actualDates.futureDate',
+  // Species-invariant field on a linked variety contradicting the general crop (`farm/crops/serializers/crops.py`, #3308).
+  species_invariant_conflict: 'common:validation.speciesInvariantConflict',
 };
 /** Codes whose message already names what is wrong, so no field label is prefixed. */
 const standaloneCodes: Record<string, string> = {

@@ -226,6 +226,35 @@ describe('extractApiErrorMessage', () => {
     },
   );
 
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'localizes species_invariant_conflict with field label in %s without reporting an incident (#3308)',
+    async (language) => {
+      await loadLanguages([language]);
+      const t = i18n.getFixedT(language, ['crops', 'common']);
+      const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+      const message = t('common:validation.speciesInvariantConflict');
+      expect(message).not.toBe('validation.speciesInvariantConflict');
+      for (const [field, labelKey] of [
+        ['crop_family', 'crops:form.cropFamily'],
+        ['nutrient_demand', 'crops:form.nutrientDemand'],
+        ['rotation_break_years', 'crops:form.rotationBreakYears'],
+      ] as const) {
+        const onFields = vi.fn();
+        const error = createAxiosError(400, {
+          [field]: [
+            'This field belongs to the general crop, which already holds a different value. Change it on the general crop instead.',
+          ],
+          code: 'validation_error',
+          field_errors: { [field]: [{ code: 'species_invariant_conflict' }] },
+        }, `crop_update ${field}:species_invariant_conflict`);
+        expect(extractApiErrorMessage(error, t, fallbackMessage, 'crop_save', onFields))
+          .toBe(`${t(labelKey)}: ${message}`);
+        expect(onFields).toHaveBeenCalledWith({ [field]: message });
+      }
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
+
   it('localizes a parcel dimension conflict in the growing areas view', async () => {
     await loadLanguages(['fr']);
     const t = i18n.getFixedT('fr', 'hierarchy');

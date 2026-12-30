@@ -37,6 +37,8 @@ Nas **Definições da conta**, escolhe-se **Deixar a função de moderação** e
 
 Para aprovar, pelo menos um grupo tem de ser aplicado. Num registo novo, o nome e a espécie cultivada são sempre aceites; se estiverem errados, rejeita-se a contribuição inteira.
 
+Se exatamente o mesmo valor da mesma pessoa já não tiver sido aceite para este registo, a janela assinala o campo com **Não aceite anteriormente**, a data, o comentário anterior e a ligação **Abrir contribuição anterior** (com a decisão e as mensagens). A indicação não aparece para um valor alterado, nem depois de uma aprovação anulada ou de uma rejeição reaberta.
+
 ### Quando os valores mudaram entretanto
 
 Se um valor mudou na biblioteca depois da proposta, aparecem **Ao submeter**, **Atual** e **Proposto**. Está pré-selecionado **Manter o valor atual**; **Usar a proposta** substitui o valor mais recente. Se o registo mudar durante a análise, nada é guardado e analisa-se o novo estado. Se a espécie cultivada ou o estado do registo mudaram, ou se se pretende restaurar uma versão antiga, um conflito só pode ser rejeitado.

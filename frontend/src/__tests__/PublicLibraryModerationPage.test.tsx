@@ -434,6 +434,65 @@ describe('PublicLibraryModerationPage', () => {
     expect(screen.getByRole('dialog', { name: 'Beitrag prüfen' })).toBeInTheDocument();
   });
 
+  it('opens a partially approved contribution linked via ?contributionId= with per-field outcomes and messages (#3360)', async () => {
+    const baseProposal = (await apiMocks.pendingChangeProposals()).data.results[0];
+    const partialProposal = {
+      ...baseProposal,
+      id: 77,
+      status: 'partially_approved' as const,
+      reviewed_by_label: 'Moderator Anna',
+      reviewed_at: '2026-12-27T10:30:00Z',
+      review_note: 'Danke für den Vorschlag.',
+      group_decisions: [
+        {
+          group: 'growth_duration_days',
+          fields: ['growth_duration_days'],
+          decision: 'accept' as const,
+          note: '',
+        },
+        {
+          group: 'row_spacing_m',
+          fields: ['row_spacing_m'],
+          decision: 'reject' as const,
+          note: 'Bitte eine Quelle für 40 cm angeben.',
+        },
+      ],
+    };
+    const message = {
+      id: 19,
+      kind: 'message',
+      author_role: 'contributor',
+      author_label: 'Mara',
+      is_self: false,
+      status: null,
+      body: 'Der Abstand stammt aus unserem Versuch.',
+      created_at: '2026-12-28T09:00:00Z',
+      handled: true,
+    };
+    apiMocks.moderatorContributionMessages.mockResolvedValue({
+      data: {
+        contribution: 77,
+        status: 'partially_approved',
+        entries: [message],
+        state: 'reply_handled',
+        max_length: 2000,
+        can_send: true,
+        has_unhandled_reply: false,
+        proposal: partialProposal,
+      },
+    });
+
+    renderPage('/app/public-library-moderation?contributionId=77');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+    expect(apiMocks.moderatorContributionMessages).toHaveBeenCalledWith(77);
+    expect(await within(dialog).findByText('Der Abstand stammt aus unserem Versuch.')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Teilweise angenommen/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Bitte eine Quelle für 40 cm angeben\./)).toBeInTheDocument();
+    expect(within(dialog).getByText('Danke für den Vorschlag.')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Annehmen' })).not.toBeInTheDocument();
+  });
+
   it('lists contributions with new replies in their own view (#2753)', async () => {
     const user = userEvent.setup();
     renderPage();

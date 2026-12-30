@@ -214,7 +214,8 @@
     "numberTooLarge": "Diese Zahl ist zu groß.",
     "maxDecimalPlaces": "Gib höchstens {{limit}} Nachkommastellen ein.",
     "relatedMissing": "Die Auswahl existiert nicht mehr. Lade die Seite neu und wähle erneut.",
-    "notInProject": "Die Auswahl gehört nicht zum aktiven Projekt. Lade die Seite neu und wähle erneut."
+    "notInProject": "Die Auswahl gehört nicht zum aktiven Projekt. Lade die Seite neu und wähle erneut.",
+    "speciesInvariantConflict": "Dieser Wert gehört zur allgemeinen Kultur, die bereits einen anderen Wert hat. Ändere ihn stattdessen bei der allgemeinen Kultur."
   },
   "projectRequired": {
     "noProjectsTitle": "Du hast noch kein Projekt.",

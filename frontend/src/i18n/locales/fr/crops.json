@@ -1681,7 +1681,12 @@
           "rejectOnly": "Cette contribution ne peut être que refusée.",
           "approvePartial": "Approuver en partie",
           "partialSuccess": "La contribution a été approuvée en partie.",
-          "resultInvalid": "Les valeurs approuvées ne forment pas à elles seules une fiche valide. Approuvez ou refusez ensemble les groupes liés."
+          "resultInvalid": "Les valeurs approuvées ne forment pas à elles seules une fiche valide. Approuvez ou refusez ensemble les groupes liés.",
+          "earlierDeclined": {
+            "labelWithDate": "Déjà non accepté · {{date}}",
+            "label": "Déjà non accepté",
+            "openContribution": "Ouvrir la contribution précédente"
+          }
         },
         "revisionChip": "Rév. {{revision}}",
         "mergeCandidates": {

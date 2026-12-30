@@ -1,0 +1,28 @@
+id = "3360-earlier-declined-decision"
+category = "improved"
+highlight = false
+audience = "moderators"
+
+[text.de]
+summary = "Wird ein nicht übernommener Wert unverändert erneut vorgeschlagen, zeigt der Prüfdialog Datum, frühere Rückmeldung und einen Link zum früheren Beitrag."
+
+[text.en]
+summary = "When a declined value is proposed again unchanged, the review dialog shows the date, earlier feedback and a link to the earlier contribution."
+
+[text.fr]
+summary = "Si une personne propose à nouveau à l’identique une valeur déjà refusée, l’examen affiche la date, le retour précédent et un lien vers la contribution."
+
+[text.es]
+summary = "Si alguien propone de nuevo sin cambios un valor ya no aceptado, la revisión muestra la fecha, el comentario anterior y un enlace a esa contribución."
+
+[text.it]
+summary = "Se qualcuno propone di nuovo invariato un valore già non accettato, l’esame mostra la data, il riscontro precedente e un link al contributo precedente."
+
+[text.pt]
+summary = "Quando alguém propõe novamente sem alterações um valor já não aceite, a revisão mostra a data, o comentário anterior e uma ligação para essa contribuição."
+
+[text.nl]
+summary = "Stelt iemand een eerder niet overgenomen waarde ongewijzigd opnieuw voor, dan toont het venster de datum, de eerdere feedback en een link naar die bijdrage."
+
+[text.sv]
+summary = "Om någon föreslår ett tidigare inte godkänt värde oförändrat igen visar granskningen datum, tidigare återkoppling och en länk till det tidigare bidraget."
