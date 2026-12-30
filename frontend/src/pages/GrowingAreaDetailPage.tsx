@@ -21,7 +21,10 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import SaveIcon from '@mui/icons-material/Save';
 import CloseIcon from '@mui/icons-material/Close';
 
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
+import type { MeasurementKind } from '../utils/measurementConversion';
+import type { Measurements } from '../utils/measurements';
 import PageContainer from '../components/layout/PageContainer';
 import { DetailGrid, DetailRow, DetailSection } from '../components/layout/DetailPrimitives';
 import { DetailPageActions, type DetailPagePrimaryAction } from '../components/layout/DetailPageActions';
@@ -78,20 +81,25 @@ import {
   getSiteConditionValueLabel,
 } from '../components/hierarchy/siteConditionLabels';
 
-const formatNumber = (value: number | null | undefined, locale: string): string | null => (
-  typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString(locale) : null
+const formatLength = (value: number | null | undefined, measurements: Measurements): string | null => (
+  typeof value === 'number' && Number.isFinite(value) ? measurements.number(value, 'length') : null
 );
 
 const knownArea = (area: Location | Field | Bed): number | null =>
   getMeasuredArea(area) ?? (Number(area.area_sqm) > 0 ? Number(area.area_sqm) : null);
 
-const toDraft = (resolved: ResolvedGrowingAreaEntity): GrowingAreaDetailDraft => {
+const toDraft = (
+  resolved: ResolvedGrowingAreaEntity, { system, toDisplay }: Measurements,
+): GrowingAreaDetailDraft => {
   const entity = resolved.entity as Location & Field & Bed;
+  const shown = (value: number | string | null | undefined, kind: MeasurementKind): string => (
+    value == null ? '' : String(system === 'metric' ? value : toDisplay(Number(value), kind))
+  );
   return {
     name: entity.name ?? '',
-    length_m: entity.length_m == null ? '' : String(entity.length_m),
-    width_m: entity.width_m == null ? '' : String(entity.width_m),
-    area_sqm: entity.area_sqm == null ? '' : String(entity.area_sqm),
+    length_m: shown(entity.length_m, 'length'),
+    width_m: shown(entity.width_m, 'length'),
+    area_sqm: shown(entity.area_sqm, 'area'),
     light_condition: entity.light_condition ?? '',
     soil_moisture: entity.soil_moisture ?? '',
     irrigation: entity.irrigation ?? '',
@@ -132,6 +140,7 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
   const { activeProjectId, activeProjectMembership } = useProjectRequirement();
   const { t, i18n } = useTranslation(['hierarchy', 'locations', 'common', 'fields']);
   const locale = resolveSeasonDateLocale(i18n);
+  const measurements = useMeasurements();
   const navigate = useNavigate();
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -173,7 +182,7 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
     [beds, fields, id, locations, type],
   );
 
-  const savedDraft = useMemo(() => (resolved ? toDraft(resolved) : null), [resolved]);
+  const savedDraft = useMemo(() => (resolved ? toDraft(resolved, measurements) : null), [measurements, resolved]);
   const isDirty = Boolean(isEditing && draft && savedDraft && !sameDraft(draft, savedDraft));
   useNavigationBlocker(isDirty, t('hierarchy:details.unsavedChanges'));
 
@@ -214,8 +223,13 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
       setSaveError(t('hierarchy:validation.nameRequired'));
       return;
     }
-    const lengthM = parseDimensionValue(draft.length_m);
-    const widthM = parseDimensionValue(draft.width_m);
+    const { length_m: storedLengthM, width_m: storedWidthM, area_sqm: storedAreaSqm } = resolved.entity as Location & Field & Bed;
+    const enteredSide = (value: string, stored: number | null | undefined) => {
+      const side = parseDimensionValue(value);
+      return typeof side === 'number' ? measurements.toMetric(side, 'length', stored) : side;
+    };
+    const lengthM = enteredSide(draft.length_m, storedLengthM);
+    const widthM = enteredSide(draft.width_m, storedWidthM);
     if (lengthM === undefined || widthM === undefined) {
       setSaveError(t('hierarchy:validation.lengthNotANumber'));
       return;
@@ -239,7 +253,10 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
     try {
       if (editing === 'correction') {
         if (!correctionMatch || id === null) return;
-        const area = normalizeAreaValue(parseAreaValue(draft.area_sqm));
+        const enteredArea = parseAreaValue(draft.area_sqm);
+        const area = normalizeAreaValue(enteredArea === undefined ? undefined : measurements.toMetric(
+          enteredArea, 'area', storedAreaSqm == null ? null : Number(storedAreaSqm),
+        ));
         if (declaredArea && (!area || area <= 0)) {
           setSaveError(t('hierarchy:validation.areaMustBePositive'));
           return;
@@ -577,6 +594,7 @@ function GrowingAreaReadView({
   relatedState: ReturnType<typeof relatedGrowingAreaDetail>;
 }) {
   const { t } = useTranslation(['hierarchy', 'locations', 'common']);
+  const measurements = useMeasurements();
   const { type } = resolved;
   const entity = resolved.entity as Location & Field & Bed;
   const measuredArea = getMeasuredArea(entity);
@@ -590,7 +608,7 @@ function GrowingAreaReadView({
     if (bed.id != null && resolved.bedIds.has(bed.id)) bedsByField.set(bed.field, (bedsByField.get(bed.field) ?? 0) + 1);
   }
   const count = (value: number) => formatLocalizedNumber(value, locale);
-  const areaText = (value: number) => `${formatLocalizedNumber(value, locale, { maximumFractionDigits: 2 })} ${t('common:units.squareMeters')}`;
+  const areaText = (value: number) => measurements.text(value, 'area', { maximumFractionDigits: 2 });
 
   const cultivationEnvironmentRow = type !== 'location' && resolved.effectiveCultivationEnvironment.value ? (
     <DetailRow
@@ -635,12 +653,12 @@ function GrowingAreaReadView({
         title={t('hierarchy:details.sections.geometry')}
         mobileColumns={2}
         rows={[
-          text('length_m', t('hierarchy:columns.length'), formatNumber(entity.length_m, locale)),
-          text('width_m', t('hierarchy:columns.width'), formatNumber(entity.width_m, locale)),
+          text('length_m', t('hierarchy:columns.length', { unit: measurements.unit('length') }), formatLength(entity.length_m, measurements)),
+          text('width_m', t('hierarchy:columns.width', { unit: measurements.unit('length') }), formatLength(entity.width_m, measurements)),
           type !== 'bed' && measuredArea !== null
             ? text('area', t('hierarchy:details.coverage.gross'),
               areaText(measuredArea))
-            : text('area', t('hierarchy:columns.area'), area === null ? null : areaText(area)),
+            : text('area', t('hierarchy:columns.area', { unit: measurements.unit('area') }), area === null ? null : areaText(area)),
           type === 'location' ? text('parcel-count', t('hierarchy:details.sections.children.location'), count(resolved.fieldIds.size)) : null,
           type !== 'bed' ? text('bed-count', t('hierarchy:details.sections.children.field'), count(resolved.bedIds.size)) : null,
           type !== 'bed' ? <GrowingAreaCoverageRows key="coverage" resolved={resolved} locale={locale} refreshHierarchy={refreshHierarchy} /> : null,

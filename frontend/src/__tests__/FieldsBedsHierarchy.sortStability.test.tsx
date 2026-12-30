@@ -5,7 +5,7 @@ import type { GridColDef } from '@mui/x-data-grid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import FieldsBedsHierarchy from '../pages/FieldsBedsHierarchy';
-import { mockT } from './helpers/testI18n';
+import { mockUseTranslationReturn } from './helpers/testI18n';
 
 // Regression coverage for: renaming or creating a row in a sorted
 // Anbauflächen table used to immediately re-sort the visible table to the
@@ -39,7 +39,7 @@ const {
 }));
 
 vi.mock('../i18n', () => ({
-  useTranslation: () => ({ t: mockT }),
+  useTranslation: () => mockUseTranslationReturn,
 }));
 
 vi.mock('../commands/useCommandContext', () => ({

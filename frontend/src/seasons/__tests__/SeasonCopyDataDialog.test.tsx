@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ParcelRotationSummary, Season, SeasonCopyPreview } from '../../api/types';
+import { UsCustomaryProject } from '../../__tests__/helpers/unitSystem';
 import { SeasonCopyDataDialog } from '../SeasonCopyDataDialog';
 
 const { copyPreviewMock } = vi.hoisted(() => ({ copyPreviewMock: vi.fn() }));
@@ -113,6 +114,27 @@ describe('SeasonCopyDataDialog', () => {
     expect(entries[0]).toHaveTextContent('Berechnete Pflanzenzahl 240 → 120');
     // Same bed: named once, unchanged values left out.
     expect(entries[1]).toHaveTextContent(/^Salat · Ost 3$/);
+  });
+
+  it('shows changed areas in square feet in a project with US units (#3231)', async () => {
+    const user = userEvent.setup();
+    copyPreviewMock.mockResolvedValue({
+      data: {
+        ...emptyPreview, total: 1, conflict_free_count: 1, unplaced_layout_count: 1,
+        unplaced_layout_plans: [{
+          source_plan_id: 1, crop: 'Radieschen', source_bed_id: 12, source_bed: 'Ost 2',
+          target_bed_id: 22, target_bed: 'West 2', old_area_sqm: 23.22576, new_area_sqm: 4.645152,
+          old_plant_count: 900, new_plant_count: 180,
+        }],
+      },
+    });
+    render(
+      <UsCustomaryProject>
+        <SeasonCopyDataDialog seasons={eligibleSeasons} targetSeason={targetSeason} onClose={vi.fn()} onConfirm={vi.fn()} />
+      </UsCustomaryProject>,
+    );
+    await user.click(await screen.findByRole('button', { name: /ohne Platzierung kopiert/ }));
+    expect(screen.getByText(/Belegte Fläche 250 → 50 ft²/)).toBeVisible();
   });
 
   it('keeps plans on unavailable areas apart from plans outside the period (#3237)', async () => {

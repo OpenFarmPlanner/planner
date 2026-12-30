@@ -1,3 +1,4 @@
+import { footGridArea, isFootArea } from '../../../utils/measurementConversion';
 import type { HierarchyRow } from './types';
 
 export const parseAreaExpression = (input: string): number | undefined => {
@@ -30,13 +31,21 @@ export const parseAreaExpression = (input: string): number | undefined => {
   return Number.isFinite(product) ? product : undefined;
 };
 
+const roundToTenth = (value: number): number => Math.round(value * 10) / 10;
+
+/** Area of a parcel or bed as the backend stores it: 0.1 m², exact for sides measured in feet. */
+export const areaFromSides = (lengthM: number, widthM: number): number => (
+  footGridArea(lengthM, widthM) ?? roundToTenth(lengthM * widthM)
+);
+
+/** Rounds an area to 0.1 m²; one measured in feet stays exact (docs/units.md). */
 export const normalizeAreaValue = (
   value: number | undefined,
 ): number | undefined => {
   if (value === undefined || !Number.isFinite(value)) {
     return undefined;
   }
-  return Math.round(value * 10) / 10;
+  return isFootArea(value) ? Number(value.toFixed(10)) : roundToTenth(value);
 };
 
 export const parseAreaValue = (
@@ -87,6 +96,7 @@ export const parseRowMeasurements = (
     return { field: 'width_m', error: 'validation.widthNonNegative' } as const;
   }
 
-  const area = length != null && width != null ? length * width : parseAreaValue(row.area_sqm);
-  return { length, width, area: normalizeAreaValue(area) };
+  const area = length != null && width != null
+    ? areaFromSides(length, width) : normalizeAreaValue(parseAreaValue(row.area_sqm));
+  return { length, width, area };
 };

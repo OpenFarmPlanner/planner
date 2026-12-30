@@ -273,8 +273,8 @@
   "errorFieldLabels": {
     "area_input_value": "Área",
     "area_input_unit": "Introdução da área",
-    "area_usage_sqm": "Área (m²)",
-    "area_sqm": "Área (m²)",
+    "area_usage_sqm": "Área ({{unit}})",
+    "area_sqm": "Área ({{unit}})",
     "planting_date": "Data de transplantação",
     "expires_at": "Data de validade",
     "harvest_date": "Início da colheita",

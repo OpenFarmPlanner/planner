@@ -8,6 +8,7 @@ import type {
 } from '../api/types';
 import { AreaRemovalDialog } from '../components/hierarchy/geometryChange/AreaRemovalDialog';
 import { GeometryChangeDialog } from '../components/hierarchy/geometryChange/GeometryChangeDialog';
+import { UsCustomaryProject } from './helpers/unitSystem';
 import i18n, { loadLanguages } from '../i18n/config';
 
 const {
@@ -112,6 +113,16 @@ describe('GeometryChangeDialog and AreaRemovalDialog save error explanations (#2
     expect(alert).toHaveTextContent('Das Speichern der Abmessungen wurde nicht bestätigt.');
     expect(alert).toHaveTextContent('Die Antwort hat zu lange gedauert.');
     expect(confirm).toBeEnabled();
+  });
+
+  it('names old and new dimensions in the units of the project (#3231)', async () => {
+    geometryPreviewMock.mockResolvedValue({ data: geometryPreview });
+    const metric = render(<GeometryChangeDialog request={geometryRequest} onDone={vi.fn()} />);
+    expect(await screen.findByText(/5 × 1 m .*5 m²/)).toBeInTheDocument();
+    metric.unmount();
+
+    render(<UsCustomaryProject><GeometryChangeDialog request={geometryRequest} onDone={vi.fn()} /></UsCustomaryProject>);
+    expect(await screen.findByText(/16,4 × 3,28 ft .*53,82 ft²/)).toBeInTheDocument();
   });
 
   it('explains missing permission (403) on commit and disables Confirm (non-retryable)', async () => {

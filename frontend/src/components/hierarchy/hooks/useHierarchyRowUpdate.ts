@@ -22,6 +22,8 @@ import {
   parseRowMeasurements,
 } from "../utils/hierarchyAreaParsing";
 import { formatBedAreaOverflowValues } from "../utils/dimensionCellState";
+import { useMeasurements } from "../../../hooks/useMeasurements";
+import { exceedsArea } from "../../../utils/measurementConversion";
 import type { TFunction } from "i18next";
 
 // Tags a rejected processRowUpdate error with the row it failed for, so
@@ -122,6 +124,7 @@ export function useHierarchyRowUpdate({
   isUntouchedPrefilledDraft,
   t,
 }: UseHierarchyRowUpdateParams) {
+  const measurements = useMeasurements();
   const getBedAreaSum = useCallback(
     (fieldId: number, excludeBedId?: number, overrideArea?: number): number => {
       const filteredBeds = beds.filter(
@@ -359,18 +362,18 @@ export function useHierarchyRowUpdate({
           throw createFieldError("name", t("validation.duplicateBedName"));
         }
 
-        const measurements = parseRowMeasurements(newRow);
-        if (measurements.error) {
-          throw createFieldError(measurements.field, t(measurements.error));
+        const parsedRow = parseRowMeasurements(newRow);
+        if (parsedRow.error) {
+          throw createFieldError(parsedRow.field, t(parsedRow.error));
         }
-        const { length: parsedLength, width: parsedWidth, area: computedBedArea } = measurements;
+        const { length: parsedLength, width: parsedWidth, area: computedBedArea } = parsedRow;
 
         const field = fields.find((f) => f.id === newRow.field);
         if (field && typeof computedBedArea === "number") {
           const fieldArea = parseAreaValue(field.area_sqm) ?? NaN;
           const sum = getBedAreaSum(field.id!, newRow.bedId, computedBedArea);
-          if (sum > fieldArea) {
-            const msg = t("validation.bedAreaExceedsField", formatBedAreaOverflowValues(sum, fieldArea));
+          if (exceedsArea(sum, fieldArea)) {
+            const msg = t("validation.bedAreaExceedsField", formatBedAreaOverflowValues(sum, fieldArea, measurements));
             setError(msg);
             throw new Error(msg);
           }
@@ -416,11 +419,11 @@ export function useHierarchyRowUpdate({
         }
 
         const isNewField = typeof newRow.fieldId === "number" && newRow.fieldId < 0;
-        const measurements = parseRowMeasurements(newRow);
-        if (measurements.error) {
-          throw createFieldError(measurements.field, t(measurements.error));
+        const parsedRow = parseRowMeasurements(newRow);
+        if (parsedRow.error) {
+          throw createFieldError(parsedRow.field, t(parsedRow.error));
         }
-        const { length: parsedLength, width: parsedWidth, area: fieldArea } = measurements;
+        const { length: parsedLength, width: parsedWidth, area: fieldArea } = parsedRow;
 
         if (isNewField) {
           if (
@@ -486,8 +489,8 @@ export function useHierarchyRowUpdate({
         }
 
         const sum = getBedAreaSum(newRow.fieldId!);
-        if (fieldArea !== undefined && sum > fieldArea) {
-          const msg = t("validation.bedAreaExceedsField", formatBedAreaOverflowValues(sum, fieldArea));
+        if (fieldArea !== undefined && exceedsArea(sum, fieldArea)) {
+          const msg = t("validation.bedAreaExceedsField", formatBedAreaOverflowValues(sum, fieldArea, measurements));
           setError(msg);
           throw new Error(msg);
         }

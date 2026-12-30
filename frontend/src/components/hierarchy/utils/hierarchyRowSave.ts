@@ -12,6 +12,8 @@ import type { TFunction } from "i18next";
 import type { Bed, Field, Location } from "../../../api/api";
 import { fieldAPI, locationAPI } from "../../../api/api";
 import { extractApiErrorMessage } from "../../../api/errors";
+import { exceedsArea } from "../../../utils/measurementConversion";
+import type { Measurements } from "../../../utils/measurements";
 import type { HierarchyRow } from "./types";
 import {
   normalizeAreaValue,
@@ -32,6 +34,7 @@ export interface HierarchyRowSaveDeps {
   setFields: Dispatch<SetStateAction<Field[]>>;
   setLocations: Dispatch<SetStateAction<Location[]>>;
   fetchData: (opts?: { showLoading: boolean }) => Promise<void>;
+  measurements: Measurements;
   t: TFunction;
 }
 
@@ -98,9 +101,9 @@ async function saveBedRow(
   if (field && typeof computedBedArea === "number") {
     const fieldArea = parseAreaValue(field.area_sqm) ?? NaN;
     const sum = getBedAreaSum(beds, field.id!, row.bedId, computedBedArea);
-    if (sum > fieldArea) {
+    if (exceedsArea(sum, fieldArea)) {
       throw new Error(
-        t("validation.bedAreaExceedsField", formatBedAreaOverflowValues(sum, fieldArea)),
+        t("validation.bedAreaExceedsField", formatBedAreaOverflowValues(sum, fieldArea, deps.measurements)),
       );
     }
   }
@@ -202,9 +205,9 @@ async function saveFieldRow(
   }
 
   const sum = getBedAreaSum(beds, row.fieldId!);
-  if (fieldArea !== undefined && sum > fieldArea) {
+  if (fieldArea !== undefined && exceedsArea(sum, fieldArea)) {
     throw new Error(
-      t("validation.bedAreaExceedsField", formatBedAreaOverflowValues(sum, fieldArea)),
+      t("validation.bedAreaExceedsField", formatBedAreaOverflowValues(sum, fieldArea, deps.measurements)),
     );
   }
 
@@ -318,6 +321,7 @@ export async function validateAndSaveHierarchyRow(
 const SUM_SENTINEL = "@@HIERARCHY_SUM@@";
 const MAX_SENTINEL = "@@HIERARCHY_MAX@@";
 const LIMIT_SENTINEL = "@@HIERARCHY_LIMIT@@";
+const UNIT_SENTINEL = "@@HIERARCHY_UNIT@@";
 
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -328,11 +332,12 @@ const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\
  * can still be matched regardless of locale or the actual numbers involved.
  */
 function messageMatchesKey(message: string, key: string, t: TFunction): boolean {
-  const template = t(key, { sum: SUM_SENTINEL, max: MAX_SENTINEL, limit: LIMIT_SENTINEL });
+  const template = t(key, { sum: SUM_SENTINEL, max: MAX_SENTINEL, limit: LIMIT_SENTINEL, unit: UNIT_SENTINEL });
   const pattern = `^${escapeRegExp(template)
     .replace(new RegExp(escapeRegExp(SUM_SENTINEL), "g"), ".*")
     .replace(new RegExp(escapeRegExp(MAX_SENTINEL), "g"), ".*")
-    .replace(new RegExp(escapeRegExp(LIMIT_SENTINEL), "g"), ".*")}$`;
+    .replace(new RegExp(escapeRegExp(LIMIT_SENTINEL), "g"), ".*")
+    .replace(new RegExp(escapeRegExp(UNIT_SENTINEL), "g"), ".*")}$`;
   return new RegExp(pattern).test(message);
 }
 

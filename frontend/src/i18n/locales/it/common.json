@@ -273,8 +273,8 @@
   "errorFieldLabels": {
     "area_input_value": "Superficie",
     "area_input_unit": "Inserimento superficie",
-    "area_usage_sqm": "Superficie (m²)",
-    "area_sqm": "Superficie (m²)",
+    "area_usage_sqm": "Superficie ({{unit}})",
+    "area_sqm": "Superficie ({{unit}})",
     "planting_date": "Data di trapianto",
     "expires_at": "Data di scadenza",
     "harvest_date": "Inizio della raccolta",

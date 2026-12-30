@@ -12,9 +12,10 @@
     "harvestDate": "Data di raccolta",
     "harvestStartDate": "Inizio della raccolta",
     "harvestEndDate": "Fine della raccolta",
-    "areaM2": "Superficie (m²)",
+    "areaM2": "Superficie ({{unit}})",
     "plantsCount": "Piante (≈)",
     "bedMetres": "Metri di aiuola",
+    "bedFeet": "Piedi di aiuola",
     "notes": "Note",
     "cultivationType": "Tipo di coltivazione",
     "growingMethod": "Metodo di coltivazione",
@@ -172,7 +173,7 @@
     "keyboardKeep": "Invio Mantieni l’aiuola attuale",
     "keyboardCancel": "Esc Annulla",
     "keyboardRemoveScope": "Backspace Rimuovi filtro",
-    "insufficientArea": "{{free}} m² liberi · {{needed}} m² necessari",
+    "insufficientArea": "{{free}} {{unit}} liberi · {{needed}} {{unit}} necessari",
     "occupiedUntil": "{{culture}} fino al {{date}}",
     "conflictReason": "{{family}}, non prima del {{year}}",
     "showOccupancy": "Mostra l’occupazione di {{bed}}",
@@ -442,9 +443,9 @@
       }
     },
     "capacity": {
-      "partial": "{{free}} di {{total}} m² liberi in questo periodo",
-      "insufficient": "Solo {{free}} m² liberi in questo periodo ({{blockingCulture}} fino al {{date}}), necessari {{needed}} m²",
-      "insufficientWithoutBlocker": "Solo {{free}} m² liberi in questo periodo, necessari {{needed}} m²",
+      "partial": "{{free}} di {{total}} {{unit}} liberi in questo periodo",
+      "insufficient": "Solo {{free}} {{unit}} liberi in questo periodo ({{blockingCulture}} fino al {{date}}), necessari {{needed}} {{unit}}",
+      "insufficientWithoutBlocker": "Solo {{free}} {{unit}} liberi in questo periodo, necessari {{needed}} {{unit}}",
       "unknownIndividual": "Superficie libera sconosciuta (piante singole nell’aiuola)"
     }
   },
@@ -497,7 +498,7 @@
     "tasks": "Attività",
     "tasksLoadFailed": "Impossibile caricare le attività.",
     "taskCancelled": "Annullata",
-    "bedArea": "Superficie totale dell’aiuola (m²)",
+    "bedArea": "Superficie totale dell’aiuola ({{unit}})",
     "originReadOnly": "Serie della stagione {{season}} · Dati della serie in sola lettura",
     "originReadOnlyWithDocs": "Serie della stagione {{season}} · Dati di pianificazione in sola lettura (note e foto modificabili)",
     "plantingDates": "Semina e impianto",
@@ -546,7 +547,7 @@
     "units": {
       "percent": "Percentuale (%)",
       "plants": "Piante",
-      "sqm": "Superficie (m²)"
+      "sqm": "Superficie ({{unit}})"
     },
     "incidentCount_one": "{{count}} evento",
     "incidentCount_many": "{{count}} eventi",
@@ -554,7 +555,7 @@
     "extentPlants_one": "{{value}} pianta",
     "extentPlants_many": "{{value}} piante",
     "extentPlants_other": "{{value}} piante",
-    "extentArea": "{{value}} m²",
+    "extentArea": "{{value}} {{unit}}",
     "errors": {
       "load": "Impossibile caricare le perdite colturali.",
       "save": "Impossibile salvare la perdita.",
@@ -735,10 +736,10 @@
       "rows": "File"
     },
     "layout": "File",
-    "layoutValue": "{{rows}} × {{length}} m",
+    "layoutValue": "{{rows}} × {{length}} {{unit}}",
     "rowMetres": "Lunghezza totale delle file",
-    "metres": "{{value}} m",
-    "centimetres": "{{value}} cm",
+    "metres": "{{value}} {{unit}}",
+    "centimetres": "{{value}} {{unit}}",
     "inRowSpacing": "Distanza sulla fila",
     "rowSpacing": "Distanza tra le file",
     "autoMarker": "auto",
@@ -762,22 +763,23 @@
     "remove": "Rimuovi le file",
     "fields": {
       "rowCount": "Numero di file",
-      "rowLength": "Lunghezza della fila (m)",
-      "inRowSpacing": "Distanza sulla fila (cm)",
-      "rowSpacing": "Distanza tra le file (cm)",
-      "areaSqm": "Superficie occupata (m²)"
+      "rowLength": "Lunghezza della fila ({{unit}})",
+      "inRowSpacing": "Distanza sulla fila ({{unit}})",
+      "rowSpacing": "Distanza tra le file ({{unit}})",
+      "areaSqm": "Superficie occupata ({{unit}})"
     },
     "required": "Necessario per il numero di piante",
     "rowSpacingForArea": "Necessario per la superficie occupata",
-    "areaChange": "{{from}} → {{to}} m²",
+    "areaChange": "{{from}} → {{to}} {{unit}}",
     "areaMismatch": "La superficie occupata non corrisponde alle file.",
-    "adjustArea": "Adatta la superficie alle file ({{from}} → {{to}} m²)",
+    "adjustArea": "Adatta la superficie alle file ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Superficie libera insufficiente nell’aiuola ({{requested}} richiesti, {{available}} liberi). Non è stato salvato nulla.",
     "invalid": {
       "rowCount": "Numero intero da 1",
       "positive": "Valore maggiore di 0"
     },
     "previewMetres": "{{value}} m di file",
+    "previewFeet": "{{value}} {{unit}} di file",
     "previewPlants_one": "{{formatted}} pianta",
     "previewPlants_many": "{{formatted}} piante",
     "previewPlants_other": "{{formatted}} piante",
@@ -801,15 +803,15 @@
       "alongLength": "Nel senso della lunghezza",
       "acrossWidth": "Nel senso della larghezza"
     },
-    "rowsPreview_one": "{{rows}} fila da {{length}} m · {{plants}} piante",
-    "rowsPreview_many": "{{rows}} file da {{length}} m · {{plants}} piante",
-    "rowsPreview_other": "{{rows}} file da {{length}} m · {{plants}} piante",
+    "rowsPreview_one": "{{rows}} fila da {{length}} {{unit}} · {{plants}} piante",
+    "rowsPreview_many": "{{rows}} file da {{length}} {{unit}} · {{plants}} piante",
+    "rowsPreview_other": "{{rows}} file da {{length}} {{unit}} · {{plants}} piante",
     "needsSpacing": "Per le file servono la distanza tra le file e sulla fila della coltura.",
     "noFit": "Con queste distanze nessuna fila entra nell’aiuola."
   },
   "bedMetres": {
     "width": {
-      "assumed": "Senza aiuola: si assume la larghezza predefinita aiuola delle impostazioni progetto ({{width}} m)"
+      "assumed": "Senza aiuola: si assume la larghezza predefinita aiuola delle impostazioni progetto ({{width}} {{unit}})"
     },
     "unavailable": {
       "bedWithoutWidth": "Per questa aiuola non è registrata una larghezza.",
@@ -971,7 +973,7 @@
       "invalid_id": "ID non valido in «{{field}}».",
       "invalid_date": "Data non valida in «{{field}}».",
       "invalid_area": "La superficie deve essere maggiore di 0.",
-      "min_value": "La superficie deve essere di almeno 0,01 m².",
+      "min_value": "La superficie deve essere di almeno {{minimum}} {{unit}}.",
       "area_too_large": "La superficie è troppo grande.",
       "invalid_bed_share": "La quota aiuola deve essere compresa tra 0 e 1 (o 0% e 100%).",
       "invalid_cultivation_type": "Tipo di coltivazione sconosciuto «{{value}}».",
@@ -1001,7 +1003,7 @@
       "duplicate_in_file": "Riga duplicata nel file (saltata).",
       "rotation_conflict": "Rotazione: {{family}} non prima del {{earliest_year}}.",
       "rotation_hint": "Rotazione: coltura esigente dopo coltura esigente.",
-      "bed_capacity_exceeded": "Superficie dell’aiuola superata ({{requested_area}} m² richiesti, {{used_area}} / {{bed_area}} m² occupati).",
+      "bed_capacity_exceeded": "Superficie dell’aiuola superata ({{requested_area}} {{unit}} richiesti, {{used_area}} / {{bed_area}} {{unit}} occupati).",
       "assigned_first_season": "La data effettiva {{date}} precede la prima stagione; assegnata alla prima stagione, {{season}}.",
       "standing_time_expired": "Durata produttiva abituale terminata il {{date}}; se la coltura è ancora in campo, inserisci la data di fine coltivazione dopo l’importazione.",
       "fallback": "Valore non valido."
@@ -1010,12 +1012,14 @@
   "lockedCellReasons": {
     "individualArea": "Le piante singole non hanno una superficie coltivata. Inserisci il numero in «Piante».",
     "individualBedMetres": "Le piante singole non hanno metri di aiuola. Inserisci il numero in «Piante».",
+    "individualBedFeet": "Le piante singole non hanno piedi di aiuola. Inserisci il numero in «Piante».",
     "individualRows": "Le piante singole non hanno file.",
     "noRows": "Per questa serie non sono impostate file.",
     "rowsInDetails": "Le file si impostano nei dettagli del piano di coltivazione.",
     "rowsInGraphic": "Questa serie è posizionata nella vista grafica. Modifica lì le file.",
     "directAreaInGraphic": "Questa serie è posizionata nella vista grafica. Modifica lì la superficie coltivata.",
     "directAreaValuesInGraphic": "Questa serie è posizionata nella vista grafica. Modifica lì superficie, piante e metri di aiuola.",
+    "directAreaValuesInGraphicFeet": "Questa serie è posizionata nella vista grafica. Modifica lì superficie, piante e piedi di aiuola.",
     "plantingPattern": "Deriva da come è posizionata la serie (superficie, file, rettangolo o pianta singola).",
     "seasonStatus": "Calcolato automaticamente dalle date di trapianto e di raccolta per la stagione selezionata.",
     "expectedHarvest": "Calcolato automaticamente dai dati di resa della coltura e dalla superficie o dal numero di piante.",

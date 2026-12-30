@@ -1,7 +1,10 @@
 // Pure dimension/area logic for the hierarchy grid: derives displayed area
 // values and per-cell completeness state (used to highlight missing dimensions).
 
-import { formatLocalizedNumber, getActiveFormattingLocale } from '../../../utils/numberLocalization';
+import type { UnitSystem } from '../../../utils/measurementConversion';
+import type { Measurements } from '../../../utils/measurements';
+import { formatLocalizedNumber } from '../../../utils/numberLocalization';
+import { areaFromSides } from './hierarchyAreaParsing';
 import type { HierarchyRow } from './types';
 
 export type DimensionCellType = 'length' | 'width' | 'area';
@@ -12,20 +15,23 @@ export interface DimensionRowState {
   hasAreaValue: boolean;
 }
 
-/** Computed area for a row: length × width (rounded to 0.1) when both are set,
- * otherwise the stored area value. A location has no stored area: its gross
+/** Computed area in m² for a row: length × width (rounded to 0.1, in a project
+ * with US customary units exact for sides in feet) when both are set, otherwise
+ * the stored area value. A location has no stored area: its gross
  * area exists only when both optional dimensions do (#1190). */
-export const calculateAreaValue = (row: HierarchyRow): number | string | undefined => {
+export const calculateAreaValue = (
+  row: Pick<HierarchyRow, 'type' | 'length_m' | 'width_m' | 'area_sqm'>, system: UnitSystem = 'metric',
+): number | string | undefined => {
   const length = typeof row.length_m === 'number' ? row.length_m : null;
   const width = typeof row.width_m === 'number' ? row.width_m : null;
   if (length !== null && width !== null) {
-    return Math.round(length * width * 10) / 10;
+    return system === 'metric' ? Math.round(length * width * 10) / 10 : areaFromSides(length, width);
   }
 
   return row.type === 'location' ? undefined : row.area_sqm;
 };
 
-const parseNumericValue = (value: unknown): number | undefined => {
+export const parseNumericValue = (value: unknown): number | undefined => {
   if (typeof value === 'number') {
     return Number.isFinite(value) ? value : undefined;
   }
@@ -50,15 +56,19 @@ export const formatDimensionDisplayValue = (value: unknown, locale: string): str
   return formatLocalizedNumber(numericValue, locale);
 };
 
-/** `sum`/`max` of the bed-area-exceeds-field message, in square metres with
- * two fraction digits in the active UI language. */
+/** Texts for the bed-area-exceeds-field message, from square metres; two
+ * fraction digits in a metric project. */
 export const formatBedAreaOverflowValues = (
   sum: number,
   max: number,
-  locale: string = getActiveFormattingLocale(),
-): { sum: string; max: string } => {
+  measurements: Measurements,
+): { sum: string; max: string; unit: string } => {
   const options = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
-  return { sum: formatLocalizedNumber(sum, locale, options), max: formatLocalizedNumber(max, locale, options) };
+  return {
+    sum: measurements.number(sum, 'area', options),
+    max: measurements.number(max, 'area', options),
+    unit: measurements.unit('area'),
+  };
 };
 
 /** Which dimensions a field/bed row currently has. Returns null for row types

@@ -3,7 +3,7 @@
   "columns": {
     "name": "Nom",
     "location": "Site",
-    "area": "Surface (m²)",
+    "area": "Surface ({{unit}})",
     "notes": "Notes"
   },
   "errors": {

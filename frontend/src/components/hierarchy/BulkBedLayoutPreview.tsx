@@ -1,6 +1,7 @@
 import { Alert, Box, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useId } from 'react';
+import { useMeasurements } from '../../hooks/useMeasurements';
 import { useTranslation } from '../../i18n';
 import { rotateRect, type GraphicalRotation } from '../../pages/graphicalLayoutUtils';
 import type { buildBulkBedPreview } from './utils/bulkBedPreview';
@@ -8,11 +9,14 @@ import type { MetricRect } from './utils/growingAreaGeometry';
 
 type Preview = NonNullable<ReturnType<typeof buildBulkBedPreview>>;
 
-export function BulkBedLayoutPreview({ preview, rotation, formatNumber }: {
+export function BulkBedLayoutPreview({ preview, rotation }: {
   preview: Preview;
   rotation: GraphicalRotation;
-  formatNumber: (value: number) => string;
 }) {
+  const measurements = useMeasurements();
+  const formatNumber = (value: number, kind: 'length' | 'area') => (
+    measurements.number(value, kind, { maximumFractionDigits: 2 })
+  );
   const { t } = useTranslation('hierarchy');
   const { palette } = useTheme();
   const legendId = useId();
@@ -70,7 +74,8 @@ export function BulkBedLayoutPreview({ preview, rotation, formatNumber }: {
       <Typography variant="body2" sx={{ mt: 1 }}>
         {footprintArea !== null && remainingArea !== null
           ? t('dialogs.bulkCreateBeds.occupiedAndRemaining', {
-            occupied: formatNumber(footprintArea), remaining: formatNumber(remainingArea),
+            occupied: formatNumber(footprintArea, 'area'), remaining: formatNumber(remainingArea, 'area'),
+            unit: measurements.unit('area'),
           })
           : t('dialogs.bulkCreateBeds.unknownBedArea')}
       </Typography>
@@ -90,7 +95,8 @@ export function BulkBedLayoutPreview({ preview, rotation, formatNumber }: {
         <Alert severity="info" sx={{ mt: 1 }}>
           {t('dialogs.bulkCreateBeds.shortBedGap', {
             first: names.get(shortGap.ids[0]), second: names.get(shortGap.ids[1]),
-            gap: formatNumber(shortGap.gapM), recommended: formatNumber(shortGap.recommendedM),
+            gap: formatNumber(shortGap.gapM, 'length'), recommended: formatNumber(shortGap.recommendedM, 'length'),
+            unit: measurements.unit('length'),
           })}
         </Alert>
       ) : noPathSpace ? (

@@ -1,4 +1,5 @@
 import type { Bed, Field } from '../../../api/types';
+import { exceedsArea } from '../../../utils/measurementConversion';
 import { getNewBedDimensions, type BedDimensions } from './bedDimensions';
 import {
   MAX_BULK_BED_COUNT,
@@ -6,6 +7,7 @@ import {
   nextFreeName,
   suggestBedCountAcrossWidth,
 } from './bedNaming';
+import { areaFromSides, normalizeAreaValue } from './hierarchyAreaParsing';
 
 /** Which field side the new beds run along; the other side is filled across. */
 export type BedOrientation = 'length' | 'width';
@@ -34,7 +36,7 @@ export interface BulkBedPlan {
   errors: Partial<Record<BulkBedFormField, BulkBedFieldError>>;
   /** Generated names that already exist in the field (blocking). */
   takenNames: string[];
-  /** Area per bed in m², rounded like the backend (0.1 m²), or null without valid dimensions. */
+  /** Area per bed in m², rounded like the backend, or null without valid dimensions. */
   areaPerBedSqm: number | null;
   totalAreaSqm: number | null;
   /** True when every required input is present and valid. */
@@ -140,8 +142,6 @@ const parseCount = (value: string): number | null | 'invalid' => {
   return parsed >= 1 ? parsed : 'invalid';
 };
 
-const roundToTenth = (value: number): number => Math.round(value * 10) / 10;
-
 export function evaluateBulkBedForm(values: BulkBedFormValues, existingNames: Iterable<string>): BulkBedPlan {
   const errors: BulkBedPlan['errors'] = {};
 
@@ -165,7 +165,7 @@ export function evaluateBulkBedForm(values: BulkBedFormValues, existingNames: It
     errors.pathM = { key: 'nonNegativeNumber' };
   }
   const dimensionsValid = values.lengthM !== null && values.widthM !== null && !errors.lengthM && !errors.widthM;
-  const areaPerBedSqm = dimensionsValid ? roundToTenth(values.lengthM! * values.widthM!) : null;
+  const areaPerBedSqm = dimensionsValid ? areaFromSides(values.lengthM!, values.widthM!) : null;
 
   const existing = new Set(Array.from(existingNames, (name) => name.trim()));
   const takenNames = names.filter((name) => existing.has(name));
@@ -175,7 +175,7 @@ export function evaluateBulkBedForm(values: BulkBedFormValues, existingNames: It
     errors,
     takenNames,
     areaPerBedSqm,
-    totalAreaSqm: areaPerBedSqm === null ? null : roundToTenth(areaPerBedSqm * names.length),
+    totalAreaSqm: areaPerBedSqm === null ? null : normalizeAreaValue(areaPerBedSqm * names.length) ?? null,
     isComplete: names.length > 0 && dimensionsValid && Object.keys(errors).length === 0,
   };
 }
@@ -204,8 +204,8 @@ export function getBulkBedAreaOverflow(
     return null;
   }
   const existingArea = persistedBeds(fieldBeds).reduce((sum, bed) => sum + (Number(bed.area_sqm) || 0), 0);
-  if (existingArea + newTotalAreaSqm <= fieldArea) {
+  if (!exceedsArea(existingArea + newTotalAreaSqm, fieldArea)) {
     return null;
   }
-  return { fieldArea, existingArea: roundToTenth(existingArea), newArea: newTotalAreaSqm };
+  return { fieldArea, existingArea: normalizeAreaValue(existingArea) ?? 0, newArea: newTotalAreaSqm };
 }

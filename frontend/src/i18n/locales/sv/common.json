@@ -269,8 +269,8 @@
   "errorFieldLabels": {
     "area_input_value": "Yta",
     "area_input_unit": "Ange yta",
-    "area_usage_sqm": "Yta (m²)",
-    "area_sqm": "Yta (m²)",
+    "area_usage_sqm": "Yta ({{unit}})",
+    "area_sqm": "Yta ({{unit}})",
     "planting_date": "Planteringsdatum",
     "expires_at": "Slutdatum",
     "harvest_date": "Skördestart",

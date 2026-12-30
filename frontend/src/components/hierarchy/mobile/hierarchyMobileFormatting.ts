@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import { calculateAreaValue } from "../utils/dimensionCellState";
+import type { Measurements } from "../../../utils/measurements";
 import { formatLocalizedNumber } from "../../../utils/numberLocalization";
 import type { MobileHierarchyRow } from "../hooks/useMobileHierarchyRows";
 import { describePlannedPlantCount } from "../utils/plannedPlantCount";
@@ -11,9 +12,10 @@ import { describePlannedPlantCount } from "../utils/plannedPlantCount";
 export function buildHierarchySecondaryLine(
   row: MobileHierarchyRow,
   t: TFunction,
-  locale: string,
+  measurements: Measurements,
 ): string {
-  const area = row.type === 'plantingPlan' ? '' : formatAreaSecondaryLine(row, t, locale);
+  const { locale } = measurements;
+  const area = row.type === 'plantingPlan' ? '' : formatAreaSecondaryLine(row, t, measurements);
   const count = row.plannedPlantCount ? describePlannedPlantCount(row.plannedPlantCount, t, locale) : '';
   const pending = row.individualPendingCount;
   const pendingLabel = pending ? t('fields:individualPlants.pendingCount', {
@@ -23,7 +25,7 @@ export function buildHierarchySecondaryLine(
 }
 
 function formatAreaSecondaryLine(
-  row: MobileHierarchyRow, t: TFunction, locale: string,
+  row: MobileHierarchyRow, t: TFunction, measurements: Measurements,
 ): string {
   if (row.type === "location") {
     const count = row.childCount;
@@ -47,14 +49,16 @@ function formatAreaSecondaryLine(
     return t("hierarchy:mobile.secondary.noDimensions", { type: typeLabel });
   }
 
-  const area = calculateAreaValue(row);
+  const area = calculateAreaValue(row, measurements.system);
   const numericArea = typeof area === "number" ? area : Number(area);
 
   const dimensions = t("hierarchy:mobile.secondary.dimensions", {
     type: typeLabel,
-    length: formatLocalizedNumber(row.length_m as number, locale),
-    width: formatLocalizedNumber(row.width_m as number, locale),
-    area: Number.isFinite(numericArea) ? formatLocalizedNumber(numericArea, locale) : "",
+    length: measurements.number(row.length_m as number, 'length'),
+    width: measurements.number(row.width_m as number, 'length'),
+    area: Number.isFinite(numericArea) ? measurements.number(numericArea, 'area') : "",
+    unit: measurements.unit('length'),
+    areaUnit: measurements.unit('area'),
   });
   return row.geometryStatus === 'unknown'
     ? `${dimensions} · ${t('hierarchy:geometryStatus.reference')}`

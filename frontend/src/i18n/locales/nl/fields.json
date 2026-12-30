@@ -3,7 +3,7 @@
   "columns": {
     "name": "Naam",
     "location": "Locatie",
-    "area": "Oppervlakte (m²)",
+    "area": "Oppervlakte ({{unit}})",
     "notes": "Notities"
   },
   "errors": {

@@ -26,8 +26,9 @@ const METRIC_UNIT = new RegExp([
 ].join('|'), 'u');
 
 // The symbols themselves, column names of files (always metric), and the
-// thousand kernel weight, which stays in grams.
-const ALLOWED = /^common:units\.|^crops:export\.columns\.|^projectInvitations:tabular\.|thousandKernelWeight|thousand_kernel_weight|tkw/i;
+// thousand kernel weight, which stays in grams. `previewMetres` is shown in
+// metric projects only (Swedish says "radmeter"); its twin is `previewFeet`.
+const ALLOWED = /^common:units\.|^plantingPlans:rows\.previewMetres$|^crops:export\.columns\.|^projectInvitations:tabular\.|thousandKernelWeight|thousand_kernel_weight|tkw/i;
 
 function collectTexts(value: unknown, key: string, texts: Map<string, string>): void {
   if (typeof value === 'string') {

@@ -11,6 +11,7 @@ import { getSeedTypeLabel } from '../crops/seedType';
 import { TIMING_WINDOW_KINDS, formatTimingWindows, windowsOfKind } from '../crops/timingWindows';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import { formatDateTime, TIME_WITH_SECONDS } from '../utils/dateFormat';
+import { metricUnit } from '../utils/measurements';
 
 export type HistoryScope = 'crop' | 'global' | 'project';
 
@@ -244,7 +245,7 @@ export function formatHistoryChangeValue(
   }
   if (field === 'loss_type') return t(`plantingPlans:cropLosses.types.${value}`);
   if (field === 'cause') return t(`plantingPlans:cropLosses.causes.${value}`);
-  if (field === 'extent_unit') return t(`plantingPlans:cropLosses.units.${value}`);
+  if (field === 'extent_unit') return t(`plantingPlans:cropLosses.units.${value}`, { unit: metricUnit('area', t) });
   if (field === 'seed_rate_by_cultivation') {
     return formatSeedRateByCultivation(value, t);
   }

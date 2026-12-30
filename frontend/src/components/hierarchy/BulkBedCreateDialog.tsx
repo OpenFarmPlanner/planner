@@ -24,10 +24,10 @@ import type { Bed, BedLayoutEntry, BulkBedCreatePayload, Field, Location } from 
 import { useTranslation } from '../../i18n';
 import { DEFAULT_GRAPHICAL_ROTATION, type GraphicalRotation } from '../../pages/graphicalLayoutUtils';
 import { compactFieldSx, formRowSx, mediumFieldSx } from '../forms/formLayout';
-import { LocalizedDecimalField } from '../inputs/LocalizedDecimalField';
+import { MeasurementField } from '../inputs/MeasurementField';
 import { DisabledActionTooltip } from '../DisabledActionTooltip';
 import { focusFirstInvalidField } from '../../utils/formValidation';
-import { formatLocalizedNumber, getActiveFormattingLocale } from '../../utils/numberLocalization';
+import { useMeasurements } from '../../hooks/useMeasurements';
 import { abbreviateNameList } from './utils/bedNaming';
 import { bedDimensionInputFormat, type BedDimensions } from './utils/bedDimensions';
 import { BulkBedLayoutPreview } from './BulkBedLayoutPreview';
@@ -91,7 +91,7 @@ export function BulkBedCreateDialog({
   const { t } = useTranslation(['hierarchy', 'common']);
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
-  const locale = getActiveFormattingLocale();
+  const measurements = useMeasurements();
   const titleId = useId();
   const takenNamesAlertId = useId();
   const recommendedGapM = location ? getLocationPathSpacing(location).bed_path_spacing_cm / 100 : null;
@@ -174,7 +174,11 @@ export function BulkBedCreateDialog({
   const layoutUnavailable = locationId !== undefined && !layoutContext;
   const submitDisabled = isSaving || layoutUnavailable;
 
-  const formatNumber = (value: number): string => formatLocalizedNumber(value, locale, { maximumFractionDigits: 2 });
+  const formatNumber = (value: number, kind: 'length' | 'area'): string => (
+    measurements.number(value, kind, { maximumFractionDigits: 2 })
+  );
+  const lengthUnit = measurements.unit('length');
+  const areaUnit = measurements.unit('area');
 
   const updateValues = (patch: Partial<BulkBedFormValues>): void => {
     setValues((previous) => ({ ...previous, ...patch }));
@@ -219,8 +223,9 @@ export function BulkBedCreateDialog({
     if (suggestion.count <= 0) return t('dialogs.bulkCreateBeds.noSpaceLeft');
     const params = {
       count: suggestion.count,
-      path: formatNumber(values.pathM ?? 0),
-      side: formatNumber(suggestion.crossSideM),
+      path: formatNumber(values.pathM ?? 0, 'length'),
+      side: formatNumber(suggestion.crossSideM, 'length'),
+      unit: lengthUnit,
     };
     if (suggestion.existingBedCount === 0) {
       return t('dialogs.bulkCreateBeds.suggestion', params);
@@ -362,42 +367,45 @@ export function BulkBedCreateDialog({
                 </RadioGroup>
               ) : null}
               <Box sx={dimensionsRowSx}>
-                <LocalizedDecimalField
+                <MeasurementField
+                  kind="length"
                   ref={lengthFieldRef}
                   inputRef={lengthInputRef}
                   autoFocus
-                  label={t('dialogs.bulkCreateBeds.length')}
+                  label={t('dialogs.bulkCreateBeds.length', { unit: lengthUnit })}
                   margin="dense"
                   required
                   value={values.lengthM}
-                  formatOptions={bedDimensionInputFormat}
+                  metricOptions={bedDimensionInputFormat}
                   disabled={isSaving}
                   error={Boolean(lengthErrorText)}
                   helperText={lengthErrorText}
                   onValueChange={(lengthM) => updateValues({ lengthM })}
                   onInvalidValue={() => updateValues({ lengthM: Number.NaN })}
                 />
-                <LocalizedDecimalField
+                <MeasurementField
+                  kind="length"
                   ref={widthFieldRef}
                   inputRef={widthInputRef}
-                  label={t('dialogs.bulkCreateBeds.width')}
+                  label={t('dialogs.bulkCreateBeds.width', { unit: lengthUnit })}
                   margin="dense"
                   required
                   value={values.widthM}
-                  formatOptions={bedDimensionInputFormat}
+                  metricOptions={bedDimensionInputFormat}
                   disabled={isSaving}
                   error={Boolean(widthErrorText)}
                   helperText={widthErrorText}
                   onValueChange={(widthM) => updateValues({ widthM })}
                   onInvalidValue={() => updateValues({ widthM: Number.NaN })}
                 />
-                <LocalizedDecimalField
+                <MeasurementField
+                  kind="length"
                   ref={pathFieldRef}
                   inputRef={pathInputRef}
-                  label={t('dialogs.bulkCreateBeds.pathWidth')}
+                  label={t('dialogs.bulkCreateBeds.pathWidth', { unit: lengthUnit })}
                   margin="dense"
                   value={values.pathM}
-                  formatOptions={bedDimensionInputFormat}
+                  metricOptions={bedDimensionInputFormat}
                   disabled={isSaving}
                   error={Boolean(pathErrorText)}
                   helperText={pathErrorText}
@@ -509,8 +517,9 @@ export function BulkBedCreateDialog({
                     <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
                       {t('dialogs.bulkCreateBeds.summary', {
                         count: plan.names.length,
-                        area: formatNumber(plan.areaPerBedSqm),
-                        total: formatNumber(plan.totalAreaSqm),
+                        area: formatNumber(plan.areaPerBedSqm, 'area'),
+                        total: formatNumber(plan.totalAreaSqm, 'area'),
+                        unit: areaUnit,
                       })}
                     </Typography>
                   ) : null}
@@ -531,14 +540,15 @@ export function BulkBedCreateDialog({
               {areaOverflow ? (
                 <Alert severity="warning" sx={{ mt: 1.5 }}>
                   {t('dialogs.bulkCreateBeds.areaWarning', {
-                    newArea: formatNumber(areaOverflow.newArea),
-                    existingArea: formatNumber(areaOverflow.existingArea),
-                    fieldArea: formatNumber(areaOverflow.fieldArea),
+                    newArea: formatNumber(areaOverflow.newArea, 'area'),
+                    existingArea: formatNumber(areaOverflow.existingArea, 'area'),
+                    fieldArea: formatNumber(areaOverflow.fieldArea, 'area'),
+                    unit: areaUnit,
                   })}
                 </Alert>
               ) : null}
               {preview && plan.isComplete ? (
-                <BulkBedLayoutPreview preview={preview} rotation={rotation} formatNumber={formatNumber} />
+                <BulkBedLayoutPreview preview={preview} rotation={rotation} />
               ) : null}
               {locationId !== undefined && currentLayout === undefined ? (
                 <Typography variant="body2" role="status" sx={{ mt: 1 }}>

@@ -1,6 +1,7 @@
 import { getLocalizedEnumExport } from '../crops/spreadsheetColumns';
+import { metricUnit } from '../utils/measurements';
 
-type Translate = (key: string) => string;
+type Translate = (key: string, options?: Record<string, unknown>) => string;
 /** Stored code → i18n key of its UI label. */
 type ValueKeys = Readonly<Record<string, string>>;
 
@@ -99,7 +100,7 @@ function distinct(labels: Record<string, string>): Record<string, string> {
  */
 export function projectValueLabels(domain: string, field: string, t: Translate): Record<string, string> | undefined {
   const valueKeys = VALUE_KEYS[`${domain}.${field}`];
-  if (valueKeys) return distinct(Object.fromEntries(Object.entries(valueKeys).map(([code, key]) => [code, t(key)])));
+  if (valueKeys) return distinct(Object.fromEntries(Object.entries(valueKeys).map(([code, key]) => [code, t(key, { unit: metricUnit('area', t) })])));
   const cropColumn = domain === 'crop' ? CROP_EXCHANGE_COLUMNS[field] : undefined;
   const labels = cropColumn ? getLocalizedEnumExport(cropColumn, key => t(`crops:${key}`)) : undefined;
   return labels && distinct(labels);

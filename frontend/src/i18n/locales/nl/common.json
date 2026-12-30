@@ -269,8 +269,8 @@
   "errorFieldLabels": {
     "area_input_value": "Oppervlakte",
     "area_input_unit": "Oppervlakte-invoer",
-    "area_usage_sqm": "Oppervlakte (m²)",
-    "area_sqm": "Oppervlakte (m²)",
+    "area_usage_sqm": "Oppervlakte ({{unit}})",
+    "area_sqm": "Oppervlakte ({{unit}})",
     "planting_date": "Plantdatum",
     "expires_at": "Vervaldatum",
     "harvest_date": "Begin oogst",
