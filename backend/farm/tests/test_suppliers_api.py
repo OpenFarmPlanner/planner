@@ -202,17 +202,62 @@ class SupplierApiTest(ProjectApiTestCase):
         supplier = Supplier.objects.get(pk=unicode_supplier.data['id'])
         self.assertEqual(supplier.name_normalized, normalized)
 
-        long_slug = 'a' * 200
+        long_slug = 'a' * 198 + '-a'
         first = self.client.post(collection, {'name': long_slug}, format='json')
         self.assertEqual(first.status_code, status.HTTP_201_CREATED, first.data)
         self.assertEqual(first.data['slug'], long_slug)
         other = Project.objects.create(name='Other supplier project', slug='other-supplier-lg')
         ProjectMembership.objects.create(user=self.user, project=other, role='admin')
-        second = self.client.post(
+        other_project_supplier = self.client.post(
             collection, {'name': long_slug}, format='json', HTTP_X_PROJECT_ID=str(other.pk),
         )
-        self.assertEqual(second.status_code, status.HTTP_201_CREATED, second.data)
-        self.assertEqual(second.data['slug'], 'a' * 198 + '-2')
+        self.assertEqual(
+            other_project_supplier.status_code,
+            status.HTTP_201_CREATED,
+            other_project_supplier.data,
+        )
+        self.assertEqual(other_project_supplier.data['slug'], long_slug)
+        # Same project, different normalized name that slugifies to the same 200-char slug.
+        same_project_collision = self.client.post(
+            collection, {'name': 'a' * 198 + ' a'}, format='json',
+        )
+        self.assertEqual(
+            same_project_collision.status_code,
+            status.HTTP_201_CREATED,
+            same_project_collision.data,
+        )
+        self.assertEqual(same_project_collision.data['slug'], 'a' * 198 + '-2')
+
+    def test_same_host_unsuffixed_across_projects_and_suffixed_within_project(self):
+        collection = '/openfarmplanner/api/suppliers/'
+        other_project = Project.objects.create(name='Second farm', slug='second-farm-slugs')
+        ProjectMembership.objects.create(user=self.user, project=other_project, role='admin')
+
+        first = self.client.post(
+            collection,
+            {'name': 'Reinsaat', 'homepage_url': 'https://www.reinsaat.at'},
+            format='json',
+        )
+        other = self.client.post(
+            collection,
+            {'name': 'Reinsaat', 'homepage_url': 'https://www.reinsaat.at'},
+            format='json',
+            HTTP_X_PROJECT_ID=str(other_project.pk),
+        )
+        same_project_second = self.client.post(
+            collection,
+            {'name': 'Reinsaat Saatgut', 'homepage_url': 'https://www.reinsaat.at/shop'},
+            format='json',
+        )
+
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED, first.data)
+        self.assertEqual(other.status_code, status.HTTP_201_CREATED, other.data)
+        self.assertEqual(
+            same_project_second.status_code, status.HTTP_201_CREATED, same_project_second.data,
+        )
+        self.assertEqual(first.data['slug'], 'reinsaat')
+        self.assertEqual(other.data['slug'], 'reinsaat')
+        self.assertEqual(same_project_second.data['slug'], 'reinsaat-2')
 
     def test_supplier_delete_removes_supplier_and_returns_undo_payload(self):
         """Delete must persist immediately and hand back a restore payload for undo."""
@@ -241,6 +286,49 @@ class SupplierApiTest(ProjectApiTestCase):
         restored = Supplier.objects.get(pk=self.supplier.id)
         self.assertEqual(restored.name, self.supplier.name)
         self.assertEqual(restored.homepage_url, self.supplier.homepage_url)
+
+    def test_supplier_delete_undo_and_project_restore_preserve_existing_slugs_across_projects(self):
+        """Undo delete and project restore keep existing slugs even when reused elsewhere."""
+        created = self.client.post(
+            '/openfarmplanner/api/suppliers/',
+            {'name': 'Reinsaat', 'homepage_url': 'https://www.reinsaat.at'},
+            format='json',
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        supplier_id = created.data['id']
+        self.assertEqual(created.data['slug'], 'reinsaat')
+        before_delete_version = EntityRevision.objects.filter(
+            project=self.project, entity_type='supplier', object_id=supplier_id,
+        ).latest('id')
+
+        other_project = Project.objects.create(name='Other farm', slug='other-farm-restore-slug')
+        Supplier.objects.create(
+            project=other_project, name='Reinsaat', homepage_url='https://www.reinsaat.at',
+        )
+
+        delete_response = self.client.delete(f'/openfarmplanner/api/suppliers/{supplier_id}/')
+        self.assertEqual(delete_response.status_code, status.HTTP_200_OK)
+        undo_response = self.client.post(
+            '/openfarmplanner/api/suppliers/restore-unlinked-delete/',
+            delete_response.data['undo_payload'],
+            format='json',
+        )
+        self.assertEqual(undo_response.status_code, status.HTTP_200_OK, undo_response.data)
+        self.assertEqual(Supplier.objects.get(pk=supplier_id).slug, 'reinsaat')
+
+        # Delete again and restore via project history.
+        second_delete = self.client.delete(f'/openfarmplanner/api/suppliers/{supplier_id}/')
+        self.assertEqual(second_delete.status_code, status.HTTP_200_OK)
+        self.assertFalse(Supplier.objects.filter(pk=supplier_id).exists())
+
+        project_restore = self.client.post(
+            '/openfarmplanner/api/history/project/restore/',
+            {'history_id': before_delete_version.id},
+            format='json',
+        )
+        self.assertEqual(project_restore.status_code, status.HTTP_200_OK, project_restore.data)
+        restored = Supplier.objects.get(pk=supplier_id)
+        self.assertEqual(restored.slug, 'reinsaat')
 
     def test_restore_ignores_invalid_seed_status_values_in_undo_payload(self):
         """Client-supplied undo payloads must not store values outside the seed status choices."""
