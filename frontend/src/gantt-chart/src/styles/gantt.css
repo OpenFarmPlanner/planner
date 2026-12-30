@@ -654,10 +654,12 @@
   pointer-events: none;
 }
 
-/* A dated tick on a task lane (`Task.marker`); drawn outside the bar's clipping. */
+/* A dated tick on a task lane (`Task.marker`); drawn outside the bar's clipping
+   and above a hovered bar, so that hovering it does not hide it. */
 .rmg-task-marker {
   position: absolute;
-  z-index: 15;
+  z-index: 21;
+  cursor: pointer;
   width: 0;
   height: var(--rmg-task-height, 28px);
   border-left: 2px dashed var(--rmg-text-color);
@@ -665,7 +667,29 @@
   opacity: 0.75;
 }
 
-.rmg-task-item:hover {
+/* The pointer target of the 2px tick; it only reaches into its own lane stretch. */
+.rmg-task-marker::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: -2px;
+  width: 14px;
+}
+
+/* The stretch from a marker to the later start of its bar; the outline takes the bar's colour. */
+.rmg-task-ghost {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  height: var(--rmg-task-height, 28px);
+  border: 2px dashed;
+  border-radius: var(--rmg-task-border-radius);
+  cursor: pointer;
+}
+
+/* `data-hovered` carries the hover state while the pointer is on the bar's ghost or marker. */
+.rmg-task-item:hover,
+.rmg-task-item[data-hovered="true"] {
   transform: translateY(-1px);
   box-shadow: 0 3px 6px var(--rmg-shadow-hover);
   z-index: 20;
@@ -715,6 +739,7 @@
    Shared by both the default bar (.rmg-task-item) and any custom-rendered
    one (.rmg-task-item-custom, e.g. the seedling calendar's bars). */
 .rmg-task-item:hover .rmg-task-item-name-maskable,
+.rmg-task-item[data-hovered="true"] .rmg-task-item-name-maskable,
 .rmg-task-item:focus-within .rmg-task-item-name-maskable,
 .rmg-task-item-custom:hover .rmg-task-item-name-maskable,
 .rmg-task-item-custom:focus-within .rmg-task-item-name-maskable {
@@ -759,6 +784,7 @@
    Covers both the default bar (.rmg-task-item) and any custom-rendered one
    (.rmg-task-item-custom, e.g. the seedling calendar's bars). */
 .rmg-task-item:hover .ofp-context-menu-indicator,
+.rmg-task-item[data-hovered="true"] .ofp-context-menu-indicator,
 .rmg-task-item:focus-within .ofp-context-menu-indicator,
 .rmg-task-item-custom:hover .ofp-context-menu-indicator,
 .rmg-task-item-custom:focus-within .ofp-context-menu-indicator {

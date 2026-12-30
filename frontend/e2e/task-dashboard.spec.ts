@@ -88,7 +88,10 @@ test('card links open crop and field without dragging; the menu never starts a d
 test.describe('on a touch tablet', () => {
   test.use({ hasTouch: true, viewport: { width: 1024, height: 900 } });
 
-  test('a quick swipe over a card scrolls instead of dragging and a link tap navigates', async ({ page }) => {
+  test('a quick swipe over a card scrolls instead of dragging and a link tap navigates', async ({ page }, testInfo) => {
+    await expect(page.getByTestId('task-drag-hint'))
+      .toContainText('Halte eine Aufgabe gedrückt und ziehe sie in eine andere Spalte.');
+    await page.screenshot({ path: testInfo.outputPath('touch-1024x900.png'), fullPage: true, animations: 'disabled' });
     await page.setViewportSize({ width: 1024, height: 500 });
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const card = page.getByRole('article', { name: 'Jäten', exact: true });
@@ -122,7 +125,7 @@ test('mobile list supports status changes with the keyboard and filters', async 
   await page.getByRole('menuitem', { name: 'In Arbeit', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('region', { name: 'In Arbeit', exact: true }).getByRole('article', { name: 'Jäten', exact: true })).toBeVisible();
-  await expect(page.getByTestId('task-drag-hint')).toBeVisible();
+  await expect(page.getByTestId('task-drag-hint')).toContainText('Ändere den Status einer Aufgabe über ihr Menü.');
   expect(await taskHintDone(page)).toBe(false);
   await page.getByRole('button', { name: 'Aufgaben filtern' }).click();
   await page.getByRole('combobox', { name: 'Zeitraum' }).click();
@@ -158,6 +161,64 @@ test('captures the populated dashboard at all breakpoints for visual review', as
   }
 });
 
+test('filter reset stays reachable and invalid dates are named at every layout', async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  const reset = page.getByRole('button', { name: 'Filter zurücksetzen' });
+  const disclosure = page.getByRole('button', { name: 'Aufgaben filtern' });
+  const card = page.getByRole('article', { name: 'Jäten', exact: true });
+  for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 },
+    { width: 768, height: 900 }, { width: 1024, height: 900 }, { width: 1440, height: 900 }]) {
+    const size = `${viewport.width}x${viewport.height}`;
+    const compact = viewport.width < 900;
+    const shot = (state: string) => page.screenshot({
+      path: testInfo.outputPath(`${size}-${state}.png`), fullPage: true, animations: 'disabled',
+    });
+    const toggleFilters = async () => { if (compact) await disclosure.click(); };
+    await page.setViewportSize(viewport);
+    await page.reload();
+    await expect(card).toBeVisible();
+    await expect(reset).toBeHidden();
+    await shot('unfiltered');
+
+    await toggleFilters();
+    const period = page.getByRole('combobox', { name: 'Zeitraum' });
+    const widthBefore = (await period.boundingBox())!.width;
+    await period.click();
+    await page.getByRole('option', { name: 'Eigener Zeitraum' }).click();
+    expect((await period.boundingBox())!.width).toBe(widthBefore);
+    await page.getByLabel('Von', { exact: true }).fill('2026-01-01');
+    await page.getByLabel('Bis', { exact: true }).fill('2026-12-31');
+    await toggleFilters();
+    await expect(reset).toBeInViewport({ ratio: 1 });
+    if (!compact) {
+      const [first, button] = [(await period.boundingBox())!, (await reset.boundingBox())!];
+      expect(Math.abs((button.y + button.height / 2) - (first.y + first.height / 2))).toBeLessThan(4);
+      expect(button.x).toBeGreaterThan(first.x + first.width);
+    }
+    await shot('filtered');
+    await card.getByRole('button', { name: 'Status ändern: Jäten' }).click();
+    await expect(page.getByRole('menuitem', { name: 'In Arbeit', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await toggleFilters();
+    await page.getByLabel('Von', { exact: true }).fill('2027-01-01');
+    await toggleFilters();
+    await expect(page.getByText('Ungültiger Zeitraum', { exact: false })).toBeVisible();
+    await expect(page.getByText('Keine Aufgaben passen zu diesen Filtern.', { exact: false })).toHaveCount(0);
+    await shot('invalid-dates');
+    await toggleFilters();
+    await expect(page.getByLabel('Von', { exact: true })).toHaveValue('2027-01-01');
+    await page.getByLabel('Bis', { exact: true }).fill('2027-12-31');
+    await toggleFilters();
+    await expect(page.getByText('Keine Aufgaben passen zu diesen Filtern.', { exact: false })).toBeVisible();
+    await shot('no-matches');
+    await reset.click();
+    await expect(card).toBeVisible();
+    await expect(reset).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});
+
 test('French labels and expanded mobile filters fit at 375px', async ({ page }, testInfo) => {
   const csrf = await page.evaluate(() => document.cookie.split('; ').find((row) => row.startsWith('csrftoken='))?.split('=')[1] ?? '');
   const response = await page.request.put('/api/auth/account/language/', {
@@ -168,11 +229,22 @@ test('French labels and expanded mobile filters fit at 375px', async ({ page }, 
   await page.setViewportSize({ width: 375, height: 800 });
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Tâches', exact: true })).toBeVisible();
+  const header = page.locator('.MuiAccordion-root');
+  const closedHeight = (await header.boundingBox())!.height;
   await page.getByRole('button', { name: 'Filtrer les tâches' }).click();
   await page.getByRole('combobox', { name: 'Période', exact: true }).click();
   await page.getByRole('option', { name: 'Période personnalisée' }).click();
   await page.screenshot({ path: testInfo.outputPath('dashboard-fr-mobile-filters.png'), fullPage: true, animations: 'disabled' });
+  await page.getByLabel('Du', { exact: true }).fill('2027-01-01');
+  await page.getByLabel('Au', { exact: true }).fill('2026-01-01');
+  await page.getByRole('button', { name: 'Filtrer les tâches' }).click();
+  await expect(page.getByText('Période non valide', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Réinitialiser les filtres' })).toBeInViewport({ ratio: 1 });
+  // The two-line French reset label must not make the closed header taller.
+  await expect.poll(async () => (await header.boundingBox())!.height).toBe(closedHeight);
+  await page.screenshot({ path: testInfo.outputPath('dashboard-fr-mobile-invalid.png'), fullPage: true, animations: 'disabled' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Réinitialiser les filtres' }).click();
   await page.getByRole('button', { name: 'Modifier le statut : Jäten' }).click();
   await expect(page.getByRole('menuitem', { name: 'Terminées' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('dashboard-fr-mobile-menu.png'), fullPage: true, animations: 'disabled' });

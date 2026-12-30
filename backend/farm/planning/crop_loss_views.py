@@ -8,6 +8,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from farm.common.mixins import ProjectRevisionMixin, ProjectScopedMixin
+from farm.common.serializer_fields import DeclaredAreaSerializerMixin
 from farm.models import CropLoss, EntityRevision, PlantingPlan, Season
 from farm.models.crop_losses import CropLossType, CropLossUnit
 from farm.project_context import resolve_season_id_from_request
@@ -18,7 +19,7 @@ from .season_context import resolve_record_season
 MAX_PLANTING_PLAN_ID = 2**63 - 1
 
 
-class CropLossSerializer(serializers.ModelSerializer):
+class CropLossSerializer(DeclaredAreaSerializerMixin, serializers.ModelSerializer):
     planting_plan = serializers.IntegerField(
         source="planting_plan_id",
         min_value=1,

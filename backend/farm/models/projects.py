@@ -50,6 +50,12 @@ class Project(TimestampedModel):
         (REGION_AUSTRIA, 'Austria'),
         (REGION_SWITZERLAND, 'Switzerland'),
     ]
+    UNIT_SYSTEM_METRIC = 'metric'
+    UNIT_SYSTEM_US_CUSTOMARY = 'us_customary'
+    UNIT_SYSTEM_CHOICES = [
+        (UNIT_SYSTEM_METRIC, 'Metric'),
+        (UNIT_SYSTEM_US_CUSTOMARY, 'US customary'),
+    ]
 
     name = models.CharField(max_length=200)
     slug = models.SlugField(max_length=220, unique=True)
@@ -58,6 +64,13 @@ class Project(TimestampedModel):
     default_currency = models.CharField(
         max_length=3, blank=True, default='', validators=[validate_currency_code],
         help_text='Currency to prefill for new supplier offers. Empty uses the regional currency.',
+    )
+    unit_system = models.CharField(
+        max_length=20, choices=UNIT_SYSTEM_CHOICES, default=UNIT_SYSTEM_METRIC,
+        help_text=(
+            'Units in which measurements are shown and entered; stored values and the API '
+            'always use SI units.'
+        ),
     )
     default_bed_length_m = models.FloatField(
         null=True, blank=True, help_text='Length in meters to prefill when creating beds.',

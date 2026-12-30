@@ -1104,19 +1104,10 @@ const TaskRow: React.FC<TaskRowProps> = ({
                 : null;
 
               return (
-                <React.Fragment key={`task-${task.id}`}>
-                {task.marker && markerLeftPx !== null && (
-                  <span
-                    role="img"
-                    aria-label={task.marker.label}
-                    title={task.marker.label}
-                    className="rmg-task-marker"
-                    data-rmg-component="task-marker"
-                    style={{ left: `${markerLeftPx}px`, top: `${topPx}px` }}
-                  />
-                )}
                 <TaskItem
+                  key={`task-${task.id}`}
                   task={task}
+                  markerLeftPx={markerLeftPx}
                   leftPx={leftPx}
                   widthPx={widthPx}
                   topPx={topPx}
@@ -1144,7 +1135,6 @@ const TaskRow: React.FC<TaskRowProps> = ({
                   getTaskColor={getTaskColor}
                   onProgressUpdate={handleProgressUpdate}
                 />
-                </React.Fragment>
               );
             } catch (error) {
               console.error("Error rendering task:", error);

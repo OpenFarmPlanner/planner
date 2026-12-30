@@ -3,7 +3,10 @@
 from django.db import models
 from django.db.models.functions import Floor
 
+from farm.measurements import AREA_PLACES
+
 from .base import TimestampedModel
+from .measurement_fields import MeasurementDecimalField
 
 
 class CropLossType(models.TextChoices):
@@ -38,9 +41,10 @@ class CropLoss(TimestampedModel):
     date = models.DateField()
     loss_type = models.CharField(max_length=7, choices=CropLossType.choices)
     cause = models.CharField(max_length=12, choices=CropLossCause.choices)
-    extent_value = models.DecimalField(
-        max_digits=12,
-        decimal_places=3,
+    extent_value = MeasurementDecimalField(
+        max_digits=19,
+        decimal_places=AREA_PLACES,
+        metric_places=3,
         null=True,
         blank=True,
         help_text="Percentage, number of plants, or square metres, as selected for this incident.",

@@ -655,6 +655,32 @@ describe('GanttChartPage', () => {
     expect(latestProps?.onTaskUpdate).toBeUndefined();
   });
 
+  it.each([
+    ['2026-04-15', 'Ist 14 Tage später'],
+    ['2026-04-02', 'Ist 1 Tag später'],
+    ['2026-03-23', 'Ist 9 Tage früher'],
+  ])('names the deviation of a start recorded on %s in the planned-start tooltip row (#2597)', async (actual, deviation) => {
+    mocks.planList.mockResolvedValue({
+      data: {
+        results: [{
+          id: 10, crop: 5, crop_name: 'Salat', bed: 3, planting_date: '2026-04-01', harvest_date: '2026-06-01',
+          actual_sowing_date: actual, operational_start_date: actual, operational_harvest_start_date: '2026-06-01',
+        }],
+      },
+    });
+    mocks.cropList.mockResolvedValue({ data: { results: [{ id: 5, name: 'Salat' }] } });
+
+    render(
+      <MemoryRouter>
+        <FocusManagerProvider><CommandProvider>
+          <GanttChartPage />
+        </CommandProvider></FocusManagerProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText(new RegExp(`Geplanter Beginn: 1\\.4\\.2026 \\(${deviation}\\)`))).toBeInTheDocument();
+  });
+
   it('uses the month timeline by default and ignores legacy standalone timeline storage', async () => {
     window.localStorage.setItem(TIMELINE_VIEW_MODE_STORAGE_KEY, 'day');
     mocks.planList.mockResolvedValue({

@@ -107,6 +107,14 @@ are still checked with the same rules. The Crop Calendar draws one bar from
 the operational dates, marks a different planned start with a dashed line,
 and locks the bar against shifting when a recorded start anchors it.
 
+When the actual start is later than planned, a ghost segment (a dashed,
+unfilled outline in the bar's colour) reaches from the planned start to the
+bar (#2597). An earlier actual start keeps only the line inside the bar. Ghost
+and line belong to the bar: pointing at, tapping, double-clicking or
+right-clicking them does what the bar does. The bar's tooltip gives the planned
+start with the deviation in days; the line has an accessible name but no
+tooltip of its own. A deviation too small to draw shows the line alone.
+
 A plan recorded before its first season (#2700) keeps its historical start;
 its growing area is checked from the first day of its season, and views clip
 it to the selected season

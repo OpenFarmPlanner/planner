@@ -1,0 +1,28 @@
+id = "974-task-board-colors"
+category = "improved"
+highlight = false
+link = "/app/dashboard"
+
+[text.de]
+summary = "Die Spalten im Aufgabenboard sind farblich nach Status getönt, „Filter zurücksetzen“ sitzt bei den Filtern und vertauschte Daten werden benannt."
+
+[text.en]
+summary = "Task board columns are tinted by status, \"Reset filters\" sits with the filters, and swapped dates are pointed out."
+
+[text.fr]
+summary = "Les colonnes des tâches sont teintées selon le statut, la réinitialisation est près des filtres et les dates inversées sont signalées."
+
+[text.es]
+summary = "Las columnas de tareas se colorean según el estado, «Restablecer filtros» está junto a los filtros y se avisa de fechas invertidas."
+
+[text.it]
+summary = "Le colonne delle attività sono colorate per stato, «Reimposta filtri» è accanto ai filtri e le date invertite vengono segnalate."
+
+[text.pt]
+summary = "As colunas de tarefas têm cor por estado, «Repor filtros» está junto dos filtros e as datas trocadas são assinaladas."
+
+[text.nl]
+summary = "Taakkolommen zijn per status gekleurd, 'Filters herstellen' staat bij de filters en omgewisselde datums worden gemeld."
+
+[text.sv]
+summary = "Uppgiftskolumnerna är färgade efter status, ”Återställ filter” finns bland filtren och omkastade datum påpekas."

@@ -35,6 +35,7 @@ from typing import Any
 from django.db.models import Q, QuerySet
 from rest_framework.exceptions import APIException
 
+from farm.measurements import foot_grid_area
 from farm.models import Bed, Crop, PlantingPlan, Project
 from farm.services.crop_display import format_crop_label
 from farm.services.crop_inheritance import (
@@ -641,9 +642,9 @@ def direct_layout_capacity_issue(
         periods.append(occupancy)
     parent = plan.crop_layout_parent
     if parent and parent.width_m and parent.length_m:
-        available = (Decimal(str(parent.width_m)) * Decimal(str(parent.length_m))).quantize(
-            Decimal('0.01')
-        )
+        available = foot_grid_area(parent.length_m, parent.width_m) or (
+            Decimal(str(parent.width_m)) * Decimal(str(parent.length_m))
+        ).quantize(Decimal('0.01'))
         if (
             target.area_sqm
             + _peak_area(periods, target.start, target.firm_end, BedOccupancy.firmly_covers)

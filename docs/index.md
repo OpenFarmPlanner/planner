@@ -148,6 +148,9 @@ for step-by-step procedures of recurring tasks, see the skills in
   invalidations, discussion authorization, resilient frontend connections,
   local configuration, the deploy announcement event, and the infrastructure
   work deferred to Part B.
+- **[Units of measurement](./units.md)** — metric and US customary units as a
+  project setting: conversion rules, stored precision, what is never converted,
+  and the screens still to convert.
 - **[Internationalization (i18n)](./i18n.md)** — supported languages (de, en,
   fr, es), how the UI language is resolved and stored, plural forms and
   formatting, the crop-library translation model and its fallback rules,

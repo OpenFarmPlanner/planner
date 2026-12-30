@@ -69,14 +69,16 @@
     "dragCancelled": "Movimento cancelado.",
     "resetFilters": "Repor filtros",
     "invalidRange": "A data de fim tem de ser posterior à data de início.",
+    "invalidRangeState": "Período inválido: a data de fim é anterior à data de início. Corrija as datas nos filtros.",
     "noMatches": "Nenhuma tarefa corresponde a estes filtros. Reponha os filtros para ver todas as tarefas.",
     "empty": "Ainda não existem tarefas nesta época. Acompanhe aqui os próximos trabalhos.",
     "emptyColumn": "Sem tarefas",
     "showMore": "Mostrar mais tarefas",
     "saveError": "Não foi possível guardar o estado. A alteração foi anulada. Tente novamente.",
     "dragHint": {
-      "desktop": "Arraste os cartões de tarefas para outra coluna. Nos dispositivos táteis, mantenha primeiro um cartão premido. Também é possível alterar o estado através do menu da tarefa.",
-      "mobile": "Altere o estado de uma tarefa através do respetivo menu. Em ecrãs maiores, também é possível arrastar tarefas.",
+      "desktop": "Arraste tarefas entre colunas para alterar o estado.",
+      "touch": "Mantenha uma tarefa premida e arraste-a para outra coluna.",
+      "mobile": "Altere o estado de uma tarefa através do respetivo menu.",
       "saveError": "Não foi possível ocultar esta sugestão permanentemente. Tente novamente."
     }
   },

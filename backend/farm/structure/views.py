@@ -5,7 +5,6 @@ import hmac
 import logging
 from contextlib import contextmanager
 from datetime import date
-from decimal import Decimal
 
 from django.core import signing
 from django.db import IntegrityError, transaction
@@ -89,6 +88,7 @@ from farm.services.graphic_child_placement import (
 from farm.services.growing_area_geometry import (
     AreaKind,
     batched_initial_versions,
+    derive_area,
     geometry_creation_season,
     project_season,
     sync_saved_area,
@@ -693,9 +693,7 @@ class BedViewSet(
                 name=entry['name'],
                 length_m=entry['length_m'],
                 width_m=entry['width_m'],
-                area_sqm=Decimal(
-                    str(entry['length_m'] * entry['width_m']),
-                ).quantize(Decimal('0.1')),
+                area_sqm=derive_area('bed', entry['length_m'], entry['width_m']),
                 light_condition=entry.get('light_condition'),
                 soil_moisture=entry.get('soil_moisture'),
                 irrigation=entry.get('irrigation'),
