@@ -552,11 +552,13 @@ the sowing/planting pair: any of the three editors moves the other two
 (minus the growth duration), which gives the sowing date as above. The growing
 method's durations win over the crop's. An explicit propagation start stays where
 it is. The harvest end has no editor; while the row is edited it follows the draft
-(`withLinkedHarvestDates`), and so do the capacity check and the bed suggestions.
+(`withLinkedHarvestDates`, including deriving an unfixed harvest end from a fixed
+harvest start), and so do the capacity check and the bed suggestions.
 
 The plan stores only the resulting `planting_date`. Neither the table nor the plan
 form sends `planned_harvest_start_date`, which would fix the harvest date. The
-server calculates the harvest again (`PlantingPlan.harvest_dates_from`), and
+server calculates the harvest again (`PlantingPlan.harvest_dates_from` /
+`PlantingPlan.harvest_end_from`), and
 `tests/fixtures/plan_harvest_dates.json` pins both sides to the same cases.
 Season, capacity, rotation and timing-window checks run on the planting date.
 

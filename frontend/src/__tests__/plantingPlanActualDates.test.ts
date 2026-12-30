@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Crop, PlantingPlan, Season } from '../api/types';
 import {
-  actualFieldStartFields, actualFieldStartPayload, displayedPlanDate, displayedPlanDates, getPlanDateReadOnlyReason, PLANTING_PLAN_DATE_COLUMNS, getDetailHarvestDates, getHarvestStartLock, getPlanActivityDates, getPlanColumnDates, hasInformativeDateComparison, isFutureActualDate, isRecordablePlannedStart, plannedDatesFromColumn, planDateDeviation, plantingDateActivity, readPendingActualStart, showsActualOnlyHint,
+  actualFieldStartFields, actualFieldStartPayload, displayedPlanDate, displayedPlanDates, getPlanDateReadOnlyReason,
+  PLANTING_PLAN_DATE_COLUMNS, getDetailHarvestDates, getHarvestStartLock, getPlanActivityDates, getPlanColumnDates,
+  hasInformativeDateComparison, isFutureActualDate, isRecordablePlannedStart, plannedDatesFromColumn,
+  planDateDeviation, plantingDateActivity, readPendingActualStart, showsActualOnlyHint, withLinkedHarvestDates,
 } from '../planting-plans/plantingPlanActualDates';
 
 const plan: PlantingPlan = {
@@ -501,6 +504,54 @@ describe('planning from the harvest start (#3212)', () => {
   it('leaves a locked harvest start alone when the planting date moves', () => {
     expect(plannedDatesFromColumn({ ...editable, harvest_date_is_explicit: true }, 'planting_date', '2026-06-11', crop))
       .toEqual({ planting_date: '2026-06-11', sowing_date: '2026-05-14' });
+  });
+
+  it('derives an unfixed harvest end from a fixed harvest start while editing (#3370)', () => {
+    const fixedStart: PlantingPlan = {
+      ...editable,
+      planting_date: '2026-03-28',
+      harvest_date: '2026-06-01',
+      harvest_date_is_explicit: true,
+      harvest_end_date: '2026-06-05',
+      harvest_end_date_is_explicit: false,
+    };
+    expect(withLinkedHarvestDates(fixedStart, crop)).toMatchObject({
+      harvest_date: '2026-06-01',
+      harvest_end_date: '2026-06-15',
+    });
+
+    const methodCrop = {
+      ...crop,
+      effective_growing_methods: [{ id: 7, name: 'Lang', growth_duration_days: 90, harvest_duration_days: 30 }],
+    } as unknown as Crop;
+    expect(withLinkedHarvestDates({ ...fixedStart, growing_method: 7 }, methodCrop)).toMatchObject({
+      harvest_date: '2026-06-01',
+      harvest_end_date: '2026-07-01',
+    });
+
+    // Missing growth duration still derives end from fixed start when harvest duration is known.
+    expect(withLinkedHarvestDates(fixedStart, { ...crop, growth_duration_days: null } as unknown as Crop))
+      .toMatchObject({ harvest_date: '2026-06-01', harvest_end_date: '2026-06-15' });
+
+    // Missing harvest duration yields null end.
+    expect(withLinkedHarvestDates(fixedStart, { ...crop, harvest_duration_days: null } as unknown as Crop))
+      .toMatchObject({ harvest_date: '2026-06-01', harvest_end_date: null });
+
+    // Explicit harvest end, perennial, carried-over, and unloaded crop keep the stored harvest end.
+    expect(withLinkedHarvestDates({ ...fixedStart, harvest_end_date_is_explicit: true }, crop))
+      .toMatchObject({ harvest_date: '2026-06-01', harvest_end_date: '2026-06-05' });
+    expect(withLinkedHarvestDates({ ...fixedStart, planning_type: 'perennial' }, crop))
+      .toMatchObject({ harvest_date: '2026-06-01', harvest_end_date: '2026-06-05' });
+    expect(withLinkedHarvestDates({ ...fixedStart, carried_over: true }, crop))
+      .toMatchObject({ harvest_date: '2026-06-01', harvest_end_date: '2026-06-05' });
+    expect(withLinkedHarvestDates(fixedStart, undefined))
+      .toMatchObject({ harvest_date: '2026-06-01', harvest_end_date: '2026-06-05' });
+
+    // A new (duplicated) row drops the source's fixed start and recalculates both from planting date.
+    expect(withLinkedHarvestDates({ ...fixedStart, isNew: true }, crop)).toMatchObject({
+      harvest_date: '2026-05-27',
+      harvest_end_date: '2026-06-10',
+    });
   });
 });
 
