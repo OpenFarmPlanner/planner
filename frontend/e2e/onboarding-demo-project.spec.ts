@@ -56,39 +56,61 @@ test.describe('first-project onboarding', () => {
     await suppliers.getByRole('button', { name: 'Abbrechen' }).click();
   });
 
-  test('keeps the empty-project path available from onboarding', async ({ page, request }, testInfo) => {
+  test('opens the overview with the project-start checklist after creating empty projects from project selection', async ({ page, request }, testInfo) => {
     const user = await setupUserWithoutProjects(request, `onboarding-empty-${testInfo.workerIndex}`);
 
-    await login(page, user.email, user.password);
-
-    await expect(page).toHaveURL(/\/app\/project-selection/);
-    await page.getByRole('button', { name: 'Leeres Projekt anlegen' }).click();
-    await expect(page.getByRole('heading', { name: 'Projekt anlegen' })).toBeVisible();
-    const nameInput = page.getByRole('textbox', { name: 'Projektname' });
-    await expect(nameInput).toBeFocused();
-    const projectName = 'E2E Onboarding';
-    await nameInput.fill(projectName);
-
-    // A user with one membership can also get that project by default on reload.
-    // Check the explicit switch as well as the resulting project context.
     const waitForPost = async (path: string, status: number) => {
       const response = await page.waitForResponse(res =>
         res.url().endsWith(path) && res.request().method() === 'POST');
       expect(response.status(), path).toBe(status);
       return response;
     };
-    const [project, switched] = await Promise.all([
-      waitForPost('/api/projects/', 201).then(response => response.json() as Promise<ProjectPayload>),
-      waitForPost('/api/projects-switch/', 200),
-      page.waitForEvent('load'),
-      page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click(),
-    ]);
-    expect(project.name).toBe(projectName);
-    expect(switched.request().postDataJSON().project_id).toBe(project.id);
 
-    await expect(page.locator('.project-switcher-label')).toHaveText(projectName);
-    expect(await page.evaluate(() => localStorage.getItem('activeProjectId'))).toBe(String(project.id));
+    const submitNewEmptyProject = async (projectName: string): Promise<ProjectPayload> => {
+      await expect(page.getByRole('heading', { name: 'Projekt anlegen' })).toBeVisible();
+      const nameInput = page.getByRole('textbox', { name: 'Projektname' });
+      await expect(nameInput).toBeFocused();
+      await nameInput.fill(projectName);
+
+      // A user with one membership can also get that project by default on reload.
+      // Check the explicit switch as well as the resulting project context.
+      const [project, switched] = await Promise.all([
+        waitForPost('/api/projects/', 201).then(response => response.json() as Promise<ProjectPayload>),
+        waitForPost('/api/projects-switch/', 200),
+        page.waitForEvent('load'),
+        page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click(),
+      ]);
+      expect(project.name).toBe(projectName);
+      expect(switched.request().postDataJSON().project_id).toBe(project.id);
+      return project;
+    };
+
+    await login(page, user.email, user.password);
+
+    await expect(page).toHaveURL(/\/app\/project-selection/);
+    await page.getByRole('button', { name: 'Leeres Projekt anlegen' }).click();
+    const firstProjectName = 'E2E Onboarding';
+    const firstProject = await submitNewEmptyProject(firstProjectName);
+
+    await expect(page).toHaveURL(/\/app\/dashboard$/);
+    await expect(page.getByRole('heading', { name: 'Projektstart', exact: true })).toBeVisible();
+    await expect(page.locator('.project-switcher-label')).toHaveText(firstProjectName);
+    expect(await page.evaluate(() => localStorage.getItem('activeProjectId'))).toBe(String(firstProject.id));
     const locations = await apiRequest<PaginatedResponse<{ project: number; name: string }>>(page, 'GET', '/locations/');
-    expect(locations).toMatchObject({ count: 1, results: [{ project: project.id, name: projectName }] });
+    expect(locations).toMatchObject({ count: 1, results: [{ project: firstProject.id, name: firstProjectName }] });
+
+    await page.goto('/app/project-selection');
+    await expect(page.getByRole('heading', { name: 'Projekt wechseln', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Neues Projekt' }).click();
+    const secondProjectName = 'E2E Second Project';
+    const secondProject = await submitNewEmptyProject(secondProjectName);
+
+    await expect(page).toHaveURL(/\/app\/dashboard$/);
+    await expect(page.getByRole('heading', { name: 'Projektstart', exact: true })).toBeVisible();
+    await expect(page.locator('.project-switcher-label')).toHaveText(secondProjectName);
+    expect(await page.evaluate(() => localStorage.getItem('activeProjectId'))).toBe(String(secondProject.id));
+
+    await page.goBack();
+    await expect(page).not.toHaveURL(/\/app\/project-selection/);
   });
 });

@@ -1,0 +1,28 @@
+id = "3313-create-project-open-overview"
+category = "fixed"
+highlight = false
+link = "/app/dashboard"
+
+[text.de]
+summary = "Nach dem Anlegen eines neuen leeren Projekts öffnet sich direkt dessen Übersicht mit der Checkliste „Projektstart“ statt erneut die Projektauswahl."
+
+[text.en]
+summary = "Creating a new empty project now opens its Overview with the “Project start” checklist directly instead of returning to the project selection page."
+
+[text.fr]
+summary = "La création d’un nouveau projet vide ouvre désormais directement sa Vue d’ensemble avec la liste « Démarrage du projet » au lieu du choix de projet."
+
+[text.es]
+summary = "Al crear un nuevo proyecto vacío ahora se abre directamente su Resumen con la lista «Inicio del proyecto» en lugar de volver a la selección de proyecto."
+
+[text.it]
+summary = "Dopo aver creato un nuovo progetto vuoto si apre ora direttamente la sua Panoramica con la lista «Avvio del progetto» invece della scelta del progetto."
+
+[text.pt]
+summary = "Depois de criar um novo projeto vazio abre-se agora diretamente a Visão geral com a lista «Início do projeto» em vez de regressar à seleção de projeto."
+
+[text.nl]
+summary = "Na het aanmaken van een nieuw leeg project opent nu direct het Overzicht met de checklist ‘Projectstart’ in plaats van opnieuw de projectkeuze."
+
+[text.sv]
+summary = "När du skapar ett nytt tomt projekt öppnas nu dess Översikt med checklistan ”Projektstart” direkt i stället för att återvända till projektvalet."
