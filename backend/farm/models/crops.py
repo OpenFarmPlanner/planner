@@ -114,7 +114,7 @@ class Supplier(TimestampedModel):
     homepage_url = models.URLField(
         max_length=HOMEPAGE_URL_MAX_LENGTH, blank=True, help_text="Supplier homepage URL",
     )
-    slug = models.SlugField(max_length=SLUG_MAX_LENGTH, unique=True, blank=True)
+    slug = models.SlugField(max_length=SLUG_MAX_LENGTH, blank=True)
     allowed_domains = models.JSONField(default=list, blank=True)
     name_normalized = models.CharField(
         # Unicode case folding can expand one character into three.
@@ -180,7 +180,7 @@ class Supplier(TimestampedModel):
 
         candidate = base_slug[:self.SLUG_MAX_LENGTH]
         suffix = 2
-        qs = Supplier.objects.exclude(pk=self.pk)
+        qs = Supplier.objects.filter(project_id=self.project_id).exclude(pk=self.pk)
         while qs.filter(slug=candidate).exists():
             ending = f'-{suffix}'
             candidate = f'{base_slug[:self.SLUG_MAX_LENGTH - len(ending)]}{ending}'
@@ -232,6 +232,10 @@ class Supplier(TimestampedModel):
         ordering = ['name']
         constraints = [
             models.UniqueConstraint(fields=['project', 'name_normalized'], name='unique_supplier_name_per_project'),
+            models.UniqueConstraint(
+                fields=['project', 'slug'],
+                name='unique_supplier_slug_per_project',
+            ),
         ]
 
 

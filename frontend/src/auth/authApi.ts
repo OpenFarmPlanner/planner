@@ -153,25 +153,57 @@ const validationMessageKeys = new Map([
   ['public_display_name_reserved', 'auth:error.messages.publicDisplayNameReserved'],
 ]);
 
+/** Matches backend `accounts/serializers.py` (`min_length=8`) and Django's `MinimumLengthValidator`. */
+export const MIN_PASSWORD_LENGTH = 8;
+
+const PASSWORD_VALIDATOR_CODES = new Set([
+  'password_too_short',
+  'password_too_common',
+  'password_too_similar',
+  'password_entirely_numeric',
+]);
+
+type AuthTranslator = (key: string, params?: Record<string, unknown>) => string;
+
+const defaultAuthTranslate: AuthTranslator = (key, params) => i18n.t(key, params);
+
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? value as Record<string, unknown>
     : {};
 }
 
-function localizeFieldErrors(field: string, value: unknown): string[] {
+function localizeFieldErrorEntry(
+  field: string,
+  entry: unknown,
+  translate: AuthTranslator = defaultAuthTranslate,
+  useMinPasswordLengthFallback = false,
+): string | null {
+  const { code, limit } = asRecord(entry);
+  if (typeof code !== 'string') return null;
+  if (typeof limit === 'number' && Number.isInteger(limit) && limit >= 0) {
+    if (code === 'min_length') return translate('auth:error.messages.minLength', { count: limit });
+    if (code === 'max_length') return translate('auth:error.messages.maxLength', { count: limit });
+  }
+  if (code === 'password_too_short' && useMinPasswordLengthFallback) {
+    return translate('auth:error.messages.minLength', { count: MIN_PASSWORD_LENGTH });
+  }
+  const key = code === 'invalid' && (field === 'email' || field === 'new_email')
+    ? 'auth:error.messages.invalidEmail'
+    : validationMessageKeys.get(code) ?? 'auth:error.messages.invalid';
+  return translate(key);
+}
+
+function localizeFieldErrors(
+  field: string,
+  value: unknown,
+  translate: AuthTranslator = defaultAuthTranslate,
+  useMinPasswordLengthFallback = false,
+): string[] {
   const entries: unknown[] = Array.isArray(value) ? value : [];
   return entries.flatMap((entry) => {
-    const { code, limit } = asRecord(entry);
-    if (typeof code !== 'string') return [];
-    if (typeof limit === 'number' && Number.isInteger(limit) && limit >= 0) {
-      if (code === 'min_length') return [i18n.t('auth:error.messages.minLength', { count: limit })];
-      if (code === 'max_length') return [i18n.t('auth:error.messages.maxLength', { count: limit })];
-    }
-    const key = code === 'invalid' && (field === 'email' || field === 'new_email')
-      ? 'auth:error.messages.invalidEmail'
-      : validationMessageKeys.get(code) ?? 'auth:error.messages.invalid';
-    return [i18n.t(key)];
+    const message = localizeFieldErrorEntry(field, entry, translate, useMinPasswordLengthFallback);
+    return message ? [message] : [];
   });
 }
 
@@ -182,6 +214,109 @@ export function getLocalizedFieldError(error: unknown, field: string): string | 
   }
   const errors = asRecord(error.payload?.field_errors);
   return localizeFieldErrors(field, errors[field]).join(' ') || null;
+}
+
+export interface SplitAuthFieldErrors<Field extends string> {
+  fieldErrors: Partial<Record<Field, string>>;
+  formError: string | null;
+}
+
+export interface SplitAuthFieldErrorOptions<Field extends string> {
+  /** Field that receives Django `validate_password` codes returned under `non_field_errors`. */
+  passwordField?: Field;
+  /** Optional translator (defaults to the global i18n instance). */
+  translate?: AuthTranslator;
+}
+
+/**
+ * Splits an auth API error into per-field messages (for mapped backend fields)
+ * and a remaining form-level message (for non-field, rate-limit, Turnstile or
+ * server errors).
+ */
+export function splitAuthFieldErrors<Field extends string>(
+  error: unknown,
+  fieldMap: Partial<Record<string, Field>>,
+  fallback: string,
+  options: SplitAuthFieldErrorOptions<Field> = {},
+): SplitAuthFieldErrors<Field> {
+  if (!(error instanceof AuthApiError)) {
+    return { fieldErrors: {}, formError: fallback };
+  }
+  const translate = options.translate ?? defaultAuthTranslate;
+  const passwordField = options.passwordField;
+  const rawFieldErrors = asRecord(error.payload?.field_errors);
+  const rawEntries = Object.entries(rawFieldErrors);
+
+  if (rawEntries.length > 0) {
+    const fieldMessages = new Map<Field, string[]>();
+    const unmatched: string[] = [];
+    const appendFieldMessage = (target: Field, message: string): void => {
+      const existing = fieldMessages.get(target);
+      if (existing) {
+        existing.push(message);
+      } else {
+        fieldMessages.set(target, [message]);
+      }
+    };
+
+    for (const [backendField, value] of rawEntries) {
+      const mappedTarget = fieldMap[backendField];
+      if (mappedTarget !== undefined) {
+        const isPasswordTarget = passwordField !== undefined && mappedTarget === passwordField;
+        for (const message of localizeFieldErrors(backendField, value, translate, isPasswordTarget)) {
+          appendFieldMessage(mappedTarget, message);
+        }
+        continue;
+      }
+
+      if (backendField === 'non_field_errors') {
+        const entries: unknown[] = Array.isArray(value) ? value : [];
+        for (const entry of entries) {
+          const { code } = asRecord(entry);
+          const isPasswordValidatorError =
+            passwordField !== undefined && typeof code === 'string' && PASSWORD_VALIDATOR_CODES.has(code);
+          const message = localizeFieldErrorEntry(
+            isPasswordValidatorError ? 'password' : backendField,
+            entry,
+            translate,
+            isPasswordValidatorError,
+          );
+          if (!message) continue;
+          if (isPasswordValidatorError) {
+            appendFieldMessage(passwordField, message);
+          } else {
+            unmatched.push(message);
+          }
+        }
+        continue;
+      }
+
+      const label = translate(`auth:error.fields.${backendField}`, { defaultValue: '' });
+      for (const message of localizeFieldErrors(backendField, value, translate)) {
+        unmatched.push(label ? `${label}: ${message}` : message);
+      }
+    }
+
+    const fieldErrors: Partial<Record<Field, string>> = {};
+    for (const [target, messages] of fieldMessages) {
+      if (messages.length > 0) {
+        fieldErrors[target] = messages.join(' ');
+      }
+    }
+    const formError = unmatched.join('\n') || null;
+    if (Object.keys(fieldErrors).length > 0 || formError !== null) {
+      return { fieldErrors, formError };
+    }
+  }
+
+  if (error.code === 'email_already_exists' && fieldMap.email !== undefined) {
+    return {
+      fieldErrors: { [fieldMap.email]: translate('auth:error.messages.emailAlreadyExists') } as Partial<Record<Field, string>>,
+      formError: null,
+    };
+  }
+
+  return { fieldErrors: {}, formError: error.message || fallback };
 }
 
 function formatFieldErrors(value: unknown): string {

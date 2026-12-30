@@ -411,7 +411,7 @@ erDiagram
 - **`Supplier`** stores a project supplier's name (up to 200 characters)
   and an optional homepage (up to 2,048 characters after trimming and adding
   the HTTPS scheme when omitted). Its project-unique comparison name allows up
-  to 600 characters for Unicode case-folding expansion. Globally unique slugs
+  to 600 characters for Unicode case-folding expansion. Project-unique slugs
   stay within 200 characters including any collision suffix.
 - **`CropSupplierData`** is the join between one `Crop` and one
   `Supplier`: supplier-specific product data (price, packaging sizes,
