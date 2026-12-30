@@ -999,6 +999,7 @@
       "actual_date_in_future": "« {{field}} » : {{date}} est dans le futur et ne peut pas être une date réelle.",
       "future_harvest_date_not_recorded": "« {{field}} » : {{date}} est dans le futur, aucune date réelle de récolte n’est donc enregistrée.",
       "bed_share_requires_bed_area": "La part de planche nécessite une surface définie sur la planche.",
+      "bed_area_unknown": "Aucune surface n’est définie pour cette planche ; le plan de culture sera importé sans surface.",
       "conflicting_area_and_bed_share": "La surface et la part de planche ne concordent pas.",
       "duplicate_existing": "Un plan de culture identique existe déjà dans cette saison (ignoré).",
       "duplicate_in_file": "Ligne en double dans le fichier (ignorée).",

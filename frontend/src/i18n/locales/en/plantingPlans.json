@@ -964,6 +964,7 @@
       "actual_date_in_future": "“{{field}}”: {{date}} is in the future, so it cannot be an actual date.",
       "future_harvest_date_not_recorded": "“{{field}}”: {{date}} is in the future, so no actual harvest date is recorded.",
       "bed_share_requires_bed_area": "Bed share requires the bed to have an area configured.",
+      "bed_area_unknown": "The bed has no area configured; the planting plan will be imported without an area.",
       "conflicting_area_and_bed_share": "Area and bed share do not match the bed size.",
       "duplicate_existing": "Matching planting plan already exists in this season (skipped).",
       "duplicate_in_file": "Duplicate row in the file (skipped).",

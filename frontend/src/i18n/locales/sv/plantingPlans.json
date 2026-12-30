@@ -964,6 +964,7 @@
       "actual_date_in_future": "”{{field}}”: {{date}} ligger i framtiden och kan inte vara ett faktiskt datum.",
       "future_harvest_date_not_recorded": "”{{field}}”: {{date}} ligger i framtiden, så inget faktiskt skördedatum registreras.",
       "bed_share_requires_bed_area": "För att ange en andel av bädden måste bäddens yta vara angiven.",
+      "bed_area_unknown": "Bädden har ingen angiven yta; odlingsplanen importeras utan yta.",
       "conflicting_area_and_bed_share": "Ytan och andelen av bädden stämmer inte överens med bäddens storlek.",
       "duplicate_existing": "En motsvarande odlingsplan finns redan i säsongen (hoppas över).",
       "duplicate_in_file": "Dubblettrad i filen (hoppas över).",
