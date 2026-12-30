@@ -133,7 +133,7 @@
     },
     "areas": {
       "title": "Hjälp med listvyn för odlingsytor",
-      "intro": "Här hanterar du gårdens odlingsytor, från odlingsplatser och skiften till enskilda bäddar.\n\nLägg till odlingsplatser, skiften och bäddar med {{addIcon}} som visas när du håller pekaren över en post.\n\nDu kan ändra poster direkt i tabellen. Med {{createPlanIcon}} på en bädd skapar du en odlingsplan för den direkt. Högerklicka för att visa fler åtgärder, till exempel för att byta namn på en yta eller ta bort den. Om du tar bort en yta kan du välja om du vill behålla eller ta bort posterna. Om du behåller dem tas kopplingarna till ytan bort för sådant som bara planerats. För registrerat arbete finns ytan kvar.\n\nI skiftets snabbmeny kan du välja ”Lägg till flera bäddar” för att skapa flera lika stora bäddar samtidigt eller ”Duplicera skifte” för att kopiera skiftet med alla bäddar.\n\nVisa den valfria kolumnen ”Odlingsmiljö” via ”Kolumner” för att välja Friland, Plasttunnel eller Växthus direkt på skiftet. På bäddarna visas skiftets värde och kan inte ändras. I detaljerna för skiftet eller bädden finns uppgiften under ”Förhållanden på växtplatsen”.",
+      "intro": "Här hanterar du gårdens odlingsytor, från odlingsplatser och skiften till enskilda bäddar.\n\nLägg till odlingsplatser, skiften och bäddar med {{addIcon}} som visas när du håller pekaren över en post. På mobilen trycker du på en odlingsplats eller ett skifte och väljer ”Lägg till skifte” eller ”Lägg till bädd” i menyn med tre punkter.\n\nDu kan ändra poster direkt i tabellen. Med {{createPlanIcon}} på en bädd skapar du en odlingsplan för den direkt. Högerklicka för att visa fler åtgärder, till exempel för att byta namn på en yta eller ta bort den. Om du tar bort en yta kan du välja om du vill behålla eller ta bort posterna. Om du behåller dem tas kopplingarna till ytan bort för sådant som bara planerats. För registrerat arbete finns ytan kvar.\n\nI skiftets snabbmeny kan du välja ”Lägg till flera bäddar” för att skapa flera lika stora bäddar samtidigt eller ”Duplicera skifte” för att kopiera skiftet med alla bäddar.\n\nVisa den valfria kolumnen ”Odlingsmiljö” via ”Kolumner” för att välja Friland, Plasttunnel eller Växthus direkt på skiftet. På bäddarna visas skiftets värde och kan inte ändras. I detaljerna för skiftet eller bädden finns uppgiften under ”Förhållanden på växtplatsen”.",
       "symbolsTitle": "Ikoner och reglage",
       "symbols": {
         "expandToggle": "Fäll ut eller fäll ihop avsnittet",
@@ -216,7 +216,7 @@
         {
           "title": "Obs!",
           "points": [
-            "”Avvisa” för ett förslag på en växtart kan inte ångras. Om biblioteket har poster för arten frågar sidan först och anger hur många."
+            "”Avvisa” för ett förslag på en växtart kan ångras i omkring 12 sekunder direkt efteråt; därefter går det inte längre. Om biblioteket har poster för arten frågar sidan först och anger hur många."
           ]
         }
       ]

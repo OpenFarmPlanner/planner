@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
+from datetime import datetime
 from typing import Any
 
 from django.contrib.auth import get_user_model
@@ -139,6 +140,7 @@ from farm.services.public_crop_name_suggestions import (
     find_type_name_match,
 )
 from farm.services.public_crop_sync_state import (
+    GeneralDecisionNote,
     NotAcceptedValue,
     is_derived_germination_difference,
     is_library_update,
@@ -2875,9 +2877,17 @@ class PublicCropSyncField:
     push_live_reason: str | None = None
     provenance: dict[str, Any] | None = None
     # The project's value is one a moderator did not accept (#3232), with the
-    # note on that decision when the reader may see it.
+    # note written specifically for this field's group when the reader may see it (#3361).
     not_accepted: bool = False
     moderator_note: str = ''
+
+
+@dataclass(frozen=True)
+class PublicCropSyncPreview:
+    """Field-level differences and general moderator notes for ``public-sync`` (#3361)."""
+
+    changes: list[PublicCropSyncField]
+    moderator_notes: list[GeneralDecisionNote]
 
 
 @dataclass(frozen=True)
@@ -3022,7 +3032,7 @@ def build_public_crop_sync_preview(
     user: User | None,
     require_moderation: bool,
     contribution_policy: ContributionPolicy | None = None,
-) -> list[PublicCropSyncField]:
+) -> PublicCropSyncPreview:
     """Every compared field where ``crop`` and ``public_crop`` differ.
 
     Pinned fields are listed too (flagged ``pinned``), so the sync is also where
@@ -3064,16 +3074,19 @@ def build_public_crop_sync_preview(
             if field in pushable and not is_unset_crop_value(local_value)
         },
     )
+    visible_changes = [
+        (field, local_value, public_value)
+        for field, local_value, public_value in sync_changes
+        if not is_derived_germination_difference(field, local_value, public_value)
+    ]
     not_accepted = not_accepted_values(
-        crop, public_crop, (change for change in sync_changes if change[0] not in pinned),
+        crop, public_crop, (change for change in visible_changes if change[0] not in pinned),
     )
-    notes = readable_decision_notes(crop, not_accepted, user)
+    notes = readable_decision_notes(
+        crop, not_accepted, user, field_order=[field for field, _, _ in visible_changes],
+    )
     preview = []
-    for field, local_value, public_value in sync_changes:
-        if is_derived_germination_difference(field, local_value, public_value):
-            # Canonical axes already express this decision independently.
-            # Preserve ambiguous historical flags as a reviewable difference.
-            continue
+    for field, local_value, public_value in visible_changes:
         pin_blocked_reason = library_pin_blocked_reason(
             _sync_comparison_crop(crop, public_crop), field, local_value,
         )
@@ -3118,9 +3131,9 @@ def build_public_crop_sync_preview(
             ),
             provenance=provenance,
             not_accepted=field in not_accepted,
-            moderator_note=notes.get(field, ''),
+            moderator_note=notes.field_notes.get(field, ''),
         ))
-    return preview
+    return PublicCropSyncPreview(changes=preview, moderator_notes=notes.general_notes)
 
 
 def _preview_push_routing(
@@ -5507,7 +5520,8 @@ def _notify_relink_request_cancelled(
     request: PublicCropSpeciesRelinkRequest,
     *,
     reason_context: str,
-) -> None:
+    visible_at: datetime | None = None,
+) -> Any:
     """Tell the moderator their parked correction will not happen after all.
 
     The dialog promises the entry is relinked automatically once the species is
@@ -5525,7 +5539,7 @@ def _notify_relink_request_cancelled(
 
     public_crop = request.public_crop
     species_name = request.to_crop_species.name
-    create_notification(
+    return create_notification(
         recipient=request.requested_by,
         notification_type=Notification.TYPE_PUBLIC_CROP_SPECIES_RELINK_CANCELLED,
         message=(
@@ -5539,6 +5553,7 @@ def _notify_relink_request_cancelled(
         },
         target_type=Notification.TARGET_PUBLIC_CROP,
         target_id=public_crop.id,
+        visible_at=visible_at,
     )
 
 
@@ -5555,13 +5570,16 @@ def _cancel_relink_request(
     request: PublicCropSpeciesRelinkRequest,
     *,
     resolution_note: str,
-) -> None:
+    visible_at: datetime | None = None,
+) -> Any:
     _resolve_relink_request(
         request,
         status=PublicCropSpeciesRelinkRequest.STATUS_CANCELLED,
         resolution_note=resolution_note,
     )
-    _notify_relink_request_cancelled(request, reason_context=resolution_note)
+    return _notify_relink_request_cancelled(
+        request, reason_context=resolution_note, visible_at=visible_at,
+    )
 
 
 def complete_public_crop_species_relinks(
@@ -5632,23 +5650,51 @@ def complete_public_crop_species_relinks(
     return relinked
 
 
-def cancel_public_crop_species_relinks(*, crop_species: CropSpecies) -> int:
-    """Drop the corrections waiting on a species proposal a moderator rejected.
+def cancel_public_crop_species_relinks_for_rejection(
+    *,
+    crop_species: CropSpecies,
+    visible_at: datetime | None = None,
+) -> tuple[list[dict[str, Any]], list[int]]:
+    """Cancel pending relinks targeting a rejected species and capture undo snapshots (#3400).
 
     Resolved one by one rather than with a bulk ``update()``: each requesting
-    moderator is owed the news that their correction will not happen.
+    moderator is owed the news that their correction will not happen (held
+    until ``visible_at`` while the rejection can still be undone).
     """
     pending = list(
         PublicCropSpeciesRelinkRequest.objects
+        .select_for_update(of=('self',))
         .filter(
             to_crop_species=crop_species,
             status=PublicCropSpeciesRelinkRequest.STATUS_PENDING,
         )
         .select_related('public_crop', 'to_crop_species', 'requested_by')
+        .order_by('pk')
     )
+    snapshots: list[dict[str, Any]] = []
+    notification_ids: list[int] = []
     for request in pending:
-        _cancel_relink_request(request, resolution_note='The proposed crop species was rejected.')
-    return len(pending)
+        notification = _cancel_relink_request(
+            request,
+            resolution_note='The proposed crop species was rejected.',
+            visible_at=visible_at,
+        )
+        if notification is not None:
+            notification_ids.append(notification.pk)
+        snapshots.append({
+            'id': request.pk,
+            'public_crop_id': request.public_crop_id,
+            'public_crop_species_id': request.public_crop.crop_species_id,
+            'resolved_at': request.resolved_at.isoformat() if request.resolved_at else None,
+            'resolution_note': request.resolution_note,
+        })
+    return snapshots, notification_ids
+
+
+def cancel_public_crop_species_relinks(*, crop_species: CropSpecies) -> int:
+    """Drop the corrections waiting on a species proposal a moderator rejected."""
+    cancelled, _ = cancel_public_crop_species_relinks_for_rejection(crop_species=crop_species)
+    return len(cancelled)
 
 
 def _initial_field_provenance_for_new_entry(
@@ -6954,6 +7000,24 @@ def restore_rejected_new_publish_draft(*, public_crop: PublicCrop, user: User | 
     )
 
 
+def restore_public_crop_for_undone_species_rejection(
+    *,
+    public_crop: PublicCrop,
+    user: User | None,
+    previous_published_at: datetime | None = None,
+) -> PublicCrop:
+    """Restore a published entry removed by a species rejection that was just undone (#3400)."""
+    restored = _set_public_crop_status(
+        public_crop=public_crop,
+        status=PublicCrop.STATUS_PUBLISHED,
+        user=user,
+    )
+    if previous_published_at is not None and restored.published_at != previous_published_at:
+        restored.published_at = previous_published_at
+        restored.save(update_fields=['published_at'])
+    return restored
+
+
 def withdraw_new_publish_proposal(*, public_crop: PublicCrop, user: User | None) -> PublicCrop:
     """Non-destructively retire a still-draft `KIND_NEW_PUBLISH` entry withdrawn by its author.
 
@@ -7341,6 +7405,18 @@ def reinstate_removed_public_crop(*, public_crop: PublicCrop, user: User | None)
         raise PublicCropStatusTransitionError(
             'Only a removed or withdrawn public crop can be restored.',
         )
+    if (
+        locked.crop_species is not None
+        and locked.crop_species.status == CropSpecies.STATUS_REJECTED
+    ):
+        # Published again under a rejected species, `visible_public_crop_species_query`
+        # would still hide the entry from the library while removing it from the
+        # removed-entries list. It stays removed until the species is proposed
+        # again or approved (#3399).
+        raise PublicCropStatusTransitionError(
+            'This entry belongs to a rejected crop species and cannot be published on it again.',
+            code='crop_species_rejected',
+        )
     if is_retired_species(locked.crop_species_id):
         # Published again on a retired species, the entry would be importable
         # into any project. Only a published entry can be relinked, so it stays
@@ -7702,6 +7778,7 @@ class PublicCropUpdateStatus:
     changes: list[PublicCropFieldChange]
     # Not applied (the copy keeps its value); listed so the user can release a pin.
     pinned_changes: list[PublicCropPinnedFieldChange]
+    moderator_notes: list[GeneralDecisionNote] = dataclass_field(default_factory=list)
 
 
 def _compared_public_update_fields(crop: Crop, *, include_pinned: bool = False) -> list[str]:
@@ -8016,7 +8093,9 @@ def build_public_crop_update_status(
     keepable = public_update_keepable_fields(crop, public_crop)
     field_changes = public_crop_update_changes(crop)
     not_accepted = not_accepted_values(crop, public_crop, field_changes)
-    notes = readable_decision_notes(crop, not_accepted, user)
+    notes = readable_decision_notes(
+        crop, not_accepted, user, field_order=[field for field, _, _ in field_changes],
+    )
     changes = [
         PublicCropFieldChange(
             field=field,
@@ -8031,7 +8110,7 @@ def build_public_crop_update_status(
             ),
             pull_blocked_reason=library_pull_blocked_reason(crop, field, public_value),
             not_accepted=field in not_accepted,
-            moderator_note=notes.get(field, ''),
+            moderator_note=notes.field_notes.get(field, ''),
         )
         for field, local_value, public_value in field_changes
     ]
@@ -8043,6 +8122,7 @@ def build_public_crop_update_status(
         is_rejected=is_public_crop_update_rejected(crop),
         changes=changes,
         pinned_changes=_pinned_public_crop_changes(crop, public_crop),
+        moderator_notes=notes.general_notes,
     )
 
 

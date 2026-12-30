@@ -111,7 +111,8 @@
     "noBedsHintTitle": "Det finns inga bäddar än.",
     "noBedsHintBeforeIcon": "Lägg till bäddar med ikonen",
     "noBedsHintAfterIcon": "vid respektive skifte. Den visas när du håller pekaren över skiftet.",
-    "noBedsHintMobile": "Tryck länge på skiftet och välj ”Lägg till bädd”.",
+    "noBedsHintMobile": "Tryck på respektive skifte och välj ”Lägg till bädd” i menyn med tre punkter.",
+    "noBedsHintTableTouch": "Tryck på menyn med tre punkter vid respektive skifte och välj ”Lägg till bädd”.",
     "missingDimensionsHint": "Längd och bredd behövs för att beräkna yta och utsädesbehov samt för odlingsplaneringen.",
     "missingDimensionsHintOptional": "Du kan ange värdena senare.",
     "missingDimensionsCellTooltip": "Värdet behövs för att beräkna ytan och för all planering som bygger på den.",
@@ -269,6 +270,8 @@
     "missingFieldTitle": "Skifte saknas",
     "missingFieldMultipleLocationsBeforeIcon": "Lägg till ett skifte på önskad odlingsplats med ikonen",
     "missingFieldMultipleLocationsAfterIcon": "eller via snabbmenyn.",
+    "missingFieldMobile": "Tryck på önskad odlingsplats och välj ”Lägg till skifte” i menyn med tre punkter.",
+    "missingFieldTableTouch": "Tryck på menyn med tre punkter vid önskad odlingsplats och välj ”Lägg till skifte”.",
     "actions": {
       "createLocation": "Lägg till odlingsplats",
       "createField": "Lägg till skifte",

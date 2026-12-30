@@ -133,7 +133,7 @@
     },
     "areas": {
       "title": "Aide : Surfaces de culture - vue liste",
-      "intro": "Gérez ici la structure des surfaces de votre ferme — des sites aux parcelles jusqu'aux planches individuelles.\n\nLes nouveaux sites, parcelles et planches s'ajoutent avec l'icône {{addIcon}} qui apparaît lorsque vous survolez un élément.\n\nLes entrées peuvent être modifiées directement dans le tableau. L'icône {{createPlanIcon}} sur une planche crée immédiatement une série pour celle-ci. D'autres actions, comme renommer ou retirer une surface, se trouvent dans le menu contextuel du clic droit. Lors du retrait, choisissez de conserver ou de supprimer les entrées. Les conserver libère les affectations uniquement prévues et garde la zone du travail enregistré.\n\nDans le menu contextuel d'une parcelle, « Ajouter plusieurs planches » crée en une fois des planches de même taille, et « Dupliquer la parcelle » la copie avec ses planches.\n\nAffichez la colonne optionnelle « Environnement de culture » via « Colonnes » pour définir plein champ, tunnel ou serre sur les parcelles ; les planches affichent la valeur de leur parcelle en lecture seule. Dans les détails des parcelles et des planches, elle se trouve sous « Conditions du site ».",
+      "intro": "Gérez ici la structure des surfaces de votre ferme — des sites aux parcelles jusqu'aux planches individuelles.\n\nLes nouveaux sites, parcelles et planches s'ajoutent avec l'icône {{addIcon}} qui apparaît lorsque vous survolez un élément. Sur mobile, appuyez sur un site ou une parcelle et choisissez « Ajouter une parcelle » ou « Ajouter une planche » dans le menu à trois points.\n\nLes entrées peuvent être modifiées directement dans le tableau. L'icône {{createPlanIcon}} sur une planche crée immédiatement une série pour celle-ci. D'autres actions, comme renommer ou retirer une surface, se trouvent dans le menu contextuel du clic droit. Lors du retrait, choisissez de conserver ou de supprimer les entrées. Les conserver libère les affectations uniquement prévues et garde la zone du travail enregistré.\n\nDans le menu contextuel d'une parcelle, « Ajouter plusieurs planches » crée en une fois des planches de même taille, et « Dupliquer la parcelle » la copie avec ses planches.\n\nAffichez la colonne optionnelle « Environnement de culture » via « Colonnes » pour définir plein champ, tunnel ou serre sur les parcelles ; les planches affichent la valeur de leur parcelle en lecture seule. Dans les détails des parcelles et des planches, elle se trouve sous « Conditions du site ».",
       "symbolsTitle": "Icônes et commandes",
       "symbols": {
         "expandToggle": "Déplier ou replier la section",
@@ -216,7 +216,7 @@
         {
           "title": "Attention",
           "points": [
-            "« Refuser » une proposition d’espèce cultivée est irréversible. Si la bibliothèque contient des fiches de cette espèce, la page demande d’abord confirmation et en indique le nombre."
+            "« Refuser » une proposition d’espèce cultivée peut être annulé pendant environ 12 secondes juste après ; au-delà, ce n’est plus possible. Si la bibliothèque contient des fiches de cette espèce, la page demande d’abord confirmation et en indique le nombre."
           ]
         }
       ]

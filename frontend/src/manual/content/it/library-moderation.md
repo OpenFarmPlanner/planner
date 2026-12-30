@@ -92,7 +92,7 @@ Una proposta di nuova specie si trova nella scheda **Specie coltivate**. Decidil
 - **È una specie a sé:** **Approva**. Nella finestra **Approva specie coltivata** controlli i nomi nelle lingue richieste e il campo **Nome latino**.
 - **È un altro nome o una varietà:** occupati prima delle voci. Rifiuta i contributi aperti indicando sotto quale specie (e come quale varietà) si possono condividere di nuovo. Assegna correttamente le voci già visibili, nella biblioteca delle colture, con **Assegna un'altra specie coltivata** dal menu **Moderazione**; lì solo un admin può rinominare la varietà. Aggiungi l’altro nome come sinonimo o nome regionale con **Modifica specie coltivata**. Poi rifiuta la proposta.
 
-> **Attenzione:** **Rifiuta** su una proposta di specie non si può annullare. Le voci visibili di quella specie vengono rimosse dalla biblioteca; la pagina ne indica prima il numero e chiede conferma. Se hai dubbi, lascia la proposta aperta.
+> **Attenzione:** **Rifiuta** su una proposta di specie si può revocare con **Annulla** solo per circa 12 secondi subito dopo; passato quel tempo non è più possibile. Le voci visibili di quella specie vengono rimosse dalla biblioteca al rifiuto; la pagina ne indica prima il numero e chiede conferma. Se hai dubbi, lascia la proposta aperta.
 
 ### La voce esiste già?
 
@@ -148,11 +148,11 @@ Subito dopo aver approvato un singolo contributo, il messaggio offre **Annulla**
 - Scheda **Versioni**, **Ripristina**: tornare a uno stato precedente.
 - Menu **Moderazione**: **Fonti e protezione**, **Assegna un'altra specie coltivata** o **Rimuovi dalla biblioteca** (con motivo).
 
-Una voce rimossa si recupera nella scheda **Pubblicati e rimossi**, sotto **Colture rimosse**, con **Ripristina**.
+Una voce rimossa si recupera nella scheda **Pubblicati e rimossi**, sotto **Colture rimosse**, con **Ripristina**. Finché la sua specie coltivata è rifiutata o non più selezionabile, la voce non può essere ripristinata — per una specie coltivata rifiutata, solo quando viene proposta di nuovo o approvata.
 
 ### Annullare o riaprire un rifiuto
 
-Subito dopo il rifiuto, **Annulla** ripristina il contributo senza avvisare la persona. Più tardi, passa la lista su **Rifiutati** e scegli **Riapri**. Non parte nessuna nuova notifica.
+Subito dopo il rifiuto, **Annulla** ripristina il contributo senza avvisare la persona. Più tardi, passa la lista su **Rifiutati** e scegli **Riapri**. Non parte nessuna nuova notifica. Anche il rifiuto di una proposta di specie coltivata si può revocare con **Annulla** per circa 12 secondi subito dopo — insieme alle voci rimosse e alle correzioni di specie annullate in quel momento, senza inviare notifiche; una proposta di specie coltivata rifiutata non si può riaprire in seguito.
 
 ### Annullare un contributo pubblicato direttamente
 
@@ -180,7 +180,7 @@ Un assistente IA collegato può lasciare un suggerimento, per esempio **Suggerim
 
 Nella scheda **Specie coltivate**, **Modifica specie coltivata** cambia nomi, sinonimi, nomi regionali, nome latino e codice EPPO. Lì decidi anche se una specie funge da **Gruppo di specie** per le consociazioni; prima di togliere il contrassegno, un’anteprima mostra le consociazioni interessate.
 
-Se rifiuti una proposta di specie coltivata che ha voci nella biblioteca, la pagina di moderazione chiede prima conferma e indica quante voci verranno rimosse. Senza queste voci, **Rifiuta** ha effetto immediato.
+Se rifiuti una proposta di specie coltivata che ha voci nella biblioteca, la pagina di moderazione chiede prima conferma e indica quante voci verranno rimosse. Senza queste voci, **Rifiuta** ha effetto immediato. In entrambi i casi, subito dopo il messaggio mostra **Annulla** per circa 12 secondi.
 
 In **Modifiche delle specie coltivate** dividi una specie, ne unisci diverse o ne sostituisci una con un’altra:
 

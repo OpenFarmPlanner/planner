@@ -69,7 +69,7 @@ import { useTrustDialogFocus } from '../trustDialogFocus';
 import { useDecisionFocus } from '../useDecisionFocus';
 import { plantHealthAPI } from '../plant-health/api';
 import { ModerationTabBar, ModerationTabPanel, type ModerationTabDefinition } from '../components/ModerationTabs';
-import { fetchOpenContributionCount } from '../moderationCounts';
+import { fetchContributionCounts } from '../moderationCounts';
 import { MODERATION_TAB_PARAM, MODERATION_TABS, resolveModerationTab, type ModerationTab } from '../moderationTabs';
 import ModeratorsCard from '../components/ModeratorsCard';
 import ModerationTeamCard from '../components/ModerationTeamCard';
@@ -648,14 +648,19 @@ const RemovedCropsPanel = memo(function RemovedCropsPanel({
 }: RemovedCropsPanelProps) {
   const { t } = useTranslation('crops');
   const [sort, setSort] = useStoredTableSort('removed', REMOVED_SORT_COLUMNS, DEFAULT_REMOVED_SORT);
+  const sortedByName = useMemo(
+    () => sortRows(removedCrops, removedCropName, 'asc', locale),
+    [locale, removedCrops],
+  );
   const sortedCrops = useMemo(() => {
+    if (isSameSort(sort, DEFAULT_REMOVED_SORT)) return sortedByName;
     const values: Record<RemovedSortColumn, (crop: PublicCrop) => SortValue> = {
       name: removedCropName,
       reason: (crop) => (crop.removal_reason ? t(`library.removeReasons.${crop.removal_reason}`) : null),
       date: (crop) => dateSortValue(crop.updated_at),
     };
-    return sortRows(removedCrops, values[sort.column], sort.direction, locale);
-  }, [locale, removedCrops, sort, t]);
+    return sortRows(sortedByName, values[sort.column], sort.direction, locale);
+  }, [locale, sort, sortedByName, t]);
   const sortHeaderProps = (column: RemovedSortColumn) => ({ column, sort, onSortChange: setSort });
   return (
     <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }} data-decision-list="removed">
@@ -821,6 +826,8 @@ export default function PublicLibraryModerationPage() {
   const [removedCrops, setRemovedCrops] = useState<PublicCrop[]>([]);
   // Open work per tab; the lists may show only the first page of it.
   const [openContributionCount, setOpenContributionCount] = useState(0);
+  const [newRepliesCount, setNewRepliesCount] = useState(0);
+  const contributionCountSeqRef = useRef(0);
   const [speciesProposalCount, setSpeciesProposalCount] = useState(0);
   const [moderatorRequestCount, setModeratorRequestCount] = useState(0);
   const [plantHealthProposalCount, setPlantHealthProposalCount] = useState(0);
@@ -883,18 +890,31 @@ export default function PublicLibraryModerationPage() {
     restoreTrustFocus();
   }, [restoreTrustFocus]);
   const [contributionRefreshToken, setContributionRefreshToken] = useState(0);
-  const [pendingDecisionUndos, setPendingDecisionUndos] = useState<Array<{
-    kind: 'approve' | 'reject';
-    publicCropId: number;
-    proposalId: number;
-    token: string;
-    messageKey: string;
-    deadlineMs: number;
-    retryNonce: number;
-    autoHideDurationMs: number;
-    updatedAt?: string;
-    revision?: number;
-  }>>([]);
+  const [pendingDecisionUndos, setPendingDecisionUndos] = useState<Array<
+    | {
+        target: 'contribution';
+        kind: 'approve' | 'reject';
+        publicCropId: number;
+        proposalId: number;
+        token: string;
+        messageKey: string;
+        deadlineMs: number;
+        retryNonce: number;
+        autoHideDurationMs: number;
+        updatedAt?: string;
+        revision?: number;
+      }
+    | {
+        target: 'species';
+        kind: 'reject';
+        speciesId: number;
+        token: string;
+        messageKey: string;
+        deadlineMs: number;
+        retryNonce: number;
+        autoHideDurationMs: number;
+      }
+  >>([]);
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const [requestedReview, setRequestedReview] = useState<PublicCropChangeProposal | null>(null);
@@ -944,7 +964,10 @@ export default function PublicLibraryModerationPage() {
     const seq = ++proposalRequestSeqRef.current;
     try {
       const results = await fetchProposalsForStatus(proposalStatusRef.current);
-      if (seq === proposalRequestSeqRef.current) setChangeProposals(results);
+      if (seq === proposalRequestSeqRef.current) {
+        setChangeProposals(results);
+        if (proposalStatusRef.current === 'new_replies') setNewRepliesCount(results.length);
+      }
       await loadChangePackages();
     } catch {
       // The dialog already reported the message itself; the list refreshes on the next load.
@@ -993,12 +1016,17 @@ export default function PublicLibraryModerationPage() {
     if (open) setRequestedReview(null);
   }, []);
 
-  const loadOpenContributionCount = useCallback((isCurrent: () => boolean = () => true): Promise<void> => (
-    // A count is only a hint on a tab; without one the tab shows its name alone.
-    fetchOpenContributionCount()
-      .then((count) => { if (isCurrent()) setOpenContributionCount(count); })
-      .catch(() => undefined)
-  ), []);
+  const loadContributionCounts = useCallback((isCurrent: () => boolean = () => true): Promise<void> => {
+    const seq = ++contributionCountSeqRef.current;
+    // A count is only a hint on a tab or view switch; without one the label stands alone.
+    return fetchContributionCounts()
+      .then((counts) => {
+        if (seq !== contributionCountSeqRef.current || !isCurrent()) return;
+        setOpenContributionCount(counts.open);
+        setNewRepliesCount(counts.newReplies);
+      })
+      .catch(() => undefined);
+  }, []);
 
   const loadPlantHealthProposalCount = useCallback((): Promise<void> => {
     const seq = ++plantHealthCountSeqRef.current;
@@ -1060,7 +1088,7 @@ export default function PublicLibraryModerationPage() {
           if (proposalSeq === proposalRequestSeqRef.current) setProposalsLoading(false);
         }),
       loadChangePackages(),
-      loadOpenContributionCount(isCurrent),
+      loadContributionCounts(isCurrent),
       loadPlantHealthProposalCount(),
     ]);
     if (!isCurrent()) return;
@@ -1081,7 +1109,7 @@ export default function PublicLibraryModerationPage() {
     setLoading(false);
   }, [
     canManageRequests, canModerate, fetchProposalsForStatus, loadChangePackages,
-    loadOpenContributionCount, loadPlantHealthProposalCount, t,
+    loadContributionCounts, loadPlantHealthProposalCount, t,
   ]);
 
   /** Refreshes counts and lists after a decision, behind the rows already updated. */
@@ -1136,6 +1164,7 @@ export default function PublicLibraryModerationPage() {
       const results = await fetchProposalsForStatus(nextStatus);
       if (seq === proposalRequestSeqRef.current) {
         setChangeProposals(results);
+        if (nextStatus === 'new_replies') setNewRepliesCount(results.length);
       }
     } catch {
       if (seq === proposalRequestSeqRef.current) {
@@ -1310,8 +1339,22 @@ export default function PublicLibraryModerationPage() {
   const rejectSpecies = useCallback(async (proposal: CropSpecies, restoreFocus: () => void): Promise<void> => {
     setBusyAction(`species-${proposal.id}-reject`);
     try {
-      await cropSpeciesAPI.reject(proposal.id);
-      showGlobalSnackbar({ message: t('library.moderation.species.rejectSuccess'), severity: 'success' });
+      const { data } = await cropSpeciesAPI.reject(proposal.id);
+      if (data?.rejection_undo?.token) {
+        const windowMs = Math.max((data.rejection_undo.window_seconds ?? 12) * 1000, 1000);
+        setPendingDecisionUndos((previous) => [...previous, {
+          target: 'species',
+          kind: 'reject',
+          speciesId: proposal.id,
+          token: data.rejection_undo!.token,
+          messageKey: 'library.moderation.species.rejectSuccess',
+          deadlineMs: computeUndoDeadlineMs(windowMs),
+          retryNonce: 0,
+          autoHideDurationMs: Math.min(DELETE_UNDO_DURATION_MS, windowMs),
+        }]);
+      } else {
+        showGlobalSnackbar({ message: t('library.moderation.species.rejectSuccess'), severity: 'success' });
+      }
       removeSpeciesProposals([proposal.id]);
       refreshAfterDecision();
     } catch {
@@ -1448,6 +1491,7 @@ export default function PublicLibraryModerationPage() {
         if (data?.approval_undo?.token) {
           const windowMs = Math.max((data.approval_undo.window_seconds ?? 12) * 1000, 1000);
           setPendingDecisionUndos((previous) => [...previous, {
+            target: 'contribution',
             kind: 'approve',
             publicCropId: proposal.public_crop,
             proposalId: proposal.id,
@@ -1472,6 +1516,7 @@ export default function PublicLibraryModerationPage() {
         if (data.rejection_undo?.token) {
           const windowMs = Math.max((data.rejection_undo.window_seconds ?? 12) * 1000, 1000);
           setPendingDecisionUndos((previous) => [...previous, {
+            target: 'contribution',
             kind: 'reject',
             publicCropId: proposal.public_crop,
             proposalId: proposal.id,
@@ -1516,19 +1561,55 @@ export default function PublicLibraryModerationPage() {
     setPendingDecisionUndos((previous) => previous.filter((item) => item.token !== token));
   };
 
-  const undoDecisionProposal = async (pending: {
-    kind: 'approve' | 'reject';
-    publicCropId: number;
-    proposalId: number;
-    token: string;
-    messageKey: string;
-    deadlineMs: number;
-    retryNonce: number;
-    autoHideDurationMs: number;
-    updatedAt?: string;
-    revision?: number;
-  }): Promise<void> => {
+  const undoDecisionProposal = async (
+    pending: (typeof pendingDecisionUndos)[number],
+  ): Promise<void> => {
     if (busyAction !== null) return;
+    if (pending.target === 'species') {
+      const restoreFocus = captureDecisionFocus('species', `species:${pending.speciesId}`);
+      setBusyAction(`species-${pending.speciesId}-undo-reject`);
+      try {
+        await cropSpeciesAPI.undoReject(pending.speciesId, { undo_token: pending.token });
+        dismissPendingDecisionUndo(pending.token);
+        showGlobalSnackbar({
+          message: t('library.moderation.species.undoRejectSuccess'),
+          severity: 'success',
+        });
+        await loadQueues();
+      } catch (undoError) {
+        const code = extractApiErrorCode(undoError)
+          ?? (undoError as { response?: { data?: { code?: string } } }).response?.data?.code;
+        const isTerminal = code === 'rejection_undo_conflict' || code === 'rejection_undo_expired';
+        if (isTerminal) {
+          dismissPendingDecisionUndo(pending.token);
+        } else {
+          const remainingMs = remainingUndoMs(pending.deadlineMs);
+          if (remainingMs <= 0) {
+            dismissPendingDecisionUndo(pending.token);
+          } else {
+            setPendingDecisionUndos((previous) => previous.map((item) => (
+              item.token === pending.token
+                ? { ...item, retryNonce: item.retryNonce + 1, autoHideDurationMs: Math.max(remainingMs, 1000) }
+                : item
+            )));
+          }
+        }
+        const messageKey = code === 'rejection_undo_conflict'
+          ? 'library.moderation.species.undoRejectConflict'
+          : code === 'rejection_undo_expired'
+            ? 'library.moderation.species.undoRejectExpired'
+            : 'library.moderation.species.undoRejectError';
+        showGlobalSnackbar({ message: t(messageKey), severity: 'error' });
+        if (isTerminal) {
+          await loadQueues();
+        }
+      } finally {
+        setBusyAction(null);
+        restoreFocus();
+      }
+      return;
+    }
+
     const isApprove = pending.kind === 'approve';
     const restoreFocus = captureDecisionFocus('contributions', `proposal:${pending.proposalId}`);
     setBusyAction(`proposal-${pending.proposalId}-undo-${pending.kind}`);
@@ -1609,7 +1690,9 @@ export default function PublicLibraryModerationPage() {
           ...(proposal.revision !== undefined ? { expected_proposal_revision: proposal.revision } : {}),
         },
       );
-      setPendingDecisionUndos((previous) => previous.filter((item) => item.proposalId !== proposal.id));
+      setPendingDecisionUndos((previous) => previous.filter(
+        (item) => item.target !== 'contribution' || item.proposalId !== proposal.id,
+      ));
       showGlobalSnackbar({
         message: t('library.moderation.contributions.reopenSuccess'),
         severity: 'success',
@@ -1790,8 +1873,8 @@ export default function PublicLibraryModerationPage() {
 
   const handleMessagesChanged = useCallback((): void => {
     void refreshProposalsQuietly();
-    void loadOpenContributionCount();
-  }, [loadOpenContributionCount, refreshProposalsQuietly]);
+    void loadContributionCounts();
+  }, [loadContributionCounts, refreshProposalsQuietly]);
 
   const handleInternalNotesChanged = useCallback((): void => {
     void refreshProposalsQuietly();
@@ -1864,6 +1947,7 @@ export default function PublicLibraryModerationPage() {
                 onReview={reviewChangeProposal}
                 statusView={proposalStatusView}
                 onStatusViewChange={handleStatusViewChange}
+                newRepliesCount={newRepliesCount}
                 onReopen={reopenRejectedProposal}
                 onMerge={mergeChangeProposal}
                 loadBulkPreview={loadBulkPreview}
@@ -2080,8 +2164,21 @@ export default function PublicLibraryModerationPage() {
         />
       ) : null}
       {pendingDecisionUndos.map((pending, index) => {
-        const isApprove = pending.kind === 'approve';
-        const isUndoingThis = busyAction === `proposal-${pending.proposalId}-undo-${pending.kind}`;
+        const isSpecies = pending.target === 'species';
+        const isApprove = !isSpecies && pending.kind === 'approve';
+        const isUndoingThis = isSpecies
+          ? busyAction === `species-${pending.speciesId}-undo-reject`
+          : busyAction === `proposal-${pending.proposalId}-undo-${pending.kind}`;
+        const undoLabelKey = isSpecies
+          ? 'library.moderation.species.undoReject'
+          : isApprove
+            ? 'library.moderation.contributions.undoApprove'
+            : 'library.moderation.contributions.undoReject';
+        const testId = isSpecies
+          ? 'species-reject-undo-snackbar'
+          : isApprove
+            ? 'contribution-approve-undo-snackbar'
+            : 'contribution-reject-undo-snackbar';
         return (
           <DeleteUndoSnackbar
             key={`${pending.token}:${pending.retryNonce}`}
@@ -2089,12 +2186,8 @@ export default function PublicLibraryModerationPage() {
             offsetIndex={index}
             autoHideDuration={pending.autoHideDurationMs}
             message={t(pending.messageKey)}
-            undoLabel={t(isApprove
-              ? 'library.moderation.contributions.undoApprove'
-              : 'library.moderation.contributions.undoReject')}
-            testId={isApprove
-              ? 'contribution-approve-undo-snackbar'
-              : 'contribution-reject-undo-snackbar'}
+            undoLabel={t(undoLabelKey)}
+            testId={testId}
             disabled={busyAction !== null}
             anchorOrigin={reviewDialogOpen
               ? { vertical: 'top', horizontal: 'center' }

@@ -133,7 +133,7 @@
     },
     "areas": {
       "title": "Guida: superfici coltivate - vista elenco",
-      "intro": "Gestisci qui la struttura delle superfici della tua azienda, dai siti agli appezzamenti fino alle singole aiuole.\n\nAggiungi siti, appezzamenti e aiuole con {{addIcon}}, che compare passando il puntatore su un elemento.\n\nPuoi modificare le voci direttamente nella tabella. {{createPlanIcon}} su un'aiuola crea subito una serie per essa. Altre azioni, come rinominare o rimuovere una superficie, sono nel menu contestuale del clic destro. Quando rimuovi un’area puoi conservare o eliminare le voci. Conservandole, liberi le assegnazioni solo previste e mantieni l’area del lavoro registrato.\n\nNel menu contestuale di un appezzamento, «Aggiungi più aiuole» crea in una volta aiuole delle stesse dimensioni, mentre «Duplica appezzamento» copia l'appezzamento insieme alle sue aiuole.\n\nMostra la colonna opzionale «Ambiente di coltivazione» da «Colonne» per impostare pieno campo, tunnel o serra sugli appezzamenti; le aiuole mostrano il valore del proprio appezzamento in sola lettura. Nei dettagli di appezzamenti e aiuole si trova in «Condizioni del sito».",
+      "intro": "Gestisci qui la struttura delle superfici della tua azienda, dai siti agli appezzamenti fino alle singole aiuole.\n\nAggiungi siti, appezzamenti e aiuole con {{addIcon}}, che compare passando il puntatore su un elemento. Su mobile, tocca un sito o un appezzamento e seleziona «Aggiungi appezzamento» o «Aggiungi aiuola» nel menu a tre punti.\n\nPuoi modificare le voci direttamente nella tabella. {{createPlanIcon}} su un'aiuola crea subito una serie per essa. Altre azioni, come rinominare o rimuovere una superficie, sono nel menu contestuale del clic destro. Quando rimuovi un’area puoi conservare o eliminare le voci. Conservandole, liberi le assegnazioni solo previste e mantieni l’area del lavoro registrato.\n\nNel menu contestuale di un appezzamento, «Aggiungi più aiuole» crea in una volta aiuole delle stesse dimensioni, mentre «Duplica appezzamento» copia l'appezzamento insieme alle sue aiuole.\n\nMostra la colonna opzionale «Ambiente di coltivazione» da «Colonne» per impostare pieno campo, tunnel o serra sugli appezzamenti; le aiuole mostrano il valore del proprio appezzamento in sola lettura. Nei dettagli di appezzamenti e aiuole si trova in «Condizioni del sito».",
       "symbolsTitle": "Icone e comandi",
       "symbols": {
         "expandToggle": "Espandi o comprimi sezione",
@@ -216,7 +216,7 @@
         {
           "title": "Attenzione",
           "points": [
-            "«Rifiuta» su una proposta di specie coltivata non si può annullare. Se la biblioteca contiene voci di quella specie, la pagina chiede prima conferma e ne indica il numero."
+            "«Rifiuta» su una proposta di specie coltivata si può annullare per circa 12 secondi subito dopo; passato quel tempo non è più possibile. Se la biblioteca contiene voci di quella specie, la pagina chiede prima conferma e ne indica il numero."
           ]
         }
       ]

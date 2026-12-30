@@ -199,6 +199,56 @@ describe('ContributionInternalNotes (#3166)', () => {
     expect(screen.queryByTestId('contribution-internal-note-input')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Interne Notiz hinzufügen' })).not.toBeInTheDocument();
   });
+
+  it('reports unsaved draft state via onDirtyChange and clears it on save or unmount (#3352)', async () => {
+    mockedListNotes.mockResolvedValue({
+      data: { contribution: 57, status: 'pending', can_write: true, max_length: 2000, notes: [] },
+    } as never);
+    mockedAddNote.mockResolvedValue({
+      data: {
+        contribution: 57,
+        status: 'pending',
+        can_write: true,
+        max_length: 2000,
+        notes: [{
+          id: 10,
+          author_state: 'active',
+          author_id: 1,
+          author_label: 'Team Alpha',
+          is_self: true,
+          body: 'Gespeicherte Notiz',
+          created_at: '2026-12-30T10:00:00Z',
+          can_delete: true,
+        }],
+      },
+    } as never);
+
+    const onDirtyChange = vi.fn();
+    const { unmount } = render(
+      <ContributionInternalNotes contributionId={57} onDirtyChange={onDirtyChange} />,
+    );
+
+    await screen.findByRole('button', { name: 'Interne Notiz hinzufügen' });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Interne Notiz hinzufügen' }));
+    fireEvent.change(screen.getByTestId('contribution-internal-note-input'), {
+      target: { value: 'Gespeicherte Notiz' },
+    });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+
+    fireEvent.click(screen.getByTestId('contribution-internal-note-save'));
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Interne Notiz hinzufügen' }));
+    fireEvent.change(screen.getByTestId('contribution-internal-note-input'), {
+      target: { value: 'Offener Entwurf' },
+    });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+
+    unmount();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
 });
 
 describe('bulk approval preselection with internal notes (#3166)', () => {

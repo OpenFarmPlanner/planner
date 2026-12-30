@@ -221,14 +221,18 @@ class LibraryStateMatrixTest(DRFAPITestCase):
             cell = self.fixture.cells[key]
             with self.subTest(cell=key):
                 self._login(cell)
-                changes = self.client.get(
+                payload = self.client.get(
                     f'{API}/crops/{cell.crop_id}/public-sync/',
                     {'public_crop_id': cell.public_crop_id},
-                ).data['changes']
+                ).data
+                changes = payload['changes']
                 self.assertEqual({change['field'] for change in changes}, fields)
                 for change in changes:
                     self.assertTrue(change['not_accepted'])
-                    self.assertEqual(change['moderator_note'], CONTRIBUTION_NOTE)
+                    self.assertEqual(change['moderator_note'], '')
+                self.assertEqual(len(payload['moderator_notes']), 1)
+                self.assertEqual(payload['moderator_notes'][0]['note'], CONTRIBUTION_NOTE)
+                self.assertEqual(set(payload['moderator_notes'][0]['fields']), fields)
 
     def test_pinned_cells_keep_the_pinned_value_out_of_every_diff(self):
         for key, cell in self.fixture.cells.items():

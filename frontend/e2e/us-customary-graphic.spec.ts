@@ -41,6 +41,7 @@ async function openGraphic(page: Page) {
   await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Feet Farm', exact: true }).click();
+  await expect(page.getByRole('listbox')).toBeHidden();
 }
 
 const createBed = (page: Page, parcel: Area, length_m: number, width_m: number) => apiRequest<Area>(page, 'POST', '/beds/', {
@@ -57,8 +58,8 @@ async function openPlacement(page: Page, bed: { id: number }) {
 }
 
 async function selectLayout(page: Page, planId: number) {
-  const { rect } = await settledTarget(page, `crop-layout-region-${planId}`);
-  await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  const point = await canvasInteractionPoint(page, `crop-layout-region-${planId}`);
+  await page.mouse.click(point.x, point.y);
   await expect(layoutInspector(page)).toBeVisible();
   return layoutInspector(page);
 }

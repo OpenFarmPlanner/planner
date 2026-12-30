@@ -29,7 +29,11 @@ import { usePlantFamilies } from '../../crops/plantFamilies';
 import { CropSearchFilterButton, CropSearchToolbar } from '../../crops/CropSearchToolbar';
 import { formatAnnualHarvestWindow } from '../../crops/annualHarvestWindow';
 import { findSpeciesCrop } from '../../crops/cropHierarchy';
-import { normalizeSearchText } from '../../search/searchText';
+import { filterCropGroupsForSearch } from '../../crops/cropGroupSearch';
+import {
+  normalizePublicCropSearchQuery,
+  publicCropMatchesSearchQuery,
+} from '../../crops/publicCropSearchMatch';
 import { getPublicCropDescription, getPublicCropTitle } from '../publicCropDisplay';
 import { DetailSection } from '../../components/layout/DetailPrimitives';
 import { LocalizedMarkdownNotes } from './LocalizedMarkdownNotes';
@@ -217,28 +221,27 @@ export function PublicCropLibraryDialog({
     }
   }, [open]);
 
-  const normalizedQuery = query.trim().toLowerCase();
-  const foldedQuery = normalizeSearchText(query);
+  const normalizedSearchQuery = normalizePublicCropSearchQuery(query);
   const filterOptions = useMemo(() => getPublicCropFilterOptions(crops), [crops]);
-
-  const filteredCrops = useMemo(() => crops.filter((entry) => {
-    const label = [
-      getPublicCropTitle(entry, language, t('library.translation.missingName')),
-      entry.name,
-      entry.variety || '',
-      entry.crop_species_name || '',
-      entry.eppo_code || '',
-      entry.crop_family || '',
-      plantFamilies.getName(entry.crop_family),
-    ].join(' ').toLowerCase();
-    const foldedEppo = normalizeSearchText(entry.eppo_code ?? '');
-    const matchesEppo = Boolean(foldedQuery && foldedEppo && (
-      foldedEppo.includes(foldedQuery)
-      || foldedQuery.split(' ').some((token) => Boolean(token) && foldedEppo.includes(token))
-    ));
-    const matchesQuery = normalizedQuery.length === 0 || label.includes(normalizedQuery) || matchesEppo;
-    return matchesQuery && matchesPublicCropFilters(entry, filters, measurements, filterOptions.plantHealthValues);
-  }), [crops, filters, filterOptions.plantHealthValues, foldedQuery, language, measurements, normalizedQuery, plantFamilies, t]);
+  const filterMatchingCrops = useMemo(
+    () => crops.filter((entry) => matchesPublicCropFilters(entry, filters, measurements, filterOptions.plantHealthValues)),
+    [crops, filters, filterOptions.plantHealthValues, measurements],
+  );
+  const matchesSearchQuery = useCallback(
+    (entry: PublicCrop, searchQuery: string) => publicCropMatchesSearchQuery(entry, searchQuery, {
+      getPlantFamilyName: plantFamilies.getName,
+    }),
+    [plantFamilies.getName],
+  );
+  const filteredCrops = useMemo(
+    () => filterCropGroupsForSearch({
+      crops,
+      filterMatchingCrops,
+      normalizedSearchQuery,
+      matchesSearchQuery,
+    }).filteredCrops,
+    [crops, filterMatchingCrops, matchesSearchQuery, normalizedSearchQuery],
+  );
 
   const batch = usePublicCropBatchSelection(onBatchComplete ? activeProjectId : null, filteredCrops);
   const clearBatchSelection = batch.clear;
@@ -347,8 +350,13 @@ export function PublicCropLibraryDialog({
   }, []);
 
   const hasLibraryEntries = crops.length > 0;
-  const listEmptyTitle = hasLibraryEntries ? t('library.emptyState.noResultsTitle') : t('library.emptyState.emptyLibraryTitle');
-  const listEmptyDescription = hasLibraryEntries ? t('library.empty') : t('library.emptyState.emptyLibraryDescription');
+  const hasActiveSearchOrFilters = normalizedSearchQuery.length > 0 || activeFilterCount > 0;
+  const listEmptyTitle = hasLibraryEntries || hasActiveSearchOrFilters
+    ? t('library.emptyState.noResultsTitle')
+    : t('library.emptyState.emptyLibraryTitle');
+  const listEmptyDescription = hasLibraryEntries || hasActiveSearchOrFilters
+    ? t('library.empty')
+    : t('library.emptyState.emptyLibraryDescription');
   const detailEmptyTitle = hasLibraryEntries ? t('library.importDialog.noSelectionTitle') : t('library.emptyState.emptyLibraryTitle');
   const detailEmptyDescription = hasLibraryEntries
     ? t('library.importDialog.noSelectionDescription')
@@ -431,6 +439,10 @@ export function PublicCropLibraryDialog({
               onChange: (event) => {
                 const nextValue = event.target.value;
                 setQuery(nextValue);
+                if (isMobileDetailStep) {
+                  setFocusSelectedResult(false);
+                  setMobileStep('list');
+                }
                 onSearch(nextValue);
               },
             }}

@@ -2749,16 +2749,34 @@ three affected actions are blocked on both sides:
   `species_rejected`) — or, if the acting moderator happens to be the
   entry's own contributor, the self-service withdrawal path instead, since
   `remove_public_crop()` checks contributorship before moderator rights.
-  Both are non-destructive and reversible from the moderation queue's
-  "removed"/reinstatement flow. This exists because
+  Both are non-destructive: the entry stays in the moderation queue's
+  "removed" list, and `restore/` refuses it with 400 `crop_species_rejected`
+  while the species remains `REJECTED` (otherwise
+  `visible_public_crop_species_query()` would still hide the republished entry
+  while dropping it from the removed list). Once the species is proposed again
+  or approved, the entry can be restored from the moderation queue or the
+  library page (#3399). This exists because
   `PublicCrop.display_name()` always defers to the linked species' name
   (see below) — without this cleanup, an entry published while a proposal was
   still under review would keep showing the rejected species' name forever.
-- **Confirmed before reject (#3245).** The rejection has no undo, so the
-  moderation page first counts the published entries of the species
+- **Confirmed before reject (#3245) and short undo window (#3400).** Because
+  rejecting removes other contributors' published entries, the moderation page
+  first counts the published entries of the species
   (`GET /public-crops/?crop_species=<id>&page_size=1`, the same set the removal
   takes) and asks for confirmation when there are any. Without entries,
   **Reject** applies at once, like the other rejections on that page.
+  In both cases, `reject()` issues a short-lived `rejection_undo` token for
+  `REJECTION_UNDO_WINDOW_SECONDS` (12 s, shared with contribution rejection
+  undo) and holds the proposer, removed-entry contributor, and cancelled-relink
+  notifications until that deadline (`visible_at`). Calling
+  `POST /api/crop-species/<id>/undo-reject/` with that token within the window
+  (same rejecting moderator, session-only) atomically restores the species
+  proposal to `proposed` with cleared review metadata, republishes only the
+  entries removed by that rejection, restores only the species relink requests
+  cancelled by that rejection, and deletes the held notifications. If the window
+  expired (`409 rejection_undo_expired`) or the species or any affected
+  entry/relink changed in the meantime (`409 rejection_undo_conflict`), nothing
+  is modified.
 
 Either decision also notifies the proposer through
 `crops.services.notify_species_proposal_reviewed()` — see
@@ -2872,16 +2890,25 @@ for species-invariant fields on a Sorte. On phones the three headings put the
 icon in front of the label. The link confirmation and the add-crop dialog
 keep the two choices.
 
-**Values a moderator did not accept (#3232).** `public-sync` and
+**Values a moderator did not accept (#3232, #3361).** `public-sync` and
 `public-update` mark such a field (case 4b above) with `not_accepted` and
-`moderator_note`: the note of the field's group, otherwise the contribution's
-general one. The row says "Vorschlag nicht übernommen" and shows the note
-below it; "Meine Kultur" is described as "Erneut vorschlagen" and submits the
-value like any other contribution, with its sources. The note is only sent to
-the contributor and to admins of the project the contribution came from, the
+`moderator_note` (only the note written specifically for that field's group,
+never a fallback to the contribution's general review note). The contribution's
+general review note is returned separately once in top-level `moderator_notes`
+(`[{note, fields}]`, grouped by note text with the listed fields it applies to)
+and shown once above the list of values — naming the fields per note when
+listed fields come from several contributions with different general notes. The
+row says "Vorschlag nicht übernommen" and shows only its own field note below
+it; "Meine Kultur" is described as "Erneut vorschlagen" and submits the value
+like any other contribution, with its sources. Choosing "Erneut vorschlagen"
+opens the optional **Quelle angeben (optional)** section automatically without
+moving focus; the section stays optional, can be closed again, and disappears
+when all fields return to "Nur lokal" or "Bibliothek". Both notes are only sent
+to the contributor and to admins of the project the contribution came from, the
 same readers as in "Beiträge aus diesem Projekt"
-(`can_read_project_contributions`); other members get the mark with an empty
-note. A pinned field is not marked: that decision is already made.
+(`can_read_project_contributions`); other members get the mark with empty notes
+and an empty `moderator_notes` list. A pinned field is not marked: that
+decision is already made.
 
 Preselection (`getDefaultSyncChoice` in `crops/publicCropSync.ts`), the same
 when linking and in the sync of a linked crop: only the library has a value
@@ -3090,8 +3117,11 @@ The status-change API lives on `/api/public-crops/<id>/`:
   or restore action without exposing unpublished entries to other users.
 - `restore/` is the inverse of a moderator removal: it puts a `withdrawn` or
   `removed` entry back into `published`. It is the action behind the "removed
-  entries" table on `/app/public-library-moderation`, so a wrong removal does
-  not need a database fix.
+  entries" table on `/app/public-library-moderation` and the unavailable-entry
+  view on `/app/crop-library`, so a wrong removal does not need a database fix.
+  It refuses entries on a rejected species (400 `crop_species_rejected`, until
+  the species is proposed again or approved, #3399) or on a retired species
+  (400 `crop_species_retired`, #2762).
 - `hard-delete/` is staff-only and intentionally narrow. It is blocked when
   the public entry has imported project copies or source-project provenance;
   ordinary cleanup and moderation should use `removed` instead.
@@ -3777,7 +3807,10 @@ inactive ones are hidden, so filters and search text survive a switch; nothing
 is stored in the browser. Counts are server counts (`page_size=1` or the
 list's `count`), so they also cover rows beyond the shown page; the open
 contributions count is shared with the crop library's topbar badge
-(`moderationCounts.ts`). Removed crops appear after the live feed above them
+(`moderationCounts.ts`). The same count fetch provides the total shown on the
+*New replies* view switch (every contribution with an unhandled reply,
+including open ones; hidden when zero, while *Pending* and *Rejected* show no
+number; #3359). Removed crops appear after the live feed above them
 has loaded, so it cannot push them away (#2730).
 
 `/app/public-library-moderation` (`PublicLibraryModerationPage.tsx`) shows
@@ -3801,7 +3834,7 @@ contributions, contribution rules). Three rules keep this safe:
 The "new replies" view keeps a decided contribution with its new status, as
 it still waits for the reply to be handled.
 
-#### Sorting and complete lists (#3223)
+#### Sorting and complete lists (#3223, #3359)
 
 The column headers of the moderation tables sort in the browser
 (`crop-library/moderationSort.ts`, `SortableTableCell`):
@@ -3815,16 +3848,20 @@ The column headers of the moderation tables sort in the browser
 
 - Text is compared as the row shows it, with the UI locale and numbers by
   value ("#2" before "#12"); dates by the value the view's date column shows.
-  Rows with the same value keep the server's order in both directions, rows
-  without a value come last in both.
+  Rows with the same value keep the table's default order in both directions,
+  rows without a value come last in both.
 - The default of the contributions, species proposals and requests leaves the
-  server's order untouched. Removed crops are always sorted here, because the
-  server orders them by their stored name, not the localized one.
+  server's order untouched. Removed crops are always pre-sorted by their
+  localized display name here, because the server orders them by their stored
+  name; rows with the same reason or date therefore stay in alphabetical name
+  order in both directions (#3359).
 - The order is remembered per table and browser (`moderationSort.<table>`,
   `viewStateStorage.ts`), the three contribution views separately. Filters are
   not stored ([search](./search.md)).
-- Below `md` the contributions table hides columns, so its filters add a
-  *Sort by* field over the same state.
+- Below `md` the contributions table hides the *Proposed by* and *Date*
+  columns, shows both values in a small secondary line below the entry's name
+  (using the view's date), and adds a *Sort by* field over the same state to
+  the filters (#3223, #3359).
 - The bulk approval dialog lists the selection in the visible order. Changes
   of the **same entry** are still approved in the queue's order, so sorting
   never applies an older change on top of a newer one.

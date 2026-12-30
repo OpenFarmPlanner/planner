@@ -3371,6 +3371,42 @@ describe('PublicCropLibraryPage', () => {
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
     });
 
+    it('explains that an entry on a rejected crop species cannot be restored (#3399)', async () => {
+      const user = userEvent.setup();
+      const snackbarSpy = vi.fn<(event: Event) => void>();
+      window.addEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
+      authMocks.user.is_public_library_moderator = true;
+      publicCropApiMocks.get.mockRejectedValueOnce({
+        isAxiosError: true,
+        response: {
+          status: 404,
+          data: {
+            code: 'public_crop_removed', entry_status: 'removed', public_crop_id: 21,
+            source_crop_id: null, can_restore: true,
+          },
+        },
+      });
+      publicCropApiMocks.restore.mockRejectedValueOnce({
+        isAxiosError: true,
+        response: { status: 400, data: { code: 'crop_species_rejected' } },
+      });
+      publicCropApiMocks.list.mockResolvedValue(paginated(publicCrops));
+
+      try {
+        renderPage(['/app/crop-library?cropId=21&tab=discussion']);
+        await user.click(await screen.findByRole('button', { name: 'Wiederherstellen' }));
+
+        await waitFor(() => expect(snackbarSpy).toHaveBeenCalled());
+        const event = snackbarSpy.mock.calls.at(-1)?.[0] as CustomEvent<GlobalSnackbarDetail>;
+        expect(event.detail.message).toBe(
+          'Die Kulturart wurde abgelehnt. Der Eintrag kann unter dieser Kulturart nicht veröffentlicht werden.',
+        );
+        expect(screen.getByRole('button', { name: 'Wiederherstellen' })).toBeInTheDocument();
+      } finally {
+        window.removeEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
+      }
+    });
+
     it('frames removing your own entry as reversible withdrawal without a moderation reason and settles without looping', async () => {
       const user = userEvent.setup();
       const snackbarSpy = vi.fn<(event: Event) => void>();

@@ -449,6 +449,8 @@ describe('ChangeProposalQueue', () => {
         'passt nicht',
       );
       await user.click(within(dialog()).getByRole('button', { name: 'Abbrechen' }));
+      const confirm = await screen.findByRole('dialog', { name: 'Änderungen verwerfen?' });
+      await user.click(within(confirm).getByRole('button', { name: 'Verwerfen' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
       await user.click(second);
@@ -2844,6 +2846,12 @@ describe('ChangeProposalQueue sorting (#3223)', () => {
     expect(shownIds()).toEqual([1, 2]);
     await sortBy(user, label);
     expect(shownIds()).toEqual([2, 1]);
+    if (statusView === 'rejected') {
+      await sortBy(user, 'Eintrag');
+      expect(screen.getByText('Versehentlich abgelehnte Beiträge lassen sich hier wieder als offen einreihen.'))
+        .toBeInTheDocument();
+      expect(screen.queryByText(/zuletzt abgelehnte zuerst/i)).not.toBeInTheDocument();
+    }
   });
 
   it('offers "Sortieren nach" below md, sharing the state with the headers', async () => {
@@ -2870,6 +2878,63 @@ describe('ChangeProposalQueue sorting (#3223)', () => {
     render(element(bulkProps()));
 
     expect(screen.queryByRole('combobox', { name: 'Sortieren nach' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('proposal-narrow-meta-1')).not.toBeInTheDocument();
+  });
+
+  it('shows contributor and descending dates in narrow rows at 375px when sorted by Datum (absteigend) (#3359)', async () => {
+    setViewportWidth(375);
+    const user = userEvent.setup();
+    render(element(bulkProps()));
+
+    expect(screen.getByTestId('proposal-narrow-meta-3')).toHaveTextContent('Anonym #12 · 2026-03-01');
+
+    await user.click(screen.getByRole('combobox', { name: 'Sortieren nach' }));
+    await user.click(screen.getByRole('option', { name: 'Datum (absteigend)' }));
+
+    expect(shownIds()).toEqual([4, 3, 2, 1]);
+    const metaLines = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-testid^="proposal-narrow-meta-"]'),
+      (node) => node.textContent,
+    );
+    expect(metaLines).toEqual([
+      'Ada · 2026-04-01',
+      'Anonym #12 · 2026-03-01',
+      'Ben · 2026-02-01',
+      'Zoe · 2026-01-01',
+    ]);
+  });
+
+  it.each([
+    ['pending', 'created_at', '2026-01-10T00:00:00Z', 'Anonym #968 · 2026-01-10'],
+    ['rejected', 'reviewed_at', '2026-12-17T00:00:00Z', 'Anonym #968 · 2026-12-17'],
+    ['new_replies', 'reply_waiting_since', '2026-12-20T00:00:00Z', 'Anonym #968 · 2026-12-20'],
+  ] as const)('shows contributor and the view date in narrow rows for the %s view (#3359)', (statusView, field, date, expected) => {
+    setViewportWidth(768);
+    const item = proposal({
+      id: 99,
+      status: statusView === 'rejected' ? 'rejected' : 'pending',
+      proposed_by_label: '',
+      contributor_id: 968,
+      created_at: '2026-01-10T00:00:00Z',
+      reviewed_at: '2026-02-02T00:00:00Z',
+      reply_waiting_since: '2026-03-03T00:00:00Z',
+      [field]: date,
+    });
+    render(element({ proposals: [item], statusView, onReopen: vi.fn() }));
+
+    expect(screen.getByTestId('proposal-narrow-meta-99')).toHaveTextContent(expected);
+  });
+
+  it('shows the count on "Neue Antworten" only when positive, leaving Offen and Abgelehnt without numbers (#3359)', () => {
+    const view = render(element({ onStatusViewChange: vi.fn(), newRepliesCount: 5 }));
+
+    expect(screen.getByRole('button', { name: 'Offen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abgelehnt' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Neue Antworten (5)' })).toBeInTheDocument();
+
+    view.rerender(element({ onStatusViewChange: vi.fn(), newRepliesCount: 0 }));
+    expect(screen.getByRole('button', { name: 'Neue Antworten' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Neue Antworten \(/ })).not.toBeInTheDocument();
   });
 });
 
@@ -2996,4 +3061,296 @@ describe('ChangeProposalQueue earlier declined values (#3360)', () => {
     );
   });
 });
+
+describe('confirming before discarding unsaved review input (#3352)', () => {
+  const twoGroupReview = (item: PublicCropChangeProposal): PublicCropProposalReview => groupReview(item, {
+    groups: [
+      group({
+        key: 'growth_duration_days',
+        current: { growth_duration_days: { value: 60, effective: 60, inherited_from: null } },
+        proposed: { growth_duration_days: 70 },
+        changes: { growth_duration_days: 'changed' },
+      }),
+      group({
+        key: 'harvest_duration_days',
+        current: { harvest_duration_days: { value: 30, effective: 30, inherited_from: null } },
+        proposed: { harvest_duration_days: 35 },
+        changes: { harvest_duration_days: 'changed' },
+      }),
+    ],
+  });
+
+  const confirmDialog = () => screen.findByRole('dialog', { name: 'Änderungen verwerfen?' });
+  const reviewDialog = () => screen.getByRole('dialog', { name: 'Beitrag prüfen' });
+
+  it('closes immediately on Escape and Abbrechen when nothing was entered', async () => {
+    const user = userEvent.setup();
+    const item = proposal();
+    renderQueue({
+      proposals: [item],
+      loadReview: () => Promise.resolve(twoGroupReview(item)),
+    });
+
+    await openReview(user);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await openReview(user);
+    await user.click(within(reviewDialog()).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    // Opening a sub-composer without typing keeps the dialog clean.
+    const panel = await openReview(user);
+    await user.click(within(panel).getByTestId('contribution-message-open'));
+    await user.click(within(panel).getByTestId('contribution-internal-note-open'));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('ignores clicks on the backdrop so accidental clicks never discard input', async () => {
+    const user = userEvent.setup();
+    const item = proposal();
+    renderQueue({
+      proposals: [item],
+      loadReview: () => Promise.resolve(twoGroupReview(item)),
+    });
+
+    const panel = await openReview(user);
+    const feedback = within(panel).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ });
+    await user.type(feedback, 'Längere Begründung zur Ablehnung');
+
+    const backdrop = document.querySelector('.MuiBackdrop-root');
+    expect(backdrop).not.toBeNull();
+    await user.click(backdrop as Element);
+
+    expect(reviewDialog()).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' })).not.toBeInTheDocument();
+    expect(feedback).toHaveValue('Längere Begründung zur Ablehnung');
+  });
+
+  it('asks before discarding typed feedback on Escape and Abbrechen, and returns focus on cancel', async () => {
+    const user = userEvent.setup();
+    const item = proposal();
+    renderQueue({
+      proposals: [item],
+      loadReview: () => Promise.resolve(twoGroupReview(item)),
+    });
+
+    const panel = await openReview(user);
+    const feedback = within(panel).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ });
+    await user.type(feedback, 'Bitte Einheit prüfen.');
+
+    await user.keyboard('{Escape}');
+    const confirmOnEscape = await confirmDialog();
+    expect(within(confirmOnEscape).getByRole('button', { name: 'Weiter bearbeiten' })).toHaveFocus();
+    await user.click(within(confirmOnEscape).getByRole('button', { name: 'Weiter bearbeiten' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' })).not.toBeInTheDocument());
+    expect(reviewDialog()).toBeVisible();
+    expect(feedback).toHaveValue('Bitte Einheit prüfen.');
+    await waitFor(() => expect(feedback).toHaveFocus());
+
+    await user.click(within(reviewDialog()).getByRole('button', { name: 'Abbrechen' }));
+    const confirmOnCancel = await confirmDialog();
+    await user.click(within(confirmOnCancel).getByRole('button', { name: 'Verwerfen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('asks before discarding changed field decisions or per-group notes and clears when reverted', async () => {
+    const user = userEvent.setup();
+    const item = proposal();
+    renderQueue({
+      proposals: [item],
+      loadReview: () => Promise.resolve(twoGroupReview(item)),
+    });
+
+    const panel = await openReview(user);
+    const growthGroup = within(panel).getByRole('region', { name: 'Wachstumsdauer (Tage)' });
+    await user.click(within(growthGroup).getByRole('button', { name: 'Nicht übernehmen' }));
+    const groupNote = within(growthGroup).getByRole('textbox', { name: /Begründung/ });
+    await user.type(groupNote, 'Zu kurz für Freiland.');
+
+    await user.keyboard('{Escape}');
+    const confirm = await confirmDialog();
+    await user.click(within(confirm).getByRole('button', { name: 'Weiter bearbeiten' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' })).not.toBeInTheDocument());
+    expect(within(growthGroup).getByRole('button', { name: 'Nicht übernehmen' })).toHaveAttribute('aria-pressed', 'true');
+    expect(groupNote).toHaveValue('Zu kurz für Freiland.');
+    await waitFor(() => expect(groupNote).toHaveFocus());
+
+    // Reverting the field decision back to the default makes the dialog clean again.
+    await user.click(within(growthGroup).getByRole('button', { name: 'Übernehmen' }));
+    await user.click(within(reviewDialog()).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('asks before discarding a typed question and closes cleanly after sending it', async () => {
+    const user = userEvent.setup();
+    const item = proposal();
+    messageApi.sendModeratorContributionMessage.mockResolvedValue({
+      data: moderatorThread({
+        entries: [{
+          id: 10,
+          kind: 'message',
+          author_role: 'moderator',
+          author_label: 'Moderator',
+          is_self: true,
+          body: 'Aus welchem Anbaujahr stammen die Werte?',
+          created_at: '2026-12-30T10:00:00Z',
+        }],
+        state: 'question_open',
+      }),
+    });
+    renderQueue({
+      proposals: [item],
+      loadReview: () => Promise.resolve(twoGroupReview(item)),
+    });
+
+    const panel = await openReview(user);
+    await user.click(within(panel).getByTestId('contribution-message-open'));
+    const messageInput = within(panel).getByTestId('contribution-message-input');
+    await user.type(messageInput, 'Aus welchem Anbaujahr stammen die Werte?');
+
+    await user.keyboard('{Escape}');
+    const confirm = await confirmDialog();
+    await user.click(within(confirm).getByRole('button', { name: 'Weiter bearbeiten' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' })).not.toBeInTheDocument());
+    expect(messageInput).toHaveValue('Aus welchem Anbaujahr stammen die Werte?');
+    await waitFor(() => expect(messageInput).toHaveFocus());
+
+    // Sending the question does not ask and clears dirty state so closing afterwards is immediate.
+    await user.click(within(panel).getByTestId('contribution-message-send'));
+    await waitFor(() => expect(messageApi.sendModeratorContributionMessage).toHaveBeenCalledWith(
+      item.id,
+      'Aus welchem Anbaujahr stammen die Werte?',
+    ));
+    expect(screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' })).not.toBeInTheDocument();
+
+    await user.click(within(reviewDialog()).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('asks before discarding a typed internal note and closes cleanly after saving it', async () => {
+    const user = userEvent.setup();
+    const item = proposal();
+    messageApi.addContributionInternalNote.mockResolvedValue({
+      data: {
+        contribution: item.id,
+        status: 'pending',
+        can_write: true,
+        max_length: 2000,
+        notes: [{
+          id: 99,
+          author_state: 'active',
+          author_id: 1,
+          author_label: 'Moderator',
+          is_self: true,
+          body: 'Bitte Zweitmeinung einholen.',
+          created_at: '2026-12-30T10:05:00Z',
+          can_delete: true,
+        }],
+      },
+    });
+    renderQueue({
+      proposals: [item],
+      loadReview: () => Promise.resolve(twoGroupReview(item)),
+    });
+
+    const panel = await openReview(user);
+    await user.click(within(panel).getByTestId('contribution-internal-note-open'));
+    const noteInput = within(panel).getByTestId('contribution-internal-note-input');
+    await user.type(noteInput, 'Bitte Zweitmeinung einholen.');
+
+    await user.keyboard('{Escape}');
+    const confirm = await confirmDialog();
+    await user.click(within(confirm).getByRole('button', { name: 'Weiter bearbeiten' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' })).not.toBeInTheDocument());
+    expect(noteInput).toHaveValue('Bitte Zweitmeinung einholen.');
+    await waitFor(() => expect(noteInput).toHaveFocus());
+
+    // Saving the internal note does not ask and clears dirty state so closing afterwards is immediate.
+    await user.click(within(panel).getByTestId('contribution-internal-note-save'));
+    await waitFor(() => expect(messageApi.addContributionInternalNote).toHaveBeenCalledWith(
+      item.id,
+      'Bitte Zweitmeinung einholen.',
+    ));
+    expect(screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' })).not.toBeInTheDocument();
+
+    await user.click(within(reviewDialog()).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('asks before discarding a provenance curation draft and clears when canceled', async () => {
+    const user = userEvent.setup();
+    const item = proposal();
+    renderQueue({
+      proposals: [item],
+      loadReview: () => Promise.resolve(twoGroupReview(item)),
+    });
+
+    const panel = await openReview(user);
+    const growthGroup = within(panel).getByRole('region', { name: 'Wachstumsdauer (Tage)' });
+    await user.click(within(growthGroup).getByRole('button', { name: 'Quelle & Status festlegen' }));
+
+    await user.click(within(reviewDialog()).getByRole('button', { name: 'Abbrechen' }));
+    const confirm = await confirmDialog();
+    await user.click(within(confirm).getByRole('button', { name: 'Weiter bearbeiten' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' })).not.toBeInTheDocument());
+
+    await user.click(within(growthGroup).getByRole('button', { name: 'Verwerfen' }));
+    await user.click(within(reviewDialog()).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('does not ask when deciding on the contribution with typed input', async () => {
+    const user = userEvent.setup();
+    const item = proposal();
+    const { onReview } = renderQueue({
+      proposals: [item],
+      loadReview: () => Promise.resolve(twoGroupReview(item)),
+    });
+
+    const panel = await openReview(user);
+    const growthGroup = within(panel).getByRole('region', { name: 'Wachstumsdauer (Tage)' });
+    await user.click(within(growthGroup).getByRole('button', { name: 'Nicht übernehmen' }));
+    await user.type(
+      within(panel).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
+      'Erntedauer passt, Wachstumsdauer zu kurz.',
+    );
+
+    await user.click(within(panel).getByRole('button', { name: 'Teilweise annehmen' }));
+
+    expect(onReview).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('protects unsaved internal note drafts on decided contributions too', async () => {
+    const user = userEvent.setup();
+    const item = proposal({ status: 'rejected', reviewed_at: '2026-12-29T10:00:00Z' });
+    messageApi.moderatorContributionMessages.mockResolvedValue({
+      data: moderatorThread({ status: 'rejected', can_send: false }),
+    });
+    renderQueue({
+      proposals: [item],
+      statusView: 'rejected',
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Details' }));
+    const panel = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+    await waitFor(() => expect(within(panel).queryByRole('progressbar')).not.toBeInTheDocument());
+
+    await user.click(within(panel).getByTestId('contribution-internal-note-open'));
+    await user.type(within(panel).getByTestId('contribution-internal-note-input'), 'Später erneut prüfen');
+
+    await user.click(within(panel).getByRole('button', { name: 'Schließen' }));
+    const confirm = await confirmDialog();
+    await user.click(within(confirm).getByRole('button', { name: 'Verwerfen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});
+
 

@@ -118,7 +118,8 @@
     "noBedsHintTitle": "Il n'y a pas encore de planches.",
     "noBedsHintBeforeIcon": "Ajoutez des planches avec l'icône",
     "noBedsHintAfterIcon": "sur la parcelle concernée. Elle apparaît au survol.",
-    "noBedsHintMobile": "Appuyez longuement sur la parcelle concernée et choisissez « Ajouter une planche ».",
+    "noBedsHintMobile": "Appuyez sur la parcelle concernée et choisissez « Ajouter une planche » dans le menu à trois points.",
+    "noBedsHintTableTouch": "Appuyez sur le menu à trois points de la parcelle concernée et choisissez « Ajouter une planche ».",
     "missingDimensionsHint": "La longueur et la largeur sont importantes pour le calcul des surfaces, le besoin en semences et la planification des cultures.",
     "missingDimensionsHintOptional": "Vous pouvez compléter les valeurs plus tard.",
     "missingDimensionsCellTooltip": "Cette valeur est nécessaire au calcul de la surface et à toute planification qui en dépend.",
@@ -291,6 +292,8 @@
     "missingFieldTitle": "Parcelle manquante",
     "missingFieldMultipleLocationsBeforeIcon": "Ajoutez une parcelle sur le site souhaité avec l'icône",
     "missingFieldMultipleLocationsAfterIcon": "ou le menu contextuel.",
+    "missingFieldMobile": "Appuyez sur le site souhaité et choisissez « Ajouter une parcelle » dans le menu à trois points.",
+    "missingFieldTableTouch": "Appuyez sur le menu à trois points du site souhaité et choisissez « Ajouter une parcelle ».",
     "actions": {
       "createLocation": "Ajouter un site",
       "createField": "Ajouter une parcelle",

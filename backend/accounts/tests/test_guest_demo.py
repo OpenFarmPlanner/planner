@@ -166,6 +166,8 @@ class GuestDemoApiTests(TestCase):
                 self.assertEqual(session.project.name, DEMO_PROJECT_NAME_EN)
 
     def test_each_start_receives_its_own_workspace(self) -> None:
+        from farm.models import Supplier
+
         first = self.client.post(
             '/openfarmplanner/api/auth/guest-demo/start/',
             {},
@@ -178,7 +180,14 @@ class GuestDemoApiTests(TestCase):
             format='json',
         )
 
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(second.status_code, status.HTTP_201_CREATED)
         self.assertNotEqual(first.data['resolved_project_id'], second.data['resolved_project_id'])
+        for project_id in (first.data['resolved_project_id'], second.data['resolved_project_id']):
+            self.assertEqual(
+                set(Supplier.objects.filter(project_id=project_id).values_list('slug', flat=True)),
+                {'bingenheimersaatgut', 'sativa', 'reinsaat'},
+            )
 
     def test_restarting_guest_demo_deletes_previous_workspace(self) -> None:
         first = self.client.post(

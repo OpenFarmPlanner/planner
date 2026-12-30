@@ -92,9 +92,10 @@ global endpoints at all, even when their owner is a moderator.
 Explicitly **not** reachable with this token, in this version (decided in
 the RFC's §6, not an oversight):
 
-- `POST /api/crop-species/{id}/approve/`, `POST /api/crop-species/{id}/reject/`
-  — publishing or rejecting a proposal stays a human review step, even for
-  automated syncs.
+- `POST /api/crop-species/{id}/approve/`, `POST /api/crop-species/{id}/reject/`,
+  `POST /api/crop-species/{id}/undo-reject/`
+  — publishing, rejecting, or undoing the rejection of a proposal stays a human
+  review step, even for automated syncs.
 - `GET /api/crop-species/{id}/unflag-preview/`, `POST /api/crop-species/{id}/unflag/`,
   and `PATCH`/`PUT` clearing `is_species_group` (any value DRF reads as false,
   e.g. `false`, `0`, `"no"`, `"off"`) — removing a species-group flag

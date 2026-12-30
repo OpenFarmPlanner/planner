@@ -133,7 +133,7 @@
     },
     "areas": {
       "title": "Hilfe: Anbauflächen – Listenansicht",
-      "intro": "Hier verwaltest du die Flächenstruktur deines Betriebs – vom Standort über Parzellen bis zu einzelnen Beeten.\n\nNeue Standorte, Parzellen und Beete können über das {{addIcon}} hinzugefügt werden, das beim Überfahren eines Elements mit der Maus erscheint.\n\nEinträge können direkt in der Tabelle bearbeitet werden. Über das {{createPlanIcon}} bei einem Beet legst du direkt einen Anbauplan dafür an. Weitere Aktionen wie Umbenennen oder Entfernen findest du im Kontextmenü per Rechtsklick. Beim Entfernen kannst du Einträge behalten oder mitlöschen. Beim Behalten bleiben erfasste Arbeiten ihrer Fläche zugeordnet, reine Planungen werden frei.\n\nIm Kontextmenü einer Parzelle legst du mit „Mehrere Beete anlegen“ gleich große Beete auf einmal an oder kopierst sie mit „Parzelle duplizieren“ samt ihren Beeten.\n\nDie optionale Spalte „Anbauumgebung“ blendest du über „Spalten“ ein, um Parzellen direkt auf Freiland, Folientunnel oder Gewächshaus zu setzen; Beete zeigen den Wert ihrer Parzelle schreibgeschützt. In den Parzellen- und Beetdetails findest du die Angabe unter „Standortbedingungen“.",
+      "intro": "Hier verwaltest du die Flächenstruktur deines Betriebs – vom Standort über Parzellen bis zu einzelnen Beeten.\n\nNeue Standorte, Parzellen und Beete können über das {{addIcon}} hinzugefügt werden, das beim Überfahren eines Elements mit der Maus erscheint. Auf dem Handy tippst du auf einen Standort oder eine Parzelle und wählst im Dreipunktmenü „Parzelle hinzufügen“ oder „Beet hinzufügen“.\n\nEinträge können direkt in der Tabelle bearbeitet werden. Über das {{createPlanIcon}} bei einem Beet legst du direkt einen Anbauplan dafür an. Weitere Aktionen wie Umbenennen oder Entfernen findest du im Kontextmenü per Rechtsklick. Beim Entfernen kannst du Einträge behalten oder mitlöschen. Beim Behalten bleiben erfasste Arbeiten ihrer Fläche zugeordnet, reine Planungen werden frei.\n\nIm Kontextmenü einer Parzelle legst du mit „Mehrere Beete anlegen“ gleich große Beete auf einmal an oder kopierst sie mit „Parzelle duplizieren“ samt ihren Beeten.\n\nDie optionale Spalte „Anbauumgebung“ blendest du über „Spalten“ ein, um Parzellen direkt auf Freiland, Folientunnel oder Gewächshaus zu setzen; Beete zeigen den Wert ihrer Parzelle schreibgeschützt. In den Parzellen- und Beetdetails findest du die Angabe unter „Standortbedingungen“.",
       "symbolsTitle": "Symbole und Bedienelemente",
       "symbols": {
         "expandToggle": "Abschnitt auf- oder zuklappen",
@@ -216,7 +216,7 @@
         {
           "title": "Vorsicht",
           "points": [
-            "„Ablehnen“ bei einem Kulturart-Vorschlag lässt sich nicht rückgängig machen. Stehen unter der Kulturart Einträge in der Bibliothek, fragt die Seite vorher nach und nennt ihre Zahl."
+            "„Ablehnen“ bei einem Kulturart-Vorschlag lässt sich direkt danach etwa 12 Sekunden lang rückgängig machen; danach nicht mehr. Stehen unter der Kulturart Einträge in der Bibliothek, fragt die Seite vorher nach und nennt ihre Zahl."
           ]
         }
       ]

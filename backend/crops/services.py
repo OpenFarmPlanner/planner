@@ -18,10 +18,12 @@ doc's "deliberately deferred" section.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+import secrets
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
-from django.db import connection
+from django.db import connection, transaction
 from django.db.models import (
     Case,
     Exists,
@@ -37,6 +39,8 @@ from django.db.models import (
     When,
 )
 from django.db.models.functions import Coalesce, Greatest
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from config.languages import explicit_ui_language
 from farm.models import PublicCrop
@@ -47,6 +51,12 @@ if TYPE_CHECKING:
     from django.contrib.auth.models import AbstractBaseUser
 
     from .models import CropSpecies, PublicLibraryModeratorRequest
+
+# Short grace window during which a single rejection (contribution or crop
+# species proposal) can be undone and its notifications are held before
+# becoming visible (#2380, #3400). Slightly longer than the 10 s snackbar so a
+# click right before auto-hide still succeeds.
+REJECTION_UNDO_WINDOW_SECONDS = 12
 
 SEARCH_ALIASES = {
     'paradeis': 'tomate',
@@ -122,7 +132,11 @@ def build_public_crop_search_query(value: str, *, include_variety: bool = True) 
     query = Q()
     stripped_value = value.strip()
     if stripped_value and include_variety:
-        query |= variety_search_query(stripped_value)
+        query |= (
+            variety_search_query(stripped_value)
+            | Q(crop_family__botanical_name__icontains=stripped_value)
+            | Q(crop_family__translations__name__icontains=stripped_value)
+        )
     folded_query = normalize_search_text(value)
     if folded_query:
         query |= Q(crop_species__eppo_code__icontains=folded_query)
@@ -743,7 +757,30 @@ def find_exact_crop_match(*, name: str | None, variety: str | None) -> PublicCro
     )
 
 
-def notify_species_proposal_reviewed(species: CropSpecies) -> None:
+class CropSpeciesRejectionError(Exception):
+    """Species proposal rejection or undo error with stable API error code."""
+
+    def __init__(self, code: str, detail: str, *, status_code: int = 409) -> None:
+        super().__init__(detail)
+        self.code = code
+        self.detail = detail
+        self.status_code = status_code
+
+
+@dataclass(frozen=True)
+class SpeciesRejectionCascadeResult:
+    """Artifacts captured while cascading a species proposal rejection (#3400)."""
+
+    removed_entries: list[dict[str, Any]] = field(default_factory=list)
+    cancelled_relinks: list[dict[str, Any]] = field(default_factory=list)
+    notification_ids: list[int] = field(default_factory=list)
+
+
+def notify_species_proposal_reviewed(
+    species: CropSpecies,
+    *,
+    visible_at: datetime | None = None,
+) -> Any:
     """Tell the proposing user that a moderator accepted or rejected their species.
 
     Silently does nothing for species nobody proposed (seeded/admin-created
@@ -764,7 +801,7 @@ def notify_species_proposal_reviewed(species: CropSpecies) -> None:
         CropSpecies.STATUS_REJECTED: Notification.TYPE_CROP_SPECIES_PROPOSAL_REJECTED,
     }.get(species.status)
     if notification_type is None or species.proposed_by is None:
-        return
+        return None
 
     published_variety = (
         PublicCrop.objects
@@ -776,7 +813,7 @@ def notify_species_proposal_reviewed(species: CropSpecies) -> None:
     accepted = notification_type == Notification.TYPE_CROP_SPECIES_PROPOSAL_ACCEPTED
     preferred_language = explicit_ui_language(species.proposed_by)
     species_label = species.localized_name(preferred_language, None)[0]
-    create_notification(
+    return create_notification(
         recipient=species.proposed_by,
         notification_type=notification_type,
         message=(
@@ -789,12 +826,16 @@ def notify_species_proposal_reviewed(species: CropSpecies) -> None:
             else Notification.TARGET_CROP_SPECIES
         ),
         target_id=published_variety or species.id,
+        visible_at=visible_at,
     )
 
 
 def remove_public_crops_for_rejected_species(
-    species: CropSpecies, moderator: AbstractBaseUser,
-) -> None:
+    species: CropSpecies,
+    moderator: AbstractBaseUser,
+    *,
+    visible_at: datetime | None = None,
+) -> SpeciesRejectionCascadeResult:
     """Withdraw every published entry left under a species a moderator just rejected.
 
     `CropSpeciesViewSet.reject()` only flips the species' own status — nothing
@@ -822,18 +863,35 @@ def remove_public_crops_for_rejected_species(
     else's still-under-review species proposal would otherwise never learn
     their contribution was pulled.
     """
-    from farm.services.public_crops import cancel_public_crop_species_relinks, remove_public_crop
+    from farm.models import PublicCropRevision, PublicCropStatusEvent
+    from farm.services.public_crops import (
+        cancel_public_crop_species_relinks_for_rejection,
+        remove_public_crop,
+    )
     from notifications.models import Notification
     from notifications.services import create_notification
 
+    # Lock affected PublicCrop rows in PK order before relink requests so
+    # rejection and undo acquire row locks in identical order (#3400).
+    affected = list(
+        PublicCrop.objects
+        .select_for_update(of=('self',))
+        .select_related('created_by')
+        .filter(crop_species=species, status=PublicCrop.STATUS_PUBLISHED)
+        .order_by('pk')
+    )
     # A parked "Kulturart korrigieren" correction pointing at this species can
     # never run now; drop it rather than leaving it pending forever.
-    cancel_public_crop_species_relinks(crop_species=species)
-
-    affected = PublicCrop.objects.filter(
-        crop_species=species, status=PublicCrop.STATUS_PUBLISHED,
+    cancelled_relinks, notification_ids = cancel_public_crop_species_relinks_for_rejection(
+        crop_species=species,
+        visible_at=visible_at,
     )
+
+    removed_entries: list[dict[str, Any]] = []
     for public_crop in affected:
+        previous_published_at = (
+            public_crop.published_at.isoformat() if public_crop.published_at else None
+        )
         remove_public_crop(
             public_crop=public_crop,
             user=moderator,
@@ -844,8 +902,34 @@ def remove_public_crops_for_rejected_species(
             # withdrawal, so it must always carry the real removal reason.
             force_moderator_reason=True,
         )
+        latest_status_event_id = (
+            PublicCropStatusEvent.objects
+            .filter(public_crop=public_crop)
+            .order_by('-id')
+            .values_list('id', flat=True)
+            .first()
+        )
+        latest_revision_id = (
+            PublicCropRevision.objects
+            .filter(public_crop=public_crop)
+            .order_by('-id')
+            .values_list('id', flat=True)
+            .first()
+        )
+        removed_entries.append({
+            'id': public_crop.pk,
+            'version': public_crop.version,
+            'status_changed_at': (
+                public_crop.status_changed_at.isoformat()
+                if public_crop.status_changed_at else None
+            ),
+            'updated_at': public_crop.updated_at.isoformat() if public_crop.updated_at else None,
+            'latest_status_event_id': latest_status_event_id,
+            'latest_revision_id': latest_revision_id,
+            'previous_published_at': previous_published_at,
+        })
         if public_crop.created_by_id and public_crop.created_by_id != species.proposed_by_id:
-            create_notification(
+            notification = create_notification(
                 recipient=public_crop.created_by,
                 notification_type=Notification.TYPE_PUBLIC_CROP_REMOVED,
                 message=(
@@ -859,7 +943,377 @@ def remove_public_crops_for_rejected_species(
                 },
                 target_type=Notification.TARGET_PUBLIC_CROP,
                 target_id=public_crop.id,
+                visible_at=visible_at,
             )
+            if notification is not None:
+                notification_ids.append(notification.pk)
+
+    return SpeciesRejectionCascadeResult(
+        removed_entries=removed_entries,
+        cancelled_relinks=cancelled_relinks,
+        notification_ids=notification_ids,
+    )
+
+
+def _species_rejection_undo_conflict() -> CropSpeciesRejectionError:
+    return CropSpeciesRejectionError(
+        'rejection_undo_conflict',
+        (
+            'This rejection cannot be undone because the crop species proposal or '
+            'an affected entry was changed afterwards.'
+        ),
+        status_code=409,
+    )
+
+
+def _datetimes_match(actual: datetime | None, recorded: Any) -> bool:
+    if actual is None and recorded is None:
+        return True
+    if actual is None or not isinstance(recorded, str):
+        return False
+    parsed = parse_datetime(recorded)
+    return parsed is not None and parsed == actual
+
+
+def _species_rejection_state_fingerprint(species: CropSpecies) -> dict[str, Any]:
+    translations = sorted(
+        [
+            {
+                'language_code': translation.language_code,
+                'common_name': translation.common_name,
+                'synonyms': list(translation.synonyms or []),
+                'regional_names': dict(translation.regional_names or {}),
+            }
+            for translation in species.translations.all()
+        ],
+        key=lambda item: item['language_code'],
+    )
+    latest_revision_id = (
+        species.revisions.order_by('-id').values_list('id', flat=True).first()
+    )
+    return {
+        'name': species.name,
+        'name_normalized': species.name_normalized,
+        'scientific_name': species.scientific_name,
+        'eppo_code': species.eppo_code,
+        'eppo_source_url': species.eppo_source_url,
+        'family': species.family,
+        'categories': list(species.categories or []),
+        'is_species_group': species.is_species_group,
+        'proposed_by_id': species.proposed_by_id,
+        'reviewed_by_id': species.reviewed_by_id,
+        'reviewed_at': species.reviewed_at.isoformat() if species.reviewed_at else None,
+        'review_note': species.review_note,
+        'translations': translations,
+        'latest_revision_id': latest_revision_id,
+    }
+
+
+@transaction.atomic
+def reject_crop_species_proposal(
+    *,
+    species_id: int | str,
+    moderator: AbstractBaseUser,
+    review_note: str = '',
+) -> CropSpecies:
+    """Reject a pending crop species proposal and hold its notifications for the undo window."""
+    from .models import CropSpecies
+
+    species = (
+        CropSpecies.objects
+        .select_for_update(of=('self',))
+        .select_related('proposed_by__public_profile', 'reviewed_by__public_profile')
+        .prefetch_related('translations')
+        .filter(pk=species_id)
+        .first()
+    )
+    if species is None:
+        raise CropSpecies.DoesNotExist()
+    if not species.is_pending:
+        raise CropSpeciesRejectionError(
+            'proposal_not_pending',
+            'Only pending crop species proposals can be reviewed.',
+            status_code=400,
+        )
+
+    now = timezone.now()
+    undo_expires_at = now + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS)
+    undo_token = secrets.token_urlsafe(32)
+    species.status = CropSpecies.STATUS_REJECTED
+    species.reviewed_by = moderator
+    species.reviewed_at = now
+    species.review_note = review_note
+    species.rejection_undo_token = undo_token
+    species.rejection_undo_expires_at = undo_expires_at
+    species.rejection_undo_snapshot = {}
+    species.save(update_fields=[
+        'status',
+        'reviewed_by',
+        'reviewed_at',
+        'review_note',
+        'rejection_undo_token',
+        'rejection_undo_expires_at',
+        'rejection_undo_snapshot',
+    ])
+
+    cascade = remove_public_crops_for_rejected_species(
+        species,
+        moderator,
+        visible_at=undo_expires_at,
+    )
+    proposer_notification = notify_species_proposal_reviewed(
+        species,
+        visible_at=undo_expires_at,
+    )
+    notification_ids = list(cascade.notification_ids)
+    if proposer_notification is not None:
+        notification_ids.append(proposer_notification.pk)
+
+    species.rejection_undo_snapshot = {
+        'species': _species_rejection_state_fingerprint(species),
+        'removed_entries': cascade.removed_entries,
+        'cancelled_relinks': cascade.cancelled_relinks,
+        'notification_ids': notification_ids,
+    }
+    species.save(update_fields=['rejection_undo_snapshot'])
+    return species
+
+
+def _validate_removed_entries_for_species_undo(
+    species: CropSpecies,
+    removed_snapshots: list[dict[str, Any]],
+    locked_crops: dict[int, PublicCrop],
+    *,
+    moderator: AbstractBaseUser,
+) -> None:
+    from farm.models import PublicCropRevision, PublicCropStatusEvent
+
+    moderator_pk = getattr(moderator, 'pk', None)
+    for entry_snap in removed_snapshots:
+        entry_id = entry_snap.get('id')
+        crop = locked_crops.get(entry_id) if isinstance(entry_id, int) else None
+        if crop is None:
+            raise _species_rejection_undo_conflict()
+        latest_status_event_id = (
+            PublicCropStatusEvent.objects
+            .filter(public_crop=crop)
+            .order_by('-id')
+            .values_list('id', flat=True)
+            .first()
+        )
+        latest_revision_id = (
+            PublicCropRevision.objects
+            .filter(public_crop=crop)
+            .order_by('-id')
+            .values_list('id', flat=True)
+            .first()
+        )
+        if (
+            crop.crop_species_id != species.pk
+            or crop.status != PublicCrop.STATUS_REMOVED
+            or crop.removal_reason != PublicCrop.REMOVAL_REASON_SPECIES_REJECTED
+            or crop.status_changed_by_id != moderator_pk
+            or crop.version != entry_snap.get('version')
+            or not _datetimes_match(crop.status_changed_at, entry_snap.get('status_changed_at'))
+            or not _datetimes_match(crop.updated_at, entry_snap.get('updated_at'))
+            or latest_status_event_id != entry_snap.get('latest_status_event_id')
+            or latest_revision_id != entry_snap.get('latest_revision_id')
+        ):
+            raise _species_rejection_undo_conflict()
+        if (
+            PublicCrop.objects
+            .filter(
+                crop_species=species,
+                variety_normalized=crop.variety_normalized,
+                status=PublicCrop.STATUS_PUBLISHED,
+            )
+            .exclude(pk=crop.pk)
+            .exists()
+        ):
+            raise _species_rejection_undo_conflict()
+
+
+def _validate_cancelled_relinks_for_species_undo(
+    species: CropSpecies,
+    relink_snapshots: list[dict[str, Any]],
+    locked_crops: dict[int, PublicCrop],
+    locked_relinks: dict[int, Any],
+) -> None:
+    from farm.models import PublicCropSpeciesRelinkRequest
+
+    for relink_snap in relink_snapshots:
+        relink_id = relink_snap.get('id')
+        relink = locked_relinks.get(relink_id) if isinstance(relink_id, int) else None
+        if relink is None:
+            raise _species_rejection_undo_conflict()
+        target_crop = locked_crops.get(relink.public_crop_id)
+        if (
+            relink.to_crop_species_id != species.pk
+            or relink.public_crop_id != relink_snap.get('public_crop_id')
+            or relink.status != PublicCropSpeciesRelinkRequest.STATUS_CANCELLED
+            or not _datetimes_match(relink.resolved_at, relink_snap.get('resolved_at'))
+            or relink.resolution_note != relink_snap.get('resolution_note')
+            or target_crop is None
+            or target_crop.status != PublicCrop.STATUS_PUBLISHED
+            or target_crop.crop_species_id != relink_snap.get('public_crop_species_id')
+        ):
+            raise _species_rejection_undo_conflict()
+        if (
+            PublicCropSpeciesRelinkRequest.objects
+            .filter(
+                public_crop_id=relink.public_crop_id,
+                status=PublicCropSpeciesRelinkRequest.STATUS_PENDING,
+            )
+            .exclude(pk=relink.pk)
+            .exists()
+        ):
+            raise _species_rejection_undo_conflict()
+
+
+@transaction.atomic
+def undo_reject_crop_species_proposal(
+    *,
+    species_id: int | str,
+    moderator: AbstractBaseUser,
+    undo_token: Any,
+) -> CropSpecies:
+    """Atomically undo a recent crop species proposal rejection within its undo window (#3400)."""
+    from farm.models import PublicCropSpeciesRelinkRequest
+    from farm.services.public_crops import restore_public_crop_for_undone_species_rejection
+    from notifications.models import Notification
+
+    from .models import CropSpecies
+
+    if not isinstance(undo_token, str) or not undo_token.strip():
+        raise CropSpeciesRejectionError(
+            'undo_token_required',
+            'Send the rejection undo token.',
+            status_code=400,
+        )
+    cleaned_token = undo_token.strip()
+
+    species = (
+        CropSpecies.objects
+        .select_for_update(of=('self',))
+        .select_related('proposed_by__public_profile', 'reviewed_by__public_profile')
+        .prefetch_related('translations')
+        .filter(pk=species_id)
+        .first()
+    )
+    if species is None:
+        raise CropSpecies.DoesNotExist()
+
+    snapshot = species.rejection_undo_snapshot
+    if (
+        species.status != CropSpecies.STATUS_REJECTED
+        or species.reviewed_by_id != getattr(moderator, 'pk', None)
+        or not species.rejection_undo_token
+        or not secrets.compare_digest(
+            species.rejection_undo_token.encode(), cleaned_token.encode(),
+        )
+        or not isinstance(snapshot, dict)
+        or 'species' not in snapshot
+        or _species_rejection_state_fingerprint(species) != snapshot.get('species')
+    ):
+        raise _species_rejection_undo_conflict()
+
+    removed_snapshots = snapshot.get('removed_entries')
+    relink_snapshots = snapshot.get('cancelled_relinks')
+    if not isinstance(removed_snapshots, list) or not isinstance(relink_snapshots, list):
+        raise _species_rejection_undo_conflict()
+
+    all_crop_ids = sorted({
+        *[item['id'] for item in removed_snapshots if isinstance(item.get('id'), int)],
+        *[
+            item['public_crop_id']
+            for item in relink_snapshots
+            if isinstance(item.get('public_crop_id'), int)
+        ],
+    })
+    locked_crops = (
+        {
+            crop.pk: crop
+            for crop in PublicCrop.objects
+            .select_for_update(of=('self',))
+            .filter(pk__in=all_crop_ids)
+            .order_by('pk')
+        }
+        if all_crop_ids else {}
+    )
+    relink_ids = sorted(
+        item['id'] for item in relink_snapshots if isinstance(item.get('id'), int)
+    )
+    locked_relinks = (
+        {
+            req.pk: req
+            for req in PublicCropSpeciesRelinkRequest.objects
+            .select_for_update(of=('self',))
+            .filter(pk__in=relink_ids)
+            .order_by('pk')
+        }
+        if relink_ids else {}
+    )
+
+    _validate_removed_entries_for_species_undo(
+        species, removed_snapshots, locked_crops, moderator=moderator,
+    )
+    _validate_cancelled_relinks_for_species_undo(
+        species, relink_snapshots, locked_crops, locked_relinks,
+    )
+
+    if (
+        species.rejection_undo_expires_at is None
+        or timezone.now() >= species.rejection_undo_expires_at
+    ):
+        raise CropSpeciesRejectionError(
+            'rejection_undo_expired',
+            'The undo window for this rejection has expired.',
+            status_code=409,
+        )
+
+    species.status = CropSpecies.STATUS_PROPOSED
+    species.reviewed_by = None
+    species.reviewed_at = None
+    species.review_note = ''
+    species.rejection_undo_token = None
+    species.rejection_undo_expires_at = None
+    species.rejection_undo_snapshot = {}
+    species.save(update_fields=[
+        'status',
+        'reviewed_by',
+        'reviewed_at',
+        'review_note',
+        'rejection_undo_token',
+        'rejection_undo_expires_at',
+        'rejection_undo_snapshot',
+    ])
+
+    for entry_snap in removed_snapshots:
+        raw_published_at = entry_snap.get('previous_published_at')
+        previous_published_at = (
+            parse_datetime(raw_published_at) if isinstance(raw_published_at, str) else None
+        )
+        restore_public_crop_for_undone_species_rejection(
+            public_crop=locked_crops[entry_snap['id']],
+            user=moderator,
+            previous_published_at=previous_published_at,
+        )
+
+    for relink_snap in relink_snapshots:
+        relink = locked_relinks[relink_snap['id']]
+        relink.status = PublicCropSpeciesRelinkRequest.STATUS_PENDING
+        relink.resolution_note = ''
+        relink.resolved_at = None
+        relink.save(update_fields=['status', 'resolution_note', 'resolved_at'])
+
+    notification_ids = [
+        nid for nid in (snapshot.get('notification_ids') or [])
+        if isinstance(nid, int)
+    ]
+    if notification_ids:
+        Notification.objects.filter(pk__in=notification_ids).delete()
+
+    return species
 
 
 def apply_public_crop_species_relinks_for_approved_species(

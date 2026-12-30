@@ -1950,10 +1950,16 @@ test('saves a new crop footprint on release and edits its margins and spacing li
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-new-footprint', { loginAsAdmin: true });
   const year = new Date().getFullYear();
-  await apiRequest(page, 'POST', '/seasons/', { start_date: `${year}-01-01`, end_date: `${year}-12-31` });
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
   const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
     name: 'Beetblocktomate', cultivation_types: ['direct_sowing'], growth_duration_days: 50,
     harvest_duration_days: 10, row_spacing_m: 0.6, distance_within_row_m: 0.6,
+  });
+  const blockerCrop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Vorbelegung', cultivation_types: ['direct_sowing'], growth_duration_days: 50,
+    harvest_duration_days: 10,
   });
   const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Blockhof' });
   const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
@@ -1965,7 +1971,16 @@ test('saves a new crop footprint on release and edits its margins and spacing li
   const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
     name: 'Blockbeet', field: field.id, length_m: 1.2, width_m: 1.2,
   });
-  const plans = () => apiRequest<{ results: { id: number }[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
+  // Occupy 0.20 m² during the same window so a full-bed 1.44 m² layout genuinely exceeds the 1.44 m² bed
+  // (after #3303 fixed rounded-down bed capacity), while shrinking to 1.1 × 1.1 m (1.21 m²) still fits.
+  await apiRequest(page, 'POST', '/planting-plans/', {
+    season: season.id, crop: blockerCrop.id, bed: bed.id, cultivation_type: 'direct_sowing',
+    planting_date: `${year}-05-15`, area_usage_sqm: '0.20',
+  });
+  const plans = async () => {
+    const response = await apiRequest<{ results: { id: number; crop: number }[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
+    return { ...response, results: response.results.filter(plan => plan.crop === crop.id) };
+  };
 
   await page.goto('/app/fields-beds');
   await openPlanningDestination(page, 'graphic-planning');
@@ -2105,7 +2120,7 @@ test('saves a new crop footprint on release and edits its margins and spacing li
   await activateCanvasTool(page, 'Vollbild schließen');
   await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   const saved = await apiRequest<{ results: Record<string, unknown>[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
-  expect(saved.results).toEqual([expect.objectContaining({
+  expect(saved.results.filter(plan => plan.crop === crop.id)).toEqual([expect.objectContaining({
     crop: crop.id, bed: bed.id, planting_date: `${year}-05-15`, plants_count: 1, area_usage_sqm: '0.81',
     layout: expect.objectContaining({
       kind: 'rows', length_m: '0.90', width_m: '0.90', margin_width_m: '0.290', margin_length_m: '0.290',

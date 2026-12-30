@@ -23,6 +23,7 @@ const apiMocks = vi.hoisted(() => ({
   cropSpeciesList: vi.fn(),
   cropSpeciesApprove: vi.fn(),
   cropSpeciesReject: vi.fn(),
+  cropSpeciesUndoReject: vi.fn(),
   cropSpeciesGet: vi.fn(),
   cropSpeciesUpdate: vi.fn(),
   cropSpeciesSharedScientificName: vi.fn(),
@@ -165,6 +166,7 @@ vi.mock('../api/api', () => ({
     listAll: async (params?: unknown) => (await apiMocks.cropSpeciesList(params)).data,
     approve: apiMocks.cropSpeciesApprove,
     reject: apiMocks.cropSpeciesReject,
+    undoReject: apiMocks.cropSpeciesUndoReject,
     get: apiMocks.cropSpeciesGet,
     update: apiMocks.cropSpeciesUpdate,
     sharedScientificName: apiMocks.cropSpeciesSharedScientificName,
@@ -260,7 +262,21 @@ describe('PublicLibraryModerationPage', () => {
         : Promise.resolve({ data: { results: [] } })
     ));
     apiMocks.cropSpeciesApprove.mockResolvedValue({ data: { id: 7, name: 'Baumspinat', status: 'published' } });
-    apiMocks.cropSpeciesReject.mockResolvedValue({ data: { id: 7, name: 'Baumspinat', status: 'rejected' } });
+    apiMocks.cropSpeciesReject.mockResolvedValue({
+      data: {
+        id: 7,
+        name: 'Baumspinat',
+        status: 'rejected',
+        rejection_undo: {
+          token: 'species-undo-token-7',
+          expires_at: '2026-07-27T09:00:12Z',
+          window_seconds: 12,
+        },
+      },
+    });
+    apiMocks.cropSpeciesUndoReject.mockResolvedValue({
+      data: { id: 7, name: 'Baumspinat', status: 'proposed' },
+    });
     apiMocks.moderatorRequestList.mockResolvedValue({
       data: {
         results: [
@@ -497,7 +513,7 @@ describe('PublicLibraryModerationPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole('button', { name: 'Neue Antworten' }));
+    await user.click(await screen.findByRole('button', { name: 'Neue Antworten (1)' }));
     await waitFor(() => expect(apiMocks.pendingChangeProposals).toHaveBeenCalledWith({ status: 'new_replies' }));
   });
 
@@ -620,7 +636,7 @@ describe('PublicLibraryModerationPage', () => {
     }
   });
 
-  it('confirms before rejecting a species proposal that removes published entries (#3245)', async () => {
+  it('confirms before rejecting a species proposal that removes published entries and allows undoing (#3245, #3400)', async () => {
     apiMocks.publicCropList.mockImplementation((params?: { crop_species?: number }) => (
       Promise.resolve({ data: { count: params?.crop_species === 7 ? 2 : 0, results: [] } })
     ));
@@ -632,6 +648,8 @@ describe('PublicLibraryModerationPage', () => {
     await user.click(await rejectButton());
     const dialog = await screen.findByRole('dialog', { name: 'Kulturart ablehnen?' });
     expect(dialog).toHaveTextContent('2 veröffentlichte Einträge aus der Kulturbibliothek entfernt');
+    expect(dialog).toHaveTextContent('Direkt danach lässt sich die Ablehnung kurz rückgängig machen.');
+    expect(dialog).not.toHaveTextContent('lässt sich nicht rückgängig machen');
     expect(apiMocks.publicCropList).toHaveBeenCalledWith({ crop_species: 7, page_size: 1 });
 
     await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
@@ -641,26 +659,125 @@ describe('PublicLibraryModerationPage', () => {
     await user.click(await rejectButton());
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Ablehnen' }));
     await waitFor(() => expect(apiMocks.cropSpeciesReject).toHaveBeenCalledWith(7));
+    const snackbar = await screen.findByTestId('species-reject-undo-snackbar');
+    expect(snackbar).toHaveTextContent('Der Kulturart-Vorschlag wurde abgelehnt.');
+    await user.click(within(snackbar).getByRole('button', { name: /Rückgängig/ }));
+    await waitFor(() => expect(apiMocks.cropSpeciesUndoReject).toHaveBeenCalledWith(7, {
+      undo_token: 'species-undo-token-7',
+    }));
   });
 
-  it('rejects a species proposal without published entries at once, and not when counting fails (#3245)', async () => {
+  it('rejects a species proposal without published entries at once, offers undo, and restores the queue (#3245, #3400)', async () => {
     apiMocks.publicCropList.mockImplementation((params?: { crop_species?: number }) => (
       params?.crop_species
         ? Promise.reject(new Error('offline'))
         : Promise.resolve({ data: { count: 0, results: [] } })
     ));
     const user = userEvent.setup();
-    renderPage('/app/public-library-moderation?tab=species');
-    const row = await screen.findByRole('row', { name: 'Baumspinat' });
+    const snackbars: GlobalSnackbarDetail[] = [];
+    const recordSnackbar = (event: Event) => {
+      snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+    };
+    window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    try {
+      renderPage('/app/public-library-moderation?tab=species');
+      const row = await screen.findByRole('row', { name: 'Baumspinat' });
 
-    await user.click(within(row).getByRole('button', { name: 'Ablehnen' }));
-    await waitFor(() => expect(within(row).getByRole('button', { name: 'Ablehnen' })).toBeEnabled());
-    expect(apiMocks.cropSpeciesReject).not.toHaveBeenCalled();
+      await user.click(within(row).getByRole('button', { name: 'Ablehnen' }));
+      await waitFor(() => expect(within(row).getByRole('button', { name: 'Ablehnen' })).toBeEnabled());
+      expect(apiMocks.cropSpeciesReject).not.toHaveBeenCalled();
 
+      apiMocks.publicCropList.mockResolvedValue({ data: { count: 0, results: [] } });
+      await user.click(within(row).getByRole('button', { name: 'Ablehnen' }));
+      await waitFor(() => expect(apiMocks.cropSpeciesReject).toHaveBeenCalledWith(7));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      const undoSnackbar = await screen.findByTestId('species-reject-undo-snackbar');
+      await user.click(within(undoSnackbar).getByRole('button', { name: /Rückgängig/ }));
+      await waitFor(() => expect(apiMocks.cropSpeciesUndoReject).toHaveBeenCalledWith(7, {
+        undo_token: 'species-undo-token-7',
+      }));
+      await waitFor(() => expect(screen.queryByTestId('species-reject-undo-snackbar')).not.toBeInTheDocument());
+      await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
+        severity: 'success',
+        message: 'Die Ablehnung wurde rückgängig gemacht. Der Kulturart-Vorschlag ist wieder offen.',
+      })));
+      expect(await screen.findByRole('row', { name: 'Baumspinat' })).toBeInTheDocument();
+    } finally {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    }
+  });
+
+  it('handles conflict, expiry, and retryable errors when undoing a species rejection (#3400)', async () => {
+    const user = userEvent.setup();
     apiMocks.publicCropList.mockResolvedValue({ data: { count: 0, results: [] } });
-    await user.click(within(row).getByRole('button', { name: 'Ablehnen' }));
-    await waitFor(() => expect(apiMocks.cropSpeciesReject).toHaveBeenCalledWith(7));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    const terminalCases = [
+      {
+        code: 'rejection_undo_conflict',
+        message: 'Die Ablehnung kann nicht rückgängig gemacht werden, weil der Vorschlag oder ein betroffener Eintrag inzwischen geändert wurde.',
+      },
+      {
+        code: 'rejection_undo_expired',
+        message: 'Die Zeit zum Rückgängigmachen dieser Ablehnung ist abgelaufen.',
+      },
+    ];
+
+    for (const testCase of terminalCases) {
+      apiMocks.cropSpeciesUndoReject.mockRejectedValueOnce({
+        isAxiosError: true,
+        response: { status: 409, data: { code: testCase.code } },
+      });
+      const snackbars: GlobalSnackbarDetail[] = [];
+      const recordSnackbar = (event: Event) => {
+        snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+      };
+      window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+      const { unmount } = renderPage('/app/public-library-moderation?tab=species');
+      try {
+        const row = await screen.findByRole('row', { name: 'Baumspinat' });
+        await user.click(within(row).getByRole('button', { name: 'Ablehnen' }));
+        const undoSnackbar = await screen.findByTestId('species-reject-undo-snackbar');
+        await user.click(within(undoSnackbar).getByRole('button', { name: /Rückgängig/ }));
+
+        await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
+          severity: 'error',
+          message: testCase.message,
+        })));
+        await waitFor(() => expect(screen.queryByTestId('species-reject-undo-snackbar')).not.toBeInTheDocument());
+      } finally {
+        unmount();
+        window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+      }
+    }
+
+    // Retryable failure keeps the snackbar open so the moderator can retry.
+    apiMocks.cropSpeciesUndoReject
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockResolvedValueOnce({ data: { id: 7, name: 'Baumspinat', status: 'proposed' } });
+    const snackbars: GlobalSnackbarDetail[] = [];
+    const recordSnackbar = (event: Event) => {
+      snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+    };
+    window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    try {
+      renderPage('/app/public-library-moderation?tab=species');
+      const row = await screen.findByRole('row', { name: 'Baumspinat' });
+      await user.click(within(row).getByRole('button', { name: 'Ablehnen' }));
+      const undoSnackbar = await screen.findByTestId('species-reject-undo-snackbar');
+      await user.click(within(undoSnackbar).getByRole('button', { name: /Rückgängig/ }));
+
+      await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
+        severity: 'error',
+        message: 'Die Ablehnung konnte nicht rückgängig gemacht werden.',
+      })));
+      expect(screen.getByTestId('species-reject-undo-snackbar')).toBeInTheDocument();
+
+      await user.click(within(screen.getByTestId('species-reject-undo-snackbar')).getByRole('button', { name: /Rückgängig/ }));
+      await waitFor(() => expect(screen.queryByTestId('species-reject-undo-snackbar')).not.toBeInTheDocument());
+    } finally {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    }
   });
 
   it('rejects a queued contribution and reloads the queue', async () => {
@@ -1594,6 +1711,47 @@ describe('PublicLibraryModerationPage', () => {
     await user.click(screen.getByRole('button', { name: 'Wiederherstellen' }));
 
     await waitFor(() => expect(apiMocks.publicCropRestore).toHaveBeenCalledWith(9));
+  });
+
+  it('keeps an entry in the removed list and explains when its crop species was rejected (#3399)', async () => {
+    const user = userEvent.setup();
+    const snackbars: GlobalSnackbarDetail[] = [];
+    const recordSnackbar = (event: Event) => snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+    window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    try {
+      apiMocks.publicCropList.mockResolvedValue({
+        data: {
+          results: [
+            {
+              id: 11,
+              name: 'Scheinkultur',
+              variety: 'Früh',
+              status: 'removed',
+              removal_reason: 'species_rejected',
+              updated_at: '2026-12-30T08:00:00Z',
+            },
+          ],
+        },
+      });
+      apiMocks.publicCropRestore.mockRejectedValueOnce({
+        isAxiosError: true,
+        response: { status: 400, data: { code: 'crop_species_rejected' } },
+      });
+      renderPage(tabPath('published'));
+
+      expect(await screen.findByText('Scheinkultur · Früh')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Wiederherstellen' }));
+
+      await waitFor(() => expect(apiMocks.publicCropRestore).toHaveBeenCalledWith(11));
+      await waitFor(() => expect(snackbars).toHaveLength(1));
+      expect(snackbars[0]).toEqual({
+        message: 'Die Kulturart wurde abgelehnt. Der Eintrag kann unter dieser Kulturart nicht veröffentlicht werden.',
+        severity: 'error',
+      });
+      expect(screen.getByText('Scheinkultur · Früh')).toBeInTheDocument();
+    } finally {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    }
   });
 
   it('renders a localized removal reason for withdrawn new-publish proposals', async () => {
@@ -2754,7 +2912,7 @@ describe('PublicLibraryModerationPage', () => {
     it('keeps a decided contribution in the view of new replies', async () => {
       const user = userEvent.setup();
       renderPage();
-      await user.click(await screen.findByRole('button', { name: 'Neue Antworten' }));
+      await user.click(await screen.findByRole('button', { name: 'Neue Antworten (1)' }));
       await waitFor(() => expect(apiMocks.pendingChangeProposals).toHaveBeenCalledWith({ status: 'new_replies' }));
 
       await approveFirst(user);
@@ -2871,6 +3029,7 @@ describe('PublicLibraryModerationPage sorting (#3223)', () => {
     window.localStorage.clear();
     authUser.is_public_library_moderator = true;
     authUser.is_staff = true;
+    authUser.crop_library_contributor_trust_enabled = false;
     apiMocks.moderatorOverview.mockResolvedValue({ data: { moderators: [], invitations: [] } });
     apiMocks.moderatorTeam.mockResolvedValue({ data: { members: [] } });
     apiMocks.moderatorRoleEvents.mockResolvedValue({ data: { results: [], next: null } });
@@ -2878,6 +3037,7 @@ describe('PublicLibraryModerationPage sorting (#3223)', () => {
     apiMocks.cropSpeciesList.mockResolvedValue({ data: { count: 0, results: [] } });
     apiMocks.moderatorRequestList.mockResolvedValue({ data: { count: 0, results: [] } });
     apiMocks.publicCropList.mockResolvedValue({ data: { results: [] } });
+    apiMocks.speciesChanges.mockResolvedValue({ data: { count: 0, results: [] } });
     apiMocks.changePackages.mockResolvedValue({ data: { results: [] } });
     apiMocks.pendingChangeProposals.mockResolvedValue({ data: { count: 0, results: [] } });
     apiMocks.moderationSuggestionEvaluation.mockResolvedValue({
@@ -2993,5 +3153,157 @@ describe('PublicLibraryModerationPage sorting (#3223)', () => {
     expect(rowNames('Moderator-Anfragen')).toEqual(['Ada', 'Cem']);
     await sortBy(user, 'Moderator-Anfragen', 'Datum');
     expect(rowNames('Moderator-Anfragen')).toEqual(['Ada', 'Cem']);
+  });
+
+  it('orders removed crops with the same reason or date by their shown name in both directions (#3359)', async () => {
+    const user = userEvent.setup();
+    // Server delivers rows ordered by their stored name (in different languages),
+    // while the UI displays their localized `display_name`.
+    const removed = [
+      {
+        id: 1, name: 'Carrot', display_name: 'Karotte', variety: '', status: 'removed',
+        removal_reason: 'spam', updated_at: '2026-02-01T00:00:00Z',
+      },
+      {
+        id: 2, name: 'Lettuce', display_name: 'Salat', variety: 'Saladin', status: 'removed',
+        removal_reason: 'duplicate', updated_at: '2026-03-01T00:00:00Z',
+      },
+      {
+        id: 3, name: 'Salat', display_name: 'Salat', variety: 'Grazer Krauthäuptel', status: 'removed',
+        removal_reason: 'duplicate', updated_at: '2026-03-01T00:00:00Z',
+      },
+      {
+        id: 4, name: 'Sla', display_name: 'Salat', variety: 'Lollo Rosso', status: 'removed',
+        removal_reason: 'duplicate', updated_at: '2026-03-01T00:00:00Z',
+      },
+    ];
+    apiMocks.publicCropList.mockResolvedValue({ data: { results: removed } });
+    renderPage(tabPath('published'));
+
+    await screen.findByRole('table', { name: 'Entfernte Kulturen' });
+    const alphaSalads = ['Salat · Grazer Krauthäuptel', 'Salat · Lollo Rosso', 'Salat · Saladin'];
+    expect(rowNames('Entfernte Kulturen')).toEqual(['Karotte', ...alphaSalads]);
+
+    // First click on Grund: Doppelter Eintrag before Spam, salads alphabetically inside.
+    await sortBy(user, 'Entfernte Kulturen', 'Grund');
+    expect(rowNames('Entfernte Kulturen')).toEqual([...alphaSalads, 'Karotte']);
+
+    // Second click on Grund: Spam before Doppelter Eintrag, salads still alphabetically inside.
+    await sortBy(user, 'Entfernte Kulturen', 'Grund');
+    expect(rowNames('Entfernte Kulturen')).toEqual(['Karotte', ...alphaSalads]);
+
+    // Same date: salads stay alphabetically ordered in both directions.
+    await sortBy(user, 'Entfernte Kulturen', 'Datum');
+    expect(rowNames('Entfernte Kulturen')).toEqual(['Karotte', ...alphaSalads]);
+    await sortBy(user, 'Entfernte Kulturen', 'Datum');
+    expect(rowNames('Entfernte Kulturen')).toEqual([...alphaSalads, 'Karotte']);
+  });
+
+  it('shows the count of new replies on its view switch and updates it after marking replies done (#3359)', async () => {
+    const user = userEvent.setup();
+    const makeReplyProposal = (id: number, status: 'pending' | 'approved') => ({
+      id,
+      public_crop: 100 + id,
+      public_crop_label: `Kultur ${id}`,
+      kind: 'edit',
+      status,
+      proposed_by_label: 'Mara',
+      created_at: '2026-12-01T08:00:00Z',
+      updated_at: '2026-12-10T08:00:00Z',
+      reply_waiting_since: `2026-12-1${id}T08:00:00Z`,
+      message_state: 'reply_received',
+      proposed_data: {},
+    });
+    let replies = [
+      makeReplyProposal(1, 'pending'),
+      makeReplyProposal(2, 'approved'),
+      makeReplyProposal(3, 'approved'),
+      makeReplyProposal(4, 'approved'),
+      makeReplyProposal(5, 'approved'),
+    ];
+    apiMocks.pendingChangeProposals.mockImplementation((params?: { status?: string; page_size?: number }) => {
+      if (params?.status === 'new_replies') {
+        const decidedCount = replies.filter((item) => item.status !== 'pending').length;
+        return Promise.resolve({
+          data: {
+            count: replies.length,
+            decided_count: decidedCount,
+            results: params.page_size === 1 ? replies.slice(0, 1) : replies,
+          },
+        });
+      }
+      return Promise.resolve({
+        data: { count: 79, results: [replies[0]].filter(Boolean) },
+      });
+    });
+    apiMocks.moderatorContributionMessages.mockImplementation((contributionId: number) => Promise.resolve({
+      data: {
+        contribution: contributionId,
+        status: 'approved',
+        entries: [{
+          id: 900 + contributionId,
+          kind: 'message',
+          author_role: 'contributor',
+          author_label: 'Mara',
+          is_self: false,
+          status: null,
+          body: 'Nachgereichte Quelle.',
+          created_at: '2026-12-15T08:00:00Z',
+          handled: false,
+        }],
+        state: 'reply_received',
+        max_length: 2000,
+        can_send: true,
+        has_unhandled_reply: true,
+      },
+    }));
+    apiMocks.markContributionRepliesDone.mockImplementation((contributionId: number) => {
+      replies = replies.filter((item) => item.id !== contributionId);
+      return Promise.resolve({
+        data: {
+          contribution: contributionId,
+          status: 'approved',
+          entries: [],
+          state: 'reply_handled',
+          max_length: 2000,
+          can_send: true,
+          has_unhandled_reply: false,
+        },
+      });
+    });
+    apiMocks.contributionInternalNotes.mockResolvedValue({
+      data: { contribution: 2, status: 'approved', can_write: true, max_length: 2000, notes: [] },
+    });
+
+    renderPage();
+
+    // Tab counts 79 open + 4 decided with new replies = 83; button shows all 5 new replies.
+    expect(await screen.findByRole('tab', { name: 'Beiträge (83)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Offen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abgelehnt' })).toBeInTheDocument();
+    const newRepliesButton = screen.getByRole('button', { name: 'Neue Antworten (5)' });
+
+    await user.click(newRepliesButton);
+    await waitFor(() => expect(rowNames('Beiträge zur Kulturbibliothek')).toHaveLength(5));
+
+    // Mark one decided contribution's reply as done -> both button and list show 4, tab shows 82.
+    const row2 = screen.getByRole('row', { name: 'Kultur 2' });
+    await user.click(within(row2).getByRole('button', { name: 'Details' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+    await user.click(await within(dialog).findByRole('button', { name: 'Als erledigt markieren' }));
+    await waitFor(() => expect(apiMocks.markContributionRepliesDone).toHaveBeenCalledWith(2));
+    await user.click(within(dialog).getByRole('button', { name: 'Schließen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Neue Antworten (4)' })).toBeInTheDocument());
+    expect(rowNames('Beiträge zur Kulturbibliothek')).toHaveLength(4);
+    expect(screen.getByRole('tab', { name: 'Beiträge (82)' })).toBeInTheDocument();
+
+    // Once no new replies remain, the button drops the number.
+    replies = [];
+    await user.click(screen.getByRole('button', { name: 'Offen' }));
+    await user.click(screen.getByRole('button', { name: 'Neue Antworten (4)' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Neue Antworten' })).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: /Neue Antworten \(/ })).not.toBeInTheDocument();
   });
 });

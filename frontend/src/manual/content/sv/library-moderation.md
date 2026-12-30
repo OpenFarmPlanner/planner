@@ -92,7 +92,7 @@ Ett förslag på en ny växtart finns på fliken **Växtarter**. Ta ställning t
 - **Det är en egen växtart:** **Godkänn**. I dialogrutan **Godkänn växtart** kontrollerar du namnen på de språk som krävs och fältet **Latinskt namn**.
 - **Det är ett annat namn eller en sort:** ta hand om posterna först. Avvisa öppna bidrag och skriv under vilken växtart (och som vilken sort) de kan delas på nytt. Koppla redan synliga poster rätt i grödbiblioteket med **Tilldela en annan växtart** i menyn **Moderering**; bara en administratör kan byta sortens namn där. Lägg till det andra namnet som synonym eller regionalt namn med **Redigera växtart**. Avvisa sedan förslaget.
 
-> **Obs!** **Avvisa** på ett förslag om växtart kan inte ångras. Synliga poster under den växtarten tas bort ur biblioteket; sidan anger först hur många och ber om bekräftelse. Lämna förslaget öppet om du är osäker.
+> **Obs!** **Avvisa** på ett förslag om växtart kan bara tas tillbaka med **Ångra** i omkring 12 sekunder direkt efteråt; därefter går det inte längre. Synliga poster under den växtarten tas bort ur biblioteket när förslaget avvisas; sidan anger först hur många och ber om bekräftelse. Lämna förslaget öppet om du är osäker.
 
 ### Finns posten redan?
 
@@ -148,11 +148,11 @@ Direkt efter att du godkänt ett enskilt bidrag erbjuder meddelandet **Ångra** 
 - Fliken **Versioner**, **Återställ**: gå tillbaka till ett tidigare läge.
 - Menyn **Moderering**: **Källor och skydd**, **Tilldela en annan växtart** eller **Ta bort från biblioteket** (med orsak).
 
-En borttagen post hämtar du tillbaka på fliken **Publicerat och borttaget** under **Borttagna grödor** med **Återställ**.
+En borttagen post hämtar du tillbaka på fliken **Publicerat och borttaget** under **Borttagna grödor** med **Återställ**. Så länge växtarten är avvisad eller inte längre kan väljas går posten inte att återställa — för en avvisad växtart först när den har föreslagits på nytt eller godkänts.
 
 ### Ångra eller öppna en avvisning igen
 
-Direkt efter avvisningen återför **Ångra** bidraget utan att bidragsgivaren får någon avisering. Senare byter du listan till **Avvisat** och väljer **Öppna igen**. Ingen ny avisering skickas.
+Direkt efter avvisningen återför **Ångra** bidraget utan att bidragsgivaren får någon avisering. Senare byter du listan till **Avvisat** och väljer **Öppna igen**. Ingen ny avisering skickas. Även avvisningen av ett förslag på växtart kan tas tillbaka med **Ångra** i omkring 12 sekunder direkt efteråt — inklusive de poster som togs bort och växtartskorrigeringar som avbröts i samma steg, utan att aviseringar skickas; ett avvisat förslag på växtart kan inte öppnas igen senare.
 
 ### Ångra ett direktpublicerat bidrag
 
@@ -166,7 +166,7 @@ Markera öppna bidrag (högst 50) och välj **Godkänn … markerade bidrag**. S
 
 Filtren begränsar listan efter person, typ, gröda, inskickningsdatum och AI-förslag.
 
-Ett klick på en kolumnrubrik sorterar listan, ett till klick vänder på ordningen: bidragen efter **Post**, **Typ**, **Föreslagen av** eller **Datum** (i vyn **Avvisade**: **Avvisat**). På smala skärmar väljer du ordningen under **Sortera efter** vid filtren. Även förslagen på växtarter, de borttagna grödorna och moderatoransökningarna kan sorteras. Din webbläsare kommer ihåg ordningen; filtren sparas inte.
+Ett klick på en kolumnrubrik sorterar listan, ett till klick vänder på ordningen: bidragen efter **Post**, **Typ**, **Föreslagen av** eller **Datum** (i vyn **Avvisat**: **Avvisat**). På smala skärmar väljer du ordningen under **Sortera efter** vid filtren. Även förslagen på växtarter, de borttagna grödorna och moderatoransökningarna kan sorteras. Din webbläsare kommer ihåg ordningen; filtren sparas inte.
 
 ### Ändringspaket
 
@@ -180,7 +180,7 @@ En ansluten AI-assistent kan lämna ett förslag, till exempel **AI-förslag: Av
 
 På fliken **Växtarter** ändrar du med **Redigera växtart** namn, synonymer, regionala namn, det latinska namnet och EPPO-koden. Där hanterar du också om en växtart fungerar som **Artgrupp** för samodling; innan markeringen tas bort visar en förhandsvisning berörda relationer.
 
-Om du avvisar ett förslag på en växtart som har poster i biblioteket frågar modereringssidan först och anger hur många poster som tas bort. Utan sådana poster gäller **Avvisa** direkt.
+Om du avvisar ett förslag på en växtart som har poster i biblioteket frågar modereringssidan först och anger hur många poster som tas bort. Utan sådana poster gäller **Avvisa** direkt. I båda fallen visar meddelandet **Ångra** i omkring 12 sekunder direkt efteråt.
 
 Under **Ändringar av växtarter** delar du en växtart, slår ihop flera eller ersätter en med en annan:
 
