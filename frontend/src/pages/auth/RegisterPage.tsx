@@ -2,10 +2,11 @@ import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material'
 import type { SxProps, Theme } from '@mui/material/styles';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { Trans } from 'react-i18next';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router';
 import { projectAPI, type InvitationPublicStatus } from '../../api/api';
-import { AuthApiError, getAuthErrorMessage } from '../../auth/authApi';
+import { AuthApiError, getAuthErrorMessage, MIN_PASSWORD_LENGTH, splitAuthFieldErrors } from '../../auth/authApi';
 import { resolveTurnstileSiteKey } from '../../auth/turnstile';
 import { useAuth } from '../../auth/useAuth';
 import { useEndGuestDemoOnAuthPage } from '../../auth/useEndGuestDemoOnAuthPage';
@@ -14,13 +15,26 @@ import AccountCreationLegalNotice from '../../components/auth/AccountCreationLeg
 import ActivationEmailResendPanel from '../../components/auth/ActivationEmailResendPanel';
 import SocialLoginButtons from '../../components/auth/SocialLoginButtons';
 import TurnstileWidget from '../../components/auth/TurnstileWidget';
+import { useSubmitFieldErrors } from '../../hooks/useSubmitFieldErrors';
 import { AuthPasswordField } from './AuthPasswordField';
 import { useTranslation } from '../../i18n';
 import { getNextFromSearch, getTokenFromNextPath, storeInvitationRedirect } from '../invitationAcceptance';
+import { EMAIL_PATTERN } from '../projectSettingsMembers';
 import AuthPageShell from './AuthPageShell';
 import { authFormSx, authPrimaryButtonSx, authSecondaryButtonSx, authTextButtonSx, authTextFieldSx } from './authPageStyles';
 
 const TURNSTILE_SITE_KEY = resolveTurnstileSiteKey();
+
+type RegisterField = 'email' | 'displayName' | 'password' | 'passwordConfirm';
+
+const REGISTER_FIELD_ORDER: readonly RegisterField[] = ['email', 'displayName', 'password', 'passwordConfirm'];
+
+const REGISTER_BACKEND_FIELD_MAP: Partial<Record<string, RegisterField>> = {
+  email: 'email',
+  display_name: 'displayName',
+  password: 'password',
+  password_confirm: 'passwordConfirm',
+};
 
 // The container shrink-wraps its buttons: when both fit it is exactly one row
 // wide, so they keep their natural width; otherwise it takes the full width,
@@ -62,6 +76,7 @@ export default function RegisterPage() {
   const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
   const [turnstileConfigError, setTurnstileConfigError] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [serverFieldErrors, setServerFieldErrors] = useState<Partial<Record<RegisterField, string>>>({});
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
@@ -71,6 +86,66 @@ export default function RegisterPage() {
   const isGuestDemo = useEndGuestDemoOnAuthPage();
   const isLoggedIn = user !== null && !isGuestDemo;
   const currentUserLabel = user?.display_label || user?.email || '–';
+
+  const trimmedEmail = email.trim();
+  const minLengthErrorMessage = t('auth:error.messages.minLength', { count: MIN_PASSWORD_LENGTH });
+  const emailValidationError = !trimmedEmail
+    ? t('auth:error.messages.required')
+    : EMAIL_PATTERN.test(trimmedEmail)
+      ? ''
+      : t('auth:error.messages.invalidEmail');
+  const passwordValidationError = !password
+    ? t('auth:error.messages.required')
+    : Array.from(password).length < MIN_PASSWORD_LENGTH
+      ? minLengthErrorMessage
+      : '';
+  const passwordConfirmValidationError = !passwordConfirm
+    ? t('auth:error.messages.required')
+    : password !== passwordConfirm
+      ? t('auth:register.passwordMismatch')
+      : '';
+
+  const fields = useSubmitFieldErrors<RegisterField>({
+    email: emailValidationError,
+    displayName: '',
+    password: passwordValidationError,
+    passwordConfirm: passwordConfirmValidationError,
+  });
+
+  const clearServerFieldError = (...fieldNames: RegisterField[]): void => {
+    setServerFieldErrors((current) => {
+      if (fieldNames.every((field) => !current[field])) return current;
+      const next = { ...current };
+      for (const field of fieldNames) {
+        delete next[field];
+      }
+      return next;
+    });
+  };
+
+  const fieldErrorFor = (field: RegisterField): string =>
+    fields.messageFor(field) || serverFieldErrors[field] || '';
+
+  const emailFieldError = fieldErrorFor('email');
+  const displayNameFieldError = fieldErrorFor('displayName');
+  const passwordFieldError = fieldErrorFor('password');
+  const passwordConfirmFieldError = fieldErrorFor('passwordConfirm');
+  const passwordHint = t('auth:passwordHint.minLength', { count: MIN_PASSWORD_LENGTH });
+  const passwordHelperText = passwordFieldError ? (
+    passwordFieldError === minLengthErrorMessage ? (
+      passwordFieldError
+    ) : (
+      <>
+        {passwordFieldError}
+        {' '}
+        <Box component="span" sx={{ display: 'block', color: 'text.secondary' }}>
+          {passwordHint}
+        </Box>
+      </>
+    )
+  ) : (
+    passwordHint
+  );
 
   useEffect(() => {
     const loadPendingInvitation = async (): Promise<void> => {
@@ -89,18 +164,13 @@ export default function RegisterPage() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting || isLoggedIn || turnstileConfigError) {
+      return;
+    }
     setError(null);
+    setServerFieldErrors({});
 
-    if (!email.trim()) {
-      setError(t('auth:error.messages.required'));
-      return;
-    }
-    if (!password) {
-      setError(t('auth:error.messages.required'));
-      return;
-    }
-    if (password !== passwordConfirm) {
-      setError(t('auth:register.passwordMismatch'));
+    if (!fields.validate()) {
       return;
     }
     if (TURNSTILE_SITE_KEY && !turnstileToken) {
@@ -113,7 +183,7 @@ export default function RegisterPage() {
       if (nextPath) {
         storeInvitationRedirect(nextPath, getTokenFromNextPath(nextPath));
       }
-      const normalizedEmail = email.trim().toLowerCase();
+      const normalizedEmail = trimmedEmail.toLowerCase();
       const response = await register(
         normalizedEmail,
         password,
@@ -132,7 +202,21 @@ export default function RegisterPage() {
       if (turnstileMessageKey) {
         setError(t(turnstileMessageKey));
       } else {
-        setError(getAuthErrorMessage(err, t('auth:register.failed')));
+        const { fieldErrors, formError } = splitAuthFieldErrors(
+          err,
+          REGISTER_BACKEND_FIELD_MAP,
+          t('auth:register.failed'),
+          {
+            passwordField: 'password',
+            translate: (key, params) => t(key, params),
+          },
+        );
+        const invalidServerFields = REGISTER_FIELD_ORDER.filter((field) => Boolean(fieldErrors[field]));
+        if (invalidServerFields.length > 0) {
+          flushSync(() => setServerFieldErrors(fieldErrors));
+          fields.focusFirst(invalidServerFields);
+        }
+        setError(formError);
       }
     } finally {
       setSubmitting(false);
@@ -161,7 +245,12 @@ export default function RegisterPage() {
         <RegistrationConfirmationView
           confirmation={confirmation}
           hasPendingInvitation={pendingInvitation !== null}
-          onRegisterAgain={() => setConfirmation(null)}
+          onRegisterAgain={() => {
+            setConfirmation(null);
+            setError(null);
+            setServerFieldErrors({});
+            fields.reset();
+          }}
         />
       ) : (
         <Box component="form" onSubmit={handleSubmit} noValidate sx={authFormSx}>
@@ -214,7 +303,13 @@ export default function RegisterPage() {
               label={t('auth:register.email')}
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                clearServerFieldError('email');
+              }}
+              inputRef={fields.inputRefFor('email')}
+              error={Boolean(emailFieldError)}
+              helperText={emailFieldError || undefined}
               required
               disabled={isLoggedIn}
               fullWidth
@@ -223,7 +318,13 @@ export default function RegisterPage() {
             <TextField
               label={t('auth:register.displayName')}
               value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
+              onChange={(e) => {
+                setDisplayName(e.target.value);
+                clearServerFieldError('displayName');
+              }}
+              inputRef={fields.inputRefFor('displayName')}
+              error={Boolean(displayNameFieldError)}
+              helperText={displayNameFieldError || undefined}
               disabled={isLoggedIn}
               fullWidth
               sx={authTextFieldSx}
@@ -231,7 +332,13 @@ export default function RegisterPage() {
             <AuthPasswordField
               label={t('auth:register.password')}
               value={password}
-              onValueChange={setPassword}
+              onValueChange={(value) => {
+                setPassword(value);
+                clearServerFieldError('password', 'passwordConfirm');
+              }}
+              inputRef={fields.inputRefFor('password')}
+              error={Boolean(passwordFieldError)}
+              helperText={passwordHelperText}
               isVisible={showPassword}
               onToggleVisibility={() => setShowPassword((current) => !current)}
               showLabel={t('auth:register.showPassword')}
@@ -242,7 +349,13 @@ export default function RegisterPage() {
             <AuthPasswordField
               label={t('auth:register.passwordConfirm')}
               value={passwordConfirm}
-              onValueChange={setPasswordConfirm}
+              onValueChange={(value) => {
+                setPasswordConfirm(value);
+                clearServerFieldError('passwordConfirm');
+              }}
+              inputRef={fields.inputRefFor('passwordConfirm')}
+              error={Boolean(passwordConfirmFieldError)}
+              helperText={passwordConfirmFieldError || undefined}
               isVisible={showPasswordConfirm}
               onToggleVisibility={() => setShowPasswordConfirm((current) => !current)}
               showLabel={t('auth:register.showPassword')}
