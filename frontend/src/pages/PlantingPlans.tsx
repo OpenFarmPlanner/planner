@@ -3202,7 +3202,12 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       growing_method: toGrowingMethodId(mobileCreateForm.growing_method),
     } as PlantingPlanRow);
     const freeArea = capacity && matchingFreeArea(capacity, requestedArea, measurements.system);
-    return freeArea === null ? areaPayload : planAreaInput(freeArea, true);
+    if (freeArea === null) return areaPayload;
+    const freeAreaPayload = { ...areaPayload };
+    delete freeAreaPayload.area_usage_sqm;
+    delete freeAreaPayload.area_input_value;
+    delete freeAreaPayload.area_input_unit;
+    return { ...freeAreaPayload, ...planAreaInput(freeArea, true) };
   };
 
   const buildAreaAndPlantsDraft = (

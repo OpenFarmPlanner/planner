@@ -29,7 +29,7 @@ function SpacingField({ label, value, disabled, automatic = false, calculated = 
   const parse = (input: string) => {
     if (automatic && !input.trim()) return undefined;
     const number = metres.parse(input, 3, [opened]);
-    return number !== null && (automatic ? number >= 0 : metres.toDisplay(number) >= 0.001) && number <= 999.999 ? number : null;
+    return number !== null && (automatic ? number >= 0 : number >= 0.001) && number <= 999.999 ? number : null;
   };
   const marker = useCalculatedMarker(calculated);
   const [text, setText] = useState(() => format(value));

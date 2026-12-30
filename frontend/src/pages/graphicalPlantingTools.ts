@@ -42,6 +42,9 @@ export interface PlantingToolInput {
   grid?: MetreGrid;
 }
 
+/** How far from an edge a drawn point still counts as on it: half a centimetre. */
+const EDGE_TOLERANCE = 0.005;
+
 export type LayoutPlacementProblem = 'layoutOutside' | 'layoutChildArea';
 
 export interface ToolSegment {
@@ -147,7 +150,7 @@ export function createPlantingTools({
     if (!frame || !geometry) return false;
     const local = frame.toLocal(world);
     const { bounds } = geometry;
-    const tolerance = 0.005;
+    const tolerance = EDGE_TOLERANCE;
     return local.x_m >= bounds.x - tolerance && local.y_m >= bounds.y - tolerance
       && local.x_m <= bounds.x + bounds.width + tolerance && local.y_m <= bounds.y + bounds.height + tolerance;
   };
@@ -179,7 +182,13 @@ export function createPlantingTools({
   const toLocal = (world: { x: number; y: number }) => {
     if (!frame || !geometry) return null;
     const local = frame.toLocal(world);
-    return { x_m: grid.roundCorner(local.x_m), y_m: grid.roundCorner(local.y_m) };
+    const { bounds } = geometry;
+    // The edge of an area measured in metres is not on the grid of feet; a corner drawn to it ends there.
+    const corner = (value: number, low: number, size: number) => (
+      grid.decimals === METRIC_GRID.decimals ? undefined
+        : [low, low + size].find(edge => Math.abs(value - edge) <= EDGE_TOLERANCE)
+    ) ?? grid.roundCorner(value);
+    return { x_m: corner(local.x_m, bounds.x, bounds.width), y_m: corner(local.y_m, bounds.y, bounds.height) };
   };
   const toTarget = (world: { x: number; y: number }) => {
     const local = toLocal(world);

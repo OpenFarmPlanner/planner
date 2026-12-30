@@ -259,6 +259,24 @@ describe("PlantingPlans phone form in a US customary project (#3231)", () => {
     expect(apiMocks.planCreate.mock.calls[0][0]).toMatchObject({ area_input_value: 5, area_input_unit: "M2" });
   });
 
+  it("keeps the rows of a duplicated plan when it takes the free area", async () => {
+    apiMocks.planList.mockResolvedValue(planResponse({
+      ...PLAN_BEFORE, area_usage_sqm: 5.0001, plant_count_method: "rows", row_count: 4, row_length_m: 5, row_spacing_m: 0.25, in_row_spacing_m: 0.1,
+    }));
+    render(<MemoryRouter><UsCustomaryProject><PlantingPlans /></UsCustomaryProject></MemoryRouter>);
+    const user = userEvent.setup();
+    await user.click(await actionsButton());
+    await user.click(await screen.findByRole("menuitem", { name: /Duplizieren/ }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: /Hinzufügen|Erstellen/ }));
+    await waitFor(() => expect(apiMocks.planCreate).toHaveBeenCalledTimes(1));
+    const saved = apiMocks.planCreate.mock.calls[0][0];
+    expect(saved).toMatchObject({
+      area_input_value: 5, area_input_unit: "M2", row_count: 4, row_length_m: 5, row_spacing_m: 0.25, in_row_spacing_m: 0.1,
+    });
+    expect(saved).not.toHaveProperty("area_usage_sqm");
+  });
+
   it("keeps the stored area without an edit", async () => {
     expect(await saveArea(null)).toMatchObject({ area_input_value: 3, area_input_unit: "M2" });
     expect(apiMocks.remainingArea).not.toHaveBeenCalled();

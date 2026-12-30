@@ -64,6 +64,7 @@ export function proposeCropLayout(
   const area = Math.min(Number(plan.area_usage_sqm) || width * length, width * length);
   const fullWidth = { width_m: width, length_m: fit(area / width, length) };
   const fullLength = { width_m: fit(area / length, width), length_m: length };
-  const error = (rect: typeof fullWidth) => Math.abs(rectanglesArea([[rect.width_m, rect.length_m]]) - area);
+  const error = (rect: typeof fullWidth) => Math.abs(
+    (grid === METRIC_GRID ? grid.trim(rect.width_m * rect.length_m) : rectanglesArea([[rect.width_m, rect.length_m]])) - area);
   return { ...origin, kind: 'area', ...(error(fullWidth) <= error(fullLength) ? fullWidth : fullLength) };
 }

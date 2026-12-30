@@ -202,11 +202,15 @@ the values are JSON, stored metric layouts and their API notation stay the same
   all are measured in feet or inches (whole 0.01 ft or 0.005 in) or are strips of
   an area entered in ft², otherwise rounded to 0.01 m² as before. Sides in whole
   centimetres qualify only as multiples of 3.81 m.
+  A resized strip of any other width can match an area in ft² by chance (about one in
+  5,000); its area is then also exact, not rounded.
 - The automatic edge margin is half the larger of spacing and plant diameter. It
   is still rounded up to a millimetre, unless twice the margin is a whole
   0.005 in: 5 in then keep 2.5 in, and a side of 30 in holds 6 rows.
   In centimetres this concerns multiples of 12.7 mm only.
 - A text whose German word contains the metre has a second key (`rowMetres`, `rowFeet`).
+- A corner drawn within 0.005 m of an edge of the bed ends exactly at that edge, because
+  the edge of a bed measured in metres is not on the grid of feet.
 - A field accepts the remaining side of its parent as it reads: 3.94 ft in a bed
   of 1.2 m is 1.2 m, not 1.200912 m.
 - Requests of the drag tools for single plants carry `coordinate_places: 6` in a
