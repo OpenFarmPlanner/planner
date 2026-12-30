@@ -90,7 +90,7 @@ Ett förslag på en ny växtart finns på fliken **Växtarter**. Ta ställning t
 - **Det är en egen växtart:** **Godkänn**. I dialogrutan **Godkänn växtart** kontrollerar du namnen på de språk som krävs och fältet **Latinskt namn**.
 - **Det är ett annat namn eller en sort:** ta hand om posterna först. Avvisa öppna bidrag och skriv under vilken växtart (och som vilken sort) de kan delas på nytt. Koppla redan synliga poster rätt i grödbiblioteket med **Tilldela en annan växtart** i menyn **Moderering**; bara en administratör kan byta sortens namn där. Lägg till det andra namnet som synonym eller regionalt namn med **Redigera växtart**. Avvisa sedan förslaget.
 
-> **Obs!** **Avvisa** på ett förslag om växtart gäller direkt, utan bekräftelse och utan möjlighet att ångra. Synliga poster under den växtarten tas bort ur biblioteket. Lämna förslaget öppet om du är osäker.
+> **Obs!** **Avvisa** på ett förslag om växtart kan inte ångras. Synliga poster under den växtarten tas bort ur biblioteket; sidan anger först hur många och ber om bekräftelse. Lämna förslaget öppet om du är osäker.
 
 ### Finns posten redan?
 
@@ -177,6 +177,8 @@ En ansluten AI-assistent kan lämna ett förslag, till exempel **AI-förslag: Av
 ### Underhålla och ändra växtarter
 
 På fliken **Växtarter** ändrar du med **Redigera växtart** namn, synonymer, regionala namn, det latinska namnet och EPPO-koden. Där hanterar du också om en växtart fungerar som **Artgrupp** för samodling; innan markeringen tas bort visar en förhandsvisning berörda relationer.
+
+Om du avvisar ett förslag på en växtart som har poster i biblioteket frågar modereringssidan först och anger hur många poster som tas bort. Utan sådana poster gäller **Avvisa** direkt.
 
 Under **Ändringar av växtarter** delar du en växtart, slår ihop flera eller ersätter en med en annan:
 

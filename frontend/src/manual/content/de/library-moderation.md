@@ -90,7 +90,7 @@ Einen Vorschlag für eine neue Kulturart findest du im Reiter **Kulturarten**. E
 - **Es ist eine eigene Kulturart:** **Annehmen**. Im Dialog **Kulturart annehmen** prüfst du die Namen in den verlangten Sprachen und das Feld **Lateinischer Name**.
 - **Es ist ein anderer Name oder eine Sorte:** Kläre zuerst die Einträge. Offene Beiträge lehnst du mit dem Hinweis ab, unter welcher Kulturart (und als welche Sorte) sie neu geteilt werden können. Bereits sichtbare Einträge ordnest du in der Kulturbibliothek über das Menü **Moderation** mit **Andere Kulturart zuordnen** richtig zu; die Sorte kann dabei nur ein Admin umbenennen. Einen anderen Namen trägst du über **Kulturart bearbeiten** als Synonym oder Regionalname ein. Danach lehnst du den Vorschlag ab.
 
-> **Achtung:** **Ablehnen** bei einem Kulturart-Vorschlag gilt sofort, ohne Rückfrage und ohne Rückgängig. Sichtbare Einträge unter dieser Kulturart werden dabei aus der Bibliothek entfernt. Bist du unsicher, lass den Vorschlag offen.
+> **Achtung:** **Ablehnen** bei einem Kulturart-Vorschlag lässt sich nicht rückgängig machen. Sichtbare Einträge unter dieser Kulturart werden dabei aus der Bibliothek entfernt; die Seite nennt vorher ihre Zahl und fragt nach. Bist du unsicher, lass den Vorschlag offen.
 
 ### Gibt es den Eintrag schon?
 
@@ -177,6 +177,8 @@ Ein verbundener KI-Assistent kann einen Vorschlag hinterlegen, etwa **KI-Vorschl
 ### Kulturarten pflegen und ändern
 
 Im Reiter **Kulturarten** änderst du mit **Kulturart bearbeiten** Namen, Synonyme, Regionalnamen, den lateinischen Namen und den EPPO-Code. Dort verwaltest du auch, ob eine Kulturart als **Sammelart** für Nachbarschaften dient; beim Entfernen der Markierung zeigt eine Vorschau die betroffenen Nachbarschaften.
+
+Lehnst du einen Kulturart-Vorschlag ab, unter dem Einträge in der Bibliothek stehen, fragt die Moderationsseite vorher nach und nennt, wie viele Einträge dabei entfernt werden. Ohne solche Einträge gilt **Ablehnen** sofort.
 
 Unter **Kulturart-Änderungen** teilst du eine Kulturart auf, führst mehrere zusammen oder ersetzt eine durch eine andere:
 

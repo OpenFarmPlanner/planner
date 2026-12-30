@@ -216,7 +216,7 @@
         {
           "title": "Atención",
           "points": [
-            "«Rechazar» una propuesta de especie tiene efecto inmediato y no se puede deshacer."
+            "«Rechazar» una propuesta de especie de cultivo no se puede deshacer. Si la biblioteca tiene fichas de esa especie, la página pregunta antes e indica cuántas son."
           ]
         }
       ]

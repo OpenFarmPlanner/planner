@@ -216,7 +216,7 @@
         {
           "title": "Attention",
           "points": [
-            "« Refuser » une proposition d’espèce prend effet immédiatement et ne peut pas être annulé."
+            "« Refuser » une proposition d’espèce cultivée est irréversible. Si la bibliothèque contient des fiches de cette espèce, la page demande d’abord confirmation et en indique le nombre."
           ]
         }
       ]

@@ -90,7 +90,7 @@ Een voorstel voor een nieuwe gewassoort staat op het tabblad **Gewassoorten**. B
 - **Het is een eigen gewassoort:** **Goedkeuren**. In het venster **Gewassoort goedkeuren** controleer je de namen in de vereiste talen en het veld **Latijnse naam**.
 - **Het is een andere naam of een ras:** regel eerst de items. Wijs openstaande bijdragen af met de opmerking onder welke gewassoort (en als welk ras) ze opnieuw gedeeld kunnen worden. Wijs al zichtbare items in de gewassenbibliotheek juist toe met **Een andere gewassoort toewijzen** in het menu **Moderatie**; alleen een beheerder kan daar het ras hernoemen. Voeg de andere naam met **Gewassoort bewerken** toe als synoniem of regionale naam. Wijs daarna het voorstel af.
 
-> **Let op:** **Afwijzen** bij een voorstel voor een gewassoort werkt meteen, zonder bevestiging en zonder ongedaan maken. Zichtbare items onder die gewassoort worden uit de bibliotheek verwijderd. Twijfel je, laat het voorstel dan openstaan.
+> **Let op:** **Afwijzen** bij een voorstel voor een gewassoort kan niet ongedaan worden gemaakt. Zichtbare items onder die gewassoort worden uit de bibliotheek verwijderd; de pagina noemt eerst het aantal en vraagt om bevestiging. Twijfel je, laat het voorstel dan openstaan.
 
 ### Bestaat het item al?
 
@@ -177,6 +177,8 @@ Een verbonden AI-assistent kan een voorstel achterlaten, bijvoorbeeld **AI-sugge
 ### Gewassoorten onderhouden en wijzigen
 
 Op het tabblad **Gewassoorten** wijzig je met **Gewassoort bewerken** namen, synoniemen, regionale namen, de Latijnse naam en de EPPO-code. Daar beheer je ook of een gewassoort als **Soortengroep** voor combinatieteelt dient; voordat de markering verdwijnt, toont een voorbeeld de betrokken combinaties.
+
+Wijs je een voorstel voor een gewassoort af waarvan items in de bibliotheek staan, dan vraagt de moderatiepagina eerst om bevestiging en noemt ze hoeveel items worden verwijderd. Zonder zulke items werkt **Afwijzen** meteen.
 
 Onder **Gewassoortwijzigingen** splits je een gewassoort, voeg je er meerdere samen of vervang je de ene door de andere:
 

@@ -2753,6 +2753,11 @@ three affected actions are blocked on both sides:
   `PublicCrop.display_name()` always defers to the linked species' name
   (see below) — without this cleanup, an entry published while a proposal was
   still under review would keep showing the rejected species' name forever.
+- **Confirmed before reject (#3245).** The rejection has no undo, so the
+  moderation page first counts the published entries of the species
+  (`GET /public-crops/?crop_species=<id>&page_size=1`, the same set the removal
+  takes) and asks for confirmation when there are any. Without entries,
+  **Reject** applies at once, like the other rejections on that page.
 
 Either decision also notifies the proposer through
 `crops.services.notify_species_proposal_reviewed()` — see
