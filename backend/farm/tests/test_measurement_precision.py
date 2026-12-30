@@ -15,6 +15,7 @@ from farm.common.serializer_fields import MeasurementField
 from farm.history.project_restore import capture_project_state
 from farm.measurements import (
     area_from_sides,
+    capacity_area,
     inch_spacing_area,
     is_area_notation,
     round_area,
@@ -61,6 +62,27 @@ class MeasurementNotationTest(SimpleTestCase):
                     str(area_from_sides(length, width, 1)),
                     str(Decimal(str(length * width)).quantize(Decimal('0.1'))),
                 )
+
+    def test_capacity_area_uses_side_precision_when_metric_area_rounds_down(self) -> None:
+        cases = (
+            (Decimal('1.4'), 1.2, 1.2, Decimal('1.44')),
+            (Decimal('0.9'), 1.25, 0.75, Decimal('0.94')),
+            (Decimal('13.7'), 18.3, 0.75, Decimal('13.73')),
+            (Decimal('14.0'), 18.7, 0.75, Decimal('14.03')),
+            (Decimal('14.3'), 19.1, 0.75, Decimal('14.33')),
+            (Decimal('1.4'), 2.9, 0.5, Decimal('1.45')),
+            (Decimal('2.9'), 1.2, 2.4, Decimal('2.9')),
+            (Decimal('13.9'), 18.5, 0.75, Decimal('13.9')),
+            (Decimal('12.0'), 1.2, 10.0, Decimal('12.0')),
+            (Decimal('10.0'), None, None, Decimal('10.0')),
+            (250 * SQUARE_FOOT, 30.48, 0.762, 250 * SQUARE_FOOT),
+            # Contradictory sides do not override an unrelated stored area.
+            (Decimal('5.0'), 10.0, 1.0, Decimal('5.0')),
+            (None, 1.2, 1.2, None),
+        )
+        for stored, length, width, expected in cases:
+            with self.subTest(stored=stored, length=length, width=width):
+                self.assertEqual(capacity_area(stored, length, width), expected)
 
     def test_centimetre_sides_count_as_feet_only_at_multiples_of_381_cm(self) -> None:
         exact = {

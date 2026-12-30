@@ -1,0 +1,27 @@
+id = "3303-bed-area-rounding-capacity"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Pläne, die ein Beet genau ausfüllen, werden beim Zeichnen in der Grafik und beim Kürzen des Beets nicht mehr durch Abrunden der Beetfläche blockiert."
+
+[text.en]
+summary = "Plans that fill a bed exactly are no longer blocked when drawing in Graphic or shortening the bed because the stored bed area rounded down."
+
+[text.fr]
+summary = "Les plans qui occupent exactement une planche ne sont plus bloqués dans le graphique ni en raccourcissant la planche lorsque sa surface a été arrondie."
+
+[text.es]
+summary = "Los planes que llenan exactamente un bancal ya no se bloquean en el gráfico ni al acortar el bancal cuando su superficie se redondeó hacia abajo."
+
+[text.it]
+summary = "I piani che occupano esattamente un’aiuola non vengono più bloccati nella grafica né accorciando l’aiuola per l’arrotondamento della superficie."
+
+[text.pt]
+summary = "Os planos que preenchem exatamente um canteiro já não são bloqueados no gráfico nem ao encurtar o canteiro quando a área foi arredondada por defeito."
+
+[text.nl]
+summary = "Plannen die een bed precies vullen worden bij tekenen in de grafiek of inkorten van het bed niet meer geblokkeerd door het afronden van het bedoppervlak."
+
+[text.sv]
+summary = "Planer som fyller en bädd exakt blockeras inte längre när du ritar i grafiken eller kortar av bädden på grund av att bäddytan rundats nedåt."

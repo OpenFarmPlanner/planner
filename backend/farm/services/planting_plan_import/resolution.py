@@ -555,7 +555,7 @@ def _check_rotation_and_capacity(
         crop_id=crop.pk if crop else None,
         crop_label=item.crop_label,
     )
-    bed_area = bed_area_on_date(bed, item.effective_start_date, target)
+    bed_area = bed_area_on_date(bed, item.effective_start_date, target, for_capacity=True)
     if bed_area is not None and item.resolved_area_sqm is not None:
         used = _peak_area(
             occupancies_by_bed.get(bed.pk, ()),
