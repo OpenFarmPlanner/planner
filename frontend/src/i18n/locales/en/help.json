@@ -216,7 +216,7 @@
         {
           "title": "Caution",
           "points": [
-            "“Reject” on a crop species proposal takes effect immediately and cannot be undone."
+            "“Reject” on a crop species proposal cannot be undone. If the library holds entries under the species, the page asks first and says how many."
           ]
         }
       ]

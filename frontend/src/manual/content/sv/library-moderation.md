@@ -178,6 +178,8 @@ En ansluten AI-assistent kan lämna ett förslag, till exempel **AI-förslag: Av
 
 På fliken **Växtarter** ändrar du med **Redigera växtart** namn, synonymer, regionala namn, det latinska namnet och EPPO-koden. Där hanterar du också om en växtart fungerar som **Artgrupp** för samodling; innan markeringen tas bort visar en förhandsvisning berörda relationer.
 
+Om du avvisar ett förslag på en växtart som har poster i biblioteket frågar modereringssidan först och anger hur många poster som tas bort. Utan sådana poster gäller **Avvisa** direkt.
+
 Under **Ändringar av växtarter** delar du en växtart, slår ihop flera eller ersätter en med en annan:
 
 1. **Ny ändring av växtart** skapar ett utkast.

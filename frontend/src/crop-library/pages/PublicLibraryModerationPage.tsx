@@ -841,6 +841,9 @@ export default function PublicLibraryModerationPage() {
   const hasLoadedRef = useRef(false);
   const loadQueuesRef = useRef<() => Promise<void>>(async () => undefined);
   const captureDecisionFocus = useDecisionFocus();
+  const [pendingSpeciesRejection, setPendingSpeciesRejection] = useState<
+    { proposal: CropSpecies; entryCount: number } | null
+  >(null);
   // Only the first load replaces the page with a spinner (#2935).
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -1304,12 +1307,11 @@ export default function PublicLibraryModerationPage() {
     restoreFocus();
   };
 
-  const reviewSpecies = useCallback(async (proposal: CropSpecies, action: 'reject'): Promise<void> => {
-    const restoreFocus = captureDecisionFocus('species', `species:${proposal.id}`);
-    setBusyAction(`species-${proposal.id}-${action}`);
+  const rejectSpecies = useCallback(async (proposal: CropSpecies, restoreFocus: () => void): Promise<void> => {
+    setBusyAction(`species-${proposal.id}-reject`);
     try {
       await cropSpeciesAPI.reject(proposal.id);
-      showGlobalSnackbar({ message: t(`library.moderation.species.${action}Success`), severity: 'success' });
+      showGlobalSnackbar({ message: t('library.moderation.species.rejectSuccess'), severity: 'success' });
       removeSpeciesProposals([proposal.id]);
       refreshAfterDecision();
     } catch {
@@ -1318,11 +1320,38 @@ export default function PublicLibraryModerationPage() {
       setBusyAction(null);
       restoreFocus();
     }
-  }, [captureDecisionFocus, refreshAfterDecision, removeSpeciesProposals, t]);
+  }, [refreshAfterDecision, removeSpeciesProposals, t]);
 
+  // Rejecting also removes the entries published under the species (#3245), so
+  // those are counted first and the moderator confirms; without any, it applies at once.
   const handleRejectSpecies = useCallback((proposal: CropSpecies): void => {
-    void reviewSpecies(proposal, 'reject');
-  }, [reviewSpecies]);
+    const restoreFocus = captureDecisionFocus('species', `species:${proposal.id}`);
+    setBusyAction(`species-${proposal.id}-reject`);
+    void publicCropAPI.list({ crop_species: proposal.id, page_size: 1 })
+      .then(async ({ data }) => {
+        if (!data.count) {
+          await rejectSpecies(proposal, restoreFocus);
+          return;
+        }
+        setPendingSpeciesRejection({ proposal, entryCount: data.count });
+        setBusyAction(null);
+      })
+      .catch(() => {
+        showGlobalSnackbar({ message: t('library.moderation.actionError'), severity: 'error' });
+        setBusyAction(null);
+        restoreFocus();
+      });
+  }, [captureDecisionFocus, rejectSpecies, t]);
+
+  const closeSpeciesRejection = (confirmed: boolean): void => {
+    const pending = pendingSpeciesRejection;
+    if (!pending) return;
+    const { proposal } = pending;
+    const restoreFocus = captureDecisionFocus('species', `species:${proposal.id}`);
+    setPendingSpeciesRejection(null);
+    if (confirmed) void rejectSpecies(proposal, restoreFocus);
+    else restoreFocus();
+  };
 
   // Enter submits like the button; noValidate keeps the browser's bubble away.
   const approvalFormProps = {
@@ -1957,6 +1986,19 @@ export default function PublicLibraryModerationPage() {
         onConfirm={() => void approveSelectedSpecies()}
         maxWidth="sm"
         fullWidth
+      />
+      <ConfirmationDialog
+        open={pendingSpeciesRejection !== null}
+        title={t('library.moderation.species.rejectConfirmTitle')}
+        message={t('library.moderation.species.rejectConfirmMessage', {
+          name: pendingSpeciesRejection?.proposal.name ?? '',
+          count: pendingSpeciesRejection?.entryCount ?? 0,
+        })}
+        cancelLabel={t('library.moderation.cancel')}
+        confirmLabel={t('library.moderation.reject')}
+        confirmButtonProps={{ color: 'error', variant: 'contained' }}
+        onCancel={() => closeSpeciesRejection(false)}
+        onConfirm={() => closeSpeciesRejection(true)}
       />
       <Dialog
         open={Boolean(approvalProposal)}

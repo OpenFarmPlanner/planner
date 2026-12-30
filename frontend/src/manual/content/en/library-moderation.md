@@ -178,6 +178,8 @@ A connected AI assistant can record a suggestion, for example **AI suggestion: R
 
 In the tab **Crop species**, **Edit crop species** changes names, synonyms, regional names, the Latin name and the EPPO code. There you also manage whether a crop species serves as a **Species group** for companion planting; before the flag is removed, a preview shows the affected companions.
 
+If you reject a crop species proposal that has entries in the library, the moderation page asks first and says how many entries will be removed. Without such entries, **Reject** takes effect at once.
+
 Under **Crop species changes** you split a crop species, merge several or replace one with another:
 
 1. **New crop species change** creates a draft.

@@ -216,7 +216,7 @@
         {
           "title": "Obs!",
           "points": [
-            "”Avvisa” på ett förslag om växtart gäller direkt och kan inte ångras."
+            "”Avvisa” för ett förslag på en växtart kan inte ångras. Om biblioteket har poster för arten frågar sidan först och anger hur många."
           ]
         }
       ]

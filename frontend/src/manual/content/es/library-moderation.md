@@ -178,6 +178,8 @@ Un asistente de IA conectado puede dejar una sugerencia, por ejemplo **Sugerenci
 
 En la pestaña **Especies de cultivo**, **Editar especie de cultivo** cambia nombres, sinónimos, nombres regionales, el nombre latino y el código EPPO. Allí decides también si una especie sirve de **Grupo de especies** para las asociaciones; antes de quitar la marca, una vista previa muestra las asociaciones afectadas.
 
+Si rechazas una propuesta de especie de cultivo que tiene entradas en la biblioteca, la página de moderación pregunta antes e indica cuántas entradas se retirarán. Sin esas entradas, **Rechazar** se aplica al instante.
+
 En **Cambios de especie de cultivo** divides una especie, combinas varias o sustituyes una por otra:
 
 1. **Nuevo cambio de especie de cultivo** crea un borrador.

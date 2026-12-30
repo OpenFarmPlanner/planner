@@ -216,7 +216,7 @@
         {
           "title": "Attenzione",
           "points": [
-            "«Rifiuta» su una proposta di specie ha effetto subito e non si può annullare."
+            "«Rifiuta» su una proposta di specie coltivata non si può annullare. Se la biblioteca contiene voci di quella specie, la pagina chiede prima conferma e ne indica il numero."
           ]
         }
       ]

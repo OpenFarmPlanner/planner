@@ -178,6 +178,8 @@ Um assistente de IA ligado pode deixar uma sugestão, por exemplo **Sugestão da
 
 No separador **Espécies cultivadas**, **Editar espécie cultivada** altera nomes, sinónimos, nomes regionais, o nome latino e o código EPPO. Aí define-se também se uma espécie serve de **Grupo de espécies** para as consociações; antes de retirar a marca, uma pré-visualização mostra as consociações afetadas.
 
+Ao rejeitar uma proposta de espécie cultivada que tem entradas na biblioteca, a página de moderação pergunta antes e indica quantas entradas serão removidas. Sem essas entradas, **Rejeitar** tem efeito imediato.
+
 Em **Alterações de espécies cultivadas** divide-se uma espécie, juntam-se várias ou substitui-se uma por outra:
 
 1. **Nova alteração de espécie cultivada** cria um rascunho.

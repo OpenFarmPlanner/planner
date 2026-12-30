@@ -216,7 +216,7 @@
         {
           "title": "Atenção",
           "points": [
-            "«Rejeitar» uma proposta de espécie tem efeito imediato e não pode ser anulado."
+            "«Rejeitar» uma proposta de espécie cultivada não pode ser anulado. Se a biblioteca tiver entradas dessa espécie, a página pergunta antes e indica quantas são."
           ]
         }
       ]

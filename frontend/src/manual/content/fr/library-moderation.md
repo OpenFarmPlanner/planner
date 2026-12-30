@@ -178,6 +178,8 @@ Un assistant d’IA connecté peut enregistrer une suggestion, par exemple **Sug
 
 Dans l’onglet **Espèces cultivées**, **Modifier l'espèce cultivée** change les noms, synonymes, noms régionaux, le nom latin et le code OEPP. Vous y décidez aussi si une espèce sert de **Groupe d'espèces** pour les associations ; avant de retirer la marque, un aperçu montre les associations concernées.
 
+Si vous refusez une proposition d’espèce cultivée qui a des entrées dans la bibliothèque, la page de modération demande d’abord confirmation et indique combien d’entrées seront retirées. Sans ces entrées, **Refuser** s’applique immédiatement.
+
 Sous **Modifications d'espèces cultivées**, vous divisez une espèce, en réunissez plusieurs ou en remplacez une par une autre :
 
 1. **Nouvelle modification d'espèce cultivée** crée un brouillon.

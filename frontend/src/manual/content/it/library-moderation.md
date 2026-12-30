@@ -178,6 +178,8 @@ Un assistente IA collegato può lasciare un suggerimento, per esempio **Suggerim
 
 Nella scheda **Specie coltivate**, **Modifica specie coltivata** cambia nomi, sinonimi, nomi regionali, nome latino e codice EPPO. Lì decidi anche se una specie funge da **Gruppo di specie** per le consociazioni; prima di togliere il contrassegno, un’anteprima mostra le consociazioni interessate.
 
+Se rifiuti una proposta di specie coltivata che ha voci nella biblioteca, la pagina di moderazione chiede prima conferma e indica quante voci verranno rimosse. Senza queste voci, **Rifiuta** ha effetto immediato.
+
 In **Modifiche delle specie coltivate** dividi una specie, ne unisci diverse o ne sostituisci una con un’altra:
 
 1. **Nuova modifica della specie coltivata** crea una bozza.

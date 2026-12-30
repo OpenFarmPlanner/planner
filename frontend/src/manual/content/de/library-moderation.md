@@ -178,6 +178,8 @@ Ein verbundener KI-Assistent kann einen Vorschlag hinterlegen, etwa **KI-Vorschl
 
 Im Reiter **Kulturarten** änderst du mit **Kulturart bearbeiten** Namen, Synonyme, Regionalnamen, den lateinischen Namen und den EPPO-Code. Dort verwaltest du auch, ob eine Kulturart als **Sammelart** für Nachbarschaften dient; beim Entfernen der Markierung zeigt eine Vorschau die betroffenen Nachbarschaften.
 
+Lehnst du einen Kulturart-Vorschlag ab, unter dem Einträge in der Bibliothek stehen, fragt die Moderationsseite vorher nach und nennt, wie viele Einträge dabei entfernt werden. Ohne solche Einträge gilt **Ablehnen** sofort.
+
 Unter **Kulturart-Änderungen** teilst du eine Kulturart auf, führst mehrere zusammen oder ersetzt eine durch eine andere:
 
 1. **Neue Kulturart-Änderung** legt einen Entwurf an.

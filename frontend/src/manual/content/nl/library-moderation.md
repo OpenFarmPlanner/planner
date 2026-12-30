@@ -178,6 +178,8 @@ Een verbonden AI-assistent kan een voorstel achterlaten, bijvoorbeeld **AI-sugge
 
 Op het tabblad **Gewassoorten** wijzig je met **Gewassoort bewerken** namen, synoniemen, regionale namen, de Latijnse naam en de EPPO-code. Daar beheer je ook of een gewassoort als **Soortengroep** voor combinatieteelt dient; voordat de markering verdwijnt, toont een voorbeeld de betrokken combinaties.
 
+Wijs je een voorstel voor een gewassoort af waarvan vermeldingen in de bibliotheek staan, dan vraagt de moderatiepagina eerst om bevestiging en noemt ze hoeveel vermeldingen worden verwijderd. Zonder zulke vermeldingen werkt **Afwijzen** meteen.
+
 Onder **Gewassoortwijzigingen** splits je een gewassoort, voeg je er meerdere samen of vervang je de ene door de andere:
 
 1. **Nieuwe gewassoortwijziging** maakt een concept.
