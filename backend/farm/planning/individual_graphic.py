@@ -8,11 +8,13 @@ from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import APIException
 
+from farm.measurements import LENGTH_PLACES
 from farm.models import Bed, BedLayout, Field, FieldLayout, GrowingAreaGeometryVersion, Location
 from farm.services.growing_area_geometry import geometry_view_date, resolve_geometry
 
 WORLD_UNITS_PER_METER = 18
 METRIC_TOLERANCE = 0.0001
+METRIC_COORDINATE_PLACES = 2
 
 
 class IndividualGraphicConflict(APIException):
@@ -40,6 +42,13 @@ class FiniteCoordinate(serializers.FloatField):
         if not isfinite(value):
             raise serializers.ValidationError('Enter a finite coordinate.')
         return value
+
+
+def coordinate_places_field() -> serializers.IntegerField:
+    """Decimals of the stored stem coordinates in metres: 0.01 m, or finer for feet and inches."""
+    return serializers.IntegerField(
+        min_value=METRIC_COORDINATE_PLACES, max_value=LENGTH_PLACES, required=False,
+    )
 
 
 class GraphicParentSerializer(serializers.Serializer):
@@ -96,12 +105,12 @@ class Area:
         )
         return {'kind': kind, 'id': self.entity.pk}
 
-    def local_stem(self, x, y):
+    def local_stem(self, x, y, places=METRIC_COORDINATE_PLACES):
         dx, dy = x - self.footprint.x, y - self.footprint.y
         x_m, y_m = (dy, self.footprint.width - dx) if self.across else (dx, dy)
         return {
-            'x_m': _round_inside(x_m, self.entity.width_m),
-            'y_m': _round_inside(y_m, self.entity.length_m),
+            'x_m': _round_inside(x_m, self.entity.width_m, places),
+            'y_m': _round_inside(y_m, self.entity.length_m, places),
         }
 
 
@@ -124,7 +133,7 @@ class GraphicScene:
                         return bed
         raise geometry_changed()
 
-    def resolve(self, point):
+    def resolve(self, point, places=METRIC_COORDINATE_PLACES):
         if not self.site.measured:
             raise IndividualGraphicConflict('individual_geometry_unknown')
         x, y = point['x_m'], point['y_m']
@@ -141,7 +150,7 @@ class GraphicScene:
             parent = _one_containing_area(beds) or parent
         if point['parent'] != parent.parent:
             raise geometry_changed()
-        return parent, parent.local_stem(x, y)
+        return parent, parent.local_stem(x, y, places)
 
 
 def _one_containing_area(areas):
@@ -157,8 +166,9 @@ def _verified(value, expected):
         raise geometry_changed()
 
 
-def _round_inside(value, bound):
-    return min(max(0.0, round(value, 2)), floor(float(bound) * 100 + 1e-8) / 100)
+def _round_inside(value, bound, places):
+    steps = 10 ** places
+    return min(max(0.0, round(value, places)), floor(float(bound) * steps + 1e-8) / steps)
 
 
 def _measured_size(area):

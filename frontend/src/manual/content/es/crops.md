@@ -72,7 +72,7 @@ La biblioteca de cultivos contiene cultivos mantenidos por la comunidad que cual
 
 Solo los moderadores pueden editar directamente las fichas de la biblioteca. Los demás contribuyen desde sus propios cultivos; el botón **Editar** queda desactivado para ellos.
 
-Cada cambio en la biblioteca se guarda como versión. En **Debates** hablas con otras personas sobre una ficha.
+Cada cambio en la biblioteca se guarda como versión. Si quien restaura una versión no modera, la restauración queda pendiente de revisión por la moderación. En **Debates** hablas con otras personas sobre una ficha.
 
 > El icono junto a un cultivo muestra su estado: aún sin compartir, actualizado, versión más reciente en la biblioteca, distinto de la biblioteca, valores no aceptados o pendiente de aprobación.
 

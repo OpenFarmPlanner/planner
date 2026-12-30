@@ -3342,9 +3342,10 @@ export type GraphicPlantingOperation =
   | { type: 'layout_removal'; plan: number; data: { expected_updated_at: string; graphic_scene?: GraphicPlacementScene } }
   | { type: 'stem_translation'; plan: number; data: {
     placement_updated_at: string; stems: string[]; dx_m: number; dy_m: number; scene?: GraphicPlacementScene;
+    coordinate_places?: number;
   } }
   | { type: 'stem_move'; plan: number; data: {
-    placement_updated_at: string; scene: GraphicPlacementScene; consolidate: true;
+    placement_updated_at: string; scene: GraphicPlacementScene; consolidate: true; coordinate_places?: number;
     points: (GraphicStemPoint & { id: string })[];
   } }
   | { type: 'stem_removal'; data: {
@@ -3498,6 +3499,8 @@ export interface GraphicPlacementInput {
   request_id: string;
   scene: GraphicPlacementScene;
   points: (GraphicStemPoint & { id?: string })[];
+  /** Decimals of the stored coordinates in metres; 2 without it. */
+  coordinate_places?: number;
   plan?: number;
   placement_updated_at?: string;
   crop?: number;

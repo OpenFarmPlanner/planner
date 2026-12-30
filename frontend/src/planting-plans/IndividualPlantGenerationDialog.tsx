@@ -5,13 +5,18 @@ import {
 import { useTheme } from '@mui/material/styles';
 import type { StemCoordinates } from '../api/types';
 import { LocalizedDecimalField } from '../components/inputs/LocalizedDecimalField';
+import { SpacingField } from '../components/inputs/SpacingField';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { useMetreDisplay } from '../hooks/useMetreDisplay';
+import { useMetreGrid } from '../hooks/useMetreGrid';
 import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { useTranslation } from '../i18n';
 import {
-  centimetres, defaultEdgeMargins, generateRegularPlants, MAX_INDIVIDUAL_POSITIONS, type RegularPlantInputs,
+  coordinateUnits, defaultEdgeMargins, generateRegularPlants, MAX_INDIVIDUAL_POSITIONS, toCoordinateUnits, type RegularPlantInputs,
 } from '../pages/individualPlantGeneration';
 import type { RectSize } from '../pages/graphicalLayoutUtils';
 import type { PlantGenerationGeometry } from '../pages/graphicalPlantPlacement';
+import { generationLimits } from '../pages/graphicalMeasurementTexts';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
 
 interface Props {
@@ -89,6 +94,10 @@ export function IndividualPlantGenerationDialog({
   const { t } = useTranslation(['fields', 'common']);
   const tr = (key: string) => t(`fields:individualPlants.generation.${key}`);
   const title = useId();
+  const measurements = useMeasurements();
+  const { unit } = useMetreDisplay('spacing');
+  const grid = useMetreGrid();
+  const units = coordinateUnits(grid);
   // Margins stay automatic (undefined) until entered, so they follow spacing and orientation (#2140).
   const [inputs, setInputs] = useState<Omit<RegularPlantInputs, 'marginWidth' | 'marginLength'>
     & Partial<Pick<RegularPlantInputs, 'marginWidth' | 'marginLength'>>>({
@@ -96,12 +105,12 @@ export function IndividualPlantGenerationDialog({
   });
   const [mode, setMode] = useState<'exact' | 'max'>(initialCount === 'max' ? 'max' : 'exact');
   const update = (change: Partial<RegularPlantInputs>) => setInputs(previous => ({ ...previous, ...change }));
-  const automaticMargins = defaultEdgeMargins(inputs, inputs.along, canopy, dimensions);
+  const automaticMargins = defaultEdgeMargins(inputs, inputs.along, canopy, dimensions, units.perMetre);
   const marginWidth = inputs.marginWidth !== undefined ? inputs.marginWidth : automaticMargins.marginWidth;
   const marginLength = inputs.marginLength !== undefined ? inputs.marginLength : automaticMargins.marginLength;
   const preview = generateRegularPlants(dimensions,
     { ...inputs, marginWidth, marginLength, count: mode === 'max' ? 'max' : inputs.count },
-    occupied, existingCount, geometry, countLimit);
+    occupied, existingCount, geometry, countLimit, grid);
   const number = (value: number | bigint) => new Intl.NumberFormat(getActiveFormattingLocale()).format(value);
   const summary = t('fields:individualPlants.generation.summary', {
     rows: number(preview.rowCount),
@@ -110,10 +119,10 @@ export function IndividualPlantGenerationDialog({
   });
   const message = preview.problem && t(`fields:individualPlants.generation.${preview.problem}`, {
     max: number(preview.maxAdditional), cap: number(Math.min(MAX_INDIVIDUAL_POSITIONS, countLimit ?? MAX_INDIVIDUAL_POSITIONS)),
-    free: number(preview.freeSlots),
+    free: number(preview.freeSlots), ...generationLimits(measurements),
   });
   // Each problem is shown at the field that can solve it; a target without dimensions has none.
-  const invalid = (value: number | null) => centimetres(value) === null;
+  const invalid = (value: number | null) => toCoordinateUnits(value, units) === null;
   const problem = preview.problem;
   const countProblem = problem === 'count' || problem === 'cap' || problem === 'notEnough';
   const countShown = mode === 'exact';
@@ -161,18 +170,18 @@ export function IndividualPlantGenerationDialog({
             <MenuItem value="width">{tr('width')}</MenuItem>
           </TextField>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-            <LocalizedDecimalField fullWidth size="small" {...fieldProps('plantSpacing')} label={tr('plantSpacing')} value={inputs.plantSpacing}
+            <SpacingField fullWidth size="small" {...fieldProps('plantSpacing')} label={t('fields:individualPlants.generation.plantSpacing', { unit })} value={inputs.plantSpacing}
               onValueChange={plantSpacing => update({ plantSpacing })}
               onInvalidValue={() => update({ plantSpacing: null })} />
-            <LocalizedDecimalField fullWidth size="small" {...fieldProps('rowSpacing')} label={tr('rowSpacing')} value={inputs.rowSpacing}
+            <SpacingField fullWidth size="small" {...fieldProps('rowSpacing')} label={t('fields:individualPlants.generation.rowSpacing', { unit })} value={inputs.rowSpacing}
               onValueChange={rowSpacing => update({ rowSpacing })}
               onInvalidValue={() => update({ rowSpacing: null })} />
           </Stack>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-            <LocalizedDecimalField fullWidth size="small" {...fieldProps('marginWidth')} label={tr('marginWidth')} value={marginWidth}
+            <SpacingField fullWidth size="small" {...fieldProps('marginWidth')} label={t('fields:individualPlants.generation.marginWidth', { unit })} value={marginWidth}
               onValueChange={marginWidth => update({ marginWidth })}
               onInvalidValue={() => update({ marginWidth: null })} />
-            <LocalizedDecimalField fullWidth size="small" {...fieldProps('marginLength')} label={tr('marginLength')} value={marginLength}
+            <SpacingField fullWidth size="small" {...fieldProps('marginLength')} label={t('fields:individualPlants.generation.marginLength', { unit })} value={marginLength}
               onValueChange={marginLength => update({ marginLength })}
               onInvalidValue={() => update({ marginLength: null })} />
           </Stack>

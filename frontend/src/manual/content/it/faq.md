@@ -30,7 +30,7 @@ Durante un aggiornamento OpenFarmPlanner non può salvare per un breve periodo. 
 
 ## Come cambio la lingua?
 
-Scegli la lingua dell’app nelle **Impostazioni account**. Senza una scelta segue il browser. La lingua del manuale si sceglie con il selettore della lingua in alto nella pagina. L’inglese è disponibile come **English (UK)** e **English (US)** con gli stessi testi; cambia solo il modo di scrivere le date (il 1° aprile 2026 è `01/04/2026` o `4/1/2026`). Senza una scelta, ogni dispositivo usa English (US) se il browser è impostato su `en-US` e il fuso orario è negli Stati Uniti, altrimenti English (UK).
+Scegli la lingua dell’app nelle **Impostazioni account**. Senza una scelta segue il browser. La lingua del manuale si sceglie con il selettore della lingua in alto nella pagina. L’inglese è disponibile come **English (UK)** e **English (US)** con gli stessi testi; cambiano solo il modo di scrivere le date (il 1° aprile 2026 è `01/04/2026` o `4/1/2026`) e le [unità di misura](manual:projects-and-seasons#unita-di-misura) dei nuovi progetti. Senza una scelta, ogni dispositivo usa English (US) se il browser è impostato su `en-US` e il fuso orario è negli Stati Uniti, altrimenti English (UK).
 
 ## I miei dati della demo vengono salvati?
 

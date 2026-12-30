@@ -2,7 +2,7 @@ import { IconButton, List, ListItem, ListItemButton, ListItemText, Stack, Typogr
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import { useTranslation } from '../i18n';
 import { Disclosure } from '../components/Disclosure';
-import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
+import { useMetreDisplay } from '../hooks/useMetreDisplay';
 import type { CropLayoutPartSummary } from './useCropLayoutEdit';
 
 /**
@@ -17,8 +17,8 @@ export function GraphicalCropLayoutParts({ parts, active, disabled, onSelect, on
   onRemove: (index: number) => void;
 }) {
   const { t } = useTranslation('fields');
-  const locale = getActiveFormattingLocale();
-  const number = (value: number | null) => value === null ? '–' : formatLocalizedNumber(value, locale, { maximumFractionDigits: 2 });
+  const metres = useMetreDisplay('extent');
+  const number = (value: number | null) => value === null ? '–' : metres.number(value, { maximumFractionDigits: 2 });
   const name = (part: CropLayoutPartSummary, index: number) => t(
     part.kind === 'row' ? 'graphical.cropLayout.parts.rowName' : 'graphical.cropLayout.parts.areaName', { position: index + 1 });
   return <Stack spacing={0.5} sx={{ width: '100%', minWidth: 0 }} data-testid="crop-layout-parts">
@@ -33,7 +33,7 @@ export function GraphicalCropLayoutParts({ parts, active, disabled, onSelect, on
           <ListItemButton selected={index === active} aria-current={index === active || undefined} disabled={disabled}
             onClick={() => onSelect(index)} sx={{ minHeight: 44 }}>
             <ListItemText primary={t(part.kind === 'row' ? 'graphical.cropLayout.parts.rowItem' : 'graphical.cropLayout.parts.areaItem', {
-              name: name(part, index), length: number(part.lengthM), width: number(part.widthM),
+              name: name(part, index), length: number(part.lengthM), width: number(part.widthM), unit: metres.unit,
             })} />
           </ListItemButton>
         </ListItem>)}

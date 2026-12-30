@@ -251,6 +251,12 @@ export function isFootArea(areaSqm: number): boolean {
   return roundTo(Math.round(areaSqm / step) * step, decimals) === roundTo(areaSqm, decimals);
 }
 
+/** The largest area in whole (0.01 ft)² within `areaSqm`; at most 0.0001 ft² less. */
+export function floorToFootArea(areaSqm: number): number {
+  const step = HUNDREDTH_FOOT_M ** 2;
+  return roundTo(Math.floor(areaSqm / step + 1e-6) * step, US_UNITS.area.metricDecimals);
+}
+
 // Sums of exact areas in floating point; far below anything that is shown.
 const AREA_SUM_NOISE_SQM = 1e-6;
 

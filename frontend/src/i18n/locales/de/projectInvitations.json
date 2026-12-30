@@ -22,6 +22,13 @@
     "label": "Standardwährung für Angebote",
     "automatic": "Nach Projektregion ({{currency}})"
   },
+  "projectUnits": {
+    "label": "Einheiten",
+    "options": {
+      "metric": "Metrisch",
+      "us_customary": "US-amerikanisch"
+    }
+  },
   "projectRegion": {
     "label": "Regionale Begriffe",
     "help": "Legt fest, welche regionalen Kulturart-Namen dieses Projekt in Bibliothek und Planung sieht. Diese Einstellung ist unabhängig von der UI-Sprache.",
@@ -69,7 +76,7 @@
       "workspace": "Saisonen und Saison-Muster verwalten, Projektdaten exportieren, Mitgliederliste und Versionsverlauf ansehen sowie eigene Verschiebungen in der Grafik rückgängig machen"
     },
     "adminPermissions": {
-      "settings": "Projekteinstellungen bearbeiten (Projektname, regionale Begriffe, Standardwährung, Standardmaße für Beete und Anbauplanung)",
+      "settings": "Projekteinstellungen bearbeiten (Projektname, regionale Begriffe, Standardwährung, Einheiten, Standardmaße für Beete und Anbauplanung)",
       "members": "Personen einladen, offene Einladungen widerrufen, Rollen anderer Mitglieder ändern und andere Mitglieder entfernen (mindestens ein Admin bleibt erhalten)",
       "history": "Frühere Projektstände im Versionsverlauf wiederherstellen und Sammelaktionen rückgängig machen",
       "projectLifecycle": "Projekt löschen, innerhalb von 30 Tagen wiederherstellen oder endgültig löschen"

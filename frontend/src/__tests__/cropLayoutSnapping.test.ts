@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PlantLayout } from '../api/types';
 import { cropLayoutSnapFrame, resizeCropRow, snapCropLayout, type CropLayoutSnapScene } from '../pages/cropLayoutSnapping';
 import { layoutRect, rowFootprint } from '../planting-plans/plantLayouts';
+import { metreGrid } from '../utils/metreGrid';
 
 const orchard: CropLayoutSnapScene = {
   bounds: { x: 0, y: 0, width: 12, height: 10 },
@@ -103,5 +104,15 @@ describe('snapping a planting layout in its metric frame', () => {
     expect(frame.screenPixelsPerMetre).toEqual({ x: 40, y: 40 });
     const [guide] = frame.projectGuides([{ target: 'x:edge', orientation: 'vertical', value: 3, start: 2, end: 4 }]);
     expect(guide).toEqual({ target: 'x:edge', orientation: 'horizontal', value: 80, start: 130, end: 170 });
+  });
+});
+
+describe('snapping in feet (#3231)', () => {
+  it('ends exactly at the edges of a bed of 2.5 ft and keeps the size of a layout', () => {
+    const bed = { ...orchard, bounds: { x: 0, y: 0, width: 0.762, height: 30.48 }, screenPixelsPerMetre: { x: 300, y: 300 } };
+    const layout = { ...apple, x_m: 0.1, y_m: 1, width_m: 0.381, length_m: 3.048, plant_diameter_m: 0.1 };
+    const moved = snapCropLayout({ x: 0.37, y: 1, width: 0.381, height: 3.048 },
+      { ...subject, layout, spacing: { in_row_m: 0.1016, row_m: 0.127 } }, { kind: 'move' }, bed, [], undefined, metreGrid('us_customary'));
+    expect(moved.rect).toMatchObject({ x: 0.381, width: 0.381, height: 3.048 });
   });
 });

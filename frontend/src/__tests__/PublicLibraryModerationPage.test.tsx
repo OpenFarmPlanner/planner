@@ -561,6 +561,49 @@ describe('PublicLibraryModerationPage', () => {
     }
   });
 
+  it('confirms before rejecting a species proposal that removes published entries (#3245)', async () => {
+    apiMocks.publicCropList.mockImplementation((params?: { crop_species?: number }) => (
+      Promise.resolve({ data: { count: params?.crop_species === 7 ? 2 : 0, results: [] } })
+    ));
+    const user = userEvent.setup();
+    renderPage('/app/public-library-moderation?tab=species');
+    const rejectButton = async () => within(await screen.findByRole('row', { name: 'Baumspinat' }))
+      .getByRole('button', { name: 'Ablehnen' });
+
+    await user.click(await rejectButton());
+    const dialog = await screen.findByRole('dialog', { name: 'Kulturart ablehnen?' });
+    expect(dialog).toHaveTextContent('2 veröffentlichte Einträge aus der Kulturbibliothek entfernt');
+    expect(apiMocks.publicCropList).toHaveBeenCalledWith({ crop_species: 7, page_size: 1 });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(apiMocks.cropSpeciesReject).not.toHaveBeenCalled();
+
+    await user.click(await rejectButton());
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Ablehnen' }));
+    await waitFor(() => expect(apiMocks.cropSpeciesReject).toHaveBeenCalledWith(7));
+  });
+
+  it('rejects a species proposal without published entries at once, and not when counting fails (#3245)', async () => {
+    apiMocks.publicCropList.mockImplementation((params?: { crop_species?: number }) => (
+      params?.crop_species
+        ? Promise.reject(new Error('offline'))
+        : Promise.resolve({ data: { count: 0, results: [] } })
+    ));
+    const user = userEvent.setup();
+    renderPage('/app/public-library-moderation?tab=species');
+    const row = await screen.findByRole('row', { name: 'Baumspinat' });
+
+    await user.click(within(row).getByRole('button', { name: 'Ablehnen' }));
+    await waitFor(() => expect(within(row).getByRole('button', { name: 'Ablehnen' })).toBeEnabled());
+    expect(apiMocks.cropSpeciesReject).not.toHaveBeenCalled();
+
+    apiMocks.publicCropList.mockResolvedValue({ data: { count: 0, results: [] } });
+    await user.click(within(row).getByRole('button', { name: 'Ablehnen' }));
+    await waitFor(() => expect(apiMocks.cropSpeciesReject).toHaveBeenCalledWith(7));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('rejects a queued contribution and reloads the queue', async () => {
     const user = userEvent.setup();
     renderPage();

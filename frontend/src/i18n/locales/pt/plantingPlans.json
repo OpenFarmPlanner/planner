@@ -564,7 +564,8 @@
       "cause": "Seleciona uma causa.",
       "percent": "Introduz uma percentagem de 0 a 100 com até três casas decimais.",
       "plants": "Introduz um número inteiro de plantas, a partir de zero.",
-      "sqm": "Introduz uma área não negativa com até três casas decimais."
+      "sqm": "Introduz uma área não negativa com até três casas decimais.",
+      "sqft": "Introduz uma área não negativa com até duas casas decimais."
     },
     "applySelectedPlants_one": "Utilizar {{count}} planta selecionada como quantificação",
     "applySelectedPlants_many": "Utilizar {{count}} plantas selecionadas como quantificação",

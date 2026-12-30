@@ -3,6 +3,7 @@ import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typog
 import { layoutAPI, plantingPlanAPI } from '../api/api';
 import type { Bed, Crop, Field, Location, StemCoordinates } from '../api/types';
 import LoadRetryButton from '../components/LoadRetryButton';
+import { useMetreGrid } from '../hooks/useMetreGrid';
 import { useTranslation } from '../i18n';
 import {
   collectOccupiedPlantPositions, individualCropSpacings, individualPlacementPeriod,
@@ -32,6 +33,7 @@ export type GenerationResult = StemCoordinates[] | null;
 
 export function IndividualPlanGenerationRequest({ input, onComplete }: { input: GenerationInput; onComplete: (result: GenerationResult) => void }) {
   const { t } = useTranslation(['fields', 'common']);
+  const grid = useMetreGrid();
   const dialogTitle = useId();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ occupied: StemCoordinates[]; geometry: PlantGenerationGeometry; attempt: number }
@@ -54,7 +56,7 @@ export function IndividualPlanGenerationRequest({ input, onComplete }: { input: 
         return field ? [{ field, rect, layout: getGraphicalBedLayout(field, beds.filter(bed => bed.field === rect.id), layouts, 0) }] : [];
       });
       const context = createGraphicPlacementContext(location, layout.boundary, data.location_boundary ?? layout.unsavedBoundaryOrigin, 0, parcels)
-        ?? createParentLocalPlacement(parent, parcels, 0);
+        ?? createParentLocalPlacement(parent, parcels, 0, grid);
       const geometry = context?.generationGeometry(parent);
       if (!geometry) { setResult({ error: 'geometryUnknown', attempt }); return; }
       const occupied = collectOccupiedPlantPositions({ parent, plans, period: individualPlacementPeriod(date, crop, undefined, growingMethod),
@@ -64,7 +66,7 @@ export function IndividualPlanGenerationRequest({ input, onComplete }: { input: 
       if (!signal.aborted) setResult({ error: 'loadFailed', attempt });
     });
     return () => request.abort();
-  }, [attempt, input]);
+  }, [attempt, grid, input]);
 
   const current = result?.attempt === attempt ? result : null;
   if (current && 'geometry' in current) {

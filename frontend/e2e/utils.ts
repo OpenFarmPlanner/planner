@@ -594,6 +594,21 @@ export async function apiRequest<T>(
   return (result.text ? JSON.parse(result.text) : undefined) as T;
 }
 
+/** Switches the units of the active project (#3231) through its settings page and stays there. */
+export async function selectProjectUnits(page: Page, units: 'metric' | 'us_customary'): Promise<void> {
+  await page.goto('/app/project-settings');
+  const general = page.getByRole('region', { name: 'Allgemein', exact: true });
+  await general.getByRole('combobox', { name: 'Einheiten', exact: true }).click();
+  await page.getByRole('option', { name: units === 'metric' ? 'Metrisch' : 'US-amerikanisch', exact: true }).click();
+  const saved = page.waitForResponse(response => /\/projects\/\d+\/$/.test(new URL(response.url()).pathname)
+    && response.request().method() === 'PATCH');
+  await general.getByRole('button', { name: 'Speichern' }).click();
+  const response = await saved;
+  expect(response.request().postDataJSON()).toEqual({ unit_system: units });
+  expect(response.status()).toBe(200);
+  await expect(page.getByText('Projekteinstellungen gespeichert.')).toBeVisible();
+}
+
 export async function setViewportPreset(page: Page, preset: (typeof VIEWPORTS)[number]): Promise<void> {
   await page.setViewportSize({ width: preset.width, height: preset.height });
 }

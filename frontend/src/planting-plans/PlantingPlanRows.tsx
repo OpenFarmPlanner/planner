@@ -254,7 +254,8 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   const inRowSpacingCm = draft?.inRowSpacingCm ?? cropInRowCm;
   const rowSpacingCm = draft?.rowSpacingCm ?? cropRowCm;
   const suggestion = editor ? rowSuggestion(editor.direction, editor.values.rowSpacingCm) : null;
-  const noRowsFit = suggestion?.count === 0 && draft?.rowCount === '' && rowLength === suggestion.length;
+  const noRowsFit = suggestion?.count === 0 && draft?.rowCount === ''
+    && isSameMeasurement(rowLength, suggestion.length, 'length', system);
   const canReset = bedLength !== null || bedWidth !== null || cropInRowCm !== null || cropRowCm !== null;
   const ownInRowM = enteredMetres(toMetres(draft?.inRowSpacingCm ?? null), plan.in_row_spacing_m);
   const ownRowM = ownRowSpacingM(draft?.rowSpacingCm ?? null);

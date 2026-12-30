@@ -19,7 +19,7 @@ Los rendimientos previstos vienen de los datos del cultivo, consulta [Cultivos](
 ## Registrar cosechas
 
 1. Abre **Cosechas** y elige **Añadir cosecha**.
-2. Elige el cultivo, la fecha y la cantidad con una unidad: kilogramos, gramos, piezas o manojos.
+2. Elige el cultivo, la fecha y la cantidad con una unidad: kilogramos, gramos (libras, onzas con unidades estadounidenses), piezas o manojos.
 3. Con **Asignar a un plan de cultivo** asignas la cosecha a una o varias series.
 
 También puedes registrar las fechas reales de cosecha de una serie en la [tabla del plan de cultivos](manual:planting-plans#fechas-previstas-y-reales).

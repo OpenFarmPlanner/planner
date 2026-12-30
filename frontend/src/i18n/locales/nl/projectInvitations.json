@@ -22,6 +22,13 @@
     "label": "Standaardvaluta voor aanbiedingen",
     "automatic": "Volgens de projectregio ({{currency}})"
   },
+  "projectUnits": {
+    "label": "Eenheden",
+    "options": {
+      "metric": "Metrisch",
+      "us_customary": "Amerikaans"
+    }
+  },
   "projectRegion": {
     "label": "Regionale benamingen",
     "help": "Bepaalt welke regionale gewassoortnamen dit project in de bibliotheek en planningsweergaven ziet. Deze instelling staat los van de interfacetaal.",
@@ -69,7 +76,7 @@
       "workspace": "Seizoenen en het seizoenspatroon beheren, projectgegevens exporteren, de ledenlijst en versiegeschiedenis bekijken en eigen verplaatsingen in de grafische weergave ongedaan maken"
     },
     "adminPermissions": {
-      "settings": "Projectinstellingen bewerken (projectnaam, regionale termen, standaardvaluta, standaardmaten voor bedden en teeltplanning)",
+      "settings": "Projectinstellingen bewerken (projectnaam, regionale termen, standaardvaluta, eenheden, standaardmaten voor bedden en teeltplanning)",
       "members": "Personen uitnodigen, openstaande uitnodigingen intrekken, rollen van andere leden wijzigen en andere leden verwijderen (er blijft altijd minstens één beheerder)",
       "history": "Eerdere projectversies uit de versiegeschiedenis herstellen en gegroepeerde acties ongedaan maken",
       "projectLifecycle": "Het project verwijderen, binnen 30 dagen herstellen of definitief verwijderen"

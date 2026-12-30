@@ -94,7 +94,7 @@
       "legendPlaceholderParcel": "Perceel zonder afmetingen: tijdelijke vorm, niet op schaal"
     },
     "objects": {
-      "dimensions": "{{width}} × {{length}} m",
+      "dimensions": "{{width}} × {{length}} {{unit}}",
       "layoutType": "Plantpatroon",
       "plantCount_one": "{{formatted}} plant",
       "plantCount_other": "{{formatted}} planten",
@@ -153,7 +153,7 @@
       "parcelOutside": "{{name}} steekt buiten de grens van de locatie.",
       "bedOutside": "{{name}} steekt buiten het bruikbare deel van {{parent}}.",
       "overlap": "{{first}} overlapt {{second}}.",
-      "shortGap": "Tussen {{first}} en {{second}} is {{actual}} cm ruimte. De aanbevolen afstand is {{recommended}} cm.",
+      "shortGap": "Tussen {{first}} en {{second}} is {{actual}} {{unit}} ruimte. De aanbevolen afstand is {{recommended}} {{unit}}.",
       "noPathSpace": "De bedden vullen {{name}}. Er is geen ruimte voor de aanbevolen paden.",
       "unknownParcels": "Een nauwkeurige controle van {{names}} is niet mogelijk omdat de afmetingen ontbreken of de contouren vergroot zijn.",
       "unknownBeds": "De oppervlakte van {{names}} in {{name}} kan niet worden gemeten. Controleer de afmetingen van het perceel en de bedden in de lijst.",
@@ -167,8 +167,8 @@
     "settings": "Grafiekinstellingen",
     "spacing": {
       "title": "Ruimte voor paden",
-      "bed": "Tussen bedden (cm)",
-      "parcel": "Tussen percelen (cm)",
+      "bed": "Tussen bedden ({{unit}})",
+      "parcel": "Tussen percelen ({{unit}})",
       "snap": "Planten en gebieden op afstanden uitlijnen",
       "bypass": "Houd Shift ingedrukt tijdens het plaatsen of slepen om uitlijnen tijdelijk uit te schakelen.",
       "reset": "Standaardwaarden herstellen",
@@ -218,7 +218,7 @@
     "moreTools": "Meer tekengereedschap",
     "toolActive": "Actief",
     "locationTitle": "Locatie: {{name}}",
-    "locationBoundaryLabel": "{{name}} · {{width}} × {{length}} m",
+    "locationBoundaryLabel": "{{name}} · {{width}} × {{length}} {{unit}}",
     "fieldsOutsideLocation": "Minstens één perceel steekt buiten de grens van de locatie uit.",
     "details": {
       "field": "Perceeldetails",
@@ -244,8 +244,8 @@
       "reload": "Huidige positie laden",
       "unavailable": "Deze positie kan nu niet worden bewerkt.",
       "apply": "Toepassen",
-      "x": "X (m)",
-      "y": "Y (m)"
+      "x": "X ({{unit}})",
+      "y": "Y ({{unit}})"
     },
     "selectionKinds": {
       "layout_one": "{{count}} plantpatroon",
@@ -300,13 +300,13 @@
       "newParcel": "Nieuw perceel",
       "newBed": "Nieuw bed",
       "name": "Naam",
-      "area": "Oppervlakte: {{area}} m²",
+      "area": "Oppervlakte: {{area}} {{unit}}",
       "enterDimensions": "Voer lengte en breedte in om het oppervlak te plaatsen.",
       "enterOrDraw": "Voer lengte en breedte in of teken in de grafiek.",
       "noSpaceInLocation": "Past niet in de vrije ruimte van deze locatie. Pas de maten aan of teken in een vrije ruimte.",
       "noSpaceInParcel": "Past niet in de vrije ruimte van dit perceel. Pas de maten aan of teken in een vrije ruimte.",
       "move": "Positie verplaatsen",
-      "moveHint": "Sleep de rechthoek of druk hier op de pijltoetsen (met Shift in stappen van 10 cm).",
+      "moveHint": "Sleep de rechthoek of druk hier op de pijltoetsen (met Shift in stappen van {{step}} {{unit}}).",
       "unmeasuredParcel": "Voer eerst de lengte en breedte van het perceel in om bedden op schaal te plaatsen.",
       "created": "‘{{name}}’ aangemaakt.",
       "saveError": "Het oppervlak kon niet worden opgeslagen.",
@@ -317,7 +317,7 @@
       "parcel": "Perceel tekenen in ‘{{parent}}’",
       "bed": "Bed tekenen in ‘{{parent}}’",
       "hint": "Sleep of tik twee hoeken aan. Esc annuleert.",
-      "size": "{{length}} × {{width}} m ({{area}} m²)"
+      "size": "{{length}} × {{width}} {{unit}} ({{area}} {{areaUnit}})"
     },
     "dimensions": {
       "saved": "Maten van ‘{{name}}’ opgeslagen.",
@@ -328,7 +328,7 @@
       "saveUnconfirmed": "Het opslaan van de afmetingen is niet bevestigd.",
       "stale": "De opgeslagen afmetingen zijn gewijzigd. Je concept is er nog.",
       "reviewCurrent": "Opgeslagen afmetingen bekijken",
-      "reviewed": "De opgeslagen afmetingen zijn {{length}} × {{width}} m. Controleer je concept voordat je het opslaat.",
+      "reviewed": "De opgeslagen afmetingen zijn {{length}} × {{width}} {{unit}}. Controleer je concept voordat je het opslaat.",
       "reviewedHandle": "Gebruik de handgrepen om zo nodig de positie opnieuw in te stellen.",
       "reviewedMissing": "De opgeslagen afmetingen zijn onvolledig. Controleer je concept voordat je het opslaat.",
       "loadFailed": "De huidige afmetingen konden niet worden geladen.",
@@ -347,17 +347,17 @@
       "missing": "Voor een automatische indeling ontbreken oppervlakte, datums of bedmaten.",
       "conversion": {
         "title": "Omzetten naar losse planten",
-        "preview": "{{plants}} planten krijgen afzonderlijk bewerkbare posities. De eerdere toewijzing van {{area}} m² vervalt.",
+        "preview": "{{plants}} planten krijgen afzonderlijk bewerkbare posities. De eerdere toewijzing van {{area}} {{unit}} vervalt.",
         "details": "Gewas, plantdatum en taken blijven bij hetzelfde plan. Je kunt de omzetting ongedaan maken.",
         "pattern": "De indeling levert geen eenduidige afzonderlijke posities op.",
-        "precision": "De posities liggen te dicht bij elkaar om ze op de centimeter nauwkeurig op te slaan.",
+        "precision": "De posities liggen te dicht bij elkaar om ze nauwkeurig op te slaan.",
         "limit": "Een enkelplantplan ondersteunt maximaal 1.000 plantposities. Splits de aanplant op in meerdere plannen of behoud het rijen- of vlakpatroon.",
         "protected": "Een handmatig aantal of geregistreerd werk verhindert de omzetting.",
         "geometry": "De indeling past niet binnen de opgeslagen afmetingen van het teeltgebied."
       },
-      "spacingInMetres": "{{name}} (m)",
+      "spacingLabel": "{{name}} ({{unit}})",
       "rowCountDoesNotFit": "Dit aantal rijen past niet in de grootte van het plantpatroon.",
-      "margin": "Afstand tot de rand (m, optioneel)",
+      "margin": "Afstand tot de rand ({{unit}}, optioneel)",
       "spacing": "Plantafstanden",
       "editAction": "Plantpatroon bewerken",
       "editPlan": "Teeltplan bewerken",
@@ -374,12 +374,11 @@
         "rowCount": "Rijen",
         "rowLength": "Lengte per rij",
         "rowMetres": "Totale rijlengte",
-        "plants": "Geplande planten",
-        "areaValue": "{{value}} m²",
-        "metresValue": "{{value}} m"
+        "rowFeet": "Totale rijlengte",
+        "plants": "Geplande planten"
       },
-      "allocationArea": "Oppervlakte: {{value}} m²",
-      "allocationRows": "Rijen: {{count}} ({{metres}} m totaal)",
+      "allocationArea": "Oppervlakte: {{value}} {{unit}}",
+      "allocationRows": "Rijen: {{count}} ({{metres}} {{unit}} totaal)",
       "allocationPlants": "Planten voor de berekening van de behoefte: {{value}}",
       "previewStale": "Het plan is gewijzigd. Laad het opnieuw en controleer de plaatsing.",
       "allocationBusy": "Er wordt een andere wijziging opgeslagen in dit project. Probeer het opnieuw.",
@@ -392,9 +391,10 @@
         "confirm": "Correctie toepassen",
         "outcome": "De zaadbehoefte en oogstprognose worden opnieuw berekend. Werkelijke datums, oogsthoeveelheden en toewijzingen, verliezen en gekoppelde gegevens blijven behouden.",
         "rowCount": "Rijen: {{value}}",
-        "rowLength": "Lengte per rij: {{value}} m",
-        "rowMetres": "Totale rijlengte: {{value}} m",
-        "spacing": "{{name}}: {{value}} m",
+        "rowLength": "Lengte per rij: {{value}} {{unit}}",
+        "rowMetres": "Totale rijlengte: {{value}} {{unit}}",
+        "rowFeet": "Totale rijlengte: {{value}} {{unit}}",
+        "spacing": "{{name}}: {{value}} {{unit}}",
         "fact": "{{name}} · {{date}}",
         "harvest": "Oogsttoewijzing · {{date}} · {{quantity}}",
         "more_one": "{{count}} extra registratie.",
@@ -423,8 +423,8 @@
         "list": "Plantpatronen ({{count}})",
         "rowName": "Rij {{position}}",
         "areaName": "Vlak {{position}}",
-        "rowItem": "{{name}} · {{length}} m",
-        "areaItem": "{{name}} · {{width}} × {{length}} m",
+        "rowItem": "{{name}} · {{length}} {{unit}}",
+        "areaItem": "{{name}} · {{width}} × {{length}} {{unit}}",
         "remove": "{{name}} verwijderen",
         "drawRow": "Nog een rij tekenen",
         "drawArea": "Nog een vlak tekenen",
@@ -495,15 +495,15 @@
       "confirmation": "Bevestiging vereist"
     },
     "capacity": {
-      "overAllocated": "Bed overbezet ({{dates}}): {{required}} m² gepland, {{available}} m² beschikbaar, {{excess}} m² te veel.",
-      "succession": "Toegestane oogstoverlap ({{dates}}): nominaal {{required}} van {{available}} m²."
+      "overAllocated": "Bed overbezet ({{dates}}): {{required}} {{unit}} gepland, {{available}} {{unit}} beschikbaar, {{excess}} {{unit}} te veel.",
+      "succession": "Toegestane oogstoverlap ({{dates}}): nominaal {{required}} van {{available}} {{unit}}."
     },
     "placeholder": {
       "chip": {
         "noDimensions": "geen maten",
         "missingWidth": "breedte ontbreekt",
         "missingLength": "lengte ontbreekt",
-        "areaOnly": "≈ {{area}} m²"
+        "areaOnly": "≈ {{area}}"
       },
       "notice": {
         "title": {
@@ -608,17 +608,17 @@
       "orientation": "Rijrichting",
       "length": "In de lengterichting",
       "width": "In de breedterichting",
-      "plantSpacing": "Plantafstand in de rij (m)",
-      "rowSpacing": "Rijafstand (m)",
-      "marginWidth": "Zijmarge (m)",
-      "marginLength": "Marge aan de uiteinden (m)",
+      "plantSpacing": "Plantafstand in de rij ({{unit}})",
+      "rowSpacing": "Rijafstand ({{unit}})",
+      "marginWidth": "Zijmarge ({{unit}})",
+      "marginLength": "Marge aan de uiteinden ({{unit}})",
       "summary": "Rijen {{rows}} · Nieuwe planten {{added}} · Totaal {{total}}",
       "blocked_one": "{{formatted}} positie ligt te dicht bij bestaande stengels.",
       "blocked_other": "{{formatted}} posities liggen te dicht bij bestaande stengels.",
       "belowRecommendation": "De gekozen afstanden zijn kleiner dan de aanbevolen afstanden voor dit gewas.",
       "dimensions": "Vul eerst de lengte en breedte van het gebied in.",
-      "spacing": "Vul een plant- en rijafstand van minimaal 0,01 m in, met maximaal twee decimalen.",
-      "margin": "Vul marges van minimaal 0 m in, met maximaal twee decimalen.",
+      "spacing": "Vul een plant- en rijafstand van minimaal {{minSpacing}} in, met maximaal twee decimalen.",
+      "margin": "Vul marges van minimaal {{minMargin}} in, met maximaal twee decimalen.",
       "count": "Vul een positief geheel getal in.",
       "saveSingles": "Wacht tot de geplaatste planten zijn opgeslagen of verwerp ze eerst.",
       "layoutOutside": "De indeling moet binnen het teeltgebied blijven.",
@@ -632,7 +632,7 @@
       "drawUnsaved": "Het laatste plantpatroon is nog niet opgeslagen. Probeer het opnieuw of verwerp het voordat je verder tekent.",
       "drawLoadFailed": "Het plan van dit teeltgebied kon niet worden geladen. Teken opnieuw."
     },
-    "coordinateRanges": "Vanaf de linkerbovenhoek van het gebied vóór rotatie. X 0–{{width}} m, Y 0–{{length}} m.",
+    "coordinateRanges": "Vanaf de linkerbovenhoek van het gebied vóór rotatie. X 0–{{width}} {{unit}}, Y 0–{{length}} {{unit}}.",
     "coordinateHelp": "Hulp bij coördinaten",
     "relativeTo": "Ten opzichte van {{name}}",
     "invalidMetric": "Controleer of de positie en afmetingen binnen het teeltgebied passen.",
@@ -668,10 +668,11 @@
     "loadFailed": "Individuele planten konden niet worden geladen.",
     "cropsFailed": "Gewassen konden niet worden geladen.",
     "canopy": "Plantdiameter (m)",
-    "resetCanopy": "Standaardwaarde herstellen ({{distance}} m)",
-    "canopyInvalid": "Vul ten minste 0,01 m in of laat het veld leeg.",
-    "spacing": "Aanbevolen plantafstand: {{distance}} m",
-    "rowSpacingReference": "Aanbevolen rijafstand: {{distance}} m",
+    "canopyDiameter": "Plantdiameter ({{unit}})",
+    "resetCanopy": "Standaardwaarde herstellen ({{distance}} {{unit}})",
+    "canopyMinimum": "Vul ten minste {{min}} in of laat het veld leeg.",
+    "spacing": "Aanbevolen plantafstand: {{distance}} {{unit}}",
+    "rowSpacingReference": "Aanbevolen rijafstand: {{distance}} {{unit}}",
     "diagnostics": {
       "overlap": "De planten overlappen elkaar.",
       "shortfall": "De planten staan dichter op elkaar dan aanbevolen.",
@@ -685,15 +686,14 @@
       "overlapFree": "Afstand zonder overlap",
       "inRow": "In de rij",
       "betweenRows": "Tussen de rijen",
-      "metres": "{{distance}} m",
       "noFit": {
-        "width": "De breedte is {{extent}} m. Voor de twee marges is samen {{required}} m nodig.",
-        "length": "De lengte is {{extent}} m. Voor de twee marges is samen {{required}} m nodig."
+        "width": "De breedte is {{extent}} {{unit}}. Voor de twee marges is samen {{required}} {{unit}} nodig.",
+        "length": "De lengte is {{extent}} {{unit}}. Voor de twee marges is samen {{required}} {{unit}} nodig."
       }
     },
     "position": "Stampositie",
-    "x": "X (m)",
-    "y": "Y (m)",
+    "x": "X ({{unit}})",
+    "y": "Y ({{unit}})",
     "applyCoordinates": "Positie toepassen",
     "addCoordinates": "Positie toevoegen",
     "newPosition": "Nog een plant plaatsen",
@@ -712,7 +712,7 @@
     "plantList": "Planten ({{formatted}})",
     "undoLastPlacement": "Laatste plaatsing ongedaan maken",
     "positionedOfTotal": "{{positioned}} van {{total}} geplaatst",
-    "canopyValue": "Plantdiameter: {{distance}} m",
+    "canopyValue": "Plantdiameter: {{distance}} {{unit}}",
     "removal": {
       "savedPlants": "Individuele planten verwijderd.",
       "savedPositions": "Plantposities verwijderd.",
@@ -745,11 +745,12 @@
       "clear": "Selectie opheffen"
     },
     "tools": {
-      "plantSpacing": "Plantafstand (m)",
+      "plantSpacing": "Plantafstand ({{unit}})",
       "resetSpacing": "Aanbevolen afstanden herstellen",
       "resetMargins": "Automatische marges gebruiken",
       "keyboardEndpoints": "Verplaats het punt met de pijltjestoetsen. Druk op Enter om het begin en het einde vast te leggen.",
       "positiveSpacing": "Voer een positieve afstand in meters in.",
+      "positiveSpacingInches": "Voer een positieve afstand in inches in.",
       "noSpacingRecommendation": "Voor dit gewas is geen afstand aanbevolen. Voer een plantafstand in.",
       "invalidOptions": "Controleer de diameter, randafstanden en het maximale aantal planten.",
       "cappedPreview": "Ruimte voor {{capacity}} planten · Limiet {{count}}",
@@ -763,14 +764,14 @@
       "fill": "Hele oppervlak vullen",
       "options": "Meer opties",
       "limit": "Maximaal aantal nieuwe planten",
-      "areaWidth": "Breedte (m)",
-      "areaLength": "Lengte (m)",
+      "areaWidth": "Breedte ({{unit}})",
+      "areaLength": "Lengte ({{unit}})",
       "applyArea": "Vlak toepassen",
-      "areaSize": "{{width}} × {{length}} m",
-      "rowLabel_one": "{{length}} m · {{formatted}} plant",
-      "rowLabel_other": "{{length}} m · {{formatted}} planten",
-      "areaLabel_one": "{{width}} × {{length}} m · {{formatted}} plant",
-      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} planten",
+      "areaSize": "{{width}} × {{length}} {{unit}}",
+      "rowLabel_one": "{{length}} {{unit}} · {{formatted}} plant",
+      "rowLabel_other": "{{length}} {{unit}} · {{formatted}} planten",
+      "areaLabel_one": "{{width}} × {{length}} {{unit}} · {{formatted}} plant",
+      "areaLabel_other": "{{width}} × {{length}} {{unit}} · {{formatted}} planten",
       "previewOutside": "Buiten het doelgebied",
       "previewChildArea": "Overlapt onderliggend gebied"
     },
@@ -780,8 +781,8 @@
     "cultivationRequired": "Kies een teeltwijze.",
     "countOrPlantRequired": "Vul een aantal planten in of plaats minstens één plant.",
     "planChoiceRequired": "Kies een teelt.",
-    "coordinateError": "Vul een waarde van 0 tot {{max}} m in.",
-    "positiveMetres": "Vul een waarde boven 0 m in.",
-    "nonNegativeMetres": "Vul een waarde van minstens 0 m in."
+    "coordinateError": "Vul een waarde van 0 tot {{max}} {{unit}} in.",
+    "positiveMetres": "Vul een waarde boven 0 {{unit}} in.",
+    "nonNegativeMetres": "Vul een waarde van minstens 0 {{unit}} in."
   }
 }

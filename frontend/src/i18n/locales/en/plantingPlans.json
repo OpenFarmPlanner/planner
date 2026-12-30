@@ -552,7 +552,8 @@
       "cause": "Choose a cause.",
       "percent": "Enter 0 to 100 percent with up to three decimal places.",
       "plants": "Enter a non-negative whole number of plants.",
-      "sqm": "Enter a non-negative area with up to three decimal places."
+      "sqm": "Enter a non-negative area with up to three decimal places.",
+      "sqft": "Enter a non-negative area with up to two decimal places."
     },
     "applySelectedPlants_one": "Use {{count}} selected plant as extent",
     "applySelectedPlants_other": "Use {{count}} selected plants as extent"

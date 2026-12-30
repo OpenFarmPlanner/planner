@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared cases for generated crop rows in a layout rectangle (#1582). Read by backend/farm/tests/test_plant_layouts.py and frontend/src/__tests__/plantLayouts.test.ts so both implementations stay equivalent. Metres as the API writes them; a null margin keeps half a spacing. `spreadRowSpacing` (#2662) pins the frontend's even spread of a fixed row count to the backend's row fit: the backend must place `row_count` rows at `spacing_m`, and fewer at one millimetre more.",
+  "_comment": "Shared cases for generated crop rows in a layout rectangle (#1582). Read by backend/farm/tests/test_plant_layouts.py and frontend/src/__tests__/plantLayouts.test.ts so both implementations stay equivalent. Metres as the API writes them; a null margin keeps half a spacing. `spreadRowSpacing` (#2662) pins the frontend's even spread of a fixed row count to the backend's row fit: the backend must place `row_count` rows at `spacing_m`, and fewer at one millimetre more. `rectanglesArea` is the area a layout allocates and `partsBoundingBox` the stored rectangle of several parts; both keep feet and inches exact and round metric sides as before (docs/units.md).",
   "generateRows": [
     {
       "width_m": "1.2",
@@ -239,6 +239,45 @@
       "plants_per_row": 34,
       "row_length_m": "3.4",
       "plants": 272
+    },
+    {
+      "width_m": "0.762",
+      "length_m": "30.48",
+      "direction": "along_length",
+      "in_row_spacing_m": "0.1016",
+      "row_spacing_m": "0.254",
+      "margin_m": null,
+      "plant_diameter_m": "0.1016",
+      "row_count": 3,
+      "plants_per_row": 300,
+      "row_length_m": "30.4800",
+      "plants": 900
+    },
+    {
+      "width_m": "0.635",
+      "length_m": "1.27",
+      "direction": "along_length",
+      "in_row_spacing_m": "0.127",
+      "row_spacing_m": "0.127",
+      "margin_m": null,
+      "plant_diameter_m": "0.127",
+      "row_count": 5,
+      "plants_per_row": 10,
+      "row_length_m": "1.270",
+      "plants": 50
+    },
+    {
+      "width_m": "0.64",
+      "length_m": "1.28",
+      "direction": "along_length",
+      "in_row_spacing_m": "0.125",
+      "row_spacing_m": "0.125",
+      "margin_m": null,
+      "plant_diameter_m": "0.125",
+      "row_count": 5,
+      "plants_per_row": 10,
+      "row_length_m": "1.250",
+      "plants": 50
     }
   ],
   "spreadRowSpacing": [
@@ -353,5 +392,20 @@
       "margin_m": "0.5",
       "spacing_m": null
     }
+  ],
+  "rectanglesArea": [
+    { "sides": [["0.762", "30.48"]], "area_sqm": "23.22576" },
+    { "sides": [["0.762", "15.24"], ["0.762", "15.24"]], "area_sqm": "23.22576" },
+    { "sides": [["0.75", "30"]], "area_sqm": "22.50" },
+    { "sides": [["1.25", "0.75"]], "area_sqm": "0.94" },
+    { "sides": [["0.127", "0.635"]], "area_sqm": "0.080645" },
+    { "sides": [["1.2", "0.387096"]], "area_sqm": "0.4645152" },
+    { "sides": [["1.2", "2.083333333"]], "area_sqm": "2.50" },
+    { "sides": [["0.762", "3.048"], ["1.2", "0.8"]], "area_sqm": "3.28" },
+    { "sides": [["1.143", "2.286"]], "area_sqm": "2.612898" }
+  ],
+  "partsBoundingBox": [
+    { "parts": [["0", "0", "0.762", "1"], ["0.762", "1", "0.762", "1"]], "box": ["0", "0", "1.524", "2"] },
+    { "parts": [["0.2", "0", "0.25", "2"], ["1.5", "0", "1", "1"]], "box": ["0.2", "0", "2.3", "2"] }
   ]
 }

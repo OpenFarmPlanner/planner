@@ -19,7 +19,7 @@ Les rendements prévus proviennent des données de culture, voir [Cultures](manu
 ## Saisir les récoltes
 
 1. Ouvrez **Récoltes** et choisissez **Ajouter une récolte**.
-2. Choisissez la culture, la date et la quantité avec une unité : kilogrammes, grammes, pièces ou bottes.
+2. Choisissez la culture, la date et la quantité avec une unité : kilogrammes, grammes (livres, onces en unités américaines), pièces ou bottes.
 3. Avec **Affecter à une série**, affectez la récolte à une ou plusieurs séries.
 
 Vous pouvez aussi saisir les dates réelles de récolte d’une série dans le [tableau du plan de culture](manual:planting-plans#dates-prevues-et-reelles).

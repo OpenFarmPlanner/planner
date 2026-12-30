@@ -22,6 +22,13 @@
     "label": "Devise par défaut des offres",
     "automatic": "Selon la région du projet ({{currency}})"
   },
+  "projectUnits": {
+    "label": "Unités",
+    "options": {
+      "metric": "Métriques",
+      "us_customary": "Américaines"
+    }
+  },
   "projectRegion": {
     "label": "Termes régionaux",
     "help": "Détermine quels noms régionaux d'espèces cultivées ce projet affiche dans la bibliothèque et dans les vues de planification. Ce réglage est indépendant de la langue de l'interface.",
@@ -69,7 +76,7 @@
       "workspace": "Gérer les saisons et le modèle de saison, exporter les données du projet, consulter la liste des membres et l'historique des versions, et annuler ses propres déplacements dans la vue graphique"
     },
     "adminPermissions": {
-      "settings": "Modifier les paramètres du projet (nom du projet, termes régionaux, devise par défaut, dimensions par défaut des planches et planification des cultures)",
+      "settings": "Modifier les paramètres du projet (nom du projet, termes régionaux, devise par défaut, unités, dimensions par défaut des planches et planification des cultures)",
       "members": "Inviter des personnes, révoquer les invitations en attente, modifier le rôle d'autres membres et retirer d'autres membres (au moins un administrateur reste toujours)",
       "history": "Restaurer des versions antérieures du projet dans l'historique et annuler des opérations groupées",
       "projectLifecycle": "Supprimer le projet, le restaurer sous 30 jours ou le supprimer définitivement"

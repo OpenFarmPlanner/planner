@@ -6,7 +6,9 @@ import type { GraphicPlacementContext } from '../pages/graphicalPlantPlacement';
 import type { PlacementParent } from '../pages/individualPlantGeometry';
 import { toolNoticeMessage } from '../pages/toolNoticeMessage';
 import type { DraftStem } from '../pages/useIndividualPlants';
+import { testMeasurements } from './helpers/measurements';
 import { areaFromCorners, areaPlants, clampToBounds, createTargetFrame, insetRect, rowPoints, worldRectOf } from '../pages/individualPlantTools';
+import { metreGrid, type MetreGrid } from '../utils/metreGrid';
 import { schematicDirectionOfAngle, snapSchematicRow, turnSchematicRow } from '../pages/schematicRowDirection';
 
 const spacing = { plantSpacing: 0.5, rowSpacing: 1, marginWidth: 0, marginLength: 0, along: 'length' as const };
@@ -160,7 +162,7 @@ describe('live placement validation and excluded child areas (#2500)', () => {
   } as unknown as Crop;
   const makeTools = (parent: PlacementParent, bounds: { width: number; height: number },
     excluded: { x: number; y: number; width: number; height: number; name?: string }[] = [],
-    activeTool: 'row' | 'area' = 'row') => {
+    activeTool: 'row' | 'area' = 'row', grid?: MetreGrid) => {
     const context = {
       projectToWorld: (_target: PlacementParent, point: { x_m: number; y_m: number }) => ({ x: point.x_m * 10, y: point.y_m * 10 }),
       generationGeometry: () => ({ bounds: { x: 0, y: 0, ...bounds }, excluded }),
@@ -174,9 +176,19 @@ describe('live placement validation and excluded child areas (#2500)', () => {
     return createPlantingTools({
       draft: { parent, crop: crop.id, date: '2026-05-15', cultivation: 'pre_cultivation', stems: [] },
       context, crops: [crop], plans: [], period: null,
-      settings: { along: 'length' }, activeTool,
+      settings: { along: 'length' }, activeTool, grid,
     });
   };
+
+  it('ends an area at the edge of a bed measured in metres in a US customary project (#3231)', () => {
+    const tools = makeTools(bed, { width: 1.2, height: 10 }, [], 'area', metreGrid('us_customary'));
+    for (const end of [{ x: 12, y: 100 }, { x: 12.03, y: 100.03 }, { x: 11.97, y: 99.97 }]) {
+      const drawn = tools.segment('area', { x: 0, y: 0 }, end);
+      expect(drawn?.problem).toBeUndefined();
+      expect(drawn?.layout).toMatchObject({ x_m: 0, y_m: 0, width_m: 1.2, length_m: 10 });
+    }
+    expect(tools.segment('area', { x: 0, y: 0 }, { x: 13, y: 100 })?.problem).toBe('layoutOutside');
+  });
 
   it('detects starts inside excluded child areas while allowing free space and outer edges', () => {
     const tools = makeTools(location, { width: 20, height: 20 }, [
@@ -228,10 +240,22 @@ describe('live placement validation and excluded child areas (#2500)', () => {
   });
 
   it('formats the notices of a released row or area that was not taken over (#2670)', () => {
-    const notice = (problem: string) => toolNoticeMessage(i18n.t.bind(i18n), { problem, max: 50, free: 0, cap: 0 });
+    const notice = (problem: string) => toolNoticeMessage(i18n.t.bind(i18n), { problem, max: 50, free: 0, cap: 0 }, testMeasurements());
     expect(notice('drawOverlap')).toBe('Das Pflanzmuster überschneidet ein anderes Pflanzmuster dieses Plans und wurde nicht übernommen.');
     expect(notice('drawPartLimit')).toBe('Ein Plan kann höchstens 50 Pflanzmuster haben.');
     expect(notice('drawUnsaved')).toContain('noch nicht gespeichert');
     expect(notice('drawLoadFailed')).toContain('konnte nicht geladen werden');
+  });
+});
+
+describe('measurements named by planting notices (#3231)', () => {
+  const clearance = { axis: 'width' as const, extent: 0.762, required: 1.2 };
+  const text = (system: 'metric' | 'us_customary') => toolNoticeMessage(i18n.t.bind(i18n),
+    { problem: 'noFit', max: 50, free: 0, cap: 0, clearance } as unknown as Parameters<typeof toolNoticeMessage>[1], testMeasurements(system));
+
+  it('names a missing width in metres or feet', () => {
+    expect(text('metric')).toMatch(/0,762.*1,2.*m/);
+    expect(text('us_customary')).toMatch(/2,5.*3,94.*ft/);
+    expect(text('us_customary')).not.toMatch(/\d m\b/);
   });
 });

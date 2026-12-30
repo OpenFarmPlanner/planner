@@ -12,6 +12,7 @@ from rest_framework import serializers
 from farm.history.graphic_conflicts import GraphicConflict, GraphicMutationConflict
 from farm.history.project_restore import ensure_project_checkpoint
 from farm.history.records import _diff_changed_fields, _entity_display_name, start_batch_operation
+from farm.measurements import LENGTH_PLACES, is_whole_centimetres
 from farm.models import (
     BatchOperation,
     Bed,
@@ -62,8 +63,8 @@ class CropLayoutMoveSerializer(serializers.Serializer):
         max_digits=16, decimal_places=9, min_value=0, required=False,
     )
     members = CropLayoutMoveMemberSerializer(many=True, allow_empty=False, max_length=100)
-    dx_m = serializers.DecimalField(max_digits=12, decimal_places=2)
-    dy_m = serializers.DecimalField(max_digits=12, decimal_places=2)
+    dx_m = serializers.DecimalField(max_digits=16, decimal_places=LENGTH_PLACES)
+    dy_m = serializers.DecimalField(max_digits=16, decimal_places=LENGTH_PLACES)
 
     def validate(self, data):
         parents = LAYOUT_PARENTS.keys() & data.keys()
@@ -328,6 +329,7 @@ def move_crop_layouts(project, season_id, data, *, user, actor_label):
             raise CropLayoutMoveConflict('multi_part')
         transfer = relocated_layout(
             project, data['graphic_scene'], plan, target_id, layouts[plan.pk],
+            in_centimetres=all(is_whole_centimetres(data[axis]) for axis in ('dx_m', 'dy_m')),
         )
         if transfer is None:
             raise CropLayoutMoveConflict('outside')

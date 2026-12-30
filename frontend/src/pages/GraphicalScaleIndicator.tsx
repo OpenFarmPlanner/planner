@@ -1,8 +1,10 @@
 import { Box, Paper, Typography } from '@mui/material';
 import { useTranslation } from '../i18n';
+import { useMeasurements } from '../hooks/useMeasurements';
+import type { Measurements } from '../utils/measurements';
 import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
 import { CANVAS_TOOL_SIZE, CANVAS_TOOLS_GAP, CANVAS_TOOLS_INSET } from './GraphicalCanvasTools';
-import { getMetricScaleBar } from './graphicalViewport';
+import { getFootScaleBar, getMetricScaleBar, METERS_PER_FOOT } from './graphicalViewport';
 
 export const SCALE_INDICATOR_CLEARANCE = 42;
 /**
@@ -13,6 +15,15 @@ export const SCALE_INDICATOR_CLEARANCE = 42;
 export const SCALE_INDICATOR_MIN_CANVAS_HEIGHT = CANVAS_TOOLS_INSET + CANVAS_TOOL_SIZE + CANVAS_TOOLS_GAP
   + CANVAS_TOOL_SIZE + SCALE_INDICATOR_CLEARANCE;
 
+function scaleDistance(meters: number, measurements: Measurements): string {
+  if (measurements.system !== 'metric') {
+    return meters < METERS_PER_FOOT ? measurements.text(meters * 100, 'smallLength') : measurements.text(meters, 'length');
+  }
+  const unit = meters < 1 ? 'centimeter' : 'meter';
+  return formatLocalizedNumber(unit === 'centimeter' ? meters * 100 : meters,
+    getActiveFormattingLocale(), { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: 1 });
+}
+
 export function GraphicalScaleIndicator({ scale, compact, visible, besideLegend = false }: {
   scale: number;
   compact: boolean;
@@ -20,12 +31,12 @@ export function GraphicalScaleIndicator({ scale, compact, visible, besideLegend 
   besideLegend?: boolean;
 }) {
   const { t } = useTranslation('fields');
+  const measurements = useMeasurements();
+  const scaleBar = measurements.system === 'metric' ? getMetricScaleBar : getFootScaleBar;
   const maxBarWidth = compact ? 72 : 96;
-  const bar = visible ? getMetricScaleBar(scale, maxBarWidth) : null;
+  const bar = visible ? scaleBar(scale, maxBarWidth) : null;
   if (!bar) return null;
-  const unit = bar.meters < 1 ? 'centimeter' : 'meter';
-  const distance = formatLocalizedNumber(unit === 'centimeter' ? bar.meters * 100 : bar.meters,
-    getActiveFormattingLocale(), { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: 1 });
+  const distance = scaleDistance(bar.meters, measurements);
 
   return (
     <Paper data-graphical-annotation-obstacle data-testid="graphical-scale-indicator" elevation={1}

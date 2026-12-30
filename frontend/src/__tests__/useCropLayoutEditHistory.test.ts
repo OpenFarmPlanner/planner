@@ -15,7 +15,10 @@ vi.mock('../api/api', () => ({
     previewCropLayoutPlacement: previewMock, saveCropLayoutPlacement: saveMock, get: getMock, create: createMock,
   },
 }));
-vi.mock('../i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('../i18n', () => {
+  const translation = { t: (key: string) => key, i18n: { language: 'de' } };
+  return { useTranslation: () => translation };
+});
 
 const plan = {
   id: 7, crop_name: 'Salat', updated_at: '2026-05-01T10:00:00Z',

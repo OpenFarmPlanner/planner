@@ -214,7 +214,7 @@
       },
       "mobileLanguages": {
         "title": "Mobilt och flerspråkigt",
-        "description": "Fungerar i webbläsaren, kan installeras som app och finns på åtta språk."
+        "description": "Fungerar i webbläsaren eller som app, finns på åtta språk och visar metriska eller amerikanska enheter."
       }
     }
   },

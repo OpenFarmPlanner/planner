@@ -564,7 +564,8 @@
       "cause": "Scegli una causa.",
       "percent": "Inserisci una percentuale da 0 a 100 con un massimo di tre decimali.",
       "plants": "Inserisci un numero intero di piante, a partire da zero.",
-      "sqm": "Inserisci una superficie non negativa con un massimo di tre decimali."
+      "sqm": "Inserisci una superficie non negativa con un massimo di tre decimali.",
+      "sqft": "Inserisci una superficie non negativa con un massimo di due decimali."
     },
     "applySelectedPlants_one": "Usa {{count}} pianta selezionata come entità",
     "applySelectedPlants_many": "Usa {{count}} piante selezionate come entità",

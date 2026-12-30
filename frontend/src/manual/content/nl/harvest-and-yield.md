@@ -19,7 +19,7 @@ De verwachte opbrengsten komen uit de gewasgegevens, zie [Gewassen](manual:crops
 ## Oogsten registreren
 
 1. Open **Oogsten** en kies **Oogst toevoegen**.
-2. Kies gewas, datum en hoeveelheid met een eenheid: kilogram, gram, stuks of bossen.
+2. Kies gewas, datum en hoeveelheid met een eenheid: kilogram, gram (pond, ounce bij Amerikaanse eenheden), stuks of bossen.
 3. Met **Toewijzen aan een teeltplan** wijs je de oogst toe aan een of meer teelten.
 
 De werkelijke oogstdatums van een teelt kun je ook vastleggen in de [teeltplantabel](manual:planting-plans#gepland-en-werkelijk).

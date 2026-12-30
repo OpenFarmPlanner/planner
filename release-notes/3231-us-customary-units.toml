@@ -1,0 +1,44 @@
+id = "3231-us-customary-units"
+category = "new"
+highlight = true
+link = "/app/project-settings"
+
+[text.de]
+title = "US-amerikanische Einheiten"
+summary = "Unter Projekteinstellungen, Allgemein wählst du nun metrische oder US-amerikanische Einheiten für das ganze Projekt."
+details = "Maße, Flächen, Gewichte und Temperaturen erscheinen dann in ft, in, ft², lb, oz und °F und lassen sich so eingeben. Gespeicherte Werte ändern sich nicht. Import- und Exportdateien bleiben metrisch. Neue Projekte starten bei der App-Sprache English (US) mit US-amerikanischen Einheiten, sonst metrisch."
+
+[text.en]
+title = "US customary units"
+summary = "Under Project settings, General, you can now choose metric or US customary units for the whole project."
+details = "Dimensions, areas, weights and temperatures are then shown and entered in ft, in, ft², lb, oz and °F. Stored values do not change. Import and export files stay metric. New projects start in US customary units if your app language is English (US), otherwise in metric."
+
+[text.fr]
+title = "Unités américaines"
+summary = "Sous Paramètres du projet, Général, vous choisissez désormais des unités métriques ou américaines pour tout le projet."
+details = "Les dimensions, surfaces, poids et températures s'affichent et se saisissent alors en pi, po, pi², lb, oz et °F. Les valeurs enregistrées ne changent pas. Les fichiers d'import et d'export restent métriques. Les nouveaux projets démarrent en unités américaines si la langue de l'application est English (US), sinon en unités métriques."
+
+[text.es]
+title = "Unidades estadounidenses"
+summary = "En Ajustes del proyecto, General, ya puedes elegir unidades métricas o estadounidenses para todo el proyecto."
+details = "Las medidas, superficies, pesos y temperaturas se muestran e introducen entonces en ft, in, ft², lb, oz y °F. Los valores guardados no cambian. Los archivos de importación y exportación siguen siendo métricos. Los proyectos nuevos empiezan en unidades estadounidenses si el idioma de la aplicación es English (US); si no, en métricas."
+
+[text.it]
+title = "Unità di misura statunitensi"
+summary = "In Impostazioni progetto, Generale, ora scegli unità metriche o statunitensi per tutto il progetto."
+details = "Dimensioni, superfici, pesi e temperature si visualizzano e si inseriscono allora in ft, in, ft², lb, oz e °F. I valori salvati non cambiano. I file di importazione ed esportazione restano metrici. I nuovi progetti partono con unità statunitensi se la lingua dell'app è English (US), altrimenti con unità metriche."
+
+[text.pt]
+title = "Unidades norte-americanas"
+summary = "Em Definições do projeto, Geral, já é possível escolher unidades métricas ou norte-americanas para todo o projeto."
+details = "As dimensões, áreas, pesos e temperaturas passam a ser apresentados e introduzidos em ft, pol., ft², lb, oz e °F. Os valores guardados não mudam. Os ficheiros de importação e exportação continuam métricos. Os novos projetos começam em unidades norte-americanas se o idioma da aplicação for English (US); caso contrário, em métricas."
+
+[text.nl]
+title = "Amerikaanse eenheden"
+summary = "Onder Projectinstellingen, Algemeen kies je nu metrische of Amerikaanse eenheden voor het hele project."
+details = "Afmetingen, oppervlakten, gewichten en temperaturen worden dan getoond en ingevoerd in ft, in, ft², lb, oz en °F. Opgeslagen waarden veranderen niet. Import- en exportbestanden blijven metrisch. Nieuwe projecten beginnen met Amerikaanse eenheden als de app-taal English (US) is, anders metrisch."
+
+[text.sv]
+title = "Amerikanska enheter"
+summary = "Under Projektinställningar, Allmänt kan du nu välja metriska eller amerikanska enheter för hela projektet."
+details = "Mått, ytor, vikter och temperaturer visas och anges då i fot, tum, fot², lb, oz och °F. Sparade värden ändras inte. Import- och exportfiler är alltid metriska. Nya projekt börjar med amerikanska enheter om appens språk är English (US), annars med metriska."
