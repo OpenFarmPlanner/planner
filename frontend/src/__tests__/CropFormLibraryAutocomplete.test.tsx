@@ -14,9 +14,23 @@ import { CropForm } from '../crops/CropForm';
 import type { Crop, PublicCrop } from '../api/types';
 import { translatePage } from '../test-utils/translatePage';
 
-vi.mock('../i18n', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: 'de' } }),
-}));
+vi.mock('../i18n', async () => {
+  const { default: deCommon } = await import('../i18n/locales/de/common.json');
+  const { default: deCrops } = await import('../i18n/locales/de/crops.json');
+  const namespaced: Record<string, string> = {
+    'common:errors.unresolvedSave': deCommon.errors.unresolvedSave,
+    'common:validation.speciesInvariantConflict': deCommon.validation.speciesInvariantConflict,
+    'crops:form.cropFamily': deCrops.form.cropFamily,
+    'crops:form.nutrientDemand': deCrops.form.nutrientDemand,
+    'crops:form.rotationBreakYears': deCrops.form.rotationBreakYears,
+  };
+  return {
+    useTranslation: () => ({
+      t: (key: string) => namespaced[key] ?? key,
+      i18n: { resolvedLanguage: 'de' },
+    }),
+  };
+});
 
 const { cropDuplicateCheckMock, publicCropListMock, supplierListMock } = vi.hoisted(() => ({
   cropDuplicateCheckMock: vi.fn().mockResolvedValue({ data: { exists: false } }),
@@ -559,6 +573,242 @@ describe('CropForm library autocomplete (real BasicInfoSection)', () => {
 
       await waitFor(() => expect(rotationBreak).toBeDisabled());
       expect(getNameInput()).toHaveValue('Tomate');
+    });
+  });
+
+  describe('linking an existing free-text variety aligns species-invariant fields with the general crop (#3308)', () => {
+    const getNutrientDemandDisplay = () => {
+      const label = screen.getAllByText('form.nutrientDemand').find((el) => el.tagName === 'LABEL');
+      const formControl = label?.closest('.MuiFormControl-root') as HTMLElement | null;
+      if (!formControl) throw new Error('nutrient demand FormControl not found');
+      return within(formControl).getByRole('combobox');
+    };
+
+    const GENERAL_CROP_WITH_VALUES: Crop = {
+      id: 101,
+      name: 'Tomate',
+      variety: '',
+      crop_species: 7,
+      crop_family: 'Solanaceae',
+      nutrient_demand: 'medium',
+      rotation_break_years: 3,
+    };
+
+    const GENERAL_CROP_EMPTY: Crop = {
+      id: 102,
+      name: 'Tomate',
+      variety: '',
+      crop_species: 7,
+      crop_family: null,
+      nutrient_demand: '',
+      rotation_break_years: null,
+    };
+
+    const LIBRARY_GENERAL_WITH_OTHER_VALUES = {
+      ...GENERAL_TOMATO,
+      crop_family: 'Brassicaceae',
+      nutrient_demand: 'low',
+    } as PublicCrop;
+
+    it('shows the general crop values immediately and strips them on save when a free-text variety held differing values', async () => {
+      mockLibrary([LIBRARY_GENERAL_WITH_OTHER_VALUES, MONEYMAKER]);
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      const variety: Crop = {
+        id: 201,
+        name: 'Tomate',
+        variety: 'Harzfeuer',
+        crop_species: null,
+        crop_family: 'Apiaceae',
+        nutrient_demand: 'high',
+        rotation_break_years: 5,
+      };
+
+      render(
+        <CropForm
+          crop={variety}
+          crops={[GENERAL_CROP_WITH_VALUES, variety]}
+          formKind="variety"
+          onSave={onSave}
+          onCancel={() => {}}
+        />,
+      );
+
+      fireEvent.change(getNameInput(), { target: { value: 'Toma' } });
+      fireEvent.click(await screen.findByRole('option', { name: 'Tomate' }));
+
+      // Even after the library general entry loads with different values,
+      // the project's general crop wins for all three species-invariant fields.
+      await waitFor(() => expect(publicCropListMock).toHaveBeenCalledWith(
+        { crop_species: 7 },
+        expect.any(AbortSignal),
+      ));
+      await waitFor(() => {
+        expect(screen.getByLabelText(/form\.cropFamily/)).toHaveValue('Solanaceae');
+        expect(getNutrientDemandDisplay()).toHaveTextContent('form.nutrientDemandMedium');
+        expect(screen.getByRole('textbox', { name: 'form.rotationBreakYears' })).toHaveValue('3');
+      });
+      expect(screen.getByLabelText(/form\.cropFamily/)).toBeDisabled();
+      expect(screen.getByRole('textbox', { name: 'form.rotationBreakYears' })).toBeDisabled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+      expect(onSave.mock.calls[0][0]).toEqual(expect.objectContaining({
+        crop_species: 7,
+        crop_family: null,
+        nutrient_demand: '',
+        rotation_break_years: null,
+      }));
+    });
+
+    it('lets the project general crop win over the library entry when the variety has no own species-invariant values', async () => {
+      mockLibrary([LIBRARY_GENERAL_WITH_OTHER_VALUES, MONEYMAKER]);
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      const variety: Crop = {
+        id: 202,
+        name: 'Tomate',
+        variety: 'San Marzano',
+        crop_species: null,
+        crop_family: null,
+        nutrient_demand: '',
+        rotation_break_years: null,
+      };
+
+      render(
+        <CropForm
+          crop={variety}
+          crops={[GENERAL_CROP_WITH_VALUES, variety]}
+          formKind="variety"
+          onSave={onSave}
+          onCancel={() => {}}
+        />,
+      );
+
+      fireEvent.change(getNameInput(), { target: { value: 'Toma' } });
+      fireEvent.click(await screen.findByRole('option', { name: 'Tomate' }));
+
+      await waitFor(() => expect(publicCropListMock).toHaveBeenCalledWith(
+        { crop_species: 7 },
+        expect.any(AbortSignal),
+      ));
+      await waitFor(() => {
+        expect(screen.getByLabelText(/form\.cropFamily/)).toHaveValue('Solanaceae');
+        expect(getNutrientDemandDisplay()).toHaveTextContent('form.nutrientDemandMedium');
+        expect(screen.getByRole('textbox', { name: 'form.rotationBreakYears' })).toHaveValue('3');
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+      expect(onSave.mock.calls[0][0]).toEqual(expect.objectContaining({
+        crop_species: 7,
+        crop_family: null,
+        nutrient_demand: '',
+        rotation_break_years: null,
+      }));
+    });
+
+    it('preserves and sends the variety values when the project general crop has none, so they fill the gap', async () => {
+      mockLibrary([LIBRARY_GENERAL_WITH_OTHER_VALUES, MONEYMAKER]);
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      const variety: Crop = {
+        id: 203,
+        name: 'Tomate',
+        variety: 'Ochsenherz',
+        crop_species: null,
+        crop_family: 'Solanaceae',
+        nutrient_demand: 'high',
+        rotation_break_years: 4,
+      };
+
+      render(
+        <CropForm
+          crop={variety}
+          crops={[GENERAL_CROP_EMPTY, variety]}
+          formKind="variety"
+          onSave={onSave}
+          onCancel={() => {}}
+        />,
+      );
+
+      fireEvent.change(getNameInput(), { target: { value: 'Toma' } });
+      fireEvent.click(await screen.findByRole('option', { name: 'Tomate' }));
+
+      await waitFor(() => expect(publicCropListMock).toHaveBeenCalledWith(
+        { crop_species: 7 },
+        expect.any(AbortSignal),
+      ));
+      await waitFor(() => {
+        expect(screen.getByLabelText(/form\.cropFamily/)).toHaveValue('Solanaceae');
+        expect(getNutrientDemandDisplay()).toHaveTextContent('form.nutrientDemandHigh');
+        expect(screen.getByRole('textbox', { name: 'form.rotationBreakYears' })).toHaveValue('4');
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+      expect(onSave.mock.calls[0][0]).toEqual(expect.objectContaining({
+        crop_species: 7,
+        crop_family: 'Solanaceae',
+        nutrient_demand: 'high',
+        rotation_break_years: 4,
+      }));
+    });
+
+    it('shows the translated field error without reporting an incident when the server rejects a stale race', async () => {
+      mockLibrary([MONEYMAKER]);
+      const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+      const onCancel = vi.fn();
+      const onSave = vi.fn().mockRejectedValue({
+        isAxiosError: true,
+        response: {
+          status: 400,
+          data: {
+            nutrient_demand: [
+              'This field belongs to the general crop, which already holds a different value. Change it on the general crop instead.',
+            ],
+            code: 'validation_error',
+            field_errors: {
+              nutrient_demand: [{ code: 'species_invariant_conflict' }],
+            },
+          },
+          headers: { 'x-save-validation': 'crop_update nutrient_demand:species_invariant_conflict' },
+        },
+      });
+      const variety: Crop = {
+        id: 204,
+        name: 'Tomate',
+        variety: 'StaleRace',
+        crop_species: null,
+        nutrient_demand: 'high',
+      };
+
+      try {
+        render(
+          <CropForm
+            crop={variety}
+            crops={[GENERAL_CROP_EMPTY, variety]}
+            formKind="variety"
+            onSave={onSave}
+            onCancel={onCancel}
+          />,
+        );
+
+        fireEvent.change(getNameInput(), { target: { value: 'Toma' } });
+        fireEvent.click(await screen.findByRole('option', { name: 'Tomate' }));
+
+        await waitFor(() => expect(screen.getByRole('textbox', { name: 'form.rotationBreakYears' })).toBeDisabled());
+        fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+
+        expect(await screen.findByText(
+          'Nährstoffbedarf: Dieser Wert gehört zur allgemeinen Kultur, die bereits einen anderen Wert hat. Ändere ihn stattdessen bei der allgemeinen Kultur.',
+        )).toBeInTheDocument();
+        expect(screen.queryByText(/automatisch benachrichtigt/)).not.toBeInTheDocument();
+        expect(send).not.toHaveBeenCalled();
+        expect(onCancel).not.toHaveBeenCalled();
+      } finally {
+        send.mockRestore();
+      }
     });
   });
 });

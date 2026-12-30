@@ -2137,9 +2137,10 @@ class CropSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
             if general is None or is_unset_crop_value(general_value) or general_value == sent_value:
                 promotable.append(field)
             else:
-                errors[field] = (
+                errors[field] = coded(
                     'This field belongs to the general crop, which already holds a different '
-                    'value. Change it on the general crop instead.'
+                    'value. Change it on the general crop instead.',
+                    'species_invariant_conflict',
                 )
         return tuple(promotable)
 

@@ -605,6 +605,61 @@ class OperatorAlertsTest(APITestCase):
                 self.assertEqual(response['X-Save-Validation'], f'crop_update {field}:{code}')
         self.assertFalse(mail.outbox)
 
+    def test_species_invariant_conflict_is_coded_and_stays_quiet(self) -> None:
+        from crops.models import CropSpecies, PlantFamily
+
+        PlantFamily.objects.get_or_create(botanical_name='Apiaceae')
+        PlantFamily.objects.get_or_create(botanical_name='Poaceae')
+        project = Project.objects.create(name='Synthetic')
+        ProjectMembership.objects.create(project=project, user=self.user, role='admin')
+        species = CropSpecies.objects.create(name='Daucus carota')
+        Crop.objects.create(
+            project=project,
+            name='Carrot',
+            variety='',
+            crop_species=species,
+            crop_family_id='Apiaceae',
+            nutrient_demand='medium',
+            rotation_break_years=3,
+        )
+        variety = Crop.objects.create(
+            project=project,
+            name='Carrot',
+            variety='Nantaise',
+            crop_family_id='Poaceae',
+            nutrient_demand='high',
+            rotation_break_years=5,
+        )
+        args = {'format': 'json', 'HTTP_X_PROJECT_ID': str(project.id)}
+        for field, value in (
+            ('crop_family', 'Poaceae'),
+            ('nutrient_demand', 'high'),
+            ('rotation_break_years', 5),
+        ):
+            with self.subTest(field=field):
+                response = self.client.put(
+                    f'/openfarmplanner/api/crops/{variety.id}/',
+                    {
+                        'name': 'Carrot',
+                        'variety': 'Nantaise',
+                        'crop_species': species.id,
+                        field: value,
+                    },
+                    **args,
+                )
+                self.assertEqual(response.status_code, 400)
+                body = response.json()
+                self.assertEqual(body['code'], 'validation_error')
+                self.assertEqual(
+                    body['field_errors'],
+                    {field: [{'code': 'species_invariant_conflict'}]},
+                )
+                self.assertEqual(
+                    response['X-Save-Validation'],
+                    f'crop_update {field}:species_invariant_conflict',
+                )
+        self.assertFalse(mail.outbox)
+
     def test_crop_supplier_data_rejections_preserve_child_codes_and_limits(self) -> None:
         project = Project.objects.create(name='Synthetic')
         ProjectMembership.objects.create(project=project, user=self.user, role='admin')

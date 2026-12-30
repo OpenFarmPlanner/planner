@@ -209,6 +209,88 @@ export function buildInheritedValueBaseline(
   return baseline;
 }
 
+export const SPECIES_INVARIANT_FIELDS = [
+  'crop_family',
+  'nutrient_demand',
+  'rotation_break_years',
+] as const;
+
+export type SpeciesInvariantField = (typeof SPECIES_INVARIANT_FIELDS)[number];
+
+/**
+ * Finds the project's general ("no variety") crop for `cropSpeciesId`,
+ * mirroring `find_general_crop` on the backend.
+ */
+export function findGeneralCropForSpecies(
+  cropSpeciesId: number | null | undefined,
+  crops: readonly Partial<Crop>[] | undefined,
+  excludeId?: number,
+): Partial<Crop> | null {
+  if (cropSpeciesId == null || !crops?.length) {
+    return null;
+  }
+  return crops.find((candidate) => (
+    candidate.crop_species === cropSpeciesId
+    && !(candidate.variety || '').trim()
+    && (excludeId == null || candidate.id !== excludeId)
+  )) ?? null;
+}
+
+/**
+ * Keeps a linked variety's read-only species-invariant fields aligned with the
+ * project's general crop:
+ * - whenever the project's general crop already holds a value, that value wins
+ *   over both the variety's previous value and any library entry value;
+ * - when the general crop has no value for a field, an existing own value on an
+ *   unlinked (or same-species) variety is preserved so saving moves it onto the
+ *   general crop as before; otherwise the incoming draft value fills the gap.
+ */
+export function syncSpeciesInvariantFieldsForLinkedVariety(
+  prev: Partial<Crop>,
+  next: Partial<Crop>,
+  generalCrop: Partial<Crop> | null,
+): Partial<Crop> {
+  const result: Partial<Crop> = { ...next };
+  const record = result as Record<string, unknown>;
+  for (const field of SPECIES_INVARIANT_FIELDS) {
+    const generalValue = generalCrop?.[field];
+    if (!isEmptyCropValue(generalValue)) {
+      record[field] = generalValue;
+    } else if (
+      !isEmptyCropValue(prev[field])
+      && (prev.crop_species == null || prev.crop_species === next.crop_species || isEmptyCropValue(next[field]))
+    ) {
+      record[field] = prev[field];
+    }
+  }
+  return result;
+}
+
+/**
+ * Adds any populated species-invariant values of the linked general crop to
+ * the save baseline so `stripValuesMatchingBaseline` clears them instead of
+ * sending them back as variety overrides.
+ */
+export function withGeneralCropSpeciesInvariantBaseline(
+  baseline: Partial<Crop> | undefined,
+  generalCrop: Partial<Crop> | null | undefined,
+): Partial<Crop> | undefined {
+  if (!generalCrop) {
+    return baseline;
+  }
+  let next: Partial<Crop> | undefined = baseline;
+  for (const field of SPECIES_INVARIANT_FIELDS) {
+    const value = generalCrop[field];
+    if (!isEmptyCropValue(value)) {
+      if (next === baseline) {
+        next = { ...(baseline ?? {}) };
+      }
+      (next as Record<string, unknown>)[field] = value;
+    }
+  }
+  return next;
+}
+
 /**
  * The value a crop effectively plans with: its own, or — for a Sorte that
  * leaves the field unset — the one the backend resolved from its general
