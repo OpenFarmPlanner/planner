@@ -867,14 +867,8 @@ def _edit_review_snapshot(
     )
     notes_original_reference: dict[str, str] | None = None
     if notes_language:
-        descriptions = public_crop.descriptions_by_language()
         original_lang = normalize_language_code(public_crop.original_language_code)
-        if notes_language in descriptions:
-            current_note = descriptions[notes_language]
-        elif notes_language == original_lang:
-            current_note = public_crop.notes or ''
-        else:
-            current_note = ''
+        current_note = public_crop_note_in_language(public_crop, notes_language)[0]
         snapshot['notes'] = current_note
         if (
             is_unset_crop_value(current_note)
@@ -882,9 +876,7 @@ def _edit_review_snapshot(
             and original_lang
             and original_lang != notes_language
         ):
-            original_text = descriptions.get(original_lang)
-            if original_text is None:
-                original_text = public_crop.notes or ''
+            original_text = public_crop_note_in_language(public_crop, original_lang)[0]
             if not is_unset_crop_value(original_text):
                 notes_original_reference = {
                     'language_code': original_lang,
