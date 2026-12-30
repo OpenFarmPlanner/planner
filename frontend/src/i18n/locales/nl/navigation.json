@@ -336,6 +336,7 @@
     "seedDemand": "Hulp voor de zaadbehoefte",
     "youngPlantDemand": "Hulp voor de plantgoedbehoefte",
     "suppliers": "Hulp voor leveranciers",
+    "moderation": "Hulp bij moderatie",
     "openAria": "{{label}} openen"
   },
   "cropActions": {

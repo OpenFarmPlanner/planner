@@ -679,6 +679,11 @@
         "metaTitle": "Conectar asistentes de IA – Manual – OpenFarmPlanner",
         "description": "Conectar Claude, ChatGPT y otros asistentes de IA a un proyecto mediante MCP: inicio de sesión, permisos, desconexión y preguntas de ejemplo."
       },
+      "libraryModeration": {
+        "title": "Moderar la biblioteca de cultivos",
+        "metaTitle": "Moderar la biblioteca de cultivos – Manual – OpenFarmPlanner",
+        "description": "Guía para moderar la biblioteca de cultivos: primera revisión, cómo decidir, comentarios, correcciones y más herramientas."
+      },
       "shortcutsAndGestures": {
         "title": "Atajos de teclado y gestos",
         "metaTitle": "Atajos de teclado y gestos – Manual – OpenFarmPlanner",

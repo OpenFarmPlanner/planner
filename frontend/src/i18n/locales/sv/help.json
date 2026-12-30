@@ -190,6 +190,37 @@
         "pinned": "Värdet är låst lokalt och skrivs inte över vid uppdateringar från grödbiblioteket"
       }
     },
+    "moderation": {
+      "title": "Hjälp med att moderera grödbiblioteket",
+      "intro": "Här granskar du det andra bidrar med till grödbiblioteket.",
+      "sections": [
+        {
+          "title": "Granska bidrag",
+          "points": [
+            "”Granska” öppnar ett bidrag. Värden som hör ihop bildar en grupp, och du bestämmer för varje grupp.",
+            "”Nuvarande” står i biblioteket, ”Föreslaget” är vad bidragsgivaren vill ha.",
+            "”Avbryt” lämnar bidraget öppet, ”Ställ en fråga” frågar bidragsgivaren.",
+            "Bidragsgivaren läser återkopplingen; interna anteckningar ser bara moderatorerna."
+          ]
+        },
+        {
+          "title": "Begrepp",
+          "points": [
+            "Växtart: en växt med egen odling och skörd, till exempel purjolök.",
+            "Synonym: ett annat namn på samma växtart, till exempel ”squash” för zucchini.",
+            "Sort: en variant av en växtart, till exempel körsbärstomat.",
+            "Direktpublicerat: publicerat utan granskning. ”Markera som sett” är inget godkännande.",
+            "Bidragsnivå: avgör vad ett konto får publicera direkt."
+          ]
+        },
+        {
+          "title": "Obs!",
+          "points": [
+            "”Avvisa” på ett förslag om växtart gäller direkt och kan inte ångras."
+          ]
+        }
+      ]
+    },
     "cropLibrary": {
       "title": "Hjälp med grödbiblioteket",
       "intro": "Grödbiblioteket innehåller grödor som användarna har publicerat och som kan användas i flera projekt.",

@@ -14,6 +14,7 @@ import { ModeratorTeamFields } from '../crop-library/components/ModeratorTeamFie
 import { useGuestDemoGuard } from '../auth/useGuestDemoGuard';
 import { useTranslation } from '../i18n';
 import { normalizeLanguageTag } from '../i18n/languages';
+import { ManualChapterLink } from '../manual/ManualChapterLink';
 import { showGlobalSnackbar } from '../utils/globalSnackbar';
 import { SectionAlerts } from './accountSettingsCards';
 import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
@@ -222,6 +223,9 @@ export function AccountSettingsModeratorSection({
         <Stack spacing={1.5}>
           <Alert severity="info" sx={settingsFlatAlertSx}>{t('moderatorRequest.invitation.invited')}</Alert>
           <Typography variant="body2">{t('moderatorRequest.invitation.role')}</Typography>
+          <Box>
+            <ManualChapterLink chapter="library-moderation" />
+          </Box>
           <ModeratorTeamFields
             teamName={teamName}
             languages={languages}

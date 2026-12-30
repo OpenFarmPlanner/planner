@@ -675,6 +675,11 @@
         "metaTitle": "Anslut AI-assistenter – Användarhandbok – OpenFarmPlanner",
         "description": "Anslut Claude, ChatGPT och andra AI-assistenter till ett projekt via MCP. Läs om inloggning, behörigheter och hur du kopplar från en assistent. Här finns även exempel på frågor."
       },
+      "libraryModeration": {
+        "title": "Moderera grödbiblioteket",
+        "metaTitle": "Moderera grödbiblioteket – Användarhandbok – OpenFarmPlanner",
+        "description": "Guide för att moderera grödbiblioteket. Första granskningen, hur du bestämmer, återkoppling, rättelser och fler verktyg."
+      },
       "shortcutsAndGestures": {
         "title": "Kortkommandon och gester",
         "metaTitle": "Kortkommandon och gester – Användarhandbok – OpenFarmPlanner",

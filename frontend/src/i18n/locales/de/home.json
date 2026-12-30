@@ -675,6 +675,11 @@
         "metaTitle": "KI-Assistenten verbinden – Handbuch – OpenFarmPlanner",
         "description": "Claude, ChatGPT und andere KI-Assistenten über MCP mit einem Projekt verbinden: Anmeldung, Berechtigungen, Trennen und Beispielfragen."
       },
+      "libraryModeration": {
+        "title": "Kulturbibliothek moderieren",
+        "metaTitle": "Kulturbibliothek moderieren – Handbuch – OpenFarmPlanner",
+        "description": "Anleitung für die Moderation der Kulturbibliothek: erste Prüfung, Entscheidungshilfen, Rückmeldungen, Korrekturen und weitere Werkzeuge."
+      },
       "shortcutsAndGestures": {
         "title": "Tastenkürzel und Gesten",
         "metaTitle": "Tastenkürzel und Gesten – Handbuch – OpenFarmPlanner",
