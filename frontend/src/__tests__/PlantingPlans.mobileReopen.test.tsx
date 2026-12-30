@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -132,6 +132,13 @@ describe("PlantingPlans mobile edit after a save", () => {
     });
     apiMocks.planList.mockResolvedValue(planResponse(PLAN_BEFORE));
     apiMocks.planUpdate.mockResolvedValue({ data: PLAN_AFTER });
+    apiMocks.remainingArea.mockResolvedValue({
+      data: {
+        bed_id: 101, bed_area_sqm: 10, has_bed_area: true, area_capacity_known: true,
+        overlapping_used_area_sqm: 0, remaining_area_sqm: 10, unallocated_measured_area_sqm: 10,
+        start_date: "2026-05-10", end_date: "2026-07-01", harvest_start_date: null, succession_limit: null,
+      },
+    });
   });
   afterEach(() => restoreViewport());
 
@@ -279,6 +286,321 @@ describe("PlantingPlans phone form in a US customary project (#3231)", () => {
 
   it("keeps the stored area without an edit", async () => {
     expect(await saveArea(null)).toMatchObject({ area_input_value: 3, area_input_unit: "M2" });
+    expect(apiMocks.remainingArea).toHaveBeenCalledWith(expect.objectContaining({ bed_id: 101, exclude_plan_id: 10 }));
+  });
+
+  it("saves the exact ft² bed area when left blank on a US customary bed (#3310)", async () => {
+    apiMocks.remainingArea.mockResolvedValue({
+      data: {
+        bed_id: 101, bed_area_sqm: 23.22576, has_bed_area: true, area_capacity_known: true,
+        overlapping_used_area_sqm: 0, remaining_area_sqm: 23.22576, unallocated_measured_area_sqm: 23.22576,
+        start_date: "2026-05-10", end_date: "2026-07-01", harvest_start_date: null, succession_limit: null,
+      },
+    });
+    render(
+      <MemoryRouter initialEntries={["/app/planting-plans?create=true&cropId=5&bedId=101"]}>
+        <UsCustomaryProject><PlantingPlans /></UsCustomaryProject>
+      </MemoryRouter>,
+    );
+    const dialog = await screen.findByRole("dialog");
+    const user = userEvent.setup();
+    await user.type(within(dialog).getByRole("textbox", { name: /Pflanztermin/ }), "10.05.2026");
+    await user.click(within(dialog).getByRole("button", { name: /Hinzufügen|Erstellen/ }));
+    await waitFor(() => expect(apiMocks.planCreate).toHaveBeenCalledTimes(1));
+    expect(apiMocks.planCreate.mock.calls[0][0]).toMatchObject({ area_usage_sqm: 23.22576 });
+  });
+});
+
+describe("PlantingPlans phone form area and bed capacity (#3310)", () => {
+  const capacityResponse = (overrides: Record<string, unknown> = {}) => ({
+    data: {
+      bed_id: 101,
+      bed_area_sqm: 10,
+      has_bed_area: true,
+      area_capacity_known: true,
+      overlapping_used_area_sqm: 0,
+      remaining_area_sqm: 10,
+      unallocated_measured_area_sqm: 10,
+      start_date: "2026-05-10",
+      end_date: "2026-07-01",
+      harvest_start_date: null,
+      succession_limit: null,
+      ...overrides,
+    },
+  });
+
+  let restoreViewport: () => void;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    apiMocks.planList.mockReset();
+    apiMocks.planUpdate.mockReset();
+    apiMocks.planCreate.mockReset();
+    apiMocks.remainingArea.mockReset();
+    restoreViewport = withPhoneViewport();
+    apiMocks.cropList.mockResolvedValue({
+      data: {
+        results: [
+          { id: 5, name: "Salat", plants_per_m2: 10 },
+          { id: 6, name: "Kürbis" },
+        ],
+      },
+    });
+    apiMocks.locationList.mockResolvedValue({ data: { results: [{ id: 1, name: "Hofgarten" }] } });
+    apiMocks.fieldList.mockResolvedValue({ data: { results: [{ id: 11, name: "Nordfeld", location: 1 }] } });
+    apiMocks.bedList.mockResolvedValue({
+      data: { results: [{ id: 101, name: "Beet 1", field: 11, field_name: "Nordfeld", area_sqm: 10 }] },
+    });
+    apiMocks.planList.mockResolvedValue(planResponse({ ...PLAN_BEFORE, area_usage_sqm: 3, plants_count: 30 }));
+    apiMocks.planUpdate.mockResolvedValue({ data: PLAN_BEFORE });
+    apiMocks.planCreate.mockResolvedValue({ data: { ...PLAN_BEFORE, id: 11, area_usage_sqm: 10 } });
+    apiMocks.remainingArea.mockResolvedValue(capacityResponse());
+  });
+  afterEach(() => restoreViewport());
+
+  const openCreateForm = async (cropId = 5, bedId = 101) => {
+    render(
+      <MemoryRouter initialEntries={[`/app/planting-plans?create=true&cropId=${cropId}&bedId=${bedId}`]}>
+        <PlantingPlans />
+      </MemoryRouter>,
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Anbauplan hinzufügen" });
+    const user = userEvent.setup();
+    return { dialog, user };
+  };
+
+  it("saves the full free bed area when Area is left blank on create", async () => {
+    const { dialog, user } = await openCreateForm();
+    await user.type(within(dialog).getByRole("textbox", { name: /Pflanztermin/ }), "10.05.2026");
+    await user.click(within(dialog).getByRole("button", { name: "Hinzufügen" }));
+
+    await waitFor(() => expect(apiMocks.planCreate).toHaveBeenCalledTimes(1));
+    expect(apiMocks.planCreate.mock.calls[0][0]).toMatchObject({
+      area_input_value: 10,
+      area_input_unit: "M2",
+    });
+    expect(apiMocks.remainingArea).toHaveBeenCalledWith(expect.objectContaining({ bed_id: 101 }));
+    expect(apiMocks.remainingArea.mock.calls[0][0]).not.toHaveProperty("exclude_plan_id");
+    expect(await screen.findByText(/Maximal verfügbare Fläche übernommen:\s*10,00\s*m²/)).toBeInTheDocument();
+  });
+
+  it("saves the full free bed area when Area is 'max' on create", async () => {
+    const { dialog, user } = await openCreateForm();
+    await user.type(within(dialog).getByRole("textbox", { name: /Pflanztermin/ }), "10.05.2026");
+    await user.type(within(dialog).getByRole("textbox", { name: /Fläche/ }), "max");
+    await user.click(within(dialog).getByRole("button", { name: "Hinzufügen" }));
+
+    await waitFor(() => expect(apiMocks.planCreate).toHaveBeenCalledTimes(1));
+    expect(apiMocks.planCreate.mock.calls[0][0]).toMatchObject({
+      area_input_value: 10,
+      area_input_unit: "M2",
+    });
+  });
+
+  it("takes only the free part of a partly occupied bed when Area is blank", async () => {
+    apiMocks.remainingArea.mockResolvedValue(capacityResponse({
+      overlapping_used_area_sqm: 6,
+      remaining_area_sqm: 4,
+      unallocated_measured_area_sqm: 4,
+    }));
+    const { dialog, user } = await openCreateForm();
+    await user.type(within(dialog).getByRole("textbox", { name: /Pflanztermin/ }), "10.05.2026");
+    await user.click(within(dialog).getByRole("button", { name: "Hinzufügen" }));
+
+    await waitFor(() => expect(apiMocks.planCreate).toHaveBeenCalledTimes(1));
+    expect(apiMocks.planCreate.mock.calls[0][0]).toMatchObject({
+      area_input_value: 4,
+      area_input_unit: "M2",
+    });
+  });
+
+  it("saves the free bed area for 'max' and cleared blank Area on edit, excluding itself", async () => {
+    apiMocks.remainingArea.mockResolvedValue(capacityResponse({
+      overlapping_used_area_sqm: 2,
+      remaining_area_sqm: 8,
+      unallocated_measured_area_sqm: 8,
+    }));
+    render(<MemoryRouter><PlantingPlans /></MemoryRouter>);
+    const user = userEvent.setup();
+
+    await user.click(await actionsButton());
+    const dialog1 = await chooseEdit(user);
+    const area1 = within(dialog1).getByRole("textbox", { name: /Fläche/ });
+    await user.clear(area1);
+    await user.type(area1, "max");
+    await user.click(within(dialog1).getByRole("button", { name: "Speichern", exact: true }));
+
+    await waitFor(() => expect(apiMocks.planUpdate).toHaveBeenCalledTimes(1));
+    expect(apiMocks.planUpdate.mock.calls[0][1]).toMatchObject({
+      area_input_value: 8,
+      area_input_unit: "M2",
+    });
+    expect(apiMocks.remainingArea).toHaveBeenCalledWith(expect.objectContaining({ bed_id: 101, exclude_plan_id: 10 }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Anbauplan bearbeiten" })).not.toBeInTheDocument());
+
+    // Clearing Area to blank (even while plants_count still holds the previous value) also uses free area.
+    await user.click(await actionsButton());
+    const dialog2 = await chooseEdit(user);
+    const area2 = within(dialog2).getByRole("textbox", { name: /Fläche/ });
+    await user.clear(area2);
+    await user.click(within(dialog2).getByRole("button", { name: "Speichern", exact: true }));
+
+    await waitFor(() => expect(apiMocks.planUpdate).toHaveBeenCalledTimes(2));
+    expect(apiMocks.planUpdate.mock.calls[1][1]).toMatchObject({
+      area_input_value: 8,
+      area_input_unit: "M2",
+    });
+  });
+
+  it("blocks saving on a full bed, shows the table's dialog, and keeps form entries on cancel or Escape", async () => {
+    apiMocks.remainingArea.mockResolvedValue(capacityResponse({
+      overlapping_used_area_sqm: 10,
+      remaining_area_sqm: 0,
+      unallocated_measured_area_sqm: 0,
+    }));
+    const { dialog, user } = await openCreateForm();
+    await user.type(within(dialog).getByRole("textbox", { name: /Pflanztermin/ }), "10.05.2026");
+    await user.type(within(dialog).getByRole("textbox", { name: /Notizen/ }), "Spätsatz");
+    await user.click(within(dialog).getByRole("button", { name: "Hinzufügen" }));
+
+    const validationDialog = await screen.findByRole("dialog", {
+      name: "Für dieses Beet ist im gewählten Zeitraum keine freie Fläche verfügbar.",
+    });
+    expect(validationDialog).toBeInTheDocument();
+    expect(within(validationDialog).getByText(/Beetfläche:\s*10,00\s*m²/)).toBeInTheDocument();
+    expect(within(validationDialog).getByText(/Bereits belegt:\s*10,00\s*m²/)).toBeInTheDocument();
+    expect(apiMocks.planCreate).not.toHaveBeenCalled();
+
+    // Cancel keeps the phone form open with all user entries intact.
+    await user.click(within(validationDialog).getByRole("button", { name: "Abbrechen" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", {
+      name: "Für dieses Beet ist im gewählten Zeitraum keine freie Fläche verfügbar.",
+    })).not.toBeInTheDocument());
+
+    const formDialog = screen.getByRole("dialog", { name: "Anbauplan hinzufügen" });
+    expect(within(formDialog).getByRole("textbox", { name: /Pflanztermin/ })).toHaveValue("10.05.2026");
+    expect(within(formDialog).getByRole("textbox", { name: /Notizen/ })).toHaveValue("Spätsatz");
+
+    // Same for explicit "max" + Escape dismisses only the validation dialog.
+    await user.type(within(formDialog).getByRole("textbox", { name: /Fläche/ }), "max");
+    await user.click(within(formDialog).getByRole("button", { name: "Hinzufügen" }));
+    const secondValidation = await screen.findByRole("dialog", {
+      name: "Für dieses Beet ist im gewählten Zeitraum keine freie Fläche verfügbar.",
+    });
+    fireEvent.keyDown(secondValidation, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", {
+      name: "Für dieses Beet ist im gewählten Zeitraum keine freie Fläche verfügbar.",
+    })).not.toBeInTheDocument());
+    expect(screen.getByRole("dialog", { name: "Anbauplan hinzufügen" })).toBeInTheDocument();
+    expect(within(formDialog).getByRole("textbox", { name: /Fläche/ })).toHaveValue("max");
+    expect(apiMocks.planCreate).not.toHaveBeenCalled();
+  });
+
+  it("offers applying remaining area when explicit area exceeds free area, and saves on confirm", async () => {
+    apiMocks.remainingArea.mockResolvedValue(capacityResponse({
+      overlapping_used_area_sqm: 6,
+      remaining_area_sqm: 4,
+      unallocated_measured_area_sqm: 4,
+    }));
+    const { dialog, user } = await openCreateForm();
+    await user.type(within(dialog).getByRole("textbox", { name: /Pflanztermin/ }), "10.05.2026");
+    await user.type(within(dialog).getByRole("textbox", { name: /Fläche/ }), "7");
+    await user.click(within(dialog).getByRole("button", { name: "Hinzufügen" }));
+
+    const validationDialog = await screen.findByRole("dialog", {
+      name: "Die angegebene Fläche überschreitet die verfügbare Restfläche dieses Beets.",
+    });
+    expect(within(validationDialog).getByText(/Verfügbare Restfläche:\s*4,00\s*m²/)).toBeInTheDocument();
+    expect(within(validationDialog).getByText(/Angefragt:\s*7,00\s*m²/)).toBeInTheDocument();
+    expect(apiMocks.planCreate).not.toHaveBeenCalled();
+
+    await user.click(within(validationDialog).getByRole("button", { name: "Restfläche übernehmen" }));
+
+    await waitFor(() => expect(apiMocks.planCreate).toHaveBeenCalledTimes(1));
+    expect(apiMocks.planCreate.mock.calls[0][0]).toMatchObject({
+      area_input_value: 4,
+      area_input_unit: "M2",
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("offers applying bed area when explicit area exceeds total bed size", async () => {
+    const { dialog, user } = await openCreateForm();
+    await user.type(within(dialog).getByRole("textbox", { name: /Pflanztermin/ }), "10.05.2026");
+    await user.type(within(dialog).getByRole("textbox", { name: /Fläche/ }), "15");
+    await user.click(within(dialog).getByRole("button", { name: "Hinzufügen" }));
+
+    const validationDialog = await screen.findByRole("dialog", {
+      name: "Die angegebene Fläche überschreitet die Größe dieses Beets.",
+    });
+    await user.click(within(validationDialog).getByRole("button", { name: "Beetfläche übernehmen" }));
+
+    await waitFor(() => expect(apiMocks.planCreate).toHaveBeenCalledTimes(1));
+    expect(apiMocks.planCreate.mock.calls[0][0]).toMatchObject({
+      area_input_value: 10,
+      area_input_unit: "M2",
+    });
+  });
+
+  it("asks for an explicit area when individual plants make remaining area unknown", async () => {
+    apiMocks.remainingArea.mockResolvedValue(capacityResponse({
+      area_capacity_known: false,
+      overlapping_used_area_sqm: 4,
+      remaining_area_sqm: null,
+      unallocated_measured_area_sqm: 6,
+    }));
+    const { dialog, user } = await openCreateForm();
+    await user.type(within(dialog).getByRole("textbox", { name: /Pflanztermin/ }), "10.05.2026");
+    await user.click(within(dialog).getByRole("button", { name: "Hinzufügen" }));
+
+    expect(await screen.findByText(/Gib eine Fläche ein.*Restfläche unbekannt/)).toBeInTheDocument();
+    expect(apiMocks.planCreate).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Anbauplan hinzufügen" })).toBeInTheDocument();
+  });
+
+  it("saves without area on a bed without dimensions", async () => {
+    apiMocks.bedList.mockResolvedValue({
+      data: { results: [{ id: 101, name: "Beet ohne Maße", field: 11, field_name: "Nordfeld", area_sqm: null }] },
+    });
+    apiMocks.remainingArea.mockResolvedValue(capacityResponse({
+      has_bed_area: false,
+      bed_area_sqm: 0,
+      remaining_area_sqm: null,
+      unallocated_measured_area_sqm: null,
+    }));
+    const { dialog, user } = await openCreateForm();
+    await user.type(within(dialog).getByRole("textbox", { name: /Pflanztermin/ }), "10.05.2026");
+    await user.click(within(dialog).getByRole("button", { name: "Hinzufügen" }));
+
+    await waitFor(() => expect(apiMocks.planCreate).toHaveBeenCalledTimes(1));
+    expect(apiMocks.planCreate.mock.calls[0][0]).not.toHaveProperty("area_input_value");
+    expect(apiMocks.planCreate.mock.calls[0][0]).not.toHaveProperty("area_usage_sqm");
+  });
+
+  it("keeps a plant-count-only entry for a crop without spacing instead of taking free bed area", async () => {
+    const { dialog, user } = await openCreateForm(6, 101);
+    await user.type(within(dialog).getByRole("textbox", { name: /Pflanztermin/ }), "10.05.2026");
+    await user.type(within(dialog).getByRole("textbox", { name: /Pflanzen/ }), "40");
+    await user.click(within(dialog).getByRole("button", { name: "Hinzufügen" }));
+
+    await waitFor(() => expect(apiMocks.planCreate).toHaveBeenCalledTimes(1));
+    expect(apiMocks.planCreate.mock.calls[0][0]).toMatchObject({
+      area_input_value: 40,
+      area_input_unit: "PLANTS",
+    });
     expect(apiMocks.remainingArea).not.toHaveBeenCalled();
+  });
+
+  it("checks capacity when a plant count implies an area exceeding the bed", async () => {
+    const { dialog, user } = await openCreateForm(5, 101);
+    await user.type(within(dialog).getByRole("textbox", { name: /Pflanztermin/ }), "10.05.2026");
+    await user.type(within(dialog).getByRole("textbox", { name: /Pflanzen/ }), "200");
+    await user.click(within(dialog).getByRole("button", { name: "Hinzufügen" }));
+
+    const validationDialog = await screen.findByRole("dialog", {
+      name: "Die angegebene Fläche überschreitet die Größe dieses Beets.",
+    });
+    expect(within(validationDialog).getByText(/Angefragt:\s*20,00\s*m²/)).toBeInTheDocument();
+    expect(apiMocks.planCreate).not.toHaveBeenCalled();
   });
 });
