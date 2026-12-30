@@ -1899,6 +1899,7 @@
         "restore": "Restaurar",
         "restoreSuccess": "«{{name}}» foi restaurada e está novamente publicada.",
         "restoreError": "Não foi possível restaurar a cultura.",
+        "restoreSpeciesRejected": "A espécie cultivada foi rejeitada. O registo não pode ser publicado sob esta espécie.",
         "restoreSpeciesRetired": "A cultura pertence a uma espécie cultivada juntada ou substituída e não pode ser restaurada.",
         "loadError": "Não foi possível carregar as culturas removidas.",
         "reason": "Motivo",

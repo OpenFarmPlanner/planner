@@ -2749,8 +2749,13 @@ three affected actions are blocked on both sides:
   `species_rejected`) — or, if the acting moderator happens to be the
   entry's own contributor, the self-service withdrawal path instead, since
   `remove_public_crop()` checks contributorship before moderator rights.
-  Both are non-destructive and reversible from the moderation queue's
-  "removed"/reinstatement flow. This exists because
+  Both are non-destructive: the entry stays in the moderation queue's
+  "removed" list, and `restore/` refuses it with 400 `crop_species_rejected`
+  while the species remains `REJECTED` (otherwise
+  `visible_public_crop_species_query()` would still hide the republished entry
+  while dropping it from the removed list). Once the species is proposed again
+  or approved, the entry can be restored from the moderation queue or the
+  library page (#3399). This exists because
   `PublicCrop.display_name()` always defers to the linked species' name
   (see below) — without this cleanup, an entry published while a proposal was
   still under review would keep showing the rejected species' name forever.
@@ -3099,8 +3104,11 @@ The status-change API lives on `/api/public-crops/<id>/`:
   or restore action without exposing unpublished entries to other users.
 - `restore/` is the inverse of a moderator removal: it puts a `withdrawn` or
   `removed` entry back into `published`. It is the action behind the "removed
-  entries" table on `/app/public-library-moderation`, so a wrong removal does
-  not need a database fix.
+  entries" table on `/app/public-library-moderation` and the unavailable-entry
+  view on `/app/crop-library`, so a wrong removal does not need a database fix.
+  It refuses entries on a rejected species (400 `crop_species_rejected`, until
+  the species is proposed again or approved, #3399) or on a retired species
+  (400 `crop_species_retired`, #2762).
 - `hard-delete/` is staff-only and intentionally narrow. It is blocked when
   the public entry has imported project copies or source-project provenance;
   ordinary cleanup and moderation should use `removed` instead.
