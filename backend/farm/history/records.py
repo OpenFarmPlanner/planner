@@ -229,6 +229,11 @@ def _parse_revision_decimal(value: Any) -> Decimal | None:
     return None
 
 
+# Snapshots cut times to milliseconds. A time in the first millisecond of a second is
+# written as ".000Z", but as "Z" once a record was restored from its snapshot.
+_TIMESTAMP_REVISION_FIELDS = frozenset({'created_at', 'updated_at'})
+
+
 def _same_revision_value(field: str, left: Any, right: Any) -> bool:
     if left == right:
         return True
@@ -237,6 +242,8 @@ def _same_revision_value(field: str, left: Any, right: Any) -> bool:
         right_dec = _parse_revision_decimal(right)
         if left_dec is not None and right_dec is not None:
             return left_dec == right_dec
+    if field in _TIMESTAMP_REVISION_FIELDS and isinstance(left, str) and isinstance(right, str):
+        return left.replace('.000', '') == right.replace('.000', '')
     return False
 
 
