@@ -1596,6 +1596,47 @@ describe('PublicLibraryModerationPage', () => {
     await waitFor(() => expect(apiMocks.publicCropRestore).toHaveBeenCalledWith(9));
   });
 
+  it('keeps an entry in the removed list and explains when its crop species was rejected (#3399)', async () => {
+    const user = userEvent.setup();
+    const snackbars: GlobalSnackbarDetail[] = [];
+    const recordSnackbar = (event: Event) => snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+    window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    try {
+      apiMocks.publicCropList.mockResolvedValue({
+        data: {
+          results: [
+            {
+              id: 11,
+              name: 'Scheinkultur',
+              variety: 'Früh',
+              status: 'removed',
+              removal_reason: 'species_rejected',
+              updated_at: '2026-12-30T08:00:00Z',
+            },
+          ],
+        },
+      });
+      apiMocks.publicCropRestore.mockRejectedValueOnce({
+        isAxiosError: true,
+        response: { status: 400, data: { code: 'crop_species_rejected' } },
+      });
+      renderPage(tabPath('published'));
+
+      expect(await screen.findByText('Scheinkultur · Früh')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Wiederherstellen' }));
+
+      await waitFor(() => expect(apiMocks.publicCropRestore).toHaveBeenCalledWith(11));
+      await waitFor(() => expect(snackbars).toHaveLength(1));
+      expect(snackbars[0]).toEqual({
+        message: 'Die Kulturart wurde abgelehnt. Der Eintrag kann unter dieser Kulturart nicht veröffentlicht werden.',
+        severity: 'error',
+      });
+      expect(screen.getByText('Scheinkultur · Früh')).toBeInTheDocument();
+    } finally {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    }
+  });
+
   it('renders a localized removal reason for withdrawn new-publish proposals', async () => {
     apiMocks.publicCropList.mockResolvedValue({
       data: {

@@ -1843,6 +1843,7 @@
         "restore": "Herstellen",
         "restoreSuccess": "‘{{name}}’ is hersteld en opnieuw gepubliceerd.",
         "restoreError": "Het gewas kon niet worden hersteld.",
+        "restoreSpeciesRejected": "De gewassoort is afgewezen. Het item kan niet onder deze gewassoort worden gepubliceerd.",
         "restoreSpeciesRetired": "Het gewas hoort bij een samengevoegde of vervangen gewassoort en kan niet worden hersteld.",
         "loadError": "De verwijderde gewassen konden niet worden geladen.",
         "reason": "Reden",
