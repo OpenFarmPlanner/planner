@@ -1,0 +1,27 @@
+id = "3345-crop-library-four-texts"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "In der Kulturbibliothek stimmen nun Pluralformen, Einheiten im Tooltip lokal fixierter Abstände, die Ablehnungsliste und der schwedische Hilfetext."
+
+[text.en]
+summary = "In the crop library, bulk-update plurals, units in tooltips for locally pinned spacings, the rejected-list intro and the Swedish guide now match the app."
+
+[text.fr]
+summary = "Dans la bibliothèque de cultures, les pluriels, les unités des espacements épinglés, le texte des refus et le guide suédois sont désormais exacts."
+
+[text.es]
+summary = "En la biblioteca de cultivos, los plurales, las unidades de distancias fijadas, el texto de contribuciones rechazadas y la guía sueca ya son correctos."
+
+[text.it]
+summary = "Nella biblioteca delle colture, plurali, unità nei suggerimenti per distanze fissate, testo dei contributi rifiutati e guida svedese ora sono corretti."
+
+[text.pt]
+summary = "Na biblioteca de culturas, os plurais, as unidades de distâncias fixadas, o texto das contribuições rejeitadas e o guia sueco estão agora corretos."
+
+[text.nl]
+summary = "In de gewassenbibliotheek kloppen nu meervoudsvormen, eenheden bij vastgezette afstanden, de tekst bij afgewezen bijdragen en de Zweedse handleiding."
+
+[text.sv]
+summary = "I grödbiblioteket stämmer nu pluralformer, enheter för lokalt låsta avstånd, texten för avvisade bidrag och vyn i den svenska handboken."

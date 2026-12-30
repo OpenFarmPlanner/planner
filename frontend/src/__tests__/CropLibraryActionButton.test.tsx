@@ -4,6 +4,7 @@ import { CropLibraryActionButton } from '../crops/CropLibraryActionButton';
 import { usePublicCropUpdate } from '../crops/usePublicCropUpdate';
 import type { Crop } from '../api/types';
 import i18n from '../i18n/config';
+import { UsCustomaryProject } from './helpers/unitSystem';
 
 const apiMocks = vi.hoisted(() => ({ publicUpdate: vi.fn() }));
 
@@ -138,6 +139,30 @@ describe('CropLibraryActionButton', () => {
     fireEvent.mouseOver(chip);
     expect(await screen.findByRole('tooltip', {}, { timeout: 4000 }))
       .toHaveTextContent('Lokal fixiert: Wachstumsdauer (Tage).');
+  });
+
+  it('shows pinned spacing fields in form units (cm in metric, in in US customary) on the "Aktuell" tooltip (#3345)', async () => {
+    const pinnedCrop: Crop = {
+      ...baseCrop,
+      source_public_crop: 9,
+      public_publish_blocked_reason: 'no_local_changes',
+      library_pinned_fields: ['distance_within_row_m', 'row_spacing_m'],
+    };
+
+    const { unmount } = render(<Harness crop={pinnedCrop} onPublish={vi.fn()} />);
+    fireEvent.mouseOver(screen.getByTestId('crop-detail-library-status'));
+    expect(await screen.findByRole('tooltip', {}, { timeout: 4000 }))
+      .toHaveTextContent('Lokal fixiert: Pflanzabstand (cm), Reihenabstand (cm).');
+    unmount();
+
+    render(
+      <UsCustomaryProject>
+        <Harness crop={pinnedCrop} onPublish={vi.fn()} />
+      </UsCustomaryProject>,
+    );
+    fireEvent.mouseOver(screen.getByTestId('crop-detail-library-status'));
+    expect(await screen.findByRole('tooltip', {}, { timeout: 4000 }))
+      .toHaveTextContent('Lokal fixiert: Pflanzabstand (in), Reihenabstand (in).');
   });
 
   it('replaces the pull button with a clickable "Update abgelehnt" chip after a decline', async () => {

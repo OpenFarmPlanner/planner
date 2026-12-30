@@ -708,4 +708,36 @@ describe('CropBulkLibraryUpdateDialog', () => {
       .toHaveStyle({ flexGrow: '1' });
     expect(screen.getByTestId('bulk-library-decision-10-notes-pin')).toHaveStyle({ flexGrow: '1' });
   });
+
+  it.each([
+    [1, 1, 'Umgang mit 1 abweichendem lokalen Wert (1 Kultur)'],
+    [2, 1, 'Umgang mit 2 abweichenden lokalen Werten (1 Kultur)'],
+    [2, 2, 'Umgang mit 2 abweichenden lokalen Werten (2 Kulturen)'],
+  ] as const)(
+    'pluralizes conflict count (%i) and crop count (%i) independently in the conflict heading (#3345)',
+    async (conflictCount, cropsWithConflictsCount, expectedHeading) => {
+      const preview = makeConflictPreview();
+      api.bulkLibraryUpdatePreview.mockResolvedValue({
+        data: {
+          ...preview,
+          summary: {
+            ...preview.summary,
+            conflict_count: conflictCount,
+            crops_with_conflicts_count: cropsWithConflictsCount,
+          },
+        },
+      });
+
+      render(
+        <CropBulkLibraryUpdateDialog
+          target={{ expected_project_id: 7, crop_ids: [10] }}
+          onClose={vi.fn()}
+          onComplete={vi.fn()}
+        />,
+      );
+
+      const strategyBox = await screen.findByTestId('bulk-library-conflict-strategy');
+      expect(within(strategyBox).getByText(expectedHeading)).toBeInTheDocument();
+    },
+  );
 });
