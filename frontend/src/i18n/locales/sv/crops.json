@@ -1586,6 +1586,7 @@
           "base": "Vid inskickandet",
           "proposed": "Föreslaget",
           "withoutValue": "Utan det här värdet",
+          "notesOriginalReference": "Originalanteckningar ({{language}})",
           "changes": {
             "added": "Nytt",
             "changed": "Ändrad",

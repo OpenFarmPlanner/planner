@@ -1636,6 +1636,7 @@
           "base": "All’invio",
           "proposed": "Proposto",
           "withoutValue": "Senza questo valore",
+          "notesOriginalReference": "Note originali ({{language}})",
           "changes": {
             "added": "Nuovo",
             "changed": "Modificato",

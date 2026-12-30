@@ -39,6 +39,8 @@ To approve, at least one group must be applied. For a new entry, its name and cr
 
 If the exact same value from the same contributor was previously not accepted for this entry, the dialog marks the field with **Previously not accepted**, the date, the earlier feedback and the link **Open earlier contribution** (with its decision and messages). The hint does not appear for a changed value, or after an undone approval or reopened rejection.
 
+When a contribution adds notes in a language the entry does not have yet, the group also shows the entry's **Original notes** with their language as a reference alongside **Current** (**Not set**); the decision applies only to the proposed language version.
+
 ### When values have changed in the meantime
 
 If a value was changed in the library after the proposal, you see **When submitted**, **Current** and **Proposed**. **Keep current value** is preselected; **Use proposed value** replaces the newer value. If the entry changes while you are reviewing, nothing is saved and you review the new state. If the entry's crop species or status changed, or an old version is to be restored, you can only reject a conflict.

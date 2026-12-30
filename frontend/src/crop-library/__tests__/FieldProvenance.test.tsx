@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { PublicCrop, PublicCropFieldProvenance, PublicCropProposalReview } from '../../api/types';
@@ -487,5 +487,161 @@ describe('ChangeProposalGroupReview provenance context (#2418)', () => {
       />,
     );
     expect(screen.queryByTestId('proposal-group-notes-language-notes')).not.toBeInTheDocument();
+  });
+
+  it('shows original-language notes as a read-only reference only when adding a new language version (#3392)', () => {
+    const newLanguageReview: PublicCropProposalReview = {
+      proposal: 9,
+      proposal_updated_at: '2026-06-01T12:00:00Z',
+      kind: 'edit',
+      status: 'approvable',
+      base_status: 'recorded',
+      base_version: 1,
+      current_version: 1,
+      bulk_eligible: true,
+      inherited: {},
+      inherits_from: null,
+      identity_conflict: null,
+      decisions: [],
+      groups: [
+        {
+          key: 'notes',
+          fields: ['notes'],
+          status: 'apply',
+          base: { notes: { value: '', effective: '', inherited_from: null } },
+          current: { notes: { value: '', effective: '', inherited_from: null } },
+          proposed: { notes: 'Kräftige Sorte, regelmäßig gießen.' },
+          changes: { notes: 'added' },
+          decidable: true,
+          rejectable: true,
+          notes_language_code: 'de',
+          notes_original_reference: {
+            language_code: 'en',
+            text: 'Vigorous variety, water regularly.',
+          },
+        },
+      ],
+    };
+
+    const { rerender } = render(<ChangeProposalGroupReview review={newLanguageReview} />);
+    const groupCard = screen.getByTestId('proposal-group');
+    expect(within(groupCard).getByTestId('proposal-group-notes-language-notes')).toHaveTextContent('Deutsch');
+    expect(within(groupCard).getByText('Neu')).toBeInTheDocument();
+    expect(within(groupCard).getByText('Kräftige Sorte, regelmäßig gießen.')).toBeInTheDocument();
+    expect(within(groupCard).getByText('Nicht gesetzt')).toBeInTheDocument();
+
+    const referenceBox = within(groupCard).getByTestId('proposal-group-notes-original-reference');
+    expect(referenceBox).toHaveTextContent('Originalnotizen (Englisch)');
+    expect(referenceBox).toHaveTextContent('Vigorous variety, water regularly.');
+    // Short text shows no expand toggle.
+    expect(within(referenceBox).queryByRole('button', { name: 'Ganzen Text anzeigen' })).not.toBeInTheDocument();
+
+    // Modifying an existing language version: no reference box is rendered.
+    rerender(
+      <ChangeProposalGroupReview
+        review={{
+          ...newLanguageReview,
+          groups: [
+            {
+              ...newLanguageReview.groups[0],
+              current: { notes: { value: 'Bestehende deutsche Notizen.', effective: 'Bestehende deutsche Notizen.', inherited_from: null } },
+              changes: { notes: 'changed' },
+              notes_original_reference: null,
+            },
+          ],
+        }}
+      />,
+    );
+    expect(screen.queryByTestId('proposal-group-notes-original-reference')).not.toBeInTheDocument();
+    expect(screen.getByText('Bestehende deutsche Notizen.')).toBeInTheDocument();
+
+    // Entry without notes in any language: no reference box is rendered.
+    rerender(
+      <ChangeProposalGroupReview
+        review={{
+          ...newLanguageReview,
+          groups: [
+            {
+              ...newLanguageReview.groups[0],
+              notes_original_reference: null,
+            },
+          ],
+        }}
+      />,
+    );
+    expect(screen.queryByTestId('proposal-group-notes-original-reference')).not.toBeInTheDocument();
+  });
+
+  it('expands and collapses long original-language reference notes via "Ganzen Text anzeigen" (#3392)', async () => {
+    const user = userEvent.setup();
+    const callbacks: ResizeObserverCallback[] = [];
+    const OriginalResizeObserver = globalThis.ResizeObserver;
+    class MockResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe() { /* noop */ }
+      unobserve() { /* noop */ }
+      disconnect() { /* noop */ }
+    }
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+
+    try {
+      const longText = Array.from({ length: 8 }, (_, index) => `Line ${index + 1}: Sow in fertile soil.`).join('\n');
+      const review: PublicCropProposalReview = {
+        proposal: 10,
+        proposal_updated_at: '2026-06-01T12:00:00Z',
+        kind: 'edit',
+        status: 'approvable',
+        base_status: 'recorded',
+        base_version: 1,
+        current_version: 1,
+        bulk_eligible: true,
+        inherited: {},
+        inherits_from: null,
+        identity_conflict: null,
+        decisions: [],
+        groups: [
+          {
+            key: 'notes',
+            fields: ['notes'],
+            status: 'apply',
+            base: { notes: { value: '', effective: '', inherited_from: null } },
+            current: { notes: { value: '', effective: '', inherited_from: null } },
+            proposed: { notes: 'Lange deutsche Übersetzung.' },
+            changes: { notes: 'added' },
+            decidable: true,
+            rejectable: true,
+            notes_language_code: 'de',
+            notes_original_reference: {
+              language_code: 'en',
+              text: longText,
+            },
+          },
+        ],
+      };
+
+      render(<ChangeProposalGroupReview review={review} />);
+      const referenceBox = screen.getByTestId('proposal-group-notes-original-reference');
+      const textEl = within(referenceBox).getByText(/Line 1: Sow in fertile soil\./);
+      Object.defineProperty(textEl, 'clientHeight', { configurable: true, value: 80 });
+      Object.defineProperty(textEl, 'scrollHeight', { configurable: true, value: 200 });
+
+      act(() => {
+        callbacks.forEach((cb) => cb([], {} as ResizeObserver));
+      });
+
+      const showMore = within(referenceBox).getByRole('button', { name: 'Ganzen Text anzeigen' });
+      expect(showMore).toHaveAttribute('aria-expanded', 'false');
+
+      await user.click(showMore);
+      const showLess = within(referenceBox).getByRole('button', { name: 'Weniger anzeigen' });
+      expect(showLess).toHaveAttribute('aria-expanded', 'true');
+
+      await user.click(showLess);
+      expect(within(referenceBox).getByRole('button', { name: 'Ganzen Text anzeigen' })).toHaveAttribute('aria-expanded', 'false');
+    } finally {
+      globalThis.ResizeObserver = OriginalResizeObserver;
+    }
   });
 });

@@ -41,7 +41,11 @@ from farm.services.public_crop_proposals import (
     edit_proposal_base,
     review_change_proposal,
 )
-from farm.services.public_crops import update_public_crop_directly
+from farm.services.public_crops import (
+    NOTES_LANGUAGE_KEY,
+    set_public_crop_note_translation,
+    update_public_crop_directly,
+)
 from farm.tests.api_base import User
 from notifications.models import Notification
 
@@ -2540,3 +2544,151 @@ class PublicCropProposalReopenTest(ProposalReviewCase):
         self.assertEqual(draft_conflict.data['code'], 'proposal_reopen_conflict')
         draft.refresh_from_db()
         self.assertEqual(draft.status, PublicCrop.STATUS_PUBLISHED)
+
+
+class NotesOriginalReferenceReviewTest(ProposalReviewCase):
+    """Original-language notes reference when adding a new language version (#3392)."""
+
+    def _submit_notes(
+        self,
+        entry: PublicCrop,
+        text: str,
+        language_code: str | None,
+    ) -> PublicCropChangeProposal:
+        proposed_data: dict[str, Any] = {'notes': text}
+        if language_code is not None:
+            proposed_data[NOTES_LANGUAGE_KEY] = language_code
+        entry.refresh_from_db()
+        return PublicCropChangeProposal.objects.create(
+            public_crop=entry,
+            proposed_by=self.contributor,
+            summary='Notes contribution',
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            proposed_data=proposed_data,
+            **edit_proposal_base(entry, ['notes'], notes_language_code=language_code),
+        )
+
+    def _notes_group(self, proposal: PublicCropChangeProposal) -> dict[str, Any]:
+        review = self._review(proposal)
+        return next(group for group in review['groups'] if group['key'] == 'notes')
+
+    def _reject(self, proposal: PublicCropChangeProposal, **body: Any):
+        proposal.refresh_from_db()
+        return self.client.post(
+            f'{API}{proposal.public_crop_id}/change-proposals/{proposal.pk}/reject/',
+            {'review_note': 'Not needed.', **body},
+            format='json',
+        )
+
+    def test_new_language_version_includes_original_notes_reference(self) -> None:
+        entry = self._entry(
+            variety='English Only',
+            original_language_code='en',
+            notes='Sow directly in cool soil.',
+        )
+        set_public_crop_note_translation(entry, 'en', 'Sow directly in cool soil.')
+        proposal = self._submit_notes(entry, 'Direkt in kühlen Boden säen.', 'de')
+
+        group = self._notes_group(proposal)
+        self.assertEqual(group['notes_language_code'], 'de')
+        self.assertEqual(group['current']['notes']['value'], '')
+        self.assertEqual(group['changes']['notes'], 'added')
+        self.assertEqual(
+            group['notes_original_reference'],
+            {'language_code': 'en', 'text': 'Sow directly in cool soil.'},
+        )
+
+    def test_new_language_version_falls_back_to_entry_notes_without_translation_row(self) -> None:
+        entry = self._entry(
+            variety='Legacy English',
+            original_language_code='en',
+            notes='Legacy English notes.',
+        )
+        proposal = self._submit_notes(entry, 'Deutsche Version.', 'de')
+
+        group = self._notes_group(proposal)
+        self.assertEqual(
+            group['notes_original_reference'],
+            {'language_code': 'en', 'text': 'Legacy English notes.'},
+        )
+
+    def test_modifying_existing_language_version_omits_reference(self) -> None:
+        entry = self._entry(
+            variety='Bilingual',
+            original_language_code='en',
+            notes='English original.',
+        )
+        set_public_crop_note_translation(entry, 'en', 'English original.')
+        set_public_crop_note_translation(entry, 'de', 'Bestehende deutsche Notiz.')
+        proposal = self._submit_notes(entry, 'Aktualisierte deutsche Notiz.', 'de')
+
+        group = self._notes_group(proposal)
+        self.assertEqual(group['notes_language_code'], 'de')
+        self.assertEqual(group['current']['notes']['value'], 'Bestehende deutsche Notiz.')
+        self.assertIsNone(group['notes_original_reference'])
+
+    def test_modifying_original_language_omits_reference(self) -> None:
+        entry = self._entry(
+            variety='Original Edit',
+            original_language_code='en',
+            notes='English original.',
+        )
+        set_public_crop_note_translation(entry, 'en', 'English original.')
+        proposal = self._submit_notes(entry, 'Improved English original.', 'en')
+
+        group = self._notes_group(proposal)
+        self.assertEqual(group['notes_language_code'], 'en')
+        self.assertIsNone(group['notes_original_reference'])
+
+    def test_entry_without_notes_or_without_original_notes_omits_reference(self) -> None:
+        empty_entry = self._entry(variety='No Notes', original_language_code='en', notes='')
+        empty_proposal = self._submit_notes(empty_entry, 'Erste deutsche Notiz.', 'de')
+        self.assertIsNone(self._notes_group(empty_proposal)['notes_original_reference'])
+
+        # Original language has no notes, even though another language translation exists.
+        other_lang_entry = self._entry(
+            variety='Other Lang Only', original_language_code='en', notes='',
+        )
+        set_public_crop_note_translation(other_lang_entry, 'fr', 'Notes en français.')
+        other_lang_proposal = self._submit_notes(other_lang_entry, 'Deutsche Notiz.', 'de')
+        self.assertIsNone(self._notes_group(other_lang_proposal)['notes_original_reference'])
+
+    def test_legacy_proposal_without_notes_language_omits_reference(self) -> None:
+        entry = self._entry(
+            variety='Legacy Proposal',
+            original_language_code='en',
+            notes='English original.',
+        )
+        proposal = self._submit_notes(entry, 'Updated text.', None)
+
+        group = self._notes_group(proposal)
+        self.assertIsNone(group['notes_language_code'])
+        self.assertIsNone(group['notes_original_reference'])
+
+    def test_accept_and_reject_only_touch_proposed_language_version(self) -> None:
+        entry = self._entry(
+            variety='Approve Isolation',
+            original_language_code='en',
+            notes='English original.',
+        )
+        set_public_crop_note_translation(entry, 'en', 'English original.')
+        accepted_proposal = self._submit_notes(entry, 'Deutsche Übersetzung.', 'de')
+
+        self.assertEqual(self._approve(accepted_proposal).status_code, status.HTTP_200_OK)
+        entry.refresh_from_db()
+        self.assertEqual(entry.notes, 'English original.')
+        self.assertEqual(
+            entry.descriptions_by_language(),
+            {'en': 'English original.', 'de': 'Deutsche Übersetzung.'},
+        )
+
+        rejected_proposal = self._submit_notes(entry, 'Traduction française.', 'fr')
+        self.assertEqual(
+            self._notes_group(rejected_proposal)['notes_original_reference'],
+            {'language_code': 'en', 'text': 'English original.'},
+        )
+        self.assertEqual(self._reject(rejected_proposal).status_code, status.HTTP_200_OK)
+        entry.refresh_from_db()
+        self.assertEqual(entry.notes, 'English original.')
+        self.assertNotIn('fr', entry.descriptions_by_language())
+

@@ -481,6 +481,7 @@ class CropLibraryContributionsApiTests(APITestCase):
         for group in (self._notes_group(proposal), project_admin_group):
             self.assertEqual(group['current']['notes']['value'], 'Rotstieliger Mangold')
             self.assertEqual(group['notes_language_code'], 'de')
+            self.assertIsNone(group['notes_original_reference'])
         self.published_tomato.refresh_from_db()
         self.assertEqual(self.published_tomato.notes, 'Original tomato note')
 
@@ -498,6 +499,10 @@ class CropLibraryContributionsApiTests(APITestCase):
         self.assertEqual(group['current']['notes']['value'], '')
         self.assertEqual(group['current']['notes']['effective'], '')
         self.assertEqual(group['notes_language_code'], 'de')
+        self.assertEqual(
+            group['notes_original_reference'],
+            {'language_code': 'en', 'text': 'Original tomato note'},
+        )
 
     def test_decided_note_in_the_original_language_keeps_its_value_and_names_the_language(
         self,
@@ -507,6 +512,7 @@ class CropLibraryContributionsApiTests(APITestCase):
         group = self._notes_group(proposal)
         self.assertEqual(group['current']['notes']['value'], 'Updated tomato note')
         self.assertEqual(group['notes_language_code'], 'en')
+        self.assertIsNone(group['notes_original_reference'])
 
     def test_decided_note_without_a_stored_language_shows_the_original_note(self) -> None:
         proposal = self._propose_note('Rejected tomato note', None, decide='reject')
@@ -515,6 +521,7 @@ class CropLibraryContributionsApiTests(APITestCase):
         group = self._notes_group(proposal)
         self.assertEqual(group['current']['notes']['value'], 'Original tomato note')
         self.assertIsNone(group['notes_language_code'])
+        self.assertIsNone(group['notes_original_reference'])
 
     def test_decided_note_query_count_does_not_grow_with_languages(self) -> None:
         proposal = self._propose_note('Rotstieliger Mangold', 'de')
