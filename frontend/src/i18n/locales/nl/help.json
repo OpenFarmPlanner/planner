@@ -190,6 +190,37 @@
         "pinned": "Waarde lokaal vastgezet: wordt niet overschreven door updates uit de gewassenbibliotheek"
       }
     },
+    "moderation": {
+      "title": "Hulp: Gewassenbibliotheek modereren",
+      "intro": "Hier controleer je wat anderen aan de gewassenbibliotheek bijdragen.",
+      "sections": [
+        {
+          "title": "Bijdragen beoordelen",
+          "points": [
+            "“Beoordelen” opent een bijdrage. Waarden die bij elkaar horen vormen een groep; je beslist per groep.",
+            "“Huidig” staat nu in de bibliotheek, “Voorgesteld” is wat de inzender wil.",
+            "“Annuleren” laat de bijdrage open, met “Vraag stellen” vraag je iets na.",
+            "De inzender leest de feedback; interne notities zijn alleen voor de moderatie."
+          ]
+        },
+        {
+          "title": "Begrippen",
+          "points": [
+            "Gewassoort: een plant met een eigen teelt en oogst, bijvoorbeeld prei.",
+            "Synoniem: een andere naam voor dezelfde gewassoort, bijvoorbeeld “zucchini” voor courgette.",
+            "Ras: een vorm van een gewassoort, bijvoorbeeld kerstomaat.",
+            "Direct gepubliceerd: verschenen zonder beoordeling. “Gezien” is geen goedkeuring.",
+            "Bijdrageniveau: bepaalt wat een account direct mag publiceren."
+          ]
+        },
+        {
+          "title": "Let op",
+          "points": [
+            "“Afwijzen” bij een voorstel voor een gewassoort werkt meteen en kun je niet ongedaan maken."
+          ]
+        }
+      ]
+    },
     "cropLibrary": {
       "title": "Hulp: Gewassenbibliotheek",
       "intro": "De gewassenbibliotheek bevat door de gemeenschap gepubliceerde gewassen die in meerdere projecten kunnen worden gebruikt.",

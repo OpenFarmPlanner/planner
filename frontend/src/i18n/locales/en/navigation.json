@@ -336,6 +336,7 @@
     "seedDemand": "Help for seed demand",
     "youngPlantDemand": "Help for young plant demand",
     "suppliers": "Help for suppliers",
+    "moderation": "Help with moderation",
     "openAria": "Open {{label}}"
   },
   "cropActions": {

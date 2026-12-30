@@ -187,4 +187,16 @@ describe('PageHelp', () => {
     expect(link).toHaveAttribute('href', manualChapterPath('purchasing', 'de'));
     expect(link).toHaveAttribute('target', '_blank');
   });
+
+  it('explains the key moderation terms and links to the moderator guide (#3214)', async () => {
+    render(<PageHelp pageKey="moderation" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hilfe anzeigen' }));
+
+    for (const term of [/Kulturart: eine Pflanze/, /Synonym: ein anderer Name/, /Sorte: eine Variante/, /Beitragsstufe: legt fest/]) {
+      expect(await screen.findByText(term)).toBeInTheDocument();
+    }
+    expect(screen.getByRole('link', { name: 'Mehr dazu im Handbuch' }))
+      .toHaveAttribute('href', manualChapterPath('library-moderation', 'de'));
+  });
 });

@@ -843,6 +843,7 @@ function RootLayout() {
     if (location.pathname.startsWith('/app/fields-beds')) return { pageKey: 'areas' as const, label: t('pageHelp.areas') };
     if (location.pathname.startsWith('/app/crops')) return { pageKey: 'crops' as const, label: t('pageHelp.crops') };
     if (location.pathname.startsWith('/app/crop-library')) return { pageKey: 'cropLibrary' as const, label: t('pageHelp.cropLibrary') };
+    if (location.pathname.startsWith('/app/public-library-moderation')) return { pageKey: 'moderation' as const, label: t('pageHelp.moderation') };
     if (location.pathname.startsWith('/app/anbauplaene') || location.pathname.startsWith('/app/planting-plans')) return { pageKey: 'plantingPlans' as const, label: t('pageHelp.plantingPlans') };
     if (location.pathname.startsWith('/app/gantt-chart')) return { pageKey: 'calendar' as const, label: t('pageHelp.calendar') };
     if (location.pathname.startsWith('/app/yield-overview')) return { pageKey: 'yieldOverview' as const, label: t('pageHelp.yieldOverview') };

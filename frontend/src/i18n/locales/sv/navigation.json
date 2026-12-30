@@ -336,6 +336,7 @@
     "seedDemand": "Hjälp med utsädesbehov",
     "youngPlantDemand": "Hjälp med plantbehov",
     "suppliers": "Hjälp med leverantörer",
+    "moderation": "Hjälp med moderering",
     "openAria": "Öppna {{label}}"
   },
   "cropActions": {

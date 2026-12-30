@@ -675,6 +675,11 @@
         "metaTitle": "AI-assistenten verbinden – Handleiding – OpenFarmPlanner",
         "description": "Claude, ChatGPT en andere AI-assistenten via MCP met een project verbinden: aanmelden, rechten, verbinding verbreken en voorbeeldvragen."
       },
+      "libraryModeration": {
+        "title": "Gewassenbibliotheek modereren",
+        "metaTitle": "Gewassenbibliotheek modereren – Handleiding – OpenFarmPlanner",
+        "description": "Handleiding voor het modereren van de gewassenbibliotheek: eerste beoordeling, beslishulp, feedback, correcties en meer hulpmiddelen."
+      },
       "shortcutsAndGestures": {
         "title": "Sneltoetsen en gebaren",
         "metaTitle": "Sneltoetsen en gebaren – Handleiding – OpenFarmPlanner",

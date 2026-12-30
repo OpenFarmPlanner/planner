@@ -190,6 +190,37 @@
         "pinned": "Valor fixado localmente: não é substituído por atualizações da biblioteca de culturas"
       }
     },
+    "moderation": {
+      "title": "Ajuda: Moderar biblioteca de culturas",
+      "intro": "Aqui revê-se o que outras pessoas contribuem para a biblioteca de culturas.",
+      "sections": [
+        {
+          "title": "Analisar contribuições",
+          "points": [
+            "«Rever» abre uma contribuição. Os valores que pertencem juntos formam um grupo e decide-se sobre cada um.",
+            "«Atual» está na biblioteca, «Proposto» é o que a pessoa pretende.",
+            "«Cancelar» deixa a contribuição aberta, «Fazer uma pergunta» esclarece.",
+            "A pessoa lê os comentários; as notas internas são só para a moderação."
+          ]
+        },
+        {
+          "title": "Termos",
+          "points": [
+            "Espécie cultivada: uma planta com cultivo e colheita próprios, por exemplo o alho-francês.",
+            "Sinónimo: outro nome da mesma espécie, por exemplo «courgette» para curgete.",
+            "Variedade: uma forma de uma espécie, por exemplo o tomate-cereja.",
+            "Publicada diretamente: apareceu sem análise. «Vista» não é uma aprovação.",
+            "Nível de contribuição: determina o que uma conta pode publicar diretamente."
+          ]
+        },
+        {
+          "title": "Atenção",
+          "points": [
+            "«Rejeitar» uma proposta de espécie tem efeito imediato e não pode ser anulado."
+          ]
+        }
+      ]
+    },
     "cropLibrary": {
       "title": "Ajuda: biblioteca de culturas",
       "intro": "A biblioteca contém culturas publicadas pela comunidade que podem ser utilizadas em vários projetos.",

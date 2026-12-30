@@ -190,6 +190,37 @@
         "pinned": "Valore fissato localmente: non viene sovrascritto dagli aggiornamenti della biblioteca"
       }
     },
+    "moderation": {
+      "title": "Guida: moderare la biblioteca delle colture",
+      "intro": "Qui controlli ciò che altri contribuiscono alla biblioteca delle colture.",
+      "sections": [
+        {
+          "title": "Esaminare i contributi",
+          "points": [
+            "«Esamina» apre un contributo. I valori che vanno insieme formano un gruppo e decidi per ciascuno.",
+            "«Attuale» è nella biblioteca, «Proposto» è quello che la persona vorrebbe.",
+            "«Annulla» lascia aperto il contributo, «Fai una domanda» chiede chiarimenti.",
+            "La persona legge il feedback; le note interne sono solo per la moderazione."
+          ]
+        },
+        {
+          "title": "Termini",
+          "points": [
+            "Specie coltivata: una pianta con coltivazione e raccolta proprie, per esempio il porro.",
+            "Sinonimo: un altro nome della stessa specie, per esempio «zucchino» per zucchina.",
+            "Varietà: una forma di una specie, per esempio il pomodoro ciliegino.",
+            "Pubblicato direttamente: comparso senza esame. «Visto» non è un’approvazione.",
+            "Livello di contributo: stabilisce cosa un account può pubblicare direttamente."
+          ]
+        },
+        {
+          "title": "Attenzione",
+          "points": [
+            "«Rifiuta» su una proposta di specie ha effetto subito e non si può annullare."
+          ]
+        }
+      ]
+    },
     "cropLibrary": {
       "title": "Guida: biblioteca delle colture",
       "intro": "La biblioteca contiene colture pubblicate dalla comunità e utilizzabili in più progetti.",

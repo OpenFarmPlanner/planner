@@ -203,15 +203,25 @@ describe('manual search', () => {
       };
       const queries = [
         cropsLocale.library.contributions.status.live,
-        cropsLocale.library.moderation.trust.listTitle,
         singularLevelTerm[language],
         cropsLocale.library.moderation.trust.levels.established,
-        cropsLocale.library.moderation.policy.switchLabel,
       ];
       for (const query of queries) {
         const hits = searchManual(langIndex, query);
         expect(
           hits.some((hit) => hit.entry.chapter === 'crops' && hit.entry.anchor === expectedAnchor),
+          `${language}: ${query}`,
+        ).toBe(true);
+      }
+      // Moderator controls are explained in the moderator guide (#3214).
+      const moderatorQueries = [
+        cropsLocale.library.moderation.trust.listTitle,
+        cropsLocale.library.moderation.policy.switchLabel,
+      ];
+      for (const query of moderatorQueries) {
+        const hits = searchManual(langIndex, query);
+        expect(
+          hits.some((hit) => hit.entry.chapter === 'library-moderation'),
           `${language}: ${query}`,
         ).toBe(true);
       }

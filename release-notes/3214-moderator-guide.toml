@@ -1,0 +1,37 @@
+id = "3214-moderator-guide"
+category = "new"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Das Handbuch erklärt neuen Moderatoren Schritt für Schritt, wie sie Beiträge zur Kulturbibliothek prüfen und entscheiden."
+details = "Die Moderationsseite hat jetzt eine Seitenhilfe mit den wichtigsten Begriffen. Wer eingeladen ist, kann die Anleitung schon vor dem Annehmen über die Kontoeinstellungen lesen."
+
+[text.en]
+summary = "The manual now shows new moderators step by step how to review and decide on crop library contributions."
+details = "The moderation page now has page help with the key terms. If you are invited, you can read the guide from the account settings before you accept."
+
+[text.fr]
+summary = "Le manuel explique pas à pas aux nouveaux modérateurs comment examiner les contributions à la bibliothèque de cultures et trancher."
+details = "La page de modération dispose désormais d’une aide avec les termes essentiels. Si vous êtes invité, vous pouvez lire le guide depuis les paramètres du compte avant d’accepter."
+
+[text.es]
+summary = "El manual explica paso a paso a quienes empiezan a moderar cómo revisar y decidir las contribuciones a la biblioteca de cultivos."
+details = "La página de moderación tiene ahora una ayuda con los términos principales. Si te han invitado, puedes leer la guía desde los ajustes de la cuenta antes de aceptar."
+
+[text.it]
+summary = "Il manuale spiega passo passo ai nuovi moderatori come esaminare i contributi alla biblioteca delle colture e decidere."
+details = "La pagina di moderazione ha ora una guida con i termini principali. Se hai ricevuto un invito, puoi leggere il capitolo dalle impostazioni account prima di accettare."
+
+[text.pt]
+summary = "O manual explica passo a passo a quem começa a moderar como analisar e decidir as contribuições para a biblioteca de culturas."
+details = "A página de moderação tem agora uma ajuda com os termos principais. Quem recebe um convite pode ler o guia nas definições da conta antes de o aceitar."
+
+[text.nl]
+summary = "De handleiding legt nieuwe moderatoren stap voor stap uit hoe ze bijdragen aan de gewassenbibliotheek beoordelen en beslissen."
+details = "De moderatiepagina heeft nu paginahulp met de belangrijkste begrippen. Ben je uitgenodigd, dan kun je de gids al vóór het accepteren via de accountinstellingen lezen."
+
+[text.sv]
+summary = "Handboken visar nya moderatorer steg för steg hur de granskar och avgör bidrag till grödbiblioteket."
+details = "Modereringssidan har nu sidhjälp med de viktigaste begreppen. Om du är inbjuden kan du läsa guiden via kontoinställningarna innan du accepterar."
