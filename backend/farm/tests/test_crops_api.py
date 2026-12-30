@@ -2840,8 +2840,20 @@ class CropInheritanceApiTest(ProjectApiTestCase):
             format='json',
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['code'], 'validation_error')
         for field in ('crop_family', 'nutrient_demand', 'rotation_break_years'):
             self.assertIn(field, response.data)
+            self.assertIn('general crop', str(response.data[field][0]))
+            self.assertEqual(
+                response.data['field_errors'][field],
+                [{'code': 'species_invariant_conflict'}],
+            )
+            self.assertIn(f'{field}:species_invariant_conflict', response['X-Save-Validation'])
+
+        self.general.refresh_from_db()
+        self.assertEqual(self.general.crop_family_id, 'Apiaceae')
+        self.assertEqual(self.general.nutrient_demand, 'medium')
+        self.assertEqual(self.general.rotation_break_years, 3)
 
         self.sorte.refresh_from_db()
         self.assertIsNone(self.sorte.crop_family_id)
@@ -2854,6 +2866,105 @@ class CropInheritanceApiTest(ProjectApiTestCase):
         self.assertEqual(row['effective_values']['rotation_break_years'], 3)
         for field in ('crop_family', 'nutrient_demand', 'rotation_break_years'):
             self.assertIn(field, row['inherited_fields'])
+
+    def test_linking_free_text_variety_conflict_code_preserves_general_crop(self):
+        """Linking a free-text Sorte rejects contradicting species-invariant values with a code,
+        succeeds once those fields are left empty, and promotes only into empty general fields."""
+        self.general.nutrient_demand = 'medium'
+        self.general.rotation_break_years = 3
+        self.general.save(update_fields=['nutrient_demand', 'rotation_break_years'])
+
+        free_text = Crop.objects.create(
+            name='Karotte',
+            variety='Freitext-Sorte',
+            project=self.project,
+            crop_family_id='Poaceae',
+            nutrient_demand='high',
+            rotation_break_years=6,
+        )
+
+        rejected = self.client.put(
+            f'/openfarmplanner/api/crops/{free_text.id}/',
+            {
+                'name': 'Karotte',
+                'variety': 'Freitext-Sorte',
+                'crop_species': self.species.id,
+                'crop_family': 'Poaceae',
+                'nutrient_demand': 'high',
+                'rotation_break_years': 6,
+            },
+            format='json',
+        )
+        self.assertEqual(rejected.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(rejected.data['code'], 'validation_error')
+        for field in ('crop_family', 'nutrient_demand', 'rotation_break_years'):
+            self.assertEqual(
+                rejected.data['field_errors'][field],
+                [{'code': 'species_invariant_conflict'}],
+            )
+            self.assertIn(f'{field}:species_invariant_conflict', rejected['X-Save-Validation'])
+
+        self.general.refresh_from_db()
+        self.assertEqual(self.general.crop_family_id, 'Apiaceae')
+        self.assertEqual(self.general.nutrient_demand, 'medium')
+        self.assertEqual(self.general.rotation_break_years, 3)
+
+        linked = self.client.put(
+            f'/openfarmplanner/api/crops/{free_text.id}/',
+            {
+                'name': 'Karotte',
+                'variety': 'Freitext-Sorte',
+                'crop_species': self.species.id,
+                'crop_family': None,
+                'nutrient_demand': '',
+                'rotation_break_years': None,
+            },
+            format='json',
+        )
+        self.assertEqual(linked.status_code, status.HTTP_200_OK, linked.data)
+        self.general.refresh_from_db()
+        self.assertEqual(self.general.crop_family_id, 'Apiaceae')
+        self.assertEqual(self.general.nutrient_demand, 'medium')
+        self.assertEqual(self.general.rotation_break_years, 3)
+        self.assertEqual(linked.data['effective_values']['crop_family'], 'Apiaceae')
+        self.assertEqual(linked.data['effective_values']['nutrient_demand'], 'medium')
+        self.assertEqual(linked.data['effective_values']['rotation_break_years'], 3)
+
+    def test_linking_free_text_variety_promotes_values_when_general_crop_empty(self):
+        species = CropSpecies.objects.create(name='Beta vulgaris')
+        general = Crop.objects.create(
+            name='Rote Bete', variety='', project=self.project, crop_species=species,
+        )
+        free_text = Crop.objects.create(
+            name='Rote Bete',
+            variety='Rote Kugel',
+            project=self.project,
+            crop_family_id='Apiaceae',
+            nutrient_demand='high',
+            rotation_break_years=4,
+        )
+
+        response = self.client.put(
+            f'/openfarmplanner/api/crops/{free_text.id}/',
+            {
+                'name': 'Rote Bete',
+                'variety': 'Rote Kugel',
+                'crop_species': species.id,
+                'crop_family': 'Apiaceae',
+                'nutrient_demand': 'high',
+                'rotation_break_years': 4,
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        general.refresh_from_db()
+        free_text.refresh_from_db()
+        self.assertEqual(general.crop_family_id, 'Apiaceae')
+        self.assertEqual(general.nutrient_demand, 'high')
+        self.assertEqual(general.rotation_break_years, 4)
+        self.assertIsNone(free_text.crop_family_id)
+        self.assertEqual(free_text.nutrient_demand, '')
+        self.assertIsNone(free_text.rotation_break_years)
 
     def test_unrelated_update_does_not_silently_clear_legacy_invariant_values(self):
         Crop.objects.filter(pk=self.sorte.pk).update(crop_family_id='Lamiaceae')

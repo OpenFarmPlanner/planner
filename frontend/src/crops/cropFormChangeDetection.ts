@@ -44,6 +44,7 @@ const enumFields = [
 ] as const satisfies readonly (keyof Crop)[];
 
 const numberFields = [
+  'crop_species',
   'growth_duration_days',
   'harvest_duration_days',
   'first_harvest_delay_years',

@@ -218,7 +218,8 @@
     "numberTooLarge": "Este número es demasiado grande.",
     "maxDecimalPlaces": "Introduce como máximo {{limit}} decimales.",
     "relatedMissing": "La selección ya no existe. Recarga la página y vuelve a elegir.",
-    "notInProject": "La selección no pertenece al proyecto activo. Recarga la página y vuelve a elegir."
+    "notInProject": "La selección no pertenece al proyecto activo. Recarga la página y vuelve a elegir.",
+    "speciesInvariantConflict": "Este campo pertenece al cultivo general, que ya tiene otro valor. Cámbialo en el cultivo general."
   },
   "projectRequired": {
     "noProjectsTitle": "Todavía no tienes ningún proyecto.",

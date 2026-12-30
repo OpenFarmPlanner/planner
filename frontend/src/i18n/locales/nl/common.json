@@ -214,7 +214,8 @@
     "numberTooLarge": "Dit getal is te groot.",
     "maxDecimalPlaces": "Voer hoogstens {{limit}} decimalen in.",
     "relatedMissing": "De selectie bestaat niet meer. Laad de pagina opnieuw en kies opnieuw.",
-    "notInProject": "De selectie hoort niet bij het actieve project. Laad de pagina opnieuw en kies opnieuw."
+    "notInProject": "De selectie hoort niet bij het actieve project. Laad de pagina opnieuw en kies opnieuw.",
+    "speciesInvariantConflict": "Dit veld hoort bij het algemene gewas, dat al een andere waarde heeft. Wijzig het in plaats daarvan bij het algemene gewas."
   },
   "projectRequired": {
     "noProjectsTitle": "Je hebt nog geen project.",
