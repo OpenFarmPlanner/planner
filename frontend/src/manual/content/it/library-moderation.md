@@ -164,6 +164,8 @@ Spunta contributi aperti (al massimo 50) e scegli **Approva … contributi selez
 
 I filtri restringono l’elenco per persona, tipo, coltura, data di invio e suggerimento dell’IA.
 
+Un clic sull’intestazione di una colonna ordina l’elenco, un secondo clic inverte l’ordine: i contributi per **Voce**, **Tipo**, **Proposta da** o **Data** (nella vista **Rifiutati**: **Rifiutato il**). Sugli schermi stretti scegli l’ordine in **Ordina per**, accanto ai filtri. Si possono ordinare anche le proposte di specie coltivate, le colture rimosse e le richieste di moderazione. Il browser ricorda l’ordine; i filtri non vengono salvati.
+
 ### Pacchetti di modifiche
 
 Uno strumento con un token API può preparare modifiche. Compaiono come pacchetto in cima all’elenco e aspettano **Esamina tutto** e **Conferma tutto** (vedi [Preparare modifiche alla biblioteca delle colture](manual:ai-assistants#preparare-modifiche-alla-biblioteca-delle-colture-token-api)).

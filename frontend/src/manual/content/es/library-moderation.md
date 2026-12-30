@@ -164,6 +164,8 @@ Marca contribuciones abiertas (como máximo 50) y elige **Aprobar … contribuci
 
 Los filtros acotan la lista por persona, tipo, cultivo, fecha de envío y sugerencia de la IA.
 
+Al pulsar el encabezado de una columna se ordena la lista; al pulsarlo otra vez se invierte el orden: las contribuciones, por **Ficha**, **Tipo**, **Propuesto por** o **Fecha** (en la vista **Rechazadas**: **Rechazada el**). En pantallas estrechas, elige el orden en **Ordenar por**, junto a los filtros. También se pueden ordenar las propuestas de especies de cultivo, los cultivos eliminados y las solicitudes de moderador. Tu navegador recuerda el orden; los filtros no se guardan.
+
 ### Paquetes de cambios
 
 Una herramienta con un token de API puede preparar cambios. Aparecen como paquete al principio de la lista y esperan **Revisar todo** y **Confirmar todo** (consulta [Preparar cambios en la biblioteca de cultivos](manual:ai-assistants#preparar-cambios-en-la-biblioteca-de-cultivos-token-de-api)).

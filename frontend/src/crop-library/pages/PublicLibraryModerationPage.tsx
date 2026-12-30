@@ -88,6 +88,16 @@ import {
 import { getSharedScientificNameConflict } from '../sharedScientificName';
 import { formatSpeciesChangePointer } from '../speciesChangePointer';
 import { formatModeratedContributorLabel } from '../moderatedContributorLabel';
+import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
+import SortableTableCell from '../components/SortableTableCell';
+import {
+  dateSortValue,
+  isSameSort,
+  sortRows,
+  useStoredTableSort,
+  type SortValue,
+  type TableSort,
+} from '../moderationSort';
 import { SpeciesTranslationCell } from '../components/SpeciesTranslationPreview';
 import { deriveEppoSourceUrl, isInvalidEppoCodeInput, normalizeEppoCode } from '../../crops/eppoCode';
 import {
@@ -108,6 +118,25 @@ const SHARED_NAME_LOOKUP_DEBOUNCE_MS = 300;
 // Browser-storage key of the "show all languages" toggle; keep the spelling stable.
 const SPECIES_ALL_LANGUAGES_STORAGE_KEY = 'moderationSpeciesAllLanguages';
 const ALIAS_SPECIES_PAGE_SIZE = 20;
+
+const SPECIES_SORT_COLUMNS = ['name', 'proposer'] as const;
+type SpeciesSortColumn = typeof SPECIES_SORT_COLUMNS[number];
+const REMOVED_SORT_COLUMNS = ['name', 'reason', 'date'] as const;
+type RemovedSortColumn = typeof REMOVED_SORT_COLUMNS[number];
+const REQUEST_SORT_COLUMNS = ['user', 'date'] as const;
+type RequestSortColumn = typeof REQUEST_SORT_COLUMNS[number];
+const DEFAULT_SPECIES_SORT: TableSort<SpeciesSortColumn> = { column: 'name', direction: 'asc' };
+const DEFAULT_REMOVED_SORT: TableSort<RemovedSortColumn> = { column: 'name', direction: 'asc' };
+const DEFAULT_REQUEST_SORT: TableSort<RequestSortColumn> = { column: 'date', direction: 'desc' };
+
+/** Pages of a list that changes while loading can overlap; each row is kept once. */
+const uniqueById = <T extends { id: number }>(rows: T[]): T[] => (
+  [...new Map(rows.map((row) => [row.id, row])).values()]
+);
+
+const removedCropName = (crop: PublicCrop): string => (
+  [crop.display_name || crop.name, crop.variety].filter(Boolean).join(' · ')
+);
 
 const PROPOSAL_REVIEW_ERROR_MESSAGES: Record<string, string> = {
   proposal_base_conflict: 'library.moderation.contributions.baseConflict',
@@ -213,6 +242,8 @@ const remainingUndoMs = (deadlineMs: number): number => deadlineMs - Date.now();
 
 interface SpeciesProposalsPanelProps {
   speciesProposals: CropSpecies[];
+  sort: TableSort<SpeciesSortColumn>;
+  onSortChange: (sort: TableSort<SpeciesSortColumn>) => void;
   selectedSpeciesIds: Set<number>;
   busyAction: string | null;
   onToggleSelection: (proposalId: number) => void;
@@ -224,6 +255,8 @@ interface SpeciesProposalsPanelProps {
 
 const SpeciesProposalsPanel = memo(function SpeciesProposalsPanel({
   speciesProposals,
+  sort,
+  onSortChange,
   selectedSpeciesIds,
   busyAction,
   onToggleSelection,
@@ -338,13 +371,17 @@ const SpeciesProposalsPanel = memo(function SpeciesProposalsPanel({
                     slotProps={{ input: { 'aria-label': t('library.moderation.species.bulkSelectAll') } }}
                   />
                 </TableCell>
-                <TableCell sx={speciesIdentityCellSx}>{t('library.moderation.columns.name')}</TableCell>
+                <SortableTableCell column="name" sort={sort} onSortChange={onSortChange} sx={speciesIdentityCellSx}>
+                  {t('library.moderation.columns.name')}
+                </SortableTableCell>
                 {speciesLanguages.map((languageCode) => (
                   <TableCell key={languageCode} sx={speciesLanguageCellSx}>
                     {getLanguageDisplayName(languageCode, uiLanguage)}
                   </TableCell>
                 ))}
-                <TableCell sx={{ width: 160 }}>{t('library.moderation.columns.proposer')}</TableCell>
+                <SortableTableCell column="proposer" sort={sort} onSortChange={onSortChange} sx={{ width: 160 }}>
+                  {t('library.moderation.columns.proposer')}
+                </SortableTableCell>
                 <TableCell sx={{ width: { xs: 160, sm: 180 } }}>{t('library.moderation.columns.similar')}</TableCell>
                 <TableCell align="right" sx={speciesActionsCellSx} aria-label={t('library.moderation.columns.actions')}>
                   <Box component="span" sx={{ display: { xs: 'none', lg: 'inline' } }}>
@@ -596,6 +633,7 @@ const SpeciesAliasesPanel = memo(function SpeciesAliasesPanel({
 
 interface RemovedCropsPanelProps {
   removedCrops: PublicCrop[];
+  locale: string;
   busyAction: string | null;
   formatDate: (value?: string | null) => string;
   onRestore: (crop: PublicCrop) => void;
@@ -603,11 +641,22 @@ interface RemovedCropsPanelProps {
 
 const RemovedCropsPanel = memo(function RemovedCropsPanel({
   removedCrops,
+  locale,
   busyAction,
   formatDate,
   onRestore,
 }: RemovedCropsPanelProps) {
   const { t } = useTranslation('crops');
+  const [sort, setSort] = useStoredTableSort('removed', REMOVED_SORT_COLUMNS, DEFAULT_REMOVED_SORT);
+  const sortedCrops = useMemo(() => {
+    const values: Record<RemovedSortColumn, (crop: PublicCrop) => SortValue> = {
+      name: removedCropName,
+      reason: (crop) => (crop.removal_reason ? t(`library.removeReasons.${crop.removal_reason}`) : null),
+      date: (crop) => dateSortValue(crop.updated_at),
+    };
+    return sortRows(removedCrops, values[sort.column], sort.direction, locale);
+  }, [locale, removedCrops, sort, t]);
+  const sortHeaderProps = (column: RemovedSortColumn) => ({ column, sort, onSortChange: setSort });
   return (
     <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }} data-decision-list="removed">
       <Typography component="h2" variant="h6" sx={{ mb: 1.5 }} tabIndex={-1} data-decision-heading>
@@ -620,16 +669,16 @@ const RemovedCropsPanel = memo(function RemovedCropsPanel({
           <Table size="small" aria-label={t('library.moderation.removed.title')}>
             <TableHead>
               <TableRow>
-                <TableCell>{t('library.moderation.columns.name')}</TableCell>
-                <TableCell>{t('library.moderation.removed.reason')}</TableCell>
-                <TableCell>{t('library.moderation.columns.date')}</TableCell>
+                <SortableTableCell {...sortHeaderProps('name')}>{t('library.moderation.columns.name')}</SortableTableCell>
+                <SortableTableCell {...sortHeaderProps('reason')}>{t('library.moderation.removed.reason')}</SortableTableCell>
+                <SortableTableCell {...sortHeaderProps('date')}>{t('library.moderation.columns.date')}</SortableTableCell>
                 <TableCell align="right">{t('library.moderation.columns.actions')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {removedCrops.map((crop) => (
+              {sortedCrops.map((crop) => (
                 <TableRow key={crop.id} data-decision-row={`crop:${crop.id}`} tabIndex={-1}
-                  aria-label={[crop.display_name || crop.name, crop.variety].filter(Boolean).join(' · ')}>
+                  aria-label={removedCropName(crop)}>
                   <TableCell>
                     {crop.display_name || crop.name}
                     {crop.variety ? ` · ${crop.variety}` : ''}
@@ -674,6 +723,7 @@ const RemovedCropsPanel = memo(function RemovedCropsPanel({
 
 interface ModeratorRequestsPanelProps {
   moderatorRequests: PublicLibraryModeratorRequest[];
+  locale: string;
   busyAction: string | null;
   formatDate: (value?: string | null) => string;
   onReview: (request: PublicLibraryModeratorRequest, action: 'approve' | 'reject') => void;
@@ -681,11 +731,20 @@ interface ModeratorRequestsPanelProps {
 
 const ModeratorRequestsPanel = memo(function ModeratorRequestsPanel({
   moderatorRequests,
+  locale,
   busyAction,
   formatDate,
   onReview,
 }: ModeratorRequestsPanelProps) {
   const { t } = useTranslation('crops');
+  const [sort, setSort] = useStoredTableSort('requests', REQUEST_SORT_COLUMNS, DEFAULT_REQUEST_SORT);
+  const sortedRequests = useMemo(() => {
+    const values: Record<RequestSortColumn, (request: PublicLibraryModeratorRequest) => SortValue> = {
+      user: (request) => request.user_label,
+      date: (request) => dateSortValue(request.created_at),
+    };
+    return sortRows(moderatorRequests, values[sort.column], sort.direction, locale);
+  }, [locale, moderatorRequests, sort]);
   return (
     <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }} data-decision-list="requests">
       <Typography component="h2" variant="h6" sx={{ mb: 1.5 }} tabIndex={-1} data-decision-heading>
@@ -698,14 +757,18 @@ const ModeratorRequestsPanel = memo(function ModeratorRequestsPanel({
           <Table size="small" aria-label={t('library.moderation.requests.title')}>
             <TableHead>
               <TableRow>
-                <TableCell>{t('library.moderation.columns.user')}</TableCell>
+                <SortableTableCell column="user" sort={sort} onSortChange={setSort}>
+                  {t('library.moderation.columns.user')}
+                </SortableTableCell>
                 <TableCell>{t('library.moderation.columns.motivation')}</TableCell>
-                <TableCell>{t('library.moderation.columns.date')}</TableCell>
+                <SortableTableCell column="date" sort={sort} onSortChange={setSort}>
+                  {t('library.moderation.columns.date')}
+                </SortableTableCell>
                 <TableCell align="right">{t('library.moderation.columns.actions')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {moderatorRequests.map((request) => (
+              {sortedRequests.map((request) => (
                 <TableRow key={request.id} data-decision-row={`request:${request.id}`}
                   aria-label={request.user_label} tabIndex={-1}>
                   <TableCell>{request.user_label}</TableCell>
@@ -851,6 +914,7 @@ export default function PublicLibraryModerationPage() {
     });
   }, [setSearchParams]);
 
+  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage);
   const formatDate = useCallback((value?: string | null): string => {
     if (!value) {
       return t('library.moderation.unknownDate');
@@ -860,10 +924,10 @@ export default function PublicLibraryModerationPage() {
 
   const fetchProposalsForStatus = useCallback(async (statusView: ChangeProposalQueueStatusView): Promise<PublicCropChangeProposal[]> => {
     // Prepared changes are listed in their package rows instead (#2931).
-    const response = statusView === 'pending'
-      ? await publicCropAPI.pendingChangeProposals({ without_packages: 1 })
-      : await publicCropAPI.pendingChangeProposals({ status: statusView });
-    return response.data.results;
+    const { results } = await publicCropAPI.allPendingChangeProposals(
+      statusView === 'pending' ? { without_packages: 1 } : { status: statusView },
+    );
+    return uniqueById(results);
   }, []);
 
   const loadChangePackages = useCallback(async (): Promise<void> => {
@@ -958,14 +1022,15 @@ export default function PublicLibraryModerationPage() {
       .catch(() => undefined);
     const proposalSeq = ++proposalRequestSeqRef.current;
     const outcomes = await Promise.allSettled([
-      cropSpeciesAPI.list({ status: 'proposed', include_proposed: true }).then(({ data }) => {
+      cropSpeciesAPI.listAll({ status: 'proposed', include_proposed: true }).then((data) => {
         if (!isCurrent()) return;
-        setSpeciesProposals(data.results);
-        setSpeciesProposalCount(data.count ?? data.results.length);
+        const proposals = uniqueById(data.results);
+        setSpeciesProposals(proposals);
+        setSpeciesProposalCount(data.count ?? proposals.length);
         // Drop selections of proposals that are gone (approved, rejected) or
         // no longer complete, so the bulk action never acts on a stale row.
         setSelectedSpeciesIds((previous) => new Set(
-          data.results
+          proposals
             .filter((proposal) => previous.has(proposal.id) && isSpeciesProposalComplete(proposal))
             .map((proposal) => proposal.id),
         ));
@@ -1157,9 +1222,21 @@ export default function PublicLibraryModerationPage() {
     }
   };
 
+  const [speciesSort, setSpeciesSort] = useStoredTableSort('species', SPECIES_SORT_COLUMNS, DEFAULT_SPECIES_SORT);
+  const sortedSpeciesProposals = useMemo(() => {
+    // The server's own order, by the shown name, stays as delivered.
+    if (isSameSort(speciesSort, DEFAULT_SPECIES_SORT)) return speciesProposals;
+    const values: Record<SpeciesSortColumn, (species: CropSpecies) => SortValue> = {
+      name: (species) => species.name,
+      proposer: (species) => formatModeratedContributorLabel(t, species.proposed_by_label, species.proposed_by_id),
+    };
+    return sortRows(speciesProposals, values[speciesSort.column], speciesSort.direction, locale);
+  }, [locale, speciesProposals, speciesSort, t]);
+
+  // In the visible order.
   const selectedSpeciesProposals = useMemo(
-    () => speciesProposals.filter((proposal) => selectedSpeciesIds.has(proposal.id)),
-    [selectedSpeciesIds, speciesProposals],
+    () => sortedSpeciesProposals.filter((proposal) => selectedSpeciesIds.has(proposal.id)),
+    [selectedSpeciesIds, sortedSpeciesProposals],
   );
 
   const toggleSpeciesSelection = useCallback((proposalId: number): void => {
@@ -1778,7 +1855,9 @@ export default function PublicLibraryModerationPage() {
 
             <ModerationTabPanel tab="species" value={activeTab}>
               <SpeciesProposalsPanel
-                speciesProposals={speciesProposals}
+                speciesProposals={sortedSpeciesProposals}
+                sort={speciesSort}
+                onSortChange={setSpeciesSort}
                 selectedSpeciesIds={selectedSpeciesIds}
                 busyAction={busyAction}
                 onToggleSelection={toggleSpeciesSelection}
@@ -1820,6 +1899,7 @@ export default function PublicLibraryModerationPage() {
               {!contributorTrustEnabled || liveFeedLoaded ? (
                 <RemovedCropsPanel
                   removedCrops={removedCrops}
+                  locale={locale}
                   busyAction={busyAction}
                   formatDate={formatDate}
                   onRestore={handleRestoreCrop}
@@ -1832,6 +1912,7 @@ export default function PublicLibraryModerationPage() {
                 {canManageRequests ? (
                   <ModeratorRequestsPanel
                     moderatorRequests={moderatorRequests}
+                    locale={locale}
                     busyAction={busyAction}
                     formatDate={formatDate}
                     onReview={handleReviewModeratorRequest}

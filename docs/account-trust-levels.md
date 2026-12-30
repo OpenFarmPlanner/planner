@@ -1536,12 +1536,6 @@ production defaults would throttle it. See
 
 Stated plainly so nobody re-derives them from the code:
 
-- **Pagination in the queue is not surfaced.** The moderation page renders
-  the first page of `pending-change-proposals` and nothing else. At the
-  default page size that is 100 waiting contributions before the 101st
-  becomes unreachable from the UI, so a backlog that deep needs a "load more"
-  control before it can be worked through. The queue's filters (#2394) work
-  on the loaded page only.
 - **Name hints are advisory.** Close spellings, composite names and
   type-name matches of a new variety (#2421) route it to review, but only
   within the same species and only up to the documented bounds; a different

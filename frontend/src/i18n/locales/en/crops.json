@@ -1453,6 +1453,11 @@
     },
     "moderation": {
       "title": "Moderate crop library",
+      "sort": {
+        "label": "Sort by",
+        "ascending": "{{column}} (ascending)",
+        "descending": "{{column}} (descending)"
+      },
       "forbidden": "You do not have permission to moderate the crop library.",
       "loadError": "Moderation data could not be loaded.",
       "actionError": "The moderation action could not be completed.",

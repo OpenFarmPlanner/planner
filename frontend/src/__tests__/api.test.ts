@@ -190,6 +190,26 @@ describe('API Client', () => {
     expect(getMock).toHaveBeenNthCalledWith(2, '/planting-plans/?page=2&page_size=1000');
   });
 
+  it.each([
+    ['rejected contributions', () => publicCropAPI.allPendingChangeProposals({ status: 'rejected' }),
+      '/public-crops/pending-change-proposals/', 'status=rejected'],
+    ['species proposals', () => cropSpeciesAPI.listAll({ status: 'proposed', include_proposed: true }),
+      '/crop-species/', 'status=proposed&include_proposed=true'],
+  ])('loads every page of the %s for the moderation page', async (_name, load, path, query) => {
+    const page = (from: number, length: number, next: string | null) => ({
+      data: { count: 150, next, previous: null, results: Array.from({ length }, (_, index) => ({ id: from + index })) },
+    });
+    getMock
+      .mockResolvedValueOnce(page(0, 100, `http://127.0.0.1:8000/api${path}?${query}&page=2&page_size=1000`))
+      .mockResolvedValueOnce(page(100, 50, null));
+
+    const { results } = await load();
+
+    expect(results).toHaveLength(150);
+    expect(getMock).toHaveBeenNthCalledWith(1, `${path}?${query}&page_size=1000`);
+    expect(getMock).toHaveBeenNthCalledWith(2, `${path}?${query}&page=2&page_size=1000`);
+  });
+
   it('keeps a filter on every page without repeating the query separator', async () => {
     getMock
       .mockResolvedValueOnce({
