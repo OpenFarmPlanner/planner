@@ -37,6 +37,8 @@ In **Impostazioni account** scegli **Lascia il ruolo di moderatore** e conferma.
 
 Per approvare deve essere applicato almeno un gruppo. In una nuova voce il nome e la specie coltivata vengono sempre ripresi; se sono sbagliati, rifiuta tutto il contributo.
 
+Se esattamente lo stesso valore della stessa persona non è già stato accettato per questa voce, la finestra contrassegna il campo con **Già non accettato**, la data, il riscontro precedente e il link **Apri contributo precedente** (con la sua decisione e i suoi messaggi). L’avviso non compare se il valore è cambiato, né dopo un’approvazione annullata o un rifiuto riaperto.
+
 ### Se nel frattempo i valori sono cambiati
 
 Se un valore è stato modificato nella biblioteca dopo la proposta, vedi **All’invio**, **Attuale** e **Proposto**. È preselezionato **Mantieni il valore attuale**; **Usa la proposta** sostituisce il valore più recente. Se la voce cambia mentre la esamini, non viene salvato nulla ed esamini il nuovo stato. Se sono cambiati la specie coltivata o lo stato della voce, o si vuole ripristinare una vecchia versione, un conflitto si può solo rifiutare.

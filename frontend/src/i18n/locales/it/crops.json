@@ -1679,7 +1679,12 @@
           "rejectOnly": "Questo contributo si può solo rifiutare.",
           "approvePartial": "Approva in parte",
           "partialSuccess": "Il contributo è stato approvato in parte.",
-          "resultInvalid": "I valori approvati da soli non formano una voce valida. Approva o rifiuta insieme i gruppi collegati."
+          "resultInvalid": "I valori approvati da soli non formano una voce valida. Approva o rifiuta insieme i gruppi collegati.",
+          "earlierDeclined": {
+            "labelWithDate": "Già non accettato · {{date}}",
+            "label": "Già non accettato",
+            "openContribution": "Apri contributo precedente"
+          }
         },
         "revisionChip": "Rev. {{revision}}",
         "mergeCandidates": {

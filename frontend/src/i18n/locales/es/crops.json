@@ -1681,7 +1681,12 @@
           "rejectOnly": "Esta contribución solo se puede rechazar.",
           "approvePartial": "Aprobar en parte",
           "partialSuccess": "La contribución se ha aprobado en parte.",
-          "resultInvalid": "Los valores aprobados no forman por sí solos una ficha válida. Aprueba o rechaza juntos los grupos relacionados."
+          "resultInvalid": "Los valores aprobados no forman por sí solos una ficha válida. Aprueba o rechaza juntos los grupos relacionados.",
+          "earlierDeclined": {
+            "labelWithDate": "No aceptado anteriormente · {{date}}",
+            "label": "No aceptado anteriormente",
+            "openContribution": "Abrir contribución anterior"
+          }
         },
         "revisionChip": "Rev. {{revision}}",
         "mergeCandidates": {

@@ -67,6 +67,7 @@ from farm.services import (
     moderation_suggestions,
     public_crop_proposal_bulk,
     public_crop_proposals,
+    public_crop_sync_state,
 )
 from farm.services.crop_display import format_crop_label, resolve_crop_display_name
 from farm.services.crop_library_usage import record_crop_library_outcome
@@ -2013,15 +2014,20 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         )
         from crops.permissions import is_moderator_browser_session
 
-        data = public_crop_proposals.review_change_proposal(
+        review = public_crop_proposals.review_change_proposal(
             proposal,
             include_merge_candidates=True,
             include_contributor_id=is_moderator_browser_session(request),
             language_code=resolve_request_language(request),
-        ).as_dict()
+        )
+        data = review.as_dict()
         if request.auth is None:
-            # The AI client's suggested decision, for the moderator's session only (#2751).
+            # The AI client's suggested decision and earlier declined values,
+            # for the moderator's browser session only (#2751, #3360).
             data['ai_suggestion'] = moderation_suggestions.moderator_detail(proposal)
+            data['earlier_declined_values'] = public_crop_sync_state.earlier_declined_for_review(
+                proposal, review,
+            )
         return Response(data)
 
     @extend_schema(exclude=True)
