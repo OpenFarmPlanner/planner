@@ -48,7 +48,7 @@
   "chart": {
     "forecastTable": "Tabell med prognosdata",
     "title": "Fördelning av avkastningen",
-    "tooltip": "{{period}} · {{crop}}: {{yield}} kg",
+    "tooltip": "{{period}} · {{crop}}: {{yield}} {{unit}}",
     "tooltipPeriod": "Period",
     "tooltipYield": "Förväntad avkastning",
     "yearBoundary": "Årsskifte: {{year1}} → {{year2}}"
@@ -93,7 +93,7 @@
     }
   },
   "cropYields": {
-    "title": "Avkastning per m² och gröda",
+    "title": "Avkastning per {{unit}} och gröda",
     "trend": "Förändring",
     "noTrend": "Ingen jämförbar förändring",
     "unassigned": "Ej tilldelat"
@@ -133,19 +133,19 @@
     "estimated": "{{value}} uppskattat",
     "unassigned": "{{value}} ej tilldelat",
     "assignedPlans": "Tilldelade odlingsplaner ({{count}})",
-    "noAreaYield": "Avkastning per m² saknas",
+    "noAreaYield": "Avkastning per {{unit}} saknas",
     "noMass": "Vikt saknas",
     "details": "Datum och observationer",
     "activityDates": "Datum för aktiviteter under planteringssäsongen",
     "openPlan": "Öppna odlingsplan",
-    "harvestedAreaYield": "Avkastning per m² skördad areal",
+    "harvestedAreaYield": "Avkastning per {{unit}} skördad areal",
     "chartTitle": "Skördemängder per säsong",
     "chartEmpty": "Inga skördemängder eller prognoser finns för detta urval.",
     "chartValues": "Avkastning för {{season}} ({{period}})",
     "partialValue": "Delvärde",
     "missingMark": "– Värde saknas",
-    "forecastMassOnly": "Prognos endast i kg",
+    "forecastMassOnly": "Prognos endast i {{unit}}",
     "axis": "Skördemängd ({{unit}})",
-    "tableScope": "Skördemängderna följer datumet för varje registrering. Registrerad avkastning per m² beräknas utifrån hela ytan i de odlingsplaner som har tilldelats skörd."
+    "tableScope": "Skördemängderna följer datumet för varje registrering. Registrerad avkastning per {{unit}} beräknas utifrån hela ytan i de odlingsplaner som har tilldelats skörd."
   }
 }

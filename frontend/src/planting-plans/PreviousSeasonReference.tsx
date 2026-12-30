@@ -5,6 +5,7 @@ import { Link as RouterLink } from 'react-router';
 import type { PlantingPlanPreviousSeasonReference } from '../api/types';
 import { DetailGrid, DetailRow } from '../components/layout/DetailPrimitives';
 import { formatHarvestTotals } from '../harvests/harvestDisplay';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
 import { formatCalendarDate } from '../utils/dateFormat';
 import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
@@ -21,6 +22,7 @@ export function PreviousSeasonReference({ reference, activeSeasonId, switchSeaso
   const { t, i18n } = useTranslation('plantingPlans');
   const { t: tHarvest } = useTranslation('harvests');
   const locale = resolveSeasonDateLocale(i18n);
+  const measurements = useMeasurements();
   const id = useId();
   const dates = reference.available ? Object.entries(ACTUAL_DATE_FIELDS).flatMap(([activity, field]) => {
     const value = reference.actual_dates[field];
@@ -55,7 +57,7 @@ export function PreviousSeasonReference({ reference, activeSeasonId, switchSeaso
             {dates.map(({ activity, value }) => <DetailRow key={activity} label={t(`actualDates.actualLabels.${activity}`)}
               value={formatCalendarDate(value)} />)}
             {hasHarvests && <DetailRow label={tHarvest('title')}
-              value={formatHarvestTotals(reference.harvest_quantities, locale, tHarvest)} />}
+              value={formatHarvestTotals(reference.harvest_quantities, locale, tHarvest, measurements)} />}
             {hasLosses && <DetailRow label={t('cropLosses.title')}
               value={t('cropLosses.incidentCount', { count: reference.crop_loss_count })} />}
           </DetailGrid> : <Typography color="text.secondary" variant="body2">{t('previousSeason.empty')}</Typography>}

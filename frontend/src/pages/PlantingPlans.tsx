@@ -2236,11 +2236,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         ),
         renderHeader: () => (
           <GridHeaderHelp label={tHarvest("expectedColumn")}
-            description={tHarvest("expectedColumnHelp")} />
+            description={tHarvest("expectedColumnHelp", { unit: measurements.unit("weight") })} />
         ),
         valueGetter: (_value, row: PlantingPlanRow) => row.expected_harvest ?? null,
         valueFormatter: (value: PlanExpectedHarvest | null | undefined) => (
-          formatExpectedHarvest(value, numberLocale, tHarvest) ?? "—"
+          formatExpectedHarvest(value, numberLocale, tHarvest, measurements) ?? "—"
         ),
         renderCell: ({ value, formattedValue, hasFocus }) => {
           const expected = value as PlanExpectedHarvest | null | undefined;
@@ -2266,7 +2266,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         editable: false,
         sortable: false,
         valueFormatter: (value: PlanActualHarvest | null | undefined) => value
-          ? formatHarvestTotals(value.quantities, numberLocale, tHarvest) : "—",
+          ? formatHarvestTotals(value.quantities, numberLocale, tHarvest, measurements) : "—",
         renderCell: ({ value, formattedValue, hasFocus }) => {
           const actual = value as PlanActualHarvest | null | undefined;
           const comparable = actual?.forecast_kg && actual.forecast_percentage && actual.quantities.length === 1
@@ -2276,7 +2276,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             {formattedValue ?? "—"}
           </Typography>;
           return comparable ? <AppTooltip describeChild explanatory title={tHarvest('forecastComparison', {
-            forecast: formatHarvestQuantity(actual.forecast_kg!, 'kg', numberLocale, tHarvest),
+            forecast: formatHarvestQuantity(actual.forecast_kg!, 'kg', numberLocale, tHarvest, measurements),
             percent: formatLocalizedNumber(Number(actual.forecast_percentage) / 100, numberLocale, {
               style: 'percent', maximumFractionDigits: 1,
             }),
@@ -4049,7 +4049,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                   {item.actual_harvest && (
                     <Typography variant="body2">
                       <strong>{tHarvest("tableColumn")}:</strong>{' '}
-                      {formatHarvestTotals(item.actual_harvest.quantities, numberLocale, tHarvest)}
+                      {formatHarvestTotals(item.actual_harvest.quantities, numberLocale, tHarvest, measurements)}
                     </Typography>
                   )}
                   {Boolean(item.crop_loss_count) && (

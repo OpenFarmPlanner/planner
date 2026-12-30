@@ -37,6 +37,7 @@ export type MeasurementKind =
   | 'area'
   | 'weight'
   | 'smallWeight'
+  | 'smallHarvestWeight'
   | 'yieldPerArea'
   | 'seedWeightPerArea'
   | 'seedWeightPerRow'
@@ -66,6 +67,8 @@ const US_UNITS: Record<MeasurementKind, UsUnit> = {
   area: { factor: SQUARE_METERS_PER_SQUARE_FOOT, decimals: 2, metricDecimals: 10 },
   weight: { factor: KILOGRAMS_PER_POUND, decimals: 2, metricDecimals: 12 },
   smallWeight: { factor: GRAMS_PER_OUNCE, decimals: 2, eighths: true, metricDecimals: 3 },
+  // Recorded harvests are stored finer than weights per piece, so that shares of 1 oz add up.
+  smallHarvestWeight: { factor: GRAMS_PER_OUNCE, decimals: 2, eighths: true, metricDecimals: 12 },
   yieldPerArea: {
     factor: KILOGRAMS_PER_POUND / SQUARE_METERS_PER_SQUARE_FOOT, decimals: 2, metricDecimals: 3,
   },
@@ -260,6 +263,7 @@ const UNIT_KEYS = {
     area: 'common:units.squareMeters',
     weight: 'common:units.kilograms',
     smallWeight: 'common:units.grams',
+    smallHarvestWeight: 'common:units.grams',
     yieldPerArea: 'common:units.kilogramsPerSquareMeter',
     seedWeightPerArea: 'common:units.gramsPerSquareMeter',
     seedWeightPerRow: 'common:units.gramsPerMeter',
@@ -273,6 +277,7 @@ const UNIT_KEYS = {
     area: 'common:units.squareFeet',
     weight: 'common:units.pounds',
     smallWeight: 'common:units.ounces',
+    smallHarvestWeight: 'common:units.ounces',
     yieldPerArea: 'common:units.poundsPerSquareFoot',
     seedWeightPerArea: 'common:units.ouncesPer100SquareFeet',
     seedWeightPerRow: 'common:units.ouncesPer100Feet',

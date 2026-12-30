@@ -45,6 +45,7 @@ parts below are done.
 | `area` | areas | m² | ft² | 2 |
 | `weight` | harvests, yields, yield per plant, large seed amounts | kg | lb | 2 |
 | `smallWeight` | weight per piece or bunch, seed amounts and packages | g | oz | 2, eighths 3 |
+| `smallHarvestWeight` | harvests recorded in g | g | oz | 2, eighths 3 |
 | `yieldPerArea` | yield per area | kg/m² | lb/ft² | 2 |
 | `seedWeightPerArea` | seed rate per area | g/m² | oz/100 ft² | 2, eighths 3 |
 | `seedWeightPerRow` | seed rate per row | g/m | oz/100 ft | 2, eighths 3 |
@@ -158,11 +159,44 @@ grid converts in `valueGetter`/`valueSetter`; the area and bed-metre editors of
 the planting plans show the converted number and write the metric one. Copying
 rows to the clipboard uses the numbers and headings of the screen.
 
+## Harvests, yields and the calendar
+
+- **Recorded unit:** a harvest keeps its own unit. `kg` is shown and entered as
+  lb, `g` as oz; pieces and bunches stay. The unit list names pounds and ounces
+  (`harvests:units.lb`, `units.oz`), the stored code does not change.
+  `smallHarvestWeight` differs from `smallWeight` only in its 12 stored
+  decimals: with 0.001 g, three shares of 1 oz would exceed 3 oz.
+- **Entered amounts** (`harvests/harvestAmounts.ts`): a weight in US units takes
+  two decimals (eighths in oz) and a finer entry is refused, not rounded, so that
+  it always reads back as typed. Metric amounts and counts keep three decimals. A
+  text that reads like the stored amount or like the plan's area means that value.
+- **Shares** are added in whole 10⁻¹², like the exact sum on the server, and
+  compared with the harvest as the user reads them (`fitAllocations`). 2 lb and
+  1.31 lb of a harvest stored as 1.5 kg (3.31 lb) are 0.0014 kg too much, but
+  nothing the user can see or correct: the difference goes on an entered share
+  that still reads the same, otherwise off the largest one. A difference of
+  0.01 lb is an error or a remainder as before.
+- **Small amounts:** a positive amount below the shown decimals is `< 0.01`,
+  never 0.
+- **Yield per area** is lb/ft². Its texts say "per ft²" with the symbol of `area`.
+- **Axes:** the season comparison ends at 1, 2 or 5 times a power of ten in the
+  shown unit. The forecast chart has four equal steps; in lb the step is a round
+  number, in kg the axis still ends at the tallest column.
+- **Sorting** by harvest uses the stored kilograms, which gives the same order.
+- **Calendar:** accepting the free area of a bed sends the same area as the
+  planting plan does (`fittingPlanArea`, `planAreaInput`).
+- Task titles and generated notes contain no measurements.
+- `common:tableExport` holds file headings only and stays metric, in the ratchet
+  list too. The table export of the harvests and the project export fill the shared
+  texts with `metricUnit`.
+
 ## Parts still to do
 
-Part 1 (growing areas and planting plans) is converted, its manual chapters are
-not: `growing-areas.md`, `planting-plans.md` and `projects-and-seasons.md` follow
-with the last part, so that they do not describe a setting nobody can find.
+Part 1 (growing areas and planting plans) and part 3 (harvests, yield overview,
+calendar, tasks) are converted, their manual chapters are not:
+`growing-areas.md`, `planting-plans.md`, `projects-and-seasons.md`,
+`harvest-and-yield.md` and `season-cycle.md` follow with the last part, so that
+they do not describe a setting nobody can find.
 
 Part numbers follow the issue. Convert the listed files with their tests, remove
 their keys from `frontend/src/__tests__/i18nFixedMetricUnits.json` (a ratchet:
@@ -203,28 +237,6 @@ Texts: `crops` without `export.columns` and `import.help`; `help` for seed deman
   `YoungPlantDemand.tsx`, `plantingSpacingDiagnostics.ts`.
 - Manual: `crops.md`, `purchasing.md`.
 
-### 3. Harvests, yield overview, calendar, tasks
-
-Texts: `harvests`, `yieldOverview`, `ganttChart`, `help` for the yield overview,
-`common:tableExport` (file headings, metric).
-
-- `harvests/HarvestDialog.tsx` (counts thousandths), `harvests/HarvestRecords.tsx`,
-  `harvests/harvestDisplay.ts`; the record's own unit is `kg`, `g`, `piece` or
-  `bunch`, of which only the first two convert.
-- In `pages/`: `YieldComparisonSummary.tsx`, `YieldCropMatrix.tsx`,
-  `YieldDistributionChart.tsx`, `YieldSeasonChart.tsx`, `YieldSeasonDetails.tsx`,
-  `yieldOverviewUtils.ts`, `yieldSeasonChartData.ts`, `ganttChartUtils.ts`,
-  `useCalendarMoveCapacity.tsx`, `IndividualMoveDialog.tsx`;
-  `components/gantt/BedCapacityBand.tsx`; harvest amounts in
-  `planting-plans/PlantingPlanDateCells.tsx`, `plantingPlanSortValue.ts`,
-  `PlantingPlanDetails.tsx`, `CropLossDialog.tsx` and
-  `PreviousSeasonReference.tsx`. `formatAreaM2` (`plantingPlansUtils.ts`) stays
-  metric for `useCalendarMoveCapacity.tsx` only and goes with it.
-- `formatCropLossExtent` is metric unless it gets `measurements`:
-  `YieldSeasonDetails.tsx` and `IndividualMoveDialog.tsx` do not pass them yet.
-- Task titles and notes hold no converted amounts; check generated texts.
-- Manual: `harvest-and-yield.md`, `season-cycle.md`.
-
 ### 4. Graphic
 
 Texts: `fields:graphical`, `fields:individualPlants`, the Graphic shortcut in
@@ -243,6 +255,9 @@ Texts: `fields:graphical`, `fields:individualPlants`, the Graphic shortcut in
   toolbar and texts of Graphic); `commands/shortcutReference.ts`.
 - API error texts already follow the project, so Graphic can report a limit in
   ft² next to metric fields until it is converted.
+- `formatHarvestQuantity`, `formatHarvestTotals` and `formatExpectedHarvest`
+  (`harvests/harvestDisplay.ts`) and `formatCropLossExtent` are metric unless they
+  get `measurements`; the Graphic callers do not pass them yet.
 - `metricUnit` marks the shared texts in `GraphicalAreaDraftPanel.tsx`,
   `GraphicalCropLayoutToolbar.tsx` and `GraphicalObjectOverlays.tsx`.
 - Decide: layouts and positions are stored in whole centimetres
@@ -259,5 +274,5 @@ English (US) creates a project. Neither exists yet.
 
 Texts with fixed units that this part has to reword: the page help of the
 planting plans (`help:pages.plantingPlans`, bed metres in m and spacings in cm)
-and of Graphic (`help:pages.graphical`), the manual chapters of part 1, and the
+and of Graphic (`help:pages.graphical`), the manual chapters of parts 1 and 3, and the
 sample table on the public home page, which stays metric (`metricUnit`).

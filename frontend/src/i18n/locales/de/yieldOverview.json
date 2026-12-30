@@ -48,7 +48,7 @@
   "chart": {
     "forecastTable": "Prognosedaten als Tabelle",
     "title": "Ertragsverteilung",
-    "tooltip": "{{period}} · {{crop}}: {{yield}} kg",
+    "tooltip": "{{period}} · {{crop}}: {{yield}} {{unit}}",
     "tooltipPeriod": "Zeitraum",
     "tooltipYield": "Erwarteter Ertrag",
     "yearBoundary": "Jahreswechsel: {{year1}} → {{year2}}"
@@ -93,7 +93,7 @@
     }
   },
   "cropYields": {
-    "title": "Ertrag pro m² nach Kultur",
+    "title": "Ertrag pro {{unit}} nach Kultur",
     "trend": "Entwicklung",
     "noTrend": "Keine vergleichbare Entwicklung",
     "unassigned": "Ohne Zuordnung"
@@ -133,19 +133,19 @@
     "estimated": "{{value}} geschätzt",
     "unassigned": "{{value}} ohne Zuordnung",
     "assignedPlans": "Anbaupläne mit Zuordnung ({{count}})",
-    "noAreaYield": "Kein Ertrag pro m² verfügbar",
+    "noAreaYield": "Kein Ertrag pro {{unit}} verfügbar",
     "noMass": "Kein Gewicht verfügbar",
     "details": "Termine und Beobachtungen",
     "activityDates": "Termine in der Anbausaison",
     "openPlan": "Anbauplan öffnen",
-    "harvestedAreaYield": "Ertrag pro m² beernteter Fläche",
+    "harvestedAreaYield": "Ertrag pro {{unit}} beernteter Fläche",
     "chartTitle": "Erntemengen nach Saison",
     "chartEmpty": "Für diese Auswahl sind keine Erntemengen oder Prognosen verfügbar.",
     "chartValues": "Ertrag für {{season}} ({{period}})",
     "partialValue": "Teilwert",
     "missingMark": "– Ohne Wert",
-    "forecastMassOnly": "Prognose nur in kg",
+    "forecastMassOnly": "Prognose nur in {{unit}}",
     "axis": "Erntemenge ({{unit}})",
-    "tableScope": "Erntemengen zählen zur Saison ihres Erntedatums. Der erfasste Ertrag pro m² bezieht sich auf die gesamte Fläche der Anbaupläne mit zugeordneter Ernte."
+    "tableScope": "Erntemengen zählen zur Saison ihres Erntedatums. Der erfasste Ertrag pro {{unit}} bezieht sich auf die gesamte Fläche der Anbaupläne mit zugeordneter Ernte."
   }
 }
