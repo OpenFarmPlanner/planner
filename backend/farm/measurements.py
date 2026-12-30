@@ -9,8 +9,9 @@ wherever they are read. Design and precision table: docs/units.md.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
-from decimal import ROUND_DOWN, Decimal
+from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
 LENGTH_PLACES = 6
 AREA_PLACES = 10
@@ -19,6 +20,8 @@ QUANTITY_PLACES = 12
 _HUNDREDTH_FOOT_M = Decimal('0.003048')
 _HUNDREDTH_SQUARE_FOOT_M2 = Decimal('0.0009290304')
 _CENTIMETRE = Decimal('0.01')
+# Stored metric bed/parcel areas round to 0.1 m², at most 0.05 m² from length × width.
+_AREA_ROUNDING_TOLERANCE = Decimal('0.05')
 # 0.005 in: the coarsest step that holds every 1/8 in and every 0.01 in.
 _INCH_STEP_M = Decimal('0.000127')
 # Far beyond any growing area, but small enough for exact decimal arithmetic.
@@ -91,6 +94,36 @@ def area_from_sides(length_m: float, width_m: float, metric_places: int) -> Deci
     if exact is not None:
         return trim_measurement(exact, metric_places)
     return Decimal(str(length_m * width_m)).quantize(Decimal(1).scaleb(-metric_places))
+
+
+def _positive_finite(value: float | None) -> bool:
+    return value is not None and math.isfinite(value) and value > 0
+
+
+def capacity_area(
+    area_sqm: Decimal | None,
+    length_m: float | None = None,
+    width_m: float | None = None,
+) -> Decimal | None:
+    """Capacity limit of a growing area in m² when comparing against plan areas.
+
+    Beds and parcels store metric areas at 0.1 m², while plans store 0.01 m².
+    When both sides are recorded and consistent with ``area_sqm``, plans that
+    fill the sides (rounded half-up to 0.01 m², matching layouts and explicit
+    rows) still fit. Sides measured in feet stay exact with no extra rounding.
+    """
+    if area_sqm is None or not (_positive_finite(length_m) and _positive_finite(width_m)):
+        return area_sqm
+    exact = foot_grid_area(length_m, width_m)
+    if exact is not None:
+        limit = trim_measurement(exact, 1)
+    else:
+        limit = (Decimal(str(length_m)) * Decimal(str(width_m))).quantize(
+            _CENTIMETRE, rounding=ROUND_HALF_UP,
+        )
+    if abs(limit - area_sqm) > _AREA_ROUNDING_TOLERANCE:
+        return area_sqm
+    return max(area_sqm, limit)
 
 
 def is_whole_centimetres(length_m: float | Decimal) -> bool:

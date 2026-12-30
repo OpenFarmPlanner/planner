@@ -168,7 +168,11 @@ with its own size and the slice with the least free room is reported; a slice
 without a recorded size does not constrain the plan. Before a bed's first
 legacy observation the check keeps using that observation, as it did before
 dated geometry existed. Harvest-overlap infos use the size on the day the
-follow-up arrives.
+follow-up arrives. When both sides of a metric bed or parcel are recorded and
+its stored 0.1 m² area rounded down, capacity checks compare against
+`length × width` rounded half-up to 0.01 m² (`capacity_area` in
+`farm/measurements.py`) so plans that fill the sides exactly still fit; sides
+measured in feet stay exact without rounding (#3303).
 
 ### The actual harvest end
 
