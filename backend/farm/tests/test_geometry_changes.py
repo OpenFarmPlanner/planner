@@ -376,6 +376,89 @@ class PhysicalChangeTest(GeometryChangeTestCase):
         self.assertEqual(conflict['code'], 'geometry_capacity_exceeded')
         self.assertEqual(conflict['used_area_sqm'], 8.0)
 
+    def test_shortening_a_bed_allows_plans_filling_the_new_sides_when_area_rounds_down(self):
+        """Shortening a bed after shortening its plan to the same length must succeed (#3303)."""
+        bed = Bed.objects.create(
+            name='Shortenable', field=self.field, length_m=20.0, width_m=0.75, project=self.project,
+        )
+        self.assertEqual(bed.area_sqm, Decimal('15.0'))
+        plan = PlantingPlan.objects.create(
+            project=self.project, season=self.next_season, crop=self.crop_, bed=bed,
+            planting_date=date(NEXT_YEAR, 3, 1), area_usage_sqm=Decimal('15.00'),
+        )
+        PlantingPlan.objects.filter(pk=plan.pk).update(
+            harvest_end_date=date(NEXT_YEAR, 6, 1),
+            operational_harvest_end_date=date(NEXT_YEAR, 6, 1),
+        )
+
+        # Each length whose area rounds down (and 18.5 m which rounds up) accepts its exact plan
+        # area and still blocks an area 0.01 m² above the effective limit.
+        for new_length, plan_area, stored_area, over_area in (
+            (18.3, Decimal('13.73'), 13.7, Decimal('13.74')),
+            (18.5, Decimal('13.88'), 13.9, Decimal('13.91')),
+            (18.7, Decimal('14.03'), 14.0, Decimal('14.04')),
+            (19.1, Decimal('14.33'), 14.3, Decimal('14.34')),
+        ):
+            with self.subTest(length_m=new_length):
+                PlantingPlan.objects.filter(pk=plan.pk).update(area_usage_sqm=plan_area)
+                allowed = self.preview(id=bed.pk, length_m=new_length)
+                self.assertEqual(allowed.status_code, 200, allowed.data)
+                self.assertTrue(allowed.data['can_confirm'], allowed.data)
+                self.assertEqual(allowed.data['proposed']['area_sqm'], stored_area)
+
+                PlantingPlan.objects.filter(pk=plan.pk).update(area_usage_sqm=over_area)
+                blocked = self.preview(id=bed.pk, length_m=new_length)
+                self.assertFalse(blocked.data['can_confirm'])
+                self.assertIn(
+                    {
+                        'code': 'geometry_capacity_exceeded',
+                        'used_area_sqm': float(over_area),
+                        'area_sqm': stored_area,
+                    },
+                    blocked.data['conflicts'],
+                )
+
+        # Area-only shortening (without sides) still enforces the declared 13.7 m² strictly.
+        PlantingPlan.objects.filter(pk=plan.pk).update(area_usage_sqm=Decimal('13.73'))
+        declared_only = self.preview(id=bed.pk, length_m=None, width_m=None, area_sqm='13.7')
+        self.assertFalse(declared_only.data['can_confirm'])
+        self.assertEqual(declared_only.data['conflicts'][0]['code'], 'geometry_capacity_exceeded')
+
+        # Confirming the 18.3 m shortening writes 13.7 m², and BedCapacity still fits 13.73 m².
+        ready = self.preview(id=bed.pk, length_m=18.3)
+        self.assertTrue(ready.data['can_confirm'], ready.data)
+        confirmed = self.confirm(ready)
+        self.assertEqual(confirmed.status_code, 200, confirmed.data)
+        capacity = calculate_bed_capacity(
+            bed, start=date(NEXT_YEAR, 3, 1), end=date(NEXT_YEAR, 6, 1), exclude_plan_id=plan.pk,
+        )
+        self.assertTrue(capacity.has_room_for(Decimal('13.73')))
+        self.assertFalse(capacity.has_room_for(Decimal('13.74')))
+
+    def test_shortening_a_us_customary_bed_keeps_exact_foot_precision(self):
+        """Foot-grid beds have exact areas and must still reject even 0.01 ft² over capacity."""
+        square_foot = Decimal('0.09290304')
+        us_bed = Bed.objects.create(
+            name='US bed', field=self.field, length_m=30.48, width_m=0.762, project=self.project,
+        )
+        plan = PlantingPlan.objects.create(
+            project=self.project, season=self.next_season, crop=self.crop_, bed=us_bed,
+            planting_date=date(NEXT_YEAR, 3, 1), area_usage_sqm=125 * square_foot,
+        )
+        PlantingPlan.objects.filter(pk=plan.pk).update(
+            harvest_end_date=date(NEXT_YEAR, 6, 1),
+            operational_harvest_end_date=date(NEXT_YEAR, 6, 1),
+        )
+        # Shorten from 100 x 2.5 ft (250 ft²) to 50 x 2.5 ft (125 ft²).
+        exact = self.preview(id=us_bed.pk, length_m=15.24)
+        self.assertTrue(exact.data['can_confirm'], exact.data)
+        PlantingPlan.objects.filter(pk=plan.pk).update(
+            area_usage_sqm=125 * square_foot + square_foot / 100,
+        )
+        over = self.preview(id=us_bed.pk, length_m=15.24)
+        self.assertFalse(over.data['can_confirm'])
+        self.assertEqual(over.data['conflicts'][0]['code'], 'geometry_capacity_exceeded')
+
     def test_direct_layouts_and_allocations_still_fit_the_proposed_parent_dimensions(self):
         separate_site = Location.objects.create(name='Separate site', project=self.project)
         for kind, parent, lookup in (

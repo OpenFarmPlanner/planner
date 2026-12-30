@@ -35,7 +35,7 @@ from typing import Any
 from django.db.models import Q, QuerySet
 from rest_framework.exceptions import APIException
 
-from farm.measurements import foot_grid_area
+from farm.measurements import area_from_sides, capacity_area
 from farm.models import Bed, Crop, PlantingPlan, Project
 from farm.services.crop_display import format_crop_label
 from farm.services.crop_inheritance import (
@@ -355,14 +355,18 @@ def check_crop_recorded_bed_starts(crop: Crop, previous_starts: dict[int, date |
 def _binding_slice(
     timeline: AreaTimeline, occupancies: list[BedOccupancy], start: date, end: date,
 ) -> tuple[Decimal | None, Decimal]:
-    """The recorded area and firm peak of the slice with the least free room.
+    """The capacity area and firm peak of the slice with the least free room.
 
     A period crossing a dated size change is checked against each size on
     its own dates; slices without a recorded size do not constrain the plan.
     """
     candidates = [
-        (item.area_sqm, _peak_area(occupancies, item.start, item.end, BedOccupancy.firmly_covers))
-        for item in timeline.between(start, end) if item.area_sqm is not None
+        (
+            item.capacity_area_sqm,
+            _peak_area(occupancies, item.start, item.end, BedOccupancy.firmly_covers),
+        )
+        for item in timeline.between(start, end)
+        if item.capacity_area_sqm is not None
     ]
     if not candidates:
         return None, _peak_area(occupancies, start, end, BedOccupancy.firmly_covers)
@@ -594,8 +598,7 @@ def crop_layout_capacity_issue(
     )
     # Individual plans can have unknown area. Their presence does not increase
     # the measured area available for explicit footprints.
-    remaining = capacity.unallocated_measured_area_sqm
-    if remaining is not None and (plan.area_usage_sqm or ZERO_AREA) > remaining:
+    if not capacity.has_room_for(plan.area_usage_sqm):
         return 'layout_bed_capacity'
     return None
 
@@ -642,11 +645,15 @@ def direct_layout_capacity_issue(
         periods.append(occupancy)
     parent = plan.crop_layout_parent
     if parent and parent.width_m and parent.length_m:
-        available = foot_grid_area(parent.length_m, parent.width_m) or (
-            Decimal(str(parent.width_m)) * Decimal(str(parent.length_m))
-        ).quantize(Decimal('0.01'))
+        stored = (
+            Decimal(str(parent.area_sqm))
+            if parent.area_sqm is not None
+            else area_from_sides(parent.length_m, parent.width_m, 2)
+        )
+        available = capacity_area(stored, parent.length_m, parent.width_m)
         if (
-            target.area_sqm
+            available is not None
+            and target.area_sqm
             + _peak_area(periods, target.start, target.firm_end, BedOccupancy.firmly_covers)
             > available
         ):
@@ -758,7 +765,7 @@ def _overflows_bed(
     bed_area: AreaTimeline,
 ) -> bool:
     """Whether the bed is over-full on the day ``arrival`` takes it over."""
-    area = bed_area.at(arrival.start)
+    area = bed_area.capacity_at(arrival.start)
     if area is None:
         return False
     used = sum((item.area_sqm for item in occupancies if item.covers(arrival.start)), ZERO_AREA)
