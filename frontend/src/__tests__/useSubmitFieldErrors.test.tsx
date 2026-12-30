@@ -55,4 +55,20 @@ describe('useSubmitFieldErrors', () => {
     press('Reset');
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
+
+  it('focuses the first requested field via focusFirst', () => {
+    function ServerFocusForm() {
+      const fields = useSubmitFieldErrors({ first: '', second: '' });
+      return (
+        <div>
+          <input aria-label="First" ref={fields.inputRefFor('first')} />
+          <input aria-label="Second" ref={fields.inputRefFor('second')} />
+          <button type="button" onClick={() => fields.focusFirst(['second'])}>Focus second</button>
+        </div>
+      );
+    }
+    render(<ServerFocusForm />);
+    fireEvent.click(screen.getByRole('button', { name: 'Focus second' }));
+    expect(screen.getByRole('textbox', { name: 'Second' })).toHaveFocus();
+  });
 });

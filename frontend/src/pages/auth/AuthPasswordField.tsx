@@ -1,4 +1,5 @@
 import { InputAdornment, TextField } from '@mui/material';
+import type { ReactNode, Ref } from 'react';
 import PasswordVisibilityToggle from '../../components/inputs/PasswordVisibilityToggle';
 import { authTextFieldSx } from './authPageStyles';
 
@@ -13,6 +14,9 @@ interface AuthPasswordFieldProps {
   disabled?: boolean;
   /** Set for the new-password fields; the login field deliberately has none. */
   autoComplete?: string;
+  inputRef?: Ref<HTMLInputElement>;
+  error?: boolean;
+  helperText?: ReactNode;
 }
 
 /**
@@ -29,6 +33,9 @@ export function AuthPasswordField({
   hideLabel,
   disabled = false,
   autoComplete,
+  inputRef,
+  error = false,
+  helperText,
 }: AuthPasswordFieldProps) {
   return (
     <TextField
@@ -39,6 +46,9 @@ export function AuthPasswordField({
       required
       disabled={disabled}
       fullWidth
+      inputRef={inputRef}
+      error={error}
+      helperText={helperText}
       sx={authTextFieldSx}
       slotProps={{
         input: {

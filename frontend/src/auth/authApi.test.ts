@@ -24,6 +24,7 @@ import {
   requestPasswordReset,
   resendActivation,
   restoreAccount,
+  splitAuthFieldErrors,
   startGuestDemo,
   switchActiveProject,
   updateProfile,
@@ -633,6 +634,70 @@ describe('auth endpoints', () => {
 
     expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toMatchObject({
       website: 'https://spam.example.com',
+    });
+  });
+});
+
+describe('splitAuthFieldErrors', () => {
+  const fieldMap = {
+    email: 'email',
+    display_name: 'displayName',
+    password: 'password',
+    password_confirm: 'passwordConfirm',
+  } as const;
+
+  it('maps backend field errors onto form fields and keeps unmapped non-field errors for the alert box', async () => {
+    await i18n.changeLanguage('de');
+    const error = new AuthApiError('fallback', {
+      status: 400,
+      payload: {
+        field_errors: {
+          email: [{ code: 'email_already_exists' }],
+          password_confirm: [{ code: 'password_mismatch' }],
+          non_field_errors: [{ code: 'unknown_code' }],
+        },
+      },
+    });
+
+    expect(splitAuthFieldErrors(error, fieldMap, 'Fallback', { passwordField: 'password' })).toEqual({
+      fieldErrors: {
+        email: 'Mit dieser E-Mail-Adresse gibt es schon ein Konto.',
+        passwordConfirm: 'Passwörter stimmen nicht überein.',
+      },
+      formError: 'Überprüfe diese Eingabe.',
+    });
+  });
+
+  it('routes Django password validator errors from non_field_errors to the password field and names the minimum length', async () => {
+    await i18n.changeLanguage('en');
+    const error = new AuthApiError('fallback', {
+      status: 400,
+      payload: {
+        field_errors: {
+          non_field_errors: [{ code: 'password_too_short' }, { code: 'password_entirely_numeric' }],
+        },
+      },
+    });
+
+    expect(splitAuthFieldErrors(error, fieldMap, 'Fallback', { passwordField: 'password' })).toEqual({
+      fieldErrors: {
+        password: "Please enter at least 8 characters. This password can't be entirely numeric.",
+      },
+      formError: null,
+    });
+  });
+
+  it('keeps rate limits and generic errors as form-level errors', async () => {
+    await i18n.changeLanguage('en');
+    const rateLimitError = new AuthApiError('Too many attempts. Please try again later.', { status: 429 });
+
+    expect(splitAuthFieldErrors(rateLimitError, fieldMap, 'Fallback', { passwordField: 'password' })).toEqual({
+      fieldErrors: {},
+      formError: 'Too many attempts. Please try again later.',
+    });
+    expect(splitAuthFieldErrors(new Error('boom'), fieldMap, 'Fallback', { passwordField: 'password' })).toEqual({
+      fieldErrors: {},
+      formError: 'Fallback',
     });
   });
 });
