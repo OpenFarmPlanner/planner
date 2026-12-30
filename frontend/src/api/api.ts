@@ -483,7 +483,14 @@ export const cropSpeciesAPI = {
       ...(options.eppoSourceUrl !== undefined ? { eppo_source_url: options.eppoSourceUrl } : {}),
     },
   ),
-  reject: (id: number, reviewNote = '') => http.post<CropSpecies>(`/crop-species/${id}/reject/`, { review_note: reviewNote }),
+  reject: (id: number, reviewNote = '') => http.post<import('./types').CropSpeciesRejectionResponse>(
+    `/crop-species/${id}/reject/`,
+    { review_note: reviewNote },
+  ),
+  undoReject: (id: number, payload: import('./types').CropSpeciesUndoRejectionPayload) => http.post<CropSpecies>(
+    `/crop-species/${id}/undo-reject/`,
+    payload,
+  ),
   get: (id: number) => http.get<CropSpecies>(`/crop-species/${id}/`),
   // Moderator-only: synonyms and shared species metadata are curated here, so a
   // regional name never has to become a second crop species. Send only the

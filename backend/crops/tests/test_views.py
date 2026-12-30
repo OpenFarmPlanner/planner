@@ -3,6 +3,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 from rest_framework.response import Response
+from rest_framework.test import APIClient
 from rest_framework.test import APITestCase as DRFAPITestCase
 
 from accounts.guest_demo import create_guest_demo_session
@@ -1417,3 +1418,507 @@ class CropLibraryQueryCountTest(DRFAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data['results']), self.ROW_COUNT)
+
+
+class CropSpeciesRejectionUndoTests(DRFAPITestCase):
+    """Short-window atomic undo for crop-species proposal rejections (#3400)."""
+
+    def setUp(self) -> None:
+        from notifications.realtime import clear_delayed_notification_updates
+
+        self.addCleanup(clear_delayed_notification_updates)
+        self.proposer = User.objects.create_user(
+            username='species-undo-proposer',
+            email='species-undo-proposer@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        self.contributor = User.objects.create_user(
+            username='species-undo-contributor',
+            email='species-undo-contributor@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        self.relink_moderator = User.objects.create_user(
+            username='species-undo-relink-mod',
+            email='species-undo-relink-mod@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        self.moderator = User.objects.create_user(
+            username='species-undo-moderator',
+            email='species-undo-moderator@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        self.other_moderator = User.objects.create_user(
+            username='species-undo-other-mod',
+            email='species-undo-other-mod@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        grant_public_library_moderator_access(self.moderator)
+        grant_public_library_moderator_access(self.other_moderator)
+        grant_public_library_moderator_access(self.relink_moderator)
+
+        self.moderator_client = APIClient()
+        self.moderator_client.force_authenticate(user=self.moderator)
+        self.other_moderator_client = APIClient()
+        self.other_moderator_client.force_authenticate(user=self.other_moderator)
+        self.proposer_client = APIClient()
+        self.proposer_client.force_authenticate(user=self.proposer)
+        self.contributor_client = APIClient()
+        self.contributor_client.force_authenticate(user=self.contributor)
+        self.relink_moderator_client = APIClient()
+        self.relink_moderator_client.force_authenticate(user=self.relink_moderator)
+
+    def _reject(self, species: CropSpecies, review_note: str = ''):
+        return self.moderator_client.post(
+            f'/openfarmplanner/api/crop-species/{species.id}/reject/',
+            {'review_note': review_note},
+            format='json',
+        )
+
+    def _undo(self, species: CropSpecies, body: dict, *, client: APIClient | None = None):
+        return (client or self.moderator_client).post(
+            f'/openfarmplanner/api/crop-species/{species.id}/undo-reject/',
+            body,
+            format='json',
+        )
+
+    def _visible_notifications(
+        self, client: APIClient, *, after_window: bool = False,
+    ) -> list[dict]:
+        from datetime import timedelta
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from crops.services import REJECTION_UNDO_WINDOW_SECONDS
+
+        if after_window:
+            future = timezone.now() + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS + 2)
+            with mock.patch('django.utils.timezone.now', return_value=future):
+                response = client.get('/openfarmplanner/api/notifications/')
+        else:
+            response = client.get('/openfarmplanner/api/notifications/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return response.data['results']
+
+    def test_undo_without_entries_restores_pending_proposal_and_suppresses_notices(self) -> None:
+        proposal = CropSpecies.objects.create(
+            name='Sea kale',
+            status=CropSpecies.STATUS_PROPOSED,
+            proposed_by=self.proposer,
+        )
+
+        reject_resp = self._reject(proposal, review_note='Clicked by mistake')
+        self.assertEqual(reject_resp.status_code, status.HTTP_200_OK, reject_resp.data)
+        undo_meta = reject_resp.data['rejection_undo']
+        self.assertTrue(undo_meta['token'])
+        self.assertEqual(undo_meta['window_seconds'], 12)
+        self.assertEqual(self._visible_notifications(self.proposer_client), [])
+
+        # Listing/retrieving never exposes the undo token.
+        listed = self.moderator_client.get('/openfarmplanner/api/crop-species/?status=rejected')
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        for item in listed.data['results']:
+            self.assertNotIn('rejection_undo', item)
+            self.assertNotIn('rejection_undo_token', item)
+
+        undo_resp = self._undo(proposal, {'undo_token': undo_meta['token']})
+        self.assertEqual(undo_resp.status_code, status.HTTP_200_OK, undo_resp.data)
+        self.assertEqual(undo_resp.data['status'], CropSpecies.STATUS_PROPOSED)
+        self.assertEqual(undo_resp.data['reviewed_by_label'], '')
+        self.assertIsNone(undo_resp.data['reviewed_at'])
+        self.assertEqual(undo_resp.data['review_note'], '')
+        self.assertNotIn('rejection_undo', undo_resp.data)
+
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, CropSpecies.STATUS_PROPOSED)
+        self.assertIsNone(proposal.reviewed_by)
+        self.assertIsNone(proposal.reviewed_at)
+        self.assertEqual(proposal.review_note, '')
+        self.assertIsNone(proposal.rejection_undo_token)
+        self.assertIsNone(proposal.rejection_undo_expires_at)
+        self.assertEqual(proposal.rejection_undo_snapshot, {})
+
+        pending_list = self.moderator_client.get(
+            '/openfarmplanner/api/crop-species/?status=proposed&include_proposed=1',
+        )
+        self.assertEqual(pending_list.status_code, status.HTTP_200_OK)
+        self.assertIn(proposal.id, [item['id'] for item in pending_list.data['results']])
+
+        # Even after the undo window expires, no rejection notification exists.
+        self.assertEqual(self._visible_notifications(self.proposer_client, after_window=True), [])
+        self.assertFalse(Notification.objects.filter(recipient=self.proposer).exists())
+
+    def test_undo_with_entries_restores_only_entries_removed_by_this_rejection(self) -> None:
+        from datetime import UTC, datetime
+
+        from farm.models import PublicCropStatusEvent
+
+        proposal = CropSpecies.objects.create(
+            name='Yacon',
+            status=CropSpecies.STATUS_PROPOSED,
+            proposed_by=self.proposer,
+        )
+        original_published_at = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
+        affected_entry = PublicCrop.objects.create(
+            name='Yacon',
+            variety='Morado',
+            status=PublicCrop.STATUS_PUBLISHED,
+            published_at=original_published_at,
+            version=1,
+            created_by=self.contributor,
+            crop_species=proposal,
+        )
+        previously_removed = PublicCrop.objects.create(
+            name='Yacon',
+            variety='Test data entry',
+            status=PublicCrop.STATUS_REMOVED,
+            removal_reason=PublicCrop.REMOVAL_REASON_TEST_DATA,
+            version=1,
+            created_by=self.contributor,
+            crop_species=proposal,
+        )
+        previously_withdrawn = PublicCrop.objects.create(
+            name='Yacon',
+            variety='Author withdrew',
+            status=PublicCrop.STATUS_WITHDRAWN,
+            version=1,
+            created_by=self.proposer,
+            crop_species=proposal,
+        )
+
+        reject_resp = self._reject(proposal)
+        self.assertEqual(reject_resp.status_code, status.HTTP_200_OK, reject_resp.data)
+        affected_entry.refresh_from_db()
+        self.assertEqual(affected_entry.status, PublicCrop.STATUS_REMOVED)
+        self.assertEqual(affected_entry.removal_reason, PublicCrop.REMOVAL_REASON_SPECIES_REJECTED)
+        self.assertEqual(self._visible_notifications(self.proposer_client), [])
+        self.assertEqual(self._visible_notifications(self.contributor_client), [])
+
+        undo_token = reject_resp.data['rejection_undo']['token']
+        undo_resp = self._undo(proposal, {'undo_token': undo_token})
+        self.assertEqual(undo_resp.status_code, status.HTTP_200_OK, undo_resp.data)
+
+        proposal.refresh_from_db()
+        affected_entry.refresh_from_db()
+        previously_removed.refresh_from_db()
+        previously_withdrawn.refresh_from_db()
+
+        self.assertEqual(proposal.status, CropSpecies.STATUS_PROPOSED)
+        self.assertEqual(affected_entry.status, PublicCrop.STATUS_PUBLISHED)
+        self.assertEqual(affected_entry.removal_reason, '')
+        self.assertEqual(affected_entry.published_at, original_published_at)
+        self.assertTrue(PublicCropStatusEvent.objects.filter(
+            public_crop=affected_entry,
+            from_status=PublicCrop.STATUS_REMOVED,
+            to_status=PublicCrop.STATUS_PUBLISHED,
+            created_by=self.moderator,
+        ).exists())
+
+        # Earlier removed/withdrawn entries remain untouched.
+        self.assertEqual(previously_removed.status, PublicCrop.STATUS_REMOVED)
+        self.assertEqual(previously_removed.removal_reason, PublicCrop.REMOVAL_REASON_TEST_DATA)
+        self.assertEqual(previously_withdrawn.status, PublicCrop.STATUS_WITHDRAWN)
+
+        # Zero notifications left for proposer or contributor.
+        self.assertEqual(self._visible_notifications(self.proposer_client, after_window=True), [])
+        self.assertEqual(
+            self._visible_notifications(self.contributor_client, after_window=True), [],
+        )
+        self.assertFalse(Notification.objects.filter(recipient=self.proposer).exists())
+        self.assertFalse(Notification.objects.filter(recipient=self.contributor).exists())
+
+    def test_undo_restores_only_relink_requests_cancelled_by_this_rejection(self) -> None:
+        from django.utils import timezone
+
+        from farm.models import PublicCropSpeciesRelinkRequest
+
+        existing_species = CropSpecies.objects.create(
+            name='Broad brassica', status=CropSpecies.STATUS_PUBLISHED,
+        )
+        proposal = CropSpecies.objects.create(
+            name='Kalettes',
+            status=CropSpecies.STATUS_PROPOSED,
+            proposed_by=self.proposer,
+        )
+        entry_waiting = PublicCrop.objects.create(
+            name='Broad brassica',
+            variety='Autumn Star',
+            status=PublicCrop.STATUS_PUBLISHED,
+            version=1,
+            created_by=self.contributor,
+            crop_species=existing_species,
+        )
+        entry_old = PublicCrop.objects.create(
+            name='Broad brassica',
+            variety='Old cancelled',
+            status=PublicCrop.STATUS_PUBLISHED,
+            version=1,
+            created_by=self.contributor,
+            crop_species=existing_species,
+        )
+        waiting_relink = PublicCropSpeciesRelinkRequest.objects.create(
+            public_crop=entry_waiting,
+            from_crop_species=existing_species,
+            to_crop_species=proposal,
+            requested_by=self.relink_moderator,
+            status=PublicCropSpeciesRelinkRequest.STATUS_PENDING,
+        )
+        already_cancelled = PublicCropSpeciesRelinkRequest.objects.create(
+            public_crop=entry_old,
+            from_crop_species=existing_species,
+            to_crop_species=proposal,
+            requested_by=self.relink_moderator,
+            status=PublicCropSpeciesRelinkRequest.STATUS_CANCELLED,
+            resolution_note='Superseded earlier.',
+            resolved_at=timezone.now(),
+        )
+
+        reject_resp = self._reject(proposal)
+        self.assertEqual(reject_resp.status_code, status.HTTP_200_OK, reject_resp.data)
+        waiting_relink.refresh_from_db()
+        self.assertEqual(waiting_relink.status, PublicCropSpeciesRelinkRequest.STATUS_CANCELLED)
+        self.assertEqual(self._visible_notifications(self.relink_moderator_client), [])
+
+        undo_token = reject_resp.data['rejection_undo']['token']
+        undo_resp = self._undo(proposal, {'undo_token': undo_token})
+        self.assertEqual(undo_resp.status_code, status.HTTP_200_OK, undo_resp.data)
+
+        waiting_relink.refresh_from_db()
+        already_cancelled.refresh_from_db()
+        self.assertEqual(waiting_relink.status, PublicCropSpeciesRelinkRequest.STATUS_PENDING)
+        self.assertEqual(waiting_relink.resolution_note, '')
+        self.assertIsNone(waiting_relink.resolved_at)
+        self.assertEqual(already_cancelled.status, PublicCropSpeciesRelinkRequest.STATUS_CANCELLED)
+        self.assertEqual(already_cancelled.resolution_note, 'Superseded earlier.')
+        self.assertEqual(
+            self._visible_notifications(self.relink_moderator_client, after_window=True), [],
+        )
+        self.assertFalse(Notification.objects.filter(recipient=self.relink_moderator).exists())
+
+    def test_notifications_deliver_after_window_and_late_undo_is_refused(self) -> None:
+        from datetime import timedelta
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from crops.services import REJECTION_UNDO_WINDOW_SECONDS
+        from farm.models import PublicCropSpeciesRelinkRequest
+
+        existing_species = CropSpecies.objects.create(
+            name='Existing lettuce', status=CropSpecies.STATUS_PUBLISHED,
+        )
+        proposal = CropSpecies.objects.create(
+            name='Celtuce',
+            status=CropSpecies.STATUS_PROPOSED,
+            proposed_by=self.proposer,
+        )
+        published_entry = PublicCrop.objects.create(
+            name='Celtuce',
+            variety='Red Stem',
+            status=PublicCrop.STATUS_PUBLISHED,
+            version=1,
+            created_by=self.contributor,
+            crop_species=proposal,
+        )
+        relink_target = PublicCrop.objects.create(
+            name='Existing lettuce',
+            variety='Stem Type',
+            status=PublicCrop.STATUS_PUBLISHED,
+            version=1,
+            created_by=self.contributor,
+            crop_species=existing_species,
+        )
+        relink = PublicCropSpeciesRelinkRequest.objects.create(
+            public_crop=relink_target,
+            from_crop_species=existing_species,
+            to_crop_species=proposal,
+            requested_by=self.relink_moderator,
+            status=PublicCropSpeciesRelinkRequest.STATUS_PENDING,
+        )
+
+        reject_resp = self._reject(proposal)
+        self.assertEqual(reject_resp.status_code, status.HTTP_200_OK, reject_resp.data)
+        token = reject_resp.data['rejection_undo']['token']
+
+        # Held during the undo window for every recipient.
+        self.assertEqual(self._visible_notifications(self.proposer_client), [])
+        self.assertEqual(self._visible_notifications(self.contributor_client), [])
+        self.assertEqual(self._visible_notifications(self.relink_moderator_client), [])
+
+        expired_at = timezone.now() + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS + 1)
+        notifications_url = '/openfarmplanner/api/notifications/'
+        with mock.patch('django.utils.timezone.now', return_value=expired_at):
+            late_undo = self._undo(proposal, {'undo_token': token})
+            proposer_notices = self.proposer_client.get(notifications_url).data['results']
+            contributor_notices = self.contributor_client.get(notifications_url).data['results']
+            relink_notices = self.relink_moderator_client.get(notifications_url).data['results']
+
+        self.assertEqual(late_undo.status_code, status.HTTP_409_CONFLICT, late_undo.data)
+        self.assertEqual(late_undo.data['code'], 'rejection_undo_expired')
+        proposal.refresh_from_db()
+        published_entry.refresh_from_db()
+        relink.refresh_from_db()
+        self.assertEqual(proposal.status, CropSpecies.STATUS_REJECTED)
+        self.assertEqual(published_entry.status, PublicCrop.STATUS_REMOVED)
+        self.assertEqual(relink.status, PublicCropSpeciesRelinkRequest.STATUS_CANCELLED)
+        self.assertEqual(
+            [n['notification_type'] for n in proposer_notices],
+            [Notification.TYPE_CROP_SPECIES_PROPOSAL_REJECTED],
+        )
+        self.assertEqual(
+            [n['notification_type'] for n in contributor_notices],
+            [Notification.TYPE_PUBLIC_CROP_REMOVED],
+        )
+        self.assertEqual(
+            [n['notification_type'] for n in relink_notices],
+            [Notification.TYPE_PUBLIC_CROP_SPECIES_RELINK_CANCELLED],
+        )
+
+    def test_undo_refused_cleanly_when_species_or_affected_records_changed_meanwhile(self) -> None:
+        from farm.models import PublicCropSpeciesRelinkRequest
+
+        # 1. Proposal revived by re-proposing the same name.
+        proposal_revived = CropSpecies.objects.create(
+            name='Oca', status=CropSpecies.STATUS_PROPOSED, proposed_by=self.proposer,
+        )
+        reject_1 = self._reject(proposal_revived)
+        token_1 = reject_1.data['rejection_undo']['token']
+        revive_resp = self.contributor_client.post(
+            '/openfarmplanner/api/crop-species/', {'name': 'Oca'}, format='json',
+        )
+        self.assertEqual(revive_resp.status_code, status.HTTP_200_OK)
+        conflict_1 = self._undo(proposal_revived, {'undo_token': token_1})
+        self.assertEqual(conflict_1.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(conflict_1.data['code'], 'rejection_undo_conflict')
+        proposal_revived.refresh_from_db()
+        self.assertEqual(proposal_revived.proposed_by, self.contributor)
+
+        # 2. Rejected species edited by a moderator in the meantime.
+        proposal_edited = CropSpecies.objects.create(
+            name='Mashua', status=CropSpecies.STATUS_PROPOSED, proposed_by=self.proposer,
+        )
+        reject_2 = self._reject(proposal_edited)
+        token_2 = reject_2.data['rejection_undo']['token']
+        patch_resp = self.other_moderator_client.patch(
+            f'/openfarmplanner/api/crop-species/{proposal_edited.id}/?status=rejected',
+            {'scientific_name': 'Tropaeolum tuberosum'},
+            format='json',
+        )
+        self.assertEqual(patch_resp.status_code, status.HTTP_200_OK, patch_resp.data)
+        conflict_2 = self._undo(proposal_edited, {'undo_token': token_2})
+        self.assertEqual(conflict_2.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(conflict_2.data['code'], 'rejection_undo_conflict')
+        proposal_edited.refresh_from_db()
+        self.assertEqual(proposal_edited.status, CropSpecies.STATUS_REJECTED)
+        self.assertEqual(proposal_edited.scientific_name, 'Tropaeolum tuberosum')
+
+        # 3. Affected entry changed in the meantime -> nothing restored (not even the proposal).
+        proposal_entry = CropSpecies.objects.create(
+            name='Ulluco', status=CropSpecies.STATUS_PROPOSED, proposed_by=self.proposer,
+        )
+        entry_a = PublicCrop.objects.create(
+            name='Ulluco', variety='A', status=PublicCrop.STATUS_PUBLISHED,
+            version=1, created_by=self.contributor, crop_species=proposal_entry,
+        )
+        entry_b = PublicCrop.objects.create(
+            name='Ulluco', variety='B', status=PublicCrop.STATUS_PUBLISHED,
+            version=1, created_by=self.contributor, crop_species=proposal_entry,
+        )
+        reject_3 = self._reject(proposal_entry)
+        token_3 = reject_3.data['rejection_undo']['token']
+        entry_b.status_note = 'Updated by another moderation action'
+        entry_b.save(update_fields=['status_note', 'updated_at'])
+
+        conflict_3 = self._undo(proposal_entry, {'undo_token': token_3})
+        self.assertEqual(conflict_3.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(conflict_3.data['code'], 'rejection_undo_conflict')
+        proposal_entry.refresh_from_db()
+        entry_a.refresh_from_db()
+        entry_b.refresh_from_db()
+        self.assertEqual(proposal_entry.status, CropSpecies.STATUS_REJECTED)
+        self.assertEqual(entry_a.status, PublicCrop.STATUS_REMOVED)
+        self.assertEqual(entry_b.status, PublicCrop.STATUS_REMOVED)
+
+        # 4. Target entry of a cancelled relink received a new pending relink -> refused atomically.
+        base_species = CropSpecies.objects.create(
+            name='Base bean', status=CropSpecies.STATUS_PUBLISHED,
+        )
+        other_proposal = CropSpecies.objects.create(
+            name='Runner bean alt', status=CropSpecies.STATUS_PROPOSED, proposed_by=self.proposer,
+        )
+        proposal_relink = CropSpecies.objects.create(
+            name='Tepary bean', status=CropSpecies.STATUS_PROPOSED, proposed_by=self.proposer,
+        )
+        relink_entry = PublicCrop.objects.create(
+            name='Base bean', variety='Sonora', status=PublicCrop.STATUS_PUBLISHED,
+            version=1, created_by=self.contributor, crop_species=base_species,
+        )
+        cancelled_relink = PublicCropSpeciesRelinkRequest.objects.create(
+            public_crop=relink_entry,
+            from_crop_species=base_species,
+            to_crop_species=proposal_relink,
+            requested_by=self.relink_moderator,
+            status=PublicCropSpeciesRelinkRequest.STATUS_PENDING,
+        )
+        reject_4 = self._reject(proposal_relink)
+        token_4 = reject_4.data['rejection_undo']['token']
+        PublicCropSpeciesRelinkRequest.objects.create(
+            public_crop=relink_entry,
+            from_crop_species=base_species,
+            to_crop_species=other_proposal,
+            requested_by=self.relink_moderator,
+            status=PublicCropSpeciesRelinkRequest.STATUS_PENDING,
+        )
+
+        conflict_4 = self._undo(proposal_relink, {'undo_token': token_4})
+        self.assertEqual(conflict_4.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(conflict_4.data['code'], 'rejection_undo_conflict')
+        proposal_relink.refresh_from_db()
+        cancelled_relink.refresh_from_db()
+        self.assertEqual(proposal_relink.status, CropSpecies.STATUS_REJECTED)
+        self.assertEqual(cancelled_relink.status, PublicCropSpeciesRelinkRequest.STATUS_CANCELLED)
+
+    def test_undo_permissions_actor_scoping_validation_and_replay_protection(self) -> None:
+        proposal = CropSpecies.objects.create(
+            name='Skirret', status=CropSpecies.STATUS_PROPOSED, proposed_by=self.proposer,
+        )
+        reject_resp = self._reject(proposal)
+        token = reject_resp.data['rejection_undo']['token']
+
+        # Non-moderator is forbidden.
+        non_mod = self._undo(proposal, {'undo_token': token}, client=self.proposer_client)
+        self.assertEqual(non_mod.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(non_mod.data['code'], 'moderator_required')
+
+        # Different moderator cannot undo even with the token.
+        other_mod = self._undo(proposal, {'undo_token': token}, client=self.other_moderator_client)
+        self.assertEqual(other_mod.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(other_mod.data['code'], 'rejection_undo_conflict')
+
+        # Missing/blank token is 400; wrong token is 409; non-object body is 400.
+        missing = self._undo(proposal, {})
+        self.assertEqual(missing.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(missing.data['code'], 'undo_token_required')
+        wrong = self._undo(proposal, {'undo_token': 'wrong-token'})
+        self.assertEqual(wrong.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(wrong.data['code'], 'rejection_undo_conflict')
+        bad_body = self.moderator_client.post(
+            f'/openfarmplanner/api/crop-species/{proposal.id}/undo-reject/',
+            ['not-an-object'],
+            format='json',
+        )
+        self.assertEqual(bad_body.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(bad_body.data['code'], 'invalid_request_body')
+
+        # First valid undo succeeds; replay fails cleanly.
+        first = self._undo(proposal, {'undo_token': token})
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        replay = self._undo(proposal, {'undo_token': token})
+        self.assertEqual(replay.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(replay.data['code'], 'rejection_undo_conflict')
+

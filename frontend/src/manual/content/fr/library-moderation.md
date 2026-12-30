@@ -92,7 +92,7 @@ Une proposition de nouvelle espèce se trouve dans l’onglet **Espèces cultiv�
 - **C’est une espèce à part :** **Approuver**. Dans la fenêtre **Approuver l'espèce cultivée**, vérifiez les noms dans les langues demandées et le champ **Nom latin**.
 - **C’est un autre nom ou une variété :** occupez-vous d’abord des fiches. Refusez les contributions ouvertes en indiquant sous quelle espèce (et comme quelle variété) elles peuvent être partagées à nouveau. Rattachez correctement les fiches déjà visibles, dans la bibliothèque de cultures, avec **Associer une autre espèce cultivée** du menu **Modération** ; seul un admin peut y renommer la variété. Ajoutez l’autre nom comme synonyme ou nom régional avec **Modifier l'espèce cultivée**. Refusez ensuite la proposition.
 
-> **Attention :** **Refuser** une proposition d’espèce est irréversible. Les fiches visibles sous cette espèce sont retirées de la bibliothèque ; la page en indique d’abord le nombre et demande confirmation. Dans le doute, laissez la proposition ouverte.
+> **Attention :** **Refuser** une proposition d’espèce cultivée ne peut être annulé avec **Annuler** que pendant environ 12 secondes juste après ; au-delà, ce n’est plus possible. Les fiches visibles sous cette espèce sont retirées de la bibliothèque lors du refus ; la page en indique d’abord le nombre et demande confirmation. Dans le doute, laissez la proposition ouverte.
 
 ### La fiche existe-t-elle déjà ?
 
@@ -152,7 +152,7 @@ Une fiche retirée se récupère dans l’onglet **Publiées et supprimées**, s
 
 ### Annuler ou rouvrir un refus
 
-Juste après le refus, **Annuler** rétablit la contribution sans que la personne soit notifiée. Plus tard, passez la liste sur **Refusées** et choisissez **Rouvrir**. Aucune nouvelle notification n’est envoyée.
+Juste après le refus, **Annuler** rétablit la contribution sans que la personne soit notifiée. Plus tard, passez la liste sur **Refusées** et choisissez **Rouvrir**. Aucune nouvelle notification n’est envoyée. Le refus d’une proposition d’espèce cultivée peut également être annulé avec **Annuler** pendant environ 12 secondes juste après — y compris les fiches retirées et les corrections d’espèce annulées à cette occasion, sans envoyer de notifications ; une proposition d’espèce cultivée refusée ne peut pas être rouverte par la suite.
 
 ### Annuler une contribution publiée directement
 
@@ -180,7 +180,7 @@ Un assistant d’IA connecté peut enregistrer une suggestion, par exemple **Sug
 
 Dans l’onglet **Espèces cultivées**, **Modifier l'espèce cultivée** change les noms, synonymes, noms régionaux, le nom latin et le code OEPP. Vous y décidez aussi si une espèce sert de **Groupe d'espèces** pour les associations ; avant de retirer la marque, un aperçu montre les associations concernées.
 
-Si vous refusez une proposition d’espèce cultivée qui a des fiches dans la bibliothèque, la page de modération demande d’abord confirmation et indique combien de fiches seront retirées. Sans ces fiches, **Refuser** s’applique immédiatement.
+Si vous refusez une proposition d’espèce cultivée qui a des fiches dans la bibliothèque, la page de modération demande d’abord confirmation et indique combien de fiches seront retirées. Sans ces fiches, **Refuser** s’applique immédiatement. Dans les deux cas, le message affiche **Annuler** pendant environ 12 secondes juste après.
 
 Sous **Modifications d'espèces cultivées**, vous divisez une espèce, en réunissez plusieurs ou en remplacez une par une autre :
 

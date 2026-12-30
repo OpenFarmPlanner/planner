@@ -23,6 +23,7 @@ const apiMocks = vi.hoisted(() => ({
   cropSpeciesList: vi.fn(),
   cropSpeciesApprove: vi.fn(),
   cropSpeciesReject: vi.fn(),
+  cropSpeciesUndoReject: vi.fn(),
   cropSpeciesGet: vi.fn(),
   cropSpeciesUpdate: vi.fn(),
   cropSpeciesSharedScientificName: vi.fn(),
@@ -165,6 +166,7 @@ vi.mock('../api/api', () => ({
     listAll: async (params?: unknown) => (await apiMocks.cropSpeciesList(params)).data,
     approve: apiMocks.cropSpeciesApprove,
     reject: apiMocks.cropSpeciesReject,
+    undoReject: apiMocks.cropSpeciesUndoReject,
     get: apiMocks.cropSpeciesGet,
     update: apiMocks.cropSpeciesUpdate,
     sharedScientificName: apiMocks.cropSpeciesSharedScientificName,
@@ -260,7 +262,21 @@ describe('PublicLibraryModerationPage', () => {
         : Promise.resolve({ data: { results: [] } })
     ));
     apiMocks.cropSpeciesApprove.mockResolvedValue({ data: { id: 7, name: 'Baumspinat', status: 'published' } });
-    apiMocks.cropSpeciesReject.mockResolvedValue({ data: { id: 7, name: 'Baumspinat', status: 'rejected' } });
+    apiMocks.cropSpeciesReject.mockResolvedValue({
+      data: {
+        id: 7,
+        name: 'Baumspinat',
+        status: 'rejected',
+        rejection_undo: {
+          token: 'species-undo-token-7',
+          expires_at: '2026-07-27T09:00:12Z',
+          window_seconds: 12,
+        },
+      },
+    });
+    apiMocks.cropSpeciesUndoReject.mockResolvedValue({
+      data: { id: 7, name: 'Baumspinat', status: 'proposed' },
+    });
     apiMocks.moderatorRequestList.mockResolvedValue({
       data: {
         results: [
@@ -620,7 +636,7 @@ describe('PublicLibraryModerationPage', () => {
     }
   });
 
-  it('confirms before rejecting a species proposal that removes published entries (#3245)', async () => {
+  it('confirms before rejecting a species proposal that removes published entries and allows undoing (#3245, #3400)', async () => {
     apiMocks.publicCropList.mockImplementation((params?: { crop_species?: number }) => (
       Promise.resolve({ data: { count: params?.crop_species === 7 ? 2 : 0, results: [] } })
     ));
@@ -632,6 +648,8 @@ describe('PublicLibraryModerationPage', () => {
     await user.click(await rejectButton());
     const dialog = await screen.findByRole('dialog', { name: 'Kulturart ablehnen?' });
     expect(dialog).toHaveTextContent('2 veröffentlichte Einträge aus der Kulturbibliothek entfernt');
+    expect(dialog).toHaveTextContent('Direkt danach lässt sich die Ablehnung kurz rückgängig machen.');
+    expect(dialog).not.toHaveTextContent('lässt sich nicht rückgängig machen');
     expect(apiMocks.publicCropList).toHaveBeenCalledWith({ crop_species: 7, page_size: 1 });
 
     await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
@@ -641,26 +659,125 @@ describe('PublicLibraryModerationPage', () => {
     await user.click(await rejectButton());
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Ablehnen' }));
     await waitFor(() => expect(apiMocks.cropSpeciesReject).toHaveBeenCalledWith(7));
+    const snackbar = await screen.findByTestId('species-reject-undo-snackbar');
+    expect(snackbar).toHaveTextContent('Der Kulturart-Vorschlag wurde abgelehnt.');
+    await user.click(within(snackbar).getByRole('button', { name: /Rückgängig/ }));
+    await waitFor(() => expect(apiMocks.cropSpeciesUndoReject).toHaveBeenCalledWith(7, {
+      undo_token: 'species-undo-token-7',
+    }));
   });
 
-  it('rejects a species proposal without published entries at once, and not when counting fails (#3245)', async () => {
+  it('rejects a species proposal without published entries at once, offers undo, and restores the queue (#3245, #3400)', async () => {
     apiMocks.publicCropList.mockImplementation((params?: { crop_species?: number }) => (
       params?.crop_species
         ? Promise.reject(new Error('offline'))
         : Promise.resolve({ data: { count: 0, results: [] } })
     ));
     const user = userEvent.setup();
-    renderPage('/app/public-library-moderation?tab=species');
-    const row = await screen.findByRole('row', { name: 'Baumspinat' });
+    const snackbars: GlobalSnackbarDetail[] = [];
+    const recordSnackbar = (event: Event) => {
+      snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+    };
+    window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    try {
+      renderPage('/app/public-library-moderation?tab=species');
+      const row = await screen.findByRole('row', { name: 'Baumspinat' });
 
-    await user.click(within(row).getByRole('button', { name: 'Ablehnen' }));
-    await waitFor(() => expect(within(row).getByRole('button', { name: 'Ablehnen' })).toBeEnabled());
-    expect(apiMocks.cropSpeciesReject).not.toHaveBeenCalled();
+      await user.click(within(row).getByRole('button', { name: 'Ablehnen' }));
+      await waitFor(() => expect(within(row).getByRole('button', { name: 'Ablehnen' })).toBeEnabled());
+      expect(apiMocks.cropSpeciesReject).not.toHaveBeenCalled();
 
+      apiMocks.publicCropList.mockResolvedValue({ data: { count: 0, results: [] } });
+      await user.click(within(row).getByRole('button', { name: 'Ablehnen' }));
+      await waitFor(() => expect(apiMocks.cropSpeciesReject).toHaveBeenCalledWith(7));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      const undoSnackbar = await screen.findByTestId('species-reject-undo-snackbar');
+      await user.click(within(undoSnackbar).getByRole('button', { name: /Rückgängig/ }));
+      await waitFor(() => expect(apiMocks.cropSpeciesUndoReject).toHaveBeenCalledWith(7, {
+        undo_token: 'species-undo-token-7',
+      }));
+      await waitFor(() => expect(screen.queryByTestId('species-reject-undo-snackbar')).not.toBeInTheDocument());
+      await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
+        severity: 'success',
+        message: 'Die Ablehnung wurde rückgängig gemacht. Der Kulturart-Vorschlag ist wieder offen.',
+      })));
+      expect(await screen.findByRole('row', { name: 'Baumspinat' })).toBeInTheDocument();
+    } finally {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    }
+  });
+
+  it('handles conflict, expiry, and retryable errors when undoing a species rejection (#3400)', async () => {
+    const user = userEvent.setup();
     apiMocks.publicCropList.mockResolvedValue({ data: { count: 0, results: [] } });
-    await user.click(within(row).getByRole('button', { name: 'Ablehnen' }));
-    await waitFor(() => expect(apiMocks.cropSpeciesReject).toHaveBeenCalledWith(7));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    const terminalCases = [
+      {
+        code: 'rejection_undo_conflict',
+        message: 'Die Ablehnung kann nicht rückgängig gemacht werden, weil der Vorschlag oder ein betroffener Eintrag inzwischen geändert wurde.',
+      },
+      {
+        code: 'rejection_undo_expired',
+        message: 'Die Zeit zum Rückgängigmachen dieser Ablehnung ist abgelaufen.',
+      },
+    ];
+
+    for (const testCase of terminalCases) {
+      apiMocks.cropSpeciesUndoReject.mockRejectedValueOnce({
+        isAxiosError: true,
+        response: { status: 409, data: { code: testCase.code } },
+      });
+      const snackbars: GlobalSnackbarDetail[] = [];
+      const recordSnackbar = (event: Event) => {
+        snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+      };
+      window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+      const { unmount } = renderPage('/app/public-library-moderation?tab=species');
+      try {
+        const row = await screen.findByRole('row', { name: 'Baumspinat' });
+        await user.click(within(row).getByRole('button', { name: 'Ablehnen' }));
+        const undoSnackbar = await screen.findByTestId('species-reject-undo-snackbar');
+        await user.click(within(undoSnackbar).getByRole('button', { name: /Rückgängig/ }));
+
+        await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
+          severity: 'error',
+          message: testCase.message,
+        })));
+        await waitFor(() => expect(screen.queryByTestId('species-reject-undo-snackbar')).not.toBeInTheDocument());
+      } finally {
+        unmount();
+        window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+      }
+    }
+
+    // Retryable failure keeps the snackbar open so the moderator can retry.
+    apiMocks.cropSpeciesUndoReject
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockResolvedValueOnce({ data: { id: 7, name: 'Baumspinat', status: 'proposed' } });
+    const snackbars: GlobalSnackbarDetail[] = [];
+    const recordSnackbar = (event: Event) => {
+      snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+    };
+    window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    try {
+      renderPage('/app/public-library-moderation?tab=species');
+      const row = await screen.findByRole('row', { name: 'Baumspinat' });
+      await user.click(within(row).getByRole('button', { name: 'Ablehnen' }));
+      const undoSnackbar = await screen.findByTestId('species-reject-undo-snackbar');
+      await user.click(within(undoSnackbar).getByRole('button', { name: /Rückgängig/ }));
+
+      await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
+        severity: 'error',
+        message: 'Die Ablehnung konnte nicht rückgängig gemacht werden.',
+      })));
+      expect(screen.getByTestId('species-reject-undo-snackbar')).toBeInTheDocument();
+
+      await user.click(within(screen.getByTestId('species-reject-undo-snackbar')).getByRole('button', { name: /Rückgängig/ }));
+      await waitFor(() => expect(screen.queryByTestId('species-reject-undo-snackbar')).not.toBeInTheDocument());
+    } finally {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    }
   });
 
   it('rejects a queued contribution and reloads the queue', async () => {

@@ -2113,6 +2113,14 @@ export interface CropSpecies {
   }>;
 }
 
+export interface CropSpeciesRejectionResponse extends CropSpecies {
+  rejection_undo?: PublicCropChangeProposalRejectionUndo;
+}
+
+export interface CropSpeciesUndoRejectionPayload {
+  undo_token: string;
+}
+
 /** A published species that shares a Latin name (or a species group) with the reviewed one. */
 export interface SharedScientificNameSpeciesRef {
   id: number;
