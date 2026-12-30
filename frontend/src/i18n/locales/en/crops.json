@@ -3169,9 +3169,12 @@
     },
     "internalNotes": {
       "heading": "Internal notes",
+      "visibility": "Visible to moderators only",
+      "add": "Add internal note",
+      "deleteLabel": "Delete internal note",
       "empty": "No internal notes yet.",
       "fieldLabel": "Internal note",
-      "helper": "Only moderators see these notes. Please keep them factual: notes may be disclosed if someone requests their data.",
+      "helper": "Please keep it factual: notes may be disclosed if someone requests their data.",
       "save": "Save note",
       "saved": "Internal note saved.",
       "saveError": "Could not save the internal note.",

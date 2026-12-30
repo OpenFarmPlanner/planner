@@ -3169,9 +3169,12 @@
     },
     "internalNotes": {
       "heading": "Interne Notizen",
+      "visibility": "Nur für Moderatoren sichtbar",
+      "add": "Interne Notiz hinzufügen",
+      "deleteLabel": "Interne Notiz löschen",
       "empty": "Noch keine internen Notizen.",
       "fieldLabel": "Interne Notiz",
-      "helper": "Nur Moderatoren sehen diese Notizen. Bitte sachlich bleiben: Notizen können bei einer Datenauskunft herausgegeben werden.",
+      "helper": "Bitte sachlich bleiben: Notizen können bei einer Datenauskunft herausgegeben werden.",
       "save": "Notiz speichern",
       "saved": "Interne Notiz gespeichert.",
       "saveError": "Die interne Notiz konnte nicht gespeichert werden.",

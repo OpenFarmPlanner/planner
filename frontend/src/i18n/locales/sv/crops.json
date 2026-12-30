@@ -3169,9 +3169,12 @@
     },
     "internalNotes": {
       "heading": "Interna anteckningar",
+      "visibility": "Visas bara för moderatorer",
+      "add": "Lägg till intern anteckning",
+      "deleteLabel": "Ta bort intern anteckning",
       "empty": "Inga interna anteckningar ännu.",
       "fieldLabel": "Intern anteckning",
-      "helper": "Endast moderatorer ser dessa anteckningar. Håll dem sakliga: anteckningar kan lämnas ut om någon begär sina uppgifter.",
+      "helper": "Håll dem sakliga: anteckningar kan lämnas ut om någon begär sina uppgifter.",
       "save": "Spara anteckning",
       "saved": "Intern anteckning sparad.",
       "saveError": "Det gick inte att spara den interna anteckningen.",

@@ -212,5 +212,5 @@ Im Reiter **Mitwirkende** stehen **Moderator-Anfragen** und **Moderatoren**. **M
 
 - **Lass den Beitrag offen.** **Abbrechen** speichert keine Entscheidung.
 - **Frag die einreichende Person** mit **Rückfrage stellen**.
-- **Frag das Moderationsteam:** Schreib im Prüfdialog unter **Interne Notizen** deine Frage und wähle **Notiz speichern**. Die anderen Moderatoren werden benachrichtigt. Wer welche Sprachen spricht, steht im Reiter **Mitwirkende**.
+- **Frag das Moderationsteam:** Wähle im Prüfdialog unter **Interne Notizen** **Interne Notiz hinzufügen**, schreib deine Frage und wähle **Notiz speichern**. Die anderen Moderatoren werden benachrichtigt. Wer welche Sprachen spricht, steht im Reiter **Mitwirkende**.
 - **Schreib uns** über **Feedback geben** im Menü.
