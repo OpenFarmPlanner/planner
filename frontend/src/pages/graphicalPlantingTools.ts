@@ -3,7 +3,7 @@ import {
   layoutExceedsBed, layoutIntersectsRect, layoutRect, layoutRowPattern, limitingRowClearance, preferredRowDirection,
   rowFootprint, rowLayoutMargins, type RowDirection,
 } from '../planting-plans/plantLayouts';
-import { METRIC_GRID, type MetreGrid } from '../utils/metreGrid';
+import { METRIC_GRID, trimMetres, type MetreGrid } from '../utils/metreGrid';
 import type { CropLayoutCreation } from './useCropLayoutEdit';
 import type { GraphicPlacementContext, GraphicPlacementError } from './graphicalPlantPlacement';
 import type { Position, Rect } from './graphicalLayoutUtils';
@@ -120,9 +120,13 @@ export function createPlantingTools({
     margin_length_m: settings.marginLength ?? undefined,
   };
   const areaLayout = (rect: Rect): PlantLayout => {
-    const along = settings.along === 'width' || rect.width > rect.height ? 'width' : 'length';
+    const x = trimMetres(rect.x);
+    const y = trimMetres(rect.y);
+    const width = trimMetres(rect.width);
+    const height = trimMetres(rect.height);
+    const along = settings.along === 'width' || width > height ? 'width' : 'length';
     return {
-      kind: spacing ? 'rows' : 'area', x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
+      kind: spacing ? 'rows' : 'area', x_m: x, y_m: y, width_m: width, length_m: height,
       procedural: true,
       ...layoutOptions,
       ...(spacing && { direction: along === 'width' ? 'across_width' : 'along_length' }),

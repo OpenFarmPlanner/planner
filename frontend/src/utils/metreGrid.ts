@@ -64,8 +64,11 @@ const HUNDREDTH_FOOT_M = 0.003048;
 const INCH_STEP_M = 0.000127;
 const MICROMETRES = 1e6;
 
-const micrometres = (value: number) => Number(value.toFixed(6));
+const micrometres = (value: number) => Number(value.toFixed(6)) + 0;
 const toStep = (step: number) => (value: number) => micrometres(Math.round(value / step) * step);
+
+/** Removes floating-point noise from a metre value while keeping metric and US (0.01 ft / 0.005 in) precision exact. */
+export const trimMetres = micrometres;
 
 const US_GRID: MetreGrid = {
   decimals: 6,

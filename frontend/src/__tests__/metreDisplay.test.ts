@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { shortcutLabelValues } from '../commands/shortcutReference';
 import { bedAreaText, generationLimits, smallestCanopyText } from '../pages/graphicalMeasurementTexts';
 import { metreDisplay } from '../utils/metreDisplay';
-import { metreGrid } from '../utils/metreGrid';
+import { metreGrid, trimMetres } from '../utils/metreGrid';
 import { testMeasurements } from './helpers/measurements';
 
 const us = testMeasurements('us_customary', 'en-US');
@@ -76,5 +76,21 @@ describe('steps of Graphic', () => {
     expect([grid.round(0.7615), grid.roundPoint(0.0508), grid.roundPoint(0.104775)]).toEqual([0.762, 0.0508, 0.104775]);
     // A stored metric value is not moved to the grid.
     expect([grid.trim(1.2), grid.floor(1.2), grid.ceil(1.2)]).toEqual([1.2, 1.2, 1.2]);
+  });
+
+  it('trims floating-point noise without losing metric or US customary precision (#3404)', () => {
+    expect([
+      trimMetres(1.1999999999999997),
+      trimMetres(1.2000000000000002),
+      trimMetres(0.7999999999999998),
+      trimMetres(14.999999999999998),
+      trimMetres(0.7500000000000009),
+      trimMetres(0.7619999999999996),
+      trimMetres(30.480000000000004),
+      trimMetres(2.2402800000000003),
+      trimMetres(0.00012700000000000002),
+    ]).toEqual([1.2, 1.2, 0.8, 15, 0.75, 0.762, 30.48, 2.24028, 0.000127]);
+    expect(Object.is(trimMetres(-2.220446049250313e-16), 0)).toBe(true);
+    expect(Object.is(trimMetres(4.440892098500626e-16), 0)).toBe(true);
   });
 });
