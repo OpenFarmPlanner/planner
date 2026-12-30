@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, useLocation, useNavigate, type NavigateOptions, type To } from 'react-router';
+import { PublicCropLibraryDialog } from '../crop-library/components/PublicCropLibraryDialog';
+import { installOverlayHistoryPopstateGuard } from '../hooks/overlayHistoryPopstate';
 import { usePublicCropLibrary } from '../pages/usePublicCropLibrary';
 import type { Crop } from '../api/types';
 
@@ -14,6 +16,7 @@ const {
   importPreviewMock,
   importToProjectMock,
   listAllMock,
+  navigateControl,
 } = vi.hoisted(() => ({
   publishPublicMock: vi.fn(),
   linkPublicCropMock: vi.fn(),
@@ -23,7 +26,34 @@ const {
   importPreviewMock: vi.fn().mockResolvedValue({ data: { candidates: [] } }),
   importToProjectMock: vi.fn(),
   listAllMock: vi.fn().mockResolvedValue({ results: [] }),
+  navigateControl: {
+    deferReplace: false,
+    pending: [] as Array<() => void>,
+  },
 }));
+
+vi.mock('react-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-router')>();
+  const React = await import('react');
+  return {
+    ...actual,
+    useNavigate: () => {
+      const navigate = actual.useNavigate();
+      return React.useCallback((to: To | number, options?: NavigateOptions) => {
+        if (typeof to === 'number') {
+          return navigate(to);
+        }
+        if (navigateControl.deferReplace && options?.replace) {
+          navigateControl.pending.push(() => {
+            void navigate(to, options);
+          });
+          return undefined;
+        }
+        return navigate(to, options);
+      }, [navigate]);
+    },
+  };
+});
 
 vi.mock('../api/api', async () => {
   const actual = await vi.importActual<typeof import('../api/api')>('../api/api');
@@ -70,7 +100,14 @@ beforeEach(() => {
   listAllMock.mockReset().mockResolvedValue({ results: [] });
   importPreviewMock.mockReset().mockResolvedValue({ data: { candidates: [] } });
   importToProjectMock.mockReset();
+  navigateControl.deferReplace = false;
+  navigateControl.pending.length = 0;
   window.localStorage.setItem('activeProjectId', '42');
+});
+
+afterEach(() => {
+  navigateControl.deferReplace = false;
+  navigateControl.pending.length = 0;
 });
 
 describe('usePublicCropLibrary co-publishing Sorten', () => {
@@ -510,3 +547,217 @@ it('preserves cropId written to window.location earlier in the same commit when 
     window.history.replaceState({}, '', originalHref);
   }
 });
+
+describe('usePublicCropLibrary ?library=true URL lifecycle (#3315)', () => {
+  const originalMatchMedia = window.matchMedia;
+
+  function createMatchMedia(width: number) {
+    return vi.fn().mockImplementation((query: string) => {
+      const minWidth = query.match(/min-width:\s*(\d+(?:\.\d+)?)px/);
+      const maxWidth = query.match(/max-width:\s*(\d+(?:\.\d+)?)px/);
+      const matchesMinWidth = !minWidth || width >= Number(minWidth[1]);
+      const matchesMaxWidth = !maxWidth || width <= Number(maxWidth[1]);
+      return {
+        matches: matchesMinWidth && matchesMaxWidth,
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      };
+    });
+  }
+
+  function flushPendingReplaces(): void {
+    const callbacks = navigateControl.pending.splice(0);
+    callbacks.forEach((callback) => callback());
+  }
+
+  function settleHistory(): Promise<void> {
+    return new Promise((resolve) => {
+      setTimeout(resolve, 25);
+    });
+  }
+
+  function renderDialogHost(initialEntry: string) {
+    let latestLocation = { pathname: '', search: '' };
+    let navigateFn!: ReturnType<typeof useNavigate>;
+
+    function LibraryDialogHost() {
+      const location = useLocation();
+      const navigate = useNavigate();
+      latestLocation = { pathname: location.pathname, search: location.search };
+      navigateFn = navigate;
+      const library = usePublicCropLibrary({
+        shouldShowProjectRequiredState: false,
+        selectedCrop: SELECTED_CROP,
+        onImportSuccess: vi.fn(),
+        onClearForm: vi.fn(),
+        showSnackbar: vi.fn(),
+      });
+
+      return (
+        <PublicCropLibraryDialog
+          open={library.publicLibraryOpen}
+          loading={library.publicLibraryLoading}
+          error={library.publicLibraryError}
+          crops={library.publicCrops}
+          importingId={library.publicLibraryImportingId}
+          initialSelectedId={library.publicLibraryInitialSelectedId}
+          initialQuery={library.publicLibraryInitialQuery}
+          onClose={() => library.setPublicLibraryOpen(false)}
+          onSearch={(query) => { void library.fetchPublicCrops(query); }}
+          onImport={(crop) => { void library.handleImportPublicCrop(crop); }}
+        />
+      );
+    }
+
+    const view = render(
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <LibraryDialogHost />
+      </MemoryRouter>,
+    );
+
+    return {
+      ...view,
+      getLocation: () => latestLocation,
+      navigateTo: (to: string) => navigateFn(to),
+    };
+  }
+
+  beforeEach(async () => {
+    installOverlayHistoryPopstateGuard();
+    await settleHistory();
+  });
+
+  afterEach(async () => {
+    Object.defineProperty(window, 'matchMedia', { writable: true, value: originalMatchMedia });
+    await settleHistory();
+  });
+
+  it('stays closed on Back when pressed before the ?library=true replacement commits', async () => {
+    Object.defineProperty(window, 'matchMedia', { writable: true, value: createMatchMedia(390) });
+    const originalHref = window.location.href;
+    window.history.replaceState({ page: 'crops' }, '', '/app/crops');
+    navigateControl.deferReplace = true;
+
+    try {
+      const host = renderDialogHost('/app/crops?library=true');
+      await screen.findByRole('dialog', { name: 'Aus Kulturbibliothek importieren' });
+      await waitFor(() => expect(window.history.state).toHaveProperty('openFarmPlannerPublicCropLibrary'));
+      expect(host.getLocation().search).toBe('?library=true');
+      expect(navigateControl.pending).toHaveLength(1);
+      expect(listAllMock).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        window.history.back();
+      });
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: 'Aus Kulturbibliothek importieren' })).not.toBeInTheDocument();
+      });
+      await settleHistory();
+      expect(screen.queryByRole('dialog', { name: 'Aus Kulturbibliothek importieren' })).not.toBeInTheDocument();
+      expect(listAllMock).toHaveBeenCalledTimes(1);
+      expect(navigateControl.pending).toHaveLength(1);
+
+      act(() => {
+        flushPendingReplaces();
+      });
+      await waitFor(() => expect(host.getLocation().search).toBe(''));
+      expect(screen.queryByRole('dialog', { name: 'Aus Kulturbibliothek importieren' })).not.toBeInTheDocument();
+    } finally {
+      window.history.replaceState({}, '', originalHref);
+    }
+  });
+
+  it('stays closed on Abbrechen when clicked before the ?library=true replacement commits', async () => {
+    Object.defineProperty(window, 'matchMedia', { writable: true, value: createMatchMedia(1024) });
+    navigateControl.deferReplace = true;
+
+    const host = renderDialogHost('/app/crops?library=true');
+    await screen.findByRole('dialog', { name: 'Aus Kulturbibliothek importieren' });
+    expect(host.getLocation().search).toBe('?library=true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Aus Kulturbibliothek importieren' })).not.toBeInTheDocument();
+    });
+    expect(listAllMock).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      flushPendingReplaces();
+    });
+    await waitFor(() => expect(host.getLocation().search).toBe(''));
+    expect(screen.queryByRole('dialog', { name: 'Aus Kulturbibliothek importieren' })).not.toBeInTheDocument();
+  });
+
+  it('stays closed on Escape when pressed before the ?library=true replacement commits', async () => {
+    Object.defineProperty(window, 'matchMedia', { writable: true, value: createMatchMedia(1024) });
+    navigateControl.deferReplace = true;
+
+    const host = renderDialogHost('/app/crops?library=true');
+    const dialog = await screen.findByRole('dialog', { name: 'Aus Kulturbibliothek importieren' });
+    expect(host.getLocation().search).toBe('?library=true');
+
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Aus Kulturbibliothek importieren' })).not.toBeInTheDocument();
+    });
+    expect(listAllMock).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      flushPendingReplaces();
+    });
+    await waitFor(() => expect(host.getLocation().search).toBe(''));
+    expect(screen.queryByRole('dialog', { name: 'Aus Kulturbibliothek importieren' })).not.toBeInTheDocument();
+  });
+
+  it('opens again when navigating to ?library=true a second time after closing', async () => {
+    Object.defineProperty(window, 'matchMedia', { writable: true, value: createMatchMedia(1024) });
+    navigateControl.deferReplace = true;
+
+    const host = renderDialogHost('/app/crops?library=true');
+    await screen.findByRole('dialog', { name: 'Aus Kulturbibliothek importieren' });
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Aus Kulturbibliothek importieren' })).not.toBeInTheDocument();
+    });
+
+    act(() => {
+      flushPendingReplaces();
+    });
+    await waitFor(() => expect(host.getLocation().search).toBe(''));
+
+    act(() => {
+      host.navigateTo('/app/crops?library=true');
+    });
+
+    await screen.findByRole('dialog', { name: 'Aus Kulturbibliothek importieren' });
+    expect(listAllMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('preserves other query parameters such as cropId when closing before replacement commits (#2944)', async () => {
+    Object.defineProperty(window, 'matchMedia', { writable: true, value: createMatchMedia(1024) });
+    navigateControl.deferReplace = true;
+
+    const host = renderDialogHost('/app/crops?library=true&cropId=42');
+    await screen.findByRole('dialog', { name: 'Aus Kulturbibliothek importieren' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Aus Kulturbibliothek importieren' })).not.toBeInTheDocument();
+    });
+
+    act(() => {
+      flushPendingReplaces();
+    });
+    await waitFor(() => expect(host.getLocation().search).toBe('?cropId=42'));
+    expect(screen.queryByRole('dialog', { name: 'Aus Kulturbibliothek importieren' })).not.toBeInTheDocument();
+  });
+});
+
