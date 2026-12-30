@@ -374,6 +374,7 @@
         "rowCount": "Rader",
         "rowLength": "Längd per rad",
         "rowMetres": "Total radlängd",
+        "rowFeet": "Total radlängd",
         "plants": "Planerade plantor"
       },
       "allocationArea": "Yta: {{value}} {{unit}}",
@@ -392,6 +393,7 @@
         "rowCount": "Rader: {{value}}",
         "rowLength": "Längd per rad: {{value}} {{unit}}",
         "rowMetres": "Total radlängd: {{value}} {{unit}}",
+        "rowFeet": "Total radlängd: {{value}} {{unit}}",
         "spacing": "{{name}}: {{value}} {{unit}}",
         "fact": "{{name}} · {{date}}",
         "harvest": "Skördefördelning · {{date}} · {{quantity}}",

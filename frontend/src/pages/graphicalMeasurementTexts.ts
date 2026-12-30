@@ -29,10 +29,10 @@ export function smallestCanopyText(measurements: Measurements): string {
   return `${formatLocalizedNumber(extents.limit(MIN_CANOPY_M, 'min'), measurements.locale)} ${extents.unit}`;
 }
 
-/** The recorded area of a bed on the canvas; a metric project shows the stored number. */
+/** The recorded area of a bed on the canvas; only an area measured in feet has more than two metric decimals. */
 export function bedAreaText(areaSqm: number, measurements: Measurements): string {
   return measurements.system === 'metric' || !areaSqm
-    ? `${areaSqm || '-'} ${measurements.unit('area')}` : measurements.text(areaSqm, 'area');
+    ? `${Math.round(areaSqm * 100) / 100 || '-'} ${measurements.unit('area')}` : measurements.text(areaSqm, 'area');
 }
 
 export const positiveSpacingKey = (system: UnitSystem) => (system === 'metric'

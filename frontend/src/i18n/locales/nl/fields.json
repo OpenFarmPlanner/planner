@@ -374,6 +374,7 @@
         "rowCount": "Rijen",
         "rowLength": "Lengte per rij",
         "rowMetres": "Totale rijlengte",
+        "rowFeet": "Totale rijlengte",
         "plants": "Geplande planten"
       },
       "allocationArea": "Oppervlakte: {{value}} {{unit}}",
@@ -392,6 +393,7 @@
         "rowCount": "Rijen: {{value}}",
         "rowLength": "Lengte per rij: {{value}} {{unit}}",
         "rowMetres": "Totale rijlengte: {{value}} {{unit}}",
+        "rowFeet": "Totale rijlengte: {{value}} {{unit}}",
         "spacing": "{{name}}: {{value}} {{unit}}",
         "fact": "{{name}} · {{date}}",
         "harvest": "Oogsttoewijzing · {{date}} · {{quantity}}",

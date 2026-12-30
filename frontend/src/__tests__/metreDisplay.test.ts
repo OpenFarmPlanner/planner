@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { shortcutLabelValues } from '../commands/shortcutReference';
-import { generationLimits, smallestCanopyText } from '../pages/graphicalMeasurementTexts';
+import { bedAreaText, generationLimits, smallestCanopyText } from '../pages/graphicalMeasurementTexts';
 import { metreDisplay } from '../utils/metreDisplay';
 import { metreGrid } from '../utils/metreGrid';
 import { testMeasurements } from './helpers/measurements';
@@ -47,6 +47,14 @@ describe('metres of Graphic', () => {
     expect(generationLimits(us)).toEqual({ minSpacing: '0.01 in', minMargin: '0 in' });
     expect(shortcutLabelValues(metric).step).toBe('1 m');
     expect(shortcutLabelValues(us).step).toBe('1 ft');
+  });
+});
+
+describe('bed area on the canvas', () => {
+  it('shows ft² or the stored m² without the extra decimals of an area in feet', () => {
+    expect(bedAreaText(23.22576, us)).toBe('250 ft²');
+    expect([7.2, 0, 23.22576].map(area => bedAreaText(area, metric))).toEqual(['7.2 m²', '- m²', '23.23 m²']);
+    expect(bedAreaText(0, us)).toBe('- ft²');
   });
 });
 

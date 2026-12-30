@@ -53,7 +53,7 @@ export function CropLayoutCorrectionContent({ preview, planId }: {
     {before.row_count !== after.row_count && <Typography>{t(`${prefix}.corrections.rowCount`, {
       value: change(before.row_count, after.row_count, count),
     })}</Typography>}
-    {before.row_metres !== after.row_metres && <Typography>{t(`${prefix}.corrections.rowMetres`, {
+    {before.row_metres !== after.row_metres && <Typography>{t(`${prefix}.corrections.${measurements.system === 'metric' ? 'rowMetres' : 'rowFeet'}`, {
       value: change(before.row_metres, after.row_metres, metres), unit: measurements.unit('length'),
     })}</Typography>}
     {beforeRowLength !== afterRowLength && <Typography>{t(`${prefix}.corrections.rowLength`, {

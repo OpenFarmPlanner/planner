@@ -390,6 +390,7 @@
         "rowCount": "Filas",
         "rowLength": "Longitud por fila",
         "rowMetres": "Longitud total de filas",
+        "rowFeet": "Longitud total de filas",
         "plants": "Plantas planificadas"
       },
       "allocationArea": "Superficie: {{value}} {{unit}}",
@@ -408,6 +409,7 @@
         "rowCount": "Filas: {{value}}",
         "rowLength": "Longitud por fila: {{value}} {{unit}}",
         "rowMetres": "Longitud total de las filas: {{value}} {{unit}}",
+        "rowFeet": "Longitud total de las filas: {{value}} {{unit}}",
         "spacing": "{{name}}: {{value}} {{unit}}",
         "fact": "{{name}} · {{date}}",
         "harvest": "Asignación de cosecha · {{date}} · {{quantity}}",

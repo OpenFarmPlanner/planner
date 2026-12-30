@@ -390,6 +390,7 @@
         "rowCount": "Linhas",
         "rowLength": "Comprimento por linha",
         "rowMetres": "Comprimento total das linhas",
+        "rowFeet": "Comprimento total das linhas",
         "plants": "Plantas previstas"
       },
       "allocationArea": "Área: {{value}} {{unit}}",
@@ -408,6 +409,7 @@
         "rowCount": "Linhas: {{value}}",
         "rowLength": "Comprimento por linha: {{value}} {{unit}}",
         "rowMetres": "Comprimento total das linhas: {{value}} {{unit}}",
+        "rowFeet": "Comprimento total das linhas: {{value}} {{unit}}",
         "spacing": "{{name}}: {{value}} {{unit}}",
         "fact": "{{name}} · {{date}}",
         "harvest": "Atribuição de colheita · {{date}} · {{quantity}}",

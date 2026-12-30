@@ -390,6 +390,7 @@
         "rowCount": "Rangs",
         "rowLength": "Longueur par rang",
         "rowMetres": "Longueur totale des rangs",
+        "rowFeet": "Longueur totale des rangs",
         "plants": "Plants prévus"
       },
       "allocationArea": "Surface : {{value}} {{unit}}",
@@ -408,6 +409,7 @@
         "rowCount": "Rangs : {{value}}",
         "rowLength": "Longueur par rang : {{value}} {{unit}}",
         "rowMetres": "Longueur totale des rangs : {{value}} {{unit}}",
+        "rowFeet": "Longueur totale des rangs : {{value}} {{unit}}",
         "spacing": "{{name}} : {{value}} {{unit}}",
         "fact": "{{name}} · {{date}}",
         "harvest": "Affectation de récolte · {{date}} · {{quantity}}",

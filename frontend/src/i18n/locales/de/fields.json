@@ -374,6 +374,7 @@
         "rowCount": "Reihen",
         "rowLength": "Länge je Reihe",
         "rowMetres": "Reihenmeter gesamt",
+        "rowFeet": "Reihenlänge gesamt",
         "plants": "Geplante Pflanzen"
       },
       "allocationArea": "Fläche: {{value}} {{unit}}",
@@ -392,6 +393,7 @@
         "rowCount": "Reihen: {{value}}",
         "rowLength": "Länge je Reihe: {{value}} {{unit}}",
         "rowMetres": "Reihenmeter insgesamt: {{value}} {{unit}}",
+        "rowFeet": "Reihenlänge insgesamt: {{value}} {{unit}}",
         "spacing": "{{name}}: {{value}} {{unit}}",
         "fact": "{{name}} · {{date}}",
         "harvest": "Erntezuordnung · {{date}} · {{quantity}}",

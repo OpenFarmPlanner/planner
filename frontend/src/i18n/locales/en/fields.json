@@ -374,6 +374,7 @@
         "rowCount": "Rows",
         "rowLength": "Length per row",
         "rowMetres": "Total row length",
+        "rowFeet": "Total row length",
         "plants": "Planned plants"
       },
       "allocationArea": "Area: {{value}} {{unit}}",
@@ -392,6 +393,7 @@
         "rowCount": "Rows: {{value}}",
         "rowLength": "Length per row: {{value}} {{unit}}",
         "rowMetres": "Total row length: {{value}} {{unit}}",
+        "rowFeet": "Total row length: {{value}} {{unit}}",
         "spacing": "{{name}}: {{value}} {{unit}}",
         "fact": "{{name}} · {{date}}",
         "harvest": "Harvest allocation · {{date}} · {{quantity}}",

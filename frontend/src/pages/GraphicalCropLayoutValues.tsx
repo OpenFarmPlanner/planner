@@ -13,6 +13,9 @@ const LINES = [
   { key: 'plants', label: 'graphical.cropLayout.valueSummary.plants', kind: null, digits: 0 },
 ] as const;
 
+// The German word for the total row length contains the metre.
+const ROW_FEET_LABEL = 'graphical.cropLayout.valueSummary.rowFeet';
+
 /**
  * The planting values of the selected layout (#2348, #2485): a compact aligned summary placed
  * directly below the selection heading/context. Unchanged values show once; changed values show
@@ -40,7 +43,7 @@ export function GraphicalCropLayoutValues({ current, saved, partCount, compact =
     const changed = before !== null && number(before) !== number(value);
     const raw = changed ? `${number(before)} → ${number(value)}` : number(value);
     const valueText = kind ? `${raw} ${measurements.unit(kind)}` : raw;
-    return [{ key, label: t(label), changed, valueText }];
+    return [{ key, label: t(key === 'rowMetres' && measurements.system !== 'metric' ? ROW_FEET_LABEL : label), changed, valueText }];
   });
   if (!lines.length) return null;
   return (

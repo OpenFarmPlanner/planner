@@ -204,6 +204,7 @@ the values are JSON, stored metric layouts and their API notation stay the same
   is still rounded up to a millimetre, unless twice the margin is a whole
   0.005 in: 5 in then keep 2.5 in, and a side of 30 in holds 6 rows.
   In centimetres this concerns multiples of 12.7 mm only.
+- A text whose German word contains the metre has a second key (`rowMetres`, `rowFeet`).
 - A field accepts the remaining side of its parent as it reads: 3.94 ft in a bed
   of 1.2 m is 1.2 m, not 1.200912 m.
 - Requests of the drag tools for single plants carry `coordinate_places: 6` in a

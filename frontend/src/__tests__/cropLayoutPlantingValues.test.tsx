@@ -412,7 +412,7 @@ describe('crop layouts in a US project (#3231)', () => {
     </ThemeProvider></UsCustomaryProject>);
     const section = screen.getByRole('region', { name: 'Anbauwerte' });
     expect(section.querySelector('[data-value-key="areaSqm"]')).toHaveTextContent('Fläche21,53 → 250 ft²');
-    expect(section.querySelector('[data-value-key="rowMetres"]')).toHaveTextContent('300 ft');
+    expect(section.querySelector('[data-value-key="rowMetres"]')).toHaveTextContent('Reihenlänge gesamt26,25 → 300 ft');
   });
 
   it('offers feet for sizes and inches for spacings, and takes a side that ends at the bed edge exactly', () => {
