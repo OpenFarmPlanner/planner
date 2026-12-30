@@ -139,6 +139,7 @@ from farm.services.public_crop_name_suggestions import (
     find_type_name_match,
 )
 from farm.services.public_crop_sync_state import (
+    GeneralDecisionNote,
     NotAcceptedValue,
     is_derived_germination_difference,
     is_library_update,
@@ -2875,9 +2876,17 @@ class PublicCropSyncField:
     push_live_reason: str | None = None
     provenance: dict[str, Any] | None = None
     # The project's value is one a moderator did not accept (#3232), with the
-    # note on that decision when the reader may see it.
+    # note written specifically for this field's group when the reader may see it (#3361).
     not_accepted: bool = False
     moderator_note: str = ''
+
+
+@dataclass(frozen=True)
+class PublicCropSyncPreview:
+    """Field-level differences and general moderator notes for ``public-sync`` (#3361)."""
+
+    changes: list[PublicCropSyncField]
+    moderator_notes: list[GeneralDecisionNote]
 
 
 @dataclass(frozen=True)
@@ -3022,7 +3031,7 @@ def build_public_crop_sync_preview(
     user: User | None,
     require_moderation: bool,
     contribution_policy: ContributionPolicy | None = None,
-) -> list[PublicCropSyncField]:
+) -> PublicCropSyncPreview:
     """Every compared field where ``crop`` and ``public_crop`` differ.
 
     Pinned fields are listed too (flagged ``pinned``), so the sync is also where
@@ -3064,16 +3073,19 @@ def build_public_crop_sync_preview(
             if field in pushable and not is_unset_crop_value(local_value)
         },
     )
+    visible_changes = [
+        (field, local_value, public_value)
+        for field, local_value, public_value in sync_changes
+        if not is_derived_germination_difference(field, local_value, public_value)
+    ]
     not_accepted = not_accepted_values(
-        crop, public_crop, (change for change in sync_changes if change[0] not in pinned),
+        crop, public_crop, (change for change in visible_changes if change[0] not in pinned),
     )
-    notes = readable_decision_notes(crop, not_accepted, user)
+    notes = readable_decision_notes(
+        crop, not_accepted, user, field_order=[field for field, _, _ in visible_changes],
+    )
     preview = []
-    for field, local_value, public_value in sync_changes:
-        if is_derived_germination_difference(field, local_value, public_value):
-            # Canonical axes already express this decision independently.
-            # Preserve ambiguous historical flags as a reviewable difference.
-            continue
+    for field, local_value, public_value in visible_changes:
         pin_blocked_reason = library_pin_blocked_reason(
             _sync_comparison_crop(crop, public_crop), field, local_value,
         )
@@ -3118,9 +3130,9 @@ def build_public_crop_sync_preview(
             ),
             provenance=provenance,
             not_accepted=field in not_accepted,
-            moderator_note=notes.get(field, ''),
+            moderator_note=notes.field_notes.get(field, ''),
         ))
-    return preview
+    return PublicCropSyncPreview(changes=preview, moderator_notes=notes.general_notes)
 
 
 def _preview_push_routing(
@@ -7702,6 +7714,7 @@ class PublicCropUpdateStatus:
     changes: list[PublicCropFieldChange]
     # Not applied (the copy keeps its value); listed so the user can release a pin.
     pinned_changes: list[PublicCropPinnedFieldChange]
+    moderator_notes: list[GeneralDecisionNote] = dataclass_field(default_factory=list)
 
 
 def _compared_public_update_fields(crop: Crop, *, include_pinned: bool = False) -> list[str]:
@@ -8016,7 +8029,9 @@ def build_public_crop_update_status(
     keepable = public_update_keepable_fields(crop, public_crop)
     field_changes = public_crop_update_changes(crop)
     not_accepted = not_accepted_values(crop, public_crop, field_changes)
-    notes = readable_decision_notes(crop, not_accepted, user)
+    notes = readable_decision_notes(
+        crop, not_accepted, user, field_order=[field for field, _, _ in field_changes],
+    )
     changes = [
         PublicCropFieldChange(
             field=field,
@@ -8031,7 +8046,7 @@ def build_public_crop_update_status(
             ),
             pull_blocked_reason=library_pull_blocked_reason(crop, field, public_value),
             not_accepted=field in not_accepted,
-            moderator_note=notes.get(field, ''),
+            moderator_note=notes.field_notes.get(field, ''),
         )
         for field, local_value, public_value in field_changes
     ]
@@ -8043,6 +8058,7 @@ def build_public_crop_update_status(
         is_rejected=is_public_crop_update_rejected(crop),
         changes=changes,
         pinned_changes=_pinned_public_crop_changes(crop, public_crop),
+        moderator_notes=notes.general_notes,
     )
 
 

@@ -2091,5 +2091,71 @@ describe('CropsPublishingWizardDialog', () => {
         notes: { sources: [{ kind: 'reference', title: '', url: '' }], scope: '' },
       });
     });
+
+    it('shows the general moderator note once and opens the source section without moving focus when proposing again (#3361)', async () => {
+      publicCropGetMock.mockResolvedValue({
+        data: { id: 55, status: 'published', name: 'Bohne', display_name: 'Bohne', variety: '', crop_species: 1, version: 6 },
+      });
+      publicSyncPreviewMock.mockResolvedValue({
+        data: {
+          public_crop_id: 55,
+          public_version: 6,
+          requires_moderation: true,
+          moderator_notes: [
+            { note: 'Bitte nenne eine Quelle für die Werte.', fields: ['distance_within_row_m', 'row_spacing_m'] },
+          ],
+          changes: [
+            {
+              field: 'distance_within_row_m', local_value: 0.35, public_value: 0.3, pushable: true, pinnable: true,
+              not_accepted: true, moderator_note: 'Welches Saatgutbuch?',
+            },
+            {
+              field: 'row_spacing_m', local_value: 0.4, public_value: 0.3, pushable: true, pinnable: true,
+              not_accepted: true, moderator_note: '',
+            },
+          ],
+        },
+      });
+      const onSyncPublicCrop = vi.fn().mockResolvedValue({ success: true });
+      renderWizard({ ...GENERAL_CROP, owned_public_crop_id: 55 }, { onSyncPublicCrop });
+
+      const generalBox = await screen.findByTestId('public-crop-sync-general-notes');
+      expect(generalBox).toHaveTextContent('Bitte nenne eine Quelle für die Werte.');
+      expect(screen.getAllByText('Bitte nenne eine Quelle für die Werte.')).toHaveLength(1);
+      expect(screen.getByTestId('public-crop-sync-moderator-note-distance_within_row_m'))
+        .toHaveTextContent('Welches Saatgutbuch?');
+      expect(screen.queryByTestId('public-crop-sync-moderator-note-row_spacing_m')).not.toBeInTheDocument();
+      // Both not-accepted fields start on "Nur lokal", so the source section is hidden initially.
+      expect(screen.queryByTestId('contributor-source-section')).not.toBeInTheDocument();
+
+      const user = userEvent.setup();
+      const rowSpacingRow = screen.getByTestId('public-crop-sync-row-row_spacing_m');
+      const proposeAgainRadio = within(rowSpacingRow).getByRole('radio', { name: 'Erneut vorschlagen' });
+      await user.click(proposeAgainRadio);
+
+      // Source section opens automatically and focus stays on the chosen radio input.
+      const toggle = screen.getByTestId('contributor-source-toggle');
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('button', { name: 'Literatur / Merkblatt' })).toBeVisible();
+      expect(proposeAgainRadio).toHaveFocus();
+
+      // The section can still be closed by the user.
+      await user.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+      // Choosing "Nur lokal" again for all fields hides the source section as before.
+      await user.click(within(rowSpacingRow).getByRole('radio', { name: 'Nur lokal behalten' }));
+      expect(screen.queryByTestId('contributor-source-section')).not.toBeInTheDocument();
+
+      // Choosing "Erneut vorschlagen" again opens it and the source stays optional on submit.
+      await user.click(proposeAgainRadio);
+      expect(screen.getByTestId('contributor-source-toggle')).toHaveAttribute('aria-expanded', 'true');
+      expect(proposeAgainRadio).toHaveFocus();
+
+      await user.click(screen.getByRole('button', { name: 'Abgleichen' }));
+      await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalled());
+      expect(onSyncPublicCrop.mock.calls[0][0].pushFields).toEqual(['row_spacing_m']);
+      expect(onSyncPublicCrop.mock.calls[0][0]).not.toHaveProperty('proposedProvenance');
+    });
   });
 });
