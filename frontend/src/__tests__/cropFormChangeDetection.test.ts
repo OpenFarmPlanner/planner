@@ -44,6 +44,7 @@ describe('hasEffectiveCropFormChanges', () => {
     expect(unchanged({ name: 'Salat' }, { name: 'Salat', botanical_name: 'Lactuca sativa' })).toBe(true);
     expect(unchanged({ rotation_break_years: 2 }, { rotation_break_years: 3 })).toBe(true);
     expect(unchanged({ rotation_break_years: 2 }, { rotation_break_years: null } as Partial<Crop>)).toBe(true);
+    expect(unchanged({ name: 'Tomate', crop_species: null }, { name: 'Tomate', crop_species: 7 })).toBe(true);
   });
 
   describe('edits that only look like edits', () => {

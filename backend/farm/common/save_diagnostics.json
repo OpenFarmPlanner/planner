@@ -184,6 +184,7 @@
     "seed_rate_whole_number_required",
     "seed_rate_below_unit_minimum",
     "crop_species_retired",
+    "species_invariant_conflict",
     "growing_methods_on_variety",
     "growing_method_unknown",
     "growing_method_name_duplicate",

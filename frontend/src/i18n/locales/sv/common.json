@@ -214,7 +214,8 @@
     "numberTooLarge": "Talet är för stort.",
     "maxDecimalPlaces": "Ange högst {{limit}} decimaler.",
     "relatedMissing": "Det du valde finns inte längre. Läs in sidan på nytt och välj igen.",
-    "notInProject": "Det du valde tillhör inte det aktiva projektet. Läs in sidan på nytt och välj igen."
+    "notInProject": "Det du valde tillhör inte det aktiva projektet. Läs in sidan på nytt och välj igen.",
+    "speciesInvariantConflict": "Det här fältet tillhör den övergripande grödan, som redan har ett annat värde. Ändra det på den övergripande grödan i stället."
   },
   "projectRequired": {
     "noProjectsTitle": "Du har inget projekt ännu.",

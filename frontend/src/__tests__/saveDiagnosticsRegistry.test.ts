@@ -50,4 +50,33 @@ describe('save diagnostics registry', () => {
     }
     expect(send).not.toHaveBeenCalled();
   });
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'localizes registered species_invariant_conflict for all three fields in %s',
+    async language => {
+      expect(saveDiagnostics.rules).toContain('species_invariant_conflict');
+      await loadLanguages([language]);
+      const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+      const t = i18n.getFixedT(language, ['crops', 'common']);
+      const expectedMessage = t('common:validation.speciesInvariantConflict');
+      for (const field of ['crop_family', 'nutrient_demand', 'rotation_break_years'] as const) {
+        const error = {
+          isAxiosError: true,
+          response: {
+            status: 400,
+            data: {
+              [field]: ['This field belongs to the general crop, which already holds a different value. Change it on the general crop instead.'],
+              code: 'validation_error',
+              field_errors: { [field]: [{ code: 'species_invariant_conflict' }] },
+            },
+            headers: { 'x-save-validation': `crop_update ${field}:species_invariant_conflict` },
+          },
+        };
+        const shown = extractApiErrorMessage(error, t, 'fallback', 'crop_save');
+        expect(shown).toContain(expectedMessage);
+        expect(shown).not.toContain('fallback');
+      }
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
 });

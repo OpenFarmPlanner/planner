@@ -218,7 +218,8 @@
     "numberTooLarge": "Ce nombre est trop grand.",
     "maxDecimalPlaces": "Saisissez au plus {{limit}} décimales.",
     "relatedMissing": "La sélection n’existe plus. Rechargez la page et choisissez à nouveau.",
-    "notInProject": "La sélection n’appartient pas au projet actif. Rechargez la page et choisissez à nouveau."
+    "notInProject": "La sélection n’appartient pas au projet actif. Rechargez la page et choisissez à nouveau.",
+    "speciesInvariantConflict": "Ce champ appartient à la culture générale, qui a déjà une autre valeur. Modifiez-le plutôt sur la culture générale."
   },
   "projectRequired": {
     "noProjectsTitle": "Vous n'avez pas encore de projet.",
