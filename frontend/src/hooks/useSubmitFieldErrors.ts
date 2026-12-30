@@ -13,6 +13,12 @@ export function useSubmitFieldErrors<Field extends string>(problems: Record<Fiel
   const messageFor = (field: Field): string => (submitted ? problems[field] : '');
   // Stable, so effects can depend on it.
   const reset = useCallback((): void => setSubmitted(false), []);
+  const focusFirst = useCallback((targetFields: readonly Field[]): boolean =>
+    focusFirstInvalidField(targetFields.map((field) => {
+      const input = inputs.current[field];
+      return input && { focusTarget: input, scrollTarget: input.closest<HTMLElement>('.MuiFormControl-root') };
+    })),
+  []);
   return {
     messageFor,
     inputRefFor: (field: Field) => (element: HTMLElement | null): void => {
@@ -24,12 +30,10 @@ export function useSubmitFieldErrors<Field extends string>(problems: Record<Fiel
       flushSync(() => setSubmitted(true));
       const invalid = (Object.keys(problems) as Field[]).filter((field) => problems[field] !== '');
       // The whole field is scrolled into view, so its scroll margin clears a sticky top bar.
-      focusFirstInvalidField(invalid.map((field) => {
-        const input = inputs.current[field];
-        return input && { focusTarget: input, scrollTarget: input.closest<HTMLElement>('.MuiFormControl-root') };
-      }));
+      focusFirst(invalid);
       return invalid.length === 0;
     },
+    focusFirst,
     reset,
   };
 }
