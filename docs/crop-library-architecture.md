@@ -2872,16 +2872,25 @@ for species-invariant fields on a Sorte. On phones the three headings put the
 icon in front of the label. The link confirmation and the add-crop dialog
 keep the two choices.
 
-**Values a moderator did not accept (#3232).** `public-sync` and
+**Values a moderator did not accept (#3232, #3361).** `public-sync` and
 `public-update` mark such a field (case 4b above) with `not_accepted` and
-`moderator_note`: the note of the field's group, otherwise the contribution's
-general one. The row says "Vorschlag nicht übernommen" and shows the note
-below it; "Meine Kultur" is described as "Erneut vorschlagen" and submits the
-value like any other contribution, with its sources. The note is only sent to
-the contributor and to admins of the project the contribution came from, the
+`moderator_note` (only the note written specifically for that field's group,
+never a fallback to the contribution's general review note). The contribution's
+general review note is returned separately once in top-level `moderator_notes`
+(`[{note, fields}]`, grouped by note text with the listed fields it applies to)
+and shown once above the list of values — naming the fields per note when
+listed fields come from several contributions with different general notes. The
+row says "Vorschlag nicht übernommen" and shows only its own field note below
+it; "Meine Kultur" is described as "Erneut vorschlagen" and submits the value
+like any other contribution, with its sources. Choosing "Erneut vorschlagen"
+opens the optional **Quelle angeben (optional)** section automatically without
+moving focus; the section stays optional, can be closed again, and disappears
+when all fields return to "Nur lokal" or "Bibliothek". Both notes are only sent
+to the contributor and to admins of the project the contribution came from, the
 same readers as in "Beiträge aus diesem Projekt"
-(`can_read_project_contributions`); other members get the mark with an empty
-note. A pinned field is not marked: that decision is already made.
+(`can_read_project_contributions`); other members get the mark with empty notes
+and an empty `moderator_notes` list. A pinned field is not marked: that
+decision is already made.
 
 Preselection (`getDefaultSyncChoice` in `crops/publicCropSync.ts`), the same
 when linking and in the sync of a linked crop: only the library has a value

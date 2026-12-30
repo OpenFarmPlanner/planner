@@ -1792,7 +1792,7 @@
           "rejected": "Rechazadas",
           "new_replies": "Respuestas nuevas"
         },
-        "rejectedIntro": "Contribuciones rechazadas, empezando por las más recientes. Aquí puedes devolver a pendientes las contribuciones rechazadas por error.",
+        "rejectedIntro": "Aquí puedes devolver a pendientes las contribuciones rechazadas por error.",
         "rejectedEmpty": "No hay contribuciones rechazadas.",
         "viewDetails": "Detalles",
         "reopen": "Reabrir",
@@ -2942,9 +2942,9 @@
         "conflicts": "Valores locales en conflicto",
         "blockedFields": "Campos no aplicados"
       },
-      "conflictStrategyTitle_one": "Cómo tratar {{count}} valor local en conflicto ({{crops}} cultivo)",
-      "conflictStrategyTitle_many": "Cómo tratar {{count}} valores locales en conflicto ({{crops}} cultivos)",
-      "conflictStrategyTitle_other": "Cómo tratar {{count}} valores locales en conflicto ({{crops}} cultivos)",
+      "conflictStrategyTitle_one": "Cómo tratar {{count}} valor local en conflicto ({{crops}})",
+      "conflictStrategyTitle_many": "Cómo tratar {{count}} valores locales en conflicto ({{crops}})",
+      "conflictStrategyTitle_other": "Cómo tratar {{count}} valores locales en conflicto ({{crops}})",
       "conflictStrategyScope": "Las actualizaciones seguras y los valores completados se aplican automáticamente; los valores fijados localmente siempre permanecen protegidos. Esta opción solo aplica a conflictos no fijados.",
       "strategyKeepLocal": "Conservar valores locales",
       "strategyKeepLocalHint": "Conserva tus valores diferentes sin fijarlos ni publicarlos automáticamente.",

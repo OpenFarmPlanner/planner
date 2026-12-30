@@ -44,6 +44,9 @@ export interface ContributorSourceSectionProps {
   showErrors?: boolean;
   disabled?: boolean;
   containerRef?: RefObject<HTMLDivElement | null>;
+  /** Optional controlled open state; omit for internal collapsed-by-default state (#3361). */
+  expanded?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
 }
 
 /** Chips grow with their label so long translations and group names wrap instead of clipping. */
@@ -315,14 +318,24 @@ export function ContributorSourceSection({
   showErrors = false,
   disabled = false,
   containerRef,
+  expanded: controlledExpanded,
+  onExpandedChange,
 }: ContributorSourceSectionProps) {
   const { t } = useTranslation('crops');
   const auth = useContext(AuthContext);
   const contentId = useId();
-  const [expanded, setExpanded] = useState(false);
+  const [uncontrolledExpanded, setUncontrolledExpanded] = useState(false);
 
+  const expanded = controlledExpanded ?? uncontrolledExpanded;
   const hasValidationError = Boolean(showErrors && validation && !validation.valid);
   const isOpen = expanded || hasValidationError;
+  const toggleExpanded = (): void => {
+    const next = !isOpen;
+    if (controlledExpanded === undefined) {
+      setUncontrolledExpanded(next);
+    }
+    onExpandedChange?.(next);
+  };
   const activeCount = countActiveContributorSources(value);
   const singleKind = activeCount === 1
     ? (isContributorSourceEmpty(value.defaultSource) ? value.specificSource?.kind : value.defaultSource.kind)
@@ -350,7 +363,7 @@ export function ContributorSourceSection({
         aria-expanded={isOpen}
         aria-controls={contentId}
         disabled={disabled}
-        onClick={() => setExpanded((previous) => !previous)}
+        onClick={toggleExpanded}
         data-testid="contributor-source-toggle"
         sx={{
           width: '100%',

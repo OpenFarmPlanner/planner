@@ -1790,7 +1790,7 @@
           "rejected": "Rifiutati",
           "new_replies": "Nuove risposte"
         },
-        "rejectedIntro": "Contributi rifiutati, dai più recenti. Qui puoi riportare in attesa i contributi rifiutati per errore.",
+        "rejectedIntro": "Qui puoi riportare in attesa i contributi rifiutati per errore.",
         "rejectedEmpty": "Nessun contributo rifiutato.",
         "viewDetails": "Dettagli",
         "reopen": "Riapri",
@@ -2942,9 +2942,9 @@
         "conflicts": "Valori locali in conflitto",
         "blockedFields": "Campi non applicati"
       },
-      "conflictStrategyTitle_one": "Gestione di {{count}} valore locale in conflitto ({{crops}} coltura)",
-      "conflictStrategyTitle_many": "Gestione di {{count}} valori locali in conflitto ({{crops}} colture)",
-      "conflictStrategyTitle_other": "Gestione di {{count}} valori locali in conflitto ({{crops}} colture)",
+      "conflictStrategyTitle_one": "Gestione di {{count}} valore locale in conflitto ({{crops}})",
+      "conflictStrategyTitle_many": "Gestione di {{count}} valori locali in conflitto ({{crops}})",
+      "conflictStrategyTitle_other": "Gestione di {{count}} valori locali in conflitto ({{crops}})",
       "conflictStrategyScope": "Gli aggiornamenti sicuri e i valori mancanti vengono applicati automaticamente; i valori fissati localmente restano sempre protetti. Questa scelta riguarda solo i conflitti non fissati.",
       "strategyKeepLocal": "Mantieni i valori locali",
       "strategyKeepLocalHint": "Conserva i tuoi valori diversi senza fissarli né pubblicarli automaticamente.",

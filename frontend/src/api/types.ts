@@ -718,8 +718,14 @@ export interface PublicCropUpdateFieldChange {
   pull_blocked_reason?: PublicCropSyncPullBlockedReason | null;
   /** The project's value was proposed for the library and a moderator did not accept it (#3232). */
   not_accepted?: boolean;
-  /** The moderator's note on that decision; empty when there is none or this reader may not see it. */
+  /** The moderator's note written specifically for this field's group; empty when there is none or this reader may not see it (#3361). */
   moderator_note?: string;
+}
+
+/** A contribution's general moderator note and the listed fields it applies to (#3361). */
+export interface PublicCropModeratorNote {
+  note: string;
+  fields: string[];
 }
 
 /** A locally pinned field whose library value moved since the copy's baseline. */
@@ -744,6 +750,8 @@ export interface CropPublicUpdate {
   has_local_changes?: boolean;
   /** True when this exact public version was already declined by the user. */
   is_rejected?: boolean;
+  /** General moderator notes from declined contributions, grouped with the listed fields they apply to (#3361). */
+  moderator_notes?: PublicCropModeratorNote[];
   changes?: PublicCropUpdateFieldChange[];
   /** Pinned fields the update leaves alone although the library changed them. */
   pinned_changes?: PublicCropPinnedFieldChange[];
@@ -779,7 +787,7 @@ export interface PublicCropSyncFieldChange {
   provenance?: PublicCropFieldProvenance | null;
   /** The project's value was proposed for the library and a moderator did not accept it (#3232). */
   not_accepted?: boolean;
-  /** The moderator's note on that decision; empty when there is none or this reader may not see it. */
+  /** The moderator's note written specifically for this field's group; empty when there is none or this reader may not see it (#3361). */
   moderator_note?: string;
 }
 
@@ -803,6 +811,8 @@ export interface CropPublicSyncPreview {
   notes_language_code?: string;
   /** Original language of the target public entry (#3069). */
   public_original_language_code?: string;
+  /** General moderator notes from declined contributions, grouped with the listed fields they apply to (#3361). */
+  moderator_notes?: PublicCropModeratorNote[];
   changes: PublicCropSyncFieldChange[];
 }
 

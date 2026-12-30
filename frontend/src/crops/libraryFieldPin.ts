@@ -5,7 +5,7 @@ import type { Crop } from '../api/types';
 import type { Measurements } from '../utils/measurements';
 import {
   formatPublicCropValue,
-  getPublicCropComparisonFieldLabel,
+  getPublicCropFormUnitFieldLabel,
   isEmptyPublicValue,
   type PublicCropValues,
 } from '../crop-library/components/publicCropLibrary/formatters';
@@ -205,5 +205,5 @@ export function getPinnedFieldLabels(
   const pinned = crop?.library_pinned_fields ?? [];
   // `cultivation_type` is the single-value echo of `cultivation_types`.
   const shown = pinned.filter((field) => !(field === 'cultivation_type' && pinned.includes('cultivation_types')));
-  return shown.map((field) => getPublicCropComparisonFieldLabel(field, t, measurements));
+  return shown.map((field) => getPublicCropFormUnitFieldLabel(field, t, measurements));
 }

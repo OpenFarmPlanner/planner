@@ -847,7 +847,9 @@ export function CropBulkLibraryUpdateDialog({
                         <FormLabel id={strategyLabelId} sx={{ typography: 'subtitle2', color: 'text.primary', mb: 0.5 }}>
                           {t('library.bulkUpdate.conflictStrategyTitle', {
                             count: preview.summary.conflict_count,
-                            crops: preview.summary.crops_with_conflicts_count,
+                            crops: t('library.batchImport.cropCount', {
+                              count: preview.summary.crops_with_conflicts_count,
+                            }),
                           })}
                         </FormLabel>
                         <Typography variant="caption" color="text.secondary" sx={{ mb: 1 }}>

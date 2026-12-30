@@ -1738,7 +1738,7 @@
           "rejected": "Abgelehnt",
           "new_replies": "Neue Antworten"
         },
-        "rejectedIntro": "Abgelehnte Beiträge, zuletzt abgelehnte zuerst. Versehentlich abgelehnte Beiträge lassen sich hier wieder als offen einreihen.",
+        "rejectedIntro": "Versehentlich abgelehnte Beiträge lassen sich hier wieder als offen einreihen.",
         "rejectedEmpty": "Keine abgelehnten Beiträge.",
         "viewDetails": "Details",
         "reopen": "Wieder öffnen",
@@ -2838,8 +2838,8 @@
         "conflicts": "Abweichende lokale Werte (Konflikte)",
         "blockedFields": "Nicht übernommene Felder"
       },
-      "conflictStrategyTitle_one": "Umgang mit {{count}} abweichendem lokalen Wert ({{crops}} Kultur)",
-      "conflictStrategyTitle_other": "Umgang mit {{count}} abweichenden lokalen Werten ({{crops}} Kulturen)",
+      "conflictStrategyTitle_one": "Umgang mit {{count}} abweichendem lokalen Wert ({{crops}})",
+      "conflictStrategyTitle_other": "Umgang mit {{count}} abweichenden lokalen Werten ({{crops}})",
       "conflictStrategyScope": "Sichere Aktualisierungen und Ergänzungen werden automatisch übernommen; lokal fixierte Werte bleiben immer geschützt. Diese Auswahl gilt nur für nicht fixierte Konflikte.",
       "strategyKeepLocal": "Lokale Werte behalten",
       "strategyKeepLocalHint": "Bewahrt deine abweichenden Werte ohne automatische Fixierung oder Veröffentlichung.",
