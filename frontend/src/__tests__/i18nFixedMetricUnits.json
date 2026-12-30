@@ -1,8 +1,0 @@
-[
-  "common:tableExport.estimated",
-  "common:tableExport.measured",
-  "common:tableExport.unitWeight",
-  "crops:import.help.quantities.yield",
-  "fields:individualPlants.canopy",
-  "help:pages.plantingPlans.intro"
-]

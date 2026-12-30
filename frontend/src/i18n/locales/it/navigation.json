@@ -358,6 +358,7 @@
     "seedDemand": "Guida del fabbisogno di sementi",
     "youngPlantDemand": "Guida del fabbisogno di piantine",
     "suppliers": "Guida dei fornitori",
+    "projectSettings": "Guida alle impostazioni progetto",
     "moderation": "Guida alla moderazione",
     "openAria": "Apri {{label}}"
   },
@@ -575,6 +576,7 @@
       "projectName": "progetto,nome,rinominare",
       "region": "regione,paese,germania,austria,svizzera,termini",
       "currency": "valuta,euro,franco,prezzo,offerta",
+      "units": "unità,misura,metrico,metri,centimetri,chilogrammi,piedi,pollici,libbre,stati uniti",
       "bedDefaults": "aiuola,larghezza aiuola,lunghezza aiuola,dimensioni,predefinito",
       "seasonPattern": "stagione,stagioni,anno colturale,anno,periodo",
       "scheduling": "pianificazione,date,intervallo,giorni,pianificazione colturale",

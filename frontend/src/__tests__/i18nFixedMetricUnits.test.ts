@@ -1,8 +1,7 @@
 /**
  * Texts that name a metric unit are wrong in a project with US customary units
- * (#3231, docs/units.md). The list next to this test holds the texts that still
- * do and may only get shorter: a new text takes the unit symbol as a
- * placeholder, filled from `measurementUnitKey`.
+ * (#3231, docs/units.md). A new text takes the unit symbol as a placeholder,
+ * filled from `measurementUnitKey`; `ALLOWED` names the few exceptions.
  */
 
 import fs from 'node:fs';
@@ -10,7 +9,6 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
-import remaining from './i18nFixedMetricUnits.json';
 
 const LOCALES_DIR = path.resolve(__dirname, '../i18n/locales');
 
@@ -28,7 +26,9 @@ const METRIC_UNIT = new RegExp([
 // The symbols themselves, column names of files (always metric), and the
 // thousand kernel weight, which stays in grams. `previewMetres` is shown in
 // metric projects only (Swedish says "radmeter"); its twin is `previewFeet`.
-const ALLOWED = /^common:units\.|^plantingPlans:rows\.previewMetres$|^crops:export\.columns\.|^projectInvitations:tabular\.|thousandKernelWeight|thousand_kernel_weight|tkw/i;
+// Files are always metric: the headings of the table export and of the diameter
+// column in the project export, and the help on the yield column of a crop import.
+const ALLOWED = /^common:units\.|^common:tableExport\.(?:unitWeight|measured|estimated)$|^fields:individualPlants\.canopy$|^crops:import\.help\.quantities\.yield$|^plantingPlans:rows\.previewMetres$|^crops:export\.columns\.|^projectInvitations:tabular\.|thousandKernelWeight|thousand_kernel_weight|tkw/i;
 
 function collectTexts(value: unknown, key: string, texts: Map<string, string>): void {
   if (typeof value === 'string') {
@@ -64,9 +64,7 @@ describe('fixed metric units in translations', () => {
     'ignores "%s"', (text) => expect(text).not.toMatch(METRIC_UNIT),
   );
 
-  it('are only the ones still listed', () => {
-    const found = keysWithMetricUnit();
-    expect(found.filter((key) => !remaining.includes(key)), 'New text with a fixed metric unit: use a unit placeholder').toEqual([]);
-    expect(remaining.filter((key) => !found.includes(key)), 'Converted: remove from i18nFixedMetricUnits.json').toEqual([]);
+  it('exist only where a metric unit is right in every project', () => {
+    expect(keysWithMetricUnit(), 'New text with a fixed metric unit: use a unit placeholder').toEqual([]);
   });
 });

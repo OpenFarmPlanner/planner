@@ -19,7 +19,7 @@ Os rendimentos esperados vêm dos dados das culturas, ver [Culturas](manual:crop
 ## Registar colheitas
 
 1. Abra **Colheitas** e escolha **Adicionar colheita**.
-2. Escolha a cultura, a data e a quantidade com uma unidade: quilogramas, gramas, unidades ou molhos.
+2. Escolha a cultura, a data e a quantidade com uma unidade: quilogramas, gramas (libras, onças com unidades norte-americanas), unidades ou molhos.
 3. Com **Atribuir a um plano de cultivo**, atribua a colheita a uma ou mais séries.
 
 As datas reais de colheita de uma série também podem ser registadas na [tabela do plano de cultivo](manual:planting-plans#planeado-e-real).

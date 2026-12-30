@@ -214,7 +214,7 @@
       },
       "mobileLanguages": {
         "title": "Mobiel en meertalig",
-        "description": "Werkt in de browser, is als app te installeren en spreekt acht talen."
+        "description": "Werkt in de browser of als app, spreekt acht talen en toont metrische of Amerikaanse eenheden."
       }
     }
   },

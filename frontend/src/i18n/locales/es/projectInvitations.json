@@ -22,6 +22,13 @@
     "label": "Moneda predeterminada de las ofertas",
     "automatic": "Según la región del proyecto ({{currency}})"
   },
+  "projectUnits": {
+    "label": "Unidades",
+    "options": {
+      "metric": "Métricas",
+      "us_customary": "Estadounidenses"
+    }
+  },
   "projectRegion": {
     "label": "Términos regionales",
     "help": "Determina qué nombres regionales de especies de cultivo ve este proyecto en la biblioteca y en las vistas de planificación. Este ajuste es independiente del idioma de la interfaz.",
@@ -69,7 +76,7 @@
       "workspace": "Gestionar temporadas y el patrón de temporada, exportar los datos del proyecto, ver la lista de miembros y el historial de versiones, y deshacer sus propios desplazamientos en la vista gráfica"
     },
     "adminPermissions": {
-      "settings": "Editar los ajustes del proyecto (nombre del proyecto, términos regionales, moneda predeterminada, medidas predeterminadas de los bancales y planificación de cultivos)",
+      "settings": "Editar los ajustes del proyecto (nombre del proyecto, términos regionales, moneda predeterminada, unidades, medidas predeterminadas de los bancales y planificación de cultivos)",
       "members": "Invitar a personas, revocar invitaciones pendientes, cambiar el rol de otros miembros y quitar a otros miembros (siempre queda al menos un administrador)",
       "history": "Restaurar versiones anteriores del proyecto desde el historial y revertir operaciones agrupadas",
       "projectLifecycle": "Eliminar el proyecto, restaurarlo en un plazo de 30 días o eliminarlo definitivamente"

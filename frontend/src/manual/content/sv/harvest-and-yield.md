@@ -19,7 +19,7 @@ De förväntade avkastningsvärdena hämtas från uppgifterna om grödan. Se [Gr
 ## Registrera skördar
 
 1. Öppna **Skördar** och välj **Lägg till skörd**.
-2. Välj gröda och datum. Ange mängden i kilogram, gram, stycken eller knippen.
+2. Välj gröda och datum. Ange mängden i kilogram, gram (pund, uns med amerikanska enheter), stycken eller knippen.
 3. Välj **Tilldela en odlingsplan** för att koppla skörden till en eller flera odlingsplaner.
 
 Du kan också registrera de faktiska skördedatumen för en odlingsplan i [tabellen över odlingsplaner](manual:planting-plans#planerade-och-faktiska-datum).

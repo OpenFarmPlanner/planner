@@ -5,6 +5,10 @@ Ett projekt samlar alla uppgifter om en gård, från odlingsytor, grödor och od
 - Använd projektväljaren i det övre fältet för att öppna ett annat projekt eller skapa ett med **Nytt projekt**.
 - När du tar bort ett projekt ligger det kvar i projektväljarens **Papperskorg** i 30 dagar. Under den tiden kan du återställa det.
 
+### Enheter
+
+Under **Projektinställningar → Allmänt → Enheter** väljer en administratör **Metriska** (m, cm, m², kg) eller **Amerikanska** (fot, tum, fot², lb). Valet gäller för alla i projektet och ändrar bara hur värden visas och anges, inga sparade värden. Ett projekt som du skapar med **Nytt projekt** börjar med metriska enheter, eller med amerikanska om appens språk är **English (US)**. Import- och exportfiler är alltid metriska. Den här handboken använder metriska enheter.
+
 ## Samarbeta i ett projekt
 
 1. Öppna menyn uppe till höger och välj **Projektinställningar**.
@@ -14,7 +18,7 @@ Ett projekt samlar alla uppgifter om en gård, från odlingsytor, grödor och od
 Alla i projektet har rollen **Medlem** eller **Administratör**. Det finns alltid minst en administratör. Andras ändringar visas utan att du behöver läsa in sidan på nytt. Du kan när som helst jämföra rollerna genom att välja **Roller och behörigheter** under **Medlemmar**.
 
 - En **medlem** kan visa, skapa, ändra och ta bort vanliga projektuppgifter (odlingsytor, grödor, odlingsplaner, skördar, uppgifter och leverantörer), hantera säsonger och säsongsmönstret, exportera projektdata, se medlemslistan och versionshistoriken och ångra egna förflyttningar i grafikvyn.
-- En **administratör** har alla medlemsbehörigheter och kan dessutom ändra projektinställningarna (namn, regionala termer, standardvaluta, standardmått för bäddar, odlingsplanering och grödbibliotek), bjuda in personer, återkalla inbjudningar, ändra andra medlemmars roller eller ta bort medlemmar, återställa äldre projektversioner från versionshistoriken, ta bort projektet och återställa det inom 30 dagar.
+- En **administratör** har alla medlemsbehörigheter och kan dessutom ändra projektinställningarna (namn, regionala termer, standardvaluta, enheter, standardmått för bäddar, odlingsplanering och grödbibliotek), bjuda in personer, återkalla inbjudningar, ändra andra medlemmars roller eller ta bort medlemmar, återställa äldre projektversioner från versionshistoriken, ta bort projektet och återställa det inom 30 dagar.
 
 Rollen **Administratör** gäller bara för det aktuella projektet. Den ger inga behörigheter för administration av plattformen, moderering av det offentliga grödbiblioteket eller API-token.
 

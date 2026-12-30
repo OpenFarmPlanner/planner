@@ -358,6 +358,7 @@
     "seedDemand": "Ayuda sobre la necesidad de semillas",
     "youngPlantDemand": "Ayuda sobre la necesidad de plantel",
     "suppliers": "Ayuda sobre los proveedores",
+    "projectSettings": "Ayuda sobre los ajustes del proyecto",
     "moderation": "Ayuda sobre la moderación",
     "openAria": "Abrir: {{label}}"
   },
@@ -575,6 +576,7 @@
       "projectName": "proyecto,nombre,renombrar",
       "region": "región,país,alemania,austria,suiza,términos",
       "currency": "moneda,divisa,euro,franco,precio,presupuesto",
+      "units": "unidades,medida,métrico,metros,centímetros,kilogramos,pies,pulgadas,libras,estados unidos",
       "bedDefaults": "bancal,ancho del bancal,largo del bancal,medidas,predeterminado",
       "seasonPattern": "temporada,temporadas,año de cultivo,año,periodo",
       "scheduling": "planificación,fechas,intervalo,días,planificación de cultivos",

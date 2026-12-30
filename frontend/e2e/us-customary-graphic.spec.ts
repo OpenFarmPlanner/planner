@@ -4,7 +4,7 @@ import type { PlantingPlan } from '../src/api/types';
 import { at, drag, layoutInspector, layoutToolbar, plansOf, screenRect, settledTarget } from './graphic-planting-helpers';
 import { openPlanningDestination } from './planning-navigation';
 import {
-  apiRequest, canvasInteractionPoint, continueIndividualPlacement, individualPlantsPanel, loginWithDeterministicProject, placementTool, toggleGraphicEdit,
+  apiRequest, canvasInteractionPoint, continueIndividualPlacement, individualPlantsPanel, loginWithDeterministicProject, placementTool, selectProjectUnits, toggleGraphicEdit,
 } from './utils';
 
 // Graphic in a project with US customary units (#3231, docs/units.md): sizes in ft, spacings in in,
@@ -32,13 +32,8 @@ async function setUpFarm(page: Page, request: Parameters<typeof loginWithDetermi
     name: 'Inch Lettuce', cultivation_types: ['direct_sowing'], growth_duration_days: 60,
     row_spacing_m: 0.254, distance_within_row_m: 0.1016,
   });
-  await setUnits(page, units);
+  if (units === 'us_customary') await selectProjectUnits(page, units);
   return { location, parcel, crop };
-}
-
-async function setUnits(page: Page, unitSystem: 'metric' | 'us_customary') {
-  const projectId = Number(await page.evaluate(() => localStorage.getItem('activeProjectId')));
-  await apiRequest(page, 'PATCH', `/projects/${projectId}/`, { unit_system: unitSystem });
 }
 
 async function openGraphic(page: Page) {
@@ -247,8 +242,8 @@ test('metric layouts stay untouched in a US project until they are edited', asyn
   const metric = await load();
   expect(metric.layout).toMatchObject({ width_m: '1.20', length_m: '6.00' });
 
-  await setUnits(page, 'us_customary');
-  await page.reload();
+  await selectProjectUnits(page, 'us_customary');
+  await openGraphic(page);
   const inspector = await selectLayout(page, metric.id);
   const width = field(inspector, 'Breite (ft)');
   await expect(width).toHaveValue('3,94');

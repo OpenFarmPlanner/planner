@@ -350,7 +350,7 @@
         "preview": "{{plants}} planten krijgen afzonderlijk bewerkbare posities. De eerdere toewijzing van {{area}} {{unit}} vervalt.",
         "details": "Gewas, plantdatum en taken blijven bij hetzelfde plan. Je kunt de omzetting ongedaan maken.",
         "pattern": "De indeling levert geen eenduidige afzonderlijke posities op.",
-        "precision": "De posities liggen te dicht bij elkaar om ze op de centimeter nauwkeurig op te slaan.",
+        "precision": "De posities liggen te dicht bij elkaar om ze nauwkeurig op te slaan.",
         "limit": "Een enkelplantplan ondersteunt maximaal 1.000 plantposities. Splits de aanplant op in meerdere plannen of behoud het rijen- of vlakpatroon.",
         "protected": "Een handmatig aantal of geregistreerd werk verhindert de omzetting.",
         "geometry": "De indeling past niet binnen de opgeslagen afmetingen van het teeltgebied."

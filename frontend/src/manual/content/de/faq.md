@@ -30,7 +30,7 @@ Bei einer Aktualisierung kann OpenFarmPlanner für kurze Zeit nichts speichern. 
 
 ## Wie ändere ich die Sprache?
 
-In den **Kontoeinstellungen** wählst du die Sprache der App. Ohne Auswahl folgt sie deinem Browser. Das Handbuch wählst du über die Sprachauswahl oben auf der Seite. Englisch gibt es als **English (UK)** und **English (US)** mit denselben Texten; nur die Datumsschreibweise unterscheidet sich (1. April 2026 ist `01/04/2026` bzw. `4/1/2026`). Ohne Auswahl wählt jedes Gerät English (US), wenn sein Browser auf `en-US` steht und seine Zeitzone in den USA liegt, sonst English (UK).
+In den **Kontoeinstellungen** wählst du die Sprache der App. Ohne Auswahl folgt sie deinem Browser. Das Handbuch wählst du über die Sprachauswahl oben auf der Seite. Englisch gibt es als **English (UK)** und **English (US)** mit denselben Texten; nur die Datumsschreibweise (1. April 2026 ist `01/04/2026` bzw. `4/1/2026`) und die [Einheiten](manual:projects-and-seasons#einheiten) neuer Projekte unterscheiden sich. Ohne Auswahl wählt jedes Gerät English (US), wenn sein Browser auf `en-US` steht und seine Zeitzone in den USA liegt, sonst English (UK).
 
 ## Werden meine Demo-Daten gespeichert?
 

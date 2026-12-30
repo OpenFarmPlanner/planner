@@ -22,6 +22,13 @@
     "label": "Default offer currency",
     "automatic": "From project region ({{currency}})"
   },
+  "projectUnits": {
+    "label": "Units",
+    "options": {
+      "metric": "Metric",
+      "us_customary": "US customary"
+    }
+  },
   "projectRegion": {
     "label": "Regional terms",
     "help": "Controls which regional crop species names this project sees in the library and planning views. This setting is independent from the UI language.",
@@ -69,7 +76,7 @@
       "workspace": "Manage seasons and the season pattern, export project data, view the member list and version history, and undo own Graphic moves"
     },
     "adminPermissions": {
-      "settings": "Edit project settings (project name, regional terms, default currency, default bed dimensions and crop planning)",
+      "settings": "Edit project settings (project name, regional terms, default currency, units, default bed dimensions and crop planning)",
       "members": "Invite people, revoke pending invitations, change other members' roles and remove other members (at least one admin always remains)",
       "history": "Restore earlier project versions from version history and revert grouped operations",
       "projectLifecycle": "Delete the project, restore it within 30 days or permanently delete it"
