@@ -252,6 +252,10 @@ import { hasShift, useAreaDrag, type AreaDragOptions, type DragSnapping } from "
 import { rememberGraphicParcels } from './graphicalRemovalLayout';
 import { getGraphicalPortalContainer, useGraphicControlHeight, useGraphicalStageSize } from "./useGraphicalStageSize";
 import { formatLocalizedNumber, getActiveFormattingLocale } from "../utils/numberLocalization";
+import { useMetreGrid } from "../hooks/useMetreGrid";
+import { bedAreaText } from "./graphicalMeasurementTexts";
+import { metresFromSteps } from "../utils/metreGrid";
+import { useMeasurements } from "../hooks/useMeasurements";
 import { useBedCapacityNotices } from "./useBedCapacityNotices";
 import LoadRetryButton from '../components/LoadRetryButton';
 import { hasPendingFieldLayout, saveTrackedFieldLayout, waitForLocationLayoutSaves } from './graphicalLayoutRequests';
@@ -308,15 +312,15 @@ type LayoutMoveGesture = LayoutMoveSession & {
   dy: number;
 } & ({ held: Set<string> } | { node: Konva.Node; origin: Point });
 
-const wholeCentimetres = (amount: number) => Math.round(amount * 100) / 100;
-
-const layoutGroupMoves = (session: LayoutMoveSession, delta: Point): CropLayoutMoveInput[] => session.groups.map(group => {
+const layoutGroupMoves = (
+  session: LayoutMoveSession, delta: Point, round: (metres: number) => number,
+): CropLayoutMoveInput[] => session.groups.map(group => {
   const { parentId, parentType } = group.selection;
   const parent = parentType === 'field' ? { parcel: parentId }
     : parentType === 'location' ? { site: parentId } : { bed: parentId };
   const shift = moveDeltaToStored(group.selection, delta.x, delta.y);
   return { ...parent, members: group.members, ...(!('bed' in parent) && { graphic_scene: session.scene }),
-    dx_m: wholeCentimetres(shift.dx), dy_m: wholeCentimetres(shift.dy) };
+    dx_m: round(shift.dx), dy_m: round(shift.dy) };
 });
 
 const NUDGE_DIRECTIONS = new Map<string, readonly [number, number]>([
@@ -398,6 +402,8 @@ export default function GraphicalFields({
   const internalHierarchyData = useHierarchyData(hierarchyData === undefined);
   const hierarchy = hierarchyData ?? internalHierarchyData;
   const { loading, error, locations, fields, beds } = hierarchy;
+  const measurements = useMeasurements();
+  const grid = useMetreGrid();
   const { t: tHierarchy } = useTranslation(["hierarchy", "common", "crops"]);
   const activeLocationId = locations.find(location => location.id === selectedLocationId)?.id
     ?? locations.find(location => typeof location.id === 'number' && location.id > 0)?.id ?? null;
@@ -1423,7 +1429,7 @@ export default function GraphicalFields({
   const { provideScene } = individualPlants;
   useEffect(() => provideScene(placementContext?.scene), [provideScene, placementContext]);
   const stemPlacementContext = (parent: PlacementParent) => placementContext ?? (activeScene && activeLayout
-    ? createParentLocalPlacement(parent, activeScene.parcels, activeLayout.rotation) : null);
+    ? createParentLocalPlacement(parent, activeScene.parcels, activeLayout.rotation, grid) : null);
   const selectedDraftStems = activeDraft && draftStemSelection?.requestId === activeDraft.requestId
     ? draftStemSelection.keys : [];
   /** Shift or Ctrl/⌘+click adds a draft stem to the stems moved together; a plain click selects one. */
@@ -1472,12 +1478,12 @@ export default function GraphicalFields({
     return () => window.removeEventListener('keydown', onKeyDown);
   });
   const stemMoveContext = useMemo(() => placementContext ?? (activeDraft && activeScene && activeLayout
-    ? createParentLocalPlacement(activeDraft.parent, activeScene.parcels, activeLayout.rotation) : null),
-  [activeDraft, activeLayout, activeScene, placementContext]);
+    ? createParentLocalPlacement(activeDraft.parent, activeScene.parcels, activeLayout.rotation, grid) : null),
+  [activeDraft, activeLayout, activeScene, grid, placementContext]);
   const draftStemKeys = (key: string) => selectedDraftStems.includes(key) ? selectedDraftStems : [key];
   const translateDraftStems = (keys: readonly string[], delta: Point): StemMoveProposal | null => (
     activeDraft && activeLayout && stemMoveContext
-      ? proposeStemMove(activeDraft.stems, keys, activeDraft.parent, stemMoveContext, delta, activeLayout.rotation) : null
+      ? proposeStemMove(activeDraft.stems, keys, activeDraft.parent, stemMoveContext, delta, activeLayout.rotation, grid) : null
   );
   const finishCheckedPlantMove = useEventCallback((batchId: number | null, scope: string) => {
     if (batchId === null || scope !== selectionScope) return;
@@ -1553,7 +1559,7 @@ export default function GraphicalFields({
   const cropSnapScene = (parent: PlacementParent, skip: ReadonlySet<number>, screenPixelsPerMetre: Point,
     period: PlantingPeriod | null, excludedStems?: ReadonlySet<string>) => {
     const context = placementContext ?? (activeScene && activeLayout
-      ? createParentLocalPlacement(parent, activeScene.parcels, activeLayout.rotation) : null);
+      ? createParentLocalPlacement(parent, activeScene.parcels, activeLayout.rotation, grid) : null);
     const geometry = context?.generationGeometry(parent);
     if (!geometry) return null;
     const key = graphicalObjectKey(parent.kind, parent.id);
@@ -1869,9 +1875,9 @@ export default function GraphicalFields({
     const { plant, keys, context, start, rotation } = press;
     const delta = { x: point.x - start.x, y: point.y - start.y };
     if (press.selected) {
-      const stems = proposeStemGroupMove(press.selected, stemPlacementContext, delta, rotation);
+      const stems = proposeStemGroupMove(press.selected, stemPlacementContext, delta, rotation, grid);
       if ('error' in stems) return stems;
-      const moves = press.layouts ? layoutGroupMoves(press.layouts, delta) : [];
+      const moves = press.layouts ? layoutGroupMoves(press.layouts, delta, grid.round) : [];
       if (moves.some((move, index) => !moveFits(press.layouts!.groups[index].selection, move.dx_m, move.dy_m))) {
         return { error: 'geometryChanged' } as const;
       }
@@ -1880,7 +1886,7 @@ export default function GraphicalFields({
       return { changes: stems.changes, dx_m: 0, dy_m: 0, operations: [...layouts, ...stems.operations] };
     }
     const stems = plant.plan.individual_positions?.map(stem => ({ ...stem, key: stem.id })) ?? [];
-    return proposeStemMove(stems, keys, plant.parent, context, delta, rotation);
+    return proposeStemMove(stems, keys, plant.parent, context, delta, rotation, grid);
   });
   const savedStemDragContext = useEventCallback(() => savedStemPress.current?.context ?? null);
   const finishSavedStemDrag = useEventCallback((key: string, point: Point) => {
@@ -1925,7 +1931,7 @@ export default function GraphicalFields({
   const layoutMotion = layoutMoveSelection && (layoutMoveSelection.dx || layoutMoveSelection.dy)
     && moveDeltaToView(layoutMoveSelection, layoutMoveSelection.dx, layoutMoveSelection.dy);
   const stemPreviewFromLayout = layoutMotion && selectedPlants.length && activeLayout
-    ? proposeStemGroupMove(selectedPlants, stemPlacementContext, { x: layoutMotion.dx, y: layoutMotion.dy }, activeLayout.rotation)
+    ? proposeStemGroupMove(selectedPlants, stemPlacementContext, { x: layoutMotion.dx, y: layoutMotion.dy }, activeLayout.rotation, grid)
     : null;
   const savedProposal = !activeDraft && (stemKeyPreview?.proposal ?? draggedStem?.proposal ?? stemPreviewFromLayout);
   const savedStemPositions = savedProposal && 'changes' in savedProposal ? savedProposal.changes : undefined;
@@ -1959,7 +1965,7 @@ export default function GraphicalFields({
       || !acceptsGraphicKeys(target) || event.isComposing
       || committedUndo.isPending()) return;
     const old = stemMoveKeys.current;
-    const step = (event.shiftKey ? 1 : 0.1) * FIELD_WORLD_PX_PER_METER;
+    const step = (event.shiftKey ? grid.nudge.large : grid.nudge.small) * FIELD_WORLD_PX_PER_METER;
     const base = old?.requestId === requestId ? old.delta : { x: 0, y: 0 };
     const delta = { x: base.x + direction[0] * step, y: base.y + direction[1] * step };
     const keys = selectedDraftStems.length ? selectedDraftStems : [selected];
@@ -2258,8 +2264,8 @@ export default function GraphicalFields({
     if (!scale) return null;
     // Both the offset and its scale are in the same unrotated frame as the checked move.
     const position = {
-      x: wholeCentimetres((item.x - (target.bounds.x ?? 0)) / scale.x),
-      y: wholeCentimetres((item.y - (target.bounds.y ?? 0)) / scale.y),
+      x: grid.round((item.x - (target.bounds.x ?? 0)) / scale.x),
+      y: grid.round((item.y - (target.bounds.y ?? 0)) / scale.y),
     };
     return { described, name: object.name, scale, position };
   };
@@ -2414,8 +2420,8 @@ export default function GraphicalFields({
       clear: !scene || cropLayoutSnapFits(rect, angle, scene) };
   };
   const previewLayoutMove = (gesture: LayoutMoveGesture, dx: number, dy: number) => {
-    gesture.dx = wholeCentimetres(dx);
-    gesture.dy = wholeCentimetres(dy);
+    gesture.dx = grid.trim(dx);
+    gesture.dy = grid.trim(dy);
     selectionModel.show({ ...gesture.selection, dx: gesture.dx, dy: gesture.dy });
   };
   const commitLayoutMove = useEventCallback(async (gesture: LayoutMoveGesture) => {
@@ -2427,7 +2433,7 @@ export default function GraphicalFields({
     const { locationId } = selection;
     if (!dx && !dy) return;
     const delta = moveDeltaToView(selection, dx, dy);
-    const moves = layoutGroupMoves(gesture, { x: delta.dx, y: delta.dy });
+    const moves = layoutGroupMoves(gesture, { x: delta.dx, y: delta.dy }, grid.trim);
     const single = groups.length === 1 && !stems.length && selection.items.length === 1;
     const sourceKey = graphicalObjectKey(selection.parentType ?? 'bed', selection.parentId);
     const entry = single ? cropLayoutsByParent.get(sourceKey)?.find(item => item.plan.id === selection.items[0].id) : undefined;
@@ -2445,7 +2451,7 @@ export default function GraphicalFields({
     }
     if (stems.length || moves.length > 1) {
       const proposal = stems.length && activeLayout
-        ? proposeStemGroupMove(stems, stemPlacementContext, { x: delta.dx, y: delta.dy }, activeLayout.rotation)
+        ? proposeStemGroupMove(stems, stemPlacementContext, { x: delta.dx, y: delta.dy }, activeLayout.rotation, grid)
         : null;
       selectionModel.show(selection);
       if (stems.length && (!proposal || 'error' in proposal)) {
@@ -2549,7 +2555,7 @@ export default function GraphicalFields({
         const session = current ?? startLayoutMove();
         if (!session) return;
         const gesture = current ?? { ...session, held: new Set<string>(), dx: 0, dy: 0 };
-        const amount = event.shiftKey ? 1 : 0.1;
+        const amount = event.shiftKey ? grid.nudge.large : grid.nudge.small;
         const delta = storedDelta(direction[0] * amount, direction[1] * amount, gesture.selection.rotation);
         gesture.held.add(event.key);
         layoutMoveGesture.current = gesture;
@@ -2566,7 +2572,7 @@ export default function GraphicalFields({
       if (!session) return;
       const gesture = moveKeys.current ?? { session, held: new Set<string>(), dx: 0, dy: 0 };
       gesture.held.add(event.key);
-      const step = (event.shiftKey ? 1 : 0.1) * FIELD_WORLD_PX_PER_METER;
+      const step = (event.shiftKey ? grid.nudge.large : grid.nudge.small) * FIELD_WORLD_PX_PER_METER;
       const delta = moveDeltaToStored(session.selection, direction[0] * step, direction[1] * step);
       const dx = gesture.dx + delta.dx;
       const dy = gesture.dy + delta.dy;
@@ -3079,8 +3085,8 @@ export default function GraphicalFields({
       setDimensionEdit(current => current === edit ? next : current);
       const { lengthM, widthM } = next.original;
       const saved = lengthM !== null && widthM !== null ? t('fields:graphical.dimensions.reviewed', {
-        length: formatLocalizedNumber(lengthM, getActiveFormattingLocale()),
-        width: formatLocalizedNumber(widthM, getActiveFormattingLocale()),
+        length: measurements.number(lengthM, 'length'), width: measurements.number(widthM, 'length'),
+        unit: measurements.unit('length'),
       }) : t('fields:graphical.dimensions.reviewedMissing');
       setReviewedMeasurements(edit.position ? `${saved} ${t('fields:graphical.dimensions.reviewedHandle')}` : saved);
       setDimensionError(null);
@@ -3238,10 +3244,10 @@ export default function GraphicalFields({
     const { rect, layout } = draftParcel;
     return { ...layout.usableArea, x: rect.x + layout.usableArea.x, y: rect.y + layout.usableArea.y };
   };
-  /** The measurements and stored position of a handle-resized rectangle, in 10 cm steps. */
+  /** The measurements and stored position of a handle-resized rectangle, in the unit system's drawing steps. */
   const resizeFromView = (view: PlacementRect, anchor: string, kind: DimensionEdit['kind'], id: number, clampToParent: boolean) => {
     if (!activeLayout) return null;
-    const step = FIELD_WORLD_PX_PER_METER / 10;
+    const step = FIELD_WORLD_PX_PER_METER * grid.drawStep;
     let bounded = view;
     if (clampToParent) {
       const limit = draftDrawLimit();
@@ -3259,8 +3265,8 @@ export default function GraphicalFields({
       x: anchor.includes('left') ? bounded.x + bounded.width - width : bounded.x,
       y: anchor.includes('top') ? bounded.y + bounded.height - height : bounded.y, width, height,
     };
-    const across = Math.round(width / step) / 10;
-    const down = Math.round(height / step) / 10;
+    const across = metresFromSteps(Math.round(width / step), grid.drawStep);
+    const down = metresFromSteps(Math.round(height / step), grid.drawStep);
     const inverseRotation = ((360 - activeLayout.rotation) % 360) as GraphicalRotation;
     let stored: PlacementRect;
     let sizeRotation = activeLayout.rotation;
@@ -3351,10 +3357,10 @@ export default function GraphicalFields({
       ? 'fields:graphical.dimensions.locationNotMeasured' : 'fields:graphical.dimensions.notMeasured')
       : null;
   const areaSizeLabel = (lengthM: number, widthM: number) => {
-    const format = (value: number, digits: number) =>
-      formatLocalizedNumber(value, getActiveFormattingLocale(), { maximumFractionDigits: digits });
+    const format = (value: number, kind: 'length' | 'area') => measurements.number(value, kind, { maximumFractionDigits: 2 });
     return t('fields:graphical.draw.size', {
-      length: format(lengthM, 2), width: format(widthM, 2), area: format(lengthM * widthM, 2),
+      length: format(lengthM, 'length'), width: format(widthM, 'length'), area: format(lengthM * widthM, 'area'),
+      unit: measurements.unit('length'), areaUnit: measurements.unit('area'),
     });
   };
   const canDrawAreaDraft = (locationId: number) => Boolean(
@@ -3412,7 +3418,7 @@ export default function GraphicalFields({
   const applyDraftDraw = useEventCallback((locationId: number, start: Point, current: Point, bypass: boolean): boolean => {
     const limit = draftDrawLimit();
     if (!areaDraft || !activeLayout || !limit) return false;
-    const resolved = resolveDrawnAreaRect(start, current, limit, activeLayout.rotation, draftDrawSnapping(locationId, bypass));
+    const resolved = resolveDrawnAreaRect(start, current, limit, activeLayout.rotation, draftDrawSnapping(locationId, bypass), grid);
     setActiveGuides(resolved?.guides ?? []);
     if (!resolved) return false;
     const inverseRotation = ((360 - activeLayout.rotation) % 360) as GraphicalRotation;
@@ -4288,7 +4294,7 @@ export default function GraphicalFields({
         || cropLayout.saving || moveSaving || committedUndo.isPending()
         || event.altKey || event.ctrlKey || event.metaKey) return;
       if (!layoutMoveKeys.current.size && !cropLayout.beginGesture('move')) return;
-      const amount = event.shiftKey ? 1 : 0.1;
+      const amount = event.shiftKey ? grid.nudge.large : grid.nudge.small;
       const delta = storedDelta(direction[0] * amount, direction[1] * amount, bed.placementRotation);
       if (!cropLayout.nudge(delta.dx, delta.dy)) {
         cropLayout.cancelGesture();
@@ -5440,7 +5446,7 @@ export default function GraphicalFields({
     const surface = areaObjects.get(key)?.rect;
     const planId = Number(gesture.node.getAttr('data-crop-layout-plan'));
     const plan = cropLayoutsByParent.get(key)?.find(entry => entry.plan.id === planId)?.plan;
-    const applyRaw = () => previewLayoutMove(gesture, delta.x, delta.y);
+    const applyRaw = () => previewLayoutMove(gesture, grid.round(delta.x), grid.round(delta.y));
     if (!activeScene?.spacing.snap_to_path_spacing || !activeLayout || !surface || !plan?.layout) {
       applyRaw();
       return;
@@ -5453,8 +5459,12 @@ export default function GraphicalFields({
         return;
       }
       const { rect, subject, frame, target, scene } = transfer;
-      setCropSnapPreview(rect, bypass, frame, held => snapCropLayout(rect, subject, { kind: 'move' }, scene, held),
+      setCropSnapPreview(rect, bypass, frame, held => snapCropLayout(rect, subject, { kind: 'move' }, scene, held, undefined, grid),
         snapped => {
+          if (snapped === rect) {
+            applyRaw();
+            return;
+          }
           const world = moveDeltaToView(target, snapped.x - rect.x, snapped.y - rect.y);
           const correction = moveDeltaToStored(selection, world.dx, world.dy);
           previewLayoutMove(gesture, delta.x + correction.dx, delta.y + correction.dy);
@@ -5471,7 +5481,7 @@ export default function GraphicalFields({
       return;
     }
     const initial = layoutRect(plan.layout);
-    const raw = { ...initial, x: wholeCentimetres(initial.x + delta.x), y: wholeCentimetres(initial.y + delta.y) };
+    const raw = { ...initial, x: grid.round(initial.x + delta.x), y: grid.round(initial.y + delta.y) };
     const stemParentsStay = (worldDelta: Point) => gesture.stems.every(stem => {
       const result = stemPlacementContext(stem.parent)?.resolveWorld({
         x: stem.rect.x + worldDelta.x, y: stem.rect.y + worldDelta.y,
@@ -5507,7 +5517,7 @@ export default function GraphicalFields({
     };
     const subject: SnapLayout = { id: planId, layout: plan.layout, spacing: plan.layout_spacing };
     setCropSnapPreview(raw, bypass || !canSnap, frame,
-      held => snapCropLayout(raw, subject, { kind: 'move' }, scene, held, accepts),
+      held => snapCropLayout(raw, subject, { kind: 'move' }, scene, held, accepts, grid),
       rect => previewLayoutMove(gesture, rect.x - initial.x, rect.y - initial.y));
   };
   const dragLayoutSelection = useEventCallback((event: KonvaEventObject<Event>, finished = false) => {
@@ -5971,7 +5981,7 @@ export default function GraphicalFields({
             && !locationIsEditable;
           const stemDraft = showIndividualPanel ? individualPlants.editor.draft : null;
           const localPlacement = !placementContext && stemDraft
-            ? createParentLocalPlacement(stemDraft.parent, parcels, rotation) : null;
+            ? createParentLocalPlacement(stemDraft.parent, parcels, rotation, grid) : null;
           const draftPlacement = placementContext ?? localPlacement;
           const placingStems = Boolean(stemDraft && individualSeason && draftPlacement && individualPlants.editor.placing
             && readyForPlacement(stemDraft, individualSeason));
@@ -6052,8 +6062,8 @@ export default function GraphicalFields({
             const session = plantPlacementSnap.current;
             const raw = session?.requestId === stemDraft?.requestId ? session?.raw : undefined;
             const start = raw ?? cursorPoint ?? { x: surface.x + surface.width / 2, y: surface.y + surface.height / 2 };
-            if (direction) previewPlacement({ x: start.x + direction.x * FIELD_WORLD_PX_PER_METER / 2,
-              y: start.y + direction.y * FIELD_WORLD_PX_PER_METER / 2 }, bypass);
+            if (direction) previewPlacement({ x: start.x + direction.x * grid.cursorStep * FIELD_WORLD_PX_PER_METER,
+              y: start.y + direction.y * grid.cursorStep * FIELD_WORLD_PX_PER_METER }, bypass);
             else if (placingTool === 'row' || placingTool === 'area') {
               // Enter sets the first point of a row or area, then finishes it.
               if (anchor) finishSegment(anchor, start);
@@ -6066,7 +6076,7 @@ export default function GraphicalFields({
           const regularTool = placingTool === 'row' || placingTool === 'area';
           const toolsFor = (parent: PlacementParent) => stemDraft && draftPlacement ? createPlantingTools({
             draft: { ...stemDraft, parent }, context: draftPlacement, layoutScene, crops: cropOptions.crops ?? [],
-            plans: individualPlants.plans, period: draftPeriod, settings: individualPlants.editor.tool, activeTool: placingTool,
+            plans: individualPlants.plans, period: draftPeriod, settings: individualPlants.editor.tool, activeTool: placingTool, grid,
           }) : null;
           // Every row or area joins the growing area it starts in (#2351, #2670).
           const drawingTarget = (start: Point) => !stemDraft || !draftPlacement ? null
@@ -6125,7 +6135,9 @@ export default function GraphicalFields({
             && (!plantingTools.startsInside(cursorPoint) || plantingTools.startsInExcluded(cursorPoint)));
           const toolSegment = placingStems && plantingTools && anchor && cursorPoint
             && (placingTool === 'row' || placingTool === 'area') ? plantingTools.segment(placingTool, anchor, cursorPoint) : null;
-          const meters = (value: number) => formatLocalizedNumber(value, getActiveFormattingLocale(), { maximumFractionDigits: 2 });
+          const meters = (value: number) => measurements.number(value, 'length', { maximumFractionDigits: 2 });
+          const formattedCount = (value: number) => formatLocalizedNumber(value, getActiveFormattingLocale(), { maximumFractionDigits: 2 });
+          const unit = measurements.unit('length');
           const toolCount = toolSegment?.count ?? toolSegment?.points.length ?? 0;
           const toolLabel = toolSegment && (toolSegment.problem
             ? t(toolSegment.problem === 'layoutChildArea'
@@ -6133,12 +6145,12 @@ export default function GraphicalFields({
             : toolSegment.tool === 'row'
               ? t('fields:individualPlants.tools.rowLabel', {
                 length: meters(Math.hypot(toolSegment.end.x_m - toolSegment.start.x_m, toolSegment.end.y_m - toolSegment.start.y_m)),
-                count: toolCount, formatted: meters(toolCount) })
+                count: toolCount, formatted: formattedCount(toolCount), unit })
               : toolSegment.rect && (toolSegment.layout?.kind === 'area'
-                ? t('fields:individualPlants.tools.areaSize', { width: meters(toolSegment.rect.width), length: meters(toolSegment.rect.height) })
+                ? t('fields:individualPlants.tools.areaSize', { width: meters(toolSegment.rect.width), length: meters(toolSegment.rect.height), unit })
                 : t('fields:individualPlants.tools.areaLabel', {
                   width: meters(toolSegment.rect.width), length: meters(toolSegment.rect.height),
-                  count: toolCount, formatted: meters(toolCount) })));
+                  count: toolCount, formatted: formattedCount(toolCount), unit })));
           const toolProblem = (fill: { problem?: string; maxAdditional: number; freeSlots: bigint } | null, cap: number,
             clearance?: ToolNotice['clearance']) => {
             individualPlants.update({ toolNotice: { problem: fill?.problem ?? 'noFit', max: fill?.maxAdditional ?? 0,
@@ -6345,8 +6357,9 @@ export default function GraphicalFields({
             || !rectsOverlap(projectedBoundary, { x: 0, y: 0, ...viewportSize });
           const locationLabel = boundary ? t("fields:graphical.locationBoundaryLabel", {
             name: location.name,
-            width: formatLocalizedNumber(location.width_m ?? 0, getActiveFormattingLocale(), { maximumFractionDigits: 2 }),
-            length: formatLocalizedNumber(location.length_m ?? 0, getActiveFormattingLocale(), { maximumFractionDigits: 2 }),
+            width: measurements.number(location.width_m ?? 0, 'length', { maximumFractionDigits: 2 }),
+            length: measurements.number(location.length_m ?? 0, 'length', { maximumFractionDigits: 2 }),
+            unit: measurements.unit('length'),
           }) : '';
           const movingStem = draggedStem?.location === locationId ? draggedStem : null;
           const taskMarkerRects = taskMarkers.map(marker => taskMarkerBounds(marker, projectViewportRect({
@@ -6418,9 +6431,7 @@ export default function GraphicalFields({
               const chipText = placeholder
                 ? placeholder.kind === 'areaOnly' && placeholder.declaredAreaSqm !== null
                   ? t('fields:graphical.placeholder.chip.areaOnly', {
-                      area: formatLocalizedNumber(placeholder.declaredAreaSqm, getActiveFormattingLocale(), {
-                        maximumFractionDigits: 2,
-                      }),
+                      area: measurements.text(placeholder.declaredAreaSqm, 'area', { maximumFractionDigits: 2 }),
                     })
                   : t(`fields:graphical.placeholder.chip.${placeholder.kind}`)
                 : null;
@@ -6575,7 +6586,7 @@ export default function GraphicalFields({
                 const hasRows = Boolean(labelGeometry.cropRow) || labelGeometry.taskRows > 0 || labelGeometry.moreTasksRow;
                 const showBedTasks = includesTasks(shownMode) && tasks.length > 0 && urgency && urgency !== 'completed';
                 const nameText = visibility.showDetailedBedLabels && !hasRows && !cropList.length && !showBedTasks && !labelGeometry.name.compact
-                  ? `${bedVm.name} (${bedVm.area || '-'} ${t('common:units.squareMeters')})`
+                  ? `${bedVm.name} (${bedAreaText(bedVm.area, measurements)})`
                   : bedVm.name;
                 const measuredWidth = measureText.forFont({
                   fontSize: labelGeometry.name.fontSize,
@@ -6814,13 +6825,13 @@ export default function GraphicalFields({
               const accepts = (rect: LayoutRect) => {
                 if (suggested && preferredRowDirection(rect.height, rect.width) !== direction) return false;
                 // A fixed row count spreads its rows across the candidate rectangle (#2662).
-                const spacingAt = withSpreadRows(edit.values, { ...edit.values, widthM: rect.width, lengthM: rect.height, direction });
+                const spacingAt = withSpreadRows(edit.values, { ...edit.values, widthM: rect.width, lengthM: rect.height, direction }, grid);
                 return layout.kind !== 'rows' || !spacing || layoutRowPattern({
                   ...layout, direction, x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
                 }, cropLayoutSpacing(spacingAt) ?? spacing) !== null;
               };
               return setCropSnapPreview(raw, bypass, frame,
-                held => snapCropLayout(raw, subject, motion, scene, held, accepts), apply);
+                held => snapCropLayout(raw, subject, motion, scene, held, accepts, grid), apply);
             };
             return <GraphicalCropLayouts entries={entries} bed={dimensions} surface={surface}
               rotation={placementRotation} mode={displayMode} timeRange={cropTimeRange}
@@ -7049,7 +7060,7 @@ export default function GraphicalFields({
                       parts={edit.creation || isMultiPartCropLayout(edit)
                         ? { onSelect: cropLayout.selectPart, onRemove: cropLayout.removePart } : undefined}
                       drawing={edit.drawing ? {
-                        notice: individualPlants.editor.toolNotice && toolNoticeMessage(t, individualPlants.editor.toolNotice),
+                        notice: individualPlants.editor.toolNotice && toolNoticeMessage(t, individualPlants.editor.toolNotice, measurements),
                         status: <GraphicalSaveStatus status={saveStatus} labelled />,
                         headerTarget: wideSidebar ? sidebarHeaderTarget : undefined,
                         unsaved: cropLayout.drawnUnsaved,

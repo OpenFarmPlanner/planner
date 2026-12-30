@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import cases from '../../../tests/fixtures/plant_layouts.json';
 import { plantsInRows } from '../planting-plans/explicitRows';
 import { generateRows, layoutIntersectsRect, spreadRowSpacing, layoutPartsOverlap, layoutRowPattern, layoutRowSegments, partsBoundingBox,
-  plantLayoutPieces, rowFootprint, translatePlantLayout, visibleLayoutPlantGrid, type RowDirection } from '../planting-plans/plantLayouts';
+  plantLayoutPieces, rectanglesArea, rowFootprint, translatePlantLayout, visibleLayoutPlantGrid, type RowDirection } from '../planting-plans/plantLayouts';
 
 describe('generated crop rows (shared fixture)', () => {
   it.each(cases.generateRows)('fits $width_m × $length_m m $direction like the backend', (item) => {
@@ -222,5 +222,26 @@ describe('layouts drawn as several pieces (#2299)', () => {
     expect(translatePlantLayout(layout, 0.7, 1).parts).toEqual([
       { ...row, x_m: 0.7, y_m: 1 }, { ...area, x_m: 2, y_m: 1.5 }]);
     expect(plantLayoutPieces({ x_m: 0, y_m: 0 })).toEqual([{ x_m: 0, y_m: 0 }]);
+  });
+});
+
+describe('area and rectangle of a layout (shared fixture)', () => {
+  it.each(cases.rectanglesArea)('allocates $area_sqm m² for $sides', ({ sides, area_sqm }) => {
+    expect(rectanglesArea(sides.map(([width, length]) => [Number(width), Number(length)] as const))).toBe(Number(area_sqm));
+  });
+
+  it.each(cases.partsBoundingBox)('keeps the bounding box of parts in feet exact', ({ parts, box }) => {
+    const [x_m, y_m, width_m, length_m] = box.map(Number);
+    expect(partsBoundingBox(parts.map(part => {
+      const [x, y, width, length] = part.map(Number);
+      return { x_m: x, y_m: y, width_m: width, length_m: length };
+    }))).toEqual({ x_m, y_m, width_m, length_m });
+  });
+
+  it('spreads rows in steps of 0.005 in in a project with US units', () => {
+    const input = { widthM: 0.762, lengthM: 3.048, direction: 'along_length' as const, inRowSpacingM: 0.1016 };
+    expect(spreadRowSpacing({ ...input, rowCount: 3, step: 0.000127 })).toBe(0.254);
+    expect(spreadRowSpacing({ ...input, rowCount: 4, step: 0.000127 })).toBeCloseTo(0.1905, 6);
+    expect(spreadRowSpacing({ ...input, rowCount: 4 })).toBe(0.19);
   });
 });

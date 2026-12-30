@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest';
 import type { Location } from '../api/types';
 import { GraphicalSettingsControl } from '../pages/GraphicalSettingsControl';
+import { UsCustomaryProject } from './helpers/unitSystem';
 
 const baseLocation: Location = {
   id: 7,
@@ -162,5 +163,21 @@ describe('GraphicalSettingsControl (#2711)', () => {
     expect(alert).toHaveTextContent(headline);
     expect(alert).toHaveTextContent(detail);
     expect(alert.textContent).not.toMatch(/500|403|404|401|503|traceback|Permission denied|No Location/);
+  });
+});
+
+describe('path spacing in a US project (#3231)', () => {
+  it('shows inches, saves inches exactly and keeps an untouched spacing', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<GraphicalSettingsControl location={baseLocation} onSave={onSave} compact={false} />, { wrapper: UsCustomaryProject });
+    fireEvent.click(screen.getByRole('button', { name: 'Grafikeinstellungen' }));
+    const dialog = screen.getByRole('dialog', { name: 'Grafikeinstellungen' });
+    const bed = within(dialog).getByRole('textbox', { name: 'Zwischen Beeten (in)' });
+    expect(within(dialog).getByRole('textbox', { name: 'Zwischen Parzellen (in)' })).toHaveValue('29,53');
+    fireEvent.change(bed, { target: { value: '18' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(7, {
+      bed_path_spacing_cm: 45.72, parcel_path_spacing_cm: 75, snap_to_path_spacing: true,
+    }));
   });
 });

@@ -24,18 +24,22 @@ import type { Bed, Field, Location, PlantingPlan, PlanCultivationType, Season, S
 import { AppTooltip } from '../components/AppTooltip';
 import { Disclosure } from '../components/Disclosure';
 import { LocalizedDecimalField } from '../components/inputs/LocalizedDecimalField';
+import { MeasurementField } from '../components/inputs/MeasurementField';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { SiteSuitabilityHints } from '../components/planting-plans/rotation/SiteSuitabilityHints';
 import { formatCropDisplayName } from '../crops/cropDisplay';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { useMetreDisplay } from '../hooks/useMetreDisplay';
+import { useMetreGrid } from '../hooks/useMetreGrid';
 import { useTranslation } from '../i18n';
 import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { findFirstInvalidControl, focusFirstInvalidField } from '../utils/formValidation';
 import { plantingPlanDetailPath } from '../planting-plans/plantingPlanDetailRoutes';
 import type { GraphicPlacementContext, GraphicPlacementResolution } from './graphicalPlantPlacement';
 import type { Position } from './graphicalLayoutUtils';
-import { formatLocalizedNumber, getActiveFormattingLocale, resolveLocaleFromLanguage } from '../utils/numberLocalization';
+import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import { formatCalendarDate } from '../utils/dateFormat';
-import { canRemoveIndividualStem, matchesPlacementParent, parcelMeters, planPlacementParent, roundMeters, type PlacementDimensions, type PlacementParent } from './individualPlantGeometry';
+import { canRemoveIndividualStem, matchesPlacementParent, parcelMeters, planPlacementParent, type PlacementDimensions, type PlacementParent } from './individualPlantGeometry';
 import { getAllowedCultivationTypesForCrop, individualCropDefaults } from './plantingPlansUtils';
 import {
   individualCanopyDefault, individualCropSpacings, individualPlacementPeriod,
@@ -46,6 +50,7 @@ import { explainIndividualPlantError, isUnsavedStem, newGraphicPlacementInput, r
 import { graphicConflictMessage } from '../utils/graphicConflicts';
 import { placementParentKey, useGraphicAppendPreview } from './useGraphicAppendPreview';
 import type { usePlacementCrops } from './usePlacementCrops';
+import { smallestCanopyText } from './graphicalMeasurementTexts';
 import { toolNoticeMessage } from './toolNoticeMessage';
 
 const cultivationLabels = {
@@ -59,26 +64,33 @@ function placementPlanLabel(plan: PlantingPlan) {
 }
 
 function CoordinateHelp({ field }: { field: PlacementDimensions }) {
-  const { t, i18n } = useTranslation('fields');
+  const { t } = useTranslation('fields');
+  const extents = useMetreDisplay('extent');
   const dimensions = parcelMeters(field);
-  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
   if (!dimensions) return null;
-  const number = (value: number) => formatLocalizedNumber(value, locale, { maximumFractionDigits: 2 });
+  const number = (value: number) => extents.number(value, { maximumFractionDigits: 2 });
   return <Disclosure label={t('individualPlants.coordinateHelp')}>
     <Typography variant="caption" color="text.secondary">
-      {t('individualPlants.coordinateRanges', { width: number(dimensions.width), length: number(dimensions.height) })}
+      {t('individualPlants.coordinateRanges', { width: number(dimensions.width), length: number(dimensions.height), unit: extents.unit })}
     </Typography>
   </Disclosure>;
 }
 
 function AddPlantCoordinates({ field, onAdd }: { field: PlacementDimensions; onAdd: (point: StemCoordinates) => void }) {
   const { t } = useTranslation('fields');
+  const extents = useMetreDisplay('extent');
+  const grid = useMetreGrid();
   const [x, setX] = useState<number | null>(null);
   const [y, setY] = useState<number | null>(null);
   const dimensions = parcelMeters(field);
-  const axisError = (value: number | null, max = 0) => value !== null && value >= 0 && roundMeters(value) <= max ? ''
+  // The far edge as it is shown stands for the edge itself.
+  const atEdge = (value: number, max: number) => {
+    const point = grid.trimPoint(value);
+    return grid.decimals > 2 && extents.toDisplay(point) === extents.toDisplay(max) ? max : point;
+  };
+  const axisError = (value: number | null, max = 0) => value !== null && value >= 0 && atEdge(value, max) <= max ? ''
     : t('individualPlants.coordinateError', {
-      max: formatLocalizedNumber(max, getActiveFormattingLocale(), { maximumFractionDigits: 2 }),
+      max: extents.number(max, { maximumFractionDigits: 2 }), unit: extents.unit,
     });
   const fields = useSubmitFieldErrors({ x: axisError(x, dimensions?.width), y: axisError(y, dimensions?.height) });
   const axisProps = (axis: 'x' | 'y') => ({
@@ -88,15 +100,15 @@ function AddPlantCoordinates({ field, onAdd }: { field: PlacementDimensions; onA
   });
   return <Stack spacing={1}>
     <Stack direction="row" spacing={1}>
-      <LocalizedDecimalField {...axisProps('x')} fullWidth size="small" label={t('individualPlants.x')} value={x}
+      <MeasurementField kind="length" {...axisProps('x')} fullWidth size="small" label={t('individualPlants.x', { unit: extents.unit })} value={x}
         onValueChange={setX} onInvalidValue={() => setX(null)} />
-      <LocalizedDecimalField {...axisProps('y')} fullWidth size="small" label={t('individualPlants.y')} value={y}
+      <MeasurementField kind="length" {...axisProps('y')} fullWidth size="small" label={t('individualPlants.y', { unit: extents.unit })} value={y}
         onValueChange={setY} onInvalidValue={() => setY(null)} />
     </Stack>
     <Button variant="outlined" onClick={() => {
       if (!fields.validate() || x === null || y === null) return;
       fields.reset();
-      onAdd({ x_m: roundMeters(x), y_m: roundMeters(y) });
+      onAdd({ x_m: atEdge(x, dimensions?.width ?? 0), y_m: atEdge(y, dimensions?.height ?? 0) });
     }}>{t('individualPlants.addCoordinates')}</Button>
   </Stack>;
 }
@@ -110,18 +122,19 @@ function AreaDimensionsEditor({ rect, bounds, disabled, onCommit, onValidityChan
   onValidityChange: (field: keyof Rect, valid: boolean) => void;
 }) {
   const { t } = useTranslation('fields');
+  const { unit } = useMetreDisplay('extent');
   const axis = (key: keyof Rect, label: string, min: number, max: number) =>
     <GraphicalMetricField label={label} value={rect[key]} disabled={disabled} min={min} max={max}
       onCommit={value => onCommit({ ...rect, [key]: value })} onValidityChange={valid => onValidityChange(key, valid)} />;
   return (
     <Stack spacing={1}>
       <Stack direction="row" spacing={1}>
-        {axis('x', t('individualPlants.x'), 0, bounds.width - rect.width)}
-        {axis('y', t('individualPlants.y'), 0, bounds.height - rect.height)}
+        {axis('x', t('individualPlants.x', { unit }), 0, bounds.width - rect.width)}
+        {axis('y', t('individualPlants.y', { unit }), 0, bounds.height - rect.height)}
       </Stack>
       <Stack direction="row" spacing={1}>
-        {axis('width', t('individualPlants.tools.areaWidth'), 0.01, bounds.width - rect.x)}
-        {axis('height', t('individualPlants.tools.areaLength'), 0.01, bounds.height - rect.y)}
+        {axis('width', t('individualPlants.tools.areaWidth', { unit }), 0.01, bounds.width - rect.x)}
+        {axis('height', t('individualPlants.tools.areaLength', { unit }), 0.01, bounds.height - rect.y)}
       </Stack>
     </Stack>
   );
@@ -183,7 +196,12 @@ export function GraphicalIndividualPlantsPanel({
   const { t, i18n } = useTranslation(['fields', 'plantingPlans', 'common']);
   const tr = (key: string) => t(`fields:individualPlants.${key}`);
   const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
-  const number = (value: number, maxPlaces = 2) => formatLocalizedNumber(value, locale, { maximumFractionDigits: maxPlaces });
+  const number = (value: number, maxPlaces: number) => formatLocalizedNumber(value, locale, { maximumFractionDigits: maxPlaces });
+  const measurements = useMeasurements();
+  const extents = useMetreDisplay('extent');
+  const spacings = useMetreDisplay('spacing');
+  const grid = useMetreGrid();
+  const meters = (value: number) => extents.number(value, { maximumFractionDigits: 2 });
   const titleId = useId();
   const panel = useRef<HTMLElement | null>(null);
   const attachPanel = useCallback((node: HTMLElement | null) => {
@@ -250,10 +268,10 @@ export function GraphicalIndividualPlantsPanel({
   const { crops, failed: cropsFailed, loading: cropsLoading, retry: retryCrops } = cropOptions;
   const crop = crops?.find(item => item.id === draft?.crop);
   const cultivationTypes = getAllowedCultivationTypesForCrop(crop);
-  const spacings = individualCropSpacings(crop);
+  const cropSpacings = individualCropSpacings(crop);
   const { distance: recommended, fromRows } = individualSpacingRecommendation(
-    creating ? spacings.plantSpacing : plan?.recommended_within_row_spacing_m,
-    creating ? spacings.rowSpacing : plan?.recommended_plant_spacing_m,
+    creating ? cropSpacings.plantSpacing : plan?.recommended_within_row_spacing_m,
+    creating ? cropSpacings.rowSpacing : plan?.recommended_plant_spacing_m,
   );
   const canopy = draft ? draft.canopy : plan?.estimated_canopy_diameter_m;
   const invalidCanopy = draft?.invalidCanopy;
@@ -283,11 +301,11 @@ export function GraphicalIndividualPlantsPanel({
           label: `${cropName} (${label(index)})` }] : [];
       });
     }) : [];
-    return individualSpacingDiagnostics(metricStems, neighbors, recommended, selectedKey, fromRows);
+    return individualSpacingDiagnostics(metricStems, neighbors, recommended, selectedKey, fromRows, grid.distanceTolerance);
   })();
   const recommendationText = recommended === null ? null : t(
     fromRows ? 'fields:individualPlants.rowSpacingReference' : 'fields:individualPlants.spacing',
-    { distance: number(recommended, 3) },
+    { distance: spacings.number(recommended, { maximumFractionDigits: 3 }), unit: spacings.unit },
   );
   const setToolSetting = (change: Partial<PlantingToolSettings>) => update(value => ({
     tool: { ...value.tool, ...change }, toolNotice: null,
@@ -297,9 +315,9 @@ export function GraphicalIndividualPlantsPanel({
     update({ toolNotice: null });
   };
   // The plant diameter is always editable; a deliberate crop choice prefills it (#2116).
-  const canopyDefault = draft?.crop != null ? individualCanopyDefault(draft.crop, crops ?? []) : null;
+  const canopyDefault = draft?.crop != null ? individualCanopyDefault(draft.crop, crops ?? [], grid) : null;
   const canopyReset = canopyDefault !== null && (invalidCanopy || canopy == null || Number(canopy) !== canopyDefault)
-    ? { value: canopyDefault, label: t('fields:individualPlants.resetCanopy', { distance: number(canopyDefault) }) } : null;
+    ? { value: canopyDefault, label: t('fields:individualPlants.resetCanopy', { distance: meters(canopyDefault), unit: extents.unit }) } : null;
   const validCanopy = validIndividualCanopy(canopy, invalidCanopy);
   const canAdd = Boolean(draft && placementContext && readyForPlacement(draft, season)
     && stems.length < individualPositionLimit(draft.count));
@@ -324,7 +342,7 @@ export function GraphicalIndividualPlantsPanel({
 
   const scene = placementContext?.scene;
   const appendInput = validDraft && draft && creating && scene && groups.size && !direct
-    ? newGraphicPlacementInput(draft, scene) : null;
+    ? newGraphicPlacementInput(draft, scene, grid) : null;
   const append = useGraphicAppendPreview(appendInput);
   const canSave = validDraft && !invalidMetric && !saving && append.ready;
   // Save stays enabled for entries to correct (#2711). Loading, a conflict and a missing prerequisite disable it.
@@ -347,7 +365,7 @@ export function GraphicalIndividualPlantsPanel({
   const plantsError = missing(creating && !stems.length && !canRecordPending, tr('countOrPlantRequired'));
 
   const selectCrop = (cropId: number) => {
-    updateDraft({ invalidCanopy: false, ...individualCropDefaults(cropId, crops ?? []), canopy: individualCanopyDefault(cropId, crops ?? []) });
+    updateDraft({ invalidCanopy: false, ...individualCropDefaults(cropId, crops ?? []), canopy: individualCanopyDefault(cropId, crops ?? [], grid) });
     // Spacing and margins entered for the previous crop do not carry over.
     update(value => ({ tool: { ...value.tool, plantSpacing: undefined, rowSpacing: undefined,
       marginWidth: undefined, marginLength: undefined }, toolNotice: null }));
@@ -387,10 +405,10 @@ export function GraphicalIndividualPlantsPanel({
         {t('fields:individualPlants.relativeTo', { name: coordinatesContainer.name })}
       </Typography>
       <Stack direction="row" spacing={1}>
-        <GraphicalMetricField label={tr('x')} value={selected.x_m} max={coordinateBounds.width} disabled={saving}
+        <GraphicalMetricField label={t('fields:individualPlants.x', { unit: extents.unit })} value={selected.x_m} max={coordinateBounds.width} disabled={saving}
           onCommit={x_m => commitCoordinates({ x_m, y_m: selected.y_m })}
           onValidityChange={valid => setMetricValidityFor('plant:x', valid)} />
-        <GraphicalMetricField label={tr('y')} value={selected.y_m} max={coordinateBounds.height} disabled={saving}
+        <GraphicalMetricField label={t('fields:individualPlants.y', { unit: extents.unit })} value={selected.y_m} max={coordinateBounds.height} disabled={saving}
           onCommit={y_m => commitCoordinates({ x_m: selected.x_m, y_m })}
           onValidityChange={valid => setMetricValidityFor('plant:y', valid)} />
       </Stack>
@@ -401,10 +419,12 @@ export function GraphicalIndividualPlantsPanel({
       </Button>
     </Stack>
   );
-  const canopyField = draft && <LocalizedDecimalField size="small" label={tr('canopy')} disabled={saving}
-    error={!validCanopy} helperText={!validCanopy ? tr('canopyInvalid') : undefined}
-    value={canopy} onValueChange={value => editCanopy(value === null ? null : roundMeters(value))}
-    onInvalidValue={() => updateDraft({ invalidCanopy: true })} formatOptions={CENTIMETRE_PRECISION}
+  const canopyInvalidText = t('fields:individualPlants.canopyMinimum', { min: smallestCanopyText(measurements) });
+  const canopyField = draft && <MeasurementField kind="length" size="small"
+    label={t('fields:individualPlants.canopyDiameter', { unit: extents.unit })} disabled={saving}
+    error={!validCanopy} helperText={!validCanopy ? canopyInvalidText : undefined}
+    value={canopy == null ? null : Number(canopy)} onValueChange={value => editCanopy(value === null ? null : grid.trimPoint(value))}
+    onInvalidValue={() => updateDraft({ invalidCanopy: true })} metricOptions={CENTIMETRE_PRECISION}
     slotProps={canopyReset ? { input: { endAdornment: (
       <InputAdornment position="end">
         <AppTooltip title={canopyReset.label}>
@@ -453,7 +473,7 @@ export function GraphicalIndividualPlantsPanel({
       }) : undefined}
       status={quiet && !(editor.error || conflict) ? drawingStatus : undefined}
       headerTarget={quiet ? headerTarget : undefined}
-      ref={attachPanel} expandRequest={rejected.count} collapsedFeedback={!validCount ? tr('exactCountRequired') : !validCanopy ? tr('canopyInvalid')
+      ref={attachPanel} expandRequest={rejected.count} collapsedFeedback={!validCount ? tr('exactCountRequired') : !validCanopy ? canopyInvalidText
         : append.groups?.some(group => group.candidates.length > 1 && append.selected(group) === undefined)
         ? t('fields:graphical.cropLayout.choosePlan') : editor.question ? tr('directChoice.label') : null}
       count={creating && regularTool && !stems.length
@@ -518,7 +538,7 @@ export function GraphicalIndividualPlantsPanel({
           );
         })()}
         {invalidMetric && <Alert severity="error" sx={{ py: 0.25 }}>{tr('invalidMetric')}</Alert>}
-        {editor.toolNotice && <Alert severity="warning" sx={{ py: 0.25 }}>{toolNoticeMessage(t, editor.toolNotice)}</Alert>}
+        {editor.toolNotice && <Alert severity="warning" sx={{ py: 0.25 }}>{toolNoticeMessage(t, editor.toolNotice, measurements)}</Alert>}
         {placing && preview && 'error' in preview && <Alert severity="warning" sx={{ py: 0.25 }}>{tr(preview.error)}</Alert>}
         <GraphicalPlantingSpacingNotice comparisons={spacingDiagnostics} />
       </Stack>}>
@@ -568,7 +588,7 @@ export function GraphicalIndividualPlantsPanel({
           )}
           {!regularTool && canopyField}
           {!creating && recommendationText && <Typography variant="body2">{recommendationText}</Typography>}
-          {canopy != null && !draft && <Typography variant="body2">{tr('canopy')}{' '}{number(Number(canopy))}</Typography>}
+          {canopy != null && !draft && <Typography variant="body2">{t('fields:individualPlants.canopyDiameter', { unit: extents.unit })}{' '}{meters(Number(canopy))}</Typography>}
           {(plan || draft) && <SiteSuitabilityHints findings={plan?.site_suitability_findings} scope={parent?.kind} />}
         </Stack>
 
@@ -637,7 +657,7 @@ export function GraphicalIndividualPlantsPanel({
                   else tools.onFill?.();
                 }}>{tr('tools.fill')}</Button>}
               {tools.area && <Typography role="status" variant="body2" data-testid="planting-area-summary">
-                {t('fields:individualPlants.tools.areaLabel', { width: number(tools.area.rect.width), length: number(tools.area.rect.height),
+                {t('fields:individualPlants.tools.areaLabel', { width: meters(tools.area.rect.width), length: meters(tools.area.rect.height), unit: extents.unit,
                   count: tools.area.count, formatted: number(tools.area.count, 0) })}
               </Typography>}
               {regularTool && <Disclosure label={tr('tools.options')}>

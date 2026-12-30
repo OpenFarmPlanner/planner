@@ -1,30 +1,27 @@
 import { forwardRef, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import {
-  Alert, Box, Button, IconButton, Paper, Stack, TextField, Typography,
+  Alert, Box, Button, IconButton, Paper, Stack, TextField, Typography, type TextFieldProps,
 } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import OpenWithIcon from '@mui/icons-material/OpenWith';
 import { AppTooltip } from '../components/AppTooltip';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { useMetreGrid } from '../hooks/useMetreGrid';
 import { useTranslation } from '../i18n';
 import { normalizeAreaValue, parseAreaValue } from '../components/hierarchy/utils/hierarchyAreaParsing';
 import { focusFirstInvalidField } from '../utils/formValidation';
 import { DraftHistoryButtons, GraphicalContextToolbar } from './GraphicalContextToolbar';
 import type { GraphicalParentArea } from './GraphicalParentAreaLink';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
-import {
-  formatLocalizedNumber, formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber,
-} from '../utils/numberLocalization';
-import { metricUnit } from '../utils/measurements';
+import type { Measurements } from '../utils/measurements';
 
-const NUDGE_M = 1;
-const FINE_NUDGE_M = 0.1;
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
 };
 
-const toInput = (value: number | null, locale: string) =>
-  value === null ? '' : formatLocalizedNumberForInput(value, locale, { maximumFractionDigits: 2 });
+const toInput = (value: number | null, measurements: Measurements) =>
+  value === null ? '' : measurements.input(value, 'length', { maximumFractionDigits: 2 });
 
 export interface AreaMeasurements {
   name: string;
@@ -74,30 +71,32 @@ export function MeasurementFields({
   onChange: (lengthM: number | null, widthM: number | null, valid: boolean, state: MeasurementInputState) => void;
 }) {
   const { t } = useTranslation(['fields', 'hierarchy']);
-  const locale = getActiveFormattingLocale();
+  const measurements = useMeasurements();
+  // Typing a shown number again restores the value the inputs were entered with.
+  const [opened, setOpened] = useState({ lengthM, widthM });
   const [inputs, setInputs] = useState(() => ({
-    lengthM, widthM, length: toInput(lengthM, locale), width: toInput(widthM, locale),
+    lengthM, widthM, length: toInput(lengthM, measurements), width: toInput(widthM, measurements),
   }));
   const { length, width } = inputs;
   if (inputs.lengthM !== lengthM || inputs.widthM !== widthM) {
-    setInputs({ lengthM, widthM, length: toInput(lengthM, locale), width: toInput(widthM, locale) });
+    setInputs({ lengthM, widthM, length: toInput(lengthM, measurements), width: toInput(widthM, measurements) });
   }
-  const parse = (value: string) => {
+  const parse = (value: string, stored: number | null) => {
     if (requireComplete && /[.,]$/.test(value.trim())) return null;
-    const parsed = parseLocalizedNumber(value, locale);
+    const parsed = measurements.parse(value, 'length', stored);
     return parsed !== null && Number.isFinite(parsed) && parsed > 0 ? parsed : null;
   };
   const updateMeasurements = (currentLength: string, currentWidth: string) => {
-    const nextLength = parse(currentLength);
-    const nextWidth = parse(currentWidth);
+    const nextLength = parse(currentLength, opened.lengthM);
+    const nextWidth = parse(currentWidth, opened.widthM);
     const lengthInvalid = currentLength.trim() !== '' && nextLength === null;
     const widthInvalid = currentWidth.trim() !== '' && nextWidth === null;
     const valid = !lengthInvalid && !widthInvalid;
     setInputs({ lengthM: nextLength, widthM: nextWidth, length: currentLength, width: currentWidth });
     onChange(nextLength, nextWidth, valid, { lengthInvalid, widthInvalid });
   };
-  const parsedLength = parse(length);
-  const parsedWidth = parse(width);
+  const parsedLength = parse(length, opened.lengthM);
+  const parsedWidth = parse(width, opened.widthM);
   const fieldSx = {
     minWidth: 0,
     width: compact ? 112 : undefined,
@@ -105,10 +104,13 @@ export function MeasurementFields({
   };
   return (
     <>
-      <Stack direction="row" spacing={1} sx={{ maxWidth: '100%' }}>
+      <Stack direction="row" spacing={1} sx={{ maxWidth: '100%' }}
+        onFocus={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setOpened({ lengthM, widthM });
+        }}>
         <TextField id={lengthFieldId} ref={lengthFieldRef} size="small" required={!allowPartial} disabled={disabled}
           autoFocus={autoFocus} inputRef={lengthInputRef}
-          label={t('hierarchy:columns.length', { unit: metricUnit('length', t) })} value={length}
+          label={t('hierarchy:columns.length', { unit: measurements.unit('length') })} value={length}
           error={lengthError} helperText={lengthHelperText}
           slotProps={{
             htmlInput: {
@@ -120,7 +122,7 @@ export function MeasurementFields({
           sx={fieldSx}
           onChange={event => updateMeasurements(event.target.value, width)} />
         <TextField ref={widthFieldRef} size="small" required={!allowPartial} disabled={disabled}
-          inputRef={widthInputRef} label={t('hierarchy:columns.width', { unit: metricUnit('length', t) })} value={width}
+          inputRef={widthInputRef} label={t('hierarchy:columns.width', { unit: measurements.unit('length') })} value={width}
           error={widthError} helperText={widthHelperText}
           slotProps={{
             htmlInput: {
@@ -134,12 +136,44 @@ export function MeasurementFields({
       </Stack>
       <Typography variant="body2" role="status">
         {parsedLength !== null && parsedWidth !== null ? t('graphical.draft.area', {
-          area: formatLocalizedNumber(parsedLength * parsedWidth, locale, { maximumFractionDigits: 2 }),
+          area: measurements.number(parsedLength * parsedWidth, 'area', { maximumFractionDigits: 2 }),
+          unit: measurements.unit('area'),
         }) : allowPartial ? null : (emptyHint ?? t('graphical.draft.enterDimensions'))}
       </Typography>
     </>
   );
 }
+
+/**
+ * The declared area of an unmeasured parcel or bed: `value` is the m² text of the draft, the input shows
+ * the project's unit. An entry that is not an area is passed on as it is and reported by the draft.
+ */
+const DeclaredAreaField = forwardRef<HTMLDivElement, Omit<TextFieldProps, 'value' | 'onChange'> & {
+  value: string;
+  onValueChange: (value: string) => void;
+}>(function DeclaredAreaField({ value, onValueChange, ...fieldProps }, ref) {
+  const measurements = useMeasurements();
+  const shownText = (metric: string) => {
+    const area = parseAreaValue(metric);
+    return measurements.system === 'metric' || area === undefined ? metric : measurements.input(area, 'area');
+  };
+  const [opened, setOpened] = useState(value);
+  const [input, setInput] = useState(() => ({ value, text: shownText(value) }));
+  if (input.value !== value) setInput({ value, text: shownText(value) });
+  const toMetric = (text: string) => {
+    const entered = parseAreaValue(text);
+    return measurements.system === 'metric' || entered === undefined ? text
+      : String(measurements.toMetric(entered, 'area', parseAreaValue(opened)));
+  };
+  return <TextField ref={ref} {...fieldProps} value={input.text}
+    onFocus={() => setOpened(value)}
+    onChange={event => {
+      const text = event.target.value;
+      const metric = toMetric(text);
+      setInput({ value: metric, text });
+      onValueChange(metric);
+    }} />;
+});
 
 /**
  * The form of a parcel or bed being created in Graphic (#1635, #2486): name,
@@ -168,12 +202,17 @@ export function GraphicalAreaDraftPanel({
   /** Why the server rejected the current name (already taken), shown at the name field. */
   nameError?: string | null;
   onChange: (values: AreaMeasurements) => void;
-  /** Move the draft on screen, in meters. */
+  /** Move the draft on screen, in metres. */
   onNudge: (dxM: number, dyM: number) => void;
   onSave: () => void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation(['fields', 'hierarchy', 'common']);
+  const measurements = useMeasurements();
+  const { nudge: nudgeSteps } = useMetreGrid();
+  const moveHint = t('graphical.draft.moveHint', {
+    step: measurements.number(nudgeSteps.small * 100, 'smallLength'), unit: measurements.unit('smallLength'),
+  });
   const noFitAlertId = useId();
   const nameFieldRef = useRef<HTMLDivElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
@@ -246,7 +285,7 @@ export function GraphicalAreaDraftPanel({
     const arrow = ARROWS[event.key];
     if (!arrow) return;
     event.preventDefault();
-    const step = event.shiftKey ? FINE_NUDGE_M : NUDGE_M;
+    const step = event.shiftKey ? nudgeSteps.small : nudgeSteps.large;
     onNudge(arrow[0] * step, arrow[1] * step);
   };
 
@@ -315,12 +354,12 @@ export function GraphicalAreaDraftPanel({
               <Button type="button" size="small" variant="outlined" startIcon={<OpenWithIcon fontSize="small" />}
                 disabled={!movable}
                 onKeyDown={nudge} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft"
-                aria-description={t('graphical.draft.moveHint')} sx={{ minHeight: 44 }}>
+                aria-description={moveHint} sx={{ minHeight: 44 }}>
                 {t('graphical.draft.move')}
               </Button>
               <Typography variant="caption" color="text.secondary" component="p" sx={{
                 mt: 0.5, display: { xs: 'none', sm: 'block' }, '@media (max-height: 500px)': { display: 'none' },
-              }}>{t('graphical.draft.moveHint')}</Typography>
+              }}>{moveHint}</Typography>
             </Box>
           </>
         )}
@@ -397,6 +436,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   history, onInputsBlur, reviewCurrent, onDeclaredAreaChange, onRemove, extraActions,
 }, ref) {
   const { t } = useTranslation(['fields', 'common', 'hierarchy']);
+  const measurements = useMeasurements();
   const lengthFieldId = useId();
   const lengthFieldRef = useRef<HTMLDivElement | null>(null);
   const lengthInput = useRef<HTMLInputElement>(null);
@@ -564,12 +604,12 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
           }
           onSave();
         }}>
-        {onDeclaredAreaChange ? <TextField ref={lengthFieldRef} size="small" inputRef={lengthInput} disabled={saving}
-          label={t('hierarchy:columns.area', { unit: metricUnit('area', t) })} value={values.declaredArea}
+        {onDeclaredAreaChange ? <DeclaredAreaField ref={lengthFieldRef} size="small" inputRef={lengthInput} disabled={saving}
+          label={t('hierarchy:columns.area', { unit: measurements.unit('area') })} value={values.declaredArea ?? ''}
           error={Boolean(declaredAreaErrorText)} helperText={declaredAreaErrorText}
           slotProps={{ htmlInput: { inputMode: 'decimal' } }}
           sx={{ width: 112, '& .MuiFormHelperText-root': { mx: 0 } }}
-          onChange={event => onDeclaredAreaChange(event.target.value)} />
+          onValueChange={onDeclaredAreaChange} />
           : <MeasurementFields lengthM={values.lengthM} widthM={values.widthM}
             lengthFieldId={lengthFieldId}
             lengthFieldRef={lengthFieldRef} widthFieldRef={widthFieldRef}

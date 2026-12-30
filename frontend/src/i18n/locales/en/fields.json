@@ -94,7 +94,7 @@
       "legendPlaceholderParcel": "Parcel without dimensions: placeholder, not to scale"
     },
     "objects": {
-      "dimensions": "{{width}} × {{length}} m",
+      "dimensions": "{{width}} × {{length}} {{unit}}",
       "layoutType": "Planting layout",
       "plantCount_one": "{{formatted}} plant",
       "plantCount_other": "{{formatted}} plants",
@@ -153,7 +153,7 @@
       "parcelOutside": "{{name}} extends beyond the location boundary.",
       "bedOutside": "{{name}} extends beyond the usable area of {{parent}}.",
       "overlap": "{{first}} overlaps {{second}}.",
-      "shortGap": "The gap between {{first}} and {{second}} is {{actual}} cm. The recommended gap is {{recommended}} cm.",
+      "shortGap": "The gap between {{first}} and {{second}} is {{actual}} {{unit}}. The recommended gap is {{recommended}} {{unit}}.",
       "noPathSpace": "Beds fill {{name}}. There is no room for the recommended paths.",
       "unknownParcels": "Exact parcel checks are unavailable for {{names}} because their dimensions are missing or their outlines are enlarged.",
       "unknownBeds": "The bed footprint in {{name}} could not be measured for {{names}}. Check the parcel and bed dimensions in List.",
@@ -167,8 +167,8 @@
     "settings": "Graphic settings",
     "spacing": {
       "title": "Path spacing",
-      "bed": "Between beds (cm)",
-      "parcel": "Between parcels (cm)",
+      "bed": "Between beds ({{unit}})",
+      "parcel": "Between parcels ({{unit}})",
       "snap": "Snap plants and areas to spacing",
       "bypass": "Hold Shift while placing or dragging to temporarily bypass snapping.",
       "reset": "Restore defaults",
@@ -218,7 +218,7 @@
     "moreTools": "More canvas tools",
     "toolActive": "Active",
     "locationTitle": "Location: {{name}}",
-    "locationBoundaryLabel": "{{name}} · {{width}} × {{length}} m",
+    "locationBoundaryLabel": "{{name}} · {{width}} × {{length}} {{unit}}",
     "fieldsOutsideLocation": "At least one plot extends beyond the location boundary.",
     "details": {
       "field": "Field details",
@@ -244,8 +244,8 @@
       "reload": "Load current position",
       "unavailable": "This position cannot be edited right now.",
       "apply": "Apply",
-      "x": "X (m)",
-      "y": "Y (m)"
+      "x": "X ({{unit}})",
+      "y": "Y ({{unit}})"
     },
     "selectionKinds": {
       "layout_one": "{{count}} planting layout",
@@ -300,13 +300,13 @@
       "newParcel": "New plot",
       "newBed": "New bed",
       "name": "Name",
-      "area": "Area: {{area}} m²",
+      "area": "Area: {{area}} {{unit}}",
       "enterDimensions": "Enter length and width to place the area.",
       "enterOrDraw": "Enter length and width, or draw on the canvas.",
       "noSpaceInLocation": "Does not fit in the free space of this location. Adjust the dimensions or draw in free space.",
       "noSpaceInParcel": "Does not fit in the free space of this plot. Adjust the dimensions or draw in free space.",
       "move": "Move position",
-      "moveHint": "Drag the rectangle or press the arrow keys here (with Shift in 10 cm steps).",
+      "moveHint": "Drag the rectangle or press the arrow keys here (with Shift in {{step}} {{unit}} steps).",
       "unmeasuredParcel": "Enter the plot’s length and width first to place beds to scale.",
       "created": "“{{name}}” created.",
       "saveError": "The area could not be saved.",
@@ -317,7 +317,7 @@
       "parcel": "Draw a plot in “{{parent}}”",
       "bed": "Draw a bed in “{{parent}}”",
       "hint": "Drag or tap two corners. Esc cancels.",
-      "size": "{{length}} × {{width}} m ({{area}} m²)"
+      "size": "{{length}} × {{width}} {{unit}} ({{area}} {{areaUnit}})"
     },
     "dimensions": {
       "saved": "Dimensions of “{{name}}” saved.",
@@ -328,7 +328,7 @@
       "saveUnconfirmed": "Saving the dimensions was not confirmed.",
       "stale": "The saved measurements changed. Your draft is still here.",
       "reviewCurrent": "Review saved measurements",
-      "reviewed": "The saved dimensions are {{length}} × {{width}} m. Review your draft before saving.",
+      "reviewed": "The saved dimensions are {{length}} × {{width}} {{unit}}. Review your draft before saving.",
       "reviewedHandle": "Use the handles to set the position again if needed.",
       "reviewedMissing": "The saved measurements are incomplete. Review your draft before saving.",
       "loadFailed": "The current measurements could not be loaded.",
@@ -347,7 +347,7 @@
       "missing": "Area, dates or bed dimensions are missing for an automatic arrangement.",
       "conversion": {
         "title": "Convert to individual plants",
-        "preview": "{{plants}} plants will get individually editable positions. The previous allocation of {{area}} m² will be removed.",
+        "preview": "{{plants}} plants will get individually editable positions. The previous allocation of {{area}} {{unit}} will be removed.",
         "details": "The crop, planting date and tasks stay with the same plan. You can undo the conversion.",
         "pattern": "This layout does not define a clear set of individual positions.",
         "precision": "The positions are too close to store at centimetre precision.",
@@ -355,9 +355,9 @@
         "protected": "A manual quantity or recorded work protects this plan from conversion.",
         "geometry": "The layout does not fit the stored dimensions of its growing area."
       },
-      "spacingInMetres": "{{name}} (m)",
+      "spacingLabel": "{{name}} ({{unit}})",
       "rowCountDoesNotFit": "This number of rows does not fit the size of the planting pattern.",
-      "margin": "Edge margin (m, optional)",
+      "margin": "Edge margin ({{unit}}, optional)",
       "spacing": "Plant spacing",
       "editAction": "Edit planting layout",
       "editPlan": "Edit planting plan",
@@ -374,12 +374,10 @@
         "rowCount": "Rows",
         "rowLength": "Length per row",
         "rowMetres": "Total row length",
-        "plants": "Planned plants",
-        "areaValue": "{{value}} m²",
-        "metresValue": "{{value}} m"
+        "plants": "Planned plants"
       },
-      "allocationArea": "Area: {{value}} m²",
-      "allocationRows": "Rows: {{count}} ({{metres}} m total)",
+      "allocationArea": "Area: {{value}} {{unit}}",
+      "allocationRows": "Rows: {{count}} ({{metres}} {{unit}} total)",
       "allocationPlants": "Plants used to calculate demand: {{value}}",
       "previewStale": "The plan changed. Reload it and review the placement.",
       "allocationBusy": "Another change is saving in this project. Try saving again.",
@@ -392,9 +390,9 @@
         "confirm": "Apply correction",
         "outcome": "Seed demand and yield forecasts will be recalculated. Actual dates, harvest quantities and allocations, losses, and linked records stay unchanged.",
         "rowCount": "Rows: {{value}}",
-        "rowLength": "Length per row: {{value}} m",
-        "rowMetres": "Total row length: {{value}} m",
-        "spacing": "{{name}}: {{value}} m",
+        "rowLength": "Length per row: {{value}} {{unit}}",
+        "rowMetres": "Total row length: {{value}} {{unit}}",
+        "spacing": "{{name}}: {{value}} {{unit}}",
         "fact": "{{name}} · {{date}}",
         "harvest": "Harvest allocation · {{date}} · {{quantity}}",
         "more_one": "{{count}} more record.",
@@ -423,8 +421,8 @@
         "list": "Layouts ({{count}})",
         "rowName": "Row {{position}}",
         "areaName": "Area {{position}}",
-        "rowItem": "{{name}} · {{length}} m",
-        "areaItem": "{{name}} · {{width}} × {{length}} m",
+        "rowItem": "{{name}} · {{length}} {{unit}}",
+        "areaItem": "{{name}} · {{width}} × {{length}} {{unit}}",
         "remove": "Remove {{name}}",
         "drawRow": "Draw another row",
         "drawArea": "Draw another area",
@@ -495,15 +493,15 @@
       "confirmation": "Confirmation required"
     },
     "capacity": {
-      "overAllocated": "Bed overbooked ({{dates}}): {{required}} m² planned, {{available}} m² available, {{excess}} m² too much.",
-      "succession": "Permitted harvest overlap ({{dates}}): nominally {{required}} of {{available}} m²."
+      "overAllocated": "Bed overbooked ({{dates}}): {{required}} {{unit}} planned, {{available}} {{unit}} available, {{excess}} {{unit}} too much.",
+      "succession": "Permitted harvest overlap ({{dates}}): nominally {{required}} of {{available}} {{unit}}."
     },
     "placeholder": {
       "chip": {
         "noDimensions": "no dimensions",
         "missingWidth": "width missing",
         "missingLength": "length missing",
-        "areaOnly": "≈ {{area}} m²"
+        "areaOnly": "≈ {{area}}"
       },
       "notice": {
         "title": {
@@ -608,17 +606,17 @@
       "orientation": "Row direction",
       "length": "Along the length",
       "width": "Along the width",
-      "plantSpacing": "In-row plant spacing (m)",
-      "rowSpacing": "Row spacing (m)",
-      "marginWidth": "Side margin (m)",
-      "marginLength": "End margin (m)",
+      "plantSpacing": "In-row plant spacing ({{unit}})",
+      "rowSpacing": "Row spacing ({{unit}})",
+      "marginWidth": "Side margin ({{unit}})",
+      "marginLength": "End margin ({{unit}})",
       "summary": "Rows {{rows}} · New plants {{added}} · Total {{total}}",
       "blocked_one": "{{formatted}} position is too close to existing stems.",
       "blocked_other": "{{formatted}} positions are too close to existing stems.",
       "belowRecommendation": "The selected spacing is below the crop recommendations.",
       "dimensions": "Enter the length and width of the area first.",
-      "spacing": "Enter plant and row spacing of at least 0.01 m, with up to two decimal places.",
-      "margin": "Enter margins of 0 m or more, with up to two decimal places.",
+      "spacing": "Enter plant and row spacing of at least {{minSpacing}}, with up to two decimal places.",
+      "margin": "Enter margins of {{minMargin}} or more, with up to two decimal places.",
       "count": "Enter a positive whole number.",
       "saveSingles": "Wait until the placed plants are saved, or discard them first.",
       "layoutOutside": "The planting layout must stay inside its growing area.",
@@ -632,7 +630,7 @@
       "drawUnsaved": "The last layout is not saved yet. Retry or discard it before you keep drawing.",
       "drawLoadFailed": "This area's plan could not be loaded. Draw again."
     },
-    "coordinateRanges": "From the top-left corner of the unrotated area. X 0–{{width}} m, Y 0–{{length}} m.",
+    "coordinateRanges": "From the top-left corner of the unrotated area. X 0–{{width}} {{unit}}, Y 0–{{length}} {{unit}}.",
     "coordinateHelp": "Coordinate help",
     "relativeTo": "Relative to {{name}}",
     "invalidMetric": "Check that the position and dimensions fit the growing area.",
@@ -668,10 +666,12 @@
     "loadFailed": "Could not load individual plants.",
     "cropsFailed": "Could not load crops.",
     "canopy": "Plant diameter (m)",
-    "resetCanopy": "Reset to default ({{distance}} m)",
+    "canopyDiameter": "Plant diameter ({{unit}})",
+    "resetCanopy": "Reset to default ({{distance}} {{unit}})",
     "canopyInvalid": "Enter at least 0.01 m or leave the field empty.",
-    "spacing": "Recommended plant spacing: {{distance}} m",
-    "rowSpacingReference": "Recommended row spacing: {{distance}} m",
+    "canopyMinimum": "Enter at least {{min}} or leave the field empty.",
+    "spacing": "Recommended plant spacing: {{distance}} {{unit}}",
+    "rowSpacingReference": "Recommended row spacing: {{distance}} {{unit}}",
     "diagnostics": {
       "overlap": "Plants overlap.",
       "shortfall": "Plants are closer than recommended.",
@@ -685,15 +685,14 @@
       "overlapFree": "Distance without overlap",
       "inRow": "Within the row",
       "betweenRows": "Between rows",
-      "metres": "{{distance}} m",
       "noFit": {
-        "width": "The width is {{extent}} m. The two margins need {{required}} m in total.",
-        "length": "The length is {{extent}} m. The two margins need {{required}} m in total."
+        "width": "The width is {{extent}} {{unit}}. The two margins need {{required}} {{unit}} in total.",
+        "length": "The length is {{extent}} {{unit}}. The two margins need {{required}} {{unit}} in total."
       }
     },
     "position": "Stem position",
-    "x": "X (m)",
-    "y": "Y (m)",
+    "x": "X ({{unit}})",
+    "y": "Y ({{unit}})",
     "applyCoordinates": "Apply position",
     "addCoordinates": "Add position",
     "newPosition": "Add another plant",
@@ -712,7 +711,7 @@
     "plantList": "Plants ({{formatted}})",
     "undoLastPlacement": "Undo last placement",
     "positionedOfTotal": "{{positioned}} of {{total}} positioned",
-    "canopyValue": "Plant diameter: {{distance}} m",
+    "canopyValue": "Plant diameter: {{distance}} {{unit}}",
     "removal": {
       "savedPlants": "Individual plants removed.",
       "savedPositions": "Plant positions removed.",
@@ -745,11 +744,12 @@
       "clear": "Clear selection"
     },
     "tools": {
-      "plantSpacing": "Plant spacing (m)",
+      "plantSpacing": "Plant spacing ({{unit}})",
       "resetSpacing": "Reset spacing to the recommendation",
       "resetMargins": "Use automatic margins",
       "keyboardEndpoints": "Move the preview point with the arrow keys. Press Enter to set the start and end.",
       "positiveSpacing": "Enter a positive distance in metres.",
+      "positiveSpacingInches": "Enter a positive distance in inches.",
       "noSpacingRecommendation": "This crop has no spacing recommendation. Enter a plant spacing.",
       "invalidOptions": "Check the diameter, edge margins and maximum plant count.",
       "cappedPreview": "Room for {{capacity}} plants · Limit {{count}}",
@@ -763,14 +763,14 @@
       "fill": "Fill the whole area",
       "options": "More options",
       "limit": "Maximum new plants",
-      "areaWidth": "Width (m)",
-      "areaLength": "Length (m)",
+      "areaWidth": "Width ({{unit}})",
+      "areaLength": "Length ({{unit}})",
       "applyArea": "Apply area",
-      "areaSize": "{{width}} × {{length}} m",
-      "rowLabel_one": "{{length}} m · {{formatted}} plant",
-      "rowLabel_other": "{{length}} m · {{formatted}} plants",
-      "areaLabel_one": "{{width}} × {{length}} m · {{formatted}} plant",
-      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} plants",
+      "areaSize": "{{width}} × {{length}} {{unit}}",
+      "rowLabel_one": "{{length}} {{unit}} · {{formatted}} plant",
+      "rowLabel_other": "{{length}} {{unit}} · {{formatted}} plants",
+      "areaLabel_one": "{{width}} × {{length}} {{unit}} · {{formatted}} plant",
+      "areaLabel_other": "{{width}} × {{length}} {{unit}} · {{formatted}} plants",
       "previewOutside": "Outside target area",
       "previewChildArea": "Overlaps nested area"
     },
@@ -780,8 +780,8 @@
     "cultivationRequired": "Choose a cultivation type.",
     "countOrPlantRequired": "Enter a plant count or place at least one plant.",
     "planChoiceRequired": "Choose a planting plan.",
-    "coordinateError": "Enter a value from 0 to {{max}} m.",
-    "positiveMetres": "Enter a value above 0 m.",
-    "nonNegativeMetres": "Enter a value of at least 0 m."
+    "coordinateError": "Enter a value from 0 to {{max}} {{unit}}.",
+    "positiveMetres": "Enter a value above 0 {{unit}}.",
+    "nonNegativeMetres": "Enter a value of at least 0 {{unit}}."
   }
 }

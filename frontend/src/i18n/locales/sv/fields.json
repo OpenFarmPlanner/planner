@@ -94,7 +94,7 @@
       "legendPlaceholderParcel": "Skifte utan mått: symbolisk form som inte är skalenlig"
     },
     "objects": {
-      "dimensions": "{{width}} × {{length}} m",
+      "dimensions": "{{width}} × {{length}} {{unit}}",
       "layoutType": "Planteringsmönster",
       "plantCount_one": "{{formatted}} planta",
       "plantCount_other": "{{formatted}} plantor",
@@ -153,7 +153,7 @@
       "parcelOutside": "{{name}} sträcker sig utanför odlingsplatsens gräns.",
       "bedOutside": "{{name}} sträcker sig utanför den användbara ytan på {{parent}}.",
       "overlap": "{{first}} överlappar {{second}}.",
-      "shortGap": "Avståndet mellan {{first}} och {{second}} är {{actual}} cm. Rekommenderat avstånd är {{recommended}} cm.",
+      "shortGap": "Avståndet mellan {{first}} och {{second}} är {{actual}} {{unit}}. Rekommenderat avstånd är {{recommended}} {{unit}}.",
       "noPathSpace": "Bäddarna fyller hela {{name}}. Det finns inte plats för de rekommenderade gångarna.",
       "unknownParcels": "Exakta kontroller kan inte göras för följande skiften eftersom mått saknas eller konturerna är förstorade: {{names}}.",
       "unknownBeds": "Det gick inte att mäta hur stor yta följande bäddar upptar på {{name}}: {{names}}. Kontrollera måtten för skiftet och bäddarna i listvyn.",
@@ -167,8 +167,8 @@
     "settings": "Grafikinställningar",
     "spacing": {
       "title": "Gångbredd",
-      "bed": "Mellan bäddar (cm)",
-      "parcel": "Mellan skiften (cm)",
+      "bed": "Mellan bäddar ({{unit}})",
+      "parcel": "Mellan skiften ({{unit}})",
       "snap": "Fäst plantor och ytor vid angivna avstånd",
       "bypass": "Håll ned Skift när du placerar eller drar för att tillfälligt stänga av fästfunktionen.",
       "reset": "Återställ standardvärden",
@@ -218,7 +218,7 @@
     "moreTools": "Fler verktyg för ritytan",
     "toolActive": "Aktiv",
     "locationTitle": "Odlingsplats: {{name}}",
-    "locationBoundaryLabel": "{{name}} · {{width}} × {{length}} m",
+    "locationBoundaryLabel": "{{name}} · {{width}} × {{length}} {{unit}}",
     "fieldsOutsideLocation": "Minst ett skifte sträcker sig utanför odlingsplatsens gräns.",
     "details": {
       "field": "Uppgifter om skiftet",
@@ -244,8 +244,8 @@
       "reload": "Läs in aktuell position",
       "unavailable": "Positionen kan inte redigeras just nu.",
       "apply": "Verkställ",
-      "x": "X (m)",
-      "y": "Y (m)"
+      "x": "X ({{unit}})",
+      "y": "Y ({{unit}})"
     },
     "selectionKinds": {
       "layout_one": "{{count}} planteringsmönster",
@@ -300,13 +300,13 @@
       "newParcel": "Nytt skifte",
       "newBed": "Ny bädd",
       "name": "Namn",
-      "area": "Yta: {{area}} m²",
+      "area": "Yta: {{area}} {{unit}}",
       "enterDimensions": "Ange längd och bredd för att placera ytan.",
       "enterOrDraw": "Ange längd och bredd eller rita på ritytan.",
       "noSpaceInLocation": "Ytan får inte plats i det lediga utrymmet på odlingsplatsen. Anpassa måtten eller rita där det finns plats.",
       "noSpaceInParcel": "Ytan får inte plats i det lediga utrymmet på skiftet. Anpassa måtten eller rita där det finns plats.",
       "move": "Flytta",
-      "moveHint": "Dra rektangeln eller använd piltangenterna här. Håll ned Skift för steg på 10 cm.",
+      "moveHint": "Dra rektangeln eller använd piltangenterna här. Håll ned Skift för steg på {{step}} {{unit}}.",
       "unmeasuredParcel": "Ange först skiftets längd och bredd för att placera bäddar skalenligt.",
       "created": "”{{name}}” har skapats.",
       "saveError": "Det gick inte att spara ytan.",
@@ -317,7 +317,7 @@
       "parcel": "Rita ett skifte på ”{{parent}}”",
       "bed": "Rita en bädd på ”{{parent}}”",
       "hint": "Dra eller tryck på två hörn. Avbryt med Esc.",
-      "size": "{{length}} × {{width}} m ({{area}} m²)"
+      "size": "{{length}} × {{width}} {{unit}} ({{area}} {{areaUnit}})"
     },
     "dimensions": {
       "saved": "Måtten för ”{{name}}” har sparats.",
@@ -328,7 +328,7 @@
       "saveUnconfirmed": "Det gick inte att bekräfta att måtten sparades.",
       "stale": "De sparade måtten har ändrats. Ditt utkast finns kvar.",
       "reviewCurrent": "Granska sparade mått",
-      "reviewed": "De sparade måtten är {{length}} × {{width}} m. Granska utkastet innan du sparar.",
+      "reviewed": "De sparade måtten är {{length}} × {{width}} {{unit}}. Granska utkastet innan du sparar.",
       "reviewedHandle": "Använd handtagen för att ange positionen på nytt vid behov.",
       "reviewedMissing": "De sparade måtten är ofullständiga. Granska utkastet innan du sparar.",
       "loadFailed": "Det gick inte att läsa in de aktuella måtten.",
@@ -347,7 +347,7 @@
       "missing": "För automatisk placering behövs uppgifter om yta, datum och bäddens mått.",
       "conversion": {
         "title": "Omvandla till enskilda plantor",
-        "preview": "{{plants}} plantor får positioner som kan redigeras var för sig. Den tidigare tilldelningen på {{area}} m² tas bort.",
+        "preview": "{{plants}} plantor får positioner som kan redigeras var för sig. Den tidigare tilldelningen på {{area}} {{unit}} tas bort.",
         "details": "Grödan, planteringsdatumet och uppgifterna finns kvar i samma plan. Du kan ångra omvandlingen.",
         "pattern": "Mönstret ger inga entydiga positioner för enskilda plantor.",
         "precision": "Positionerna ligger för nära varandra för att sparas med centimeterprecision.",
@@ -355,9 +355,9 @@
         "protected": "Planen kan inte omvandlas eftersom en mängd har angetts manuellt eller arbete har registrerats.",
         "geometry": "Mönstret ryms inte inom odlingsytans sparade mått."
       },
-      "spacingInMetres": "{{name}} (m)",
+      "spacingLabel": "{{name}} ({{unit}})",
       "rowCountDoesNotFit": "Så många rader får inte plats i planteringsmönstret.",
-      "margin": "Kantmarginal (m, valfritt)",
+      "margin": "Kantmarginal ({{unit}}, valfritt)",
       "spacing": "Plantavstånd",
       "editAction": "Redigera planteringsmönster",
       "editPlan": "Redigera odlingsplan",
@@ -374,12 +374,10 @@
         "rowCount": "Rader",
         "rowLength": "Längd per rad",
         "rowMetres": "Total radlängd",
-        "plants": "Planerade plantor",
-        "areaValue": "{{value}} m²",
-        "metresValue": "{{value}} m"
+        "plants": "Planerade plantor"
       },
-      "allocationArea": "Yta: {{value}} m²",
-      "allocationRows": "Rader: {{count}} (totalt {{metres}} m)",
+      "allocationArea": "Yta: {{value}} {{unit}}",
+      "allocationRows": "Rader: {{count}} (totalt {{metres}} {{unit}})",
       "allocationPlants": "Antal plantor i behovsberäkningen: {{value}}",
       "previewStale": "Planen har ändrats. Läs in den igen och granska placeringen.",
       "allocationBusy": "En annan ändring sparas i projektet. Försök spara igen.",
@@ -392,9 +390,9 @@
         "confirm": "Använd rättningen",
         "outcome": "Utsädesbehov och avkastningsprognoser beräknas på nytt. Faktiska datum, skördemängder, skördefördelning, bortfall och kopplade poster förblir oförändrade.",
         "rowCount": "Rader: {{value}}",
-        "rowLength": "Längd per rad: {{value}} m",
-        "rowMetres": "Total radlängd: {{value}} m",
-        "spacing": "{{name}}: {{value}} m",
+        "rowLength": "Längd per rad: {{value}} {{unit}}",
+        "rowMetres": "Total radlängd: {{value}} {{unit}}",
+        "spacing": "{{name}}: {{value}} {{unit}}",
         "fact": "{{name}} · {{date}}",
         "harvest": "Skördefördelning · {{date}} · {{quantity}}",
         "more_one": "Ytterligare {{count}} post.",
@@ -423,8 +421,8 @@
         "list": "Mönster ({{count}})",
         "rowName": "Rad {{position}}",
         "areaName": "Yta {{position}}",
-        "rowItem": "{{name}} · {{length}} m",
-        "areaItem": "{{name}} · {{width}} × {{length}} m",
+        "rowItem": "{{name}} · {{length}} {{unit}}",
+        "areaItem": "{{name}} · {{width}} × {{length}} {{unit}}",
         "remove": "Ta bort {{name}}",
         "drawRow": "Rita en rad till",
         "drawArea": "Rita en yta till",
@@ -495,15 +493,15 @@
       "confirmation": "Bekräftelse krävs"
     },
     "capacity": {
-      "overAllocated": "Bädden är överbokad ({{dates}}): {{required}} m² planerat, {{available}} m² tillgängligt, {{excess}} m² för mycket.",
-      "succession": "Tillåtet överlapp mellan skördeperioder ({{dates}}): nominellt {{required}} av {{available}} m²."
+      "overAllocated": "Bädden är överbokad ({{dates}}): {{required}} {{unit}} planerat, {{available}} {{unit}} tillgängligt, {{excess}} {{unit}} för mycket.",
+      "succession": "Tillåtet överlapp mellan skördeperioder ({{dates}}): nominellt {{required}} av {{available}} {{unit}}."
     },
     "placeholder": {
       "chip": {
         "noDimensions": "mått saknas",
         "missingWidth": "bredd saknas",
         "missingLength": "längd saknas",
-        "areaOnly": "≈ {{area}} m²"
+        "areaOnly": "≈ {{area}}"
       },
       "notice": {
         "title": {
@@ -608,17 +606,17 @@
       "orientation": "Radriktning",
       "length": "På längden",
       "width": "På bredden",
-      "plantSpacing": "Plantavstånd i raden (m)",
-      "rowSpacing": "Radavstånd (m)",
-      "marginWidth": "Sidomarginal (m)",
-      "marginLength": "Ändmarginal (m)",
+      "plantSpacing": "Plantavstånd i raden ({{unit}})",
+      "rowSpacing": "Radavstånd ({{unit}})",
+      "marginWidth": "Sidomarginal ({{unit}})",
+      "marginLength": "Ändmarginal ({{unit}})",
       "summary": "Rader {{rows}} · Nya plantor {{added}} · Totalt {{total}}",
       "blocked_one": "{{formatted}} position ligger för nära befintliga stammar.",
       "blocked_other": "{{formatted}} positioner ligger för nära befintliga stammar.",
       "belowRecommendation": "Det valda avståndet är mindre än rekommenderat för grödan.",
       "dimensions": "Ange först ytans längd och bredd.",
-      "spacing": "Ange plant- och radavstånd på minst 0,01 m med högst två decimaler.",
-      "margin": "Ange marginaler på minst 0 m med högst två decimaler.",
+      "spacing": "Ange plant- och radavstånd på minst {{minSpacing}} med högst två decimaler.",
+      "margin": "Ange marginaler på minst {{minMargin}} med högst två decimaler.",
       "count": "Ange ett positivt heltal.",
       "saveSingles": "Vänta tills de utplacerade plantorna har sparats eller förkasta dem först.",
       "layoutOutside": "Planteringsmönstret måste ligga inom sin odlingsyta.",
@@ -632,7 +630,7 @@
       "drawUnsaved": "Det senaste mönstret har inte sparats ännu. Försök igen eller förkasta mönstret innan du fortsätter rita.",
       "drawLoadFailed": "Det gick inte att läsa in planen för den här ytan. Rita igen."
     },
-    "coordinateRanges": "Från den oroterade ytans övre vänstra hörn. X 0–{{width}} m, Y 0–{{length}} m.",
+    "coordinateRanges": "Från den oroterade ytans övre vänstra hörn. X 0–{{width}} {{unit}}, Y 0–{{length}} {{unit}}.",
     "coordinateHelp": "Hjälp med koordinater",
     "relativeTo": "I förhållande till {{name}}",
     "invalidMetric": "Kontrollera att positionen och måtten ryms inom odlingsytan.",
@@ -668,10 +666,12 @@
     "loadFailed": "Det gick inte att läsa in enskilda plantor.",
     "cropsFailed": "Det gick inte att läsa in grödorna.",
     "canopy": "Plantans diameter (m)",
-    "resetCanopy": "Återställ till standardvärdet ({{distance}} m)",
+    "canopyDiameter": "Plantans diameter ({{unit}})",
+    "resetCanopy": "Återställ till standardvärdet ({{distance}} {{unit}})",
     "canopyInvalid": "Ange minst 0,01 m eller lämna fältet tomt.",
-    "spacing": "Rekommenderat plantavstånd: {{distance}} m",
-    "rowSpacingReference": "Rekommenderat radavstånd: {{distance}} m",
+    "canopyMinimum": "Ange minst {{min}} eller lämna fältet tomt.",
+    "spacing": "Rekommenderat plantavstånd: {{distance}} {{unit}}",
+    "rowSpacingReference": "Rekommenderat radavstånd: {{distance}} {{unit}}",
     "diagnostics": {
       "overlap": "Plantorna överlappar varandra.",
       "shortfall": "Plantorna står tätare än rekommenderat.",
@@ -685,15 +685,14 @@
       "overlapFree": "Avstånd utan överlappning",
       "inRow": "Inom raden",
       "betweenRows": "Mellan raderna",
-      "metres": "{{distance}} m",
       "noFit": {
-        "width": "Bredden är {{extent}} m. De två marginalerna kräver totalt {{required}} m.",
-        "length": "Längden är {{extent}} m. De två marginalerna kräver totalt {{required}} m."
+        "width": "Bredden är {{extent}} {{unit}}. De två marginalerna kräver totalt {{required}} {{unit}}.",
+        "length": "Längden är {{extent}} {{unit}}. De två marginalerna kräver totalt {{required}} {{unit}}."
       }
     },
     "position": "Stammens position",
-    "x": "X (m)",
-    "y": "Y (m)",
+    "x": "X ({{unit}})",
+    "y": "Y ({{unit}})",
     "applyCoordinates": "Använd positionen",
     "addCoordinates": "Lägg till position",
     "newPosition": "Lägg till en planta till",
@@ -712,7 +711,7 @@
     "plantList": "Plantor ({{formatted}})",
     "undoLastPlacement": "Ångra senaste placeringen",
     "positionedOfTotal": "{{positioned}} av {{total}} utplacerade",
-    "canopyValue": "Plantans diameter: {{distance}} m",
+    "canopyValue": "Plantans diameter: {{distance}} {{unit}}",
     "removal": {
       "savedPlants": "Enskilda plantor har tagits bort.",
       "savedPositions": "Plantornas positioner har tagits bort.",
@@ -745,11 +744,12 @@
       "clear": "Rensa urvalet"
     },
     "tools": {
-      "plantSpacing": "Plantavstånd (m)",
+      "plantSpacing": "Plantavstånd ({{unit}})",
       "resetSpacing": "Återställ till rekommenderat avstånd",
       "resetMargins": "Använd automatiska marginaler",
       "keyboardEndpoints": "Flytta punkten i förhandsvisningen med piltangenterna. Tryck på Retur för att ange början och slut.",
       "positiveSpacing": "Ange ett positivt avstånd i meter.",
+      "positiveSpacingInches": "Ange ett positivt avstånd i tum.",
       "noSpacingRecommendation": "Grödan saknar rekommenderat plantavstånd. Ange ett plantavstånd.",
       "invalidOptions": "Kontrollera diametern, kantmarginalerna och det högsta antalet plantor.",
       "cappedPreview": "Plats för {{capacity}} plantor · Gräns {{count}}",
@@ -763,14 +763,14 @@
       "fill": "Fyll hela ytan",
       "options": "Fler alternativ",
       "limit": "Högsta antal nya plantor",
-      "areaWidth": "Bredd (m)",
-      "areaLength": "Längd (m)",
+      "areaWidth": "Bredd ({{unit}})",
+      "areaLength": "Längd ({{unit}})",
       "applyArea": "Använd ytan",
-      "areaSize": "{{width}} × {{length}} m",
-      "rowLabel_one": "{{length}} m · {{formatted}} planta",
-      "rowLabel_other": "{{length}} m · {{formatted}} plantor",
-      "areaLabel_one": "{{width}} × {{length}} m · {{formatted}} planta",
-      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} plantor",
+      "areaSize": "{{width}} × {{length}} {{unit}}",
+      "rowLabel_one": "{{length}} {{unit}} · {{formatted}} planta",
+      "rowLabel_other": "{{length}} {{unit}} · {{formatted}} plantor",
+      "areaLabel_one": "{{width}} × {{length}} {{unit}} · {{formatted}} planta",
+      "areaLabel_other": "{{width}} × {{length}} {{unit}} · {{formatted}} plantor",
       "previewOutside": "Utanför målytan",
       "previewChildArea": "Överlappar en underliggande yta"
     },
@@ -780,8 +780,8 @@
     "cultivationRequired": "Välj en odlingsmetod.",
     "countOrPlantRequired": "Ange ett antal plantor eller placera minst en planta.",
     "planChoiceRequired": "Välj en odlingsplan.",
-    "coordinateError": "Ange ett värde från 0 till {{max}} m.",
-    "positiveMetres": "Ange ett värde över 0 m.",
-    "nonNegativeMetres": "Ange ett värde på minst 0 m."
+    "coordinateError": "Ange ett värde från 0 till {{max}} {{unit}}.",
+    "positiveMetres": "Ange ett värde över 0 {{unit}}.",
+    "nonNegativeMetres": "Ange ett värde på minst 0 {{unit}}."
   }
 }

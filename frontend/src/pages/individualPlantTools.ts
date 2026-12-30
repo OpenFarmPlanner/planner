@@ -4,7 +4,7 @@ import type { PlantGenerationGeometry } from './graphicalPlantPlacement';
 import {
   generateRegularPlants, MAX_INDIVIDUAL_POSITIONS, type RegularPlantInputs, type RegularPlantPreview,
 } from './individualPlantGeneration';
-import { roundMeters } from './individualPlantGeometry';
+import { METRIC_GRID, type MetreGrid } from '../utils/metreGrid';
 
 /** The direct planting tools of the Graphic editor (#2117). */
 export type PlantingTool = 'add' | 'row' | 'area';
@@ -30,7 +30,9 @@ export function insetRect(bounds: Rect, marginX: number, marginY: number): Rect 
  * Plants from `start` towards `end` every `spacing` metres, both in the target's frame. The row
  * starts at `start` and never runs past `end`; a row shorter than one spacing is a single plant.
  */
-export function rowPoints(start: StemCoordinates, end: StemCoordinates, spacing: number | null): StemCoordinates[] {
+export function rowPoints(
+  start: StemCoordinates, end: StemCoordinates, spacing: number | null, grid: MetreGrid = METRIC_GRID,
+): StemCoordinates[] {
   if (!spacing || !(spacing > 0)) return [];
   const dx = end.x_m - start.x_m;
   const dy = end.y_m - start.y_m;
@@ -38,16 +40,18 @@ export function rowPoints(start: StemCoordinates, end: StemCoordinates, spacing:
   const steps = Math.min(MAX_INDIVIDUAL_POSITIONS - 1, Math.floor(length / spacing + TOLERANCE));
   return Array.from({ length: steps + 1 }, (_, index) => {
     const share = length ? (index * spacing) / length : 0;
-    return { x_m: roundMeters(start.x_m + dx * share), y_m: roundMeters(start.y_m + dy * share) };
+    return { x_m: grid.trimPoint(start.x_m + dx * share), y_m: grid.trimPoint(start.y_m + dy * share) };
   });
 }
 
 /** The rectangle spanned by two corners, or null when it has no area. */
-export function areaFromCorners(a: StemCoordinates, b: StemCoordinates): Rect | null {
-  // Centimetres, like typed values: the API rejects float noise such as 1.1400000000000001.
+export function areaFromCorners(
+  a: StemCoordinates, b: StemCoordinates, round: (value: number) => number = METRIC_GRID.trimPoint,
+): Rect | null {
+  // Rounded like typed values: the API rejects float noise such as 1.1400000000000001.
   const rect = {
-    x: roundMeters(Math.min(a.x_m, b.x_m)), y: roundMeters(Math.min(a.y_m, b.y_m)),
-    width: roundMeters(Math.abs(b.x_m - a.x_m)), height: roundMeters(Math.abs(b.y_m - a.y_m)),
+    x: round(Math.min(a.x_m, b.x_m)), y: round(Math.min(a.y_m, b.y_m)),
+    width: round(Math.abs(b.x_m - a.x_m)), height: round(Math.abs(b.y_m - a.y_m)),
   };
   return rect.width >= 0.01 && rect.height >= 0.01 ? rect : null;
 }
@@ -71,7 +75,7 @@ const shift = (rect: Rect, by: Rect): Rect => ({ ...rect, x: rect.x - by.x, y: r
 export function areaPlants(
   rect: Rect, inputs: Omit<RegularPlantInputs, 'count'> & { limit?: number | null },
   occupied: readonly StemCoordinates[], existingCount: number, geometry: PlantGenerationGeometry,
-  countLimit = MAX_INDIVIDUAL_POSITIONS,
+  countLimit = MAX_INDIVIDUAL_POSITIONS, grid: MetreGrid = METRIC_GRID,
 ): RegularPlantPreview {
   const bounds = overlap(rect, geometry.bounds);
   const local: PlantGenerationGeometry = {
@@ -83,13 +87,13 @@ export function areaPlants(
   };
   const shifted = occupied.map(point => ({ x_m: point.x_m - rect.x, y_m: point.y_m - rect.y }));
   const run = (count: RegularPlantInputs['count']) => generateRegularPlants(
-    { width: rect.width, height: rect.height }, { ...inputs, count }, shifted, existingCount, local, countLimit);
+    { width: rect.width, height: rect.height }, { ...inputs, count }, shifted, existingCount, local, countLimit, grid);
   let preview = run('max');
   const limit = inputs.limit && inputs.limit > 0 ? Math.floor(inputs.limit) : null;
   if (limit !== null && BigInt(limit) < preview.freeSlots && limit <= preview.maxAdditional) preview = run(limit);
   return {
     ...preview,
-    positions: preview.positions.map(point => ({ x_m: roundMeters(point.x_m + rect.x), y_m: roundMeters(point.y_m + rect.y) })),
+    positions: preview.positions.map(point => ({ x_m: grid.trimPoint(point.x_m + rect.x), y_m: grid.trimPoint(point.y_m + rect.y) })),
   };
 }
 

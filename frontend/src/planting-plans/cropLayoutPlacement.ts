@@ -1,7 +1,8 @@
 import { GRAPHIC_PLANNING_PATH } from '../components/hierarchy/details/hierarchyDetailRoutes';
 import type { PlantLayout, PlantingPlan } from '../api/types';
 import type { PlacementParent } from '../pages/individualPlantGeometry';
-import { generateRows, preferredRowDirection, type RowDirection } from './plantLayouts';
+import { METRIC_GRID, type MetreGrid } from '../utils/metreGrid';
+import { generateRows, preferredRowDirection, rectanglesArea, type RowDirection } from './plantLayouts';
 
 export type EditableCropLayoutPlan = PlantingPlan & { id: number; updated_at: string; layout_location_id: number };
 
@@ -32,18 +33,20 @@ export function cropLayoutGraphicPath(planId: number, locationId: number) {
 }
 
 /** Propose a footprint in the bed's frame without implying that the plan had positions before. */
-export function proposeCropLayout(plan: PlantingPlan, bed: { widthM: number; lengthM: number }): PlantLayout {
-  const width = Math.floor(bed.widthM * 100 + 1e-8) / 100;
-  const length = Math.floor(bed.lengthM * 100 + 1e-8) / 100;
-  const fit = (value: number, max: number) => Math.min(max, Math.max(0.01, Math.round(value * 100) / 100));
+export function proposeCropLayout(
+  plan: PlantingPlan, bed: { widthM: number; lengthM: number }, grid: MetreGrid = METRIC_GRID,
+): PlantLayout {
+  const width = grid.floor(bed.widthM);
+  const length = grid.floor(bed.lengthM);
+  const fit = (value: number, max: number) => Math.min(max, Math.max(0.01, grid.round(value)));
   const origin = { x_m: 0, y_m: 0 };
   const spacing = plan.layout_spacing;
   if (plan.row_count && spacing) {
     const rowLength = Number(plan.row_length_m) || length;
     const totalWidth = plan.row_count * spacing.row_m;
     const candidate = (direction: RowDirection, targetWidth: number, targetLength: number) => {
-      const widthM = fit(Math.ceil(targetWidth * 100 - 1e-8) / 100, width);
-      const lengthM = fit(Math.ceil(targetLength * 100 - 1e-8) / 100, length);
+      const widthM = fit(grid.ceil(targetWidth), width);
+      const lengthM = fit(grid.ceil(targetLength), length);
       const rows = generateRows({ widthM, lengthM, direction, rowSpacingM: spacing.row_m, inRowSpacingM: spacing.in_row_m });
       const layout: PlantLayout = { ...origin, kind: 'rows', width_m: widthM, length_m: lengthM, direction };
       return { layout, plants: rows.rowCount * rows.plantsPerRow, rowMetres: rows.rowCount * rows.rowLengthM };
@@ -61,6 +64,6 @@ export function proposeCropLayout(plan: PlantingPlan, bed: { widthM: number; len
   const area = Math.min(Number(plan.area_usage_sqm) || width * length, width * length);
   const fullWidth = { width_m: width, length_m: fit(area / width, length) };
   const fullLength = { width_m: fit(area / length, width), length_m: length };
-  const error = (rect: typeof fullWidth) => Math.abs(Math.round(rect.width_m * rect.length_m * 100) / 100 - area);
+  const error = (rect: typeof fullWidth) => Math.abs(rectanglesArea([[rect.width_m, rect.length_m]]) - area);
   return { ...origin, kind: 'area', ...(error(fullWidth) <= error(fullLength) ? fullWidth : fullLength) };
 }

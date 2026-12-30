@@ -1012,16 +1012,18 @@ export const plantingPlanAPI = {
     plans: { plan: number; placement_updated_at: string; stems: string[] }[];
   }) => http.post<{ batch_id: number; plans: PlantingPlan[] }>('/planting-plans/individual-removal/', data),
   translateIndividualStems: (id: number, data: {
-    placement_updated_at: string; stems: string[]; dx_m: number; dy_m: number;
+    placement_updated_at: string; stems: string[]; dx_m: number; dy_m: number; coordinate_places?: number;
     scene?: import('./types').GraphicPlacementScene;
   }) => http.post<{ plan: PlantingPlan; batch_id: number | null }>(`/planting-plans/${id}/graphic-translation/`, data),
   moveIndividualStem: (id: number, data: {
     placement_updated_at: string;
+    coordinate_places?: number;
     scene: import('./types').GraphicPlacementScene;
     points: (import('./types').GraphicStemPoint & { id: string })[];
   }) => http.post<import('./types').IndividualMoveResponse>(`/planting-plans/${id}/graphic-move/`,
     data.points.length === 1 ? { placement_updated_at: data.placement_updated_at, scene: data.scene,
-      point: data.points[0], stem: data.points[0].id, ...CONSOLIDATING_MOVE } : { ...data, ...CONSOLIDATING_MOVE }),
+      point: data.points[0], stem: data.points[0].id, ...CONSOLIDATING_MOVE,
+      ...(data.coordinate_places !== undefined && { coordinate_places: data.coordinate_places }) } : { ...data, ...CONSOLIDATING_MOVE }),
   previewGraphicPlacement: (data: import('./types').GraphicPlacementInput, signal?: AbortSignal) =>
     http.post<{ groups: import('./types').GraphicAppendGroup[] }>('/planting-plans/graphic-placement-preview/', data, { signal }),
   saveGraphicPlacement: (data: import('./types').GraphicPlacementInput) =>

@@ -6,6 +6,7 @@ import type { GraphicPlacementContext } from '../pages/graphicalPlantPlacement';
 import type { PlacementParent } from '../pages/individualPlantGeometry';
 import { toolNoticeMessage } from '../pages/toolNoticeMessage';
 import type { DraftStem } from '../pages/useIndividualPlants';
+import { testMeasurements } from './helpers/measurements';
 import { areaFromCorners, areaPlants, clampToBounds, createTargetFrame, insetRect, rowPoints, worldRectOf } from '../pages/individualPlantTools';
 import { schematicDirectionOfAngle, snapSchematicRow, turnSchematicRow } from '../pages/schematicRowDirection';
 
@@ -228,10 +229,22 @@ describe('live placement validation and excluded child areas (#2500)', () => {
   });
 
   it('formats the notices of a released row or area that was not taken over (#2670)', () => {
-    const notice = (problem: string) => toolNoticeMessage(i18n.t.bind(i18n), { problem, max: 50, free: 0, cap: 0 });
+    const notice = (problem: string) => toolNoticeMessage(i18n.t.bind(i18n), { problem, max: 50, free: 0, cap: 0 }, testMeasurements());
     expect(notice('drawOverlap')).toBe('Das Pflanzmuster überschneidet ein anderes Pflanzmuster dieses Plans und wurde nicht übernommen.');
     expect(notice('drawPartLimit')).toBe('Ein Plan kann höchstens 50 Pflanzmuster haben.');
     expect(notice('drawUnsaved')).toContain('noch nicht gespeichert');
     expect(notice('drawLoadFailed')).toContain('konnte nicht geladen werden');
+  });
+});
+
+describe('measurements named by planting notices (#3231)', () => {
+  const clearance = { axis: 'width' as const, extent: 0.762, required: 1.2 };
+  const text = (system: 'metric' | 'us_customary') => toolNoticeMessage(i18n.t.bind(i18n),
+    { problem: 'noFit', max: 50, free: 0, cap: 0, clearance } as unknown as Parameters<typeof toolNoticeMessage>[1], testMeasurements(system));
+
+  it('names a missing width in metres or feet', () => {
+    expect(text('metric')).toMatch(/0,762.*1,2.*m/);
+    expect(text('us_customary')).toMatch(/2,5.*3,94.*ft/);
+    expect(text('us_customary')).not.toMatch(/\d m\b/);
   });
 });

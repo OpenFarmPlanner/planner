@@ -1,4 +1,5 @@
 import type { GraphicPlacementScene, GraphicStemPoint, Location, StemCoordinates } from '../api/types';
+import { METRIC_GRID, type MetreGrid } from '../utils/metreGrid';
 import { getBedWorldRect, type GraphicalParcel } from './graphicalAreaGeometry';
 import { FIELD_WORLD_PX_PER_METER } from './graphicalFieldsGeometry';
 import { canvasToStem, parcelMeters, matchesPlacementParent, stemToCanvas, type PlacementParent } from './individualPlantGeometry';
@@ -161,7 +162,9 @@ export function parcelLayoutScene(location: number, origin: Position, workspace:
 }
 
 /** Preserve measured-parent placement for sites that predate location dimensions. */
-export function createParentLocalPlacement(parent: PlacementParent, parcels: readonly GraphicalParcel[], rotation: GraphicalRotation) {
+export function createParentLocalPlacement(
+  parent: PlacementParent, parcels: readonly GraphicalParcel[], rotation: GraphicalRotation, grid: MetreGrid = METRIC_GRID,
+) {
   if (parent.kind === 'location') return null;
   const parcel = parcels.find(item => parent.kind === 'field' ? item.rect.id === parent.id
     : item.layout.bedRects.some(bed => bed.id === parent.id));
@@ -190,7 +193,7 @@ export function createParentLocalPlacement(parent: PlacementParent, parcels: rea
   };
   const resolveWorld = (point: Position): GraphicPlacementResolution => {
     if (!contains(world, point)) return { error: 'geometryUnknown' };
-    const stem = canvasToStem(point, { width_m: meters.width, length_m: meters.height }, world, orientation);
+    const stem = canvasToStem(point, { width_m: meters.width, length_m: meters.height }, world, orientation, grid);
     return stem ? resolveLocal(parent, stem) : { error: 'geometryUnknown' };
   };
   const projectToWorld = (source: PlacementParent, stem: StemCoordinates) => {

@@ -18,6 +18,7 @@ import type { CommandContextTag, CommandSpec, CreateAction } from './types';
 import type { ShortcutSpec } from '../hooks/useKeyboardShortcuts';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { useTouchOnly } from '../hooks/useTouchOnly';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
 import { useAccountHints } from '../auth/accountHintsContext';
 import { CommandContext } from './commandContextShared';
@@ -26,6 +27,7 @@ import {
   CREATE_SHORTCUT_HINT,
   PAGE_SHORTCUT_HELP_GROUPS,
   PALETTE_SHORTCUT_HINT,
+  shortcutLabelValues,
   UNIVERSAL_SHORTCUT_HELP_ENTRIES,
 } from './shortcutReference';
 
@@ -49,6 +51,7 @@ const getAvailableCreateActions = (actions: CreateAction[]): CreateAction[] => a
 
 export function CommandProvider({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation(['navigation', 'common']);
+  const labelValues = shortcutLabelValues(useMeasurements());
   const { activeRegionId, getRegionShortcutsHelp } = useFocusManager();
   const [paletteOpen, setPaletteOpen] = useState(false);
   // Command aliases always include the English ones (keywordList.ts), but only
@@ -379,7 +382,7 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
                 </ListItem>
                 {group.entries.map((entry) => (
                   <Fragment key={`${group.titleKey}-${entry.labelKey}`}>
-                    <ShortcutHelpRow label={t(entry.labelKey)}
+                    <ShortcutHelpRow label={t(entry.labelKey, labelValues)}
                       shortcutHint={entry.shortcutHintKey === undefined ? entry.shortcutHint : t(entry.shortcutHintKey)} />
                   </Fragment>
                 ))}

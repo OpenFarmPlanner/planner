@@ -3,16 +3,18 @@ import {
   Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography,
 } from '@mui/material';
 import { useTranslation } from '../i18n';
-import { formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber } from '../utils/numberLocalization';
+import { useMetreDisplay } from '../hooks/useMetreDisplay';
+import type { MetreDisplay } from '../utils/metreDisplay';
+import { formatLocalizedNumberForInput, getActiveFormattingLocale } from '../utils/numberLocalization';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 
 type Position = { x: number; y: number };
 
-function parsePosition(value: string, locale: string): number | null {
+function parsePosition(value: string, locale: string, metres: MetreDisplay, stored: number): number | null {
   const raw = value.trim();
   if (!/^[+-]?(?:\d+(?:[.,]\d{1,2})?|[.,]\d{1,2})$/.test(raw)) return null;
   if (raw.includes(',') && !formatLocalizedNumberForInput(0.5, locale).includes(',')) return null;
-  const parsed = parseLocalizedNumber(raw, locale);
+  const parsed = metres.parse(raw, 2, [stored]);
   return parsed !== null && Number.isFinite(parsed) ? parsed : null;
 }
 
@@ -33,13 +35,14 @@ export function GraphicalAreaPositionDialog({
   const titleId = useId();
   const referenceId = useId();
   const locale = getActiveFormattingLocale();
+  const metres = useMetreDisplay('extent');
   const [values, setValues] = useState(() => ({
-    x: formatLocalizedNumberForInput(position.x, locale, { maximumFractionDigits: 2 }),
-    y: formatLocalizedNumberForInput(position.y, locale, { maximumFractionDigits: 2 }),
+    x: metres.input(position.x, { maximumFractionDigits: 2 }),
+    y: metres.input(position.y, { maximumFractionDigits: 2 }),
   }));
   const [attempted, setAttempted] = useState(false);
-  const x = parsePosition(values.x, locale);
-  const y = parsePosition(values.y, locale);
+  const x = parsePosition(values.x, locale, metres, position.x);
+  const y = parsePosition(values.y, locale, metres, position.y);
   const invalid = x === null || y === null;
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -61,7 +64,7 @@ export function GraphicalAreaPositionDialog({
           </Typography>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
             {(['x', 'y'] as const).map(axis => (
-              <TextField key={axis} label={t(`graphical.position.${axis}`)} value={values[axis]}
+              <TextField key={axis} label={t(`graphical.position.${axis}`, { unit: metres.unit })} value={values[axis]}
                 autoFocus={axis === 'x'} fullWidth disabled={saving}
                 slotProps={{ htmlInput: { inputMode: 'decimal', autoComplete: 'off' } }}
                 sx={{ '& .MuiInputBase-root': { minHeight: 44 } }}

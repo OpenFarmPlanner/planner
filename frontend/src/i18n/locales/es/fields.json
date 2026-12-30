@@ -96,7 +96,7 @@
       "legendPlaceholderParcel": "Parcela sin dimensiones: marcador de posición, sin escala"
     },
     "objects": {
-      "dimensions": "{{width}} × {{length}} m",
+      "dimensions": "{{width}} × {{length}} {{unit}}",
       "layoutType": "Disposición de la plantación",
       "plantCount_one": "{{formatted}} planta",
       "plantCount_many": "{{formatted}} plantas",
@@ -159,7 +159,7 @@
       "parcelOutside": "{{name}} rebasa el límite de la ubicación.",
       "bedOutside": "{{name}} rebasa la superficie utilizable de {{parent}}.",
       "overlap": "{{first}} se solapa con {{second}}.",
-      "shortGap": "Entre {{first}} y {{second}} hay {{actual}} cm. La separación recomendada es de {{recommended}} cm.",
+      "shortGap": "Entre {{first}} y {{second}} hay {{actual}} {{unit}}. La separación recomendada es de {{recommended}} {{unit}}.",
       "noPathSpace": "Los bancales ocupan todo el espacio de {{name}}. No queda sitio para los caminos recomendados.",
       "unknownParcels": "No se puede comprobar con precisión {{names}} porque faltan las dimensiones o los contornos están ampliados.",
       "unknownBeds": "No se puede medir la superficie que ocupa {{names}} en {{name}}. Comprueba las dimensiones de la parcela y de los bancales en la lista.",
@@ -175,8 +175,8 @@
     "settings": "Ajustes del gráfico",
     "spacing": {
       "title": "Espacio para caminos",
-      "bed": "Entre bancales (cm)",
-      "parcel": "Entre parcelas (cm)",
+      "bed": "Entre bancales ({{unit}})",
+      "parcel": "Entre parcelas ({{unit}})",
       "snap": "Ajustar las plantas y las superficies a las distancias",
       "bypass": "Mantén pulsada la tecla Mayús al colocar o arrastrar para desactivar temporalmente el ajuste.",
       "reset": "Restaurar valores predeterminados",
@@ -226,7 +226,7 @@
     "moreTools": "Más herramientas del plano",
     "toolActive": "Activa",
     "locationTitle": "Ubicación: {{name}}",
-    "locationBoundaryLabel": "{{name}} · {{width}} × {{length}} m",
+    "locationBoundaryLabel": "{{name}} · {{width}} × {{length}} {{unit}}",
     "fieldsOutsideLocation": "Al menos una parcela sobrepasa el límite de la ubicación.",
     "details": {
       "field": "Detalles de la parcela",
@@ -253,8 +253,8 @@
       "reload": "Cargar la posición actual",
       "unavailable": "Esta posición no se puede editar en este momento.",
       "apply": "Aplicar",
-      "x": "X (m)",
-      "y": "Y (m)"
+      "x": "X ({{unit}})",
+      "y": "Y ({{unit}})"
     },
     "selectionKinds": {
       "layout_one": "{{count}} diseño de plantación",
@@ -316,13 +316,13 @@
       "newParcel": "Nueva parcela",
       "newBed": "Nuevo bancal",
       "name": "Nombre",
-      "area": "Superficie: {{area}} m²",
+      "area": "Superficie: {{area}} {{unit}}",
       "enterDimensions": "Introduce el largo y el ancho para colocar la superficie.",
       "enterOrDraw": "Introduce el largo y el ancho o dibuja en el gráfico.",
       "noSpaceInLocation": "No cabe en el espacio libre de esta ubicación. Ajusta las medidas o dibuja en un espacio libre.",
       "noSpaceInParcel": "No cabe en el espacio libre de esta parcela. Ajusta las medidas o dibuja en un espacio libre.",
       "move": "Mover posición",
-      "moveHint": "Arrastra el rectángulo o pulsa aquí las flechas (con Mayús en pasos de 10 cm).",
+      "moveHint": "Arrastra el rectángulo o pulsa aquí las flechas (con Mayús en pasos de {{step}} {{unit}}).",
       "unmeasuredParcel": "Introduce primero el largo y el ancho de la parcela para colocar los bancales a escala.",
       "created": "«{{name}}» creada.",
       "saveError": "No se pudo guardar la superficie.",
@@ -333,7 +333,7 @@
       "parcel": "Trazar una parcela en «{{parent}}»",
       "bed": "Trazar un bancal en «{{parent}}»",
       "hint": "Arrastra o toca dos esquinas. Esc cancela.",
-      "size": "{{length}} × {{width}} m ({{area}} m²)"
+      "size": "{{length}} × {{width}} {{unit}} ({{area}} {{areaUnit}})"
     },
     "dimensions": {
       "saved": "Medidas de «{{name}}» guardadas.",
@@ -344,7 +344,7 @@
       "saveUnconfirmed": "No se pudo confirmar el guardado de las dimensiones.",
       "stale": "Las medidas guardadas cambiaron. Tu borrador sigue aquí.",
       "reviewCurrent": "Revisar las medidas guardadas",
-      "reviewed": "Las medidas guardadas son {{length}} × {{width}} m. Revisa el borrador antes de guardarlo.",
+      "reviewed": "Las medidas guardadas son {{length}} × {{width}} {{unit}}. Revisa el borrador antes de guardarlo.",
       "reviewedHandle": "Si es necesario, vuelve a ajustar la posición con los tiradores.",
       "reviewedMissing": "Las medidas guardadas están incompletas. Revisa el borrador antes de guardarlo.",
       "loadFailed": "No se pudieron cargar las medidas actuales.",
@@ -363,7 +363,7 @@
       "missing": "Faltan la superficie, las fechas o las medidas del bancal para una distribución automática.",
       "conversion": {
         "title": "Convertir en plantas individuales",
-        "preview": "{{plants}} plantas tendrán posiciones editables. Se eliminará la asignación anterior de {{area}} m².",
+        "preview": "{{plants}} plantas tendrán posiciones editables. Se eliminará la asignación anterior de {{area}} {{unit}}.",
         "details": "El cultivo, la fecha de plantación y las tareas se mantienen en el mismo plan. Puedes deshacer la conversión.",
         "pattern": "Esta distribución no define posiciones individuales inequívocas.",
         "precision": "Las posiciones están demasiado juntas para guardarlas con precisión de un centímetro.",
@@ -371,9 +371,9 @@
         "protected": "Una cantidad manual o el trabajo registrado impiden convertir este plan.",
         "geometry": "La distribución no cabe en las dimensiones guardadas de su superficie."
       },
-      "spacingInMetres": "{{name}} (m)",
+      "spacingLabel": "{{name}} ({{unit}})",
       "rowCountDoesNotFit": "Este número de filas no cabe en el tamaño del patrón de plantación.",
-      "margin": "Margen del borde (m, opcional)",
+      "margin": "Margen del borde ({{unit}}, opcional)",
       "spacing": "Distancias de plantación",
       "editAction": "Editar la disposición de la plantación",
       "editPlan": "Editar el plan de cultivo",
@@ -390,12 +390,10 @@
         "rowCount": "Filas",
         "rowLength": "Longitud por fila",
         "rowMetres": "Longitud total de filas",
-        "plants": "Plantas planificadas",
-        "areaValue": "{{value}} m²",
-        "metresValue": "{{value}} m"
+        "plants": "Plantas planificadas"
       },
-      "allocationArea": "Superficie: {{value}} m²",
-      "allocationRows": "Filas: {{count}} ({{metres}} m en total)",
+      "allocationArea": "Superficie: {{value}} {{unit}}",
+      "allocationRows": "Filas: {{count}} ({{metres}} {{unit}} en total)",
       "allocationPlants": "Plantas para calcular la demanda: {{value}}",
       "previewStale": "El plan ha cambiado. Vuelve a cargarlo y revisa la colocación.",
       "allocationBusy": "Se está guardando otro cambio en este proyecto. Vuelve a intentarlo.",
@@ -408,9 +406,9 @@
         "confirm": "Aplicar corrección",
         "outcome": "Se recalculan las necesidades de semillas y la previsión de cosecha. Se conservan las fechas reales, las cantidades y asignaciones de cosecha, las pérdidas y los registros vinculados.",
         "rowCount": "Filas: {{value}}",
-        "rowLength": "Longitud por fila: {{value}} m",
-        "rowMetres": "Longitud total de las filas: {{value}} m",
-        "spacing": "{{name}}: {{value}} m",
+        "rowLength": "Longitud por fila: {{value}} {{unit}}",
+        "rowMetres": "Longitud total de las filas: {{value}} {{unit}}",
+        "spacing": "{{name}}: {{value}} {{unit}}",
         "fact": "{{name}} · {{date}}",
         "harvest": "Asignación de cosecha · {{date}} · {{quantity}}",
         "more_one": "{{count}} registro más.",
@@ -441,8 +439,8 @@
         "list": "Disposiciones ({{count}})",
         "rowName": "Fila {{position}}",
         "areaName": "Zona {{position}}",
-        "rowItem": "{{name}} · {{length}} m",
-        "areaItem": "{{name}} · {{width}} × {{length}} m",
+        "rowItem": "{{name}} · {{length}} {{unit}}",
+        "areaItem": "{{name}} · {{width}} × {{length}} {{unit}}",
         "remove": "Quitar {{name}}",
         "drawRow": "Dibujar otra fila",
         "drawArea": "Dibujar otra zona",
@@ -514,15 +512,15 @@
       "confirmation": "Confirmación necesaria"
     },
     "capacity": {
-      "overAllocated": "Bancal sobreasignado ({{dates}}): {{required}} m² planificados, {{available}} m² disponibles, {{excess}} m² de más.",
-      "succession": "Solapamiento de cosecha permitido ({{dates}}): nominalmente {{required}} de {{available}} m²."
+      "overAllocated": "Bancal sobreasignado ({{dates}}): {{required}} {{unit}} planificados, {{available}} {{unit}} disponibles, {{excess}} {{unit}} de más.",
+      "succession": "Solapamiento de cosecha permitido ({{dates}}): nominalmente {{required}} de {{available}} {{unit}}."
     },
     "placeholder": {
       "chip": {
         "noDimensions": "sin dimensiones",
         "missingWidth": "falta la anchura",
         "missingLength": "falta la longitud",
-        "areaOnly": "≈ {{area}} m²"
+        "areaOnly": "≈ {{area}}"
       },
       "notice": {
         "title": {
@@ -627,18 +625,18 @@
       "orientation": "Dirección de las filas",
       "length": "A lo largo",
       "width": "A lo ancho",
-      "plantSpacing": "Distancia entre plantas en la fila (m)",
-      "rowSpacing": "Distancia entre filas (m)",
-      "marginWidth": "Margen lateral (m)",
-      "marginLength": "Margen en los extremos (m)",
+      "plantSpacing": "Distancia entre plantas en la fila ({{unit}})",
+      "rowSpacing": "Distancia entre filas ({{unit}})",
+      "marginWidth": "Margen lateral ({{unit}})",
+      "marginLength": "Margen en los extremos ({{unit}})",
       "summary": "Filas {{rows}} · Plantas nuevas {{added}} · Total {{total}}",
       "blocked_one": "{{formatted}} posición está demasiado cerca de los tallos existentes.",
       "blocked_many": "{{formatted}} posiciones están demasiado cerca de los tallos existentes.",
       "blocked_other": "{{formatted}} posiciones están demasiado cerca de los tallos existentes.",
       "belowRecommendation": "Las distancias elegidas son inferiores a las recomendadas para este cultivo.",
       "dimensions": "Indica primero la longitud y la anchura de la zona.",
-      "spacing": "Introduce distancias de al menos 0,01 m entre plantas y filas, con dos decimales como máximo.",
-      "margin": "Introduce márgenes de 0 m o más, con dos decimales como máximo.",
+      "spacing": "Introduce distancias de al menos {{minSpacing}} entre plantas y filas, con dos decimales como máximo.",
+      "margin": "Introduce márgenes de {{minMargin}} o más, con dos decimales como máximo.",
       "count": "Introduce un número entero positivo.",
       "saveSingles": "Espera a que se guarden las plantas colocadas, o descártalas primero.",
       "layoutOutside": "La distribución debe quedar dentro de su superficie de cultivo.",
@@ -652,7 +650,7 @@
       "drawUnsaved": "La última disposición aún no está guardada. Reinténtalo o descártala antes de seguir dibujando.",
       "drawLoadFailed": "No se pudo cargar el plan de esta superficie. Dibuja de nuevo."
     },
-    "coordinateRanges": "Desde la esquina superior izquierda de la zona sin girar. X 0–{{width}} m, Y 0–{{length}} m.",
+    "coordinateRanges": "Desde la esquina superior izquierda de la zona sin girar. X 0–{{width}} {{unit}}, Y 0–{{length}} {{unit}}.",
     "coordinateHelp": "Ayuda con las coordenadas",
     "relativeTo": "Respecto a {{name}}",
     "invalidMetric": "Comprueba que la posición y las dimensiones caben en la zona de cultivo.",
@@ -688,10 +686,12 @@
     "loadFailed": "No se pudieron cargar las plantas individuales.",
     "cropsFailed": "No se pudieron cargar los cultivos.",
     "canopy": "Diámetro de la planta (m)",
-    "resetCanopy": "Restablecer el valor predeterminado ({{distance}} m)",
+    "canopyDiameter": "Diámetro de la planta ({{unit}})",
+    "resetCanopy": "Restablecer el valor predeterminado ({{distance}} {{unit}})",
     "canopyInvalid": "Introduce al menos 0,01 m o deja el campo vacío.",
-    "spacing": "Distancia de plantación recomendada: {{distance}} m",
-    "rowSpacingReference": "Separación recomendada entre filas: {{distance}} m",
+    "canopyMinimum": "Introduce al menos {{min}} o deja el campo vacío.",
+    "spacing": "Distancia de plantación recomendada: {{distance}} {{unit}}",
+    "rowSpacingReference": "Separación recomendada entre filas: {{distance}} {{unit}}",
     "diagnostics": {
       "overlap": "Las plantas se solapan.",
       "shortfall": "Las plantas están más juntas de lo recomendado.",
@@ -705,15 +705,14 @@
       "overlapFree": "Distancia sin solapamiento",
       "inRow": "En la fila",
       "betweenRows": "Entre filas",
-      "metres": "{{distance}} m",
       "noFit": {
-        "width": "La anchura es de {{extent}} m. Los dos márgenes necesitan un total de {{required}} m.",
-        "length": "La longitud es de {{extent}} m. Los dos márgenes necesitan un total de {{required}} m."
+        "width": "La anchura es de {{extent}} {{unit}}. Los dos márgenes necesitan un total de {{required}} {{unit}}.",
+        "length": "La longitud es de {{extent}} {{unit}}. Los dos márgenes necesitan un total de {{required}} {{unit}}."
       }
     },
     "position": "Posición del tronco",
-    "x": "X (m)",
-    "y": "Y (m)",
+    "x": "X ({{unit}})",
+    "y": "Y ({{unit}})",
     "applyCoordinates": "Aplicar posición",
     "addCoordinates": "Añadir posición",
     "newPosition": "Añadir otra planta",
@@ -733,7 +732,7 @@
     "plantList": "Plantas ({{formatted}})",
     "undoLastPlacement": "Deshacer la última colocación",
     "positionedOfTotal": "{{positioned}} de {{total}} posicionadas",
-    "canopyValue": "Diámetro de la planta: {{distance}} m",
+    "canopyValue": "Diámetro de la planta: {{distance}} {{unit}}",
     "removal": {
       "savedPlants": "Plantas individuales eliminadas.",
       "savedPositions": "Posiciones de plantas eliminadas.",
@@ -769,11 +768,12 @@
       "clear": "Borrar selección"
     },
     "tools": {
-      "plantSpacing": "Distancia entre plantas (m)",
+      "plantSpacing": "Distancia entre plantas ({{unit}})",
       "resetSpacing": "Restablecer las distancias recomendadas",
       "resetMargins": "Usar márgenes automáticos",
       "keyboardEndpoints": "Mueve el punto con las flechas. Pulsa Intro para fijar el inicio y el final.",
       "positiveSpacing": "Introduce una distancia positiva en metros.",
+      "positiveSpacingInches": "Introduce una distancia positiva en pulgadas.",
       "noSpacingRecommendation": "Este cultivo no tiene una distancia recomendada. Introduce una distancia entre plantas.",
       "invalidOptions": "Comprueba el diámetro, los márgenes y el número máximo de plantas.",
       "cappedPreview": "Espacio para {{capacity}} plantas · Límite {{count}}",
@@ -787,16 +787,16 @@
       "fill": "Llenar toda la superficie",
       "options": "Más opciones",
       "limit": "Máximo de plantas nuevas",
-      "areaWidth": "Ancho (m)",
-      "areaLength": "Largo (m)",
+      "areaWidth": "Ancho ({{unit}})",
+      "areaLength": "Largo ({{unit}})",
       "applyArea": "Aplicar zona",
-      "areaSize": "{{width}} × {{length}} m",
-      "rowLabel_one": "{{length}} m · {{formatted}} planta",
-      "rowLabel_many": "{{length}} m · {{formatted}} plantas",
-      "rowLabel_other": "{{length}} m · {{formatted}} plantas",
-      "areaLabel_one": "{{width}} × {{length}} m · {{formatted}} planta",
-      "areaLabel_many": "{{width}} × {{length}} m · {{formatted}} plantas",
-      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} plantas",
+      "areaSize": "{{width}} × {{length}} {{unit}}",
+      "rowLabel_one": "{{length}} {{unit}} · {{formatted}} planta",
+      "rowLabel_many": "{{length}} {{unit}} · {{formatted}} plantas",
+      "rowLabel_other": "{{length}} {{unit}} · {{formatted}} plantas",
+      "areaLabel_one": "{{width}} × {{length}} {{unit}} · {{formatted}} planta",
+      "areaLabel_many": "{{width}} × {{length}} {{unit}} · {{formatted}} plantas",
+      "areaLabel_other": "{{width}} × {{length}} {{unit}} · {{formatted}} plantas",
       "previewOutside": "Fuera de la superficie de destino",
       "previewChildArea": "Solapa una superficie interior"
     },
@@ -806,8 +806,8 @@
     "cultivationRequired": "Elige un tipo de cultivo.",
     "countOrPlantRequired": "Introduce un número de plantas o coloca al menos una.",
     "planChoiceRequired": "Elige una serie.",
-    "coordinateError": "Introduce un valor de 0 a {{max}} m.",
-    "positiveMetres": "Introduce un valor superior a 0 m.",
-    "nonNegativeMetres": "Introduce un valor de al menos 0 m."
+    "coordinateError": "Introduce un valor de 0 a {{max}} {{unit}}.",
+    "positiveMetres": "Introduce un valor superior a 0 {{unit}}.",
+    "nonNegativeMetres": "Introduce un valor de al menos 0 {{unit}}."
   }
 }

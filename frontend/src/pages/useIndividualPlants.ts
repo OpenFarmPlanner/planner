@@ -9,7 +9,9 @@ import { explainGraphicSaveError } from '../api/errors';
 import type {
   GraphicAppendChoice, GraphicAppendGroup, IndividualMoveAssessment, IndividualMoveReassignment, IndividualMoveResponse, GraphicPlacementInput, GraphicPlacementScene, GraphicStemPoint, IndividualPlacementInput, IndividualPlacementParent, PlantingPlan, PlanCultivationType, Season, StemCoordinates,
 } from '../api/types';
+import { useMetreGrid } from '../hooks/useMetreGrid';
 import { formatDateToAPI } from '../utils/isoDate';
+import { METRIC_GRID, type MetreGrid } from '../utils/metreGrid';
 import type { PlantingClearance } from '../planting-plans/plantLayouts';
 import { readGraphicConflict, type GraphicConflict } from '../utils/graphicConflicts';
 import {
@@ -236,8 +238,11 @@ function matchesSavedPlacement(draft: Draft, plan: PlantingPlan | undefined) {
   });
 }
 
-export function newGraphicPlacementInput(draft: Draft, scene: GraphicPlacementScene): GraphicPlacementInput {
+export function newGraphicPlacementInput(
+  draft: Draft, scene: GraphicPlacementScene, grid: MetreGrid = METRIC_GRID,
+): GraphicPlacementInput {
   return {
+    ...grid.request,
     request_id: draft.requestId, scene,
     points: draft.stems.flatMap(stem => stem.graphic ? [stem.graphic] : []),
     crop: draft.crop ?? undefined, planting_date: draft.date, cultivation_type: draft.cultivation,
@@ -251,6 +256,7 @@ export function useIndividualPlants(
   onReassigned?: (reassignment: IndividualMoveReassignment) => void,
   onDirectWrite?: (batchId: number | null) => void,
 ) {
+  const grid = useMetreGrid();
   const scope = location && season?.id ? `${location}:${season.id}` : '';
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<PlanResult | null>(null);
@@ -538,6 +544,7 @@ export function useIndividualPlants(
       let input: GraphicPlacementInput;
       if (target === undefined) {
         const base: GraphicPlacementInput = {
+          ...grid.request,
           request_id: requestId, scene, points, crop: draft.crop ?? undefined, planting_date: draft.date,
           cultivation_type: draft.cultivation, estimated_canopy_diameter_m: draft.canopy,
         };
@@ -562,6 +569,7 @@ export function useIndividualPlants(
           return;
         }
         input = {
+          ...grid.request,
           request_id: requestId, scene, points, plan: target, placement_updated_at: plan.updated_at,
           ...(draft.addedAreas?.includes(key) && plan.individual_count != null
             && { individual_count: plan.individual_count + points.length }),
@@ -757,11 +765,12 @@ export function useIndividualPlants(
       }
       const placement = scene && positions.length ? (await plantingPlanAPI.saveGraphicPlacement(
         draft.planId ? {
+          ...grid.request,
           request_id: draft.requestId, scene, points: positions,
           estimated_canopy_diameter_m: draft.canopy, plan: draft.planId,
           placement_updated_at: draft.expectedUpdatedAt, existing_positions: data.individual_positions,
           individual_count: draft.count,
-        } : { ...newGraphicPlacementInput(draft, scene), append_choices: appendChoices },
+        } : { ...newGraphicPlacementInput(draft, scene, grid), append_choices: appendChoices },
       )).data : { plans: [await saveLegacy()] };
       const saved = placement.plans;
       if (!mergeMoveResponse(placement, generation)) return;
@@ -805,13 +814,13 @@ export function useIndividualPlants(
     return (async () => {
       try {
         if (points && scene) {
-          const { data } = await plantingPlanAPI.moveIndividualStem(planId, { ...expected, points, scene });
+          const { data } = await plantingPlanAPI.moveIndividualStem(planId, { ...expected, points, scene, ...grid.request });
           if (!mergeMoveResponse(data, generation)) return null;
           if (editor.draft && !editor.draft.direct) update({ ...initialEditor });
           return data.undo_batch_id ?? null;
         }
         const { data } = await plantingPlanAPI.translateIndividualStems(planId, {
-          ...expected, stems: [...stems], ...delta, ...(scene && { scene }),
+          ...expected, stems: [...stems], ...delta, ...(scene && { scene }), ...grid.request,
         });
         return mergeConfirmedPlans([data.plan], generation, true) ? data.batch_id : null;
       } catch (error) {
@@ -854,7 +863,7 @@ export function useIndividualPlants(
     return (async () => {
       try {
         const { data } = await plantingPlanAPI.translateIndividualStems(planId, {
-          placement_updated_at: draft.expectedUpdatedAt!, stems: ids, ...delta, ...(scene && { scene }),
+          placement_updated_at: draft.expectedUpdatedAt!, stems: ids, ...delta, ...(scene && { scene }), ...grid.request,
         });
         const plan = data.plan;
         if (!mergeConfirmedPlans([plan], generation, true)) return null;

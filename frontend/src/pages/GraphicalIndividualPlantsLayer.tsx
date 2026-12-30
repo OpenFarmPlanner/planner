@@ -4,6 +4,7 @@ import { useTheme } from '@mui/material/styles';
 import { Circle, Group, Rect, Text } from 'react-konva';
 import type Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
+import { useMetreGrid } from '../hooks/useMetreGrid';
 import type { StemCoordinates } from '../api/types';
 import type { BedTaskUrgency } from '../components/tasks/bedTaskUrgency';
 import { bedTaskColors, BED_TASK_SYMBOLS } from './graphicalBedTaskStyle';
@@ -74,6 +75,7 @@ export function GraphicalIndividualPlantsLayer({
   labelFont?: GraphicalLabelFont;
 }) {
   const theme = useTheme();
+  const grid = useMetreGrid();
   const effectiveLabelFont = labelFont ?? plantLabelFont(zoom);
   const measureTaskText = useMemo(() => createCanvasTextMeasurer(TASK_MARKER_FONT), []);
   const measureCountText = useMemo(() => createCanvasTextMeasurer(AGGREGATE_COUNT_FONT), []);
@@ -240,7 +242,7 @@ export function GraphicalIndividualPlantsLayer({
             node.getLayer()?.batchDraw();
             onDragPreview?.(stem.key, null);
             if (!drop) return;
-            const position = canvasToStem(drop, field, surface, rotation);
+            const position = canvasToStem(drop, field, surface, rotation, grid);
             if (world && freeDrag) freeDrag(stem.key, world);
             else if (position) onMove(stem.key, position);
           } : undefined}>

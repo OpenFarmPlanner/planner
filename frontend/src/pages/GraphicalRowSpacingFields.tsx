@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Stack, TextField } from '@mui/material';
 import { useTranslation } from '../i18n';
 import { useCalculatedMarker } from './useCalculatedMarker';
-import { formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber } from '../utils/numberLocalization';
+import { useMetreDisplay } from '../hooks/useMetreDisplay';
 
 export interface RowSpacingDraft {
   inRowSpacingM: number | null;
@@ -21,14 +21,15 @@ function SpacingField({ label, value, disabled, automatic = false, calculated = 
   fullRow?: boolean;
   onChange: (value: number | null | undefined) => void;
 }) {
-  const locale = getActiveFormattingLocale();
+  const metres = useMetreDisplay('spacing');
+  // Typing the shown number again restores the value the field was entered with.
+  const [opened, setOpened] = useState(value);
   const format = (number: number | null | undefined) => number == null ? ''
-    : formatLocalizedNumberForInput(number, locale, { minimumFractionDigits, maximumFractionDigits: 3 });
+    : metres.input(number, { minimumFractionDigits, maximumFractionDigits: 3 });
   const parse = (input: string) => {
     if (automatic && !input.trim()) return undefined;
-    const number = parseLocalizedNumber(input, locale);
-    return number !== null && number >= (automatic ? 0 : 0.001) && number <= 999.999
-      && Math.abs(number * 1000 - Math.round(number * 1000)) < 1e-8 ? number : null;
+    const number = metres.parse(input, 3, [opened]);
+    return number !== null && (automatic ? number >= 0 : metres.toDisplay(number) >= 0.001) && number <= 999.999 ? number : null;
   };
   const marker = useCalculatedMarker(calculated);
   const [text, setText] = useState(() => format(value));
@@ -43,6 +44,7 @@ function SpacingField({ label, value, disabled, automatic = false, calculated = 
     slotProps={{ htmlInput: { inputMode: 'decimal', ...(marker.describedBy && { 'aria-describedby': marker.describedBy }) },
       input: { endAdornment: marker.endAdornment }, inputLabel: { title: label } }}
     sx={{ minWidth: 0, ...(fullRow && { gridColumn: '1 / -1' }) }}
+    onFocus={() => setOpened(value)}
     onChange={event => {
       setText(event.target.value);
       onChange(parse(event.target.value));
@@ -63,7 +65,8 @@ export function GraphicalRowSpacingFields({ values, disabled, onChange, onBlur, 
   margin?: { value: number | null | undefined; onChange: (value: number | null | undefined) => void };
 }) {
   const { t } = useTranslation(['plantingPlans', 'fields']);
-  const label = (name: 'rows.inRowSpacing' | 'rows.rowSpacing') => t('fields:graphical.cropLayout.spacingInMetres', { name: t(name) });
+  const { unit } = useMetreDisplay('spacing');
+  const label = (name: 'rows.inRowSpacing' | 'rows.rowSpacing') => t('fields:graphical.cropLayout.spacingLabel', { name: t(name), unit });
   const minimumFractionDigits = plantSpacingLabel ? 2 : undefined;
   const inRowLabel = plantSpacingLabel ?? label('rows.inRowSpacing');
   const rowLabel = label('rows.rowSpacing');
@@ -85,7 +88,7 @@ export function GraphicalRowSpacingFields({ values, disabled, onChange, onBlur, 
     {!singleRow && <SpacingField label={rowLabel} value={values.rowSpacingM} disabled={disabled} calculated={rowSpacingCalculated}
       minimumFractionDigits={minimumFractionDigits} requiredHint={requiredHint}
       onChange={value => onChange('rowSpacingM', value ?? null)} />}
-    {margin && <SpacingField label={t('fields:graphical.cropLayout.margin')} value={margin.value} disabled={disabled}
+    {margin && <SpacingField label={t('fields:graphical.cropLayout.margin', { unit })} value={margin.value} disabled={disabled}
       automatic fullRow={compact} onChange={margin.onChange} />}
   </Stack>;
 }

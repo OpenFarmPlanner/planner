@@ -50,7 +50,8 @@ import type { IndividualPlacementAction } from './useIndividualPlants';
 import { individualPositionLimit } from './individualPlantGeneration';
 import type { CropLayoutEntry } from './GraphicalCropLayouts';
 import { GraphicalParentAreaLink, type GraphicalParentArea } from './GraphicalParentAreaLink';
-import { metricUnit } from '../utils/measurements';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { useMetreDisplay } from '../hooks/useMetreDisplay';
 
 
 export interface GraphicalAreaObject {
@@ -100,6 +101,8 @@ function CropLayoutFacts({ crop, bed, phase, editable }: {
   const format = (value: number | string, maximumFractionDigits = 3) => (
     formatLocalizedNumber(Number(value), locale, { maximumFractionDigits })
   );
+  const measurements = useMeasurements();
+  const meters = (value: number) => measurements.number(value, 'length', { maximumFractionDigits: 2 });
   const width = positive(plan.layout?.width_m);
   const length = positive(plan.layout?.length_m);
   const plants = plan.plants_count != null && t('graphical.objects.plantCount', {
@@ -108,7 +111,7 @@ function CropLayoutFacts({ crop, bed, phase, editable }: {
       ? t('plantingPlans:rows.estimate', { value: format(plan.plants_count, 0) }) : format(plan.plants_count, 0),
   });
   const dimensions = width !== null && length !== null
-    && t('graphical.objects.dimensions', { width: numberText(width), length: numberText(length) });
+    && t('graphical.objects.dimensions', { width: meters(width), length: meters(length), unit: measurements.unit('length') });
   const losses = plan.crop_loss_count
     ? t('plantingPlans:cropLosses.incidentCount', { count: plan.crop_loss_count }) : null;
   if (editable) {
@@ -121,9 +124,10 @@ function CropLayoutFacts({ crop, bed, phase, editable }: {
   return <SelectionLines lines={[
     joinFacts(crop.proposed ? t('graphical.cropLayout.automatic') : t('graphical.objects.layoutType'), bed),
     joinFacts(dimensions,
-      plan.area_usage_sqm != null && `${format(plan.area_usage_sqm, 2)} ${t('common:units.squareMeters')}`),
+      plan.area_usage_sqm != null && measurements.text(Number(plan.area_usage_sqm), 'area', { maximumFractionDigits: 2 })),
     joinFacts(plan.row_count != null && plan.planned_row_metres != null
-      && t('graphical.cropLayout.allocationRows', { count: format(plan.row_count, 0), metres: format(plan.planned_row_metres) }),
+      && t('graphical.cropLayout.allocationRows', { count: format(plan.row_count, 0), 
+        metres: measurements.number(Number(plan.planned_row_metres), 'length', { maximumFractionDigits: 3 }), unit: measurements.unit('length') }),
     plants),
     joinFacts(phase, plan.planting_date && t('graphical.objects.plantingDate', { date: formatCalendarDate(plan.planting_date) }), losses),
   ]} />;
@@ -131,15 +135,17 @@ function CropLayoutFacts({ crop, bed, phase, editable }: {
 
 function ObjectFacts({ object }: { object: GraphicalAreaObject }) {
   const { t } = useTranslation(['fields', 'hierarchy', 'common']);
+  const measurements = useMeasurements();
+  const meters = (value: number) => measurements.number(value, 'length', { maximumFractionDigits: 2 });
   const width = positive(object.metrics.width_m);
   const length = positive(object.metrics.length_m);
   const area = positive(object.metrics.area_sqm) ?? (width && length ? width * length : null);
-  const areaText = (value: number) => `${numberText(value)} ${t('common:units.squareMeters')}`;
+  const areaText = (value: number) => measurements.text(value, 'area', { maximumFractionDigits: 2 });
   const coverage = object.coverage;
   const single = width ?? length;
   const dimensions = width !== null && length !== null
-    ? t('graphical.objects.dimensions', { width: numberText(width), length: numberText(length) })
-    : single !== null && `${t(width !== null ? 'hierarchy:columns.width' : 'hierarchy:columns.length', { unit: metricUnit('length', t) })}: ${numberText(single)}`;
+    ? t('graphical.objects.dimensions', { width: meters(width), length: meters(length), unit: measurements.unit('length') })
+    : single !== null && `${t(width !== null ? 'hierarchy:columns.width' : 'hierarchy:columns.length', { unit: measurements.unit('length') })}: ${meters(single)}`;
   return (
     <>
       <SelectionLines lines={[
@@ -857,6 +863,8 @@ function PlantCounts({ plant }: { plant: GraphicalIndividualPlant }) {
   const positioned = plant.plan.individual_positions?.length ?? plant.count;
   const total = plant.plan.individual_count ?? plant.plan.plants_count ?? positioned;
   const pending = plant.plan.pending_plants_count ?? Math.max(0, total - positioned);
+  const extents = useMetreDisplay('extent');
+  const spacings = useMetreDisplay('spacing');
   const canopy = Number(plant.plan.estimated_canopy_diameter_m ?? 0);
   const spacing = Number(plant.plan.recommended_plant_spacing_m ?? 0);
   const losses = plant.plan.crop_loss_count
@@ -867,8 +875,12 @@ function PlantCounts({ plant }: { plant: GraphicalIndividualPlant }) {
       {pending > 0 && <span>{` · ${t('individualPlants.pendingCount', { count: pending, formatted: numberText(pending) })}`}</span>}
     </Typography>
     <SelectionLines lines={[joinFacts(
-      canopy > 0 && t('individualPlants.canopyValue', { distance: numberText(canopy) }),
-      spacing > 0 && t('individualPlants.spacing', { distance: numberText(spacing) }),
+      canopy > 0 && t('individualPlants.canopyValue', {
+        distance: extents.number(canopy, { maximumFractionDigits: 2 }), unit: extents.unit,
+      }),
+      spacing > 0 && t('individualPlants.spacing', {
+        distance: spacings.number(spacing, { maximumFractionDigits: 2 }), unit: spacings.unit,
+      }),
       losses,
     )]} />
   </>;

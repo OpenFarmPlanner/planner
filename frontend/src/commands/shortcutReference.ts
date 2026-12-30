@@ -5,6 +5,9 @@
  * Labels are `navigation` namespace keys.
  */
 
+import type { Measurements } from '../utils/measurements';
+import { metreGrid } from '../utils/metreGrid';
+
 export const CREATE_SHORTCUT_HINT = 'Alt+Shift+N';
 
 /** The action search, the primary entry point to every command. */
@@ -15,6 +18,11 @@ export const NEXT_PAGE_SHORTCUT_HINT = 'Ctrl+Shift+↓';
 export const PREVIOUS_PAGE_SHORTCUT_HINT = 'Ctrl+Shift+↑';
 export const TOGGLE_SIDEBAR_SHORTCUT_HINT = 'Ctrl+B';
 export const VERSION_HISTORY_SHORTCUT_HINT = 'Alt+V';
+
+/** The placeholders of the labels: the larger step of the arrow keys in Graphic. */
+export const shortcutLabelValues = (measurements: Measurements) => ({
+  step: measurements.text(metreGrid(measurements.system).nudge.large, 'length'),
+});
 
 /** A literal key combination, or a localized gesture such as a mouse drag. */
 export type ShortcutHelpEntry = { labelKey: string } & (

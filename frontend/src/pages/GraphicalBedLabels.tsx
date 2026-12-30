@@ -4,6 +4,7 @@ import { Circle, Text } from 'react-konva';
 import type { Task } from '../api/types';
 import { bedTaskUrgencyLabel, type BedTaskUrgency } from '../components/tasks/bedTaskUrgency';
 import { taskDisplayTitle } from '../components/tasks/taskTitles';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
 import { formatCalendarDate } from '../utils/dateFormat';
 import type { BedViewModel } from './graphicalFieldsGeometry';
@@ -15,6 +16,7 @@ import {
 import { bedTaskColors } from './graphicalBedTaskStyle';
 import { bedCropDisplayName, includesTasks, type BedCultivationEntry, type GraphicalRenderMode } from './graphicalCultivation';
 import { createCanvasTextMeasurer, TASK_MARKER_FONT } from './graphicalLabelFonts';
+import { bedAreaText } from './graphicalMeasurementTexts';
 
 interface Props {
   bed: BedViewModel;
@@ -30,6 +32,7 @@ interface Props {
 
 export function GraphicalBedLabels({ bed, scale, mode, detailedArea, crops, tasks, urgency, obstacles }: Props) {
   const { t } = useTranslation(['fields', 'dashboard', 'common', 'ganttChart']);
+  const measurements = useMeasurements();
   const theme = useTheme();
   const measureTaskBadge = useMemo(() => createCanvasTextMeasurer(TASK_MARKER_FONT), []);
   const width = bed.width * scale;
@@ -73,7 +76,7 @@ export function GraphicalBedLabels({ bed, scale, mode, detailedArea, crops, task
       {label && (
         <Text x={origin.x + label.x} y={origin.y + label.top / scale}
           text={detailedArea && !hasRows && !names.length && !showTasks && !label.compact
-            ? `${bed.name} (${bed.area || '-'} ${t('common:units.squareMeters')})` : bed.name}
+            ? `${bed.name} (${bedAreaText(bed.area, measurements)})` : bed.name}
           fontSize={label.fontSize} width={label.width} height={label.height} rotation={label.rotation}
           lineHeight={1} wrap="none" ellipsis listening={false} scaleX={1 / scale} scaleY={1 / scale}
           data-testid={`bed-label-${bed.id}`} />

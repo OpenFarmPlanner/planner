@@ -1,6 +1,7 @@
 import { useTheme } from '@mui/material';
 import { Group, Line, Rect, Text } from 'react-konva';
-import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { useMetreDisplay } from '../hooks/useMetreDisplay';
 import type { GuideLine } from './graphicalFieldsGeometry';
 import type { PlantDistanceGuide } from './individualPlantSnapping';
 
@@ -8,7 +9,7 @@ export function GraphicalSnapGuides({ guides, scale, planting = false }: {
   guides: GuideLine[]; scale: number; planting?: boolean;
 }) {
   const { palette } = useTheme();
-  const locale = getActiveFormattingLocale();
+  const measurements = useMeasurements();
   const stroke = (planting ? 1 : 1.5) / scale;
   return guides.map(guide => {
     const vertical = guide.orientation === 'vertical';
@@ -28,7 +29,7 @@ export function GraphicalSnapGuides({ guides, scale, planting = false }: {
           <Text
             x={vertical ? guide.value + 4 / scale : center}
             y={vertical ? center : guide.value - 19 / scale}
-            text={`${formatLocalizedNumber(guide.gapCm, locale, { maximumFractionDigits: 2 })} cm`}
+            text={measurements.text(guide.gapCm, 'smallLength', { maximumFractionDigits: 2 })}
             fontStyle="bold"
             padding={2}
             fill={color}
@@ -47,9 +48,10 @@ export function GraphicalSnapGuides({ guides, scale, planting = false }: {
 
 export function GraphicalPlantDistanceGuide({ guide, scale }: { guide: PlantDistanceGuide; scale: number }) {
   const { palette } = useTheme();
+  const distances = useMetreDisplay('spacing');
   const { neighbor, stem, meters, snapped } = guide;
   const color = snapped ? palette.primary.main : palette.text.secondary;
-  const label = `${formatLocalizedNumber(meters, getActiveFormattingLocale(), { maximumFractionDigits: 2 })} m`;
+  const label = distances.text(meters, { maximumFractionDigits: 2 });
   return (
     <Group listening={false} data-testid="individual-distance-guide" data-snapped={snapped}>
       <Line points={[neighbor.x, neighbor.y, stem.x, stem.y]} stroke={color}

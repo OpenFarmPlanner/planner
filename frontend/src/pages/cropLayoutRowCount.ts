@@ -1,3 +1,4 @@
+import { METRIC_GRID, type MetreGrid } from '../utils/metreGrid';
 import { preferredRowDirection, spreadRowSpacing, type RowDirection } from '../planting-plans/plantLayouts';
 
 /**
@@ -41,7 +42,7 @@ const hasInvalidMargins = (values: RowCountValues) => (
  * direction or the margins spreads the rows again. The spacing stays as it is when the rows cannot be
  * placed, so the problem shows the unplaceable count instead of an invented spacing.
  */
-export function withSpreadRows<T extends RowCountValues>(before: T, values: T): T {
+export function withSpreadRows<T extends RowCountValues>(before: T, values: T, grid: MetreGrid = METRIC_GRID): T {
   const { requestedRows, widthM, lengthM } = values;
   if (!requestedRows || values.rowsDisabled || values.angleDeg !== undefined || widthM === null || lengthM === null
     || hasInvalidMargins(values)) return values;
@@ -50,7 +51,7 @@ export function withSpreadRows<T extends RowCountValues>(before: T, values: T): 
   const rowSpacingM = spreadRowSpacing({
     widthM, lengthM, direction, rowCount: requestedRows, inRowSpacingM: values.inRowSpacingM,
     rowSpacingM: values.rowSpacingM, marginM: values.marginM, marginWidthM: values.marginWidthM,
-    marginLengthM: values.marginLengthM, plantDiameterM: values.plantDiameterM ?? undefined,
+    marginLengthM: values.marginLengthM, plantDiameterM: values.plantDiameterM ?? undefined, step: grid.spacingStep,
   });
   return rowSpacingM === null || rowSpacingM === values.rowSpacingM ? values : { ...values, rowSpacingM };
 }

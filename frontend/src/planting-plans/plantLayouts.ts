@@ -5,6 +5,10 @@
  * Outer plant centres keep at least the margin to the edge; without a margin
  * they keep half a spacing, which is #961's numeric rule.
  */
+import { footGridArea } from '../utils/measurementConversion';
+import { metresFromSteps, METRIC_GRID, type MetreGrid } from '../utils/metreGrid';
+import { inchSideArea, isInchLength } from './plantDensity';
+
 export type RowDirection = 'along_length' | 'across_width';
 
 export function preferredRowDirection(lengthM: number | null, widthM: number | null): RowDirection {
@@ -22,27 +26,39 @@ export interface GeneratedRows {
 
 const TOLERANCE = 1e-9;
 const MARGIN_TOLERANCE = 1e-8;
+const CENTIMETRES = 100;
+
+const noise = (unitsPerMetre: number) => MARGIN_TOLERANCE * Math.max(1, unitsPerMetre / 1000);
+
+function automaticMargin(exact: number, unitsPerMetre: number): number {
+  if (unitsPerMetre > CENTIMETRES && isInchLength(2 * exact)) {
+    // Coordinates hold micrometres; rounding half of 4 1/8 in up would cost the last row.
+    return unitsPerMetre > 1000 ? Math.floor(exact * unitsPerMetre + noise(unitsPerMetre)) / unitsPerMetre : exact;
+  }
+  return Math.max(0, Math.ceil(exact * unitsPerMetre - noise(unitsPerMetre))) / unitsPerMetre;
+}
 
 /**
  * The clearance a regular fill keeps by default from the target's edges and from the areas it leaves
  * out (#2140), in metres per axis: half the spacing on that axis, so neighbouring areas keep the full
  * spacing, or half the plant diameter when larger, so the canopy stays inside. When `size` is too
  * narrow for that clearance on an axis but still holds the canopy, that axis gets one centred row.
- * Rounded to whole centimetres, the precision of positions. Unknown values count as 0.
+ * Rounded to `unitsPerMetre`, except that half of a length in inches stays exact. Unknown values count as 0.
  */
 export function defaultEdgeMargins(
   { plantSpacing, rowSpacing }: { plantSpacing: number | null; rowSpacing: number | null },
   along: 'length' | 'width', canopy: number | null | undefined, size?: { width: number; height: number } | null,
-  unitsPerMetre = 100,
+  unitsPerMetre = CENTIMETRES,
 ): { marginWidth: number; marginLength: number } {
   const radius = Number.isFinite(canopy) && Number(canopy) > 0 ? Number(canopy) / 2 : 0;
   const clearance = (step: number | null, extent: number | undefined) => {
     const half = step !== null && Number.isFinite(step) && step > 0 ? step / 2 : 0;
-    const margin = Math.max(0, Math.ceil(Math.max(half, radius) * unitsPerMetre - MARGIN_TOLERANCE)) / unitsPerMetre;
+    const exact = Math.max(half, radius);
+    const margin = automaticMargin(exact, unitsPerMetre);
     if (extent === undefined || !(extent > 0) || extent >= 2 * margin - MARGIN_TOLERANCE || extent < 2 * radius - MARGIN_TOLERANCE) {
       return margin;
     }
-    return Math.floor(extent / 2 * unitsPerMetre + MARGIN_TOLERANCE) / unitsPerMetre;
+    return Math.floor(extent / 2 * unitsPerMetre + noise(unitsPerMetre)) / unitsPerMetre;
   };
   const [acrossWidth, acrossLength] = along === 'width' ? [plantSpacing, rowSpacing] : [rowSpacing, plantSpacing];
   return {
@@ -95,16 +111,16 @@ export function rowLayoutMargins(size: { width: number; height: number } | null,
 
 const MAX_SPREAD_STEPS = 12;
 
-const floorMillimetres = (metres: number) => Math.floor(metres * 1000 + 1e-6);
+const wholeSteps = (metres: number, step: number) => Math.floor(metres / step + 1e-6);
 
 /**
  * The row spacing that spreads `rowCount` rows evenly across a rectangle (#2662), rounded down to
- * whole millimetres so the rows always fit. Outer rows keep the edge margin: an explicit one exactly,
+ * whole `step`s (1 mm, or 0.005 in in a US project) so the rows always fit. Outer rows keep the edge margin: an explicit one exactly,
  * otherwise the automatic one (half a spacing, or the plant radius if larger). One row is centred and
  * keeps `rowSpacingM`. Null when the rows cannot be placed, or when a single row has no spacing.
  */
 export function spreadRowSpacing({ widthM, lengthM, direction, rowCount, inRowSpacingM, rowSpacingM, marginM,
-  marginWidthM, marginLengthM, plantDiameterM }: {
+  marginWidthM, marginLengthM, plantDiameterM, step = METRIC_GRID.spacingStep }: {
   widthM: number;
   lengthM: number;
   direction: RowDirection;
@@ -115,6 +131,7 @@ export function spreadRowSpacing({ widthM, lengthM, direction, rowCount, inRowSp
   marginWidthM?: number | null;
   marginLengthM?: number | null;
   plantDiameterM?: number;
+  step?: MetreGrid['spacingStep'];
 }): number | null {
   if (!Number.isInteger(rowCount) || rowCount < 1) return null;
   if (rowCount === 1) return rowSpacingM && rowSpacingM > 0 ? rowSpacingM : null;
@@ -126,10 +143,10 @@ export function spreadRowSpacing({ widthM, lengthM, direction, rowCount, inRowSp
       { marginM, marginWidthM, marginLengthM, plantDiameterM });
     return alongLength ? margins.marginWidth : margins.marginLength;
   };
-  const evenly = (margin: number) => floorMillimetres((across - 2 * margin) / (rowCount - 1));
-  let millimetres = evenly(acrossMargin(floorMillimetres(across / rowCount) / 1000));
-  for (let step = 0; step < MAX_SPREAD_STEPS && millimetres >= 1; step += 1, millimetres -= 1) {
-    const spacing = millimetres / 1000;
+  const evenly = (margin: number) => wholeSteps((across - 2 * margin) / (rowCount - 1), step);
+  let steps = evenly(acrossMargin(metresFromSteps(wholeSteps(across / rowCount, step), step)));
+  for (let attempt = 0; attempt < MAX_SPREAD_STEPS && steps >= 1; attempt += 1, steps -= 1) {
+    const spacing = metresFromSteps(steps, step);
     if (fitRowCount(across, spacing, acrossMargin(spacing)) >= rowCount) return spacing;
   }
   return null;
@@ -257,8 +274,8 @@ export function layoutPartBounds(layout: {
 }
 
 /**
- * The stored rectangle of a multi-part layout, rounded outwards like the server: whole centimetres
- * across, nanometres along. Its position is the parts' own corner, so it matches exactly.
+ * The stored rectangle of a multi-part layout, rounded outwards like the server: nanometres, and
+ * whole centimetres across when a part has an angle. Its position is the parts' own corner.
  */
 export function partsBoundingBox(parts: readonly Parameters<typeof layoutPartBounds>[0][]) {
   const bounds = parts.map(layoutPartBounds);
@@ -268,9 +285,51 @@ export function partsBoundingBox(parts: readonly Parameters<typeof layoutPartBou
   const bottom = Math.max(...bounds.map(rect => rect.y + rect.height));
   return {
     x_m: left, y_m: top,
-    width_m: Math.ceil((right - left - TOLERANCE) * 100) / 100,
+    width_m: parts.some(part => part.angle_deg !== undefined)
+      ? Math.ceil((right - left - TOLERANCE) * 100) / 100 : Math.ceil((right - left) * 1e9 - 1e-3) / 1e9,
     length_m: Math.ceil((bottom - top) * 1e9 - 1e-3) / 1e9,
   };
+}
+
+/** Match the backend's decimal rounding at exact halves. */
+export function roundHalfEven(value: number): number {
+  const floor = Math.floor(value);
+  return Math.abs(value - floor - 0.5) <= 1e-8 ? floor + floor % 2 : Math.round(value);
+}
+
+const HUNDREDTH_SQUARE_FOOT_M2 = 0.0009290304;
+// A strip side has nine decimals, so its area misses the allocated one by less than this.
+const STRIP_AREA_NOISE_M2 = 1e-7;
+
+const isWholeCentimetres = (value: number) => Math.abs(value * 100 - Math.round(value * 100)) <= 1e-7;
+
+function exactRectangleArea(width: number, length: number): number | null {
+  const exact = footGridArea(length, width);
+  if (exact !== null) return exact;
+  if (isWholeCentimetres(width) && isWholeCentimetres(length)) return null;
+  const area = width * length;
+  if (Math.abs(area - Math.round(area * 100) / 100) <= STRIP_AREA_NOISE_M2) return null;
+  const inches = inchSideArea(length, width);
+  if (inches !== null) return inches;
+  const entered = Number((Math.round(area / HUNDREDTH_SQUARE_FOOT_M2) * HUNDREDTH_SQUARE_FOOT_M2).toFixed(10));
+  return Math.abs(area - entered) <= STRIP_AREA_NOISE_M2 ? entered : null;
+}
+
+/**
+ * The area of one crop layout in m²: exact when all its rectangles are measured in feet or inches,
+ * otherwise rounded to 0.01 m². Twin of `rectangles_area` in `farm/measurements.py`.
+ */
+export function rectanglesArea(sides: readonly (readonly [widthM: number, lengthM: number])[]): number {
+  let exactSum = 0;
+  let sum = 0;
+  let allExact = true;
+  for (const [width, length] of sides) {
+    const exact = exactRectangleArea(width, length);
+    if (exact === null) allExact = false;
+    else exactSum += exact;
+    sum += width * length;
+  }
+  return allExact ? Number(exactSum.toFixed(10)) : roundHalfEven(sum * 100) / 100;
 }
 
 /** The most layouts one plan can consist of; the server enforces the same limit (#2299). */

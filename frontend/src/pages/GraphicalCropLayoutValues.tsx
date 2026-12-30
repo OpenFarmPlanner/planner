@@ -1,15 +1,16 @@
 import { Box, Stack, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { useTranslation } from '../i18n';
-import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { formatLocalizedNumber } from '../utils/numberLocalization';
 import type { CropLayoutPlantingValues } from './cropLayoutPlantingValues';
 
 const LINES = [
-  { key: 'areaSqm', label: 'graphical.cropLayout.valueSummary.area', unit: 'graphical.cropLayout.valueSummary.areaValue', digits: 2 },
-  { key: 'rowCount', label: 'graphical.cropLayout.valueSummary.rowCount', unit: null, digits: 0 },
-  { key: 'rowLengthM', label: 'graphical.cropLayout.valueSummary.rowLength', unit: 'graphical.cropLayout.valueSummary.metresValue', digits: 2 },
-  { key: 'rowMetres', label: 'graphical.cropLayout.valueSummary.rowMetres', unit: 'graphical.cropLayout.valueSummary.metresValue', digits: 2 },
-  { key: 'plants', label: 'graphical.cropLayout.valueSummary.plants', unit: null, digits: 0 },
+  { key: 'areaSqm', label: 'graphical.cropLayout.valueSummary.area', kind: 'area', digits: 2 },
+  { key: 'rowCount', label: 'graphical.cropLayout.valueSummary.rowCount', kind: null, digits: 0 },
+  { key: 'rowLengthM', label: 'graphical.cropLayout.valueSummary.rowLength', kind: 'length', digits: 2 },
+  { key: 'rowMetres', label: 'graphical.cropLayout.valueSummary.rowMetres', kind: 'length', digits: 2 },
+  { key: 'plants', label: 'graphical.cropLayout.valueSummary.plants', kind: null, digits: 0 },
 ] as const;
 
 /**
@@ -27,17 +28,18 @@ export function GraphicalCropLayoutValues({ current, saved, partCount, compact =
   compact?: boolean;
 }) {
   const { t } = useTranslation('fields');
-  const locale = getActiveFormattingLocale();
-  const number = (value: number, digits: number) => formatLocalizedNumber(value, locale, { maximumFractionDigits: digits });
+  const measurements = useMeasurements();
   // One row's length repeats the total of a single row.
   const singleRow = current.rowCount === 1 && (saved?.rowCount ?? 1) === 1;
-  const lines = LINES.flatMap(({ key, label, unit, digits }) => {
+  const lines = LINES.flatMap(({ key, label, kind, digits }) => {
     const value = current[key];
     if (value === null || (key === 'rowLengthM' && singleRow)) return [];
+    const number = (metric: number) => (kind ? measurements.number(metric, kind, { maximumFractionDigits: digits })
+      : formatLocalizedNumber(metric, measurements.locale, { maximumFractionDigits: digits }));
     const before = saved?.[key] ?? null;
-    const changed = before !== null && number(before, digits) !== number(value, digits);
-    const raw = changed ? `${number(before, digits)} → ${number(value, digits)}` : number(value, digits);
-    const valueText = unit ? t(unit, { value: raw }) : raw;
+    const changed = before !== null && number(before) !== number(value);
+    const raw = changed ? `${number(before)} → ${number(value)}` : number(value);
+    const valueText = kind ? `${raw} ${measurements.unit(kind)}` : raw;
     return [{ key, label: t(label), changed, valueText }];
   });
   if (!lines.length) return null;

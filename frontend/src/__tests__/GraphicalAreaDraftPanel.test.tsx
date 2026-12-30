@@ -6,6 +6,7 @@ import {
   GraphicalDimensionToolbar,
   type AreaMeasurements,
 } from '../pages/GraphicalAreaDraftPanel';
+import { UsCustomaryProject } from './helpers/unitSystem';
 
 function ControlledDraftPanel({
   initialValues = { name: '', lengthM: null, widthM: null },
@@ -378,5 +379,30 @@ describe('GraphicalDimensionToolbar (#2711)', () => {
       <ControlledDimensionToolbar saving onSave={onSave} />,
     );
     expect(within(toolbar).getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  });
+});
+
+describe('area measurements in a US project (#3231)', () => {
+  it('takes feet, shows square feet and names the steps of the arrow keys', () => {
+    const save = vi.fn();
+    render(<ControlledDraftPanel onSave={save} />, { wrapper: UsCustomaryProject });
+    const panel = screen.getByTestId('graphical-area-draft');
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Name' }), { target: { value: 'Bed' } });
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Länge (ft)' }), { target: { value: '100' } });
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Breite (ft)' }), { target: { value: '2,5' } });
+    expect(within(panel).getByRole('status')).toHaveTextContent('Fläche: 250 ft²');
+    expect(panel).toHaveTextContent('3-in-Schritten');
+    expect(panel).not.toHaveTextContent(/cm|m²/);
+  });
+
+  it('keeps a metric side when its shown number is typed again', () => {
+    render(<ControlledDimensionToolbar initialLength={6} initialWidth={1.2} />, { wrapper: UsCustomaryProject });
+    const width = screen.getByRole('textbox', { name: 'Breite (ft)' });
+    expect(width).toHaveValue('3,94');
+    const save = screen.getByRole('button', { name: 'Speichern' });
+    const unchanged = save.hasAttribute('disabled');
+    fireEvent.change(width, { target: { value: '4' } });
+    fireEvent.change(width, { target: { value: '3,94' } });
+    expect(save.hasAttribute('disabled')).toBe(unchanged);
   });
 });

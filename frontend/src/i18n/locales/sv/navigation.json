@@ -426,7 +426,7 @@
         "showGraphical": "Grafisk odlingsplanering",
         "toggleGraphicalEdit": "Slå på eller av redigering av ytor",
         "selectAllOfKind": "Markera alla odlingsytor av samma typ i den grafiska vyn (håll ned Skift eller Ctrl och klicka för att utöka markeringen)",
-        "moveSelection": "Flytta de markerade objekten tillsammans (1 m med Skift). Om inget är markerat flyttas vyn",
+        "moveSelection": "Flytta de markerade objekten tillsammans ({{step}} med Skift). Om inget är markerat flyttas vyn",
         "selectionBox": "Dra en markeringsruta från ett tomt område. I läget ”Redigera ytor” kan du även börja på ett omarkerat skifte. Håll ned Skift för att utöka markeringen. Flytta ett skifte genom att dra i kanten eller markera det först. På pekskärmar använder du ”Markera med en ruta” bland ritytans verktyg.",
         "selectionBoxGesture": "Dra",
         "pan": "Flytta vyn även när pekaren är över ett objekt. Dra med ett finger på pekskärmar.",

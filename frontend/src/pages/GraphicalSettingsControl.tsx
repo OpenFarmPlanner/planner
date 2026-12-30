@@ -7,10 +7,11 @@ import type { Location, LocationPathSpacing } from '../api/types';
 import { explainGraphicSaveError } from '../api/errors';
 import { defaultLocationPathSpacing, getLocationPathSpacing } from '../components/hierarchy/utils/locationPathSpacing';
 import { useTranslation } from '../i18n';
-import { formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber } from '../utils/numberLocalization';
+import type { Measurements } from '../utils/measurements';
 import { focusFirstInvalidField } from '../utils/formValidation';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { ResponsiveToolbarAction } from '../components/buttons/ResponsiveToolbarAction';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTouchOnly } from '../hooks/useTouchOnly';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 
@@ -22,9 +23,9 @@ interface SpacingDraft {
   snap: boolean;
 }
 
-const toDraft = (spacing: LocationPathSpacing, locale: string): SpacingDraft => ({
-  bed: formatLocalizedNumberForInput(spacing.bed_path_spacing_cm, locale, { maximumSignificantDigits: 17 }),
-  parcel: formatLocalizedNumberForInput(spacing.parcel_path_spacing_cm, locale, { maximumSignificantDigits: 17 }),
+const toDraft = (spacing: LocationPathSpacing, measurements: Measurements): SpacingDraft => ({
+  bed: measurements.input(spacing.bed_path_spacing_cm, 'smallLength', { maximumSignificantDigits: 17 }),
+  parcel: measurements.input(spacing.parcel_path_spacing_cm, 'smallLength', { maximumSignificantDigits: 17 }),
   snap: spacing.snap_to_path_spacing,
 });
 
@@ -40,12 +41,13 @@ export function GraphicalSettingsControl({
   children?: (openSettings: OpenGraphicalSettings) => ReactNode;
 }) {
   const { t } = useTranslation(['fields', 'common']);
-  const locale = getActiveFormattingLocale();
+  const measurements = useMeasurements();
+  const stored = getLocationPathSpacing(location);
   const id = useId();
   const touchOnly = useTouchOnly();
   const [openedByKeyboard, setOpenedByKeyboard] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
-  const [draft, setDraft] = useState<SpacingDraft>(() => toDraft(getLocationPathSpacing(location), locale));
+  const [draft, setDraft] = useState<SpacingDraft>(() => toDraft(stored, measurements));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const savingRef = useRef(false);
@@ -53,11 +55,11 @@ export function GraphicalSettingsControl({
   const bedInputRef = useRef<HTMLInputElement | null>(null);
   const parcelFieldRef = useRef<HTMLDivElement | null>(null);
   const parcelInputRef = useRef<HTMLInputElement | null>(null);
-  const bed = parseLocalizedNumber(draft.bed, locale);
-  const parcel = parseLocalizedNumber(draft.parcel, locale);
+  const bed = measurements.parse(draft.bed, 'smallLength', stored.bed_path_spacing_cm);
+  const parcel = measurements.parse(draft.parcel, 'smallLength', stored.parcel_path_spacing_cm);
 
   const open: OpenGraphicalSettings = (trigger, keyboard) => {
-    setDraft(toDraft(getLocationPathSpacing(location), locale));
+    setDraft(toDraft(stored, measurements));
     setSaveError(null);
     setOpenedByKeyboard(keyboard);
     setAnchor(trigger);
@@ -136,7 +138,7 @@ export function GraphicalSettingsControl({
                 autoFocus={kind === 'bed'}
                 size="small"
                 slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-                label={t(`graphical.spacing.${kind}`)}
+                label={t(`graphical.spacing.${kind}`, { unit: measurements.unit('smallLength') })}
                 value={draft[kind]}
                 disabled={saving}
                 error={!valid}
@@ -162,7 +164,7 @@ export function GraphicalSettingsControl({
             </Alert>
           ) : null}
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, justifyContent: 'flex-end' }}>
-            <Button type="button" disabled={saving} onClick={() => setDraft(toDraft(defaultLocationPathSpacing, locale))}>
+            <Button type="button" disabled={saving} onClick={() => setDraft(toDraft(defaultLocationPathSpacing, measurements))}>
               {t('graphical.spacing.reset')}
             </Button>
             <Button type="button" disabled={saving} onClick={() => setAnchor(null)}>{t('cancel')}</Button>
