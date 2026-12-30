@@ -69,7 +69,7 @@ import { useTrustDialogFocus } from '../trustDialogFocus';
 import { useDecisionFocus } from '../useDecisionFocus';
 import { plantHealthAPI } from '../plant-health/api';
 import { ModerationTabBar, ModerationTabPanel, type ModerationTabDefinition } from '../components/ModerationTabs';
-import { fetchOpenContributionCount } from '../moderationCounts';
+import { fetchContributionCounts } from '../moderationCounts';
 import { MODERATION_TAB_PARAM, MODERATION_TABS, resolveModerationTab, type ModerationTab } from '../moderationTabs';
 import ModeratorsCard from '../components/ModeratorsCard';
 import ModerationTeamCard from '../components/ModerationTeamCard';
@@ -648,14 +648,19 @@ const RemovedCropsPanel = memo(function RemovedCropsPanel({
 }: RemovedCropsPanelProps) {
   const { t } = useTranslation('crops');
   const [sort, setSort] = useStoredTableSort('removed', REMOVED_SORT_COLUMNS, DEFAULT_REMOVED_SORT);
+  const sortedByName = useMemo(
+    () => sortRows(removedCrops, removedCropName, 'asc', locale),
+    [locale, removedCrops],
+  );
   const sortedCrops = useMemo(() => {
+    if (isSameSort(sort, DEFAULT_REMOVED_SORT)) return sortedByName;
     const values: Record<RemovedSortColumn, (crop: PublicCrop) => SortValue> = {
       name: removedCropName,
       reason: (crop) => (crop.removal_reason ? t(`library.removeReasons.${crop.removal_reason}`) : null),
       date: (crop) => dateSortValue(crop.updated_at),
     };
-    return sortRows(removedCrops, values[sort.column], sort.direction, locale);
-  }, [locale, removedCrops, sort, t]);
+    return sortRows(sortedByName, values[sort.column], sort.direction, locale);
+  }, [locale, sort, sortedByName, t]);
   const sortHeaderProps = (column: RemovedSortColumn) => ({ column, sort, onSortChange: setSort });
   return (
     <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }} data-decision-list="removed">
@@ -821,6 +826,8 @@ export default function PublicLibraryModerationPage() {
   const [removedCrops, setRemovedCrops] = useState<PublicCrop[]>([]);
   // Open work per tab; the lists may show only the first page of it.
   const [openContributionCount, setOpenContributionCount] = useState(0);
+  const [newRepliesCount, setNewRepliesCount] = useState(0);
+  const contributionCountSeqRef = useRef(0);
   const [speciesProposalCount, setSpeciesProposalCount] = useState(0);
   const [moderatorRequestCount, setModeratorRequestCount] = useState(0);
   const [plantHealthProposalCount, setPlantHealthProposalCount] = useState(0);
@@ -944,7 +951,10 @@ export default function PublicLibraryModerationPage() {
     const seq = ++proposalRequestSeqRef.current;
     try {
       const results = await fetchProposalsForStatus(proposalStatusRef.current);
-      if (seq === proposalRequestSeqRef.current) setChangeProposals(results);
+      if (seq === proposalRequestSeqRef.current) {
+        setChangeProposals(results);
+        if (proposalStatusRef.current === 'new_replies') setNewRepliesCount(results.length);
+      }
       await loadChangePackages();
     } catch {
       // The dialog already reported the message itself; the list refreshes on the next load.
@@ -993,12 +1003,17 @@ export default function PublicLibraryModerationPage() {
     if (open) setRequestedReview(null);
   }, []);
 
-  const loadOpenContributionCount = useCallback((isCurrent: () => boolean = () => true): Promise<void> => (
-    // A count is only a hint on a tab; without one the tab shows its name alone.
-    fetchOpenContributionCount()
-      .then((count) => { if (isCurrent()) setOpenContributionCount(count); })
-      .catch(() => undefined)
-  ), []);
+  const loadContributionCounts = useCallback((isCurrent: () => boolean = () => true): Promise<void> => {
+    const seq = ++contributionCountSeqRef.current;
+    // A count is only a hint on a tab or view switch; without one the label stands alone.
+    return fetchContributionCounts()
+      .then((counts) => {
+        if (seq !== contributionCountSeqRef.current || !isCurrent()) return;
+        setOpenContributionCount(counts.open);
+        setNewRepliesCount(counts.newReplies);
+      })
+      .catch(() => undefined);
+  }, []);
 
   const loadPlantHealthProposalCount = useCallback((): Promise<void> => {
     const seq = ++plantHealthCountSeqRef.current;
@@ -1060,7 +1075,7 @@ export default function PublicLibraryModerationPage() {
           if (proposalSeq === proposalRequestSeqRef.current) setProposalsLoading(false);
         }),
       loadChangePackages(),
-      loadOpenContributionCount(isCurrent),
+      loadContributionCounts(isCurrent),
       loadPlantHealthProposalCount(),
     ]);
     if (!isCurrent()) return;
@@ -1081,7 +1096,7 @@ export default function PublicLibraryModerationPage() {
     setLoading(false);
   }, [
     canManageRequests, canModerate, fetchProposalsForStatus, loadChangePackages,
-    loadOpenContributionCount, loadPlantHealthProposalCount, t,
+    loadContributionCounts, loadPlantHealthProposalCount, t,
   ]);
 
   /** Refreshes counts and lists after a decision, behind the rows already updated. */
@@ -1136,6 +1151,7 @@ export default function PublicLibraryModerationPage() {
       const results = await fetchProposalsForStatus(nextStatus);
       if (seq === proposalRequestSeqRef.current) {
         setChangeProposals(results);
+        if (nextStatus === 'new_replies') setNewRepliesCount(results.length);
       }
     } catch {
       if (seq === proposalRequestSeqRef.current) {
@@ -1790,8 +1806,8 @@ export default function PublicLibraryModerationPage() {
 
   const handleMessagesChanged = useCallback((): void => {
     void refreshProposalsQuietly();
-    void loadOpenContributionCount();
-  }, [loadOpenContributionCount, refreshProposalsQuietly]);
+    void loadContributionCounts();
+  }, [loadContributionCounts, refreshProposalsQuietly]);
 
   const handleInternalNotesChanged = useCallback((): void => {
     void refreshProposalsQuietly();
@@ -1864,6 +1880,7 @@ export default function PublicLibraryModerationPage() {
                 onReview={reviewChangeProposal}
                 statusView={proposalStatusView}
                 onStatusViewChange={handleStatusViewChange}
+                newRepliesCount={newRepliesCount}
                 onReopen={reopenRejectedProposal}
                 onMerge={mergeChangeProposal}
                 loadBulkPreview={loadBulkPreview}
