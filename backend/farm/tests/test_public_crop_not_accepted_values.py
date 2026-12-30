@@ -297,31 +297,92 @@ class NotAcceptedValuesStateTest(NotAcceptedValuesCase):
 
 
 class NotAcceptedValuesSyncTest(NotAcceptedValuesCase):
-    def _preview(self, client: APIClient | None = None) -> dict[str, dict[str, Any]]:
+    def _preview_response(self, client: APIClient | None = None) -> dict[str, Any]:
         response = (client or self.contributor_client).get(
             f'{API}/crops/{self.crop.pk}/public-sync/', {'public_crop_id': self.entry.pk},
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
-        return {change['field']: change for change in response.data['changes']}
+        return response.data
 
-    def _reject_spacings(self) -> None:
+    def _preview(self, client: APIClient | None = None) -> dict[str, dict[str, Any]]:
+        return {change['field']: change for change in self._preview_response(client)['changes']}
+
+    def _reject_spacings(
+        self, *, review_note: str = 'Thank you!', distance_note: str = 'Which source?',
+    ) -> None:
         self._approve(
             self._propose(),
-            rejected={'distance_within_row_m': 'Which source?', 'row_spacing_m': ''},
-            review_note='Thank you!',
+            rejected={'distance_within_row_m': distance_note, 'row_spacing_m': ''},
+            review_note=review_note,
         )
 
-    def test_the_preview_names_the_decision_and_its_note(self) -> None:
+    def test_the_preview_separates_field_notes_from_the_general_note(self) -> None:
         self._reject_spacings()
 
-        changes = self._preview()
+        data = self._preview_response()
+        changes = {change['field']: change for change in data['changes']}
 
         self.assertEqual(set(changes), set(SPACINGS))
         self.assertTrue(all(change['not_accepted'] for change in changes.values()))
         self.assertEqual(changes['distance_within_row_m']['moderator_note'], 'Which source?')
-        self.assertEqual(changes['row_spacing_m']['moderator_note'], 'Thank you!')
+        self.assertEqual(changes['row_spacing_m']['moderator_note'], '')
+        self.assertEqual(
+            data['moderator_notes'],
+            [{'note': 'Thank you!', 'fields': SPACINGS}],
+        )
 
-    def test_only_the_contributor_and_project_admins_read_the_note(self) -> None:
+    def test_complete_rejection_keeps_general_note_out_of_fields(self) -> None:
+        self._reject(self._propose(), note='Please cite a source.')
+        self._library_edit(harvest_duration_days=30)
+
+        sync_data = self._preview_response()
+        update_data = self.contributor_client.get(
+            f'{API}/crops/{self.crop.pk}/public-update/',
+        ).data
+
+        for payload in (sync_data, update_data):
+            changes = {change['field']: change for change in payload['changes']}
+            for field in OWN_VALUES:
+                self.assertTrue(changes[field]['not_accepted'])
+                self.assertEqual(changes[field]['moderator_note'], '')
+            self.assertEqual(len(payload['moderator_notes']), 1)
+            self.assertEqual(payload['moderator_notes'][0]['note'], 'Please cite a source.')
+            self.assertEqual(set(payload['moderator_notes'][0]['fields']), set(OWN_VALUES))
+
+    def test_without_general_note_moderator_notes_is_empty(self) -> None:
+        self._reject_spacings(review_note='')
+
+        data = self._preview_response()
+        changes = {change['field']: change for change in data['changes']}
+
+        self.assertEqual(changes['distance_within_row_m']['moderator_note'], 'Which source?')
+        self.assertEqual(changes['row_spacing_m']['moderator_note'], '')
+        self.assertEqual(data['moderator_notes'], [])
+
+    def test_several_contributions_group_general_notes_with_their_fields(self) -> None:
+        self._reject(self._propose(['distance_within_row_m']), note='Needs spacing source.')
+        self._reject(self._propose(['row_spacing_m']), note='Too wide for open field.')
+
+        data = self._preview_response()
+        self.assertEqual(
+            data['moderator_notes'],
+            [
+                {'note': 'Needs spacing source.', 'fields': ['distance_within_row_m']},
+                {'note': 'Too wide for open field.', 'fields': ['row_spacing_m']},
+            ],
+        )
+
+    def test_identical_general_notes_from_several_contributions_are_deduplicated(self) -> None:
+        self._reject(self._propose(['distance_within_row_m']), note='Please add a source.')
+        self._reject(self._propose(['row_spacing_m']), note='Please add a source.')
+
+        data = self._preview_response()
+        self.assertEqual(
+            data['moderator_notes'],
+            [{'note': 'Please add a source.', 'fields': SPACINGS}],
+        )
+
+    def test_only_the_contributor_and_project_admins_read_the_notes(self) -> None:
         self._reject_spacings()
         self._library_edit(harvest_duration_days=30)
         member = self._member_client(self._user('member'))
@@ -329,26 +390,41 @@ class NotAcceptedValuesSyncTest(NotAcceptedValuesCase):
 
         for client, readable in ((member, False), (admin, True), (self.contributor_client, True)):
             with self.subTest(readable=readable):
-                update = client.get(f'{API}/crops/{self.crop.pk}/public-update/').data['changes']
-                for changes in (
-                    self._preview(client), {change['field']: change for change in update},
-                ):
+                sync_data = self._preview_response(client)
+                update_data = client.get(f'{API}/crops/{self.crop.pk}/public-update/').data
+                for payload in (sync_data, update_data):
+                    changes = {change['field']: change for change in payload['changes']}
                     self.assertTrue(changes['distance_within_row_m']['not_accepted'])
                     self.assertEqual(
                         changes['distance_within_row_m']['moderator_note'],
                         'Which source?' if readable else '',
                     )
-                self.assertNotIn('Which source?', str(self._crop_data(client)))
+                    self.assertEqual(changes['row_spacing_m']['moderator_note'], '')
+                    self.assertEqual(
+                        payload['moderator_notes'],
+                        [{'note': 'Thank you!', 'fields': SPACINGS}] if readable else [],
+                    )
+                crop_text = str(self._crop_data(client))
+                self.assertNotIn('Which source?', crop_text)
+                self.assertNotIn('Thank you!', crop_text)
 
-    def test_a_note_on_a_contribution_from_elsewhere_stays_private_to_its_author(self) -> None:
+    def test_notes_on_a_contribution_from_elsewhere_stay_private_to_their_author(self) -> None:
         self._reject_spacings()
         other = Project.objects.create(name='Elsewhere', slug='elsewhere')
         PublicCropChangeProposal.objects.update(source_project=other)
         admin = self._member_client(self._user('admin'), role='admin')
 
-        self.assertEqual(self._preview(admin)['distance_within_row_m']['moderator_note'], '')
+        admin_data = self._preview_response(admin)
+        admin_changes = {change['field']: change for change in admin_data['changes']}
+        self.assertEqual(admin_changes['distance_within_row_m']['moderator_note'], '')
+        self.assertEqual(admin_data['moderator_notes'], [])
+
+        author_data = self._preview_response()
+        author_changes = {change['field']: change for change in author_data['changes']}
+        self.assertEqual(author_changes['distance_within_row_m']['moderator_note'], 'Which source?')
         self.assertEqual(
-            self._preview()['distance_within_row_m']['moderator_note'], 'Which source?',
+            author_data['moderator_notes'],
+            [{'note': 'Thank you!', 'fields': SPACINGS}],
         )
 
     def test_keeping_the_values_locally_ends_the_state_without_a_contribution(self) -> None:

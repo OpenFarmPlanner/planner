@@ -1,0 +1,27 @@
+id = "3361-sync-dialog-general-note-and-source"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Im Bibliotheksabgleich steht eine allgemeine Rückmeldung der Moderation einmal über der Liste; „Erneut vorschlagen“ öffnet den Quellenbereich direkt."
+
+[text.en]
+summary = "In library sync and updates, a general moderator note now appears once above the list; “Propose again” opens the optional source section directly."
+
+[text.fr]
+summary = "Lors de la comparaison avec la bibliothèque, un retour général de la modération apparaît une fois en haut ; « Proposer à nouveau » ouvre la source."
+
+[text.es]
+summary = "En la comparación con la biblioteca, el comentario general de moderación aparece una vez arriba; «Proponer de nuevo» abre directamente la fuente."
+
+[text.it]
+summary = "Nel confronto con la biblioteca, il feedback generale della moderazione appare una sola volta in alto; «Proponi di nuovo» apre subito la fonte."
+
+[text.pt]
+summary = "Na comparação com a biblioteca, o comentário geral da moderação aparece uma vez no topo; «Propor novamente» abre diretamente a secção da fonte."
+
+[text.nl]
+summary = "In de bibliotheekvergelijking staat algemene moderatiefeedback eenmaal boven de lijst; ‘Opnieuw voorstellen’ opent meteen het bronveld."
+
+[text.sv]
+summary = "I biblioteksjämförelsen visas allmän återkoppling från moderator en gång ovanför listan; ”Föreslå igen” öppnar källfältet direkt."

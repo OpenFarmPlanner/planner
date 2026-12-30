@@ -61,11 +61,30 @@ class NotAcceptedValue:
 
     proposed_value: Any
     # Private: only for readers :func:`readable_decision_notes` lets through.
+    # ``note`` was written for this field's group; ``general_note`` is the
+    # contribution's overall review note (#3361).
     note: str
     proposed_by_id: int | None
     source_project_id: int | None
     proposal_id: int = 0
     reviewed_at: datetime | None = None
+    general_note: str = ''
+
+
+@dataclass(frozen=True)
+class GeneralDecisionNote:
+    """A contribution's general review note and the listed fields it applies to (#3361)."""
+
+    note: str
+    fields: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ReadableDecisionNotes:
+    """The field-specific and general moderator notes a reader may see (#3361)."""
+
+    field_notes: dict[str, str]
+    general_notes: list[GeneralDecisionNote]
 
 
 @dataclass(frozen=True)
@@ -212,28 +231,38 @@ def _contributed_values(row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _not_accepted_of(row: Mapping[str, Any]) -> dict[str, NotAcceptedValue]:
-    """The values this contribution proposed in vain, each with the note that applies to it."""
+    """The values this contribution proposed in vain, with field and general notes."""
     values = _contributed_values(row)
     general_note = (row['review_note'] or '').strip()
     if row['status'] == PublicCropChangeProposal.STATUS_REJECTED:
-        notes = dict.fromkeys(values, general_note)
+        field_notes = dict.fromkeys(values, '')
+        for record in row['group_decisions'] or ():
+            if record.get('decision') == 'reject':
+                note = (record.get('note') or '').strip()
+                if note:
+                    for field in record.get('fields') or ():
+                        field_notes[field] = note
     elif row['status'] == PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED:
-        notes = {
-            field: (record.get('note') or '').strip() or general_note
+        field_notes = {
+            field: (record.get('note') or '').strip()
             for record in row['group_decisions'] or ()
             if record.get('decision') == 'reject'
             for field in record.get('fields') or ()
         }
     else:
-        notes = {}
+        field_notes = {}
     decided_at = row['reviewed_at'] or row['created_at']
     return {
         field: NotAcceptedValue(
-            proposed_value=values[field], note=note,
-            proposed_by_id=row['proposed_by_id'], source_project_id=row['source_project_id'],
-            proposal_id=row['id'], reviewed_at=decided_at,
+            proposed_value=values[field],
+            note=note,
+            general_note=general_note,
+            proposed_by_id=row['proposed_by_id'],
+            source_project_id=row['source_project_id'],
+            proposal_id=row['id'],
+            reviewed_at=decided_at,
         )
-        for field, note in notes.items() if field in values
+        for field, note in field_notes.items() if field in values
     }
 
 
@@ -338,26 +367,51 @@ def _same_as_proposed(field: str, value: Any, proposed: Any, crop: Crop) -> bool
 
 
 def readable_decision_notes(
-    crop: Crop, values: Mapping[str, NotAcceptedValue], user: Any,
-) -> dict[str, str]:
-    """The moderator's note per field, for the contributor and the project's admins only.
+    crop: Crop,
+    values: Mapping[str, NotAcceptedValue],
+    user: Any,
+    *,
+    field_order: Iterable[str] | None = None,
+) -> ReadableDecisionNotes:
+    """Field notes and grouped general notes for the contributor and project admins only.
 
     The same readers as "My contributions" and "Contributions from this project".
     """
     from farm.services.contributions import can_read_project_contributions
 
     user_id = getattr(user, 'pk', None)
-    notes = {field: value for field, value in values.items() if value.note}
-    if user_id is None or not notes:
-        return {}
-    reads_project = any(value.proposed_by_id != user_id for value in notes.values()) and (
-        can_read_project_contributions(user, crop.project_id)
-    )
-    return {
-        field: value.note for field, value in notes.items()
+    with_notes = {
+        field: value for field, value in values.items()
+        if value.note or value.general_note
+    }
+    if user_id is None or not with_notes:
+        return ReadableDecisionNotes(field_notes={}, general_notes=[])
+    reads_project = any(
+        value.proposed_by_id != user_id for value in with_notes.values()
+    ) and can_read_project_contributions(user, crop.project_id)
+    readable = {
+        field: value for field, value in with_notes.items()
         if value.proposed_by_id == user_id
         or (reads_project and value.source_project_id == crop.project_id)
     }
+    field_notes = {
+        field: value.note for field, value in readable.items() if value.note
+    }
+    ordered_fields = (
+        [field for field in field_order if field in readable]
+        if field_order is not None
+        else list(readable)
+    )
+    grouped: dict[str, list[str]] = {}
+    for field in ordered_fields:
+        general_note = readable[field].general_note
+        if general_note:
+            grouped.setdefault(general_note, []).append(field)
+    general_notes = [
+        GeneralDecisionNote(note=note, fields=tuple(fields))
+        for note, fields in grouped.items()
+    ]
+    return ReadableDecisionNotes(field_notes=field_notes, general_notes=general_notes)
 
 
 def synced_snapshot(crop: Crop) -> dict[str, Any] | None:
@@ -541,7 +595,7 @@ def earlier_declined_for_review(
         matches[field] = {
             'proposal_id': decision.proposal_id,
             'reviewed_at': decision.reviewed_at.isoformat() if decision.reviewed_at else None,
-            'note': decision.note,
+            'note': decision.note or decision.general_note,
         }
     return matches
 

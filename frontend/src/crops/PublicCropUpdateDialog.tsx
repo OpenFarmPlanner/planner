@@ -134,6 +134,7 @@ export function PublicCropUpdateDialog({ crop, controller }: PublicCropUpdateDia
           {rows.length ? (
             <PublicCropSyncPanel
               changes={rows}
+              moderatorNotes={update?.moderator_notes}
               choices={choices}
               onChoicesChange={(next) => setEdited({ update, choices: next })}
               requiresModeration={false}

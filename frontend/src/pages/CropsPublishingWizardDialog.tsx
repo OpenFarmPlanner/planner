@@ -1,4 +1,9 @@
-import { buildKeepOwnValuesSelection, type PublicCropSyncSubmitResult } from '../crops/publicCropSync';
+import {
+  buildKeepOwnValuesSelection,
+  splitSyncChoices,
+  type PublicCropSyncChoices,
+  type PublicCropSyncSubmitResult,
+} from '../crops/publicCropSync';
 import { wholeWordWrapSx } from '../components/text/wholeWordWrapStyles';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
@@ -248,6 +253,7 @@ export function CropsPublishingWizardDialog({
   const [syncError, setSyncError] = useState('');
   const [notesTargetLanguageChoice, setNotesTargetLanguageChoice] = useState<string | null>(null);
   const [sourceState, setSourceState] = useState<ContributorSourcesState>(createEmptyContributorSourcesState);
+  const [syncSourceExpanded, setSyncSourceExpanded] = useState(false);
   const [showSpeciesError, setShowSpeciesError] = useState(false);
   const [showInlineRequiredErrors, setShowInlineRequiredErrors] = useState(false);
   const [showSourceErrors, setShowSourceErrors] = useState(false);
@@ -375,6 +381,7 @@ export function CropsPublishingWizardDialog({
       setSyncError('');
       setNotesTargetLanguageChoice(null);
       setSourceState(createEmptyContributorSourcesState());
+      setSyncSourceExpanded(false);
       setShowSpeciesError(false);
       setShowInlineRequiredErrors(false);
       setShowSourceErrors(false);
@@ -955,7 +962,10 @@ export function CropsPublishingWizardDialog({
       });
       if (!result.success) {
         setSyncError(result.error);
-        if (result.code === 'stale_public_crop_version') syncPreview.reload();
+        if (result.code === 'stale_public_crop_version') {
+          setSyncSourceExpanded(false);
+          syncPreview.reload();
+        }
       }
     } finally {
       syncSubmittingRef.current = false;
@@ -1092,11 +1102,29 @@ export function CropsPublishingWizardDialog({
     }
   };
 
+  const handleSyncChoicesChange = (next: PublicCropSyncChoices) => {
+    if (isSyncFlow && syncPreview.preview) {
+      const prevPushFields = new Set(syncSelection.pushFields);
+      const nextSelection = splitSyncChoices(syncPreview.preview.changes, next, { allowLocal: true });
+      const choseProposeAgain = nextSelection.pushFields.some((field) => (
+        !prevPushFields.has(field)
+        && syncPreview.preview?.changes.some((change) => change.field === field && change.not_accepted)
+      ));
+      if (choseProposeAgain) {
+        setSyncSourceExpanded(true);
+      } else if (nextSelection.pushFields.length === 0) {
+        setSyncSourceExpanded(false);
+      }
+    }
+    syncPreview.setChoices(next);
+  };
+
   const syncPanel = (
     <PublicCropSyncPanel
       changes={syncPreview.preview?.changes ?? null}
+      moderatorNotes={syncPreview.preview?.moderator_notes}
       choices={syncPreview.choices}
-      onChoicesChange={syncPreview.setChoices}
+      onChoicesChange={handleSyncChoicesChange}
       cropValues={{ ...crop }}
       requiresModeration={Boolean(syncPreview.preview?.requires_moderation)}
       loadError={syncPreview.loadError}
@@ -1315,6 +1343,8 @@ export function CropsPublishingWizardDialog({
                   validation={sourceValidation}
                   showErrors={showSourceErrors}
                   disabled={publishing || syncSubmitting || healthMappingBusy}
+                  expanded={syncSourceExpanded}
+                  onExpandedChange={setSyncSourceExpanded}
                 />
               ) : null}
 
