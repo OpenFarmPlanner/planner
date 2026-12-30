@@ -6,7 +6,7 @@ import type { PlanningType } from '../crops/siteHealth';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
 import { ACTUAL_DATE_FIELDS } from '../planting-plans/plantingPlanActualDates';
 import type { Measurements } from '../utils/measurements';
-import { formatLocalizedNumber, parseLocalizedNumber } from '../utils/numberLocalization';
+import { parseLocalizedNumber } from '../utils/numberLocalization';
 
 export const AREA_LABEL_SEPARATOR = ' | ';
 
@@ -23,10 +23,6 @@ export const toNumericValue = (value: unknown): number | null => {
 };
 
 const METRIC_TWO_DECIMALS = { minimumFractionDigits: 2, maximumFractionDigits: 2 } as const;
-
-/** Always metric, for the Crop Calendar until it is converted (docs/units.md, part 3). */
-export const formatAreaM2 = (value: number, locale: string): string =>
-  `${formatLocalizedNumber(value, locale, METRIC_TWO_DECIMALS)}${UNIT_NON_BREAKING_SPACE}m²`;
 
 /** An area in m² with its unit, in the units of the project. */
 export const formatPlanArea = (areaSqm: number, { number, unit }: Measurements): string =>

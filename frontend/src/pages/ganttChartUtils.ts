@@ -3,6 +3,7 @@ import type { Bed, Crop, Field, Location, PlantingPlan } from '../api/types';
 import type { Task } from '../gantt-chart/src/types';
 import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
 import { addUtcDays, formatIsoDate, parseIsoDate } from '../utils/isoDate';
+import type { Measurements } from '../utils/measurements';
 import { formatCropDisplayName, getCropDisplayName } from '../crops/cropDisplay';
 import { getCropDisplayColor } from '../crops/displayColor';
 import { getGanttPhaseColors } from '../utils/colorContrast';
@@ -456,10 +457,6 @@ export function formatSeasonalHarvestBands(bands: NonNullable<GanttTask['phaseBa
     ? dateLabel(startDate) : `${dateLabel(startDate)} – ${dateLabel(endDate)}`).join(' · ');
 }
 
-export function formatAreaSquareMeters(value: number): string {
-  return `${formatLocalizedNumber(value, getActiveFormattingLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²`;
-}
-
 export function formatPlantCount(value: number): string {
   return formatLocalizedNumber(value, getActiveFormattingLocale(), { maximumFractionDigits: 0 });
 }
@@ -526,7 +523,7 @@ export function buildOccupancyTooltipDetails(task: Pick<
   'id' | 'startDate' | 'endDate' | 'harvestStartDate' | 'harvestEndDate' | 'actualHarvestEndDate'
   | 'areaUsage' | 'notes' | 'readOnly' | 'plantingAnchor' | 'clearingDate' | 'phaseBands' | 'positionLocked'
   | 'useCalendarDateScale' | 'marker'
->): OccupancyTooltipDetail[] {
+>, measurements: Measurements): OccupancyTooltipDetail[] {
   const phase = getOccupancyTaskPhase(task);
   const formatDate = (date: Date) => formatGanttDate(date, task.useCalendarDateScale || task.phaseBands ? 'UTC' : undefined);
   const isHarvestTask = phase === 'harvest';
@@ -580,7 +577,7 @@ export function buildOccupancyTooltipDetails(task: Pick<
       ? { labelKey: 'seasonalHarvest', value: formatSeasonalHarvestBands(task.phaseBands) }
       : null,
     typeof task.areaUsage === 'number'
-      ? { labelKey: 'areaUsage', value: formatAreaSquareMeters(task.areaUsage) }
+      ? { labelKey: 'areaUsage', value: measurements.text(task.areaUsage, 'area', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }
       : null,
     task.notes?.trim()
       ? { labelKey: 'notes', value: task.notes.trim() }

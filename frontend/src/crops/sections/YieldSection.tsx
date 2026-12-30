@@ -17,7 +17,7 @@ import { HARVEST_UNITS } from '../../harvests/harvestDisplay';
 import { CROP_DECIMAL_INPUT_FORMAT_OPTIONS } from '../validation';
 import { useMeasurements } from '../../hooks/useMeasurements';
 import { expectedYieldKind, storedExpectedYield, toFiniteNumber, withSwitchedUnit } from '../cropMeasurements';
-import { harvestUnitLabel } from '../cropDetailFormatters';
+import { defaultHarvestUnitLabel } from '../cropDetailFormatters';
 
 /** The example in the placeholder, in kg or kg/m². */
 const EXAMPLE_YIELD = 3.5;
@@ -103,7 +103,7 @@ export function YieldSection({ formData, errors, onChange, t, getFieldHighlightS
           <Select fullWidth label={t('form.defaultHarvestUnit')} value={formData.default_harvest_unit ?? ''}
             onChange={event => onChange('default_harvest_unit', event.target.value as Crop['default_harvest_unit'])}>
             <MenuItem value="">{t('noData')}</MenuItem>
-            {HARVEST_UNITS.map(unit => <MenuItem key={unit} value={unit}>{harvestUnitLabel(unit, t, measurements)}</MenuItem>)}
+            {HARVEST_UNITS.map(unit => <MenuItem key={unit} value={unit}>{defaultHarvestUnitLabel(unit, t, measurements)}</MenuItem>)}
           </Select>
         </FormControl>}
         {([

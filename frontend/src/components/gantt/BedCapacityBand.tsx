@@ -5,9 +5,10 @@ import {
 import { alpha } from '@mui/material/styles';
 import type { Theme } from '@mui/material';
 import type { TFunction } from 'i18next';
+import { useMeasurements } from '../../hooks/useMeasurements';
 import { useTranslation } from '../../i18n';
 import { bedCapacityDayToDate, type BedCapacityInterval, type BedCapacityStatus, type BedCapacityTimeline } from '../../pages/bedCapacityIntervals';
-import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../utils/numberLocalization';
+import type { Measurements } from '../../utils/measurements';
 import { AppTooltip } from '../AppTooltip';
 import { formatCalendarRange } from '../../utils/dateFormat';
 
@@ -32,19 +33,20 @@ function markerStyle(status: BedCapacityStatus) {
   };
 }
 
-function describeCapacity(interval: BedCapacityInterval, t: TFunction<'ganttChart'>, locale: string): string {
-  const number = (value: number) => formatLocalizedNumber(value, locale, { maximumFractionDigits: 2 });
+function describeCapacity(interval: BedCapacityInterval, t: TFunction<'ganttChart'>, measurements: Measurements): string {
+  const number = (value: number) => measurements.number(value, 'area', { maximumFractionDigits: 2 });
+  const unit = measurements.unit('area');
   const used = number(interval.knownUsedArea);
   const total = interval.totalArea === null ? null : number(interval.totalArea);
   if (interval.status === 'overallocated' && total !== null) {
-    const amount = t(interval.hasUnknownUsage ? 'capacity.minimumOverallocated' : 'capacity.overallocated', { used, total });
+    const amount = t(interval.hasUnknownUsage ? 'capacity.minimumOverallocated' : 'capacity.overallocated', { used, total, unit });
     return `${amount} ${t('capacity.successionOverlap')}`;
   }
   if (interval.freeArea !== null && total !== null) {
-    return t('capacity.available', { free: number(interval.freeArea), total, used });
+    return t('capacity.available', { free: number(interval.freeArea), total, used, unit });
   }
-  const usedLabel = t(interval.hasUnknownUsage ? 'capacity.minimumUsed' : 'capacity.used', { used });
-  const totalLabel = total === null ? t('capacity.unknownBed') : t('capacity.total', { total });
+  const usedLabel = t(interval.hasUnknownUsage ? 'capacity.minimumUsed' : 'capacity.used', { used, unit });
+  const totalLabel = total === null ? t('capacity.unknownBed') : t('capacity.total', { total, unit });
   return t('capacity.incomplete', { used: usedLabel, total: totalLabel });
 }
 
@@ -64,8 +66,8 @@ export function BedCapacityBand({ timeline, positionDate, onOpenDetails }: {
   positionDate: (date: Date) => number;
   onOpenDetails: (startDay: number | null) => void;
 }) {
-  const { t, i18n } = useTranslation('ganttChart');
-  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
+  const { t } = useTranslation('ganttChart');
+  const measurements = useMeasurements();
   const [hoverStart, setHoverStart] = useState<number | null>(null);
   const positions = useMemo(() => timeline.intervals.map(interval => ({
     interval,
@@ -87,7 +89,7 @@ export function BedCapacityBand({ timeline, positionDate, onOpenDetails }: {
       title={hovered ? <>
         {formatRange(hovered)}
         <br />
-        {describeCapacity(hovered, t, locale)}
+        {describeCapacity(hovered, t, measurements)}
       </> : ''}
       open={Boolean(hovered)}
       onClose={() => setHoverStart(null)}
@@ -158,8 +160,8 @@ export function BedCapacityDetails({ timeline, selectedDay, onClose }: {
   selectedDay: number | null;
   onClose: () => void;
 }) {
-  const { t, i18n } = useTranslation(['ganttChart', 'common']);
-  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
+  const { t } = useTranslation(['ganttChart', 'common']);
+  const measurements = useMeasurements();
   const selectedRef = useRef<HTMLLIElement>(null);
   return (
     <Dialog
@@ -177,7 +179,7 @@ export function BedCapacityDetails({ timeline, selectedDay, onClose }: {
               sx={{ display: 'block', bgcolor: interval.startDay === selectedDay ? 'action.selected' : undefined }}
             >
               <Typography variant="body2" sx={{ fontWeight: 600 }}>{formatRange(interval)}</Typography>
-              <Typography variant="body2">{describeCapacity(interval, t, locale)}</Typography>
+              <Typography variant="body2">{describeCapacity(interval, t, measurements)}</Typography>
             </ListItem>
           ))}
         </List>

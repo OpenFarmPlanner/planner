@@ -17,7 +17,7 @@ import {
   formatExpectedYield,
   formatSeedRateNumber,
   formatSeedUnitLabel,
-  harvestUnitLabel,
+  defaultHarvestUnitLabel,
 } from '../crops/cropDetailFormatters';
 import { cropFieldKind, cropFieldNumber, isSpacingInMeters } from '../crops/cropMeasurements';
 
@@ -305,7 +305,7 @@ export function formatHistoryChangeValue(
       return formatSiteHealthValue('planning_type', value, t);
     }
     if (field === 'default_harvest_unit' && HARVEST_UNITS.some(unit => unit === value)) {
-      return harvestUnitLabel(value, t, measurements);
+      return defaultHarvestUnitLabel(value, t, measurements);
     }
   }
   if (field.endsWith('_unit') && typeof value === 'string') {

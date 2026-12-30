@@ -50,7 +50,7 @@
   "chart": {
     "forecastTable": "Tabla de previsiones",
     "title": "Distribución de rendimientos",
-    "tooltip": "{{period}} · {{crop}}: {{yield}} kg",
+    "tooltip": "{{period}} · {{crop}}: {{yield}} {{unit}}",
     "tooltipPeriod": "Periodo",
     "tooltipYield": "Rendimiento previsto",
     "yearBoundary": "Cambio de año: {{year1}} → {{year2}}"
@@ -96,7 +96,7 @@
     }
   },
   "cropYields": {
-    "title": "Rendimiento por m² y cultivo",
+    "title": "Rendimiento por {{unit}} y cultivo",
     "trend": "Evolución",
     "noTrend": "Sin evolución comparable",
     "unassigned": "Sin asignación"
@@ -139,19 +139,19 @@
     "estimated": "{{value}} de peso estimado",
     "unassigned": "{{value}} sin asignar",
     "assignedPlans": "Series con cosecha asignada ({{count}})",
-    "noAreaYield": "Rendimiento por m² no disponible",
+    "noAreaYield": "Rendimiento por {{unit}} no disponible",
     "noMass": "Peso no disponible",
     "details": "Fechas y observaciones",
     "activityDates": "Fechas de las actividades según la temporada de cultivo",
     "openPlan": "Abrir la serie",
-    "harvestedAreaYield": "Rendimiento por m² de superficie cosechada",
+    "harvestedAreaYield": "Rendimiento por {{unit}} de superficie cosechada",
     "chartTitle": "Cantidades recolectadas por temporada",
     "chartEmpty": "No hay cantidades recolectadas ni previsiones para esta selección.",
     "chartValues": "Rendimiento de {{season}} ({{period}})",
     "partialValue": "Valor parcial",
     "missingMark": "– Valor no disponible",
-    "forecastMassOnly": "Previsión solo en kg",
+    "forecastMassOnly": "Previsión solo en {{unit}}",
     "axis": "Cantidad recolectada ({{unit}})",
-    "tableScope": "Las cantidades cosechadas se atribuyen a la temporada de su fecha de registro. El rendimiento registrado por m² utiliza la superficie total de las series con cosecha asignada."
+    "tableScope": "Las cantidades cosechadas se atribuyen a la temporada de su fecha de registro. El rendimiento registrado por {{unit}} utiliza la superficie total de las series con cosecha asignada."
   }
 }

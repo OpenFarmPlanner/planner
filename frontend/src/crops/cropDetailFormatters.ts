@@ -179,7 +179,7 @@ export function formatSeedUnitLabel(
 }
 
 /** The default harvest unit as a label; a weight reads in the units of the project. */
-export function harvestUnitLabel(
+export function defaultHarvestUnitLabel(
   unit: string,
   t: MeasurementTranslation,
   measurements: Measurements,

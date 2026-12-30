@@ -141,7 +141,7 @@ import {
   expectedYieldUnitLabel,
   formatExpectedYield,
   formatNumber,
-  harvestUnitLabel,
+  defaultHarvestUnitLabel,
 } from './cropDetailFormatters';
 import { usePersistedCropFilters } from './usePersistedCropFilters';
 import { CropTimingWindowsDetail } from './CropTimingWindowsDetail';
@@ -1444,7 +1444,7 @@ const detailSectionGridSx = {
                   <Box>
                     <Typography variant="body2" color="text.secondary">{t('form.defaultHarvestUnit')}</Typography>
                     <Typography variant="body1" sx={getOwnValueSx('default_harvest_unit')}>
-                      {harvestUnitLabel(defaultHarvestUnit, t, measurements)}
+                      {defaultHarvestUnitLabel(defaultHarvestUnit, t, measurements)}
                     </Typography>
                   </Box>
                 )}
