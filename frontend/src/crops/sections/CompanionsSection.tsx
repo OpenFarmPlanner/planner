@@ -349,9 +349,11 @@ function CompanionFormRowFields({
             error={Boolean(errorText)}
             // The shared-pair note is a tooltip on the icon; a phone has no
             // hover, so it is spelled out below the field there.
-            helperText={errorText || coversText || (sharedPairText ? (
-              <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>{sharedPairText}</Box>
-            ) : undefined)}
+            helperText={errorText || coversText ? (
+              <span key="message">{errorText || coversText}</span>
+            ) : sharedPairText ? (
+              <Box key="shared" component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>{sharedPairText}</Box>
+            ) : undefined}
             slotProps={{
               ...params.slotProps,
               input: {

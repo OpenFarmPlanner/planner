@@ -1830,12 +1830,12 @@ export function CropForm({
                   <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1.5, rowGap: 0.5, mt: 0.5 }}>
                     <Typography variant="caption" color="text.secondary" data-testid="public-crop-eppo">
                       {getEppoTaxonUrl(publicSpecies.eppoCode) ? (
-                        <>
+                        <span key="eppo">
                           {t('library.eppoCode')}
                           {': '}
                           <EppoCodeLink code={publicSpecies.eppoCode} variant="caption" />
-                        </>
-                      ) : t('library.speciesEditor.eppoNone')}
+                        </span>
+                      ) : <span key="none">{t('library.speciesEditor.eppoNone')}</span>}
                     </Typography>
                     {publicSpecies.onEdit ? (
                       <Button size="small" variant="outlined" startIcon={<EditIcon />} onClick={publicSpecies.onEdit}>
