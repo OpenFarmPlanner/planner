@@ -14,6 +14,7 @@ import { resetEnglishVariant, setEnglishVariant } from '../i18n/englishVariant';
 import theme from '../theme';
 
 const originalMatchMedia = window.matchMedia;
+const originalLocation = window.location;
 
 function createGuestDemoUser(): AuthUser {
   return {
@@ -92,6 +93,38 @@ function mockMobileTopbarViewport(): void {
       dispatchEvent: vi.fn(),
     })),
   });
+}
+
+function stubWindowLocation(): {
+  replace: ReturnType<typeof vi.fn>;
+  reload: ReturnType<typeof vi.fn>;
+  assign: ReturnType<typeof vi.fn>;
+  setHref: ReturnType<typeof vi.fn>;
+} {
+  const replace = vi.fn();
+  const reload = vi.fn();
+  const assign = vi.fn();
+  const setHref = vi.fn();
+  Object.defineProperty(window, 'location', {
+    configurable: true,
+    value: {
+      get href() { return originalLocation.href; },
+      set href(value: string) { setHref(value); },
+      get origin() { return originalLocation.origin; },
+      get protocol() { return originalLocation.protocol; },
+      get host() { return originalLocation.host; },
+      get hostname() { return originalLocation.hostname; },
+      get port() { return originalLocation.port; },
+      get pathname() { return originalLocation.pathname; },
+      get search() { return originalLocation.search; },
+      get hash() { return originalLocation.hash; },
+      assign,
+      replace,
+      reload,
+      toString: () => originalLocation.toString(),
+    },
+  });
+  return { replace, reload, assign, setHref };
 }
 
 const authState = {
@@ -209,6 +242,10 @@ describe('App', () => {
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
       value: originalMatchMedia,
+    });
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: originalLocation,
     });
   });
 
@@ -842,6 +879,7 @@ describe('App', () => {
   });
 
   it('stays on the current page when switching the active project from the project switcher menu', async () => {
+    const locationStub = stubWindowLocation();
     authState.user = createAuthenticatedUser([
       { project_id: 1, project_name: 'Alpha', role: 'admin' },
       { project_id: 2, project_name: 'Beta', role: 'admin' },
@@ -855,7 +893,10 @@ describe('App', () => {
 
     await waitFor(() => {
       expect(authState.switchActiveProject).toHaveBeenCalledWith(2);
+      expect(locationStub.reload).toHaveBeenCalledTimes(1);
     });
+    expect(locationStub.replace).not.toHaveBeenCalled();
+    expect(locationStub.setHref).not.toHaveBeenCalled();
     expect(window.location.pathname).toBe('/app/anbauplaene');
   });
 
@@ -980,6 +1021,7 @@ describe('App', () => {
   });
 
   it('creates a project from the dialog with only a project name', async () => {
+    const locationStub = stubWindowLocation();
     const user = userEvent.setup();
     authState.user = {
       id: 1,
@@ -1014,8 +1056,125 @@ describe('App', () => {
         name: 'Beta',
         description: '',
       });
+      expect(authState.switchActiveProject).toHaveBeenCalledWith(2);
+      expect(locationStub.reload).toHaveBeenCalledTimes(1);
     });
-    expect(authState.switchActiveProject).toHaveBeenCalledWith(2);
+    expect(locationStub.replace).not.toHaveBeenCalled();
+    expect(locationStub.setHref).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['desktop', mockDesktopViewport],
+    ['mobile', mockMobileTopbarViewport],
+  ] as const)('replaces project selection with the new project overview when creating the first empty project (%s)', async (_viewport, setViewport) => {
+    setViewport();
+    const locationStub = stubWindowLocation();
+    const user = userEvent.setup();
+    let pathnameDuringSwitch: string | null = null;
+    authState.user = createAuthenticatedUser([], null);
+    authState.activeProjectId = null;
+    authState.switchActiveProject.mockImplementationOnce(async () => {
+      pathnameDuringSwitch = window.location.pathname;
+    });
+    window.history.pushState({}, '', '/app/project-selection');
+
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Leeres Projekt anlegen' }));
+    const projectNameInput = await screen.findByRole('textbox', { name: 'Projektname' });
+    await user.type(projectNameInput, 'Erster Hof{Enter}');
+
+    await waitFor(() => {
+      expect(projectApiMocks.create).toHaveBeenCalledWith({
+        name: 'Erster Hof',
+        description: '',
+      });
+      expect(authState.switchActiveProject).toHaveBeenCalledWith(2);
+      expect(locationStub.replace).toHaveBeenCalledWith('/app/dashboard');
+    });
+    expect(pathnameDuringSwitch).toBe('/app/project-selection');
+    expect(locationStub.reload).not.toHaveBeenCalled();
+    expect(locationStub.setHref).not.toHaveBeenCalled();
+  });
+
+  it('opens the new project overview when creating another project from the project selection page', async () => {
+    const locationStub = stubWindowLocation();
+    const user = userEvent.setup();
+    let pathnameDuringSwitch: string | null = null;
+    authState.user = createAuthenticatedUser([{ project_id: 1, project_name: 'Alpha', role: 'admin' }], 1);
+    authState.activeProjectId = 1;
+    authState.switchActiveProject.mockImplementationOnce(async () => {
+      pathnameDuringSwitch = window.location.pathname;
+    });
+    window.history.pushState({}, '', '/app/project-selection');
+
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
+
+    expect(await screen.findByRole('heading', { name: 'Projekt wechseln' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Neues Projekt' }));
+    const projectNameInput = await screen.findByRole('textbox', { name: 'Projektname' });
+    await user.type(projectNameInput, 'Beta{Enter}');
+
+    await waitFor(() => {
+      expect(authState.switchActiveProject).toHaveBeenCalledWith(2);
+      expect(locationStub.replace).toHaveBeenCalledWith('/app/dashboard');
+    });
+    expect(pathnameDuringSwitch).toBe('/app/project-selection');
+    expect(locationStub.reload).not.toHaveBeenCalled();
+    expect(locationStub.setHref).not.toHaveBeenCalled();
+  });
+
+  it('replaces the current project page with the new project overview when creating a project from the project menu', async () => {
+    const locationStub = stubWindowLocation();
+    const user = userEvent.setup();
+    let pathnameDuringSwitch: string | null = null;
+    authState.user = createAuthenticatedUser([{ project_id: 1, project_name: 'Alpha', role: 'admin' }], 1);
+    authState.activeProjectId = 1;
+    authState.switchActiveProject.mockImplementationOnce(async () => {
+      pathnameDuringSwitch = window.location.pathname;
+    });
+    window.history.pushState({}, '', '/app/anbauplaene');
+
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Aktives Projekt wechseln' }));
+    fireEvent.click(await screen.findByText('Neues Projekt'));
+    const projectNameInput = await screen.findByRole('textbox', { name: 'Projektname' });
+    await user.type(projectNameInput, 'Beta{Enter}');
+
+    await waitFor(() => {
+      expect(authState.switchActiveProject).toHaveBeenCalledWith(2);
+      expect(locationStub.replace).toHaveBeenCalledWith('/app/dashboard');
+    });
+    expect(pathnameDuringSwitch).toBe('/app/anbauplaene');
+    expect(locationStub.reload).not.toHaveBeenCalled();
+    expect(locationStub.setHref).not.toHaveBeenCalled();
+  });
+
+  it('closes the create dialog if switching to the newly created project fails', async () => {
+    const locationStub = stubWindowLocation();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const user = userEvent.setup();
+    authState.user = createAuthenticatedUser([], null);
+    authState.activeProjectId = null;
+    authState.switchActiveProject.mockRejectedValueOnce(new Error('switch failed'));
+    window.history.pushState({}, '', '/app/project-selection');
+
+    try {
+      render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Leeres Projekt anlegen' }));
+      const projectNameInput = await screen.findByRole('textbox', { name: 'Projektname' });
+      await user.type(projectNameInput, 'Beta{Enter}');
+
+      await waitFor(() => {
+        expect(screen.queryByRole('heading', { name: 'Projekt anlegen' })).not.toBeInTheDocument();
+      });
+      expect(locationStub.replace).not.toHaveBeenCalled();
+      expect(locationStub.reload).not.toHaveBeenCalled();
+    } finally {
+      consoleErrorSpy.mockRestore();
+    }
   });
 
   it.each([

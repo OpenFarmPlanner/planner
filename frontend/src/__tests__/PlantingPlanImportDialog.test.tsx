@@ -1178,4 +1178,44 @@ describe('PlantingPlanImportDialog', () => {
       + '2 Zeilen mit offener Zuordnung werden ohne Zuordnung ebenfalls übersprungen.',
     );
   });
+
+  it('shows a localized notice when a bed has no area configured for the full-bed default (#3319)', async () => {
+    await i18n.changeLanguage('de');
+    const user = userEvent.setup();
+    vi.mocked(plantingPlanImportAPI.preview).mockResolvedValueOnce({
+      data: {
+        project: { id: 5, name: 'Pilotbetrieb' },
+        active_season: null,
+        can_apply: true,
+        summary: {
+          total: 1, create: 1, duplicate: 0, skipped: 0, error: 0, open_assignment_rows: 0,
+          warning_rows: 1, history_rows: 0, missing_seasons: 0,
+        },
+        seasons: [],
+        missing_seasons: [],
+        unresolved_references: { crops: [], beds: [] },
+        items: [{
+          assignment_open: false, source_sheet: null, source_row: 2, index: 0, status: 'create' as const,
+          season: '2027', season_key: '2027-01-01..2027-12-31', crop_id: 1, crop: 'Tomate', variety: null,
+          bed_id: 2, bed: 'Beet ohne Maße', cultivation_type: 'pre_cultivation',
+          area_usage_sqm: null, planting_date: '2027-05-01', is_history: false,
+          errors: [],
+          warnings: [{
+            code: 'bed_area_unknown', severity: 'warning' as const,
+            detail: 'The selected bed has no area configured; the plan will be imported without an area.',
+            field: 'area_usage_sqm',
+          }],
+        }],
+      } satisfies PlantingPlanImportPreviewResponse,
+    } as never);
+
+    const { container } = render(
+      <PlantingPlanImportDialog open projectId={5} season={null} onClose={vi.fn()} onImported={vi.fn()} />,
+    );
+    await uploadTemplateAndOpenPreview(user, container, 'de');
+
+    expect(screen.getByRole('button', { name: '1 Hinweis anzeigen' })).toBeInTheDocument();
+    expect(screen.getByText('Für das Beet ist keine Fläche hinterlegt; der Anbauplan wird ohne Fläche importiert.'))
+      .toBeInTheDocument();
+  });
 });

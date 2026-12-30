@@ -78,7 +78,7 @@ project.
 | `planned_planting_date` | conditional | ISO `YYYY-MM-DD`, `DD.MM.YYYY`, `DD/MM/YYYY` (day first), or spreadsheet date | Planned sowing/planting date. Every row is expected to carry at least one of `planned_planting_date` or `actual_planting_date`; the importer does not reject a row without either (it is stored without dates). |
 | `planned_harvest_start` | optional | date | Planned harvest start date. |
 | `planned_harvest_end` | optional | date | Planned harvest end date (`>= planned_harvest_start`). |
-| `area_usage_sqm` | optional | positive decimal (`m²`) | Allocated bed area. Defaults to the bed's full area when neither `area_usage_sqm` nor `bed_share` is provided. |
+| `area_usage_sqm` | optional | positive decimal (`m²`) | Allocated bed area. In browser/file imports, defaults to the bed's full area on the plan's date when neither `area_usage_sqm` nor `bed_share` is provided (and the existing bed capacity check applies to that area); if the bed has no known area, the row stays importable without an area and the preview reports `bed_area_unknown`. Rows without a bed keep no area, and API tokens / MCP connections still require `area_usage_sqm` or `bed_share`. |
 | `bed_share` | optional | fraction `0 < x <= 1`, percentage (`50%`) or ratio (`1/2`) | Share of the bed area. Used to compute `area_usage_sqm` when it is absent; if both are provided they are checked for consistency against the bed area. |
 | `actual_planting_date` | conditional | date | Actual recorded sowing/planting date. JSON rows may also carry `actual_sowing_date` and `actual_transplanting_date`; the one matching the cultivation type is used when `actual_planting_date` is absent. |
 | `actual_harvest_start` | optional | date | Actual harvest start date. |
@@ -173,8 +173,8 @@ onboarding (#1641):
   (`actual_only_history_q()` exclusion in `seed_demand.py` and
   `young_plant_demand.py`).
 - Crop rotation and bed capacity findings are shown as non-blocking
-  **information** (`infos`) in the preview and never block importing past
-  seasons.
+  **information** (`infos`) in the preview and never block importing history
+  rows.
 - A perennial gets the clearing date the table proposes: its actual field
   establishment plus the crop's standing time (`_history_clearing_date` in
   `apply.py`). Without a standing time the clearing date stays empty and the
