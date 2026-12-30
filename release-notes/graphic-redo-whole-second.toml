@@ -1,0 +1,28 @@
+id = "graphic-redo-whole-second"
+category = "fixed"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "In der grafischen Ansicht lassen sich rückgängig gemachte Schritte jetzt immer wiederholen. In seltenen Fällen wurde das abgelehnt."
+
+[text.en]
+summary = "In the graphical view, you can now always redo steps you undid. In rare cases, this was refused."
+
+[text.fr]
+summary = "Dans la vue graphique, vous pouvez désormais toujours rétablir les étapes annulées. Dans de rares cas, c'était refusé."
+
+[text.es]
+summary = "En la vista gráfica ya puedes rehacer siempre los pasos deshechos. En casos poco frecuentes se rechazaba."
+
+[text.it]
+summary = "Nella vista grafica ora puoi sempre ripristinare i passaggi annullati. In rari casi l'operazione veniva rifiutata."
+
+[text.pt]
+summary = "Na vista gráfica, já pode refazer sempre os passos anulados. Em casos raros, isso era recusado."
+
+[text.nl]
+summary = "In de grafische weergave kun je ongedaan gemaakte stappen nu altijd opnieuw uitvoeren. In zeldzame gevallen werd dat geweigerd."
+
+[text.sv]
+summary = "I den grafiska vyn kan du nu alltid göra om steg som du har ångrat. I sällsynta fall gick det inte."
