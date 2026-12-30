@@ -88,6 +88,7 @@ import {
 import { getSharedScientificNameConflict } from '../sharedScientificName';
 import { formatSpeciesChangePointer } from '../speciesChangePointer';
 import { formatModeratedContributorLabel } from '../moderatedContributorLabel';
+import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import SortableTableCell from '../components/SortableTableCell';
 import {
   dateSortValue,
@@ -913,6 +914,7 @@ export default function PublicLibraryModerationPage() {
     });
   }, [setSearchParams]);
 
+  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage);
   const formatDate = useCallback((value?: string | null): string => {
     if (!value) {
       return t('library.moderation.unknownDate');
