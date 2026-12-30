@@ -8,7 +8,13 @@ from django.test import TestCase
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from crops.models import CropLibraryApiToken, CropSpecies, CropSpeciesTranslation
+from crops.models import (
+    CropLibraryApiToken,
+    CropSpecies,
+    CropSpeciesTranslation,
+    PlantFamily,
+    PlantFamilyTranslation,
+)
 from crops.permissions import grant_public_library_moderator_access
 from farm.models import Crop, Project, ProjectMembership, PublicCrop
 
@@ -327,6 +333,36 @@ class CropSpeciesEppoApiTest(APITestCase):
                     rows_by_id[self.slicing.id]['search_match'],
                     {'source': 'eppo', 'synonym': ''},
                 )
+
+    def test_public_crop_search_matches_plant_family_botanical_and_localized_names(self) -> None:
+        family, _ = PlantFamily.objects.get_or_create(botanical_name='Apiaceae')
+        PlantFamilyTranslation.objects.update_or_create(
+            family=family,
+            language_code='de',
+            defaults={'name': 'Doldenblütler'},
+        )
+        pub_crop = PublicCrop.objects.create(
+            name='Karotte Familie Test',
+            crop_species=self.slicing,
+            crop_family=family,
+            status=PublicCrop.STATUS_PUBLISHED,
+            created_by=self.moderator,
+        )
+        other_crop = PublicCrop.objects.create(
+            name='Spinat Familie Test',
+            crop_species=self.pickling,
+            status=PublicCrop.STATUS_PUBLISHED,
+            created_by=self.moderator,
+        )
+        self.client.force_authenticate(user=self.user)
+
+        for query in ('Apiaceae', 'apiaceae', 'Doldenblütler', 'doldenblütler'):
+            with self.subTest(query=query):
+                response = self.client.get('/openfarmplanner/api/public-crops/', {'q': query})
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                returned_ids = {row['id'] for row in response.data['results']}
+                self.assertIn(pub_crop.id, returned_ids)
+                self.assertNotIn(other_crop.id, returned_ids)
 
     def test_project_crop_serializer_tabular_export_and_import_ignore_eppo_code(self) -> None:
         self.slicing.eppo_code = 'CUMSA'
