@@ -166,7 +166,7 @@ Markera öppna bidrag (högst 50) och välj **Godkänn … markerade bidrag**. S
 
 Filtren begränsar listan efter person, typ, gröda, inskickningsdatum och AI-förslag.
 
-Ett klick på en kolumnrubrik sorterar listan, ett till klick vänder på ordningen: bidragen efter **Post**, **Typ**, **Föreslagen av** eller **Datum** (i vyn **Avvisade**: **Avvisat**). På smala skärmar väljer du ordningen under **Sortera efter** vid filtren. Även förslagen på växtarter, de borttagna grödorna och moderatoransökningarna kan sorteras. Din webbläsare kommer ihåg ordningen; filtren sparas inte.
+Ett klick på en kolumnrubrik sorterar listan, ett till klick vänder på ordningen: bidragen efter **Post**, **Typ**, **Föreslagen av** eller **Datum** (i vyn **Avvisat**: **Avvisat**). På smala skärmar väljer du ordningen under **Sortera efter** vid filtren. Även förslagen på växtarter, de borttagna grödorna och moderatoransökningarna kan sorteras. Din webbläsare kommer ihåg ordningen; filtren sparas inte.
 
 ### Ändringspaket
 

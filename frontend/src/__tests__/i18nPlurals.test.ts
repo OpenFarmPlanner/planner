@@ -88,4 +88,65 @@ describe('plural texts', () => {
     expect(assignments[2]).toContain(new Intl.NumberFormat(language).format(1_000_000));
     warnings.forEach((label, index) => expect(label).toContain(String(COUNTS[index])));
   });
+
+  it.each([
+    [
+      'de',
+      'Umgang mit 1 abweichendem lokalen Wert (1 Kultur)',
+      'Umgang mit 2 abweichenden lokalen Werten (1 Kultur)',
+      'Umgang mit 2 abweichenden lokalen Werten (2 Kulturen)',
+    ],
+    [
+      'en',
+      'How to handle 1 conflicting local value (1 crop)',
+      'How to handle 2 conflicting local values (1 crop)',
+      'How to handle 2 conflicting local values (2 crops)',
+    ],
+    [
+      'fr',
+      'Gestion de 1 valeur locale en conflit (1 culture)',
+      'Gestion de 2 valeurs locales en conflit (1 culture)',
+      'Gestion de 2 valeurs locales en conflit (2 cultures)',
+    ],
+    [
+      'es',
+      'Cómo tratar 1 valor local en conflicto (1 cultivo)',
+      'Cómo tratar 2 valores locales en conflicto (1 cultivo)',
+      'Cómo tratar 2 valores locales en conflicto (2 cultivos)',
+    ],
+    [
+      'it',
+      'Gestione di 1 valore locale in conflitto (1 coltura)',
+      'Gestione di 2 valori locali in conflitto (1 coltura)',
+      'Gestione di 2 valori locali in conflitto (2 colture)',
+    ],
+    [
+      'pt',
+      'Como tratar 1 valor local em conflito (1 cultura)',
+      'Como tratar 2 valores locais em conflito (1 cultura)',
+      'Como tratar 2 valores locais em conflito (2 culturas)',
+    ],
+    [
+      'nl',
+      'Omgaan met 1 afwijkende lokale waarde (1 gewas)',
+      'Omgaan met 2 afwijkende lokale waarden (1 gewas)',
+      'Omgaan met 2 afwijkende lokale waarden (2 gewassen)',
+    ],
+    [
+      'sv',
+      'Hantering av 1 lokalt värde i konflikt (1 gröda)',
+      'Hantering av 2 lokala värden i konflikt (1 gröda)',
+      'Hantering av 2 lokala värden i konflikt (2 grödor)',
+    ],
+  ])('pluralizes conflict values and crops independently in %s (#3345)', (language, oneOne, twoOne, twoTwo) => {
+    const t = i18n.getFixedT(language, 'crops');
+    const heading = (values: number, crops: number) => t('library.bulkUpdate.conflictStrategyTitle', {
+      count: values,
+      crops: t('library.batchImport.cropCount', { count: crops }),
+    });
+
+    expect(heading(1, 1)).toBe(oneOne);
+    expect(heading(2, 1)).toBe(twoOne);
+    expect(heading(2, 2)).toBe(twoTwo);
+  });
 });

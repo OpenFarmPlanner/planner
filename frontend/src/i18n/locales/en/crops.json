@@ -1738,7 +1738,7 @@
           "rejected": "Rejected",
           "new_replies": "New replies"
         },
-        "rejectedIntro": "Rejected contributions, most recently rejected first. Accidentally rejected contributions can be returned to the pending queue here.",
+        "rejectedIntro": "Accidentally rejected contributions can be returned to the pending queue here.",
         "rejectedEmpty": "No rejected contributions.",
         "viewDetails": "Details",
         "reopen": "Reopen",
@@ -2838,8 +2838,8 @@
         "conflicts": "Conflicting local values",
         "blockedFields": "Fields not applied"
       },
-      "conflictStrategyTitle_one": "How to handle {{count}} conflicting local value ({{crops}} crop)",
-      "conflictStrategyTitle_other": "How to handle {{count}} conflicting local values ({{crops}} crops)",
+      "conflictStrategyTitle_one": "How to handle {{count}} conflicting local value ({{crops}})",
+      "conflictStrategyTitle_other": "How to handle {{count}} conflicting local values ({{crops}})",
       "conflictStrategyScope": "Safe updates and newly filled values apply automatically; locally pinned values always remain protected. This choice applies only to unpinned conflicts.",
       "strategyKeepLocal": "Keep local values",
       "strategyKeepLocalHint": "Preserves your differing values without automatically pinning or publishing them.",
