@@ -4,12 +4,13 @@ import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Crop, HarvestPlanSuggestion, HarvestRecord, YieldComparisonSeason } from '../api/types';
+import type { Crop, HarvestPlanSuggestion, HarvestRecord, IndividualMoveAssessment, YieldComparisonSeason } from '../api/types';
 import { BedCapacityBand } from '../components/gantt/BedCapacityBand';
 import PageHelp from '../components/help/PageHelp';
 import { HarvestDialog } from '../harvests/HarvestDialog';
 import { HarvestRecords } from '../harvests/HarvestRecords';
 import type { BedCapacityTimeline } from '../pages/bedCapacityIntervals';
+import { IndividualMoveDialog } from '../pages/IndividualMoveDialog';
 import { YieldComparisonSummaryPanel } from '../pages/YieldComparisonSummary';
 import { YieldCropMatrix } from '../pages/YieldCropMatrix';
 import { YieldSeasonChart } from '../pages/YieldSeasonChart';
@@ -214,6 +215,19 @@ it('describes the capacity of a bed in ft²', async () => {
   renderUs(<BedCapacityBand timeline={timeline} positionDate={date => date.getTime() / 86_400_000} onOpenDetails={() => undefined} />);
   await user.hover(document.querySelector('[data-capacity-start]')!);
   expect(await screen.findByText(/200 ft² frei von 250 ft² · 50 ft² belegt/)).toBeInTheDocument();
+});
+
+it('names harvests and losses that stop a move of plants in US units', () => {
+  const fact = { id: 1, date: '2026-06-08', plan: 7, action: 'blocked' };
+  renderUs(<IndividualMoveDialog onClose={() => undefined} assessment={{
+    plan: 7, crop: 'Lauch', source: 'Beet 1', destinations: ['Beet 2'], moved: 1, total: 4, records: [
+      { ...fact, key: 'h', kind: 'harvest', quantity: '1.36077711', unit: 'kg', area_sqm: '4.645152' },
+      { ...fact, key: 'l', kind: 'loss', loss_type: 'partial', cause: 'frost', quantity: '0.9290304', unit: 'sqm' },
+    ],
+  } as unknown as IndividualMoveAssessment} />);
+  const dialog = screen.getByRole('dialog');
+  expect(dialog).toHaveTextContent(/3\slb · Beerntete Fläche \(ft²\) · 50/);
+  expect(dialog).toHaveTextContent(/10\sft²/);
 });
 
 it('names the units of the project in the page help of the yield overview', async () => {

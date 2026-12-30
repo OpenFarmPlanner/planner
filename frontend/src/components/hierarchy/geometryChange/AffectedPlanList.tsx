@@ -1,7 +1,7 @@
 import { Box, Link, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
 import type { GeometryChangePreview, HarvestUnit } from '../../../api/types';
-import { harvestUnitLabel } from '../../../harvests/harvestDisplay';
+import { harvestUnitKind, harvestUnitLabel } from '../../../harvests/harvestDisplay';
 import { useTranslation } from '../../../i18n';
 import { plantingPlanDependencyPath } from '../../../planting-plans/plantingPlanDetailRoutes';
 import { formatCalendarDate } from '../../../utils/dateFormat';
@@ -18,10 +18,10 @@ export function AffectedPlanList({ plans, linked, locale, removal = false, delet
 }) {
   const { t } = useTranslation(['hierarchy', 'plantingPlans', 'fields', 'harvests']);
   const measurements = useMeasurements();
-  const harvestAmount = (quantity: number, unit: string) => {
-    const kind = unit === 'kg' ? 'weight' : unit === 'g' ? 'smallWeight' : null;
+  const harvestAmount = (quantity: number, unit: HarvestUnit) => {
+    const kind = harvestUnitKind(unit);
     return kind && measurements.system !== 'metric' ? measurements.text(quantity, kind)
-      : `${formatLocalizedNumber(quantity, locale)} ${harvestUnitLabel(unit as HarvestUnit, t)}`;
+      : `${formatLocalizedNumber(quantity, locale)} ${harvestUnitLabel(unit, t)}`;
   };
   const visible = plans.results.slice(0, 5);
   const remaining = (removal ? plans.results.length : plans.count) - visible.length;
@@ -47,7 +47,7 @@ export function AffectedPlanList({ plans, linked, locale, removal = false, delet
               harvest_start: 'plantingPlans:actualDates.activities.harvestStart', harvest_end: 'plantingPlans:actualDates.activities.harvestEnd',
             };
             const text = fact.kind === 'harvest' ? t('fields:graphical.cropLayout.corrections.harvest', {
-              date: when, quantity: harvestAmount(Number(fact.quantity), String(fact.unit)),
+              date: when, quantity: harvestAmount(Number(fact.quantity), fact.unit as HarvestUnit),
             }) : [t(names[fact.kind]), when, fact.name].filter(Boolean).join(' · ');
             return <li key={index}>{text}{fact.id ? ` (#${fact.id})` : ''}</li>;
           })}
