@@ -366,7 +366,7 @@
         "preview": "{{plants}} plantas terão posições editáveis individualmente. A atribuição anterior de {{area}} {{unit}} será removida.",
         "details": "A cultura, a data de plantação e as tarefas mantêm-se no mesmo plano. Podes desfazer a conversão.",
         "pattern": "Esta disposição não define posições individuais inequívocas.",
-        "precision": "As posições estão demasiado próximas para serem guardadas ao centímetro.",
+        "precision": "As posições estão demasiado próximas para serem guardadas com precisão.",
         "limit": "Um plano de plantas individuais suporta no máximo 1.000 posições de plantas. Divida a plantação em vários planos ou mantenha o padrão de linhas ou área.",
         "protected": "Uma quantidade manual ou trabalho registado impede a conversão deste plano.",
         "geometry": "A disposição não cabe nas dimensões guardadas da sua área de cultivo."

@@ -1,14 +1,31 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
-import { AppBar, Box, Button, IconButton, Menu, MenuItem, Toolbar, Typography } from '@mui/material';
-import { alpha } from '@mui/material/styles';
+import {
+  Alert,
+  AppBar,
+  Box,
+  Button,
+  Divider,
+  IconButton,
+  Menu,
+  MenuItem,
+  Snackbar,
+  Toolbar,
+  Typography,
+  useMediaQuery,
+} from '@mui/material';
+import { alpha, useTheme } from '@mui/material/styles';
 import type { Theme } from '@mui/material/styles';
 import type { SystemStyleObject } from '@mui/system';
+import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
 import MenuIcon from '@mui/icons-material/Menu';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router';
+import type { PublicSession } from '../../auth/usePublicSession';
 import AppIcon from './AppIcon';
 import { PublicLanguageSwitcher } from '../../i18n/LanguageSwitcher';
 import { usePublicPagePath } from '../../seo/usePublicPagePath';
+import { usePublicAccountMenuItems } from './usePublicAccountMenuItems';
+import { useTranslation } from '../../i18n';
 
 // Shared look for the anchor/page nav links: plain black at rest (the brand
 // green read as too heavy for every-link-is-emphasised) with a medium
@@ -94,6 +111,8 @@ interface PublicTopbarProps {
   menuAriaLabel: string;
   navAriaLabel: string;
   signInLabel: string;
+  goToAppLabel: string;
+  session: PublicSession;
 }
 
 function scrollToSection(id: string | null): void {
@@ -119,13 +138,41 @@ export default function PublicTopbar({
   menuAriaLabel,
   navAriaLabel,
   signInLabel,
+  goToAppLabel,
+  session,
 }: PublicTopbarProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const [menuAnchorEl, setMenuAnchorEl] = useState<HTMLElement | null>(null);
+  const { t } = useTranslation('navigation');
+  const [accountAnchorEl, setAccountAnchorEl] = useState<HTMLElement | null>(null);
+  const [signOutFailed, setSignOutFailed] = useState(false);
+  const signInRef = useRef<HTMLAnchorElement>(null);
+  // Phones have no room for a second icon: the account entries join the menu.
+  const theme = useTheme();
+  const isPhone = useMediaQuery(theme.breakpoints.down('sm'));
   const homePath = usePublicPagePath('home');
   const isPageLinkActive = (pageLink: PublicTopbarPageLink): boolean =>
     location.pathname === pageLink.path || location.pathname.startsWith(`${pageLink.path}/`);
+
+  const closeMenus = (): void => {
+    setMenuAnchorEl(null);
+    setAccountAnchorEl(null);
+  };
+
+  const signOut = async (): Promise<void> => {
+    setSignOutFailed(false);
+    try {
+      await session.signOut();
+    } catch {
+      setSignOutFailed(true);
+      return;
+    }
+    closeMenus();
+    // The signed-in controls are gone now; keep the focus nearby.
+    window.setTimeout(() => signInRef.current?.focus());
+  };
+  const accountItems = usePublicAccountMenuItems(session, closeMenus, () => void signOut());
 
   const handleAnchorClick = (event: MouseEvent, id: string | null): void => {
     setMenuAnchorEl(null);
@@ -240,15 +287,37 @@ export default function PublicTopbar({
         <Box sx={{ flexGrow: { xs: 1, lg: 0 } }} />
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.25, sm: 1.5 }, flexShrink: 0 }}>
+          {/* Ahead of the language switcher, so that appearing moves no control. */}
+          {session.user && !isPhone ? (
+            <IconButton
+              aria-label={t('globalMenu.account')}
+              aria-haspopup="menu"
+              aria-expanded={Boolean(accountAnchorEl)}
+              onClick={(event) => setAccountAnchorEl(event.currentTarget)}
+              size="small"
+              sx={{ color: 'primary.main' }}
+            >
+              <AccountCircleOutlinedIcon />
+            </IconButton>
+          ) : null}
           <PublicLanguageSwitcher dense />
           <Button
+            ref={signInRef}
             component={RouterLink}
             to="/login"
+            onClick={session.user ? session.enterApp : undefined}
             variant="contained"
             size="small"
             sx={{ px: { xs: 1.25, sm: 3 }, whiteSpace: 'nowrap' }}
           >
-            {signInLabel}
+            {session.user ? (
+              // Never narrower than the sign-in button, so its neighbours stay
+              // put where the label allows it.
+              <Box component="span" sx={{ display: 'grid', justifyItems: 'center', '& > span': { gridArea: '1 / 1' } }}>
+                <Box component="span" aria-hidden="true" sx={{ visibility: 'hidden' }}>{signInLabel}</Box>
+                <span>{goToAppLabel}</span>
+              </Box>
+            ) : signInLabel}
           </Button>
           <IconButton
             aria-label={menuAriaLabel}
@@ -291,8 +360,22 @@ export default function PublicTopbar({
               {pageLink.label}
             </MenuItem>
           ))}
+          {session.user && isPhone ? [<Divider key="account-divider" />, ...accountItems] : null}
+        </Menu>
+
+        <Menu
+          anchorEl={accountAnchorEl}
+          open={Boolean(accountAnchorEl) && session.user !== null}
+          onClose={() => setAccountAnchorEl(null)}
+        >
+          {accountItems}
         </Menu>
       </Toolbar>
+      <Snackbar open={signOutFailed} autoHideDuration={6000} onClose={() => setSignOutFailed(false)}>
+        <Alert severity="error" onClose={() => setSignOutFailed(false)}>
+          {t('commandPalette.feedback.logoutError')}
+        </Alert>
+      </Snackbar>
     </AppBar>
   );
 }

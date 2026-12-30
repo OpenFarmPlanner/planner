@@ -72,7 +72,7 @@ A biblioteca de culturas contém culturas mantidas pela comunidade, que qualquer
 
 Só os moderadores podem editar diretamente as entradas da biblioteca. Os restantes contribuem a partir das suas próprias culturas; para eles, o botão **Editar** fica desativado.
 
-Cada alteração na biblioteca fica guardada como versão. Em **Discussões** pode falar sobre uma entrada com outras pessoas.
+Cada alteração na biblioteca fica guardada como versão. Um restauro feito por quem não é moderador fica a aguardar a análise da moderação. Em **Discussões** pode falar sobre uma entrada com outras pessoas.
 
 > O ícone junto a uma cultura mostra o estado: ainda não partilhada, atualizada, versão mais recente na biblioteca, diferente da biblioteca, valores não aceites ou a aguardar aprovação.
 

@@ -1,0 +1,27 @@
+id = "3246-library-help-editing"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Die Hilfe der Kulturbibliothek sagt jetzt richtig, dass nur Moderatoren Einträge direkt bearbeiten und andere über ihre eigenen Kulturen beitragen."
+
+[text.en]
+summary = "The crop library help now says correctly that only moderators edit entries directly and everyone else contributes through their own crops."
+
+[text.fr]
+summary = "L’aide de la bibliothèque indique désormais que seuls les modérateurs modifient les fiches ; les autres contribuent via leurs cultures."
+
+[text.es]
+summary = "La ayuda de la biblioteca indica ahora que solo los moderadores editan las fichas; los demás contribuyen desde sus propios cultivos."
+
+[text.it]
+summary = "La guida della biblioteca ora indica che solo i moderatori modificano le voci; gli altri contribuiscono dalle proprie colture."
+
+[text.pt]
+summary = "A ajuda da biblioteca indica agora que só os moderadores editam entradas; os restantes contribuem a partir das suas culturas."
+
+[text.nl]
+summary = "De hulp bij de gewassenbibliotheek zegt nu dat alleen moderators items bewerken; anderen dragen bij via hun eigen gewassen."
+
+[text.sv]
+summary = "Hjälpen för grödbiblioteket säger nu att bara moderatorer redigerar poster direkt; andra bidrar via sina egna grödor."

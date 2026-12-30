@@ -43,7 +43,9 @@ erDiagram
   the `admin` role — enforced in view code (`require_project_admin()` in
   `backend/farm/project_context.py`), not a DB constraint.
 - `Project.unit_system` (`metric` by default, `us_customary`) says in which units
-  clients show and accept measurements. Stored values, calculations and API
+  clients show and accept measurements, set in Project settings > General. The
+  create dialog sends `us_customary` when English (US) is active; every other
+  way to create a project is metric unless the request states it. Stored values, calculations and API
   answers are SI in both cases. Areas, plan rows, canopy and harvest quantities
   are stored finer than they read (`MeasurementDecimalField`), so US amounts are
   exact: [units of measurement](units.md).

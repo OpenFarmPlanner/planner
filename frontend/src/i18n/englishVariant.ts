@@ -2,8 +2,8 @@
  * British or US English: the same texts, different date notation.
  *
  * The variant is not a language: i18next, bundles, content lookups and the
- * backend only ever see `en`. Only `utils/dateFormat.ts` asks which one is
- * active. An explicit choice decides it; with the automatic setting each
+ * backend only ever see `en`. Only `utils/dateFormat.ts` and the units of a new
+ * project ask which one is active. An explicit choice decides it; with the automatic setting each
  * device does, from its browser language and time zone. The time zone is read
  * here only, never stored or sent. Public pages are the same for everyone and
  * therefore always British.
@@ -98,6 +98,11 @@ export function getActiveEnglishVariant(): EnglishVariant {
   return preferredVariant;
 }
 
+/** Whether the interface in this UI language is English (US) right now. */
+export function isUsEnglish(language: string): boolean {
+  return normalizeLanguageTag(language) === 'en' && getActiveEnglishVariant() === US_ENGLISH;
+}
+
 /**
  * The UI language for date helpers, as a value that changes with the variant:
  * use it where memoised results contain formatted or parsed dates.
@@ -105,7 +110,5 @@ export function getActiveEnglishVariant(): EnglishVariant {
 export function useDateLanguage(): string {
   const { i18n: instance } = useTranslation();
   const language = instance.resolvedLanguage ?? instance.language;
-  return normalizeLanguageTag(language) === 'en' && getActiveEnglishVariant() === US_ENGLISH
-    ? US_ENGLISH
-    : language;
+  return isUsEnglish(language) ? US_ENGLISH : language;
 }

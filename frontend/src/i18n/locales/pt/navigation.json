@@ -358,6 +358,7 @@
     "seedDemand": "Ajuda das necessidades de sementes",
     "youngPlantDemand": "Ajuda das necessidades de plantas de viveiro",
     "suppliers": "Ajuda dos fornecedores",
+    "projectSettings": "Ajuda sobre as definições do projeto",
     "moderation": "Ajuda sobre a moderação",
     "openAria": "Abrir {{label}}"
   },
@@ -575,6 +576,7 @@
       "projectName": "projeto,nome,mudar o nome",
       "region": "região,país,alemanha,áustria,suíça,termos",
       "currency": "moeda,euro,franco,preço,orçamento",
+      "units": "unidades,medida,métrico,metros,centímetros,quilogramas,pés,polegadas,libras,estados unidos",
       "bedDefaults": "canteiro,largura do canteiro,comprimento do canteiro,medidas,predefinição",
       "seasonPattern": "época,épocas,ano agrícola,ano,período",
       "scheduling": "planeamento,datas,intervalo,dias,planeamento de culturas",

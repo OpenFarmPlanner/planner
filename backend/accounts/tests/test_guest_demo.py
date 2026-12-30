@@ -155,6 +155,7 @@ class GuestDemoApiTests(TestCase):
                 self.assertEqual(response.status_code, status.HTTP_201_CREATED)
                 self.assertEqual(response.data['ui_language'], sent)
                 project = Project.objects.get(id=response.data['resolved_project_id'])
+                self.assertEqual(project.unit_system, 'metric')
                 self.assertEqual(project.name, DEMO_PROJECT_NAME_EN)
 
     def test_guest_demo_service_normalizes_ui_independently_of_content(self) -> None:

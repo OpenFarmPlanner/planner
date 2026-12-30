@@ -174,4 +174,5 @@ export const PAGE_HELP_MANUAL_CHAPTERS = {
   suppliers: 'purchasing',
   graphical: 'graphic',
   yieldOverview: 'harvest-and-yield',
+  projectSettings: 'projects-and-seasons',
 } as const satisfies Record<string, ManualChapterId>;

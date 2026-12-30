@@ -5,6 +5,10 @@ Un proyecto contiene todos los datos de una finca: superficies, cultivos, series
 - Con el selector de proyectos de la barra superior abres otro proyecto o creas uno con **Nuevo proyecto**.
 - Un proyecto eliminado permanece 30 días en la **Papelera** del selector de proyectos y se puede restaurar hasta entonces.
 
+### Unidades
+
+En **Ajustes del proyecto → General → Unidades**, un administrador elige **Métricas** (m, cm, m², kg) o **Estadounidenses** (ft, in, ft², lb). La elección vale para todas las personas del proyecto y solo cambia cómo se muestran e introducen los valores, ningún valor guardado. Un proyecto creado con **Nuevo proyecto** empieza en unidades métricas, o en estadounidenses si el idioma de la aplicación es **English (US)**. Los archivos de importación y exportación siguen siendo métricos. Este manual usa unidades métricas.
+
 ## Trabajar en equipo
 
 1. Abre el menú de arriba a la derecha y elige **Ajustes del proyecto**.
@@ -14,7 +18,7 @@ Un proyecto contiene todos los datos de una finca: superficies, cultivos, series
 Cada persona del proyecto tiene el rol **Miembro** o **Administrador**; siempre queda al menos un administrador. Los cambios de los demás aparecen sin recargar la página. En **Roles y permisos**, dentro de **Miembros**, puedes abrir la comparación en cualquier momento:
 
 - **Miembro:** ve, crea, edita y elimina los datos habituales del proyecto (superficies de cultivo, cultivos, series, cosechas, tareas y proveedores), gestiona temporadas y el patrón de temporada, exporta los datos del proyecto, consulta la lista de miembros y el historial de versiones, y deshace sus propios desplazamientos en la vista gráfica.
-- **Administrador:** tiene todos los permisos de un miembro y además puede editar los ajustes del proyecto (nombre, términos regionales, moneda predeterminada, medidas predeterminadas de los bancales, planificación de cultivos, biblioteca de cultivos), invitar a personas, revocar invitaciones, cambiar el rol de otros miembros o quitarlos, restaurar versiones anteriores en el historial, y eliminar o restaurar el proyecto en un plazo de 30 días.
+- **Administrador:** tiene todos los permisos de un miembro y además puede editar los ajustes del proyecto (nombre, términos regionales, moneda predeterminada, unidades, medidas predeterminadas de los bancales, planificación de cultivos, biblioteca de cultivos), invitar a personas, revocar invitaciones, cambiar el rol de otros miembros o quitarlos, restaurar versiones anteriores en el historial, y eliminar o restaurar el proyecto en un plazo de 30 días.
 
 El rol **Administrador** solo se aplica a ese proyecto — no a la administración de la plataforma, la moderación de la biblioteca pública de cultivos ni los tokens de API.
 

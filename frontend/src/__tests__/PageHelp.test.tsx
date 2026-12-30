@@ -162,6 +162,19 @@ describe('PageHelp', () => {
     expect(intro).not.toHaveTextContent('m²');
   });
 
+  it('explains bed metres and the plant count in the units of the project (#3231)', async () => {
+    const { unmount } = render(<PageHelp pageKey="plantingPlans" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Hilfe anzeigen' }));
+    expect(await screen.findByText(/3 Reihen à 5 m mit 25 cm Abstand ergeben 15 m Reihen und 3 × 20 = 60 Pflanzen/)).toBeInTheDocument();
+    expect(screen.getByText(/„Beetmeter“.*sonst kg/)).toBeInTheDocument();
+    unmount();
+
+    render(<UsCustomaryProject><PageHelp pageKey="plantingPlans" /></UsCustomaryProject>);
+    fireEvent.click(screen.getByRole('button', { name: 'Hilfe anzeigen' }));
+    expect(await screen.findByText(/3 Reihen à 20 ft mit 12 in Abstand ergeben 60 ft Reihen und 3 × 20 = 60 Pflanzen/)).toBeInTheDocument();
+    expect(screen.getByText(/„Beetfuß“.*sonst lb/)).toBeInTheDocument();
+  });
+
   it('renders compact suppliers help without icon guidance', async () => {
     render(<PageHelp pageKey="suppliers" />);
 

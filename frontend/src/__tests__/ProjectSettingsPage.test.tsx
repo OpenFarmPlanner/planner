@@ -526,6 +526,35 @@ describe('ProjectSettingsPage', () => {
     await waitFor(() => expect(refreshUserMock).toHaveBeenCalled());
   });
 
+  it('switches the units next to the currency and saves only them', async () => {
+    render(<MemoryRouter><ProjectSettingsPage /></MemoryRouter>);
+    const units = await screen.findByRole('combobox', { name: 'Einheiten' });
+    expect(units).toHaveTextContent('Metrisch');
+    const currency = screen.getByRole('combobox', { name: 'Standardwährung für Angebote' });
+    const comboboxes = screen.getAllByRole('combobox');
+    expect(comboboxes.indexOf(units)).toBe(comboboxes.indexOf(currency) + 1);
+
+    fireEvent.mouseDown(units);
+    fireEvent.click(await screen.findByRole('option', { name: 'US-amerikanisch' }));
+    expect(updateProjectMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(updateProjectMock).toHaveBeenCalledWith(1, { unit_system: 'us_customary' }));
+    await waitFor(() => expect(refreshUserMock).toHaveBeenCalled());
+    await expectSuccessSnackbar('Projekteinstellungen gespeichert.');
+  });
+
+  it('shows the units to members without letting them change them', async () => {
+    authState.user = {
+      id: 1,
+      memberships: [{ project_id: 1, project_name: 'Alpha', role: 'member' }],
+    };
+    render(<MemoryRouter><UsCustomaryProject><ProjectSettingsPage /></UsCustomaryProject></MemoryRouter>);
+    const units = await screen.findByRole('combobox', { name: 'Einheiten' });
+    expect(units).toHaveTextContent('US-amerikanisch');
+    expect(units).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('validates editable default bed dimensions and saves blank sides as null', async () => {
     authState.user = {
       id: 1,

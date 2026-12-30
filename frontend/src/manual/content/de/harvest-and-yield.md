@@ -19,7 +19,7 @@ Die erwarteten Erträge stammen aus den Kulturdaten, siehe [Kulturen](manual:cro
 ## Ernten erfassen
 
 1. Öffne **Ernten** und wähle **Ernte hinzufügen**.
-2. Wähle Kultur, Datum und Menge mit Einheit: Kilogramm, Gramm, Stück oder Bund.
+2. Wähle Kultur, Datum und Menge mit Einheit: Kilogramm, Gramm (bei US-amerikanischen Einheiten Pfund, Unzen), Stück oder Bund.
 3. Ordne die Ernte über **Anbauplan zuordnen** einem oder mehreren Anbauplänen zu.
 
 Ist-Erntetermine eines Anbauplans erfasst du auch in der Tabelle der [Anbaupläne](manual:planting-plans#geplant-und-tatsachlich).

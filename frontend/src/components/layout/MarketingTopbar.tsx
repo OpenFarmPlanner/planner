@@ -1,5 +1,6 @@
 import { useTranslation } from '../../i18n';
 import { usePublicPagePath } from '../../seo/usePublicPagePath';
+import type { PublicSession } from '../../auth/usePublicSession';
 import PublicTopbar from './PublicTopbar';
 
 /**
@@ -7,7 +8,7 @@ import PublicTopbar from './PublicTopbar';
  * manual): the landing page's section anchors, then the manual and the about
  * page.
  */
-export default function MarketingTopbar() {
+export default function MarketingTopbar({ session }: { session: PublicSession }) {
   const { t } = useTranslation('home');
   const manualPath = usePublicPagePath('manual');
   const aboutPath = usePublicPagePath('about');
@@ -28,6 +29,8 @@ export default function MarketingTopbar() {
       menuAriaLabel={t('topbar.menuAriaLabel')}
       navAriaLabel={t('topbar.navAriaLabel')}
       signInLabel={t('topbar.signIn')}
+      goToAppLabel={t('topbar.goToApp')}
+      session={session}
     />
   );
 }

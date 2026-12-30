@@ -5,6 +5,10 @@ Un progetto contiene tutti i dati di un’azienda: superfici, colture, serie, ra
 - Con il selettore dei progetti nella barra superiore apri un altro progetto o ne crei uno con **Nuovo progetto**.
 - Un progetto eliminato resta 30 giorni nel **Cestino** del selettore dei progetti e fino ad allora si può ripristinare.
 
+### Unità di misura
+
+In **Impostazioni progetto → Generale → Unità di misura** un amministratore sceglie **Metriche** (m, cm, m², kg) o **Statunitensi** (ft, in, ft², lb). La scelta vale per tutte le persone del progetto e cambia solo la visualizzazione e l’inserimento, nessun valore salvato. Un progetto creato con **Nuovo progetto** parte in unità metriche, o statunitensi se la lingua dell’app è **English (US)**. I file di importazione ed esportazione restano metrici. Questo manuale usa unità metriche.
+
 ## Lavorare in team
 
 1. Apri il menu in alto a destra e scegli **Impostazioni progetto**.
@@ -14,7 +18,7 @@ Un progetto contiene tutti i dati di un’azienda: superfici, colture, serie, ra
 Ogni persona del progetto ha il ruolo **Membro** o **Amministratore**; resta sempre almeno un amministratore. Le modifiche degli altri compaiono senza ricaricare la pagina. Con **Ruoli e permessi** nella sezione **Membri** puoi aprire il confronto in qualsiasi momento:
 
 - **Membro:** visualizza, crea, modifica ed elimina i dati ordinari del progetto (superfici coltivate, colture, serie, raccolte, attività e fornitori), gestisce stagioni e modello di stagione, esporta i dati del progetto, consulta l’elenco dei membri e la cronologia delle versioni e annulla i propri spostamenti nella vista grafica.
-- **Amministratore:** ha tutti i permessi di un membro e può inoltre modificare le impostazioni del progetto (nome, termini regionali, valuta predefinita, dimensioni predefinite delle aiuole, pianificazione colturale, biblioteca delle colture), invitare persone, revocare inviti, cambiare il ruolo di altri membri o rimuoverli, ripristinare versioni precedenti dalla cronologia ed eliminare o ripristinare il progetto entro 30 giorni.
+- **Amministratore:** ha tutti i permessi di un membro e può inoltre modificare le impostazioni del progetto (nome, termini regionali, valuta predefinita, unità di misura, dimensioni predefinite delle aiuole, pianificazione colturale, biblioteca delle colture), invitare persone, revocare inviti, cambiare il ruolo di altri membri o rimuoverli, ripristinare versioni precedenti dalla cronologia ed eliminare o ripristinare il progetto entro 30 giorni.
 
 Il ruolo **Amministratore** vale solo per quel progetto — non per l’amministrazione della piattaforma, la moderazione della biblioteca pubblica delle colture o i token API.
 

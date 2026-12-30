@@ -336,6 +336,7 @@
     "seedDemand": "Hulp voor de zaadbehoefte",
     "youngPlantDemand": "Hulp voor de plantgoedbehoefte",
     "suppliers": "Hulp voor leveranciers",
+    "projectSettings": "Hulp bij projectinstellingen",
     "moderation": "Hulp bij moderatie",
     "openAria": "{{label}} openen"
   },
@@ -552,6 +553,7 @@
       "projectName": "project,naam,hernoemen",
       "region": "regio,land,duitsland,oostenrijk,zwitserland,termen",
       "currency": "valuta,munteenheid,euro,frank,prijs,offerte",
+      "units": "eenheden,maten,metrisch,meters,centimeters,kilogram,voet,inch,pond,vs",
       "bedDefaults": "bed,bedbreedte,bedlengte,afmetingen,standaard",
       "seasonPattern": "seizoen,seizoenen,teeltjaar,jaar,periode",
       "scheduling": "planning,datums,interval,dagen,teeltplanning",

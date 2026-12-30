@@ -336,6 +336,7 @@
     "seedDemand": "Hilfe zu Saatgutbedarf",
     "youngPlantDemand": "Hilfe zu Jungpflanzenbedarf",
     "suppliers": "Hilfe zu Lieferanten",
+    "projectSettings": "Hilfe zu Projekteinstellungen",
     "moderation": "Hilfe zur Moderation",
     "openAria": "{{label}} öffnen"
   },
@@ -552,6 +553,7 @@
       "projectName": "projekt,name,umbenennen",
       "region": "region,land,deutschland,österreich,schweiz,begriffe",
       "currency": "währung,euro,franken,preis,angebot",
+      "units": "einheiten,maßeinheiten,metrisch,meter,zentimeter,kilogramm,fuß,zoll,pfund,usa",
       "bedDefaults": "beet,beetbreite,beetlänge,maße,standard",
       "seasonPattern": "saison,saisonen,anbaujahr,jahr,zeitraum",
       "scheduling": "planung,termine,abstand,tage,anbauplanung",

@@ -350,7 +350,7 @@
         "preview": "{{plants}} Pflanzen erhalten einzeln bearbeitbare Positionen. Die bisherige Flächenzuordnung von {{area}} {{unit}} entfällt.",
         "details": "Kultur, Pflanztermin und Aufgaben bleiben im selben Plan. Die Umwandlung lässt sich rückgängig machen.",
         "pattern": "Die Positionen lassen sich aus diesem Pflanzmuster nicht eindeutig erzeugen.",
-        "precision": "Die Positionen liegen zu dicht beieinander, um sie zentimetergenau zu speichern.",
+        "precision": "Die Positionen liegen zu dicht beieinander, um sie genau zu speichern.",
         "limit": "Ein Einzelpflanzenplan unterstützt höchstens 1.000 Pflanzenpositionen. Teile den Anbau auf mehrere Pläne auf oder behalte das Reihen-/Flächenmuster bei.",
         "protected": "Manuelle Mengen oder erfasste Arbeiten schützen diesen Plan vor der Umwandlung.",
         "geometry": "Das Muster passt nicht in die gespeicherten Maße der Anbaufläche."

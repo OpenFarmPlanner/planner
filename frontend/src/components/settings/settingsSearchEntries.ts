@@ -118,6 +118,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     isAvailable: ({ uiLanguage }) => supportsRegionalCropNames(uiLanguage),
   },
   { id: 'currency', page: 'project', section: 'general', labelKey: 'projectInvitations:projectCurrency.label' },
+  { id: 'units', page: 'project', section: 'general', labelKey: 'projectInvitations:projectUnits.label' },
   { id: 'bedDefaults', page: 'project', section: 'general', labelKey: 'projectInvitations:bedDefaults.title' },
   { id: 'seasonPattern', page: 'project', section: 'season-pattern', labelKey: 'navigation:seasonPattern.title' },
   { id: 'scheduling', page: 'project', section: 'scheduling', labelKey: 'projectInvitations:scheduling.title' },

@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiRequest, loginWithDeterministicProject } from './utils';
+import { apiRequest, loginWithDeterministicProject, selectProjectUnits } from './utils';
 
 // US customary units as a project setting (#3231, docs/units.md): growing areas
 // and planting plans show and accept ft, in and ft², while every stored value
-// stays metric. The setting has no control yet, so the API switches it.
+// stays metric.
 
 type Id = { id: number };
 type SavedBed = Id & { length_m: number; width_m: number; area_sqm: string };
@@ -15,11 +15,6 @@ const header = (page: Page, field: string) => page.locator(`[role="columnheader"
 const written = (page: Page, path: string) => page.waitForResponse(response => (
   new URL(response.url()).pathname === `/api${path}` && ['PATCH', 'PUT', 'POST'].includes(response.request().method())
 ));
-
-async function setUnits(page: Page, unitSystem: 'metric' | 'us_customary') {
-  const projectId = Number(await page.evaluate(() => localStorage.getItem('activeProjectId')));
-  await apiRequest(page, 'PATCH', `/projects/${projectId}/`, { unit_system: unitSystem });
-}
 
 /** A season and a parcel of 400 x 50 ft with a bed of 100 x 2.5 ft, and a crop with 10 x 4 in spacing. */
 async function seedFarm(page: Page) {
@@ -52,7 +47,7 @@ test('a bed of 100 x 2.5 ft keeps its numbers and has exactly 250 ft²', async (
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'us-units-areas', { loginAsAdmin: true });
   const { field } = await seedFarm(page);
-  await setUnits(page, 'us_customary');
+  await selectProjectUnits(page, 'us_customary');
 
   await page.goto('/app/fields-beds');
   await expect(header(page, 'length_m')).toContainText('Länge (ft)');
@@ -83,7 +78,7 @@ test('250 ft² with 10 x 4 in give the plant count of the metric project, and 2.
   const typed = await plan(1, '08');
   const load = (id: number) => apiRequest<SavedPlan>(page, 'GET', `/planting-plans/${id}/`);
   expect((await load(metric.id)).plants_count).toBe(900);
-  await setUnits(page, 'us_customary');
+  await selectProjectUnits(page, 'us_customary');
 
   await page.goto('/app/planting-plans');
   await expect(header(page, 'area_m2')).toContainText('Fläche (ft²)');
@@ -117,7 +112,7 @@ test('five plans of 50 ft² fill the bed, and one more square foot is too much',
   const { plan } = await seedFarm(page);
   for (let count = 0; count < 4; count += 1) await plan(4.645152);
   const last = await plan(0.9290304);
-  await setUnits(page, 'us_customary');
+  await selectProjectUnits(page, 'us_customary');
 
   await page.goto('/app/planting-plans');
   await expect(cell(page, last.id, 'area_m2')).toHaveText('10 ft²');
@@ -144,7 +139,7 @@ test('a crop keeps the inches, ounces and pounds typed into its form', async ({ 
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'us-units-crop', { loginAsAdmin: true });
-  await setUnits(page, 'us_customary');
+  await selectProjectUnits(page, 'us_customary');
   await page.goto('/app/crops');
   await page.getByRole('button', { name: 'Kultur hinzufügen', exact: true }).click();
   const typed: Record<string, string> = {
@@ -194,7 +189,7 @@ test('a metric library entry has no difference to its crop in a US customary pro
     accepted_public_library_terms: true, crop_species_id: species.id, original_language_code: 'de',
   });
   const load = () => apiRequest<Record<string, unknown>>(page, 'GET', `/crops/${crop.id}/`);
-  await setUnits(page, 'us_customary');
+  await selectProjectUnits(page, 'us_customary');
 
   // Saving the form with the same shown number keeps the metric value and the state "up to date".
   await page.goto(`/app/crops?cropId=${crop.id}`);
@@ -245,7 +240,7 @@ test('seed demand is shown in ounces and pounds, packages as they were typed', a
     });
   }
   await page.evaluate(id => localStorage.setItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`, String(id)), season.id);
-  await setUnits(page, 'us_customary');
+  await selectProjectUnits(page, 'us_customary');
 
   await page.goto('/app/seed-demand');
   const cells = (name: string) => page.getByRole('row', { name: new RegExp(`^${name}`) }).getByRole('cell');
@@ -276,7 +271,7 @@ test('switching to US customary units and back changes no stored value', async (
   };
   const before = await values();
 
-  await setUnits(page, 'us_customary');
+  await selectProjectUnits(page, 'us_customary');
   await page.goto('/app/fields-beds');
   await expect(cell(page, metricBed.id, 'length_m')).toHaveText('32,81');
   // Opening and saving a row without a change of its numbers keeps the metric values.
@@ -298,8 +293,9 @@ test('switching to US customary units and back changes no stored value', async (
   await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
   expect(await values()).toEqual(before);
 
-  await setUnits(page, 'metric');
-  await page.reload();
+  await selectProjectUnits(page, 'metric');
+  expect(await values()).toEqual(before);
+  await page.goto('/app/planting-plans');
   await expect(cell(page, first.id, 'area_m2')).toHaveText('3,33 m²');
   await page.goto('/app/fields-beds');
   await expect(cell(page, metricBed.id, 'length_m')).toHaveText('10');
@@ -314,7 +310,7 @@ test.describe('on a phone', () => {
     await loginWithDeterministicProject(page, request, 'us-units-mobile', { loginAsAdmin: true });
     const { plan } = await seedFarm(page);
     const saved = await plan(3.33);
-    await setUnits(page, 'us_customary');
+    await selectProjectUnits(page, 'us_customary');
     const load = () => apiRequest<SavedPlan>(page, 'GET', `/planting-plans/${saved.id}/`);
     const openForm = async () => {
       await page.getByRole('button', { name: /^Aktionen/ }).first().tap();

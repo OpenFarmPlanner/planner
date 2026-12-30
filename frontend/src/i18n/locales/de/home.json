@@ -60,6 +60,7 @@
     "navAriaLabel": "Hauptnavigation",
     "menuAriaLabel": "Menü öffnen",
     "signIn": "Anmelden",
+    "goToApp": "Zur App",
     "nav": {
       "features": "Funktionen",
       "cropLibrary": "Kulturbibliothek",
@@ -214,7 +215,7 @@
       },
       "mobileLanguages": {
         "title": "Mobil und mehrsprachig",
-        "description": "Läuft im Browser, lässt sich als App installieren und spricht acht Sprachen."
+        "description": "Läuft im Browser oder als App, spricht acht Sprachen und zeigt metrische oder US-amerikanische Einheiten."
       }
     }
   },

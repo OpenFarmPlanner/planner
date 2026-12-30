@@ -64,6 +64,7 @@
     "navAriaLabel": "Navegación principal",
     "menuAriaLabel": "Abrir menú",
     "signIn": "Iniciar sesión",
+    "goToApp": "Abrir la aplicación",
     "nav": {
       "features": "Funciones",
       "cropLibrary": "Biblioteca de cultivos",
@@ -218,7 +219,7 @@
       },
       "mobileLanguages": {
         "title": "Móvil y multilingüe",
-        "description": "Funciona en el navegador, se instala como app y habla ocho idiomas."
+        "description": "Funciona en el navegador o como app, habla ocho idiomas y muestra unidades métricas o estadounidenses."
       }
     }
   },

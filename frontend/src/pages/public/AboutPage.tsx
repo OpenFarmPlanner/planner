@@ -2,6 +2,7 @@ import { Box, Container, Divider, Link, Stack, Typography } from '@mui/material'
 import { Trans } from 'react-i18next';
 import { useTranslation } from '../../i18n';
 import MarketingTopbar from '../../components/layout/MarketingTopbar';
+import { usePublicSession } from '../../auth/usePublicSession';
 import PublicFooter from '../../components/layout/PublicFooter';
 import { GITHUB_DISCUSSIONS_URL } from '../../utils/discussionsUrl';
 import { publicAssetUrl } from '../../utils/publicAssetUrl';
@@ -41,10 +42,11 @@ function ZwiebelzopfLink({ children }: { children?: React.ReactNode }) {
  */
 export default function AboutPage() {
   const { t } = useTranslation('home');
+  const session = usePublicSession();
 
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
-      <MarketingTopbar />
+      <MarketingTopbar session={session} />
 
       <Box component="main" sx={{ flex: 1 }}>
         <Container maxWidth="md" sx={{ width: '100%', py: { xs: 5, md: 8 } }}>

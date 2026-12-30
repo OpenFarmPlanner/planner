@@ -19,7 +19,7 @@ Le rese previste provengono dai dati della coltura, vedi [Colture](manual:crops)
 ## Registrare le raccolte
 
 1. Apri **Raccolte** e scegli **Aggiungi raccolta**.
-2. Scegli coltura, data e quantità con un’unità: chilogrammi, grammi, pezzi o mazzi.
+2. Scegli coltura, data e quantità con un’unità: chilogrammi, grammi (libbre, once con unità statunitensi), pezzi o mazzi.
 3. Con **Assegna a un piano di coltivazione** assegni la raccolta a una o più serie.
 
 Puoi registrare le date effettive di raccolta di una serie anche nella [tabella del piano colturale](manual:planting-plans#date-pianificate-ed-effettive).
