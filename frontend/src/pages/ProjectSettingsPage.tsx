@@ -73,6 +73,7 @@ export default function ProjectSettingsPage() {
   const [projectNameError, setProjectNameError] = useState<string | null>(null);
   const [projectRegionDraft, setProjectRegionDraft] = useState<ProjectRegion>('germany');
   const [defaultCurrencyDraft, setDefaultCurrencyDraft] = useState('');
+  const [unitSystemDraft, setUnitSystemDraft] = useState<UnitSystem>('metric');
   const [defaultBedDraft, setDefaultBedDraft] = useState({ length: '', width: '' });
   const [isSavingGeneral, setIsSavingGeneral] = useState(false);
   const [invalidGeneralFocusRequest, setInvalidGeneralFocusRequest] = useState<{
@@ -104,10 +105,11 @@ export default function ProjectSettingsPage() {
   const hasProjectNameChanges = normalizedProjectName !== (activeMembership?.project_name ?? '');
   const hasRegionChanges = showRegionalCropNames && projectRegionDraft !== activeProjectRegion;
   const hasCurrencyChanges = defaultCurrencyDraft !== activeDefaultCurrency;
+  const hasUnitSystemChanges = unitSystemDraft !== system;
   const hasBedLengthChanges = lengthInvalid || defaultBedLength !== activeDefaultBedLength;
   const hasBedWidthChanges = widthInvalid || defaultBedWidth !== activeDefaultBedWidth;
   const hasGeneralChanges = hasProjectNameChanges || hasRegionChanges || hasCurrencyChanges
-    || hasBedLengthChanges || hasBedWidthChanges;
+    || hasUnitSystemChanges || hasBedLengthChanges || hasBedWidthChanges;
   const canDeleteProject = deleteConfirmationText === (activeMembership?.project_name ?? '');
   const canQuickDeleteProjectInDev = import.meta.env.DEV && isProjectAdmin;
 
@@ -185,6 +187,7 @@ export default function ProjectSettingsPage() {
     setProjectNameDraft(activeMembership?.project_name ?? '');
     setProjectRegionDraft(activeProjectRegion);
     setDefaultCurrencyDraft(activeDefaultCurrency);
+    setUnitSystemDraft(system);
     setDefaultBedDraft(bedDimensionsDraft(activeDefaultBedLength, activeDefaultBedWidth, system, numberLocale));
     setProjectNameError(null);
   }, [activeMembership?.project_name, activeProjectRegion, activeDefaultCurrency,
@@ -232,6 +235,7 @@ export default function ProjectSettingsPage() {
     setProjectNameDraft(activeMembership.project_name);
     setProjectRegionDraft(activeProjectRegion);
     setDefaultCurrencyDraft(activeDefaultCurrency);
+    setUnitSystemDraft(system);
     setDefaultBedDraft(bedDimensionsDraft(activeDefaultBedLength, activeDefaultBedWidth, system, numberLocale));
     setProjectNameError(null);
     setGeneralError(null);
@@ -260,6 +264,7 @@ export default function ProjectSettingsPage() {
         ...(hasProjectNameChanges ? { name: normalizedProjectName } : {}),
         ...(hasRegionChanges ? { region: projectRegionDraft } : {}),
         ...(hasCurrencyChanges ? { default_currency: defaultCurrencyDraft } : {}),
+        ...(hasUnitSystemChanges ? { unit_system: unitSystemDraft } : {}),
         ...(hasBedLengthChanges ? { default_bed_length_m: defaultBedLength } : {}),
         ...(hasBedWidthChanges ? { default_bed_width_m: defaultBedWidth } : {}),
       });
@@ -464,6 +469,19 @@ export default function ProjectSettingsPage() {
               disabled={!isProjectAdmin || isSavingGeneral}
               sx={wideSingleColumnFieldSx}
             />
+            <FormControl disabled={!isProjectAdmin || isSavingGeneral} sx={wideSingleColumnFieldSx}>
+              <InputLabel id="project-units-label">{t('projectUnits.label')}</InputLabel>
+              <Select
+                fullWidth
+                labelId="project-units-label"
+                label={t('projectUnits.label')}
+                value={unitSystemDraft}
+                onChange={(event) => setUnitSystemDraft(event.target.value as UnitSystem)}
+              >
+                <MenuItem value="metric">{t('projectUnits.options.metric')}</MenuItem>
+                <MenuItem value="us_customary">{t('projectUnits.options.us_customary')}</MenuItem>
+              </Select>
+            </FormControl>
             <Stack component="fieldset" spacing={1.5} sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
               <Typography component="legend" variant="subtitle2">{t('bedDefaults.title')}</Typography>
               <Typography variant="body2" color="text.secondary">{t('bedDefaults.description')}</Typography>

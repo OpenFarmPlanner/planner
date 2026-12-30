@@ -10,6 +10,7 @@ import { FocusManagerProvider } from '../focus/FocusManager';
 import translations from '@/test-utils/translations';
 import type { AuthUser } from '../auth/types';
 import i18n from '../i18n/config';
+import { resetEnglishVariant, setEnglishVariant } from '../i18n/englishVariant';
 import theme from '../theme';
 
 const originalMatchMedia = window.matchMedia;
@@ -1015,6 +1016,29 @@ describe('App', () => {
       });
     });
     expect(authState.switchActiveProject).toHaveBeenCalledWith(2);
+  });
+
+  it.each([
+    ['en', 'en-US', { unit_system: 'us_customary' }],
+    ['en', 'en-GB', {}],
+    // The variant can stay behind when the language changes; only English reads it.
+    ['de', 'en-US', {}],
+  ] as const)('creates a project in the units of the interface (%s, %s)', async (language, variant, units) => {
+    const user = userEvent.setup();
+    authState.user = createAuthenticatedUser([{ project_id: 1, project_name: 'Alpha', role: 'admin' }], 1);
+    authState.activeProjectId = 1;
+    window.history.pushState({}, '', '/app/dashboard');
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
+    await screen.findByRole('button', { name: 'Aktives Projekt wechseln' });
+    await act(async () => { await i18n.changeLanguage(language); setEnglishVariant(variant); });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: i18n.t('navigation:projectSwitcher.ariaLabel') }));
+      fireEvent.click(await screen.findByText(i18n.t('navigation:projectSwitcher.newProjectAction')));
+      await user.type(await screen.findByRole('textbox', { name: i18n.t('navigation:projectSwitcher.createNameLabel') }), 'Beta{Enter}');
+      await waitFor(() => expect(projectApiMocks.create).toHaveBeenCalledWith({ name: 'Beta', description: '', ...units }));
+    } finally {
+      await act(async () => { resetEnglishVariant(); await i18n.changeLanguage('de'); });
+    }
   });
 
   it('automatically opens onboarding for users without projects', async () => {

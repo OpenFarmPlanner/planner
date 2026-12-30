@@ -336,6 +336,7 @@
     "seedDemand": "Help for seed demand",
     "youngPlantDemand": "Help for young plant demand",
     "suppliers": "Help for suppliers",
+    "projectSettings": "Help for project settings",
     "moderation": "Help with moderation",
     "openAria": "Open {{label}}"
   },
@@ -552,6 +553,7 @@
       "projectName": "project,name,rename",
       "region": "region,country,germany,austria,switzerland,terms",
       "currency": "currency,euro,franc,price,quote",
+      "units": "units,measurement,metric,imperial,metres,centimetres,kilograms,feet,inches,pounds,usa",
       "bedDefaults": "bed,bed width,bed length,dimensions,default",
       "seasonPattern": "season,seasons,growing year,year,period",
       "scheduling": "planning,scheduling,dates,interval,days,crop planning",

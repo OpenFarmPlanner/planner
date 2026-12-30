@@ -1479,7 +1479,7 @@ export interface VersionResponse {
 }
 
 export const projectAPI = {
-  create: (data: { name: string; description?: string }) =>
+  create: (data: { name: string; description?: string; unit_system?: UnitSystem }) =>
     http.post<ProjectPayload>('/projects/', data),
   createDemo: () =>
     http.post<ProjectPayload>('/projects/create-demo/', {}),

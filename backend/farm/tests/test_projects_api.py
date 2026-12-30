@@ -489,6 +489,26 @@ class ProjectsApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data['unit_system'], 'metric')
 
+    def test_new_project_takes_units_from_the_request_and_not_from_the_language(self) -> None:
+        UserProjectSettings.objects.update_or_create(
+            user=self.user, defaults={'ui_language': 'en-US'},
+        )
+        for payload, expected in (
+            ({'name': 'Unstated units'}, 'metric'),
+            ({'name': 'Stated units', 'unit_system': 'us_customary'}, 'us_customary'),
+        ):
+            with self.subTest(payload=payload):
+                response = self.client.post(
+                    '/openfarmplanner/api/projects/', payload, format='json',
+                )
+                self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+                self.assertEqual(response.data['unit_system'], expected)
+        demo = self.client.post(
+            '/openfarmplanner/api/projects/create-demo/', {}, format='json',
+        )
+        self.assertEqual(demo.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(demo.data['unit_system'], 'metric')
+
     def test_bed_defaults_are_optional_project_settings_and_do_not_change_beds(self) -> None:
         project_url = f'/openfarmplanner/api/projects/{self.project.id}/'
         location = Location.objects.create(name='Location', project=self.project)

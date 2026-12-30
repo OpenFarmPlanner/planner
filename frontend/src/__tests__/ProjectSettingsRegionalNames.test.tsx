@@ -161,9 +161,9 @@ describe('ProjectSettingsPage — regional crop-name visibility (#2461)', () => 
       await waitFor(() => expect(document.getElementById('project-general-form')).not.toBeNull());
       const form = getGeneralForm();
       expect(document.getElementById('project-region-label')).toBeNull();
-      // Form contains only Project Name, Currency, and Bed Defaults — no empty wrapper left behind.
-      expect(form.children).toHaveLength(3);
-      expect(within(form).getAllByRole('combobox')).toHaveLength(1);
+      // Form contains only Project Name, Currency, Units, and Bed Defaults — no empty wrapper left behind.
+      expect(form.children).toHaveLength(4);
+      expect(within(form).getAllByRole('combobox')).toHaveLength(2);
     },
   );
 
@@ -175,7 +175,7 @@ describe('ProjectSettingsPage — regional crop-name visibility (#2461)', () => 
     renderPage();
 
     expect(await screen.findByLabelText('Regionale Begriffe')).toHaveTextContent('Österreich');
-    expect(getGeneralForm().children).toHaveLength(4);
+    expect(getGeneralForm().children).toHaveLength(5);
 
     await act(async () => {
       await switchLanguage('nl');
@@ -184,7 +184,7 @@ describe('ProjectSettingsPage — regional crop-name visibility (#2461)', () => 
     await waitFor(() => expect(document.getElementById('project-region-label')).toBeNull());
     expect(screen.queryByText('Regionale benamingen')).not.toBeInTheDocument();
     expect(screen.queryByText(/Bepaalt welke regionale gewassoortnamen/)).not.toBeInTheDocument();
-    expect(getGeneralForm().children).toHaveLength(3);
+    expect(getGeneralForm().children).toHaveLength(4);
     expect(updateProjectMock).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -193,7 +193,7 @@ describe('ProjectSettingsPage — regional crop-name visibility (#2461)', () => 
 
     const restoredControl = await screen.findByLabelText('Regionale Begriffe');
     expect(restoredControl).toHaveTextContent('Österreich');
-    expect(getGeneralForm().children).toHaveLength(4);
+    expect(getGeneralForm().children).toHaveLength(5);
     expect(updateProjectMock).not.toHaveBeenCalled();
   });
 
@@ -254,7 +254,7 @@ describe('ProjectSettingsPage — regional crop-name visibility (#2461)', () => 
     renderPage();
 
     expect(await screen.findByLabelText('Regionale Begriffe')).toHaveTextContent('Österreich');
-    expect(getGeneralForm().children).toHaveLength(4);
+    expect(getGeneralForm().children).toHaveLength(5);
 
     await act(async () => {
       await switchLanguage('nl');
@@ -262,7 +262,7 @@ describe('ProjectSettingsPage — regional crop-name visibility (#2461)', () => 
 
     await waitFor(() => expect(document.getElementById('project-region-label')).toBeNull());
     const form = getGeneralForm();
-    expect(form.children).toHaveLength(3);
+    expect(form.children).toHaveLength(4);
     expect(within(form).getByLabelText('Projectnaam')).toBeInTheDocument();
     expect(within(form).getByRole('combobox', { name: 'Standaardvaluta voor aanbiedingen' })).toBeInTheDocument();
   });

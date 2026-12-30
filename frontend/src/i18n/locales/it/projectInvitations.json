@@ -22,6 +22,13 @@
     "label": "Valuta predefinita delle offerte",
     "automatic": "Secondo la regione del progetto ({{currency}})"
   },
+  "projectUnits": {
+    "label": "Unità di misura",
+    "options": {
+      "metric": "Metriche",
+      "us_customary": "Statunitensi"
+    }
+  },
   "projectRegion": {
     "label": "Termini regionali",
     "help": "Determina quali nomi regionali delle specie coltivate sono mostrati nella biblioteca e nelle viste di pianificazione di questo progetto. Questa impostazione è indipendente dalla lingua dell'interfaccia.",
@@ -69,7 +76,7 @@
       "workspace": "Gestire stagioni e modello di stagione, esportare i dati del progetto, consultare l'elenco dei membri e la cronologia delle versioni e annullare i propri spostamenti nella vista grafica"
     },
     "adminPermissions": {
-      "settings": "Modificare le impostazioni del progetto (nome del progetto, termini regionali, valuta predefinita, dimensioni predefinite delle aiuole e pianificazione colturale)",
+      "settings": "Modificare le impostazioni del progetto (nome del progetto, termini regionali, valuta predefinita, unità di misura, dimensioni predefinite delle aiuole e pianificazione colturale)",
       "members": "Invitare persone, revocare inviti in attesa, cambiare il ruolo di altri membri e rimuovere altri membri (resta sempre almeno un amministratore)",
       "history": "Ripristinare versioni precedenti del progetto dalla cronologia e annullare operazioni raggruppate",
       "projectLifecycle": "Eliminare il progetto, ripristinarlo entro 30 giorni o eliminarlo definitivamente"

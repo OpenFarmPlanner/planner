@@ -22,6 +22,13 @@
     "label": "Moeda predefinida das ofertas",
     "automatic": "Segundo a região do projeto ({{currency}})"
   },
+  "projectUnits": {
+    "label": "Unidades",
+    "options": {
+      "metric": "Métricas",
+      "us_customary": "Norte-americanas"
+    }
+  },
   "projectRegion": {
     "label": "Termos regionais",
     "help": "Determina quais os nomes regionais de espécies cultivadas apresentados neste projeto na biblioteca e nas vistas de planeamento. Esta definição é independente do idioma da interface.",
@@ -69,7 +76,7 @@
       "workspace": "Gerir épocas e o padrão de épocas, exportar os dados do projeto, consultar a lista de membros e o histórico de versões, e anular os próprios deslocamentos na vista gráfica"
     },
     "adminPermissions": {
-      "settings": "Editar definições do projeto (nome do projeto, termos regionais, moeda predefinida, dimensões predefinidas dos canteiros e planeamento de culturas)",
+      "settings": "Editar definições do projeto (nome do projeto, termos regionais, moeda predefinida, unidades, dimensões predefinidas dos canteiros e planeamento de culturas)",
       "members": "Convidar pessoas, revogar convites pendentes, alterar a função de outros membros e remover outros membros (permanece sempre pelo menos um administrador)",
       "history": "Restaurar versões anteriores do projeto a partir do histórico e reverter operações agrupadas",
       "projectLifecycle": "Eliminar o projeto, restaurá-lo no prazo de 30 dias ou eliminá-lo definitivamente"

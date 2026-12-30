@@ -22,6 +22,13 @@
     "label": "Standardvaluta för priser",
     "automatic": "Från projektets region ({{currency}})"
   },
+  "projectUnits": {
+    "label": "Enheter",
+    "options": {
+      "metric": "Metriska",
+      "us_customary": "Amerikanska"
+    }
+  },
   "projectRegion": {
     "label": "Regionala benämningar",
     "help": "Styr vilka regionala namn på grödarter som visas i projektets biblioteks- och planeringsvyer. Inställningen är oberoende av gränssnittets språk.",
@@ -69,7 +76,7 @@
       "workspace": "Hantera säsonger och säsongsmönstret, exportera projektdata, visa medlemslistan och versionshistoriken och ångra egna flyttar i den grafiska vyn"
     },
     "adminPermissions": {
-      "settings": "Ändra projektinställningar (projektnamn, regionala benämningar, standardvaluta, standardmått för bäddar och odlingsplanering)",
+      "settings": "Ändra projektinställningar (projektnamn, regionala benämningar, standardvaluta, enheter, standardmått för bäddar och odlingsplanering)",
       "members": "Bjuda in personer, återkalla väntande inbjudningar, ändra andra medlemmars roller och ta bort andra medlemmar (minst en administratör måste alltid finnas kvar)",
       "history": "Återställa tidigare projektversioner från versionshistoriken och ångra grupperade åtgärder",
       "projectLifecycle": "Ta bort projektet, återställa det inom 30 dagar eller radera det permanent"
