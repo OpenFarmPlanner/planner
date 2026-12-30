@@ -110,6 +110,7 @@ class CropSpecies(models.Model):
     )
     rejection_undo_snapshot = models.JSONField(
         default=dict,
+        null=True,
         blank=True,
         encoder=DjangoJSONEncoder,
         help_text=(

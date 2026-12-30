@@ -16,7 +16,10 @@ class Migration(migrations.Migration):
             name="rejection_undo_expires_at",
             field=models.DateTimeField(
                 blank=True,
-                help_text="Deadline until which the active species rejection can be undone; matches the delayed rejection notifications visibility timestamp (#3400).",
+                help_text=(
+                    "Deadline until which the active species rejection can be undone; "
+                    "matches the delayed rejection notifications visibility timestamp (#3400)."
+                ),
                 null=True,
             ),
         ),
@@ -27,7 +30,12 @@ class Migration(migrations.Migration):
                 blank=True,
                 default=dict,
                 encoder=django.core.serializers.json.DjangoJSONEncoder,
-                help_text="State captured at rejection time so undoing restores the proposal, only the entries and corrections affected by this rejection, and drops held notifications (#3400).",
+                help_text=(
+                    "State captured at rejection time so undoing restores the proposal, "
+                    "only the entries and corrections affected by this rejection, and drops "
+                    "held notifications (#3400)."
+                ),
+                null=True,
             ),
         ),
         migrations.AddField(
@@ -35,7 +43,11 @@ class Migration(migrations.Migration):
             name="rejection_undo_token",
             field=models.CharField(
                 blank=True,
-                help_text="Opaque token returned only to the rejecting moderator to undo an accidental species proposal rejection during the undo window; cleared on undo or later decisions (#3400).",
+                help_text=(
+                    "Opaque token returned only to the rejecting moderator to undo an "
+                    "accidental species proposal rejection during the undo window; cleared on "
+                    "undo or later decisions (#3400)."
+                ),
                 max_length=64,
                 null=True,
             ),
