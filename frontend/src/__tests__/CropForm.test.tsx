@@ -47,6 +47,7 @@ vi.mock('../i18n', async () => {
           template,
         );
       },
+      i18n: { resolvedLanguage: 'de' },
     }),
   };
 });

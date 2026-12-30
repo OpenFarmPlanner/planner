@@ -1,3 +1,4 @@
+/** Labels of measurements take their symbol as `{{unit}}`; `getCropFieldLabel` fills it. */
 export const HISTORY_FIELD_LABEL_KEYS: Record<string, string> = {
   created: 'history.fieldLabels.created',
   name: 'form.name',
@@ -60,7 +61,7 @@ export const HISTORY_FIELD_LABEL_KEYS: Record<string, string> = {
   allow_deviation_delivery_weeks: 'projectInvitations:tabular.field.allow_deviation_delivery_weeks',
   distance_within_row_m: 'form.distanceWithinRowCm',
   row_spacing_m: 'form.rowSpacingCm',
-  estimated_canopy_diameter_m: 'fields:individualPlants.canopy',
+  estimated_canopy_diameter_m: 'form.canopyDiameter',
   rotation_break_years: 'form.rotationBreakYears',
   tags: 'form.tags',
   sowing_depth_m: 'form.sowingDepthCm',

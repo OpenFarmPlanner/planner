@@ -3,34 +3,31 @@ import type { SeedDemand } from '../api/types';
 import {
   formatPackageSelection,
   formatRequiredSeedAmount,
-  formatSeedAmount,
-  formatUnit,
 } from '../pages/seedDemandFormat';
+import { testMeasurements } from './helpers/measurements';
 
 const t = (key: string): string => {
   const labels: Record<string, string> = {
     'seedDemand.unitSeeds': 'Korn',
-    'seedDemand.unitGrams': 'g',
   };
   return labels[key] ?? key;
 };
 
-describe('formatUnit', () => {
-  it('maps unit codes to localized labels', () => {
-    expect(formatUnit('seeds', t)).toBe('Korn');
-    expect(formatUnit('g', t)).toBe('g');
-  });
-});
-
-describe('formatSeedAmount', () => {
-  it('formats numbers with the German locale', () => {
-    expect(formatSeedAmount(1234.5)).toBe('1.234,5');
-  });
-});
+const metric = testMeasurements();
+const us = testMeasurements('us_customary', 'en-US');
 
 describe('formatRequiredSeedAmount', () => {
-  it('always renders two fraction digits', () => {
-    expect(formatRequiredSeedAmount(12)).toBe('12,00');
+  it('always renders two fraction digits in a metric project', () => {
+    expect(formatRequiredSeedAmount(1234.5, 'g', t, metric)).toBe('1.234,50 g');
+    expect(formatRequiredSeedAmount(12, 'seeds', t, metric)).toBe('12,00 Korn');
+  });
+
+  it('shows ounces, and pounds from one pound on, in a project with US customary units', () => {
+    expect(formatRequiredSeedAmount(35.437, 'g', t, us)).toBe('1.25 oz');
+    expect(formatRequiredSeedAmount(1.5, 'g', t, us)).toBe('0.053 oz');
+    expect(formatRequiredSeedAmount(453.59237, 'g', t, us)).toBe('1 lb');
+    expect(formatRequiredSeedAmount(1133.98, 'g', t, us)).toBe('2.5 lb');
+    expect(formatRequiredSeedAmount(12, 'seeds', t, us)).toBe('12.00 Korn');
   });
 });
 
@@ -45,10 +42,10 @@ describe('formatPackageSelection', () => {
       },
     } as unknown as SeedDemand;
 
-    expect(formatPackageSelection(row, t)).toBe('50 g + 1.000 Korn × 3');
+    expect(formatPackageSelection(row, t, metric)).toBe('50 g + 1.000 Korn × 3');
   });
 
   it('returns an empty string when there is no selection', () => {
-    expect(formatPackageSelection({} as SeedDemand, t)).toBe('');
+    expect(formatPackageSelection({} as SeedDemand, t, metric)).toBe('');
   });
 });

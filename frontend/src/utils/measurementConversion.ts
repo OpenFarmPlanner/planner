@@ -51,6 +51,8 @@ interface UsUnit {
   /** Shown decimals; `eighths` additionally keeps 1/8, 3/8, 5/8 and 7/8 at three. */
   decimals: number;
   eighths?: boolean;
+  /** Shows a third decimal below 0.1, where seed packets would read 0. */
+  tenths?: boolean;
   /** Decimals of the metric value that is stored. */
   metricDecimals: number;
 }
@@ -65,17 +67,17 @@ const US_UNITS: Record<MeasurementKind, UsUnit> = {
   smallLength: { factor: 2.54, decimals: 2, eighths: true, metricDecimals: 4 },
   area: { factor: SQUARE_METERS_PER_SQUARE_FOOT, decimals: 2, metricDecimals: 10 },
   weight: { factor: KILOGRAMS_PER_POUND, decimals: 2, metricDecimals: 12 },
-  smallWeight: { factor: GRAMS_PER_OUNCE, decimals: 2, eighths: true, metricDecimals: 3 },
+  smallWeight: { factor: GRAMS_PER_OUNCE, decimals: 2, eighths: true, tenths: true, metricDecimals: 3 },
   yieldPerArea: {
     factor: KILOGRAMS_PER_POUND / SQUARE_METERS_PER_SQUARE_FOOT, decimals: 2, metricDecimals: 3,
   },
   seedWeightPerArea: {
     factor: GRAMS_PER_OUNCE / (100 * SQUARE_METERS_PER_SQUARE_FOOT),
-    decimals: 2, eighths: true, metricDecimals: 6,
+    decimals: 2, eighths: true, tenths: true, metricDecimals: 6,
   },
   seedWeightPerRow: {
     factor: GRAMS_PER_OUNCE / (100 * METERS_PER_FOOT),
-    decimals: 2, eighths: true, metricDecimals: 6,
+    decimals: 2, eighths: true, tenths: true, metricDecimals: 6,
   },
   countPerArea: { factor: 1 / SQUARE_METERS_PER_SQUARE_FOOT, decimals: 2, metricDecimals: 6 },
   countPerRow: { factor: 1 / METERS_PER_FOOT, decimals: 2, metricDecimals: 6 },
@@ -90,6 +92,7 @@ function roundTo(value: number, decimals: number): number {
 }
 
 function displayDecimals(value: number, unit: UsUnit): number {
+  if (unit.tenths && Math.abs(value) < 0.1) return 3;
   const nearestEighth = Math.round(value * 8) / 8;
   return unit.eighths && Math.abs(value - nearestEighth) < EIGHTH_TOLERANCE ? 3 : unit.decimals;
 }

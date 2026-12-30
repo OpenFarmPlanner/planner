@@ -81,6 +81,7 @@ import { buildVarietyInheritanceBaseline, buildVarietyTimingWindowBaseline } fro
 import { normalizeCropIdentityValue } from '../crops/cropIdentity';
 import { CropCompanionEditor } from '../crops/CropCompanionEditor';
 import LoadRetryButton from '../components/LoadRetryButton';
+import { useMeasurements } from '../hooks/useMeasurements';
 
 // Stable identity so the memos downstream do not see a new array on every
 // render while no project is selected.
@@ -88,6 +89,7 @@ const EMPTY_CROPS: Crop[] = [];
 
 function Crops() {
   const { t, i18n } = useTranslation(['crops', 'common']);
+  const measurements = useMeasurements();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const location = useLocation();
@@ -831,7 +833,7 @@ function Crops() {
       setHistoryOpen(false);
       showSnackbar(t('messages.restoreSuccess'), 'success');
     } catch (error) {
-      setHistoryRestoreError(getCropHistoryRestoreError(error, t));
+      setHistoryRestoreError(getCropHistoryRestoreError(error, t, measurements));
     }
   };
 
@@ -879,7 +881,7 @@ function Crops() {
             // values; with one it carries the library values and the same
             // source linking an import would produce.
             const varietyPayload = buildCropSavePayload({
-              ...omitInheritedLibraryValues(crop, firstVariety.libraryLinkValues),
+              ...omitInheritedLibraryValues(crop, firstVariety.libraryLinkValues, measurements),
               link_public_crop: undefined,
               ...(firstVariety.draft ?? {}),
               id: undefined,
@@ -1249,6 +1251,8 @@ function Crops() {
         open={historyOpen}
         scope={historyScope}
         items={historyItems}
+        crops={crops}
+        selectedCropId={selectedCrop?.id}
         isMobile={isMobile}
         restoreError={historyRestoreError}
         onClose={() => setHistoryOpen(false)}
@@ -1267,6 +1271,7 @@ function Crops() {
       {bulkLibraryUpdateTarget ? (
         <CropBulkLibraryUpdateDialog
           target={bulkLibraryUpdateTarget}
+          crops={crops}
           onClose={bulkSelection.closeLibraryUpdateTarget}
           onComplete={result => completeBulkLibraryUpdate(bulkLibraryUpdateTarget.expected_project_id, result)}
           onPartialRefresh={() => {

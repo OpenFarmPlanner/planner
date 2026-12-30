@@ -32,7 +32,7 @@ const VALUE_KEYS: Readonly<Record<string, ValueKeys>> = {
   'crop.creation_origin': keys('crops:bulkDelete.origin', ['manual', 'file_import', 'library_import']),
   'crop_supplier_data.seed_status': keys('crops:form.seedStatusOptions', ['organic', 'in_conversion', 'conventional', 'unknown']),
   'crop_supplier_data.seed_exemption_status': keys('crops:form.seedExemptionStatusOptions', ['approved', 'not_approved', 'not_required', 'unknown']),
-  'seed_package.size_unit': keys('crops:library.page.packageUnits', ['g', 'seeds']),
+  'seed_package.size_unit': { g: 'common:units.grams', seeds: 'crops:library.page.packageUnits.seeds' },
   'crop_task_template.reference_event': keys('dashboard:events', ['propagation_start', 'sowing', 'planting', 'harvest_start', 'harvest_end', 'calendar_date']),
   'crop_task_template.repeat_until': {
     count: 'crops:taskTemplates.count', harvest_start: 'dashboard:events.harvest_start', harvest_end: 'dashboard:events.harvest_end',
@@ -102,6 +102,6 @@ export function projectValueLabels(domain: string, field: string, t: Translate):
   const valueKeys = VALUE_KEYS[`${domain}.${field}`];
   if (valueKeys) return distinct(Object.fromEntries(Object.entries(valueKeys).map(([code, key]) => [code, t(key, { unit: metricUnit('area', t) })])));
   const cropColumn = domain === 'crop' ? CROP_EXCHANGE_COLUMNS[field] : undefined;
-  const labels = cropColumn ? getLocalizedEnumExport(cropColumn, key => t(`crops:${key}`)) : undefined;
+  const labels = cropColumn ? getLocalizedEnumExport(cropColumn, (key, options) => t(key.includes(':') ? key : `crops:${key}`, options)) : undefined;
   return labels && distinct(labels);
 }

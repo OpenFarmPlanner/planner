@@ -242,7 +242,9 @@
     },
     "seedDemand": {
       "title": "Hjälp om utsädesbehovet",
-      "intro": "Här ser du hur mycket utsäde som behövs för den aktiva säsongens odlingsplaner, både för direktsådd och för plantor som du drar upp själv. Beroende på utsädesmängdens enhet använder beräkningen planerad yta (t.ex. g/m²), planerad radlängd eller radavstånd (t.ex. frön/löpmeter) eller önskat antal plantor (t.ex. frön/planta).\n\nUtplantering av inköpta plantor ingår inte här. Du hittar dem under plantbehov. Datum för direktsådd visas direkt på odlingsplanen i odlingskalendern; vyn för förkultivering visar bara plantor som du drar upp själv.",
+      "intro": "Här ser du hur mycket utsäde som behövs för den aktiva säsongens odlingsplaner, både för direktsådd och för plantor som du drar upp själv. Beroende på utsädesmängdens enhet använder beräkningen planerad yta (t.ex. {{weightPerArea}}), planerad radlängd eller radavstånd (t.ex. {{seedsPerRow}}) eller önskat antal plantor (t.ex. frön/planta).\n\nUtplantering av inköpta plantor ingår inte här. Du hittar dem under plantbehov. Datum för direktsådd visas direkt på odlingsplanen i odlingskalendern; vyn för förkultivering visar bara plantor som du drar upp själv.",
+      "seedsPerRunningMeter": "frön/löpmeter",
+      "seedsPerRunningFoot": "frön/{{length}}",
       "symbolsTitle": "Ikoner och reglage",
       "symbols": {
         "supplierSelect": "Välj leverantör för varje gröda",

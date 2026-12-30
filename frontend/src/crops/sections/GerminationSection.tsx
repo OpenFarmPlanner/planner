@@ -1,4 +1,6 @@
-import { LocalizedDecimalField } from '../../components/inputs/LocalizedDecimalField';
+import { MeasurementField } from '../../components/inputs/MeasurementField';
+import { MeasurementRangeField } from '../../components/inputs/MeasurementRangeField';
+import { useMeasurements } from '../../hooks/useMeasurements';
 import { RangeField } from '../../components/inputs/RangeField';
 import { Alert, Box, FormControl, FormHelperText, InputLabel, MenuItem, TextField, Typography } from '@mui/material';
 import type { TFunction } from 'i18next';
@@ -26,10 +28,11 @@ interface Props {
 }
 
 export function GerminationSection({ formData, errors, onChange, t, getFieldHighlightSx, getFieldPinProps }: Props) {
+  const temperatureUnit = useMeasurements().unit('temperature');
   const bound = (field: RangeBoundField, placeholderKey: 'germination.from' | 'germination.to') => ({
     value: formData[field],
     onValueChange: (value: number | null) => onChange(field, value),
-    ariaLabel: t(`germination.fields.${field}`),
+    ariaLabel: t(`germination.fields.${field}`, { unit: temperatureUnit }),
     placeholder: t(placeholderKey),
     adornment: getFieldPinProps?.(field)?.button,
   });
@@ -37,22 +40,24 @@ export function GerminationSection({ formData, errors, onChange, t, getFieldHigh
     label: string,
     lower: RangeBoundField,
     upper: RangeBoundField,
-    numberKind: 'decimal' | 'integer',
-  ) => (
-    <RangeField
-      sx={mergeVarietyFieldSx(
+    measures: 'temperature' | 'days',
+  ) => {
+    const fieldProps = {
+      sx: mergeVarietyFieldSx(
         formGridFieldSx,
         getFieldHighlightSx?.([lower, upper]),
         getFieldPinProps?.(lower)?.fieldSx ?? getFieldPinProps?.(upper)?.fieldSx,
-      )}
-      label={label}
-      numberKind={numberKind}
-      from={bound(lower, 'germination.from')}
-      to={bound(upper, 'germination.to')}
-      error={errors[lower] || errors[upper]}
-      invalidRangeText={t('germination.invalidRange')}
-    />
-  );
+      ),
+      label,
+      from: bound(lower, 'germination.from'),
+      to: bound(upper, 'germination.to'),
+      error: errors[lower] || errors[upper],
+      invalidRangeText: t('germination.invalidRange'),
+    };
+    return measures === 'temperature'
+      ? <MeasurementRangeField kind="temperature" {...fieldProps} />
+      : <RangeField numberKind="integer" {...fieldProps} />;
+  };
   const minTemperaturePin = getFieldPinProps?.('germination_temperature_min_c');
   const requirementSelect = <F extends 'germination_temperature_requirement' | 'germination_light_requirement'>(field: F, options: readonly NonNullable<Crop[F]>[]) => {
     const pin = getFieldPinProps?.(field);
@@ -76,21 +81,22 @@ export function GerminationSection({ formData, errors, onChange, t, getFieldHigh
     <>
       <Typography variant="h6" sx={{ mt: 1 }}>{t('germination.title')}</Typography>
       <Box sx={formGridSx}>
-        {range(t('germination.optimalTemperature'), 'germination_temperature_optimal_min_c', 'germination_temperature_optimal_max_c', 'decimal')}
-        <LocalizedDecimalField
+        {range(t('germination.optimalTemperature', { unit: temperatureUnit }), 'germination_temperature_optimal_min_c', 'germination_temperature_optimal_max_c', 'temperature')}
+        <MeasurementField
+          kind="temperature"
           sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('germination_temperature_min_c'), minTemperaturePin?.fieldSx)}
-          label={t('germination.fields.germination_temperature_min_c')}
+          label={t('germination.fields.germination_temperature_min_c', { unit: temperatureUnit })}
           value={formData.germination_temperature_min_c}
           onValueChange={(value) => onChange('germination_temperature_min_c', value)}
           error={Boolean(errors.germination_temperature_min_c)}
           helperText={errors.germination_temperature_min_c}
           slotProps={{ input: { endAdornment: minTemperaturePin?.endAdornment } }}
         />
-        {range(t('germination.days'), 'germination_days_min', 'germination_days_max', 'integer')}
+        {range(t('germination.days'), 'germination_days_min', 'germination_days_max', 'days')}
         {requirementSelect('germination_temperature_requirement', TEMPERATURE_REQUIREMENTS)}
         {requiresStratification(formData.germination_temperature_requirement) ? <>
-          {range(t('germination.stratificationDays'), 'stratification_days_min', 'stratification_days_max', 'integer')}
-          {range(t('germination.stratificationTemperature'), 'stratification_temperature_min_c', 'stratification_temperature_max_c', 'decimal')}
+          {range(t('germination.stratificationDays'), 'stratification_days_min', 'stratification_days_max', 'days')}
+          {range(t('germination.stratificationTemperature', { unit: temperatureUnit }), 'stratification_temperature_min_c', 'stratification_temperature_max_c', 'temperature')}
         </> : null}
         {requirementSelect('germination_light_requirement', GERMINATION_LIGHT_REQUIREMENTS)}
         <TextField sx={mergeVarietyFieldSx(formGridDoubleColumnSx, getFieldHighlightSx?.('germination_pretreatment'), treatmentPin?.fieldSx)}

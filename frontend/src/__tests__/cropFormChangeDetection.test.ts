@@ -3,8 +3,9 @@ import {
   normalizeCropFormData,
 } from '../crops/cropFormChangeDetection';
 import type { Crop } from '../api/types';
+import { testMeasurements } from './helpers/measurements';
 
-const unchanged = (a: Partial<Crop>, b: Partial<Crop>) => hasEffectiveCropFormChanges(a, b);
+const unchanged = (a: Partial<Crop>, b: Partial<Crop>) => hasEffectiveCropFormChanges(a, b, testMeasurements());
 
 describe('hasEffectiveCropFormChanges', () => {
   it('reports no change for an untouched form', () => {
@@ -20,9 +21,9 @@ describe('hasEffectiveCropFormChanges', () => {
   it('detects adding, moving and clearing only the annual harvest window', () => {
     const original = { annual_harvest_window: '09-01/10-15', first_harvest_delay_years: null };
     const empty = { ...original, annual_harvest_window: '' };
-    expect(hasEffectiveCropFormChanges(empty, original)).toBe(true);
-    expect(hasEffectiveCropFormChanges(original, { ...original, annual_harvest_window: '12-15/02-29' })).toBe(true);
-    expect(hasEffectiveCropFormChanges(original, empty)).toBe(true);
+    expect(hasEffectiveCropFormChanges(empty, original, testMeasurements())).toBe(true);
+    expect(hasEffectiveCropFormChanges(original, { ...original, annual_harvest_window: '12-15/02-29' }, testMeasurements())).toBe(true);
+    expect(hasEffectiveCropFormChanges(original, empty, testMeasurements())).toBe(true);
   });
 
   it('saves health-only edits and distinguishes inheritance from an empty override', () => {
@@ -221,12 +222,14 @@ describe('supplier seed statuses', () => {
     expect(hasEffectiveCropFormChanges(
       { supplier_data: [{ supplier_id: 1 }] },
       { supplier_data: [{ supplier_id: 1, seed_status: 'unknown', seed_exemption_status: 'unknown' }] },
+      testMeasurements(),
     )).toBe(false);
   });
   it.each(['seed_status', 'seed_exemption_status'] as const)('detects changes to %s', (field) => {
     expect(hasEffectiveCropFormChanges(
       { supplier_data: [{ supplier_id: 1 }] },
       { supplier_data: [{ supplier_id: 1, [field]: field === 'seed_status' ? 'organic' : 'approved' }] },
+      testMeasurements(),
     )).toBe(true);
   });
 });

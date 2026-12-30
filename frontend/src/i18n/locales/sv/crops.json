@@ -19,8 +19,8 @@
     "nutrientDemand": "Näringsbehov",
     "growthDaysMin": "Kortaste tillväxttid",
     "growthDaysMax": "Längsta tillväxttid",
-    "yieldMin": "Lägsta avkastning/m²",
-    "yieldMax": "Högsta avkastning/m²",
+    "yieldMin": "Lägsta avkastning/{{area}}",
+    "yieldMax": "Högsta avkastning/{{area}}",
     "toggle": "Filter",
     "reset": "Återställ filter",
     "openAdvanced": "Öppna avancerade filter",
@@ -97,11 +97,7 @@
     "units": {
       "days": "dagar",
       "years": "år",
-      "centimeters": "cm",
-      "grams": "g",
-      "kilograms": "kg",
-      "kgPerSqm": "kg/m²",
-      "kgPerPlant": "kg per planta",
+      "kgPerPlant": "{{unit}} per planta",
       "percent": "%"
     },
     "boolean": {
@@ -109,18 +105,18 @@
       "no": "Nej"
     },
     "seedUnits": {
-      "gPerSqm": "g/m²",
-      "gPerRunningMeter": "g/löpmeter",
-      "seedsPerSqm": "frön/m²",
+      "gPerSqm": "{{weight}}/{{area}}",
+      "gPerRunningMeter": "{{weight}}/löpmeter",
+      "seedsPerSqm": "frön/{{area}}",
       "seedsPerRunningMeter": "frön/löpmeter",
+      "seedsPerRunningFoot": "frön/{{length}}",
       "seedsPerPlant": "frön/planta"
     },
     "packageUnits": {
-      "grams": "g",
       "seeds": "frön"
     },
     "seedingRequirementTypes": {
-      "perSqm": "/m²",
+      "perSqm": "/{{area}}",
       "perPlant": "/planta"
     }
   },
@@ -283,33 +279,37 @@
     "propagationDurationDaysError": "Förkultiveringstiden måste vara minst 0",
     "yieldUnit": "Enhet för avkastning",
     "defaultHarvestUnit": "Standardenhet för skörd",
-    "averageHarvestPieceWeight": "Medelvikt (g per styck)",
-    "averageHarvestBunchWeight": "Medelvikt (g per knippe)",
+    "averageHarvestPieceWeight": "Medelvikt ({{unit}} per styck)",
+    "averageHarvestBunchWeight": "Medelvikt ({{unit}} per knippe)",
     "harvestWeightError": "Ange en vikt större än 0 med högst tre decimaler eller töm fältet.",
     "harvestUnits": {
-      "kg": "Kilogram (kg)",
-      "g": "Gram (g)",
+      "kg": "Kilogram ({{unit}})",
+      "lb": "Pund ({{unit}})",
+      "g": "Gram ({{unit}})",
+      "oz": "Uns ({{unit}})",
       "piece": "Stycken",
       "bunch": "Knippen"
     },
     "yieldUnitPerPlant": "Per planta",
-    "yieldUnitPerSqm": "Per m²",
+    "yieldUnitPerSqm": "Per {{area}}",
     "expectedYield": "Förväntad avkastning",
-    "expectedYieldPerSqm": "Förväntad avkastning (kg/m²)",
-    "expectedYieldPerPlant": "Förväntad avkastning (kg per planta)",
+    "expectedYieldPerSqm": "Förväntad avkastning ({{unit}})",
+    "expectedYieldPerPlant": "Förväntad avkastning ({{unit}} per planta)",
     "expectedYieldChooseUnit": "Välj först enhet för avkastningen.",
-    "expectedYieldPlaceholder": "t.ex. 3,5",
+    "expectedYieldPlaceholder": "t.ex. {{value}}",
     "expectedYieldError": "Den förväntade avkastningen måste vara minst 0",
-    "distanceWithinRowCm": "Plantavstånd (cm)",
-    "distanceWithinRowCmPlaceholder": "t.ex. 40",
+    "distanceWithinRowCm": "Plantavstånd ({{unit}})",
+    "distanceWithinRowCmPlaceholder": "t.ex. {{value}}",
     "distanceWithinRowCmError": "Avståndet måste vara minst 0",
-    "rowSpacingCm": "Radavstånd (cm)",
-    "rowSpacingCmPlaceholder": "t.ex. 60",
+    "rowSpacingCm": "Radavstånd ({{unit}})",
+    "rowSpacingCmPlaceholder": "t.ex. {{value}}",
     "rowSpacingCmError": "Radavståndet måste vara minst 0",
-    "sowingDepthCm": "Sådjup (cm)",
+    "sowingDepthCm": "Sådjup ({{unit}})",
     "sowingDepthCmError": "Sådjupet måste vara minst 0",
-    "sowingDepthMinCm": "Minsta sådjup (cm)",
-    "sowingDepthMaxCm": "Största sådjup (cm)",
+    "sowingDepthMinCm": "Minsta sådjup ({{unit}})",
+    "sowingDepthMaxCm": "Största sådjup ({{unit}})",
+    "canopyDiameter": "Plantans diameter ({{unit}})",
+    "canopyDiameterError": "Ange minst {{limit}} eller lämna fältet tomt.",
     "sowingDepthRangeError": "Det högsta värdet måste vara minst lika stort som det lägsta.",
     "displayColor": "Visningsfärg",
     "displayColorError": "Ogiltigt färgformat. Använd #RRGGBB.",
@@ -338,7 +338,6 @@
     "thousandKernelWeightInvalidNumber": "Ange ett giltigt tal, t.ex. 3,9",
     "packageSizeLabel": "Förpackningsstorlek",
     "addSeedPackage": "Lägg till förpackningsstorlek",
-    "packageSizeHelp": "Förpackningsstorlek i gram.",
     "packageSizeError": "Förpackningsstorleken måste vara minst 0",
     "sowingCalculationSafetyPercentLabel": "Säkerhetspåslag för utsäde (%)",
     "sowingCalculationSafetyPercentPlaceholder": "t.ex. 10",
@@ -354,7 +353,6 @@
     "seedRatePreCultivationValue": "Utplantering: mängd",
     "seedRatePreCultivationUnit": "Utplantering: enhet",
     "packageUnitLabel": "Förpackningsenhet",
-    "packageUnitGram": "g",
     "packageUnitSeeds": "frön",
     "displayColorAria": "Grödans färg",
     "botanicalName": "Latinskt namn",
@@ -517,7 +515,6 @@
       "noMatchingPackageSizes": "Ingen förpackningsstorlek passar det beräknade totala behovet. Kontrollera de förpackningsstorlekar som registrerats för leverantören."
     },
     "unitSeeds": "frön",
-    "unitGrams": "g",
     "columns": {
       "crop": "Gröda",
       "supplier": "Leverantör",
@@ -569,7 +566,7 @@
     "detailColumns": {
       "area": "Odlingsyta",
       "plantingDate": "Planteringsdatum",
-      "areaM2": "Yta (m²)",
+      "areaM2": "Yta ({{unit}})",
       "plantCount": "Antal"
     },
     "contextMenu": {
@@ -1132,24 +1129,12 @@
         "yes": "Ja",
         "no": "Nej"
       },
-      "seedUnits": {
-        "g_per_m2": "g/m²",
-        "g_per_lfm": "g/löpmeter",
-        "seeds_per_m2": "frön/m²",
-        "seeds_per_lfm": "frön/löpmeter",
-        "seeds_per_plant": "frön/planta"
-      },
       "packageUnits": {
-        "g": "g",
         "seeds": "frön"
       },
       "harvestMethods": {
         "perPlant": "Per planta",
-        "perSqm": "Per m²"
-      },
-      "seedingRequirementTypes": {
-        "perSqm": "/m²",
-        "perPlant": "/planta"
+        "perSqm": "Per {{area}}"
       },
       "statusValues": {
         "draft": "Utkast",
@@ -2283,14 +2268,14 @@
           "propagation_duration_days": "Förkultiveringstid (dagar)",
           "harvest_method": "Enhet för avkastning",
           "expected_yield": "Förväntad avkastning",
-          "distance_within_row_m": "Plantavstånd (m)",
-          "row_spacing_m": "Radavstånd (m)",
-          "sowing_depth_m": "Sådjup (m)",
-          "distance_within_row_cm": "Plantavstånd (cm)",
-          "row_spacing_cm": "Radavstånd (cm)",
-          "sowing_depth_cm": "Sådjup (cm)",
-          "sowing_depth_max_m": "Största sådjup (m)",
-          "sowing_depth_max_cm": "Största sådjup (cm)",
+          "distance_within_row_m": "Plantavstånd ({{unit}})",
+          "row_spacing_m": "Radavstånd ({{unit}})",
+          "sowing_depth_m": "Sådjup ({{unit}})",
+          "distance_within_row_cm": "Plantavstånd ({{unit}})",
+          "row_spacing_cm": "Radavstånd ({{unit}})",
+          "sowing_depth_cm": "Sådjup ({{unit}})",
+          "sowing_depth_max_m": "Största sådjup ({{unit}})",
+          "sowing_depth_max_cm": "Största sådjup ({{unit}})",
           "seed_rate_value": "Utsädesmängd",
           "seed_rate_unit": "Enhet för utsädesmängd",
           "seed_rate_by_cultivation": "Utsädesmängd per odlingsmetod",
@@ -2318,9 +2303,9 @@
           "direct_sowing": "Direktsådd",
           "per_plant": "Per planta",
           "per_sqm": "Per kvadratmeter",
-          "g_per_m2": "g/m²",
-          "g_per_lfm": "g/löpmeter",
-          "seeds_per_m2": "Frön/m²",
+          "g_per_m2": "{{weight}}/{{area}}",
+          "g_per_lfm": "{{weight}}/löpmeter",
+          "seeds_per_m2": "Frön/{{area}}",
           "seeds_per_lfm": "Frön/löpmeter",
           "seeds_per_plant": "Frön/planta"
         },
@@ -2894,11 +2879,11 @@
       },
       "groups": {
         "cultivation": "Odlingsmetod",
-        "germination_temperature_optimal": "Optimal groningstemperatur (°C)",
+        "germination_temperature_optimal": "Optimal groningstemperatur ({{unit}})",
         "germination_days": "Groningstid (dagar)",
         "stratification_days": "Stratifieringstid (dagar)",
-        "stratification_temperature": "Stratifieringstemperatur (°C)",
-        "sowing_depth": "Sådjup (cm)",
+        "stratification_temperature": "Stratifieringstemperatur ({{unit}})",
+        "sowing_depth": "Sådjup ({{unit}})",
         "seed_rate": "Utsädesmängd",
         "seeding_requirement": "Utsädesbehov"
       },
@@ -3498,14 +3483,14 @@
       "stratificationTemperature": "Stratifieringstemperatur"
     },
     "title": "Groning",
-    "optimalTemperature": "Optimal groningstemperatur (°C)",
+    "optimalTemperature": "Optimal groningstemperatur ({{unit}})",
     "days": "Groningstid (dagar)",
     "from": "Från",
     "to": "Till",
     "fields": {
-      "germination_temperature_optimal_min_c": "Optimal groningstemperatur från (°C)",
-      "germination_temperature_optimal_max_c": "Optimal groningstemperatur till (°C)",
-      "germination_temperature_min_c": "Lägsta groningstemperatur (°C)",
+      "germination_temperature_optimal_min_c": "Optimal groningstemperatur från ({{unit}})",
+      "germination_temperature_optimal_max_c": "Optimal groningstemperatur till ({{unit}})",
+      "germination_temperature_min_c": "Lägsta groningstemperatur ({{unit}})",
       "germination_days_min": "Groningstid från (dagar)",
       "germination_days_max": "Groningstid till (dagar)",
       "germination_types": "Groningssätt",
@@ -3514,8 +3499,8 @@
       "germination_light_requirement": "Ljusbehov vid groning",
       "stratification_days_min": "Stratifieringstid från (dagar)",
       "stratification_days_max": "Stratifieringstid till (dagar)",
-      "stratification_temperature_min_c": "Stratifieringstemperatur från (°C)",
-      "stratification_temperature_max_c": "Stratifieringstemperatur till (°C)",
+      "stratification_temperature_min_c": "Stratifieringstemperatur från ({{unit}})",
+      "stratification_temperature_max_c": "Stratifieringstemperatur till ({{unit}})",
       "propagation_duration_days": "Förkultiveringstid (dagar)"
     },
     "types": {
@@ -3529,7 +3514,7 @@
     "invalidRange": "Det högsta värdet måste vara minst lika stort som det lägsta.",
     "unknown": "Okänt",
     "stratificationDays": "Stratifieringstid (dagar)",
-    "stratificationTemperature": "Stratifieringstemperatur (°C)",
+    "stratificationTemperature": "Stratifieringstemperatur ({{unit}})",
     "legacyConflict": "Tidigare groningskrav motsäger varandra. Välj lämplig temperaturbehandling och lämpligt ljusbehov. De ursprungliga värdena behålls tills konflikten är löst.",
     "values": {
       "germination_temperature_requirement": {

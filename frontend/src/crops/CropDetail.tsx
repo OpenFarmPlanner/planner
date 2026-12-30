@@ -138,8 +138,10 @@ interface CropDetailProps {
 import {
   formatDistance,
   formatCropDetailRange,
+  expectedYieldUnitLabel,
   formatExpectedYield,
   formatNumber,
+  harvestUnitLabel,
 } from './cropDetailFormatters';
 import { usePersistedCropFilters } from './usePersistedCropFilters';
 import { CropTimingWindowsDetail } from './CropTimingWindowsDetail';
@@ -148,6 +150,8 @@ import { hasAnyDetailValue, hasDetailValue } from './cropDetailFieldVisibility';
 import { canBeSownInMonth } from './timingWindows';
 import { usePlantFamilies } from './plantFamilies';
 import { detailHeaderRowSx, detailHeaderTitleColumnSx, detailHeaderTitleTextSx } from '../components/layout/detailHeaderStyles';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { matchesYieldBounds } from './cropMeasurements';
 
 
 export function CropDetail({
@@ -183,6 +187,7 @@ export function CropDetail({
   onResetColors,
 }: CropDetailProps) {
   const { t, i18n } = useTranslation('crops');
+  const measurements = useMeasurements();
   const currentLanguage = i18n.resolvedLanguage ?? i18n.language;
   const plantFamilies = usePlantFamilies();
   const locale = resolveLocaleFromLanguage(currentLanguage);
@@ -351,8 +356,6 @@ const detailSectionGridSx = {
   const filterForView = useCallback((records: Crop[]) => {
     const parsedGrowthDaysMin = filters.growthDaysMin ? Number(filters.growthDaysMin) : null;
     const parsedGrowthDaysMax = filters.growthDaysMax ? Number(filters.growthDaysMax) : null;
-    const parsedYieldMin = filters.yieldMin ? Number(filters.yieldMin) : null;
-    const parsedYieldMax = filters.yieldMax ? Number(filters.yieldMax) : null;
 
     const selectedSupplierId = filters.selectedSupplierFilter ? Number(filters.selectedSupplierFilter) : null;
     const filterMatchingCrops = records.filter((crop) => {
@@ -381,12 +384,7 @@ const detailSectionGridSx = {
       );
       const nutrientMatches = filters.selectedNutrientFilter.length === 0
         || getEffectiveCropValue(crop, 'nutrient_demand') === filters.selectedNutrientFilter;
-      const effectiveYield = getEffectiveCropValue(crop, 'expected_yield');
-      const yieldValue = typeof effectiveYield === 'number' ? effectiveYield : null;
-      const yieldMatches = (
-        (parsedYieldMin === null || (yieldValue !== null && yieldValue >= parsedYieldMin))
-        && (parsedYieldMax === null || (yieldValue !== null && yieldValue <= parsedYieldMax))
-      );
+      const yieldMatches = matchesYieldBounds(getEffectiveCropValue(crop, 'expected_yield'), filters, measurements);
       const supplierIds = [
         crop.supplier?.id,
         crop.selected_seed_demand_supplier,
@@ -414,7 +412,7 @@ const detailSectionGridSx = {
     return filterCropGroupsForSearch({
       crops: records, filterMatchingCrops, normalizedSearchQuery, matchesSearchQuery: cropMatchesSearchQuery,
     });
-  }, [filters, normalizedSearchQuery]);
+  }, [filters, normalizedSearchQuery, measurements]);
 
   const { filteredCrops, matchingCrops, matchedGroupRowIds } = useMemo(() => filterForView(crops), [crops, filterForView]);
   useLayoutEffect(() => {
@@ -644,8 +642,8 @@ const detailSectionGridSx = {
   const getCropValueSource = useCallback((
     field: keyof Crop,
   ): ValueSource | null => (
-    isSpeciesView ? null : getVarietyOwnValueSource(selectedCrop, selectedSpeciesCrop, field)
-  ), [isSpeciesView, selectedCrop, selectedSpeciesCrop]);
+    isSpeciesView ? null : getVarietyOwnValueSource(selectedCrop, selectedSpeciesCrop, field, measurements)
+  ), [isSpeciesView, measurements, selectedCrop, selectedSpeciesCrop]);
 
   const getCropValue = useCallback(<TValue,>(
     field: keyof Crop,
@@ -687,8 +685,8 @@ const detailSectionGridSx = {
   const sowingDepthMax = getCropValue('sowing_depth_max_cm', selectedCrop?.sowing_depth_max_cm);
   const harvestMethod = getCropValue('harvest_method', selectedCrop?.harvest_method);
   const expectedYield = getCropValue('expected_yield', selectedCrop?.expected_yield);
-  const expectedYieldUnit = harvestMethod === 'per_plant' ? t('detail.units.kgPerPlant')
-    : harvestMethod === 'per_sqm' ? t('detail.units.kgPerSqm') : t('detail.units.kilograms');
+  const expectedYieldUnit = expectedYieldUnitLabel(harvestMethod, t, measurements);
+  const defaultHarvestUnit = getCropValue('default_harvest_unit', selectedCrop?.default_harvest_unit);
   const showSowingDepth = showEmptyRanges || hasAnyDetailValue(sowingDepth, sowingDepthMax);
   const germinationRows = selectedCrop ? getGerminationDetailRows(
     field => getCropValue(field, selectedCrop[field]), showEmptyRanges,
@@ -697,7 +695,9 @@ const detailSectionGridSx = {
     selectedCrop?.source_public_crop && isLibraryFieldPinned(selectedCrop, field)
       ? (
         <LibraryPinIndicator
-          libraryValue={getLibraryPinnedValueLabel(selectedCrop.library_pinned_values ?? {}, field, t)}
+          libraryValue={getLibraryPinnedValueLabel(selectedCrop.library_pinned_values ?? {}, field, t, measurements, {
+            harvest_method: harvestMethod,
+          })}
           t={t}
         />
       )
@@ -1369,7 +1369,7 @@ const detailSectionGridSx = {
                       </Typography>
                       <ValueWithLibraryPin pin={getLibraryPin(field)}>
                         <Typography variant="body1" sx={getOwnValueSx(field)}>
-                          {`${formatDistance(getCropValue(field, selectedCrop[field]), t, locale)} ${t('detail.units.centimeters')}`}
+                          {`${formatDistance(getCropValue(field, selectedCrop[field]), t, measurements)} ${measurements.unit('smallLength')}`}
                         </Typography>
                       </ValueWithLibraryPin>
                     </Box>
@@ -1382,7 +1382,7 @@ const detailSectionGridSx = {
                     </Typography>
                     <ValueWithLibraryPin pin={getLibraryPin('sowing_depth_cm')} secondPin={getLibraryPin('sowing_depth_max_cm')}>
                       <Typography variant="body1" sx={getOwnValueSx('sowing_depth_cm', 'sowing_depth_max_cm')}>
-                        {formatCropDetailRange(sowingDepth, sowingDepthMax, 'centimeters', t, locale)}
+                        {formatCropDetailRange(sowingDepth, sowingDepthMax, 'centimeters', t, measurements)}
                       </Typography>
                     </ValueWithLibraryPin>
                   </Box>
@@ -1395,7 +1395,7 @@ const detailSectionGridSx = {
             {hasAnyDetailValue(
               harvestMethod,
               expectedYield,
-              getCropValue('default_harvest_unit', selectedCrop.default_harvest_unit),
+              defaultHarvestUnit,
               getCropValue('average_harvest_piece_weight_g', selectedCrop.average_harvest_piece_weight_g),
               getCropValue('average_harvest_bunch_weight_g', selectedCrop.average_harvest_bunch_weight_g),
             ) ? (
@@ -1423,7 +1423,7 @@ const detailSectionGridSx = {
                       <Typography variant="body1" sx={getOwnValueSx('harvest_method')}>
                         {harvestMethod === 'per_plant'
                           ? t('form.yieldUnitPerPlant')
-                          : t('form.yieldUnitPerSqm')}
+                          : t('form.yieldUnitPerSqm', { area: measurements.unit('area') })}
                       </Typography>
                     </ValueWithLibraryPin>
                   </Box>
@@ -1435,16 +1435,16 @@ const detailSectionGridSx = {
                     </Typography>
                     <ValueWithLibraryPin pin={getLibraryPin('expected_yield')}>
                       <Typography variant="body1" sx={getOwnValueSx('expected_yield')}>
-                        {formatExpectedYield(expectedYield, t('noData'), locale)} {expectedYieldUnit}
+                        {formatExpectedYield(expectedYield, harvestMethod, t('noData'), measurements)} {expectedYieldUnit}
                       </Typography>
                     </ValueWithLibraryPin>
                   </Box>
                 )}
-                {getCropValue('default_harvest_unit', selectedCrop.default_harvest_unit) && (
+                {defaultHarvestUnit && (
                   <Box>
                     <Typography variant="body2" color="text.secondary">{t('form.defaultHarvestUnit')}</Typography>
                     <Typography variant="body1" sx={getOwnValueSx('default_harvest_unit')}>
-                      {t(`form.harvestUnits.${getCropValue('default_harvest_unit', selectedCrop.default_harvest_unit)}`)}
+                      {harvestUnitLabel(defaultHarvestUnit, t, measurements)}
                     </Typography>
                   </Box>
                 )}
@@ -1455,9 +1455,9 @@ const detailSectionGridSx = {
                   const weight = getCropValue(field, selectedCrop[field]);
                   if (!hasDetailValue(weight)) return null;
                   return <Box key={field}>
-                    <Typography variant="body2" color="text.secondary">{t(label)}</Typography>
+                    <Typography variant="body2" color="text.secondary">{t(label, { unit: measurements.unit('smallWeight') })}</Typography>
                     <ValueWithLibraryPin pin={getLibraryPin(field)}>
-                      <Typography variant="body1" sx={getOwnValueSx(field)}>{formatNumber(Number(weight), t, locale)}</Typography>
+                      <Typography variant="body1" sx={getOwnValueSx(field)}>{measurements.number(Number(weight), 'smallWeight', { maximumFractionDigits: 2 })}</Typography>
                     </ValueWithLibraryPin>
                   </Box>;
                 })}

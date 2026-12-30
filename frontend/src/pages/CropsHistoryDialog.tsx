@@ -21,7 +21,7 @@ import { Link as RouterLink } from 'react-router';
 
 import type { TFunction } from 'i18next';
 
-import type { CropHistoryEntry } from '../api/types';
+import type { Crop, CropHistoryEntry } from '../api/types';
 import {
   formatHistoryChangeValue,
   getHistoryChangeFieldLabel,
@@ -31,17 +31,44 @@ import {
   isCurrentHistoryEntry,
   type HistoryScope,
 } from './cropsHistoryUtils';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { valuesBeforeRevisions } from '../crops/cropMeasurements';
+import { getEffectiveCropValue } from '../crops/varietyValueSource';
 
 type CropsHistoryDialogProps = {
   open: boolean;
   scope: HistoryScope;
   items: CropHistoryEntry[];
+  /** The project's crops: their current values name the unit of older ones. */
+  crops?: readonly Crop[];
+  selectedCropId?: number;
   isMobile: boolean;
   restoreError?: string | null;
   onClose: () => void;
   onRestore: (historyId: number) => void;
   t: TFunction<'crops'>;
 };
+
+/** The crop's values before and after an entry; history lists the newest entry first. */
+function entryCropValues(
+  items: readonly CropHistoryEntry[],
+  index: number,
+  crops: readonly Crop[] | undefined,
+  selectedCropId: number | undefined,
+) {
+  const cropIdOf = (item: CropHistoryEntry) => (
+    item.crop_id ?? (item.object_type === 'crop' ? item.object_id : undefined) ?? selectedCropId
+  );
+  const item = items[index];
+  const cropId = cropIdOf(item);
+  const crop = crops?.find((candidate) => candidate.id === cropId);
+  const newer = items.slice(0, index).filter((candidate) => cropIdOf(candidate) === cropId);
+  const after = valuesBeforeRevisions(
+    { ...crop, harvest_method: getEffectiveCropValue(crop, 'harvest_method') },
+    newer.map((entry) => entry.changes ?? []),
+  );
+  return { after, before: valuesBeforeRevisions(after, [item.changes ?? []]) };
+}
 
 /**
  * Presentational history dialog for the crops page (crop, project and
@@ -52,12 +79,15 @@ export function CropsHistoryDialog({
   open,
   scope,
   items,
+  crops,
+  selectedCropId,
   isMobile,
   restoreError,
   onClose,
   onRestore,
   t,
 }: CropsHistoryDialogProps) {
+  const measurements = useMeasurements();
   const restoreErrorRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (open && restoreError) restoreErrorRef.current?.focus();
@@ -96,6 +126,7 @@ export function CropsHistoryDialog({
               const mobileTitle = getHistoryEntryTitle(item, t);
               const entryMeta = getHistoryEntryMeta(item, t);
               const changes = item.changes ?? [];
+              const { before, after } = entryCropValues(items, index, crops, selectedCropId);
               const changeList = changes.length > 0 ? (
                 <Stack spacing={0.5} sx={{ mt: 0.5 }}>
                   <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
@@ -111,12 +142,12 @@ export function CropsHistoryDialog({
                         sx={{ lineHeight: 1.35 }}
                       >
                         <Typography component="span" variant="caption" sx={{ color: 'text.primary', fontWeight: 600 }}>
-                          {getHistoryChangeFieldLabel(change, t)}
+                          {getHistoryChangeFieldLabel(change, t, measurements)}
                         </Typography>
                         {': '}
                         {change.field === 'created'
-                          ? formatHistoryChangeValue(change.new_value, change.field, t)
-                          : `${formatHistoryChangeValue(change.old_value, change.field, t)} → ${formatHistoryChangeValue(change.new_value, change.field, t)}`}
+                          ? formatHistoryChangeValue(change.new_value, change.field, t, measurements, after)
+                          : `${formatHistoryChangeValue(change.old_value, change.field, t, measurements, before)} → ${formatHistoryChangeValue(change.new_value, change.field, t, measurements, after)}`}
                       </Typography>
                     ))}
                   </Stack>

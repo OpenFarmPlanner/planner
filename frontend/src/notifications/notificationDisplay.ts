@@ -7,6 +7,9 @@
  */
 
 import type { TFunction } from 'i18next';
+import { getActiveUnitSystem } from '../utils/activeUnitSystem';
+import { createMeasurements } from '../utils/measurements';
+import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import type { AppNotification, PublicCropFieldChange } from '../api/types';
 import { formatPublicCropFieldChanges } from '../crop-library/components/publicCropLibrary/formatters';
 import { MODERATION_PAGE_PATH, moderationTabPath } from '../crop-library/moderationTabs';
@@ -15,6 +18,10 @@ import { ACCOUNT_SETTINGS_PATH } from '../components/settings/settingsSearchEntr
 import { getCropFieldLabel } from '../pages/cropsHistoryUtils';
 import { SPECIES_REVIEW_PARAM } from '../crops/speciesReview/speciesReviewModel';
 import { formatCalendarDate } from '../utils/dateFormat';
+
+const activeMeasurements = (t: TFunction) => (
+  createMeasurements(getActiveUnitSystem(), getActiveFormattingLocale(), t)
+);
 
 /**
  * `context`, with any `changed_fields` diff rendered into a `changes` string.
@@ -38,7 +45,7 @@ function buildMessageContext(
   }
   return {
     ...context,
-    changes: formatPublicCropFieldChanges(changedFields as PublicCropFieldChange[], tCrops),
+    changes: formatPublicCropFieldChanges(changedFields as PublicCropFieldChange[], tCrops, activeMeasurements(tCrops)),
   };
 }
 
@@ -197,7 +204,7 @@ export function formatGroupOutcomes(
   if (!Array.isArray(groups)) return [];
   const outcomes = groups.filter(isGroupOutcome);
   const label = (outcome: NotificationGroupOutcome): string => (
-    outcome.fields.map((field) => getCropFieldLabel(field, tCrops as TFunction<'crops'>)).join(' / ')
+    outcome.fields.map((field) => getCropFieldLabel(field, tCrops as TFunction<'crops'>, activeMeasurements(tCrops))).join(' / ')
   );
   return (['accept', 'reject'] as const).flatMap((decision) => {
     const key = decision === 'accept' ? 'reviewFeedback.accepted' : 'reviewFeedback.rejected';

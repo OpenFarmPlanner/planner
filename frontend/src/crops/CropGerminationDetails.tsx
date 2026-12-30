@@ -6,6 +6,7 @@ import { formatGerminationValue, type GerminationDetailField, type getGerminatio
 import type { ValueSource } from './CropSeedDetails';
 import { ValueWithLibraryPin } from './LibraryPinIndicator';
 import { varietySpecificValueHighlightSx } from './varietyValueAccent';
+import { useMeasurements } from '../hooks/useMeasurements';
 
 export function CropGerminationDetails({ rows, source, pin, valueEndAdornment, gridSx, t, locale }: {
   rows: ReturnType<typeof getGerminationDetailRows>;
@@ -16,6 +17,7 @@ export function CropGerminationDetails({ rows, source, pin, valueEndAdornment, g
   t: TFunction<'crops'>;
   locale: string;
 }) {
+  const measurements = useMeasurements();
   return (
     <Box component="section" aria-label={t('germination.title')}>
       <Typography variant="h6" gutterBottom>{t('germination.title')}</Typography>
@@ -31,7 +33,7 @@ export function CropGerminationDetails({ rows, source, pin, valueEndAdornment, g
               <Typography variant="body2" color="text.secondary">{labelText}</Typography>
               <ValueWithLibraryPin pin={lowerPin ?? endAdornment} secondPin={lowerPin ? (upperPin ?? endAdornment) : upperPin}>
                 <Typography sx={[ownValue ? varietySpecificValueHighlightSx : {}, { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }]}>
-                  {row.unit ? formatCropDetailRange(lower, upper, row.unit, t, locale)
+                  {row.unit ? formatCropDetailRange(lower, upper, row.unit, t, measurements)
                     : formatGerminationValue(row.field, lower, t, locale)}
                 </Typography>
               </ValueWithLibraryPin>

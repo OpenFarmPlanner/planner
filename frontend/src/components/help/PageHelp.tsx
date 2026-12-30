@@ -50,6 +50,7 @@ import { AppTooltip } from '../AppTooltip';
 import { CropLibraryStatusCircle } from '../../crops/CropLibraryStatusIcon';
 import { PAGE_HELP_MANUAL_CHAPTERS } from '../../manual/manualChapters';
 import { ManualChapterLink } from '../../manual/ManualChapterLink';
+import { useMeasurements } from '../../hooks/useMeasurements';
 
 export type HelpPageKey =
   | 'dashboard'
@@ -231,7 +232,15 @@ export default function PageHelp({ pageKey, ariaLabel, tooltip }: PageHelpProps)
     return translated.map((point) => String(point));
   }, [hasI18nKey, pageKey, t]);
 
-  const intro = t(`pages.${pageKey}.intro`, { defaultValue: '' });
+  const measurements = useMeasurements();
+  // The seed demand page explains itself with example seed rates.
+  const seedRateExamples = pageKey === 'seedDemand' ? {
+    weightPerArea: measurements.unit('seedWeightPerArea'),
+    seedsPerRow: measurements.system === 'metric'
+      ? t('pages.seedDemand.seedsPerRunningMeter')
+      : t('pages.seedDemand.seedsPerRunningFoot', { length: measurements.unit('length') }),
+  } : {};
+  const intro = t(`pages.${pageKey}.intro`, { defaultValue: '', ...seedRateExamples });
 
   const sections = useMemo(() => {
     if (!hasI18nKey(`help:pages.${pageKey}.sections`)) {

@@ -9,6 +9,7 @@ import { buildPlantFamilyFilterOptions, usePlantFamilies } from '../../crops/pla
 import { SEED_TYPE_OPTIONS, SEED_TYPE_UNKNOWN_FILTER, SEED_TYPE_UNKNOWN_LABEL_KEY } from '../../crops/seedType';
 import { getNutrientDemandLabel } from '../../crops/nutrientDemand';
 import { PlantHealthField } from '../../crops/sections/PlantHealthField';
+import { YieldFilterFields } from '../../crops/YieldFilterFields';
 
 interface PublicCropFiltersPopoverProps {
   anchorEl: HTMLElement | null;
@@ -123,18 +124,7 @@ export function PublicCropFiltersPopover({
         onValueChange={(value) => onFilterChange('growthDaysMax', value)}
         inputMode="numeric"
       />
-      <FilterNumberField
-        label={t('filters.yieldMin')}
-        value={filters.yieldMin}
-        onValueChange={(value) => onFilterChange('yieldMin', value)}
-        inputMode="decimal"
-      />
-      <FilterNumberField
-        label={t('filters.yieldMax')}
-        value={filters.yieldMax}
-        onValueChange={(value) => onFilterChange('yieldMax', value)}
-        inputMode="decimal"
-      />
+      <YieldFilterFields bounds={filters} onBoundChange={onFilterChange} />
     </FilterPopoverShell>
   );
 }

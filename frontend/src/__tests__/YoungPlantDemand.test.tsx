@@ -7,6 +7,7 @@ import { CommandProvider } from '../commands/CommandProvider';
 import { FocusManagerProvider } from '../focus/FocusManager';
 import i18n from '../i18n';
 import type { YoungPlantDemand } from '../api/types';
+import { UsCustomaryProject } from './helpers/unitSystem';
 import { DEFAULT_RESERVE_PERCENT, clampReservePercent, readStoredReservePercent } from '../pages/youngPlantDemandReserve';
 
 const { listMock } = vi.hoisted(() => ({ listMock: vi.fn() }));
@@ -65,7 +66,7 @@ const kohlrabiRow: YoungPlantDemand = {
   plans: [{ ...lettuceRow.plans[0], plan_id: 13, plant_count: null, calculation_blockers: ['missing_plant_spacing'] }],
 };
 
-const renderPage = () => render(
+const renderPage = (wrapper?: typeof UsCustomaryProject) => render(
   <MemoryRouter>
     <FocusManagerProvider>
       <CommandProvider>
@@ -73,6 +74,7 @@ const renderPage = () => render(
       </CommandProvider>
     </FocusManagerProvider>
   </MemoryRouter>,
+  { wrapper },
 );
 
 describe('Swedish planting weeks', () => {
@@ -137,6 +139,18 @@ describe('YoungPlantDemandPage', () => {
 
     expect(await screen.findByText('Feld | Beet 2')).toBeInTheDocument();
     expect(screen.getByText('80')).toBeInTheDocument();
+    expect(screen.getByText('Fläche (m²)')).toBeInTheDocument();
+  });
+
+  it('shows the plan areas in ft² in a project with US customary units (#3231)', async () => {
+    listMock.mockResolvedValue({ data: { count: 1, next: null, previous: null, results: [lettuceRow] } });
+    renderPage(UsCustomaryProject);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Anbaupläne anzeigen' }));
+
+    expect(await screen.findByText('Fläche (ft²)')).toBeInTheDocument();
+    expect(screen.getByText('32,29')).toBeInTheDocument();
+    expect(screen.queryByText(/m²/)).not.toBeInTheDocument();
   });
 
   it('shows a hint instead of a silent zero when the plant count cannot be calculated', async () => {

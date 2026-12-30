@@ -12,6 +12,7 @@ import { PlantHealthChips } from '../crops/PlantHealthChips';
 import { normalizePlantHealthSelections, collectLocalPlantHealth, matchesPlantHealthFilter, readPlantHealthFilter } from '../crops/plantHealth';
 import { PlantHealthRelationshipsDialog } from '../crops/PlantHealthRelationshipsDialog';
 import i18n from '../i18n/config';
+import { testMeasurements } from './helpers/measurements';
 
 const { listMock, createMock, mapMock } = vi.hoisted(() => ({ listMock: vi.fn(), createMock: vi.fn(), mapMock: vi.fn() }));
 vi.mock('../crop-library/plant-health/api', () => ({ plantHealthAPI: { list: listMock, create: createMock } }));
@@ -247,13 +248,13 @@ describe('explicit publication mappings', () => {
 it('retains unsaved private names when linking a draft and compares only official identities', () => {
   const local = { entries: [{ name: 'Private draft' }] };
   const official = { entries: [{ name: 'Same display', catalogue_identity: ID }] };
-  expect(planLibraryLink({ plant_health: local }, { plant_health: official }).fills.plant_health).toEqual({ entries: [...local.entries, ...official.entries] });
+  expect(planLibraryLink({ plant_health: local }, { plant_health: official }, testMeasurements()).fills.plant_health).toEqual({ entries: [...local.entries, ...official.entries] });
   const current = { entries: [...local.entries, { name: 'Old snapshot', catalogue_identity: OTHER_ID }] };
-  const plan = planLibraryLink({ plant_health: current }, { plant_health: official });
+  const plan = planLibraryLink({ plant_health: current }, { plant_health: official }, testMeasurements());
   expect(plan.conflicts).toHaveLength(1);
   expect(pickLibraryChoices(plan.conflicts, { plant_health: 'library' }).plant_health).toEqual({ entries: [...local.entries, ...official.entries] });
   expect(pickLibraryChoices(plan.conflicts, { plant_health: 'mine' })).toEqual({});
-  expect(planLibraryLink({ plant_health: { entries: [...local.entries, { name: 'Different language', catalogue_identity: ID }] } }, { plant_health: official }).conflicts).toEqual([]);
+  expect(planLibraryLink({ plant_health: { entries: [...local.entries, { name: 'Different language', catalogue_identity: ID }] } }, { plant_health: official }, testMeasurements()).conflicts).toEqual([]);
 });
 
 it('maps inherited names explicitly on the named general culture without writing the variety', async () => {
@@ -292,11 +293,11 @@ it('offers an explicit general-culture edit link when inherited source data is u
 it('keeps explicit empty overrides distinct from inheritance while preserving private names on library choices', () => {
   const empty = { entries: [] };
   const referenced = { entries: [{ name: 'Snapshot', catalogue_identity: ID }] };
-  const plan = planLibraryLink({ plant_health: empty }, { plant_health: referenced });
+  const plan = planLibraryLink({ plant_health: empty }, { plant_health: referenced }, testMeasurements());
   expect(plan.conflicts).toHaveLength(1);
   expect(pickLibraryChoices(plan.conflicts, { plant_health: 'mine' })).toEqual({});
-  expect(planLibraryLink({ plant_health: null }, { plant_health: empty }).fills.plant_health).toEqual(empty);
-  expect(planLibraryLink({ plant_health: empty }, { plant_health: empty }).conflicts).toEqual([]);
+  expect(planLibraryLink({ plant_health: null }, { plant_health: empty }, testMeasurements()).fills.plant_health).toEqual(empty);
+  expect(planLibraryLink({ plant_health: empty }, { plant_health: empty }, testMeasurements()).conflicts).toEqual([]);
 });
 
 describe('plant-health filters and sourced host inspection', () => {

@@ -6,6 +6,7 @@ import {
   type PublicCropFilterState,
 } from '../crop-library/publicCropFilters';
 import type { PublicCrop } from '../api/types';
+import { testMeasurements } from './helpers/measurements';
 
 const crop = (overrides: Partial<PublicCrop> = {}): PublicCrop => ({
   id: 1, name: 'Tomate', ...overrides,
@@ -79,30 +80,32 @@ describe('getPublicCropFilterOptions', () => {
 
 describe('matchesPublicCropFilters', () => {
   it('matches everything when no filter is set', () => {
-    expect(matchesPublicCropFilters(crop(), EMPTY_PUBLIC_CROP_FILTERS)).toBe(true);
+    expect(matchesPublicCropFilters(crop(), EMPTY_PUBLIC_CROP_FILTERS, testMeasurements())).toBe(true);
   });
 
   describe('attribute filters', () => {
     it('matches an exact crop family', () => {
-      expect(matchesPublicCropFilters(crop({ crop_family: 'Nachtschatten' }), filters({ cropFamily: 'Nachtschatten' }))).toBe(true);
-      expect(matchesPublicCropFilters(crop({ crop_family: 'Doldenblütler' }), filters({ cropFamily: 'Nachtschatten' }))).toBe(false);
+      expect(matchesPublicCropFilters(crop({ crop_family: 'Nachtschatten' }), filters({ cropFamily: 'Nachtschatten' }), testMeasurements())).toBe(true);
+      expect(matchesPublicCropFilters(crop({ crop_family: 'Doldenblütler' }), filters({ cropFamily: 'Nachtschatten' }), testMeasurements())).toBe(false);
     });
 
     it('requires equality, so one family is not matched by a longer one', () => {
       // The options come from the data, so a shorter name can be a prefix of a longer one.
       expect(matchesPublicCropFilters(
-        crop({ crop_family: 'Nachtschattengewächse' }), filters({ cropFamily: 'Nachtschatten' }),
+        crop({ crop_family: 'Nachtschattengewächse' }),
+        filters({ cropFamily: 'Nachtschatten' }),
+        testMeasurements(),
       )).toBe(false);
-      expect(matchesPublicCropFilters(crop({ variety: 'Roma VF' }), filters({ variety: 'Roma' }))).toBe(false);
+      expect(matchesPublicCropFilters(crop({ variety: 'Roma VF' }), filters({ variety: 'Roma' }), testMeasurements())).toBe(false);
     });
 
     it('excludes a crop with the attribute missing', () => {
-      expect(matchesPublicCropFilters(crop({}), filters({ cropFamily: 'Nachtschatten' }))).toBe(false);
+      expect(matchesPublicCropFilters(crop({}), filters({ cropFamily: 'Nachtschatten' }), testMeasurements())).toBe(false);
     });
 
     it('filters by variety and nutrient demand too', () => {
-      expect(matchesPublicCropFilters(crop({ variety: 'Roma' }), filters({ variety: 'Roma' }))).toBe(true);
-      expect(matchesPublicCropFilters(crop({ nutrient_demand: 'high' }), filters({ nutrientDemand: 'low' }))).toBe(false);
+      expect(matchesPublicCropFilters(crop({ variety: 'Roma' }), filters({ variety: 'Roma' }), testMeasurements())).toBe(true);
+      expect(matchesPublicCropFilters(crop({ nutrient_demand: 'high' }), filters({ nutrientDemand: 'low' }), testMeasurements())).toBe(false);
     });
   });
 
@@ -111,6 +114,7 @@ describe('matchesPublicCropFilters', () => {
       expect(matchesPublicCropFilters(
         crop({ cultivation_types: ['direct_sowing'] } as Partial<PublicCrop>),
         filters({ cultivationType: 'direct_sowing' }),
+        testMeasurements(),
       )).toBe(true);
     });
 
@@ -118,6 +122,7 @@ describe('matchesPublicCropFilters', () => {
       expect(matchesPublicCropFilters(
         crop({ cultivation_type: 'pre_cultivation' } as Partial<PublicCrop>),
         filters({ cultivationType: 'pre_cultivation' }),
+        testMeasurements(),
       )).toBe(true);
     });
 
@@ -125,6 +130,7 @@ describe('matchesPublicCropFilters', () => {
       expect(matchesPublicCropFilters(
         crop({ cultivation_types: ['direct_sowing'], cultivation_type: 'pre_cultivation' } as Partial<PublicCrop>),
         filters({ cultivationType: 'pre_cultivation' }),
+        testMeasurements(),
       )).toBe(false);
     });
 
@@ -132,70 +138,74 @@ describe('matchesPublicCropFilters', () => {
       const bothFilter = filters({ cultivationType: 'both' });
 
       expect(matchesPublicCropFilters(
-        crop({ cultivation_types: ['direct_sowing', 'pre_cultivation'] } as Partial<PublicCrop>), bothFilter,
+        crop({ cultivation_types: ['direct_sowing', 'pre_cultivation'] } as Partial<PublicCrop>),
+        bothFilter,
+        testMeasurements(),
       )).toBe(true);
       expect(matchesPublicCropFilters(
-        crop({ cultivation_types: ['direct_sowing'] } as Partial<PublicCrop>), bothFilter,
+        crop({ cultivation_types: ['direct_sowing'] } as Partial<PublicCrop>),
+        bothFilter,
+        testMeasurements(),
       )).toBe(false);
     });
 
     it('excludes a crop with no cultivation type at all', () => {
-      expect(matchesPublicCropFilters(crop({}), filters({ cultivationType: 'direct_sowing' }))).toBe(false);
+      expect(matchesPublicCropFilters(crop({}), filters({ cultivationType: 'direct_sowing' }), testMeasurements())).toBe(false);
     });
   });
 
   describe('numeric ranges', () => {
     it('applies a minimum, inclusively', () => {
-      expect(matchesPublicCropFilters(crop({ growth_duration_days: 30 }), filters({ growthDaysMin: '30' }))).toBe(true);
-      expect(matchesPublicCropFilters(crop({ growth_duration_days: 29 }), filters({ growthDaysMin: '30' }))).toBe(false);
+      expect(matchesPublicCropFilters(crop({ growth_duration_days: 30 }), filters({ growthDaysMin: '30' }), testMeasurements())).toBe(true);
+      expect(matchesPublicCropFilters(crop({ growth_duration_days: 29 }), filters({ growthDaysMin: '30' }), testMeasurements())).toBe(false);
     });
 
     it('applies a maximum, inclusively', () => {
-      expect(matchesPublicCropFilters(crop({ growth_duration_days: 60 }), filters({ growthDaysMax: '60' }))).toBe(true);
-      expect(matchesPublicCropFilters(crop({ growth_duration_days: 61 }), filters({ growthDaysMax: '60' }))).toBe(false);
+      expect(matchesPublicCropFilters(crop({ growth_duration_days: 60 }), filters({ growthDaysMax: '60' }), testMeasurements())).toBe(true);
+      expect(matchesPublicCropFilters(crop({ growth_duration_days: 61 }), filters({ growthDaysMax: '60' }), testMeasurements())).toBe(false);
     });
 
     it('applies both ends together', () => {
       const range = filters({ growthDaysMin: '30', growthDaysMax: '60' });
 
-      expect(matchesPublicCropFilters(crop({ growth_duration_days: 45 }), range)).toBe(true);
-      expect(matchesPublicCropFilters(crop({ growth_duration_days: 90 }), range)).toBe(false);
+      expect(matchesPublicCropFilters(crop({ growth_duration_days: 45 }), range, testMeasurements())).toBe(true);
+      expect(matchesPublicCropFilters(crop({ growth_duration_days: 90 }), range, testMeasurements())).toBe(false);
     });
 
     it('excludes a crop with no value once a bound is set', () => {
       // An unknown duration cannot be shown to satisfy "at least 30 days".
-      expect(matchesPublicCropFilters(crop({}), filters({ growthDaysMin: '30' }))).toBe(false);
-      expect(matchesPublicCropFilters(crop({}), filters({ growthDaysMax: '30' }))).toBe(false);
+      expect(matchesPublicCropFilters(crop({}), filters({ growthDaysMin: '30' }), testMeasurements())).toBe(false);
+      expect(matchesPublicCropFilters(crop({}), filters({ growthDaysMax: '30' }), testMeasurements())).toBe(false);
     });
 
     it('still includes a crop with no value when no bound is set', () => {
-      expect(matchesPublicCropFilters(crop({}), EMPTY_PUBLIC_CROP_FILTERS)).toBe(true);
+      expect(matchesPublicCropFilters(crop({}), EMPTY_PUBLIC_CROP_FILTERS, testMeasurements())).toBe(true);
     });
 
     it('filters expected yield the same way', () => {
-      expect(matchesPublicCropFilters(crop({ expected_yield: 5 }), filters({ yieldMin: '2', yieldMax: '10' }))).toBe(true);
-      expect(matchesPublicCropFilters(crop({ expected_yield: 1 }), filters({ yieldMin: '2' }))).toBe(false);
-      expect(matchesPublicCropFilters(crop({ expected_yield: 20 }), filters({ yieldMax: '10' }))).toBe(false);
+      expect(matchesPublicCropFilters(crop({ expected_yield: 5 }), filters({ yieldMin: '2', yieldMax: '10' }), testMeasurements())).toBe(true);
+      expect(matchesPublicCropFilters(crop({ expected_yield: 1 }), filters({ yieldMin: '2' }), testMeasurements())).toBe(false);
+      expect(matchesPublicCropFilters(crop({ expected_yield: 20 }), filters({ yieldMax: '10' }), testMeasurements())).toBe(false);
     });
 
     it('excludes a crop with no yield once a yield bound is set', () => {
       // The yield range is a second copy of the same logic, so it needs its own guard.
-      expect(matchesPublicCropFilters(crop({}), filters({ yieldMin: '2' }))).toBe(false);
-      expect(matchesPublicCropFilters(crop({}), filters({ yieldMax: '10' }))).toBe(false);
+      expect(matchesPublicCropFilters(crop({}), filters({ yieldMin: '2' }), testMeasurements())).toBe(false);
+      expect(matchesPublicCropFilters(crop({}), filters({ yieldMax: '10' }), testMeasurements())).toBe(false);
     });
 
     it('treats a zero bound as a real bound, not as "unset"', () => {
       // '0' is truthy as a string, so the filter applies.
-      expect(matchesPublicCropFilters(crop({ expected_yield: -1 } as Partial<PublicCrop>), filters({ yieldMin: '0' }))).toBe(false);
-      expect(matchesPublicCropFilters(crop({ expected_yield: 0 }), filters({ yieldMin: '0' }))).toBe(true);
+      expect(matchesPublicCropFilters(crop({ expected_yield: -1 } as Partial<PublicCrop>), filters({ yieldMin: '0' }), testMeasurements())).toBe(false);
+      expect(matchesPublicCropFilters(crop({ expected_yield: 0 }), filters({ yieldMin: '0' }), testMeasurements())).toBe(true);
     });
   });
 
   it('requires every active filter to match, not just one', () => {
     const both = filters({ cropFamily: 'Nachtschatten', variety: 'Roma' });
 
-    expect(matchesPublicCropFilters(crop({ crop_family: 'Nachtschatten', variety: 'Roma' }), both)).toBe(true);
-    expect(matchesPublicCropFilters(crop({ crop_family: 'Nachtschatten', variety: 'Cherry' }), both)).toBe(false);
+    expect(matchesPublicCropFilters(crop({ crop_family: 'Nachtschatten', variety: 'Roma' }), both, testMeasurements())).toBe(true);
+    expect(matchesPublicCropFilters(crop({ crop_family: 'Nachtschatten', variety: 'Cherry' }), both, testMeasurements())).toBe(false);
   });
 });
 
@@ -208,24 +218,24 @@ describe('seed type filter', () => {
 
   it('matches only the chosen type, so an unknown Sorte is not treated as a different one', () => {
     const f1 = filters({ seedType: 'f1_hybrid' });
-    expect(matchesPublicCropFilters(sorte('f1_hybrid'), f1)).toBe(true);
-    expect(matchesPublicCropFilters(sorte('open_pollinated'), f1)).toBe(false);
-    expect(matchesPublicCropFilters(sorte(''), f1)).toBe(false);
+    expect(matchesPublicCropFilters(sorte('f1_hybrid'), f1, testMeasurements())).toBe(true);
+    expect(matchesPublicCropFilters(sorte('open_pollinated'), f1, testMeasurements())).toBe(false);
+    expect(matchesPublicCropFilters(sorte(''), f1, testMeasurements())).toBe(false);
   });
 
   it('finds Sorten without a seed type through the unknown option', () => {
     const unknown = filters({ seedType: 'unknown' });
-    expect(matchesPublicCropFilters(sorte(''), unknown)).toBe(true);
-    expect(matchesPublicCropFilters(sorte(undefined), unknown)).toBe(true);
-    expect(matchesPublicCropFilters(sorte('f1_hybrid'), unknown)).toBe(false);
+    expect(matchesPublicCropFilters(sorte(''), unknown, testMeasurements())).toBe(true);
+    expect(matchesPublicCropFilters(sorte(undefined), unknown, testMeasurements())).toBe(true);
+    expect(matchesPublicCropFilters(sorte('f1_hybrid'), unknown, testMeasurements())).toBe(false);
   });
 
   it('never matches a species-level row while the filter is active', () => {
-    expect(matchesPublicCropFilters(crop({ variety: '', seed_type: '' }), filters({ seedType: 'unknown' }))).toBe(false);
+    expect(matchesPublicCropFilters(crop({ variety: '', seed_type: '' }), filters({ seedType: 'unknown' }), testMeasurements())).toBe(false);
   });
 
   it('leaves every row in when the filter is off', () => {
-    expect(matchesPublicCropFilters(crop({ variety: '' }), filters())).toBe(true);
+    expect(matchesPublicCropFilters(crop({ variety: '' }), filters(), testMeasurements())).toBe(true);
   });
 });
 
@@ -240,8 +250,8 @@ describe('plant-health filters', () => {
     const crops = [parent, inheriting, empty, own];
     const options = getPublicCropFilterOptions(crops);
     const both = filters({ plantHealth: [a, { ...b, name: 'Another translation' }] });
-    expect(crops.filter(row => matchesPublicCropFilters(row, both, options.plantHealthValues)).map(row => row.id)).toEqual([10, 11]);
-    expect(matchesPublicCropFilters(own, filters({ plantHealth: [a] }), options.plantHealthValues)).toBe(true);
+    expect(crops.filter(row => matchesPublicCropFilters(row, both, testMeasurements(), options.plantHealthValues)).map(row => row.id)).toEqual([10, 11]);
+    expect(matchesPublicCropFilters(own, filters({ plantHealth: [a] }), testMeasurements(), options.plantHealthValues)).toBe(true);
     expect(options.plantHealthOptions).toEqual([a, b]);
     expect(countActivePublicCropFilters(both)).toBe(1);
     expect(countActivePublicCropFilters(filters({ plantHealth: [] }))).toBe(0);
@@ -254,9 +264,9 @@ describe('plant-health filters', () => {
     const duplicate = crop({ id: 11, crop_species: 7, plant_health: { entries: [b] } });
     const variety = crop({ id: 12, crop_species: 7, variety: 'Inherits', plant_health: null });
     const options = getPublicCropFilterOptions([first, duplicate, variety]);
-    expect(matchesPublicCropFilters(variety, filters({ plantHealth: [a] }), options.plantHealthValues)).toBe(true);
-    expect(matchesPublicCropFilters(variety, filters({ plantHealth: [b] }), options.plantHealthValues)).toBe(false);
+    expect(matchesPublicCropFilters(variety, filters({ plantHealth: [a] }), testMeasurements(), options.plantHealthValues)).toBe(true);
+    expect(matchesPublicCropFilters(variety, filters({ plantHealth: [b] }), testMeasurements(), options.plantHealthValues)).toBe(false);
     const unspecified = getPublicCropFilterOptions([{ ...first, plant_health: null }, duplicate, variety]);
-    expect(matchesPublicCropFilters(variety, filters({ plantHealth: [b] }), unspecified.plantHealthValues)).toBe(false);
+    expect(matchesPublicCropFilters(variety, filters({ plantHealth: [b] }), testMeasurements(), unspecified.plantHealthValues)).toBe(false);
   });
 });

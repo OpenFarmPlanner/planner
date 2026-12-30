@@ -48,6 +48,7 @@ import { HARVEST_UNITS } from '../harvests/harvestDisplay';
 import i18n from '../i18n/config';
 import { getCropFieldLabel } from '../pages/cropsHistoryUtils';
 import { PUBLIC_PAGES } from '../seo/seoConfig';
+import { testMeasurements } from './helpers/measurements';
 
 const SRC_DIR = path.resolve(__dirname, '..');
 const DE_LOCALES_DIR = path.resolve(__dirname, '../i18n/locales/de');
@@ -718,7 +719,7 @@ describe('backend-driven field-label parity (shared fixture)', () => {
           return tDeCrops(key, options);
         }) as TFunction;
 
-        const label = resolver(field, trackedT);
+        const label = resolver(field, trackedT, testMeasurements());
         expect(calledKeys, `public-crop field "${field}" must resolve via an explicit i18n key`).toHaveLength(1);
         expect(
           hasBundleKey(referenceBundle, ['crops'], calledKeys[0]),
@@ -746,7 +747,7 @@ describe('backend-driven field-label parity (shared fixture)', () => {
         hasBundleKey(referenceBundle, ['crops'], mappedKey),
         `missing de key "${mappedKey}" for history field "${field}"`,
       ).toBe(true);
-      expect(getCropFieldLabel(field, tDeCrops)).not.toBe(fallbackLabel);
+      expect(getCropFieldLabel(field, tDeCrops, testMeasurements())).not.toBe(fallbackLabel);
     }
 
     for (const [field, key] of Object.entries(HISTORY_FIELD_LABEL_KEYS)) {

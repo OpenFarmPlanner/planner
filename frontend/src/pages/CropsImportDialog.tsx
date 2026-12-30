@@ -22,6 +22,7 @@ import type { ImportDiffEntry, ImportPreviewResult } from './cropsPageUtils';
 import type { TFunction } from 'i18next';
 import { DISPLAY_COLOR_PATTERN } from '../crops/displayColor';
 import { getCropFieldLabel } from './cropsHistoryUtils';
+import { importMeasurements } from './cropImportOffers';
 import { formatImportDiffChange, formatImportFailure, formatImportValue, formatImportRowRanges } from './cropsImportUtils';
 import type { CropImportState } from './useCropImportState';
 import { changedOfferExemptionRecheck, formatNewCropOffers } from './cropImportOffers';
@@ -74,7 +75,7 @@ function ImportDiffLine({ change, t, language }: { change: ImportDiffChange; t: 
   }
   return (
     <>
-      {getCropFieldLabel(change.field, t)}: <ColorValue value={change.current} t={t} /> → <ColorValue value={change.new} t={t} />
+      {getCropFieldLabel(change.field, t, importMeasurements(t))}: <ColorValue value={change.current} t={t} /> → <ColorValue value={change.new} t={t} />
     </>
   );
 }
