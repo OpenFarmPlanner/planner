@@ -552,7 +552,8 @@
       "cause": "Wähle eine Ursache aus.",
       "percent": "Gib 0 bis 100 Prozent mit bis zu drei Nachkommastellen ein.",
       "plants": "Gib eine ganze, nicht negative Pflanzenanzahl ein.",
-      "sqm": "Gib eine nicht negative Fläche mit bis zu drei Nachkommastellen ein."
+      "sqm": "Gib eine nicht negative Fläche mit bis zu drei Nachkommastellen ein.",
+      "sqft": "Gib eine nicht negative Fläche mit bis zu zwei Nachkommastellen ein."
     },
     "applySelectedPlants_one": "{{count}} ausgewählte Pflanze als Ausmaß übernehmen",
     "applySelectedPlants_other": "{{count}} ausgewählte Pflanzen als Ausmaß übernehmen"
