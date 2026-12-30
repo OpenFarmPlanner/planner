@@ -486,7 +486,8 @@ erDiagram
   require a crop, a planting date and exactly one parent. Stem coordinates
   require measured dimensions. A bed can hold both kinds of plan.
   Each `individual_positions` entry has a stable UUID and two coordinates in
-  metres from the assigned area's unrotated origin, to centimetre precision.
+  metres from the assigned area's unrotated origin, to centimetre precision, or
+  finer for [feet and inches](units.md#graphic).
   A nullable `individual_count` stores the exact recorded total when supplied.
   Otherwise the total follows the stored stems. The pending count is the total
   minus the positioned count. Demand and per-plant yield use the exact total.
@@ -581,7 +582,8 @@ erDiagram
   and for rows their `direction` (`along_length` or `across_width`) and
   `margin_m`. Graphic suggests the longer measured side of a new footprint
   until the grower chooses a direction. The API fallback for an omitted
-  direction remains `along_length`. The footprint sets `area_usage_sqm`; a
+  direction remains `along_length`. The footprint sets `area_usage_sqm`
+  ([to 0.01 m² or exactly](units.md#graphic)); a
   placed area keeps the area estimate. Generated rows put the outer plant
   centres at least the margin from the edge, without a margin half a spacing
   (#961's rule), and store `row_count` and `row_length_m` = plants per row ×
@@ -603,7 +605,7 @@ erDiagram
   `plant_limit` (count × plants per row), so it identifies a fixed count
   without a model field: the Graphic draft then spreads that many rows evenly
   across the unchanged rectangle (`spreadRowSpacing` in `plantLayouts.ts`, the
-  largest whole-millimetre spacing at which the rows fit, the outer rows at the
+  largest whole-millimetre spacing, 0.005 in in Graphic with US units, at which the rows fit, the outer rows at the
   entered margin or the automatic one) and stores the result as the plan's own
   `row_spacing_m`; a single row is centred at the unchanged spacing. The
   spread runs in the frontend only; the backend fits the stored count and
@@ -616,7 +618,7 @@ erDiagram
   and optional `plant_limit`; spacing, margins and plant diameter are the
   plan's. The parts must not overlap each other (`layout_parts_overlap`). The
   layout's own rectangle is their bounding box, rounded outwards to whole
-  centimetres across and nanometres along; the server recomputes it, moves all
+  centimetres across (only with an angled part) and nanometres along; the server recomputes it, moves all
   parts when only its position differs (a whole-plan move) and rejects a
   changed size (`layout_parts_resized`). The plan stores `row_count` = all
   rows, `row_length_m` = the longest part's rows and the summed plant count as

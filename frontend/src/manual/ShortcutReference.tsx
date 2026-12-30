@@ -1,7 +1,8 @@
 import { Divider } from '@mui/material';
 import { Fragment, type ReactElement } from 'react';
-import { PALETTE_SHORTCUT_HINT } from '../commands/shortcutReference';
+import { PALETTE_SHORTCUT_HINT, shortcutLabelValues } from '../commands/shortcutReference';
 import { PrimaryShortcutHelpEntry, ShortcutHelpRow, ShortcutHelpSection } from '../commands/ShortcutHelpList';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
 import { shortcutEntryHint, shortcutReferenceGroups } from './shortcutReferenceGroups';
 
@@ -11,6 +12,7 @@ import { shortcutEntryHint, shortcutReferenceGroups } from './shortcutReferenceG
  */
 export function ShortcutReference(): ReactElement {
   const { t } = useTranslation('navigation');
+  const labelValues = shortcutLabelValues(useMeasurements());
   return (
     <>
       <PrimaryShortcutHelpEntry
@@ -23,7 +25,7 @@ export function ShortcutReference(): ReactElement {
           {group.entries.map((entry, index) => (
             <Fragment key={entry.labelKey}>
               {index > 0 ? <Divider component="li" /> : null}
-              <ShortcutHelpRow label={t(entry.labelKey)} shortcutHint={shortcutEntryHint(entry, t)} />
+              <ShortcutHelpRow label={t(entry.labelKey, labelValues)} shortcutHint={shortcutEntryHint(entry, t)} />
             </Fragment>
           ))}
         </ShortcutHelpSection>

@@ -1,14 +1,8 @@
 import type { PlantingPlan } from '../api/types';
-import type { GeneratedRows } from '../planting-plans/plantLayouts';
+import { rectanglesArea, roundHalfEven, type GeneratedRows } from '../planting-plans/plantLayouts';
 import {
   activeCropLayout, cropLayoutPartSummaries, cropLayoutRows, isMultiPartCropLayout, type CropLayoutEdit,
 } from './useCropLayoutEdit';
-
-/** Match the backend's decimal allocation and plant-count rounding at exact halves. */
-export function roundHalfEven(value: number): number {
-  const floor = Math.floor(value);
-  return Math.abs(value - floor - 0.5) <= 1e-8 ? floor + floor % 2 : Math.round(value);
-}
 
 /** What a crop layout allocates to its plan (#2348); null where a value does not apply. */
 export interface CropLayoutPlantingValues {
@@ -50,10 +44,9 @@ function rowValues(rows: readonly GeneratedRows[], inRowSpacingM: number | null 
 export function cropLayoutPlantingValues(edit: CropLayoutEdit, estimate: CropLayoutPlantEstimate = {}): CropLayoutPlantingValues {
   const { values, plan } = edit;
   const summaries = isMultiPartCropLayout(edit) ? cropLayoutPartSummaries(edit) : null;
-  const partAreas = summaries ? summaries.parts.map(part => part.widthM !== null && part.lengthM !== null
-    ? part.widthM * part.lengthM : null) : [values.widthM !== null && values.lengthM !== null ? values.widthM * values.lengthM : null];
-  const areaSqm = partAreas.every(value => value !== null)
-    ? roundHalfEven(partAreas.reduce<number>((sum, value) => sum + value!, 0) * 100) / 100 : null;
+  const rectangles = summaries ? summaries.parts : [values];
+  const sides = rectangles.flatMap(({ widthM, lengthM }) => widthM !== null && lengthM !== null ? [[widthM, lengthM] as const] : []);
+  const areaSqm = sides.length === rectangles.length ? rectanglesArea(sides) : null;
   if (summaries) {
     const rows = summaries.parts.map(part => part.rows);
     return rows.every(part => part !== null)

@@ -9,6 +9,7 @@ import { GraphicalCropLayoutToolbar } from '../pages/GraphicalCropLayoutToolbar'
 import { GraphicalCropLayoutValues } from '../pages/GraphicalCropLayoutValues';
 import { cropLayoutPlantingValues, savedPlantingValues } from '../pages/cropLayoutPlantingValues';
 import { useCropLayoutEdit } from '../pages/useCropLayoutEdit';
+import { UsCustomaryProject } from './helpers/unitSystem';
 
 vi.mock('../api/api', () => ({ plantingPlanAPI: {} }));
 
@@ -390,5 +391,47 @@ describe('saving a crop layout with entries to correct (#2711)', () => {
     fireEvent.change(count, { target: { value: '0' } });
     expect(count).toHaveAccessibleDescription(missing);
     expect(screen.queryByText(misfit)).not.toBeInTheDocument();
+  });
+});
+
+describe('crop layouts in a US project (#3231)', () => {
+  const usPlan = { ...carrot, area_usage_sqm: '23.22576', row_count: 3, row_length_m: '30.48', planned_row_metres: 91.44,
+    plants_count: 900, layout_spacing: { in_row_m: 0.1016, row_m: 0.254 },
+    layout: { ...carrot.layout, width_m: '0.762', length_m: '30.48' } } as unknown as typeof carrot;
+
+  it('calculates 250 ft² and 900 plants for a layout of 100 × 2.5 ft like the server', () => {
+    const { result } = renderHook(() => useCropLayoutEdit(), { wrapper: UsCustomaryProject });
+    act(() => { result.current.start(usPlan, { widthM: 0.762, lengthM: 30.48 }, 1); });
+    expect(cropLayoutPlantingValues(result.current.edit!)).toEqual(savedPlantingValues(usPlan));
+    expect(result.current.problem).toBeNull();
+  });
+
+  it('shows areas in ft² and row lengths in ft', () => {
+    render(<UsCustomaryProject><ThemeProvider theme={theme}>
+      <GraphicalCropLayoutValues saved={savedPlantingValues(carrot)} current={savedPlantingValues(usPlan)} />
+    </ThemeProvider></UsCustomaryProject>);
+    const section = screen.getByRole('region', { name: 'Anbauwerte' });
+    expect(section.querySelector('[data-value-key="areaSqm"]')).toHaveTextContent('Fläche21,53 → 250 ft²');
+    expect(section.querySelector('[data-value-key="rowMetres"]')).toHaveTextContent('Reihenlänge gesamt26,25 → 300 ft');
+  });
+
+  it('offers feet for sizes and inches for spacings, and takes a side that ends at the bed edge exactly', () => {
+    let widthM: number | null = null;
+    function Toolbar() {
+      const hook = useCropLayoutEdit();
+      if (!hook.edit) { hook.startDirect(carrot, { widthM: 1.2, lengthM: 6 }, 1); return null; }
+      widthM = hook.edit.values.widthM;
+      return <GraphicalCropLayoutToolbar edit={hook.edit} saving={false} error={null} problem={null} onChange={hook.change}
+        onChangeDirection={hook.changeDirection} onSave={vi.fn()} onCancel={vi.fn()} onEscape={hook.escape} onCommit={vi.fn()}
+        confirmation={null} onConfirm={vi.fn()} onDismissConfirmation={vi.fn()} />;
+    }
+    render(<UsCustomaryProject><ThemeProvider theme={theme}><Toolbar /></ThemeProvider></UsCustomaryProject>);
+    const width = screen.getByLabelText(/^Breite \(ft\)/);
+    expect(width).toHaveValue('3,28');
+    fireEvent.change(width, { target: { value: '2,5' } });
+    expect(widthM).toBe(0.762);
+    fireEvent.change(width, { target: { value: '3,94' } });
+    expect(widthM).toBe(1.2);
+    expect(screen.getByLabelText(/^Reihenabstand \(in\)/)).toHaveValue('9,84');
   });
 });

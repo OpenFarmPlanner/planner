@@ -1,6 +1,6 @@
 import { renderHook, act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useAreaValidationDialog } from '../pages/useAreaValidationDialog';
+import { matchingFreeArea, useAreaValidationDialog } from '../pages/useAreaValidationDialog';
 import type { AreaValidationDialogState } from '../pages/useAreaValidationDialog';
 
 const SUPPRESSION_MS = 250;
@@ -234,5 +234,24 @@ describe('useAreaValidationDialog — unmount', () => {
   it('unmounts cleanly with no timer pending', () => {
     const { unmount } = renderHook(() => useAreaValidationDialog());
     expect(() => unmount()).not.toThrow();
+  });
+});
+
+describe('matchingFreeArea', () => {
+  const capacity = { bedArea: 10, occupiedArea: 5, availableArea: 5, areaCapacityKnown: true };
+  // 53.82 ft², the shown number of 5 m².
+  const typed = 5.00004;
+
+  it('reads the shown number of the free or bed area as that area in ft² only', () => {
+    expect(matchingFreeArea(capacity, 5.0000416128, 'us_customary')).toBe(5);
+    expect(matchingFreeArea({ ...capacity, occupiedArea: 0, availableArea: 10 }, 10.0000832256, 'us_customary')).toBe(10);
+    expect(matchingFreeArea(capacity, typed, 'metric')).toBeNull();
+    expect(matchingFreeArea(capacity, 5.01, 'us_customary')).toBeNull();
+    expect(matchingFreeArea(capacity, 4.9, 'us_customary')).toBeNull();
+    expect(matchingFreeArea({ ...capacity, availableArea: 0 }, 0.0001, 'us_customary')).toBeNull();
+  });
+
+  it('also matches while individual plants of unknown area stand in the bed', () => {
+    expect(matchingFreeArea({ ...capacity, areaCapacityKnown: false }, typed, 'us_customary')).toBe(5);
   });
 });

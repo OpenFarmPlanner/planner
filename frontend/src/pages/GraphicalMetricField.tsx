@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { TextField } from '@mui/material';
 import useEventCallback from '@mui/utils/useEventCallback';
-import { formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber } from '../utils/numberLocalization';
+import { useMetreDisplay } from '../hooks/useMetreDisplay';
 
-/** Commit one precise metric edit on blur or Enter while keeping incomplete text local. */
+/** Commit one precise edit of metres on blur or Enter while keeping incomplete text local. */
 export function GraphicalMetricField({ label, value, min = 0, max, disabled, onCommit, onValidityChange }: {
   label: string;
   value: number;
@@ -13,8 +13,8 @@ export function GraphicalMetricField({ label, value, min = 0, max, disabled, onC
   onCommit: (value: number) => void;
   onValidityChange: (valid: boolean) => void;
 }) {
-  const locale = getActiveFormattingLocale();
-  const format = (number: number) => formatLocalizedNumberForInput(number, locale, { maximumFractionDigits: 2 });
+  const metres = useMetreDisplay('extent');
+  const format = (number: number) => metres.input(number, { maximumFractionDigits: 2 });
   const [text, setText] = useState(() => format(value));
   const [shown, setShown] = useState(value);
   const reportValidity = useEventCallback(onValidityChange);
@@ -25,9 +25,8 @@ export function GraphicalMetricField({ label, value, min = 0, max, disabled, onC
   }
   const parse = (input: string) => {
     if (/[.,]$/.test(input.trim())) return null;
-    const number = parseLocalizedNumber(input, locale);
-    return number !== null && number >= min && number <= max + 1e-8
-      && Math.abs(number * 100 - Math.round(number * 100)) < 1e-8 ? number : null;
+    const number = metres.parse(input, 2, [value, max]);
+    return number !== null && number >= min && number <= max + 1e-8 ? number : null;
   };
   const valid = parse(text) !== null;
   return <TextField fullWidth size="small" label={label} value={text} error={!valid}
@@ -37,7 +36,8 @@ export function GraphicalMetricField({ label, value, min = 0, max, disabled, onC
       onValidityChange(parse(event.target.value) !== null);
     }}
     onBlur={() => {
-      const metric = parse(text);
+      // An untouched text may show fewer decimals than the value has.
+      const metric = text === format(value) ? value : parse(text);
       if (metric === null) return;
       setText(format(metric));
       if (metric !== value) onCommit(metric);

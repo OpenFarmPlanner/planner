@@ -1,4 +1,5 @@
 import type { Field, IndividualPlacementParent, PlantingPlan, StemCoordinates } from '../api/types';
+import { METRIC_GRID, type MetreGrid } from '../utils/metreGrid';
 import { rotateRectBetweenSizes, type GraphicalRotation, type Position, type Rect, type RectSize } from './graphicalLayoutUtils';
 
 export type PlacementDimensions = Pick<Field, 'width_m' | 'length_m'>;
@@ -102,17 +103,16 @@ export function displayedStemPoint(
     : point;
 }
 
-export function roundMeters(value: number): number {
-  return Number(value.toFixed(2));
-}
-
-export function roundStemInside(stem: StemCoordinates, { width, height }: RectSize): StemCoordinates {
-  const limit = (value: number, max: number) => Math.min(Math.floor(max * 100) / 100, roundMeters(Math.max(0, value)));
+export function roundStemInside(
+  stem: StemCoordinates, { width, height }: RectSize, grid: MetreGrid = METRIC_GRID,
+): StemCoordinates {
+  const largest = (max: number) => grid === METRIC_GRID ? Math.floor(max * 100) / 100 : grid.floor(max);
+  const limit = (value: number, max: number) => Math.min(largest(max), grid.roundPoint(Math.max(0, value)));
   return { x_m: limit(stem.x_m, width), y_m: limit(stem.y_m, height) };
 }
 
 export function canvasToStem(
-  point: Position, field: PlacementDimensions, surface: Rect, rotation: GraphicalRotation,
+  point: Position, field: PlacementDimensions, surface: Rect, rotation: GraphicalRotation, grid: MetreGrid = METRIC_GRID,
 ): StemCoordinates | null {
   const dimensions = parcelMeters(field);
   if (!dimensions || !surface.width || !surface.height) return null;
@@ -121,5 +121,5 @@ export function canvasToStem(
     { x: point.x - surface.x, y: point.y - surface.y, width: 0, height: 0 },
     surface, dimensions, inverse,
   );
-  return roundStemInside({ x_m: model.x, y_m: model.y }, dimensions);
+  return roundStemInside({ x_m: model.x, y_m: model.y }, dimensions, grid);
 }

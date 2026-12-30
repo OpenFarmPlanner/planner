@@ -2,6 +2,7 @@ import type { PlantLayout, PlantingPlan } from '../api/types';
 import {
   layoutIntersectsRect, layoutRect, layoutRowPattern, rowFootprint, type LayoutRect,
 } from '../planting-plans/plantLayouts';
+import { METRIC_GRID, type MetreGrid } from '../utils/metreGrid';
 import { preferHeldSnap, SNAP_THRESHOLD, type GuideLine, type Point } from './graphicalFieldsGeometry';
 import { projectRectInParent, type GraphicalRotation } from './graphicalLayoutUtils';
 
@@ -43,7 +44,6 @@ const axes = ['x', 'y'] as const;
 const extent = { x: 'width', y: 'height' } as const;
 const other = { x: 'y', y: 'x' } as const;
 const EPSILON = 1e-7;
-const centimetre = (value: number) => Math.round(value * 100) / 100;
 const angleOf = (layout: PlantLayout) => layout.angle_deg === undefined ? undefined : Number(layout.angle_deg);
 
 export function cropLayoutSnapFrame(size: { width: number; height: number }, surface: LayoutRect,
@@ -69,18 +69,20 @@ export function cropLayoutSnapFrame(size: { width: number; height: number }, sur
   };
 }
 
-function resizeRow(rect: LayoutRect, angle: number, end: 0 | 1, length: number): LayoutRect {
-  const height = Math.max(0.01, centimetre(length));
+function resizeRow(rect: LayoutRect, angle: number, end: 0 | 1, length: number, grid: MetreGrid): LayoutRect {
+  const height = Math.max(0.01, grid.trim(length));
   const next = { ...rect, height };
   const before = rowFootprint(rect, angle).project(rect.x + rect.width / 2, rect.y + (end === 0 ? rect.height : 0));
   const after = rowFootprint(next, angle).project(next.x + next.width / 2, next.y + (end === 0 ? height : 0));
-  return { ...next, x: centimetre(rect.x + before.x - after.x), y: centimetre(rect.y + before.y - after.y) };
+  return { ...next, x: grid.trim(rect.x + before.x - after.x), y: grid.trim(rect.y + before.y - after.y) };
 }
 
-export function resizeCropRow(rect: LayoutRect, angle: number, end: 0 | 1, delta: Point): LayoutRect {
+export function resizeCropRow(
+  rect: LayoutRect, angle: number, end: 0 | 1, delta: Point, grid: MetreGrid = METRIC_GRID,
+): LayoutRect {
   const radians = angle * Math.PI / 180;
   const along = delta.x * Math.sin(radians) + delta.y * Math.cos(radians);
-  return resizeRow(rect, angle, end, rect.height + (end ? along : -along));
+  return resizeRow(rect, angle, end, grid.round(rect.height + (end ? along : -along)), grid);
 }
 
 function withRect(layout: PlantLayout, rect: LayoutRect): PlantLayout {
@@ -142,6 +144,7 @@ export function cropLayoutSnapFits(rect: LayoutRect, angle: number | undefined, 
 /** Alignments are selected in screen pixels and expressed in the parent's metric frame. */
 export function snapCropLayout(raw: LayoutRect, subject: SnapLayout, gesture: CropLayoutSnapGesture,
   scene: CropLayoutSnapScene, held: readonly string[] = [], accepts: (rect: LayoutRect) => boolean = () => true,
+  grid: MetreGrid = METRIC_GRID,
 ): { rect: LayoutRect; guides: GuideLine[] } {
   const angle = angleOf(subject.layout);
   const neighbors = scene.neighbors.filter(neighbor => neighbor.id !== subject.id).map(neighbor => ({
@@ -182,13 +185,13 @@ export function snapCropLayout(raw: LayoutRect, subject: SnapLayout, gesture: Cr
           Math.sin(theta) * scene.screenPixelsPerMetre.x, Math.cos(theta) * scene.screenPixelsPerMetre.y,
         );
         if (distancePx > SNAP_THRESHOLD + EPSILON || rect.height + (gesture.end ? length : -length) < 0.01) return;
-        next = resizeRow(rect, angle ?? 0, gesture.end, rect.height + (gesture.end ? length : -length));
+        next = resizeRow(rect, angle ?? 0, gesture.end, rect.height + (gesture.end ? length : -length), grid);
       } else if (active) {
-        const size = centimetre(rect[axisLength] + (active === 'far' ? shift : -shift));
+        const size = grid.trim(rect[axisLength] + (active === 'far' ? shift : -shift));
         if (size < 0.01) return;
-        next = { ...rect, [axisLength]: size, [axis]: active === 'near' ? centimetre(rect[axis] + shift) : rect[axis] };
+        next = { ...rect, [axisLength]: size, [axis]: active === 'near' ? grid.trim(rect[axis] + shift) : rect[axis] };
       } else {
-        next = { ...rect, [axis]: centimetre(rect[axis] + shift) };
+        next = { ...rect, [axis]: grid.trim(rect[axis] + shift) };
       }
       if (checkWholeLayout && !valid(next)) return;
       const target = `${axis}:${key}`;

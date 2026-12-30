@@ -490,3 +490,21 @@ it('shows, accepts and saves rows in feet and inches in a project with US custom
     row_count: 3, row_length_m: 30.48, in_row_spacing_m: null, row_spacing_m: null, area_usage_sqm: 23.22576,
   });
 });
+
+it('keeps the hint that no full row fits when the shown length of a side in inches is typed', () => {
+  // A bed of 100 x 35 in; 35 in read 2.92 ft.
+  render(<UsCustomaryProject><PlantingPlanRows locale="de-DE" editable onSaved={vi.fn()} onDirtyChange={vi.fn()} plan={{
+    ...areaPlan, area_usage_sqm: 2.26, bed_area_sqm: 2.26, crop_row_spacing_m: 3.048,
+    bed_dimensions: { length_m: 2.54, width_m: 0.889 },
+  }} /></UsCustomaryProject>);
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Reihen festlegen' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen festlegen' }));
+  fireEvent.click(form.getByRole('button', { name: 'Reihenrichtung wechseln' }));
+  const length = form.getByRole('textbox', { name: 'Reihenlänge (ft)' });
+  expect(length).toHaveValue('2,92');
+  expect(form.getByText(/^Keine Reihe passt/)).toBeInTheDocument();
+  fireEvent.change(length, { target: { value: '2,9' } });
+  expect(form.queryByText(/^Keine Reihe passt/)).not.toBeInTheDocument();
+  fireEvent.change(length, { target: { value: '2,92' } });
+  expect(form.getByText(/^Keine Reihe passt/)).toBeInTheDocument();
+});

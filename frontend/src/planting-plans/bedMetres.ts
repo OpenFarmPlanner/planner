@@ -5,7 +5,7 @@
  * becomes an area edit.
  */
 import type { BedWidthRecord } from '../api/types';
-import { footGridArea } from '../utils/measurementConversion';
+import { floorToFootArea, footGridArea, isSameMeasurement, type UnitSystem } from '../utils/measurementConversion';
 
 export type BedMetresWidth =
   | { kind: 'bed' | 'assumed'; widthM: number }
@@ -86,7 +86,14 @@ export function bedMetresFromArea(areaSqm: number | null | undefined, widthM: nu
   return typeof areaSqm === 'number' && Number.isFinite(areaSqm) && areaSqm >= 0 ? areaSqm / widthM : null;
 }
 
-/** Length × width, rounded like a stored plan area (two decimals); exact for sides measured in feet. */
-export function areaFromBedMetres(metres: number, widthM: number): number {
-  return footGridArea(metres, widthM) ?? Math.round(metres * widthM * 100) / 100;
+/**
+ * Length × width, rounded like a stored plan area (two decimals); exact for sides measured
+ * in feet. Where that rounding would show another number of feet, the area is finer.
+ */
+export function areaFromBedMetres(metres: number, widthM: number, system: UnitSystem): number {
+  const exact = footGridArea(metres, widthM);
+  if (exact !== null) return exact;
+  const rounded = Math.round(metres * widthM * 100) / 100;
+  return system === 'metric' || isSameMeasurement(rounded / widthM, metres, 'length', system)
+    ? rounded : floorToFootArea(metres * widthM);
 }

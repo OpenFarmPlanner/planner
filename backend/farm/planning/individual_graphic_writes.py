@@ -28,10 +28,12 @@ from .individual_append import (
     verified_append_targets,
 )
 from .individual_graphic import (
+    METRIC_COORDINATE_PLACES,
     GraphicParentSerializer,
     GraphicPointSerializer,
     GraphicSceneSerializer,
     IndividualGraphicConflict,
+    coordinate_places_field,
     lock_graphic_scene,
     plan_parent_key,
 )
@@ -80,6 +82,7 @@ class GraphicPlacementRequestSerializer(serializers.Serializer):
     resolution = MoveResolutionSerializer(required=False)
     consolidate = consolidate_field()
     request_id = serializers.UUIDField()
+    coordinate_places = coordinate_places_field()
     scene = GraphicSceneSerializer()
     points = GraphicPlacementPointSerializer(
         many=True, allow_empty=False, max_length=MAX_INDIVIDUAL_POSITIONS
@@ -141,6 +144,7 @@ class GraphicPlacementRequestSerializer(serializers.Serializer):
 
 class GraphicMoveRequestSerializer(serializers.Serializer):
     scene = GraphicSceneSerializer()
+    coordinate_places = coordinate_places_field()
     point = GraphicPointSerializer(required=False)
     stem = serializers.UUIDField(required=False)
     points = GraphicPlacementPointSerializer(many=True, required=False, allow_empty=False,
@@ -160,10 +164,11 @@ class GraphicMoveRequestSerializer(serializers.Serializer):
         return attrs
 
 
-def _group_points(scene, points):
+def _group_points(scene, points, data):
     groups = {}
+    places = data.get('coordinate_places', METRIC_COORDINATE_PLACES)
     for point in points:
-        area, stem = scene.resolve(point)
+        area, stem = scene.resolve(point, places)
         if 'id' in point:
             stem['id'] = str(point['id'])
         key = area.parent['kind'], area.entity.pk
@@ -323,7 +328,7 @@ def _validated_groups(scene, data):
         )
     ):
         raise IndividualGraphicConflict('individual_geometry_changed')
-    return _group_points(scene, data['points'])
+    return _group_points(scene, data['points'], data)
 
 
 def preview_graphic_placement(view, data):
@@ -459,7 +464,7 @@ def move_graphic_stem(view, plan, data, *, require_receipt=False, excluded_targe
     ids = {str(point['id']) for point in points}
     if not ids <= positions.keys() or len(ids) != len(points):
         raise PlacementConflict()
-    groups = _group_points(scene, points)
+    groups = _group_points(scene, points, data)
     source_key = plan_parent_key(plan)
     if set(groups) == {source_key}:
         if len(points) > 1:

@@ -65,4 +65,14 @@ describe('the lost area of a plan (#3231)', () => {
     fireEvent.change(extent(), { target: { value: '1,234' } });
     expect(await save()).toBe('1.234');
   });
+
+  it('reports a third decimal in square feet instead of rounding it', async () => {
+    render(<UsCustomaryProject>{dialog(loss('3.330'))}</UsCustomaryProject>);
+    fireEvent.change(extent(), { target: { value: '50,125' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText(/zwei Nachkommastellen/)).toBeInTheDocument();
+    expect(api.patch).not.toHaveBeenCalled();
+    fireEvent.change(extent(), { target: { value: '50,12' } });
+    expect(await save()).toBe('4.6563003648');
+  });
 });

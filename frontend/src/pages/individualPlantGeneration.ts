@@ -4,7 +4,8 @@ import { getEffectiveCropValue } from '../crops/varietyValueSource';
 import { effectiveCropPlanningType } from '../crops/planningType';
 import { planCropDuration, planCropSpacing, type PlanGrowingMethodValue } from '../planting-plans/planGrowingMethod';
 import { addUtcDays, formatIsoDate, parseIsoDate } from '../utils/isoDate';
-import { parcelMeters, planPlacementParent, roundMeters, type PlacementParent } from './individualPlantGeometry';
+import { METRIC_GRID, type MetreGrid } from '../utils/metreGrid';
+import { parcelMeters, planPlacementParent, type PlacementParent } from './individualPlantGeometry';
 import { individualCropDefaults } from './plantingPlansUtils';
 import type { Rect, RectSize } from './graphicalLayoutUtils';
 import type { GraphicPlacementContext, PlantGenerationGeometry } from './graphicalPlantPlacement';
@@ -93,11 +94,13 @@ export function individualCropSpacings(crop: Crop | undefined, growingMethod?: P
  * diameter of the crop or its general crop, else a rough estimate from the effective within-row
  * plant spacing. Row spacing is never used; without either value there is no default.
  */
-export function individualCanopyDefault(cropId: number, crops: readonly Crop[]): number | null {
+export function individualCanopyDefault(
+  cropId: number, crops: readonly Crop[], grid: MetreGrid = METRIC_GRID,
+): number | null {
   const explicit = Number(individualCropDefaults(cropId, crops).canopy);
   if (Number.isFinite(explicit) && explicit > 0) return explicit;
   const spacing = individualCropSpacings(crops.find(item => item.id === cropId)).plantSpacing;
-  return spacing === null ? null : roundMeters(spacing);
+  return spacing === null ? null : grid.trimPoint(spacing);
 }
 
 function savedPeriod(plan: PlantingPlan): PlantingPeriod | null {
@@ -166,20 +169,29 @@ export function collectOccupiedPlantPositions({
   });
 }
 
-const CM = 100;
-const MAX_COORDINATE_CM = 99_999_999; // DecimalField(max_digits=8, decimal_places=2)
+const MAX_COORDINATE_M = 999_999.99;
 const TOLERANCE = 1e-8;
 
+/** Generation counts in whole units of the stored decimals: centimetres or micrometres. */
+interface CoordinateUnits { perMetre: number; tolerance: number; max: number }
+
+export function coordinateUnits(grid: MetreGrid): CoordinateUnits {
+  const perMetre = 10 ** grid.decimals;
+  return { perMetre, tolerance: perMetre === 100 ? TOLERANCE : 0.01, max: Math.round(MAX_COORDINATE_M * perMetre) };
+}
+
 interface Axis {
+  units: CoordinateUnits;
   first: number;
   step: number;
   slots: number;
 }
 
-export function centimetres(value: number | null): number | null {
+/** A distance in whole units, or null when it is negative or has more decimals than are stored. */
+export function toCoordinateUnits(value: number | null, { perMetre, tolerance, max }: CoordinateUnits): number | null {
   if (value === null || !Number.isFinite(value) || value < 0) return null;
-  const rounded = Math.round(value * CM);
-  return rounded <= MAX_COORDINATE_CM && Math.abs(value * CM - rounded) <= TOLERANCE ? rounded : null;
+  const rounded = Math.round(value * perMetre);
+  return rounded <= max && Math.abs(value * perMetre - rounded) <= tolerance ? rounded : null;
 }
 
 /** Grid points may lie on the inset edge but must stay off an excluded area's widened edge. */
@@ -200,18 +212,19 @@ function withClearance(geometry: PlantGenerationGeometry | undefined, marginX: n
   };
 }
 
-function gridAxis(size: number, margin: number, step: number): Axis {
-  const last = Math.min(MAX_COORDINATE_CM, Math.floor(size * CM + TOLERANCE) - margin);
-  return { first: margin, step, slots: Math.max(0, Math.floor((last - margin) / step) + 1) };
+function gridAxis(size: number, margin: number, step: number, units: CoordinateUnits): Axis {
+  const last = Math.min(units.max, Math.floor(size * units.perMetre + units.tolerance) - margin);
+  return { units, first: margin, step, slots: Math.max(0, Math.floor((last - margin) / step) + 1) };
 }
 
 /** Only nearby grid cells can violate the directional spacing around one occupied point. */
 function blockedCells(rows: Axis, columns: Axis, occupied: readonly StemCoordinates[], alongWidth: boolean) {
   const blocked = new Map<number, Set<number>>();
+  const { perMetre } = rows.units;
   let count = 0;
   for (const point of occupied) {
-    const row = ((alongWidth ? point.y_m : point.x_m) * CM - rows.first) / rows.step;
-    const column = ((alongWidth ? point.x_m : point.y_m) * CM - columns.first) / columns.step;
+    const row = ((alongWidth ? point.y_m : point.x_m) * perMetre - rows.first) / rows.step;
+    const column = ((alongWidth ? point.x_m : point.y_m) * perMetre - columns.first) / columns.step;
     for (let r = Math.max(0, Math.ceil(row - 1)); r <= Math.min(rows.slots - 1, Math.floor(row + 1)); r += 1) {
       const rowDistance = (r - row) ** 2;
       for (let c = Math.max(0, Math.ceil(column - 1)); c <= Math.min(columns.slots - 1, Math.floor(column + 1)); c += 1) {
@@ -232,8 +245,9 @@ type GridSpan = { first: number; last: number };
 type GridBand = GridSpan & { columns: GridSpan[] };
 
 function insideGrid(axis: Axis, low = -Infinity, high = Infinity): GridSpan {
-  return { first: Math.max(0, Math.ceil((low * CM - axis.first - TOLERANCE) / axis.step)),
-    last: Math.min(axis.slots - 1, Math.floor((high * CM - axis.first + TOLERANCE) / axis.step)) };
+  const { perMetre, tolerance } = axis.units;
+  return { first: Math.max(0, Math.ceil((low * perMetre - axis.first - tolerance) / axis.step)),
+    last: Math.min(axis.slots - 1, Math.floor((high * perMetre - axis.first + tolerance) / axis.step)) };
 }
 
 function openColumns(range: GridSpan, excluded: GridSpan[]): GridSpan[] {
@@ -291,28 +305,30 @@ export function generateRegularPlants(
   existingCount: number,
   geometry?: PlantGenerationGeometry,
   countLimit = MAX_INDIVIDUAL_POSITIONS,
+  grid: MetreGrid = METRIC_GRID,
 ): RegularPlantPreview {
+  const units = coordinateUnits(grid);
   const remaining = Math.max(0, Math.min(countLimit, MAX_INDIVIDUAL_POSITIONS) - existingCount);
   const empty = { positions: [], rowCount: 0, freeSlots: 0n, maxAdditional: 0, blockedSlots: 0 };
   if (!dimensions || dimensions.width <= 0 || dimensions.height <= 0
       || !Number.isFinite(dimensions.width) || !Number.isFinite(dimensions.height)) {
     return { ...empty, problem: 'dimensions' };
   }
-  const plant = centimetres(inputs.plantSpacing);
-  const row = centimetres(inputs.rowSpacing);
+  const plant = toCoordinateUnits(inputs.plantSpacing, units);
+  const row = toCoordinateUnits(inputs.rowSpacing, units);
   if (!plant || !row) return { ...empty, problem: 'spacing' };
-  const widthMargin = centimetres(inputs.marginWidth);
-  const lengthMargin = centimetres(inputs.marginLength);
+  const widthMargin = toCoordinateUnits(inputs.marginWidth, units);
+  const lengthMargin = toCoordinateUnits(inputs.marginLength, units);
   if (widthMargin === null || lengthMargin === null) return { ...empty, problem: 'margin' };
 
   const alongWidth = inputs.along === 'width';
-  const columns = alongWidth ? gridAxis(dimensions.width, widthMargin, plant)
-    : gridAxis(dimensions.height, lengthMargin, plant);
-  const rows = alongWidth ? gridAxis(dimensions.height, lengthMargin, row)
-    : gridAxis(dimensions.width, widthMargin, row);
+  const columns = alongWidth ? gridAxis(dimensions.width, widthMargin, plant, units)
+    : gridAxis(dimensions.height, lengthMargin, plant, units);
+  const rows = alongWidth ? gridAxis(dimensions.height, lengthMargin, row, units)
+    : gridAxis(dimensions.width, widthMargin, row, units);
   const { blocked, count: blockedSlots } = blockedCells(rows, columns, occupied, alongWidth);
   const bands = availableBands(rows, columns, alongWidth, blocked,
-    withClearance(geometry, widthMargin / CM, lengthMargin / CM));
+    withClearance(geometry, widthMargin / units.perMetre, lengthMargin / units.perMetre));
   const freeSlots = bands.reduce((total, band) => total + BigInt(band.last - band.first + 1)
     * BigInt(band.columns.reduce((width, span) => width + span.last - span.first + 1, 0)), 0n);
   const maxAdditional = freeSlots > BigInt(remaining) ? remaining : Number(freeSlots);
@@ -333,10 +349,10 @@ export function generateRegularPlants(
   for (const band of bands) {
     if (positions.length >= count) break;
     for (let r = band.first; r <= band.last && positions.length < count; r += 1) {
-      const across = (rows.first + r * rows.step) / CM;
+      const across = (rows.first + r * rows.step) / units.perMetre;
       for (const span of band.columns) {
         for (let c = span.first; c <= span.last && positions.length < count; c += 1) {
-          const along = (columns.first + c * columns.step) / CM;
+          const along = (columns.first + c * columns.step) / units.perMetre;
           positions.push(alongWidth ? { x_m: along, y_m: across } : { x_m: across, y_m: along });
         }
       }

@@ -552,7 +552,8 @@
       "cause": "Kies een oorzaak.",
       "percent": "Vul 0 tot 100 procent in met maximaal drie decimalen.",
       "plants": "Vul een geheel aantal planten in, vanaf nul.",
-      "sqm": "Vul een niet-negatieve oppervlakte in met maximaal drie decimalen."
+      "sqm": "Vul een niet-negatieve oppervlakte in met maximaal drie decimalen.",
+      "sqft": "Vul een niet-negatieve oppervlakte in met maximaal twee decimalen."
     },
     "applySelectedPlants_one": "{{count}} geselecteerde plant als omvang overnemen",
     "applySelectedPlants_other": "{{count}} geselecteerde planten als omvang overnemen"

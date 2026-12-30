@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { GraphicalRowCountField } from '../pages/GraphicalRowCountField';
 import { GraphicalRowSpacingFields } from '../pages/GraphicalRowSpacingFields';
 
-vi.mock('../i18n', () => ({ useTranslation: () => ({ t: (key: string, options?: { name?: string }) => (options?.name ? `${key}:${options.name}` : key) }) }));
+vi.mock('../i18n', () => ({ useTranslation: () => ({ t: (key: string, options?: { name?: string }) => (options?.name ? `${key}:${options.name}` : key), i18n: { language: 'de' } }) }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ i18n: { language: 'de', resolvedLanguage: 'de' } }) }));
 vi.mock('../utils/numberLocalization', async importOriginal => ({
   ...await importOriginal<typeof import('../utils/numberLocalization')>(),

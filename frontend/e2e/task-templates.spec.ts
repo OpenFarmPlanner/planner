@@ -100,12 +100,12 @@ test('crop detail lists keep localized values and actions usable at narrow width
       await expect(offer.getByText(product, { exact: true })).toBeVisible();
       await expect(offer.getByText(notes)).toHaveCSS('white-space', 'pre-wrap');
       await expect(offer.getByRole('list', { name: text.supplierData.packagesAndPrices }).getByRole('listitem')).toHaveCount(5);
-      await expect(offer.getByText('25 ' + text.detail.packageUnits.grams, { exact: false })).toBeVisible();
+      await expect(offer.getByText('25 g', { exact: false })).toBeVisible();
       await expect(offer.getByText('250 ' + text.detail.packageUnits.seeds, { exact: false })).toBeVisible();
       await expect(offer.getByText(/\((Altdaten|legacy|ancien|anterior|dati precedenti|oud)\)/)).toHaveCount(0);
       const packageSizes = offer.getByRole('list', { name: text.supplierData.packagesAndPrices }).getByRole('listitem');
       await expect(packageSizes.first()).toContainText('10 ' + text.detail.packageUnits.seeds);
-      await expect(packageSizes.last()).toContainText('25 ' + text.detail.packageUnits.grams);
+      await expect(packageSizes.last()).toContainText('25 g');
       await expect(taskSection.getByRole('button', { name: text.taskTemplates.add, exact: true })).toBeEnabled();
       await expect(supplierSection.getByRole('button', { name: text.supplierData.assign, exact: true })).toBeEnabled();
 
@@ -125,7 +125,7 @@ test('crop detail lists keep localized values and actions usable at narrow width
             expect(metadata.x).toBeGreaterThan(title.x + title.width);
             expect(action.x).toBeGreaterThan(metadata.x + metadata.width);
             const productBounds = (await offer.getByText(product, { exact: true }).boundingBox())!;
-            const packageBounds = (await offer.getByText('25 ' + text.detail.packageUnits.grams, { exact: false }).boundingBox())!;
+            const packageBounds = (await offer.getByText('25 g', { exact: false }).boundingBox())!;
             const offerAction = (await offer.getByRole('button').boundingBox())!;
             expect(packageBounds.y).toBeGreaterThanOrEqual(productBounds.y + productBounds.height - 1);
             expect(offerAction.x).toBeGreaterThan(packageBounds.x + packageBounds.width);

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { shortcutLabelValues } from '../commands/shortcutReference';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
 import { manualChapterKey, type ManualChapterId, type ManualLanguage } from './manualChapters';
 import { loadManualChapter, loadManualChapters } from './manualContent';
@@ -32,6 +34,7 @@ export function useManualChapter(language: ManualLanguage, chapter: ManualChapte
 export function useManualSearch(language: ManualLanguage, query: string): ManualLoadState<ManualSearchHit[]> {
   const { t: tHome } = useTranslation('home');
   const { t: tNavigation } = useTranslation('navigation');
+  const measurements = useMeasurements();
   const active = query.trim().length > 0;
   const [index, setIndex] = useState<{ language: ManualLanguage; result: ManualLoadState<ManualSearchEntry[]> } | null>(null);
   const indexReady = index?.language === language;
@@ -44,13 +47,13 @@ export function useManualSearch(language: ManualLanguage, query: string): Manual
         const entries = buildManualSearchIndex(
           chapters,
           (chapter) => tHome(`manual.chapters.${manualChapterKey(chapter)}.title`),
-          (block) => (block === SHORTCUT_REFERENCE_BLOCK ? shortcutReferenceText(tNavigation) : ''),
+          (block) => (block === SHORTCUT_REFERENCE_BLOCK ? shortcutReferenceText((key) => tNavigation(key, shortcutLabelValues(measurements))) : ''),
         );
         setIndex({ language, result: { status: 'ready', value: entries } });
       })
       .catch(() => { if (current) setIndex({ language, result: { status: 'error' } }); });
     return () => { current = false; };
-  }, [active, indexReady, language, tHome, tNavigation]);
+  }, [active, indexReady, language, measurements, tHome, tNavigation]);
   return useMemo((): ManualLoadState<ManualSearchHit[]> => {
     if (!indexReady || !index) return { status: 'loading' };
     if (index.result.status !== 'ready') return index.result;

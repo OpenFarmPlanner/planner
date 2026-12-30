@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type Konva from 'konva';
 import { alpha, useTheme } from '@mui/material/styles';
 import { Circle, Group, Label, Line, Rect, Tag, Text, Transformer } from 'react-konva';
+import { useMetreGrid } from '../hooks/useMetreGrid';
 import type { Rect as CanvasRect } from './graphicalLayoutUtils';
 import type { ToolArea, ToolSegment } from './graphicalPlantingTools';
 import { areaFromCorners, worldRectOf, type TargetFrame } from './individualPlantTools';
@@ -26,6 +27,7 @@ export function GraphicalPlantingToolLayer({
   onAreaChange: (area: ToolArea, rect: CanvasRect) => void;
 }) {
   const theme = useTheme();
+  const grid = useMetreGrid();
   const stroke = theme.palette.primary.main;
   const invalid = Boolean(segment?.problem);
   const previewStroke = invalid ? theme.palette.error.main : stroke;
@@ -46,7 +48,7 @@ export function GraphicalPlantingToolLayer({
     node.scale({ x: 1, y: 1 });
     const a = frame.toLocal({ x: node.x(), y: node.y() });
     const b = frame.toLocal({ x: node.x() + width, y: node.y() + height });
-    const rect = areaFromCorners(a, b);
+    const rect = areaFromCorners(a, b, grid.roundCorner);
     if (rect) onAreaChange(editableArea, rect);
     else if (editableRect) node.setAttrs({ ...editableRect });
   };

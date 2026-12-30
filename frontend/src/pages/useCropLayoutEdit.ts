@@ -23,7 +23,9 @@ import {
   emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep, type DraftHistory,
 } from './draftHistory';
 import { graphicConflictMessage, readGraphicConflict } from '../utils/graphicConflicts';
-import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
+import { metreGrid, type MetreGrid } from '../utils/metreGrid';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { plantClearanceMessage, positiveSpacingKey } from './graphicalMeasurementTexts';
 
 /** A layout rectangle in metres in the bed frame; null while an input does not parse. */
 interface CropLayoutDimensions {
@@ -163,8 +165,8 @@ export function cropLayoutParts(edit: Pick<CropLayoutEdit, 'values' | 'siblings'
 }
 
 /** A fixed row count follows the edit (#2662); the layouts of a multi-part plan share one row spacing and keep it. */
-const withSettledRows = (edit: CropLayoutEdit, before: CropLayoutValues, values: CropLayoutValues) => (
-  isMultiPartCropLayout(edit) ? values : withSpreadRows(before, values));
+const withSettledRows = (grid: MetreGrid, edit: CropLayoutEdit, before: CropLayoutValues, values: CropLayoutValues) => (
+  isMultiPartCropLayout(edit) ? values : withSpreadRows(before, values, grid));
 
 const draftState = (edit: CropLayoutEdit): CropLayoutDraftState => (
   { values: edit.values, siblings: edit.siblings, activePart: edit.activePart });
@@ -454,6 +456,8 @@ const isNotFound = (failure: unknown) => isAxiosError(failure) && failure.respon
 
 export function useCropLayoutEdit() {
   const { t } = useTranslation(['fields', 'plantingPlans', 'common']);
+  const measurements = useMeasurements();
+  const grid = metreGrid(measurements.system);
   const [edit, setEdit] = useState<CropLayoutEdit | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -496,7 +500,7 @@ export function useCropLayoutEdit() {
   const start = (plan: PlantingPlan & { id: number }, bed: { widthM: number; lengthM: number },
     locationId: number, focusInputs = false, placingExisting = false, creation?: CropLayoutCreation,
     scene?: GraphicPlacementScene, proposed = false, part = 0) => {
-    if (placingExisting) plan = { ...plan, layout: proposeCropLayout(plan, bed) };
+    if (placingExisting) plan = { ...plan, layout: proposeCropLayout(plan, bed, grid) };
     if (!plan.layout) return;
     if (edit?.plan.id === plan.id) {
       if (isMultiPartCropLayout(edit) && part !== (edit.activePart ?? 0)) selectPart(part);
@@ -589,7 +593,7 @@ export function useCropLayoutEdit() {
     const suggested = withSuggestedDirection(values);
     setEdit(current => {
       if (!current) return current;
-      const settled = asEntered ? suggested : withSettledRows(current, current.values, suggested);
+      const settled = asEntered ? suggested : withSettledRows(grid, current, current.values, suggested);
       return startsStep ? withStep(current, current.values, settled) : { ...current, values: settled };
     });
   };
@@ -602,13 +606,13 @@ export function useCropLayoutEdit() {
       const chosen = typeof direction === 'function'
         ? direction(previous ?? preferredRowDirection(bed.lengthM, bed.widthM)) : direction;
       if (values.angleDeg === undefined) {
-        return withStep(current, values, withSettledRows(current, values, { ...values, suggestDirection: undefined, direction: chosen }));
+        return withStep(current, values, withSettledRows(grid, current, values, { ...values, suggestDirection: undefined, direction: chosen }));
       }
       const rect = cropLayoutRect(values);
       if (previous === chosen || !rect) return current;
       const angleDeg = schematicRowAngle(chosen);
       return withStep(current, values, {
-        ...values, ...turnSchematicRow(rect, values.angleDeg, angleDeg, bed), angleDeg,
+        ...values, ...turnSchematicRow(rect, values.angleDeg, angleDeg, bed, grid), angleDeg,
       });
     });
   };
@@ -625,7 +629,7 @@ export function useCropLayoutEdit() {
     if (!active) return;
     const change = active.kind === 'move' ? { xM: dimensions.xM, yM: dimensions.yM } : dimensions;
     const resized = withSuggestedDirection({ ...active.values, ...change });
-    active.values = edit ? withSettledRows(edit, active.values, resized) : resized;
+    active.values = edit ? withSettledRows(grid, edit, active.values, resized) : resized;
     setEdit(current => current?.plan.id === active.planId ? { ...current, values: active.values } : current);
   };
   const cancelGesture = () => {
@@ -640,11 +644,10 @@ export function useCropLayoutEdit() {
     if (!active || !edit) return false;
     const rect = cropLayoutRect(active.values);
     if (!rect) return false;
-    const round = (value: number) => Math.round(value * 100) / 100;
     const bounds = rowFootprint(rect, active.values.angleDeg).bounds;
     changeByGesture({
-      xM: Math.max(0, Math.min(Math.floor((edit.bed.widthM - bounds.width) * 100 + 1e-8) / 100, round(rect.x + dx))),
-      yM: Math.max(0, Math.min(Math.floor((edit.bed.lengthM - bounds.height) * 100 + 1e-8) / 100, round(rect.y + dy))),
+      xM: Math.max(0, Math.min(grid.floor(edit.bed.widthM - bounds.width), grid.trim(rect.x + dx))),
+      yM: Math.max(0, Math.min(grid.floor(edit.bed.lengthM - bounds.height), grid.trim(rect.y + dy))),
       widthM: rect.width, lengthM: rect.height,
     });
     return true;
@@ -699,7 +702,7 @@ export function useCropLayoutEdit() {
     const spacing = cropLayoutSpacing(values);
     if ((values.direction || hasCropLayoutRowOptions(values)
       || values.inRowSpacingM === null || values.rowSpacingM === null) && !spacing) {
-      return values.angleDeg !== undefined ? t('fields:individualPlants.tools.positiveSpacing')
+      return values.angleDeg !== undefined ? t(positiveSpacingKey(measurements.system))
         : t('plantingPlans:placement.needsSpacing');
     }
     const rows = partRows(current, values);
@@ -713,10 +716,7 @@ export function useCropLayoutEdit() {
       { ...values, plantDiameterM: values.plantDiameterM ?? undefined },
     ));
     if (clearance) {
-      const number = (value: number) => formatLocalizedNumber(value, getActiveFormattingLocale(), { maximumFractionDigits: 3 });
-      return t(`fields:individualPlants.diagnostics.noFit.${clearance.axis}`, {
-        extent: number(clearance.extent), required: number(clearance.required),
-      });
+      return plantClearanceMessage(t, clearance, measurements);
     }
     return t(current.plan.layout?.procedural ? 'fields:individualPlants.generation.noFit' : 'plantingPlans:placement.noFit');
   };
@@ -920,7 +920,7 @@ export function useCropLayoutEdit() {
       }
       const conflict = readGraphicConflict(failure);
       if (response?.code === 'layout_allocation_conflict' && response.record) {
-        setError(cropLayoutCorrectionMessage(response.record, t));
+        setError(cropLayoutCorrectionMessage(response.record, t, measurements));
         setErrorRetryable(false);
       } else if (conflict) {
         setError(graphicConflictMessage(t, conflict, inPlace ? 'move' : 'layoutDraft'));

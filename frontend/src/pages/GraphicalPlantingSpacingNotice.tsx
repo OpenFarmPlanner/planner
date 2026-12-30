@@ -1,11 +1,13 @@
 import { Alert, Box, Stack, Typography } from '@mui/material';
 import { Disclosure } from '../components/Disclosure';
 import { useTranslation } from '../i18n';
-import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
+import { getActiveFormattingLocale } from '../utils/numberLocalization';
+import { useMetreDisplay } from '../hooks/useMetreDisplay';
 import { spacingComparisonPrecision, type SpacingComparison } from './plantingSpacingDiagnostics';
 
 export function GraphicalPlantingSpacingNotice({ comparisons }: { comparisons: readonly SpacingComparison[] }) {
   const { t } = useTranslation('fields');
+  const spacings = useMetreDisplay('spacing');
   if (!comparisons.length) return null;
   const overlap = comparisons.some(comparison => comparison.overlap);
   const shortfall = comparisons.some(comparison => comparison.shortfall);
@@ -32,9 +34,7 @@ export function GraphicalPlantingSpacingNotice({ comparisons }: { comparisons: r
                 sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 0.75 }}>
                 <Typography component="dt" variant="caption">{tr(label)}</Typography>
                 <Typography component="dd" variant="caption" sx={{ m: 0, whiteSpace: 'nowrap' }}>
-                  {t('individualPlants.diagnostics.metres', {
-                    distance: formatLocalizedNumber(value, locale, { maximumFractionDigits: digits }),
-                  })}
+                  {spacings.text(value, { maximumFractionDigits: digits })}
                 </Typography>
               </Box>)}
             </Box>

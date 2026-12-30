@@ -54,6 +54,8 @@ export function CropLossDialog({
   const [error, setError] = useState<FormError>();
   const [saving, setSaving] = useState(false);
   const partial = lossType === 'partial';
+  // Areas in ft² have the two decimals they are shown with.
+  const isSquareFeet = unit === 'sqm' && measurements.system !== 'metric';
   const selectMenuProps = container ? { select: { MenuProps: { container } } } : undefined;
   const canApplySuggestedPlants = Boolean(
     !incident && partial && suggestedAffectedPlants != null
@@ -72,18 +74,14 @@ export function CropLossDialog({
     // The stored value can be finer than its text and than an entry.
     const unchanged = storedExtent?.unit === unit && storedExtent.text === raw;
     if (raw && (amount === null || amount < 0 || amount >= 1_000_000_000
-      || (!unchanged && Math.round(amount * 1_000) / 1_000 !== amount)
+      || (!unchanged && Number(amount.toFixed(isSquareFeet ? 2 : 3)) !== amount)
       || (unit === 'percent' && amount > 100) || (unit === 'plants' && !Number.isInteger(amount)))) {
       setError('extent');
       return;
     }
-    // Areas in ft² have the two decimals they are shown with.
-    const area = (value: number) => measurements.toMetric(
-      measurements.system === 'metric' ? value : Number(value.toFixed(2)), 'area',
-    );
     const extentValue = amount === null ? null
       : unchanged && storedExtent ? storedExtent.value
-        : String(unit === 'sqm' ? area(amount) : amount);
+        : String(unit === 'sqm' ? measurements.toMetric(amount, 'area') : amount);
     const data = {
       date, loss_type: lossType, cause, note,
       extent_value: extentValue,
@@ -147,7 +145,7 @@ export function CropLossDialog({
         {partial && <Stack spacing={1}>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
             <TextField fullWidth label={t('cropLosses.extent')} value={extent} disabled={saving}
-              error={error === 'extent'} helperText={error === 'extent' ? t(`cropLosses.errors.${unit}`) : undefined}
+              error={error === 'extent'} helperText={error === 'extent' ? t(`cropLosses.errors.${isSquareFeet ? 'sqft' : unit}`) : undefined}
               slotProps={{ htmlInput: { inputMode: unit === 'plants' ? 'numeric' : 'decimal' } }}
               onChange={event => {
                 setExtent(event.target.value);

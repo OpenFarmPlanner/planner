@@ -427,7 +427,7 @@
         "showGraphical": "Graphical planting planner",
         "toggleGraphicalEdit": "Toggle area editing",
         "selectAllOfKind": "Select all growing areas of the same kind in the graphic (Shift- or Ctrl-click adds to the selection)",
-        "moveSelection": "Move the selection together (1 m with Shift); otherwise the view",
+        "moveSelection": "Move the selection together ({{step}} with Shift); otherwise the view",
         "selectionBox": "Drag a selection rectangle from empty space, and in “Edit areas” also inside an unselected plot (Shift adds). Move plots by their edge or once selected. On touchscreens, use “Select with a box” in the canvas tools.",
         "selectionBoxGesture": "Drag",
         "pan": "Move the view, also over objects. On touchscreens, drag with one finger.",
