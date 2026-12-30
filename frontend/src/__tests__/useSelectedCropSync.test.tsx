@@ -589,6 +589,16 @@ describe('leaving the page', () => {
 
     await waitFor(() => expect(search(result)).toBe('?library=true&cropId=42'));
   });
+
+  it('does not resurrect library=true once window.location already stripped it (#3315)', async () => {
+    const { result } = setup({ initialEntries: [`${CROPS_PATH}?library=true`] });
+    await settle();
+    window.history.replaceState({}, '', CROPS_PATH);
+
+    act(() => result.current.updateSelectedCropId(42, 'internal'));
+
+    await waitFor(() => expect(search(result)).toBe('?cropId=42'));
+  });
 });
 
 describe('identity', () => {
