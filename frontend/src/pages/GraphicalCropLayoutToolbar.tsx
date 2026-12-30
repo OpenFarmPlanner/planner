@@ -6,11 +6,13 @@ import { useTranslation } from '../i18n';
 import { findFirstInvalidControl, focusFirstInvalidField } from '../utils/formValidation';
 import { Disclosure } from '../components/Disclosure';
 import LoadRetryButton from '../components/LoadRetryButton';
-import { LocalizedDecimalField } from '../components/inputs/LocalizedDecimalField';
+import { MeasurementField } from '../components/inputs/MeasurementField';
 import { formatCalendarDate } from '../utils/dateFormat';
-import {
-  formatLocalizedNumber, formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber,
-} from '../utils/numberLocalization';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { useMetreDisplay } from '../hooks/useMetreDisplay';
+import { useMetreGrid } from '../hooks/useMetreGrid';
+import type { MetreDisplay } from '../utils/metreDisplay';
+import { formatLocalizedNumber } from '../utils/numberLocalization';
 import { DraftHistoryButtons } from './GraphicalContextToolbar';
 import { GraphicalPlantingEditor } from './GraphicalPlantingEditor';
 import { GraphicalPlantingSpacingNotice } from './GraphicalPlantingSpacingNotice';
@@ -24,6 +26,7 @@ import { GraphicalRowSpacingFields } from './GraphicalRowSpacingFields';
 import { withEnteredRowCount, withEnteredRowSpacing } from './cropLayoutRowCount';
 import { positiveMetres, rowSpacingDiagnostics } from './plantingSpacingDiagnostics';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
+import { MIN_CANOPY_M, positiveSpacingKey } from './graphicalMeasurementTexts';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 import {
   activeCropLayout, cropLayoutChanged, invalidCropLayoutOptions, cropLayoutDirection, cropLayoutPartSummaries, cropLayoutRect, cropLayoutRows,
@@ -33,13 +36,12 @@ import {
 import { GraphicalCropLayoutParts } from './GraphicalCropLayoutParts';
 import { GraphicalCropLayoutValues } from './GraphicalCropLayoutValues';
 import { cropLayoutPlantingValues, savedPlantingValues } from './cropLayoutPlantingValues';
-import { metricUnit } from '../utils/measurements';
 
-const toInput = (value: number | null, locale: string) =>
-  value === null ? '' : formatLocalizedNumberForInput(value, locale, { maximumFractionDigits: 9 });
+const toInput = (value: number | null, metres: MetreDisplay) =>
+  value === null ? '' : metres.input(value, { maximumFractionDigits: 9 });
 
 /** Preserve the last preview while an edited metric is incomplete. */
-function MetreField({ label, value, precision = 2, min = 0.01, disabled, inputRef, errorText, onChange, onInvalid }: {
+function MetreField({ label, value, precision = 2, min = 0.01, limit, disabled, inputRef, errorText, onChange, onInvalid }: {
   label: string;
   /** Shown under an invalid entry once a save was rejected. */
   errorText?: string;
@@ -48,28 +50,32 @@ function MetreField({ label, value, precision = 2, min = 0.01, disabled, inputRe
   value: number | null;
   precision?: number;
   min?: number;
+  /** The value that ends at the edge of the bed; an entry that reads the same is taken as this one. */
+  limit?: number | null;
   onChange: (value: number) => void;
   onInvalid: () => void;
 }) {
-  const locale = getActiveFormattingLocale();
-  const [text, setText] = useState(() => toInput(value, locale));
+  const metres = useMetreDisplay('extent');
+  // Typing the shown number again restores the value the field was entered with.
+  const [opened, setOpened] = useState(value);
+  const [text, setText] = useState(() => toInput(value, metres));
   const parse = (input: string) => {
     if (/[.,]$/.test(input.trim())) return null;
-    const parsed = parseLocalizedNumber(input, locale);
-    if (parsed === null || Number(parsed.toFixed(precision)) !== parsed) return null;
-    return parsed >= min ? parsed : null;
+    const parsed = metres.parse(input, precision, [opened, limit]);
+    return parsed !== null && parsed >= min ? parsed : null;
   };
   const confirmMetric = useEventCallback(onChange);
   useEffect(() => { if (value !== null) confirmMetric(value); }, [confirmMetric, value]);
   const [shown, setShown] = useState(value);
   if (shown !== value) {
     setShown(value);
-    if (value !== null && parse(text) !== value) setText(toInput(value, locale));
+    if (value !== null && parse(text) !== value) setText(toInput(value, metres));
   }
   return (
     <TextField size="small" fullWidth required label={label} value={text} inputRef={inputRef} disabled={disabled}
       error={parse(text) === null} helperText={parse(text) === null ? errorText : undefined}
       slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ minWidth: 0 }}
+      onFocus={() => setOpened(value)}
       onChange={event => {
         setText(event.target.value);
         const metric = parse(event.target.value);
@@ -141,7 +147,10 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   confirmation, onConfirm, onDismissConfirmation, recovery, parts, drawing, onCommit, stickySummary = false, afterFields,
 }, ref) {
   const { t } = useTranslation(['fields', 'hierarchy', 'plantingPlans', 'common']);
-  const locale = getActiveFormattingLocale();
+  const measurements = useMeasurements();
+  const extents = useMetreDisplay('extent');
+  const spacings = useMetreDisplay('spacing');
+  const grid = useMetreGrid();
   const rowCheckbox = useRef<HTMLInputElement>(null);
   const lengthInput = useRef<HTMLInputElement>(null);
   const spacingId = useId();
@@ -205,11 +214,11 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
     },
     onInvalid: () => setUnparsed(current => ({ ...current, [key]: values[key] })),
   });
-  const number = (value: number, digits = 2) => formatLocalizedNumber(value, locale, { maximumFractionDigits: digits });
+  const number = (value: number, digits: number) => formatLocalizedNumber(value, measurements.locale, { maximumFractionDigits: digits });
   const recommendedPlantSpacing = edit.plan.layout_recommended_spacing?.in_row_m ?? null;
   const recommendedRowSpacing = edit.plan.layout_recommended_spacing?.row_m ?? null;
   const spacingDiagnostics = rowSpacingDiagnostics(rows, spacing,
-    { in_row_m: recommendedPlantSpacing, row_m: recommendedRowSpacing }, positiveMetres(values.plantDiameterM));
+    { in_row_m: recommendedPlantSpacing, row_m: recommendedRowSpacing }, positiveMetres(values.plantDiameterM), grid.distanceTolerance);
   // New single rows use the plant distance for their hidden pitch. Older rows may have a separate saved pitch.
   const linkedSpacing = isSingleRow
     ? Boolean(edit.creation || edit.plan.layout?.procedural && edit.original.rowSpacingM === edit.original.inRowSpacingM)
@@ -218,6 +227,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const effectiveMargins = rowLayoutMargins(cropLayoutRect(values), layout?.direction ?? 'along_length',
     spacing ?? { in_row_m: values.inRowSpacingM ?? 0, row_m: values.rowSpacingM ?? 0 },
     { ...values, plantDiameterM: values.plantDiameterM ?? undefined });
+  const bed = isSingleRow ? null : edit.bed;
   const margins = {
     marginWidth: values.marginWidthM === undefined ? values.marginM : values.marginWidthM,
     marginLength: values.marginLengthM === undefined ? values.marginM : values.marginLengthM,
@@ -231,23 +241,29 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
     })}
   </span> : undefined : rows && rows.rowCount > 0 ? <span data-testid="crop-layout-rows">
     {t('plantingPlans:placement.rowsPreview', {
-      count: rows.rowCount, rows: number(rows.rowCount, 0), length: number(rows.rowLengthM), unit: metricUnit('length', t),
+      count: rows.rowCount, rows: number(rows.rowCount, 0), length: extents.number(rows.rowLengthM, { maximumFractionDigits: 2 }), unit: extents.unit,
       plants: number(rows.plantCount, 0),
     })}
   </span> : plantCount == null ? undefined
     : t('plantingPlans:rows.previewPlants', { count: plantCount, formatted: t('plantingPlans:rows.estimate', { value: number(plantCount, 0) }) });
-  const aboveZero = submitted ? t('fields:individualPlants.positiveMetres') : undefined;
-  const fromZero = submitted ? t('fields:individualPlants.nonNegativeMetres') : undefined;
+  const aboveZero = submitted ? t('fields:individualPlants.positiveMetres', { unit: extents.unit }) : undefined;
+  const fromZero = submitted ? t('fields:individualPlants.nonNegativeMetres', { unit: extents.unit }) : undefined;
+  const marginError = submitted ? t('fields:individualPlants.nonNegativeMetres', { unit: spacings.unit }) : undefined;
+  const remaining = (side: number, used: number | null) => (used === null ? null : grid.trim(side - used));
   const metrics = <Box sx={{
     display: 'grid',
     gap: 1,
     width: '100%',
     gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 112px), 1fr))',
   }}>
-    <MetreField label={t('fields:individualPlants.x')} {...metric('xM')} min={0} errorText={fromZero} />
-    <MetreField label={t('fields:individualPlants.y')} {...metric('yM')} min={0} precision={9} errorText={fromZero} />
-    <MetreField label={t('hierarchy:columns.length', { unit: metricUnit('length', t) })} {...metric('lengthM')} min={1e-9} precision={9} inputRef={lengthInput} errorText={aboveZero} />
-    <MetreField label={t('hierarchy:columns.width', { unit: metricUnit('length', t) })} {...metric('widthM')} disabled={inputsDisabled || isSingleRow}
+    <MetreField label={t('fields:individualPlants.x', { unit: extents.unit })} {...metric('xM')} min={0}
+      limit={bed && remaining(bed.widthM, values.widthM)} errorText={fromZero} />
+    <MetreField label={t('fields:individualPlants.y', { unit: extents.unit })} {...metric('yM')} min={0} precision={9}
+      limit={bed && remaining(bed.lengthM, values.lengthM)} errorText={fromZero} />
+    <MetreField label={t('hierarchy:columns.length', { unit: extents.unit })} {...metric('lengthM')} min={1e-9} precision={9}
+      limit={bed && remaining(bed.lengthM, values.yM)} inputRef={lengthInput} errorText={aboveZero} />
+    <MetreField label={t('hierarchy:columns.width', { unit: extents.unit })} {...metric('widthM')}
+      limit={bed && remaining(bed.widthM, values.xM)} disabled={inputsDisabled || isSingleRow}
       errorText={aboveZero} />
   </Box>;
   const summaryNode = <GraphicalCropLayoutValues current={plantingValues} saved={savedValues}
@@ -385,7 +401,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
               onChange={count => onChange(withEnteredRowCount(values, count))} />}
           </Box>
           {optionalRows && <GraphicalRowSpacingFields compact
-            requiredHint={submitted ? t('fields:individualPlants.tools.positiveSpacing') : undefined}
+            requiredHint={submitted ? t(positiveSpacingKey(measurements.system)) : undefined}
             values={{ inRowSpacingM: values.inRowSpacingM ?? null, rowSpacingM: values.rowSpacingM ?? null }}
             disabled={inputsDisabled} rowSpacingCalculated={Boolean(values.requestedRows)}
             onChange={(field, value) => onChange(field === 'rowSpacingM'
@@ -426,7 +442,9 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
         {!rowSettingsOnly && (optionalRows ? <Disclosure label={t('plantingPlans:rows.positionDimensions')} expanded={dimensionsOpen}
           onExpandedChange={setDimensionsOpen} buttonProps={{ sx: { minHeight: 44 } }}>{metrics}</Disclosure> : metrics)}
         {embedded && hasPlacementOptions && recommendedPlantSpacing !== null && <Typography variant="body2" color="text.secondary">
-          {t('fields:individualPlants.spacing', { distance: number(recommendedPlantSpacing, 3) })}
+          {t('fields:individualPlants.spacing', {
+            distance: spacings.number(recommendedPlantSpacing, { maximumFractionDigits: 3 }), unit: spacings.unit,
+          })}
         </Typography>}
         {!rowSettingsOnly && !embedded && (edit.plan.planting_date || hasPlacementOptions) && <Stack component="section" spacing={0.75}
           sx={{ width: '100%', minWidth: 0 }} aria-label={t('fields:individualPlants.planSection')}>
@@ -435,7 +453,9 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
             {formatCalendarDate(edit.plan.planting_date)}
           </Typography>}
           {hasPlacementOptions && recommendedPlantSpacing !== null && <Typography variant="body2" color="text.secondary">
-            {t('fields:individualPlants.spacing', { distance: number(recommendedPlantSpacing, 3) })}
+            {t('fields:individualPlants.spacing', {
+            distance: spacings.number(recommendedPlantSpacing, { maximumFractionDigits: 3 }), unit: spacings.unit,
+          })}
           </Typography>}
         </Stack>}
         {hasPlacementOptions && <Stack spacing={0.75} sx={{ width: '100%', minWidth: 0 }}>
@@ -453,15 +473,15 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
           <Disclosure label={t('fields:individualPlants.tools.options')} buttonProps={{ sx: { minHeight: 44 } }}
             expanded={optionsOpen} onExpandedChange={setOptionsOpen}>
             <Stack spacing={1.5}>
-              <LocalizedDecimalField size="small" label={t('fields:individualPlants.canopy')} disabled={inputsDisabled}
+              <MeasurementField kind="length" size="small" label={t('fields:individualPlants.canopyDiameter', { unit: extents.unit })} disabled={inputsDisabled}
                 value={values.plantDiameterM || null} error={values.plantDiameterM === null}
                 helperText={values.plantDiameterM === null ? aboveZero : undefined}
                 onValueChange={value => onChange({ ...values, plantDiameterM: value === null ? 0
-                  : value >= 0.01 && value <= 99999.99
-                    && Math.abs(value * 100 - Math.round(value * 100)) < 1e-8 ? value : null })}
+                  : value >= MIN_CANOPY_M && value <= 99999.99
+                    && (measurements.system !== 'metric' || Math.abs(value * 100 - Math.round(value * 100)) < 1e-8) ? value : null })}
                 onInvalidValue={() => onChange({ ...values, plantDiameterM: null })} />
               <GraphicalPlacementOptions disabled={inputsDisabled}
-                errorTexts={submitted ? { limit: t('fields:individualPlants.generation.count'), margin: fromZero! } : undefined}
+                errorTexts={submitted ? { limit: t('fields:individualPlants.generation.count'), margin: marginError! } : undefined}
                 limit={values.plantLimit} onLimitChange={plantLimit => onChange({ ...values, plantLimit })}
                 margins={margins}
                 effectiveMargins={effectiveMargins}

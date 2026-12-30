@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { Bed, PlantingPlan, Season } from '../api/types';
 import { useTranslation } from '../i18n';
 import { bedCapacitySummary, capacityWindow, type BedCapacitySummary } from '../planting-plans/bedCapacityStatus';
-import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { cropReferenceRange, type BedCultivationEntry, type CropReference } from './graphicalCultivation';
 import { formatCropInterval } from './graphicalCropTimeLabels';
 
@@ -26,7 +26,7 @@ interface Options {
 export function useBedCapacityNotices({ plans, beds, shown, reference, season, enabled }: Options):
 ReadonlyMap<number, BedCapacityNotice> {
   const { t } = useTranslation(['fields', 'common']);
-  const numberLocale = getActiveFormattingLocale();
+  const measurements = useMeasurements();
   return useMemo(() => {
     const result = new Map<number, BedCapacityNotice>();
     if (!enabled || !reference || !season) return result;
@@ -37,7 +37,7 @@ ReadonlyMap<number, BedCapacityNotice> {
       if (plan.bed == null) continue;
       byBed.set(plan.bed, [...byBed.get(plan.bed) ?? [], plan]);
     }
-    const sqm = (value: number) => formatLocalizedNumber(value, numberLocale, { maximumFractionDigits: 2 });
+    const sqm = (value: number) => measurements.number(value, 'area', { maximumFractionDigits: 2 });
     for (const bed of beds) {
       const own = bed.id == null ? undefined : byBed.get(bed.id);
       if (!own?.length) continue;
@@ -50,9 +50,10 @@ ReadonlyMap<number, BedCapacityNotice> {
         text: t(summary.kind === 'overAllocated' ? 'graphical.capacity.overAllocated' : 'graphical.capacity.succession', {
           dates: formatCropInterval(start, end, t),
           required: sqm(requiredSqm), available: sqm(availableSqm), excess: sqm(excessSqm),
+          unit: measurements.unit('area'),
         }),
       });
     }
     return result;
-  }, [beds, enabled, numberLocale, plans, reference, season, shown, t]);
+  }, [beds, enabled, measurements, plans, reference, season, shown, t]);
 }

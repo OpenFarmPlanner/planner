@@ -22,6 +22,8 @@ import { hasShift } from './graphicalAreaDrag';
 import { resizeCropRow, type CropLayoutSnapGesture } from './cropLayoutSnapping';
 import { GRAPHICAL_HANDLE_NAME } from './useGraphicalObjectInteraction';
 import { TASK_MARKER_FONT } from './graphicalLabelFonts';
+import { useMetreGrid } from '../hooks/useMetreGrid';
+import type { MetreGrid } from '../utils/metreGrid';
 
 export interface CropLayoutEntry {
   plan: PlantingPlan & { id: number };
@@ -48,6 +50,7 @@ function RowLayoutHandles({ rect, angle, scale, coarse, toCanvas, toLocal, corne
   moveWithRegion?: boolean;
 }) {
   const theme = useTheme();
+  const grid = useMetreGrid();
   const drag = useRef<{ rect: LayoutRect; point: { x: number; y: number }; end?: 0 | 1 } | null>(null);
   const pressed = useRef<{ x: number; y: number } | null>(null);
   const footprint = rowFootprint(rect, angle);
@@ -63,10 +66,10 @@ function RowLayoutHandles({ rect, angle, scale, coarse, toCanvas, toLocal, corne
     const delta = { x: point.x - active.point.x, y: point.y - active.point.y };
     const original = active.rect;
     if (active.end === undefined) {
-      onDraft({ ...original, x: snap(original.x + delta.x), y: snap(original.y + delta.y) },
+      onDraft({ ...original, x: grid.round(original.x + delta.x), y: grid.round(original.y + delta.y) },
         { kind: 'move' }, hasShift(event.evt));
     } else {
-      onDraft(resizeCropRow(original, angle, active.end, delta), { kind: 'endpoint', end: active.end }, hasShift(event.evt));
+      onDraft(resizeCropRow(original, angle, active.end, delta, grid), { kind: 'endpoint', end: active.end }, hasShift(event.evt));
     }
   };
   const events = (kind: CropLayoutGestureKind, end?: 0 | 1) => {
@@ -108,9 +111,6 @@ function RowLayoutHandles({ rect, angle, scale, coarse, toCanvas, toLocal, corne
 
 interface Surface { x: number; y: number; width: number; height: number }
 
-const SNAP_M = 0.01;
-const snap = (value: number) => Math.round(value * 100) / 100;
-
 function localResizeEdges(anchor: string, rotation: GraphicalRotation): CropLayoutSnapGesture {
   const horizontal = anchor.includes('left') ? 'near' : anchor.includes('right') ? 'far' : undefined;
   const vertical = anchor.includes('top') ? 'near' : anchor.includes('bottom') ? 'far' : undefined;
@@ -123,12 +123,19 @@ function localResizeEdges(anchor: string, rotation: GraphicalRotation): CropLayo
   }
 }
 
-function resizeAxis(origin: number, size: number, limit: number, delta: number, edge: 'near' | 'far' | undefined) {
+/** Rounds a dragged value and keeps a limit it reaches exact. */
+function roundWithin(value: number, low: number, high: number, grid: MetreGrid): number {
+  if (value >= high || high < low) return grid.trim(Math.max(low, high));
+  return value <= low ? grid.trim(low) : grid.round(value);
+}
+
+function resizeAxis(origin: number, size: number, limit: number, delta: number, edge: 'near' | 'far' | undefined, grid: MetreGrid) {
+  const smallest = grid.snappedStep;
   if (edge === 'near') {
-    const offset = snap(Math.max(-origin, Math.min(size - SNAP_M, delta)));
-    return { origin: snap(origin + offset), size: snap(size - offset) };
+    const offset = roundWithin(delta, -origin, size - smallest, grid);
+    return { origin: grid.trim(origin + offset), size: grid.trim(size - offset) };
   }
-  if (edge === 'far') return { origin, size: snap(Math.min(limit - origin, Math.max(SNAP_M, size + delta))) };
+  if (edge === 'far') return { origin, size: roundWithin(Math.max(smallest, size + delta), -Infinity, limit - origin, grid) };
   return { origin, size };
 }
 
@@ -144,6 +151,7 @@ function CropLayoutHandles({ rect, surface, size, rotation, coarse, onDraft, onG
   moveWithRegion?: boolean;
 }) {
   const theme = useTheme();
+  const grid = useMetreGrid();
   const proxy = useRef<Konva.Rect | null>(null);
   const transformer = useRef<Konva.Transformer | null>(null);
   const gesture = useRef<{ rect: LayoutRect; point: { x: number; y: number }; motion: CropLayoutSnapGesture } | null>(null);
@@ -177,10 +185,10 @@ function CropLayoutHandles({ rect, surface, size, rotation, coarse, onDraft, onG
     const dx = point.x - active.point.x;
     const dy = point.y - active.point.y;
     const moved = motion.kind === 'move';
-    const x = resizeAxis(origin.x, origin.width, size.width, dx, motion.kind === 'resize' ? motion.x : undefined);
-    const y = resizeAxis(origin.y, origin.height, size.height, dy, motion.kind === 'resize' ? motion.y : undefined);
-    const raw = moved ? { ...origin, x: snap(Math.max(0, Math.min(size.width - origin.width, origin.x + dx))),
-      y: snap(Math.max(0, Math.min(size.height - origin.height, origin.y + dy))) }
+    const x = resizeAxis(origin.x, origin.width, size.width, dx, motion.kind === 'resize' ? motion.x : undefined, grid);
+    const y = resizeAxis(origin.y, origin.height, size.height, dy, motion.kind === 'resize' ? motion.y : undefined, grid);
+    const raw = moved ? { ...origin, x: roundWithin(origin.x + dx, 0, size.width - origin.width, grid),
+      y: roundWithin(origin.y + dy, 0, size.height - origin.height, grid) }
       : { x: x.origin, y: y.origin, width: x.size, height: y.size };
     const shown = onDraft(raw, motion, hasShift(event.evt));
     proxy.current.setAttrs({ ...projectRectInParent(shown, size, surface, rotation), scaleX: 1, scaleY: 1 });

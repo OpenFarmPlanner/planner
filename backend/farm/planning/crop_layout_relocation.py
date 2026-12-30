@@ -2,6 +2,7 @@
 
 from decimal import Decimal
 
+from farm.measurements import LENGTH_PLACES, is_inch_length
 from farm.services.plant_count import effective_in_row_spacing_m, effective_row_spacing_m
 from farm.services.plant_layouts import generate_rows, layout_bounds, layouts_intersect
 
@@ -55,8 +56,12 @@ def _align_to_bed(frame, bounds):
     return left, top, right, bottom
 
 
-def relocated_layout(project, submitted, plan, destination_id, translated):
-    """Return a destination and its local layout only for one fully containing bed."""
+def relocated_layout(project, submitted, plan, destination_id, translated, *, in_centimetres: bool):
+    """Return a destination and its local layout only for one fully containing bed.
+
+    ``in_centimetres``: whether the drag moved by whole centimetres; a drag in feet keeps
+    the finer offset.
+    """
     scene = lock_graphic_scene(project, submitted, season=plan.season)
     source = scene.area(('bed', plan.bed_id))
     if not source.measured:
@@ -92,7 +97,8 @@ def relocated_layout(project, submitted, plan, destination_id, translated):
     x, y = left - frame.x, top - frame.y
     if target.across:
         x, y = y, frame.width - (right - frame.x)
-    layout = {**translated, 'x_m': round(x, 2), 'y_m': round(y, 9)}
+    layout = {**translated, 'x_m': round(x, 2 if in_centimetres else LENGTH_PLACES),
+              'y_m': round(y, 9)}
     if source.across == target.across:
         return target.entity, layout
     rotated = _quarter_turn(layout, plan, clockwise=source.across)
@@ -131,7 +137,7 @@ def _quarter_turn(layout, plan, *, clockwise):
     if _has_partial_row(plan, layout):
         return None
     width = layout['length_m']
-    if abs(float(width) - round(float(width), 2)) > 0.000001:
+    if not is_inch_length(width) and abs(float(width) - round(float(width), 2)) > 0.000001:
         return None
     layout['width_m'], layout['length_m'] = width, layout['width_m']
     if layout['kind'] == 'rows':

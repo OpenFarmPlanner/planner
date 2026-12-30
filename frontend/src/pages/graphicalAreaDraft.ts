@@ -7,6 +7,7 @@ import {
 import {
   intersectFootprints, neighborGap, type MetricRect,
 } from '../components/hierarchy/utils/growingAreaGeometry';
+import { METRIC_GRID, type MetreGrid } from '../utils/metreGrid';
 import type { getGraphicalBedLayout, getSchematicLocationLayout, GraphicalParcel } from './graphicalAreaGeometry';
 import type { GuideLine, Point, RectViewModel } from './graphicalFieldsGeometry';
 import {
@@ -371,7 +372,8 @@ const clampAxis = (value: number, min: number, max: number) => Math.min(max, Mat
 /**
  * Resolves a live drawn rectangle between `start` and `current` inside `limit`,
  * supporting drag in any direction, optional edge/path snapping, and metric
- * quantization (10 cm freehand, 1 cm when snapped). Returns null below 0.1 m.
+ * quantization (`grid.drawStep` freehand, `grid.round` when snapped). Returns null below one
+ * drawing step.
  */
 export function resolveDrawnAreaRect(
   start: Point,
@@ -379,6 +381,7 @@ export function resolveDrawnAreaRect(
   limit: Rect,
   rotation: GraphicalRotation,
   snapping?: DrawnAreaSnapping,
+  grid: MetreGrid = METRIC_GRID,
 ): { rect: Rect; lengthM: number; widthM: number; guides: GuideLine[] } | null {
   const limitRight = limit.x + limit.width;
   const limitBottom = limit.y + limit.height;
@@ -401,18 +404,19 @@ export function resolveDrawnAreaRect(
   const maxWidth = goingRight ? limitRight - sx : sx - limit.x;
   const maxHeight = goingDown ? limitBottom - sy : sy - limit.y;
   const quantize = (px: number, maxPx: number, snap: DrawEdgeSnap | null) => {
-    const scale = snap ? 100 : 10;
+    const scale = 1 / (snap ? grid.snappedStep : grid.drawStep);
     const rawM = px / FIELD_WORLD_PX_PER_METER;
-    const maxM = Math.floor((maxPx / FIELD_WORLD_PX_PER_METER + PLACEMENT_EPSILON) * scale) / scale;
+    const metres = (steps: number) => grid.trim(steps / scale);
+    const maxM = metres(Math.floor((maxPx / FIELD_WORLD_PX_PER_METER + PLACEMENT_EPSILON) * scale));
     const rounded = snap?.guide.gapCm !== undefined
-      ? Math.floor((rawM + PLACEMENT_EPSILON) * scale) / scale
-      : Math.round(rawM * scale) / scale;
+      ? metres(Math.floor((rawM + PLACEMENT_EPSILON) * scale))
+      : metres(Math.round(rawM * scale));
     const meters = Math.min(maxM, rounded);
     return { meters, px: meters * FIELD_WORLD_PX_PER_METER };
   };
   const widthQ = quantize(Math.abs(endX - sx), maxWidth, snapX);
   const heightQ = quantize(Math.abs(endY - sy), maxHeight, snapY);
-  if (widthQ.meters < 0.1 || heightQ.meters < 0.1) return null;
+  if (widthQ.meters < grid.drawStep || heightQ.meters < grid.drawStep) return null;
   const rect: Rect = {
     x: goingRight ? sx : sx - widthQ.px,
     y: goingDown ? sy : sy - heightQ.px,

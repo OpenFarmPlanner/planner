@@ -333,12 +333,36 @@ export function panViewport(session: PanSession, pointer: { x: number; y: number
   };
 }
 
-export function getMetricScaleBar(scale: number, maxWidth: number): { meters: number; width: number } | null {
+interface ScaleBar { meters: number; width: number }
+
+function longestScaleBar(
+  scale: number, maxWidth: number, longestStep: (maxMeters: number) => number,
+): ScaleBar | null {
   const pixelsPerMeter = scale * FIELD_WORLD_PX_PER_METER;
   if (!Number.isFinite(pixelsPerMeter) || pixelsPerMeter <= 0 || !Number.isFinite(maxWidth) || maxWidth <= 0) return null;
-  const maxMeters = maxWidth / pixelsPerMeter;
-  const power = 10 ** Math.floor(Math.log10(maxMeters));
-  const steps = maxMeters / power;
-  const meters = (steps >= 5 ? 5 : steps >= 2 ? 2 : 1) * power;
+  const meters = longestStep(maxWidth / pixelsPerMeter);
   return { meters, width: meters * pixelsPerMeter };
+}
+
+/** The largest 1, 2 or 5 times a power of ten that is not above `max`. */
+function roundStep(max: number): number {
+  const power = 10 ** Math.floor(Math.log10(max));
+  const steps = max / power;
+  return (steps >= 5 ? 5 : steps >= 2 ? 2 : 1) * power;
+}
+
+export function getMetricScaleBar(scale: number, maxWidth: number): ScaleBar | null {
+  return longestScaleBar(scale, maxWidth, roundStep);
+}
+
+export const METERS_PER_FOOT = 0.3048;
+const INCH_STEPS = [6, 3, 2, 1];
+
+/** Whole feet in the metric steps, and 6, 3, 2 or 1 in below one foot. */
+export function getFootScaleBar(scale: number, maxWidth: number): ScaleBar | null {
+  return longestScaleBar(scale, maxWidth, maxMeters => {
+    const feet = maxMeters / METERS_PER_FOOT;
+    const inches = feet < 1 ? INCH_STEPS.find(step => step <= feet * 12) : undefined;
+    return (inches ? inches / 12 : roundStep(feet)) * METERS_PER_FOOT;
+  });
 }

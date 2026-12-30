@@ -23,6 +23,8 @@ import math
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 
+from farm.measurements import is_inch_length
+
 LAYOUT_AREA = 'area'
 LAYOUT_ROWS = 'rows'
 LAYOUT_KINDS = (LAYOUT_AREA, LAYOUT_ROWS)
@@ -74,7 +76,10 @@ def _automatic_margin(extent: Decimal, spacing: Decimal, diameter: Decimal | Non
     if diameter is None:
         return spacing / 2
     millimetre = Decimal('0.001')
-    margin = (max(spacing, diameter) / 2).quantize(millimetre, rounding=ROUND_CEILING)
+    margin = max(spacing, diameter) / 2
+    # Half of 5 in stays 2.5 in, so that a side of whole inches holds all its plants.
+    if not is_inch_length(2 * margin):
+        margin = margin.quantize(millimetre, rounding=ROUND_CEILING)
     if diameter <= extent < 2 * margin:
         return (extent / 2).quantize(millimetre, rounding=ROUND_FLOOR)
     return margin
@@ -146,12 +151,14 @@ def layout_bounds(layout: dict) -> tuple[Decimal, Decimal, Decimal, Decimal]:
 
 
 def parts_bounding_box(parts: list[dict]) -> dict[str, Decimal]:
-    """The stored rectangle of a multi-part layout, rounded outwards to its field precision."""
+    """The stored rectangle of a multi-part layout; angled parts round its width outwards."""
     left, top, right, bottom = layout_bounds({'parts': parts})
-    # The tolerance keeps the floating-point remainder of a quarter turn from adding a centimetre.
-    width = ((right - left - _TOLERANCE) / _CENTIMETRE).to_integral_value(
-        rounding=ROUND_CEILING,
-    ) * _CENTIMETRE
+    width = right - left
+    if any(part.get('angle_deg') is not None for part in parts):
+        # The tolerance keeps the noise of a quarter turn from adding a centimetre.
+        width = ((width - _TOLERANCE) / _CENTIMETRE).to_integral_value(
+            rounding=ROUND_CEILING,
+        ) * _CENTIMETRE
     length = ((bottom - top - _TOLERANCE * _STRIP_PRECISION) / _STRIP_PRECISION).to_integral_value(
         rounding=ROUND_CEILING,
     ) * _STRIP_PRECISION

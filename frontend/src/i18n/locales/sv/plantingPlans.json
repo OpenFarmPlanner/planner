@@ -552,7 +552,8 @@
       "cause": "Välj en orsak.",
       "percent": "Ange 0 till 100 procent med högst tre decimaler.",
       "plants": "Ange antalet plantor som ett heltal som är minst 0.",
-      "sqm": "Ange en yta som är minst 0 med högst tre decimaler."
+      "sqm": "Ange en yta som är minst 0 med högst tre decimaler.",
+      "sqft": "Ange en yta som är minst 0 med högst två decimaler."
     },
     "applySelectedPlants_one": "Använd {{count}} markerad planta som omfattning",
     "applySelectedPlants_other": "Använd {{count}} markerade plantor som omfattning"

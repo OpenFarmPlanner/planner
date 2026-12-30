@@ -4,8 +4,9 @@ import { plantingPlanAPI } from '../api/api';
 import { explainGraphicSaveError } from '../api/errors';
 import type { GraphicPlacementScene, PlantingPlan } from '../api/types';
 import { formatCropDisplayName } from '../crops/cropDisplay';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
-import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
+import { formatLocalizedNumber } from '../utils/numberLocalization';
 import type { EditableCropLayoutPlan } from './cropLayoutPlacement';
 
 export function CropLayoutConversionDialog({ plan, scene, container, onClose, onConverted }: {
@@ -16,6 +17,7 @@ export function CropLayoutConversionDialog({ plan, scene, container, onClose, on
   onConverted: (plan: PlantingPlan, batchId: number) => void;
 }) {
   const { t } = useTranslation(['fields', 'common', 'plantingPlans']);
+  const measurements = useMeasurements();
   const titleId = useId();
   const [preview, setPreview] = useState<{ plants: number; area_sqm: number | string; confirmation_token: string }>();
   const [error, setError] = useState<string>();
@@ -50,7 +52,6 @@ export function CropLayoutConversionDialog({ plan, scene, container, onClose, on
       setSaving(false);
     }
   };
-  const number = (value: string | number) => formatLocalizedNumber(Number(value), getActiveFormattingLocale());
   return (
     <Dialog open aria-labelledby={titleId} container={container} onClose={saving ? undefined : onClose}>
       <DialogTitle id={titleId}>{t('graphical.cropLayout.conversion.title')}</DialogTitle>
@@ -62,7 +63,8 @@ export function CropLayoutConversionDialog({ plan, scene, container, onClose, on
           </Alert>
         ) : preview ? <>
           <Typography>{t('graphical.cropLayout.conversion.preview', {
-            count: preview.plants, plants: number(preview.plants), area: number(preview.area_sqm),
+            count: preview.plants, plants: formatLocalizedNumber(preview.plants, measurements.locale),
+            area: measurements.number(Number(preview.area_sqm), 'area'), unit: measurements.unit('area'),
           })}</Typography>
           <Typography sx={{ mt: 1 }}>{t('graphical.cropLayout.conversion.details')}</Typography>
         </> : <Typography role="status">{t('common:messages.loading')}</Typography>}

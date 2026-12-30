@@ -6,7 +6,8 @@ import { visuallyHidden } from '@mui/utils';
 import type { TFunction } from 'i18next';
 import { AppTooltip } from '../components/AppTooltip';
 import type { GeometryIssue } from '../components/hierarchy/utils/growingAreaGeometry';
-import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
+import { useMeasurements } from '../hooks/useMeasurements';
+import type { Measurements } from '../utils/measurements';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 import { getBedWorldRect, type analyzeGraphicalGeometry, type GraphicalParcel } from './graphicalAreaGeometry';
 import type { Rect } from './graphicalLayoutUtils';
@@ -41,6 +42,7 @@ function describeIssues(
   subjects: ReadonlyMap<number, Subject>,
   parent: Subject | null,
   t: TFunction<['fields', 'common']>,
+  measurements: Measurements,
 ): Warning[] {
   return issues.flatMap((issue): Warning[] => {
     if (issue.kind === 'noPathSpace') {
@@ -63,10 +65,10 @@ function describeIssues(
       return [{ key: `overlap-${issue.ids.join('-')}`, text: t('fields:graphical.geometry.overlap', names),
         subjects: [first, second], severity: 'problem' }];
     }
-    const locale = getActiveFormattingLocale();
-    const centimeters = (distance: number) => formatLocalizedNumber(distance * 100, locale, { maximumFractionDigits: 2 });
+    const centimeters = (distance: number) => measurements.number(distance * 100, 'smallLength', { maximumFractionDigits: 2 });
     return [{ key: `gap-${issue.ids.join('-')}`, text: t('fields:graphical.geometry.shortGap', {
       ...names, actual: centimeters(issue.gapM), recommended: centimeters(issue.recommendedM),
+      unit: measurements.unit('smallLength'),
     }), subjects: [first, second], severity: 'warning' }];
   });
 }
@@ -84,14 +86,15 @@ function describeGraphicalWarnings(
   analysis: GraphicalGeometryWarningsProps['analysis'],
   outsideParcels: GraphicalGeometryWarningsProps['outsideParcels'],
   t: GraphicalGeometryWarningsProps['t'],
+  measurements: Measurements,
 ) {
   const parcelSubjects = new Map(parcels.map(({ field, rect }) => [rect.id, { name: field.name, rect }]));
   const locationIssues = analysis.locationReport.issues.filter(issue => issue.kind !== 'outside');
   const outsideIssues: GeometryIssue[] = Array.from(outsideParcels, id => ({ kind: 'outside', id }));
-  const warnings = describeIssues([...outsideIssues, ...locationIssues], parcelSubjects, null, t);
+  const warnings = describeIssues([...outsideIssues, ...locationIssues], parcelSubjects, null, t, measurements);
   // Missing location measurements are no layout issue (#1993), so they add no note either.
   const uncertainty: string[] = [];
-  const listFormat = new Intl.ListFormat(getActiveFormattingLocale());
+  const listFormat = new Intl.ListFormat(measurements.locale);
   const names = (ids: readonly number[], subjects: ReadonlyMap<number, Subject>) =>
     listFormat.format(ids.map(id => subjects.get(id)?.name ?? '').filter(Boolean));
   if (analysis.locationReport.uncertainIds.length > 0) {
@@ -105,7 +108,7 @@ function describeGraphicalWarnings(
     if (!report) continue;
     const beds = new Map(layout.bedRects.map(bed => [bed.id, { name: bed.name, rect: getBedWorldRect(parcel, bed) }]));
     const parent = { name: field.name, rect };
-    warnings.push(...describeIssues(report.issues, beds, parent, t).map(warning => ({
+    warnings.push(...describeIssues(report.issues, beds, parent, t, measurements).map(warning => ({
       ...warning, key: `${rect.id}-${warning.key}`,
     })));
     if (report.uncertainIds.length > 0) {
@@ -119,6 +122,7 @@ function describeGraphicalWarnings(
 }
 
 export function GraphicalGeometryWarnings({ t, parcels, analysis, outsideParcels, focusArea }: GraphicalGeometryWarningsProps) {
+  const measurements = useMeasurements();
   const id = useId();
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const locationReport = analysis.locationReport;
@@ -134,7 +138,7 @@ export function GraphicalGeometryWarnings({ t, parcels, analysis, outsideParcels
   const available = count > 0;
   const label = t(severity === 'problem' ? 'fields:graphical.geometry.problems' : 'fields:graphical.geometry.warnings',
     { count });
-  const { warnings, uncertainty } = anchor ? describeGraphicalWarnings(parcels, analysis, outsideParcels, t)
+  const { warnings, uncertainty } = anchor ? describeGraphicalWarnings(parcels, analysis, outsideParcels, t, measurements)
     : { warnings: [], uncertainty: [] };
   return (
     <>

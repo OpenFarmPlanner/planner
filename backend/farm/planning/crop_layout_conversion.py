@@ -8,6 +8,7 @@ from uuid import uuid4
 from rest_framework import serializers
 from rest_framework.exceptions import APIException
 
+from farm.measurements import LENGTH_PLACES, is_inch_length, is_whole_centimetres
 from farm.services.plant_count import (
     compute_plan_plant_count,
     effective_in_row_spacing_m,
@@ -71,6 +72,11 @@ def _part_positions(layout, spacing, pitch):
     width, length = _decimal(layout['width_m']), _decimal(layout['length_m'])
     direction = layout.get('direction', 'along_length')
     along_length = direction == 'along_length'
+    # Spacings in inches keep their distance; in centimetres the centres are whole centimetres.
+    in_inches = is_inch_length(spacing) and is_inch_length(pitch) and not (
+        is_whole_centimetres(spacing) and is_whole_centimetres(pitch)
+    )
+    places = LENGTH_PLACES if in_inches else 2
     pattern = generate_rows(
         width_m=width,
         length_m=length,
@@ -100,9 +106,10 @@ def _part_positions(layout, spacing, pitch):
         for p in range(min(pattern.plants_per_row, count - len(positions))):
             along = float(plants / 2 + p * spacing)
             x, y = (across, along) if along_length else (along, across)
-            positions.append(
-                (round(left + x * cosine + y * sine, 2), round(top - x * sine + y * cosine, 2))
-            )
+            positions.append((
+                round(left + x * cosine + y * sine, places),
+                round(top - x * sine + y * cosine, places),
+            ))
     return positions
 
 

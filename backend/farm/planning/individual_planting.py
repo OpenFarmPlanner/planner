@@ -9,9 +9,13 @@ from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import APIException
 
-from farm.common.serializer_fields import _resolve_active_project_from_serializer
+from farm.common.serializer_fields import (
+    MeasurementField,
+    _resolve_active_project_from_serializer,
+)
 from farm.common.validation_codes import coded
 from farm.history.graphic_conflicts import GraphicConflict, GraphicMutationConflict
+from farm.measurements import LENGTH_PLACES
 from farm.models import Bed, Crop, Field, Location, PlantingPlan
 from farm.services.crop_inheritance import get_general_crop, lock_crop_project
 
@@ -27,11 +31,13 @@ class IndividualPlantParentField(serializers.PrimaryKeyRelatedField):
 
 class IndividualPlantPositionSerializer(serializers.Serializer):
     id = serializers.UUIDField(required=False)
-    x_m = serializers.DecimalField(
-        max_digits=8, decimal_places=2, min_value=Decimal('0'), coerce_to_string=False,
+    x_m = MeasurementField(
+        max_digits=12, decimal_places=LENGTH_PLACES, metric_places=2,
+        min_value=Decimal('0'), coerce_to_string=False,
     )
-    y_m = serializers.DecimalField(
-        max_digits=8, decimal_places=2, min_value=Decimal('0'), coerce_to_string=False,
+    y_m = MeasurementField(
+        max_digits=12, decimal_places=LENGTH_PLACES, metric_places=2,
+        min_value=Decimal('0'), coerce_to_string=False,
     )
 
     def validate(self, attrs):

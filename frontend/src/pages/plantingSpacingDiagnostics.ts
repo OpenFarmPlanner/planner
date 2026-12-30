@@ -1,9 +1,8 @@
 import type { StemCoordinates } from '../api/types';
 import type { GeneratedRows } from '../planting-plans/plantLayouts';
+import { METRIC_GRID } from '../utils/metreGrid';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 
-// Positions are normally centimetre-precise, but projection and distance arithmetic introduce noise.
-const METRE_TOLERANCE = 1e-8;
 
 type SpacingAxis = 'inRow' | 'betweenRows';
 
@@ -37,27 +36,28 @@ export function individualSpacingRecommendation(withinRow: unknown, fallback: un
   return { distance: plantSpacing ?? rowSpacing, fromRows: plantSpacing === null && rowSpacing !== null };
 }
 
-function compareSpacing(actual: number, recommended: number | null, overlapFree: number | null): SpacingComparison {
+function compareSpacing(actual: number, recommended: number | null, overlapFree: number | null, tolerance: number): SpacingComparison {
   return {
     actual, recommended, overlapFree,
-    shortfall: recommended !== null && recommended - actual > METRE_TOLERANCE,
-    overlap: overlapFree !== null && overlapFree - actual > METRE_TOLERANCE,
+    shortfall: recommended !== null && recommended - actual > tolerance,
+    overlap: overlapFree !== null && overlapFree - actual > tolerance,
   };
 }
 
 /** Within a draft, compare plant spacing. Across plans, only compare known circles. */
 export function individualSpacingDiagnostics(plants: readonly DiagnosticPlant[], neighbors: readonly DiagnosticPlant[],
-  recommended: number | null, selectedKey: string | null, fromRows = false): SpacingComparison[] {
+  recommended: number | null, selectedKey: string | null, fromRows = false,
+  tolerance = METRIC_GRID.distanceTolerance): SpacingComparison[] {
   let shortfall: SpacingComparison | undefined;
   let overlap: SpacingComparison | undefined;
-  let largestOverlap = METRE_TOLERANCE;
+  let largestOverlap = tolerance;
   const checkPair = (plant: DiagnosticPlant, other: DiagnosticPlant, reference: number | null) => {
     const overlapFree = plant.diameter !== null && other.diameter !== null ? (plant.diameter + other.diameter) / 2 : null;
     const threshold = Math.max(reference ?? 0, overlapFree ?? 0);
     const squared = (plant.x_m - other.x_m) ** 2 + (plant.y_m - other.y_m) ** 2;
     if (!(squared < threshold ** 2)) return;
     const actual = Math.sqrt(squared);
-    const comparison = compareSpacing(actual, reference, overlapFree);
+    const comparison = compareSpacing(actual, reference, overlapFree, tolerance);
     if (reference !== null && fromRows) comparison.rowRecommendation = true;
     if (plant.label && other.label) comparison.pair = [plant.label, other.label];
     if (comparison.shortfall && (!shortfall || actual < shortfall.actual)) shortfall = comparison;
@@ -84,7 +84,8 @@ export function individualSpacingDiagnostics(plants: readonly DiagnosticPlant[],
 
 /** A capped layout may have no pair in one direction, even when its spacing on that axis is set. */
 export function rowSpacingDiagnostics(rows: GeneratedRows | null, spacing: { in_row_m: number; row_m: number } | null,
-  recommended: { in_row_m: number | null; row_m: number | null }, diameter: number | null): SpacingComparison[] {
+  recommended: { in_row_m: number | null; row_m: number | null }, diameter: number | null,
+  tolerance = METRIC_GRID.distanceTolerance): SpacingComparison[] {
   if (!rows || !spacing) return [];
   const candidates = [
     { axis: 'inRow', hasPair: rows.plantsPerRow > 1, actual: spacing.in_row_m, recommended: recommended.in_row_m },
@@ -92,9 +93,9 @@ export function rowSpacingDiagnostics(rows: GeneratedRows | null, spacing: { in_
   ] as const;
   return candidates.flatMap(({ axis, hasPair, actual, recommended: reference }) => {
     if (!hasPair) return [];
-    const comparison = compareSpacing(actual, reference, diameter);
+    const comparison = compareSpacing(actual, reference, diameter, tolerance);
     if (!comparison.shortfall && !comparison.overlap) return [];
-    return [{ ...comparison, axis, ...(reference !== null && Math.abs(actual - reference) > METRE_TOLERANCE && { chosen: actual }) }];
+    return [{ ...comparison, axis, ...(reference !== null && Math.abs(actual - reference) > tolerance && { chosen: actual }) }];
   });
 }
 

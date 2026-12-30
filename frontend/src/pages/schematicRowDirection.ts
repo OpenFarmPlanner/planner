@@ -1,6 +1,6 @@
 import type { StemCoordinates } from '../api/types';
 import { rowFootprint, type LayoutRect, type RowDirection } from '../planting-plans/plantLayouts';
-import { roundMeters } from './individualPlantGeometry';
+import { METRIC_GRID, type MetreGrid } from '../utils/metreGrid';
 
 /** Graphic uses the target's local metres. Map bearings do not use this policy. */
 export function snapSchematicRow(start: StemCoordinates, end: StemCoordinates, preferred: RowDirection) {
@@ -25,12 +25,12 @@ export function schematicDirectionOfAngle(angle: number): RowDirection | null {
 
 /** Rotate around the current centre, staying within the target if the strip fits. */
 export function turnSchematicRow(rect: LayoutRect, fromAngle: number, toAngle: number,
-  target: { widthM: number; lengthM: number }) {
+  target: { widthM: number; lengthM: number }, grid: MetreGrid = METRIC_GRID) {
   const before = rowFootprint(rect, fromAngle).bounds;
   const after = rowFootprint(rect, toAngle).bounds;
   const position = (start: number, previousSpan: number, nextSpan: number, targetSpan: number) => {
-    const centered = roundMeters(start + (previousSpan - nextSpan) / 2);
-    const limit = Math.floor((targetSpan - nextSpan) * 100 + 1e-8) / 100;
+    const centered = grid.trimPoint(start + (previousSpan - nextSpan) / 2);
+    const limit = grid.floor(targetSpan - nextSpan);
     return Math.max(0, Math.min(limit, centered));
   };
   return {

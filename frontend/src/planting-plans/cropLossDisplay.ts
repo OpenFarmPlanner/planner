@@ -3,7 +3,7 @@ import type { CropLoss } from '../api/types';
 import { createMeasurements } from '../utils/measurements';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 
-/** `measurements` gives the project's units; without them an area is metric (docs/units.md, parts 3 and 4). */
+/** `measurements` gives the project's units; without them an area is metric (docs/units.md, part 3). */
 export function formatCropLossExtent(
   { extent_unit: unit, extent_value: value }: Pick<CropLoss, 'extent_unit' | 'extent_value'>,
   locale: string,
