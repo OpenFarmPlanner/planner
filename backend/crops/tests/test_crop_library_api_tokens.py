@@ -328,6 +328,17 @@ class CropLibraryApiTokenSurfaceTests(CropLibraryApiTokenTestBase):
         response = client.post(f'{CROP_SPECIES_URL}{self.proposal.id}/reject/', {}, format='json')
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
+    def test_write_scope_cannot_undo_reject(self):
+        _, raw_token = self.issue_token(user=self.moderator, scope=CropLibraryApiToken.SCOPE_WRITE)
+        client = self.bearer_client(raw_token)
+
+        response = client.post(
+            f'{CROP_SPECIES_URL}{self.proposal.id}/undo-reject/',
+            {'undo_token': 'any-token'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
     def test_write_scope_cannot_destroy(self):
         _, raw_token = self.issue_token(user=self.moderator, scope=CropLibraryApiToken.SCOPE_WRITE)
         client = self.bearer_client(raw_token)

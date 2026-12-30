@@ -216,7 +216,7 @@
         {
           "title": "Caution",
           "points": [
-            "“Reject” on a crop species proposal cannot be undone. If the library holds entries under the species, the page asks first and says how many."
+            "“Reject” on a crop species proposal can be undone for about 12 seconds right afterwards; after that it cannot. If the library holds entries under the species, the page asks first and says how many."
           ]
         }
       ]

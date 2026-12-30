@@ -890,18 +890,31 @@ export default function PublicLibraryModerationPage() {
     restoreTrustFocus();
   }, [restoreTrustFocus]);
   const [contributionRefreshToken, setContributionRefreshToken] = useState(0);
-  const [pendingDecisionUndos, setPendingDecisionUndos] = useState<Array<{
-    kind: 'approve' | 'reject';
-    publicCropId: number;
-    proposalId: number;
-    token: string;
-    messageKey: string;
-    deadlineMs: number;
-    retryNonce: number;
-    autoHideDurationMs: number;
-    updatedAt?: string;
-    revision?: number;
-  }>>([]);
+  const [pendingDecisionUndos, setPendingDecisionUndos] = useState<Array<
+    | {
+        target: 'contribution';
+        kind: 'approve' | 'reject';
+        publicCropId: number;
+        proposalId: number;
+        token: string;
+        messageKey: string;
+        deadlineMs: number;
+        retryNonce: number;
+        autoHideDurationMs: number;
+        updatedAt?: string;
+        revision?: number;
+      }
+    | {
+        target: 'species';
+        kind: 'reject';
+        speciesId: number;
+        token: string;
+        messageKey: string;
+        deadlineMs: number;
+        retryNonce: number;
+        autoHideDurationMs: number;
+      }
+  >>([]);
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const [requestedReview, setRequestedReview] = useState<PublicCropChangeProposal | null>(null);
@@ -1326,8 +1339,22 @@ export default function PublicLibraryModerationPage() {
   const rejectSpecies = useCallback(async (proposal: CropSpecies, restoreFocus: () => void): Promise<void> => {
     setBusyAction(`species-${proposal.id}-reject`);
     try {
-      await cropSpeciesAPI.reject(proposal.id);
-      showGlobalSnackbar({ message: t('library.moderation.species.rejectSuccess'), severity: 'success' });
+      const { data } = await cropSpeciesAPI.reject(proposal.id);
+      if (data?.rejection_undo?.token) {
+        const windowMs = Math.max((data.rejection_undo.window_seconds ?? 12) * 1000, 1000);
+        setPendingDecisionUndos((previous) => [...previous, {
+          target: 'species',
+          kind: 'reject',
+          speciesId: proposal.id,
+          token: data.rejection_undo!.token,
+          messageKey: 'library.moderation.species.rejectSuccess',
+          deadlineMs: computeUndoDeadlineMs(windowMs),
+          retryNonce: 0,
+          autoHideDurationMs: Math.min(DELETE_UNDO_DURATION_MS, windowMs),
+        }]);
+      } else {
+        showGlobalSnackbar({ message: t('library.moderation.species.rejectSuccess'), severity: 'success' });
+      }
       removeSpeciesProposals([proposal.id]);
       refreshAfterDecision();
     } catch {
@@ -1464,6 +1491,7 @@ export default function PublicLibraryModerationPage() {
         if (data?.approval_undo?.token) {
           const windowMs = Math.max((data.approval_undo.window_seconds ?? 12) * 1000, 1000);
           setPendingDecisionUndos((previous) => [...previous, {
+            target: 'contribution',
             kind: 'approve',
             publicCropId: proposal.public_crop,
             proposalId: proposal.id,
@@ -1488,6 +1516,7 @@ export default function PublicLibraryModerationPage() {
         if (data.rejection_undo?.token) {
           const windowMs = Math.max((data.rejection_undo.window_seconds ?? 12) * 1000, 1000);
           setPendingDecisionUndos((previous) => [...previous, {
+            target: 'contribution',
             kind: 'reject',
             publicCropId: proposal.public_crop,
             proposalId: proposal.id,
@@ -1532,19 +1561,55 @@ export default function PublicLibraryModerationPage() {
     setPendingDecisionUndos((previous) => previous.filter((item) => item.token !== token));
   };
 
-  const undoDecisionProposal = async (pending: {
-    kind: 'approve' | 'reject';
-    publicCropId: number;
-    proposalId: number;
-    token: string;
-    messageKey: string;
-    deadlineMs: number;
-    retryNonce: number;
-    autoHideDurationMs: number;
-    updatedAt?: string;
-    revision?: number;
-  }): Promise<void> => {
+  const undoDecisionProposal = async (
+    pending: (typeof pendingDecisionUndos)[number],
+  ): Promise<void> => {
     if (busyAction !== null) return;
+    if (pending.target === 'species') {
+      const restoreFocus = captureDecisionFocus('species', `species:${pending.speciesId}`);
+      setBusyAction(`species-${pending.speciesId}-undo-reject`);
+      try {
+        await cropSpeciesAPI.undoReject(pending.speciesId, { undo_token: pending.token });
+        dismissPendingDecisionUndo(pending.token);
+        showGlobalSnackbar({
+          message: t('library.moderation.species.undoRejectSuccess'),
+          severity: 'success',
+        });
+        await loadQueues();
+      } catch (undoError) {
+        const code = extractApiErrorCode(undoError)
+          ?? (undoError as { response?: { data?: { code?: string } } }).response?.data?.code;
+        const isTerminal = code === 'rejection_undo_conflict' || code === 'rejection_undo_expired';
+        if (isTerminal) {
+          dismissPendingDecisionUndo(pending.token);
+        } else {
+          const remainingMs = remainingUndoMs(pending.deadlineMs);
+          if (remainingMs <= 0) {
+            dismissPendingDecisionUndo(pending.token);
+          } else {
+            setPendingDecisionUndos((previous) => previous.map((item) => (
+              item.token === pending.token
+                ? { ...item, retryNonce: item.retryNonce + 1, autoHideDurationMs: Math.max(remainingMs, 1000) }
+                : item
+            )));
+          }
+        }
+        const messageKey = code === 'rejection_undo_conflict'
+          ? 'library.moderation.species.undoRejectConflict'
+          : code === 'rejection_undo_expired'
+            ? 'library.moderation.species.undoRejectExpired'
+            : 'library.moderation.species.undoRejectError';
+        showGlobalSnackbar({ message: t(messageKey), severity: 'error' });
+        if (isTerminal) {
+          await loadQueues();
+        }
+      } finally {
+        setBusyAction(null);
+        restoreFocus();
+      }
+      return;
+    }
+
     const isApprove = pending.kind === 'approve';
     const restoreFocus = captureDecisionFocus('contributions', `proposal:${pending.proposalId}`);
     setBusyAction(`proposal-${pending.proposalId}-undo-${pending.kind}`);
@@ -1625,7 +1690,9 @@ export default function PublicLibraryModerationPage() {
           ...(proposal.revision !== undefined ? { expected_proposal_revision: proposal.revision } : {}),
         },
       );
-      setPendingDecisionUndos((previous) => previous.filter((item) => item.proposalId !== proposal.id));
+      setPendingDecisionUndos((previous) => previous.filter(
+        (item) => item.target !== 'contribution' || item.proposalId !== proposal.id,
+      ));
       showGlobalSnackbar({
         message: t('library.moderation.contributions.reopenSuccess'),
         severity: 'success',
@@ -2097,8 +2164,21 @@ export default function PublicLibraryModerationPage() {
         />
       ) : null}
       {pendingDecisionUndos.map((pending, index) => {
-        const isApprove = pending.kind === 'approve';
-        const isUndoingThis = busyAction === `proposal-${pending.proposalId}-undo-${pending.kind}`;
+        const isSpecies = pending.target === 'species';
+        const isApprove = !isSpecies && pending.kind === 'approve';
+        const isUndoingThis = isSpecies
+          ? busyAction === `species-${pending.speciesId}-undo-reject`
+          : busyAction === `proposal-${pending.proposalId}-undo-${pending.kind}`;
+        const undoLabelKey = isSpecies
+          ? 'library.moderation.species.undoReject'
+          : isApprove
+            ? 'library.moderation.contributions.undoApprove'
+            : 'library.moderation.contributions.undoReject';
+        const testId = isSpecies
+          ? 'species-reject-undo-snackbar'
+          : isApprove
+            ? 'contribution-approve-undo-snackbar'
+            : 'contribution-reject-undo-snackbar';
         return (
           <DeleteUndoSnackbar
             key={`${pending.token}:${pending.retryNonce}`}
@@ -2106,12 +2186,8 @@ export default function PublicLibraryModerationPage() {
             offsetIndex={index}
             autoHideDuration={pending.autoHideDurationMs}
             message={t(pending.messageKey)}
-            undoLabel={t(isApprove
-              ? 'library.moderation.contributions.undoApprove'
-              : 'library.moderation.contributions.undoReject')}
-            testId={isApprove
-              ? 'contribution-approve-undo-snackbar'
-              : 'contribution-reject-undo-snackbar'}
+            undoLabel={t(undoLabelKey)}
+            testId={testId}
             disabled={busyAction !== null}
             anchorOrigin={reviewDialogOpen
               ? { vertical: 'top', horizontal: 'center' }

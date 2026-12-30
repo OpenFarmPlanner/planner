@@ -92,7 +92,7 @@ Uma proposta de espécie nova está no separador **Espécies cultivadas**. Decid
 - **É uma espécie própria:** **Aprovar**. Na janela **Aprovar espécie cultivada** verificam-se os nomes nos idiomas exigidos e o campo **Nome latino**.
 - **É outro nome ou uma variedade:** tratar primeiro dos registos. Rejeitar as contribuições abertas, indicando em que espécie (e como que variedade) podem ser partilhadas de novo. Atribuir corretamente os registos já visíveis, na biblioteca de culturas, com **Atribuir outra espécie cultivada** no menu **Moderação**; aí só um admin pode mudar o nome da variedade. Acrescentar o outro nome como sinónimo ou nome regional com **Editar espécie cultivada**. Depois, rejeitar a proposta.
 
-> **Atenção:** **Rejeitar** numa proposta de espécie não pode ser anulado. Os registos visíveis dessa espécie são removidos da biblioteca; a página indica antes quantos são e pede confirmação. Em caso de dúvida, deixar a proposta aberta.
+> **Atenção:** **Rejeitar** numa proposta de espécie só pode ser anulado com **Anular** durante cerca de 12 segundos logo depois; passado esse tempo, já não é possível. Os registos visíveis dessa espécie são removidos da biblioteca ao rejeitar; a página indica antes quantos são e pede confirmação. Em caso de dúvida, deixar a proposta aberta.
 
 ### O registo já existe?
 
@@ -152,7 +152,7 @@ Um registo removido recupera-se no separador **Publicadas e removidas**, em **Cu
 
 ### Anular ou reabrir uma rejeição
 
-Logo após rejeitar, **Anular** recupera a contribuição sem notificar a pessoa. Mais tarde, muda-se a lista para **Rejeitadas** e escolhe-se **Reabrir**. Não é enviada nenhuma notificação nova.
+Logo após rejeitar, **Anular** recupera a contribuição sem notificar a pessoa. Mais tarde, muda-se a lista para **Rejeitadas** e escolhe-se **Reabrir**. Não é enviada nenhuma notificação nova. A rejeição de uma proposta de espécie cultivada também pode ser anulada com **Anular** durante cerca de 12 segundos logo depois — juntamente com as entradas removidas e as correções de espécie canceladas nesse passo, sem enviar notificações; uma proposta de espécie cultivada rejeitada não pode ser reaberta mais tarde.
 
 ### Reverter uma contribuição publicada diretamente
 
@@ -180,7 +180,7 @@ Um assistente de IA ligado pode deixar uma sugestão, por exemplo **Sugestão da
 
 No separador **Espécies cultivadas**, **Editar espécie cultivada** altera nomes, sinónimos, nomes regionais, o nome latino e o código EPPO. Aí define-se também se uma espécie serve de **Grupo de espécies** para as consociações; antes de retirar a marca, uma pré-visualização mostra as consociações afetadas.
 
-Ao rejeitar uma proposta de espécie cultivada que tem entradas na biblioteca, a página de moderação pergunta antes e indica quantas entradas serão removidas. Sem essas entradas, **Rejeitar** tem efeito imediato.
+Ao rejeitar uma proposta de espécie cultivada que tem entradas na biblioteca, a página de moderação pergunta antes e indica quantas entradas serão removidas. Sem essas entradas, **Rejeitar** tem efeito imediato. Em ambos os casos, a mensagem mostra **Anular** durante cerca de 12 segundos logo depois.
 
 Em **Alterações de espécies cultivadas** divide-se uma espécie, juntam-se várias ou substitui-se uma por outra:
 

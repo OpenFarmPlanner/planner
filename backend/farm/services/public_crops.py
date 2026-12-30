@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
+from datetime import datetime
 from typing import Any
 
 from django.contrib.auth import get_user_model
@@ -5519,7 +5520,8 @@ def _notify_relink_request_cancelled(
     request: PublicCropSpeciesRelinkRequest,
     *,
     reason_context: str,
-) -> None:
+    visible_at: datetime | None = None,
+) -> Any:
     """Tell the moderator their parked correction will not happen after all.
 
     The dialog promises the entry is relinked automatically once the species is
@@ -5537,7 +5539,7 @@ def _notify_relink_request_cancelled(
 
     public_crop = request.public_crop
     species_name = request.to_crop_species.name
-    create_notification(
+    return create_notification(
         recipient=request.requested_by,
         notification_type=Notification.TYPE_PUBLIC_CROP_SPECIES_RELINK_CANCELLED,
         message=(
@@ -5551,6 +5553,7 @@ def _notify_relink_request_cancelled(
         },
         target_type=Notification.TARGET_PUBLIC_CROP,
         target_id=public_crop.id,
+        visible_at=visible_at,
     )
 
 
@@ -5567,13 +5570,16 @@ def _cancel_relink_request(
     request: PublicCropSpeciesRelinkRequest,
     *,
     resolution_note: str,
-) -> None:
+    visible_at: datetime | None = None,
+) -> Any:
     _resolve_relink_request(
         request,
         status=PublicCropSpeciesRelinkRequest.STATUS_CANCELLED,
         resolution_note=resolution_note,
     )
-    _notify_relink_request_cancelled(request, reason_context=resolution_note)
+    return _notify_relink_request_cancelled(
+        request, reason_context=resolution_note, visible_at=visible_at,
+    )
 
 
 def complete_public_crop_species_relinks(
@@ -5644,23 +5650,51 @@ def complete_public_crop_species_relinks(
     return relinked
 
 
-def cancel_public_crop_species_relinks(*, crop_species: CropSpecies) -> int:
-    """Drop the corrections waiting on a species proposal a moderator rejected.
+def cancel_public_crop_species_relinks_for_rejection(
+    *,
+    crop_species: CropSpecies,
+    visible_at: datetime | None = None,
+) -> tuple[list[dict[str, Any]], list[int]]:
+    """Cancel pending relinks targeting a rejected species and capture undo snapshots (#3400).
 
     Resolved one by one rather than with a bulk ``update()``: each requesting
-    moderator is owed the news that their correction will not happen.
+    moderator is owed the news that their correction will not happen (held
+    until ``visible_at`` while the rejection can still be undone).
     """
     pending = list(
         PublicCropSpeciesRelinkRequest.objects
+        .select_for_update(of=('self',))
         .filter(
             to_crop_species=crop_species,
             status=PublicCropSpeciesRelinkRequest.STATUS_PENDING,
         )
         .select_related('public_crop', 'to_crop_species', 'requested_by')
+        .order_by('pk')
     )
+    snapshots: list[dict[str, Any]] = []
+    notification_ids: list[int] = []
     for request in pending:
-        _cancel_relink_request(request, resolution_note='The proposed crop species was rejected.')
-    return len(pending)
+        notification = _cancel_relink_request(
+            request,
+            resolution_note='The proposed crop species was rejected.',
+            visible_at=visible_at,
+        )
+        if notification is not None:
+            notification_ids.append(notification.pk)
+        snapshots.append({
+            'id': request.pk,
+            'public_crop_id': request.public_crop_id,
+            'public_crop_species_id': request.public_crop.crop_species_id,
+            'resolved_at': request.resolved_at.isoformat() if request.resolved_at else None,
+            'resolution_note': request.resolution_note,
+        })
+    return snapshots, notification_ids
+
+
+def cancel_public_crop_species_relinks(*, crop_species: CropSpecies) -> int:
+    """Drop the corrections waiting on a species proposal a moderator rejected."""
+    cancelled, _ = cancel_public_crop_species_relinks_for_rejection(crop_species=crop_species)
+    return len(cancelled)
 
 
 def _initial_field_provenance_for_new_entry(
@@ -6964,6 +6998,24 @@ def restore_rejected_new_publish_draft(*, public_crop: PublicCrop, user: User | 
         status=PublicCrop.STATUS_DRAFT,
         user=user,
     )
+
+
+def restore_public_crop_for_undone_species_rejection(
+    *,
+    public_crop: PublicCrop,
+    user: User | None,
+    previous_published_at: datetime | None = None,
+) -> PublicCrop:
+    """Restore a published entry removed by a species rejection that was just undone (#3400)."""
+    restored = _set_public_crop_status(
+        public_crop=public_crop,
+        status=PublicCrop.STATUS_PUBLISHED,
+        user=user,
+    )
+    if previous_published_at is not None and restored.published_at != previous_published_at:
+        restored.published_at = previous_published_at
+        restored.save(update_fields=['published_at'])
+    return restored
 
 
 def withdraw_new_publish_proposal(*, public_crop: PublicCrop, user: User | None) -> PublicCrop:

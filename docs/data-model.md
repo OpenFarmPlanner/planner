@@ -861,9 +861,12 @@ erDiagram
   row, not one row per language). Its `status` is `published` / `proposed` /
   `rejected`: a user can propose a species from the publishing wizard and
   publish against it immediately, while it stays hidden from every other
-  surface until a moderator approves or rejects it. It is **nullable** on
-  private `Crop` rows — free-text project crops stay valid — but
-  required at the publishing boundary.
+  surface until a moderator approves or rejects it. Short-lived rejection-undo
+  fields (`rejection_undo_token`, `rejection_undo_expires_at`,
+  `rejection_undo_snapshot`; schema-only migration
+  `crops.0027_crop_species_rejection_undo`, #3400) capture the pre-/post-rejection
+  state for the undo window. It is **nullable** on private `Crop` rows —
+  free-text project crops stay valid — but required at the publishing boundary.
 - **Translations** are separate rows, never columns: `CropSpeciesTranslation`
   holds `(species, language_code) → common_name`, `PublicCropTranslation`
   holds `(entry, language_code) → description`. Varieties are proper names and

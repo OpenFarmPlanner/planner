@@ -2759,11 +2759,24 @@ three affected actions are blocked on both sides:
   `PublicCrop.display_name()` always defers to the linked species' name
   (see below) — without this cleanup, an entry published while a proposal was
   still under review would keep showing the rejected species' name forever.
-- **Confirmed before reject (#3245).** The rejection has no undo, so the
-  moderation page first counts the published entries of the species
+- **Confirmed before reject (#3245) and short undo window (#3400).** Because
+  rejecting removes other contributors' published entries, the moderation page
+  first counts the published entries of the species
   (`GET /public-crops/?crop_species=<id>&page_size=1`, the same set the removal
   takes) and asks for confirmation when there are any. Without entries,
   **Reject** applies at once, like the other rejections on that page.
+  In both cases, `reject()` issues a short-lived `rejection_undo` token for
+  `REJECTION_UNDO_WINDOW_SECONDS` (12 s, shared with contribution rejection
+  undo) and holds the proposer, removed-entry contributor, and cancelled-relink
+  notifications until that deadline (`visible_at`). Calling
+  `POST /api/crop-species/<id>/undo-reject/` with that token within the window
+  (same rejecting moderator, session-only) atomically restores the species
+  proposal to `proposed` with cleared review metadata, republishes only the
+  entries removed by that rejection, restores only the species relink requests
+  cancelled by that rejection, and deletes the held notifications. If the window
+  expired (`409 rejection_undo_expired`) or the species or any affected
+  entry/relink changed in the meantime (`409 rejection_undo_conflict`), nothing
+  is modified.
 
 Either decision also notifies the proposer through
 `crops.services.notify_species_proposal_reviewed()` — see
