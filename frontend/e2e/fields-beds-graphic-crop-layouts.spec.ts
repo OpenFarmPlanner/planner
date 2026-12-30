@@ -1950,7 +1950,9 @@ test('saves a new crop footprint on release and edits its margins and spacing li
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-new-footprint', { loginAsAdmin: true });
   const year = new Date().getFullYear();
-  await apiRequest(page, 'POST', '/seasons/', { start_date: `${year}-01-01`, end_date: `${year}-12-31` });
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
   const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
     name: 'Beetblocktomate', cultivation_types: ['direct_sowing'], growth_duration_days: 50,
     harvest_duration_days: 10, row_spacing_m: 0.6, distance_within_row_m: 0.6,
@@ -1972,7 +1974,7 @@ test('saves a new crop footprint on release and edits its margins and spacing li
   // Occupy 0.20 m² during the same window so a full-bed 1.44 m² layout genuinely exceeds the 1.44 m² bed
   // (after #3303 fixed rounded-down bed capacity), while shrinking to 1.1 × 1.1 m (1.21 m²) still fits.
   await apiRequest(page, 'POST', '/planting-plans/', {
-    crop: blockerCrop.id, bed: bed.id, cultivation_type: 'direct_sowing',
+    season: season.id, crop: blockerCrop.id, bed: bed.id, cultivation_type: 'direct_sowing',
     planting_date: `${year}-05-15`, area_usage_sqm: '0.20',
   });
   const plans = () => apiRequest<{ results: { id: number }[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}&crop=${crop.id}`);
