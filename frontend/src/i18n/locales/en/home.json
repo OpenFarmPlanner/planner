@@ -60,6 +60,7 @@
     "navAriaLabel": "Main navigation",
     "menuAriaLabel": "Open menu",
     "signIn": "Sign in",
+    "goToApp": "Go to app",
     "nav": {
       "features": "Features",
       "cropLibrary": "Crop library",

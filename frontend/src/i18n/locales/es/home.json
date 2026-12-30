@@ -64,6 +64,7 @@
     "navAriaLabel": "Navegación principal",
     "menuAriaLabel": "Abrir menú",
     "signIn": "Iniciar sesión",
+    "goToApp": "Abrir la aplicación",
     "nav": {
       "features": "Funciones",
       "cropLibrary": "Biblioteca de cultivos",

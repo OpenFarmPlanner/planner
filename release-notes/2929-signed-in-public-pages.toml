@@ -1,0 +1,27 @@
+id = "2929-signed-in-public-pages"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Die öffentlichen Seiten zeigen, wenn du angemeldet bist, und führen mit einem Klick zur App."
+
+[text.en]
+summary = "The public pages show when you are signed in and take you to the app with one click."
+
+[text.fr]
+summary = "Les pages publiques indiquent si vous êtes connecté et mènent à l'application en un clic."
+
+[text.es]
+summary = "Las páginas públicas muestran si has iniciado sesión y te llevan a la aplicación con un clic."
+
+[text.it]
+summary = "Le pagine pubbliche mostrano se hai effettuato l'accesso e ti portano all'app con un clic."
+
+[text.pt]
+summary = "As páginas públicas mostram se tem sessão iniciada e levam à aplicação com um clique."
+
+[text.nl]
+summary = "De openbare pagina's tonen of je bent aangemeld en brengen je met één klik naar de app."
+
+[text.sv]
+summary = "De offentliga sidorna visar när du är inloggad och tar dig till appen med ett klick."

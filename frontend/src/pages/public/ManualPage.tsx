@@ -3,6 +3,7 @@ import { Alert, Box, Button, Container, Link, List, ListItemButton, Stack, Typog
 import { useEffect, useState, type ReactElement } from 'react';
 import { Link as RouterLink, useLocation } from 'react-router';
 import MarketingTopbar from '../../components/layout/MarketingTopbar';
+import { usePublicSession } from '../../auth/usePublicSession';
 import PublicFooter from '../../components/layout/PublicFooter';
 import { useTranslation } from '../../i18n';
 import {
@@ -206,6 +207,7 @@ function ChapterArticle({ chapter, language, t }: { chapter: ManualChapterId; la
  */
 export default function ManualPage({ chapter }: { chapter: ManualChapterId }): ReactElement {
   const { t } = useTranslation('home');
+  const session = usePublicSession();
   const language = usePublicPageLanguage();
   const [query, setQuery] = useState('');
   const [contentsOpen, setContentsOpen] = useState(false);
@@ -216,7 +218,7 @@ export default function ManualPage({ chapter }: { chapter: ManualChapterId }): R
 
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
-      <MarketingTopbar />
+      <MarketingTopbar session={session} />
       <Box component="main" sx={{ flex: 1 }}>
         <Container
           maxWidth="lg"

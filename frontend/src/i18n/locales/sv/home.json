@@ -60,6 +60,7 @@
     "navAriaLabel": "Huvudnavigering",
     "menuAriaLabel": "Öppna menyn",
     "signIn": "Logga in",
+    "goToApp": "Öppna appen",
     "nav": {
       "features": "Funktioner",
       "cropLibrary": "Grödbibliotek",

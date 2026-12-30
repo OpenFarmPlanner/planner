@@ -64,6 +64,7 @@
     "navAriaLabel": "Navegação principal",
     "menuAriaLabel": "Abrir menu",
     "signIn": "Iniciar sessão",
+    "goToApp": "Abrir aplicação",
     "nav": {
       "features": "Funcionalidades",
       "cropLibrary": "Biblioteca",
