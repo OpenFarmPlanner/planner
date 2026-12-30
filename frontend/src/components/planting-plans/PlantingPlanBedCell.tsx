@@ -1,4 +1,5 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import { Alert, Box, IconButton, Popover, Typography } from '@mui/material';
 import type { GridRowId } from '@mui/x-data-grid';
 
@@ -9,7 +10,8 @@ import { isContextMenuDismissGestureInProgress } from '../../utils/contextMenu';
 import { AppTooltip } from '../AppTooltip';
 import { isTextClipped } from '../textClipping';
 import { isAnyContextMenuOpen } from '../contextMenu/contextMenuOpenState';
-import { useDialogEditCellOpenRequest } from '../data-grid/DialogEditCellContext';
+import { useDialogEditCellOpenRequest, useDialogEditRowEditing } from '../data-grid/DialogEditCellContext';
+import { useGridEditCellError } from '../data-grid/GridEditErrorContext';
 import { dismissGridTooltipForEdit, useGridTooltipScope } from '../data-grid/gridTooltipState';
 import { BED_PATH_SEPARATOR, type BedPickerOption, type BedPickerResult, type HistoricalAreaKind } from './bedPickerOptions';
 import { InlineBedPicker, type IndividualPickerChoices } from './InlineBedPicker';
@@ -23,6 +25,7 @@ interface PlantingPlanBedCellProps {
   field: string;
   hasFocus: boolean;
   readOnly: boolean;
+  editing?: boolean;
   /** `historical` names the kind of a retained area removed in the selected season (#2130). */
   path: { locationName: string; fieldName: string; name: string; historical?: HistoricalAreaKind | null };
   options: BedPickerResult[];
@@ -41,11 +44,13 @@ interface PlantingPlanBedCellProps {
 }
 
 export function PlantingPlanBedCell({
-  rowId, field, hasFocus, readOnly, path, options, selected, historical, rotation,
+  rowId, field, hasFocus, readOnly, editing = false, path, options, selected, historical, rotation,
   onSelect, onAccept, endAdornment, individualChoices,
 }: PlantingPlanBedCellProps) {
   const { t } = useTranslation('plantingPlans');
   const tooltipScope = useGridTooltipScope();
+  const cellError = useGridEditCellError(rowId, field);
+  const isRowEditingInGrid = useDialogEditRowEditing(rowId);
   const cellRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLSpanElement>(null);
   const rotationButtonRef = useRef<HTMLButtonElement>(null);
@@ -93,9 +98,11 @@ export function PlantingPlanBedCell({
   const prefix = [path.locationName, path.fieldName].filter(Boolean).join(BED_PATH_SEPARATOR);
   const removedSuffix = path.historical ? t(`historicalAreaSuffix.${path.historical}`) : '';
   const shrinkName = Boolean(removedSuffix && path.name);
+  const isPlaceholder = !path.name && !prefix;
   const areaPath = [[prefix, path.name].filter(Boolean).join(BED_PATH_SEPARATOR), removedSuffix].filter(Boolean).join(' ');
   const status = getTableRotationStatus(rotation.status, rotation.findings);
   const showRotation = !readOnly && !savingBed && (status === 'conflict' || status === 'accepted' || status === 'info');
+  const showEditChrome = Boolean((editing || isRowEditingInGrid) && !readOnly && !editor);
   const label = showRotation ? t(`bedPicker.rotation.${status}`) : '';
   const statusTooltip = status === 'info'
     ? getMissingDataLines(rotation.findings, t, rotation.cultureLabel).join(' ')
@@ -115,7 +122,26 @@ export function PlantingPlanBedCell({
   };
 
   return (
-    <Box ref={cellRef} sx={{ display: 'flex', minWidth: 0, width: '100%', height: '100%', alignItems: 'center', gap: 0.25 }}>
+    <Box
+      ref={cellRef}
+      sx={{
+        display: 'flex',
+        minWidth: 0,
+        width: '100%',
+        height: '100%',
+        alignItems: 'center',
+        gap: 0.25,
+        ...(showEditChrome ? {
+          boxSizing: 'border-box',
+          pl: 1.25,
+          pr: 0.75,
+          border: '1px solid',
+          borderColor: cellError.errorMessage ? 'error.main' : 'primary.main',
+          borderRadius: 1,
+          cursor: 'pointer',
+        } : {}),
+      }}
+    >
       {editor ? (
         <InlineBedPicker
           {...editor}
@@ -149,7 +175,16 @@ export function PlantingPlanBedCell({
                   rotationButtonRef.current.focus();
                 }
               }}
-              sx={{ flex: 1, minWidth: 0, height: '100%', display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', outline: 'none' }}
+              sx={{
+                flex: 1,
+                minWidth: 0,
+                height: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                overflow: 'hidden',
+                whiteSpace: 'nowrap',
+                outline: 'none',
+              }}
             >
               {prefix && (
                 <Typography component="span" variant="body2" color="text.secondary" noWrap sx={{ minWidth: 0 }}>
@@ -158,8 +193,12 @@ export function PlantingPlanBedCell({
               )}
               {prefix && path.name && <Box component="span" aria-hidden sx={{ mx: 0.5, color: 'text.secondary' }}>›</Box>}
               {/* A long removed name yields to its suffix, which stays visible. */}
-              <Typography component="span" variant="body2" noWrap={shrinkName}
-                sx={{ fontWeight: path.name ? 500 : 400, flexShrink: shrinkName ? 1 : 0, minWidth: shrinkName ? '3ch' : undefined }}>
+              <Typography component="span" variant="body2" noWrap={shrinkName || isPlaceholder}
+                sx={{
+                  fontWeight: path.name ? 500 : 400,
+                  flexShrink: shrinkName || isPlaceholder ? 1 : 0,
+                  minWidth: shrinkName ? '3ch' : isPlaceholder ? 0 : undefined,
+                }}>
                 {path.name ? <SearchHighlightedText text={path.name} /> : !prefix && t('placeholders.selectArea')}
               </Typography>
               {removedSuffix && (
@@ -204,11 +243,19 @@ export function PlantingPlanBedCell({
               </IconButton>
             </AppTooltip>
           )}
+          {showEditChrome && (
+            <ArrowDropDownIcon
+              aria-hidden="true"
+              data-testid="bed-cell-dropdown-arrow"
+              sx={{ color: 'action.active', flexShrink: 0, pointerEvents: 'none' }}
+            />
+          )}
         </>
       )}
       {conflictAnchor && (
         <Popover
           open
+          data-grid-view-control
           anchorEl={conflictAnchor}
           onClose={() => {
             if (pendingAcceptance !== null) return;
@@ -216,7 +263,15 @@ export function PlantingPlanBedCell({
           }}
           anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
           transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-          slotProps={{ paper: { id: conflictId, role: 'dialog', 'aria-label': label, sx: { width: 'min(460px, calc(100vw - 32px))', p: 1.5 } } }}
+          slotProps={{
+            paper: {
+              id: conflictId,
+              role: 'dialog',
+              'aria-label': label,
+              'data-grid-view-control': true,
+              sx: { width: 'min(460px, calc(100vw - 32px))', p: 1.5 },
+            } as Record<string, unknown>,
+          }}
           onClick={(event) => event.stopPropagation()}
           onDoubleClick={(event) => event.stopPropagation()}
           onKeyDown={(event) => event.stopPropagation()}

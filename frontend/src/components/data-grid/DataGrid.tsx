@@ -21,7 +21,7 @@
  * DataGrid with its own parallel implementation of several of these patterns).
  */
 
-import { useState, useEffect, useCallback, useId, useRef, useMemo, forwardRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useId, useRef, useMemo, forwardRef, type KeyboardEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { isRowSaveEnterShortcut, isRowSaveShortcut } from './rowSaveShortcut';
 import { selectEditingRow } from './selectEditingRow';
@@ -46,6 +46,7 @@ import {
   dataGridFooterSx,
   dataGridAddRowButtonSx,
   deleteIconButtonSx,
+  DIALOG_EDIT_ACTIVE_CELL_CLASS,
   EDITABLE_CELL_CLASS,
   SAVE_ERROR_CELL_CLASS,
 } from './styles';
@@ -777,6 +778,15 @@ export function EditableDataGrid<T extends EditableRow>({
   };
   const [dialogEditCellContextValue] = useState(createDialogEditCellRequests);
   const requestDialogEditForCell = dialogEditCellContextValue.open;
+  useLayoutEffect(() => {
+    const editingKeys = new Set<string>();
+    for (const [rowKey, mode] of Object.entries(rowModesModel)) {
+      if (mode.mode === GridRowModes.Edit) {
+        editingKeys.add(rowKey);
+      }
+    }
+    dialogEditCellContextValue.setEditingRows(editingKeys);
+  }, [dialogEditCellContextValue, rowModesModel]);
   const [selectEditOpenRequest, setSelectEditOpenRequest] = useState<SelectEditCellOpenRequest | null>(null);
   const selectEditOpenTokenRef = useRef(0);
   const requestSelectEditOpenForCell = useCallback((rowId: GridRowId, field: string): void => {
@@ -3495,13 +3505,21 @@ export function EditableDataGrid<T extends EditableRow>({
             const rowKey = String(params.id);
             const isRowEditing = rowModesModel[params.id]?.mode === GridRowModes.Edit;
             const hasSaveError = isRowEditing && Boolean(saveErrorFields[rowKey]?.[params.field]);
+            const isDialogEditActive = isRowEditing
+              && isDialogEditField(params.field)
+              && canOpenDedicatedEditor(params.row, params.field);
             const errorText = activeValidationErrors[rowKey]?.[params.field] ?? rowValidationErrors[rowKey]?.[params.field];
             const stateClassName = errorText
               ? 'ofp-cell-error'
               : dirtyRowIds.has(rowKey) ? 'ofp-cell-dirty' : '';
             const editableClassName = isStandaloneEditCell?.(getRowForCellEditability(params.row, params.field), params.field)
               ? EDITABLE_CELL_CLASS : cellEditing.getEditableCellClassName(params);
-            return [stateClassName, hasSaveError ? SAVE_ERROR_CELL_CLASS : '', editableClassName].filter(Boolean).join(' ');
+            return [
+              stateClassName,
+              hasSaveError ? SAVE_ERROR_CELL_CLASS : '',
+              isDialogEditActive ? DIALOG_EDIT_ACTIVE_CELL_CLASS : '',
+              editableClassName,
+            ].filter(Boolean).join(' ');
           }}
           onCellClick={(params, event) => {
             if (isAnyContextMenuOpen() || isContextMenuDismissGestureInProgress()) {
@@ -3539,7 +3557,9 @@ export function EditableDataGrid<T extends EditableRow>({
                 return;
               }
               if (canOpenDedicatedEditor(params.row, params.field)) {
-                if ((event.nativeEvent as PointerEvent | undefined)?.pointerType === 'touch'
+                const isRowEditing = rowModesModel[params.id]?.mode === GridRowModes.Edit;
+                const isTouchTap = (event.nativeEvent as PointerEvent | undefined)?.pointerType === 'touch';
+                if ((isTouchTap || (isRowEditing && isDialogEditField(params.field)))
                   && !isOnControlInsideCell(event)) {
                   requestDialogEditForCell(params.id, params.field);
                 }

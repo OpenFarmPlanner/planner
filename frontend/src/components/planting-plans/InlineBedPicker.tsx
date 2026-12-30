@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
 import CropSquareIcon from '@mui/icons-material/CropSquare';
@@ -74,6 +74,9 @@ export function InlineBedPicker({ anchor, initialQuery, options, selected, histo
   const popupRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const submittingRef = useRef(false);
+  // Ignore the second click of an opening double-click if it lands on a control
+  // that just mounted under the pointer (such as the scope chip or an option).
+  const ignoreTrailingDoubleClickRef = useRef(true);
   const [query, setQuery] = useState(initialQuery);
   const [scope, setScope] = useState<BedPickerScope>(() => selected ?? options.find(option =>
     option.kind === individual?.selected?.kind && option.id === individual.selected.id)
@@ -230,6 +233,18 @@ export function InlineBedPicker({ anchor, initialQuery, options, selected, histo
     });
   };
 
+  const isOpeningDoubleClick = (event: MouseEvent): boolean => {
+    if (event.detail <= 1) {
+      ignoreTrailingDoubleClickRef.current = false;
+      return false;
+    }
+    if (ignoreTrailingDoubleClickRef.current) {
+      ignoreTrailingDoubleClickRef.current = false;
+      return true;
+    }
+    return false;
+  };
+
   return (
     <SearchHighlightContext.Provider value={terms}>
       <Box
@@ -237,6 +252,7 @@ export function InlineBedPicker({ anchor, initialQuery, options, selected, histo
         onClick={(event) => event.stopPropagation()}
         onDoubleClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
+          ignoreTrailingDoubleClickRef.current = false;
           event.stopPropagation();
           if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
             event.preventDefault();
@@ -258,6 +274,13 @@ export function InlineBedPicker({ anchor, initialQuery, options, selected, histo
           data-testid="inline-bed-picker"
           value={query}
           placeholder={t(scopeOption ? 'bedPicker.searchWithin' : 'bedPicker.search')}
+          onMouseDown={(event) => {
+            // Clicking the search icon or input padding (including the second click of an
+            // opening double-click) must not blur the search input and dismiss the picker.
+            if (event.target !== inputRef.current) {
+              event.preventDefault();
+            }
+          }}
           onChange={(event) => {
             setQuery(event.target.value);
             resetActiveResult();
@@ -266,7 +289,11 @@ export function InlineBedPicker({ anchor, initialQuery, options, selected, histo
           startAdornment={!scopeOption && <SearchIcon fontSize="small" sx={{ mr: 0.5, color: 'text.secondary' }} />}
           endAdornment={scopeOption && (
             <Button
-              onClick={removeScope}
+              onClick={(event) => {
+                if (!isOpeningDoubleClick(event)) {
+                  removeScope();
+                }
+              }}
               onMouseDown={(event) => event.preventDefault()}
               onKeyDown={focusPopupAction}
               aria-label={t('bedPicker.removeFilter', { name: scopeOption.name })}
@@ -359,7 +386,8 @@ export function InlineBedPicker({ anchor, initialQuery, options, selected, histo
                   const selectedTarget = individual?.selected?.kind === area.kind && individual.selected.id === area.id;
                   return <Box component="li" key={id} id={id} role="option" aria-selected={selectedTarget}
                     data-highlighted={option === active} onMouseDown={event => event.preventDefault()}
-                    onMouseMove={() => setActiveId(resultId(option))} onClick={() => void pick(option)}
+                    onMouseMove={() => setActiveId(resultId(option))}
+                    onClick={(event) => { if (!isOpeningDoubleClick(event)) void pick(option); }}
                     sx={{ display: 'flex', gap: 1, minHeight: 44, px: 1, py: 0.75, alignItems: 'center',
                       borderRadius: 0.5, cursor: 'pointer', '&[data-highlighted="true"]': { bgcolor: 'action.selected' } }}>
                     <IndividualPlantIcon fontSize="small" sx={{ flexShrink: 0, color: 'text.secondary' }} />
@@ -401,7 +429,7 @@ export function InlineBedPicker({ anchor, initialQuery, options, selected, histo
                     data-highlighted={option === active}
                     onMouseDown={(event) => event.preventDefault()}
                     onMouseMove={() => { if (!disabled) setActiveId(resultId(option)); }}
-                    onClick={() => void pick(option)}
+                    onClick={(event) => { if (!isOpeningDoubleClick(event)) void pick(option); }}
                     sx={{
                       display: 'flex', alignItems: 'flex-start', gap: 1, minHeight: 44, px: 1,
                       py: 0.75, borderRadius: 0.5, cursor: disabled ? 'default' : 'pointer',
