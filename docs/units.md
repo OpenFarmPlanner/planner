@@ -89,7 +89,9 @@ fine enough to hold 0.01 ft, 1/8 in, 0.01 ft² and 0.01 lb exactly.
 | average weight per piece or bunch, `grams_per_unit` | (10,3) | unchanged | 0.001 g = 0.00004 oz |
 | supplier package sizes | JSON number | unchanged | nothing is rounded |
 | `SeedPackage.size_value` | (10,1) | unchanged | legacy, not written by the interface |
-| `PlantingPlan.layout`, `individual_positions` | JSON, mostly 0.01 m | unchanged | open, see part 4 |
+| sides and offsets in `PlantingPlan.layout` | JSON, 0.01 m (`y_m`, `length_m`: 0.000000001 m) | 0.000000001 m | 2.5 ft = 0.762 m was 0.76: a layout could not fill the bed |
+| margins in `layout` | JSON, 0.001 m | 0.000001 m | 2.5 in = 0.0635 m |
+| `plant_diameter_m` in `layout`, `individual_positions` | JSON, 0.01 m | 0.000001 m | 4 in = 0.1016 m |
 
 How metric output stays the same:
 
@@ -158,11 +160,69 @@ grid converts in `valueGetter`/`valueSetter`; the area and bed-metre editors of
 the planting plans show the converted number and write the metric one. Copying
 rows to the clipboard uses the numbers and headings of the screen.
 
+## Graphic
+
+Two roles of metres, both from `useMetreDisplay(role)` (`utils/metreDisplay.ts`):
+
+| Role | Used for | Metric | US customary |
+| --- | --- | --- | --- |
+| `extent` | sides, positions, row length, canopy diameter, measured distances of areas | m | ft |
+| `spacing` | plant and row distances, edge margins, the distance guide and notice of single plants | m | in |
+
+Path width and the snap distance stay in cm, or in. `SpacingField` is the
+field for the second role; it takes and returns metres.
+
+**Steps** (`utils/metreGrid.ts`) belong to the interface of a project and are
+never sent as a setting. Values already stored are not moved to them.
+
+| Step | Metric | US customary |
+| --- | --- | --- |
+| Draw or resize an area freely; smallest side | 0.1 m | 3 in (0.25 ft) |
+| Draw or resize with a snapping edge | 0.01 m | 0.01 ft |
+| Arrow key; larger step | 0.1 m; 1 m | 3 in; 1 ft |
+| Plant cursor of the keyboard | 0.5 m | 1 ft |
+| Plant position; its moves | 0.01 m | 0.000001 m as clicked; 0.005 in |
+| Row spacing spread from a fixed count | 0.001 m | 0.005 in |
+| Scale bar | 1, 2, 5 × 10ⁿ m or cm | 1, 2, 5 × 10ⁿ ft; 6, 3, 2, 1 in below 1 ft |
+
+Reason: garden planners for the US show a grid of 1 ft squares and home-design
+programs snap to 12 in with inches in between. 3 in is a whole 0.25 ft, reads
+exactly in both units and is as fine as the metric 0.1 m. 0.005 in holds every
+0.01 ft, 1/8 in and 0.01 in.
+
+**Layouts that fill a bed.** The sides of a layout are as fine as those of a bed,
+so a layout that fills a bed of 100 × 2.5 ft is 30.48 × 0.762 m. No migration:
+the values are JSON, stored metric layouts and their API notation stay the same
+(0.76 stays `0.76`), and older rows are valid as they are.
+
+- `rectangles_area` (`farm/measurements.py`) and `rectanglesArea`
+  (`planting-plans/plantLayouts.ts`) sum the footprints of a layout: exact when
+  all are measured in feet or inches (whole 0.01 ft or 0.005 in) or are strips of
+  an area entered in ft², otherwise rounded to 0.01 m² as before. Sides in whole
+  centimetres qualify only as multiples of 3.81 m.
+- The automatic edge margin is half the larger of spacing and plant diameter. It
+  is still rounded up to a millimetre, unless twice the margin is a whole
+  0.005 in: 5 in then keep 2.5 in, and a side of 30 in holds 6 rows.
+  In centimetres this concerns multiples of 12.7 mm only.
+- A field accepts the remaining side of its parent as it reads: 3.94 ft in a bed
+  of 1.2 m is 1.2 m, not 1.200912 m.
+- Requests of the drag tools for single plants carry `coordinate_places: 6` in a
+  project with US units, because the server derives the stored position itself.
+  Without it, it rounds to 0.01 m as before, so other clients see no change.
+- Moves of layouts and plants keep the decimals of the distance: a layout moved
+  by whole centimetres stays on centimetres.
+- Conversion of a layout to single plants keeps inch spacings exactly and places
+  every other plant on centimetres.
+
+An entry that would not read back as typed is refused as invalid instead of
+being rounded.
+
 ## Parts still to do
 
-Part 1 (growing areas and planting plans) is converted, its manual chapters are
-not: `growing-areas.md`, `planting-plans.md` and `projects-and-seasons.md` follow
-with the last part, so that they do not describe a setting nobody can find.
+Parts 1 (growing areas and planting plans) and 4 (Graphic) are converted, their
+manual chapters are not: `growing-areas.md`, `planting-plans.md`,
+`projects-and-seasons.md` and `graphic.md` follow with the last part, so that they
+do not describe a setting nobody can find.
 
 Part numbers follow the issue. Convert the listed files with their tests, remove
 their keys from `frontend/src/__tests__/i18nFixedMetricUnits.json` (a ratchet:
@@ -225,32 +285,6 @@ Texts: `harvests`, `yieldOverview`, `ganttChart`, `help` for the yield overview,
 - Task titles and notes hold no converted amounts; check generated texts.
 - Manual: `harvest-and-yield.md`, `season-cycle.md`.
 
-### 4. Graphic
-
-Texts: `fields:graphical`, `fields:individualPlants`, the Graphic shortcut in
-`navigation`.
-
-- In `pages/`: every `Graphical*.tsx`, `graphical*.ts`,
-  `cropLayoutPlantingValues.ts`, `cropLayoutSnapping.ts`,
-  `individualPlantGeneration.ts`, `individualPlantGeometry.ts`,
-  `individualPlantTools.ts`, `schematicRowDirection.ts`, `toolNoticeMessage.ts`,
-  `useBedCapacityNotices.ts`, `useCropLayoutEdit.ts`, `useIndividualPlants.ts`;
-  in `planting-plans/`: `automaticBedLayouts.ts`, `cropLayoutPlacement.ts`,
-  `cropLayoutCorrectionMessage.ts`, `CropLayoutConversionDialog.tsx`,
-  `CropLayoutCorrectionContent.tsx`, `IndividualPlanGenerationRequest.tsx`,
-  `IndividualPlantGenerationDialog.tsx`, `plantLayouts.ts`,
-  `plantingPattern.ts`, `PlacedPlanRows.tsx` (in the plan details, but with the
-  toolbar and texts of Graphic); `commands/shortcutReference.ts`.
-- API error texts already follow the project, so Graphic can report a limit in
-  ft² next to metric fields until it is converted.
-- `metricUnit` marks the shared texts in `GraphicalAreaDraftPanel.tsx`,
-  `GraphicalCropLayoutToolbar.tsx` and `GraphicalObjectOverlays.tsx`.
-- Decide: layouts and positions are stored in whole centimetres
-  (`CropLayoutSerializer`, `individual_positions`), so a layout that fills a bed
-  2.5 ft wide is 0.76 m wide and its area is not 250 ft². Snapping steps need US
-  values.
-- Manual: `graphic.md`.
-
 ### Last: show the setting
 
 Add the control to Project settings > General next to the currency, with release
@@ -259,5 +293,5 @@ English (US) creates a project. Neither exists yet.
 
 Texts with fixed units that this part has to reword: the page help of the
 planting plans (`help:pages.plantingPlans`, bed metres in m and spacings in cm)
-and of Graphic (`help:pages.graphical`), the manual chapters of part 1, and the
+and of Graphic (`help:pages.graphical`), the manual chapters of parts 1 and 4, and the
 sample table on the public home page, which stays metric (`metricUnit`).
