@@ -36,6 +36,8 @@ export interface ContributionInternalNotesProps {
   contributionId: number;
   disabled?: boolean;
   onCountChange?: (count: number) => void;
+  /** Reports whether an unsaved note draft is present (#3352). */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 /**
@@ -49,6 +51,7 @@ export default function ContributionInternalNotes({
   contributionId,
   disabled = false,
   onCountChange,
+  onDirtyChange,
 }: ContributionInternalNotesProps) {
   const { t } = useTranslation(['crops', 'common']);
   const headingId = useId();
@@ -63,6 +66,15 @@ export default function ContributionInternalNotes({
 
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const restoreFocusRef = useRef(false);
+  const hasUnsavedDraft = Boolean(payload?.can_write) && draft.trim() !== '';
+
+  useEffect(() => {
+    onDirtyChange?.(hasUnsavedDraft);
+  }, [hasUnsavedDraft, onDirtyChange]);
+
+  useEffect(() => () => {
+    onDirtyChange?.(false);
+  }, [onDirtyChange]);
 
   const closeComposer = (): void => {
     restoreFocusRef.current = true;
