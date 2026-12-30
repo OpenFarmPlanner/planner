@@ -118,7 +118,8 @@
     "noBedsHintTitle": "Todavía no hay bancales.",
     "noBedsHintBeforeIcon": "Añade bancales con el icono",
     "noBedsHintAfterIcon": "de la parcela correspondiente. Aparece al pasar el ratón por encima.",
-    "noBedsHintMobile": "Mantén pulsada la parcela correspondiente y selecciona «Añadir bancal».",
+    "noBedsHintMobile": "Toca la parcela correspondiente y selecciona «Añadir bancal» en el menú de tres puntos.",
+    "noBedsHintTableTouch": "Toca el menú de tres puntos de la parcela correspondiente y selecciona «Añadir bancal».",
     "missingDimensionsHint": "La longitud y la anchura son importantes para el cálculo de superficies, la necesidad de semillas y la planificación de cultivos.",
     "missingDimensionsHintOptional": "Puedes completar los valores más tarde.",
     "missingDimensionsCellTooltip": "Este valor es necesario para el cálculo de la superficie y para cualquier planificación basada en él.",
@@ -291,6 +292,8 @@
     "missingFieldTitle": "Falta la parcela",
     "missingFieldMultipleLocationsBeforeIcon": "Añade una parcela en la ubicación deseada con el icono",
     "missingFieldMultipleLocationsAfterIcon": "o el menú contextual.",
+    "missingFieldMobile": "Toca la ubicación deseada y selecciona «Añadir parcela» en el menú de tres puntos.",
+    "missingFieldTableTouch": "Toca el menú de tres puntos de la ubicación deseada y selecciona «Añadir parcela».",
     "actions": {
       "createLocation": "Añadir ubicación",
       "createField": "Añadir parcela",

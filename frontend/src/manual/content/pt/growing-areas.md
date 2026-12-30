@@ -9,7 +9,7 @@ Encontra tudo em **Áreas de cultivo**. A vista de lista mostra a estrutura em �
 ## Criar parcelas e canteiros
 
 1. Abra **Áreas de cultivo**.
-2. Passe o rato sobre uma exploração ou parcela e escolha o ícone de mais para criar por baixo uma parcela ou um canteiro.
+2. Passe o rato sobre uma exploração ou parcela e escolha o ícone de mais para criar por baixo uma parcela ou um canteiro. No telemóvel, toque na exploração ou na parcela e selecione **Adicionar parcela** ou **Adicionar canteiro** no menu de três pontos.
 3. Introduza o nome, o comprimento e a largura diretamente na tabela.
 
 ### Vários canteiros de uma só vez

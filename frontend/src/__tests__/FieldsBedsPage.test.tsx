@@ -55,6 +55,10 @@ vi.mock('../pages/FieldsBedsHierarchy', () => ({
   ),
 }));
 
+vi.mock('../pages/FieldsBedsHierarchyMobile', () => ({
+  default: () => <div>Mobile-Hierarchieansicht</div>,
+}));
+
 vi.mock('../pages/GraphicalFields', () => ({
   default: ({
     interactionMode, selectedLocationId, hierarchyData, displayMode, onDisplayModeChange, onSaveStatusChange, onCropDraftChange, onDimensionDraftChange,
@@ -414,6 +418,86 @@ describe('FieldsBedsPage', () => {
     expect(await screen.findByText('Es sind noch keine Beete vorhanden.')).toBeInTheDocument();
     expect(screen.getByText((content) => content.includes('Füge Beete über das') && content.includes('Symbol bei der jeweiligen Parzelle hinzu. Es erscheint beim Darüberfahren.'))).toBeInTheDocument();
     expect(screen.getByText('Hierarchieansicht')).toBeInTheDocument();
+  });
+
+  const stubMedia = (matcher: (query: string) => boolean): void => {
+    vi.stubGlobal('matchMedia', vi.fn().mockImplementation((query: string) => ({
+      matches: matcher(query),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })));
+  };
+
+  it('shows phone list setup hints in portrait and landscape phone layouts (#3314)', async () => {
+    stubMedia((query) => query.includes('max-width:599.95px') || query.includes('pointer: coarse'));
+    locationListMock.mockResolvedValue({ data: { results: [{ id: 1, name: 'Hofstelle' }] } });
+    fieldListMock.mockResolvedValue({ data: { results: [] } });
+    bedListMock.mockResolvedValue({ data: { results: [] } });
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <FieldsBedsPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Mobile-Hierarchieansicht')).toBeInTheDocument();
+    expect(screen.getByText('Tippe auf den gewünschten Standort und wähle im Dreipunktmenü „Parzelle hinzufügen“.')).toBeInTheDocument();
+    expect(screen.queryByTestId('AddIcon')).not.toBeInTheDocument();
+    unmount();
+
+    // Short phone landscape still uses the mobile list and its setup hints.
+    stubMedia((query) => query.includes('max-height:499px') || query.includes('pointer: coarse'));
+    fieldListMock.mockResolvedValue({ data: { results: [{ id: 3, name: 'Nord', location: 1 }] } });
+
+    renderPage();
+
+    expect(await screen.findByText('Mobile-Hierarchieansicht')).toBeInTheDocument();
+    expect(screen.getByText('Tippe auf die jeweilige Parzelle und wähle im Dreipunktmenü „Beet hinzufügen“.')).toBeInTheDocument();
+    expect(screen.queryByText(/Drücke lange/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('AddIcon')).not.toBeInTheDocument();
+  });
+
+  it('uses mobile list setup hints by displayed layout even with a fine pointer (#3314)', async () => {
+    stubMedia((query) => query.includes('max-width:599.95px') || query.includes('pointer: fine'));
+    locationListMock.mockResolvedValue({ data: { results: [{ id: 1, name: 'Hofstelle' }] } });
+    fieldListMock.mockResolvedValue({ data: { results: [{ id: 3, name: 'Nord', location: 1 }] } });
+    bedListMock.mockResolvedValue({ data: { results: [] } });
+
+    renderPage();
+
+    expect(await screen.findByText('Mobile-Hierarchieansicht')).toBeInTheDocument();
+    expect(screen.getByText('Tippe auf die jeweilige Parzelle und wähle im Dreipunktmenü „Beet hinzufügen“.')).toBeInTheDocument();
+  });
+
+  it('shows touch-table setup hints on a tablet in table layout (#3314)', async () => {
+    stubMedia((query) => query.includes('pointer: coarse'));
+    locationListMock.mockResolvedValue({ data: { results: [{ id: 1, name: 'Hofstelle' }] } });
+    fieldListMock.mockResolvedValue({ data: { results: [] } });
+    bedListMock.mockResolvedValue({ data: { results: [] } });
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <FieldsBedsPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Hierarchieansicht')).toBeInTheDocument();
+    expect(screen.getByText('Tippe beim gewünschten Standort auf das Dreipunktmenü und wähle „Parzelle hinzufügen“.')).toBeInTheDocument();
+    expect(screen.queryByTestId('AddIcon')).not.toBeInTheDocument();
+    unmount();
+
+    fieldListMock.mockResolvedValue({ data: { results: [{ id: 3, name: 'Nord', location: 1 }] } });
+
+    renderPage();
+
+    expect(await screen.findByText('Hierarchieansicht')).toBeInTheDocument();
+    expect(screen.getByText('Tippe bei der jeweiligen Parzelle auf das Dreipunktmenü und wähle „Beet hinzufügen“.')).toBeInTheDocument();
+    expect(screen.queryByTestId('AddIcon')).not.toBeInTheDocument();
   });
   function WorkspaceShell() {
     const [controls, setControls] = useState<ReactNode>(null);

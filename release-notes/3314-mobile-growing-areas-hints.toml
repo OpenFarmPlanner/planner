@@ -1,0 +1,28 @@
+id = "3314-mobile-growing-areas-hints"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Auf dem Handy nennen die Hinweise in den Anbauflächen jetzt Tippen und Dreipunktmenü, und neue Parzellen und Beete erscheinen nach dem Speichern direkt."
+
+[text.en]
+summary = "On phones, Growing Areas hints now point to tapping a row and the three-dot menu, and newly saved fields and beds appear immediately."
+
+[text.fr]
+summary = "Sur mobile, les indications des Surfaces de culture indiquent l’appui et le menu à trois points, et parcelles et planches enregistrées s’affichent aussitôt."
+
+[text.es]
+summary = "En móviles, los avisos de Superficies de cultivo indican tocar y usar el menú de tres puntos, y las parcelas y bancales guardados aparecen de inmediato."
+
+[text.it]
+summary = "Su mobile i suggerimenti di Superfici coltivate indicano tocco e menu a tre punti, e gli appezzamenti e le aiuole salvati compaiono subito."
+
+[text.pt]
+summary = "No telemóvel, as indicações em Áreas de cultivo referem o toque e o menu de três pontos, e as parcelas e canteiros guardados aparecem de imediato."
+
+[text.nl]
+summary = "Op telefoons verwijzen de hints in Teeltoppervlakken naar tikken en het driepuntenmenu, en nieuw opgeslagen percelen en bedden zijn direct zichtbaar."
+
+[text.sv]
+summary = "På mobilen visar tipsen i Odlingsytor nu tryck och menyn med tre punkter, och nya skiften och bäddar visas direkt efter att du har sparat."
