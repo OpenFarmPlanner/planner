@@ -61,17 +61,21 @@ for (const locale of [
 }
 
 test('starts the public guest demo and keeps the user in the app', async ({ page }) => {
-  let publicAuthProbeCount = 0;
+  const authProbeStatuses: number[] = [];
 
-  page.on('request', (request) => {
-    if (request.url().endsWith('/api/auth/me/')) {
-      publicAuthProbeCount += 1;
+  page.on('response', (response) => {
+    if (response.url().endsWith('/api/auth/me/')) {
+      authProbeStatuses.push(response.status());
     }
   });
 
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Demo ohne Registrierung ansehen' })).toBeVisible();
-  expect(publicAuthProbeCount).toBe(0);
+  // #2929 checks /api/auth/me/ once on public pages to show "Go to app" for signed-in visitors,
+  // receiving 200 { authenticated: false } without 401 noise or touching activeProjectId.
+  await expect.poll(() => authProbeStatuses.length).toBeLessThanOrEqual(1);
+  expect(authProbeStatuses.every((status) => status === 200)).toBe(true);
+  expect(await page.evaluate(() => window.localStorage.getItem('activeProjectId'))).toBeNull();
 
   await page.getByRole('button', { name: 'Demo ohne Registrierung ansehen' }).click();
 

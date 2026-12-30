@@ -41,6 +41,7 @@ async function openGraphic(page: Page) {
   await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Feet Farm', exact: true }).click();
+  await expect(page.getByRole('listbox')).toBeHidden();
 }
 
 const createBed = (page: Page, parcel: Area, length_m: number, width_m: number) => apiRequest<Area>(page, 'POST', '/beds/', {

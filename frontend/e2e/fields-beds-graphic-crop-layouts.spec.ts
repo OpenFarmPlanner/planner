@@ -1955,6 +1955,10 @@ test('saves a new crop footprint on release and edits its margins and spacing li
     name: 'Beetblocktomate', cultivation_types: ['direct_sowing'], growth_duration_days: 50,
     harvest_duration_days: 10, row_spacing_m: 0.6, distance_within_row_m: 0.6,
   });
+  const blockerCrop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Vorbelegung', cultivation_types: ['direct_sowing'], growth_duration_days: 50,
+    harvest_duration_days: 10,
+  });
   const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Blockhof' });
   const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
     name: 'Blockparzelle', location: location.id, length_m: 5, width_m: 4,
@@ -1965,7 +1969,13 @@ test('saves a new crop footprint on release and edits its margins and spacing li
   const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
     name: 'Blockbeet', field: field.id, length_m: 1.2, width_m: 1.2,
   });
-  const plans = () => apiRequest<{ results: { id: number }[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
+  // Occupy 0.20 m² during the same window so a full-bed 1.44 m² layout genuinely exceeds the 1.44 m² bed
+  // (after #3303 fixed rounded-down bed capacity), while shrinking to 1.1 × 1.1 m (1.21 m²) still fits.
+  await apiRequest(page, 'POST', '/planting-plans/', {
+    crop: blockerCrop.id, bed: bed.id, cultivation_type: 'direct_sowing',
+    planting_date: `${year}-05-15`, area_usage_sqm: '0.20',
+  });
+  const plans = () => apiRequest<{ results: { id: number }[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}&crop=${crop.id}`);
 
   await page.goto('/app/fields-beds');
   await openPlanningDestination(page, 'graphic-planning');
@@ -2104,7 +2114,7 @@ test('saves a new crop footprint on release and edits its margins and spacing li
   await openSpacing.click();
   await activateCanvasTool(page, 'Vollbild schließen');
   await page.getByRole('button', { name: 'Fertig', exact: true }).click();
-  const saved = await apiRequest<{ results: Record<string, unknown>[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
+  const saved = await apiRequest<{ results: Record<string, unknown>[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}&crop=${crop.id}`);
   expect(saved.results).toEqual([expect.objectContaining({
     crop: crop.id, bed: bed.id, planting_date: `${year}-05-15`, plants_count: 1, area_usage_sqm: '0.81',
     layout: expect.objectContaining({
