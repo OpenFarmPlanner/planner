@@ -2471,7 +2471,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (metres === null || width.kind === "unavailable" || params.api.getCellMode(params.id, "area_m2") !== "edit") {
       return;
     }
-    const areaInput = areaFromBedMetres(metres, width.widthM);
+    const areaInput = areaFromBedMetres(metres, width.widthM, measurements.system);
     lastEditedFieldRef.current = "area_m2";
     linkedPartnerUpdateInProgressRef.current = true;
     try {

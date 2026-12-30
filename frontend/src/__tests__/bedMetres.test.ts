@@ -1,3 +1,4 @@
+import { isFootArea, toDisplayMeasurement, toMetricMeasurement } from '../utils/measurementConversion';
 import { describe, expect, it } from 'vitest';
 import {
   areaFromBedMetres, bedMetresFromArea, resolveBedMetresWidth,
@@ -82,16 +83,31 @@ describe('bed metres (#2362)', () => {
   });
 
   it('converts between area and bed metres', () => {
-    expect(areaFromBedMetres(5, 0.8)).toBe(4);
+    expect(areaFromBedMetres(5, 0.8, 'metric')).toBe(4);
     expect(bedMetresFromArea(8, 0.8)).toBe(10);
     // 4 m² at 0.8 m plus 6 m² at 1.2 m are 10 equivalent metres in total.
     expect(bedMetresFromArea(4, 0.8)! + bedMetresFromArea(6, 1.2)!).toBe(10);
-    expect(areaFromBedMetres(10.5, 1.2)).toBe(12.6);
+    expect(areaFromBedMetres(10.5, 1.2, 'metric')).toBe(12.6);
     // 20 bed feet at 2.5 ft are exactly 50 ft².
-    expect(areaFromBedMetres(6.096, 0.762)).toBe(4.645152);
+    expect(areaFromBedMetres(6.096, 0.762, 'metric')).toBe(4.645152);
     expect(bedMetresFromArea(0, 0.8)).toBe(0);
     expect(bedMetresFromArea(null, 0.8)).toBeNull();
     expect(bedMetresFromArea(-1, 0.8)).toBeNull();
     expect(bedMetresFromArea(Number.NaN, 0.8)).toBeNull();
+  });
+
+  it('reads bed feet back as typed at a bed width in metres', () => {
+    // 10 ft at 0.75 m are 2.286 m²; 2.29 m² would show 10.02 ft.
+    expect(areaFromBedMetres(3.048, 0.75, 'metric')).toBe(2.29);
+    for (const widthM of [0.75, 0.8, 1.2, 0.33, 1.25]) {
+      for (const feet of [0.5, 1, 3.25, 10, 32.81, 99.99, 100]) {
+        const metres = toMetricMeasurement(feet, 'length', 'us_customary');
+        const area = areaFromBedMetres(metres, widthM, 'us_customary');
+        expect(toDisplayMeasurement(bedMetresFromArea(area, widthM)!, 'length', 'us_customary')).toBe(feet);
+        expect(Number(area.toFixed(2)) === area || isFootArea(area)).toBe(true);
+      }
+    }
+    // The full length of a bed of 10 m still gives its area.
+    expect(areaFromBedMetres(10.000488, 0.75, 'us_customary')).toBe(7.5);
   });
 });
