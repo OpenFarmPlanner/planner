@@ -212,5 +212,5 @@ O separador **Colaboradores** tem **Pedidos de moderação** e **Moderadores**. 
 
 - **Deixar a contribuição aberta.** **Cancelar** não guarda nenhuma decisão.
 - **Perguntar a quem contribui** com **Fazer uma pergunta**.
-- **Perguntar à equipa de moderação:** escrever a pergunta em **Notas internas** na janela de análise e escolher **Guardar nota**. As outras pessoas da moderação são notificadas. O separador **Colaboradores** mostra quem fala que idiomas.
+- **Perguntar à equipa de moderação:** na janela de análise, em **Notas internas**, escolher **Adicionar nota interna**, escrever a pergunta e escolher **Guardar nota**. As outras pessoas da moderação são notificadas. O separador **Colaboradores** mostra quem fala que idiomas.
 - **Escrever-nos** com **Enviar comentários** no menu.

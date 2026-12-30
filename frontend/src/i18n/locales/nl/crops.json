@@ -3169,9 +3169,12 @@
     },
     "internalNotes": {
       "heading": "Interne notities",
+      "visibility": "Alleen zichtbaar voor moderators",
+      "add": "Interne notitie toevoegen",
+      "deleteLabel": "Interne notitie verwijderen",
       "empty": "Nog geen interne notities.",
       "fieldLabel": "Interne notitie",
-      "helper": "Alleen moderators zien deze notities. Blijf zakelijk: notities kunnen worden verstrekt als iemand zijn gegevens opvraagt.",
+      "helper": "Blijf zakelijk: notities kunnen worden verstrekt als iemand zijn gegevens opvraagt.",
       "save": "Notitie opslaan",
       "saved": "Interne notitie opgeslagen.",
       "saveError": "De interne notitie kon niet worden opgeslagen.",

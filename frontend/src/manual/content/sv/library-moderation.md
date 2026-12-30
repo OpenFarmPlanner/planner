@@ -212,5 +212,5 @@ På fliken **Medverkande** finns **Moderatoransökningar** och **Moderatorer**. 
 
 - **Lämna bidraget öppet.** **Avbryt** sparar inget beslut.
 - **Fråga bidragsgivaren** med **Ställ en fråga**.
-- **Fråga moderatorteamet:** skriv din fråga under **Interna anteckningar** i granskningsdialogen och välj **Spara anteckning**. De andra moderatorerna får en avisering. Fliken **Medverkande** visar vem som talar vilka språk.
+- **Fråga moderatorteamet:** välj **Lägg till intern anteckning** under **Interna anteckningar** i granskningsdialogen, skriv din fråga och välj **Spara anteckning**. De andra moderatorerna får en avisering. Fliken **Medverkande** visar vem som talar vilka språk.
 - **Skriv till oss** med **Skicka synpunkter** i menyn.

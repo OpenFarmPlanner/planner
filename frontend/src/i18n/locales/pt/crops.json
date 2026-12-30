@@ -3284,9 +3284,12 @@
     },
     "internalNotes": {
       "heading": "Notas internas",
+      "visibility": "Visível apenas para moderadores",
+      "add": "Adicionar nota interna",
+      "deleteLabel": "Eliminar nota interna",
       "empty": "Ainda não há notas internas.",
       "fieldLabel": "Nota interna",
-      "helper": "Apenas os moderadores veem estas notas. Mantém um tom objetivo: as notas podem ser divulgadas se alguém pedir os seus dados.",
+      "helper": "Mantém um tom objetivo: as notas podem ser divulgadas se alguém pedir os seus dados.",
       "save": "Guardar nota",
       "saved": "Nota interna guardada.",
       "saveError": "Não foi possível guardar a nota interna.",

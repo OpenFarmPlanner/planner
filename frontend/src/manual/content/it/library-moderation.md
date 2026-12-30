@@ -212,5 +212,5 @@ La scheda **Collaboratori** contiene **Richieste di moderazione** e **Moderatori
 
 - **Lascia aperto il contributo.** **Annulla** non salva nessuna decisione.
 - **Chiedi a chi contribuisce** con **Fai una domanda**.
-- **Chiedi al team di moderazione:** scrivi la domanda in **Note interne** nella finestra d’esame e scegli **Salva nota**. Gli altri moderatori vengono avvisati. La scheda **Collaboratori** mostra chi parla quali lingue.
+- **Chiedi al team di moderazione:** nella finestra d’esame, in **Note interne**, scegli **Aggiungi nota interna**, scrivi la domanda e scegli **Salva nota**. Gli altri moderatori vengono avvisati. La scheda **Collaboratori** mostra chi parla quali lingue.
 - **Scrivici** con **Invia feedback** nel menu.

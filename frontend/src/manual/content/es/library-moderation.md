@@ -212,5 +212,5 @@ La pestaña **Colaboradores** tiene **Solicitudes de moderador** y **Moderadores
 
 - **Deja la contribución abierta.** **Cancelar** no guarda ninguna decisión.
 - **Pregunta a la persona** con **Hacer una pregunta**.
-- **Pregunta al equipo de moderación:** escribe tu pregunta en **Notas internas** dentro del cuadro de revisión y elige **Guardar nota**. Los demás moderadores reciben un aviso. La pestaña **Colaboradores** muestra quién habla cada idioma.
+- **Pregunta al equipo de moderación:** en **Notas internas**, dentro del cuadro de revisión, elige **Añadir nota interna**, escribe tu pregunta y elige **Guardar nota**. Los demás moderadores reciben un aviso. La pestaña **Colaboradores** muestra quién habla cada idioma.
 - **Escríbenos** con **Enviar comentarios** en el menú.

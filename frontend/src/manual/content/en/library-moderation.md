@@ -212,5 +212,5 @@ The tab **Contributors** has **Moderator requests** and **Moderators**. **Invite
 
 - **Leave the contribution open.** **Cancel** saves no decision.
 - **Ask the contributor** with **Ask a question**.
-- **Ask the moderation team:** write your question under **Internal notes** in the review dialog and choose **Save note**. The other moderators are notified. The tab **Contributors** shows who speaks which languages.
+- **Ask the moderation team:** under **Internal notes** in the review dialog, choose **Add internal note**, write your question and choose **Save note**. The other moderators are notified. The tab **Contributors** shows who speaks which languages.
 - **Write to us** with **Send feedback** in the menu.

@@ -212,5 +212,5 @@ L’onglet **Personnes contributrices** contient **Demandes de modérateur** et 
 
 - **Laissez la contribution ouverte.** **Annuler** n’enregistre aucune décision.
 - **Interrogez la personne** avec **Poser une question**.
-- **Interrogez l’équipe de modération :** écrivez votre question sous **Notes internes** dans la fenêtre d’examen et choisissez **Enregistrer la note**. Les autres modérateurs sont notifiés. L’onglet **Personnes contributrices** montre qui parle quelles langues.
+- **Interrogez l’équipe de modération :** dans la fenêtre d’examen, sous **Notes internes**, choisissez **Ajouter une note interne**, écrivez votre question puis choisissez **Enregistrer la note**. Les autres modérateurs sont notifiés. L’onglet **Personnes contributrices** montre qui parle quelles langues.
 - **Écrivez-nous** avec **Envoyer un retour** dans le menu.

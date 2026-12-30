@@ -212,5 +212,5 @@ Op het tabblad **Bijdragers** staan **Moderatoraanvragen** en **Moderatoren**. *
 
 - **Laat de bijdrage open.** **Annuleren** slaat geen beslissing op.
 - **Vraag het de inzender** met **Vraag stellen**.
-- **Vraag het het moderatieteam:** schrijf je vraag onder **Interne notities** in het beoordelingsvenster en kies **Notitie opslaan**. De andere moderatoren krijgen een melding. Op het tabblad **Bijdragers** zie je wie welke talen spreekt.
+- **Vraag het het moderatieteam:** kies in het beoordelingsvenster onder **Interne notities** **Interne notitie toevoegen**, schrijf je vraag en kies **Notitie opslaan**. De andere moderatoren krijgen een melding. Op het tabblad **Bijdragers** zie je wie welke talen spreekt.
 - **Schrijf ons** via **Feedback versturen** in het menu.
