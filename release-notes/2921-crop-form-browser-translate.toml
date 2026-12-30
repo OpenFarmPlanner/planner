@@ -1,0 +1,28 @@
+id = "2921-crop-form-browser-translate"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Mit der Übersetzungsfunktion des Browsers bleibt das Kulturformular offen, wenn du bei einer Sorte den Namen änderst oder eine Kulturart wählst."
+
+[text.en]
+summary = "With browser translation turned on, the crop form stays open when you edit a variety’s name or pick a crop species from the suggestions."
+
+[text.fr]
+summary = "Avec la traduction du navigateur activée, le formulaire de culture reste ouvert lorsque vous modifiez le nom d’une variété ou choisissez une espèce cultivée."
+
+[text.es]
+summary = "Con la traducción del navegador activada, el formulario de cultivos sigue abierto al cambiar el nombre de una variedad o elegir una especie de cultivo."
+
+[text.it]
+summary = "Con la traduzione del browser attiva, il modulo delle colture resta aperto quando modifichi il nome di una varietà o scegli una specie coltivata."
+
+[text.pt]
+summary = "Com a tradução do navegador ativa, o formulário de culturas mantém-se aberto ao alterar o nome de uma variedade ou escolher uma espécie cultivada."
+
+[text.nl]
+summary = "Met browservertaling ingeschakeld blijft het gewasformulier open als je bij een ras de naam wijzigt of een gewassoort kiest."
+
+[text.sv]
+summary = "Med webbläsarens översättning påslagen stannar grödformuläret öppet när du ändrar namnet på en sort eller väljer en växtart."

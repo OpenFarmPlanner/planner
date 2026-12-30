@@ -549,14 +549,20 @@ export function BasicInfoSection({
         </FormControl>
         <TextField
           sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('rotation_break_years'))}
-          label={showRotationBreakInfo ? (
+          // Keep the label text in its own element so toggling the info button
+          // never removes a text node replaced by browser translation (#2921).
+          label={(
             <>
-              {t('form.rotationBreakYears')}
-              {'\u00A0'}
-              <FieldInfoButton inline title={rotationBreakTooltip}
-                ariaLabel={t('form.fieldInfoAriaLabel', { field: t('form.rotationBreakYears') })} />
+              <span>{t('form.rotationBreakYears')}</span>
+              {showRotationBreakInfo ? (
+                <span>
+                  {'\u00A0'}
+                  <FieldInfoButton inline title={rotationBreakTooltip}
+                    ariaLabel={t('form.fieldInfoAriaLabel', { field: t('form.rotationBreakYears') })} />
+                </span>
+              ) : null}
             </>
-          ) : t('form.rotationBreakYears')}
+          )}
           value={invalidRotationBreakText ?? formData.rotation_break_years ?? ''}
           onChange={e => onRotationBreakChange(e.target.value)}
           error={Boolean(errors.rotation_break_years)}

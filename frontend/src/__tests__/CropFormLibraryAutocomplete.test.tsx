@@ -9,9 +9,10 @@
  * test still passed. These cases cover that gap at the DOM level.
  */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CropForm } from '../crops/CropForm';
-import type { PublicCrop } from '../api/types';
+import type { Crop, PublicCrop } from '../api/types';
+import { translatePage } from '../test-utils/translatePage';
 
 vi.mock('../i18n', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: 'de' } }),
@@ -447,6 +448,117 @@ describe('CropForm library autocomplete (real BasicInfoSection)', () => {
       expect(await screen.findByRole('button', { name: 'form.publicCropLinkAction' })).toBeInTheDocument();
       expect(screen.getByText('form.publicCropLinkHint')).toBeInTheDocument();
       expect(screen.queryByText('form.publicCropLinkedHint')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('on a page translated by the browser (#2921)', () => {
+    const LINKED_SPECIES_CROP: Crop = {
+      id: 1,
+      name: 'Tomate',
+      variety: '',
+      crop_species: 7,
+      crop_family: 'Solanaceae',
+      nutrient_demand: 'high',
+      rotation_break_years: 3,
+    };
+    const LINKED_VARIETY: Crop = {
+      id: 2,
+      name: 'Tomate',
+      variety: 'Moneymaker',
+      crop_species: 7,
+      general_crop: LINKED_SPECIES_CROP.id,
+      inherited_fields: ['crop_family', 'nutrient_demand', 'rotation_break_years'],
+      effective_values: {
+        crop_family: 'Solanaceae',
+        nutrient_demand: 'high',
+        rotation_break_years: 3,
+      },
+    };
+    const FREE_TEXT_VARIETY: Crop = {
+      id: 3,
+      name: 'Eigene Tomate',
+      variety: 'Hofsorte',
+      crop_species: null,
+      crop_family: 'Solanaceae',
+      rotation_break_years: 2,
+    };
+
+    let stopTranslating = () => {};
+
+    afterEach(() => {
+      stopTranslating();
+      stopTranslating = () => {};
+    });
+
+    it('keeps the form open when a linked variety loses its species link by editing the name', () => {
+      render(
+        <CropForm
+          crop={LINKED_VARIETY}
+          crops={[LINKED_SPECIES_CROP, LINKED_VARIETY]}
+          formKind="variety"
+          onSave={vi.fn()}
+          onCancel={() => {}}
+        />,
+      );
+
+      const rotationBreak = screen.getByRole('textbox', { name: 'form.rotationBreakYears' });
+      expect(rotationBreak).toBeDisabled();
+
+      stopTranslating = translatePage({ observe: true });
+
+      fireEvent.change(getNameInput(), { target: { value: 'Tomate X' } });
+
+      expect(getNameInput()).toHaveValue('Tomate X');
+      expect(rotationBreak).toBeEnabled();
+      expect(screen.getAllByLabelText('form.fieldInfoAriaLabel').length).toBeGreaterThan(0);
+    });
+
+    it('keeps the form open when a linked variety loses its species link by clearing the name', () => {
+      render(
+        <CropForm
+          crop={LINKED_VARIETY}
+          crops={[LINKED_SPECIES_CROP, LINKED_VARIETY]}
+          formKind="variety"
+          onSave={vi.fn()}
+          onCancel={() => {}}
+        />,
+      );
+
+      const rotationBreak = screen.getByRole('textbox', { name: 'form.rotationBreakYears' });
+      expect(rotationBreak).toBeDisabled();
+
+      stopTranslating = translatePage({ observe: true });
+
+      const nameAutocompleteRoot = getNameInput().closest('.MuiAutocomplete-root') as HTMLElement;
+      fireEvent.click(within(nameAutocompleteRoot).getByTitle('Clear'));
+
+      expect(getNameInput()).toHaveValue('');
+      expect(rotationBreak).toBeEnabled();
+    });
+
+    it('keeps the form open when a free-text variety gains a species link from name suggestions', async () => {
+      mockLibrary([GENERAL_TOMATO, MONEYMAKER]);
+
+      render(
+        <CropForm
+          crop={FREE_TEXT_VARIETY}
+          crops={[LINKED_SPECIES_CROP, FREE_TEXT_VARIETY]}
+          formKind="variety"
+          onSave={vi.fn()}
+          onCancel={() => {}}
+        />,
+      );
+
+      const rotationBreak = screen.getByRole('textbox', { name: 'form.rotationBreakYears' });
+      expect(rotationBreak).toBeEnabled();
+
+      stopTranslating = translatePage({ observe: true });
+
+      fireEvent.change(getNameInput(), { target: { value: 'Toma' } });
+      fireEvent.click(await screen.findByRole('option', { name: 'Tomate' }));
+
+      await waitFor(() => expect(rotationBreak).toBeDisabled());
+      expect(getNameInput()).toHaveValue('Tomate');
     });
   });
 });
