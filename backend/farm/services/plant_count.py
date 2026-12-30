@@ -17,6 +17,7 @@ import math
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
+from farm.measurements import inch_spacing_area, trim_measurement
 from farm.models import PlantingPlan
 from farm.services.crop_inheritance import GeneralCropIndex
 from farm.services.growing_methods import resolve_plan_crop_field, resolve_plan_plants_per_m2
@@ -110,6 +111,29 @@ def _row_plant_count(
     return PlantCountResult(count=min(count, limit) if limit is not None else count)
 
 
+def area_for_plant_count(
+    plan: PlantingPlan, plant_count: Decimal, general_crop_index: GeneralCropIndex | None = None,
+) -> Decimal | None:
+    """The area in m² ``plant_count`` plants occupy at the plan's spacing; None without spacing.
+
+    Rounded to 0.01 m², or exact for spacings measured in inches: 900 plants at
+    10 × 4 in fill 250 ft² and must fit a bed of that size. The frontend twin
+    (``planting-plans/plantDensity.ts``) is pinned to this by
+    ``tests/fixtures/plan_method_change.json``.
+    """
+    plants_per_m2 = resolve_plan_plants_per_m2(plan, general_crop_index)
+    if not plants_per_m2 or plants_per_m2 <= 0:
+        return None
+    exact = inch_spacing_area(
+        plant_count,
+        resolve_plan_crop_field(plan, 'row_spacing_m', general_crop_index),
+        resolve_plan_crop_field(plan, 'distance_within_row_m', general_crop_index),
+    )
+    if exact is not None:
+        return trim_measurement(exact, 2)
+    return (plant_count / plants_per_m2).quantize(Decimal('0.01'))
+
+
 def area_estimate_plant_count(
     plan: PlantingPlan,
     general_crop_index: GeneralCropIndex | None = None,
@@ -132,8 +156,7 @@ def _area_plant_count(
         return PlantCountResult(count=None, blockers=tuple(blockers))
     # Several whole counts can occupy the same footprint rounded to 0.01 m².
     if entered_count and entered_count > 0:
-        footprint = (Decimal(entered_count) / plants_per_m2).quantize(Decimal('0.01'))
-        if footprint == area:
+        if area_for_plant_count(plan, Decimal(entered_count), general_crop_index) == area:
             return PlantCountResult(count=entered_count)
     estimate = (area * plants_per_m2).to_integral_value(rounding=ROUND_HALF_UP)
     return PlantCountResult(count=int(estimate))

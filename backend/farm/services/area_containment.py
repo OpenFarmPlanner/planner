@@ -19,6 +19,7 @@ from typing import Any
 from rest_framework import serializers
 
 from farm.common.validation_codes import coded
+from farm.measurements import round_area
 from farm.models import Bed, Field, GrowingAreaGeometryVersion, Location, Project
 from farm.services.growing_area_geometry import (
     STATUS_ACTIVE,
@@ -74,7 +75,7 @@ class AreaRuleError(serializers.ValidationError):
         self.code = code
         self.limit = limit
         self.error_params = (
-            {code: {'limit': str(limit.quantize(Decimal('0.1')))}} if limit is not None else {}
+            {code: {'limit': str(round_area(limit, 1))}} if limit is not None else {}
         )
 
 

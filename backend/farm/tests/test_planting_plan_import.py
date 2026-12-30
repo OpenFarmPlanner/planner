@@ -194,6 +194,27 @@ class PlantingPlanImportTests(APITestCase):
         self.assertEqual(accepted['area_usage_sqm'], 1_200_000.0)
         self.assertNotIn('invalid_area', [i['code'] for i in accepted['errors']])
 
+    def test_areas_measured_in_feet_stay_exact_and_others_round(self) -> None:
+        """Five plans of 50 ft² from an export still fill a bed of 250 ft² (#3231)."""
+        Bed.objects.create(
+            project=self.project, field=self.field_a, name='US bed', length_m=30.48, width_m=0.762,
+        )
+        for values, stored in (
+            ({'area_usage_sqm': '4.645152'}, 4.645152), ({'bed_share': '20%'}, 4.645152),
+            ({'area_usage_sqm': '4.6449'}, 4.64),
+        ):
+            with self.subTest(values=values):
+                plan = {
+                    'location': 'Main Site', 'parcel': 'Parcel A', 'bed': 'US bed',
+                    'crop': 'Karotte', 'variety': 'Nantaise', 'cultivation_type': 'direct_sowing',
+                    'planned_planting_date': '2026-12-16', **values,
+                }
+                response = self.client.post(
+                    PREVIEW_URL, {'plans': [plan]}, format='json',
+                    **self._headers(season=self.season_2026),
+                )
+                self.assertEqual(response.data['items'][0]['area_usage_sqm'], stored)
+
     def test_area_rejects_only_non_positive_numbers(self) -> None:
         for raw in (0, -5):
             with self.subTest(raw=raw):

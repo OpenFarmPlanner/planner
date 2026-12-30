@@ -43,6 +43,21 @@
         "key": "sixty", "cultivation_type": "pre_cultivation", "growth_duration_days": 100,
         "harvest_duration_days": 21, "propagation_duration_days": 50,
         "row_spacing_cm": 60, "distance_within_row_cm": 50
+      },
+      {
+        "key": "ten_by_four_inches", "cultivation_type": "direct_sowing", "growth_duration_days": 150,
+        "harvest_duration_days": 21, "propagation_duration_days": null,
+        "row_spacing_cm": 25.4, "distance_within_row_cm": 10.16
+      },
+      {
+        "key": "inches_and_eighths", "cultivation_type": "pre_cultivation", "growth_duration_days": 100,
+        "harvest_duration_days": 21, "propagation_duration_days": 50,
+        "row_spacing_cm": 5.3975, "distance_within_row_cm": 2.8575
+      },
+      {
+        "key": "one_side_in_inches", "cultivation_type": "pre_cultivation", "growth_duration_days": 100,
+        "harvest_duration_days": 21, "propagation_duration_days": 50,
+        "row_spacing_cm": 25.4, "distance_within_row_cm": 10
       }
     ]
   },
@@ -177,6 +192,50 @@
       "expected": {
         "sowing_date": "2026-02-10", "harvest_date": "2026-07-10", "harvest_end_date": "2026-07-31",
         "area": 0.15, "plants": 1
+      }
+    },
+    {
+      "name": "plants at 10 by 4 inches take exactly 250 square feet",
+      "from": { "method": "young_plants", "cultivation_type": "pre_cultivation", "plants": 900 },
+      "to": { "method": "ten_by_four_inches", "cultivation_type": "direct_sowing" },
+      "entered": "plants_count",
+      "planting_date": "2026-04-01",
+      "expected": {
+        "sowing_date": "2026-04-01", "harvest_date": "2026-08-29", "harvest_end_date": "2026-09-19",
+        "area": 23.22576, "plants": 900
+      }
+    },
+    {
+      "name": "an exact footprint finer than the stored decimals rounds down",
+      "from": { "method": "young_plants", "cultivation_type": "pre_cultivation", "plants": 7 },
+      "to": { "method": "inches_and_eighths", "cultivation_type": "pre_cultivation" },
+      "entered": "plants_count",
+      "planting_date": "2026-04-01",
+      "expected": {
+        "sowing_date": "2026-02-10", "harvest_date": "2026-07-10", "harvest_end_date": "2026-07-31",
+        "area": 0.0107963493, "plants": 7
+      }
+    },
+    {
+      "name": "a stored count stays on its exact footprint",
+      "from": { "method": "ten_by_four_inches", "cultivation_type": "direct_sowing", "plants": 900 },
+      "to": { "method": "ten_by_four_inches", "cultivation_type": "direct_sowing" },
+      "entered": "area_m2",
+      "planting_date": "2026-04-01",
+      "expected": {
+        "sowing_date": "2026-04-01", "harvest_date": "2026-08-29", "harvest_end_date": "2026-09-19",
+        "area": 23.22576, "plants": 900
+      }
+    },
+    {
+      "name": "one metric spacing rounds to hundredths of a square metre",
+      "from": { "method": "young_plants", "cultivation_type": "pre_cultivation", "plants": 900 },
+      "to": { "method": "one_side_in_inches", "cultivation_type": "pre_cultivation" },
+      "entered": "plants_count",
+      "planting_date": "2026-04-01",
+      "expected": {
+        "sowing_date": "2026-02-10", "harvest_date": "2026-07-10", "harvest_end_date": "2026-07-31",
+        "area": 22.86, "plants": 900
       }
     }
   ]

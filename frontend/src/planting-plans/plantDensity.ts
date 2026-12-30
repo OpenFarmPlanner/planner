@@ -71,6 +71,37 @@ const round = (value: Decimal, decimals: number, halfUp = false): number => {
  */
 const serverSpacingCm = (cm: number): number => (Number(cm.toFixed(6)) / 100) * 100;
 
+// Twin of `inch_spacing_area` in farm/measurements.py: 0.005 in is 0.0127 cm.
+const NANOMETRES_PER_CM = 1e7;
+const INCH_STEP_NM = 127_000;
+const MAX_SPACING_CM = 100_000;
+
+/** The whole 0.005 in steps of a spacing measured in inches, else null. */
+function inchSteps(spacingCm: number): bigint | null {
+  const nanometres = Math.round(spacingCm * NANOMETRES_PER_CM);
+  return spacingCm <= MAX_SPACING_CM && nanometres % INCH_STEP_NM === 0
+    ? BigInt(nanometres / INCH_STEP_NM) : null;
+}
+
+/** Exact area of plants with both spacings in inches, rounded down to the stored ten decimals. */
+function inchSpacingArea(plants: number, rowSteps: bigint, plantSteps: bigint): number {
+  const { coefficient, exponent } = toDecimal(plants);
+  // One step squared is 16129e-12 m².
+  const area = { coefficient: coefficient * rowSteps * plantSteps * 16_129n, exponent: exponent - 12 };
+  const excess = -10 - area.exponent;
+  return toNumber({ coefficient: area.coefficient / BigInt(`1${'0'.repeat(excess)}`), exponent: -10 });
+}
+
+/** Whether a length in m is a whole number of 0.005 in steps, as every 1/8 in and 0.01 ft is. */
+export const isInchLength = (lengthM: number): boolean => inchSteps(lengthM * 100) !== null;
+
+/** The exact area in m² of two sides measured in inches, rounded down to ten decimals, else null. */
+export function inchSideArea(lengthM: number, widthM: number): number | null {
+  const lengthSteps = inchSteps(lengthM * 100);
+  const widthSteps = inchSteps(widthM * 100);
+  return lengthSteps !== null && widthSteps !== null ? inchSpacingArea(1, lengthSteps, widthSteps) : null;
+}
+
 /** The density of the spacing the plan uses (`planPlantsPerSqm`); null without spacing. */
 export function planPlantDensity(crop: Crop | null | undefined, method: PlanGrowingMethodValue): PlantDensity | null {
   const perSqm = planPlantsPerSqm(crop, method);
@@ -82,10 +113,14 @@ export function planPlantDensity(crop: Crop | null | undefined, method: PlanGrow
   const density = fromSpacing
     ? divide(toDecimal(10_000), multiply(toDecimal(serverSpacingCm(rowCm)), toDecimal(serverSpacingCm(plantCm))))
     : toDecimal(perSqm);
-  // An empty number cell holds NaN, which has no decimal: nothing follows from it.
-  const areaFor = (plants: number): number => (
-    Number.isFinite(plants) ? round(divide(toDecimal(plants), density), 2) : Number.NaN
-  );
+  const rowSteps = fromSpacing ? inchSteps(rowCm) : null;
+  const plantSteps = fromSpacing ? inchSteps(plantCm) : null;
+  const areaFor = (plants: number): number => {
+    // An empty number cell holds NaN, which has no decimal: nothing follows from it.
+    if (!Number.isFinite(plants)) return Number.NaN;
+    return rowSteps !== null && plantSteps !== null
+      ? inchSpacingArea(plants, rowSteps, plantSteps) : round(divide(toDecimal(plants), density), 2);
+  };
   return {
     areaFor,
     plantsFor: (area, storedCount) => {

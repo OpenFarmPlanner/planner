@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal
 from typing import Any
 
 from django.test import SimpleTestCase
@@ -13,7 +13,13 @@ from rest_framework import serializers
 from config import urls  # noqa: F401  (loads every serializer)
 from farm.common.serializer_fields import MeasurementField
 from farm.history.project_restore import capture_project_state
-from farm.measurements import area_from_sides, is_area_notation, trim_measurement
+from farm.measurements import (
+    area_from_sides,
+    inch_spacing_area,
+    is_area_notation,
+    round_area,
+    trim_measurement,
+)
 from farm.models import (
     Bed,
     Crop,
@@ -70,6 +76,35 @@ class MeasurementNotationTest(SimpleTestCase):
             self.assertTrue(is_area_notation(Decimal(area), 1), area)
         for area in ('19.25', '0.1234', '23.2258', '12.345'):
             self.assertFalse(is_area_notation(Decimal(area), 1), area)
+
+    def test_rounding_keeps_only_areas_measured_in_feet(self) -> None:
+        for area, places, text in (
+            ('29.44', 1, '29.4'), ('4.1625', 2, '4.16'), ('0.125', 2, '0.12'), ('12', 2, '12.00'),
+            ('23.22576', 1, '23.22576'), ('4.6451520000', 2, '4.645152'),
+        ):
+            with self.subTest(area=area):
+                self.assertEqual(str(round_area(Decimal(area), places)), text)
+
+    def test_plants_at_spacings_in_inches_take_their_exact_area(self) -> None:
+        self.assertEqual(inch_spacing_area(Decimal(900), 0.254, 0.1016), 250 * SQUARE_FOOT)
+        eighths_and_hundredths = inch_spacing_area(Decimal(7), 2.125 * 0.0254, 1.13 * 0.0254)
+        self.assertEqual(
+            eighths_and_hundredths,
+            (7 * Decimal('2.125') * Decimal('1.13') * INCH ** 2).quantize(
+                Decimal('1e-10'), rounding=ROUND_DOWN,
+            ),
+        )
+        self.assertIsNone(inch_spacing_area(Decimal(900), 0.254, 0.1))
+        self.assertIsNone(inch_spacing_area(Decimal(900), 1270.0, 1270.0))
+
+    def test_metric_spacings_round_as_before(self) -> None:
+        """Whole and half centimetres only count as inches at multiples of 63.5 cm."""
+        exact = {
+            (row, plant) for row in range(1, 401) for plant in range(1, 401)
+            if inch_spacing_area(Decimal(1), row / 200, plant / 200) is not None
+        }
+        multiples = (127, 254, 381)
+        self.assertEqual(exact, {(row, plant) for row in multiples for plant in multiples})
 
     def test_split_harvest_keeps_the_exact_total(self) -> None:
         for total in (3 * POUND, Decimal('5'), Decimal('0.004')):
@@ -170,6 +205,26 @@ class MeasurementRoundTripTest(ProjectApiTestCase):
         self.crop.row_spacing_m, self.crop.distance_within_row_m = 0.254, 0.1016
         area = PlantingPlan(crop=self.crop, area_usage_sqm=250 * SQUARE_FOOT)
         self.assertEqual(compute_plan_plant_count(area).count, 900)
+
+    def test_an_area_from_a_plant_count_fits_the_bed_it_fills(self) -> None:
+        self.crop.row_spacing_m, self.crop.distance_within_row_m = 0.254, 0.1016
+        self.crop.save()
+        plan = self._plan(self._bed(), area_input_value='900', area_input_unit='PLANTS')
+        self.assertEqual(Decimal(plan['area_usage_sqm']) / SQUARE_FOOT, 250)
+        self.assertEqual(plan['plants_count'], 900)
+        stored = PlantingPlan.objects.get(pk=plan['id'])
+        rule = SuccessionRule.for_project(self.project)
+        self.assertIsNone(planned_area_shortage(stored, stored.bed, rule))
+
+    def test_a_size_limit_names_the_exact_area(self) -> None:
+        parcel = self._create(
+            'fields', name='US parcel', location=self.location.pk, area_sqm=str(250 * SQUARE_FOOT),
+        )
+        response = self.client.post(f'{API}/beds/', {
+            'name': 'Too large', 'field': parcel['id'], 'area_sqm': '25',
+        }, format='json')
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertIn('23.22576', json.dumps(response.data, default=str))
 
     def test_harvest_shares_in_pounds_add_up(self) -> None:
         bed = self._bed()

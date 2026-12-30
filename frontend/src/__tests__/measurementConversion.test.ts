@@ -3,8 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
 import {
   centimetersToMeters,
+  editedMeasurement,
+  exceedsArea,
+  footGridArea,
   formatMeasurement,
   formatMeasurementForInput,
+  isFootArea,
   isSameMeasurement,
   measurementUnitKey,
   metersToCentimeters,
@@ -135,6 +139,39 @@ describe('US customary measurements', () => {
     expect(isSameMeasurement(25, 25.4, 'smallLength', 'us_customary')).toBe(false);
     expect(isSameMeasurement(null, undefined, 'area', 'us_customary')).toBe(true);
     expect(isSameMeasurement(null, 0, 'area', 'us_customary')).toBe(false);
+  });
+});
+
+describe('values of an edit', () => {
+  it('keeps the stored value as long as it reads the same', () => {
+    expect(editedMeasurement(9.84, 25, 'smallLength', 'us_customary')).toBe(25);
+    expect(editedMeasurement(9.85, 25, 'smallLength', 'us_customary')).toBe(25.019);
+    expect(editedMeasurement(9.84, null, 'smallLength', 'us_customary')).toBe(24.9936);
+    expect(editedMeasurement(25.0001, 25, 'smallLength', 'metric')).toBe(25.0001);
+  });
+});
+
+describe('areas measured in feet', () => {
+  it('multiplies sides in whole 0.01 ft exactly and leaves metric sides to the caller', () => {
+    expect(footGridArea(30.48, 0.762)).toBe(23.22576);
+    expect(footGridArea(0.3048, 0.3048)).toBe(0.09290304);
+    expect(footGridArea(30, 0.75)).toBeNull();
+    expect(footGridArea(30.48, 0.75)).toBeNull();
+  });
+
+  it('recognizes whole 0.01 ft² but no usual metric area', () => {
+    for (const squareFeet of [0.01, 1, 50, 250, 43560, 123456.78]) {
+      expect(isFootArea(toMetricMeasurement(squareFeet, 'area', 'us_customary'))).toBe(true);
+    }
+    const metric = Array.from({ length: 5000 }, (_, index) => (index + 1) / 10);
+    expect(metric.filter(isFootArea)).toEqual([]);
+  });
+
+  it('ignores floating-point noise when comparing summed areas', () => {
+    const plan = toMetricMeasurement(50, 'area', 'us_customary');
+    expect(exceedsArea(plan + plan + plan + plan + plan, 23.22576)).toBe(false);
+    expect(exceedsArea(23.2258, 23.22576)).toBe(true);
+    expect(exceedsArea(10.01, 10)).toBe(true);
   });
 });
 
