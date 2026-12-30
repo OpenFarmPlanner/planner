@@ -72,7 +72,7 @@ De gewassenbibliotheek bevat gewassen die de gemeenschap bijhoudt en die elk pro
 
 Alleen moderators kunnen bibliotheekitems rechtstreeks bewerken. Alle anderen dragen bij via hun eigen gewassen; de knop **Bewerken** blijft voor hen uitgeschakeld.
 
-Elke wijziging in de bibliotheek wordt als versie opgeslagen. Onder **Discussies** praat je met anderen over een item.
+Elke wijziging in de bibliotheek wordt als versie opgeslagen. Herstelt iemand anders dan een moderator een versie, dan wacht dat op beoordeling door de moderatie. Onder **Discussies** praat je met anderen over een item.
 
 > Het pictogram naast een gewas toont de status: nog niet gedeeld, actueel, nieuwere versie in de bibliotheek, afwijkend van de bibliotheek, waarden niet overgenomen of wacht op goedkeuring.
 

@@ -350,7 +350,7 @@
         "preview": "{{plants}} plants will get individually editable positions. The previous allocation of {{area}} {{unit}} will be removed.",
         "details": "The crop, planting date and tasks stay with the same plan. You can undo the conversion.",
         "pattern": "This layout does not define a clear set of individual positions.",
-        "precision": "The positions are too close to store at centimetre precision.",
+        "precision": "The positions are too close together to be stored exactly.",
         "limit": "An individual planting plan supports at most 1,000 plant positions. Split the planting into several plans or keep the row/area layout.",
         "protected": "A manual quantity or recorded work protects this plan from conversion.",
         "geometry": "The layout does not fit the stored dimensions of its growing area."

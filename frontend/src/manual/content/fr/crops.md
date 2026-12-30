@@ -72,7 +72,7 @@ La bibliothèque de cultures contient des cultures entretenues par la communaut�
 
 Seuls les modérateurs peuvent modifier directement les fiches de la bibliothèque. Les autres contribuent à partir de leurs propres cultures ; le bouton **Modifier** reste désactivé pour eux.
 
-Chaque modification dans la bibliothèque est enregistrée comme version. Sous **Discussions**, vous échangez avec d’autres à propos d’une fiche.
+Chaque modification dans la bibliothèque est enregistrée comme version. Une restauration demandée par une personne autre qu’un modérateur attend l’examen de la modération. Sous **Discussions**, vous échangez avec d’autres à propos d’une fiche.
 
 > L’icône à côté d’une culture indique son état : pas encore partagée, à jour, version plus récente dans la bibliothèque, différente de la bibliothèque, valeurs non acceptées ou en attente de validation.
 

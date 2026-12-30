@@ -10,6 +10,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Divider,
   Link,
   Paper,
   Stack,
@@ -821,7 +822,6 @@ function ChangeProposalQueue({
                           <Chip
                             size="small"
                             variant="outlined"
-                            color="warning"
                             icon={<LockOutlinedIcon fontSize="small" />}
                             label={proposal.internal_note_count}
                             aria-label={t('library.internalNotes.countLabel', {
@@ -1240,6 +1240,7 @@ function ChangeProposalQueue({
                   : t('library.moderation.contributions.reviewNoteLanguageUnknownHint');
                 return (
                   <Stack spacing={0.5}>
+                    <Divider sx={{ mb: 1 }} data-testid="review-feedback-divider" />
                     <Typography
                       variant="caption"
                       color="text.secondary"

@@ -90,7 +90,7 @@ Una propuesta de especie nueva está en la pestaña **Especies de cultivo**. Dec
 - **Es una especie propia:** **Aprobar**. En el cuadro **Aprobar especie de cultivo** compruebas los nombres en los idiomas exigidos y el campo **Nombre latino**.
 - **Es otro nombre o una variedad:** ocúpate primero de las fichas. Rechaza las contribuciones abiertas indicando bajo qué especie (y como qué variedad) se pueden volver a compartir. Asigna bien las fichas ya visibles, en la biblioteca de cultivos, con **Asignar otra especie de cultivo** del menú **Moderación**; allí solo un admin puede cambiar el nombre de la variedad. Añade el otro nombre como sinónimo o nombre regional con **Editar especie de cultivo**. Después rechaza la propuesta.
 
-> **Atención:** **Rechazar** una propuesta de especie tiene efecto inmediato, sin confirmación y sin deshacer. Las fichas visibles de esa especie se retiran de la biblioteca. Si dudas, deja la propuesta abierta.
+> **Atención:** **Rechazar** una propuesta de especie no se puede deshacer. Las fichas visibles de esa especie se retiran de la biblioteca; la página indica antes cuántas son y pide confirmación. Si dudas, deja la propuesta abierta.
 
 ### ¿La ficha ya existe?
 
@@ -178,6 +178,8 @@ Un asistente de IA conectado puede dejar una sugerencia, por ejemplo **Sugerenci
 
 En la pestaña **Especies de cultivo**, **Editar especie de cultivo** cambia nombres, sinónimos, nombres regionales, el nombre latino y el código EPPO. Allí decides también si una especie sirve de **Grupo de especies** para las asociaciones; antes de quitar la marca, una vista previa muestra las asociaciones afectadas.
 
+Si rechazas una propuesta de especie de cultivo que tiene fichas en la biblioteca, la página de moderación pregunta antes e indica cuántas fichas se retirarán. Sin esas fichas, **Rechazar** se aplica al instante.
+
 En **Cambios de especie de cultivo** divides una especie, combinas varias o sustituyes una por otra:
 
 1. **Nuevo cambio de especie de cultivo** crea un borrador.
@@ -212,5 +214,5 @@ La pestaña **Colaboradores** tiene **Solicitudes de moderador** y **Moderadores
 
 - **Deja la contribución abierta.** **Cancelar** no guarda ninguna decisión.
 - **Pregunta a la persona** con **Hacer una pregunta**.
-- **Pregunta al equipo de moderación:** escribe tu pregunta en **Notas internas** dentro del cuadro de revisión y elige **Guardar nota**. Los demás moderadores reciben un aviso. La pestaña **Colaboradores** muestra quién habla cada idioma.
+- **Pregunta al equipo de moderación:** en **Notas internas**, dentro del cuadro de revisión, elige **Añadir nota interna**, escribe tu pregunta y elige **Guardar nota**. Los demás moderadores reciben un aviso. La pestaña **Colaboradores** muestra quién habla cada idioma.
 - **Escríbenos** con **Enviar comentarios** en el menú.

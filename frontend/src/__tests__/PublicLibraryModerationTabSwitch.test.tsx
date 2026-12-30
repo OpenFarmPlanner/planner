@@ -183,6 +183,7 @@ vi.mock('../api/api', async () => {
     },
     publicCropAPI: {
       ...actual.publicCropAPI,
+      list: async () => ({ data: { count: 0, results: [] } }),
       listAll: apiMocks.publicCropList,
       pendingChangeProposals: apiMocks.pendingChangeProposals,
       allPendingChangeProposals: async (params?: unknown) => (await apiMocks.pendingChangeProposals(params)).data,

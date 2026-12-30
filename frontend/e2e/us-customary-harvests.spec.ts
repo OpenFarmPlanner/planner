@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiRequest, loginWithDeterministicProject } from './utils';
+import { apiRequest, loginWithDeterministicProject, selectProjectUnits } from './utils';
 
 // US customary units (#3231, docs/units.md) for harvests, the yield overview and
-// the crop calendar. The setting has no control yet, so the API switches it.
+// the crop calendar.
 
 type Id = { id: number };
 type SavedHarvest = Id & {
@@ -36,8 +36,7 @@ async function seedFarm(page: Page) {
       planting_date: '2026-05-01', area_usage_sqm: sqft(50),
     }));
   }
-  const projectId = Number(await page.evaluate(() => localStorage.getItem('activeProjectId')));
-  await apiRequest(page, 'PATCH', `/projects/${projectId}/`, { unit_system: 'us_customary' });
+  await selectProjectUnits(page, 'us_customary');
   return { crop, plans, beds, season };
 }
 

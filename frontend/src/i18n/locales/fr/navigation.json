@@ -358,6 +358,7 @@
     "seedDemand": "Aide sur le besoin en semences",
     "youngPlantDemand": "Aide sur le besoin en plants",
     "suppliers": "Aide sur les fournisseurs",
+    "projectSettings": "Aide sur les paramètres du projet",
     "moderation": "Aide sur la modération",
     "openAria": "Ouvrir : {{label}}"
   },
@@ -575,6 +576,7 @@
       "projectName": "projet,nom,renommer",
       "region": "région,pays,allemagne,autriche,suisse,termes",
       "currency": "devise,monnaie,euro,franc,prix,devis",
+      "units": "unités,mesure,métrique,mètres,centimètres,kilogrammes,pieds,pouces,livres,états-unis",
       "bedDefaults": "planche,largeur de planche,longueur de planche,dimensions,par défaut",
       "seasonPattern": "saison,saisons,année de culture,année,période",
       "scheduling": "planification,dates,intervalle,jours,planification des cultures",

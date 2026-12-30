@@ -1,16 +1,20 @@
 # Units of measurement
 
 A project shows and accepts measurements in metric or US customary units
-(#3231). This page holds the rules, the precision decisions and the plan for
-converting the screens. The setting has no control in the interface until all
-parts below are done.
+(#3231). This page holds the rules and the precision decisions. The control is
+"Units" in Project settings > General, next to the currency.
 
 ## Rules
 
 - `Project.unit_system` (`metric` by default, `us_customary`) is a project
   setting like the currency: every member sees the same units, only a project
-  admin changes it (`PATCH /projects/<id>/`). New, demo and existing projects
-  are metric.
+  admin changes it (`PATCH /projects/<id>/`).
+- A project created in the interface with English (US) active
+  (`isUsEnglish()`, also when the automatic setting detects it) starts with US
+  customary units: the create dialog sends `unit_system`. The server does not
+  derive it, because it cannot see what the automatic setting resolves to and
+  because API and agent requests that name no units must stay metric. Demo
+  projects are metric, and existing projects keep their setting.
 - The setting changes how a value is shown and entered, nothing else. Stored
   values, calculations, API and MCP answers and exported files are SI/metric in
   both settings. No backend code may read the setting to decide what to store
@@ -288,39 +292,22 @@ being rounded.
 - **Calendar:** accepting the free area of a bed sends the same area as the
   planting plan does (`fittingPlanArea`, `planAreaInput`).
 - Task titles and generated notes contain no measurements.
-- `common:tableExport` holds file headings only and stays metric, in the ratchet
-  list too. The table export of the harvests and the project export fill the shared
+- `common:tableExport` holds file headings only and stays metric. The table export of the harvests and the project export fill the shared
   texts with `metricUnit`.
 
-## Parts still to do
+## Fixed units in texts
 
-Parts 1 (growing areas and planting plans), 2 (crops, library, seed demand,
-young plants, germination), 3 (harvests, yield overview, calendar, tasks) and 4
-(Graphic) are converted, their manual chapters are not: `growing-areas.md`,
-`planting-plans.md`, `projects-and-seasons.md`, `crops.md`, `purchasing.md`,
-`harvest-and-yield.md`, `season-cycle.md` and `graphic.md` follow with the last
-part, so that they do not describe a setting nobody can find.
-
-Part numbers follow the issue. Convert the remaining texts with their tests, remove
-their keys from `frontend/src/__tests__/i18nFixedMetricUnits.json` (a ratchet:
-the list may only get shorter) and update the manual chapter in all languages.
-Texts per namespace are the keys of that list. A key that a file export shares
-with a screen needs a separate metric text for the file; those files are
-`crops/cropExchangeColumns.ts`, `crops/spreadsheetColumns.ts`,
+`frontend/src/__tests__/i18nFixedMetricUnits.test.ts` rejects locale texts with a
+fixed metric unit. Its `ALLOWED` list names the exceptions: texts of import and
+export files, the thousand kernel weight and examples of a format. A key that a
+file shares with a screen needs a separate metric text or `metricUnit`; the
+files are written by `crops/cropExchangeColumns.ts`, `crops/spreadsheetColumns.ts`,
 `components/hierarchy/growingAreaExchange.ts`,
 `planting-plans/plantingPlanExchange.ts`, `projects/projectExportLabels.ts`,
 `projects/projectExportValues.ts`, `projects/projectTabularExport.ts` and
-`export/foreignImportFile.ts`.
+`export/foreignImportFile.ts` (under `frontend/src/`).
 
-Paths are relative to `frontend/src/`.
-
-### Last: show the setting
-
-Add the control to Project settings > General next to the currency, with release
-note, manual and page help, and offer US customary units when a user with
-English (US) creates a project. Neither exists yet.
-
-Texts with fixed units that this part has to reword: the page help of the
-planting plans (`help:pages.plantingPlans`, bed metres in m and spacings in cm)
-and of Graphic (`help:pages.graphical`), the manual chapters of parts 1 to 4, and
-the sample table on the public home page, which stays metric (`metricUnit`).
+The sample table on the public home page stays metric (`metricUnit`). The user
+manual uses metric units and says so where it describes the setting
+(`projects-and-seasons.md`); other chapters mention US units only where a column
+or unit list differs.

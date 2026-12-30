@@ -219,7 +219,7 @@
       },
       "mobileLanguages": {
         "title": "Mobile e multilingue",
-        "description": "Funziona nel browser, si installa come app e parla otto lingue."
+        "description": "Funziona nel browser o come app, parla otto lingue e mostra unità metriche o statunitensi."
       }
     }
   },

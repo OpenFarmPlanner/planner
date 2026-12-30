@@ -336,6 +336,7 @@
     "seedDemand": "Hjälp med utsädesbehov",
     "youngPlantDemand": "Hjälp med plantbehov",
     "suppliers": "Hjälp med leverantörer",
+    "projectSettings": "Hjälp med projektinställningar",
     "moderation": "Hjälp med moderering",
     "openAria": "Öppna {{label}}"
   },
@@ -552,6 +553,7 @@
       "projectName": "projekt,namn,byt namn",
       "region": "region,land,tyskland,österrike,schweiz,termer",
       "currency": "valuta,euro,franc,pris,offert",
+      "units": "enheter,måttenheter,metrisk,meter,centimeter,kilogram,fot,tum,pund,usa",
       "bedDefaults": "bädd,bäddbredd,bäddlängd,mått,standard",
       "seasonPattern": "säsong,säsonger,odlingsår,år,period",
       "scheduling": "planering,schemaläggning,datum,intervall,dagar,odlingsplanering",

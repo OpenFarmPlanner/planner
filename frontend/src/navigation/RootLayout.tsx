@@ -31,6 +31,7 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useTranslation } from '../i18n';
+import { isUsEnglish } from '../i18n/englishVariant';
 import { useCommandContext, useRegisterCommands } from '../commands/useCommandContext';
 import type { CommandSpec } from '../commands/types';
 import { createDocumentationCommands, createSettingsSearchCommands } from '../commands/globalSearchCommands';
@@ -633,6 +634,8 @@ function RootLayout() {
       const response = await projectAPI.create({
         name: newProjectName.trim(),
         description: '',
+        // Only the interface knows the variant; any other client gets the metric default.
+        ...(isUsEnglish(i18n.resolvedLanguage ?? i18n.language) ? { unit_system: 'us_customary' as const } : {}),
       });
       closeCreateProjectDialog();
       navigate('/app/dashboard');
@@ -850,6 +853,7 @@ function RootLayout() {
     if (location.pathname.startsWith('/app/seed-demand')) return { pageKey: 'seedDemand' as const, label: t('pageHelp.seedDemand') };
     if (location.pathname.startsWith('/app/young-plant-demand')) return { pageKey: 'youngPlantDemand' as const, label: t('pageHelp.youngPlantDemand') };
     if (location.pathname.startsWith('/app/suppliers')) return { pageKey: 'suppliers' as const, label: t('pageHelp.suppliers') };
+    if (location.pathname.startsWith('/app/project-settings')) return { pageKey: 'projectSettings' as const, label: t('pageHelp.projectSettings') };
     return null;
   }, [isGraphicPlanningPage, location.pathname, t]);
   const topbarPrimaryAction = useMemo(() => {

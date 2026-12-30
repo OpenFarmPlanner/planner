@@ -1,0 +1,28 @@
+id = "3226-quieter-internal-notes"
+category = "improved"
+highlight = false
+audience = "moderators"
+
+[text.de]
+summary = "Interne Notizen fallen beim Prüfen weniger auf: ohne orangen Kasten, das Eingabefeld öffnet sich erst über „Interne Notiz hinzufügen“."
+
+[text.en]
+summary = "Internal notes are quieter in the review dialog: no more orange box, and the input opens only when you choose “Add internal note”."
+
+[text.fr]
+summary = "Les notes internes sont plus discrètes : plus de cadre orange, et la saisie s’ouvre seulement avec « Ajouter une note interne »."
+
+[text.es]
+summary = "Las notas internas destacan menos: sin recuadro naranja, y el campo se abre solo con «Añadir nota interna»."
+
+[text.it]
+summary = "Le note interne sono più discrete: niente più riquadro arancione, e il campo si apre solo con «Aggiungi nota interna»."
+
+[text.pt]
+summary = "As notas internas ficaram mais discretas: sem caixa laranja, e o campo só abre com «Adicionar nota interna»."
+
+[text.nl]
+summary = "Interne notities vallen minder op: geen oranje kader meer, en het invoerveld opent pas via ‘Interne notitie toevoegen’."
+
+[text.sv]
+summary = "Interna anteckningar syns mindre: ingen orange ruta längre, och fältet öppnas först med ”Lägg till intern anteckning”."

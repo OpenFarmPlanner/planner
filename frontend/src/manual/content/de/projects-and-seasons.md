@@ -5,6 +5,10 @@ Ein Projekt enthält alle Daten eines Betriebs: Flächen, Kulturen, Anbaupläne,
 - Über den Projektwechsel in der Kopfzeile öffnest du ein anderes Projekt oder legst mit **Neues Projekt** eines an.
 - Ein gelöschtes Projekt liegt 30 Tage im **Papierkorb** des Projektwechsels und lässt sich bis dahin wiederherstellen.
 
+### Einheiten
+
+Unter **Projekteinstellungen → Allgemein → Einheiten** wählt ein Admin **Metrisch** (m, cm, m², kg) oder **US-amerikanisch** (ft, in, ft², lb). Die Auswahl gilt für alle im Projekt und ändert nur Anzeige und Eingabe, keinen gespeicherten Wert. Ein mit **Neues Projekt** angelegtes Projekt startet metrisch, bei der App-Sprache **English (US)** mit US-amerikanischen Einheiten. Import- und Exportdateien bleiben metrisch. Dieses Handbuch nennt metrische Einheiten.
+
 ## Im Team arbeiten
 
 1. Öffne das Menü oben rechts und wähle **Projekteinstellungen**.
@@ -14,7 +18,7 @@ Ein Projekt enthält alle Daten eines Betriebs: Flächen, Kulturen, Anbaupläne,
 Jede Person im Projekt hat die Rolle **Mitglied** oder **Admin**; mindestens ein Admin bleibt immer erhalten. Änderungen anderer erscheinen ohne Neuladen. Über **Rollen und Rechte** im Bereich **Mitglieder** kannst du den Vergleich jederzeit öffnen:
 
 - **Mitglied:** Sieht, legt an, bearbeitet und löscht reguläre Projektdaten (Anbauflächen, Kulturen, Anbaupläne, Ernten, Aufgaben und Lieferanten), verwaltet Saisonen und das Saison-Muster, exportiert Projektdaten, sieht die Mitgliederliste und den Versionsverlauf und macht eigene Verschiebungen in der Grafik rückgängig.
-- **Admin:** Hat alle Rechte eines Mitglieds und kann zusätzlich Projekteinstellungen bearbeiten (Name, regionale Begriffe, Standardwährung, Standardmaße für Beete, Anbauplanung, Kulturbibliothek), Personen einladen, Einladungen widerrufen, Rollen anderer Mitglieder ändern oder sie entfernen, frühere Projektstände im Versionsverlauf wiederherstellen sowie das Projekt löschen und innerhalb von 30 Tagen wiederherstellen.
+- **Admin:** Hat alle Rechte eines Mitglieds und kann zusätzlich Projekteinstellungen bearbeiten (Name, regionale Begriffe, Standardwährung, Einheiten, Standardmaße für Beete, Anbauplanung, Kulturbibliothek), Personen einladen, Einladungen widerrufen, Rollen anderer Mitglieder ändern oder sie entfernen, frühere Projektstände im Versionsverlauf wiederherstellen sowie das Projekt löschen und innerhalb von 30 Tagen wiederherstellen.
 
 Die Rolle **Admin** gilt nur für das jeweilige Projekt – nicht für Plattform-Administration, die Moderation der öffentlichen Kulturbibliothek oder API-Tokens.
 

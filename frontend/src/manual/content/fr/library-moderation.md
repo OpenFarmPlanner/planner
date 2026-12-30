@@ -90,7 +90,7 @@ Une proposition de nouvelle espèce se trouve dans l’onglet **Espèces cultiv�
 - **C’est une espèce à part :** **Approuver**. Dans la fenêtre **Approuver l'espèce cultivée**, vérifiez les noms dans les langues demandées et le champ **Nom latin**.
 - **C’est un autre nom ou une variété :** occupez-vous d’abord des fiches. Refusez les contributions ouvertes en indiquant sous quelle espèce (et comme quelle variété) elles peuvent être partagées à nouveau. Rattachez correctement les fiches déjà visibles, dans la bibliothèque de cultures, avec **Associer une autre espèce cultivée** du menu **Modération** ; seul un admin peut y renommer la variété. Ajoutez l’autre nom comme synonyme ou nom régional avec **Modifier l'espèce cultivée**. Refusez ensuite la proposition.
 
-> **Attention :** **Refuser** une proposition d’espèce prend effet immédiatement, sans confirmation et sans annulation possible. Les fiches visibles sous cette espèce sont retirées de la bibliothèque. Dans le doute, laissez la proposition ouverte.
+> **Attention :** **Refuser** une proposition d’espèce est irréversible. Les fiches visibles sous cette espèce sont retirées de la bibliothèque ; la page en indique d’abord le nombre et demande confirmation. Dans le doute, laissez la proposition ouverte.
 
 ### La fiche existe-t-elle déjà ?
 
@@ -178,6 +178,8 @@ Un assistant d’IA connecté peut enregistrer une suggestion, par exemple **Sug
 
 Dans l’onglet **Espèces cultivées**, **Modifier l'espèce cultivée** change les noms, synonymes, noms régionaux, le nom latin et le code OEPP. Vous y décidez aussi si une espèce sert de **Groupe d'espèces** pour les associations ; avant de retirer la marque, un aperçu montre les associations concernées.
 
+Si vous refusez une proposition d’espèce cultivée qui a des fiches dans la bibliothèque, la page de modération demande d’abord confirmation et indique combien de fiches seront retirées. Sans ces fiches, **Refuser** s’applique immédiatement.
+
 Sous **Modifications d'espèces cultivées**, vous divisez une espèce, en réunissez plusieurs ou en remplacez une par une autre :
 
 1. **Nouvelle modification d'espèce cultivée** crée un brouillon.
@@ -212,5 +214,5 @@ L’onglet **Personnes contributrices** contient **Demandes de modérateur** et 
 
 - **Laissez la contribution ouverte.** **Annuler** n’enregistre aucune décision.
 - **Interrogez la personne** avec **Poser une question**.
-- **Interrogez l’équipe de modération :** écrivez votre question sous **Notes internes** dans la fenêtre d’examen et choisissez **Enregistrer la note**. Les autres modérateurs sont notifiés. L’onglet **Personnes contributrices** montre qui parle quelles langues.
+- **Interrogez l’équipe de modération :** dans la fenêtre d’examen, sous **Notes internes**, choisissez **Ajouter une note interne**, écrivez votre question puis choisissez **Enregistrer la note**. Les autres modérateurs sont notifiés. L’onglet **Personnes contributrices** montre qui parle quelles langues.
 - **Écrivez-nous** avec **Envoyer un retour** dans le menu.

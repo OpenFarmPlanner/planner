@@ -366,7 +366,7 @@
         "preview": "{{plants}} plantas tendrán posiciones editables. Se eliminará la asignación anterior de {{area}} {{unit}}.",
         "details": "El cultivo, la fecha de plantación y las tareas se mantienen en el mismo plan. Puedes deshacer la conversión.",
         "pattern": "Esta distribución no define posiciones individuales inequívocas.",
-        "precision": "Las posiciones están demasiado juntas para guardarlas con precisión de un centímetro.",
+        "precision": "Las posiciones están demasiado juntas para guardarlas con precisión.",
         "limit": "Un plan de plantas individuales admite como máximo 1.000 posiciones de plantas. Divide la plantación en varios planes o mantén el patrón de filas o superficie.",
         "protected": "Una cantidad manual o el trabajo registrado impiden convertir este plan.",
         "geometry": "La distribución no cabe en las dimensiones guardadas de su superficie."

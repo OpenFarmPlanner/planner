@@ -366,7 +366,7 @@
         "preview": "{{plants}} plants auront des positions modifiables individuellement. La surface attribuée de {{area}} {{unit}} sera supprimée.",
         "details": "La culture, la date de plantation et les tâches restent dans le même plan. Vous pouvez annuler la conversion.",
         "pattern": "Cette disposition ne définit pas de positions individuelles sans ambiguïté.",
-        "precision": "Les positions sont trop rapprochées pour un enregistrement au centimètre près.",
+        "precision": "Les positions sont trop rapprochées pour être enregistrées avec précision.",
         "limit": "Un plan de plantes individuelles prend en charge au maximum 1 000 positions de plantes. Divisez la plantation en plusieurs plans ou conservez le motif en rangs ou en surface.",
         "protected": "Une quantité saisie à la main ou des travaux enregistrés empêchent la conversion de ce plan.",
         "geometry": "La disposition ne tient pas dans les dimensions enregistrées de sa zone de culture."

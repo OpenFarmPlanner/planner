@@ -215,7 +215,7 @@
       },
       "mobileLanguages": {
         "title": "Mobile and multilingual",
-        "description": "Runs in the browser, installs as an app and speaks eight languages."
+        "description": "Runs in the browser or as an app, speaks eight languages and shows metric or US customary units."
       }
     }
   },
