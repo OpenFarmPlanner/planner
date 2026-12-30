@@ -130,12 +130,30 @@ describe('ContributionInternalNotes (#3166)', () => {
     render(<ContributionInternalNotes contributionId={55} onCountChange={onCountChange} />);
 
     expect(await screen.findByText('Interne Notizen')).toBeInTheDocument();
-    expect(
-      screen.getByText(/Nur Moderatoren sehen diese Notizen\. Bitte sachlich bleiben/),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Nur für Moderatoren sichtbar')).toBeInTheDocument();
     expect(screen.getByText(/Team Alpha/)).toBeInTheDocument();
     expect(screen.getByText(/Ehemaliger Moderator/)).toBeInTheDocument();
     expect(screen.getByText(/Gelöschtes Konto/)).toBeInTheDocument();
+
+    // The input opens only on demand, focused and with the data-request hint.
+    expect(screen.queryByTestId('contribution-internal-note-input')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Interne Notiz hinzufügen' }));
+    expect(screen.getByTestId('contribution-internal-note-input')).toHaveFocus();
+    expect(screen.getByText(/Bitte sachlich bleiben: Notizen können/)).toBeInTheDocument();
+
+    // Cancel closes it, keeps the draft and returns focus to the button.
+    fireEvent.change(screen.getByTestId('contribution-internal-note-input'), {
+      target: { value: 'Entwurf' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    expect(screen.queryByTestId('contribution-internal-note-input')).not.toBeInTheDocument();
+    const addButton = screen.getByRole('button', { name: 'Interne Notiz hinzufügen' });
+    expect(addButton).toHaveFocus();
+    fireEvent.click(addButton);
+    expect(screen.getByTestId('contribution-internal-note-input')).toHaveValue('Entwurf');
+    fireEvent.change(screen.getByTestId('contribution-internal-note-input'), {
+      target: { value: '' },
+    });
 
     // Empty submit shows field error without calling API.
     fireEvent.click(screen.getByTestId('contribution-internal-note-save'));
@@ -150,8 +168,14 @@ describe('ContributionInternalNotes (#3166)', () => {
     await waitFor(() => expect(mockedAddNote).toHaveBeenCalledWith(55, 'Neue interne Info'));
     expect(onCountChange).toHaveBeenCalled();
 
+    // Saving closes the input and returns focus to the button.
+    await waitFor(() => expect(
+      screen.getByRole('button', { name: 'Interne Notiz hinzufügen' }),
+    ).toHaveFocus());
+    expect(screen.queryByTestId('contribution-internal-note-input')).not.toBeInTheDocument();
+
     // Delete asks for confirmation first.
-    fireEvent.click(screen.getByTestId('internal-note-delete-1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Interne Notiz löschen' }));
     const dialog = await screen.findByRole('dialog', { name: 'Interne Notiz löschen?' });
     expect(mockedDeleteNote).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Löschen' }));
@@ -173,6 +197,7 @@ describe('ContributionInternalNotes (#3166)', () => {
 
     expect(await screen.findByTestId('contribution-internal-notes-readonly')).toBeInTheDocument();
     expect(screen.queryByTestId('contribution-internal-note-input')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Interne Notiz hinzufügen' })).not.toBeInTheDocument();
   });
 });
 

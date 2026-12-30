@@ -78,7 +78,7 @@ Alla projekt kan använda grödorna i grödbiblioteket. Användarna hjälps åt 
 
 Bara moderatorer kan redigera biblioteksposter direkt. Övriga användare bidrar via sina egna grödor och för dem är knappen **Redigera** inaktiverad.
 
-Varje ändring i biblioteket sparas som en version. Under **Diskussioner** kan du prata med andra om en post.
+Varje ändring i biblioteket sparas som en version. Om någon annan än en moderator återställer en version väntar återställningen på moderatorernas granskning. Under **Diskussioner** kan du prata med andra om en post.
 
 > Symbolen bredvid en gröda visar om grödan ännu inte har delats, är aktuell, har en nyare version i biblioteket, skiljer sig från biblioteket, har värden som inte godkänts eller väntar på godkännande.
 

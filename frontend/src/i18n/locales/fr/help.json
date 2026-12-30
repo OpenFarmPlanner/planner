@@ -216,7 +216,7 @@
         {
           "title": "Attention",
           "points": [
-            "« Refuser » une proposition d’espèce prend effet immédiatement et ne peut pas être annulé."
+            "« Refuser » une proposition d’espèce cultivée est irréversible. Si la bibliothèque contient des fiches de cette espèce, la page demande d’abord confirmation et en indique le nombre."
           ]
         }
       ]
@@ -228,9 +228,9 @@
         {
           "title": "Collaboration",
           "points": [
-            "Les utilisateurs connectés peuvent modifier ensemble les cultures publiques.",
+            "Seuls les modérateurs peuvent modifier directement les fiches de la bibliothèque. Les autres contribuent à partir de leurs propres cultures.",
             "Chaque modification est enregistrée comme version, avec la date et l'auteur.",
-            "Les versions plus anciennes peuvent être restaurées sans supprimer l'historique des versions.",
+            "Les versions plus anciennes peuvent être restaurées sans supprimer l'historique des versions. Une restauration demandée par une personne autre qu’un modérateur attend l’examen de la modération.",
             "Sous « Discussions », vous échangez avec d'autres à propos d'une entrée."
           ]
         },

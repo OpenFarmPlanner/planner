@@ -1,17 +1,18 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   Alert,
   Box,
   Button,
   CircularProgress,
-  Paper,
+  IconButton,
   Stack,
   TextField,
   Typography,
 } from '@mui/material';
-import { alpha } from '@mui/material/styles';
 import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import NoteAddOutlinedIcon from '@mui/icons-material/NoteAddOutlined';
+import { AppTooltip } from '../../components/AppTooltip';
 import { publicCropAPI } from '../../api/api';
 import { extractApiErrorCode, isGuestDemoRestrictedError } from '../../api/errors';
 import type {
@@ -40,8 +41,8 @@ export interface ContributionInternalNotesProps {
 /**
  * Internal moderator-only notes on a contribution (#3166).
  *
- * Visually distinct (theme warning tint + left accent border + lock icon) so
- * nobody mistakes an internal note for a reply to the contributor.
+ * Kept quiet on purpose (#3226): the lock icon and the visible "moderators
+ * only" line tell it apart from the messages to the contributor, without color.
  * Render with `key={contributionId}` so switching contributions starts fresh.
  */
 export default function ContributionInternalNotes({
@@ -54,10 +55,27 @@ export default function ContributionInternalNotes({
   const [payload, setPayload] = useState<ContributionInternalNotesPayload | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
+  const [composerOpen, setComposerOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [fieldError, setFieldError] = useState('');
   const [saving, setSaving] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<ContributionInternalNote | null>(null);
+
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreFocusRef = useRef(false);
+
+  const closeComposer = (): void => {
+    restoreFocusRef.current = true;
+    setComposerOpen(false);
+    setFieldError('');
+  };
+
+  // Waits for the button to be enabled again: a disabled one cannot take focus.
+  useEffect(() => {
+    if (composerOpen || saving || !restoreFocusRef.current) return;
+    restoreFocusRef.current = false;
+    addButtonRef.current?.focus();
+  }, [composerOpen, saving]);
 
   useEffect(() => {
     let cancelled = false;
@@ -96,6 +114,7 @@ export default function ContributionInternalNotes({
       return;
     }
     if (code === 'contribution_notes_closed') {
+      setComposerOpen(false);
       setReloadToken((value) => value + 1);
       showGlobalSnackbar({ message: t('library.internalNotes.closed'), severity: 'info' });
       return;
@@ -117,7 +136,7 @@ export default function ContributionInternalNotes({
       const { data } = await publicCropAPI.addContributionInternalNote(contributionId, body);
       applyPayload(data);
       setDraft('');
-      setFieldError('');
+      closeComposer();
       showGlobalSnackbar({ message: t('library.internalNotes.saved'), severity: 'success' });
     } catch (error) {
       handleError(error, 'library.internalNotes.saveError');
@@ -144,25 +163,19 @@ export default function ContributionInternalNotes({
   const maxLength = payload?.max_length || DEFAULT_MAX_LENGTH;
 
   return (
-    <Paper
-      variant="outlined"
-      data-testid="contribution-internal-notes"
-      sx={(theme) => ({
-        p: 1.5,
-        borderRadius: 1,
-        bgcolor: alpha(theme.palette.warning.main, theme.palette.mode === 'dark' ? 0.12 : 0.07),
-        borderColor: alpha(theme.palette.warning.main, theme.palette.mode === 'dark' ? 0.45 : 0.4),
-        borderLeftWidth: 4,
-        borderLeftColor: 'warning.main',
-      })}
-    >
-      <Stack spacing={1.25}>
-        <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
-          <LockOutlinedIcon fontSize="small" color="warning" aria-hidden="true" />
-          <Typography component="h3" variant="subtitle2" id={headingId}>
-            {t('library.internalNotes.heading')}
+    <Box data-testid="contribution-internal-notes">
+      <Stack spacing={1}>
+        <Box>
+          <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+            <LockOutlinedIcon fontSize="small" sx={{ color: 'text.secondary' }} aria-hidden="true" />
+            <Typography component="h3" variant="subtitle2" id={headingId}>
+              {t('library.internalNotes.heading')}
+            </Typography>
+          </Stack>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+            {t('library.internalNotes.visibility')}
           </Typography>
-        </Stack>
+        </Box>
 
         {loadError ? (
           <Alert
@@ -191,12 +204,11 @@ export default function ContributionInternalNotes({
             {payload.notes.length > 0 ? (
               <Stack component="ol" spacing={1} aria-labelledby={headingId} sx={{ listStyle: 'none', m: 0, p: 0 }}>
                 {payload.notes.map((note) => (
-                  <Paper
+                  <Box
                     key={note.id}
                     component="li"
-                    variant="outlined"
                     data-testid="contribution-internal-note"
-                    sx={{ p: 1.25, borderRadius: 1, bgcolor: 'background.paper' }}
+                    sx={{ p: 1.25, borderRadius: 1, bgcolor: 'action.hover' }}
                   >
                     <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start', justifyContent: 'space-between' }}>
                       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5, overflowWrap: 'anywhere' }}>
@@ -206,32 +218,38 @@ export default function ContributionInternalNotes({
                         })}
                       </Typography>
                       {note.can_delete ? (
-                        <Button
-                          size="small"
-                          color="error"
-                          startIcon={<DeleteOutlineOutlinedIcon fontSize="small" />}
-                          disabled={busy}
-                          onClick={() => setPendingDelete(note)}
-                          data-testid={`internal-note-delete-${note.id}`}
-                          sx={{ flexShrink: 0, py: 0, minWidth: 'auto' }}
-                        >
-                          {t('common:actions.delete')}
-                        </Button>
+                        <AppTooltip title={t('library.internalNotes.deleteLabel')}>
+                          <Box component="span" sx={{ flexShrink: 0, mt: -0.5, mr: -0.5 }}>
+                            <IconButton
+                              size="small"
+                              aria-label={t('library.internalNotes.deleteLabel')}
+                              disabled={busy}
+                              onClick={() => setPendingDelete(note)}
+                              data-testid={`internal-note-delete-${note.id}`}
+                            >
+                              <DeleteOutlineOutlinedIcon fontSize="small" />
+                            </IconButton>
+                          </Box>
+                        </AppTooltip>
                       ) : null}
                     </Stack>
                     <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                       {note.body}
                     </Typography>
-                  </Paper>
+                  </Box>
                 ))}
               </Stack>
-            ) : (
+            ) : !payload.can_write ? (
               <Typography variant="body2" color="text.secondary">
                 {t('library.internalNotes.empty')}
               </Typography>
-            )}
+            ) : null}
 
-            {payload.can_write ? (
+            {!payload.can_write ? (
+              <Typography variant="caption" color="text.secondary" data-testid="contribution-internal-notes-readonly">
+                {t('library.internalNotes.readOnly')}
+              </Typography>
+            ) : composerOpen ? (
               <Stack spacing={1}>
                 <TextField
                   label={t('library.internalNotes.fieldLabel')}
@@ -246,15 +264,17 @@ export default function ContributionInternalNotes({
                   multiline
                   minRows={2}
                   fullWidth
+                  autoFocus
                   disabled={busy}
-                  sx={{ bgcolor: 'background.paper', borderRadius: 1 }}
                   slotProps={{ htmlInput: { maxLength, 'data-testid': 'contribution-internal-note-input' } }}
                 />
-                <Stack direction="row" sx={{ justifyContent: 'flex-end' }}>
+                <Stack direction="row" spacing={1} useFlexGap sx={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                  <Button size="small" disabled={busy} onClick={closeComposer}>
+                    {t('common:actions.cancel')}
+                  </Button>
                   <Button
                     size="small"
-                    variant="outlined"
-                    color="warning"
+                    variant="contained"
                     startIcon={<LockOutlinedIcon fontSize="small" />}
                     disabled={busy}
                     onClick={() => { void save(); }}
@@ -265,9 +285,19 @@ export default function ContributionInternalNotes({
                 </Stack>
               </Stack>
             ) : (
-              <Typography variant="caption" color="text.secondary" data-testid="contribution-internal-notes-readonly">
-                {t('library.internalNotes.readOnly')}
-              </Typography>
+              <Box>
+                <Button
+                  ref={addButtonRef}
+                  size="small"
+                  variant="outlined"
+                  startIcon={<NoteAddOutlinedIcon fontSize="small" />}
+                  disabled={busy}
+                  onClick={() => setComposerOpen(true)}
+                  data-testid="contribution-internal-note-open"
+                >
+                  {t('library.internalNotes.add')}
+                </Button>
+              </Box>
             )}
           </>
         )}
@@ -285,6 +315,6 @@ export default function ContributionInternalNotes({
           if (pendingDelete) void confirmDelete(pendingDelete);
         }}
       />
-    </Paper>
+    </Box>
   );
 }

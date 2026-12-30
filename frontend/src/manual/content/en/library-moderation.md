@@ -90,7 +90,7 @@ A proposal for a new crop species is in the tab **Crop species**. Decide it befo
 - **It is a crop species of its own:** **Approve**. In the dialog **Approve crop species** you check the names in the required languages and the field **Latin name**.
 - **It is another name or a variety:** deal with the entries first. Reject open contributions with a note saying under which crop species (and as which variety) they can be shared again. Assign entries that are already visible correctly in the crop library with **Assign a different crop species** in the **Moderation** menu; only an admin can rename the variety there. Add another name as a synonym or regional name with **Edit crop species**. Then reject the proposal.
 
-> **Caution:** **Reject** on a crop species proposal takes effect immediately, without a confirmation and without undo. Visible entries under that crop species are removed from the library. If you are unsure, leave the proposal open.
+> **Caution:** **Reject** on a crop species proposal cannot be undone. Visible entries under that crop species are removed from the library; the page first says how many and asks you to confirm. If you are unsure, leave the proposal open.
 
 ### Does the entry already exist?
 
@@ -178,6 +178,8 @@ A connected AI assistant can record a suggestion, for example **AI suggestion: R
 
 In the tab **Crop species**, **Edit crop species** changes names, synonyms, regional names, the Latin name and the EPPO code. There you also manage whether a crop species serves as a **Species group** for companion planting; before the flag is removed, a preview shows the affected companions.
 
+If you reject a crop species proposal that has entries in the library, the moderation page asks first and says how many entries will be removed. Without such entries, **Reject** takes effect at once.
+
 Under **Crop species changes** you split a crop species, merge several or replace one with another:
 
 1. **New crop species change** creates a draft.
@@ -212,5 +214,5 @@ The tab **Contributors** has **Moderator requests** and **Moderators**. **Invite
 
 - **Leave the contribution open.** **Cancel** saves no decision.
 - **Ask the contributor** with **Ask a question**.
-- **Ask the moderation team:** write your question under **Internal notes** in the review dialog and choose **Save note**. The other moderators are notified. The tab **Contributors** shows who speaks which languages.
+- **Ask the moderation team:** under **Internal notes** in the review dialog, choose **Add internal note**, write your question and choose **Save note**. The other moderators are notified. The tab **Contributors** shows who speaks which languages.
 - **Write to us** with **Send feedback** in the menu.

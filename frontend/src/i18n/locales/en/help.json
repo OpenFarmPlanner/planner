@@ -216,7 +216,7 @@
         {
           "title": "Caution",
           "points": [
-            "“Reject” on a crop species proposal takes effect immediately and cannot be undone."
+            "“Reject” on a crop species proposal cannot be undone. If the library holds entries under the species, the page asks first and says how many."
           ]
         }
       ]
@@ -228,9 +228,9 @@
         {
           "title": "Collaboration",
           "points": [
-            "Signed-in users can edit public crops together.",
+            "Only moderators can edit library entries directly. Everyone else contributes through their own crops.",
             "Every change is saved as a version with time and author.",
-            "Older versions can be restored without deleting the version history.",
+            "Older versions can be restored without deleting the version history. A restore by anyone other than a moderator waits for review by the moderators.",
             "Under “Discussions” you can talk with others about an entry."
           ]
         },

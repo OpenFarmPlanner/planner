@@ -90,7 +90,7 @@ Una proposta di nuova specie si trova nella scheda **Specie coltivate**. Decidil
 - **È una specie a sé:** **Approva**. Nella finestra **Approva specie coltivata** controlli i nomi nelle lingue richieste e il campo **Nome latino**.
 - **È un altro nome o una varietà:** occupati prima delle voci. Rifiuta i contributi aperti indicando sotto quale specie (e come quale varietà) si possono condividere di nuovo. Assegna correttamente le voci già visibili, nella biblioteca delle colture, con **Assegna un'altra specie coltivata** dal menu **Moderazione**; lì solo un admin può rinominare la varietà. Aggiungi l’altro nome come sinonimo o nome regionale con **Modifica specie coltivata**. Poi rifiuta la proposta.
 
-> **Attenzione:** **Rifiuta** su una proposta di specie ha effetto subito, senza conferma e senza annullamento. Le voci visibili di quella specie vengono rimosse dalla biblioteca. Se hai dubbi, lascia la proposta aperta.
+> **Attenzione:** **Rifiuta** su una proposta di specie non si può annullare. Le voci visibili di quella specie vengono rimosse dalla biblioteca; la pagina ne indica prima il numero e chiede conferma. Se hai dubbi, lascia la proposta aperta.
 
 ### La voce esiste già?
 
@@ -178,6 +178,8 @@ Un assistente IA collegato può lasciare un suggerimento, per esempio **Suggerim
 
 Nella scheda **Specie coltivate**, **Modifica specie coltivata** cambia nomi, sinonimi, nomi regionali, nome latino e codice EPPO. Lì decidi anche se una specie funge da **Gruppo di specie** per le consociazioni; prima di togliere il contrassegno, un’anteprima mostra le consociazioni interessate.
 
+Se rifiuti una proposta di specie coltivata che ha voci nella biblioteca, la pagina di moderazione chiede prima conferma e indica quante voci verranno rimosse. Senza queste voci, **Rifiuta** ha effetto immediato.
+
 In **Modifiche delle specie coltivate** dividi una specie, ne unisci diverse o ne sostituisci una con un’altra:
 
 1. **Nuova modifica della specie coltivata** crea una bozza.
@@ -212,5 +214,5 @@ La scheda **Collaboratori** contiene **Richieste di moderazione** e **Moderatori
 
 - **Lascia aperto il contributo.** **Annulla** non salva nessuna decisione.
 - **Chiedi a chi contribuisce** con **Fai una domanda**.
-- **Chiedi al team di moderazione:** scrivi la domanda in **Note interne** nella finestra d’esame e scegli **Salva nota**. Gli altri moderatori vengono avvisati. La scheda **Collaboratori** mostra chi parla quali lingue.
+- **Chiedi al team di moderazione:** nella finestra d’esame, in **Note interne**, scegli **Aggiungi nota interna**, scrivi la domanda e scegli **Salva nota**. Gli altri moderatori vengono avvisati. La scheda **Collaboratori** mostra chi parla quali lingue.
 - **Scrivici** con **Invia feedback** nel menu.

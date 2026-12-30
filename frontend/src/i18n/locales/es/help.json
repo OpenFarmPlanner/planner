@@ -216,7 +216,7 @@
         {
           "title": "Atención",
           "points": [
-            "«Rechazar» una propuesta de especie tiene efecto inmediato y no se puede deshacer."
+            "«Rechazar» una propuesta de especie de cultivo no se puede deshacer. Si la biblioteca tiene fichas de esa especie, la página pregunta antes e indica cuántas son."
           ]
         }
       ]
@@ -228,9 +228,9 @@
         {
           "title": "Colaboración",
           "points": [
-            "Los usuarios con sesión iniciada pueden editar juntos los cultivos públicos.",
+            "Solo los moderadores pueden editar directamente las fichas de la biblioteca. Los demás contribuyen desde sus propios cultivos.",
             "Cada cambio se guarda como versión con fecha y autor.",
-            "Las versiones anteriores se pueden restaurar sin borrar el historial de versiones.",
+            "Las versiones anteriores se pueden restaurar sin borrar el historial de versiones. Si quien restaura una versión no modera, la restauración queda pendiente de revisión por la moderación.",
             "En «Debates» hablas con otras personas sobre una entrada."
           ]
         },

@@ -216,7 +216,7 @@
         {
           "title": "Attenzione",
           "points": [
-            "«Rifiuta» su una proposta di specie ha effetto subito e non si può annullare."
+            "«Rifiuta» su una proposta di specie coltivata non si può annullare. Se la biblioteca contiene voci di quella specie, la pagina chiede prima conferma e ne indica il numero."
           ]
         }
       ]
@@ -228,9 +228,9 @@
         {
           "title": "Collaborazione",
           "points": [
-            "Gli utenti connessi possono modificare insieme le colture pubbliche.",
+            "Solo i moderatori possono modificare direttamente le voci della biblioteca. Gli altri contribuiscono dalle proprie colture.",
             "Ogni modifica viene salvata come versione con data e autore.",
-            "Puoi ripristinare le versioni precedenti senza eliminare la cronologia.",
+            "Puoi ripristinare le versioni precedenti senza eliminare la cronologia. Un ripristino richiesto da chi non è moderatore attende l’esame dei moderatori.",
             "In «Discussioni» puoi parlare con altri di una voce."
           ]
         },
