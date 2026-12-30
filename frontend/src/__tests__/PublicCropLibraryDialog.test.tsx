@@ -912,4 +912,268 @@ describe('PublicCropLibraryDialog', () => {
     await userEvent.click(within(actionsAfter).getByRole('button', { name: 'Abbrechen' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('matches species synonyms, plant families, and EPPO codes in the import dialog (#3312)', async () => {
+    mockDesktopViewport();
+    const user = userEvent.setup();
+    const libraryCrops: PublicCrop[] = [
+      {
+        id: 101,
+        status: 'published',
+        name: 'Carrot',
+        variety: '',
+        crop_species: 1001,
+        display_name: 'Karotte',
+        crop_species_name: 'Karotte',
+        crop_species_search_names: ['Karotte', 'Möhre', 'Mohrrübe', 'Carrot', 'Daucus carota'],
+        crop_family: 'Apiaceae',
+        crop_family_display_name: 'Doldenblütler',
+        eppo_code: 'DAUCA',
+        version: 1,
+      },
+      {
+        id: 102,
+        status: 'published',
+        name: 'Carrot',
+        variety: 'Nantaise',
+        crop_species: 1001,
+        display_name: 'Karotte',
+        crop_species_name: 'Karotte',
+        crop_species_search_names: ['Karotte', 'Möhre', 'Mohrrübe', 'Carrot', 'Daucus carota'],
+        eppo_code: 'DAUCA',
+        version: 1,
+      },
+      {
+        id: 103,
+        status: 'published',
+        name: 'Cauliflower',
+        variety: '',
+        crop_species: 1002,
+        display_name: 'Karfiol',
+        crop_species_name: 'Karfiol',
+        crop_species_search_names: ['Karfiol', 'Blumenkohl', 'Cauliflower'],
+        crop_family: 'Brassicaceae',
+        crop_family_display_name: 'Kreuzblütler',
+        eppo_code: 'BRSOK',
+        version: 1,
+      },
+      {
+        id: 104,
+        status: 'published',
+        name: 'Beetroot',
+        variety: '',
+        crop_species: 1003,
+        display_name: 'Rote Rübe',
+        crop_species_name: 'Rote Rübe',
+        crop_species_search_names: ['Rote Rübe', 'Rote Bete', 'Randen', 'Beetroot'],
+        crop_family: 'Amaranthaceae',
+        crop_family_display_name: 'Fuchsschwanzgewächse',
+        eppo_code: 'BEAVA',
+        version: 1,
+      },
+      {
+        id: 105,
+        status: 'published',
+        name: 'Leek',
+        variety: '',
+        crop_species: 1004,
+        display_name: 'Lauch',
+        crop_species_name: 'Lauch',
+        crop_species_search_names: ['Lauch', 'Porree', 'Leek'],
+        crop_family: 'Amaryllidaceae',
+        crop_family_display_name: 'Amaryllisgewächse',
+        eppo_code: 'ALLPO',
+        version: 1,
+      },
+    ];
+
+    renderDialog({
+      open: true,
+      loading: false,
+      error: null,
+      crops: libraryCrops,
+      importingId: null,
+      onClose: vi.fn(),
+      onSearch: vi.fn(),
+      onImport: vi.fn(),
+    });
+
+    const searchInput = await screen.findByLabelText('Kulturen suchen');
+
+    for (const [term, expectedLabel] of [
+      ['Möhre', 'Karotte'],
+      ['Blumenkohl', 'Karfiol'],
+      ['Rote Bete', 'Rote Rübe'],
+      ['Porree', 'Lauch'],
+      ['Apiaceae', 'Karotte'],
+      ['Doldenblütler', 'Karotte'],
+      ['DAUCA', 'Karotte'],
+      ['allpo', 'Lauch'],
+    ] as const) {
+      await user.clear(searchInput);
+      await user.type(searchInput, term);
+      expect(await screen.findByRole('option', { name: expectedLabel })).toBeInTheDocument();
+      if (expectedLabel === 'Karotte') {
+        expect(screen.getByRole('option', { name: 'Karotte (Nantaise)' })).toBeInTheDocument();
+      }
+      expect(screen.queryByText('Keine öffentlichen Kulturen gefunden.')).not.toBeInTheDocument();
+    }
+
+    await user.clear(searchInput);
+    await user.type(searchInput, 'UnbekannteKulturXYZ');
+    expect(screen.getByText('Keine öffentlichen Kulturen gefunden.')).toBeInTheDocument();
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+  });
+
+  it('returns from the phone detail step to the result list on a new search and keeps input focus (#3312)', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onSearch = vi.fn();
+    const kohlrabi: PublicCrop = {
+      id: 201,
+      status: 'published',
+      name: 'Kohlrabi',
+      variety: '',
+      crop_species: 2001,
+      display_name: 'Kohlrabi',
+      crop_species_search_names: ['Kohlrabi'],
+      version: 1,
+    };
+    const spinach: PublicCrop = {
+      id: 202,
+      status: 'published',
+      name: 'Spinat',
+      variety: '',
+      crop_species: 2002,
+      display_name: 'Spinat',
+      crop_species_search_names: ['Spinat', 'Spinach'],
+      version: 1,
+    };
+
+    renderDialog({
+      open: true,
+      loading: false,
+      error: null,
+      crops: [kohlrabi, spinach],
+      importingId: null,
+      onClose,
+      onSearch,
+      onImport: vi.fn(),
+    });
+
+    const searchInput = await screen.findByLabelText('Kulturen suchen');
+    await user.type(searchInput, 'Kohlrabi');
+    await user.click(await screen.findByRole('option', { name: 'Kohlrabi' }));
+
+    expect(screen.getByRole('heading', { level: 6, name: 'Kohlrabi' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zurück zur Liste' })).toBeInTheDocument();
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    await waitFor(() => expect(window.history.state).toMatchObject({
+      openFarmPlannerPublicCropLibrary: expect.any(String),
+      openFarmPlannerPublicCropLibraryDetail: expect.any(String),
+    }));
+
+    await user.clear(searchInput);
+    await user.type(searchInput, 'Spinat');
+
+    expect(await screen.findByRole('option', { name: 'Spinat' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Zurück zur Liste' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Die Kulturbibliothek wächst mit der Community')).not.toBeInTheDocument();
+    expect(searchInput).toHaveFocus();
+    expect(searchInput).toHaveValue('Spinat');
+    expect(onSearch).toHaveBeenLastCalledWith('Spinat');
+    await waitFor(() => expect(window.history.state).not.toHaveProperty('openFarmPlannerPublicCropLibraryDetail'));
+    expect(window.history.state).toMatchObject({ openFarmPlannerPublicCropLibrary: expect.any(String) });
+
+    act(() => {
+      window.history.back();
+    });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('returns to the full list when clearing the search from a phone detail step and shows no-results on unmatched queries (#3312)', async () => {
+    const user = userEvent.setup();
+    const kohlrabi: PublicCrop = {
+      id: 201,
+      status: 'published',
+      name: 'Kohlrabi',
+      variety: '',
+      crop_species: 2001,
+      display_name: 'Kohlrabi',
+      crop_species_search_names: ['Kohlrabi'],
+      version: 1,
+    };
+    const spinach: PublicCrop = {
+      id: 202,
+      status: 'published',
+      name: 'Spinat',
+      variety: '',
+      crop_species: 2002,
+      display_name: 'Spinat',
+      crop_species_search_names: ['Spinat'],
+      version: 1,
+    };
+
+    const props = {
+      open: true,
+      loading: false,
+      error: null,
+      crops: [kohlrabi, spinach],
+      importingId: null,
+      onClose: vi.fn(),
+      onSearch: vi.fn(),
+      onImport: vi.fn(),
+    };
+    const view = renderDialog(props);
+
+    const searchInput = await screen.findByLabelText('Kulturen suchen');
+    await user.type(searchInput, 'Kohlrabi');
+    await user.click(await screen.findByRole('option', { name: 'Kohlrabi' }));
+    expect(screen.getByRole('button', { name: 'Zurück zur Liste' })).toBeInTheDocument();
+
+    // Clearing the search returns immediately to the full result list without stealing focus.
+    await user.clear(searchInput);
+    expect(await screen.findByRole('option', { name: 'Kohlrabi' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Spinat' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Zurück zur Liste' })).not.toBeInTheDocument();
+    expect(searchInput).toHaveFocus();
+
+    // Typing an unmatched search from a detail step shows the no-results message (even once the server returns []).
+    await user.click(screen.getByRole('option', { name: 'Spinat' }));
+    expect(screen.getByRole('button', { name: 'Zurück zur Liste' })).toBeInTheDocument();
+    await user.type(searchInput, 'KeineTrefferXYZ');
+    view.rerender(<MemoryRouter><PublicCropLibraryDialog {...props} crops={[]} /></MemoryRouter>);
+
+    expect(await screen.findByText('Keine passende öffentliche Kultur gefunden')).toBeInTheDocument();
+    expect(screen.getByText('Keine öffentlichen Kulturen gefunden.')).toBeInTheDocument();
+    expect(screen.queryByText('Noch keine öffentlichen Kulturen vorhanden')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Zurück zur Liste' })).not.toBeInTheDocument();
+    expect(searchInput).toHaveFocus();
+  });
+
+  it('keeps the desktop split view unchanged when searching after selecting a crop (#3312)', async () => {
+    mockDesktopViewport();
+    const user = userEvent.setup();
+    renderDialog({
+      open: true,
+      loading: false,
+      error: null,
+      crops: [crop, lettuceCrop],
+      importingId: null,
+      onClose: vi.fn(),
+      onSearch: vi.fn(),
+      onImport: vi.fn(),
+    });
+
+    await user.click(await screen.findByRole('option', { name: 'Tomate' }));
+    expect(screen.getByRole('heading', { level: 6, name: 'Tomate (Roma)' })).toBeInTheDocument();
+
+    const searchInput = screen.getByLabelText('Kulturen suchen');
+    await user.type(searchInput, 'Salat');
+
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Salat' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Zurück zur Liste' })).not.toBeInTheDocument();
+    expect(searchInput).toHaveFocus();
+  });
 });
