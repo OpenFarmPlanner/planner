@@ -70,6 +70,28 @@ class SupplierModelTest(TestCase):
         self.assertEqual(supplier.slug, 'reinsaat')
         self.assertEqual(supplier.allowed_domains, ['reinsaat.at', 'www.reinsaat.at'])
 
+    def test_two_projects_get_unsuffixed_slug_for_same_homepage_host(self):
+        other_project = Project.objects.create(
+            name='Other Supplier Project', slug='other-supplier-project',
+        )
+        first = self._create_supplier(name="ReinSaat GmbH", homepage_url="https://www.reinsaat.at")
+        second = Supplier.objects.create(
+            project=other_project, name="ReinSaat GmbH", homepage_url="https://www.reinsaat.at",
+        )
+        self.assertEqual(first.slug, 'reinsaat')
+        self.assertEqual(second.slug, 'reinsaat')
+
+    def test_same_project_same_host_assigns_distinct_slugs_and_enforces_uniqueness(self):
+        from django.db import IntegrityError
+
+        first = self._create_supplier(name="ReinSaat", homepage_url="https://www.reinsaat.at")
+        second = self._create_supplier(name="ReinSaat Bio", homepage_url="https://www.reinsaat.at/shop")
+        self.assertEqual(first.slug, 'reinsaat')
+        self.assertEqual(second.slug, 'reinsaat-2')
+
+        with self.assertRaises(IntegrityError):
+            self._create_supplier(name="ReinSaat Explicit", slug='reinsaat')
+
     def test_supplier_allowed_domains_can_be_set_and_normalized(self):
         supplier = self._create_supplier(
             name="Domain Supplier",
