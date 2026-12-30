@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { Box, LinearProgress, Paper, Stack, Typography } from '@mui/material';
 import type { YieldComparisonSummary } from '../api/types';
 import { formatHarvestTotals } from '../harvests/harvestDisplay';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 
@@ -20,6 +21,7 @@ export function YieldComparisonSummaryPanel({ summary, seasonCount, locale }: {
 }) {
   const { t } = useTranslation('yieldOverview');
   const { t: harvest } = useTranslation('harvests');
+  const measurements = useMeasurements();
   const coverageId = useId();
   const quantities = summary.recorded_quantities;
   const displayCount = (count: number) => formatLocalizedNumber(count, locale);
@@ -27,8 +29,8 @@ export function YieldComparisonSummaryPanel({ summary, seasonCount, locale }: {
     recorded: displayCount(summary.recorded_crop_count), total: displayCount(summary.crop_count),
   });
   const area = summary.planned_area_sqm === null ? t('summary.areaUnavailable')
-    : `${formatLocalizedNumber(Number(summary.planned_area_sqm), locale, { maximumFractionDigits: 2 })} m²`;
-  const recorded = quantities.length === 0 ? t('comparison.notRecorded') : formatHarvestTotals(quantities, locale, harvest);
+    : measurements.text(Number(summary.planned_area_sqm), 'area', { maximumFractionDigits: 2 });
+  const recorded = quantities.length === 0 ? t('comparison.notRecorded') : formatHarvestTotals(quantities, locale, harvest, measurements);
 
   return <Stack spacing={1} sx={{ overflowWrap: 'anywhere' }}>
     <Box component="dl" sx={{

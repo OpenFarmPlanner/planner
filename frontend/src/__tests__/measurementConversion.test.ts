@@ -58,6 +58,7 @@ const TYPICAL_US_VALUES: Record<MeasurementKind, number[]> = {
   area: [...hundredths(2000), 5, 250, 43560, 123456.78],
   weight: [...hundredths(2000), 1, 25.5, 2000, 12345.67],
   smallWeight: [...hundredths(2000), ...eighths(16), 0.5, 32],
+  smallHarvestWeight: [...hundredths(2000), ...eighths(16), 0.5, 32],
   yieldPerArea: [...hundredths(500), 0.5, 1.25],
   seedWeightPerArea: [...hundredths(500), ...eighths(8), 1],
   seedWeightPerRow: [...hundredths(500), ...eighths(8), 1],
@@ -83,6 +84,7 @@ describe('US customary measurements', () => {
     expect(metric(250, 'area')).toBe(23.22576);
     expect(metric(1, 'weight')).toBe(0.45359237);
     expect(metric(0.5, 'smallWeight')).toBe(14.175);
+    expect(metric(1, 'smallHarvestWeight')).toBe(28.349523125);
     expect(metric(1, 'seedWeightPerArea')).toBeCloseTo(3.051517, 6);
     expect(metric(1, 'seedWeightPerRow')).toBeCloseTo(0.930102, 6);
     expect(metric(1, 'yieldPerArea')).toBe(4.882);
@@ -210,7 +212,8 @@ describe('unit symbols', () => {
     for (const system of ['metric', 'us_customary'] as const) {
       const symbols = KINDS.map((kind) => common.default.units[measurementUnitKey(kind, system).replace('common:units.', '')]);
       expect(symbols.every(Boolean)).toBe(true);
-      expect(new Set(symbols).size).toBe(KINDS.length);
+      // Harvests in g or oz share their symbol with the other small weights.
+      expect(new Set(symbols).size).toBe(KINDS.length - 1);
     }
   });
 });

@@ -1,6 +1,7 @@
 import { Box, Link, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
-import type { GeometryChangePreview } from '../../../api/types';
+import type { GeometryChangePreview, HarvestUnit } from '../../../api/types';
+import { harvestUnitLabel } from '../../../harvests/harvestDisplay';
 import { useTranslation } from '../../../i18n';
 import { plantingPlanDependencyPath } from '../../../planting-plans/plantingPlanDetailRoutes';
 import { formatCalendarDate } from '../../../utils/dateFormat';
@@ -20,7 +21,7 @@ export function AffectedPlanList({ plans, linked, locale, removal = false, delet
   const harvestAmount = (quantity: number, unit: string) => {
     const kind = unit === 'kg' ? 'weight' : unit === 'g' ? 'smallWeight' : null;
     return kind && measurements.system !== 'metric' ? measurements.text(quantity, kind)
-      : `${formatLocalizedNumber(quantity, locale)} ${t(`harvests:units.${unit}`)}`;
+      : `${formatLocalizedNumber(quantity, locale)} ${harvestUnitLabel(unit as HarvestUnit, t)}`;
   };
   const visible = plans.results.slice(0, 5);
   const remaining = (removal ? plans.results.length : plans.count) - visible.length;

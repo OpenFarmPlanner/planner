@@ -9,12 +9,13 @@ import { isAxiosError } from 'axios';
 import { cropAPI, harvestAPI } from '../api/api';
 import type { Crop, HarvestPlanSuggestion, HarvestRecord, HarvestUnit, HarvestWrite } from '../api/types';
 import { getCropDisplayName } from '../crops/cropDisplay';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
 import { ActualPlanDateField } from '../planting-plans/PlantingPlanExecutionDates';
 import { formatCalendarDate } from '../utils/dateFormat';
 import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
-import { formatLocalizedNumberForInput, parseLocalizedNumber } from '../utils/numberLocalization';
-import { formatHarvestQuantity, HARVEST_UNITS } from './harvestDisplay';
+import { amountText, fitAllocations, readAmount, type EnteredAmount } from './harvestAmounts';
+import { formatHarvestQuantity, HARVEST_UNITS, harvestUnitKind, harvestUnitLabel } from './harvestDisplay';
 
 export interface HarvestPlanContext {
   id: number;
@@ -30,6 +31,8 @@ interface AllocationDraft {
   quantity: string;
   area: string;
   useTotal?: boolean;
+  /** The saved amounts, which can be finer than their text. */
+  stored?: { quantity: string; area?: string | null };
 }
 
 interface HarvestDialogProps {
@@ -46,17 +49,15 @@ const WEIGHT_FIELDS = {
   bunch: 'average_harvest_bunch_weight_g',
 } as const;
 
-const toUnits = (value: number): number => Math.round(value * 1000);
-const validPositiveDecimal = (value: number | null, max: number): value is number => (
-  value !== null && value > 0 && value <= max && toUnits(value) / 1000 === value
-);
+const MAX_QUANTITY = 999999999.999;
+const MAX_FACTOR = 9999999.999;
+const MAX_AREA = 9999999.999;
 
 export function HarvestDialog({ record, plan, initialCrops, initialDate, onClose, onSaved }: HarvestDialogProps) {
   const { t, i18n } = useTranslation(['harvests', 'common']);
   const locale = resolveSeasonDateLocale(i18n);
-  const inputNumber = (value: number | string | null | undefined): string => (
-    value == null ? '' : formatLocalizedNumberForInput(Number(value), locale)
-  );
+  const measurements = useMeasurements();
+  const recordKind = record ? harvestUnitKind(record.unit) : null;
   const small = useMediaQuery('(max-width:599px)');
   const titleId = useId();
   const initialCropId = record?.crop ?? plan?.crop ?? null;
@@ -64,7 +65,7 @@ export function HarvestDialog({ record, plan, initialCrops, initialDate, onClose
   const [crops, setCrops] = useState<Crop[] | null>(() => (initialCrops?.length ? [...initialCrops] : null));
   const [cropError, setCropError] = useState(false);
   const [date, setDate] = useState(record?.date ?? initialDate);
-  const [quantity, setQuantity] = useState(() => inputNumber(record?.quantity));
+  const [quantity, setQuantity] = useState(() => amountText(record?.quantity, recordKind, measurements));
   const [chosenUnit, setChosenUnit] = useState<HarvestUnit | null>(record?.unit ?? null);
   const [note, setNote] = useState(record?.note ?? '');
   const [conversion, setConversion] = useState<string | null>(null);
@@ -77,7 +78,8 @@ export function HarvestDialog({ record, plan, initialCrops, initialDate, onClose
     ? record.allocations.map((row, key) => ({
       key, planId: row.planting_plan,
       label: [row.bed_name || row.parcel_name || row.site_name, row.season_label].filter(Boolean).join(' · '),
-      quantity: inputNumber(row.quantity), area: inputNumber(row.harvested_area_sqm),
+      quantity: amountText(row.quantity, recordKind, measurements), area: amountText(row.harvested_area_sqm, 'area', measurements),
+      stored: { quantity: row.quantity, area: row.harvested_area_sqm },
     }))
     : plan ? [{ key: 0, planId: plan.id, label: plan.label, quantity: '', area: '', useTotal: true }] : []);
   const nextAllocation = useRef(allocations.length);
@@ -95,13 +97,20 @@ export function HarvestDialog({ record, plan, initialCrops, initialDate, onClose
   const unchangedConversion = record?.crop === cropId && record.unit === unit;
   const cropWeight = conversionField && (selectedCrop?.effective_values?.[conversionField]
     ?? selectedCrop?.[conversionField]);
-  const factorDraft = conversion ?? inputNumber(unchangedConversion ? record.grams_per_unit : cropWeight || null);
-  const total = parseLocalizedNumber(quantity, locale);
-  const factor = parseLocalizedNumber(factorDraft, locale);
-  const allocated = allocations.reduce((sum, row) => sum + toUnits(
-    parseLocalizedNumber(row.useTotal ? quantity : row.quantity, locale) ?? 0,
-  ), 0);
-  const remaining = (toUnits(total ?? 0) - allocated) / 1000;
+  const kind = harvestUnitKind(unit);
+  const knownFactor = unchangedConversion ? record.grams_per_unit : cropWeight || null;
+  const factorDraft = conversion ?? amountText(knownFactor, 'smallWeight', measurements);
+  const enteredFactor = readAmount(factorDraft, MAX_FACTOR, 'smallWeight', measurements, [knownFactor]);
+  const factor = enteredFactor.value;
+  const sameUnit = record?.unit === unit;
+  const enteredTotal = readAmount(quantity, MAX_QUANTITY, kind, measurements, sameUnit ? [record.quantity] : []);
+  const total = enteredTotal.value;
+  const allocationQuantity = (row: AllocationDraft): EnteredAmount => row.useTotal ? enteredTotal
+    : readAmount(row.quantity, MAX_QUANTITY, kind, measurements, sameUnit ? [row.stored?.quantity] : []);
+  const fit = fitAllocations(total ?? 0, allocations.map(row => {
+    const value = allocationQuantity(row).value ?? 0;
+    return { value, edited: !row.stored || value !== Number(row.stored.quantity) };
+  }), kind, measurements);
   const suggestionKey = cropId && date ? `${cropId}:${date}` : '';
   const matchingPlans = suggestionState.key === suggestionKey ? suggestions : [];
   const showConversion = Boolean(conversionField) && (showOptional || Boolean(errors.factor));
@@ -176,22 +185,24 @@ export function HarvestDialog({ record, plan, initialCrops, initialDate, onClose
     const nextErrors: Record<string, string> = {};
     if (cropId === null) nextErrors.crop = t('errors.crop');
     if (!date) nextErrors.date = t('errors.date');
-    if (!validPositiveDecimal(total, 999999999.999)) nextErrors.quantity = t('errors.quantity');
-    if (conversionField && factorDraft.trim() && !validPositiveDecimal(factor, 9999999.999)) {
-      nextErrors.factor = t('errors.factor');
+    const isMetric = measurements.system === 'metric';
+    const quantityError = t(isMetric || !kind ? 'errors.quantity' : 'errors.quantityTwoDecimals');
+    const factorError = t(isMetric ? 'errors.factor' : 'errors.factorTwoDecimals');
+    if (!enteredTotal.valid) nextErrors.quantity = quantityError;
+    if (conversionField && factorDraft.trim() && !enteredFactor.valid) {
+      nextErrors.factor = factorError;
     }
     const rows: NonNullable<HarvestWrite['allocations']> = [];
-    for (const row of allocations) {
-      const amount = parseLocalizedNumber(row.useTotal ? quantity : row.quantity, locale);
-      const area = parseLocalizedNumber(row.area, locale);
-      if (row.planId === '' || !validPositiveDecimal(amount, 999999999.999)
-        || (row.area.trim() && !validPositiveDecimal(area, 9999999.999))) {
+    for (const [index, row] of allocations.entries()) {
+      const planArea = matchingPlans.find(option => option.id === row.planId)?.area_sqm;
+      const area = readAmount(row.area, MAX_AREA, 'area', measurements, [row.stored?.area, planArea]);
+      if (row.planId === '' || !allocationQuantity(row).valid || (row.area.trim() && !area.valid)) {
         nextErrors.allocations = t('errors.assignment');
       } else {
-        rows.push({ planting_plan: row.planId, quantity: String(amount), harvested_area_sqm: area === null ? null : String(area) });
+        rows.push({ planting_plan: row.planId, quantity: fit.amounts[index], harvested_area_sqm: area.value === null ? null : String(area.value) });
       }
     }
-    if (remaining < 0) nextErrors.allocations = t('errors.overAllocated');
+    if (fit.overAllocated) nextErrors.allocations = t('errors.overAllocated');
     if (new Set(rows.map(row => row.planting_plan)).size < rows.length) nextErrors.allocations = t('errors.duplicatePlan');
     if (Object.keys(nextErrors).length || cropId === null || total === null) {
       setErrors(nextErrors);
@@ -215,8 +226,8 @@ export function HarvestDialog({ record, plan, initialCrops, initialDate, onClose
     } catch (error) {
       const data = isAxiosError<Record<string, unknown>>(error) ? error.response?.data : undefined;
       setErrors(data?.allocations ? { allocations: t('errors.assignmentRejected') }
-        : data?.grams_per_unit ? { factor: t('errors.factor') }
-          : data?.quantity ? { quantity: t('errors.quantity') } : { save: t('errors.save') });
+        : data?.grams_per_unit ? { factor: factorError }
+          : data?.quantity ? { quantity: quantityError } : { save: t('errors.save') });
     } finally {
       setSaving(false);
     }
@@ -262,7 +273,7 @@ export function HarvestDialog({ record, plan, initialCrops, initialDate, onClose
               slotProps={{ htmlInput: { inputMode: 'decimal' } }} />
             <TextField fullWidth select label={t('unit')} value={unit} disabled={saving || loadingCrops}
               onChange={event => { setChosenUnit(event.target.value as HarvestUnit); setConversion(null); }}>
-              {HARVEST_UNITS.map(item => <MenuItem key={item} value={item}>{t(`units.${item}`)}</MenuItem>)}
+              {HARVEST_UNITS.map(item => <MenuItem key={item} value={item}>{harvestUnitLabel(item, t, measurements)}</MenuItem>)}
             </TextField>
           </Stack>
           <Stack spacing={1.25}>
@@ -293,7 +304,7 @@ export function HarvestDialog({ record, plan, initialCrops, initialDate, onClose
                 <TextField size="small" value={row.useTotal ? quantity : row.quantity} label={t('assignedQuantity')}
                   disabled={saving} onChange={event => changeAllocation(row.key, { quantity: event.target.value, useTotal: false })}
                   slotProps={{ htmlInput: { inputMode: 'decimal' } }} />
-                {(showOptional || !!row.area) && <TextField size="small" value={row.area} label={t('harvestedArea')}
+                {(showOptional || !!row.area) && <TextField size="small" value={row.area} label={t('harvestedArea', { unit: measurements.unit('area') })}
                   disabled={saving} onChange={event => changeAllocation(row.key, { area: event.target.value })}
                   slotProps={{ htmlInput: { inputMode: 'decimal' } }} />}
               </Stack>;
@@ -311,16 +322,16 @@ export function HarvestDialog({ record, plan, initialCrops, initialDate, onClose
             )}
             {total !== null && <Typography variant="body2" aria-live="polite">
               {t('allocationTotals', {
-                total: formatHarvestQuantity(total, unit, locale, t),
-                assigned: formatHarvestQuantity(allocated / 1000, unit, locale, t),
-                remaining: formatHarvestQuantity(remaining, unit, locale, t),
+                total: formatHarvestQuantity(total, unit, locale, t, measurements),
+                assigned: formatHarvestQuantity(fit.assigned, unit, locale, t, measurements),
+                remaining: formatHarvestQuantity(fit.remaining, unit, locale, t, measurements),
               })}
             </Typography>}
             {errors.allocations && <Alert severity="error">{errors.allocations}</Alert>}
           </Stack>
           {hasHiddenOptional && <Button onClick={() => setShowOptional(true)} sx={{ alignSelf: 'flex-start' }}>{t('addDetails')}</Button>}
           {showConversion && conversionField && (
-            <TextField value={factorDraft} disabled={saving} label={t(unit === 'piece' ? 'pieceWeight' : 'bunchWeight')}
+            <TextField value={factorDraft} disabled={saving} label={t(unit === 'piece' ? 'pieceWeight' : 'bunchWeight', { unit: measurements.unit('smallWeight') })}
               onChange={event => setConversion(event.target.value)} error={!!errors.factor}
               helperText={errors.factor || (conversion === null && unchangedConversion && record.conversion_source
                 ? t(`conversionSources.${record.conversion_source}`) : t('conversionHelp'))}
@@ -328,7 +339,7 @@ export function HarvestDialog({ record, plan, initialCrops, initialDate, onClose
           )}
           {conversionField && factor !== null && factor > 0 && total !== null && total > 0 && (
             <Box color="text.secondary"><Typography variant="body2">{t('estimatedWeight', {
-              quantity: formatHarvestQuantity(total * factor / 1000, 'kg', locale, t),
+              quantity: formatHarvestQuantity(total * factor / 1000, 'kg', locale, t, measurements),
             })}</Typography></Box>
           )}
           <TextField multiline minRows={1} fullWidth label={t('noteOptional')} value={note} disabled={saving}

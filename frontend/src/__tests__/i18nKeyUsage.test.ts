@@ -819,6 +819,8 @@ describe('dynamic translation key families against German reference bundle', () 
       check('crops', `form.harvestUnits.${unit}`);
     }
 
+    for (const unit of ['lb', 'oz']) check('harvests', `units.${unit}`);
+
     const cropLossTypes: readonly CropLossType[] = ['partial', 'total'];
     for (const type of cropLossTypes) check('plantingPlans', `cropLosses.types.${type}`);
     const cropLossCauses: readonly CropLossCause[] = ['frost', 'drought', 'waterlogging', 'pests', 'disease', 'other'];

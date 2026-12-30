@@ -1,4 +1,5 @@
 import { getLocalizedEnumExport } from '../crops/spreadsheetColumns';
+import type { MeasurementKind } from '../utils/measurementConversion';
 import { metricUnit } from '../utils/measurements';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -85,6 +86,9 @@ const CROP_EXCHANGE_COLUMNS: Readonly<Record<string, string>> = {
   seeding_requirement_type: 'harvest_method',
 };
 
+/** What the unit in the label of a stored code measures; an area for the others. */
+const VALUE_UNIT_KINDS: Readonly<Record<string, MeasurementKind>> = { kg: 'weight', g: 'smallWeight' };
+
 /** A label shared by two codes would hide the stored value, so it is qualified by its code. */
 function distinct(labels: Record<string, string>): Record<string, string> {
   const counts = new Map<string, number>();
@@ -100,7 +104,7 @@ function distinct(labels: Record<string, string>): Record<string, string> {
  */
 export function projectValueLabels(domain: string, field: string, t: Translate): Record<string, string> | undefined {
   const valueKeys = VALUE_KEYS[`${domain}.${field}`];
-  if (valueKeys) return distinct(Object.fromEntries(Object.entries(valueKeys).map(([code, key]) => [code, t(key, { unit: metricUnit('area', t) })])));
+  if (valueKeys) return distinct(Object.fromEntries(Object.entries(valueKeys).map(([code, key]) => [code, t(key, { unit: metricUnit(VALUE_UNIT_KINDS[code] ?? 'area', t) })])));
   const cropColumn = domain === 'crop' ? CROP_EXCHANGE_COLUMNS[field] : undefined;
   const labels = cropColumn ? getLocalizedEnumExport(cropColumn, key => t(`crops:${key}`)) : undefined;
   return labels && distinct(labels);

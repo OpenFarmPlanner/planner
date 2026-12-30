@@ -30,8 +30,9 @@ export function yieldChartSeries(row: YieldComparisonSeason, unit: YieldChartUni
   }, recorded];
 }
 
-export function yieldChartScale(seasons: YieldChartSeries[][]): number {
-  const peak = seasons.reduce((maximum, season) => Math.max(maximum, ...season.map(series => Number(series.value))), 0);
+/** The top of the axis in shown units: 1, 2 or 5 times a power of ten. */
+export function yieldChartScale(seasons: YieldChartSeries[][], toShown = (value: number) => value): number {
+  const peak = toShown(seasons.reduce((maximum, season) => Math.max(maximum, ...season.map(series => Number(series.value))), 0));
   if (peak === 0) return 1;
   const magnitude = 10 ** Math.floor(Math.log10(peak));
   return ([1, 2, 5].find(step => step * magnitude >= peak) ?? 10) * magnitude;

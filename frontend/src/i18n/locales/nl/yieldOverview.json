@@ -48,7 +48,7 @@
   "chart": {
     "forecastTable": "Tabel met prognosegegevens",
     "title": "Opbrengstverdeling",
-    "tooltip": "{{period}} · {{crop}}: {{yield}} kg",
+    "tooltip": "{{period}} · {{crop}}: {{yield}} {{unit}}",
     "tooltipPeriod": "Periode",
     "tooltipYield": "Verwachte opbrengst",
     "yearBoundary": "Jaarwisseling: {{year1}} → {{year2}}"
@@ -93,7 +93,7 @@
     }
   },
   "cropYields": {
-    "title": "Opbrengst per m² per gewas",
+    "title": "Opbrengst per {{unit}} per gewas",
     "trend": "Verandering",
     "noTrend": "Geen vergelijkbare verandering",
     "unassigned": "Niet toegewezen"
@@ -133,19 +133,19 @@
     "estimated": "{{value}} geschat",
     "unassigned": "{{value}} niet toegewezen",
     "assignedPlans": "Teelten met toegewezen oogst ({{count}})",
-    "noAreaYield": "Opbrengst per m² niet beschikbaar",
+    "noAreaYield": "Opbrengst per {{unit}} niet beschikbaar",
     "noMass": "Gewicht niet beschikbaar",
     "details": "Datums en waarnemingen",
     "activityDates": "Datums van activiteiten in het teeltseizoen",
     "openPlan": "Teelt openen",
-    "harvestedAreaYield": "Opbrengst per m² geoogst oppervlak",
+    "harvestedAreaYield": "Opbrengst per {{unit}} geoogst oppervlak",
     "chartTitle": "Geoogste hoeveelheden per seizoen",
     "chartEmpty": "Voor deze selectie zijn geen oogsthoeveelheden of prognoses beschikbaar.",
     "chartValues": "Opbrengst voor {{season}} ({{period}})",
     "partialValue": "Gedeeltelijke waarde",
     "missingMark": "– Waarde niet beschikbaar",
-    "forecastMassOnly": "Prognose alleen in kg",
+    "forecastMassOnly": "Prognose alleen in {{unit}}",
     "axis": "Geoogste hoeveelheid ({{unit}})",
-    "tableScope": "Geoogste hoeveelheden tellen mee in het seizoen van hun oogstdatum. De geregistreerde opbrengst per m² gebruikt het totale oppervlak van de teelten met een toegewezen oogst."
+    "tableScope": "Geoogste hoeveelheden tellen mee in het seizoen van hun oogstdatum. De geregistreerde opbrengst per {{unit}} gebruikt het totale oppervlak van de teelten met een toegewezen oogst."
   }
 }
