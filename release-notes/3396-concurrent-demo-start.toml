@@ -1,0 +1,27 @@
+id = "3396-concurrent-demo-start"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Die Demo startet jetzt auch dann zuverlässig, wenn sie gleichzeitig von mehreren Personen oder nach einem Neuladen erneut gestartet wird."
+
+[text.en]
+summary = "The demo now starts reliably even when several people start it at the same time or when it is started again after reloading the page."
+
+[text.fr]
+summary = "La démo démarre désormais de manière fiable, même lorsque plusieurs personnes la lancent en même temps ou après un rechargement de la page."
+
+[text.es]
+summary = "La demo ahora se inicia de forma fiable aunque varias personas la inicien al mismo tiempo o al volver a iniciarla tras recargar la página."
+
+[text.it]
+summary = "La demo ora si avvia in modo affidabile anche quando più persone la avviano contemporaneamente o quando viene riavviata dopo aver ricaricato la pagina."
+
+[text.pt]
+summary = "A demonstração inicia agora de forma fiável mesmo quando várias pessoas a iniciam ao mesmo tempo ou ao reiniciá-la após recarregar a página."
+
+[text.nl]
+summary = "De demo start nu ook betrouwbaar wanneer meerdere mensen haar tegelijk starten of wanneer je haar na het herladen van de pagina opnieuw start."
+
+[text.sv]
+summary = "Demon startar nu tillförlitligt även när flera personer startar den samtidigt eller när den startas igen efter att sidan laddats om."

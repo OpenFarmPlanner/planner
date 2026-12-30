@@ -1679,3 +1679,55 @@ def test_two_projects_publishing_one_species_at_once_create_one_library_entry():
 
     assert outcomes == ['duplicate', 'published']
     assert PublicCrop.objects.filter(crop_species=species).count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_guest_demo_starts_do_not_collide_on_supplier_slugs():
+    """Two overlapping demo starts both succeed and keep clean supplier slugs (#3396)."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from unittest.mock import patch
+
+    from django.db import close_old_connections, connection
+    from rest_framework.test import APIClient
+
+    from accounts.models import GuestDemoSession, GuestDemoUsageDay
+    from farm.models import Supplier
+
+    if connection.vendor != 'postgresql':
+        pytest.skip('PostgreSQL concurrent transaction regression')
+
+    barrier = Barrier(2)
+    assign_slug = Supplier._assign_unique_slug
+
+    def assign_slug_together(self):
+        assign_slug(self)
+        if self.slug.startswith('bingenheimersaatgut'):
+            barrier.wait(timeout=10)
+
+    def start_demo():
+        close_old_connections()
+        try:
+            return APIClient().post(
+                '/openfarmplanner/api/auth/guest-demo/start/', {}, format='json',
+            )
+        finally:
+            close_old_connections()
+
+    with patch.object(Supplier, '_assign_unique_slug', assign_slug_together):
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            first = executor.submit(start_demo)
+            second = executor.submit(start_demo)
+            responses = [first.result(timeout=30), second.result(timeout=30)]
+
+    assert [response.status_code for response in responses] == [201, 201]
+    project_ids = [response.data['resolved_project_id'] for response in responses]
+    assert len(set(project_ids)) == 2
+    assert GuestDemoSession.objects.filter(project_id__in=project_ids).count() == 2
+    for project_id in project_ids:
+        assert set(
+            Supplier.objects.filter(project_id=project_id).values_list('slug', flat=True)
+        ) == {'bingenheimersaatgut', 'sativa', 'reinsaat'}
+    assert GuestDemoUsageDay.objects.count() == 1
+    assert GuestDemoUsageDay.objects.get().started == 2
+
