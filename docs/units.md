@@ -174,6 +174,7 @@ rows to the clipboard uses the numbers and headings of the screen.
     unsaved-changes prompt and for library edits.
   - Saving: a value that reads like the stored value, or like that of the linked
     library entry, is saved as exactly that value (`storedMeasurements.ts`). The
+    stored value comes first, so a field the user did not change never moves. The
     API compares exact numbers, so the crop stays "up to date".
   - Comparing, linking and updating from the library: fields that differ by
     rounding only are not listed. When the user applies the comparison, they

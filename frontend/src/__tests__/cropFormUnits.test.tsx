@@ -181,6 +181,15 @@ describe('withStoredMeasurements', () => {
     expect(await withStoredMeasurements(typed, stored, null, us)).toEqual(typed);
   });
 
+  it('keeps a value the user did not change where it reads like the library value', async () => {
+    const stored = {
+      source_public_crop: 9, row_spacing_cm: 24.9936, distance_within_row_cm: 10, library_pinned_fields: ['row_spacing_m'],
+    } as Partial<Crop>;
+    expect((await withStoredMeasurements({ ...stored, distance_within_row_cm: 25.4 }, stored, null, us)).row_spacing_cm)
+      .toBe(24.9936);
+    expect(get).toHaveBeenCalled();
+  });
+
   it('returns the form data as they are in a metric project', async () => {
     const typed = { source_public_crop: 9, row_spacing_cm: 24.9936 } as Partial<Crop>;
     expect(await withStoredMeasurements(typed, {}, null, testMeasurements())).toBe(typed);

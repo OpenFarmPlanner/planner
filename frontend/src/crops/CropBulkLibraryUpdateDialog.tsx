@@ -554,7 +554,10 @@ export function CropBulkLibraryUpdateDialog({
     && effectiveWork.applyCount === 0
     && effectiveWork.pinCount === 0
     && !effectiveWork.hasInheritingSync
-    && Object.keys(hiddenGroups).length === 0,
+    // Pinned and blocked hidden groups are never applied.
+    && !Object.values(hiddenGroups).flat().some((group) => (
+      group.classification !== 'protected_pin' && !isGroupPullBlocked(group)
+    )),
   );
 
   const handleApply = async () => {

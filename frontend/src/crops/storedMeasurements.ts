@@ -32,7 +32,9 @@ export async function withStoredMeasurements(
   ));
   if (!hasChangedMeasurement) return kept;
   const entry = await loadLibraryEntry(kept, pendingLink);
-  return entry
-    ? keepStoredMeasurements(kept, buildDraftFromPublicCrop(entry, measurements.system), measurements)
-    : kept;
+  if (!entry) return kept;
+  const aligned = keepStoredMeasurements(kept, buildDraftFromPublicCrop(entry, measurements.system), measurements);
+  // Values the user did not change stay their own, also where they read like the library's.
+  const unchanged = Object.entries(kept).filter(([field, value]) => value === initialData[field as keyof Crop]);
+  return { ...aligned, ...Object.fromEntries(unchanged) };
 }
