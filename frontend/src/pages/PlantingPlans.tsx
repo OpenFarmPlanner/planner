@@ -1832,7 +1832,13 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             : row;
           const hasStaleRotation = row.isNew || (
             isEditing
-            && (draft.crop !== row.crop || toPlanIsoDate(draft.planting_date) !== toPlanIsoDate(row.planting_date))
+            && (
+              draft.crop !== row.crop
+              || draft.bed !== row.bed
+              || draft.cultivation_type !== row.cultivation_type
+              || toGrowingMethodId(draft.growing_method) !== toGrowingMethodId(row.growing_method)
+              || toPlanIsoDate(draft.planting_date) !== toPlanIsoDate(row.planting_date)
+            )
           );
           const parent = planPlacementParent(row);
           const placement = isIndividualPlacement(row) ? parent : null;
