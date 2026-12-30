@@ -242,7 +242,9 @@
     },
     "seedDemand": {
       "title": "Help: Seed demand",
-      "intro": "Here you can see how much seed the active season's planting plans need: for direct sowing and for transplants you raise yourself. Depending on the seed rate unit, the calculation uses planned area (e.g. g/m²), planned row length or row spacing (e.g. seeds/running m), or target plant count (e.g. seeds/plant).\n\nTransplants from bought-in young plants are not included here; you will find them under young plant demand. Direct-sowing dates appear on the planting plan itself in the crop calendar; the propagation view shows only home-raised transplants.",
+      "intro": "Here you can see how much seed the active season's planting plans need: for direct sowing and for transplants you raise yourself. Depending on the seed rate unit, the calculation uses planned area (e.g. {{weightPerArea}}), planned row length or row spacing (e.g. {{seedsPerRow}}), or target plant count (e.g. seeds/plant).\n\nTransplants from bought-in young plants are not included here; you will find them under young plant demand. Direct-sowing dates appear on the planting plan itself in the crop calendar; the propagation view shows only home-raised transplants.",
+      "seedsPerRunningMeter": "seeds/running m",
+      "seedsPerRunningFoot": "seeds/{{length}}",
       "symbolsTitle": "Icons and controls",
       "symbols": {
         "supplierSelect": "Set supplier per crop",

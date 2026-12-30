@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import PageHelp from '../components/help/PageHelp';
 import { manualChapterPath } from '../manual/manualChapters';
+import { UsCustomaryProject } from './helpers/unitSystem';
 
 describe('PageHelp', () => {
   it('renders compact planting plans help without structured sections', async () => {
@@ -145,11 +146,20 @@ describe('PageHelp', () => {
 
     for (const [lang, patterns] of Object.entries(expectations)) {
       const bundle = await import(`../i18n/locales/${lang}/help.json`);
-      const intro: string = bundle.default.pages.seedDemand.intro;
+      const { intro, seedsPerRunningMeter } = bundle.default.pages.seedDemand;
+      const text = intro.replace('{{weightPerArea}}', 'g/m²').replace('{{seedsPerRow}}', seedsPerRunningMeter);
       for (const pattern of patterns) {
-        expect(intro, `${lang} missing ${pattern}`).toMatch(pattern);
+        expect(text, `${lang} missing ${pattern}`).toMatch(pattern);
       }
     }
+  });
+
+  it('names US customary seed rates in the seed demand help of such a project (#3231)', async () => {
+    render(<UsCustomaryProject><PageHelp pageKey="seedDemand" /></UsCustomaryProject>);
+    fireEvent.click(screen.getByRole('button', { name: 'Hilfe anzeigen' }));
+    const intro = await screen.findByText(/oz\/100 ft²/);
+    expect(intro).toHaveTextContent('Korn/ft');
+    expect(intro).not.toHaveTextContent('m²');
   });
 
   it('renders compact suppliers help without icon guidance', async () => {

@@ -28,15 +28,20 @@ import {
 import { TimingWindowsSection } from './sections/TimingWindowsSection';
 import { formatTimingWindows, windowsOfKind } from './timingWindows';
 import { getEffectiveCropValue } from './varietyValueSource';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { SpacingField } from './SpacingField';
 
 const FIELD_LABEL_KEYS = {
   growth_duration_days: 'crops:form.growthDurationDays',
   harvest_duration_days: 'crops:form.harvestDurationDays',
   propagation_duration_days: 'crops:form.propagationDurationDays',
+} as const;
+const SPACING_LABEL_KEYS = {
   distance_within_row_cm: 'crops:form.distanceWithinRowCm',
   row_spacing_cm: 'crops:form.rowSpacingCm',
 } as const;
 type NumberField = keyof typeof FIELD_LABEL_KEYS;
+type SpacingFieldName = keyof typeof SPACING_LABEL_KEYS;
 
 interface GrowingMethodDialogProps {
   crop: Crop;
@@ -49,6 +54,8 @@ interface GrowingMethodDialogProps {
 /** Adds or edits exactly one growing method of a crop (#3096). */
 export function GrowingMethodDialog({ crop, method, onClose, onSaved }: GrowingMethodDialogProps) {
   const { t } = useTranslation(['crops', 'common', 'hierarchy']);
+  const measurements = useMeasurements();
+  const isMetric = measurements.system === 'metric';
   const titleId = useId();
   const typeId = useId();
   const fullscreen = useMediaQuery(useTheme().breakpoints.down('md'));
@@ -143,6 +150,25 @@ export function GrowingMethodDialog({ crop, method, onClose, onSaved }: GrowingM
       />
     );
   };
+  const spacingField = (field: SpacingFieldName) => {
+    const cropValue = getEffectiveCropValue(crop, field);
+    return (
+      <SpacingField
+        key={field}
+        sx={formGridFieldSx}
+        label={t(SPACING_LABEL_KEYS[field], { unit: measurements.unit('smallLength') })}
+        placeholder={cropValue == null ? undefined : t('crops:growingMethods.cropValue', {
+          value: isMetric ? cropValue : measurements.input(cropValue, 'smallLength'),
+        })}
+        value={draft[field]}
+        disabled={busy}
+        onValueChange={(value) => update({ ...draft, [field]: value })}
+        error={Boolean(errors[field])}
+        helperText={errors[field]}
+        slotProps={{ inputLabel: { shrink: true } }}
+      />
+    );
+  };
   const cropWindows = (kind: TimingWindowKind): string | undefined => {
     const text = formatTimingWindows(windowsOfKind(crop.effective_timing_windows ?? crop.timing_windows ?? [], kind), t);
     return text ? t('crops:growingMethods.cropWindows', { windows: text }) : undefined;
@@ -200,8 +226,8 @@ export function GrowingMethodDialog({ crop, method, onClose, onSaved }: GrowingM
           </Box>
           <Typography variant="h6" sx={{ mt: 2, mb: 1 }}>{t('crops:form.sectionPlanting')}</Typography>
           <Box sx={formTwoColumnGridSx}>
-            {numberField('distance_within_row_cm')}
-            {numberField('row_spacing_cm')}
+            {spacingField('distance_within_row_cm')}
+            {spacingField('row_spacing_cm')}
           </Box>
           <Typography variant="h6" sx={{ mt: 2 }}>{t('crops:timingWindows.sectionTitle')}</Typography>
           <TimingWindowsSection

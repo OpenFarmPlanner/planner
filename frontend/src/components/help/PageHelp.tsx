@@ -236,7 +236,14 @@ export default function PageHelp({ pageKey, ariaLabel, tooltip }: PageHelpProps)
     return translated.map((point) => String(point));
   }, [hasI18nKey, pageKey, t, units]);
 
-  const intro = t(`pages.${pageKey}.intro`, { defaultValue: '', ...units });
+  // The seed demand page explains itself with example seed rates.
+  const seedRateExamples = pageKey === 'seedDemand' ? {
+    weightPerArea: measurements.unit('seedWeightPerArea'),
+    seedsPerRow: measurements.system === 'metric'
+      ? t('pages.seedDemand.seedsPerRunningMeter')
+      : t('pages.seedDemand.seedsPerRunningFoot', { length: measurements.unit('length') }),
+  } : {};
+  const intro = t(`pages.${pageKey}.intro`, { defaultValue: '', ...units, ...seedRateExamples });
 
   const sections = useMemo(() => {
     if (!hasI18nKey(`help:pages.${pageKey}.sections`)) {

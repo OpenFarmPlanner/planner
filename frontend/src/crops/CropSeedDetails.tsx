@@ -13,9 +13,11 @@ import {
   formatNumber,
   formatSeedRateNumber,
   formatSeedUnitLabel,
+  formatThousandKernelWeight,
 } from './cropDetailFormatters';
 import { varietySpecificValueHighlightSx } from './varietyValueAccent';
 import { ValueWithLibraryPin } from './LibraryPinIndicator';
+import { useMeasurements } from '../hooks/useMeasurements';
 
 export interface CropSeedRateRow {
   method: CultivationType;
@@ -51,7 +53,7 @@ interface CropSeedDetailsProps {
   seedingRequirementEndAdornment?: ReactNode;
   thousandKernelWeightEndAdornment?: ReactNode;
   locale: string;
-  t: (key: string) => string;
+  t: (key: string, options?: Record<string, unknown>) => string;
 }
 
 const seedDetailGridSx = {
@@ -109,6 +111,7 @@ export function CropSeedDetails({
   locale,
   t,
 }: CropSeedDetailsProps) {
+  const measurements = useMeasurements();
   const hasThousandKernelWeight = thousandKernelWeightG !== null && thousandKernelWeightG !== undefined;
   const hasSeedingRequirement = seedingRequirement !== undefined && seedingRequirement !== null;
   const hasGeneralSafety = sowingSafetyPercent !== undefined && sowingSafetyPercent !== null;
@@ -125,7 +128,8 @@ export function CropSeedDetails({
             {t('form.seedAmountLabel')}
           </Typography>
           <ValueWithSource source={seedRateRows[0].valueSource} endAdornment={seedRateEndAdornment}>
-            {formatSeedRateNumber(seedRateRows[0].value, t, locale)} {formatSeedUnitLabel(seedRateRows[0].unit, t)}
+            {formatSeedRateNumber(seedRateRows[0].value, seedRateRows[0].unit, t, measurements)}{' '}
+            {formatSeedUnitLabel(seedRateRows[0].unit, t, measurements)}
           </ValueWithSource>
         </Box>
       )}
@@ -170,11 +174,11 @@ export function CropSeedDetails({
                   <TableCell>{row.method === 'pre_cultivation' ? t('form.cultivationTypePreCultivation') : t('form.cultivationTypeDirectSowing')}</TableCell>
                   <TableCell>
                     <Box component="span" sx={getOwnValueSx(row.valueSource)}>
-                      {formatSeedRateNumber(row.value, t, locale)}
+                      {formatSeedRateNumber(row.value, row.unit, t, measurements)}
                     </Box>
                   </TableCell>
                   <TableCell>
-                    {formatSeedUnitLabel(row.unit, t)}
+                    {formatSeedUnitLabel(row.unit, t, measurements)}
                   </TableCell>
                   {showSeedSafetyMargin && (
                     <TableCell>
@@ -213,9 +217,9 @@ export function CropSeedDetails({
             source={seedingRequirementSource ?? seedingRequirementTypeSource}
             endAdornment={seedingRequirementEndAdornment}
           >
-            {formatSeedRateNumber(seedingRequirement, t, locale)}
+            {formatSeedRateNumber(seedingRequirement, seedingRequirementType, t, measurements)}
             {seedingRequirementType === 'per_sqm'
-              ? ` ${t('detail.seedingRequirementTypes.perSqm')}`
+              ? ` ${t('detail.seedingRequirementTypes.perSqm', { area: measurements.unit('area') })}`
               : seedingRequirementType === 'per_plant'
                 ? ` ${t('detail.seedingRequirementTypes.perPlant')}`
                 : ''}
@@ -232,7 +236,7 @@ export function CropSeedDetails({
             pin={thousandKernelWeightPin}
             endAdornment={thousandKernelWeightEndAdornment}
           >
-            {`${formatNumber(thousandKernelWeightG, t, locale)} ${t('detail.units.grams')}`}
+            {formatThousandKernelWeight(thousandKernelWeightG, t, locale)}
           </ValueWithSource>
         </Box>
       )}

@@ -379,8 +379,8 @@ describe('neighbour options grouped by plant family', () => {
     function LibraryHarness() {
       const state = useCompanionFormRows({
         variant: 'publicLibrary',
-        crop: publicCropToCropFormData(OWN),
-        crops: ENTRIES.map(publicCropToCropFormData),
+        crop: publicCropToCropFormData(OWN, 'metric'),
+        crops: ENTRIES.map((entry) => publicCropToCropFormData(entry, 'metric')),
         isKulturForm: true,
       });
       return <CompanionsSection state={state} />;

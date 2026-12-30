@@ -18,6 +18,7 @@ import {
 import i18n from '../i18n';
 import type { CropHistoryEntry } from '../api/types';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
+import { testMeasurements } from './helpers/measurements';
 
 const t = i18n.getFixedT('de', 'crops');
 
@@ -40,14 +41,14 @@ describe('cropsHistoryUtils', () => {
       isAxiosError: true,
       response: { status: 409, data: { code: 'crop_restore_reference_unavailable', field: 'crop_species_id' } },
     };
-    expect(getCropHistoryRestoreError(error, translate)).toBe(
+    expect(getCropHistoryRestoreError(error, translate, testMeasurements())).toBe(
       translate('history.restoreErrors.reference', { field }),
     );
-    expect(getCropHistoryRestoreError(error, translate)).toContain(field);
+    expect(getCropHistoryRestoreError(error, translate, testMeasurements())).toContain(field);
     expect(getCropHistoryRestoreError({
       isAxiosError: true,
       response: { status: 409, data: { code: 'crop_restore_image_unavailable' } },
-    }, translate)).toBe(translate('history.restoreErrors.image'));
+    }, translate, testMeasurements())).toBe(translate('history.restoreErrors.image'));
   });
 
   it('builds a localized title with object label and display name', () => {
@@ -162,9 +163,9 @@ describe('cropsHistoryUtils', () => {
       new_value: 3,
     };
 
-    expect(getHistoryChangeFieldLabel(change, t)).toBe('Erwarteter Ertrag');
-    expect(formatHistoryChangeValue(change.old_value, change.field, t)).toBe('2,5 kg');
-    expect(formatHistoryChangeValue(change.new_value, change.field, t)).toBe('3 kg');
+    expect(getHistoryChangeFieldLabel(change, t, testMeasurements())).toBe('Erwarteter Ertrag');
+    expect(formatHistoryChangeValue(change.old_value, change.field, t, testMeasurements())).toBe('2,5 kg');
+    expect(formatHistoryChangeValue(change.new_value, change.field, t, testMeasurements())).toBe('3 kg');
   });
 });
 
@@ -181,7 +182,7 @@ describe('isCurrentHistoryEntry', () => {
 });
 
 describe('formatHistoryChangeValue', () => {
-  const value = (raw: unknown, field: string): string => formatHistoryChangeValue(raw, field, t);
+  const value = (raw: unknown, field: string): string => formatHistoryChangeValue(raw, field, t, testMeasurements());
 
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))('shows plant-health names, origins and distinct catalogue identities in %s', code => {
     const translate = i18n.getFixedT(code, 'crops');
@@ -189,11 +190,11 @@ describe('formatHistoryChangeValue', () => {
     const second = '00000000-0000-0000-0000-000000000002';
     const display = formatHistoryChangeValue({ entries: [
       { name: 'Same name' }, { name: 'Same name', catalogue_identity: first }, { name: 'Same name', catalogue_identity: second },
-    ] }, 'plant_health', translate);
+    ] }, 'plant_health', translate, testMeasurements());
     expect(display).toBe(`Same name · ${translate('plantHealth.local')}; Same name · ${translate('plantHealth.catalogue')} (${first}); Same name · ${translate('plantHealth.catalogue')} (${second})`);
-    expect(getHistoryChangeFieldLabel({ field: 'plant_health', old_value: null, new_value: null }, translate)).toBe(translate('plantHealth.label'));
-    expect(formatHistoryChangeValue(null, 'plant_health', translate)).toBe(translate('plantHealth.unspecified'));
-    expect(formatHistoryChangeValue({ entries: [] }, 'plant_health', translate)).toBe(translate('plantHealth.emptySelection'));
+    expect(getHistoryChangeFieldLabel({ field: 'plant_health', old_value: null, new_value: null }, translate, testMeasurements())).toBe(translate('plantHealth.label'));
+    expect(formatHistoryChangeValue(null, 'plant_health', translate, testMeasurements())).toBe(translate('plantHealth.unspecified'));
+    expect(formatHistoryChangeValue({ entries: [] }, 'plant_health', translate, testMeasurements())).toBe(translate('plantHealth.emptySelection'));
     expect(translate('plantHealth.unspecified')).not.toBe(translate('plantHealth.emptySelection'));
   });
 
@@ -298,6 +299,21 @@ describe('formatHistoryChangeValue', () => {
     expect(value({ a: 1 }, 'notes')).toBe('Details geändert');
   });
 
+  it('shows measurements in the project units (#3231)', () => {
+    const us = testMeasurements('us_customary', 'en-US');
+    const shown = (raw: unknown, field: string, values?: Record<string, unknown>) => (
+      formatHistoryChangeValue(raw, field, t, us, values)
+    );
+    expect(shown(0.0635, 'row_spacing_m')).toContain('2.5');
+    expect(getHistoryChangeFieldLabel({ field: 'row_spacing_m' }, t, us)).toContain('in');
+    expect(shown(us.toMetric(1.5, 'yieldPerArea'), 'expected_yield', { harvest_method: 'per_sqm' })).toBe('1.5 lb/ft²');
+    expect(shown(us.toMetric(1.5, 'weight'), 'expected_yield', { harvest_method: 'per_plant' })).toBe('1.5 lb pro Pflanze');
+    // Without its harvest method the unit of a yield is unknown: it stays metric and says so.
+    expect(shown(3, 'expected_yield')).toBe('3 kg');
+    expect(shown({ direct_sowing: { value: us.toMetric(1.25, 'seedWeightPerArea'), unit: 'g_per_m2' } }, 'seed_rate_by_cultivation'))
+      .toBe('Direktsaat: 1.25 oz/100 ft²');
+  });
+
   it('formats each item of a plain array with the same field rules', () => {
     expect(value([1.5, 2.5], 'expected_yield')).toBe('1,5 kg, 2,5 kg');
   });
@@ -305,37 +321,37 @@ describe('formatHistoryChangeValue', () => {
 
 describe('getHistoryChangeFieldLabel', () => {
   it('falls back rather than showing the raw column name', () => {
-    expect(getHistoryChangeFieldLabel({ field: 'irgendwas' }, t)).toBe('Feld');
+    expect(getHistoryChangeFieldLabel({ field: 'irgendwas' }, t, testMeasurements())).toBe('Feld');
   });
 
   it('distinguishes primary cultivation type from cultivation types (#2790)', () => {
-    expect(getHistoryChangeFieldLabel({ field: 'cultivation_type' }, t)).toBe('Primäre Anbauart');
-    expect(getHistoryChangeFieldLabel({ field: 'cultivation_types' }, t)).toBe('Anbauarten');
+    expect(getHistoryChangeFieldLabel({ field: 'cultivation_type' }, t, testMeasurements())).toBe('Primäre Anbauart');
+    expect(getHistoryChangeFieldLabel({ field: 'cultivation_types' }, t, testMeasurements())).toBe('Anbauarten');
   });
 
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
     'gives cultivation_type and cultivation_types distinct labels and formats empty lists in %s (#2790)',
     (language) => {
       const translate = i18n.getFixedT(language, 'crops');
-      const primaryLabel = getCropFieldLabel('cultivation_type', translate);
-      const listLabel = getCropFieldLabel('cultivation_types', translate);
+      const primaryLabel = getCropFieldLabel('cultivation_type', translate, testMeasurements());
+      const listLabel = getCropFieldLabel('cultivation_types', translate, testMeasurements());
       expect(primaryLabel).toBe(translate('library.publishWizard.comparison.fields.cultivation_type'));
       expect(listLabel).toBe(translate('library.publishWizard.comparison.fields.cultivation_types'));
       expect(primaryLabel).not.toBe(listLabel);
-      expect(formatHistoryChangeValue([], 'cultivation_types', translate)).toBe(translate('history.emptyValue'));
+      expect(formatHistoryChangeValue([], 'cultivation_types', translate, testMeasurements())).toBe(translate('history.emptyValue'));
     },
   );
 });
 
 describe('growing methods in the history (#2912)', () => {
   it('labels the crop list and a plan choice and shows method names instead of raw objects', () => {
-    expect(getHistoryChangeFieldLabel({ field: 'growing_methods' }, t)).toBe('Anbauverfahren');
-    expect(getHistoryChangeFieldLabel({ field: 'growing_method_id' }, t)).toBe('Anbauverfahren');
+    expect(getHistoryChangeFieldLabel({ field: 'growing_methods' }, t, testMeasurements())).toBe('Anbauverfahren');
+    expect(getHistoryChangeFieldLabel({ field: 'growing_method_id' }, t, testMeasurements())).toBe('Anbauverfahren');
     expect(formatHistoryChangeValue([
       { id: 1, name: 'Saatzwiebel', timing_windows: [] },
       { id: 2, name: 'Perlzwiebel', timing_windows: [] },
-    ], 'growing_methods', t)).toBe('Saatzwiebel; Perlzwiebel');
-    expect(formatHistoryChangeValue([], 'growing_methods', t)).toBe(t('history.emptyValue'));
+    ], 'growing_methods', t, testMeasurements())).toBe('Saatzwiebel; Perlzwiebel');
+    expect(formatHistoryChangeValue([], 'growing_methods', t, testMeasurements())).toBe(t('history.emptyValue'));
   });
 });
 

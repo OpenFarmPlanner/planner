@@ -92,6 +92,7 @@ import {
 import { summarizeProposedProvenance } from '../contributorSources';
 import { MODERATOR_REVIEW_REASONS, extractRoutingReasons } from '../routingReasons';
 import { formatModeratedContributorLabel } from '../moderatedContributorLabel';
+import { useMeasurements } from '../../hooks/useMeasurements';
 
 /**
  * Approval metadata for new publications and version restores. These keys
@@ -262,6 +263,7 @@ function ChangeProposalQueue({
   onDiscardPackage,
 }: ChangeProposalQueueProps) {
   const { t, i18n } = useTranslation('crops');
+  const measurements = useMeasurements();
   const auth = useContext(AuthContext);
   const moderatorSenderName = auth?.user?.public_display_name?.trim() || t('library.contributionMessages.moderators');
   const theme = useTheme();
@@ -1118,9 +1120,9 @@ function ChangeProposalQueue({
                     <TableBody>
                       {proposedFields.map(([field, value]) => (
                         <TableRow key={field}>
-                          <TableCell>{getCropFieldLabel(field, t)}</TableCell>
+                          <TableCell>{getCropFieldLabel(field, t, measurements)}</TableCell>
                           <TableCell sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                            {formatHistoryChangeValue(value, field, t)}
+                            {formatHistoryChangeValue(value, field, t, measurements, Object.fromEntries(proposedFields))}
                           </TableCell>
                         </TableRow>
                       ))}

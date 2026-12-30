@@ -44,17 +44,18 @@ parts below are done.
 | `smallLength` | row spacing, in-row spacing, sowing depth | cm | in | 2, eighths 3 |
 | `area` | areas | m² | ft² | 2 |
 | `weight` | harvests, yields, yield per plant, large seed amounts | kg | lb | 2 |
-| `smallWeight` | weight per piece or bunch, seed amounts and packages | g | oz | 2, eighths 3 |
+| `smallWeight` | weight per piece or bunch, seed amounts and packages | g | oz | 2, eighths and below 0.1: 3 |
 | `smallHarvestWeight` | harvests recorded in g | g | oz | 2, eighths 3 |
 | `yieldPerArea` | yield per area | kg/m² | lb/ft² | 2 |
-| `seedWeightPerArea` | seed rate per area | g/m² | oz/100 ft² | 2, eighths 3 |
-| `seedWeightPerRow` | seed rate per row | g/m | oz/100 ft | 2, eighths 3 |
+| `seedWeightPerArea` | seed rate per area | g/m² | oz/100 ft² | 2, eighths and below 0.1: 3 |
+| `seedWeightPerRow` | seed rate per row | g/m | oz/100 ft | 2, eighths and below 0.1: 3 |
 | `countPerArea` | seeds or plants per area | /m² | /ft² | 2 |
 | `countPerRow` | seeds per row | /m | /ft | 2 |
 | `temperature` | germination and stratification | °C | °F | 0 |
 
 Decimals are a maximum; trailing zeros are dropped. "Eighths" means that 1/8,
-3/8, 5/8 and 7/8 keep their third decimal. The metric decimals stay the choice of each
+3/8, 5/8 and 7/8 keep their third decimal. Seed weights below 0.1 show three
+decimals, because 1 g of seed is 0.035 oz. The metric decimals stay the choice of each
 screen. The two count kinds are not in the table of the issue; without them a
 seed rate would mix ft² and m² in one field.
 
@@ -159,6 +160,43 @@ grid converts in `valueGetter`/`valueSetter`; the area and bed-metre editors of
 the planting plans show the converted number and write the metric one. Copying
 rows to the clipboard uses the numbers and headings of the screen.
 
+## Crops, crop library and seed demand
+
+- **One table of fields:** `crops/cropMeasurements.ts` knows the kind of every
+  crop field, with the seed-rate unit and the harvest method that decide it.
+  Forms, filters, comparisons, history and diagnostics ask it.
+- **Spacings** of a crop form are whole centimetres in a metric project, as
+  before, and keep 0.0001 cm in a US customary project. A library spacing of
+  6.35 cm therefore opens as 6 cm in a metric form and as 2.5 in here.
+- **Rounding is not a change** (`readsTheSame`). It exists only in a project
+  with US customary units; a metric project compares the stored values.
+  - Forms: a value that reads like the opened one is unchanged, for the
+    unsaved-changes prompt and for library edits.
+  - Saving: a value that reads like the stored value, or like that of the linked
+    library entry, is saved as exactly that value (`storedMeasurements.ts`). The
+    stored value comes first, so a field the user did not change never moves. The
+    API compares exact numbers, so the crop stays "up to date".
+  - Comparing, linking and updating from the library: fields that differ by
+    rounding only are not listed. When the user applies the comparison, they
+    take the exact library value, except pinned ones. Bulk updates send the
+    hidden conflicts as "take library" (`bulkLibraryRounding.ts`).
+- **The library is metric.** Contributions are sent in metric; its pages show
+  the units of the active project and metric without one.
+- **Switching a unit keeps the number,** as in a metric project: 1.5 lb per plant
+  becomes 1.5 lb/ft² when the harvest method changes, 1.25 g/m² becomes 1.25 g
+  per metre. The same holds for the unit of a package.
+- **A yield needs its harvest method.** A history entry or comparison that does
+  not have it shows the stored number in kg.
+- **Yield filters** keep their bounds in kg/m² and compare the shown numbers.
+- **Seed demand** shows ounces, and pounds from 16 oz. Packages stay in ounces,
+  so that a 20 oz bag reads as on the order. `SeedDemand` copies to the clipboard
+  what the screen shows.
+- **Files are metric:** headings and value names come from `cropFileLabel`; the
+  import preview shows the numbers and units of the file.
+- **Thousand kernel weight:** grams everywhere, also next to ounces.
+- Example numbers in placeholders are round in each system (16 and 24 in, 40 and
+  60 cm).
+
 ## Harvests, yields and the calendar
 
 - **Recorded unit:** a harvest keeps its own unit. `kg` is shown and entered as
@@ -192,9 +230,10 @@ rows to the clipboard uses the numbers and headings of the screen.
 
 ## Parts still to do
 
-Part 1 (growing areas and planting plans) and part 3 (harvests, yield overview,
-calendar, tasks) are converted, their manual chapters are not:
-`growing-areas.md`, `planting-plans.md`, `projects-and-seasons.md`,
+Parts 1 (growing areas and planting plans), 2 (crops, library, seed demand,
+young plants, germination) and 3 (harvests, yield overview, calendar, tasks) are
+converted, their manual chapters are not: `growing-areas.md`,
+`planting-plans.md`, `projects-and-seasons.md`, `crops.md`, `purchasing.md`,
 `harvest-and-yield.md` and `season-cycle.md` follow with the last part, so that
 they do not describe a setting nobody can find.
 
@@ -211,31 +250,6 @@ with a screen needs a separate metric text for the file; those files are
 
 Paths are relative to `frontend/src/`.
 
-### 2. Crops, library, seed demand, germination
-
-Texts: `crops` without `export.columns` and `import.help`; `help` for seed demand.
-
-- In `crops/`: `CropDetail.tsx`, `CropForm.tsx`, `CropFiltersPopover.tsx`,
-  `CropGrowingMethodsSection.tsx`, `CropSeedDetails.tsx`,
-  `CropSupplierOfferEditor.tsx`, `GrowingMethodDialog.tsx`,
-  `sections/GerminationSection.tsx`, `sections/SeedingSection.tsx`,
-  `sections/SpacingSection.tsx` (canopy with two decimals),
-  `sections/SupplierOffersSection.tsx`, `sections/YieldSection.tsx`,
-  `bulkLibraryUpdateFormatters.ts`, `cropDetailFormatters.ts`,
-  `cropFormChangeDetection.ts`, `cropFormDraft.ts` and
-  `publicCropFormAdapter.ts` (both round spacings to whole centimetres: 2.5 in
-  would become 6 cm), `cropLibraryAction.ts`, `germination.ts`,
-  `growingMethods.ts`, `historyFieldLabels.ts`, `libraryFieldPin.ts`,
-  `libraryLink.ts`, `supplierDataRows.ts`, `validation.ts`,
-  `varietyComparisonFields.ts`, `varietyValueSource.ts`.
-- In `crop-library/`: `components/publicCropLibrary/formatters.ts`,
-  `components/PublicCropFiltersPopover.tsx`, `pages/PublicCropLibraryPage.tsx`,
-  `provenanceGroups.ts`, `publicCropFilters.ts`. The library stays metric;
-  comparisons use `isSameMeasurement`.
-- In `pages/`: `cropsHistoryUtils.ts`, `cropsSaveUtils.ts`, `SeedDemand.tsx`,
-  `SeedDemandCells.tsx`, `seedDemandDiagnostics.ts`, `seedDemandFormat.ts`,
-  `YoungPlantDemand.tsx`, `plantingSpacingDiagnostics.ts`.
-- Manual: `crops.md`, `purchasing.md`.
 
 ### 4. Graphic
 
@@ -274,5 +288,5 @@ English (US) creates a project. Neither exists yet.
 
 Texts with fixed units that this part has to reword: the page help of the
 planting plans (`help:pages.plantingPlans`, bed metres in m and spacings in cm)
-and of Graphic (`help:pages.graphical`), the manual chapters of parts 1 and 3, and the
+and of Graphic (`help:pages.graphical`), the manual chapters of parts 1 to 3, and the
 sample table on the public home page, which stays metric (`metricUnit`).

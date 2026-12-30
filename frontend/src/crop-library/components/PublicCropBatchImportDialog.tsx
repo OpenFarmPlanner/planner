@@ -24,6 +24,7 @@ import {
   type BatchImportAction, type BatchImportChoice, type BatchImportPreview, type BatchImportRow, type BatchImportSection,
 } from '../batchImport';
 import { getPublicCropTitle } from '../publicCropDisplay';
+import { useMeasurements } from '../../hooks/useMeasurements';
 
 const SECTIONS: readonly BatchImportSection[] = ['needsDecision', 'ready', 'alreadyLinked'];
 type FocusRequest = { id: number; prefer: 'link' | 'select'; from: HTMLElement | null };
@@ -57,6 +58,7 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
   const updatedRowId = useRef<number | null>(null);
   const rowRefs = useRef(new Map<number, HTMLElement>());
   const [applying, setApplying] = useState(false);
+  const measurements = useMeasurements();
   const [requestStarted, setRequestStarted] = useState(false);
   const [resultOpen, setResultOpen] = useState(false);
   const [results, setResults] = useState<Map<number, EntryResult>>(() => new Map());
@@ -79,7 +81,7 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
         throw new Error('Batch preview no longer belongs to the active project');
       }
     };
-    void loadBatchImportPreview(parents, includeVarieties, checkProject, setCheckingCount)
+    void loadBatchImportPreview(parents, includeVarieties, checkProject, setCheckingCount, measurements)
       .then(data => { if (!cancelled) { setPreview(data); setRefreshing(false); } })
       .catch(failure => {
         if (cancelled) return;
@@ -88,7 +90,7 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
           : failure instanceof BatchImportLimitError ? 'limit' : 'preview');
       });
     return () => { cancelled = true; };
-  }, [attempt, includeVarieties, parents, projectId]);
+  }, [attempt, includeVarieties, measurements, parents, projectId]);
 
   const title = (crop: PublicCrop) => getPublicCropTitle(crop, i18n.resolvedLanguage ?? i18n.language, t('library.translation.missingName'));
   const plan = preview && buildBatchImportPlan(preview, choices, defaultAction);

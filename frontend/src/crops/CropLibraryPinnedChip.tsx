@@ -4,6 +4,7 @@ import { useTranslation } from '../i18n';
 import { AppTooltip } from '../components/AppTooltip';
 import type { Crop } from '../api/types';
 import { getPinnedFieldLabels } from './libraryFieldPin';
+import { useMeasurements } from '../hooks/useMeasurements';
 
 interface CropLibraryPinnedChipProps {
   crop: Crop;
@@ -16,7 +17,8 @@ interface CropLibraryPinnedChipProps {
  */
 export function CropLibraryPinnedChip({ crop }: CropLibraryPinnedChipProps) {
   const { t } = useTranslation('crops');
-  const labels = getPinnedFieldLabels(crop, t);
+  const measurements = useMeasurements();
+  const labels = getPinnedFieldLabels(crop, t, measurements);
   if (!crop.source_public_crop || labels.length === 0) {
     return null;
   }

@@ -4,7 +4,7 @@ import { stripCitationMarkers } from '../components/data-grid/markdown';
 import { buildDisplayedTimingWindows, buildInheritedValueBaseline } from './varietyValueSource';
 import { getCropDisplayName } from './cropDisplay';
 import { normalizeLightRequirements } from './siteHealth';
-import { metersToCentimeters, metersToRoundedCentimeters } from '../utils/measurementConversion';
+import { metersToCentimeters, metersToRoundedCentimeters, type UnitSystem } from '../utils/measurementConversion';
 
 const EMPTY_CROP: Partial<Crop> = {
   name: '',
@@ -89,7 +89,12 @@ export const getPublicCropDraftName = (publicCrop: PublicCrop): string => (
   publicCrop.display_name || publicCrop.crop_species_name || publicCrop.name
 );
 
-export const buildDraftFromPublicCrop = (publicCrop: PublicCrop): Partial<Crop> => ({
+/** Spacings are edited in whole centimetres, but keep fractions of them in inches. */
+const spacingFromMeters = (value: number | null | undefined, system: UnitSystem): number | undefined => (
+  system === 'metric' ? metersToRoundedCentimeters(value) : metersToCentimeters(value)
+);
+
+export const buildDraftFromPublicCrop = (publicCrop: PublicCrop, system: UnitSystem): Partial<Crop> => ({
   name: getPublicCropDraftName(publicCrop),
   variety: publicCrop.variety ?? '',
   notes: publicCrop.description || publicCrop.notes || '',
@@ -135,8 +140,8 @@ export const buildDraftFromPublicCrop = (publicCrop: PublicCrop): Partial<Crop> 
   expected_yield: publicCrop.expected_yield ?? undefined,
   average_harvest_piece_weight_g: publicCrop.average_harvest_piece_weight_g ?? null,
   average_harvest_bunch_weight_g: publicCrop.average_harvest_bunch_weight_g ?? null,
-  distance_within_row_cm: metersToRoundedCentimeters(publicCrop.distance_within_row_m),
-  row_spacing_cm: metersToRoundedCentimeters(publicCrop.row_spacing_m),
+  distance_within_row_cm: spacingFromMeters(publicCrop.distance_within_row_m, system),
+  row_spacing_cm: spacingFromMeters(publicCrop.row_spacing_m, system),
   // The only spacing field that takes decimals; rounding it would make a
   // freshly linked crop differ from its entry.
   sowing_depth_cm: metersToCentimeters(publicCrop.sowing_depth_m),
@@ -154,7 +159,11 @@ export const buildDraftFromPublicCrop = (publicCrop: PublicCrop): Partial<Crop> 
   seed_packages: publicCrop.seed_packages ?? [],
 });
 
-export const buildInitialFormData = (crop?: Crop, initialDraft?: Partial<Crop>): Partial<Crop> => {
+export const buildInitialFormData = (
+  crop: Crop | undefined,
+  initialDraft: Partial<Crop> | undefined,
+  system: UnitSystem,
+): Partial<Crop> => {
   if (!crop) {
     return initialDraft ? { ...EMPTY_CROP, ...initialDraft } : EMPTY_CROP;
   }
@@ -172,7 +181,7 @@ export const buildInitialFormData = (crop?: Crop, initialDraft?: Partial<Crop>):
     timing_windows: buildDisplayedTimingWindows(crop),
   };
 
-  const normalizedSpacingValues: Partial<Crop> = {
+  const normalizedSpacingValues: Partial<Crop> = system !== 'metric' ? {} : {
     distance_within_row_cm:
       typeof displayedCrop.distance_within_row_cm === 'number'
         ? Math.round(displayedCrop.distance_within_row_cm)
