@@ -350,7 +350,7 @@
         "preview": "{{plants}} plantor får positioner som kan redigeras var för sig. Den tidigare tilldelningen på {{area}} {{unit}} tas bort.",
         "details": "Grödan, planteringsdatumet och uppgifterna finns kvar i samma plan. Du kan ångra omvandlingen.",
         "pattern": "Mönstret ger inga entydiga positioner för enskilda plantor.",
-        "precision": "Positionerna ligger för nära varandra för att sparas med centimeterprecision.",
+        "precision": "Positionerna ligger för nära varandra för att sparas exakt.",
         "limit": "En odlingsplan för enskilda plantor kan ha högst 1 000 positioner. Dela upp planteringen på flera planer eller behåll mönstret med rader eller ytor.",
         "protected": "Planen kan inte omvandlas eftersom en mängd har angetts manuellt eller arbete har registrerats.",
         "geometry": "Mönstret ryms inte inom odlingsytans sparade mått."

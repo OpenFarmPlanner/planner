@@ -366,7 +366,7 @@
         "preview": "{{plants}} piante avranno posizioni modificabili singolarmente. L’assegnazione precedente di {{area}} {{unit}} verrà rimossa.",
         "details": "Coltura, data di impianto e attività rimangono nello stesso piano. Puoi annullare la conversione.",
         "pattern": "La disposizione non definisce posizioni individuali univoche.",
-        "precision": "Le posizioni sono troppo vicine per il salvataggio al centimetro.",
+        "precision": "Le posizioni sono troppo vicine per essere salvate con precisione.",
         "limit": "Un piano di piante singole supporta al massimo 1.000 posizioni di piante. Suddividi l'impianto in più piani o mantieni lo schema a file o area.",
         "protected": "Una quantità manuale o un lavoro registrato impedisce la conversione del piano.",
         "geometry": "La disposizione non rientra nelle dimensioni salvate dell’area di coltivazione."

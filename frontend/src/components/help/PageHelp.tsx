@@ -67,7 +67,8 @@ export type HelpPageKey =
   | 'seedDemand'
   | 'youngPlantDemand'
   | 'suppliers'
-  | 'graphical';
+  | 'graphical'
+  | 'projectSettings';
 
 interface PageHelpProps {
   pageKey: HelpPageKey;
@@ -244,7 +245,14 @@ export default function PageHelp({ pageKey, ariaLabel, tooltip }: PageHelpProps)
       ? t('pages.seedDemand.seedsPerRunningMeter')
       : t('pages.seedDemand.seedsPerRunningFoot', { length: measurements.unit('length') }),
   } : {};
-  const intro = t(`pages.${pageKey}.intro`, { defaultValue: '', ...units, ...seedRateExamples });
+  // The planting plans page explains the plant count with a round example per system.
+  const rowExample = pageKey === 'plantingPlans' ? {
+    ...(measurements.system === 'metric' ? { rowLength: 5, spacing: 25, totalLength: 15 } : { rowLength: 20, spacing: 12, totalLength: 60 }),
+    lengthUnit: measurements.unit('length'),
+    spacingUnit: measurements.unit('smallLength'),
+    bedLengthColumn: t(`plantingPlans:columns.${measurements.system === 'metric' ? 'bedMetres' : 'bedFeet'}`),
+  } : {};
+  const intro = t(`pages.${pageKey}.intro`, { defaultValue: '', ...units, ...seedRateExamples, ...rowExample });
 
   const sections = useMemo(() => {
     if (!hasI18nKey(`help:pages.${pageKey}.sections`)) {
