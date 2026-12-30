@@ -1453,6 +1453,11 @@
     },
     "moderation": {
       "title": "Gewassenbibliotheek modereren",
+      "sort": {
+        "label": "Sorteren op",
+        "ascending": "{{column}} (oplopend)",
+        "descending": "{{column}} (aflopend)"
+      },
       "forbidden": "Je hebt geen toestemming om de gewassenbibliotheek te modereren.",
       "loadError": "De moderatiegegevens konden niet worden geladen.",
       "actionError": "De moderatieactie kon niet worden voltooid.",

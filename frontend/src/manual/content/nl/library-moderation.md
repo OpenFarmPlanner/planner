@@ -164,6 +164,8 @@ Vink openstaande bijdragen aan (hoogstens 50) en kies **… geselecteerde bijdra
 
 Met de filters beperk je de lijst op persoon, type, gewas, datum van indiening en AI-suggestie.
 
+Een klik op een kolomkop sorteert de lijst, nog een klik keert de volgorde om: bijdragen op **Item**, **Type**, **Voorgesteld door** of **Datum** (in de weergave **Afgewezen**: **Afgewezen op**). Op smalle schermen kies je de volgorde onder **Sorteren op**, bij de filters. Ook de gewassoortvoorstellen, de verwijderde gewassen en de moderatoraanvragen kun je sorteren. Je browser onthoudt de volgorde; filters worden niet bewaard.
+
 ### Wijzigingspakketten
 
 Een hulpmiddel met een API-token kan wijzigingen voorbereiden. Ze verschijnen als pakket bovenaan de lijst en wachten op **Alles beoordelen** en **Alles bevestigen** (zie [Wijzigingen aan de gewassenbibliotheek voorbereiden](manual:ai-assistants#wijzigingen-aan-de-gewassenbibliotheek-voorbereiden-api-token)).

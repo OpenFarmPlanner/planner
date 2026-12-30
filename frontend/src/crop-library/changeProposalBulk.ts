@@ -190,6 +190,21 @@ export function inBulkBatches<T>(values: T[], size: number = BULK_APPROVAL_LIMIT
 }
 
 /**
+ * The items with those of one entry ranked among their own places, so a
+ * re-sorted selection never approves an older change on top of a newer one.
+ */
+export function orderWithinEntries<T>(
+  items: T[],
+  entryOf: (item: T) => number,
+  rankOf: (item: T) => number,
+): T[] {
+  const byEntry = new Map<number, T[]>();
+  for (const item of items) byEntry.set(entryOf(item), [...(byEntry.get(entryOf(item)) ?? []), item]);
+  for (const group of byEntry.values()) group.sort((a, b) => rankOf(a) - rankOf(b));
+  return items.map((item) => byEntry.get(entryOf(item))!.shift()!);
+}
+
+/**
  * Approval requests that keep the items of one entry together: only within a
  * request can a second change of an entry follow the first (#2936).
  */

@@ -77,6 +77,10 @@ import ChangeProposalQueueToolbar from './ChangeProposalQueueToolbar';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import ContributionInternalNotes from './ContributionInternalNotes';
 import ContributionMessageThread from './ContributionMessageThread';
+import ModerationSortSelect from './ModerationSortSelect';
+import SortableTableCell from './SortableTableCell';
+import { dateSortValue, isSameSort, sortRows, useStoredTableSort, type SortValue, type TableSort } from '../moderationSort';
+import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { contributionStatusColor } from './contributionStatus';
 import {
   EMPTY_QUEUE_FILTERS,
@@ -116,6 +120,30 @@ export interface ChangeProposalReviewDetails {
 }
 
 export type ChangeProposalQueueStatusView = 'pending' | 'rejected' | 'new_replies';
+
+const SORT_COLUMNS = ['entry', 'kind', 'proposer', 'date'] as const;
+type SortColumn = typeof SORT_COLUMNS[number];
+
+/** Each view's order as the server delivers it (#3223). */
+const DEFAULT_SORTS: Record<ChangeProposalQueueStatusView, TableSort<SortColumn>> = {
+  pending: { column: 'date', direction: 'asc' },
+  rejected: { column: 'date', direction: 'desc' },
+  new_replies: { column: 'date', direction: 'asc' },
+};
+
+const entryLabel = (proposal: PublicCropChangeProposal): string => (
+  proposal.public_crop_label || String(proposal.public_crop)
+);
+
+/** The date the view's date column shows. */
+const shownDate = (
+  proposal: PublicCropChangeProposal,
+  statusView: ChangeProposalQueueStatusView,
+): string | null | undefined => {
+  if (statusView === 'rejected') return proposal.reviewed_at ?? proposal.updated_at;
+  if (statusView === 'new_replies') return proposal.reply_waiting_since ?? proposal.updated_at;
+  return proposal.created_at;
+};
 
 /** Thread states a queue row calls out; a handled reply needs nothing (#2753). */
 const SHOWN_MESSAGE_STATES: ReadonlySet<ContributionMessageState> = new Set(['question_open', 'reply_received']);
@@ -268,6 +296,9 @@ function ChangeProposalQueue({
   const moderatorSenderName = auth?.user?.public_display_name?.trim() || t('library.contributionMessages.moderators');
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down('sm'));
+  // Below `md` the table hides sortable columns, so the filters offer the order too.
+  const isNarrow = useMediaQuery(theme.breakpoints.down('md'));
+  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage);
   const titleId = useId();
   const [reviewing, setReviewing] = useState<PublicCropChangeProposal | null>(null);
   const [reviewNote, setReviewNote] = useState('');
@@ -295,7 +326,23 @@ function ChangeProposalQueue({
   const bulkEnabled = Boolean(loadBulkPreview && onBulkApprove) && statusView === 'pending';
   const shownPackages = statusView === 'pending' && loadBulkPreview && onConfirmPackage ? packages : [];
   const showFilterToolbar = Boolean(loadBulkPreview && onBulkApprove) || (isRejectedView && Boolean(onReopen));
-  const shown = useMemo(() => filterQueue(proposals, filters), [proposals, filters]);
+  const [sort, setSort] = useStoredTableSort(
+    `contributions.${statusView}`, SORT_COLUMNS, DEFAULT_SORTS[statusView],
+  );
+  const shown = useMemo(() => {
+    const filtered = filterQueue(proposals, filters);
+    // The server's own order stays as delivered.
+    if (isSameSort(sort, DEFAULT_SORTS[statusView])) return filtered;
+    const values: Record<SortColumn, (proposal: PublicCropChangeProposal) => SortValue> = {
+      entry: entryLabel,
+      kind: (proposal) => t(`library.moderation.contributions.kind.${proposal.kind ?? 'edit'}`),
+      proposer: (proposal) => formatModeratedContributorLabel(
+        t, proposal.proposed_by_label, proposal.contributor_id,
+      ),
+      date: (proposal) => dateSortValue(shownDate(proposal, statusView)),
+    };
+    return sortRows(filtered, values[sort.column], sort.direction, locale);
+  }, [proposals, filters, sort, statusView, locale, t]);
   // The chosen crop and contributor labels, kept while no loaded row carries them anymore.
   const [chosenCropLabel, setChosenCropLabel] = useState('');
   const [chosenContributorLabel, setChosenContributorLabel] = useState('');
@@ -530,9 +577,15 @@ function ChangeProposalQueue({
     }
   };
 
-  const entryLabel = (proposal: PublicCropChangeProposal): string => (
-    proposal.public_crop_label || String(proposal.public_crop)
-  );
+  const sortColumnLabels: Record<SortColumn, string> = {
+    entry: t('library.moderation.contributions.columns.entry'),
+    kind: t('library.moderation.contributions.columns.kind'),
+    proposer: t('library.moderation.columns.proposer'),
+    date: isRejectedView
+      ? t('library.moderation.contributions.columns.rejectedAt')
+      : t('library.moderation.columns.date'),
+  };
+  const sortHeaderProps = (column: SortColumn) => ({ column, sort, onSortChange: setSort });
 
   const originalNameLine = (proposal: PublicCropChangeProposal): string => {
     const name = proposal.public_crop_original_name;
@@ -668,6 +721,13 @@ function ChangeProposalQueue({
             showAiSuggestionFilter={statusView === 'pending'}
             onFiltersChange={changeFilters}
             onBulkApprove={() => setBulkProposals(selectedShown)}
+            sortControl={isNarrow ? (
+              <ModerationSortSelect
+                columns={SORT_COLUMNS.map((column) => ({ column, label: sortColumnLabels[column] }))}
+                sort={sort}
+                onSortChange={setSort}
+              />
+            ) : null}
           />
         ) : null}
         {shown.length === 0 ? (
@@ -695,16 +755,16 @@ function ChangeProposalQueue({
                     />
                   </TableCell>
                 ) : null}
-                <TableCell>{t('library.moderation.contributions.columns.entry')}</TableCell>
-                <TableCell sx={kindCellSx}>{t('library.moderation.contributions.columns.kind')}</TableCell>
-                <TableCell sx={{ display: { xs: 'none', md: 'table-cell' } }}>
-                  {t('library.moderation.columns.proposer')}
-                </TableCell>
-                <TableCell sx={{ display: { xs: 'none', md: 'table-cell' } }}>
-                  {isRejectedView
-                    ? t('library.moderation.contributions.columns.rejectedAt')
-                    : t('library.moderation.columns.date')}
-                </TableCell>
+                <SortableTableCell {...sortHeaderProps('entry')}>{sortColumnLabels.entry}</SortableTableCell>
+                <SortableTableCell {...sortHeaderProps('kind')} sx={kindCellSx}>
+                  {sortColumnLabels.kind}
+                </SortableTableCell>
+                <SortableTableCell {...sortHeaderProps('proposer')} sx={{ display: { xs: 'none', md: 'table-cell' } }}>
+                  {sortColumnLabels.proposer}
+                </SortableTableCell>
+                <SortableTableCell {...sortHeaderProps('date')} sx={{ display: { xs: 'none', md: 'table-cell' } }}>
+                  {sortColumnLabels.date}
+                </SortableTableCell>
                 <TableCell align="right">{t('library.moderation.columns.actions')}</TableCell>
               </TableRow>
             </TableHead>
@@ -805,11 +865,7 @@ function ChangeProposalQueue({
                     {formatModeratedContributorLabel(t, proposal.proposed_by_label, proposal.contributor_id)}
                   </TableCell>
                   <TableCell sx={{ display: { xs: 'none', md: 'table-cell' } }}>
-                    {formatDate(isRejectedView
-                      ? (proposal.reviewed_at ?? proposal.updated_at)
-                      : isNewRepliesView
-                        ? (proposal.reply_waiting_since ?? proposal.updated_at)
-                        : proposal.created_at)}
+                    {formatDate(shownDate(proposal, statusView))}
                   </TableCell>
                   <TableCell align="right">
                     {isDecidedRow(proposal) ? (
@@ -868,6 +924,7 @@ function ChangeProposalQueue({
       {bulkProposals && loadBulkPreview && onBulkApprove ? (
         <ChangeProposalBulkApprovalDialog
           proposals={bulkProposals}
+          approvalOrder={proposals.map((proposal) => proposal.id)}
           formatDate={formatDate}
           loadPreview={loadBulkPreview}
           onApprove={(items) => onBulkApprove(items)}

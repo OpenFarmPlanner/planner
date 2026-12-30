@@ -1453,6 +1453,11 @@
     },
     "moderation": {
       "title": "Moderera grödbiblioteket",
+      "sort": {
+        "label": "Sortera efter",
+        "ascending": "{{column}} (stigande)",
+        "descending": "{{column}} (fallande)"
+      },
       "forbidden": "Du har inte behörighet att moderera grödbiblioteket.",
       "loadError": "Det gick inte att läsa in uppgifterna för moderering.",
       "actionError": "Det gick inte att slutföra modereringsåtgärden.",

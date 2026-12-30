@@ -1498,6 +1498,11 @@
     },
     "moderation": {
       "title": "Modera biblioteca delle colture",
+      "sort": {
+        "label": "Ordina per",
+        "ascending": "{{column}} (crescente)",
+        "descending": "{{column}} (decrescente)"
+      },
       "forbidden": "Non hai il permesso di moderare la biblioteca delle colture.",
       "loadError": "Impossibile caricare i dati di moderazione.",
       "actionError": "Impossibile completare l'azione di moderazione.",

@@ -164,6 +164,8 @@ Assinalar contribuições abertas (no máximo 50) e escolher **Aprovar … contr
 
 Os filtros limitam a lista por pessoa, tipo, cultura, data de envio e sugestão da IA.
 
+Um clique no cabeçalho de uma coluna ordena a lista, outro clique inverte a ordem: as contribuições por **Registo**, **Tipo**, **Proposto por** ou **Data** (na vista **Rejeitadas**: **Rejeitada em**). Em ecrãs estreitos, escolhe a ordem em **Ordenar por**, junto aos filtros. Também podes ordenar as propostas de espécies cultivadas, as culturas removidas e os pedidos de moderação. O teu navegador memoriza a ordem; os filtros não são guardados.
+
 ### Pacotes de alterações
 
 Uma ferramenta com um token de API pode preparar alterações. Aparecem como pacote no topo da lista e aguardam **Rever tudo** e **Confirmar tudo** (ver [Preparar alterações à biblioteca de culturas](manual:ai-assistants#preparar-alteracoes-a-biblioteca-de-culturas-token-de-api)).
