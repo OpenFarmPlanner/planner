@@ -9,7 +9,7 @@ Je vindt alles onder **Teeltoppervlakken**. De lijstweergave toont de opbouw als
 ## Percelen en bedden maken
 
 1. Open **Teeltoppervlakken**.
-2. Ga met de muis over een locatie of perceel en kies het pluspictogram om daaronder een perceel of bed te maken.
+2. Ga met de muis over een locatie of perceel en kies het pluspictogram om daaronder een perceel of bed te maken. Op je telefoon tik je op de locatie of het perceel en kies je **Perceel toevoegen** of **Bed toevoegen** in het driepuntenmenu.
 3. Voer naam, lengte en breedte direct in de tabel in.
 
 ### Meerdere bedden tegelijk

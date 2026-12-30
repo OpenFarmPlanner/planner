@@ -111,7 +111,8 @@
     "noBedsHintTitle": "Er zijn nog geen bedden.",
     "noBedsHintBeforeIcon": "Voeg bedden toe met het",
     "noBedsHintAfterIcon": "pictogram bij het betreffende perceel. Het verschijnt als je de muisaanwijzer erboven houdt.",
-    "noBedsHintMobile": "Houd het betreffende perceel ingedrukt en kies ‘Bed toevoegen’.",
+    "noBedsHintMobile": "Tik op het betreffende perceel en kies ‘Bed toevoegen’ in het driepuntenmenu.",
+    "noBedsHintTableTouch": "Tik bij het betreffende perceel op het driepuntenmenu en kies ‘Bed toevoegen’.",
     "missingDimensionsHint": "Lengte en breedte zijn belangrijk voor oppervlakteberekeningen, zaadbehoefte en teeltplanning.",
     "missingDimensionsHintOptional": "Je kunt de waarden later toevoegen.",
     "missingDimensionsCellTooltip": "Deze waarde is nodig voor de oppervlakteberekening en alle daarop gebaseerde planning.",
@@ -269,6 +270,8 @@
     "missingFieldTitle": "Perceel ontbreekt",
     "missingFieldMultipleLocationsBeforeIcon": "Voeg op de gewenste locatie een perceel toe met het",
     "missingFieldMultipleLocationsAfterIcon": "pictogram of het contextmenu.",
+    "missingFieldMobile": "Tik op de gewenste locatie en kies ‘Perceel toevoegen’ in het driepuntenmenu.",
+    "missingFieldTableTouch": "Tik bij de gewenste locatie op het driepuntenmenu en kies ‘Perceel toevoegen’.",
     "actions": {
       "createLocation": "Locatie toevoegen",
       "createField": "Perceel toevoegen",

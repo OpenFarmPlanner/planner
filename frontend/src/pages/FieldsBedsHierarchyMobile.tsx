@@ -35,6 +35,7 @@ import {
   type HierarchyEditSheetCreateContext,
 } from "../components/hierarchy/mobile/HierarchyEditSheet";
 import { compareHierarchyNames, type HierarchySortConfig } from "../components/hierarchy/utils/hierarchyUtils";
+import type { HierarchyRow } from "../components/hierarchy/utils/types";
 import { useFieldDuplication } from "../components/hierarchy/hooks/useFieldDuplication";
 import type { Bed, BulkBedCreatePayload } from "../api/api";
 import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog";
@@ -369,9 +370,23 @@ function FieldsBedsHierarchyMobile({
     );
   }, [sheetState, getHierarchyRowActions, openCreateSheet]);
 
-  const handleSaved = useCallback((): void => {
+  const handleSaved = useCallback((savedRow: HierarchyRow): void => {
     setError("");
-  }, [setError]);
+    if (sheetState?.mode !== "create") {
+      return;
+    }
+    if (savedRow.type === "field" && savedRow.locationId !== undefined) {
+      ensureExpanded(`location-${savedRow.locationId}`);
+    } else if (savedRow.type === "bed") {
+      if (savedRow.locationId !== undefined) {
+        ensureExpanded(`location-${savedRow.locationId}`);
+      }
+      const parentFieldId = savedRow.fieldId ?? savedRow.field;
+      if (parentFieldId !== undefined) {
+        ensureExpanded(`field-${parentFieldId}`);
+      }
+    }
+  }, [ensureExpanded, setError, sheetState?.mode]);
 
   return (
     <Box>
