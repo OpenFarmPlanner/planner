@@ -10,10 +10,10 @@ summary = "Vor dem Ablehnen einer Kulturart mit veröffentlichten Einträgen fra
 summary = "Before you reject a crop species that has published entries, the page now asks and says how many entries will be removed."
 
 [text.fr]
-summary = "Avant de refuser une espèce cultivée qui a des entrées publiées, la page demande confirmation et indique combien seront retirées."
+summary = "Avant de refuser une espèce cultivée qui a des fiches publiées, la page demande confirmation et indique combien seront retirées."
 
 [text.es]
-summary = "Antes de rechazar una especie de cultivo con entradas publicadas, la página pregunta e indica cuántas se retirarán."
+summary = "Antes de rechazar una especie de cultivo con fichas publicadas, la página pregunta e indica cuántas se retirarán."
 
 [text.it]
 summary = "Prima di rifiutare una specie coltivata con voci pubblicate, la pagina chiede conferma e indica quante verranno rimosse."
@@ -22,7 +22,7 @@ summary = "Prima di rifiutare una specie coltivata con voci pubblicate, la pagin
 summary = "Antes de rejeitar uma espécie cultivada com entradas publicadas, a página pergunta e indica quantas serão removidas."
 
 [text.nl]
-summary = "Voordat je een gewassoort met gepubliceerde vermeldingen afwijst, vraagt de pagina om bevestiging en noemt ze het aantal."
+summary = "Voordat je een gewassoort met gepubliceerde items afwijst, vraagt de pagina om bevestiging en noemt ze het aantal."
 
 [text.sv]
 summary = "Innan du avvisar en växtart som har publicerade poster frågar sidan först och anger hur många poster som tas bort."

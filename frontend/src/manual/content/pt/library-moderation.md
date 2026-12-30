@@ -90,7 +90,7 @@ Uma proposta de espécie nova está no separador **Espécies cultivadas**. Decid
 - **É uma espécie própria:** **Aprovar**. Na janela **Aprovar espécie cultivada** verificam-se os nomes nos idiomas exigidos e o campo **Nome latino**.
 - **É outro nome ou uma variedade:** tratar primeiro dos registos. Rejeitar as contribuições abertas, indicando em que espécie (e como que variedade) podem ser partilhadas de novo. Atribuir corretamente os registos já visíveis, na biblioteca de culturas, com **Atribuir outra espécie cultivada** no menu **Moderação**; aí só um admin pode mudar o nome da variedade. Acrescentar o outro nome como sinónimo ou nome regional com **Editar espécie cultivada**. Depois, rejeitar a proposta.
 
-> **Atenção:** **Rejeitar** numa proposta de espécie tem efeito imediato, sem confirmação e sem anulação. Os registos visíveis dessa espécie são removidos da biblioteca. Em caso de dúvida, deixar a proposta aberta.
+> **Atenção:** **Rejeitar** numa proposta de espécie não pode ser anulado. Os registos visíveis dessa espécie são removidos da biblioteca; a página indica antes quantos são e pede confirmação. Em caso de dúvida, deixar a proposta aberta.
 
 ### O registo já existe?
 

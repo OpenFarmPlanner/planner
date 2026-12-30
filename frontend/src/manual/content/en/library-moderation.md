@@ -90,7 +90,7 @@ A proposal for a new crop species is in the tab **Crop species**. Decide it befo
 - **It is a crop species of its own:** **Approve**. In the dialog **Approve crop species** you check the names in the required languages and the field **Latin name**.
 - **It is another name or a variety:** deal with the entries first. Reject open contributions with a note saying under which crop species (and as which variety) they can be shared again. Assign entries that are already visible correctly in the crop library with **Assign a different crop species** in the **Moderation** menu; only an admin can rename the variety there. Add another name as a synonym or regional name with **Edit crop species**. Then reject the proposal.
 
-> **Caution:** **Reject** on a crop species proposal takes effect immediately, without a confirmation and without undo. Visible entries under that crop species are removed from the library. If you are unsure, leave the proposal open.
+> **Caution:** **Reject** on a crop species proposal cannot be undone. Visible entries under that crop species are removed from the library; the page first says how many and asks you to confirm. If you are unsure, leave the proposal open.
 
 ### Does the entry already exist?
 

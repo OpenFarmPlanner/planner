@@ -90,7 +90,7 @@ Una proposta di nuova specie si trova nella scheda **Specie coltivate**. Decidil
 - **È una specie a sé:** **Approva**. Nella finestra **Approva specie coltivata** controlli i nomi nelle lingue richieste e il campo **Nome latino**.
 - **È un altro nome o una varietà:** occupati prima delle voci. Rifiuta i contributi aperti indicando sotto quale specie (e come quale varietà) si possono condividere di nuovo. Assegna correttamente le voci già visibili, nella biblioteca delle colture, con **Assegna un'altra specie coltivata** dal menu **Moderazione**; lì solo un admin può rinominare la varietà. Aggiungi l’altro nome come sinonimo o nome regionale con **Modifica specie coltivata**. Poi rifiuta la proposta.
 
-> **Attenzione:** **Rifiuta** su una proposta di specie ha effetto subito, senza conferma e senza annullamento. Le voci visibili di quella specie vengono rimosse dalla biblioteca. Se hai dubbi, lascia la proposta aperta.
+> **Attenzione:** **Rifiuta** su una proposta di specie non si può annullare. Le voci visibili di quella specie vengono rimosse dalla biblioteca; la pagina ne indica prima il numero e chiede conferma. Se hai dubbi, lascia la proposta aperta.
 
 ### La voce esiste già?
 
