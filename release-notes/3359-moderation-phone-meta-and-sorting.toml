@@ -1,0 +1,29 @@
+id = "3359-moderation-phone-meta-and-sorting"
+category = "improved"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Auf Smartphones zeigen Beitragszeilen Person und Datum, „Neue Antworten“ zeigt seine Anzahl und entfernte Kulturen sortieren bei Gleichstand nach Name."
+
+[text.en]
+summary = "Contribution rows show contributor and date on phones, “New replies” shows its count, and removed crops sort by name within equal reasons or dates."
+
+[text.fr]
+summary = "Sur téléphone, les lignes indiquent auteur et date, « Nouvelles réponses » affiche son nombre et les cultures supprimées sont triées par nom à valeur égale."
+
+[text.es]
+summary = "En móviles las filas muestran persona y fecha, «Respuestas nuevas» muestra su número y los cultivos eliminados se ordenan por nombre ante valores iguales."
+
+[text.it]
+summary = "Su telefono le righe mostrano persona e data, «Nuove risposte» indica il numero e le colture rimosse si ordinano per nome a parità di motivo o data."
+
+[text.pt]
+summary = "Em telemóveis, as linhas mostram pessoa e data, «Novas respostas» indica o número e as culturas removidas ordenam-se por nome em caso de valores iguais."
+
+[text.nl]
+summary = "Op telefoons tonen bijdragen persoon en datum, ‘Nieuwe antwoorden’ toont het aantal en verwijderde gewassen sorteren bij gelijke waarden op naam."
+
+[text.sv]
+summary = "På telefoner visar bidragsrader person och datum, ”Nya svar” visar antalet och borttagna grödor sorteras efter namn vid lika orsak eller datum."

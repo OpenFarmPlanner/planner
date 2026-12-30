@@ -2872,6 +2872,63 @@ describe('ChangeProposalQueue sorting (#3223)', () => {
     render(element(bulkProps()));
 
     expect(screen.queryByRole('combobox', { name: 'Sortieren nach' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('proposal-narrow-meta-1')).not.toBeInTheDocument();
+  });
+
+  it('shows contributor and descending dates in narrow rows at 375px when sorted by Datum (absteigend) (#3359)', async () => {
+    setViewportWidth(375);
+    const user = userEvent.setup();
+    render(element(bulkProps()));
+
+    expect(screen.getByTestId('proposal-narrow-meta-3')).toHaveTextContent('Anonym #12 · 2026-03-01');
+
+    await user.click(screen.getByRole('combobox', { name: 'Sortieren nach' }));
+    await user.click(screen.getByRole('option', { name: 'Datum (absteigend)' }));
+
+    expect(shownIds()).toEqual([4, 3, 2, 1]);
+    const metaLines = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-testid^="proposal-narrow-meta-"]'),
+      (node) => node.textContent,
+    );
+    expect(metaLines).toEqual([
+      'Ada · 2026-04-01',
+      'Anonym #12 · 2026-03-01',
+      'Ben · 2026-02-01',
+      'Zoe · 2026-01-01',
+    ]);
+  });
+
+  it.each([
+    ['pending', 'created_at', '2026-01-10T00:00:00Z', 'Anonym #968 · 2026-01-10'],
+    ['rejected', 'reviewed_at', '2026-12-17T00:00:00Z', 'Anonym #968 · 2026-12-17'],
+    ['new_replies', 'reply_waiting_since', '2026-12-20T00:00:00Z', 'Anonym #968 · 2026-12-20'],
+  ] as const)('shows contributor and the view date in narrow rows for the %s view (#3359)', (statusView, field, date, expected) => {
+    setViewportWidth(768);
+    const item = proposal({
+      id: 99,
+      status: statusView === 'rejected' ? 'rejected' : 'pending',
+      proposed_by_label: '',
+      contributor_id: 968,
+      created_at: '2026-01-10T00:00:00Z',
+      reviewed_at: '2026-02-02T00:00:00Z',
+      reply_waiting_since: '2026-03-03T00:00:00Z',
+      [field]: date,
+    });
+    render(element({ proposals: [item], statusView, onReopen: vi.fn() }));
+
+    expect(screen.getByTestId('proposal-narrow-meta-99')).toHaveTextContent(expected);
+  });
+
+  it('shows the count on "Neue Antworten" only when positive, leaving Offen and Abgelehnt without numbers (#3359)', () => {
+    const view = render(element({ onStatusViewChange: vi.fn(), newRepliesCount: 5 }));
+
+    expect(screen.getByRole('button', { name: 'Offen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abgelehnt' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Neue Antworten (5)' })).toBeInTheDocument();
+
+    view.rerender(element({ onStatusViewChange: vi.fn(), newRepliesCount: 0 }));
+    expect(screen.getByRole('button', { name: 'Neue Antworten' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Neue Antworten \(/ })).not.toBeInTheDocument();
   });
 });
 
