@@ -283,3 +283,14 @@ test('reads the shard count from the release workflow and rejects unknown argume
     { run: '12', report: null, check: true, force: false });
   for (const argv of [['--run', 'x'], ['--report'], ['--write']]) assert.throws(() => refresh.parseArguments(argv));
 });
+
+test('passes --allow-escape-sequences only when reading raw job logs', () => {
+  assert.deepEqual(
+    refresh.ghApiArgs('actions/runs/42'),
+    ['api', 'repos/OpenFarmPlanner/planner/actions/runs/42'],
+  );
+  assert.deepEqual(
+    refresh.ghApiArgs('actions/jobs/99/logs', { allowEscapeSequences: true }),
+    ['api', '--allow-escape-sequences', 'repos/OpenFarmPlanner/planner/actions/jobs/99/logs'],
+  );
+});

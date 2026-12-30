@@ -173,8 +173,12 @@ function shardJobs(jobs) {
   return complete ? shards.map(item => item.job) : null;
 }
 
-function gh(endpoint) {
-  return execFileSync('gh', ['api', `repos/${REPOSITORY}/${endpoint}`], {
+function ghApiArgs(endpoint, { allowEscapeSequences = false } = {}) {
+  return ['api', ...(allowEscapeSequences ? ['--allow-escape-sequences'] : []), `repos/${REPOSITORY}/${endpoint}`];
+}
+
+function gh(endpoint, options) {
+  return execFileSync('gh', ghApiArgs(endpoint, options), {
     encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
   });
 }
@@ -212,7 +216,10 @@ function main(argv) {
   const options = parseArguments(argv);
   const { run, jobs } = findRun(options.run, gh);
   const current = JSON.parse(fs.readFileSync(PROFILE_PATH, 'utf8'));
-  const measurement = measure(jobs.map(job => gh(`actions/jobs/${job.id}/logs`)), current);
+  const measurement = measure(
+    jobs.map(job => gh(`actions/jobs/${job.id}/logs`, { allowEscapeSequences: true })),
+    current,
+  );
   const discovered = listTests(path.resolve(__dirname, '../../frontend'));
   const fresh = buildProfile(discovered, measurement, { run_url: run.html_url, head_sha: run.head_sha });
   const total = shardCount(fs.readFileSync(WORKFLOW_FILE_PATH, 'utf8'));
@@ -235,4 +242,5 @@ if (require.main === module) {
 }
 module.exports = {
   parseLog, measure, buildProfile, predict, assess, report, eligibleRun, shardJobs, findRun, shardCount, parseArguments,
+  ghApiArgs,
 };
