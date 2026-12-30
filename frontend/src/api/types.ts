@@ -4963,7 +4963,12 @@ export type NotificationType =
   /** One per package of crop-library changes a moderator's token prepared (#2931). */
   | 'crop_library_change_package'
   /** Seven-day expiry reminder for project API tokens (#3161). */
-  | 'api_token_expiring';
+  | 'api_token_expiring'
+  /** Public community board notifications (#2930). */
+  | 'community_topic_created'
+  | 'community_topic_reply'
+  | 'community_topic_status'
+  | 'community_voted_topic_status';
 
 export type NotificationTargetType =
   | 'crop'
@@ -4972,6 +4977,7 @@ export type NotificationTargetType =
   | 'public_library_moderation'
   | 'public_crop_contribution'
   | 'api_tokens'
+  | 'community_topic'
   | '';
 
 export interface AppNotification {

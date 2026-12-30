@@ -232,6 +232,7 @@ INSTALLED_APPS = [
     'farm',
     'accounts',
     'notifications',
+    'community',
 ]
 
 # django-debug-toolbar is a local-development-only dependency (PDM group
@@ -713,6 +714,12 @@ CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED = _env_bool(
     'CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED', 'False',
 )
 
+# Public writing and voting on the community board (#2930). Off by default
+# everywhere: posts are public at once, so switch it on in production only
+# together with the board's UI and legal texts (#1286). Reading and taking
+# posts down keep working while it is off; see docs/community-board.md.
+COMMUNITY_BOARD_WRITING_ENABLED = _env_bool('COMMUNITY_BOARD_WRITING_ENABLED', 'False')
+
 # Caps how many of one account's public-crop-library proposals may sit in
 # PublicCropChangeProposal.STATUS_PENDING at once — see
 # farm.crops.moderation.pending_queue_limit_exceeded and
@@ -794,6 +801,17 @@ REST_FRAMEWORK = {
             'THROTTLE_PUBLIC_CROP_TRADE_NAME_WRITE', '30/hour',
         ),
         'public_crop_report': _env_str('THROTTLE_PUBLIC_CROP_REPORT', '20/hour'),
+        # Community board (docs/community-board.md), per user: new topics,
+        # replies and edits, votes.
+        'community_topic': _validate_throttle_rate(
+            'THROTTLE_COMMUNITY_TOPIC', _env_str('THROTTLE_COMMUNITY_TOPIC', '10/hour'),
+        ),
+        'community_post': _validate_throttle_rate(
+            'THROTTLE_COMMUNITY_POST', _env_str('THROTTLE_COMMUNITY_POST', '60/hour'),
+        ),
+        'community_vote': _validate_throttle_rate(
+            'THROTTLE_COMMUNITY_VOTE', _env_str('THROTTLE_COMMUNITY_VOTE', '120/hour'),
+        ),
         'client_error_report': _env_str('THROTTLE_CLIENT_ERROR_REPORT', '10/hour'),
         'client_error_report_global': _env_str('THROTTLE_CLIENT_ERROR_REPORT_GLOBAL', '60/hour'),
         'crop_bulk_delete_user': _env_str('THROTTLE_CROP_BULK_DELETE_USER', '20/minute'),

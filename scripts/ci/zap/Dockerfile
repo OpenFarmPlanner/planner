@@ -6,6 +6,7 @@ COPY --chown=10001:10001 backend/pyproject.toml backend/pdm.lock backend/README.
 RUN pdm sync --prod --no-self
 COPY --chown=10001:10001 backend/manage.py ./
 COPY --chown=10001:10001 backend/accounts ./accounts
+COPY --chown=10001:10001 backend/community ./community
 COPY --chown=10001:10001 backend/config ./config
 COPY --chown=10001:10001 backend/crops ./crops
 COPY --chown=10001:10001 backend/farm ./farm

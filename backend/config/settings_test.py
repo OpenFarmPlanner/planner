@@ -23,6 +23,9 @@ TURNSTILE_SECRET_KEY = ''
 # risk-based contribution flow (#2419) enable it with override_settings.
 CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED = False
 
+# Off as in production by default; community tests enable it with override_settings.
+COMMUNITY_BOARD_WRITING_ENABLED = False
+
 # Tests run on in-memory SQLite by default. TEST_DB_ENGINE=postgres runs them
 # against PostgreSQL instead (connection from the DB_* variables, as in
 # settings.py), which the CI job for PostgreSQL-only behavior uses: row locks

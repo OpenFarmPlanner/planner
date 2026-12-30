@@ -10,12 +10,14 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from accounts.data_export import (
     PROJECT_EXPORT_DOMAINS,
     PROJECT_EXPORT_EXCLUSIONS,
     build_personal_data_export,
 )
+from community.models import CommunityReply, CommunityTopic, CommunityVote
 from crops.models import CropSpecies, PlantHealthEntry, PublicLibraryModeratorRequest
 from farm.models import (
     Bed,
@@ -250,6 +252,31 @@ class AccountDataExportTest(TestCase):
         self.assertEqual(proposal['contributor_note'], 'note mine')
         self.assertEqual(proposal['rejected_new_entry_values'], {'notes': 'mine'})
         self.assertNotIn('_internal', json.dumps(proposal))
+
+    def test_community_posts_and_votes_are_limited_to_the_user(self) -> None:
+        for author, tag in ((self.user, 'mine'), (self.other, 'theirs')):
+            topic = CommunityTopic.objects.create(
+                title=tag, body=tag, search_title=tag, category='bug', status='reported',
+                created_by=author, deleted_at=timezone.now(), deleted_by=self.other,
+            )
+            CommunityReply.objects.create(
+                topic=topic, body=tag, created_by=author, deleted_by=self.other,
+            )
+            CommunityVote.objects.create(topic=topic, user=author)
+
+        export = self._export()
+
+        topic, reply, vote = (
+            export[key][0] for key in ('community_topics', 'community_replies', 'community_votes')
+        )
+        self.assertEqual((topic['title'], topic['body'], reply['body']), ('mine',) * 3)
+        self.assertEqual(set(vote), {'id', 'topic_id', 'created_at'})
+        self.assertEqual(vote['topic_id'], topic['id'])
+        for key in ('community_topics', 'community_replies', 'community_votes'):
+            self.assertEqual(len(export[key]), 1, key)
+            self.assertFalse(
+                {'created_by_id', 'deleted_by_id', 'user_id', 'search_title'} & set(export[key][0]),
+            )
 
     def test_prepared_changes_are_exported_and_tolerate_malformed_data(self) -> None:
         package = PublicCropChangePackage.objects.create(prepared_by=self.user)

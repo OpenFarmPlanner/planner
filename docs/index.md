@@ -139,6 +139,10 @@ for step-by-step procedures of recurring tasks, see the skills in
   `Poire jaune`, backend built), and the proposal for recognising a variety
   across languages: trait catalogue and variety list, a similarity-based
   suggestion when publishing or linking, and merging duplicates.
+- **[Community Board](./community-board.md)** — the public community board
+  backend (bug reports, ideas, questions, replies, votes, moderation
+  permission, `COMMUNITY_BOARD_WRITING_ENABLED` feature flag, privacy
+  boundaries, notifications, account deletion and data export).
 - **[In-App Notifications](./notifications.md)** — the generic
   `Notification` model and topbar bell: why the stored text is English while
   the UI is German, how a new notification kind is added, and the two

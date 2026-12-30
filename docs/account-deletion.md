@@ -73,6 +73,8 @@ never by matching a name or label (#1891).
 | `AccountTrustProfile` and `AccountTrustTransition` about the account (#2419) | Deleted, current and superseded decisions and their reasons included (`accounts.trust.erase_trust_data_of_account`). The subject reference also cascades, so deleting the account row any other way deletes them too (#2531). |
 | `AccountTrustTransition` decided by the account, `CropLibraryPublicationSwitchEvent` changed by it | Kept for the other accounts' current state and justification; the actor reference is cleared. Superseded ones expire six calendar months after supersession like all trust history ([account-trust-levels.md](./account-trust-levels.md#retention-of-trust-and-moderation-data)). |
 | The account's email addresses inside the remaining trust and switch reasons | Replaced by `[…]` (exact, case-insensitive match of `User.email` and its `EmailAddress` rows). Names are not matched; moderators are asked not to name other accounts in reasons. |
+| `CommunityTopic` and `CommunityReply` (#2930) | Kept with `created_by` and `deleted_by` cleared (`SET_NULL`). Public views show no name. |
+| `CommunityVote` (#2930) | Deleted (cascade). |
 | `Feedback` | Message, route and project name stay for product evaluation. On the account's feedback, and on anonymous feedback whose contact address exactly matches one of its addresses (case-insensitive), the account link, contact address and contact consent are cleared. |
 | Django admin `LogEntry` by the account | Deleted (cascade). |
 | Django admin `LogEntry` about the account or the rows deleted with it | Deleted; their `object_repr` copies the address or username. |

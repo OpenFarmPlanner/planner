@@ -533,3 +533,62 @@ describe('moderator role notifications (#2923)', () => {
     expect(getNotificationLink(notification(type))).toBe(path);
   });
 });
+
+describe('community board notifications (#2930)', () => {
+  const communityNotification = (
+    notification_type: AppNotification['notification_type'],
+    context: Record<string, string>,
+  ): AppNotification => ({
+    id: 201,
+    notification_type,
+    message: 'English fallback',
+    context,
+    target_type: 'community_topic',
+    target_id: 17,
+    is_read: false,
+    created_at: new Date().toISOString(),
+  });
+
+  it('localizes new topic and reply notifications with the resolved title', () => {
+    const { unmount } = render(
+      <NotificationItemContent
+        notification={communityNotification('community_topic_created', { title: 'Fruchtfolge-Filter' })}
+      />,
+    );
+    expect(screen.getByText('Neues Thema im Community-Forum: „Fruchtfolge-Filter“')).toBeInTheDocument();
+    unmount();
+
+    render(
+      <NotificationItemContent
+        notification={communityNotification('community_topic_reply', { title: 'Fruchtfolge-Filter' })}
+      />,
+    );
+    expect(screen.getByText('Neue Antwort zu deinem Thema „Fruchtfolge-Filter“')).toBeInTheDocument();
+  });
+
+  it('localizes author and voter status variants and falls back neutrally for unknown statuses', () => {
+    const { unmount } = render(
+      <NotificationItemContent
+        notification={communityNotification('community_topic_status', { title: 'Ernte-Export', status: 'fixed' })}
+      />,
+    );
+    expect(screen.getByText('Dein Thema „Ernte-Export“ wurde als behoben markiert.')).toBeInTheDocument();
+    unmount();
+
+    const { unmount: unmountVoted } = render(
+      <NotificationItemContent
+        notification={communityNotification('community_voted_topic_status', { title: 'Ernte-Export', status: 'implemented' })}
+      />,
+    );
+    expect(screen.getByText('Das Thema „Ernte-Export“, für das du gestimmt hast, wurde umgesetzt.')).toBeInTheDocument();
+    unmountVoted();
+
+    render(
+      <NotificationItemContent
+        notification={communityNotification('community_topic_status', { title: 'Ernte-Export', status: 'future_status' })}
+      />,
+    );
+    expect(screen.getByText('Der Status deines Themas „Ernte-Export“ wurde geändert.')).toBeInTheDocument();
+  });
+});
+

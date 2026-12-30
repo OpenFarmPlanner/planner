@@ -52,6 +52,11 @@ class Notification(models.Model):
     TYPE_CROP_LIBRARY_CHANGE_PACKAGE = 'crop_library_change_package'
     # Seven-day expiry reminder for project API tokens (#3161).
     TYPE_API_TOKEN_EXPIRING = 'api_token_expiring'
+    # Community board (#2930); the topic title is added when the list is read.
+    TYPE_COMMUNITY_TOPIC_CREATED = 'community_topic_created'
+    TYPE_COMMUNITY_TOPIC_REPLY = 'community_topic_reply'
+    TYPE_COMMUNITY_TOPIC_STATUS = 'community_topic_status'
+    TYPE_COMMUNITY_VOTED_TOPIC_STATUS = 'community_voted_topic_status'
     TYPE_CHOICES = [
         (TYPE_CROP_SPECIES_PROPOSAL_ACCEPTED, 'Crop species proposal accepted'),
         (TYPE_CROP_SPECIES_PROPOSAL_REJECTED, 'Crop species proposal rejected'),
@@ -78,6 +83,10 @@ class Notification(models.Model):
         (TYPE_CONTRIBUTION_INTERNAL_NOTE, 'Internal note on a contribution'),
         (TYPE_CROP_LIBRARY_CHANGE_PACKAGE, 'Crop library changes prepared for confirmation'),
         (TYPE_API_TOKEN_EXPIRING, 'API token expiring soon'),
+        (TYPE_COMMUNITY_TOPIC_CREATED, 'New community topic'),
+        (TYPE_COMMUNITY_TOPIC_REPLY, 'Reply to an own community topic'),
+        (TYPE_COMMUNITY_TOPIC_STATUS, 'Status change of an own community topic'),
+        (TYPE_COMMUNITY_VOTED_TOPIC_STATUS, 'Status change of a voted community topic'),
     ]
 
     TARGET_CROP = 'crop'
@@ -88,6 +97,7 @@ class Notification(models.Model):
     TARGET_CONTRIBUTION = 'public_crop_contribution'
     # API tokens section in account settings (#3161).
     TARGET_API_TOKENS = 'api_tokens'
+    TARGET_COMMUNITY_TOPIC = 'community_topic'
     TARGET_TYPE_CHOICES = [
         (TARGET_CROP, 'Project crop'),
         (TARGET_PUBLIC_CROP, 'Public crop'),
@@ -95,6 +105,7 @@ class Notification(models.Model):
         (TARGET_PUBLIC_LIBRARY_MODERATION, 'Public library moderation queue'),
         (TARGET_CONTRIBUTION, 'Crop library contribution'),
         (TARGET_API_TOKENS, 'API tokens in account settings'),
+        (TARGET_COMMUNITY_TOPIC, 'Community topic'),
     ]
 
     recipient = models.ForeignKey(

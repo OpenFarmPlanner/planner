@@ -17,6 +17,7 @@ from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sessions.backends.db import SessionStore
 from django.contrib.sessions.models import Session
@@ -35,6 +36,7 @@ from accounts.models import (
     UserProjectSettings,
 )
 from accounts.services import finalize_account_deletion
+from community.services import add_vote, create_reply, create_topic, delete_reply
 from crops.models import CropSpecies, PublicLibraryModeratorRequest
 from crops.permissions import grant_public_library_moderator_access
 from farm.history.project_restore import (
@@ -543,6 +545,39 @@ class PublicLibraryTests(DanglingReferenceMixin, APITestCase):
         )
         self.assertEqual(self.proposal.proposed_by_id, self.contributor.pk)
         self.assert_no_reference_to(moderator_id)
+
+
+class CommunityBoardTests(DanglingReferenceMixin, APITestCase):
+    def test_posts_stay_without_a_name_and_votes_are_gone(self) -> None:
+        user = User.objects.create_user(username='bob', email='bob@example.com')
+        reader = User.objects.create_user(username='reader', email='reader@example.com')
+        PublicProfile.objects.create(user=user, public_display_name='Bob Public')
+        topic = create_topic(author=user, title='Crash', body='Steps', category='bug')
+        create_reply(topic.pk, author=user, body='More details')
+        create_reply(topic.pk, author=reader, body='Same here')
+        removed = create_reply(topic.pk, author=reader, body='Spam')
+        user.user_permissions.add(Permission.objects.get(codename='moderate_community'))
+        delete_reply(removed.pk, user=User.objects.get(pk=user.pk))
+        for voter in (user, reader):
+            add_vote(topic.pk, user=voter)
+        user_id = user.pk
+
+        finalize_account_deletion(deletion=_schedule(user))
+
+        self.assert_no_reference_to(user_id)
+        client = APIClient()
+        detail = client.get(f'{API}/community/topics/{topic.pk}/')
+        replies = client.get(f'{API}/community/topics/{topic.pk}/replies/')
+        self.assertEqual((detail.data['title'], detail.data['body']), ('Crash', 'Steps'))
+        self.assertEqual(detail.data['vote_count'], 1)
+        for post in (detail.data, replies.data['results'][0]):
+            self.assertEqual(
+                (post['created_by_label'], post['created_by_anonymous_number']), ('', None),
+            )
+        self.assertFalse(replies.data['results'][0]['is_topic_starter'])
+        self.assertEqual(replies.data['results'][0]['body'], 'More details')
+        self.assertEqual(replies.data['results'][2]['deletion_kind'], 'unknown')
+        self.assertNotIn('Bob', f'{detail.content}{replies.content}')
 
 
 class LegacyAnonymizedAccountTests(DanglingReferenceMixin, TestCase):

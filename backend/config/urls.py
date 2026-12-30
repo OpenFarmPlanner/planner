@@ -67,6 +67,7 @@ urlpatterns = [
     path(_with_prefix('api/crop-library-tokens/'), include('crops.token_urls')),
     path(_with_prefix('api/public-library/'), include('crops.moderation_urls')),
     path(_with_prefix('api/notifications/'), include('notifications.urls')),
+    path(_with_prefix('api/community/'), include('community.urls')),
 ]
 
 legacy_prefix = 'openfarmplanner'
@@ -82,6 +83,7 @@ if getattr(settings, 'URL_PREFIX', '').strip('/') != legacy_prefix:
         path(f'{legacy_prefix}/api/crop-library-tokens/', include('crops.token_urls')),
         path(f'{legacy_prefix}/api/public-library/', include('crops.moderation_urls')),
         path(f'{legacy_prefix}/api/notifications/', include('notifications.urls')),
+        path(f'{legacy_prefix}/api/community/', include('community.urls')),
     ]
 
 if getattr(settings, 'DEBUG', False) and getattr(settings, 'E2E_TEST_TOKEN', ''):

@@ -1,17 +1,23 @@
-"""Per-thread pseudonyms for public crop library authors without a public name.
+"""Per-thread pseudonyms for public authors without a public name.
 
 Authors who never set ``PublicProfile.public_display_name`` are shown as
 "Anonymous N". The number is scoped to one discussion topic (or one library
 entry's revision history) and assigned in order of the author's first
 contribution there, so it cannot link the same person across topics or
-entries. See docs/crop-library-architecture.md.
+entries. Crop discussions and the community board share the rule. See
+docs/crop-library-architecture.md.
 """
 
+from __future__ import annotations
+
 from collections.abc import Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from accounts.public_identity import get_public_user_label
-from farm.models import PublicCropDiscussionComment, PublicCropDiscussionTopic
+from farm.models import PublicCropDiscussionTopic
+
+if TYPE_CHECKING:
+    from community.models import CommunityTopic
 
 
 def has_public_name(user: Any) -> bool:
@@ -36,13 +42,13 @@ def number_anonymous_authors(authors_in_order: Iterable[Any]) -> dict[int, int]:
 
 
 def number_topic_authors(
-    topic: PublicCropDiscussionTopic,
-    comments: Iterable[PublicCropDiscussionComment] | None = None,
+    topic: PublicCropDiscussionTopic | CommunityTopic,
+    comments: Iterable[Any] | None = None,
 ) -> dict[int, int]:
     """Pseudonym numbers for a topic; the topic starter always comes first.
 
     Pass the topic's already loaded comments (deleted ones included) to avoid
-    a query; otherwise they are fetched once.
+    a query; otherwise the comments of a crop discussion are fetched once.
     """
     if comments is None:
         comments = topic.comments.select_related('created_by__public_profile').order_by('created_at', 'id')

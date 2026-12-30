@@ -243,6 +243,19 @@ the situation rather than in `crops.services`:
   `expires_at` (formatted in the reader's locale by `notificationDisplay.ts`).
   No emails.
 
+- `community.notifications` (#2930) produces the public community board
+  notifications (`target_type = 'community_topic'`, `target_id = topic.pk`,
+  never naming any person and never notifying an actor about their own action):
+  `community_topic_created` to active `community.moderate_community` holders,
+  `community_topic_reply` to the topic author (at most one unread row per
+  topic, bumping `created_at` on further replies), `community_topic_status` to
+  the author on any status change (`context.status`), and
+  `community_voted_topic_status` to voters on final outcomes (`fixed`,
+  `implemented`, `closed`, `not_planned`). Topic titles are resolved on read by
+  `resolve_topic_titles` so edited titles stay current, and
+  `delete_notifications_of_topic` deletes all notifications for a deleted
+  topic. See [community-board.md](./community-board.md#notifications).
+
 The moderation-queue producers all use
 `target_type = Notification.TARGET_PUBLIC_LIBRARY_MODERATION`,
 which the frontend resolves to `/app/public-library-moderation`. There is no
