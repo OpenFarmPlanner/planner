@@ -30,6 +30,7 @@ from farm.models import (
     Season,
 )
 from farm.models.measurement_fields import MeasurementDecimalField
+from farm.planning.crop_layout_conversion import _part_positions
 from farm.services.bed_capacity import SuccessionRule, planned_area_shortage
 from farm.services.harvests import divide_by_plant_count
 from farm.services.plant_count import compute_plan_plant_count
@@ -105,6 +106,16 @@ class MeasurementNotationTest(SimpleTestCase):
         }
         multiples = (127, 254, 381)
         self.assertEqual(exact, {(row, plant) for row in multiples for plant in multiples})
+
+    def test_converted_rows_keep_spacings_in_inches(self) -> None:
+        layout = {'kind': 'rows', 'x_m': 0, 'y_m': 0, 'width_m': '0.762', 'length_m': '0.3048'}
+        positions = _part_positions(layout, 4 * INCH, 10 * INCH)
+        self.assertEqual(positions[:3], [(0.127, 0.0508), (0.127, 0.1524), (0.127, 0.254)])
+        metric = {**layout, 'width_m': '0.75', 'length_m': '0.30'}
+        self.assertEqual(
+            _part_positions(metric, Decimal('0.125'), Decimal('0.25'))[:2],
+            [(0.12, 0.09), (0.12, 0.21)],
+        )
 
     def test_split_harvest_keeps_the_exact_total(self) -> None:
         for total in (3 * POUND, Decimal('5'), Decimal('0.004')):
@@ -215,6 +226,67 @@ class MeasurementRoundTripTest(ProjectApiTestCase):
         stored = PlantingPlan.objects.get(pk=plan['id'])
         rule = SuccessionRule.for_project(self.project)
         self.assertIsNone(planned_area_shortage(stored, stored.bed, rule))
+
+    def _filled(self, bed: dict, **layout: Any) -> dict:
+        return self._plan(bed, area_usage_sqm=str(SQUARE_FOOT), layout={
+            'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': '0.762', 'length_m': '30.48', **layout,
+        })
+
+    def test_a_layout_fills_a_bed_measured_in_feet(self) -> None:
+        bed = self._bed()
+        plan = self._filled(bed)
+        self.assertEqual(Decimal(plan['area_usage_sqm']) / SQUARE_FOOT, 250)
+        self.assertEqual(plan['layout']['width_m'], '0.762')
+        self.assertEqual(plan['layout']['length_m'], '30.48')
+        overbooked = self.client.post(f'{API}/planting-plans/', {
+            'crop': self.crop.pk, 'bed': bed['id'], 'planting_date': '2026-05-01',
+            'area_usage_sqm': str(SQUARE_FOOT),
+        }, format='json')
+        self.assertEqual(overbooked.data['code'], 'layout_bed_capacity', overbooked.data)
+
+    def test_the_free_area_beside_a_layout_can_be_allocated(self) -> None:
+        """The exact free area passes the server's capacity check, on create and on update."""
+        bed = self._bed()
+        self._filled(bed, length_m='15.24')
+        free = Decimal(bed['area_sqm']) - 125 * SQUARE_FOOT
+        plan = self._plan(bed, area_usage_sqm=str(free))
+        url = f'{API}/planting-plans/{plan["id"]}/'
+        self.assertEqual(Decimal(plan['area_usage_sqm']) / SQUARE_FOOT, 125)
+        smaller = self.client.patch(url, {'area_usage_sqm': str(SQUARE_FOOT)}, format='json')
+        self.assertEqual(smaller.status_code, 200, smaller.data)
+        full = self.client.patch(url, {'area_usage_sqm': str(free)}, format='json')
+        self.assertEqual(full.status_code, 200, full.data)
+        over = self.client.patch(
+            url, {'area_usage_sqm': str(free + SQUARE_FOOT / 100)}, format='json',
+        )
+        self.assertEqual(over.data['code'], 'layout_bed_capacity', over.data)
+
+    def test_rows_in_inches_fill_the_bed(self) -> None:
+        self.crop.row_spacing_m, self.crop.distance_within_row_m = 0.254, 0.1016
+        self.crop.save()
+        plan = self._filled(
+            self._bed(), kind='rows', direction='along_length', procedural=True,
+            plant_diameter_m='0.1016', margin_width_m='0.127',
+        )
+        self.assertEqual((plan['row_count'], plan['plants_count']), (3, 900))
+        layout = plan['layout']
+        self.assertEqual(layout['plant_diameter_m'], '0.1016')
+        self.assertEqual(layout['margin_width_m'], '0.127')
+
+    def test_metric_layouts_keep_their_notation(self) -> None:
+        self.crop.row_spacing_m, self.crop.distance_within_row_m = 0.25, 0.25
+        self.crop.save()
+        bed = self._create('beds', name='Metric', field=self.field.pk, length_m=8, width_m=1.2)
+        plan = self._filled(
+            bed, kind='rows', direction='along_length', procedural=True,
+            width_m=1.2, length_m=2.5, margin_width_m=0.125, plant_diameter_m=0.3,
+        )
+        self.assertEqual(plan['area_usage_sqm'], '3.00')
+        self.assertEqual(plan['layout'], {
+            'kind': 'rows', 'direction': 'along_length', 'procedural': True,
+            'x_m': '0.00', 'y_m': '0.00', 'width_m': '1.20', 'length_m': '2.50',
+            'margin_m': None, 'margin_width_m': '0.125', 'plant_diameter_m': '0.30',
+        })
 
     def test_a_size_limit_names_the_exact_area(self) -> None:
         parcel = self._create(

@@ -12,13 +12,16 @@ from farm.history.records import (
     record_entity_revision,
     start_batch_operation,
 )
+from farm.measurements import LENGTH_PLACES
 from farm.models import BatchOperation, EntityRevision, PlantingPlan
 from farm.services.crop_inheritance import lock_crop_project
 
 from .individual_graphic import (
+    METRIC_COORDINATE_PLACES,
     FiniteCoordinate,
     GraphicSceneSerializer,
     IndividualGraphicConflict,
+    coordinate_places_field,
     geometry_changed,
     lock_graphic_scene,
     plan_parent_key,
@@ -41,11 +44,13 @@ class IndividualTranslationSerializer(serializers.Serializer):
     scene = GraphicSceneSerializer(required=False)
     dx_m = FiniteCoordinate()
     dy_m = FiniteCoordinate()
+    coordinate_places = coordinate_places_field()
 
     def validate(self, attrs):
         if len(set(attrs['stems'])) != len(attrs['stems']):
             raise serializers.ValidationError('Include each selected stem only once.')
-        attrs['dx_m'], attrs['dy_m'] = round(attrs['dx_m'], 2), round(attrs['dy_m'], 2)
+        places = attrs.get('coordinate_places', METRIC_COORDINATE_PLACES)
+        attrs['dx_m'], attrs['dy_m'] = round(attrs['dx_m'], places), round(attrs['dy_m'], places)
         if not attrs['dx_m'] and not attrs['dy_m']:
             raise serializers.ValidationError('Enter a nonzero translation.')
         return attrs
@@ -129,7 +134,11 @@ def translate_individual_stems(project, plan, data, *, user, actor_label):
     if area is not None and area.across:
         dx, dy = dy, -dx
     positions = [
-        {**stem, 'x_m': round(stem['x_m'] + dx, 2), 'y_m': round(stem['y_m'] + dy, 2)}
+        {
+            **stem,
+            'x_m': round(stem['x_m'] + dx, LENGTH_PLACES),
+            'y_m': round(stem['y_m'] + dy, LENGTH_PLACES),
+        }
         if stem['id'] in selected else stem for stem in plan.individual_positions
     ]
     if not positions_fit_parent(parent, positions):

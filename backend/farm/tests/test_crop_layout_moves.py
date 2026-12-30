@@ -73,6 +73,13 @@ class CropLayoutFixture(ProjectApiTestCase):
 
 
 class CropLayoutMovesTest(CropLayoutFixture):
+    def test_a_move_in_feet_keeps_the_exact_offset(self):
+        self.members = [self.area]
+        saved = self.move(dx='0.6096', dy='0.003048')
+        self.assertEqual(saved.status_code, 200, saved.data)
+        layout = saved.json()['members'][0]['layout']
+        self.assertEqual((layout['x_m'], layout['y_m']), (0.6096, 0.003048))
+
     def test_group_can_enter_each_others_old_footprint_and_undo_exactly(self):
         before = self.snapshots()
         saved = self.move()
@@ -329,6 +336,15 @@ class WholeLayoutTransferTest(CropLayoutFixture):
         return self.move(
             dx=dx, dy=0, destination_bed=self.target.pk, graphic_scene=self.scene, **changes,
         )
+
+    def test_a_transfer_in_feet_keeps_the_exact_offset(self):
+        for dx, expected in (('5.3048', 0.3048), ('5.01', 0.01)):
+            with self.subTest(dx=dx):
+                moved = self.transfer(dx=dx)
+                self.assertEqual(moved.status_code, 200, moved.data)
+                self.assertEqual(moved.json()['members'][0]['layout']['x_m'], expected)
+                self.revert(moved.json()['batch_id'])
+                self.rows.refresh_from_db()
 
     def test_move_rotated_rows_and_reverse_the_original_plan_with_its_task(self):
         self.rows.layout.update(width_m=0.5, length_m=1)

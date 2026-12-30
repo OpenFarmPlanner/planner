@@ -9,6 +9,7 @@ wherever they are read. Design and precision table: docs/units.md.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from decimal import ROUND_DOWN, Decimal
 
 LENGTH_PLACES = 6
@@ -16,6 +17,8 @@ AREA_PLACES = 10
 QUANTITY_PLACES = 12
 
 _HUNDREDTH_FOOT_M = Decimal('0.003048')
+_HUNDREDTH_SQUARE_FOOT_M2 = Decimal('0.0009290304')
+_CENTIMETRE = Decimal('0.01')
 # 0.005 in: the coarsest step that holds every 1/8 in and every 0.01 in.
 _INCH_STEP_M = Decimal('0.000127')
 # Far beyond any growing area, but small enough for exact decimal arithmetic.
@@ -88,3 +91,47 @@ def area_from_sides(length_m: float, width_m: float, metric_places: int) -> Deci
     if exact is not None:
         return trim_measurement(exact, metric_places)
     return Decimal(str(length_m * width_m)).quantize(Decimal(1).scaleb(-metric_places))
+
+
+def is_whole_centimetres(length_m: float | Decimal) -> bool:
+    return Decimal(str(length_m)) % _CENTIMETRE == 0
+
+
+def is_inch_length(length_m: float | Decimal) -> bool:
+    """Whether a length is a whole number of 0.005 in, as every 1/8 in and 0.01 ft is."""
+    return _on_grid(float(length_m), _INCH_STEP_M)
+
+
+# A strip side has nine decimals, so its area misses the allocated one by less than this.
+_STRIP_AREA_NOISE_M2 = Decimal('0.0000001')
+
+
+def _exact_rectangle_area(width_m: Decimal, length_m: Decimal) -> Decimal | None:
+    exact = foot_grid_area(float(length_m), float(width_m))
+    if exact is not None:
+        return exact
+    if is_whole_centimetres(width_m) and is_whole_centimetres(length_m):
+        return None
+    area = width_m * length_m
+    if abs(area - area.quantize(_CENTIMETRE)) <= _STRIP_AREA_NOISE_M2:
+        return None
+    exact = inch_spacing_area(Decimal(1), float(width_m), float(length_m))
+    if exact is not None:
+        return exact
+    entered = (area / _HUNDREDTH_SQUARE_FOOT_M2).to_integral_value() * _HUNDREDTH_SQUARE_FOOT_M2
+    return entered if abs(area - entered) <= _STRIP_AREA_NOISE_M2 else None
+
+
+def rectangles_area(sides: Iterable[tuple[Decimal, Decimal]]) -> Decimal:
+    """The area of one crop layout: exact when all its rectangles are measured in feet or inches.
+
+    Also exact for the strip of an area allocated in ft². Decided by the sides
+    alone; anything else is rounded to 0.01 m². Twin of ``rectanglesArea`` in
+    ``planting-plans/plantLayouts.ts``, pinned by ``tests/fixtures/plant_layouts.json``.
+    """
+    rectangles = list(sides)
+    exact = [_exact_rectangle_area(width, length) for width, length in rectangles]
+    known = [area for area in exact if area is not None]
+    if len(known) == len(rectangles):
+        return trim_measurement(sum(known, Decimal(0)), 2)
+    return sum((width * length for width, length in rectangles), Decimal(0)).quantize(_CENTIMETRE)

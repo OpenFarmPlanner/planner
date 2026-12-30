@@ -231,6 +231,38 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(redone.status_code, 200, redone.data)
         self.assertEqual(self.client.get(detail).json()['individual_positions'], expected)
 
+    def test_positions_in_feet_keep_finer_decimals_only_when_requested(self):
+        """Stems keep distances in inches; other requests round to centimetres (#3231)."""
+        scene = self.graphic_scene()
+        original = self.create_plan(individual_positions=[
+            {'x_m': 4, 'y_m': 4}, {'x_m': 4.1016, 'y_m': 9.144},
+        ]).json()
+        first, second = original['individual_positions']
+        self.assertEqual((second['x_m'], second['y_m']), (4.1016, 9.144))
+        detail = f"{URL}{original['id']}/"
+        data = {'placement_updated_at': original['updated_at'], 'scene': scene,
+                'stems': [second['id']], 'dx_m': 0.3048, 'dy_m': 0}
+        exact = self.client.post(
+            f'{detail}graphic-translation/', {**data, 'coordinate_places': 6}, format='json',
+        ).json()['plan']
+        self.assertEqual(exact['individual_positions'][1]['x_m'], 4.4064)
+        data['placement_updated_at'] = exact['updated_at']
+        metric = self.client.post(f'{detail}graphic-translation/', data, format='json')
+        self.assertEqual(metric.json()['plan']['individual_positions'][1]['x_m'], 4.7064)
+
+        move = {'scene': scene, 'stem': first['id'],
+                'point': self.graphic_point(self.field, 4.1016, 4),
+                'placement_updated_at': metric.json()['plan']['updated_at']}
+        for places, expected in ((6, 4.1016), (None, 4.1)):
+            with self.subTest(places=places):
+                moved = self.client.post(f'{detail}graphic-move/', {
+                    **move, **({'coordinate_places': places} if places else {}),
+                }, format='json')
+                self.assertEqual(moved.status_code, 200, moved.data)
+                plan = self.client.get(detail).json()
+                self.assertEqual(plan['individual_positions'][0]['x_m'], expected)
+                move['placement_updated_at'] = plan['updated_at']
+
     def test_graphic_group_does_not_merge_into_another_selected_source(self):
         scene = self.graphic_scene()
         first = self.create_plan(individual_positions=[{'x_m': 0.5, 'y_m': 3}]).json()
@@ -1633,7 +1665,7 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
             {'individual_positions': [{'x_m': -1, 'y_m': 0}]},
             {'individual_positions': [{'x_m': 12.01, 'y_m': 4}]},
             {'individual_positions': [{'x_m': 'NaN', 'y_m': 5}]},
-            {'individual_positions': [{'x_m': 2.125, 'y_m': 4}]},
+            {'individual_positions': [{'x_m': 2.1234567, 'y_m': 4}]},
             {'individual_positions': [{'id': str(uuid4()), 'x_m': 2, 'y_m': 4}]},
         ):
             with self.subTest(invalid=invalid):

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from django.test import SimpleTestCase
 
+from farm.measurements import rectangles_area
 from farm.services.plant_count import plants_in_rows
 from farm.services.plant_layouts import (
     generate_rows,
@@ -88,6 +89,28 @@ class GenerateRowsFixtureTests(SimpleTestCase):
                 self.assertGreaterEqual(fitted_rows(spacing), row_count)
                 if row_count > 1:
                     self.assertLess(fitted_rows(spacing + Decimal('0.001')), row_count)
+
+
+class FeetAndInchesFixtureTests(SimpleTestCase):
+    """Layouts measured in feet keep their exact size like the frontend's (#3231)."""
+
+    def test_allocates_the_area_of_the_fixture(self) -> None:
+        for case in FIXTURE['rectanglesArea']:
+            with self.subTest(case=case):
+                sides = [(Decimal(width), Decimal(length)) for width, length in case['sides']]
+                self.assertEqual(rectangles_area(sides), Decimal(case['area_sqm']))
+
+    def test_metric_areas_keep_two_decimals(self) -> None:
+        area = rectangles_area([(Decimal('0.75'), Decimal('30'))])
+        self.assertEqual(str(area), '22.50')
+
+    def test_bounds_the_parts_like_the_frontend(self) -> None:
+        names = ('x_m', 'y_m', 'width_m', 'length_m')
+        for case in FIXTURE['partsBoundingBox']:
+            with self.subTest(case=case):
+                parts = [dict(zip(names, part, strict=True)) for part in case['parts']]
+                box = parts_bounding_box(parts)
+                self.assertEqual([box[name] for name in names], [Decimal(v) for v in case['box']])
 
 
 class MultiPartLayoutTests(SimpleTestCase):

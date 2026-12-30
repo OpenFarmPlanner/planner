@@ -27,7 +27,7 @@ from farm.common.serializer_fields import (
     text_length_kwargs,
 )
 from farm.common.validation_codes import coded
-from farm.measurements import AREA_PLACES, LENGTH_PLACES
+from farm.measurements import AREA_PLACES, LENGTH_PLACES, rectangles_area
 from farm.models import (
     Bed,
     Crop,
@@ -295,8 +295,8 @@ def _recorded_start_changed(before: PlantingPlan | None, after: PlantingPlan) ->
     )
 
 
-class StripMetresField(MeasurementField):
-    """Preserve sub-centimetre strip boundaries and the existing two-place wire format."""
+class LayoutMetresField(MeasurementField):
+    """A side or offset of a layout: 0.01 m notation, finer for strips and for feet and inches."""
 
     def __init__(self, *, min_value):
         super().__init__(max_digits=14, decimal_places=9, metric_places=2, min_value=min_value,
@@ -307,10 +307,10 @@ class PlantLayoutPartSerializer(serializers.Serializer):
     """One rows layout in the bed frame: x across the width, y along the length (#1582)."""
 
     kind = serializers.ChoiceField(choices=LAYOUT_KINDS)
-    x_m = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=Decimal('0'))
-    y_m = StripMetresField(min_value=Decimal('0'))
-    width_m = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=Decimal('0.01'))
-    length_m = StripMetresField(min_value=Decimal('0.000000001'))
+    x_m = LayoutMetresField(min_value=Decimal('0'))
+    y_m = LayoutMetresField(min_value=Decimal('0'))
+    width_m = LayoutMetresField(min_value=Decimal('0.01'))
+    length_m = LayoutMetresField(min_value=Decimal('0.000000001'))
     direction = serializers.ChoiceField(choices=ROW_DIRECTIONS, required=False)
     angle_deg = serializers.DecimalField(
         max_digits=5,
@@ -319,18 +319,22 @@ class PlantLayoutPartSerializer(serializers.Serializer):
         max_value=Decimal('180'),
         required=False,
     )
-    margin_width_m = serializers.DecimalField(
-        max_digits=6, decimal_places=3, min_value=Decimal('0'), required=False,
+    margin_width_m = MeasurementField(
+        max_digits=9, decimal_places=LENGTH_PLACES, metric_places=3,
+        min_value=Decimal('0'), required=False,
     )
-    margin_length_m = serializers.DecimalField(
-        max_digits=6, decimal_places=3, min_value=Decimal('0'), required=False,
+    margin_length_m = MeasurementField(
+        max_digits=9, decimal_places=LENGTH_PLACES, metric_places=3,
+        min_value=Decimal('0'), required=False,
     )
-    plant_diameter_m = serializers.DecimalField(
-        max_digits=7, decimal_places=2, min_value=Decimal('0'), required=False,
+    plant_diameter_m = MeasurementField(
+        max_digits=11, decimal_places=LENGTH_PLACES, metric_places=2,
+        min_value=Decimal('0'), required=False,
     )
     plant_limit = serializers.IntegerField(min_value=1, max_value=2147483647, required=False)
-    margin_m = serializers.DecimalField(
-        max_digits=6, decimal_places=3, min_value=Decimal('0'), required=False, allow_null=True,
+    margin_m = MeasurementField(
+        max_digits=9, decimal_places=LENGTH_PLACES, metric_places=3,
+        min_value=Decimal('0'), required=False, allow_null=True,
         help_text=(
             'Least distance from the edge to the outer plant centres; null keeps half a spacing.'
         ),
@@ -1309,9 +1313,9 @@ class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerial
                 raise _layout_error('layout_needs_bed')
             self._check_inside_bed(layout, bed)
         # A multi-part layout (#2299) claims its parts, not the space between them.
-        attrs['area_usage_sqm'] = sum(
-            (part['width_m'] * part['length_m'] for part in layout_parts(layout)), Decimal(0),
-        ).quantize(Decimal('0.01'))
+        attrs['area_usage_sqm'] = rectangles_area(
+            (part['width_m'], part['length_m']) for part in layout_parts(layout)
+        )
         if layout['kind'] == LAYOUT_ROWS:
             self._generate_layout_rows(attrs, layout, value)
         elif value('row_count') is not None:
