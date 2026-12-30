@@ -97,7 +97,7 @@ import { useFocusRegion } from '../focus/useFocusManager';
 import { useTopbarActionsRouteReset } from '../hooks/useTopbarActionsRouteReset';
 import { useResponsiveTopbarControls } from '../hooks/useResponsiveTopbarControls';
 import { appRouteUrl } from '../utils/appRouteUrl';
-import { rememberProjectRoute } from '../navigation/lastProjectRoute';
+import { PROJECT_OVERVIEW_ROUTE, rememberProjectRoute } from '../navigation/lastProjectRoute';
 import { KEYBOARD_NAV_ROUTES, MAIN_NAV_ITEMS, getKeyboardNavigationRouteFromPathname, isProjectIndependentRoute, normalizeMainRoutePath, isNavItemActive, shouldDisableNavItem, type MainNavigationStage } from '../navigation/mainNavigation';
 import { useProjectRequirement } from '../hooks/useProjectRequirement';
 import { NavigationSections } from '../navigation/NavigationSections';
@@ -469,12 +469,17 @@ function RootLayout() {
     navigate('/app/project-selection?trash=1');
   }, [handleProjectMenuClose, navigate]);
 
-  const applyProjectContextChange = useCallback(async (projectId: number): Promise<void> => {
+  const applyProjectContextChange = useCallback(async (
+    projectId: number,
+    options?: { targetPath?: string; replace?: boolean },
+  ): Promise<void> => {
     await switchActiveProject(projectId);
-    const currentPath = `${location.pathname}${location.search}${location.hash}`;
-    const targetUrl = appRouteUrl(currentPath);
+    const destinationPath = options?.targetPath ?? `${location.pathname}${location.search}${location.hash}`;
+    const targetUrl = appRouteUrl(destinationPath);
     if (targetUrl === `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       window.location.reload();
+    } else if (options?.replace) {
+      window.location.replace(targetUrl);
     } else {
       window.location.href = targetUrl;
     }
@@ -630,6 +635,8 @@ function RootLayout() {
     }
     isCreatingProjectRef.current = true;
     setIsCreatingProject(true);
+    let createdProject = false;
+    let isNavigating = false;
     try {
       const response = await projectAPI.create({
         name: newProjectName.trim(),
@@ -637,15 +644,23 @@ function RootLayout() {
         // Only the interface knows the variant; any other client gets the metric default.
         ...(isUsEnglish(i18n.resolvedLanguage ?? i18n.language) ? { unit_system: 'us_customary' as const } : {}),
       });
-      closeCreateProjectDialog();
-      navigate('/app/dashboard');
-      await applyProjectContextChange(response.data.id);
+      createdProject = true;
+      await applyProjectContextChange(response.data.id, {
+        targetPath: PROJECT_OVERVIEW_ROUTE,
+        replace: true,
+      });
+      isNavigating = true;
     } catch (error) {
       console.error('Error creating project:', error);
+      if (createdProject) {
+        closeCreateProjectDialog();
+      }
       showSnackbar(dataCeilingMessage(error, t) ?? t('projectSwitcher.createError'), 'error');
     } finally {
-      isCreatingProjectRef.current = false;
-      setIsCreatingProject(false);
+      if (!isNavigating) {
+        isCreatingProjectRef.current = false;
+        setIsCreatingProject(false);
+      }
     }
   };
 
