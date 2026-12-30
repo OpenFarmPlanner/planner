@@ -7305,6 +7305,192 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             created_by=moderator,
         ).exists())
 
+    def test_moderator_cannot_restore_removed_public_crop_while_species_is_rejected(self) -> None:
+        moderator = User.objects.create_user(
+            username='rejected-restore-moderator',
+            email='rejected-restore-moderator@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        grant_public_library_moderator_access(moderator)
+        species = CropSpecies.objects.create(
+            name='Rejected Restore Species',
+            status=CropSpecies.STATUS_PROPOSED,
+            proposed_by=self.user,
+        )
+        public_crop = PublicCrop.objects.create(
+            name=species.name,
+            variety='Early',
+            crop_species=species,
+            status=PublicCrop.STATUS_PUBLISHED,
+            created_by=self.user,
+        )
+        self.client.force_authenticate(user=moderator)
+
+        reject_response = self.client.post(
+            f'/openfarmplanner/api/crop-species/{species.id}/reject/',
+            {'review_note': 'Not a distinct species'},
+            format='json',
+        )
+        self.assertEqual(reject_response.status_code, status.HTTP_200_OK)
+        public_crop.refresh_from_db()
+        self.assertEqual(public_crop.status, PublicCrop.STATUS_REMOVED)
+        self.assertEqual(public_crop.removal_reason, PublicCrop.REMOVAL_REASON_SPECIES_REJECTED)
+
+        restore_response = self.client.post(
+            f'/openfarmplanner/api/public-crops/{public_crop.id}/restore/',
+            {},
+            format='json',
+        )
+
+        self.assertEqual(
+            restore_response.status_code, status.HTTP_400_BAD_REQUEST, restore_response.data,
+        )
+        self.assertEqual(restore_response.data['code'], 'crop_species_rejected')
+        public_crop.refresh_from_db()
+        self.assertEqual(public_crop.status, PublicCrop.STATUS_REMOVED)
+        self.assertEqual(public_crop.removal_reason, PublicCrop.REMOVAL_REASON_SPECIES_REJECTED)
+        self.assertFalse(PublicCropStatusEvent.objects.filter(
+            public_crop=public_crop,
+            from_status=PublicCrop.STATUS_REMOVED,
+            to_status=PublicCrop.STATUS_PUBLISHED,
+        ).exists())
+
+        removed_list = self.client.get('/openfarmplanner/api/public-crops/?status=removed')
+        self.assertEqual(removed_list.status_code, status.HTTP_200_OK)
+        self.assertEqual([item['id'] for item in removed_list.data['results']], [public_crop.id])
+        published_list = self.client.get('/openfarmplanner/api/public-crops/')
+        self.assertEqual(published_list.status_code, status.HTTP_200_OK)
+        self.assertEqual(published_list.data['results'], [])
+
+    def test_moderator_can_restore_entry_after_rejected_species_is_proposed_again(self) -> None:
+        moderator = User.objects.create_user(
+            username='reproposed-restore-moderator',
+            email='reproposed-restore-moderator@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        grant_public_library_moderator_access(moderator)
+        species = CropSpecies.objects.create(
+            name='Revivable Restore Species',
+            status=CropSpecies.STATUS_REJECTED,
+            proposed_by=self.user,
+        )
+        public_crop = PublicCrop.objects.create(
+            name=species.name,
+            variety='Gold',
+            crop_species=species,
+            status=PublicCrop.STATUS_REMOVED,
+            removal_reason=PublicCrop.REMOVAL_REASON_SPECIES_REJECTED,
+            created_by=self.user,
+        )
+        # Re-proposing the exact rejected name revives the same CropSpecies row to proposed.
+        self.client.force_authenticate(user=self.user)
+        repropose_response = self.client.post(
+            '/openfarmplanner/api/crop-species/',
+            {'name': species.name},
+            format='json',
+        )
+        self.assertEqual(
+            repropose_response.status_code, status.HTTP_200_OK, repropose_response.data,
+        )
+        species.refresh_from_db()
+        self.assertEqual(species.status, CropSpecies.STATUS_PROPOSED)
+
+        self.client.force_authenticate(user=moderator)
+        restore_response = self.client.post(
+            f'/openfarmplanner/api/public-crops/{public_crop.id}/restore/',
+            {},
+            format='json',
+        )
+
+        self.assertEqual(restore_response.status_code, status.HTTP_200_OK, restore_response.data)
+        public_crop.refresh_from_db()
+        self.assertEqual(public_crop.status, PublicCrop.STATUS_PUBLISHED)
+        self.assertEqual(public_crop.removal_reason, '')
+        list_response = self.client.get('/openfarmplanner/api/public-crops/')
+        self.assertEqual([item['id'] for item in list_response.data['results']], [public_crop.id])
+        detail_response = self.client.get(f'/openfarmplanner/api/public-crops/{public_crop.id}/')
+        self.assertEqual(detail_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(detail_response.data['id'], public_crop.id)
+
+    def test_moderator_can_restore_entry_after_rejected_species_is_approved(self) -> None:
+        moderator = User.objects.create_user(
+            username='approved-restore-moderator',
+            email='approved-restore-moderator@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        grant_public_library_moderator_access(moderator)
+        species = CropSpecies.objects.create(
+            name='Approved Restore Species',
+            status=CropSpecies.STATUS_REJECTED,
+            proposed_by=self.user,
+        )
+        public_crop = PublicCrop.objects.create(
+            name=species.name,
+            variety='Silver',
+            crop_species=species,
+            status=PublicCrop.STATUS_REMOVED,
+            removal_reason=PublicCrop.REMOVAL_REASON_SPECIES_REJECTED,
+            created_by=self.user,
+        )
+        species.status = CropSpecies.STATUS_PUBLISHED
+        species.save(update_fields=['status'])
+
+        self.client.force_authenticate(user=moderator)
+        restore_response = self.client.post(
+            f'/openfarmplanner/api/public-crops/{public_crop.id}/restore/',
+            {},
+            format='json',
+        )
+
+        self.assertEqual(restore_response.status_code, status.HTTP_200_OK, restore_response.data)
+        public_crop.refresh_from_db()
+        self.assertEqual(public_crop.status, PublicCrop.STATUS_PUBLISHED)
+        list_response = self.client.get('/openfarmplanner/api/public-crops/')
+        self.assertEqual([item['id'] for item in list_response.data['results']], [public_crop.id])
+        detail_response = self.client.get(f'/openfarmplanner/api/public-crops/{public_crop.id}/')
+        self.assertEqual(detail_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(detail_response.data['id'], public_crop.id)
+
+    def test_moderator_can_restore_entry_removed_for_other_reason_under_active_species(
+        self,
+    ) -> None:
+        moderator = User.objects.create_user(
+            username='other-reason-restore-moderator',
+            email='other-reason-restore-moderator@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        grant_public_library_moderator_access(moderator)
+        species = CropSpecies.objects.create(
+            name='Active Restore Species',
+            status=CropSpecies.STATUS_PUBLISHED,
+        )
+        public_crop = PublicCrop.objects.create(
+            name=species.name,
+            variety='Classic',
+            crop_species=species,
+            status=PublicCrop.STATUS_REMOVED,
+            removal_reason=PublicCrop.REMOVAL_REASON_TEST_DATA,
+            created_by=self.user,
+        )
+        self.client.force_authenticate(user=moderator)
+
+        restore_response = self.client.post(
+            f'/openfarmplanner/api/public-crops/{public_crop.id}/restore/',
+            {},
+            format='json',
+        )
+
+        self.assertEqual(restore_response.status_code, status.HTTP_200_OK, restore_response.data)
+        public_crop.refresh_from_db()
+        self.assertEqual(public_crop.status, PublicCrop.STATUS_PUBLISHED)
+        self.assertEqual(public_crop.removal_reason, '')
+        detail_response = self.client.get(f'/openfarmplanner/api/public-crops/{public_crop.id}/')
+        self.assertEqual(detail_response.status_code, status.HTTP_200_OK)
+
     def test_non_moderator_cannot_restore_a_removed_public_crop(self):
         public_crop = PublicCrop.objects.create(
             name='Tomato',

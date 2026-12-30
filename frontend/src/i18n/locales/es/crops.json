@@ -1901,6 +1901,7 @@
         "restore": "Restaurar",
         "restoreSuccess": "«{{name}}» se ha restaurado y vuelve a estar publicado.",
         "restoreError": "No se ha podido restaurar el cultivo.",
+        "restoreSpeciesRejected": "La especie de cultivo fue rechazada. La ficha no se puede publicar bajo esta especie.",
         "restoreSpeciesRetired": "El cultivo pertenece a una especie de cultivo fusionada o sustituida y no se puede restaurar.",
         "loadError": "No se han podido cargar los cultivos eliminados.",
         "reason": "Motivo",

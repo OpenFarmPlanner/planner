@@ -1901,6 +1901,7 @@
         "restore": "Restaurer",
         "restoreSuccess": "« {{name}} » a été restaurée et est de nouveau publiée.",
         "restoreError": "La culture n'a pas pu être restaurée.",
+        "restoreSpeciesRejected": "L'espèce cultivée a été refusée. La fiche ne peut pas être publiée sous cette espèce.",
         "restoreSpeciesRetired": "La culture appartient à une espèce cultivée fusionnée ou remplacée et ne peut pas être restaurée.",
         "loadError": "Les cultures supprimées n'ont pas pu être chargées.",
         "reason": "Motif",

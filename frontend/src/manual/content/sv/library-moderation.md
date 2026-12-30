@@ -148,7 +148,7 @@ Direkt efter att du godkänt ett enskilt bidrag erbjuder meddelandet **Ångra** 
 - Fliken **Versioner**, **Återställ**: gå tillbaka till ett tidigare läge.
 - Menyn **Moderering**: **Källor och skydd**, **Tilldela en annan växtart** eller **Ta bort från biblioteket** (med orsak).
 
-En borttagen post hämtar du tillbaka på fliken **Publicerat och borttaget** under **Borttagna grödor** med **Återställ**.
+En borttagen post hämtar du tillbaka på fliken **Publicerat och borttaget** under **Borttagna grödor** med **Återställ**. Så länge växtarten är avvisad eller inte längre kan väljas går posten inte att återställa — för en avvisad växtart först när den har föreslagits på nytt eller godkänts.
 
 ### Ångra eller öppna en avvisning igen
 

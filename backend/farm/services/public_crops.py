@@ -7353,6 +7353,18 @@ def reinstate_removed_public_crop(*, public_crop: PublicCrop, user: User | None)
         raise PublicCropStatusTransitionError(
             'Only a removed or withdrawn public crop can be restored.',
         )
+    if (
+        locked.crop_species is not None
+        and locked.crop_species.status == CropSpecies.STATUS_REJECTED
+    ):
+        # Published again under a rejected species, `visible_public_crop_species_query`
+        # would still hide the entry from the library while removing it from the
+        # removed-entries list. It stays removed until the species is proposed
+        # again or approved (#3399).
+        raise PublicCropStatusTransitionError(
+            'This entry belongs to a rejected crop species and cannot be published on it again.',
+            code='crop_species_rejected',
+        )
     if is_retired_species(locked.crop_species_id):
         # Published again on a retired species, the entry would be importable
         # into any project. Only a published entry can be relinked, so it stays

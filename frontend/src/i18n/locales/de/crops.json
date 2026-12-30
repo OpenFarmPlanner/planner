@@ -1843,6 +1843,7 @@
         "restore": "Wiederherstellen",
         "restoreSuccess": "„{{name}}“ wurde wiederhergestellt und ist wieder veröffentlicht.",
         "restoreError": "Die Kultur konnte nicht wiederhergestellt werden.",
+        "restoreSpeciesRejected": "Die Kulturart wurde abgelehnt. Der Eintrag kann unter dieser Kulturart nicht veröffentlicht werden.",
         "restoreSpeciesRetired": "Die Kultur gehört zu einer zusammengeführten oder ersetzten Kulturart und kann nicht wiederhergestellt werden.",
         "loadError": "Die entfernten Kulturen konnten nicht geladen werden.",
         "reason": "Grund",

@@ -58,8 +58,8 @@ async function openPlacement(page: Page, bed: { id: number }) {
 }
 
 async function selectLayout(page: Page, planId: number) {
-  const { rect } = await settledTarget(page, `crop-layout-region-${planId}`);
-  await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  const point = await canvasInteractionPoint(page, `crop-layout-region-${planId}`);
+  await page.mouse.click(point.x, point.y);
   await expect(layoutInspector(page)).toBeVisible();
   return layoutInspector(page);
 }

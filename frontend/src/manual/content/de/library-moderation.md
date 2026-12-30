@@ -148,7 +148,7 @@ Direkt nach dem Annehmen eines einzelnen Beitrags zeigt die Meldung etwa 12 Seku
 - Reiter **Versionen**, **Wiederherstellen**: auf einen früheren Stand zurückgehen.
 - Menü **Moderation**: **Quellen & Schutz**, **Andere Kulturart zuordnen** oder **Aus Bibliothek entfernen** (mit Grund).
 
-Einen entfernten Eintrag holst du im Reiter **Veröffentlicht & entfernt** unter **Entfernte Kulturen** mit **Wiederherstellen** zurück.
+Einen entfernten Eintrag holst du im Reiter **Veröffentlicht & entfernt** unter **Entfernte Kulturen** mit **Wiederherstellen** zurück. Solange seine Kulturart abgelehnt oder nicht mehr wählbar ist, lässt sich der Eintrag nicht wiederherstellen — bei einer abgelehnten Kulturart erst wieder, wenn sie erneut vorgeschlagen oder angenommen wurde.
 
 ### Ablehnung rückgängig machen oder wieder öffnen
 

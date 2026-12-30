@@ -1,0 +1,28 @@
+id = "3315-library-import-back-reopen"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Schließt du „Aus Kulturbibliothek importieren“ nach dem Öffnen über einen Link sofort wieder, bleibt der Dialog jetzt zuverlässig geschlossen."
+
+[text.en]
+summary = "Closing Import from crop library right after opening it through a link now keeps the dialog closed instead of opening it again."
+
+[text.fr]
+summary = "Fermer « Importer depuis la bibliothèque de cultures » aussitôt après l'avoir ouvert via un lien garde désormais la boîte de dialogue fermée."
+
+[text.es]
+summary = "Cerrar «Importar desde la biblioteca de cultivos» justo después de abrirlo mediante un enlace mantiene ahora el diálogo cerrado sin volver a abrirse."
+
+[text.it]
+summary = "Chiudere «Importa dalla biblioteca delle colture» subito dopo averlo aperto da un link mantiene ora la finestra chiusa senza riaprirla."
+
+[text.pt]
+summary = "Fechar «Importar da biblioteca de culturas» logo após abri-lo por uma ligação mantém agora a janela fechada em vez de a voltar a abrir."
+
+[text.nl]
+summary = "Sluit je „Uit gewassenbibliotheek importeren“ direct na het openen via een link, dan blijft het venster nu gesloten in plaats van opnieuw te openen."
+
+[text.sv]
+summary = "När du stänger ”Importera från grödbiblioteket” direkt efter att ha öppnat den via en länk förblir dialogrutan nu stängd i stället för att öppnas igen."

@@ -1,0 +1,29 @@
+id = "3399-refuse-restore-rejected-species"
+category = "fixed"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Entfernte Einträge einer abgelehnten Kulturart lassen sich nicht wiederherstellen, sondern bleiben mit Hinweis in der Liste, bis die Kulturart wieder aktiv ist."
+
+[text.en]
+summary = "Removed entries of a rejected crop species can no longer be restored silently; they stay in the list with an explanation until the species is active again."
+
+[text.fr]
+summary = "Les fiches supprimées d’une espèce cultivée refusée restent dans la liste avec une explication au lieu d’être restaurées de façon invisible."
+
+[text.es]
+summary = "Las fichas eliminadas de una especie de cultivo rechazada permanecen en la lista con un aviso en lugar de restaurarse de forma invisible."
+
+[text.it]
+summary = "Le voci rimosse di una specie coltivata rifiutata restano nell’elenco con un avviso invece di essere ripristinate in modo invisibile."
+
+[text.pt]
+summary = "Os registos removidos de uma espécie cultivada rejeitada ficam na lista com um aviso em vez de serem restaurados de forma invisível."
+
+[text.nl]
+summary = "Verwijderde items van een afgewezen gewassoort blijven met een melding in de lijst staan in plaats van onzichtbaar te worden hersteld."
+
+[text.sv]
+summary = "Borttagna poster för en avvisad växtart stannar kvar i listan med ett meddelande i stället för att återställas osynligt."
