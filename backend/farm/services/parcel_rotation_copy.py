@@ -564,9 +564,9 @@ def _dated_rotation_beds(
 
 
 def _dated_bed(bed: Bed, sizes: dict[int, AreaTimeline], day: date) -> Bed:
-    """The same bed carrying its recorded area on ``day``."""
+    """The same bed carrying its capacity area on ``day``."""
     dated = copy(bed)
-    dated.area_sqm = sizes[bed.pk].at(day)
+    dated.area_sqm = sizes[bed.pk].capacity_at(day)
     return dated
 
 

@@ -1895,7 +1895,9 @@ class PlantingPlanViewSet(
         if error_detail:
             return api_error_response(code='invalid_remaining_area_parameters', detail=error_detail, status_code=status.HTTP_400_BAD_REQUEST)
 
-        bed = Bed.objects.filter(id=params['bed_id'], project=active_project).only('id', 'area_sqm', 'project_id').first()
+        bed = Bed.objects.filter(id=params['bed_id'], project=active_project).only(
+            'id', 'area_sqm', 'length_m', 'width_m', 'project_id',
+        ).first()
         if bed is None:
             return api_error_response(code='bed_not_found', detail='Bed not found.', status_code=status.HTTP_404_NOT_FOUND)
 
