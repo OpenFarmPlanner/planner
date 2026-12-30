@@ -1442,14 +1442,18 @@ The planting-plans bed column renders its value and inline autocomplete from
 `renderCell`. It is declared `editable: false` and listed in the grid's
 `dialogEditFields` so the picker can open independently of the row-edit session.
 
-A single mouse click, Tab or an arrow key focuses the cell. Double-click,
-Enter, F2 or typing opens the picker. A touch tap also opens it. When opening
-from a typed character, the grid includes that character in the initial search.
-The picker returns focus to the cell after selection or Esc. A plan's own
-retained bed, parcel or site that was removed in the selected season is passed as
-`historical`: the picker pins it as a marked, non-selectable current value and
-opens with no result highlighted, so Enter, a click or a tap on it writes
-nothing ([#2130](./growing-area-geometry-history.md#implementation-status)).
+In a row that is not being edited, a single mouse click, Tab or an arrow key
+focuses the cell, and double-click, Enter, F2 or typing opens the picker. While
+a row is being edited, a single click on an unlocked `dialogEditFields` cell
+opens the picker directly (matching the inline editors in the same row), and
+the cell shows the same edit frame and dropdown arrow (`DIALOG_EDIT_ACTIVE_CELL_CLASS`)
+while locked cells and rows not being edited stay unchanged. A touch tap also
+opens it. When opening from a typed character, the grid includes that character
+in the initial search. The picker returns focus to the cell after selection or
+Esc. A plan's own retained bed, parcel or site that was removed in the selected
+season is passed as `historical`: the picker pins it as a marked, non-selectable
+current value and opens with no result highlighted, so Enter, a click or a tap
+on it writes nothing ([#2130](./growing-area-geometry-history.md#implementation-status)).
 
 `DialogEditCellContext.tsx` carries each explicit edit request with the cell
 identity, a new token and the optional initial search. The cell consumes the

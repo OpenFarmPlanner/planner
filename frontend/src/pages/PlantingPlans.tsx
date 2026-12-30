@@ -1827,10 +1827,19 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           const row = params.row as PlantingPlanRow;
           const bedId = resolveBedCellValue(params.value, row);
           const isEditing = params.api?.getRowMode?.(params.id) === "edit";
-          const hasDraft = row.isNew || isEditing;
           const draft = isEditing
             ? params.api.getRowWithUpdatedValues(params.id, params.field) as PlantingPlanRow
             : row;
+          const hasStaleRotation = row.isNew || (
+            isEditing
+            && (
+              draft.crop !== row.crop
+              || draft.bed !== row.bed
+              || draft.cultivation_type !== row.cultivation_type
+              || toGrowingMethodId(draft.growing_method) !== toGrowingMethodId(row.growing_method)
+              || toPlanIsoDate(draft.planting_date) !== toPlanIsoDate(row.planting_date)
+            )
+          );
           const parent = planPlacementParent(row);
           const placement = isIndividualPlacement(row) ? parent : null;
           const path = getBedPath(row);
@@ -1850,6 +1859,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               } : undefined}
               hasFocus={params.hasFocus}
               readOnly={Boolean(row.carried_over || (parent && !row.isNew))}
+              editing={isEditing}
               rowId={params.id}
               field={params.field}
               onSelect={(nextBedId, freeAreaSqm) => applyBedSelection(params.id, row, nextBedId, freeAreaSqm)}
@@ -1866,8 +1876,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 cultivationType: draft.cultivation_type,
                 growingMethodId: toGrowingMethodId(draft.growing_method),
                 cultureLabel: row.crop_display_name ?? row.crop_name ?? "",
-                status: hasDraft ? null : row.rotation_status ?? null,
-                findings: hasDraft ? null : row.rotation_findings ?? null,
+                status: hasStaleRotation ? null : row.rotation_status ?? null,
+                findings: hasStaleRotation ? null : row.rotation_findings ?? null,
               }}
               endAdornment={(
                 <>

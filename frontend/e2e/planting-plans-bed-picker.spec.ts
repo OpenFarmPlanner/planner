@@ -322,6 +322,138 @@ test.describe('inline bed picker', () => {
     await expect(picker(page)).toHaveCount(0);
     expect(await apiRequest(page, 'GET', `/planting-plans/${plan}/`)).toMatchObject({ bed: original });
   });
+
+  test('opens on single click while editing a new or saved row, tolerates double click, and keeps the bed name uncut (#3320)', async ({ page, request }) => {
+    const { plan, original, name } = await seedBeds(page, request, 'bed-picker-edited-click', true);
+    const savedRow = page.locator(`[role="row"][data-id="${plan}"]`);
+    const savedBedCell = savedRow.locator('[role="gridcell"][data-field="bed"]');
+
+    // Non-edited row: unchanged look (no dropdown arrow) and single click only selects.
+    await expect(savedBedCell.getByTestId('bed-cell-dropdown-arrow')).toHaveCount(0);
+    await expect(savedBedCell).not.toHaveClass(/ofp-cell-dialog-editing/);
+    await savedBedCell.click();
+    await expect(picker(page)).toHaveCount(0);
+
+    // New row: shows frame and dropdown arrow; one click opens the picker with focus in search.
+    await page.getByRole('button', { name: 'Anbauplan hinzufügen', exact: true }).click();
+    const editingRow = page.locator('.MuiDataGrid-row--editing');
+    const newBedCell = editingRow.locator('[role="gridcell"][data-field="bed"]');
+    await expect(newBedCell).toContainText('Anbaufläche wählen');
+    await expect(newBedCell).toHaveClass(/ofp-cell-dialog-editing/);
+    await expect(newBedCell.getByTestId('bed-cell-dropdown-arrow')).toBeVisible();
+
+    await newBedCell.click();
+    await expect(picker(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(picker(page)).toHaveCount(0);
+    await expect(editingRow).toHaveCount(1);
+
+    // Tab, Shift+Tab, Enter and Escape keep working in the new row.
+    await page.keyboard.press('Tab');
+    await expect(picker(page)).toHaveCount(0);
+    await page.keyboard.press('Shift+Tab');
+    await expect(picker(page)).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await expect(picker(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(picker(page)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(editingRow).toHaveCount(0);
+
+    // Saved row being edited: shows frame and dropdown arrow, bed name stays uncut, single click opens.
+    await savedRow.locator('[role="gridcell"][data-field="area_m2"]').dblclick();
+    await expect(savedRow).toHaveClass(/ofp-row-editing/);
+    await expect(savedBedCell).toHaveClass(/ofp-cell-dialog-editing/);
+    await expect(savedBedCell.getByTestId('bed-cell-dropdown-arrow')).toBeVisible();
+
+    // Verify the bed name is not clipped inside the framed cell with its dropdown arrow.
+    const bedNameFits = await savedBedCell.getByText(name, { exact: true }).evaluate((element) => {
+      const cellEl = element.closest('[role="gridcell"]')!;
+      const arrow = cellEl.querySelector('[data-testid="bed-cell-dropdown-arrow"]')!;
+      const nameBox = element.getBoundingClientRect();
+      const arrowBox = arrow.getBoundingClientRect();
+      return element.scrollWidth <= element.clientWidth + 1 && nameBox.right <= arrowBox.left + 1;
+    });
+    expect(bedNameFits).toBe(true);
+
+    await savedBedCell.click();
+    await expect(picker(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(picker(page)).toHaveCount(0);
+
+    // Double-clicking the edited row's growing area out of habit opens the picker,
+    // keeps it open with its scope intact, and selects no bed.
+    await savedBedCell.dblclick();
+    await expect(picker(page)).toBeFocused();
+    await expect(beds(page)).toBeVisible();
+    await expect(beds(page).getByRole('option', { selected: true })).toContainText(name);
+    await page.keyboard.press('Escape');
+    await expect(picker(page)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(savedRow).not.toHaveClass(/ofp-row-editing/);
+    await expect(savedBedCell.getByTestId('bed-cell-dropdown-arrow')).toHaveCount(0);
+
+    // Re-entering edit mode on the same row must immediately show the frame and dropdown arrow again.
+    await savedRow.locator('[role="gridcell"][data-field="area_m2"]').dblclick();
+    await expect(savedRow).toHaveClass(/ofp-row-editing/);
+    await expect(savedBedCell).toHaveClass(/ofp-cell-dialog-editing/);
+    await expect(savedBedCell.getByTestId('bed-cell-dropdown-arrow')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(savedRow).not.toHaveClass(/ofp-row-editing/);
+    expect(await apiRequest(page, 'GET', `/planting-plans/${plan}/`)).toMatchObject({ bed: original });
+  });
+
+  test('opens only rotation details when clicking the rotation icon in an edited row, and keeps locked cells without edit chrome (#3320)', async ({ page, request }) => {
+    const { plan, original, crop } = await seedBeds(page, request, 'bed-picker-edited-rotation');
+    // Create a prior-season plan on the same bed to trigger a crop rotation conflict,
+    // and a carried-over plan whose growing area is locked in the active season.
+    const { id: priorSeason } = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+      start_date: '2025-01-01', end_date: '2025-12-31',
+    });
+    await apiRequest(page, 'POST', '/planting-plans/', {
+      bed: original, crop, season: priorSeason, cultivation_type: 'pre_cultivation',
+      planting_date: '2025-04-10', area_input_value: 2, area_input_unit: 'M2',
+    });
+    const { id: individualPlan } = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+      bed: original, crop, season: (await apiRequest<{ results: Array<{ id: number; start_date: string }> }>(page, 'GET', '/seasons/')).results.find(s => s.start_date === '2026-01-01')!.id,
+      placement_mode: 'individual_bed', cultivation_type: 'pre_cultivation',
+      planting_date: '2026-05-01', individual_count: 5,
+    });
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Anbaupläne' })).toBeVisible();
+
+    const conflictRow = page.locator(`[role="row"][data-id="${plan}"]`);
+    const conflictBedCell = conflictRow.locator('[role="gridcell"][data-field="bed"]');
+    await conflictRow.locator('[role="gridcell"][data-field="area_m2"]').dblclick();
+    await expect(conflictRow).toHaveClass(/ofp-row-editing/);
+    await expect(conflictBedCell.getByTestId('bed-cell-dropdown-arrow')).toBeVisible();
+
+    const rotationIcon = conflictBedCell.getByTestId('rotation-status-button');
+    await expect(rotationIcon).toBeVisible();
+    await rotationIcon.click();
+    const rotationDialog = page.getByRole('dialog', { name: 'Fruchtfolgekonflikt anzeigen' });
+    await expect(rotationDialog).toBeVisible();
+    await expect(picker(page)).toHaveCount(0);
+    await expect(conflictRow).toHaveClass(/ofp-row-editing/);
+    await page.keyboard.press('Escape');
+    await expect(rotationDialog).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(conflictRow).not.toHaveClass(/ofp-row-editing/);
+
+    // Locked growing area (individual placement): editing another field in the row gives the bed cell
+    // neither edit frame nor dropdown arrow, and trying to edit it still explains why.
+    const lockedRow = page.locator(`[role="row"][data-id="${individualPlan}"]`);
+    const lockedBedCell = lockedRow.locator('[role="gridcell"][data-field="bed"]');
+    await lockedRow.locator('[role="gridcell"][data-field="plants_count"]').dblclick();
+    await expect(lockedRow).toHaveClass(/ofp-row-editing/);
+    await expect(lockedBedCell).not.toHaveClass(/ofp-cell-dialog-editing/);
+    await expect(lockedBedCell.getByTestId('bed-cell-dropdown-arrow')).toHaveCount(0);
+    await lockedBedCell.click();
+    await expect(picker(page)).toHaveCount(0);
+    await lockedBedCell.dblclick();
+    await expect(picker(page)).toHaveCount(0);
+    await expect(page.getByTestId('locked-cell-reason-bubble')).toBeVisible();
+  });
 });
 
 test('keeps long scopes inside an editable field at a narrow grid width', async ({ page, request }, testInfo) => {
