@@ -750,7 +750,10 @@ MUI's stock edit cells didn't fit a few OpenFarmPlanner-specific needs:
   the user is typing (including a mid-typed decimal separator or a
   temporarily invalid/partial value) instead of coercing on every
   keystroke like MUI's built-in number editor does; normalization happens
-  at save time, not on each keypress.
+  at save time, not on each keypress. In a project with US customary units
+  `AreaM2EditCell` (also the editor of bed metres, `kind="length"`) shows and
+  takes ft² or ft and writes the metric number, so the draft, the linked cells
+  and the save stay metric ([units](units.md#calculated-areas-and-comparisons)).
 - **`DateEditCell`** (the default for any `type: 'date'` column, applied
   automatically by `dataGridUtils.tsx`'s `applyDefaultDateEditCell`) — a
   from-scratch segmented editor in the date notation of the UI language

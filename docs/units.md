@@ -20,11 +20,18 @@ parts below are done.
   below, so a screen converts only where it formats, parses or names a limit.
   In a metric project the helpers return their input: a converted screen must
   render exactly what it rendered before.
-- A component reads the setting with `useUnitSystem()`
-  (`frontend/src/hooks/useUnitSystem.ts`), which takes it from the membership
-  already loaded (`project_unit_system`). Pass the system on to plain helpers.
-- A text never contains a unit. It takes the symbol as a placeholder, filled
-  with `t(measurementUnitKey(kind, system))` (`common:units.*`).
+- A component calls `useMeasurements()` (`frontend/src/hooks/useMeasurements.ts`)
+  and passes the returned `Measurements` on to column builders and other plain
+  helpers. It binds the conversion helpers to the units of the active project
+  (`project_unit_system` of the membership already loaded) and the UI language:
+  `number`, `text`, `input`, `parse`, `toMetric`, `unit`. Decimal fields are a
+  `MeasurementField` (`components/inputs/`), with metric values in and out.
+  Texts built outside a component (API errors) read `getActiveUnitSystem()`.
+- A text never contains a unit. It takes the symbol as the placeholder
+  `{{unit}}`, filled with `measurements.unit(kind)` (`common:units.*`). A word
+  that contains the unit has one key per system: "Bed metres" and "Bed feet".
+- A key that a file or a screen not converted yet shares with a converted
+  screen is filled with `metricUnit(kind, t)`: files keep metric headings.
 - A stored value that reads the same as the edited one was not changed
   (`isSameMeasurement`): keep the stored value, and do not list the field as
   different from the library.
@@ -114,7 +121,48 @@ each hides real errors); fewer decimals (4 decimals for areas still overfill the
 bed); a unit column or storage in US units; precision that depends on the
 setting.
 
+## Calculated areas and comparisons
+
+These rules depend on the values only, never on the setting. The backend and the
+frontend have the same rule twice; the shared fixtures in `tests/fixtures/` pin
+them.
+
+- **Sides:** `foot_grid_area` (`farm/measurements.py`) and `footGridArea`
+  (`measurementConversion.ts`): exact when both sides are whole 0.01 ft. An area
+  that was measured in feet (`isFootArea`) is not rounded again to 0.1 or
+  0.01 m². Bed metres × width and a series of beds use the same rule.
+- **Plant count:** `area_for_plant_count` (`plant_count.py`) and `areaFor`
+  (`plantDensity.ts`) keep the exact area when both spacings are whole 0.005 in,
+  rounded down to ten decimals so that it never exceeds its bed: 900 plants at
+  10 × 4 in are 250 ft². Any other spacing gives 0.01 m² as before. Spacings in
+  whole or half centimetres qualify only as multiples of 63.5 cm.
+- **Rows:** the area of explicit rows is exact when both sides are whole
+  0.005 in (`inchSideArea`), and a suggested row length in inches is not cut to
+  millimetres.
+- **Sums:** the capacity of a bed, the parcel area and the calendar's capacity
+  band compare sums with a tolerance of 0.000001 m² (`exceedsArea`,
+  `planting-plans/areaUnits.ts`), which is floating-point noise and not a
+  rounding allowance.
+- **Free area in a plan:** a metric project takes it rounded down to 0.01 m²,
+  unless it was measured in feet; a project with US units takes it exactly. An
+  entry that reads like the free area means the free area: 107.64 ft² in a bed
+  of 10 m² is 10 m², not 10.00008 m².
+- **Requests:** `area_input_value` accepts 0.01 m² only and reports a finer
+  entry. An area converted from ft², stored or calculated goes to
+  `area_usage_sqm` when it has more decimals (`planAreaInput`).
+- **Import** of growing areas and planting plans: files are metric; an area
+  measured in feet keeps its decimals.
+
+The rows of the two tables hold metric numbers in both settings. The growing-area
+grid converts in `valueGetter`/`valueSetter`; the area and bed-metre editors of
+the planting plans show the converted number and write the metric one. Copying
+rows to the clipboard uses the numbers and headings of the screen.
+
 ## Parts still to do
+
+Part 1 (growing areas and planting plans) is converted, its manual chapters are
+not: `growing-areas.md`, `planting-plans.md` and `projects-and-seasons.md` follow
+with the last part, so that they do not describe a setting nobody can find.
 
 Part numbers follow the issue. Convert the listed files with their tests, remove
 their keys from `frontend/src/__tests__/i18nFixedMetricUnits.json` (a ratchet:
@@ -128,48 +176,6 @@ with a screen needs a separate metric text for the file; those files are
 `export/foreignImportFile.ts`.
 
 Paths are relative to `frontend/src/`.
-
-### 1. Growing areas and planting plans
-
-Texts: `hierarchy`, `beds`, `fields:columns`, `plantingPlans`, and the area
-fields of `common:errorFieldLabels`.
-
-- Growing areas, in `components/hierarchy/`: `HierarchyColumns.tsx`,
-  `BulkBedCreateDialog.tsx`, `BulkBedLayoutPreview.tsx`,
-  `DuplicateFieldDialog.tsx`, `details/GrowingAreaDetailForm.tsx`,
-  `geometryChange/GeometryChangeDialog.tsx`,
-  `geometryChange/AffectedPlanList.tsx`, `mobile/HierarchyEditSheet.tsx`,
-  `mobile/hierarchyMobileFormatting.ts`, `hooks/useBedOperations.ts`,
-  `hooks/useFieldOperations.ts`, `hooks/useHierarchyRowUpdate.ts`,
-  `utils/bedDimensions.ts`, `utils/bulkBedCreatePlan.ts`,
-  `utils/dimensionCellState.ts`, `utils/hierarchyAreaParsing.ts` (rounds to
-  0.1 m²), `utils/hierarchyLockedCells.ts`, `utils/hierarchyRowDraft.ts`,
-  `utils/hierarchyRowSave.ts`, `utils/hierarchyUtils.ts`,
-  `utils/locationPathSpacing.ts`.
-- Pages: `pages/FieldsBedsHierarchy.tsx`, `pages/FieldsBedsHierarchyMobile.tsx`,
-  `pages/GrowingAreaDetailPage.tsx`, `pages/GrowingAreaCoverageRows.tsx`,
-  `pages/Locations.tsx`, `pages/useAreaValidationDialog.ts`,
-  `pages/ProjectSettingsPage.tsx` (default bed), `api/errors.ts` (limits in
-  messages).
-- Planting plans: `pages/PlantingPlans.tsx`, `pages/plantingPlansUtils.ts`,
-  `pages/usePlantingPlanHierarchy.ts`, `pages/bedCapacityIntervals.ts` (counts
-  hundredths of m²), `components/data-grid/areaM2EditCellValue.ts`,
-  `components/planting-plans/InlineBedPicker.tsx`, `bedPickerOptions.ts`,
-  `MobilePlanFormDialog.tsx`, `rotation/rotationCopy.ts`,
-  `rotation/useRotationQueries.ts`; in `planting-plans/`: `BedMetresCell.tsx`,
-  `bedMetres.ts`, `bedCapacityStatus.ts`, `explicitRows.ts` (0.01 m²),
-  `PlantingPlanRows.tsx` (three decimals in metres), `PlacedPlanRows.tsx`,
-  `PlantingPlanDetails.tsx`, `PreviousSeasonReference.tsx`, `plantDensity.ts`,
-  `planGrowingMethod.ts`, `plantingPlanLockedCells.ts`,
-  `usePlantingPlanGridAPI.ts`, `CropLossDialog.tsx` and `cropLossDisplay.ts`
-  (area); `seasons/ParcelRotationCopyPreview.tsx`.
-- `area_input_value` accepts 0.01 m² only. A US client sends `area_usage_sqm`,
-  which takes the full precision.
-- Decide: an area derived from a plant count is rounded to 0.01 m²
-  (`PlantingPlanSerializer`, `plant_count.py`), so 900 plants at 10 × 4 in are
-  23.23 m² and do not fit their bed of exactly 250 ft². The plan import rounds
-  areas to 0.01 m² as well.
-- Manual: `growing-areas.md`, `planting-plans.md`, `projects-and-seasons.md`.
 
 ### 2. Crops, library, seed demand, germination
 
@@ -211,7 +217,11 @@ Texts: `harvests`, `yieldOverview`, `ganttChart`, `help` for the yield overview,
   `useCalendarMoveCapacity.tsx`, `IndividualMoveDialog.tsx`;
   `components/gantt/BedCapacityBand.tsx`; harvest amounts in
   `planting-plans/PlantingPlanDateCells.tsx`, `plantingPlanSortValue.ts`,
-  `PlantingPlanDetails.tsx` and `CropLossDialog.tsx`.
+  `PlantingPlanDetails.tsx`, `CropLossDialog.tsx` and
+  `PreviousSeasonReference.tsx`. `formatAreaM2` (`plantingPlansUtils.ts`) stays
+  metric for `useCalendarMoveCapacity.tsx` only and goes with it.
+- `formatCropLossExtent` is metric unless it gets `measurements`:
+  `YieldSeasonDetails.tsx` and `IndividualMoveDialog.tsx` do not pass them yet.
 - Task titles and notes hold no converted amounts; check generated texts.
 - Manual: `harvest-and-yield.md`, `season-cycle.md`.
 
@@ -229,8 +239,12 @@ Texts: `fields:graphical`, `fields:individualPlants`, the Graphic shortcut in
   `cropLayoutCorrectionMessage.ts`, `CropLayoutConversionDialog.tsx`,
   `CropLayoutCorrectionContent.tsx`, `IndividualPlanGenerationRequest.tsx`,
   `IndividualPlantGenerationDialog.tsx`, `plantLayouts.ts`,
-  `plantingPattern.ts`; `seasons/SeasonCopyUnplacedLayouts.tsx`;
-  `commands/shortcutReference.ts`.
+  `plantingPattern.ts`, `PlacedPlanRows.tsx` (in the plan details, but with the
+  toolbar and texts of Graphic); `commands/shortcutReference.ts`.
+- API error texts already follow the project, so Graphic can report a limit in
+  ft² next to metric fields until it is converted.
+- `metricUnit` marks the shared texts in `GraphicalAreaDraftPanel.tsx`,
+  `GraphicalCropLayoutToolbar.tsx` and `GraphicalObjectOverlays.tsx`.
 - Decide: layouts and positions are stored in whole centimetres
   (`CropLayoutSerializer`, `individual_positions`), so a layout that fills a bed
   2.5 ft wide is 0.76 m wide and its area is not 250 ft². Snapping steps need US
@@ -242,3 +256,8 @@ Texts: `fields:graphical`, `fields:individualPlants`, the Graphic shortcut in
 Add the control to Project settings > General next to the currency, with release
 note, manual and page help, and offer US customary units when a user with
 English (US) creates a project. Neither exists yet.
+
+Texts with fixed units that this part has to reword: the page help of the
+planting plans (`help:pages.plantingPlans`, bed metres in m and spacings in cm)
+and of Graphic (`help:pages.graphical`), the manual chapters of part 1, and the
+sample table on the public home page, which stays metric (`metricUnit`).

@@ -554,7 +554,7 @@ erDiagram
   side and no count is suggested. Saved rows are never changed by this rule.
   In the row editor (#3177), changing the row count, row length or row spacing
   updates the occupied area to `rows × row length × row spacing`, rounded to
-  0.01 m² (spacings entered only in the plan count the same as crop or method
+  0.01 m², or exact for [sides in inches](units.md#calculated-areas-and-comparisons) (spacings entered only in the plan count the same as crop or method
   spacings; in-row spacing does not affect the area). When the strip left
   beside the rows is narrower than one row spacing, the rows count as filling
   that side of the bed, and the result never exceeds the measured bed area.
