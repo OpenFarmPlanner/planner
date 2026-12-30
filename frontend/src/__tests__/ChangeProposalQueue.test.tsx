@@ -3165,7 +3165,7 @@ describe('confirming before discarding unsaved review input (#3352)', () => {
     ));
     expect(screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' })).not.toBeInTheDocument();
 
-    await user.keyboard('{Escape}');
+    await user.click(within(reviewDialog()).getByRole('button', { name: 'Abbrechen' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
