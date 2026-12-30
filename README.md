@@ -53,7 +53,8 @@ scoping, the data model, and frontend and backend responsibilities.
 
 ## Quick Start (Local Development)
 
-Install Git, Python 3.13+, [PDM](https://pdm-project.org/), Node.js 22+, and npm 10+.
+Install Git, Python 3.13+, [PDM](https://pdm-project.org/), Node.js 22.22.2+
+(or 24.15+), and npm 10+.
 Clone `https://github.com/OpenFarmPlanner/planner.git` and run the following commands
 from the repository root. To match production, install Python 3.13.18 and run
 `pdm use 3.13.18` from `backend/` before `pdm install`.

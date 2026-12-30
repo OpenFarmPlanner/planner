@@ -15,7 +15,7 @@ directly rather than discovering it through a failing save.
 | --- | --- |
 | Build tool | **Vite 8** (`frontend/vite.config.ts`) |
 | Package manager | **npm** (`package-lock.json`; see [Backend Rules](../CLAUDE.md) for the backend's PDM) |
-| Node.js | **22 LTS** — CI pins `lts/*` (`.github/workflows/ci.yml`) and `'22'` (`frontend-build.yml`); the README's floor is Node 22 with npm 10 (i18next 27 requires Node ≥22) |
+| Node.js | **22 LTS** — CI pins `lts/*` (`.github/workflows/ci.yml`) and `'22'` (`frontend-build.yml`); the README's floor is Node 22.22.2 (or 24.15) with npm 10. `engines` in `frontend/package.json` repeats the strictest range among the dependencies, currently that of `jsdom` 31 |
 | PWA plugin | `vite-plugin-pwa` in `generateSW` mode, wrapping Workbox |
 | TypeScript | **7** — installed as `@typescript/native` (`npm:typescript@7.x`); its `tsc` owns `node_modules/.bin/tsc`, so `npm run build` (`tsc -b`) and `npx tsc -b` type-check with TypeScript 7. See [TypeScript 6 side by side](#typescript-6-side-by-side). |
 
