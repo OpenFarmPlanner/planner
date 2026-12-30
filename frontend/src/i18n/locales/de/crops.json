@@ -1629,7 +1629,12 @@
           "rejectOnly": "Dieser Beitrag kann nur abgelehnt werden.",
           "approvePartial": "Teilweise annehmen",
           "partialSuccess": "Der Beitrag wurde teilweise angenommen.",
-          "resultInvalid": "Die angenommenen Werte ergeben allein keinen gültigen Eintrag. Nimm die zugehörigen Gruppen mit an oder lehne sie gemeinsam ab."
+          "resultInvalid": "Die angenommenen Werte ergeben allein keinen gültigen Eintrag. Nimm die zugehörigen Gruppen mit an oder lehne sie gemeinsam ab.",
+          "earlierDeclined": {
+            "labelWithDate": "Schon einmal nicht übernommen · {{date}}",
+            "label": "Schon einmal nicht übernommen",
+            "openContribution": "Früheren Beitrag öffnen"
+          }
         },
         "revisionChip": "Rev. {{revision}}",
         "mergeCandidates": {

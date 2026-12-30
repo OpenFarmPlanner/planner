@@ -9,6 +9,8 @@ export interface ContributionDecisionSummaryProps {
   groups: unknown;
   /** The moderator's general note, shown verbatim; may be empty. */
   note: string;
+  /** Whether to show the status heading above the per-field outcomes. */
+  showStatusHeading?: boolean;
 }
 
 const TEXT_SX = { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } as const;
@@ -18,7 +20,12 @@ const TEXT_SX = { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } as const;
  * the status and the outcome per field, worded like the notification, then
  * the general note. A complete decision shows the note only.
  */
-export default function ContributionDecisionSummary({ status, groups, note }: ContributionDecisionSummaryProps) {
+export default function ContributionDecisionSummary({
+  status,
+  groups,
+  note,
+  showStatusHeading = true,
+}: ContributionDecisionSummaryProps) {
   const { t } = useTranslation('crops');
   const { t: tNotifications } = useTranslation('notifications');
   const partial = status === 'partially_approved';
@@ -26,7 +33,7 @@ export default function ContributionDecisionSummary({ status, groups, note }: Co
 
   return (
     <Stack spacing={0.5}>
-      {partial ? (
+      {partial && showStatusHeading ? (
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
           {t('library.contributions.status.partially_approved')}
         </Typography>

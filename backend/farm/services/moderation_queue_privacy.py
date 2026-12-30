@@ -195,7 +195,13 @@ def minimal_review(
     """
     data = without_people({
         key: value for key, value in review.items()
-        if key not in {'contributor_note', 'decisions', 'merge_candidates', 'ai_suggestion'}
+        if key not in {
+            'contributor_note',
+            'decisions',
+            'merge_candidates',
+            'ai_suggestion',
+            'earlier_declined_values',
+        }
     })
     data['has_contributor_note'] = _has_text(review.get('contributor_note'))
     data['decisions'] = minimal_group_decisions(review.get('decisions'))

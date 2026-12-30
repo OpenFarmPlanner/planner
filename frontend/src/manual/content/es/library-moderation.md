@@ -37,6 +37,8 @@ En **Ajustes de la cuenta** elige **Renunciar al rol de moderador** y confirma. 
 
 Para aprobar hay que aplicar al menos un grupo. En una ficha nueva, el nombre y la especie de cultivo se toman siempre; si son erróneos, rechaza toda la contribución.
 
+Si exactamente ese mismo valor de la misma persona ya no fue aceptado para esta ficha, el cuadro marca el campo con **No aceptado anteriormente**, la fecha, el comentario anterior y el enlace **Abrir contribución anterior** (con su decisión y sus mensajes). El aviso no aparece si el valor ha cambiado, ni tras deshacer una aprobación o reabrir un rechazo.
+
 ### Si entretanto han cambiado valores
 
 Si un valor cambió en la biblioteca después de la propuesta, ves **Al enviarla**, **Actual** y **Propuesto**. Está preseleccionado **Conservar el valor actual**; **Usar la propuesta** sustituye el valor más reciente. Si la ficha cambia mientras la revisas, no se guarda nada y revisas el nuevo estado. Si cambiaron la especie de cultivo o el estado de la ficha, o se quiere restaurar una versión antigua, un conflicto solo se puede rechazar.

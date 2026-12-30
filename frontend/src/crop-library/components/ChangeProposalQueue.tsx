@@ -76,6 +76,7 @@ import ChangePackageList from './ChangePackageList';
 import SpeciesCorrectionSummary from './SpeciesCorrectionSummary';
 import ChangeProposalQueueToolbar from './ChangeProposalQueueToolbar';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import ContributionDecisionSummary from './ContributionDecisionSummary';
 import ContributionInternalNotes from './ContributionInternalNotes';
 import ContributionMessageThread from './ContributionMessageThread';
 import ModerationSortSelect from './ModerationSortSelect';
@@ -1220,8 +1221,15 @@ function ChangeProposalQueue({
                               date: formatDate(reviewing.reviewed_at ?? reviewing.updated_at),
                             })}`}
                     </Typography>
-                    {reviewing.review_note ? (
-                      <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
+                    {reviewing.status === 'partially_approved' && (reviewing.group_decisions?.length ?? 0) > 0 ? (
+                      <ContributionDecisionSummary
+                        status={reviewing.status}
+                        groups={reviewing.group_decisions}
+                        note={reviewing.review_note ?? ''}
+                        showStatusHeading={false}
+                      />
+                    ) : reviewing.review_note ? (
+                      <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                         {t('library.moderation.contributions.rejectedNote', { note: reviewing.review_note })}
                       </Typography>
                     ) : null}

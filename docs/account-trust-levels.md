@@ -679,6 +679,20 @@ Approve/reject post to the per-entry actions above, with optional feedback
 that reaches the proposer through the reviewed notification (see "Feedback
 to the contributor"). The library page's moderation badge counts this queue too.
 
+When an open contribution proposes a value that a moderator previously declined
+for the same library entry and the same contributor (#3360), the browser review
+response adds `earlier_declined_values` (per field: `proposal_id`,
+`reviewed_at`, `note`) via `public_crop_sync_state.earlier_declined_for_review()`,
+using the same value comparison and "newest decision wins" rule as the
+contributor's sync state in one query regardless of the number of fields. The
+review dialog marks only matching unchanged fields with the date, the field note
+(falling back to the general note) and a link to
+`/app/public-library-moderation?contributionId=<id>` (which also opens decided
+and partially approved contributions with their per-field outcomes and
+messages). Undone approvals and reopened rejections no longer count; API token
+and MCP responses stay unchanged (`minimal_review()` omits
+`earlier_declined_values`).
+
 The queue has three views: *Offen* (pending), *Abgelehnt* (#2603) and
 *Neue Antworten* (#2753, `?status=new_replies`): contributions of any status
 except withdrawn and merged whose contributor reply no moderator has handled,
