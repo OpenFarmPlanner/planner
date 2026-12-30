@@ -645,13 +645,17 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   const shouldRenderHierarchy = hasHierarchyRows || createFieldRequest > 0;
   const createBedAction = getProjectSetupAction('beds');
   const emptyAreasDescription = shouldShowMissingFieldsState
-    ? (
-        <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap', justifyContent: 'center' }}>
-          {t('hierarchy:emptyAreas.missingFieldMultipleLocationsBeforeIcon')}
-          <HierarchyAddIcon interactive={false} ariaHidden sx={{ bgcolor: 'transparent' }} />
-          {t('hierarchy:emptyAreas.missingFieldMultipleLocationsAfterIcon')}
-        </Box>
-      )
+    ? isMobileHierarchyLayout
+      ? t('hierarchy:emptyAreas.missingFieldMobile')
+      : isTouchDevice
+        ? t('hierarchy:emptyAreas.missingFieldTableTouch')
+        : (
+            <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap', justifyContent: 'center' }}>
+              {t('hierarchy:emptyAreas.missingFieldMultipleLocationsBeforeIcon')}
+              <HierarchyAddIcon interactive={false} ariaHidden sx={{ bgcolor: 'transparent' }} />
+              {t('hierarchy:emptyAreas.missingFieldMultipleLocationsAfterIcon')}
+            </Box>
+          )
     : t('hierarchy:emptyAreas.missingLocationDescription');
   // Plots are added from the location row's add action, so the card only
   // points there; it offers a button only while no location exists.
@@ -886,13 +890,17 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
           <EmptyStateCard
             title={t('hierarchy:messages.noBedsHintTitle')}
             description={(
-              isTouchDevice ? t('hierarchy:messages.noBedsHintMobile') : (
-                <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap', justifyContent: 'center' }}>
-                  {t('hierarchy:messages.noBedsHintBeforeIcon')}
-                  <AddBedIcon interactive={false} ariaHidden />
-                  {t('hierarchy:messages.noBedsHintAfterIcon')}
-                </Box>
-              )
+              isMobileHierarchyLayout
+                ? t('hierarchy:messages.noBedsHintMobile')
+                : isTouchDevice
+                  ? t('hierarchy:messages.noBedsHintTableTouch')
+                  : (
+                      <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap', justifyContent: 'center' }}>
+                        {t('hierarchy:messages.noBedsHintBeforeIcon')}
+                        <AddBedIcon interactive={false} ariaHidden />
+                        {t('hierarchy:messages.noBedsHintAfterIcon')}
+                      </Box>
+                    )
             )}
             actions={[{ label: t(createBedAction.labelKey), to: createBedAction.to }]}
             containerSx={CONTENT_ALIGNED_EMPTY_STATE_SX}

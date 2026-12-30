@@ -9,7 +9,7 @@ Du findest alles unter **Anbauflächen**. Die Listenansicht zeigt die Struktur a
 ## Parzellen und Beete anlegen
 
 1. Öffne **Anbauflächen**.
-2. Fahre mit der Maus über einen Standort oder eine Parzelle und wähle das Plus-Symbol. So legst du darunter eine Parzelle oder ein Beet an.
+2. Fahre mit der Maus über einen Standort oder eine Parzelle und wähle das Plus-Symbol. So legst du darunter eine Parzelle oder ein Beet an. Auf dem Handy tippst du auf den Standort oder die Parzelle und wählst im Dreipunktmenü **Parzelle hinzufügen** bzw. **Beet hinzufügen**.
 3. Trage Name, Länge und Breite direkt in der Tabelle ein.
 
 ### Mehrere Beete auf einmal

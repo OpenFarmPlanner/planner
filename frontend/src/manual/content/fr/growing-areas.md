@@ -9,7 +9,7 @@ Vous trouvez tout sous **Surfaces de culture**. La vue liste montre la structure
 ## Créer des parcelles et des planches
 
 1. Ouvrez **Surfaces de culture**.
-2. Survolez un site ou une parcelle avec la souris et choisissez l’icône plus pour créer une parcelle ou une planche en dessous.
+2. Survolez un site ou une parcelle avec la souris et choisissez l’icône plus pour créer une parcelle ou une planche en dessous. Sur mobile, appuyez sur le site ou la parcelle et choisissez **Ajouter une parcelle** ou **Ajouter une planche** dans le menu à trois points.
 3. Saisissez le nom, la longueur et la largeur directement dans le tableau.
 
 ### Plusieurs planches à la fois

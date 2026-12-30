@@ -9,7 +9,7 @@ You find everything under **Fields** in the navigation. The list view shows the 
 ## Add fields and beds
 
 1. Open **Fields**.
-2. Hover over a location or field and choose the plus icon to add a field or bed below it.
+2. Hover over a location or field and choose the plus icon to add a field or bed below it. On a phone, tap the location or field and select **Add field** or **Add bed** in the three-dot menu.
 3. Enter the name, length and width directly in the table.
 
 ### Several beds at once
