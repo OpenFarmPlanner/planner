@@ -5,6 +5,10 @@ Un projet contient toutes les données d’une ferme : surfaces, cultures, sé
 - Le sélecteur de projet de la barre supérieure ouvre un autre projet ou en crée un avec **Nouveau projet**.
 - Un projet supprimé reste 30 jours dans la **Corbeille** du sélecteur de projet et peut être restauré jusque-là.
 
+### Unités
+
+Sous **Paramètres du projet → Général → Unités**, un administrateur choisit **Métriques** (m, cm, m², kg) ou **Américaines** (pi, po, pi², lb). Le choix vaut pour toutes les personnes du projet et ne change que l’affichage et la saisie, aucune valeur enregistrée. Un projet créé avec **Nouveau projet** démarre en unités métriques, ou en unités américaines si la langue de l’application est **English (US)**. Les fichiers d’import et d’export restent métriques. Ce manuel utilise les unités métriques.
+
 ## Travailler en équipe
 
 1. Ouvrez le menu en haut à droite et choisissez **Paramètres du projet**.
@@ -14,7 +18,7 @@ Un projet contient toutes les données d’une ferme : surfaces, cultures, sé
 Chaque personne du projet a le rôle **Membre** ou **Administrateur** ; il reste toujours au moins un administrateur. Les modifications des autres apparaissent sans recharger la page. **Rôles et droits** dans la section **Membres** ouvre la comparaison à tout moment :
 
 - **Membre :** consulte, crée, modifie et supprime les données courantes du projet (surfaces de culture, cultures, séries, récoltes, tâches et fournisseurs), gère les saisons et le modèle de saison, exporte les données du projet, consulte la liste des membres et l’historique des versions, et annule ses propres déplacements dans la vue graphique.
-- **Administrateur :** dispose de tous les droits d’un membre et peut en plus modifier les paramètres du projet (nom, termes régionaux, devise par défaut, dimensions par défaut des planches, planification des cultures, bibliothèque de cultures), inviter des personnes, révoquer des invitations, modifier le rôle d’autres membres ou les retirer, restaurer des versions antérieures dans l’historique, et supprimer le projet ou le restaurer sous 30 jours.
+- **Administrateur :** dispose de tous les droits d’un membre et peut en plus modifier les paramètres du projet (nom, termes régionaux, devise par défaut, unités, dimensions par défaut des planches, planification des cultures, bibliothèque de cultures), inviter des personnes, révoquer des invitations, modifier le rôle d’autres membres ou les retirer, restaurer des versions antérieures dans l’historique, et supprimer le projet ou le restaurer sous 30 jours.
 
 Le rôle **Administrateur** s’applique uniquement à ce projet — pas à l’administration de la plateforme, à la modération de la bibliothèque publique de cultures ni aux jetons API.
 

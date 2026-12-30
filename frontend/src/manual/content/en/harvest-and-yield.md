@@ -19,7 +19,7 @@ The expected yields come from the crop data, see [Crops](manual:crops). You can 
 ## Record harvests
 
 1. Open **Harvests** and choose **Add harvest**.
-2. Choose the crop, date and quantity with a unit: kilograms, grams, pieces or bunches.
+2. Choose the crop, date and quantity with a unit: kilograms, grams (pounds, ounces with US customary units), pieces or bunches.
 3. Use **Assign to a planting plan** to assign the harvest to one or more planting plans.
 
 You can also record a planting plan's actual harvest dates in the [planting plan table](manual:planting-plans#planned-and-actual).

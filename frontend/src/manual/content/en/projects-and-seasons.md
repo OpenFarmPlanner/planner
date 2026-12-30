@@ -5,6 +5,10 @@ A project holds all data of one farm: growing areas, crops, planting plans, harv
 - Use the project switcher in the top bar to open another project or create one with **New project**.
 - A deleted project stays in the project switcher's **Trash** for 30 days and can be restored until then.
 
+### Units
+
+Under **Project settings → General → Units**, an admin chooses **Metric** (m, cm, m², kg) or **US customary** (ft, in, ft², lb). The choice applies to everyone in the project and only changes how values are shown and entered, no stored value. A project created with **New project** starts in metric, or in US customary units if your app language is **English (US)**. Import and export files stay metric. This manual uses metric units.
+
 ## Working as a team
 
 1. Open the menu at the top right and choose **Project settings**.
@@ -14,7 +18,7 @@ A project holds all data of one farm: growing areas, crops, planting plans, harv
 Everyone in the project has the role **Member** or **Admin**; there is always at least one admin. Changes made by others appear without reloading. Choose **Roles and permissions** under **Members** to open the comparison at any time:
 
 - **Member:** Views, creates, edits and deletes ordinary project data (growing areas, crops, planting plans, harvests, tasks and suppliers), manages seasons and the season pattern, exports project data, views the member list and version history, and undoes their own Graphic moves.
-- **Admin:** Has all Member permissions and can also edit project settings (name, regional terms, default currency, default bed dimensions, crop planning, crop library), invite people, revoke invitations, change other members' roles or remove them, restore earlier project versions from version history, and delete or restore the project within 30 days.
+- **Admin:** Has all Member permissions and can also edit project settings (name, regional terms, default currency, units, default bed dimensions, crop planning, crop library), invite people, revoke invitations, change other members' roles or remove them, restore earlier project versions from version history, and delete or restore the project within 30 days.
 
 The **Admin** role applies only to that project — not to platform administration, public crop-library moderation or API tokens.
 

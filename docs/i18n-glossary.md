@@ -207,6 +207,8 @@ FR/ES/IT: `_one`, `_many`, `_other`. French treats **0 as singular**
 | Nährstoffbedarf | Nutrient demand | Besoins nutritifs | Necesidades de nutrientes | fabbisogno nutritivo | necessidades de nutrientes | voedingsbehoefte | Näringsbehov |
 | Schwach-/Mittel-/Starkzehrer | Light/medium/heavy feeder | Culture peu / moyennement / très exigeante | Cultivo poco / medianamente / muy exigente | coltura poco / mediamente / molto esigente | cultura pouco / moderadamente / muito exigente | lage / gemiddelde / hoge voedingsbehoefte | Litet / medelstort / stort näringsbehov |
 | Ertrag | Yield | Rendement | Rendimiento | resa | rendimento | opbrengst | Avkastning |
+| Einheiten (Projekteinstellung) | Units | Unités | Unidades | unità di misura | unidades | eenheden | Enheter |
+| metrisch / US-amerikanisch (Einheiten) | metric / US customary | métriques / américaines | métricas / estadounidenses | metriche / statunitensi | métricas / norte-americanas | metrisch / Amerikaans | metriska / amerikanska |
 | Ertragseinheit | Yield unit | Unité de rendement | Unidad de rendimiento | unità di resa | unidade de rendimento | opbrengsteenheid | Enhet för avkastning |
 | Erntemenge | Harvest quantity | Quantité récoltée | Cantidad cosechada | Quantità raccolta | Quantidade colhida | Geoogste hoeveelheid | Skördemängd |
 | Ertragsprognose | Forecast yield | Rendement prévisionnel | Rendimiento previsto | Resa prevista | Rendimento previsto | Opbrengstprognose | Beräknad avkastning |

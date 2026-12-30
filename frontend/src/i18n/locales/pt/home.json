@@ -218,7 +218,7 @@
       },
       "mobileLanguages": {
         "title": "Móvel e multilingue",
-        "description": "Funciona no navegador, instala-se como aplicação e está disponível em oito línguas."
+        "description": "Funciona no navegador ou como aplicação, está disponível em oito línguas e mostra unidades métricas ou norte-americanas."
       }
     }
   },
