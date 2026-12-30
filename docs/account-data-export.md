@@ -53,6 +53,7 @@ spreadsheet export, so this holds for consistent data. Exceptions:
 | `public_library_change_packages` | Packages of changes the user's API tokens prepared, with the token label and non-secret prefix and the ids of their changes; the completing moderator is not named. |
 | `public_library_contribution_messages` | Messages the user wrote on contributions. |
 | `public_library_species_relink_requests`, `public_library_discussion_topics`, `public_library_discussion_comments` | The user's requests, topics and comments. |
+| `community_topics`, `community_replies`, `community_votes` | The user's community board topics, replies (removed ones included, without any moderator account) and votes (#2930). |
 | `crop_species_proposals`, `plant_health_proposals`, `moderator_requests` | The user's proposals and moderator requests with their outcome, without the reviewer's account. |
 | `moderator_invitations`, `moderator_role_events` | The user's open moderator invitation and the record of their moderator role, without the acting accounts. |
 
