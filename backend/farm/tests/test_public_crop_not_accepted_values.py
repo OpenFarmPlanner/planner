@@ -648,3 +648,221 @@ class AcceptedValuesTest(NotAcceptedValuesCase):
         )
 
         self.assertTrue(response.data['public_update_available'])
+
+
+class ReviewEarlierDeclinedValuesTest(NotAcceptedValuesCase):
+    """Moderator review dialog shows earlier declined values of the same contributor (#3360)."""
+
+    def _review_data(self, proposal: PublicCropChangeProposal) -> dict[str, Any]:
+        response = self.moderator_client.get(self._proposal_url(proposal, 'review'))
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return response.data
+
+    def _undo(self, proposal: PublicCropChangeProposal, action: str, **body: str) -> None:
+        proposal.refresh_from_db()
+        response = self.moderator_client.post(
+            self._proposal_url(proposal, action),
+            {'expected_proposal_updated_at': proposal.updated_at.isoformat(), **body},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
+    def test_partial_approval_marks_only_declined_fields_with_group_or_general_note(self) -> None:
+        first = self._propose()
+        self._approve(
+            first,
+            rejected={'distance_within_row_m': 'Bitte Quelle angeben.', 'row_spacing_m': ''},
+            review_note='Allgemeine Rückmeldung',
+        )
+        first.refresh_from_db()
+        # Add a new field alongside the re-proposed declined fields.
+        Crop.objects.filter(pk=self.crop.pk).update(harvest_duration_days=25)
+        reproposed = self._propose([*SPACINGS, 'harvest_duration_days'])
+
+        earlier = self._review_data(reproposed)['earlier_declined_values']
+
+        self.assertEqual(set(earlier), set(SPACINGS))
+        self.assertNotIn('harvest_duration_days', earlier)
+        self.assertEqual(earlier['distance_within_row_m'], {
+            'proposal_id': first.pk,
+            'reviewed_at': first.reviewed_at.isoformat(),
+            'note': 'Bitte Quelle angeben.',
+        })
+        self.assertEqual(earlier['row_spacing_m'], {
+            'proposal_id': first.pk,
+            'reviewed_at': first.reviewed_at.isoformat(),
+            'note': 'Allgemeine Rückmeldung',
+        })
+
+    def test_complete_rejection_marks_every_reproposed_value_with_general_note(self) -> None:
+        first = self._propose()
+        self._reject(first, note='Bitte erst prüfen.')
+        first.refresh_from_db()
+        reproposed = self._propose()
+
+        earlier = self._review_data(reproposed)['earlier_declined_values']
+
+        self.assertEqual(set(earlier), set(OWN_VALUES))
+        for field in OWN_VALUES:
+            self.assertEqual(earlier[field], {
+                'proposal_id': first.pk,
+                'reviewed_at': first.reviewed_at.isoformat(),
+                'note': 'Bitte erst prüfen.',
+            })
+
+    def test_changed_value_is_not_marked(self) -> None:
+        self._reject(self._propose(), note='Zu weit.')
+        Crop.objects.filter(pk=self.crop.pk).update(row_spacing_m=0.45)
+        reproposed = self._propose(['row_spacing_m', 'distance_within_row_m'])
+
+        earlier = self._review_data(reproposed)['earlier_declined_values']
+
+        self.assertEqual(set(earlier), {'distance_within_row_m'})
+        self.assertNotIn('row_spacing_m', earlier)
+
+    def test_several_decisions_show_newest_decline_and_newer_approval_clears_mark(self) -> None:
+        first = self._propose(['row_spacing_m'])
+        self._reject(first, note='Erste Begründung')
+        second = self._propose(['row_spacing_m'])
+        self._reject(second, note='Zweite Begründung')
+        second.refresh_from_db()
+
+        third = self._propose(['row_spacing_m'])
+        earlier = self._review_data(third)['earlier_declined_values']
+        self.assertEqual(earlier['row_spacing_m']['proposal_id'], second.pk)
+        self.assertEqual(earlier['row_spacing_m']['note'], 'Zweite Begründung')
+        self.assertEqual(earlier['row_spacing_m']['reviewed_at'], second.reviewed_at.isoformat())
+
+        # Approving the value later supersedes the earlier declines; even if
+        # the entry moves back and the contributor proposes the same value
+        # again, the newest decision was an approval, not a decline.
+        self._approve(third)
+        self._library_edit(row_spacing_m=0.3)
+        Crop.objects.filter(pk=self.crop.pk).update(row_spacing_m=0.4)
+        fourth = self._propose(['row_spacing_m'])
+        self.assertEqual(self._review_data(fourth)['earlier_declined_values'], {})
+
+    def test_undone_partial_approval_and_reopened_rejection_no_longer_count(self) -> None:
+        first = self._propose()
+        approval = self._approve(
+            first,
+            rejected={'row_spacing_m': 'Abgelehnt'},
+            review_note='Teilweise angenommen',
+        )
+        self._undo(first, 'undo-approve', undo_token=approval.data['approval_undo']['token'])
+        other_open = PublicCropChangeProposal.objects.create(
+            public_crop=self.entry,
+            proposed_by=self.contributor,
+            summary='Re-proposal while first was undone',
+            proposed_data={'row_spacing_m': 0.4},
+            base_version=self.entry.version,
+        )
+        self.assertEqual(self._review_data(other_open)['earlier_declined_values'], {})
+
+        # Reject and reopen: the reopened decision no longer counts either.
+        self._reject(first, note='Komplett abgelehnt')
+        self.assertIn('row_spacing_m', self._review_data(other_open)['earlier_declined_values'])
+        self._undo(first, 'reopen')
+        self.assertEqual(self._review_data(other_open)['earlier_declined_values'], {})
+
+    def test_other_contributors_declined_value_is_not_marked(self) -> None:
+        self._reject(self._propose(['row_spacing_m']), note='Von anderem Konto')
+        other_user = self._user('other-contributor')
+        other_proposal = PublicCropChangeProposal.objects.create(
+            public_crop=self.entry,
+            proposed_by=other_user,
+            summary='Same value from another contributor',
+            proposed_data={'row_spacing_m': 0.4},
+            base_version=self.entry.version,
+        )
+
+        self.assertEqual(self._review_data(other_proposal)['earlier_declined_values'], {})
+
+    def test_partially_approved_new_publish_marks_reproposed_rejected_field(self) -> None:
+        first = self._propose()
+        self._reject(first)
+        PublicCropChangeProposal.objects.filter(pk=first.pk).update(
+            kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
+            status=PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED,
+            proposed_data={'_rejected_new_entry_values': {'row_spacing_m': 0.4}},
+            group_decisions=[{
+                'group': 'row_spacing_m',
+                'fields': ['row_spacing_m'],
+                'decision': 'reject',
+                'note': 'Bei neuem Eintrag nicht übernommen',
+            }],
+        )
+        reproposed = self._propose(['row_spacing_m'])
+
+        earlier = self._review_data(reproposed)['earlier_declined_values']
+        self.assertEqual(earlier['row_spacing_m']['proposal_id'], first.pk)
+        self.assertEqual(earlier['row_spacing_m']['note'], 'Bei neuem Eintrag nicht übernommen')
+
+    def test_api_token_moderation_detail_omits_earlier_declined_values(self) -> None:
+        from farm.models import ProjectApiToken
+
+        self._reject(self._propose(['row_spacing_m']), note='Moderator-Notiz')
+        reproposed = self._propose(['row_spacing_m'])
+        ProjectMembership.objects.create(user=self.moderator, project=self.project, role='admin')
+        _token, raw = ProjectApiToken.create_token(
+            user=self.moderator, project=self.project, name='Moderation token',
+            scope=ProjectApiToken.SCOPE_READ, library_moderation_read=True,
+        )
+        token_client = APIClient()
+        token_client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+
+        response = token_client.get(f'{API}/public-crops/moderation-queue/{reproposed.pk}/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertNotIn('earlier_declined_values', response.data['review'])
+
+    def test_review_query_count_does_not_grow_with_number_of_fields(self) -> None:
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        many_fields: dict[str, Any] = {
+            'growth_duration_days': 85,
+            'harvest_duration_days': 25,
+            'propagation_duration_days': 28,
+            'distance_within_row_m': 0.35,
+            'row_spacing_m': 0.4,
+            'sowing_depth_m': 0.02,
+            'thousand_kernel_weight_g': 12.5,
+            'nutrient_demand': 'medium',
+        }
+        # Several prior decisions on the entry so the history query returns multiple rows.
+        for note in ('Erste Entscheidung', 'Zweite Entscheidung'):
+            prior = PublicCropChangeProposal.objects.create(
+                public_crop=self.entry,
+                proposed_by=self.contributor,
+                summary=note,
+                proposed_data=many_fields,
+                base_version=self.entry.version,
+            )
+            self._reject(prior, note=note)
+
+        one_field = PublicCropChangeProposal.objects.create(
+            public_crop=self.entry,
+            proposed_by=self.contributor,
+            summary='One field',
+            proposed_data={'growth_duration_days': 85},
+            base_version=self.entry.version,
+        )
+        eight_fields = PublicCropChangeProposal.objects.create(
+            public_crop=self.entry,
+            proposed_by=self.contributor,
+            summary='Eight fields',
+            proposed_data=many_fields,
+            base_version=self.entry.version,
+        )
+
+        # Warm one-off auth/permission lookups.
+        self._review_data(one_field)
+
+        with CaptureQueriesContext(connection) as one_field_queries:
+            one_data = self._review_data(one_field)
+        self.assertEqual(set(one_data['earlier_declined_values']), {'growth_duration_days'})
+
+        with self.assertNumQueries(len(one_field_queries)):
+            eight_data = self._review_data(eight_fields)
+        self.assertEqual(set(eight_data['earlier_declined_values']), set(many_fields))
+

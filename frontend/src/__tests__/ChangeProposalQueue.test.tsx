@@ -2872,3 +2872,128 @@ describe('ChangeProposalQueue sorting (#3223)', () => {
     expect(screen.queryByRole('combobox', { name: 'Sortieren nach' })).not.toBeInTheDocument();
   });
 });
+
+describe('ChangeProposalQueue earlier declined values (#3360)', () => {
+  it('marks only declined fields with formatted date, feedback note and link to the earlier contribution', async () => {
+    const user = userEvent.setup();
+    const pending = proposal({
+      id: 3360,
+      public_crop_label: 'Karotte (Nantaise)',
+      proposed_data: { row_spacing_m: 0.4, distance_within_row_m: 0.35, growth_duration_days: 85 },
+    });
+    const review = groupReview(pending, {
+      groups: [
+        {
+          key: 'spacing',
+          fields: ['distance_within_row_m', 'row_spacing_m'],
+          status: 'apply',
+          base: {
+            distance_within_row_m: { value: 0.3, effective: 0.3, inherited_from: null },
+            row_spacing_m: { value: 0.3, effective: 0.3, inherited_from: null },
+          },
+          current: {
+            distance_within_row_m: { value: 0.3, effective: 0.3, inherited_from: null },
+            row_spacing_m: { value: 0.3, effective: 0.3, inherited_from: null },
+          },
+          proposed: { distance_within_row_m: 0.35, row_spacing_m: 0.4 },
+          changes: { distance_within_row_m: 'changed', row_spacing_m: 'changed' },
+          decidable: true,
+          rejectable: true,
+        },
+        {
+          key: 'growth_duration_days',
+          fields: ['growth_duration_days'],
+          status: 'apply',
+          base: { growth_duration_days: { value: 90, effective: 90, inherited_from: null } },
+          current: { growth_duration_days: { value: 90, effective: 90, inherited_from: null } },
+          proposed: { growth_duration_days: 85 },
+          changes: { growth_duration_days: 'changed' },
+          decidable: true,
+          rejectable: true,
+        },
+      ],
+      earlier_declined_values: {
+        row_spacing_m: {
+          proposal_id: 3100,
+          reviewed_at: '2026-12-27T10:30:00Z',
+          note: 'Bitte eine Quelle für 40 cm Reihenabstand angeben.',
+        },
+      },
+    });
+
+    render(
+      <ChangeProposalQueue
+        proposals={[pending]}
+        loading={false}
+        busyAction={null}
+        formatDate={(value) => value ?? ''}
+        loadReview={vi.fn().mockResolvedValue(review)}
+        onReview={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Prüfen' }));
+    const dialog = await screen.findByRole('dialog');
+
+    const notice = await within(dialog).findByTestId('proposal-field-earlier-declined-row_spacing_m');
+    expect(notice).toHaveTextContent('Schon einmal nicht übernommen · 27.12.2026');
+    expect(notice).toHaveTextContent('Bitte eine Quelle für 40 cm Reihenabstand angeben.');
+    const link = within(notice).getByRole('link', { name: 'Früheren Beitrag öffnen' });
+    expect(link).toHaveAttribute('href', '/app/public-library-moderation?contributionId=3100');
+
+    expect(within(dialog).queryByTestId('proposal-field-earlier-declined-distance_within_row_m')).not.toBeInTheDocument();
+    expect(within(dialog).queryByTestId('proposal-field-earlier-declined-growth_duration_days')).not.toBeInTheDocument();
+  });
+
+  it('shows the mark and link even when the earlier decision had no note', async () => {
+    const user = userEvent.setup();
+    const pending = proposal({
+      id: 3361,
+      public_crop_label: 'Karotte (Nantaise)',
+      proposed_data: { growth_duration_days: 85 },
+    });
+    const review = groupReview(pending, {
+      groups: [
+        {
+          key: 'growth_duration_days',
+          fields: ['growth_duration_days'],
+          status: 'apply',
+          base: { growth_duration_days: { value: 90, effective: 90, inherited_from: null } },
+          current: { growth_duration_days: { value: 90, effective: 90, inherited_from: null } },
+          proposed: { growth_duration_days: 85 },
+          changes: { growth_duration_days: 'changed' },
+          decidable: true,
+          rejectable: true,
+        },
+      ],
+      earlier_declined_values: {
+        growth_duration_days: {
+          proposal_id: 3101,
+          reviewed_at: '2026-12-27T10:30:00Z',
+          note: '',
+        },
+      },
+    });
+
+    render(
+      <ChangeProposalQueue
+        proposals={[pending]}
+        loading={false}
+        busyAction={null}
+        formatDate={(value) => value ?? ''}
+        loadReview={vi.fn().mockResolvedValue(review)}
+        onReview={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Prüfen' }));
+    const dialog = await screen.findByRole('dialog');
+    const notice = await within(dialog).findByTestId('proposal-field-earlier-declined-growth_duration_days');
+    expect(notice).toHaveTextContent('Schon einmal nicht übernommen · 27.12.2026');
+    expect(within(notice).getByRole('link', { name: 'Früheren Beitrag öffnen' })).toHaveAttribute(
+      'href',
+      '/app/public-library-moderation?contributionId=3101',
+    );
+  });
+});
+

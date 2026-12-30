@@ -999,6 +999,7 @@
       "actual_date_in_future": "«{{field}}»: {{date}} está no futuro e não pode ser uma data efetiva.",
       "future_harvest_date_not_recorded": "«{{field}}»: {{date}} está no futuro, pelo que não é registada nenhuma data efetiva de colheita.",
       "bed_share_requires_bed_area": "A fração do canteiro requer uma área definida no canteiro.",
+      "bed_area_unknown": "O canteiro não tem uma área definida; o plano de cultivo será importado sem área.",
       "conflicting_area_and_bed_share": "A área e a fração do canteiro não coincidem.",
       "duplicate_existing": "Já existe um plano de cultivo igual nesta época (ignorado).",
       "duplicate_in_file": "Linha duplicada no ficheiro (ignorada).",

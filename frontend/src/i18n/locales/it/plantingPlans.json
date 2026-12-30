@@ -999,6 +999,7 @@
       "actual_date_in_future": "«{{field}}»: {{date}} è nel futuro e non può essere una data effettiva.",
       "future_harvest_date_not_recorded": "«{{field}}»: {{date}} è nel futuro, quindi non viene registrata alcuna data effettiva di raccolta.",
       "bed_share_requires_bed_area": "La quota aiuola richiede una superficie configurata sull’aiuola.",
+      "bed_area_unknown": "L’aiuola non ha una superficie configurata; il piano colturale verrà importato senza superficie.",
       "conflicting_area_and_bed_share": "Superficie e quota aiuola non corrispondono.",
       "duplicate_existing": "Piano colturale già presente in questa stagione (saltato).",
       "duplicate_in_file": "Riga duplicata nel file (saltata).",

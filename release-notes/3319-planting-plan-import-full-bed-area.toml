@@ -1,0 +1,28 @@
+id = "3319-planting-plan-import-full-bed-area"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Beim Import von Anbauplänen übernehmen Zeilen ohne Fläche und Beetanteil die volle Beetfläche; fehlt diese am Beet, zeigt die Vorschau einen Hinweis."
+
+[text.en]
+summary = "When importing planting plans, rows without area or bed share now use the bed's full area; if the bed has no area configured, the preview shows a notice."
+
+[text.fr]
+summary = "Lors de l’import de plans de culture, les lignes sans surface ni part de planche reprennent la surface de la planche ; sinon, l’aperçu affiche une remarque."
+
+[text.es]
+summary = "Al importar planes de cultivo, las filas sin superficie ni parte del bancal usan la superficie completa del bancal; si falta, la vista previa muestra un aviso."
+
+[text.it]
+summary = "Importando piani colturali, le righe senza superficie né quota aiuola usano l’intera superficie dell’aiuola; se manca, l’anteprima mostra un avviso."
+
+[text.pt]
+summary = "Ao importar planos de cultivo, as linhas sem área nem fração usam a área total do canteiro; se o canteiro não tiver área, a pré-visualização mostra um aviso."
+
+[text.nl]
+summary = "Bij het importeren van teeltplannen nemen rijen zonder oppervlakte of bedaandeel het hele bed over; ontbreekt de bedoppervlakte, dan volgt een melding."
+
+[text.sv]
+summary = "Vid import av odlingsplaner använder rader utan yta eller bäddandel bäddens hela yta; saknar bädden yta visar förhandsgranskningen ett meddelande."

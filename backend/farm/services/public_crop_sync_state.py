@@ -14,7 +14,10 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from datetime import datetime
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
+
+if TYPE_CHECKING:
+    from farm.services.public_crop_proposals import ProposalReview
 
 from farm.companion_notes import merge_library_notes
 from farm.germination import (
@@ -38,6 +41,10 @@ _REPLACING_STATUSES = (
     PublicCropChangeProposal.STATUS_LIVE,
     PublicCropChangeProposal.STATUS_REVERTED,
 )
+_DECIDED_REPLACING_STATUSES = tuple(
+    status for status in _REPLACING_STATUSES
+    if status != PublicCropChangeProposal.STATUS_PENDING
+)
 REJECTED_NEW_ENTRY_VALUES_KEY = '_rejected_new_entry_values'
 
 BaselineKey = tuple[int, int]
@@ -57,6 +64,8 @@ class NotAcceptedValue:
     note: str
     proposed_by_id: int | None
     source_project_id: int | None
+    proposal_id: int = 0
+    reviewed_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -205,22 +214,24 @@ def _contributed_values(row: Mapping[str, Any]) -> dict[str, Any]:
 def _not_accepted_of(row: Mapping[str, Any]) -> dict[str, NotAcceptedValue]:
     """The values this contribution proposed in vain, each with the note that applies to it."""
     values = _contributed_values(row)
-    general_note = row['review_note'] or ''
+    general_note = (row['review_note'] or '').strip()
     if row['status'] == PublicCropChangeProposal.STATUS_REJECTED:
         notes = dict.fromkeys(values, general_note)
     elif row['status'] == PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED:
         notes = {
-            field: record.get('note') or general_note
+            field: (record.get('note') or '').strip() or general_note
             for record in row['group_decisions'] or ()
             if record.get('decision') == 'reject'
             for field in record.get('fields') or ()
         }
     else:
         notes = {}
+    decided_at = row['reviewed_at'] or row['created_at']
     return {
         field: NotAcceptedValue(
             proposed_value=values[field], note=note,
             proposed_by_id=row['proposed_by_id'], source_project_id=row['source_project_id'],
+            proposal_id=row['id'], reviewed_at=decided_at,
         )
         for field, note in notes.items() if field in values
     }
@@ -415,12 +426,124 @@ def _baseline_note(baseline: Mapping[str, Any], language_code: str) -> tuple[boo
     return translations is not None, ''
 
 
-def same_as_baseline(field: str, value: Any, baseline_value: Any, crop: Crop) -> bool:
+def _same_proposed_value(field: str, value: Any, other: Any) -> bool:
     from farm.services.public_crops import COMPANIONS_FIELD, _companion_key
 
     if field == COMPANIONS_FIELD:
-        return _companion_key(value) == _companion_key(baseline_value)
-    return same_snapshot_value(json_safe(value), baseline_value, field=field)
+        return _companion_key(value) == _companion_key(other)
+    return same_snapshot_value(json_safe(value), other, field=field)
+
+
+def same_as_baseline(field: str, value: Any, baseline_value: Any, crop: Crop) -> bool:
+    return _same_proposed_value(field, value, baseline_value)
+
+
+def _decided_field_names(row: Mapping[str, Any], not_accepted: Mapping[str, Any]) -> set[str]:
+    """Every field whose latest decision this row settled."""
+    names = {*_contributed_values(row), *not_accepted}
+    for record in row['group_decisions'] or ():
+        names.update(record.get('fields') or ())
+    return names
+
+
+def _notes_key(field: str, data: Mapping[str, Any], default_lang: str) -> tuple[str, str]:
+    from farm.services.public_crops import NOTES_LANGUAGE_KEY, normalize_language_code
+
+    if field != 'notes':
+        return (field, '')
+    return ('notes', normalize_language_code(data.get(NOTES_LANGUAGE_KEY)) or default_lang)
+
+
+def _latest_declined_for_entry(
+    proposal: PublicCropChangeProposal,
+    default_lang: str,
+) -> dict[tuple[str, str], NotAcceptedValue]:
+    """Newest decided declined value per field for the same contributor and entry."""
+    rows = (
+        PublicCropChangeProposal.objects
+        .filter(
+            public_crop_id=proposal.public_crop_id,
+            proposed_by_id=proposal.proposed_by_id,
+            kind__in=(
+                PublicCropChangeProposal.KIND_EDIT,
+                PublicCropChangeProposal.KIND_NEW_PUBLISH,
+            ),
+            status__in=_DECIDED_REPLACING_STATUSES,
+        )
+        .exclude(pk=proposal.pk)
+        .values(
+            'id', 'status', 'proposed_data', 'group_decisions',
+            'review_note', 'proposed_by_id', 'source_project_id',
+            'reviewed_at', 'created_at',
+        )
+    )
+    decided: set[tuple[str, str]] = set()
+    latest_declined: dict[tuple[str, str], NotAcceptedValue] = {}
+    for row in sorted(rows, key=_decision_order, reverse=True):
+        row_data = row['proposed_data'] if isinstance(row['proposed_data'], dict) else {}
+        if '_restore_version' in row_data:
+            continue
+        not_accepted = _not_accepted_of(row)
+        for name in _decided_field_names(row, not_accepted):
+            key = _notes_key(name, row_data, default_lang)
+            if key in decided:
+                continue
+            decided.add(key)
+            if name in not_accepted:
+                latest_declined[key] = not_accepted[name]
+    return latest_declined
+
+
+def earlier_declined_for_review(
+    proposal: PublicCropChangeProposal,
+    review: ProposalReview,
+) -> dict[str, dict[str, Any]]:
+    """Earlier declined decisions of the same contributor on the same entry (#3360).
+
+    Follows the same comparison and "newest decision wins" rule as
+    :func:`not_accepted_values`, so contributor and moderator see the same
+    decision. Runs a single query regardless of the number of proposed fields.
+    """
+    from farm.services.public_crops import (
+        normalize_language_code,
+        public_crop_proposed_restore_version,
+    )
+
+    if (
+        proposal.status != PublicCropChangeProposal.STATUS_PENDING
+        or proposal.proposed_by_id is None
+        or proposal.kind not in (
+            PublicCropChangeProposal.KIND_EDIT,
+            PublicCropChangeProposal.KIND_NEW_PUBLISH,
+        )
+        or public_crop_proposed_restore_version(proposal) is not None
+    ):
+        return {}
+
+    proposed: dict[str, Any] = {
+        field: value
+        for group in review.groups
+        if group.decidable
+        for field, value in group.proposed.items()
+    }
+    if not proposed:
+        return {}
+
+    default_lang = normalize_language_code(proposal.public_crop.original_language_code)
+    proposal_data = proposal.proposed_data if isinstance(proposal.proposed_data, dict) else {}
+    latest_declined = _latest_declined_for_entry(proposal, default_lang)
+
+    matches: dict[str, dict[str, Any]] = {}
+    for field, value in proposed.items():
+        decision = latest_declined.get(_notes_key(field, proposal_data, default_lang))
+        if decision is None or not _same_proposed_value(field, value, decision.proposed_value):
+            continue
+        matches[field] = {
+            'proposal_id': decision.proposal_id,
+            'reviewed_at': decision.reviewed_at.isoformat() if decision.reviewed_at else None,
+            'note': decision.note,
+        }
+    return matches
 
 
 def is_library_update(crop: Crop, changes: Iterable[tuple[str, Any, Any]]) -> bool:

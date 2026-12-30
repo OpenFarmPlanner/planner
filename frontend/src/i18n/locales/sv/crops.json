@@ -1629,7 +1629,12 @@
           "rejectOnly": "Bidraget kan bara avvisas.",
           "approvePartial": "Godkänn delvis",
           "partialSuccess": "Bidraget har delvis godkänts.",
-          "resultInvalid": "De godkända värdena räcker inte för en giltig post. Godkänn eller avvisa de grupper som hör ihop samtidigt."
+          "resultInvalid": "De godkända värdena räcker inte för en giltig post. Godkänn eller avvisa de grupper som hör ihop samtidigt.",
+          "earlierDeclined": {
+            "labelWithDate": "Tidigare inte godkänt · {{date}}",
+            "label": "Tidigare inte godkänt",
+            "openContribution": "Öppna tidigare bidrag"
+          }
         },
         "revisionChip": "Rev. {{revision}}",
         "mergeCandidates": {

@@ -24,6 +24,7 @@ from farm.services import (
     moderation_queue_privacy,
     moderation_suggestions,
     public_crop_proposals,
+    public_crop_sync_state,
 )
 from farm.services.crop_display import format_public_crop_label
 from farm.services.public_crops import public_crop_proposed_restore_version
@@ -186,10 +187,14 @@ class ModerationQueueDetailSerializer(ModerationQueueListSerializer):
         return moderation_queue.strip_internal_proposed_data(obj.proposed_data)
 
     def get_review(self, obj: PublicCropChangeProposal) -> dict[str, Any]:
-        # The browser's review equals the moderation UI's, suggestion included (#2751).
+        # The browser's review equals the moderation UI's, suggestion included (#2751, #3360).
+        review = self._review_object(obj)
         return {
-            **self._review_object(obj).as_dict(),
+            **review.as_dict(),
             'ai_suggestion': moderation_suggestions.moderator_detail(obj),
+            'earlier_declined_values': public_crop_sync_state.earlier_declined_for_review(
+                obj, review,
+            ),
         }
 
     def get_decision_history(self, obj: PublicCropChangeProposal) -> list[dict[str, Any]]:
