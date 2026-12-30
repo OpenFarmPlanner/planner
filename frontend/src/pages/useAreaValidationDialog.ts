@@ -81,12 +81,13 @@ export function areaValidationAcceptedArea(dialog: Pick<AreaValidationDialogStat
 /**
  * The bed's free (or whole) area when an entry in ft² reads like it, else null. The shown
  * number can be a little more than what is free, so the entry means exactly that area.
+ * Individual plants of unknown area in the bed do not matter: the free area is the measured one.
  */
 export function matchingFreeArea(
   capacity: AreaCapacity, requestedArea: number, system: UnitSystem,
 ): number | null {
   const mode = areaValidationMode(capacity, requestedArea);
-  if (system === "metric" || mode === null || mode === "noRemainingArea" || !capacity.areaCapacityKnown) return null;
+  if (system === "metric" || mode === null || mode === "noRemainingArea") return null;
   const freeArea = areaValidationAcceptedArea({ ...capacity, mode });
   return isSameMeasurement(requestedArea, freeArea, "area", system) ? freeArea : null;
 }
