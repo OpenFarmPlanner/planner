@@ -26,6 +26,7 @@ import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { useTranslation } from '../../i18n';
 import { formatHistoryChangeValue, getCropFieldLabel } from '../../pages/cropsHistoryUtils';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
+import { useMeasurements } from '../../hooks/useMeasurements';
 
 const GROUP_STATUS_COLOR: Record<LiveContributionRevertGroup['status'], 'warning' | 'default' | 'info'> = {
   revertible: 'info',
@@ -166,6 +167,7 @@ export default function LiveContributionRevertDialog({
 
 function RevertGroupCard({ group }: { group: LiveContributionRevertGroup }) {
   const { t } = useTranslation('crops');
+  const measurements = useMeasurements();
   const prefix = 'library.moderation.live.revertDialog';
   return (
     <Box
@@ -174,7 +176,7 @@ function RevertGroupCard({ group }: { group: LiveContributionRevertGroup }) {
     >
       <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 1 }}>
         <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
-          {group.fields.map((field) => getCropFieldLabel(field, t)).join(' / ')}
+          {group.fields.map((field) => getCropFieldLabel(field, t, measurements)).join(' / ')}
         </Typography>
         <Chip size="small" color={GROUP_STATUS_COLOR[group.status]} label={t(`${prefix}.groupStatus.${group.status}`)} />
       </Stack>
@@ -182,9 +184,9 @@ function RevertGroupCard({ group }: { group: LiveContributionRevertGroup }) {
         {group.fields.map((field) => (
           <Typography key={field} variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
             {t(`${prefix}.values`, {
-              field: group.fields.length > 1 ? getCropFieldLabel(field, t) : '',
-              previous: formatHistoryChangeValue(group.previous[field], field, t),
-              current: formatHistoryChangeValue(group.current[field], field, t),
+              field: group.fields.length > 1 ? getCropFieldLabel(field, t, measurements) : '',
+              previous: formatHistoryChangeValue(group.previous[field], field, t, measurements, { ...group.current, ...group.previous }),
+              current: formatHistoryChangeValue(group.current[field], field, t, measurements, group.current),
               context: group.fields.length > 1 ? 'field' : undefined,
             })}
           </Typography>

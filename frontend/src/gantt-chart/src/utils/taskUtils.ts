@@ -16,6 +16,21 @@ export function hasValidTaskDates(task: Task): boolean {
   );
 }
 
+export interface DateRange {
+  startDate: Date;
+  endDate: Date;
+}
+
+/**
+ * The stretch a task's lane shows before its bar: from a marker dated ahead of
+ * the bar's start (e.g. the planned start of a later recorded one) to that start.
+ */
+export function getTaskGhost(task: Task): DateRange | null {
+  return task.marker && task.marker.date < task.startDate
+    ? { startDate: task.marker.date, endDate: task.startDate }
+    : null;
+}
+
 function tasksOverlap(task: Task, existingTask: Task): boolean {
   return !(
     task.startDate >= existingTask.endDate ||

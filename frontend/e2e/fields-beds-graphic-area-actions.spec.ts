@@ -460,6 +460,125 @@ test('undoes and redoes checked removals in order and independently of the Graph
   await expect(target(field.id, 'field')).toHaveCount(0);
 });
 
+test('Delete after an Undo removes the focused bed, not the restored one (#2180)', async ({ page, request }) => {
+  const { beds: [first, second, third], pick } = await openHistoryWorkspace(page, request, 'graphic-area-delete-after-undo',
+    ['Beet A', 'Beet B', 'Beet C']);
+  const target = (id: number) => page.locator(`[data-graphical-object-target="bed:${id}"]`);
+  await pick(`bed-rect-${first.id}`);
+  await page.keyboard.press('Delete');
+  await expect(target(first.id)).toHaveCount(0);
+  await page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(target(first.id)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('region', { name: 'Abmessungen von „Beet A“', exact: true })).toBeVisible();
+
+  await target(second.id).focus();
+  await page.keyboard.press('Delete');
+  await expect(page.getByText('„Beet B“ entfernt.')).toBeVisible();
+  await expect(target(second.id)).toHaveCount(0);
+  await expect(target(first.id)).toHaveCount(1);
+  await expect(target(third.id)).toHaveCount(1);
+});
+
+test('an empty-canvas click clears the selection restored by an Undo (#2180)', async ({ page, request }) => {
+  const {
+    beds: [first, second, third], pick, clickEmptyCanvas,
+  } = await openHistoryWorkspace(page, request, 'graphic-area-undo-empty-click', ['Beet A', 'Beet B', 'Beet C']);
+  const target = (id: number) => page.locator(`[data-graphical-object-target="bed:${id}"]`);
+  await pick(`bed-rect-${first.id}`);
+  await page.keyboard.press('Delete');
+  await expect(target(first.id)).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(target(first.id)).toHaveAttribute('aria-pressed', 'true');
+  await clickEmptyCanvas();
+
+  // Several restored areas stay one group for Delete, and the same click ends it.
+  await target(first.id).press('Shift+Enter');
+  await target(second.id).press('Shift+Enter');
+  await page.keyboard.press('Delete');
+  await expect(target(second.id)).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+Z');
+  const restoredGroup = page.getByText('2 Anbauflächen ausgewählt', { exact: true });
+  await expect(restoredGroup).toBeVisible();
+  await target(third.id).focus();
+  await page.keyboard.press('Delete');
+  await expect(page.getByText('2 Anbauflächen entfernt.')).toBeVisible();
+  await expect(target(first.id)).toHaveCount(0);
+  await expect(target(second.id)).toHaveCount(0);
+  await expect(target(third.id)).toHaveCount(1);
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(restoredGroup).toBeVisible();
+  await clickEmptyCanvas();
+  await expect(restoredGroup).toHaveCount(0);
+
+  // The copies of a duplicated group are held the same way.
+  await target(first.id).press('Shift+Enter');
+  await target(second.id).press('Shift+Enter');
+  await page.keyboard.press('ControlOrMeta+D');
+  await expect(page.getByText('2 Beete angelegt.')).toBeVisible();
+  await expect(restoredGroup).toBeVisible();
+  await clickEmptyCanvas();
+  await expect(restoredGroup).toHaveCount(0);
+});
+
+test.describe('selection restored by an Undo on touch', () => {
+  test.use({ hasTouch: true });
+
+  test('an empty-canvas tap clears it (#2180)', async ({ page, request }) => {
+    const {
+      beds: [first], expectNothingSelected,
+    } = await openHistoryWorkspace(page, request, 'graphic-area-undo-empty-tap', ['Beet A', 'Beet B']);
+    const bed = page.locator(`[data-graphical-object-target="bed:${first.id}"]`);
+    const point = await canvasInteractionPoint(page, `bed-rect-${first.id}`);
+    await page.touchscreen.tap(point.x, point.y);
+    await expect(page.getByRole('region', { name: 'Abmessungen von „Beet A“', exact: true })).toBeVisible();
+    await page.keyboard.press('Delete');
+    await expect(bed).toHaveCount(0);
+    await page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true }).tap();
+    await expect(bed).toHaveAttribute('aria-pressed', 'true');
+    const empty = await emptyCanvasPoint(page);
+    await page.touchscreen.tap(empty.x, empty.y);
+    await expectNothingSelected();
+  });
+
+  test('panning, two fingers and a right-click keep a restored group, a tap ends it (#2180)', async ({ page, request }) => {
+    const {
+      beds: [first, second], expectNothingSelected,
+    } = await openHistoryWorkspace(page, request, 'graphic-area-undo-touch-pan', ['Beet A', 'Beet B']);
+    for (const bed of [first, second]) {
+      await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+Enter');
+    }
+    await page.keyboard.press('Delete');
+    await expect(page.getByText('2 Anbauflächen entfernt.')).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+Z');
+    const restoredGroup = page.getByText('2 Anbauflächen ausgewählt', { exact: true });
+    await expect(restoredGroup).toBeVisible();
+
+    const empty = await emptyCanvasPoint(page);
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [empty] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: empty.x + 60, y: empty.y + 30 }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    // A tap selects or clears only after the double-click window; wait that out before asserting it stayed.
+    await page.waitForTimeout(600);
+    await expect(restoredGroup).toBeVisible();
+
+    const fingers = [{ x: empty.x, y: empty.y, id: 0 }, { x: empty.x + 20, y: empty.y, id: 1 }];
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(600);
+    await expect(restoredGroup).toBeVisible();
+
+    await page.mouse.click(empty.x, empty.y, { button: 'right' });
+    await page.waitForTimeout(600);
+    await expect(restoredGroup).toBeVisible();
+
+    const after = await emptyCanvasPoint(page);
+    await page.touchscreen.tap(after.x, after.y);
+    await expect(restoredGroup).toHaveCount(0);
+    await expectNothingSelected();
+  });
+});
+
 test('keeps checked history when removing the open site shows another site', async ({ page, request }) => {
   const { location, workspace, undoButton, redoButton } = await openHistoryWorkspace(
     page, request, 'graphic-site-removal-redo', [],

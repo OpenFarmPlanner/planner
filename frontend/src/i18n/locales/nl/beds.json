@@ -3,7 +3,7 @@
   "columns": {
     "name": "Naam",
     "field": "Perceel",
-    "area": "Oppervlakte (m²)",
+    "area": "Oppervlakte ({{unit}})",
     "notes": "Notities"
   },
   "errors": {

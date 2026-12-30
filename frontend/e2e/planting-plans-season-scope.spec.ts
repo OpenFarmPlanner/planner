@@ -210,7 +210,8 @@ async function openPerennialScenario(
   const row = page.locator(`[role="row"][data-id="${plan.id}"]`);
   const harvestStart = row.locator('[data-field="harvest_date"]');
   const harvestEnd = row.locator('[data-field="harvest_end_date"]');
-  const plantingDate = row.locator('[data-field="planting_date"]');
+  // A direct sowing's one date stands under Sowing (#3208).
+  const plantingDate = row.locator('[data-field="sowing_date"]');
 
   const bar = page.getByTestId(`task-plan-${plan.id}-occupancy`);
   const phase = bar.locator('[data-rmg-component="task-phase-band"]');

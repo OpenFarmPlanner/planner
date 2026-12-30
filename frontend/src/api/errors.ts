@@ -9,7 +9,9 @@ import axios, { AxiosError } from 'axios';
 import i18n from 'i18next';
 import saveDiagnostics from '../../../backend/farm/common/save_diagnostics.json';
 import { isExpectedTransportFailure, reportApplicationIncident, type ApiCategory, type SaveOperation } from './operatorAlerts';
-import { formatSeasonDate } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
+import { getActiveUnitSystem } from '../utils/activeUnitSystem';
+import { measurementUnitKey, toDisplayLimit, type MeasurementKind } from '../utils/measurementConversion';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import { isKnownUpdateInProgress } from '../deployAnnouncement/deployStatusStore';
 
@@ -53,6 +55,17 @@ const FALLBACK_LABEL_FIELDS = [
   'expires_at',
 ] as const;
 
+const UNIT_PLACEHOLDER = '{{unit}}';
+
+/** Fields whose server limit is a measurement, with the metric unit of the limit in that of the kind. */
+const measuredFields: Record<string, { kind: MeasurementKind; scale?: number }> = {
+  area_sqm: { kind: 'area' },
+  area_usage_sqm: { kind: 'area' },
+  row_length_m: { kind: 'length' },
+  row_spacing_m: { kind: 'smallLength', scale: 100 },
+  in_row_spacing_m: { kind: 'smallLength', scale: 100 },
+};
+
 /**
  * The translation of `key`, or undefined when it is missing or names a
  * section rather than a string.
@@ -71,7 +84,14 @@ function translateLabel(t: TFunction, key: string): string | undefined {
   const language = (t as { lng?: string }).lng ?? i18n.language;
   if (details && 'usedLng' in details && details.usedLng !== language) return undefined;
   const text = details ? details.res : result;
-  return typeof text === 'string' && text && text !== key && text !== key.split(':').pop() ? text : undefined;
+  return typeof text === 'string' && text && text !== key && text !== key.split(':').pop()
+    ? fillAreaUnit(text, t) : undefined;
+}
+
+/** The only measurements with a unit in an error text or field label are areas. */
+function fillAreaUnit(text: string, t: TFunction): string {
+  return text.includes(UNIT_PLACEHOLDER)
+    ? text.replaceAll(UNIT_PLACEHOLDER, t(measurementUnitKey('area', getActiveUnitSystem()))) : text;
 }
 
 function fieldLabelFallback(t: TFunction, field: string): string | undefined {
@@ -258,14 +278,24 @@ function structuredParams(value: object): StructuredParams | undefined {
   return Object.keys(params).length ? params : undefined;
 }
 
+/** A limit in the units of the active project; `max_digits` and similar limits are plain counts. */
+function displayLimit(limit: number, field: string, code: string | undefined): number {
+  const system = getActiveUnitSystem();
+  const measured = Object.hasOwn(measuredFields, field) ? measuredFields[field] : undefined;
+  const isMinimum = code === 'min_value';
+  if (system === 'metric' || !measured
+    || !(isMinimum || code === 'max_value' || areaContainmentCodes.has(code ?? ''))) return limit;
+  return toDisplayLimit(limit * (measured.scale ?? 1), isMinimum ? 'min' : 'max', measured.kind, system);
+}
+
 /** `text` with the parameters filled in, formatted for the language of `t`. */
 function interpolateParams(text: string, params: StructuredParams | undefined, t: TFunction): string {
   if (!params) return text;
-  const locale = resolveLocaleFromLanguage((t as { lng?: string }).lng ?? i18n.resolvedLanguage);
+  const language = (t as { lng?: string }).lng ?? i18n.resolvedLanguage;
   const values: Record<string, string> = {};
-  if (params.limit !== undefined) values.limit = new Intl.NumberFormat(locale).format(params.limit);
-  if (params.start) values.start = formatSeasonDate(params.start, locale);
-  if (params.end) values.end = formatSeasonDate(params.end, locale);
+  if (params.limit !== undefined) values.limit = new Intl.NumberFormat(resolveLocaleFromLanguage(language)).format(params.limit);
+  if (params.start) values.start = formatCalendarDate(params.start, { language });
+  if (params.end) values.end = formatCalendarDate(params.end, { language });
   return Object.entries(values).reduce((result, [name, value]) => result.replaceAll(`{{${name}}}`, value), text);
 }
 const expectedFallbackCodes = new Set(['public_crop_publishing_checks_failed']);
@@ -500,7 +530,9 @@ export function extractApiErrorMessage(
     const translated = localized(token.key, field, token.code ?? '');
     if (!translated) return;
     const counted = token.count === undefined ? translated : translated.replace('{{count}}', String(token.count));
-    const message = interpolateParams(counted, token.params, t);
+    const params = token.params?.limit === undefined ? token.params
+      : { ...token.params, limit: displayLimit(token.params.limit, field, token.code) };
+    const message = interpolateParams(counted, params, t);
     messages.push(label && !token.standalone ? `${label}: ${message}` : message);
     if (field) fieldMessages[field] = [fieldMessages[field], message].filter(Boolean).join(' ');
   });

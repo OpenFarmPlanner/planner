@@ -5,7 +5,7 @@ import type { Task } from '../api/types';
 import { bedTaskUrgencyLabel, type BedTaskUrgency } from '../components/tasks/bedTaskUrgency';
 import { taskDisplayTitle } from '../components/tasks/taskTitles';
 import { useTranslation } from '../i18n';
-import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
 import type { BedViewModel } from './graphicalFieldsGeometry';
 import type { Rect } from './graphicalLayoutUtils';
 import {
@@ -29,7 +29,7 @@ interface Props {
 }
 
 export function GraphicalBedLabels({ bed, scale, mode, detailedArea, crops, tasks, urgency, obstacles }: Props) {
-  const { t, i18n } = useTranslation(['fields', 'dashboard', 'common', 'ganttChart']);
+  const { t } = useTranslation(['fields', 'dashboard', 'common', 'ganttChart']);
   const theme = useTheme();
   const measureTaskBadge = useMemo(() => createCanvasTextMeasurer(TASK_MARKER_FONT), []);
   const width = bed.width * scale;
@@ -41,7 +41,6 @@ export function GraphicalBedLabels({ bed, scale, mode, detailedArea, crops, task
   const showTasks = includesTasks(mode) && tasks.length > 0 && urgency && urgency !== 'completed';
   const colors = showTasks ? bedTaskColors(theme, urgency) : null;
   const names = cropList.slice(0, 2).map(({ plan }) => bedCropDisplayName(plan, t, width >= 160));
-  const locale = resolveSeasonDateLocale(i18n);
   const rows: { kind: string; text: string; due?: string }[] = [];
   if (cropRow) rows.push({
     kind: 'crop',
@@ -49,7 +48,7 @@ export function GraphicalBedLabels({ bed, scale, mode, detailedArea, crops, task
   });
   for (const task of tasks.slice(0, taskRows)) {
     rows.push({ kind: 'task', text: taskDisplayTitle(task, t),
-      due: task.due_date ? formatSeasonDate(task.due_date, locale) : t('dashboard:board.noDate') });
+      due: task.due_date ? formatCalendarDate(task.due_date) : t('dashboard:board.noDate') });
   }
   if (moreTasksRow) rows.push({
     kind: 'more-tasks', text: t('graphical.objects.moreTasks', { count: tasks.length - taskRows }),

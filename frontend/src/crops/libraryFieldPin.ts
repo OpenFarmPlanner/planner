@@ -2,10 +2,12 @@ import type { SxProps, Theme } from '@mui/material/styles';
 import { alpha } from '@mui/material/styles';
 import type { TFunction } from 'i18next';
 import type { Crop } from '../api/types';
+import type { Measurements } from '../utils/measurements';
 import {
   formatPublicCropValue,
   getPublicCropComparisonFieldLabel,
   isEmptyPublicValue,
+  type PublicCropValues,
 } from '../crop-library/components/publicCropLibrary/formatters';
 
 /**
@@ -141,16 +143,23 @@ export const libraryPinSelectSx: SxProps<Theme> = {
   '& .MuiSelect-icon': { right: (theme: Theme) => theme.spacing(6) },
 };
 
-/** A pinned library value in model units, in the form's units (distances in cm). */
-export function formatLibraryPinnedValue(modelField: string, value: unknown, t: TFunction): string {
+/** A pinned library value in model units, in the form's units (distances in cm or in). */
+export function formatLibraryPinnedValue(
+  modelField: string,
+  value: unknown,
+  t: TFunction,
+  measurements: Measurements,
+  values?: PublicCropValues,
+): string {
   if (modelField.endsWith('_m') && typeof value === 'number') {
-    const centimeters = Math.round(value * 10000) / 100;
-    return `${centimeters} ${t('detail.units.centimeters')}`;
+    return measurements.system === 'metric'
+      ? `${Math.round(value * 10000) / 100} ${measurements.unit('smallLength')}`
+      : measurements.text(value * 100, 'smallLength');
   }
   if (modelField === 'notes' && typeof value === 'string' && value.length > 80) {
     return `${value.slice(0, 80)}…`;
   }
-  return formatPublicCropValue(modelField, value, t);
+  return formatPublicCropValue(modelField, value, t, measurements, values);
 }
 
 /**
@@ -169,10 +178,14 @@ export function getLibraryPinnedValueLabel(
   pinnedLibraryValues: Readonly<Record<string, unknown>>,
   field: LibraryPinFormField,
   t: TFunction,
+  measurements: Measurements,
+  cropValues?: PublicCropValues,
 ): string | undefined {
   const primaryModelField = getLibraryPinModelFields(field)[0];
   return primaryModelField in pinnedLibraryValues
-    ? formatLibraryPinnedValue(primaryModelField, pinnedLibraryValues[primaryModelField], t)
+    ? formatLibraryPinnedValue(primaryModelField, pinnedLibraryValues[primaryModelField], t, measurements, {
+      ...cropValues, ...pinnedLibraryValues,
+    })
     : undefined;
 }
 
@@ -184,9 +197,13 @@ export function getLibraryPinTooltip(libraryValue: string | undefined, t: TFunct
 }
 
 /** The crop's pinned fields as labels, deduplicated by form control, in a stable order. */
-export function getPinnedFieldLabels(crop: Pick<Crop, 'library_pinned_fields'> | null | undefined, t: TFunction): string[] {
+export function getPinnedFieldLabels(
+  crop: Pick<Crop, 'library_pinned_fields'> | null | undefined,
+  t: TFunction,
+  measurements: Measurements,
+): string[] {
   const pinned = crop?.library_pinned_fields ?? [];
   // `cultivation_type` is the single-value echo of `cultivation_types`.
   const shown = pinned.filter((field) => !(field === 'cultivation_type' && pinned.includes('cultivation_types')));
-  return shown.map((field) => getPublicCropComparisonFieldLabel(field, t));
+  return shown.map((field) => getPublicCropComparisonFieldLabel(field, t, measurements));
 }

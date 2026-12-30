@@ -28,6 +28,7 @@ import type { PublicCropSyncFieldChange } from '../api/types';
 import {
   formatPublicCropValueInFormUnits,
   getPublicCropFormUnitFieldLabel,
+  type PublicCropValues,
 } from '../crop-library/components/publicCropLibrary/formatters';
 import {
   buildUniformSyncChoices,
@@ -41,7 +42,9 @@ import {
   type PublicCropSyncChoice,
   type PublicCropSyncChoices,
 } from './publicCropSync';
-import { getActiveFormattingLocale } from '../utils/numberLocalization';
+import { comparisonSides } from './cropMeasurements';
+import { useMeasurements } from '../hooks/useMeasurements';
+import type { Measurements } from '../utils/measurements';
 import { wholeWordWrapSx } from '../components/text/wholeWordWrapStyles';
 import { syncColumnAccent, syncColumnTextColor, syncColumnTint } from './publicCropSyncStyles';
 import { useContributorTrustEnabled } from '../crop-library/contributorTrust';
@@ -58,6 +61,8 @@ interface PublicCropSyncPanelProps {
   requiresModeration: boolean;
   loadError?: string;
   disabled?: boolean;
+  /** The crop's other values, which can name the unit of a changed value. */
+  cropValues?: PublicCropValues;
   /**
    * The crop does not exist yet (link on create): "mine" keeps the value in
    * the new crop instead of writing it into the entry right away.
@@ -144,7 +149,9 @@ interface SyncValueColumnProps {
   expanded: boolean;
   onTruncatedChange: (truncated: boolean) => void;
   t: TFunction;
-  locale: string;
+  measurements: Measurements;
+  /** Values of the same crop and side, which can name the unit. */
+  values?: PublicCropValues;
 }
 
 /**
@@ -156,7 +163,7 @@ interface SyncValueColumnProps {
  * only while collapsed — once expanded the clamp is removed, so measuring
  * would always report "not truncated" and could hide the collapse control.
  */
-function SyncValueColumn({ field, side, value, isRichText, expanded, onTruncatedChange, t, locale }: SyncValueColumnProps) {
+function SyncValueColumn({ field, side, value, isRichText, expanded, onTruncatedChange, t, measurements, values }: SyncValueColumnProps) {
   const [measureElement, setMeasureElement] = useState<HTMLDivElement | null>(null);
   const [isTruncated, setIsTruncated] = useState(false);
 
@@ -181,7 +188,7 @@ function SyncValueColumn({ field, side, value, isRichText, expanded, onTruncated
   if (!isRichText && field !== 'plant_health') {
     return (
       <Typography variant="body2" sx={wholeWordWrapSx}>
-        {formatPublicCropValueInFormUnits(field, value, t, locale)}
+        {formatPublicCropValueInFormUnits(field, value, t, measurements, values)}
       </Typography>
     );
   }
@@ -197,7 +204,7 @@ function SyncValueColumn({ field, side, value, isRichText, expanded, onTruncated
       >
         {isRichText ? <RichTextViewer value={text} emptyLabel={t('library.publishWizard.comparison.empty')} /> : (
           <Typography variant="body2" sx={wholeWordWrapSx}>
-            {formatPublicCropValueInFormUnits(field, value, t, locale)}
+            {formatPublicCropValueInFormUnits(field, value, t, measurements, values)}
           </Typography>
         )}
       </Box>
@@ -218,6 +225,8 @@ const OPTION_SX = {
   alignItems: 'flex-start',
   gap: 0.75,
   minWidth: 0,
+  // Fills the tooltip wrapper of an option that cannot be chosen (a flex box).
+  flexGrow: 1,
   px: 1,
   py: 0.75,
   border: '1px solid',
@@ -438,7 +447,9 @@ interface SyncFieldRowProps {
   /** Shared values of this field publish directly because nobody else uses the own entry (#2578). */
   showsOwnUnusedHint: boolean;
   t: TFunction;
-  locale: string;
+  measurements: Measurements;
+  localValues: PublicCropValues;
+  libraryValues: PublicCropValues;
   showError?: boolean;
   onChoiceChange: (choice: PublicCropSyncChoice) => void;
   uiLanguage: string;
@@ -449,10 +460,10 @@ interface SyncFieldRowProps {
 
 function SyncFieldRow({
   change, choice, disabled, allowLocal, allowShare, keepMineLocally, libraryOrOwn,
-  showsReviewHint, showsOwnUnusedHint, t, locale, showError = false, onChoiceChange,
+  showsReviewHint, showsOwnUnusedHint, t, measurements, localValues, libraryValues, showError = false, onChoiceChange,
   uiLanguage, loadedNotesLanguageCode, targetNotesLanguageCode, onTargetNotesLanguageCodeChange,
 }: SyncFieldRowProps) {
-  const label = getPublicCropFormUnitFieldLabel(change.field, t);
+  const label = getPublicCropFormUnitFieldLabel(change.field, t, measurements);
   const isRichText = isRichTextSyncField(change.field);
   const [expanded, setExpanded] = useState(false);
   const [libraryTruncated, setLibraryTruncated] = useState(false);
@@ -471,7 +482,8 @@ function SyncFieldRow({
       expanded={expanded}
       onTruncatedChange={setLibraryTruncated}
       t={t}
-      locale={locale}
+      measurements={measurements}
+      values={libraryValues}
     />
   );
   const mineValue = (
@@ -483,7 +495,8 @@ function SyncFieldRow({
       expanded={expanded}
       onTruncatedChange={setMineTruncated}
       t={t}
-      locale={locale}
+      measurements={measurements}
+      values={localValues}
     />
   );
   const mineOption = (
@@ -492,10 +505,15 @@ function SyncFieldRow({
       value="mine"
       checked={choice === 'mine'}
       disabled={disabled || !change.pushable}
-      label={t(keepMineLocally ? 'library.linkExisting.keepLocal' : 'library.sync.chooseMine')}
+      label={t(keepMineLocally ? 'library.linkExisting.keepLocal' : change.not_accepted ? 'library.sync.proposeAgain' : 'library.sync.chooseMine')}
       onSelect={() => onChoiceChange('mine')}
     >
       {mineValue}
+      {change.not_accepted && !keepMineLocally ? (
+        <Typography variant="caption" color="text.secondary" component="div" aria-hidden sx={wholeWordWrapSx}>
+          {t('library.sync.proposeAgain')}
+        </Typography>
+      ) : null}
     </SyncOption>
   );
   const canKeepLocally = canKeepSyncFieldLocally(change);
@@ -534,7 +552,8 @@ function SyncFieldRow({
         expanded={expanded}
         onTruncatedChange={setMineTruncated}
         t={t}
-        locale={locale}
+        measurements={measurements}
+        values={localValues}
       />
     </SyncOption>
   ) : null;
@@ -556,6 +575,17 @@ function SyncFieldRow({
           >
             <PushPinIcon aria-hidden sx={{ fontSize: '0.875rem' }} />
             {t('library.sync.previouslyPinned')}
+          </Typography>
+        ) : null}
+        {change.not_accepted ? (
+          <Typography
+            component="span"
+            variant="caption"
+            color="text.secondary"
+            data-testid={`public-crop-sync-not-accepted-hint-${change.field}`}
+            sx={{ ml: 1, fontWeight: 400 }}
+          >
+            {t('library.sync.notAccepted')}
           </Typography>
         ) : null}
         {change.local_inherited ? (
@@ -592,6 +622,17 @@ function SyncFieldRow({
           </Typography>
         ) : null}
       </Typography>
+      {change.moderator_note ? (
+        <Typography
+          component="dd"
+          variant="body2"
+          color="text.secondary"
+          data-testid={`public-crop-sync-moderator-note-${change.field}`}
+          sx={{ ...wholeWordWrapSx, m: 0, whiteSpace: 'pre-line' }}
+        >
+          {t('library.sync.moderatorNote', { note: change.moderator_note })}
+        </Typography>
+      ) : null}
       <Box
         component="dd"
         role="radiogroup"
@@ -728,6 +769,7 @@ export function PublicCropSyncPanel({
   onChoicesChange,
   requiresModeration,
   loadError,
+  cropValues,
   disabled = false,
   keepMineLocally = false,
   allowLocal = false,
@@ -740,7 +782,7 @@ export function PublicCropSyncPanel({
 }: PublicCropSyncPanelProps) {
   const { t, i18n } = useTranslation(['crops', 'common']);
   const contributorTrustEnabled = useContributorTrustEnabled();
-  const locale = getActiveFormattingLocale();
+  const measurements = useMeasurements();
   const uiLanguage = normalizeLanguageTag(i18n?.resolvedLanguage ?? i18n?.language) ?? FALLBACK_LANGUAGE;
   const loadedNotesLanguageCode = normalizeLanguageTag(notesLanguageCode) ?? '';
 
@@ -759,6 +801,7 @@ export function PublicCropSyncPanel({
     return <Alert severity="info">{t('library.sync.noChanges')}</Alert>;
   }
 
+  const { local: localValues, library: libraryValues } = comparisonSides(changes, cropValues);
   const choiceOptions = { allowLocal };
   const resolvedChanges = unresolvedFields ? changes.filter(change => !unresolvedFields.has(change.field)) : changes;
   const { pullFields, pushFields, pinFields } = splitSyncChoices(resolvedChanges, choices, choiceOptions);
@@ -890,7 +933,9 @@ export function PublicCropSyncPanel({
               showsReviewHint={showsReviewHints && Boolean(change.requires_review_for_push)}
               showsOwnUnusedHint={showsReviewHints && !change.requires_review_for_push && change.push_live_reason === 'own_unused_entry'}
               t={t}
-              locale={locale}
+              measurements={measurements}
+              localValues={localValues}
+              libraryValues={libraryValues}
               showError={showUnresolvedErrors && Boolean(unresolvedFields?.has(change.field))}
               onChoiceChange={(choice) => setChoice(change.field, choice)}
               uiLanguage={uiLanguage}

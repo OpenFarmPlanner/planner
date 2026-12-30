@@ -1,10 +1,11 @@
 import { Alert, Box, Stack, Typography } from '@mui/material';
 import type { ParcelRotationIssue, ParcelRotationSummary } from '../api/types';
 import { useTranslation } from '../i18n';
-import { getActiveFormattingLocale } from '../utils/numberLocalization';
-import { formatSeasonCopyNumber as number } from './formatSeasonCopyNumber';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { formatSeasonCopyMeasurement, formatSeasonCopyNumber as number } from './formatSeasonCopyNumber';
 import { SeasonCopyCheckbox, SeasonCopyDetails } from './SeasonCopyPreviewSection';
 import { SeasonCopyRotationSummary } from './SeasonCopyRotationSummary';
+import { formatCalendarDate } from '../utils/dateFormat';
 
 /** Whether the rotation option and its preview have anything to show. */
 function hasParcelRotationContent(report: ParcelRotationSummary | null | undefined, checked: boolean) {
@@ -80,10 +81,9 @@ interface ParcelRotationCopyPreviewProps {
 /** The rotation part of the preview: blocking issues, parcel mappings, without-bed/skipped plans and move details. */
 export function ParcelRotationCopyPreview({ report, checked, showCropRotation }: ParcelRotationCopyPreviewProps) {
   const { t } = useTranslation(['hierarchy', 'plantingPlans']);
+  const measurements = useMeasurements();
   if (!report || !hasParcelRotationContent(report, checked)) return null;
-  const locale = getActiveFormattingLocale();
   const cropRotation = report.crop_rotation;
-  const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const unchanged = report.unchanged_count ?? 0;
   const withoutBedPlans = report.without_bed_plans ?? [];
   const skippedIndividuals = report.skipped_individual_plans ?? [];
@@ -115,7 +115,9 @@ export function ParcelRotationCopyPreview({ report, checked, showCropRotation }:
                     </Typography>
                     {plan.area_sqm !== null && (
                       <Typography variant="body2">
-                        {t('parcelRotation.withoutBedArea', { area: number(plan.area_sqm) })}
+                        {t('parcelRotation.withoutBedArea', {
+                          area: formatSeasonCopyMeasurement(plan.area_sqm, 'area', measurements), unit: measurements.unit('area'),
+                        })}
                       </Typography>
                     )}
                   </Box>
@@ -153,7 +155,9 @@ export function ParcelRotationCopyPreview({ report, checked, showCropRotation }:
                     </Typography>
                   )}
                   <Typography variant="body2">{t('parcelRotation.areaChange', {
-                    old: number(move.old_area_sqm), next: number(move.new_area_sqm),
+                    old: formatSeasonCopyMeasurement(move.old_area_sqm, 'area', measurements),
+                    next: formatSeasonCopyMeasurement(move.new_area_sqm, 'area', measurements),
+                    unit: measurements.unit('area'),
                   })}</Typography>
                   {(move.old_plant_count !== null || move.new_plant_count !== null) && (
                     <Typography variant="body2">{t('parcelRotation.countChange', {
@@ -164,13 +168,15 @@ export function ParcelRotationCopyPreview({ report, checked, showCropRotation }:
                     <Typography variant="body2">
                       {t(move.planting_date === move.planned_sowing_date
                         ? 'plantingPlans:columns.sowingDate' : 'plantingPlans:columns.plantingDate')}
-                      {' · '}{dateFormat.format(new Date(move.planting_date))}
+                      {' · '}{formatCalendarDate(move.planting_date)}
                     </Typography>
                   )}
                   {move.seed_requirement !== null && (
                     <Typography variant="body2">{t('parcelRotation.seedRequirement', {
-                      amount: number(move.seed_requirement),
-                      unit: t(move.seed_unit === 'g' ? 'parcelRotation.grams' : 'parcelRotation.seeds'),
+                      ...(move.seed_unit === 'g' ? {
+                        amount: formatSeasonCopyMeasurement(move.seed_requirement, 'smallWeight', measurements),
+                        unit: measurements.unit('smallWeight'),
+                      } : { amount: number(move.seed_requirement), unit: t('parcelRotation.seeds') }),
                     })}</Typography>
                   )}
                   {move.quantity_override !== null && (

@@ -16,8 +16,9 @@
  * holds every differing field and every pinned field the library changed.
  * "Nur lokal" keeps the project value and pins the field; "Bibliothek" on a
  * pinned field releases the pin. The library value is preselected unless it is
- * empty or the field is already pinned, so confirming never replaces a value
- * with an empty one by itself (`publicCropUpdateChoices.ts`).
+ * empty, the field is already pinned or a moderator did not accept the project
+ * value, so confirming never replaces one of those by itself
+ * (`publicCropUpdateChoices.ts`).
  */
 
 import { useMemo, useState } from 'react';
@@ -47,6 +48,8 @@ import {
   splitPublicUpdateChoices,
 } from './publicCropUpdateChoices';
 import type { PublicCropUpdateController } from './usePublicCropUpdate';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { splitRoundingDifferences } from './cropMeasurements';
 
 interface PublicCropUpdateDialogProps {
   crop: Crop;
@@ -55,6 +58,7 @@ interface PublicCropUpdateDialogProps {
 
 export function PublicCropUpdateDialog({ crop, controller }: PublicCropUpdateDialogProps) {
   const { t } = useTranslation(['crops', 'common']);
+  const measurements = useMeasurements();
   const {
     update,
     isApplying,
@@ -66,7 +70,9 @@ export function PublicCropUpdateDialog({ crop, controller }: PublicCropUpdateDia
 
   const varietyChange = update?.changes?.find((change) => change.field === 'variety');
   const isBusy = isApplying || isRejecting;
-  const rows = useMemo(() => buildPublicUpdateRows(update), [update]);
+  const { visible: rows } = useMemo(
+    () => splitRoundingDifferences(buildPublicUpdateRows(update), measurements), [measurements, update],
+  );
   const ownValueFields = useMemo(() => getPublicUpdateOwnValueFields(update), [update]);
   // The user's choices belong to one loaded diff: a reopened dialog starts from
   // the preselection again.
@@ -119,8 +125,8 @@ export function PublicCropUpdateDialog({ crop, controller }: PublicCropUpdateDia
           {varietyChange ? (
             <Alert severity="info" sx={wholeWordWrapSx} data-testid="crop-public-update-variety-change">
               {t('library.importConflictDialog.varietyRenamed', {
-                from: formatPublicCropValue('variety', varietyChange.local_value, t),
-                to: formatPublicCropValue('variety', varietyChange.public_value, t),
+                from: formatPublicCropValue('variety', varietyChange.local_value, t, measurements),
+                to: formatPublicCropValue('variety', varietyChange.public_value, t, measurements),
               })}
             </Alert>
           ) : null}
@@ -131,6 +137,7 @@ export function PublicCropUpdateDialog({ crop, controller }: PublicCropUpdateDia
               choices={choices}
               onChoicesChange={(next) => setEdited({ update, choices: next })}
               requiresModeration={false}
+              cropValues={{ ...crop }}
               disabled={isBusy}
               allowLocal
               allowShare={false}

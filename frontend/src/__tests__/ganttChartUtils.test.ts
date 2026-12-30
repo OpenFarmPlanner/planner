@@ -22,6 +22,7 @@ import theme from '../theme';
 import { getGanttPhaseColors } from '../utils/colorContrast';
 import { parseIsoDate } from '../utils/isoDate';
 import { toOperationalPlan } from '../planting-plans/operationalDates';
+import { testMeasurements } from './helpers/measurements';
 
 const locations = [{ id: 1, name: 'Hof' }];
 const fields = [{ id: 10, name: 'Nordfeld', location: 1 }];
@@ -111,13 +112,19 @@ describe('buildOccupancyTooltipDetails', () => {
   );
   const formatted = (iso: string) => formatGanttDate(parseIsoDate(iso)!);
 
+  it('shows the area in the units of the project', () => {
+    const task = { ...storedTask, id: 'plan-1-growth', areaUsage: 23.22576 };
+    expect(valueOf(buildOccupancyTooltipDetails(task, testMeasurements()), 'areaUsage')).toBe('23,23 m²');
+    expect(valueOf(buildOccupancyTooltipDetails(task, testMeasurements('us_customary', 'en-US')), 'areaUsage')).toBe('250 ft²');
+  });
+
   it('describes the plan at its previewed position while the growth bar is dragged', () => {
     const details = buildOccupancyTooltipDetails({
       ...storedTask,
       id: 'plan-1-growth',
       startDate: parseIsoDate('2026-04-11')!,
       endDate: parseIsoDate('2026-05-30')!,
-    });
+    }, testMeasurements());
 
     expect(valueOf(details, 'plantingDate')).toBe(formatted('2026-04-11'));
     expect(valueOf(details, 'firstHarvest')).toBe(formatted('2026-05-30'));
@@ -130,14 +137,14 @@ describe('buildOccupancyTooltipDetails', () => {
       id: 'plan-1-harvest',
       startDate: parseIsoDate('2026-05-13')!,
       endDate: parseIsoDate('2026-06-03')!,
-    });
+    }, testMeasurements());
 
     expect(valueOf(details, 'firstHarvest')).toBe(formatted('2026-05-13'));
     expect(valueOf(details, 'lastHarvest')).toBe(formatted('2026-06-03'));
   });
 
   it('shows the stored dates when the bar is not moved', () => {
-    const details = buildOccupancyTooltipDetails({ ...storedTask, id: 'plan-1-growth' });
+    const details = buildOccupancyTooltipDetails({ ...storedTask, id: 'plan-1-growth' }, testMeasurements());
 
     expect(valueOf(details, 'firstHarvest')).toBe(formatted('2026-05-20'));
     expect(valueOf(details, 'lastHarvest')).toBe(formatted('2026-06-10'));
@@ -150,11 +157,12 @@ describe('buildOccupancyTooltipDetails', () => {
       id: 'plan-1-growth',
       positionLocked: true,
       marker: { date: parseIsoDate('2026-04-04')!, label: 'Geplanter Beginn: 4.4.2026' },
-    });
+    }, testMeasurements());
 
     expect(details.map(detail => detail.labelKey).slice(0, 2)).toEqual(['plantingDate', 'plannedStart']);
     expect(valueOf(details, 'plantingDate')).toBe(formatted('2026-04-01'));
     expect(valueOf(details, 'plannedStart')).toBe('4.4.2026');
+    expect(details.find(detail => detail.labelKey === 'plannedStart')?.deviationDays).toBe(-3);
   });
 });
 
@@ -171,7 +179,7 @@ describe('getHarvestCutShort', () => {
     const details = buildOccupancyTooltipDetails({
       id: 'plan-1-harvest', startDate: harvestStart, endDate: harvestEnd,
       harvestStartDate: harvestStart, harvestEndDate: harvestEnd, ...cut,
-    });
+    }, testMeasurements());
     expect(details.find((detail) => detail.labelKey === 'actualHarvestEnd')?.value)
       .toBe(formatGanttDate(parseIsoDate('2026-06-15')!));
   });
@@ -1242,10 +1250,10 @@ describe('buildFieldOccupancyHierarchy', () => {
         expect.objectContaining({ startDate: parseIsoDate('2027-12-20'), endDate: parseIsoDate('2027-12-31') }),
       ],
     });
-    expect(buildOccupancyTooltipDetails(task)).toContainEqual({
+    expect(buildOccupancyTooltipDetails(task, testMeasurements())).toContainEqual({
       labelKey: 'seasonalHarvest', value: '1.1.2027 – 10.1.2027 · 20.12.2027 – 31.12.2027',
     });
-    expect(buildOccupancyTooltipDetails(task).map(detail => detail.labelKey)).not.toContain('firstHarvest');
+    expect(buildOccupancyTooltipDetails(task, testMeasurements()).map(detail => detail.labelKey)).not.toContain('firstHarvest');
   });
 
   it('prefers localized planting plan crop names in hierarchy task labels', () => {

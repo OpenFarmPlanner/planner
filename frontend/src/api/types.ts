@@ -158,6 +158,8 @@ export interface Crop {
   library_species_kept?: number | null;
   /** Why pushing this copy into the public library is blocked, or null when it is allowed. */
   public_publish_blocked_reason?: PublicPublishBlockedReason | null;
+  /** How many values a moderator did not accept, when the reason above is `values_not_accepted`; else 0. */
+  public_not_accepted_count?: number;
   /** True while this crop's own library entry sits under a crop species no moderator reviewed yet. */
   public_crop_species_pending?: boolean;
   /** True while the user's own edit or new-publish proposal for this crop awaits moderation. */
@@ -714,6 +716,10 @@ export interface PublicCropUpdateFieldChange {
   pin_blocked_reason?: PublicCropSyncPinBlockedReason | null;
   /** Why applying the update leaves this field alone (backend `library_pull_blocked_reason`). */
   pull_blocked_reason?: PublicCropSyncPullBlockedReason | null;
+  /** The project's value was proposed for the library and a moderator did not accept it (#3232). */
+  not_accepted?: boolean;
+  /** The moderator's note on that decision; empty when there is none or this reader may not see it. */
+  moderator_note?: string;
 }
 
 /** A locally pinned field whose library value moved since the copy's baseline. */
@@ -771,6 +777,10 @@ export interface PublicCropSyncFieldChange {
   /** Why a shared value of this field publishes directly (#2578); null when reviewed or inactive. */
   push_live_reason?: CropLibraryContributionRouteReason | null;
   provenance?: PublicCropFieldProvenance | null;
+  /** The project's value was proposed for the library and a moderator did not accept it (#3232). */
+  not_accepted?: boolean;
+  /** The moderator's note on that decision; empty when there is none or this reader may not see it. */
+  moderator_note?: string;
 }
 
 /** `identity`: the fixed name or a variety this user may not rename; `empty`: no local value. */
@@ -910,7 +920,8 @@ export interface PublicCropProjectImportStatus {
   is_modified_from_source: boolean;
   /**
    * True when re-importing this entry would change nothing in the project —
-   * the copy is pristine and already carries the library's current values.
+   * the copy already carries the library's current values, or differs only in
+   * values a moderator did not accept.
    * The update action is disabled on it, so the no-op never has to be
    * explained after the fact.
    */
@@ -1449,8 +1460,17 @@ export interface ContributionMessageEntry {
   is_self: boolean;
   status: PublicCropChangeProposalStatus | null;
   body: string;
+  /** Decision entries only: the outcome per field group of a partial approval (#3233). */
+  groups?: ContributionDecisionGroupOutcome[];
   created_at: string;
   handled: boolean;
+}
+
+/** What a field-group review did with some proposed fields, with the moderator's note. */
+export interface ContributionDecisionGroupOutcome {
+  fields: string[];
+  decision: PublicCropProposalGroupDecisionValue;
+  note?: string;
 }
 
 export type ContributionReplyUnavailableReason = 'closed' | 'not_available' | 'limit_reached';
@@ -1641,6 +1661,7 @@ export type PublicPublishBlockedReason =
   | 'update_pending'
   | 'update_rejected'
   | 'no_local_changes'
+  | 'values_not_accepted'
   | 'entry_withdrawn'
   | 'entry_removed';
 
@@ -2636,6 +2657,13 @@ export interface GrowingAreaGeometry {
   origin: string | null;
   /** True when no geometry is recorded for the date and the present values are shown. */
   reference: boolean;
+  /** Beds only: the recorded width from each observation on, for plans on other dates. */
+  width_history?: BedWidthRecord[];
+}
+
+export interface BedWidthRecord {
+  effective_from: string;
+  width_m: number | null;
 }
 
 export type GeometryEditMatch = Pick<GrowingAreaGeometry, 'as_of' | 'version_id' | 'revision'> & {
@@ -4234,7 +4262,9 @@ export interface SeasonCreateTransitionResponse {
   followup_season: Season;
   transition_copied_count: number;
   followup_copied_count: number;
+  /** Plans outside both periods plus those counted in `unavailable_area_count`. */
   skipped_count: number;
+  unavailable_area_count?: number;
   continuing_count?: number;
   unconfigured_perennial_count?: number;
 }

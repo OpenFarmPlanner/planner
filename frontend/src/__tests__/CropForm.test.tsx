@@ -47,6 +47,7 @@ vi.mock('../i18n', async () => {
           template,
         );
       },
+      i18n: { resolvedLanguage: 'de' },
     }),
   };
 });
@@ -1924,7 +1925,7 @@ describe('CropForm', () => {
     fireEvent.change(standing, { target: { value: '0' } });
     expect(standing).toHaveAccessibleDescription('siteHealth.standingTimeRequired');
     fireEvent.change(standing, { target: { value: '15' } });
-    fireEvent.change(start, { target: { value: '12/15' } });
+    fireEvent.change(start, { target: { value: '15.12.' } });
     expect(start).toHaveAttribute('aria-invalid', 'false');
     expect(end).toHaveAccessibleDescription('annualHarvest.missingEnd');
     const saveButton = screen.getByRole('button', { name: saveLabel(variant) });
@@ -1934,17 +1935,17 @@ describe('CropForm', () => {
     await waitFor(() => expect(end).toHaveFocus());
     fireEvent.change(end, { target: { value: '02/' } });
     expect(end).toHaveValue('02/');
-    fireEvent.change(end, { target: { value: '02/30' } });
+    fireEvent.change(end, { target: { value: '30.02.' } });
     expect(end).toHaveAccessibleDescription('annualHarvest.invalidDate');
     expect(start).toHaveAttribute('aria-invalid', 'false');
-    fireEvent.change(start, { target: { value: '13/15' } });
+    fireEvent.change(start, { target: { value: '15.13.' } });
     expect(start).toHaveAccessibleDescription('annualHarvest.invalidDate');
-    fireEvent.change(start, { target: { value: '12/15' } });
-    fireEvent.change(end, { target: { value: '02/29' } });
+    fireEvent.change(start, { target: { value: '15.12.' } });
+    fireEvent.change(end, { target: { value: '29.02.' } });
     fireEvent.change(start, { target: { value: '' } });
     expect(start).toHaveAccessibleDescription('annualHarvest.missingStart');
     expect(end).toHaveAttribute('aria-invalid', 'false');
-    fireEvent.change(start, { target: { value: '12/15' } });
+    fireEvent.change(start, { target: { value: '15.12.' } });
     fireEvent.change(delay, { target: { value: '-1' } });
     expect(screen.getByText('annualHarvest.invalidDelay')).toBeVisible();
     fireEvent.change(delay, { target: { value: '0.5' } });
@@ -1987,8 +1988,8 @@ describe('CropForm', () => {
     expect(within(annualGroup).getByRole('textbox', { name: 'annualHarvest.start' })).toBeVisible();
     expect(within(annualGroup).getByRole('textbox', { name: 'annualHarvest.end' })).toBeVisible();
     expect(standing.compareDocumentPosition(annualGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.change(screen.getByRole('textbox', { name: 'annualHarvest.start' }), { target: { value: '04/15' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'annualHarvest.end' }), { target: { value: '10/20' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'annualHarvest.start' }), { target: { value: '15.04.' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'annualHarvest.end' }), { target: { value: '20.10.' } });
     fireEvent.change(screen.getByRole('spinbutton', { name: 'annualHarvest.delay' }), { target: { value: '1' } });
 
     const useButtonName = variant === 'project' ? 'timingTabs.useAsDefault' : 'timingTabs.useAsRecommendation';
@@ -2000,8 +2001,8 @@ describe('CropForm', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' }));
     fireEvent.click(screen.getByRole('button', { name: useButtonName }));
     expect(screen.getByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' })).toHaveValue(16);
-    expect(screen.getByRole('textbox', { name: 'annualHarvest.start' })).toHaveValue('04/15');
-    expect(screen.getByRole('textbox', { name: 'annualHarvest.end' })).toHaveValue('10/20');
+    expect(screen.getByRole('textbox', { name: 'annualHarvest.start' })).toHaveValue('15.04.');
+    expect(screen.getByRole('textbox', { name: 'annualHarvest.end' })).toHaveValue('20.10.');
     expect(screen.getByRole('spinbutton', { name: 'annualHarvest.delay' })).toHaveValue(1);
     expect(screen.queryByLabelText('form.growthDurationDays')).not.toBeInTheDocument();
 
@@ -2096,8 +2097,8 @@ describe('CropForm', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' }));
     fireEvent.change(screen.getByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' }), { target: { value: '5' } });
     fireEvent.change(screen.getByRole('spinbutton', { name: 'annualHarvest.delay' }), { target: { value: '1' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'annualHarvest.start' }), { target: { value: '04/01' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'annualHarvest.end' }), { target: { value: '10/31' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'annualHarvest.start' }), { target: { value: '01.04.' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'annualHarvest.end' }), { target: { value: '31.10.' } });
     fireEvent.click(screen.getByRole('button', { name: 'timingTabs.useAsDefault' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
@@ -2281,8 +2282,8 @@ describe('CropForm', () => {
     };
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<CropForm crop={variety} formKind="variety" onSave={onSave} onCancel={vi.fn()} />);
-    expect(screen.getByRole('textbox', { name: 'annualHarvest.start' })).toHaveValue('09/01');
-    expect(screen.getByRole('textbox', { name: 'annualHarvest.end' })).toHaveValue('10/15');
+    expect(screen.getByRole('textbox', { name: 'annualHarvest.start' })).toHaveValue('01.09.');
+    expect(screen.getByRole('textbox', { name: 'annualHarvest.end' })).toHaveValue('15.10.');
     expect(screen.getByRole('spinbutton', { name: 'annualHarvest.delay' })).toHaveValue(0);
     fireEvent.change(screen.getByLabelText('row-spacing-input'), { target: { value: '71' } });
     fireEvent.click(screen.getByRole('button', { name: 'form.save' }));

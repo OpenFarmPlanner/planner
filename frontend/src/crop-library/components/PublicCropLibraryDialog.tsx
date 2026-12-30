@@ -47,6 +47,7 @@ import {
   matchesPublicCropFilters,
   type PublicCropFilterState,
 } from '../publicCropFilters';
+import { useMeasurements } from '../../hooks/useMeasurements';
 
 interface PublicCropLibraryDialogProps {
   open: boolean;
@@ -164,6 +165,7 @@ export function PublicCropLibraryDialog({
   onCloseStackedDialog,
 }: PublicCropLibraryDialogProps) {
   const { t, i18n } = useTranslation('crops');
+  const measurements = useMeasurements();
   const plantFamilies = usePlantFamilies();
   const language = i18n.resolvedLanguage ?? i18n.language;
   const [query, setQuery] = useState('');
@@ -235,8 +237,8 @@ export function PublicCropLibraryDialog({
       || foldedQuery.split(' ').some((token) => Boolean(token) && foldedEppo.includes(token))
     ));
     const matchesQuery = normalizedQuery.length === 0 || label.includes(normalizedQuery) || matchesEppo;
-    return matchesQuery && matchesPublicCropFilters(entry, filters, filterOptions.plantHealthValues);
-  }), [crops, filters, filterOptions.plantHealthValues, foldedQuery, language, normalizedQuery, plantFamilies, t]);
+    return matchesQuery && matchesPublicCropFilters(entry, filters, measurements, filterOptions.plantHealthValues);
+  }), [crops, filters, filterOptions.plantHealthValues, foldedQuery, language, measurements, normalizedQuery, plantFamilies, t]);
 
   const batch = usePublicCropBatchSelection(onBatchComplete ? activeProjectId : null, filteredCrops);
   const clearBatchSelection = batch.clear;
@@ -530,7 +532,7 @@ export function PublicCropLibraryDialog({
                 <Box sx={{ display: 'grid', gap: 0.5, mb: 1.5 }}>
                   {isPerennial && annualWindow ? (
                     <Typography variant="body2" sx={{ lineHeight: 1.35 }}>
-                      <strong>{t('annualHarvest.window')}:</strong> {formatAnnualHarvestWindow(annualWindow, language)}
+                      <strong>{t('annualHarvest.window')}:</strong> {formatAnnualHarvestWindow(annualWindow)}
                     </Typography>
                   ) : (
                     <>

@@ -120,6 +120,8 @@ De bibliotheek geldt voor alle projecten. Een waarde uit een tunnel of van een h
 
 Schrijf vriendelijk en zakelijk. Zeg wat je hebt overgenomen, wat niet en wat zou helpen. Voorbeeld: “Bedankt! De afstanden heb ik overgenomen. Bij de opbrengst mis ik of het per plant of per m² is. Wil je die opnieuw indienen?”
 
+Neem je een bijdrage maar gedeeltelijk aan, dan ziet de inzender in het gesprek van de bijdrage altijd welke waarden zijn overgenomen en welke niet, ook zonder feedback van jou. Schrijf daarom vooral waarom je iets niet hebt overgenomen.
+
 Het beoordelingsvenster toont de **Taalinstelling** van de inzender. Schrijf in die taal als je die beheerst, anders in het Engels. Je teksten worden niet vertaald.
 
 | Tekst | Wie hem kan lezen |

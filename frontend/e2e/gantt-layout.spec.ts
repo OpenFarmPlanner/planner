@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import calendar from '../src/i18n/locales/de/ganttChart.json' with { type: 'json' };
 import frenchCalendar from '../src/i18n/locales/fr/ganttChart.json' with { type: 'json' };
 import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject, resetE2EScenario, submitLoginFormAndAwaitApp } from './utils';
@@ -814,4 +814,88 @@ test('restores calendar expansion state in a new tab of the same browser context
   await expect(restoredLocationRow).toBeVisible({ timeout: 10_000 });
   await expect(restoredLocationRow).toHaveAttribute('aria-expanded', 'false');
   await expect(restoredTaskList.getByRole('button', { name: 'Layout Testfeld' })).toBeHidden();
+});
+
+async function seedLateStartScenario(page: Page, request: APIRequestContext) {
+  await page.clock.setFixedTime(new Date(2026, 4, 10, 12));
+  await loginWithDeterministicProject(page, request, 'calendar-planned-start-ghost', { loginAsAdmin: true });
+  const create = (path: string, data: Record<string, unknown>) => apiRequest<{ id: number }>(page, 'POST', path, data);
+  const season = await create('/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+  const location = await create('/locations/', { name: 'Hof' });
+  const field = await create('/fields/', { location: location.id, name: 'Feld' });
+  const bed = await create('/beds/', { field: field.id, name: 'Beet 1', length_m: 20, width_m: 1 });
+  const crop = await create('/crops/', {
+    name: 'Pflücksalat', cultivation_type: 'direct_sowing', cultivation_types: ['direct_sowing'],
+    growth_duration_days: 30, harvest_duration_days: 20,
+  });
+  const plan = (planned: string, actual?: string) => create('/planting-plans/', {
+    season: season.id, crop: crop.id, bed: bed.id, cultivation_type: 'direct_sowing', area_usage_sqm: 5,
+    planting_date: planned, ...(actual ? { actual_sowing_date: actual } : {}),
+  });
+  const first = await plan('2026-04-01');
+  const late = await plan('2026-04-20', '2026-05-04');
+  const early = await plan('2026-08-20', '2026-08-10');
+  await page.goto('/app/gantt-chart?view=field');
+  return { bed, first, late, early };
+}
+
+async function box(locator: Locator) {
+  const bounds = await locator.boundingBox();
+  if (!bounds) throw new Error('element has no bounding box');
+  return bounds;
+}
+
+test('draws a later actual start as a ghost that belongs to its bar and keeps each plan in one lane (#2597)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { bed, first, late, early } = await seedLateStartScenario(page, request);
+  const bar = (id: number, phase: 'growth' | 'harvest') => page.getByTestId(`task-plan-${id}-${phase}`);
+  const ghost = page.getByTestId(`task-ghost-plan-${late.id}-growth`);
+  const tooltip = page.getByRole('tooltip').filter({ hasText: 'Geplanter Beginn' });
+
+  for (const mode of [calendar.chartLocaleText.viewModes.day, calendar.chartLocaleText.viewModes.week, calendar.chartLocaleText.viewModes.month]) {
+    await page.getByRole('button', { name: mode, exact: true }).click();
+    await expect(ghost).toBeVisible();
+    await expect(page.getByTestId(`task-ghost-plan-${early.id}-growth`)).toHaveCount(0);
+    // The ghost ends where its bar starts.
+    await expect.poll(async () => {
+      const [outline, growth] = [await box(ghost), await box(bar(late.id, 'growth'))];
+      return Math.abs(outline.x + outline.width - growth.x);
+    }).toBeLessThan(2);
+    expect((await box(bar(late.id, 'harvest'))).y).toBeCloseTo((await box(bar(late.id, 'growth'))).y, 0);
+    expect((await box(bar(first.id, 'harvest'))).y).toBeCloseTo((await box(bar(first.id, 'growth'))).y, 0);
+    expect((await box(bar(late.id, 'growth'))).y).toBeGreaterThan((await box(bar(first.id, 'growth'))).y + 20);
+    const [sidebar, timeline] = [
+      await box(page.getByTestId(`task-group-bed-${bed.id}`)), await box(page.getByTestId(`task-row-bed-${bed.id}`)),
+    ];
+    expect(sidebar.height).toBeCloseTo(timeline.height, 0);
+  }
+
+  await ghost.hover();
+  await expect(tooltip).toContainText('Ist 14 Tage später');
+  await expect(bar(late.id, 'growth')).toHaveAttribute('data-hovered', 'true');
+  const marker = page.getByRole('img', { name: 'Geplanter Beginn: 20.4.2026' });
+  await expect(marker).not.toHaveAttribute('title');
+  await page.locator('h1').first().hover();
+  await expect(tooltip).toHaveCount(0);
+  await marker.hover();
+  await expect(tooltip).toContainText('Ist 14 Tage später');
+  await ghost.click({ button: 'right' });
+  await expect(page.getByRole('menuitem').first()).toBeVisible();
+});
+
+test.describe('planned-start ghost on touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 800 } });
+
+  test('opens the bar tooltip when the ghost or its marker is tapped (#2597)', async ({ page, request }) => {
+    const { late } = await seedLateStartScenario(page, request);
+    const ghost = page.getByTestId(`task-ghost-plan-${late.id}-growth`);
+    const tooltip = page.getByRole('tooltip').filter({ hasText: 'Geplanter Beginn' });
+    await ghost.scrollIntoViewIfNeeded();
+    await ghost.tap();
+    await expect(tooltip).toContainText('Ist 14 Tage später');
+    await page.locator('h1').first().tap();
+    await expect(tooltip).toHaveCount(0);
+    await page.getByRole('img', { name: 'Geplanter Beginn: 20.4.2026' }).tap();
+    await expect(tooltip).toContainText('Ist 14 Tage später');
+  });
 });

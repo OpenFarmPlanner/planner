@@ -597,10 +597,19 @@ replies (*Antworten*).
   `GET/POST /public-crops/my-contributions/<id>/messages/`; moderators use
   `GET/POST /public-crops/contribution-messages/<id>/` and
   `POST …/<id>/mark-done/`. Each returns the whole thread: the messages in
-  time order plus the decision note at its place in time, the thread state
+  time order plus the decision at its place in time, the thread state
   and what the caller may do next. The moderator `GET` also returns the
   contribution, so a reply notification opens it directly
   (`/app/public-library-moderation?contributionId=<id>`).
+- **Decision in the conversation (#3233).** A partial approval always has a
+  decision entry, with or without a general note: the status, the accepted and
+  not accepted fields with their notes, then the general note. The entry
+  carries the same `groups` as the decision notification
+  (`contributions.decision_group_outcomes`), and the browser words them with
+  the same function. A complete approval or rejection has an entry only with a
+  note. The project admins' read-only view shows the same summary under
+  *Rückmeldung der Moderation*, built from the detail's `group_decisions`,
+  which it already returned to them.
 - **When.** Moderators may write while a contribution is not withdrawn or
   merged. The contributor may reply once a moderator wrote or the
   contribution is decided (approved, partially approved, rejected,

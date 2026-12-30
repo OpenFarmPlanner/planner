@@ -34,6 +34,7 @@ from farm.germination import (
     sync_germination_requirements,
 )
 from farm.harvest_window import validate_annual_harvest_window
+from farm.measurements import LENGTH_PLACES
 from farm.seed_units import (
     SEED_PACKAGE_UNIT_GRAMS,
     SEED_PACKAGE_UNIT_SEEDS,
@@ -49,6 +50,7 @@ from farm.sowing_depth import fill_missing_depth_bound, sowing_depth_errors
 from .base import TimestampedModel
 from .harvests import MIN_HARVEST_QUANTITY, HarvestUnit
 from .history import EntityRevision
+from .measurement_fields import MeasurementDecimalField
 from .projects import Project
 from .structure import CULTIVATION_ENVIRONMENT_CHOICES
 
@@ -664,8 +666,8 @@ class Crop(TimestampedModel):
         null=True, blank=True, validators=[MinValueValidator(1)],
         help_text='Typical productive lifespan of a perennial crop, in whole years.',
     )
-    estimated_canopy_diameter_m = models.DecimalField(
-        max_digits=7, decimal_places=2, null=True, blank=True,
+    estimated_canopy_diameter_m = MeasurementDecimalField(
+        max_digits=11, decimal_places=LENGTH_PLACES, metric_places=2, null=True, blank=True,
         validators=[MinValueValidator(Decimal('0.01'))],
         help_text='Optional suggested canopy diameter for individual plantings, in metres.',
     )

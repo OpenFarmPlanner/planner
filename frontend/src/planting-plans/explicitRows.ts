@@ -1,4 +1,6 @@
 import type { PlantingPlan, PreviousRowSettings } from '../api/types';
+import { isFootArea } from '../utils/measurementConversion';
+import { inchSideArea, isInchLength } from './plantDensity';
 import { fitRowCount, preferredRowDirection, type RowDirection } from './plantLayouts';
 
 /**
@@ -36,8 +38,9 @@ export function suggestNumericRows(
   const bedMetres = allocationSqm !== null && widthM !== null && widthM > 0 ? allocationSqm / widthM : null;
   const section = lengthM !== null && bedMetres !== null ? Math.min(lengthM, bedMetres) : lengthM;
   const [along, across] = direction === 'along_length' ? [section, widthM] : [widthM, section];
-  // Round towards the inside of the bed at the API's row length precision.
-  const length = along === null ? null : toPositiveNumber(Math.floor(along * 1000 + 1e-8) / 1000);
+  // Round towards the inside of the bed to whole millimetres; a length in inches stays.
+  const length = along === null ? null
+    : toPositiveNumber(isInchLength(along) ? Number(along.toFixed(6)) : Math.floor(along * 1000 + 1e-8) / 1000);
   if (length === null || across === null || bedMetres === null || rowSpacingM === null) {
     return { length, count: null };
   }
@@ -53,10 +56,11 @@ export interface RowsAreaContext {
   direction?: RowDirection;
 }
 
-/** Round an occupied area to 0.01 m², nudging past binary float halves like 1.005. */
+/** Round an occupied area to 0.01 m², nudging past binary float halves like 1.005; an area in feet stays. */
 export const roundAreaSqm = (value: number | null | undefined): number | null => {
   const numeric = toPositiveNumber(value);
-  return numeric === null ? null : Math.round(numeric * 100 + 1e-9) / 100;
+  if (numeric === null || isFootArea(numeric)) return numeric;
+  return Math.round(numeric * 100 + 1e-9) / 100;
 };
 
 /**
@@ -84,9 +88,9 @@ function inferRowDirection(
 
 /**
  * Occupied area for numeric rows (#3177): rows × row length × row spacing,
- * rounded to 0.01 m². When the strip left beside the rows is narrower than one
- * row spacing, the rows count as filling that side of the bed. The result never
- * exceeds the measured bed area.
+ * rounded to 0.01 m², or exact when both sides are measured in inches. When the
+ * strip left beside the rows is narrower than one row spacing, the rows count as
+ * filling that side of the bed. The result never exceeds the measured bed area.
  */
 export function rowsAreaSqm(
   rowCount: number | null,
@@ -114,7 +118,7 @@ export function rowsAreaSqm(
   const measuredBedArea = toPositiveNumber(context.bedAreaSqm)
     ?? (bedLength !== null && bedWidth !== null ? Number((bedLength * bedWidth).toFixed(6)) : null);
   const capped = measuredBedArea !== null ? Math.min(rawArea, measuredBedArea) : rawArea;
-  const rounded = Math.round(capped * 100 + 1e-9) / 100;
+  const rounded = inchSideArea(effectiveAcross, rowLengthM) ?? Math.round(capped * 100 + 1e-9) / 100;
   return measuredBedArea !== null ? Math.min(rounded, measuredBedArea) : rounded;
 }
 

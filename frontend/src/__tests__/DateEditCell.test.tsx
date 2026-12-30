@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { GridRenderEditCellParams } from '@mui/x-data-grid';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { DateEditCell } from '../components/data-grid/DateEditCell';
+import i18n from '../i18n/config';
 import { EditCellNavigationContext } from '../components/data-grid/EditCellNavigationContext';
 
 const renderDateEditCell = (
@@ -71,6 +72,67 @@ describe('DateEditCell', () => {
 
     fireEvent.keyDown(input, { key: 'ArrowLeft' });
     await expectSelection(input, 3, 5);
+  });
+
+  it.each([
+    ['de', '10.04.2026', 'TT.MM.JJJJ'],
+    ['en', '10/04/2026', 'DD/MM/YYYY'],
+    ['fr', '10/04/2026', 'JJ/MM/AAAA'],
+    ['es', '10/04/2026', 'DD/MM/AAAA'],
+    ['it', '10/04/2026', 'GG/MM/AAAA'],
+    ['pt', '10/04/2026', 'DD/MM/AAAA'],
+    ['nl', '10-04-2026', 'DD-MM-JJJJ'],
+    ['sv', '2026-04-10', 'ÅÅÅÅ-MM-DD'],
+  ])('shows the date and placeholder in the notation of %s', async (language, text, placeholder) => {
+    await act(async () => { await i18n.changeLanguage(language); });
+    const { input } = renderDateEditCell();
+
+    expect(input).toHaveDisplayValue(text);
+    expect(input).toHaveAttribute('placeholder', placeholder);
+  });
+
+  it('selects and changes the Swedish segments in the order year, month, day', async () => {
+    await act(async () => { await i18n.changeLanguage('sv'); });
+    const { input, setEditCellValue } = renderDateEditCell();
+    await expectSelection(input, 0, 4);
+
+    fireEvent.keyDown(input, { key: 'ArrowRight' });
+    await expectSelection(input, 5, 7);
+    fireEvent.keyDown(input, { key: 'ArrowRight' });
+    await expectSelection(input, 8, 10);
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+
+    await waitFor(() => expect(input).toHaveDisplayValue('2026-04-11'));
+    expect(setEditCellValue).toHaveBeenLastCalledWith(expect.objectContaining({ value: new Date(2026, 3, 11) }));
+    await expectSelection(input, 8, 10);
+  });
+
+  it('scrolls a cut-off text to the selected segment', async () => {
+    const { input } = renderDateEditCell();
+    Object.defineProperty(input, 'scrollWidth', { value: 83 });
+    Object.defineProperty(input, 'clientWidth', { value: 53 });
+
+    fireEvent.keyDown(input, { key: 'ArrowRight' });
+    await waitFor(() => expect(input.scrollLeft).toBe(15));
+    fireEvent.keyDown(input, { key: 'ArrowRight' });
+    await waitFor(() => expect(input.scrollLeft).toBe(30));
+    fireEvent.keyDown(input, { key: 'ArrowLeft' });
+    fireEvent.keyDown(input, { key: 'ArrowLeft' });
+    await waitFor(() => expect(input.scrollLeft).toBe(0));
+  });
+
+  it.each([
+    ['en', '2/4/2026'],
+    ['sv', '2026-04-02'],
+  ])('commits 2 April typed as %s text %s', async (language, typed) => {
+    await act(async () => { await i18n.changeLanguage(language); });
+    const { input, setEditCellValue } = renderDateEditCell();
+
+    fireEvent.change(input, { target: { value: typed } });
+
+    await waitFor(() => expect(setEditCellValue).toHaveBeenLastCalledWith(
+      expect.objectContaining({ value: new Date(2026, 3, 2) }),
+    ));
   });
 
   it.each([
@@ -299,27 +361,42 @@ describe('DateEditCell', () => {
     }
   });
 
-  it('rejects ambiguous slash dates in English', async () => {
-    const { default: i18n } = await import('../i18n');
-    await i18n.changeLanguage('en');
-    try {
-      const { input, setEditCellValue, onCommitted } = renderDateEditCell(new Date('2026-01-31T00:00:00'));
+  it('announces a hint with the field and shows it only while the field has focus', async () => {
+    const hint = 'Empfohlen: März bis Mai';
+    const params = {
+      id: 1, field: 'planting_date', value: null, hasFocus: true, api: { setEditCellValue: vi.fn() }, hint,
+    } as unknown as ComponentProps<typeof DateEditCell>;
+    render(<><DateEditCell {...params} /><button type="button">next</button></>);
+    const input = screen.getByRole('textbox');
 
-      expect(input).toHaveDisplayValue('31.01.2026');
-      expect(input).toHaveAttribute('placeholder', 'DD.MM.YYYY');
+    expect(input).toHaveAccessibleDescription(hint);
+    await waitFor(() => expect(screen.getByTestId('date-edit-hint')).toHaveTextContent(hint));
 
-      fireEvent.change(input, { target: { value: '1/2/2006' } });
-      expect(input).toHaveDisplayValue('1/2/2006');
-      await waitFor(() => {
-        expect(setEditCellValue).toHaveBeenCalledWith({
-          id: 1,
-          field: 'planting_date',
-          value: '1/2/2006',
-        });
+    act(() => screen.getByRole('button', { name: 'next' }).focus());
+    await waitFor(() => expect(screen.queryByTestId('date-edit-hint')).not.toBeInTheDocument());
+  });
+
+  it('adds nothing without a hint', () => {
+    const { input } = renderDateEditCell();
+    expect(input).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByTestId('date-edit-hint')).not.toBeInTheDocument();
+  });
+
+  it('reads typed slashes as day, month, year in English', async () => {
+    await act(async () => { await i18n.changeLanguage('en'); });
+    const { input, setEditCellValue, onCommitted } = renderDateEditCell(new Date('2026-01-31T00:00:00'));
+
+    expect(input).toHaveDisplayValue('31/01/2026');
+    expect(input).toHaveAttribute('placeholder', 'DD/MM/YYYY');
+
+    fireEvent.change(input, { target: { value: '1/2/2006' } });
+    await waitFor(() => {
+      expect(setEditCellValue).toHaveBeenCalledWith({
+        id: 1,
+        field: 'planting_date',
+        value: new Date(2006, 1, 1),
       });
-      expect(onCommitted).not.toHaveBeenCalled();
-    } finally {
-      await i18n.changeLanguage('de');
-    }
+    });
+    expect(onCommitted).toHaveBeenCalledWith(new Date(2006, 1, 1));
   });
 });

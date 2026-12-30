@@ -8,6 +8,7 @@ import {
   isDimensionCellIncomplete,
 } from '../components/hierarchy/utils/dimensionCellState';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
+import { testMeasurements } from './helpers/measurements';
 
 const row = (overrides: Partial<HierarchyRow>): HierarchyRow =>
   (({
@@ -92,7 +93,21 @@ describe.each([
   });
 
   it('formats the bed-area overflow message values with two fraction digits', () => {
-    expect(formatBedAreaOverflowValues(100, 100, locale)).toEqual({ sum: overflow, max: overflow });
+    expect(formatBedAreaOverflowValues(100, 100, testMeasurements('metric', locale)))
+      .toEqual({ sum: overflow, max: overflow, unit: 'm²' });
+  });
+});
+
+describe('dimensions in a project with US customary units', () => {
+  it('keeps the exact area of sides measured in feet, which a metric project rounds', () => {
+    const bed = { type: 'bed' as const, length_m: 30.48, width_m: 0.762 };
+    expect(calculateAreaValue(bed, 'us_customary')).toBe(23.22576);
+    expect(calculateAreaValue(bed)).toBe(23.2);
+  });
+
+  it('names the overflow in square feet', () => {
+    expect(formatBedAreaOverflowValues(23.22576, 9.290304, testMeasurements('us_customary', 'en-US')))
+      .toEqual({ sum: '250', max: '100', unit: 'ft²' });
   });
 });
 

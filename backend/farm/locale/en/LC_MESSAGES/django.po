@@ -108,3 +108,12 @@ msgstr "Counts the language saved in account settings, not the country. With “
 
 msgid "Verwaltungsübersicht"
 msgstr "Administration overview"
+
+msgid "Nutzer mit SSO-Verknüpfung"
+msgstr "Users with linked SSO"
+
+msgid "Nutzer ohne SSO-Verknüpfung"
+msgstr "Users without linked SSO"
+
+msgid "SSO-Zahlen erfassen verknüpfte Anmeldemethoden, nicht tatsächliche Anmeldungen. Ein Konto mit mehreren Anbietern zählt bei jedem davon, die Anbieterzahlen können sich daher überschneiden."
+msgstr "SSO figures count linked sign-in methods, not actual sign-ins. An account with several providers counts for each of them, so provider counts can overlap."

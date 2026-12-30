@@ -33,6 +33,9 @@ import {
   type SupplierOfferEntries,
 } from '../supplierOfferEntries';
 import { CROP_DECIMAL_INPUT_FORMAT_OPTIONS } from '../validation';
+import { useMeasurements } from '../../hooks/useMeasurements';
+import { MeasurementField } from '../../components/inputs/MeasurementField';
+import { withSwitchedUnit } from '../cropMeasurements';
 
 // Entries switch from stacked fields to paired columns by their own width, so
 // the full-screen phone dialog and the desktop dialog both get a fitting layout.
@@ -99,6 +102,8 @@ interface SupplierOffersSectionProps {
   registerCreateSupplierButton: (index: number, element: HTMLButtonElement | null) => void;
 }
 
+const packageKind = (unit: SupplierSeedPackage['size_unit']) => (unit === 'g' ? 'smallWeight' as const : null);
+
 function GroupHeading({ children }: { children: ReactNode }) {
   return <Typography variant="subtitle2" component="h4" sx={{ m: 0 }}>{children}</Typography>;
 }
@@ -120,6 +125,8 @@ export function SupplierOffersSection({
   registerCreateSupplierButton,
 }: SupplierOffersSectionProps) {
   const { t } = useTranslation(['crops', 'common']);
+  const measurements = useMeasurements();
+  const isMetric = measurements.system === 'metric';
   const rootRef = useRef<HTMLDivElement | null>(null);
   const pendingFocusRef = useRef<FocusTarget | null>(null);
   const handledRevealRef = useRef(entries.revealRequest.count);
@@ -286,26 +293,34 @@ export function SupplierOffersSection({
             : packageIssues?.amount;
           const amountError = formatPackageAmountIssue(amountIssue, t);
           const priceError = formatPackagePriceIssue(packageIssues?.price, t);
+          const amountFieldProps = {
+            'data-package-amount': true,
+            'data-entry-invalid': Boolean(amountError) || undefined,
+            label: t('form.seedAmountLabel'),
+            value: pkg.size_value,
+            onValueChange: (value: number | null) => updatePackage({ size_value: value }),
+            error: Boolean(amountError),
+            helperText: amountError,
+            sx: { gridArea: 'amount', minWidth: 0 },
+            inputMode: pkg.size_unit === 'seeds' ? 'numeric' as const : 'decimal' as const,
+          };
+          const changeUnit = (unit: SupplierSeedPackage['size_unit']) => updatePackage({
+            size_unit: unit,
+            size_value: typeof pkg.size_value === 'number'
+              ? withSwitchedUnit(pkg.size_value, packageKind(pkg.size_unit), packageKind(unit), measurements)
+              : pkg.size_value,
+          });
           return <Box component="li" key={`${entryKey}-package-${packageIndex}`} sx={packageRowSx}>
-            <LocalizedDecimalField
-              data-package-amount
-              data-entry-invalid={Boolean(amountError) || undefined}
-              label={t('form.seedAmountLabel')}
-              value={pkg.size_value}
-              onValueChange={(value) => updatePackage({ size_value: value })}
-              formatOptions={CROP_DECIMAL_INPUT_FORMAT_OPTIONS}
-              error={Boolean(amountError)}
-              helperText={amountError}
-              sx={{ gridArea: 'amount', minWidth: 0 }}
-              inputMode={pkg.size_unit === 'seeds' ? 'numeric' : 'decimal'}
-            />
+            {isMetric || pkg.size_unit === 'seeds' ? (
+              <LocalizedDecimalField {...amountFieldProps} formatOptions={CROP_DECIMAL_INPUT_FORMAT_OPTIONS} />
+            ) : <MeasurementField kind="smallWeight" {...amountFieldProps} />}
             <Select
               value={pkg.size_unit}
               inputProps={{ 'aria-label': t('form.packageUnitLabel') }}
-              onChange={(event) => updatePackage({ size_unit: event.target.value as SupplierSeedPackage['size_unit'] })}
+              onChange={(event) => changeUnit(event.target.value as SupplierSeedPackage['size_unit'])}
               sx={{ gridArea: 'unit', minWidth: 0 }}
             >
-              <MenuItem value="g">{t('form.packageUnitGram')}</MenuItem>
+              <MenuItem value="g">{measurements.unit('smallWeight')}</MenuItem>
               <MenuItem value="seeds">{t('form.packageUnitSeeds')}</MenuItem>
             </Select>
             <LocalizedDecimalField

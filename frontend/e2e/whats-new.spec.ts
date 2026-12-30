@@ -24,13 +24,13 @@ async function publish(
   });
 }
 
-/** Localised date with optional hours, minutes, seconds and an occurrence number. */
+/** Numeric date with optional hours, minutes, seconds and an occurrence number. */
 const releaseName = (version: string) =>
-  new RegExp(`^Version ${version.replaceAll('.', '[.]')} · \\d{1,2}\\. \\p{L}+ \\d{4}(?: um \\d{2}:\\d{2}(?::\\d{2}(?: \\([1-9]\\d*\\))?)?)?$`, 'u');
+  new RegExp(`^Version ${version.replaceAll('.', '[.]')} · \\d{1,2}\\.\\d{1,2}\\.\\d{4}(?:, \\d{2}:\\d{2}(?::\\d{2}(?: \\([1-9]\\d*\\))?)?)?$`);
 
 /** Date-first history section heading with secondary vX.Y.Z version label. */
 const historyHeadingName = (version: string) =>
-  new RegExp(`^\\d{1,2}\\. \\p{L}+ \\d{4}(?: um \\d{2}:\\d{2}(?::\\d{2}(?: \\([1-9]\\d*\\))?)?)? v${version.replaceAll('.', '[.]')}$`, 'u');
+  new RegExp(`^\\d{1,2}\\.\\d{1,2}\\.\\d{4}(?:, \\d{2}:\\d{2}(?::\\d{2}(?: \\([1-9]\\d*\\))?)?)? v${version.replaceAll('.', '[.]')}$`);
 
 async function signIn(browser: Browser, user: LoginCredentials): Promise<Page> {
   const context = await browser.newContext({ locale: 'de-DE', timezoneId: 'UTC' });
@@ -150,7 +150,7 @@ test('overview, history and account isolation follow the activated timeline', as
     // Switching the language keeps the account state; the history follows the new language.
     await other.goto('/app/account-settings#whats-new');
     await other.getByRole('combobox', { name: 'Sprache' }).click();
-    await other.getByRole('option', { name: 'English', exact: true }).click();
+    await other.getByRole('option', { name: 'English (UK)', exact: true }).click();
     await expect(other.locator('html')).toHaveAttribute('lang', 'en');
     const toggle = other.getByRole('switch', { name: 'Show updates automatically' });
     await toggle.click();
@@ -162,7 +162,7 @@ test('overview, history and account isolation follow the activated timeline', as
     const englishHistory = other.getByRole('dialog', { name: "What's new?" });
     await expect(englishHistory.getByRole('region')).toHaveCount(2);
     await expect(englishHistory.getByRole('region').first())
-      .toHaveAccessibleName(/^\p{L}+ \d{1,2}, \d{4}.* v1\.8\.0$/u);
+      .toHaveAccessibleName(/^\d{2}\/\d{2}\/\d{4}.* v1\.8\.0$/);
     // gamma, delta and the fix were neither in the overview nor in an opened history.
     await expect(englishHistory.getByText('Unread')).toHaveCount(3);
     await englishHistory.getByRole('button', { name: 'Close' }).click();
@@ -299,14 +299,14 @@ test('distinguishes publications in the same day, minute and second', async ({ b
     return date;
   };
   const version = '1.8.0';
-  const date = new Intl.DateTimeFormat('de-DE', { dateStyle: 'long', timeZone: 'UTC' }).format(day);
+  const date = new Intl.DateTimeFormat('de-DE', { timeZone: 'UTC' }).format(day);
   const label = `Version ${version} · ${date}`;
   const publications = [
-    { key: 'alpha', time: at(9, 59, 15), label: `${label} um 09:59`, historyLabel: `${date} um 09:59 v${version}` },
-    { key: 'beta', time: at(10, 0, 11), label: `${label} um 10:00:11`, historyLabel: `${date} um 10:00:11 v${version}` },
-    { key: 'gamma', time: at(10, 0, 35, 100), label: `${label} um 10:00:35 (1)`, historyLabel: `${date} um 10:00:35 (1) v${version}` },
-    { key: 'omega', time: at(10, 0, 35, 400), label: `${label} um 10:00:35 (2)`, historyLabel: `${date} um 10:00:35 (2) v${version}` },
-    { key: 'zeta', time: at(10, 0, 35, 400), label: `${label} um 10:00:35 (3)`, historyLabel: `${date} um 10:00:35 (3) v${version}` },
+    { key: 'alpha', time: at(9, 59, 15), label: `${label}, 09:59`, historyLabel: `${date}, 09:59 v${version}` },
+    { key: 'beta', time: at(10, 0, 11), label: `${label}, 10:00:11`, historyLabel: `${date}, 10:00:11 v${version}` },
+    { key: 'gamma', time: at(10, 0, 35, 100), label: `${label}, 10:00:35 (1)`, historyLabel: `${date}, 10:00:35 (1) v${version}` },
+    { key: 'omega', time: at(10, 0, 35, 400), label: `${label}, 10:00:35 (2)`, historyLabel: `${date}, 10:00:35 (2) v${version}` },
+    { key: 'zeta', time: at(10, 0, 35, 400), label: `${label}, 10:00:35 (3)`, historyLabel: `${date}, 10:00:35 (3) v${version}` },
   ];
   try {
     for (const [index, publication] of publications.entries()) {
@@ -642,7 +642,7 @@ test('announces privacy policy and terms changes in their own overview block, al
     await timeline.getByRole('button', { name: 'Schließen' }).click();
 
     // English, updates switched off: only the legal block, never the summary or highlights.
-    await switchLanguage(page, 'English');
+    await switchLanguage(page, 'English (UK)');
     const toggle = page.getByRole('switch', { name: 'Show updates automatically' });
     await toggle.click();
     await expect(toggle).not.toBeChecked();
@@ -726,7 +726,7 @@ test('explains a terms change on the consent page and does not announce it again
     await expect(heading).toBeFocused({ timeout: 15_000 });
     const changes = page.getByRole('region', { name: 'Was sich geändert hat' });
     await expect(changes.getByRole('heading', { level: 3 }))
-      .toHaveText(['Fassung vom 15. Juli 2026', 'Fassung vom 31. Januar 2026']);
+      .toHaveText(['Fassung vom 15.7.2026', 'Fassung vom 31.1.2026']);
     await expect(changes.getByText('Details zu terms-current (de).')).toBeVisible();
     await expect(changes.getByText('Neuerung privacy-one (de)')).toHaveCount(0);
 

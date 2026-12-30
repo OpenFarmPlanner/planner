@@ -13,6 +13,7 @@ import { normalizeCropTags } from './cropTags';
 import type { PlantHealthSelection } from '../api/types';
 import { PlantHealthField } from './sections/PlantHealthField';
 import { TIMING_WINDOW_ENVIRONMENTS, timingWindowEnvironmentLabel } from './timingWindows';
+import { YieldFilterFields } from './YieldFilterFields';
 
 const FULL_WIDTH_ROW = { gridColumn: '1 / -1' } as const;
 const MONTH_KEYS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'] as const;
@@ -210,18 +211,7 @@ export function CropFiltersPopover({
         onValueChange={(value) => onFilterChange('growthDaysMax', value)}
         inputMode="numeric"
       />
-      <FilterNumberField
-        label={t('filters.yieldMin')}
-        value={filters.yieldMin}
-        onValueChange={(value) => onFilterChange('yieldMin', value)}
-        inputMode="decimal"
-      />
-      <FilterNumberField
-        label={t('filters.yieldMax')}
-        value={filters.yieldMax}
-        onValueChange={(value) => onFilterChange('yieldMax', value)}
-        inputMode="decimal"
-      />
+      <YieldFilterFields bounds={filters} onBoundChange={onFilterChange} />
     </FilterPopoverShell>
   );
 }

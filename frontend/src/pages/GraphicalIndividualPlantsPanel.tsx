@@ -34,7 +34,7 @@ import { plantingPlanDetailPath } from '../planting-plans/plantingPlanDetailRout
 import type { GraphicPlacementContext, GraphicPlacementResolution } from './graphicalPlantPlacement';
 import type { Position } from './graphicalLayoutUtils';
 import { formatLocalizedNumber, getActiveFormattingLocale, resolveLocaleFromLanguage } from '../utils/numberLocalization';
-import { formatSeasonDate } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
 import { canRemoveIndividualStem, matchesPlacementParent, parcelMeters, planPlacementParent, roundMeters, type PlacementDimensions, type PlacementParent } from './individualPlantGeometry';
 import { getAllowedCultivationTypesForCrop, individualCropDefaults } from './plantingPlansUtils';
 import {
@@ -52,10 +52,10 @@ const cultivationLabels = {
   direct_sowing: 'directSowing', pre_cultivation: 'preCultivation', purchased_transplant: 'purchasedTransplant',
 } as const;
 
-function placementPlanLabel(plan: PlantingPlan, locale: string) {
+function placementPlanLabel(plan: PlantingPlan) {
   const date = plan.planting_date || plan.operational_start_date;
   return [plan.crop_display_name || plan.crop_name, plan.crop_variety,
-    date && formatSeasonDate(date, locale)].filter(Boolean).join(' · ');
+    date && formatCalendarDate(date)].filter(Boolean).join(' · ');
 }
 
 function CoordinateHelp({ field }: { field: PlacementDimensions }) {
@@ -340,7 +340,7 @@ export function GraphicalIndividualPlantsPanel({
   const cropError = missing(!draft?.crop, tr('cropRequired'));
   const dateError = missing(!draft?.date || draft.date < season.start_date || draft.date > season.end_date,
     t('fields:individualPlants.dateOutOfSeason', {
-      start: formatSeasonDate(season.start_date, locale), end: formatSeasonDate(season.end_date, locale),
+      start: formatCalendarDate(season.start_date), end: formatCalendarDate(season.end_date),
     }));
   const cultivationError = missing(Boolean(draft?.crop) && !draft?.cultivation, tr('cultivationRequired'));
   // Only a count-only draft is saved from here without positions; its count field takes the error.
@@ -470,7 +470,7 @@ export function GraphicalIndividualPlantsPanel({
           onChange={event => controller.answerQuestion(event.target.value === 'new' ? null : Number(event.target.value))}>
           {editor.question.group.candidates.map(item => <MenuItem key={item.plan} value={item.plan}>
             {t('fields:individualPlants.appendPlan', {
-              id: number(item.plan, 0), date: draft?.date ? formatSeasonDate(draft.date, locale) : '',
+              id: number(item.plan, 0), date: draft?.date ? formatCalendarDate(draft.date) : '',
             })} · {number(item.positioned, 0)}/{number(item.total, 0)}
           </MenuItem>)}
           <MenuItem value="new">{tr('appendNew')}</MenuItem>
@@ -535,7 +535,7 @@ export function GraphicalIndividualPlantsPanel({
             <>
               {path && path !== container?.name && <Typography variant="body2" color="text.secondary">{path}</Typography>}
               {(plan.planting_date || plan.operational_start_date) && <Typography variant="body2" color="text.secondary">
-                {formatSeasonDate((plan.planting_date || plan.operational_start_date)!, locale)}
+                {formatCalendarDate((plan.planting_date || plan.operational_start_date)!)}
               </Typography>}
               <Button component={Link} to={plantingPlanDetailPath(plan.id)} sx={{ alignSelf: 'flex-start' }}>{tr('details')}</Button>
             </>
@@ -579,7 +579,7 @@ export function GraphicalIndividualPlantsPanel({
                 const itemParent = planPlacementParent(item);
                 return <Stack key={item.id} component="li" direction="row" sx={{ alignItems: 'center', gap: 1 }}>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{placementPlanLabel(item, locale)}</Typography>
+                    <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{placementPlanLabel(item)}</Typography>
                     <Typography variant="caption" color="text.secondary" component="p" sx={{ overflowWrap: 'anywhere' }}>
                       {[containerFor(itemParent)?.name, t('fields:individualPlants.pendingCount', {
                         count: item.pending_plants_count ?? 0, formatted: number(item.pending_plants_count ?? 0, 0) })].filter(Boolean).join(' · ')}
@@ -683,7 +683,7 @@ export function GraphicalIndividualPlantsPanel({
                 const selection = 'candidates' in group ? append.selected(group) : undefined;
                 const chosen = candidates.find(item => item.plan === selection);
                 const planLabel = (planId: number) => t('fields:individualPlants.appendPlan', {
-                  id: number(planId, 0), date: draft.date ? formatSeasonDate(draft.date, locale) : '',
+                  id: number(planId, 0), date: draft.date ? formatCalendarDate(draft.date) : '',
                 });
                 return <Box component="li" key={placementParentKey(parent)} sx={{ mb: 0.5 }}>
                   <Typography variant="body2">{containerFor(parent)?.name} · {number(count, 0)}</Typography>

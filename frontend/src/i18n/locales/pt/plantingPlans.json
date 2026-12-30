@@ -12,9 +12,10 @@
     "harvestDate": "Data de colheita",
     "harvestStartDate": "Início da colheita",
     "harvestEndDate": "Fim da colheita",
-    "areaM2": "Área (m²)",
+    "areaM2": "Área ({{unit}})",
     "plantsCount": "Plantas (≈)",
     "bedMetres": "Metros de canteiro",
+    "bedFeet": "Pés de canteiro",
     "notes": "Notas",
     "cultivationType": "Tipo de cultivo",
     "growingMethod": "Método de cultivo",
@@ -76,14 +77,17 @@
     "areaAutoMax": "Deixe o campo vazio ou introduza «máx.» para usar toda a área restante disponível.",
     "estimatedPlantCount": "≈ indica um número estimado de plantas.",
     "bedMetres": "Área ÷ largura do canteiro: comprimento de um canteiro totalmente utilizado com esta área. Não é o comprimento ocupado de um canteiro parcialmente utilizado nem o comprimento total das linhas. Um valor introduzido altera a área.",
-    "calculatedHarvestStartDate": "Calculado automaticamente a partir da data de transplantação e da duração da cultura. Para as culturas perenes com um período anual de colheita, são apresentadas as datas da época selecionada.",
+    "calculatedHarvestStartDate": "Calculado automaticamente a partir da data de transplantação e da duração da cultura. Se introduzir o início da colheita, a data de transplantação acompanha. Para as culturas perenes com um período anual de colheita, são apresentadas as datas da época selecionada.",
     "calculatedHarvestEndDate": "Calculado automaticamente a partir do início e da duração da colheita da cultura. Para as culturas perenes com um período anual de colheita, são apresentadas as datas da época selecionada.",
     "noPlannedPlantingDate": "Sem data de plantio planeada, por isso não há data de colheita planeada.",
     "missingGrowthDuration": "Não é possível calcular porque esta cultura não tem a duração da cultura definida.",
+    "fixedHarvestDate": "A data de colheita é fixa. Pode removê-la em Detalhes da série, em «{{action}}».",
+    "recordedFieldStart": "O início da colheita já não pode ser alterado, porque o viveiro, a sementeira ou a transplantação já está registado.",
     "missingHarvestDuration": "Não é possível calcular porque esta cultura não tem a duração da colheita definida.",
     "missingGrowthAndHarvestDuration": "Não é possível calcular porque esta cultura não tem a duração da cultura nem a duração da colheita definidas.",
     "missingPropagationDuration": "Não é possível calcular porque esta cultura não tem duração de viveiro definida.",
-    "noOwnPropagation": "Sem viveiro próprio: as plantas são compradas."
+    "noOwnPropagation": "Sem viveiro próprio: as plantas são compradas.",
+    "directSowingUnderSowing": "Sementeira direta: a data aparece em «Sementeira»."
   },
   "hints": {
     "plantingDateSeasonRange": "Dentro da época: {{start}} – {{end}}"
@@ -107,6 +111,7 @@
     "bedRequired": "O canteiro é obrigatório",
     "cultivationTypeRequired": "O tipo de cultivo é obrigatório",
     "plantingDateOutsideSeason": "A data de transplantação tem de estar dentro da época ({{start}} – {{end}}).",
+    "sowingDateOutsideSeason": "A data de sementeira tem de estar dentro da época ({{start}} – {{end}}).",
     "plannedStartBeforeSeason": {
       "sowing": "A data de sementeira planeada é anterior à época {{season}}. A cultura já está no canteiro? Então registe-a como data efetiva.",
       "transplanting": "A data de transplantação planeada é anterior à época {{season}}. A cultura já está no canteiro? Então registe-a como data efetiva."
@@ -168,7 +173,7 @@
     "keyboardKeep": "Enter Manter o canteiro atual",
     "keyboardCancel": "Esc Cancelar",
     "keyboardRemoveScope": "Retrocesso Remover filtro",
-    "insufficientArea": "{{free}} m² livres · {{needed}} m² necessários",
+    "insufficientArea": "{{free}} {{unit}} livres · {{needed}} {{unit}} necessários",
     "occupiedUntil": "{{culture}} até {{date}}",
     "conflictReason": "{{family}}, a partir de {{year}}",
     "showOccupancy": "Mostrar a ocupação de {{bed}}",
@@ -438,9 +443,9 @@
       }
     },
     "capacity": {
-      "partial": "{{free}} de {{total}} m² livres neste período",
-      "insufficient": "Apenas {{free}} m² livres neste período ({{blockingCulture}} até {{date}}); são necessários {{needed}} m²",
-      "insufficientWithoutBlocker": "Apenas {{free}} m² livres neste período; são necessários {{needed}} m²",
+      "partial": "{{free}} de {{total}} {{unit}} livres neste período",
+      "insufficient": "Apenas {{free}} {{unit}} livres neste período ({{blockingCulture}} até {{date}}); são necessários {{needed}} {{unit}}",
+      "insufficientWithoutBlocker": "Apenas {{free}} {{unit}} livres neste período; são necessários {{needed}} {{unit}}",
       "unknownIndividual": "Área livre desconhecida (plantas individuais no canteiro)"
     }
   },
@@ -453,7 +458,8 @@
     "direct_sowing": "A data de sementeira está fora dos períodos de sementeira direta ({{windows}}).",
     "pre_cultivation": "A data de sementeira está fora dos períodos de sementeira em viveiro ({{windows}}).",
     "planting": "A data de transplantação está fora dos períodos de transplantação ({{windows}}).",
-    "iconAria": "Data fora dos períodos"
+    "iconAria": "Data fora dos períodos",
+    "recommended": "Recomendado: {{windows}}"
   },
   "germination": {
     "cold_period_required": "A semente necessita de um período de frio.",
@@ -492,7 +498,7 @@
     "tasks": "Tarefas",
     "tasksLoadFailed": "Não foi possível carregar as tarefas.",
     "taskCancelled": "Cancelada",
-    "bedArea": "Área total do canteiro (m²)",
+    "bedArea": "Área total do canteiro ({{unit}})",
     "originReadOnly": "Série da época {{season}} · Dados da série só de leitura",
     "originReadOnlyWithDocs": "Série da época {{season}} · Dados de planeamento só de leitura (notas e fotos editáveis)",
     "plantingDates": "Sementeira e plantação",
@@ -541,7 +547,7 @@
     "units": {
       "percent": "Percentagem (%)",
       "plants": "Plantas",
-      "sqm": "Área (m²)"
+      "sqm": "Área ({{unit}})"
     },
     "incidentCount_one": "{{count}} ocorrência",
     "incidentCount_many": "{{count}} ocorrências",
@@ -549,7 +555,7 @@
     "extentPlants_one": "{{value}} planta",
     "extentPlants_many": "{{value}} plantas",
     "extentPlants_other": "{{value}} plantas",
-    "extentArea": "{{value}} m²",
+    "extentArea": "{{value}} {{unit}}",
     "errors": {
       "load": "Não foi possível carregar as perdas na cultura.",
       "save": "Não foi possível guardar a perda.",
@@ -730,10 +736,10 @@
       "rows": "Linhas"
     },
     "layout": "Linhas",
-    "layoutValue": "{{rows}} × {{length}} m",
+    "layoutValue": "{{rows}} × {{length}} {{unit}}",
     "rowMetres": "Comprimento total das linhas",
-    "metres": "{{value}} m",
-    "centimetres": "{{value}} cm",
+    "metres": "{{value}} {{unit}}",
+    "centimetres": "{{value}} {{unit}}",
     "inRowSpacing": "Distância entre plantas",
     "rowSpacing": "Distância entre linhas",
     "autoMarker": "auto",
@@ -757,22 +763,23 @@
     "remove": "Remover linhas",
     "fields": {
       "rowCount": "Número de linhas",
-      "rowLength": "Comprimento da linha (m)",
-      "inRowSpacing": "Distância entre plantas (cm)",
-      "rowSpacing": "Distância entre linhas (cm)",
-      "areaSqm": "Área ocupada (m²)"
+      "rowLength": "Comprimento da linha ({{unit}})",
+      "inRowSpacing": "Distância entre plantas ({{unit}})",
+      "rowSpacing": "Distância entre linhas ({{unit}})",
+      "areaSqm": "Área ocupada ({{unit}})"
     },
     "required": "Necessário para o número de plantas",
     "rowSpacingForArea": "Necessário para a área ocupada",
-    "areaChange": "{{from}} → {{to}} m²",
+    "areaChange": "{{from}} → {{to}} {{unit}}",
     "areaMismatch": "A área ocupada não corresponde às linhas.",
-    "adjustArea": "Ajustar a área às linhas ({{from}} → {{to}} m²)",
+    "adjustArea": "Ajustar a área às linhas ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Área livre insuficiente no canteiro ({{requested}} necessários, {{available}} livres). Não foi guardado nada.",
     "invalid": {
       "rowCount": "Número inteiro a partir de 1",
       "positive": "Valor superior a 0"
     },
     "previewMetres": "{{value}} m de linhas",
+    "previewFeet": "{{value}} {{unit}} de linhas",
     "previewPlants_one": "{{formatted}} planta",
     "previewPlants_many": "{{formatted}} plantas",
     "previewPlants_other": "{{formatted}} plantas",
@@ -796,19 +803,20 @@
       "alongLength": "Ao comprido",
       "acrossWidth": "Ao largo"
     },
-    "rowsPreview_one": "{{rows}} linha de {{length}} m · {{plants}} plantas",
-    "rowsPreview_many": "{{rows}} linhas de {{length}} m · {{plants}} plantas",
-    "rowsPreview_other": "{{rows}} linhas de {{length}} m · {{plants}} plantas",
+    "rowsPreview_one": "{{rows}} linha de {{length}} {{unit}} · {{plants}} plantas",
+    "rowsPreview_many": "{{rows}} linhas de {{length}} {{unit}} · {{plants}} plantas",
+    "rowsPreview_other": "{{rows}} linhas de {{length}} {{unit}} · {{plants}} plantas",
     "needsSpacing": "As linhas precisam do espaçamento entre linhas e na linha da cultura.",
     "noFit": "Com estes espaçamentos nenhuma linha cabe no canteiro."
   },
   "bedMetres": {
     "width": {
-      "assumed": "Sem canteiro: assume-se a largura predefinida do canteiro das definições do projeto ({{width}} m)"
+      "assumed": "Sem canteiro: assume-se a largura predefinida do canteiro das definições do projeto ({{width}} {{unit}})"
     },
     "unavailable": {
       "bedWithoutWidth": "Este canteiro não tem largura registada.",
-      "noWidth": "Atribuir um canteiro ou definir uma largura predefinida do canteiro nas definições do projeto."
+      "noWidth": "Atribuir um canteiro ou definir uma largura predefinida do canteiro nas definições do projeto.",
+      "widthRecordedLater": "A largura do canteiro só está registada a partir de {{date}}."
     }
   },
   "seasonChoice": {
@@ -965,7 +973,7 @@
       "invalid_id": "ID inválido em «{{field}}».",
       "invalid_date": "Data inválida em «{{field}}».",
       "invalid_area": "A área tem de ser superior a 0.",
-      "min_value": "A área tem de ser de, pelo menos, 0,01 m².",
+      "min_value": "A área tem de ser de, pelo menos, {{minimum}} {{unit}}.",
       "area_too_large": "A área é demasiado grande.",
       "invalid_bed_share": "A fração do canteiro deve estar entre 0 e 1 (ou 0% e 100%).",
       "invalid_cultivation_type": "Tipo de cultivo desconhecido «{{value}}».",
@@ -995,7 +1003,7 @@
       "duplicate_in_file": "Linha duplicada no ficheiro (ignorada).",
       "rotation_conflict": "Aviso de rotação: {{family}} no mínimo em {{earliest_year}}.",
       "rotation_hint": "Aviso de rotação: cultura exigente após cultura exigente.",
-      "bed_capacity_exceeded": "Área do canteiro excedida ({{requested_area}} m² pedidos, {{used_area}} / {{bed_area}} m² ocupados).",
+      "bed_capacity_exceeded": "Área do canteiro excedida ({{requested_area}} {{unit}} pedidos, {{used_area}} / {{bed_area}} {{unit}} ocupados).",
       "assigned_first_season": "A data real {{date}} é anterior à primeira época; atribuída à primeira época, {{season}}.",
       "standing_time_expired": "A vida útil habitual da cultura terminou a {{date}}; se a cultura ainda estiver no terreno, introduza a data de fim da cultura depois de importar.",
       "fallback": "Valor inválido."
@@ -1004,8 +1012,14 @@
   "lockedCellReasons": {
     "individualArea": "As plantas individuais não têm área de cultivo. Indique o número em «Plantas».",
     "individualBedMetres": "As plantas individuais não têm metros de canteiro. Indique o número em «Plantas».",
+    "individualBedFeet": "As plantas individuais não têm pés de canteiro. Indique o número em «Plantas».",
+    "individualRows": "As plantas individuais não têm linhas.",
+    "noRows": "Esta série não tem linhas definidas.",
+    "rowsInDetails": "As linhas são definidas nos detalhes do plano de cultivo.",
+    "rowsInGraphic": "Esta série está posicionada na vista gráfica. Altere aí as linhas.",
     "directAreaInGraphic": "Esta série está posicionada na vista gráfica. Altere aí a área de cultivo.",
     "directAreaValuesInGraphic": "Esta série está posicionada na vista gráfica. Altere aí a área, as plantas e os metros de canteiro.",
+    "directAreaValuesInGraphicFeet": "Esta série está posicionada na vista gráfica. Altere aí a área, as plantas e os pés de canteiro.",
     "plantingPattern": "Resulta do posicionamento da série (área, linhas, retângulo ou planta individual).",
     "seasonStatus": "Calculado automaticamente a partir das datas de transplantação e colheita para a época selecionada.",
     "expectedHarvest": "Calculado automaticamente a partir dos dados de rendimento da cultura e da área ou do número de plantas.",

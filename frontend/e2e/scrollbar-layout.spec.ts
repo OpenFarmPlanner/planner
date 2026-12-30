@@ -115,7 +115,7 @@ test.describe('scroll lock does not reshape the page', () => {
       const before = await waitForClassicScrollbarAndStableBox(page, card);
 
       await languageButton(page).click();
-      await expect(page.getByRole('menuitemradio', { name: 'English' })).toBeVisible();
+      await expect(page.getByRole('menuitemradio', { name: 'English (UK)' })).toBeVisible();
 
       // The scroll lock has to remove the scrollbar it compensates for,
       // otherwise the compensation padding is pure loss and shifts the page.
@@ -141,7 +141,7 @@ test.describe('scroll lock does not reshape the page', () => {
       }).toBe(true);
 
       await page.keyboard.press('Escape');
-      await expect(page.getByRole('menuitemradio', { name: 'English' })).toHaveCount(0);
+      await expect(page.getByRole('menuitemradio', { name: 'English (UK)' })).toHaveCount(0);
 
       await expect.poll(async () => {
         const after = await card.boundingBox();
@@ -163,7 +163,7 @@ test.describe('scroll lock does not reshape the page', () => {
     const before = await waitForClassicScrollbarAndStableBox(page, logo);
 
     await languageButton(page).click();
-    await expect(page.getByRole('menuitemradio', { name: 'English' })).toBeVisible();
+    await expect(page.getByRole('menuitemradio', { name: 'English (UK)' })).toBeVisible();
 
     await expect.poll(async () => {
       const during = await logo.boundingBox();

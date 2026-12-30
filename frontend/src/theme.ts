@@ -81,6 +81,19 @@ declare module '@mui/material/styles' {
     text: string;
   }
 
+  /** Kanban column tint and status indicator of one task status. */
+  interface TaskStatusColors {
+    background: string;
+    /** Holds ≥ 3:1 against `background` and white. */
+    accent: string;
+  }
+
+  interface TaskStatusPalette {
+    pending: TaskStatusColors;
+    in_progress: TaskStatusColors;
+    completed: TaskStatusColors;
+  }
+
   interface SearchHighlightPalette {
     /** Background of a `<mark>`ed search hit. */
     background: string;
@@ -111,6 +124,7 @@ declare module '@mui/material/styles' {
     chart: ChartPalette;
     searchHighlight: SearchHighlightPalette;
     cropActivity: CropActivityPalette;
+    taskStatus: TaskStatusPalette;
     brandDark: BrandDarkPalette;
     /** Selected footprints and stems in Graphic, distinct from crop, focus and warning colors. */
     graphicSelection: string;
@@ -139,6 +153,7 @@ declare module '@mui/material/styles' {
     chart?: ChartPalette;
     searchHighlight?: SearchHighlightPalette;
     cropActivity?: CropActivityPalette;
+    taskStatus?: TaskStatusPalette;
     brandDark?: BrandDarkPalette;
     graphicSelection?: string;
     navigation?: {
@@ -246,6 +261,11 @@ const theme = createTheme({
       // the smallest darker step of the same hue that holds 3:1.
       transplanting: '#eb6b02',
       harvest: '#2e7d32',
+    },
+    taskStatus: {
+      pending: { background: '#eff7fc', accent: '#0277bd' },
+      in_progress: { background: '#fff5e9', accent: '#c25700' },
+      completed: { background: '#eff8f0', accent: '#2e7d32' },
     },
     navigation: {
       inactiveText: '#000000',

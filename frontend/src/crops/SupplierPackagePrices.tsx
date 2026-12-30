@@ -6,6 +6,7 @@ import { useTranslation } from '../i18n';
 import { formatOfferPrice } from '../utils/currency';
 import { formatNumber, formatPackageSizes } from './cropDetailFormatters';
 import { sortPackagesForDisplay } from './supplierDataRows';
+import { useMeasurements } from '../hooks/useMeasurements';
 
 // A size and its price always share one line; the price stays right-aligned.
 const rowSx = {
@@ -23,12 +24,13 @@ interface SupplierPackagePricesProps {
 
 export function SupplierPackagePrices({ offer, locale }: SupplierPackagePricesProps) {
   const { t } = useTranslation('crops');
+  const measurements = useMeasurements();
   const headingId = useId();
   const label = (key: string) => t(key);
   const noData = label('noData');
   const currency = offer.package_currency;
   const packages = sortPackagesForDisplay(offer.packaging_sizes ?? []).flatMap((pkg) => {
-    const size = formatPackageSizes([pkg], label, locale);
+    const size = formatPackageSizes([pkg], label, measurements);
     return size === noData ? [] : [{ size, price: pkg.price }];
   });
   const formatPrice = (price: number | string) => currency

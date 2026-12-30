@@ -89,7 +89,7 @@ const chooseEdit = async (user: ReturnType<typeof userEvent.setup>): Promise<HTM
   await user.click(await screen.findByRole("menuitem", { name: /Bearbeiten/ }));
   return screen.findByRole("dialog", { name: "Anbauplan bearbeiten" });
 };
-const plantingDateOf = (dialog: HTMLElement): HTMLElement => within(dialog).getByRole("textbox", { name: "Pflanztermin" });
+const plantingDateOf = (dialog: HTMLElement): HTMLElement => within(dialog).getByRole("textbox", { name: "Aussaattermin" });
 
 // Saves the planting date and leaves the post-save collection GET pending.
 const saveAndHoldRefresh = async (user: ReturnType<typeof userEvent.setup>): Promise<() => Promise<void>> => {

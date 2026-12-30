@@ -1,0 +1,28 @@
+id = "3225-locked-cells-grey-on-hover"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Berechnete und gesperrte Tabellenzellen bleiben jetzt auch grau, wenn die Maus über der Zeile ist."
+
+[text.en]
+summary = "Calculated and locked table cells now stay grey while the mouse is over the row."
+
+[text.fr]
+summary = "Les cellules calculées ou verrouillées des tableaux restent désormais grises au survol de la ligne."
+
+[text.es]
+summary = "Las celdas calculadas y bloqueadas de las tablas siguen ahora en gris al pasar el ratón por la fila."
+
+[text.it]
+summary = "Le celle calcolate e bloccate delle tabelle restano ora grigie anche con il mouse sulla riga."
+
+[text.pt]
+summary = "As células calculadas e bloqueadas das tabelas mantêm-se agora cinzentas com o rato sobre a linha."
+
+[text.nl]
+summary = "Berekende en vergrendelde tabelcellen blijven nu ook grijs als de muis boven de rij staat."
+
+[text.sv]
+summary = "Beräknade och låsta tabellceller förblir nu grå även när musen är över raden."

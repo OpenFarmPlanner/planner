@@ -6,7 +6,7 @@ import { CROP_COLUMNS } from '../crops/spreadsheetColumns';
 import { INHERIT_DISPLAY_COLOR } from '../crops/displayColor';
 import { getLanguageDisplayName } from '../i18n/languages';
 import { SUPPLIER_IMPORT_ERROR_KEYS, type ImportDiffEntry, type ImportFailedEntry } from './cropsPageUtils';
-import { formatOfferDiffChange, isOfferDiffChange } from './cropImportOffers';
+import { formatOfferDiffChange, importMeasurements, isOfferDiffChange } from './cropImportOffers';
 import { formatHistoryChangeValue, getCropFieldLabel } from './cropsHistoryUtils';
 
 type Translator = (key: string, options?: Record<string, unknown>) => string;
@@ -146,7 +146,7 @@ const toDisplayValue = (value: unknown, field: string): unknown => {
 export const formatImportValue = (value: unknown, field: string, t: TFunction<'crops'>): string => {
   if (field === 'display_color' && value === INHERIT_DISPLAY_COLOR) return t('form.colorInherited');
   if (field === 'supplier_names' && Array.isArray(value) && value.length) return JSON.stringify(value);
-  return formatHistoryChangeValue(toDisplayValue(value, field), field, t);
+  return formatHistoryChangeValue(toDisplayValue(value, field), field, t, importMeasurements(t));
 };
 
 const COMPANION_COLUMN_KEYS: Record<string, string> = Object.fromEntries(
@@ -177,7 +177,7 @@ export const formatImportDiffChange = (change: ImportDiffChange, t: TFunction<'c
     if (!change.current) return t('import.imageAdded');
     return change.new ? t('import.imageReplaced') : t('import.imageRemoved');
   }
-  return `${getCropFieldLabel(change.field, t)}: ${formatImportValue(change.current, change.field, t)}`
+  return `${getCropFieldLabel(change.field, t, importMeasurements(t))}: ${formatImportValue(change.current, change.field, t)}`
     + ` → ${formatImportValue(change.new, change.field, t)}`;
 };
 
@@ -238,7 +238,7 @@ export const formatImportFailure = (
   const lines = fieldErrors
     .filter((field) => field in importData)
     .map((field) => {
-      const label = getCropFieldLabel(field, t);
+      const label = getCropFieldLabel(field, t, importMeasurements(t));
       const rule = knownRuleMessage(field, importData, t, seedRateConstraints);
       return rule
         ? `${label}: ${rule}`

@@ -1,6 +1,7 @@
 import { readWithLegacyKey, removeWithLegacyKey } from '../compat/legacyCropNames';
 import { CROP_COLUMNS } from '../crops/spreadsheetColumns';
 import type { CompanionImportPreview, CompanionImportSummary, CropImportIdentity } from '../api/types';
+import { cropFileLabel } from '../crops/cropFileLabels';
 
 export const SELECTED_CROP_STORAGE_KEY = 'selectedCropId';
 /** Pre-"Crop" spelling, still present for users who last visited before the rename. */
@@ -147,7 +148,7 @@ export const buildTimingWindowPreviewWarnings = (
 ): string[] => results.flatMap((result) => (result.timing_window_issues ?? []).map((issue) => {
   const methodColumn = /^growing_methods\.\d+\.(\w+_windows)$/.exec(issue.field)?.[1];
   const headerKey = CROP_COLUMNS.find((col) => col.key === (methodColumn ?? issue.field))?.headerKey;
-  const columnLabel = headerKey ? t(headerKey) : issue.field;
+  const columnLabel = headerKey ? cropFileLabel(t, headerKey) : issue.field;
   const column = methodColumn
     ? t('import.growingMethodColumn', { method: issue.method ?? '', column: columnLabel })
     : columnLabel;

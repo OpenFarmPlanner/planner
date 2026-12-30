@@ -6,17 +6,20 @@ import { plantingPlanAPI } from '../api/api';
 import type { BedCapacityConflict, PlantingPlan, PlantingPlanDetail } from '../api/types';
 import { AppTooltip } from '../components/AppTooltip';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
-import { LocalizedDecimalField } from '../components/inputs/LocalizedDecimalField';
+import { MeasurementField } from '../components/inputs/MeasurementField';
 import { DetailGrid, DetailRow, DetailSection } from '../components/layout/DetailPrimitives';
 import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
-import { formatAreaM2 } from '../pages/plantingPlansUtils';
+import { formatPlanArea } from '../pages/plantingPlansUtils';
+import { isSameMeasurement, type MeasurementKind, type UnitSystem } from '../utils/measurementConversion';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 import {
   hasExplicitRows, plantsInRows, roundAreaSqm, rowsAreaSqm, suggestNumericRows, toPositiveNumber,
 } from './explicitRows';
 import { ReuseRowSettings } from './ReuseRowSettings';
 import { preferredRowDirection, type RowDirection } from './plantLayouts';
+import { formatCalendarDate } from '../utils/dateFormat';
 
 interface PlantingPlanRowsProps {
   plan: PlantingPlanDetail;
@@ -46,21 +49,25 @@ interface RowEditor {
   inherited: Record<SpacingField, boolean>;
 }
 
-// The API stores row lengths and plan-local spacings to the millimetre.
 const MAX_ROW_COUNT = 32767;
 const toCentimetres = (metres: number | null): number | null => (
   metres === null ? null : Number((metres * 100).toFixed(6))
 );
 const toMetres = (centimetres: number | null): number | null => (
-  centimetres === null ? null : Number((centimetres / 100).toFixed(3))
+  centimetres === null ? null : Number((centimetres / 100).toFixed(6))
 );
 
-const draftOf = (plan: PlantingPlan): RowDraft => ({
+/** The area as the editor compares and saves it: to 0.01 m² in a metric project. */
+const planArea = (value: number | string | null | undefined, system: UnitSystem): number | null => (
+  system === 'metric' ? roundAreaSqm(toPositiveNumber(value)) : toPositiveNumber(value)
+);
+
+const draftOf = (plan: PlantingPlan, system: UnitSystem): RowDraft => ({
   rowCount: plan.row_count ? String(plan.row_count) : '',
   rowLength: toPositiveNumber(plan.row_length_m),
   inRowSpacingCm: toCentimetres(toPositiveNumber(plan.in_row_spacing_m)),
   rowSpacingCm: toCentimetres(toPositiveNumber(plan.row_spacing_m)),
-  areaSqm: roundAreaSqm(plan.area_usage_sqm),
+  areaSqm: planArea(plan.area_usage_sqm, system),
 });
 
 const parseRowCount = (value: string): number | null => {
@@ -77,9 +84,11 @@ const parseRowCount = (value: string): number | null => {
  */
 export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, locale, onSaved, onDirtyChange, demandField, onCloseDemandField }: PlantingPlanRowsProps) {
   const { t } = useTranslation(['plantingPlans', 'common', 'fields']);
+  const measurements = useMeasurements();
+  const { system } = measurements;
   const [editor, setEditor] = useState<RowEditor | null>(() => {
     if (!editable || !hasExplicitRows(plan) || !['row_length_m', 'row_spacing_m', 'in_row_spacing_m'].includes(demandField ?? '')) return null;
-    const values = draftOf(plan);
+    const values = draftOf(plan, system);
     return { values, direction: preferredRowDirection(toPositiveNumber(plan.bed_dimensions?.length_m),
       toPositiveNumber(plan.bed_dimensions?.width_m)), inherited: {
       inRowSpacingCm: values.inRowSpacingCm === null, rowSpacingCm: values.rowSpacingCm === null,
@@ -99,8 +108,24 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   });
   const rows = hasExplicitRows(plan);
   const number = (value: number) => formatLocalizedNumber(value, locale);
-  const metres = (value: number) => t('rows.metres', { value: number(value) });
-  const centimetres = (value: number) => t('rows.centimetres', { value: number(value) });
+  const metres = (value: number) => t('rows.metres', {
+    value: measurements.number(value, 'length'), unit: measurements.unit('length'),
+  });
+  const centimetres = (value: number) => t('rows.centimetres', {
+    value: measurements.number(value, 'smallLength'), unit: measurements.unit('smallLength'),
+  });
+  const areaValue = (value: number) => measurements.number(value, 'area');
+  const fieldLabel = (field: 'rowLength' | 'inRowSpacing' | 'rowSpacing' | 'areaSqm', kind: MeasurementKind) => (
+    t(`rows.fields.${field}`, { unit: measurements.unit(kind) })
+  );
+  // In a metric project an entered length counts to the millimetre; a finer stored one stays.
+  const enteredMetres = (value: number | null, stored: string | number | null | undefined): number | null => (
+    value === null || system !== 'metric' || value === toPositiveNumber(stored) ? value : Number(value.toFixed(3))
+  );
+  const enteredRowLength = (value: number | null | undefined) => (
+    value == null ? null : toPositiveNumber(enteredMetres(value, plan.row_length_m))
+  );
+  const ownRowSpacingM = (centimetreValue: number | null) => enteredMetres(toMetres(centimetreValue), plan.row_spacing_m);
   const cropInRowM = toPositiveNumber(plan.crop_in_row_spacing_m);
   const cropRowM = toPositiveNumber(plan.crop_row_spacing_m);
   const cropInRowCm = toCentimetres(cropInRowM);
@@ -117,7 +142,7 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
       : method === 'rows' ? number(count) : t('rows.estimate', { value: number(count) })
   );
 
-  const initial = draftOf(plan);
+  const initial = draftOf(plan, system);
   const changeEditor = (next: RowEditor | null) => {
     setEditor(next);
     if (next === null && demandField) onCloseDemandField?.();
@@ -125,15 +150,15 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   };
   const withCalculatedArea = (values: RowDraft, direction: RowDirection): RowDraft => {
     const count = parseRowCount(values.rowCount);
-    const length = values.rowLength == null ? null : toPositiveNumber(Number(values.rowLength.toFixed(3)));
-    const effectiveRowM = toPositiveNumber(toMetres(values.rowSpacingCm) ?? cropRowM);
+    const length = enteredRowLength(values.rowLength);
+    const effectiveRowM = toPositiveNumber(ownRowSpacingM(values.rowSpacingCm) ?? cropRowM);
     const calculated = rowsAreaSqm(count, length, effectiveRowM, {
       bedLengthM: bedLength, bedWidthM: bedWidth, bedAreaSqm: bedArea, direction,
     });
     return calculated === null ? values : { ...values, areaSqm: calculated };
   };
   const rowSuggestion = (direction: RowDirection, rowSpacingCm: number | null) => suggestNumericRows(
-    bedLength, bedWidth, direction, allocation, toPositiveNumber(toMetres(rowSpacingCm) ?? cropRowM),
+    bedLength, bedWidth, direction, allocation, toPositiveNumber(ownRowSpacingM(rowSpacingCm) ?? cropRowM),
   );
   const suggestedDraft = (values: RowDraft, direction: RowDirection, keepUnknown = false): RowDraft => {
     const suggestion = rowSuggestion(direction, values.rowSpacingCm);
@@ -188,14 +213,14 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
           const available = Math.max(0, Number(capacity.remaining_area_sqm ?? 0));
           const requested = Number(capacity.requested_area_sqm ?? 0);
           const message = t('rows.areaExceedsCapacity', {
-            available: formatAreaM2(available, locale),
-            requested: formatAreaM2(requested, locale),
+            available: formatPlanArea(available, measurements),
+            requested: formatPlanArea(requested, measurements),
           });
           if (capacity.succession_limit) {
             const limit = t('areaValidation.successionLimit', {
               count: capacity.succession_limit.min_days_after_harvest_start,
               crop: capacity.succession_limit.crop_label,
-              date: new Date(`${capacity.succession_limit.harvest_start_date}T00:00:00`).toLocaleDateString(locale),
+              date: formatCalendarDate(capacity.succession_limit.harvest_start_date),
             });
             return `${message} ${limit}`;
           }
@@ -225,16 +250,16 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   };
 
   const rowCount = draft ? parseRowCount(draft.rowCount) : null;
-  const rowLength = draft?.rowLength == null ? null : toPositiveNumber(Number(draft.rowLength.toFixed(3)));
+  const rowLength = enteredRowLength(draft?.rowLength);
   const inRowSpacingCm = draft?.inRowSpacingCm ?? cropInRowCm;
   const rowSpacingCm = draft?.rowSpacingCm ?? cropRowCm;
   const suggestion = editor ? rowSuggestion(editor.direction, editor.values.rowSpacingCm) : null;
   const noRowsFit = suggestion?.count === 0 && draft?.rowCount === '' && rowLength === suggestion.length;
   const canReset = bedLength !== null || bedWidth !== null || cropInRowCm !== null || cropRowCm !== null;
-  const ownInRowM = toMetres(draft?.inRowSpacingCm ?? null);
-  const ownRowM = toMetres(draft?.rowSpacingCm ?? null);
-  const normalizedDraftArea = draft ? roundAreaSqm(draft.areaSqm) : null;
-  const areaChanged = draft !== null && normalizedDraftArea !== initial.areaSqm;
+  const ownInRowM = enteredMetres(toMetres(draft?.inRowSpacingCm ?? null), plan.in_row_spacing_m);
+  const ownRowM = ownRowSpacingM(draft?.rowSpacingCm ?? null);
+  const normalizedDraftArea = draft ? planArea(draft.areaSqm, system) : null;
+  const areaChanged = draft !== null && !isSameMeasurement(normalizedDraftArea, initial.areaSqm, 'area', system);
   const areaEnlarged = areaChanged && normalizedDraftArea !== null
     && (initial.areaSqm === null || normalizedDraftArea > initial.areaSqm);
   // An incomplete draft is something to correct, even while it still equals the plan.
@@ -242,14 +267,15 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
 
   // Saved plans whose stored area differs from the rows rule show a neutral suggestion (#3177).
   const savedRowCount = parseRowCount(initial.rowCount);
-  const savedRowSpacingM = toPositiveNumber(toMetres(initial.rowSpacingCm) ?? cropRowM);
+  const savedRowSpacingM = toPositiveNumber(ownRowSpacingM(initial.rowSpacingCm) ?? cropRowM);
   const expectedSavedArea = rows && !plan.layout && savedRowCount !== null && initial.rowLength !== null
     ? rowsAreaSqm(savedRowCount, initial.rowLength, savedRowSpacingM, {
       bedLengthM: bedLength, bedWidthM: bedWidth, bedAreaSqm: bedArea,
     })
     : null;
   const showAreaMismatch = editable && !draft && rows && !plan.layout
-    && initial.areaSqm !== null && expectedSavedArea !== null && expectedSavedArea !== initial.areaSqm;
+    && initial.areaSqm !== null && expectedSavedArea !== null
+    && !isSameMeasurement(expectedSavedArea, initial.areaSqm, 'area', system);
 
   // Entries that do not parse are red while typing; missing ones only after a save attempt (#2711).
   const rowCountError = draft !== null && rowCount === null ? t('rows.invalid.rowCount') : '';
@@ -286,7 +312,9 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
 
   const preview = (() => {
     if (rowCount === null || rowLength === null) return '';
-    const parts = [t('rows.previewMetres', { value: number(rowCount * rowLength) })];
+    const totalLength = rowCount * rowLength;
+    const parts = [system === 'metric' ? t('rows.previewMetres', { value: number(totalLength) })
+      : t('rows.previewFeet', { value: measurements.number(totalLength, 'length'), unit: measurements.unit('length') })];
     const spacing = toPositiveNumber(ownInRowM ?? cropInRowM);
     const planned = spacing ? plantsInRows(rowCount, rowLength, spacing) : null;
     parts.push(planned === null ? t('rows.missing.inRowSpacing')
@@ -310,7 +338,9 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
   const positiveError = (value: number | null) => value !== null && value <= 0;
   const areaHelperText = positiveError(draft?.areaSqm ?? null) ? t('rows.invalid.positive')
     : areaChanged && initial.areaSqm !== null && normalizedDraftArea !== null
-      ? t('rows.areaChange', { from: number(initial.areaSqm), to: number(normalizedDraftArea) })
+      ? t('rows.areaChange', {
+        from: areaValue(initial.areaSqm), to: areaValue(normalizedDraftArea), unit: measurements.unit('area'),
+      })
       : undefined;
 
   return (
@@ -321,7 +351,10 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
             <DetailRow label={t('rows.method')} value={t(rows ? 'rows.methods.rows' : 'rows.methods.area')} />
             {rows && <DetailRow label={t('rows.layout')} value={initial.rowLength === null
               ? t('rows.missing.rowLength')
-              : t('rows.layoutValue', { rows: number(plan.row_count ?? 0), length: number(initial.rowLength) })} />}
+              : t('rows.layoutValue', {
+                rows: number(plan.row_count ?? 0), length: measurements.number(initial.rowLength, 'length'),
+                unit: measurements.unit('length'),
+              })} />}
             {rows && plan.planned_row_metres != null && (
               <DetailRow label={t('rows.rowMetres')} value={metres(plan.planned_row_metres)} />
             )}
@@ -338,7 +371,9 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
               <Button size="small" variant="outlined" color="info" disabled={saving}
                 sx={{ minHeight: { xs: 44, sm: 32 }, justifyContent: 'flex-start', textAlign: 'left' }}
                 onClick={() => { void adjustArea(); }}>
-                {t('rows.adjustArea', { from: number(initial.areaSqm), to: number(expectedSavedArea) })}
+                {t('rows.adjustArea', {
+                  from: areaValue(initial.areaSqm), to: areaValue(expectedSavedArea), unit: measurements.unit('area'),
+                })}
               </Button>
             </Stack>
           </Alert>
@@ -367,7 +402,7 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
                 }}
                 slotProps={{ htmlInput: { inputMode: 'numeric' } }} />
               <Stack direction="row" spacing={0.5} sx={{ alignItems: 'flex-start', minWidth: 0 }}>
-                <LocalizedDecimalField autoFocus={demandField === 'row_length_m'} size="small" fullWidth required label={t('rows.fields.rowLength')} value={draft.rowLength}
+                <MeasurementField kind="length" autoFocus={demandField === 'row_length_m'} size="small" fullWidth required label={fieldLabel('rowLength', 'length')} value={draft.rowLength}
                   disabled={saving} inputRef={fields.inputRefFor('rowLength')}
                   error={Boolean(fields.messageFor('rowLength')) || (draft.rowLength !== null && rowLength === null)}
                   helperText={fields.messageFor('rowLength') || (draft.rowLength !== null ? rowLengthError : '') || undefined}
@@ -385,17 +420,17 @@ export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, lo
                   </span>
                 </AppTooltip>}
               </Stack>
-              <LocalizedDecimalField autoFocus={demandField === 'in_row_spacing_m'} size="small" label={t('rows.fields.inRowSpacing')} value={inRowSpacingCm}
+              <MeasurementField kind="smallLength" autoFocus={demandField === 'in_row_spacing_m'} size="small" label={fieldLabel('inRowSpacing', 'smallLength')} value={inRowSpacingCm}
                 disabled={saving} error={positiveError(ownInRowM)} inputRef={fields.inputRefFor('inRow')}
                 helperText={positiveError(ownInRowM) ? t('rows.invalid.positive')
                   : inRowSpacingCm === null ? t('rows.required') : undefined}
                 onValueChange={value => changeSpacing('inRowSpacingCm', value, cropInRowCm)} />
-              <LocalizedDecimalField autoFocus={demandField === 'row_spacing_m'} size="small" label={t('rows.fields.rowSpacing')} value={rowSpacingCm}
+              <MeasurementField kind="smallLength" autoFocus={demandField === 'row_spacing_m'} size="small" label={fieldLabel('rowSpacing', 'smallLength')} value={rowSpacingCm}
                 disabled={saving} error={positiveError(ownRowM)} inputRef={fields.inputRefFor('rowSpacing')}
                 helperText={positiveError(ownRowM) ? t('rows.invalid.positive')
                   : rowSpacingCm === null ? t('rows.rowSpacingForArea') : undefined}
                 onValueChange={value => changeSpacing('rowSpacingCm', value, cropRowCm)} />
-              <LocalizedDecimalField size="small" label={t('rows.fields.areaSqm')} value={draft.areaSqm}
+              <MeasurementField kind="area" size="small" label={fieldLabel('areaSqm', 'area')} value={draft.areaSqm}
                 disabled={saving} error={positiveError(draft.areaSqm)} inputRef={fields.inputRefFor('areaSqm')}
                 helperText={areaHelperText}
                 onValueChange={value => changeDraft({ ...draft, areaSqm: value })} />

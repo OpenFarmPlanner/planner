@@ -5,7 +5,8 @@ import type {
   RotationFinding,
   RotationStatus,
 } from '../../../api/types';
-import { formatLocalizedNumber } from '../../../utils/numberLocalization';
+import type { Measurements } from '../../../utils/measurements';
+import { formatCalendarDate } from '../../../utils/dateFormat';
 
 /**
  * Name of a plant family in the UI language, from its botanical key. Rotation
@@ -251,28 +252,6 @@ export function getSuggestionReason(
 }
 
 /**
- * Formats an ISO date (or date-time) in the UI language. Date-only values are
- * read as local calendar dates, so they never shift by a day.
- */
-export const formatIsoDate = (iso: string | null | undefined, language: string): string => {
-  if (!iso) {
-    return '';
-  }
-  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  const parsed = dateOnly
-    ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
-    : new Date(iso);
-  if (Number.isNaN(parsed.getTime())) {
-    return '';
-  }
-  return new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(parsed);
-};
-
-const formatSquareMeters = (value: number, locale: string): string => (
-  formatLocalizedNumber(value, locale, { maximumFractionDigits: 2 })
-);
-
-/**
  * The capacity part of a bed option's secondary line: the reason a bed cannot
  * hold the plan, or how much of a partly occupied bed is still free. Empty
  * for a bed that is free in the whole period.
@@ -281,29 +260,32 @@ export function getBedCapacityText(
   suggestion: BedSuggestion,
   neededAreaSqm: number | null | undefined,
   t: TFunction,
-  numberLocale: string,
-  language: string,
+  measurements: Measurements,
 ): string {
   if (suggestion.has_unmeasured_placement) return t('plantingPlans:rotation.capacity.unknownIndividual');
   const free = suggestion.free_area_sqm;
+  const unit = measurements.unit('area');
+  const area = (value: number) => measurements.number(value, 'area', { maximumFractionDigits: 2 });
   if (!suggestion.has_enough_area && free !== null && neededAreaSqm) {
     const values = {
-      free: formatSquareMeters(free, numberLocale),
-      needed: formatSquareMeters(neededAreaSqm, numberLocale),
+      free: area(free),
+      needed: area(neededAreaSqm),
+      unit,
     };
     const blocker = suggestion.blocking_plan;
     return blocker
       ? t('plantingPlans:rotation.capacity.insufficient', {
         ...values,
         blockingCulture: blocker.crop_label,
-        date: formatIsoDate(blocker.end_date, language),
+        date: formatCalendarDate(blocker.end_date),
       })
       : t('plantingPlans:rotation.capacity.insufficientWithoutBlocker', values);
   }
   if (suggestion.is_partially_occupied && free !== null && suggestion.bed_area_sqm !== null) {
     return t('plantingPlans:rotation.capacity.partial', {
-      free: formatSquareMeters(free, numberLocale),
-      total: formatSquareMeters(suggestion.bed_area_sqm, numberLocale),
+      free: area(free),
+      total: area(suggestion.bed_area_sqm),
+      unit,
     });
   }
   return '';

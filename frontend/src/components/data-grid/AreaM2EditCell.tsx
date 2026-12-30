@@ -2,6 +2,7 @@
  * Edit cell for area_m2 field in PlantingPlans grid.
  *
  * Provides a numeric input for area editing with optional normalization on blur.
+ * Also edits bed metres, with `kind="length"`.
  */
 
 import { memo, useCallback, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
@@ -13,11 +14,16 @@ import { useEditCellNavigation } from './EditCellNavigationContext';
 import { useEditCellAutoFocus } from './useEditCellAutoFocus';
 import { forwardEditCellTabNavigation, useEditCellTabNavigation } from './useEditCellTabNavigation';
 import { useGridEditCellError } from './GridEditErrorContext';
+import { editedMeasurement, type MeasurementKind, type UnitSystem } from '../../utils/measurementConversion';
+import { parseLocalizedNumber } from '../../utils/numberLocalization';
 
 export interface AreaM2EditCellProps extends GridRenderEditCellParams {
-  onLastEditedFieldChange: (field: 'area_m2', value: string) => void;
+  /** `value` is the typed text, or the metric number it means in a project with US customary units. */
+  onLastEditedFieldChange: (field: 'area_m2', value: string | number) => void;
   fallbackValue?: number | null;
   locale: string;
+  kind?: MeasurementKind;
+  system?: UnitSystem;
   maxKeyword: string;
   maxPlaceholder: string;
 }
@@ -31,6 +37,8 @@ function AreaM2EditCellComponent(props: AreaM2EditCellProps) {
     onLastEditedFieldChange,
     fallbackValue,
     locale,
+    kind = 'area',
+    system = 'metric',
     maxPlaceholder,
   } = props;
   const apiRef = useGridApiContext();
@@ -38,11 +46,16 @@ function AreaM2EditCellComponent(props: AreaM2EditCellProps) {
   const cellError = useGridEditCellError(id, field);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [inputValue, setInputValue] = useState<string>(
-    () => getInitialInputValue(value, fallbackValue, locale)
+    () => getInitialInputValue(value, fallbackValue, locale, kind, system)
   );
-  const displayedInputValue = hasFocus
-    ? inputValue
-    : getInitialInputValue(value, fallbackValue, locale);
+  const calculatedValue = getInitialInputValue(value, fallbackValue, locale, kind, system);
+  const displayedInputValue = hasFocus ? inputValue : calculatedValue;
+  // A value calculated while the cell was elsewhere is what focusing it shows (#3227).
+  if (!hasFocus && inputValue !== calculatedValue) setInputValue(calculatedValue);
+  // The metric value behind the shown text; typing that text again restores it.
+  const calculatedNumber = typeof value === 'number' ? value : fallbackValue ?? null;
+  const [shownNumber, setShownNumber] = useState(calculatedNumber);
+  if (!hasFocus && shownNumber !== calculatedNumber && !Number.isNaN(calculatedNumber)) setShownNumber(calculatedNumber);
 
   const selectAll = useCallback((input: HTMLInputElement): void => {
     input.select();
@@ -51,7 +64,7 @@ function AreaM2EditCellComponent(props: AreaM2EditCellProps) {
 
   useEditCellTabNavigation(inputRef, editCellNavigation, id, field);
 
-  const applyValue = async (nextValue: string): Promise<void> => {
+  const applyValue = async (nextValue: string | number): Promise<void> => {
     // Awaited before notifying the caller: a coupled-field live-update
     // started concurrently with this field's own setEditCellValue can lose
     // the race and get overwritten by it, since both read/clone the row's
@@ -68,7 +81,9 @@ function AreaM2EditCellComponent(props: AreaM2EditCellProps) {
   const handleChange = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
     const val = e.target.value;
     setInputValue(val);
-    await applyValue(val);
+    // The row holds metric numbers; only a text that is no number stays as typed ("max").
+    const entered = system === 'metric' ? null : parseLocalizedNumber(val, locale);
+    await applyValue(entered === null ? val : editedMeasurement(entered, shownNumber, kind, system));
   };
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>): void => {
@@ -125,6 +140,8 @@ export const AreaM2EditCell = memo(AreaM2EditCellComponent, (previous, next) => 
   && previous.hasFocus === next.hasFocus
   && previous.fallbackValue === next.fallbackValue
   && previous.locale === next.locale
+  && previous.kind === next.kind
+  && previous.system === next.system
   && previous.maxKeyword === next.maxKeyword
   && previous.maxPlaceholder === next.maxPlaceholder
 ));

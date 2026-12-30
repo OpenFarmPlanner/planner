@@ -310,7 +310,7 @@
     },
     "privacy": {
       "title": "Política de privacidad",
-      "version": "Versión del 27 de diciembre de 2026",
+      "version": "Versión del 29 de diciembre de 2026",
       "sections": {
         "controller": {
           "title": "Responsable del tratamiento",
@@ -372,8 +372,8 @@
         },
         "serviceUsage": {
           "title": "Estadísticas internas de uso",
-          "content": "Para mejorar OpenFarmPlanner, contamos por día y función los cambios completados en los proyectos por personas que han iniciado sesión. Para contar usuarios activos distintos, guardamos el identificador interno de la cuenta, el identificador del proyecto y el día UTC una sola vez por proyecto y día. Solo los superusuarios pueden acceder al panel, que muestra cifras agregadas. Estas estadísticas no registran clics, visitas a páginas, historiales de navegación ni el contenido de los elementos modificados. Borramos los datos diarios después de 90 días y retiramos de estas estadísticas los identificadores de las cuentas cuando finaliza su eliminación. También contamos cuántas cuentas tienen configurado cada idioma. Solo se muestran totales por idioma.",
-          "legalBasis": "La base jurídica es el art. 6(1)(f) del RGPD. Nuestro interés legítimo es comprender cómo se usan las funciones de planificación y las versiones lingüísticas para mejorar la aplicación de forma específica."
+          "content": "Para mejorar OpenFarmPlanner, contamos por día y función los cambios completados en los proyectos por personas que han iniciado sesión. Para contar usuarios activos distintos, guardamos el identificador interno de la cuenta, el identificador del proyecto y el día UTC una sola vez por proyecto y día. Solo los superusuarios pueden acceder al panel, que muestra cifras agregadas. Estas estadísticas no registran clics, visitas a páginas, historiales de navegación ni el contenido de los elementos modificados. Borramos los datos diarios después de 90 días y retiramos de estas estadísticas los identificadores de las cuentas cuando finaliza su eliminación. También contamos cuántas cuentas tienen configurado cada idioma. Del mismo modo, contamos cuántas cuentas están vinculadas a un servicio de inicio de sesión externo (Google o Microsoft). Solo se muestran totales por idioma y servicio de inicio de sesión.",
+          "legalBasis": "La base jurídica es el art. 6(1)(f) del RGPD. Nuestro interés legítimo es comprender cómo se usan las funciones de planificación, las versiones lingüísticas y los métodos de inicio de sesión para mejorar la aplicación de forma específica."
         },
         "publicLibrary": {
           "title": "Biblioteca de cultivos pública",

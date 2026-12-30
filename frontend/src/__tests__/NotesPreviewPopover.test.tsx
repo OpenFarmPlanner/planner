@@ -45,6 +45,22 @@ describe('NotesPreviewPopover', () => {
     expect(screen.getByText('Hallo Welt')).toBeInTheDocument();
   });
 
+  it('is not modal, so the table behind it stays available (#3235)', () => {
+    const { container } = renderPopover();
+
+    expect(screen.getByRole('dialog', { name: 'Notiz' })).toBeInTheDocument();
+    expect(container.closest('[aria-hidden="true"]')).toBeNull();
+    expect(document.querySelector('.MuiModal-root')).toBeNull();
+  });
+
+  it('closes with Escape while the focus is inside it', () => {
+    const { props } = renderPopover();
+
+    fireEvent.keyDown(screen.getByText('Notiz öffnen'), { key: 'Escape' });
+
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('shows a fallback message when the row has no note text', () => {
     renderPopover({ hasValue: false, rawValue: '' });
 

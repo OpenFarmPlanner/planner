@@ -5,6 +5,7 @@ import type { ResolvedGrowingAreaEntity } from '../components/hierarchy/details/
 import { DetailRow } from '../components/layout/DetailPrimitives';
 import { freeAreaColor } from '../components/hierarchy/utils/freeAreaColors';
 import LoadRetryButton from '../components/LoadRetryButton';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 import { getSavedLocationCoverage, getSavedParcelCoverage } from './graphicalAreaGeometry';
@@ -20,6 +21,7 @@ export function GrowingAreaCoverageRows({ resolved, locale, refreshHierarchy }: 
   refreshHierarchy: () => Promise<void>;
 }) {
   const { t } = useTranslation(['hierarchy', 'common']);
+  const measurements = useMeasurements();
   const locationId = resolved.location?.id;
   const [request, setRequest] = useState<CoverageRequest>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -64,7 +66,7 @@ export function GrowingAreaCoverageRows({ resolved, locale, refreshHierarchy }: 
     }
     return resolved.field ? getSavedParcelCoverage(resolved.field, resolved.children as Bed[], request.layouts) : null;
   }, [request, isStale, resolved]);
-  const area = (value: number) => `${formatLocalizedNumber(value, locale, { maximumFractionDigits: 2 })} ${t('common:units.squareMeters')}`;
+  const area = (value: number) => measurements.text(value, 'area', { maximumFractionDigits: 2 });
   const isLocation = resolved.type === 'location';
 
   if (locationId && (request.status === 'loading' || isStale)) {

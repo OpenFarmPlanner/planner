@@ -16,9 +16,10 @@ import type {
   SuggestedSeason,
 } from '../../../api/types';
 import { useTranslation } from '../../../i18n';
-import { formatSeasonDate } from '../../../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../../../utils/dateFormat';
 import { showGlobalSnackbar } from '../../../utils/globalSnackbar';
-import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../../utils/numberLocalization';
+import { useMeasurements } from '../../../hooks/useMeasurements';
+import { formatLocalizedNumber } from '../../../utils/numberLocalization';
 import { ConfirmationDialog } from '../../feedback/ConfirmationDialog';
 import { announceGeometryChange, type GeometryChangeResult } from './geometryChangeBridge';
 import { AffectedPlanList } from './AffectedPlanList';
@@ -106,7 +107,8 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
 }) {
   const { t, i18n } = useTranslation(['hierarchy', 'common', 'fields']);
   const language = i18n.resolvedLanguage ?? i18n.language;
-  const locale = resolveLocaleFromLanguage(language);
+  const measurements = useMeasurements();
+  const { locale } = measurements;
   const initialAction: MeasurementAction = request.measurement_action ?? (
     request.season && request.previous.parent_id === request.proposed.parent_id ? 'physical_change' : 'correction'
   );
@@ -128,29 +130,33 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
   const focusTitleOnTransition = useRef(false);
   const reportStaleDraft = useEventCallback((error: unknown) => onDone({ failure: error }));
 
-  const number = useCallback(
-    (value: number) => formatLocalizedNumber(value, locale, { maximumFractionDigits: 2 }), [locale],
-  );
-  const date = useCallback((value: string) => formatSeasonDate(value, locale), [locale]);
+  const measured = useCallback((value: number, kind: 'length' | 'area') => (
+    measurements.number(value, kind, { maximumFractionDigits: 2 })
+  ), [measurements]);
+  const date = useCallback((value: string) => formatCalendarDate(value, { language }), [language]);
   const facts = useCallback((value: GeometryFactsPayload) => {
     const area = value.area_sqm === null ? t('hierarchy:geometryChange.unknownArea')
-      : t('hierarchy:geometryChange.area', { area: number(value.area_sqm) });
+      : t('hierarchy:geometryChange.area', {
+        area: measured(value.area_sqm, 'area'), unit: measurements.unit('area'),
+      });
     if (value.length_m === null || value.width_m === null) return area;
     return t('hierarchy:geometryChange.dimensions', {
-      length: number(value.length_m), width: number(value.width_m), area,
+      length: measured(value.length_m, 'length'), width: measured(value.width_m, 'length'),
+      unit: measurements.unit('length'), area,
     });
-  }, [number, t]);
+  }, [measured, measurements, t]);
   const finding = useCallback((item: GeometryFinding) => t(
     POSITION_CONFLICTS[item.code]
     ?? LATER_SEASON_ERROR_KEYS[item.code]
     ?? `hierarchy:geometryChange.findings.${item.code}`, {
-      used: number(Number(item.used_area_sqm ?? 0)), area: number(Number(item.area_sqm ?? 0)),
-      children: number(Number(item.children_area_sqm ?? 0)),
-      limit: number(Number(item.limit ?? 0)),
+      used: measured(Number(item.used_area_sqm ?? 0), 'area'), area: measured(Number(item.area_sqm ?? 0), 'area'),
+      children: measured(Number(item.children_area_sqm ?? 0), 'area'),
+      limit: measured(Number(item.limit ?? 0), 'area'),
+      unit: measurements.unit('area'),
       date: typeof item.effective_from === 'string' ? date(item.effective_from) : '',
       defaultValue: t('hierarchy:geometryChange.findings.fallback'),
     },
-  ), [date, number, t]);
+  ), [date, measured, measurements, t]);
   const describeProblem = useCallback((error: unknown, phase: 'preview' | 'commit'): GeometryProblem => {
     const status = axios.isAxiosError(error) ? error.response?.status : undefined;
     const code = errorCode(error);
@@ -324,7 +330,7 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
           ))}
           {remaining > 0 && (
             <Typography variant="body2">
-              {t('hierarchy:removal.more', { count: remaining, formatted: number(remaining) })}
+              {t('hierarchy:removal.more', { count: remaining, formatted: formatLocalizedNumber(remaining, locale) })}
             </Typography>
           )}
         </Stack>
@@ -418,7 +424,7 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
           </Stack>}
           {preview && !isPhysicalUseBlocked && <Stack spacing={1}>
             {plans && plans.count > 0 && <Typography variant="body2">{t('hierarchy:geometryChange.affectedPlans', {
-              count: plans.count, formatted: number(plans.count) })}</Typography>}
+              count: plans.count, formatted: formatLocalizedNumber(plans.count, locale) })}</Typography>}
             {preview.conflicts.map(item => <Alert severity="error" key={`c-${item.code}`}>{finding(item)}</Alert>)}
             {preview.warnings.map(item => <Alert severity="warning" key={`w-${item.code}`}>{finding(item)}</Alert>)}
             {plans && <AffectedPlanList plans={plans} linked={hasPlanConflict} locale={locale} />}

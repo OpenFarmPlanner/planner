@@ -1,0 +1,301 @@
+{
+  "_comment": "Shared cases for planning a planting plan from its harvest start (#3212). Read by backend/farm/tests/test_plan_harvest_dates.py and frontend/src/__tests__/planSowingDate.test.ts: the browser derives planting_date and sowing_date from an entered harvest_date, and the server must calculate the same harvest from the saved planting_date. 'method' is the plan's growing method, whose durations win over the crop's; null falls back to them.",
+  "cases": [
+    {
+      "name": "home-raised transplant",
+      "cultivation_type": "pre_cultivation",
+      "crop": {
+        "growth_duration_days": 60,
+        "harvest_duration_days": 14,
+        "propagation_duration_days": 28
+      },
+      "method": null,
+      "harvest_date": "2026-08-10",
+      "planting_date": "2026-06-11",
+      "sowing_date": "2026-05-14",
+      "harvest_end_date": "2026-08-24"
+    },
+    {
+      "name": "direct sowing",
+      "cultivation_type": "direct_sowing",
+      "crop": {
+        "growth_duration_days": 60,
+        "harvest_duration_days": 14,
+        "propagation_duration_days": 28
+      },
+      "method": null,
+      "harvest_date": "2026-08-10",
+      "planting_date": "2026-06-11",
+      "sowing_date": "2026-06-11",
+      "harvest_end_date": "2026-08-24"
+    },
+    {
+      "name": "bought-in plants",
+      "cultivation_type": "purchased_transplant",
+      "crop": {
+        "growth_duration_days": 60,
+        "harvest_duration_days": 14,
+        "propagation_duration_days": 28
+      },
+      "method": null,
+      "harvest_date": "2026-08-10",
+      "planting_date": "2026-06-11",
+      "sowing_date": null,
+      "harvest_end_date": "2026-08-24"
+    },
+    {
+      "name": "home-raised transplant without a propagation duration",
+      "cultivation_type": "pre_cultivation",
+      "crop": {
+        "growth_duration_days": 60,
+        "harvest_duration_days": 14,
+        "propagation_duration_days": null
+      },
+      "method": null,
+      "harvest_date": "2026-08-10",
+      "planting_date": "2026-06-11",
+      "sowing_date": null,
+      "harvest_end_date": "2026-08-24"
+    },
+    {
+      "name": "growing method with own durations",
+      "cultivation_type": "pre_cultivation",
+      "crop": {
+        "growth_duration_days": 60,
+        "harvest_duration_days": 14,
+        "propagation_duration_days": 28
+      },
+      "method": {
+        "growth_duration_days": 95,
+        "harvest_duration_days": 30,
+        "propagation_duration_days": 50
+      },
+      "harvest_date": "2026-08-10",
+      "planting_date": "2026-05-07",
+      "sowing_date": "2026-03-18",
+      "harvest_end_date": "2026-09-09"
+    },
+    {
+      "name": "growing method with only an own growth duration",
+      "cultivation_type": "pre_cultivation",
+      "crop": {
+        "growth_duration_days": 60,
+        "harvest_duration_days": 14,
+        "propagation_duration_days": 28
+      },
+      "method": {
+        "growth_duration_days": 95,
+        "harvest_duration_days": null,
+        "propagation_duration_days": null
+      },
+      "harvest_date": "2026-08-10",
+      "planting_date": "2026-05-07",
+      "sowing_date": "2026-04-09",
+      "harvest_end_date": "2026-08-24"
+    },
+    {
+      "name": "growing method for direct sowing",
+      "cultivation_type": "direct_sowing",
+      "crop": {
+        "growth_duration_days": 60,
+        "harvest_duration_days": 14,
+        "propagation_duration_days": 28
+      },
+      "method": {
+        "growth_duration_days": 120,
+        "harvest_duration_days": 7,
+        "propagation_duration_days": null
+      },
+      "harvest_date": "2026-08-10",
+      "planting_date": "2026-04-12",
+      "sowing_date": "2026-04-12",
+      "harvest_end_date": "2026-08-17"
+    },
+    {
+      "name": "growing method supplies the missing growth duration",
+      "cultivation_type": "purchased_transplant",
+      "crop": {
+        "growth_duration_days": null,
+        "harvest_duration_days": 14,
+        "propagation_duration_days": null
+      },
+      "method": {
+        "growth_duration_days": 45,
+        "harvest_duration_days": null,
+        "propagation_duration_days": null
+      },
+      "harvest_date": "2026-08-10",
+      "planting_date": "2026-06-26",
+      "sowing_date": null,
+      "harvest_end_date": "2026-08-24"
+    },
+    {
+      "name": "no harvest duration",
+      "cultivation_type": "direct_sowing",
+      "crop": {
+        "growth_duration_days": 60,
+        "harvest_duration_days": null,
+        "propagation_duration_days": null
+      },
+      "method": null,
+      "harvest_date": "2026-08-10",
+      "planting_date": "2026-06-11",
+      "sowing_date": "2026-06-11",
+      "harvest_end_date": null
+    },
+    {
+      "name": "zero growth duration",
+      "cultivation_type": "direct_sowing",
+      "crop": {
+        "growth_duration_days": 0,
+        "harvest_duration_days": 0,
+        "propagation_duration_days": null
+      },
+      "method": null,
+      "harvest_date": "2026-08-10",
+      "planting_date": "2026-08-10",
+      "sowing_date": "2026-08-10",
+      "harvest_end_date": "2026-08-10"
+    },
+    {
+      "name": "end of a 31-day month",
+      "cultivation_type": "pre_cultivation",
+      "crop": {
+        "growth_duration_days": 31,
+        "harvest_duration_days": 31,
+        "propagation_duration_days": 30
+      },
+      "method": null,
+      "harvest_date": "2026-07-31",
+      "planting_date": "2026-06-30",
+      "sowing_date": "2026-05-31",
+      "harvest_end_date": "2026-08-31"
+    },
+    {
+      "name": "first day of a month",
+      "cultivation_type": "pre_cultivation",
+      "crop": {
+        "growth_duration_days": 30,
+        "harvest_duration_days": 30,
+        "propagation_duration_days": 31
+      },
+      "method": null,
+      "harvest_date": "2026-05-01",
+      "planting_date": "2026-04-01",
+      "sowing_date": "2026-03-01",
+      "harvest_end_date": "2026-05-31"
+    },
+    {
+      "name": "across the year end",
+      "cultivation_type": "pre_cultivation",
+      "crop": {
+        "growth_duration_days": 45,
+        "harvest_duration_days": 21,
+        "propagation_duration_days": 35
+      },
+      "method": null,
+      "harvest_date": "2027-01-15",
+      "planting_date": "2026-12-01",
+      "sowing_date": "2026-10-27",
+      "harvest_end_date": "2027-02-05"
+    },
+    {
+      "name": "harvest from December into January",
+      "cultivation_type": "direct_sowing",
+      "crop": {
+        "growth_duration_days": 1,
+        "harvest_duration_days": 1,
+        "propagation_duration_days": null
+      },
+      "method": null,
+      "harvest_date": "2026-12-31",
+      "planting_date": "2026-12-30",
+      "sowing_date": "2026-12-30",
+      "harvest_end_date": "2027-01-01"
+    },
+    {
+      "name": "from a leap day",
+      "cultivation_type": "direct_sowing",
+      "crop": {
+        "growth_duration_days": 60,
+        "harvest_duration_days": 366,
+        "propagation_duration_days": null
+      },
+      "method": null,
+      "harvest_date": "2028-02-29",
+      "planting_date": "2027-12-31",
+      "sowing_date": "2027-12-31",
+      "harvest_end_date": "2029-03-01"
+    },
+    {
+      "name": "back to a leap day",
+      "cultivation_type": "pre_cultivation",
+      "crop": {
+        "growth_duration_days": 31,
+        "harvest_duration_days": 10,
+        "propagation_duration_days": 29
+      },
+      "method": null,
+      "harvest_date": "2028-03-31",
+      "planting_date": "2028-02-29",
+      "sowing_date": "2028-01-31",
+      "harvest_end_date": "2028-04-10"
+    },
+    {
+      "name": "end of February in a common year",
+      "cultivation_type": "pre_cultivation",
+      "crop": {
+        "growth_duration_days": 1,
+        "harvest_duration_days": 1,
+        "propagation_duration_days": 28
+      },
+      "method": null,
+      "harvest_date": "2027-03-01",
+      "planting_date": "2027-02-28",
+      "sowing_date": "2027-01-31",
+      "harvest_end_date": "2027-03-02"
+    },
+    {
+      "name": "across the spring clock change",
+      "cultivation_type": "pre_cultivation",
+      "crop": {
+        "growth_duration_days": 1,
+        "harvest_duration_days": 1,
+        "propagation_duration_days": 1
+      },
+      "method": null,
+      "harvest_date": "2026-03-30",
+      "planting_date": "2026-03-29",
+      "sowing_date": "2026-03-28",
+      "harvest_end_date": "2026-03-31"
+    },
+    {
+      "name": "across the autumn clock change",
+      "cultivation_type": "pre_cultivation",
+      "crop": {
+        "growth_duration_days": 1,
+        "harvest_duration_days": 1,
+        "propagation_duration_days": 1
+      },
+      "method": null,
+      "harvest_date": "2026-10-26",
+      "planting_date": "2026-10-25",
+      "sowing_date": "2026-10-24",
+      "harvest_end_date": "2026-10-27"
+    },
+    {
+      "name": "longer than a leap year",
+      "cultivation_type": "direct_sowing",
+      "crop": {
+        "growth_duration_days": 400,
+        "harvest_duration_days": 400,
+        "propagation_duration_days": null
+      },
+      "method": null,
+      "harvest_date": "2028-12-31",
+      "planting_date": "2027-11-27",
+      "sowing_date": "2027-11-27",
+      "harvest_end_date": "2030-02-04"
+    }
+  ]
+}

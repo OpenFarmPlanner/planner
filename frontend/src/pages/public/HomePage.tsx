@@ -53,6 +53,8 @@ import { AREA_LABEL_SEPARATOR } from '../plantingPlansUtils';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { alpha } from '@mui/material/styles';
 import type { SxProps, Theme } from '@mui/material/styles';
+import { formatCalendarDate } from '../../utils/dateFormat';
+import { metricUnit } from '../../utils/measurements';
 
 // Hero panel text sits on an opaque-leaning white background (see
 // HERO_CARD_SX), so unlike a dark-glass version it no longer needs a shadow
@@ -255,7 +257,7 @@ export default function HomePage() {
 
   const githubUrl = t('github.url');
   const illustrationLocale = resolveLocaleFromLanguage(i18n.resolvedLanguage);
-  const formatIllustrationDate = (isoDate: string): string => new Date(`${isoDate}T00:00:00`).toLocaleDateString(illustrationLocale);
+  const formatIllustrationDate = (isoDate: string): string => formatCalendarDate(isoDate, { language: i18n.resolvedLanguage });
   const formatIllustrationNumber = (value: number): string => formatLocalizedNumber(value, illustrationLocale);
   const illustrationFieldBed = (fieldKey: string, bedKey: string): string =>
     `${t(`features.illustration.rows.${fieldKey}`)}${AREA_LABEL_SEPARATOR}${t(`features.illustration.rows.${bedKey}`)}`;
@@ -554,7 +556,7 @@ export default function HomePage() {
                     fieldBed: t('plantingPlans:columns.fieldBed', { separator: AREA_LABEL_SEPARATOR }),
                     sowingDate: t('plantingPlans:columns.sowingDate'),
                     plantingDate: t('plantingPlans:columns.plantingDate'),
-                    areaM2: t('plantingPlans:columns.areaM2'),
+                    areaM2: t('plantingPlans:columns.areaM2', { unit: metricUnit('area', t) }),
                   }}
                   rows={illustrationRows}
                   linkedCaption={t('features.illustration.linkedCaption')}

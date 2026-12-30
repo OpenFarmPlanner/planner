@@ -19,6 +19,7 @@ import {
   type SeedDemandOfferTarget,
 } from './seedDemandDiagnostics';
 import { formatPackageSelection, formatSeedDemandAmount } from './seedDemandFormat';
+import { useMeasurements } from '../hooks/useMeasurements';
 
 const SEED_DEMAND_NAMESPACES = ['crops', 'common', 'fields', 'plantingPlans'];
 
@@ -46,10 +47,11 @@ interface SeedDemandAmountProps {
 }
 
 export function SeedDemandAmount({ row, sx }: SeedDemandAmountProps) {
+  const measurements = useMeasurements();
   const { t } = useTranslation(SEED_DEMAND_NAMESPACES);
   return (
     <Typography variant="body2" sx={[{ whiteSpace: 'nowrap' }, ...(Array.isArray(sx) ? sx : [sx])]}>
-      {formatSeedDemandAmount(row, t)}
+      {formatSeedDemandAmount(row, t, measurements)}
     </Typography>
   );
 }
@@ -149,6 +151,7 @@ interface SeedDemandPackagesProps {
 }
 
 export function SeedDemandPackages({ row, compact = false, onOpenOffer }: SeedDemandPackagesProps) {
+  const measurements = useMeasurements();
   const { t } = useTranslation(SEED_DEMAND_NAMESPACES);
   const offerId = getPackageOfferId(row);
   const tooltip = getPackageBlockerTooltip(row, t);
@@ -160,7 +163,7 @@ export function SeedDemandPackages({ row, compact = false, onOpenOffer }: SeedDe
 
   switch (getDisplayedPackageCellState(row)) {
     case 'computed':
-      return <Typography variant="body2">{formatPackageSelection(row, t)}</Typography>;
+      return <Typography variant="body2">{formatPackageSelection(row, t, measurements)}</Typography>;
     case 'chooseSupplier':
     case 'unavailableRequirement':
       return (

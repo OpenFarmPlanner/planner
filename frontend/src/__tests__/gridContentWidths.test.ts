@@ -29,4 +29,12 @@ describe('content-based grid column widths', () => {
     expect(measureGridColumn(column, rows, undefined, measure, false)).toBe(1222);
     expect(measureGridColumn({ ...column, maxWidth: 140 }, rows, undefined, measure, false)).toBe(140);
   });
+
+  it('keeps room for the text the editor shows, above the automatic limit but within maxWidth', () => {
+    const column = { field: 'sowing', headerName: 'Sow', sortable: false, disableColumnMenu: true };
+    const editor = { text: 'DD/MM/YYYY', extra: 44 };
+    expect(measureGridColumn(column, [], { editor }, measure, true)).toBe(144);
+    expect(measureGridColumn(column, [], { editor, defaultMax: 90 }, measure, false)).toBe(144);
+    expect(measureGridColumn({ ...column, maxWidth: 120 }, [], { editor }, measure, true)).toBe(120);
+  });
 });

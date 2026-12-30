@@ -10,6 +10,7 @@ import {
   libraryPinnedFieldsForSave,
   setLibraryPinGroup,
 } from '../crops/libraryFieldPin';
+import { testMeasurements } from './helpers/measurements';
 
 describe('library field pins in the crop form', () => {
   it('pins a form control as all of its compared model fields', () => {
@@ -55,7 +56,7 @@ describe('library field pins in the crop form', () => {
 
     expect(getPinnedFieldLabels({
       library_pinned_fields: ['light_requirement', 'water_requirement', 'winter_hardiness'],
-    }, translate)).toEqual(expected);
+    }, translate, testMeasurements())).toEqual(expected);
   });
 });
 

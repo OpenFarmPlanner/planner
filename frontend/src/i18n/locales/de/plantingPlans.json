@@ -12,9 +12,10 @@
     "harvestDate": "Erntedatum",
     "harvestStartDate": "Erntebeginn",
     "harvestEndDate": "Ernteende",
-    "areaM2": "Fläche (m²)",
+    "areaM2": "Fläche ({{unit}})",
     "plantsCount": "Pflanzen (≈)",
     "bedMetres": "Beetmeter",
+    "bedFeet": "Beetfuß",
     "notes": "Notizen",
     "cultivationType": "Anbauart",
     "growingMethod": "Anbauverfahren",
@@ -75,14 +76,17 @@
     "areaAutoMax": "Leer oder „max“ nutzt die gesamte verfügbare Restfläche.",
     "estimatedPlantCount": "≈ kennzeichnet eine geschätzte Pflanzenanzahl.",
     "bedMetres": "Fläche ÷ Beetbreite: so lang wäre ein voll genutztes Beet mit dieser Fläche. Nicht die belegte Länge eines teilweise genutzten Beets und nicht die Reihenlänge. Eine Eingabe ändert die Fläche.",
-    "calculatedHarvestStartDate": "Wird automatisch aus Pflanztermin und Wachstumsdauer der Kultur berechnet. Bei mehrjährigen Kulturen mit jährlichem Erntefenster gelten die Termine der gewählten Saison.",
+    "calculatedHarvestStartDate": "Wird automatisch aus Pflanztermin und Wachstumsdauer der Kultur berechnet. Trägst du den Erntebeginn ein, folgt der Pflanztermin. Bei mehrjährigen Kulturen mit jährlichem Erntefenster gelten die Termine der gewählten Saison.",
     "calculatedHarvestEndDate": "Wird automatisch aus Erntebeginn und Erntedauer der Kultur berechnet. Bei mehrjährigen Kulturen mit jährlichem Erntefenster gelten die Termine der gewählten Saison.",
     "noPlannedPlantingDate": "Kein geplanter Pflanztermin, daher kein geplanter Erntetermin.",
     "missingGrowthDuration": "Nicht berechenbar, da für diese Kultur keine Wachstumsdauer hinterlegt ist.",
+    "fixedHarvestDate": "Der Erntetermin ist fest eingetragen. Entfernen kannst du ihn in den Anbauplan-Details unter „{{action}}“.",
+    "recordedFieldStart": "Der Erntebeginn lässt sich nicht mehr verschieben, weil Anzucht, Aussaat oder Pflanzung schon erfasst ist.",
     "missingHarvestDuration": "Nicht berechenbar, da für diese Kultur keine Erntedauer hinterlegt ist.",
     "missingGrowthAndHarvestDuration": "Nicht berechenbar, da für diese Kultur weder eine Wachstumsdauer noch eine Erntedauer hinterlegt ist.",
     "missingPropagationDuration": "Nicht berechenbar, da für diese Kultur keine Anzuchtdauer hinterlegt ist.",
-    "noOwnPropagation": "Keine eigene Anzucht, die Pflanzen werden zugekauft."
+    "noOwnPropagation": "Keine eigene Anzucht, die Pflanzen werden zugekauft.",
+    "directSowingUnderSowing": "Direktsaat: Das Datum steht unter „Aussaat“."
   },
   "hints": {
     "plantingDateSeasonRange": "Innerhalb der Saison: {{start}} – {{end}}"
@@ -106,6 +110,7 @@
     "bedRequired": "Beet ist ein Pflichtfeld",
     "cultivationTypeRequired": "Anbauart ist ein Pflichtfeld",
     "plantingDateOutsideSeason": "Pflanztermin muss innerhalb der Saison liegen ({{start}} – {{end}}).",
+    "sowingDateOutsideSeason": "Aussaattermin muss innerhalb der Saison liegen ({{start}} – {{end}}).",
     "plannedStartBeforeSeason": {
       "sowing": "Der geplante Aussaattermin liegt vor der Saison {{season}}. Steht die Kultur schon im Beet? Dann trage ihn als Ist-Termin ein.",
       "transplanting": "Der geplante Pflanztermin liegt vor der Saison {{season}}. Steht die Kultur schon im Beet? Dann trage ihn als Ist-Termin ein."
@@ -166,7 +171,7 @@
     "keyboardKeep": "Enter Aktuelles Beet behalten",
     "keyboardCancel": "Esc Abbrechen",
     "keyboardRemoveScope": "Rücktaste Bereich entfernen",
-    "insufficientArea": "{{free}} m² frei · {{needed}} m² benötigt",
+    "insufficientArea": "{{free}} {{unit}} frei · {{needed}} {{unit}} benötigt",
     "occupiedUntil": "{{culture}} bis {{date}}",
     "conflictReason": "{{family}}, frühestens {{year}}",
     "showOccupancy": "Belegung von {{bed}} anzeigen",
@@ -429,9 +434,9 @@
       }
     },
     "capacity": {
-      "partial": "{{free}} von {{total}} m² frei im Zeitraum",
-      "insufficient": "Nur {{free}} m² frei im Zeitraum ({{blockingCulture}} bis {{date}}), benötigt {{needed}} m²",
-      "insufficientWithoutBlocker": "Nur {{free}} m² frei im Zeitraum, benötigt {{needed}} m²",
+      "partial": "{{free}} von {{total}} {{unit}} frei im Zeitraum",
+      "insufficient": "Nur {{free}} {{unit}} frei im Zeitraum ({{blockingCulture}} bis {{date}}), benötigt {{needed}} {{unit}}",
+      "insufficientWithoutBlocker": "Nur {{free}} {{unit}} frei im Zeitraum, benötigt {{needed}} {{unit}}",
       "unknownIndividual": "Freie Fläche unbekannt (Einzelpflanzen im Beet)"
     }
   },
@@ -444,7 +449,8 @@
     "direct_sowing": "Aussaattermin liegt außerhalb der Direktsaatfenster ({{windows}}).",
     "pre_cultivation": "Aussaattermin liegt außerhalb der Anzuchtfenster ({{windows}}).",
     "planting": "Pflanztermin liegt außerhalb der Pflanzfenster ({{windows}}).",
-    "iconAria": "Termin außerhalb der Zeiträume"
+    "iconAria": "Termin außerhalb der Zeiträume",
+    "recommended": "Empfohlen: {{windows}}"
   },
   "germination": {
     "cold_period_required": "Das Saatgut benötigt eine Kälteperiode.",
@@ -482,7 +488,7 @@
     "tasks": "Aufgaben",
     "tasksLoadFailed": "Aufgaben konnten nicht geladen werden.",
     "taskCancelled": "Abgebrochen",
-    "bedArea": "Gesamte Beetfläche (m²)",
+    "bedArea": "Gesamte Beetfläche ({{unit}})",
     "originReadOnly": "Anbauplan aus {{season}} · Stammdaten schreibgeschützt",
     "originReadOnlyWithDocs": "Anbauplan aus {{season}} · Planungsdaten schreibgeschützt (Notizen und Fotos bearbeitbar)",
     "plantingDates": "Aussaat und Pflanzung",
@@ -531,13 +537,13 @@
     "units": {
       "percent": "Prozent (%)",
       "plants": "Pflanzen",
-      "sqm": "Fläche (m²)"
+      "sqm": "Fläche ({{unit}})"
     },
     "incidentCount_one": "{{count}} Ausfall",
     "incidentCount_other": "{{count}} Ausfälle",
     "extentPlants_one": "{{value}} Pflanze",
     "extentPlants_other": "{{value}} Pflanzen",
-    "extentArea": "{{value}} m²",
+    "extentArea": "{{value}} {{unit}}",
     "errors": {
       "load": "Ausfälle konnten nicht geladen werden.",
       "save": "Der Ausfall konnte nicht gespeichert werden.",
@@ -713,10 +719,10 @@
       "rows": "Reihen"
     },
     "layout": "Reihen",
-    "layoutValue": "{{rows}} × {{length}} m",
+    "layoutValue": "{{rows}} × {{length}} {{unit}}",
     "rowMetres": "Reihenlänge gesamt",
-    "metres": "{{value}} m",
-    "centimetres": "{{value}} cm",
+    "metres": "{{value}} {{unit}}",
+    "centimetres": "{{value}} {{unit}}",
     "inRowSpacing": "Abstand in der Reihe",
     "rowSpacing": "Reihenabstand",
     "autoMarker": "auto",
@@ -740,22 +746,23 @@
     "remove": "Reihen entfernen",
     "fields": {
       "rowCount": "Reihenanzahl",
-      "rowLength": "Reihenlänge (m)",
-      "inRowSpacing": "Abstand in der Reihe (cm)",
-      "rowSpacing": "Reihenabstand (cm)",
-      "areaSqm": "Belegte Fläche (m²)"
+      "rowLength": "Reihenlänge ({{unit}})",
+      "inRowSpacing": "Abstand in der Reihe ({{unit}})",
+      "rowSpacing": "Reihenabstand ({{unit}})",
+      "areaSqm": "Belegte Fläche ({{unit}})"
     },
     "required": "Nötig für die Pflanzenanzahl",
     "rowSpacingForArea": "Nötig für die belegte Fläche",
-    "areaChange": "{{from}} → {{to}} m²",
+    "areaChange": "{{from}} → {{to}} {{unit}}",
     "areaMismatch": "Die belegte Fläche passt nicht zu den Reihen.",
-    "adjustArea": "Fläche an die Reihen anpassen ({{from}} → {{to}} m²)",
+    "adjustArea": "Fläche an die Reihen anpassen ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Zu wenig freie Beetfläche ({{requested}} nötig, {{available}} frei). Es wurde nichts gespeichert.",
     "invalid": {
       "rowCount": "Ganze Zahl ab 1",
       "positive": "Wert über 0"
     },
     "previewMetres": "{{value}} m Reihen",
+    "previewFeet": "{{value}} {{unit}} Reihen",
     "previewPlants_one": "{{formatted}} Pflanze",
     "previewPlants_other": "{{formatted}} Pflanzen",
     "previewPrevious": "bisher {{value}}",
@@ -778,18 +785,19 @@
       "alongLength": "Längs",
       "acrossWidth": "Quer"
     },
-    "rowsPreview_one": "{{rows}} Reihe à {{length}} m · {{plants}} Pflanzen",
-    "rowsPreview_other": "{{rows}} Reihen à {{length}} m · {{plants}} Pflanzen",
+    "rowsPreview_one": "{{rows}} Reihe à {{length}} {{unit}} · {{plants}} Pflanzen",
+    "rowsPreview_other": "{{rows}} Reihen à {{length}} {{unit}} · {{plants}} Pflanzen",
     "needsSpacing": "Für Reihen braucht die Kultur Reihen- und Pflanzabstand.",
     "noFit": "Bei diesen Abständen passt keine Reihe ins Beet."
   },
   "bedMetres": {
     "width": {
-      "assumed": "Ohne Beet: angenommene Standard-Beetbreite aus den Projekteinstellungen ({{width}} m)"
+      "assumed": "Ohne Beet: angenommene Standard-Beetbreite aus den Projekteinstellungen ({{width}} {{unit}})"
     },
     "unavailable": {
       "bedWithoutWidth": "Für dieses Beet ist keine Breite erfasst.",
-      "noWidth": "Weise ein Beet zu oder lege in den Projekteinstellungen eine Standard-Beetbreite fest."
+      "noWidth": "Weise ein Beet zu oder lege in den Projekteinstellungen eine Standard-Beetbreite fest.",
+      "widthRecordedLater": "Die Beetbreite ist erst ab dem {{date}} erfasst."
     }
   },
   "seasonChoice": {
@@ -930,7 +938,7 @@
       "invalid_id": "Ungültige ID in „{{field}}“.",
       "invalid_date": "Ungültiges Datum in „{{field}}“.",
       "invalid_area": "Fläche muss größer als 0 sein.",
-      "min_value": "Fläche muss mindestens 0,01 m² betragen.",
+      "min_value": "Fläche muss mindestens {{minimum}} {{unit}} betragen.",
       "area_too_large": "Fläche ist zu groß.",
       "invalid_bed_share": "Beetanteil muss zwischen 0 und 1 (bzw. 0 % bis 100 %) liegen.",
       "invalid_cultivation_type": "Unbekannte Anbauart „{{value}}“.",
@@ -960,7 +968,7 @@
       "duplicate_in_file": "Doppelte Zeile innerhalb der Datei (übersprungen).",
       "rotation_conflict": "Fruchtfolge-Hinweis: {{family}} frühestens wieder {{earliest_year}}.",
       "rotation_hint": "Fruchtfolge-Hinweis: Starkzehrer nach Starkzehrer.",
-      "bed_capacity_exceeded": "Beetfläche überschritten ({{requested_area}} m² angefragt, {{used_area}} / {{bed_area}} m² belegt).",
+      "bed_capacity_exceeded": "Beetfläche überschritten ({{requested_area}} {{unit}} angefragt, {{used_area}} / {{bed_area}} {{unit}} belegt).",
       "assigned_first_season": "Ist-Termin {{date}} liegt vor der ersten Saison; der ersten Saison {{season}} zugeordnet.",
       "standing_time_expired": "Übliche Standzeit am {{date}} abgelaufen; steht die Kultur noch, trage nach dem Import das Räumungsdatum ein.",
       "fallback": "Ungültiger Wert."
@@ -969,8 +977,14 @@
   "lockedCellReasons": {
     "individualArea": "Einzelpflanzen haben keine Anbaufläche. Trage die Anzahl unter „Pflanzen“ ein.",
     "individualBedMetres": "Einzelpflanzen haben keine Beetmeter. Trage die Anzahl unter „Pflanzen“ ein.",
+    "individualBedFeet": "Einzelpflanzen haben keine Beetfuß. Trage die Anzahl unter „Pflanzen“ ein.",
+    "individualRows": "Einzelpflanzen haben keine Reihen.",
+    "noRows": "Für diesen Anbauplan sind keine Reihen festgelegt.",
+    "rowsInDetails": "Reihen legst du in den Details des Anbauplans fest.",
+    "rowsInGraphic": "Dieser Anbauplan ist in der Grafik platziert. Ändere die Reihen dort.",
     "directAreaInGraphic": "Dieser Anbauplan ist in der Grafik platziert. Ändere die Anbaufläche dort.",
     "directAreaValuesInGraphic": "Dieser Anbauplan ist in der Grafik platziert. Ändere Fläche, Pflanzen und Beetmeter dort.",
+    "directAreaValuesInGraphicFeet": "Dieser Anbauplan ist in der Grafik platziert. Ändere Fläche, Pflanzen und Beetfuß dort.",
     "plantingPattern": "Ergibt sich aus der Platzierung des Anbauplans (Flächenanbau, Reihen, Rechteck oder Einzelpflanze).",
     "seasonStatus": "Wird automatisch aus Pflanz- und Ernteterminen für die gewählte Saison berechnet.",
     "expectedHarvest": "Wird automatisch aus den Ertragsdaten der Kultur und der Fläche bzw. Pflanzenanzahl berechnet.",

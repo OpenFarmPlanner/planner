@@ -8,6 +8,7 @@ import { buildCropSavePayload } from '../pages/cropsSaveUtils';
 vi.mock('../i18n', () => ({
   useTranslation: () => ({
     t: (key: string) => key,
+    i18n: { resolvedLanguage: 'de' },
   }),
 }));
 
@@ -214,7 +215,7 @@ describe('CropForm variety override highlighting', () => {
     await waitFor(() => expect(screen.getByRole('combobox', { name: /^form\.name/ })).toHaveFocus());
 
     const cropFamilyField = screen.getByLabelText('form.cropFamily');
-    await waitFor(() => expect(cropFamilyField).toHaveValue('Carrot family'));
+    await waitFor(() => expect(cropFamilyField).toHaveValue('Apiaceae'));
     expect(cropFamilyField).toBeDisabled();
     expect(screen.getByLabelText('form.rotationBreakYears')).toBeDisabled();
     expect(screen.getByRole('button', { description: 'form.cropRotationInheritedTooltip' })).toBeEnabled();
@@ -478,18 +479,18 @@ describe('CropForm section order', () => {
 
     const spacing = within(screen.getByRole('group', { name: 'form.sectionPlanting' }));
     expect(spacing.getByLabelText('form.rowSpacingCm')).toBeInTheDocument();
-    const canopy = spacing.getByRole('textbox', { name: 'fields:individualPlants.canopy' });
+    const canopy = spacing.getByRole('textbox', { name: 'form.canopyDiameter' });
     expect(canopy).not.toBeRequired();
     expect(canopy).toHaveValue(expectedValue);
     if (formKind === 'variety') expect(canopy).toHaveAttribute('placeholder', '3,5');
-    expect(screen.getAllByLabelText('fields:individualPlants.canopy')).toHaveLength(1);
+    expect(screen.getAllByLabelText('form.canopyDiameter')).toHaveLength(1);
   });
 
   it('keeps the public library editor limited to its supported spacing fields', () => {
     render(<CropForm crop={SPECIES_CROP} variant="publicLibrary" onSave={vi.fn()} onCancel={vi.fn()} />);
     const spacing = within(screen.getByRole('group', { name: 'form.sectionPlanting' }));
     expect(spacing.getByLabelText('form.sowingDepthMaxCm')).toBeInTheDocument();
-    expect(screen.queryByLabelText('fields:individualPlants.canopy')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('form.canopyDiameter')).not.toBeInTheDocument();
   });
 
   it('saves the existing propagation duration after switching to direct sowing only', async () => {

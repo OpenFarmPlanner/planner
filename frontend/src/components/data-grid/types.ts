@@ -84,6 +84,25 @@ export interface EditableDataGridCommandApi {
    */
   resolveSaveError?: (rowId: GridRowId, values: Partial<EditableRow>, focusField: string) => Promise<void>;
   /**
+   * Starts the edit session of every editing row that matches again with its
+   * current values, so cells that became editable get an editor and locked ones
+   * lose theirs. `keepFocus` returns to the row's focused cell; `getValues` adds
+   * values that follow from the current ones. `onlyMissingEditors` leaves a row
+   * alone while every cell that is editable now already has an editor.
+   */
+  restartRowEdits?: (
+    matches: (row: EditableRow) => boolean,
+    options?: {
+      keepFocus?: boolean;
+      getValues?: (row: EditableRow) => Partial<EditableRow>;
+      onlyMissingEditors?: boolean;
+    },
+  ) => void;
+  /** Writes values that follow from the current ones into the open editors of an editing row. */
+  setEditCellValues?: (
+    rowId: GridRowId, getValues: (row: EditableRow) => Partial<EditableRow>,
+  ) => Promise<void>;
+  /**
    * Shows `message` and `action` in the grid's error alert for an input the page
    * refuses before saving, such as an actual date in the future (#3205).
    */
@@ -175,6 +194,11 @@ export interface EditableDataGridProps<T extends EditableRow> {
   getCellReadOnlyReason?: (row: T, field: string) => string | null | undefined;
   /** Optional action button shown inside the locked-cell reason bubble (e.g. open a continued plan in its originating season). */
   getCellReadOnlyAction?: (row: T, field: string) => { label: string; onClick: () => void } | undefined;
+  /**
+   * A locked cell that another edit of its open row can unlock still gets its editor
+   * when the row edit starts; `renderEditCell` shows the locked state itself.
+   */
+  keepsEditorWhileLocked?: (row: T, field: string) => boolean;
   /** Row fields a column's editor writes besides its own; keep the object stable across renders. */
   companionFields?: CompanionFields;
   /** Read-only summary columns that can receive focus by click, Tab, or arrow keys. */
@@ -206,6 +230,8 @@ export interface EditableDataGridProps<T extends EditableRow> {
   clipboardColumns?: EditableDataGridClipboardColumn<T>[];
   onRowsStateChange?: (rows: T[], orderedRows: readonly T[]) => void;
   onLoadStateChange?: (state: { loading: boolean; dataFetched: boolean; error: string }) => void;
+  /** Called when the edits of a row are discarded, with Escape or from the error alert. */
+  onRowChangesDiscarded?: (rowId: GridRowId) => void;
   /** Return 'unchanged' to end editing without writing the original row. */
   onBeforeSaveRow?: (row: T, original?: T) =>
     boolean | 'unchanged' | Partial<T> | RowSaveFieldErrors

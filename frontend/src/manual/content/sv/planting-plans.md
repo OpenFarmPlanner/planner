@@ -5,21 +5,25 @@ En odlingsplan anger vilken gröda som växer i vilken bädd och när. Under **O
 1. Öppna **Odlingsplanering → Tabell** och lägg till en rad med plustecknet.
 2. Välj gröda och sort.
 3. Välj **odlingsmetod**. Alternativen är **Direktsådd**, **Utplantering av egna plantor** och **Utplantering av inköpta plantor**.
-4. Ange planteringsdatum och välj bädd.
+4. Ange planteringsdatum – vid direktsådd sådatum – och välj bädd.
 5. Ange hur stor yta du använder eller hur många plantor du har. Det andra värdet beräknas utifrån avstånden.
 
 Högerklicka för att kopiera en odlingsplan, till exempel för att så en ny omgång. Använd sökfältet och **Filter** för att hitta enskilda poster.
 
-Varje odlingsplan har en egen **planeringstyp**, från början samma som grödans. Visa kolumnen **Planeringstyp** via **Kolumner** för att ändra typen eller filtrera efter den. På telefonen väljer du den i odlingsplanens formulär. Du kan bara ändra planeringstypen under den säsong då planen skapades och så länge ingen skörd har registrerats.
+Varje odlingsplan har en egen **planeringstyp**, från början samma som grödans. Visa kolumnen **Planeringstyp** via **Kolumner** för att ändra typen eller filtrera efter den. På telefonen väljer du den i odlingsplanens formulär. Du kan bara ändra planeringstypen under den säsong då planen skapades och så länge ingen skörd har registrerats. När du väljer en gröda visar raden grödans planeringstyp. En typ som du själv väljer behålls tills du byter gröda.
 
 Om grödan erbjuder [odlingssätt](manual:crops) väljer du ett under **Odlingsmetod**, i tabellen eller i planformuläret, till exempel ”Direktsådd · Frösådd lök”. Planen använder då odlingssättets odlingsmetod, tider, avstånd och odlingsperioder; beräknade datum räknas om, men skördedatum som du själv har angett behålls. En post med ”inget odlingssätt” använder grödans värden. Om du byter till en gröda som saknar odlingssättet tas det bort.
 
+Om du byter gröda, odlingsmetod eller odlingssätt på en rad uppdateras sådatum, skördestart, skördens slut och antalet plantor eller ytan direkt. Av yta och antal plantor behålls det värde du angav senast och det andra beräknas. Omräknade celler markeras. Det som inte kan beräknas utan plantavstånd eller odlingstid lämnas tomt. **Esc** återställer alla värden. Odlingsplanens formulär räknar på samma sätt.
+
 ## Datum
 
-- Sådatum och planteringsdatum hör ihop. Ändrar du det ena följer det andra med.
+- Sådatum, planteringsdatum och skördestart hör ihop. Ändrar du ett av dem följer de andra med.
 - Om du själv drar upp plantor och har angett ett startdatum för förkultiveringen gäller det i första hand. Annars beräknas sådatumet utifrån planteringsdatumet och förkultiveringstiden.
-- Vid direktsådd är planteringsdatumet också sådatumet.
+- En direktsådd har bara ett datum, sådatumet. Det står under **Sådd**, och **Plantering** visar ”—”. Om bara en av de två kolumnerna visas är det den som visar datumet. Formuläret har bara fältet för sådatum.
+- Om skörden ska börja en viss dag anger du den under **Skördestart**, i tabellen eller i odlingsplanens formulär. Planteringsdatumet beräknas utifrån tillväxttiden. Om du själv drar upp plantor beräknas sådatumet utifrån förkultiveringstiden. Skördens slut beräknas. Skördestarten är låst om tillväxttiden saknas, om odlingsplanen har ett fast skördedatum (ta bort det i **Uppgifter om odlingsplanen** under **Redigera skördedatum**) eller om förkultivering, sådd eller plantering redan har registrerats. För fleråriga odlingar gäller de årliga skördemånaderna.
 - Planteringsdatum ska ligga inom den aktiva säsongen.
+- Medan du anger ett planerat så- eller planteringsdatum visar fältet den rekommenderade perioden, om grödan har en. Om du själv drar upp plantor visar sådden perioden för förkultivering och planteringen perioden för utplantering. Varningen kontrollerar båda datumen.
 - Om ett så- eller planteringsdatum ligger utanför grödans rekommenderade perioder visar en orange varning vilken period som gäller. I första hand används perioderna för skiftets odlingsmiljö, annars de allmänna perioderna. Om ett odlingssätt används gäller dess perioder. Du kan ändå spara utan extra bekräftelse.
 
 ## Yta och antal plantor
@@ -32,7 +36,9 @@ Utan angivna rader uppskattas antalet plantor utifrån ytan och avstånden (≈)
 
 När du ändrar radantal, radlängd eller radavstånd i detaljerna följer det redigerbara fältet **Upptagen yta (m²)** formeln rader × radlängd × radavstånd (avrundat till 0,01 m², högst bäddens uppmätta yta). Om remsan bredvid raderna är smalare än ett radavstånd räknas den sidan av bädden som full. Plantavståndet i raden påverkar inte ytan; utan känt radavstånd lämnas ytan oförändrad. Ett värde som du skriver in själv gäller tills radantal, radlängd eller radavstånd ändras igen. Rader och yta sparas tillsammans, och en förstoring kontrolleras mot bäddens lediga yta. Befintliga planer ändras aldrig automatiskt: om en sparad radplans yta avviker från regeln erbjuder ett neutralt meddelande en justering med ett klick utan att ändra rader, avstånd eller plantantal.
 
-Visa kolumnen **Bäddmeter** via **Kolumner**. Den visar ytan delad med bäddens bredd, alltså hur lång en helt utnyttjad bädd med den ytan skulle vara. Måttet anger varken den upptagna längden i en delvis utnyttjad bädd eller den sammanlagda radlängden. När du anger bäddmeter ändras ytan och antalet plantor. Beräkningen använder bäddens bredd på planteringsdagen. Om du inte har valt någon bädd används standardbredden i projektinställningarna (≈). Om den valda bädden saknar uppgift om bredd lämnas fältet tomt.
+Visa kolumnen **Bäddmeter** via **Kolumner**. Den visar ytan delad med bäddens bredd, alltså hur lång en helt utnyttjad bädd med den ytan skulle vara. Måttet anger varken den upptagna längden i en delvis utnyttjad bädd eller den sammanlagda radlängden. När du anger bäddmeter ändras ytan och antalet plantor. Beräkningen använder bäddens bredd på planteringsdagen. Om du inte har valt någon bädd används standardbredden i projektinställningarna (≈). Om den valda bädden saknar uppgift om bredd lämnas fältet tomt. Detsamma gäller om bredden är registrerad först från ett datum efter planteringsdagen. Då visar förklaringen det datumet.
+
+Den skrivskyddade kolumnen **Rader** visas också via **Kolumner**. Den visar odlingsplanens antal rader. Utan rader står det ”—” med en förklaring. Rader anges i uppgifterna, eller i den grafiska vyn för placerade odlingsplaner.
 
 Du kan även visa den skrivskyddade kolumnen **Förväntad skörd** via **Kolumner**. Den visar den beräknade mängden i grödans **Förvalda skördeenhet** (hela styck eller knippen via medelvikt, gram direkt, annars kg) och sorteras efter den beräknade mängden. Ettåriga och övriga icke-fleråriga planteringar visar hela planteringen även utan skördedatum; fleråriga visar prognosen för den aktiva säsongen. Ändringar av yta, bäddmeter, antal plantor, gröda eller planeringstyp uppdaterar värdet senast när raden sparas. När uppgifter som förväntad avkastning, avkastningsenhet, yta eller antal plantor saknas visas ingen mängd och hjälptexten (nåbar med tangentbord) anger orsaken. Samma mängd visas i **planens detaljer** på dator och mobil.
 
@@ -48,7 +54,7 @@ Du kan ändra faktiska datum i vyerna **Faktiska** och **Faktiska eller planerad
 
 Om grödan redan är i jorden lägger du till en rad i **Faktiska** eller **Faktiska eller planerade** och anger det faktiska så- eller utplanteringsdatumet. Raden sparas utan planerat datum. Du kan lägga till fler faktiska datum senare. Om datumet ligger i en annan säsong får du välja säsong. Faktiska datum påverkar kalendern, beläggningen och avkastningsprognosen. De planerade datumen förblir oförändrade. Om datumen visar att det finns en konflikt med andra odlingsplaner sparas raden ändå och ett meddelande visas. Enbart förkultivering tar ännu ingen yta i anspråk.
 
-Ett faktiskt datum kan inte ligga i framtiden. Om du anger ett sådant sparas ingenting. För förkultiveringsstart, sådatum och utplanteringsdatum erbjuder felmeddelandet **Använd som planerat datum**: datumet blir det planerade och tabellen byter till **Planerade**, så att även följande rader planeras. Du sparar sedan själv. Skördedatum har inte den knappen, eftersom tabellen beräknar den planerade skörden. Även odlingsplanens detaljer och importen avvisar faktiska datum i framtiden.
+Ett faktiskt datum kan inte ligga i framtiden. Om du anger ett sådant sparas ingenting. För förkultiveringsstart, sådatum och utplanteringsdatum erbjuder felmeddelandet **Använd som planerat datum**: datumet blir det planerade och tabellen byter till **Planerade**, så att även följande rader planeras. Du sparar sedan själv. Skördedatum har inte den knappen, eftersom den planerade skörden följer planteringsdatumet. Även odlingsplanens detaljer och importen avvisar faktiska datum i framtiden.
 
 Om du i **Planerade** anger ett datum före säsongen som redan har infallit får du ett felmeddelande med frågan om grödan redan finns i bädden. **Använd som faktiskt datum** gör om datumet till ett faktiskt datum och tar bort det planerade. Raden är kvar i redigeringsläge tills du sparar den. Om odlingsplanen redan är sparad kan du ångra ändringen i ett steg. På telefonen finns samma knapp i formuläret.
 
@@ -69,7 +75,7 @@ Under **Odlingsplanering → Kalender** ser du dina odlingsplaner på en tidslin
 - Håll pekaren över en post för att se detaljer.
 - Med **Flytta period** kan du dra en odlingsplan åt vänster eller höger. Alla faser flyttas tillsammans.
 - Om den lediga ytan i bädden är för liten under den nya perioden får stapeln en röd ram och kalendern visar hur mycket yta som saknas. När du släpper stapeln kan du välja **Använd återstående yta** för att spara den nya perioden och den minskade ytan samtidigt. Välj **Avbryt** för att lämna odlingsplanen oförändrad. Du kan bara avbryta om ingen yta är ledig, om ytan bestäms av rader, grafikvyn eller enskilda plantor eller om datum, skördar eller bortfall redan har registrerats.
-- Om en stapel börjar med ett faktiskt datum visar en streckad linje om det planerade startdatumet skiljer sig från det faktiska. En sådan stapel kan du inte flytta i kalendern. Ändra det faktiska datumet i tabellen i stället.
+- Börjar en stapel med ett faktiskt datum markerar en streckad linje en avvikande planerad start. Är den faktiska starten senare går en streckad kontur från den planerade starten till stapeln. Stapelns verktygstips anger avvikelsen i dagar. En sådan stapel kan du inte flytta i kalendern. Ändra det faktiska datumet i tabellen.
 
 ## Anteckningar och foton
 

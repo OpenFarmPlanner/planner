@@ -885,7 +885,10 @@ export function CropsPublishingWizardDialog({
         publicCropId: selectedPublicCrop.id,
         baseVersion: syncPreview.preview.public_version,
         cropUpdatedAt: syncPreview.preview.crop_updated_at,
-        pullFields: syncPreview.preview.changes.filter((change) => syncPreview.choices[change.field] !== 'mine' && syncPreview.choices[change.field] !== 'local').map((change) => change.field),
+        pullFields: [
+          ...syncPreview.preview.changes.filter((change) => syncPreview.choices[change.field] !== 'mine' && syncPreview.choices[change.field] !== 'local').map((change) => change.field),
+          ...syncPreview.roundingFields,
+        ],
         pushFields: [],
         pinFields: syncPreview.selection.pinFields,
         varieties: [],
@@ -1053,7 +1056,7 @@ export function CropsPublishingWizardDialog({
           expected_updated_at: checkedParent.updated_at,
           ...(checkedEntry ? { base_version: checkedEntry.version } : {}),
           ...(checkedEntry && !checkedParent.already_linked ? {
-            pull_fields: parentSelection.pullFields,
+            pull_fields: [...parentSelection.pullFields, ...parentComparison.roundingFields],
             pin_fields: parentSelection.pinFields,
           } : {}),
         };
@@ -1094,6 +1097,7 @@ export function CropsPublishingWizardDialog({
       changes={syncPreview.preview?.changes ?? null}
       choices={syncPreview.choices}
       onChoicesChange={syncPreview.setChoices}
+      cropValues={{ ...crop }}
       requiresModeration={Boolean(syncPreview.preview?.requires_moderation)}
       loadError={syncPreview.loadError}
       disabled={linkConfirmSubmitting || syncSubmitting || publishing}

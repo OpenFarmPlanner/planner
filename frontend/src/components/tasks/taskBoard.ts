@@ -9,9 +9,9 @@ export function recordedTaskField(task?: Task | null): number | undefined {
 export const BOARD_STATUSES = ['pending', 'in_progress', 'completed'] as const;
 export type BoardStatus = typeof BOARD_STATUSES[number];
 export const BOARD_STATUS_COLOR: Record<BoardStatus, string> = {
-  pending: 'info.main',
-  in_progress: 'warning.main',
-  completed: 'success.main',
+  pending: 'taskStatus.pending.accent',
+  in_progress: 'taskStatus.in_progress.accent',
+  completed: 'taskStatus.completed.accent',
 };
 export type TaskPeriod = 'all' | 'overdue' | 'today' | 'week' | 'custom';
 export interface TaskFilters {

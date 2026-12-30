@@ -20,6 +20,7 @@ import {
   validateContributorSourcesState,
   type ContributorSourcesState,
 } from '../contributorSources';
+import { testMeasurements } from '../../__tests__/helpers/measurements';
 
 vi.mock('../../api/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/api')>();
@@ -436,10 +437,12 @@ describe('groupLabel (#2629, #2790)', () => {
     expect(groupLabel(
       ['cultivation_types', 'cultivation_type', 'seed_rate_by_cultivation', 'propagation_duration_days'],
       t,
+      testMeasurements(),
     )).toBe('Anbauarten / Primäre Anbauart / Saatgutbedarf / Anzuchtdauer (Tage)');
     expect(groupLabel(
       ['crop_family', 'crop_family_id', 'seed_rate_by_cultivation', 'seeding_requirement'],
       t,
+      testMeasurements(),
     )).toBe('Pflanzenfamilie / Saatgutbedarf');
   });
 });

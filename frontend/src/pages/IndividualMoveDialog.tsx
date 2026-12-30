@@ -2,11 +2,12 @@ import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Link, Stack,
 import { Link as RouterLink } from 'react-router';
 import type { IndividualMoveAssessment, IndividualMoveFact } from '../api/types';
 import { formatHarvestQuantity } from '../harvests/harvestDisplay';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
 import { formatCropLossExtent } from '../planting-plans/cropLossDisplay';
 import { plantingPlanDetailPath } from '../planting-plans/plantingPlanDetailRoutes';
-import { formatSeasonDate } from '../seasons/formatSeasonDate';
-import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
+import { formatCalendarDate } from '../utils/dateFormat';
+import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 
 const prefix = 'fields:individualPlants.reassignment';
@@ -18,17 +19,18 @@ export function IndividualMoveDialog({ assessment, onClose }: {
   const { t } = useTranslation(['fields', 'common', 'plantingPlans', 'harvests']);
   const { t: harvests } = useTranslation('harvests');
   const { t: plans } = useTranslation('plantingPlans');
+  const measurements = useMeasurements();
   const locale = getActiveFormattingLocale();
   const { records } = assessment;
   const describe = (row: IndividualMoveFact) => {
-    const date = row.date && formatSeasonDate(row.date, locale);
+    const date = row.date && formatCalendarDate(row.date);
     if (row.kind === 'harvest') return [t('fields:graphical.cropLayout.corrections.harvest', {
-      date, quantity: formatHarvestQuantity(row.quantity, row.unit, locale, harvests),
-    }), row.area_sqm !== null && `${harvests('harvestedArea')} · ${formatLocalizedNumber(Number(row.area_sqm), locale)}`]
+      date, quantity: formatHarvestQuantity(row.quantity, row.unit, locale, harvests, measurements),
+    }), row.area_sqm !== null && `${harvests('harvestedArea', { unit: measurements.unit('area') })} · ${measurements.number(Number(row.area_sqm), 'area')}`]
       .filter(Boolean).join(' · ');
     return [plans(`cropLosses.types.${row.loss_type}`), plans(`cropLosses.causes.${row.cause}`), date, formatCropLossExtent({
       extent_unit: row.unit, extent_value: row.quantity === null ? null : String(row.quantity),
-    }, locale, plans)].filter(Boolean).join(' · ');
+    }, locale, plans, measurements)].filter(Boolean).join(' · ');
   };
   return <Dialog open aria-labelledby="individual-move-title" onClose={onClose} container={getGraphicalPortalContainer()}>
     <DialogTitle id="individual-move-title">{t(`${prefix}.title`)}</DialogTitle>

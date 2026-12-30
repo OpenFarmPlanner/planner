@@ -20,7 +20,7 @@ import {
 } from '../../crops/spreadsheetFile';
 import {
   FOREIGN_FILE_CODES,
-  GROWING_AREA_ONLY_COLUMNS,
+  growingAreaOnlyHeader,
   growingAreaOnlyAliases,
   isProjectExport,
 } from '../../export/foreignImportFile';
@@ -37,6 +37,7 @@ import {
 import { TABULAR_MIME, type TabularFormat } from '../../export/tabularFormats';
 import type { TabularCell, TabularSheet } from '../../export/tabularSheet';
 import { buildLocalizedDownloadFilename } from '../../utils/downloadFilename';
+import { metricUnit } from '../../utils/measurements';
 import { getSiteConditionFieldLabel, getSiteConditionValueLabel } from './siteConditionLabels';
 import { INHERITED_SITE_CONDITION_FIELDS } from './utils/siteConditions';
 
@@ -201,16 +202,16 @@ function toFiniteNumber(value: unknown): number | null {
 
 export function getGrowingAreaColumnHeader(t: TFunction, field: GrowingAreaCanonicalField): string {
   switch (field) {
-    case 'type': return t(GROWING_AREA_ONLY_COLUMNS.type.labelKey);
+    case 'type': return growingAreaOnlyHeader(t, 'type');
     case 'id': return t('hierarchy:import.columns.id');
-    case 'parent_id': return t(GROWING_AREA_ONLY_COLUMNS.parent_id.labelKey);
+    case 'parent_id': return growingAreaOnlyHeader(t, 'parent_id');
     case 'location': return t('hierarchy:columns.location');
     case 'field': return t('hierarchy:columns.field');
     case 'bed': return t('hierarchy:columns.bed');
     case 'crop': return t('plantingPlans:columns.crop');
-    case 'area_sqm': return t('hierarchy:columns.area');
-    case 'length_m': return t(GROWING_AREA_ONLY_COLUMNS.length_m.labelKey);
-    case 'width_m': return t(GROWING_AREA_ONLY_COLUMNS.width_m.labelKey);
+    case 'area_sqm': return t('hierarchy:columns.area', { unit: metricUnit('area', t) });
+    case 'length_m': return growingAreaOnlyHeader(t, 'length_m');
+    case 'width_m': return growingAreaOnlyHeader(t, 'width_m');
     case 'planned_plant_count': return t('plantingPlans:columns.plantsCount');
     case 'parcel_rotation_group': return t('hierarchy:parcelRotation.group');
     case 'light_condition':

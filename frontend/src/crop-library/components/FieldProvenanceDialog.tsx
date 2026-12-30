@@ -38,6 +38,7 @@ import {
   isSafeHttpUrl,
 } from '../provenanceGroups';
 import { FieldProvenanceIndicator } from './FieldProvenanceIndicator';
+import { useMeasurements } from '../../hooks/useMeasurements';
 
 interface SourceDraft {
   title: string;
@@ -118,6 +119,7 @@ function FieldProvenanceDialogBody({
   onSaved: (updated: PublicCrop) => void;
 }) {
   const { t } = useTranslation('crops');
+  const measurements = useMeasurements();
 
   const availableGroups = useMemo(
     () => CURATABLE_PROVENANCE_GROUPS.filter((descriptor) => groupHasOwnValue(crop, descriptor)),
@@ -262,7 +264,7 @@ function FieldProvenanceDialogBody({
                 >
                   {availableGroups.map((descriptor) => {
                     const entry = crop.field_provenance?.[descriptor.key];
-                    const label = groupLabel(descriptor.fields.map(String), t);
+                    const label = groupLabel(descriptor.fields.map(String), t, measurements);
                     const suffix = entry?.protected ? ` (${t('library.provenance.protected')})` : '';
                     return (
                       <MenuItem key={descriptor.key} value={descriptor.key}>

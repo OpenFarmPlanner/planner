@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import i18n from '../i18n';
 import { formatCropDetailRange } from '../crops/cropDetailFormatters';
 import { getGerminationDetailRows, type GerminationDetailField } from '../crops/germination';
+import { testMeasurements } from './helpers/measurements';
 
 const de = i18n.getFixedT('de', 'crops');
 
@@ -15,13 +16,13 @@ describe('crop detail ranges', () => {
     [0, 0, '0 °C'],
     [-5.5, 0, '-5,5–0 °C'],
   ])('formats %s and %s without inventing endpoints', (lower, upper, expected) => {
-    expect(formatCropDetailRange(lower, upper, 'celsius', de, 'de-DE')).toBe(expected);
+    expect(formatCropDetailRange(lower, upper, 'celsius', de, testMeasurements('metric', 'de-DE'))).toBe(expected);
   });
 
   it('writes the unit once and uses singular days where applicable', () => {
-    expect(formatCropDetailRange(5, 15, 'days', de, 'de-DE')).toBe('5–15 Tage');
-    expect(formatCropDetailRange(1, null, 'days', de, 'de-DE')).toBe('ab 1 Tag');
-    expect(formatCropDetailRange(0, 1, 'days', de, 'de-DE')).toBe('0–1 Tage');
+    expect(formatCropDetailRange(5, 15, 'days', de, testMeasurements('metric', 'de-DE'))).toBe('5–15 Tage');
+    expect(formatCropDetailRange(1, null, 'days', de, testMeasurements('metric', 'de-DE'))).toBe('ab 1 Tag');
+    expect(formatCropDetailRange(0, 1, 'days', de, testMeasurements('metric', 'de-DE'))).toBe('0–1 Tage');
   });
 
   it.each([
@@ -34,8 +35,8 @@ describe('crop detail ranges', () => {
     ['pt', 'a partir de 0 °C', 'até 2,5 °C'],
   ])('localizes one-sided ranges in %s', (language, lower, upper) => {
     const t = i18n.getFixedT(language, 'crops');
-    expect(formatCropDetailRange(0, null, 'celsius', t, language)).toBe(lower);
-    expect(formatCropDetailRange(null, 2.5, 'celsius', t, language)).toBe(upper);
+    expect(formatCropDetailRange(0, null, 'celsius', t, testMeasurements('metric', language))).toBe(lower);
+    expect(formatCropDetailRange(null, 2.5, 'celsius', t, testMeasurements('metric', language))).toBe(upper);
   });
 
   it('reveals only the applicable ranges in show-all mode', () => {

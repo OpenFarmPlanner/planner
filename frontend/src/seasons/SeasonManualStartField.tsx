@@ -1,7 +1,7 @@
 import type { Ref } from 'react';
 import { Checkbox, FormControlLabel, Stack, TextField, Typography } from '@mui/material';
 import { useTranslation } from '../i18n';
-import { formatSeasonDate } from './formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
 import { isValidStartYear, type ManualSeasonStart } from './seasonManualStart';
 import { SeasonStartMonthField } from './SeasonStartMonthField';
 
@@ -17,7 +17,6 @@ export function SeasonManualStartField({
   disabled,
   lastSeasonEnd,
   seamlessDate,
-  locale,
   showExactDateError = false,
   fieldRef,
   inputRef,
@@ -28,7 +27,6 @@ export function SeasonManualStartField({
   lastSeasonEnd: string;
   /** The day after the last season; shown as the exact seamless start when it falls inside a month. */
   seamlessDate: string;
-  locale: string;
   showExactDateError?: boolean;
   fieldRef?: Ref<HTMLDivElement>;
   inputRef?: Ref<HTMLInputElement>;
@@ -60,7 +58,7 @@ export function SeasonManualStartField({
         label={<Typography variant="body2">{t(`${GAP}.manualExact`)}</Typography>} />
       {value.exact && value.exactDate === seamlessDate && !seamlessDate.endsWith('-01') && (
         <Typography variant="caption" color="text.secondary">
-          {t(`${GAP}.manualSeamlessExact`, { date: formatSeasonDate(lastSeasonEnd, locale) })}
+          {t(`${GAP}.manualSeamlessExact`, { date: formatCalendarDate(lastSeasonEnd) })}
         </Typography>
       )}
     </Stack>

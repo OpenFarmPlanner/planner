@@ -120,6 +120,8 @@ La biblioteca vale para todos los proyectos. Un valor de un túnel o de un lugar
 
 Escribe con amabilidad y atente a los hechos. Di qué has incorporado, qué no y qué ayudaría. Ejemplo: «¡Gracias! He incorporado las distancias. Del rendimiento me falta saber si es por planta o por m². ¿Puedes volver a enviarlo?»
 
+Si aceptas una contribución solo en parte, la persona que contribuye ve siempre en la conversación de la contribución qué valores se han incorporado y cuáles no, incluso sin comentarios tuyos. Por eso, explica sobre todo por qué no has incorporado algo.
+
 El cuadro de revisión muestra el **Idioma configurado** de la persona. Escribe en ese idioma si lo dominas y, si no, en inglés. Tus textos no se traducen.
 
 | Texto | Quién puede leerlo |

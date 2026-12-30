@@ -1,3 +1,4 @@
+import { formatAnnualHarvestWindow } from '../crops/annualHarvestWindow';
 import { HISTORY_FIELD_LABEL_KEYS } from '../crops/historyFieldLabels';
 import { formatSpecificProperties, type SpecificProperties } from '../crops/specificProperties';
 import { isAxiosError } from 'axios';
@@ -9,6 +10,16 @@ import { HARVEST_UNITS } from '../harvests/harvestDisplay';
 import { getSeedTypeLabel } from '../crops/seedType';
 import { TIMING_WINDOW_KINDS, formatTimingWindows, windowsOfKind } from '../crops/timingWindows';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
+import { formatDateTime, TIME_WITH_SECONDS } from '../utils/dateFormat';
+import { metricUnit, type Measurements } from '../utils/measurements';
+import {
+  expectedYieldUnitLabel,
+  formatExpectedYield,
+  formatSeedRateNumber,
+  formatSeedUnitLabel,
+  defaultHarvestUnitLabel,
+} from '../crops/cropDetailFormatters';
+import { cropFieldKind, cropFieldNumber, isSpacingInMeters } from '../crops/cropMeasurements';
 
 export type HistoryScope = 'crop' | 'global' | 'project';
 
@@ -61,19 +72,6 @@ function formatTimingWindowValue(value: unknown[], field: string, t: TFunction<'
     .filter((kind) => windowsOfKind(windows, kind).length > 0)
     .map((kind) => `${t(`timingWindows.kinds.${kind}`)}: ${formatTimingWindows(windowsOfKind(windows, kind), t)}`)
     .join(' · ');
-}
-
-const SEED_RATE_UNIT_LABEL_KEYS: Record<string, string> = {
-  g_per_m2: 'detail.seedUnits.gPerSqm',
-  g_per_lfm: 'detail.seedUnits.gPerRunningMeter',
-  seeds_per_m2: 'detail.seedUnits.seedsPerSqm',
-  seeds_per_lfm: 'detail.seedUnits.seedsPerRunningMeter',
-  seeds_per_plant: 'detail.seedUnits.seedsPerPlant',
-};
-
-function formatSeedRateUnit(unit: string, t: TFunction<'crops'>): string {
-  const unitKey = SEED_RATE_UNIT_LABEL_KEYS[unit];
-  return unitKey ? t(unitKey) : unit;
 }
 
 export function getHistoryObjectTypeLabel(objectType: string | undefined, t: TFunction<'crops'>): string {
@@ -129,7 +127,7 @@ export function getHistoryEntryMeta(
   t: TFunction<'crops'>,
 ): string {
   const actorLabel = getHistoryActorLabel(entry, t('history.unknownUser'), t);
-  const timestamp = new Date(entry.history_date).toLocaleString(getActiveFormattingLocale());
+  const timestamp = formatDateTime(entry.history_date, TIME_WITH_SECONDS);
   return t('history.meta', { actor: actorLabel, timestamp });
 }
 
@@ -141,20 +139,31 @@ export function isCurrentHistoryEntry(
 }
 
 /** Localized label for a raw crop field name, for any surface that shows one. */
-export function getCropFieldLabel(field: string, t: TFunction<'crops'>): string {
-  return t(HISTORY_FIELD_LABEL_KEYS[field] ?? 'history.fieldLabels.fallback');
+export function getCropFieldLabel(field: string, t: TFunction<'crops'>, measurements: Measurements): string {
+  const kind = cropFieldKind(field);
+  return t(HISTORY_FIELD_LABEL_KEYS[field] ?? 'history.fieldLabels.fallback', {
+    unit: kind ? measurements.unit(kind) : undefined,
+  });
 }
 
-export function getHistoryChangeFieldLabel(change: CropHistoryChange, t: TFunction<'crops'>): string {
-  return getCropFieldLabel(change.field, t);
+export function getHistoryChangeFieldLabel(
+  change: CropHistoryChange,
+  t: TFunction<'crops'>,
+  measurements: Measurements,
+): string {
+  return getCropFieldLabel(change.field, t, measurements);
 }
 
-export function getCropHistoryRestoreError(error: unknown, t: TFunction<'crops'>): string {
+export function getCropHistoryRestoreError(
+  error: unknown,
+  t: TFunction<'crops'>,
+  measurements: Measurements,
+): string {
   const data: unknown = isAxiosError(error) ? error.response?.data : undefined;
   if (data && typeof data === 'object' && 'code' in data) {
     if (data.code === 'crop_restore_image_unavailable') return t('history.restoreErrors.image');
     if (data.code === 'crop_restore_reference_unavailable' && 'field' in data && typeof data.field === 'string') {
-      return t('history.restoreErrors.reference', { field: getCropFieldLabel(data.field, t) });
+      return t('history.restoreErrors.reference', { field: getCropFieldLabel(data.field, t, measurements) });
     }
   }
   return extractApiErrorMessage(error, t, t('messages.restoreError'));
@@ -177,7 +186,11 @@ function formatCultivationType(value: unknown, t: TFunction<'crops'>): string {
   return typeof value === 'string' && value !== '' ? value : t('history.emptyValue');
 }
 
-export function formatSeedRateByCultivation(value: unknown, t: TFunction<'crops'>): string {
+export function formatSeedRateByCultivation(
+  value: unknown,
+  t: TFunction<'crops'>,
+  measurements: Measurements,
+): string {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return t('history.emptyValue');
   }
@@ -188,10 +201,9 @@ export function formatSeedRateByCultivation(value: unknown, t: TFunction<'crops'
         return null;
       }
       const methodLabel = formatCultivationType(method, t);
-      const unitLabel = typeof payload.unit === 'string'
-        ? formatSeedRateUnit(payload.unit, t)
-        : '';
-      return `${methodLabel}: ${formatNumberValue(payload.value)}${unitLabel ? ` ${unitLabel}` : ''}`;
+      const unit = typeof payload.unit === 'string' ? payload.unit : '';
+      const unitLabel = formatSeedUnitLabel(unit, t, measurements);
+      return `${methodLabel}: ${formatSeedRateNumber(payload.value, unit, t, measurements)}${unitLabel ? ` ${unitLabel}` : ''}`;
     })
     .filter((entry): entry is string => Boolean(entry));
 
@@ -215,10 +227,42 @@ export function formatPlantHealthValue(value: unknown, t: TFunction<'crops'>): s
   return labels.join('; ');
 }
 
+/**
+ * A crop measurement with the units of the project; null for anything else.
+ * Without its harvest method in `values`, a yield stays in the kilograms it is
+ * stored in, because its US unit depends on the method.
+ */
+function formatMeasuredValue(
+  value: unknown,
+  field: string,
+  t: TFunction<'crops'>,
+  measurements: Measurements,
+  values?: CropValues,
+): string | null {
+  const isMetric = measurements.system === 'metric';
+  const number = cropFieldNumber(field, value);
+  if (number === null) return null;
+  if (field === 'expected_yield') {
+    return isMetric || !values?.harvest_method
+      ? `${formatNumberValue(number)} ${metricUnit('weight', t)}`
+      : `${formatExpectedYield(number, values.harvest_method, '', measurements)} ${expectedYieldUnitLabel(values.harvest_method, t, measurements)}`;
+  }
+  if (isSpacingInMeters(field)) {
+    return measurements.text(number, 'smallLength', { maximumFractionDigits: 3 });
+  }
+  const kind = cropFieldKind(field, values);
+  return kind && !isMetric ? measurements.number(number, kind) : null;
+}
+
+/** Other values of the same revision, which can name the unit of a value. */
+type CropValues = Readonly<Record<string, unknown>>;
+
 export function formatHistoryChangeValue(
   value: unknown,
   field: string,
   t: TFunction<'crops'>,
+  measurements: Measurements,
+  values?: CropValues,
 ): string {
   if (field === 'plant_health') return formatPlantHealthValue(value, t);
   if (field === 'light_requirement') {
@@ -242,9 +286,9 @@ export function formatHistoryChangeValue(
   }
   if (field === 'loss_type') return t(`plantingPlans:cropLosses.types.${value}`);
   if (field === 'cause') return t(`plantingPlans:cropLosses.causes.${value}`);
-  if (field === 'extent_unit') return t(`plantingPlans:cropLosses.units.${value}`);
+  if (field === 'extent_unit') return t(`plantingPlans:cropLosses.units.${value}`, { unit: metricUnit('area', t) });
   if (field === 'seed_rate_by_cultivation') {
-    return formatSeedRateByCultivation(value, t);
+    return formatSeedRateByCultivation(value, t, measurements);
   }
   if ((field === 'timing_windows' || TIMING_WINDOW_FIELDS.has(field)) && Array.isArray(value)) {
     return formatTimingWindowValue(value, field, t);
@@ -253,6 +297,7 @@ export function formatHistoryChangeValue(
     return formatGrowingMethodNames(value);
   }
   if (typeof value === 'string') {
+    if (field === 'annual_harvest_window') return formatAnnualHarvestWindow(value);
     if (field === 'water_requirement' || field === 'life_cycle' || field === 'winter_hardiness') {
       return formatSiteHealthValue(field, value, t);
     }
@@ -260,11 +305,11 @@ export function formatHistoryChangeValue(
       return formatSiteHealthValue('planning_type', value, t);
     }
     if (field === 'default_harvest_unit' && HARVEST_UNITS.some(unit => unit === value)) {
-      return t(`form.harvestUnits.${value}`);
+      return defaultHarvestUnitLabel(value, t, measurements);
     }
   }
   if (field.endsWith('_unit') && typeof value === 'string') {
-    return formatSeedRateUnit(value, t);
+    return formatSeedUnitLabel(value, t, measurements);
   }
   if (field === 'cultivation_type') {
     return formatCultivationType(value, t);
@@ -277,7 +322,7 @@ export function formatHistoryChangeValue(
       return t('form.yieldUnitPerPlant');
     }
     if (value === 'per_sqm') {
-      return t('form.yieldUnitPerSqm');
+      return t('form.yieldUnitPerSqm', { area: measurements.unit('area') });
     }
   }
   if (field === 'seed_type' && value) {
@@ -297,29 +342,19 @@ export function formatHistoryChangeValue(
   if (typeof value === 'boolean') {
     return value ? t('history.booleanYes') : t('history.booleanNo');
   }
-  if (field === 'expected_yield' && typeof value === 'string' && value.trim() !== '') {
-    const parsed = Number(value);
-    if (Number.isFinite(parsed)) {
-      return `${formatNumberValue(parsed)} kg`;
-    }
-  }
+  const measured = formatMeasuredValue(value, field, t, measurements, values);
+  if (measured !== null) return measured;
   if (typeof value === 'number') {
-    if (['distance_within_row_m', 'row_spacing_m', 'sowing_depth_m', 'sowing_depth_max_m'].includes(field)) {
-      return `${formatNumberValue(value * 100)} cm`;
-    }
     if (field.includes('safety_percent')) {
       return `${formatNumberValue(value)} %`;
     }
-    if (field === 'expected_yield') {
-      return `${formatNumberValue(value)} kg`;
-    }
     if (field === 'thousand_kernel_weight_g') {
-      return `${formatNumberValue(value)} g`;
+      return `${formatNumberValue(value)} ${metricUnit('smallWeight', t)}`;
     }
     return formatNumberValue(value);
   }
   if (Array.isArray(value)) {
-    return value.map((item) => formatHistoryChangeValue(item, field, t)).join(', ');
+    return value.map((item) => formatHistoryChangeValue(item, field, t, measurements, values)).join(', ');
   }
   if (typeof value === 'object') {
     return t('history.complexValue');

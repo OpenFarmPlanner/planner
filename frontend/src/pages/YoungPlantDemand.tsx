@@ -61,6 +61,8 @@ import {
 import { clampReservePercent, readStoredReservePercent, storeReservePercent } from './youngPlantDemandReserve';
 import { useExpandedState } from '../components/hierarchy/hooks/useExpandedState';
 import { projectViewStateKey } from '../utils/viewStateStorage';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { metricUnit } from '../utils/measurements';
 
 // Stable identity so the memos downstream do not see a new array on every
 // render while no project is selected.
@@ -70,6 +72,7 @@ const RELOAD_DEBOUNCE_MS = 300;
 export default function YoungPlantDemandPage() {
   useCommandContextTag('youngPlantDemand');
   const { t, i18n } = useTranslation(['crops', 'common']);
+  const measurements = useMeasurements();
   const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
   const navigate = useNavigate();
   const { shouldShowProjectRequiredState, missingProjectReason, activeProjectId } = useProjectRequirement();
@@ -148,12 +151,12 @@ export default function YoungPlantDemandPage() {
   const getRowClipboardValues = useCallback((row: YoungPlantDemand): string[] => [
     getYoungPlantCropLabel(row),
     row.variety,
-    [formatPlantingWeekLabel(row.planting_week, t), formatPlantingWeekRange(row.planting_week, locale, t)]
+    [formatPlantingWeekLabel(row.planting_week, t), formatPlantingWeekRange(row.planting_week, t)]
       .filter((part) => part.length > 0)
       .join(' '),
     getPlantCountLabel(row),
     getPlansSummary(row),
-  ], [getPlansSummary, getPlantCountLabel, locale, t]);
+  ], [getPlansSummary, getPlantCountLabel, t]);
 
   const getTableClipboardRows = useCallback((records = rows): string[][] => [
     [
@@ -284,7 +287,7 @@ export default function YoungPlantDemandPage() {
             {t('youngPlantDemand.detailColumns.plantingDate')}
           </TableCell>
           <TableCell align="right" sx={{ display: { xs: 'none', sm: 'table-cell' } }}>
-            {t('youngPlantDemand.detailColumns.areaM2')}
+            {t('youngPlantDemand.detailColumns.areaM2', { unit: measurements.unit('area') })}
           </TableCell>
           <TableCell align="right">{t('youngPlantDemand.detailColumns.plantCount')}</TableCell>
         </TableRow>
@@ -295,14 +298,14 @@ export default function YoungPlantDemandPage() {
             <TableCell>
               {formatPlanLocation(plan)}
               <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'block', sm: 'none' } }}>
-                {formatPlantingDate(plan.planting_date, locale)}
+                {formatPlantingDate(plan.planting_date)}
               </Typography>
             </TableCell>
             <TableCell sx={{ whiteSpace: 'nowrap', display: { xs: 'none', sm: 'table-cell' } }}>
-              {formatPlantingDate(plan.planting_date, locale)}
+              {formatPlantingDate(plan.planting_date)}
             </TableCell>
             <TableCell align="right" sx={{ display: { xs: 'none', sm: 'table-cell' } }}>
-              {plan.area_usage_sqm === null ? '—' : formatLocalizedNumber(plan.area_usage_sqm, locale)}
+              {plan.area_usage_sqm === null ? '—' : measurements.number(plan.area_usage_sqm, 'area')}
             </TableCell>
             <TableCell align="right">
               {plan.plant_count === null ? (
@@ -324,7 +327,7 @@ export default function YoungPlantDemandPage() {
               const records = await list<YoungPlantDemand>(`/young-plant-demand/?reserve_percent=${reservePercent}`);
               const [headers, ...summary] = getTableClipboardRows(records);
               return [[...headers, t('youngPlantDemand.reserveLabel'), t('youngPlantDemand.detailColumns.area'),
-                t('youngPlantDemand.detailColumns.plantingDate'), t('youngPlantDemand.detailColumns.areaM2'),
+                t('youngPlantDemand.detailColumns.plantingDate'), t('youngPlantDemand.detailColumns.areaM2', { unit: metricUnit('area', t) }),
                 t('youngPlantDemand.detailColumns.plantCount')],
               ...records.map((record, index) => [...summary[index], record.reserve_percent,
                 record.plans.map(formatPlanLocation).join('\n'),
@@ -398,7 +401,7 @@ export default function YoungPlantDemandPage() {
                 <TableBody>
                   {rows.map((row) => {
                     const isExpanded = expandedKeys.has(row.key);
-                    const weekRange = formatPlantingWeekRange(row.planting_week, locale, t);
+                    const weekRange = formatPlantingWeekRange(row.planting_week, t);
                     return (
                       <Fragment key={row.key}>
                         <TableRow

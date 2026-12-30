@@ -27,4 +27,10 @@ describe('getInitialInputValue', () => {
     expect(getInitialInputValue('', null, 'de-DE')).toBe('');
     expect(getInitialInputValue(null, null, 'de-DE')).toBe('');
   });
+
+  it('shows metric numbers in the units of the project and keeps raw text', () => {
+    expect(getInitialInputValue(23.22576, null, 'en-US', 'area', 'us_customary')).toBe('250');
+    expect(getInitialInputValue(null, 30.48, 'en-US', 'length', 'us_customary')).toBe('100');
+    expect(getInitialInputValue('max', 23.22576, 'en-US', 'area', 'us_customary')).toBe('max');
+  });
 });

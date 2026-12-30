@@ -5,7 +5,8 @@ import type { EditableRow } from '../components/data-grid/types';
 import type { PlanningType } from '../crops/siteHealth';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
 import { ACTUAL_DATE_FIELDS } from '../planting-plans/plantingPlanActualDates';
-import { formatLocalizedNumber, parseLocalizedNumber } from '../utils/numberLocalization';
+import type { Measurements } from '../utils/measurements';
+import { parseLocalizedNumber } from '../utils/numberLocalization';
 
 export const AREA_LABEL_SEPARATOR = ' | ';
 
@@ -21,12 +22,15 @@ export const toNumericValue = (value: unknown): number | null => {
   return null;
 };
 
-export const formatAreaM2 = (value: number, locale: string): string =>
-  `${formatLocalizedNumber(value, locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${UNIT_NON_BREAKING_SPACE}m²`;
+const METRIC_TWO_DECIMALS = { minimumFractionDigits: 2, maximumFractionDigits: 2 } as const;
 
-/** Bed metres with two decimals; `assumed` marks a project-default width with ≈. */
-export const formatBedMetres = (value: number, locale: string, assumed: boolean): string =>
-  `${assumed ? '≈ ' : ''}${formatLocalizedNumber(value, locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${UNIT_NON_BREAKING_SPACE}m`;
+/** An area in m² with its unit, in the units of the project. */
+export const formatPlanArea = (areaSqm: number, { number, unit }: Measurements): string =>
+  `${number(areaSqm, 'area', METRIC_TWO_DECIMALS)}${UNIT_NON_BREAKING_SPACE}${unit('area')}`;
+
+/** Bed metres (or bed feet) with their unit; `assumed` marks a project-default width with ≈. */
+export const formatBedMetres = (metres: number, { number, unit }: Measurements, assumed: boolean): string =>
+  `${assumed ? '≈ ' : ''}${number(metres, 'length', METRIC_TWO_DECIMALS)}${UNIT_NON_BREAKING_SPACE}${unit('length')}`;
 
 export const buildBedDisplayLabel = (
   locationName: string | null | undefined,
@@ -34,7 +38,7 @@ export const buildBedDisplayLabel = (
   bedName: string | null | undefined,
   areaSqm: number | null,
   includeLocation: boolean,
-  locale: string,
+  measurements: Measurements,
 ): string => {
   const normalizedLocationName = (locationName ?? '').trim();
   const normalizedBedName = (bedName ?? '').trim();
@@ -49,7 +53,7 @@ export const buildBedDisplayLabel = (
 
   if (!combinedName) return '—';
   if (areaSqm === null) return combinedName;
-  return `${combinedName} (${formatAreaM2(areaSqm, locale)})`;
+  return `${combinedName} (${formatPlanArea(areaSqm, measurements)})`;
 };
 
 /**
@@ -129,8 +133,12 @@ export interface PlantingPlanRow extends PlantingPlan, EditableRow {
   field_id?: number;
   area_m2?: number;
   plants_count?: number | null; // UI-only derived field
-  /** The bed `bed_width_m` was recorded for, so a bed changed in an edit uses its own width (#2362). */
+  /** The crop and planning type as last saved; an open edit keeps them while the crop changes (#3227). */
+  saved_crop?: PlantingPlan['crop'];
+  saved_planning_type?: PlantingPlan['planning_type'];
+  /** The bed and planting date `bed_width_m` answers for; after a change the bed's history does (#2362). */
   bed_width_bed_id?: number | null;
+  bed_width_date?: string | null;
   note_attachment_count?: number;
   generatedPositions?: import('../api/types').StemCoordinates[];
   /**
@@ -171,6 +179,8 @@ export interface MobileCreateFormState extends SupplementalPlannedDates {
   /** German-formatted date, using explicit propagation timing when available. */
   sowing_date: string;
   planting_date: string;
+  /** The entered start of harvest (#3212); absent while it follows from the planting date. */
+  harvest_date?: string;
   area_m2: string;
   plants_count: string;
   notes: string;
@@ -403,6 +413,7 @@ export const isEmptyNewPlantingPlanRow = (row: PlantingPlanRow): boolean =>
   !hasPositiveId(row.field_id) &&
   !hasEnteredValue(row.cultivation_type) &&
   !hasEnteredValue(row.planting_date) &&
+  !hasEnteredValue(row.harvest_date) &&
   !hasEnteredValue(row.actual_field_start_draft) &&
   !hasEnteredValue(row.quantity) &&
   !hasEnteredValue(row.area_m2) &&
@@ -424,6 +435,7 @@ export const areRowsSemanticallyEqual = (
       previousRow.bed === nextRow.bed &&
       previousRow.area_m2 === nextRow.area_m2 &&
       previousRow.plants_count === nextRow.plants_count &&
+      (previousRow.row_count ?? null) === (nextRow.row_count ?? null) &&
       previousRow.notes === nextRow.notes &&
       previousRow.note_attachment_count === nextRow.note_attachment_count &&
       previousRow.crop === nextRow.crop &&

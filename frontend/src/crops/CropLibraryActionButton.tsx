@@ -4,6 +4,7 @@ import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import SyncOutlinedIcon from '@mui/icons-material/SyncOutlined';
 import SyncDisabledOutlinedIcon from '@mui/icons-material/SyncDisabledOutlined';
 import LinkOffOutlinedIcon from '@mui/icons-material/LinkOffOutlined';
+import RemoveIcon from '@mui/icons-material/Remove';
 import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
 import { useTranslation } from '../i18n';
 import { AppTooltip } from '../components/AppTooltip';
@@ -11,16 +12,19 @@ import type { Crop } from '../api/types';
 import type { PublicCropUpdateController } from './usePublicCropUpdate';
 import {
   resolveCropLibraryAction,
+  resolveCropLibraryLabel,
   resolveCropLibraryTooltip,
   type CropLibraryActionKind,
 } from './cropLibraryAction';
 import { getPinnedFieldLabels } from './libraryFieldPin';
+import { useMeasurements } from '../hooks/useMeasurements';
 
 function chipIcon(kind: CropLibraryActionKind) {
   if (kind === 'updateRejected') return <SyncDisabledOutlinedIcon fontSize="small" />;
   if (kind === 'entryWithdrawn' || kind === 'entryRemoved' || kind === 'entryReplaced') {
     return <LinkOffOutlinedIcon fontSize="small" />;
   }
+  if (kind === 'valuesNotAccepted') return <RemoveIcon fontSize="small" />;
   if (kind === 'proposalPending') return <ScheduleOutlinedIcon fontSize="small" />;
   return <SyncOutlinedIcon fontSize="small" />;
 }
@@ -55,10 +59,11 @@ export function CropLibraryActionButton({
   isPublishing,
 }: CropLibraryActionButtonProps) {
   const { t } = useTranslation('crops');
+  const measurements = useMeasurements();
   const action = resolveCropLibraryAction(crop, controller);
-  const label = t(`library.${action.labelKey}`);
+  const label = resolveCropLibraryLabel(action, t);
   const baseTooltip = resolveCropLibraryTooltip(action, crop, t);
-  const pinnedLabels = getPinnedFieldLabels(crop, t);
+  const pinnedLabels = getPinnedFieldLabels(crop, t, measurements);
   // "Aktuell" with pins: the pinned differences are deliberate, so say which.
   const tooltip = action.kind === 'upToDate' && pinnedLabels.length > 0
     ? `${baseTooltip} ${t('library.pin.statusTooltip', { fields: pinnedLabels.join(', ') })}`

@@ -120,6 +120,8 @@ La bibliothèque vaut pour tous les projets. Une valeur issue d’un tunnel ou d
 
 Écrivez de façon aimable et factuelle. Dites ce que vous avez repris, ce que vous n’avez pas repris et ce qui aiderait. Exemple : « Merci ! J’ai repris les écarts. Pour le rendement, il me manque de savoir s’il est par plante ou par m². Pouvez-vous le soumettre à nouveau ? »
 
+Si vous n’acceptez une contribution qu’en partie, la personne contributrice voit toujours dans la conversation de la contribution quelles valeurs ont été reprises et lesquelles ne l’ont pas été, même sans retour de votre part. Expliquez donc surtout pourquoi vous n’avez pas repris quelque chose.
+
 La fenêtre d’examen indique la **Langue choisie** par la personne. Écrivez dans cette langue si vous la maîtrisez, sinon en anglais. Vos textes ne sont pas traduits.
 
 | Texte | Qui peut le lire |

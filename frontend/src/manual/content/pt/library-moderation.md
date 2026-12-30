@@ -120,6 +120,8 @@ A biblioteca vale para todos os projetos. Um valor de um túnel ou de um local d
 
 Escrever de forma cordial e factual. Dizer o que foi aceite, o que não foi e o que ajudaria. Exemplo: «Obrigado! Aceitámos as distâncias. No rendimento falta saber se é por planta ou por m². É possível enviar de novo?»
 
+Quando uma contribuição é aceite apenas em parte, quem contribui vê sempre na conversa da contribuição que valores foram aceites e quais não foram, mesmo sem comentários da moderação. Por isso, convém explicar sobretudo porque algo não foi aceite.
+
 A janela de análise mostra o **Idioma definido** pela pessoa. Escrever nesse idioma quando se domina; caso contrário, em inglês. Os textos não são traduzidos.
 
 | Texto | Quem o pode ler |

@@ -5,6 +5,7 @@ import { validateCrop } from '../crops/validation';
 import { hasEffectiveCropFormChanges } from '../crops/cropFormChangeDetection';
 import { publicCropToCropFormData, buildPublicCropUpdatePayload } from '../crops/publicCropFormAdapter';
 import type { Crop, PublicCrop } from '../api/types';
+import { testMeasurements } from './helpers/measurements';
 
 const t = (key: string) => key;
 
@@ -39,9 +40,9 @@ describe('germination crop fields', () => {
   });
 
   it('detects edits to requirements and ignores their order', () => {
-    expect(hasEffectiveCropFormChanges({}, { germination_types: ['cold'] })).toBe(true);
-    expect(hasEffectiveCropFormChanges({ germination_types: ['cold', 'light'] }, { germination_types: ['light', 'cold'] })).toBe(false);
-    expect(hasEffectiveCropFormChanges({}, { germination_pretreatment: 'Chill' })).toBe(true);
+    expect(hasEffectiveCropFormChanges({}, { germination_types: ['cold'] }, testMeasurements())).toBe(true);
+    expect(hasEffectiveCropFormChanges({ germination_types: ['cold', 'light'] }, { germination_types: ['light', 'cold'] }, testMeasurements())).toBe(false);
+    expect(hasEffectiveCropFormChanges({}, { germination_pretreatment: 'Chill' }, testMeasurements())).toBe(true);
   });
 
   it('validates reversed ranges and fractional or negative days without blocking on short propagation', () => {
@@ -54,7 +55,7 @@ describe('germination crop fields', () => {
 
   it('keeps germination fields when editing a public crop', () => {
     const crop = { id: 1, name: 'Test', germination_days_min: 7, germination_days_max: 14, germination_types: ['light'], germination_pretreatment: 'Soak' } as PublicCrop;
-    const draft = publicCropToCropFormData(crop);
+    const draft = publicCropToCropFormData(crop, 'metric');
     const payload = buildPublicCropUpdatePayload(draft, 1);
     expect(payload).toMatchObject({ germination_days_min: 7, germination_days_max: 14, germination_types: ['light'], germination_pretreatment: 'Soak' });
   });
@@ -85,8 +86,8 @@ describe('germination crop fields', () => {
       stratification_days_min: 0, stratification_days_max: null,
       stratification_temperature_min_c: -5.5, stratification_temperature_max_c: null,
     } as const;
-    expect(hasEffectiveCropFormChanges({}, values)).toBe(true);
-    const payload = buildPublicCropUpdatePayload(publicCropToCropFormData({ id: 1, name: 'Test', ...values } as PublicCrop), 1);
+    expect(hasEffectiveCropFormChanges({}, values, testMeasurements())).toBe(true);
+    const payload = buildPublicCropUpdatePayload(publicCropToCropFormData({ id: 1, name: 'Test', ...values } as PublicCrop, 'metric'), 1);
     expect(payload).toMatchObject(values);
     const draft = { name: 'Test', ...values } as Crop;
     expect(validateCrop(draft, t).errors.stratification_days_min).toBeUndefined();

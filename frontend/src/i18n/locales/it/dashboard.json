@@ -69,14 +69,16 @@
     "dragCancelled": "Spostamento annullato.",
     "resetFilters": "Reimposta filtri",
     "invalidRange": "La data di fine deve essere successiva alla data di inizio.",
+    "invalidRangeState": "Intervallo non valido: la data di fine precede la data di inizio. Correggi le date nei filtri.",
     "noMatches": "Nessuna attività corrisponde a questi filtri. Reimposta i filtri per vedere tutte le attività.",
     "empty": "Nessuna attività ancora presente in questa stagione. Tieni traccia qui dei lavori imminenti.",
     "emptyColumn": "Nessuna attività",
     "showMore": "Mostra altre attività",
     "saveError": "Impossibile salvare lo stato. La modifica è stata annullata. Riprova.",
     "dragHint": {
-      "desktop": "Trascina le schede delle attività in un'altra colonna; sui dispositivi touch, tieni prima premuta una scheda. Puoi anche cambiare lo stato dal menu dell'attività.",
-      "mobile": "Cambia lo stato di un'attività dal suo menu. Sugli schermi più grandi puoi anche trascinare le attività.",
+      "desktop": "Trascina le attività da una colonna all’altra per cambiarne lo stato.",
+      "touch": "Tieni premuta un’attività, poi trascinala in un’altra colonna.",
+      "mobile": "Cambia lo stato di un’attività dal suo menu.",
       "saveError": "Impossibile nascondere definitivamente questo suggerimento. Riprova."
     }
   },

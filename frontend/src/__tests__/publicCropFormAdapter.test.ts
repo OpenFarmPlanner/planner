@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PublicCrop, Crop } from '../api/types';
 import { buildPublicCropEditChanges, buildPublicCropUpdatePayload, publicCropToCropFormData } from '../crops/publicCropFormAdapter';
+import { testMeasurements } from './helpers/measurements';
 
 const buildPublicCrop = (overrides: Partial<PublicCrop>): PublicCrop => ({
   id: 1,
@@ -17,16 +18,16 @@ const buildCropDraft = (overrides: Partial<Crop>): Crop => ({
 
 describe('publicCropToCropFormData', () => {
   it('edits the library recommendation as the form draft planning type and proposes only a change', () => {
-    const initial = publicCropToCropFormData(buildPublicCrop({ life_cycle: 'biennial', recommended_planning_type: '' }));
+    const initial = publicCropToCropFormData(buildPublicCrop({ life_cycle: 'biennial', recommended_planning_type: '' }), 'metric');
     expect(initial.planning_type).toBe('');
-    const changes = buildPublicCropEditChanges(initial, { ...initial, planning_type: 'perennial' }, 3);
+    const changes = buildPublicCropEditChanges(initial, { ...initial, planning_type: 'perennial' }, 3, testMeasurements());
     expect(changes.recommended_planning_type).toBe('perennial');
     expect(changes).not.toHaveProperty('life_cycle');
     expect(changes).not.toHaveProperty('planning_type');
   });
 
   it('preserves a biennial value through editing another public field', () => {
-    const form = publicCropToCropFormData(buildPublicCrop({ life_cycle: 'biennial', notes: 'Original' }));
+    const form = publicCropToCropFormData(buildPublicCrop({ life_cycle: 'biennial', notes: 'Original' }), 'metric');
     expect(form.life_cycle).toBe('biennial');
     const payload = buildPublicCropUpdatePayload({ ...form, notes: 'Updated' }, 3);
     expect(payload.life_cycle).toBe('biennial');
@@ -34,7 +35,7 @@ describe('publicCropToCropFormData', () => {
   });
 
   it('carries the crop species into the form but never into the update payload', () => {
-    const form = publicCropToCropFormData(buildPublicCrop({ crop_species: 42 }));
+    const form = publicCropToCropFormData(buildPublicCrop({ crop_species: 42 }), 'metric');
 
     expect(form.crop_species).toBe(42);
     expect(buildPublicCropUpdatePayload(form, 1)).not.toHaveProperty('crop_species');
@@ -48,7 +49,7 @@ describe('publicCropToCropFormData', () => {
       cultivation_type: 'direct_sowing',
       seed_rate_value: 12,
       seed_rate_unit: 'g/m²',
-    }));
+    }), 'metric');
 
     expect(form.distance_within_row_cm).toBe(30);
     expect(form.row_spacing_cm).toBe(40);
@@ -67,7 +68,7 @@ describe('publicCropToCropFormData', () => {
       row_spacing_cm: 41,
       sowing_depth_m: 0.02,
       sowing_depth_cm: 3,
-    }));
+    }), 'metric');
 
     expect(form.distance_within_row_cm).toBe(31);
     expect(form.row_spacing_cm).toBe(41);
@@ -75,7 +76,7 @@ describe('publicCropToCropFormData', () => {
   });
 
   it('defaults cultivation types to pre_cultivation when none are set', () => {
-    const form = publicCropToCropFormData(buildPublicCrop({}));
+    const form = publicCropToCropFormData(buildPublicCrop({}), 'metric');
 
     expect(form.cultivation_types).toEqual(['pre_cultivation']);
     expect(form.cultivation_type).toBe('pre_cultivation');
@@ -88,7 +89,7 @@ describe('publicCropToCropFormData', () => {
         direct_sowing: { value: 5, unit: 'seeds_per_m2' },
         pre_cultivation: { value: 7, unit: 'seeds_per_plant' },
       },
-    }));
+    }), 'metric');
 
     expect(form.seed_rate_direct_value).toBe(5);
     expect(form.seed_rate_direct_unit).toBe('seeds_per_m2');
@@ -97,7 +98,7 @@ describe('publicCropToCropFormData', () => {
   });
 
   it('carries the original-language notes into the public edit form', () => {
-    const form = publicCropToCropFormData(buildPublicCrop({ notes: 'Some notes' }));
+    const form = publicCropToCropFormData(buildPublicCrop({ notes: 'Some notes' }), 'metric');
 
     expect(form.notes).toBe('Some notes');
   });
@@ -110,7 +111,7 @@ describe('publicCropToCropFormData', () => {
         de: 'Original German notes',
         en: 'English notes',
       },
-    }));
+    }), 'metric');
 
     expect(form.notes).toBe('Original German notes');
   });
@@ -175,7 +176,7 @@ describe('buildPublicCropUpdatePayload', () => {
       },
       seed_rate_value: null,
       seed_rate_unit: null,
-    }));
+    }), 'metric');
 
     const payload = buildPublicCropUpdatePayload({ ...form, harvest_duration_days: 72 }, 3);
 
@@ -218,7 +219,7 @@ describe('buildPublicCropUpdatePayload', () => {
 
 it('retains official plant-health identities and prose while editing other public fields', () => {
   const plant_health = { entries: [{ name: 'Synthetic reference', catalogue_identity: '00000000-0000-4000-8000-000000000001' }] };
-  const form = publicCropToCropFormData(buildPublicCrop({ plant_health, pests_diseases: 'Early sowing protects against carrot fly.' }));
+  const form = publicCropToCropFormData(buildPublicCrop({ plant_health, pests_diseases: 'Early sowing protects against carrot fly.' }), 'metric');
   expect(form.plant_health).toEqual(plant_health);
   expect(buildPublicCropUpdatePayload({ ...form, notes: 'Other edit' }, 3)).toMatchObject({ plant_health, pests_diseases: 'Early sowing protects against carrot fly.' });
   expect(buildPublicCropUpdatePayload({ ...form, plant_health: { entries: [] } }, 3).plant_health).toEqual({ entries: [] });
@@ -227,13 +228,13 @@ it('retains official plant-health identities and prose while editing other publi
 describe('buildPublicCropEditChanges', () => {
   it('keeps the upper sowing depth when only the lower bound changes', () => {
     const initial = buildCropDraft({ sowing_depth_cm: 2, sowing_depth_max_cm: 5, light_requirement: [] });
-    expect(buildPublicCropEditChanges(initial, { ...initial, sowing_depth_cm: 3 }, 1))
+    expect(buildPublicCropEditChanges(initial, { ...initial, sowing_depth_cm: 3 }, 1, testMeasurements()))
       .toEqual({ sowing_depth_m: 0.03, sowing_depth_max_m: 0.05 });
   });
 
   it('sends an explicit clear for a previously populated field', () => {
-    const initial = publicCropToCropFormData(buildPublicCrop({ botanical_name: 'Vicia faba' }));
-    expect(buildPublicCropEditChanges(initial, { ...initial, botanical_name: '', light_requirement: [] }, 1))
+    const initial = publicCropToCropFormData(buildPublicCrop({ botanical_name: 'Vicia faba' }), 'metric');
+    expect(buildPublicCropEditChanges(initial, { ...initial, botanical_name: '', light_requirement: [] }, 1, testMeasurements()))
       .toEqual({ botanical_name: '' });
   });
 });

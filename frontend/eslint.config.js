@@ -19,6 +19,20 @@ const i18nPlugin = {
   },
 };
 
+// A spinner that appears in a button's icon slot crashes React on pages
+// translated by the browser (docs/i18n.md, "Browser translation").
+const conditionalSpinnerIcon = {
+  selector: 'JSXAttribute[name.name=/^(startIcon|endIcon)$/] :matches(ConditionalExpression, LogicalExpression) JSXOpeningElement[name.name="CircularProgress"]',
+  message: 'Use the Button props `loading` and `loadingPosition="start"` instead of a conditional spinner icon - it crashes on pages translated by the browser.',
+};
+
+const useDateFormatHelper = 'Format calendar dates with utils/dateFormat (numbers only, in the notation of the UI language).';
+const localeDateFormatting = [
+  'Property[key.name=/^(dateStyle|timeStyle)$/]',
+  'CallExpression[callee.property.name="toLocaleDateString"]',
+  'CallExpression[callee.property.name="toLocaleString"][callee.object.callee.name="Date"]',
+].map((selector) => ({ selector, message: useDateFormatHelper }));
+
 export default defineConfig([
   // ESLint 10 no longer implicitly skips every dotfolder/build-cache
   // directory the way earlier versions did — `.vite`'s prebundled deps
@@ -77,12 +91,7 @@ export default defineConfig([
         ],
       }],
 
-      // A spinner that appears in a button's icon slot crashes React on pages
-      // translated by the browser (docs/i18n.md, "Browser translation").
-      'no-restricted-syntax': ['error', {
-        selector: 'JSXAttribute[name.name=/^(startIcon|endIcon)$/] :matches(ConditionalExpression, LogicalExpression) JSXOpeningElement[name.name="CircularProgress"]',
-        message: 'Use the Button props `loading` and `loadingPosition="start"` instead of a conditional spinner icon - it crashes on pages translated by the browser.',
-      }],
+      'no-restricted-syntax': ['error', conditionalSpinnerIcon],
     },
   },
   {
@@ -106,6 +115,15 @@ export default defineConfig([
     ignores: ['src/**/__tests__/**', 'src/gantt-chart/**'],
     rules: {
       'i18n/no-hardcoded-ui-strings': 'error',
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/__tests__/**', 'src/utils/dateFormat.ts'],
+    rules: {
+      // Calendar dates are numbers in the notation of the UI language
+      // (docs/i18n.md, "Formatting").
+      'no-restricted-syntax': ['error', conditionalSpinnerIcon, ...localeDateFormatting],
     },
   },
   {

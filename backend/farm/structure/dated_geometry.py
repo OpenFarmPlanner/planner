@@ -45,6 +45,7 @@ from farm.services.growing_area_geometry import (
     GeometryFacts,
     GeometryResolution,
     ResolvedGeometry,
+    area_in_notation,
     area_kind,
     correct_version,
     geometry_view_date,
@@ -120,8 +121,8 @@ def _area_number(value: Decimal | None, kind: AreaKind) -> Any:
     if value is None:
         return None
     if kind == 'location':
-        return float(round(value, 2))
-    return str(value.quantize(Decimal('0.1')))
+        return float(area_in_notation(kind, value))
+    return str(area_in_notation(kind, value))
 
 
 class DatedGeometrySerializerMixin:
@@ -154,7 +155,7 @@ class DatedGeometrySerializerMixin:
 
 
 def _geometry_block(entry: ResolvedGeometry, as_of: date, recorded: bool) -> dict[str, Any]:
-    return {
+    block = {
         'as_of': as_of,
         'status': entry.status,
         'assignable': entry.assignable,
@@ -169,6 +170,12 @@ def _geometry_block(entry: ResolvedGeometry, as_of: date, recorded: bool) -> dic
         # Present measurements shown for a date without recorded geometry.
         'reference': not recorded,
     }
+    if entry.kind == 'bed':
+        # Widths by date for plans on other days than ``as_of`` (bed metres, #2362).
+        block['width_history'] = [
+            {'effective_from': day, 'width_m': width} for day, width in entry.width_history
+        ]
+    return block
 
 
 _GEOMETRY_KEYS = ('length_m', 'width_m', 'area_sqm')

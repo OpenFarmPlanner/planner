@@ -7,10 +7,12 @@ import type { BedCapacityConflict } from '../api/types';
 import { AreaValidationDialog } from '../components/planting-plans/AreaValidationDialog';
 import { firmAreaShortage } from '../planting-plans/bedCapacityStatus';
 import { shiftedOccupancyPlan } from '../planting-plans/calendarMoveCapacity';
+import { fittingPlanArea, planAreaInput } from '../planting-plans/planAreaPlants';
 import { toOperationalPlan } from '../planting-plans/operationalDates';
 import { parseIsoDate } from '../utils/isoDate';
+import type { Measurements } from '../utils/measurements';
 import { getMovedPlanDates, type GanttTask } from './ganttChartUtils';
-import { formatAreaM2 } from './plantingPlansUtils';
+import { formatPlanArea } from './plantingPlansUtils';
 import {
   areaCapacityFromResponse,
   areaValidationAcceptedArea,
@@ -95,7 +97,7 @@ interface UseCalendarMoveCapacityOptions {
   beds: readonly Bed[];
   plantingPlans: PlantingPlan[];
   setPlantingPlans: Dispatch<SetStateAction<PlantingPlan[]>>;
-  numberLocale: string;
+  measurements: Measurements;
   t: TFunction;
   /** After a stored move, e.g. to refresh the overlaps of other plans on the bed. */
   onSaved: () => void;
@@ -119,7 +121,7 @@ export interface CalendarMoveCapacity {
  * dropped position until the grower uses the remaining area or cancels, which restores it.
  */
 export function useCalendarMoveCapacity({
-  beds, plantingPlans, setPlantingPlans, numberLocale, t, onSaved, onFailed,
+  beds, plantingPlans, setPlantingPlans, measurements, t, onSaved, onFailed,
 }: UseCalendarMoveCapacityOptions): CalendarMoveCapacity {
   const [dragPreview, setDragPreview] = useState<CalendarDragPreview | null>(null);
   const [dialogState, setDialogState] = useState<AreaValidationDialogState | null>(null);
@@ -142,9 +144,9 @@ export function useCalendarMoveCapacity({
     const shortage = firmAreaShortage(onBed, bed, dragPreview.planId);
     return shortage === null ? null : {
       planId: dragPreview.planId,
-      label: t('ganttChart:capacity.moveShortage', { area: formatAreaM2(shortage, numberLocale) }),
+      label: t('ganttChart:capacity.moveShortage', { area: formatPlanArea(shortage, measurements) }),
     };
-  }, [beds, dragPreview, numberLocale, plantingPlans, t]);
+  }, [beds, dragPreview, measurements, plantingPlans, t]);
 
   const restore = useCallback((original: PlantingPlan): void => {
     setPlantingPlans(previous => previous.map(entry => (entry.id === original.id ? original : entry)));
@@ -191,15 +193,16 @@ export function useCalendarMoveCapacity({
     try {
       // Dates and the reduced area go in one checked write; the server converts the plants.
       await save(pending, {
-        ...pending.payload, area_input_value: areaValidationAcceptedArea(current), area_input_unit: 'M2',
+        ...pending.payload,
+        ...planAreaInput(fittingPlanArea(areaValidationAcceptedArea(current), measurements.system), true),
       });
     } finally {
       committingRef.current = false;
     }
-  }, [save]);
+  }, [measurements.system, save]);
 
   const dialog = dialogState ? (
-    <AreaValidationDialog dialog={dialogState} numberLocale={numberLocale} onClose={cancel} onCommit={applyAcceptedArea} />
+    <AreaValidationDialog dialog={dialogState} onClose={cancel} onCommit={applyAcceptedArea} />
   ) : null;
 
   return { handleTaskDragPreview, dragPreview, dragConflict, commitMove, dialog };

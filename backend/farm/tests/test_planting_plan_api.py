@@ -867,6 +867,12 @@ def test_plan_list_carries_the_recorded_bed_width_at_the_planting_date():
     assert {name: widths[plan.pk] for name, plan in plans.items()} == {
         'before': None, 'first': 0.8, 'widened': 1.2, 'unmeasured': None, 'no bed': None,
     }
+    # The bed list carries the same history, for a plan date that is not saved yet.
+    geometry = client.get(f'/openfarmplanner/api/beds/{bed.pk}/').json()['geometry']
+    assert geometry['width_history'] == [
+        {'effective_from': '2026-01-01', 'width_m': 0.8},
+        {'effective_from': '2027-01-01', 'width_m': 1.2},
+    ]
 
 
 @pytest.mark.django_db
@@ -1407,8 +1413,16 @@ def _grow_plan_by_a_row(client, plan: dict, row: dict) -> dict:
 
 
 @pytest.mark.django_db
-def test_a_drawn_plan_grows_row_by_row_and_every_step_undoes_and_redoes_in_order():
-    """Rows drawn one after another extend the saved plan; Undo removes the last row (#2670)."""
+@pytest.mark.parametrize('microsecond', [123456, 400])
+def test_a_drawn_plan_grows_row_by_row_and_every_step_undoes_and_redoes_in_order(
+    monkeypatch, microsecond,
+):
+    """Rows drawn one after another extend the saved plan; Undo removes the last row (#2670).
+
+    Snapshots cut times to milliseconds: 400 µs is written as ".000Z", and as "Z" once restored.
+    """
+    now = timezone.now
+    monkeypatch.setattr(timezone, 'now', lambda: now().replace(microsecond=microsecond))
     client, project, crop, bed = _inheritance_fixture('grow-by-rows')
     today = timezone.localdate()
     season = Season.objects.create(

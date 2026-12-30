@@ -1,0 +1,28 @@
+id = "3233-partial-decision-in-conversation"
+category = "fixed"
+highlight = false
+link = "/app/crop-library?view=contributions"
+
+[text.de]
+summary = "Bei teilweise angenommenen Beiträgen zeigt das Gespräch jetzt immer, welche Felder übernommen wurden und welche nicht."
+
+[text.en]
+summary = "For partially approved contributions, the conversation now always shows which fields were applied and which were not."
+
+[text.fr]
+summary = "Pour une contribution partiellement approuvée, la conversation indique désormais toujours les champs appliqués ou non."
+
+[text.es]
+summary = "En contribuciones aprobadas parcialmente, la conversación muestra ahora siempre qué campos se aplicaron y cuáles no."
+
+[text.it]
+summary = "Per i contributi parzialmente approvati, la conversazione mostra ora sempre quali campi sono stati applicati e quali no."
+
+[text.pt]
+summary = "Em contribuições parcialmente aprovadas, a conversa mostra agora sempre que campos foram aplicados e quais não."
+
+[text.nl]
+summary = "Bij deels goedgekeurde bijdragen toont het gesprek nu altijd welke velden zijn toegepast en welke niet."
+
+[text.sv]
+summary = "För delvis godkända bidrag visar samtalet nu alltid vilka fält som har tillämpats och vilka som inte har det."

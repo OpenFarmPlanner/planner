@@ -15,6 +15,7 @@ import {
   stripValuesMatchingBaseline,
 } from '../crops/varietyValueSource';
 import type { Crop, CropTimingWindow } from '../api/types';
+import { testMeasurements } from './helpers/measurements';
 
 describe('isEmptyCropValue', () => {
   it('treats null, undefined, empty string and empty arrays as empty', () => {
@@ -82,27 +83,27 @@ describe('getVarietyOwnValueSource', () => {
 
   it('returns null when the crop has no variety', () => {
     const crop: Partial<Crop> = { name: 'Karotte', variety: '', row_spacing_cm: 40 };
-    expect(getVarietyOwnValueSource(crop, speciesCrop, 'row_spacing_cm')).toBeNull();
+    expect(getVarietyOwnValueSource(crop, speciesCrop, 'row_spacing_cm', testMeasurements())).toBeNull();
   });
 
   it('returns null when there is no species crop to compare against', () => {
     const crop: Partial<Crop> = { name: 'Karotte', variety: 'Nantaise', row_spacing_cm: 40 };
-    expect(getVarietyOwnValueSource(crop, null, 'row_spacing_cm')).toBeNull();
+    expect(getVarietyOwnValueSource(crop, null, 'row_spacing_cm', testMeasurements())).toBeNull();
   });
 
   it('returns null when the variety value is empty (falls back to the crop value)', () => {
     const crop: Partial<Crop> = { name: 'Karotte', variety: 'Nantaise', row_spacing_cm: undefined };
-    expect(getVarietyOwnValueSource(crop, speciesCrop, 'row_spacing_cm')).toBeNull();
+    expect(getVarietyOwnValueSource(crop, speciesCrop, 'row_spacing_cm', testMeasurements())).toBeNull();
   });
 
   it('returns null when the variety value matches the crop value', () => {
     const crop: Partial<Crop> = { name: 'Karotte', variety: 'Nantaise', row_spacing_cm: 30 };
-    expect(getVarietyOwnValueSource(crop, speciesCrop, 'row_spacing_cm')).toBeNull();
+    expect(getVarietyOwnValueSource(crop, speciesCrop, 'row_spacing_cm', testMeasurements())).toBeNull();
   });
 
   it('returns "ownValue" when the variety overrides the crop value', () => {
     const crop: Partial<Crop> = { name: 'Karotte', variety: 'Nantaise', row_spacing_cm: 40 };
-    expect(getVarietyOwnValueSource(crop, speciesCrop, 'row_spacing_cm')).toBe('ownValue');
+    expect(getVarietyOwnValueSource(crop, speciesCrop, 'row_spacing_cm', testMeasurements())).toBe('ownValue');
   });
 });
 
@@ -145,8 +146,8 @@ describe('stripValuesMatchingBaseline', () => {
     expect(buildInheritedValueBaseline({ ...variety, general_crop: 1, plant_health: null,
       inherited_fields: ['plant_health'], effective_values: { plant_health: selection } }).plant_health).toBeUndefined();
     expect(stripValuesMatchingBaseline(variety, { plant_health: selection }, emptyValueFor).plant_health).toEqual(selection);
-    expect(getVarietyOwnValueSource(variety, parent, 'plant_health')).toBe('ownValue');
-    expect(getVarietyOwnValueSource({ ...variety, plant_health: null }, parent, 'plant_health')).toBeNull();
+    expect(getVarietyOwnValueSource(variety, parent, 'plant_health', testMeasurements())).toBe('ownValue');
+    expect(getVarietyOwnValueSource({ ...variety, plant_health: null }, parent, 'plant_health', testMeasurements())).toBeNull();
   });
 
   it('keeps planning_type raw for inheritance rendering and preserves explicit overrides', () => {
@@ -161,8 +162,8 @@ describe('stripValuesMatchingBaseline', () => {
       effective_values: { planning_type: 'perennial' },
     }).planning_type).toBeUndefined();
     expect(stripValuesMatchingBaseline(variety, { planning_type: 'perennial' }, emptyValueFor).planning_type).toBe('perennial');
-    expect(getVarietyOwnValueSource(variety, parent, 'planning_type')).toBe('ownValue');
-    expect(getVarietyOwnValueSource({ ...variety, planning_type: '' }, parent, 'planning_type')).toBeNull();
+    expect(getVarietyOwnValueSource(variety, parent, 'planning_type', testMeasurements())).toBe('ownValue');
+    expect(getVarietyOwnValueSource({ ...variety, planning_type: '' }, parent, 'planning_type', testMeasurements())).toBeNull();
   });
 
   it('clears a field that still matches the baseline', () => {

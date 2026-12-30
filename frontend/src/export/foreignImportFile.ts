@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import type { SpreadsheetTable } from '../crops/spreadsheetFile';
+import { metricUnit } from '../utils/measurements';
 
 /** Error codes of a file that belongs elsewhere, instead of a readable list. */
 export const FOREIGN_FILE_CODES = {
@@ -33,6 +34,11 @@ export const GROWING_AREA_ONLY_COLUMNS = {
 
 export type GrowingAreaOnlyColumn = keyof typeof GROWING_AREA_ONLY_COLUMNS;
 
+/** The heading of one of the columns above; files always hold metric values. */
+export const growingAreaOnlyHeader = (t: TFunction, column: GrowingAreaOnlyColumn): string => (
+  t(GROWING_AREA_ONLY_COLUMNS[column].labelKey, { unit: metricUnit('length', t) })
+);
+
 /** Every alias of the columns above with the field it names. */
 export const growingAreaOnlyAliases = (): [string, GrowingAreaOnlyColumn][] => (
   (Object.keys(GROWING_AREA_ONLY_COLUMNS) as GrowingAreaOnlyColumn[]).flatMap(
@@ -49,7 +55,7 @@ export function growingAreaOnlyColumns(translators: readonly TFunction[]): (head
   const lookup = new Map<string, GrowingAreaOnlyColumn>(growingAreaOnlyAliases());
   for (const column of Object.keys(GROWING_AREA_ONLY_COLUMNS) as GrowingAreaOnlyColumn[]) {
     for (const t of translators) {
-      lookup.set(normalizeHeader(String(t(GROWING_AREA_ONLY_COLUMNS[column].labelKey))), column);
+      lookup.set(normalizeHeader(growingAreaOnlyHeader(t, column)), column);
     }
   }
   return header => lookup.get(normalizeHeader(header)) ?? null;

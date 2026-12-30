@@ -6,6 +6,12 @@ import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import type { PortableOffer, PortablePackage } from '../crops/supplierOffers';
 import { formatHistoryChangeValue } from './cropsHistoryUtils';
 import type { ImportDiffEntry } from './cropsPageUtils';
+import { createMeasurements, type Measurements } from '../utils/measurements';
+
+/** Files are metric, so the preview and its errors name their values in metric units. */
+export const importMeasurements = (t: TFunction<'crops'>): Measurements => (
+  createMeasurements('metric', getActiveFormattingLocale(), t as TFunction)
+);
 
 /** Preview lines for the supplier offers, packages and selection of a portable file (#2000). */
 type ImportDiffChange = ImportDiffEntry;
@@ -20,7 +26,7 @@ const STATUS_OPTIONS: Record<string, Record<string, string>> = {
 
 const formatOfferValue = (field: string, value: unknown, t: TFunction<'crops'>): string => {
   const option = typeof value === 'string' ? STATUS_OPTIONS[field]?.[value] : undefined;
-  return option ? t(option) : formatHistoryChangeValue(value, field, t);
+  return option ? t(option) : formatHistoryChangeValue(value, field, t, importMeasurements(t));
 };
 
 const packagePrice = (value: unknown): unknown => (
@@ -38,7 +44,7 @@ const formatPrice = (price: unknown, currency: unknown, t: TFunction<'crops'>): 
 };
 
 const formatPackageSize = (value: unknown, t: TFunction<'crops'>): string => (
-  formatPackageSizes(typeof value === 'object' && value !== null ? [value as PortablePackage] : [], t)
+  formatPackageSizes(typeof value === 'object' && value !== null ? [value as PortablePackage] : [], t, importMeasurements(t))
 );
 
 export const isOfferDiffChange = (change: ImportDiffChange): boolean => (

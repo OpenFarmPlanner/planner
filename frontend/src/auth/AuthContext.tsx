@@ -27,6 +27,8 @@ import { toAppRelativePathname } from "../i18n/routeLanguage";
 import { clearApiResponseCache } from "../api/responseCache";
 import { AccountHintsProvider } from "./AccountHintsProvider";
 import { WhatsNewProvider } from "../whatsNew/WhatsNewProvider";
+import { resolveUnitSystem } from "../hooks/useUnitSystem";
+import { setActiveUnitSystem } from "../utils/activeUnitSystem";
 
 const GUEST_DEMO_SESSION_KEY = 'guestDemoSessionId';
 // Every language version of every registered public page (seoConfig.ts).
@@ -243,6 +245,9 @@ export function AuthProvider({
     window.addEventListener("storage", handleStorageChange);
     return () => window.removeEventListener("storage", handleStorageChange);
   }, [isGuestDemo]);
+
+  const unitSystem = resolveUnitSystem(user, activeProjectId);
+  useEffect(() => setActiveUnitSystem(unitSystem), [unitSystem]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

@@ -655,6 +655,32 @@ describe('GanttChartPage', () => {
     expect(latestProps?.onTaskUpdate).toBeUndefined();
   });
 
+  it.each([
+    ['2026-04-15', 'Ist 14 Tage später'],
+    ['2026-04-02', 'Ist 1 Tag später'],
+    ['2026-03-23', 'Ist 9 Tage früher'],
+  ])('names the deviation of a start recorded on %s in the planned-start tooltip row (#2597)', async (actual, deviation) => {
+    mocks.planList.mockResolvedValue({
+      data: {
+        results: [{
+          id: 10, crop: 5, crop_name: 'Salat', bed: 3, planting_date: '2026-04-01', harvest_date: '2026-06-01',
+          actual_sowing_date: actual, operational_start_date: actual, operational_harvest_start_date: '2026-06-01',
+        }],
+      },
+    });
+    mocks.cropList.mockResolvedValue({ data: { results: [{ id: 5, name: 'Salat' }] } });
+
+    render(
+      <MemoryRouter>
+        <FocusManagerProvider><CommandProvider>
+          <GanttChartPage />
+        </CommandProvider></FocusManagerProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText(new RegExp(`Geplanter Beginn: 1\\.4\\.2026 \\(${deviation}\\)`))).toBeInTheDocument();
+  });
+
   it('uses the month timeline by default and ignores legacy standalone timeline storage', async () => {
     window.localStorage.setItem(TIMELINE_VIEW_MODE_STORAGE_KEY, 'day');
     mocks.planList.mockResolvedValue({
@@ -1778,6 +1804,24 @@ describe('GanttChartPage', () => {
         planting_date: '2026-04-05', area_input_value: 12, area_input_unit: 'M2',
       }), { checkBedArea: true });
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it.each([
+      // 50 ft², which `area_input_value` would refuse, and a metric area finer than 0.01 m².
+      [4.645152, { area_usage_sqm: 4.645152 }],
+      [3.336, { area_input_value: 3.33, area_input_unit: 'M2' }],
+    ])('accepts a remaining area of %s m²', async (remaining, sent) => {
+      mocks.planList.mockResolvedValue({ data: { results: [{ ...initialPlan, area_usage_sqm: 20 }] } });
+      mocks.cropList.mockResolvedValue({ data: { results: [{ id: 5, name: 'Salat' }] } });
+      mocks.planUpdate
+        .mockRejectedValueOnce(capacityConflict(remaining))
+        .mockResolvedValueOnce({ data: { ...initialPlan, planting_date: '2026-04-05' } });
+
+      await renderAndDropGrowthBar();
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Restfläche übernehmen' }));
+
+      await waitFor(() => expect(mocks.planUpdate).toHaveBeenCalledTimes(2));
+      expect(mocks.planUpdate).toHaveBeenLastCalledWith(10, expect.objectContaining(sent), { checkBedArea: true });
     });
 
     it('restores the stored dates when the pending move is cancelled', async () => {

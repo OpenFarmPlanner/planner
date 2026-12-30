@@ -19,8 +19,8 @@
     "nutrientDemand": "Fabbisogno nutritivo",
     "growthDaysMin": "Durata della coltura min",
     "growthDaysMax": "Durata della coltura max",
-    "yieldMin": "Resa/m² min",
-    "yieldMax": "Resa/m² max",
+    "yieldMin": "Resa/{{area}} min",
+    "yieldMax": "Resa/{{area}} max",
     "toggle": "Filtri",
     "reset": "Reimposta filtri",
     "openAdvanced": "Apri filtri avanzati",
@@ -100,11 +100,7 @@
     "units": {
       "days": "giorni",
       "years": "anni",
-      "centimeters": "cm",
-      "grams": "g",
-      "kilograms": "kg",
-      "kgPerSqm": "kg/m²",
-      "kgPerPlant": "kg per pianta",
+      "kgPerPlant": "{{unit}} per pianta",
       "percent": "%"
     },
     "boolean": {
@@ -112,18 +108,18 @@
       "no": "No"
     },
     "seedUnits": {
-      "gPerSqm": "g / m²",
-      "gPerRunningMeter": "g / m lineare",
-      "seedsPerSqm": "semi / m²",
+      "gPerSqm": "{{weight}} / {{area}}",
+      "gPerRunningMeter": "{{weight}} / m lineare",
+      "seedsPerSqm": "semi / {{area}}",
       "seedsPerRunningMeter": "semi / m lineare",
+      "seedsPerRunningFoot": "semi / {{length}}",
       "seedsPerPlant": "semi / pianta"
     },
     "packageUnits": {
-      "grams": "g",
       "seeds": "semi"
     },
     "seedingRequirementTypes": {
-      "perSqm": "/ m²",
+      "perSqm": "/ {{area}}",
       "perPlant": "/ pianta"
     }
   },
@@ -287,33 +283,37 @@
     "propagationDurationDaysError": "La durata in vivaio deve essere ≥ 0",
     "yieldUnit": "Unità di resa",
     "defaultHarvestUnit": "Unità di raccolta predefinita",
-    "averageHarvestPieceWeight": "Peso medio (g per pezzo)",
-    "averageHarvestBunchWeight": "Peso medio (g per mazzo)",
+    "averageHarvestPieceWeight": "Peso medio ({{unit}} per pezzo)",
+    "averageHarvestBunchWeight": "Peso medio ({{unit}} per mazzo)",
     "harvestWeightError": "Inserisci un peso positivo con al massimo tre decimali oppure lascia il campo vuoto.",
     "harvestUnits": {
-      "kg": "Chilogrammi (kg)",
-      "g": "Grammi (g)",
+      "kg": "Chilogrammi ({{unit}})",
+      "lb": "Libbre ({{unit}})",
+      "g": "Grammi ({{unit}})",
+      "oz": "Once ({{unit}})",
       "piece": "Pezzi",
       "bunch": "Mazzi"
     },
     "yieldUnitPerPlant": "Per pianta",
-    "yieldUnitPerSqm": "Per m²",
+    "yieldUnitPerSqm": "Per {{area}}",
     "expectedYield": "Resa prevista",
-    "expectedYieldPerSqm": "Resa prevista (kg/m²)",
-    "expectedYieldPerPlant": "Resa prevista (kg per pianta)",
+    "expectedYieldPerSqm": "Resa prevista ({{unit}})",
+    "expectedYieldPerPlant": "Resa prevista ({{unit}} per pianta)",
     "expectedYieldChooseUnit": "Scegli prima l'unità di resa.",
-    "expectedYieldPlaceholder": "es. 3,5",
+    "expectedYieldPlaceholder": "es. {{value}}",
     "expectedYieldError": "La resa prevista deve essere ≥ 0",
-    "distanceWithinRowCm": "Distanza sulla fila (cm)",
-    "distanceWithinRowCmPlaceholder": "es. 40",
+    "distanceWithinRowCm": "Distanza sulla fila ({{unit}})",
+    "distanceWithinRowCmPlaceholder": "es. {{value}}",
     "distanceWithinRowCmError": "La distanza deve essere ≥ 0",
-    "rowSpacingCm": "Distanza tra le file (cm)",
-    "rowSpacingCmPlaceholder": "es. 60",
+    "rowSpacingCm": "Distanza tra le file ({{unit}})",
+    "rowSpacingCmPlaceholder": "es. {{value}}",
     "rowSpacingCmError": "La distanza tra le file deve essere ≥ 0",
-    "sowingDepthCm": "Profondità di semina (cm)",
+    "sowingDepthCm": "Profondità di semina ({{unit}})",
     "sowingDepthCmError": "La profondità di semina deve essere ≥ 0",
-    "sowingDepthMinCm": "Profondità di semina da (cm)",
-    "sowingDepthMaxCm": "Profondità di semina a (cm)",
+    "sowingDepthMinCm": "Profondità di semina da ({{unit}})",
+    "sowingDepthMaxCm": "Profondità di semina a ({{unit}})",
+    "canopyDiameter": "Diametro della pianta ({{unit}})",
+    "canopyDiameterError": "Inserisci almeno {{limit}} o lascia il campo vuoto.",
     "sowingDepthRangeError": "Il massimo deve essere almeno pari al minimo.",
     "displayColor": "Colore visualizzato",
     "displayColorError": "Formato colore non valido (usa #RRGGBB).",
@@ -342,7 +342,6 @@
     "thousandKernelWeightInvalidNumber": "Inserisci un numero valido, es. 3,9",
     "packageSizeLabel": "Formato della confezione",
     "addSeedPackage": "Aggiungi formato della confezione",
-    "packageSizeHelp": "Formato della confezione in grammi.",
     "packageSizeError": "Il formato della confezione deve essere ≥ 0",
     "sowingCalculationSafetyPercentLabel": "Maggiorazione di sicurezza delle sementi (%)",
     "sowingCalculationSafetyPercentPlaceholder": "es. 10",
@@ -358,7 +357,6 @@
     "seedRatePreCultivationValue": "Trapianto: quantità",
     "seedRatePreCultivationUnit": "Trapianto: unità",
     "packageUnitLabel": "Unità della confezione",
-    "packageUnitGram": "g",
     "packageUnitSeeds": "semi",
     "displayColorAria": "Colore della coltura",
     "botanicalName": "Nome latino",
@@ -529,7 +527,6 @@
       "noMatchingPackageSizes": "Nessun formato di confezione adatto al fabbisogno totale calcolato. Verifica i formati registrati per il fornitore."
     },
     "unitSeeds": "semi",
-    "unitGrams": "g",
     "columns": {
       "crop": "Coltura",
       "supplier": "Fornitore",
@@ -581,7 +578,7 @@
     "detailColumns": {
       "area": "Superficie coltivata",
       "plantingDate": "Data di trapianto",
-      "areaM2": "Superficie (m²)",
+      "areaM2": "Superficie ({{unit}})",
       "plantCount": "Quantità"
     },
     "contextMenu": {
@@ -1172,24 +1169,12 @@
         "yes": "Sì",
         "no": "No"
       },
-      "seedUnits": {
-        "g_per_m2": "g / m²",
-        "g_per_lfm": "g / m lineare",
-        "seeds_per_m2": "semi / m²",
-        "seeds_per_lfm": "semi / m lineare",
-        "seeds_per_plant": "semi / pianta"
-      },
       "packageUnits": {
-        "g": "g",
         "seeds": "semi"
       },
       "harvestMethods": {
         "perPlant": "Per pianta",
-        "perSqm": "Per m²"
-      },
-      "seedingRequirementTypes": {
-        "perSqm": "/ m²",
-        "perPlant": "/ pianta"
+        "perSqm": "Per {{area}}"
       },
       "statusValues": {
         "draft": "Bozza",
@@ -1431,6 +1416,10 @@
       "republishTooltip": "Pubblica di nuovo nella biblioteca la voce ritirata.",
       "updateProposal": "Aggiorna proposta",
       "updateProposalTooltip": "Hai nuove modifiche locali. Inviale per aggiornare la tua proposta in esame.",
+      "valuesNotAccepted_one": "{{count}} valore non accettato",
+      "valuesNotAccepted_many": "{{count}} valori non accettati",
+      "valuesNotAccepted_other": "{{count}} valori non accettati",
+      "valuesNotAcceptedTooltip": "La moderazione non ha accettato alcuni valori proposti. Conservali solo localmente, prendi i valori della biblioteca o proponili di nuovo.",
       "speciesReview": "Verifica specie coltivata",
       "speciesReviewTooltip": "La biblioteca delle colture ha modificato la specie coltivata di questa coltura. Decidi se applicare la modifica."
     },
@@ -2347,14 +2336,14 @@
           "propagation_duration_days": "Durata in vivaio (giorni)",
           "harvest_method": "Unità di resa",
           "expected_yield": "Resa prevista",
-          "distance_within_row_m": "Distanza sulla fila (m)",
-          "row_spacing_m": "Distanza tra le file (m)",
-          "sowing_depth_m": "Profondità di semina (m)",
-          "distance_within_row_cm": "Distanza sulla fila (cm)",
-          "row_spacing_cm": "Distanza tra le file (cm)",
-          "sowing_depth_cm": "Profondità di semina (cm)",
-          "sowing_depth_max_m": "Profondità di semina fino a (m)",
-          "sowing_depth_max_cm": "Profondità di semina a (cm)",
+          "distance_within_row_m": "Distanza sulla fila ({{unit}})",
+          "row_spacing_m": "Distanza tra le file ({{unit}})",
+          "sowing_depth_m": "Profondità di semina ({{unit}})",
+          "distance_within_row_cm": "Distanza sulla fila ({{unit}})",
+          "row_spacing_cm": "Distanza tra le file ({{unit}})",
+          "sowing_depth_cm": "Profondità di semina ({{unit}})",
+          "sowing_depth_max_m": "Profondità di semina fino a ({{unit}})",
+          "sowing_depth_max_cm": "Profondità di semina a ({{unit}})",
           "seed_rate_value": "Dose di semina",
           "seed_rate_unit": "Unità della dose di semina",
           "seed_rate_by_cultivation": "Dose di semina per tipo di coltivazione",
@@ -2382,9 +2371,9 @@
           "direct_sowing": "Semina diretta",
           "per_plant": "Per pianta",
           "per_sqm": "Per metro quadrato",
-          "g_per_m2": "g/m²",
-          "g_per_lfm": "g/m lineare",
-          "seeds_per_m2": "Semi/m²",
+          "g_per_m2": "{{weight}}/{{area}}",
+          "g_per_lfm": "{{weight}}/m lineare",
+          "seeds_per_m2": "Semi/{{area}}",
           "seeds_per_lfm": "Semi/m lineare",
           "seeds_per_plant": "Semi/pianta"
         },
@@ -2640,6 +2629,9 @@
       "proposalWithdrawn": "La tua proposta in attesa è stata ritirata perché i valori corrispondono di nuovo alla voce della biblioteca.",
       "proposalNoOp": "Nessuna modifica da inviare: i valori corrispondono già alla voce della biblioteca.",
       "goesToReview": "inviato per l'esame",
+      "notAccepted": "proposta non accettata",
+      "moderatorNote": "Feedback della moderazione: {{note}}",
+      "proposeAgain": "Proponi di nuovo",
       "ownUnusedEntryHint": "subito (propria voce non utilizzata)",
       "summaryPushMixed_one": "{{count}} valore verrà condiviso, di cui {{review}} per l'esame",
       "summaryPushMixed_many": "{{count}} valori verranno condivisi, di cui {{review}} per l'esame",
@@ -2996,11 +2988,11 @@
       },
       "groups": {
         "cultivation": "Tipo di coltivazione",
-        "germination_temperature_optimal": "Temperatura ottimale di germinazione (°C)",
+        "germination_temperature_optimal": "Temperatura ottimale di germinazione ({{unit}})",
         "germination_days": "Tempo di germinazione (giorni)",
         "stratification_days": "Durata della stratificazione (giorni)",
-        "stratification_temperature": "Temperatura di stratificazione (°C)",
-        "sowing_depth": "Profondità di semina (cm)",
+        "stratification_temperature": "Temperatura di stratificazione ({{unit}})",
+        "sowing_depth": "Profondità di semina ({{unit}})",
         "seed_rate": "Quantità di sementi",
         "seeding_requirement": "Fabbisogno di sementi"
       },
@@ -3630,14 +3622,14 @@
       "stratificationTemperature": "Temperatura di stratificazione"
     },
     "title": "Germinazione",
-    "optimalTemperature": "Temperatura ottimale di germinazione (°C)",
+    "optimalTemperature": "Temperatura ottimale di germinazione ({{unit}})",
     "days": "Tempo di germinazione (giorni)",
     "from": "Da",
     "to": "A",
     "fields": {
-      "germination_temperature_optimal_min_c": "Temperatura ottimale di germinazione da (°C)",
-      "germination_temperature_optimal_max_c": "Temperatura ottimale di germinazione a (°C)",
-      "germination_temperature_min_c": "Temperatura minima di germinazione (°C)",
+      "germination_temperature_optimal_min_c": "Temperatura ottimale di germinazione da ({{unit}})",
+      "germination_temperature_optimal_max_c": "Temperatura ottimale di germinazione a ({{unit}})",
+      "germination_temperature_min_c": "Temperatura minima di germinazione ({{unit}})",
       "germination_days_min": "Tempo di germinazione da (giorni)",
       "germination_days_max": "Tempo di germinazione a (giorni)",
       "germination_types": "Tipo di germinazione",
@@ -3646,8 +3638,8 @@
       "germination_light_requirement": "Luce per la germinazione",
       "stratification_days_min": "Durata della stratificazione da (giorni)",
       "stratification_days_max": "Durata della stratificazione a (giorni)",
-      "stratification_temperature_min_c": "Temperatura di stratificazione da (°C)",
-      "stratification_temperature_max_c": "Temperatura di stratificazione a (°C)",
+      "stratification_temperature_min_c": "Temperatura di stratificazione da ({{unit}})",
+      "stratification_temperature_max_c": "Temperatura di stratificazione a ({{unit}})",
       "propagation_duration_days": "Durata in vivaio (giorni)"
     },
     "types": {
@@ -3661,7 +3653,7 @@
     "invalidRange": "Il massimo deve essere almeno pari al minimo.",
     "unknown": "Sconosciuto",
     "stratificationDays": "Durata della stratificazione (giorni)",
-    "stratificationTemperature": "Temperatura di stratificazione (°C)",
+    "stratificationTemperature": "Temperatura di stratificazione ({{unit}})",
     "legacyConflict": "I requisiti di germinazione precedenti sono in conflitto. Scegli il pretrattamento termico e il fabbisogno di luce appropriati. I valori originali vengono conservati fino alla risoluzione.",
     "values": {
       "germination_temperature_requirement": {
@@ -3754,8 +3746,8 @@
     "add": "Aggiungi modello",
     "edit": "Modifica modello",
     "delete": "Elimina modello",
-    "empty": "Nessun modello di attività ancora presente.",
-    "hint": "I modelli creano singole attività per le serie di questa coltura.",
+    "empty": "Nessun modello di attività ancora presente. Le attività di vivaio, semina, trapianto e raccolta vengono create automaticamente dalle serie. I modelli servono per lavori aggiuntivi.",
+    "hint": "I modelli creano attività aggiuntive per le serie di questa coltura. Le attività di vivaio, semina, trapianto e raccolta vengono create automaticamente.",
     "loadError": "Impossibile caricare i modelli.",
     "saveError": "Impossibile salvare il modello.",
     "reference": "Evento di riferimento",

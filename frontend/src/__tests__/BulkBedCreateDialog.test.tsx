@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Bed, Field } from '../api/types';
 import { BulkBedCreateDialog } from '../components/hierarchy/BulkBedCreateDialog';
 import type { BedDimensions } from '../components/hierarchy/utils/bedDimensions';
+import { UsCustomaryProject } from './helpers/unitSystem';
 import { translatePage } from '../test-utils/translatePage';
 
 vi.mock('../i18n', () => ({
@@ -11,6 +12,7 @@ vi.mock('../i18n', () => ({
       if (key === 'dialogs.bulkCreateBeds.defaultFirstName') return 'Beet 1';
       return options && 'count' in options ? `${key}:${String(options.count)}` : key;
     },
+    i18n: { language: 'de' },
   }),
 }));
 
@@ -160,6 +162,24 @@ describe('BulkBedCreateDialog', () => {
         { name: 'A 2', length_m: 8, width_m: 1.23456789 },
         { name: 'A 3', length_m: 8, width_m: 1.23456789 },
       ],
+    });
+  });
+
+  it('takes feet and keeps an untouched metric default (#3231)', () => {
+    const onCreate = vi.fn().mockResolvedValue(undefined);
+    render(
+      <UsCustomaryProject>
+        <BulkBedCreateDialog open field={FIELD} fieldBeds={[]} bedDefaults={{ length_m: 10, width_m: 1.2 }}
+          onClose={vi.fn()} onCreate={onCreate} />
+      </UsCustomaryProject>,
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('textbox', { name: /dialogs.bulkCreateBeds.length/ })).toHaveValue('32,81');
+    setDecimal(dialog, /dialogs.bulkCreateBeds.width/, '2,5');
+    fireEvent.change(countField(dialog), { target: { value: '1' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'dialogs.bulkCreateBeds.submitCount:1' }));
+    expect(onCreate).toHaveBeenCalledWith({
+      field: 10, beds: [{ name: 'Beet 1', length_m: 10, width_m: 0.762 }],
     });
   });
 

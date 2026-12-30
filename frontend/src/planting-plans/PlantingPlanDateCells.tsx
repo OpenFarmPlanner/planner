@@ -16,11 +16,11 @@ import { CellHint } from '../components/data-grid/CellHint';
 import { cellHintUnderlineSx } from '../components/data-grid/styles';
 import { parseEditableDateText, toGridDateValue, toIsoDateString } from '../components/data-grid/dateEditCellUtils';
 import { useTranslation } from '../i18n';
-import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
 import { PlanDateComparisonText } from './PlantingPlanExecutionDates';
 import {
   hasInformativeDateComparison, isFutureActualDate, planDateDeviation,
-  type PlantingPlanDateComparison, type PlantingPlanDateMode,
+  type ActualPlanDateDraft, type ActualPlanDateDrafts, type PlantingPlanDateComparison, type PlantingPlanDateMode,
 } from './plantingPlanActualDates';
 import { formatDateToAPI } from '../utils/isoDate';
 
@@ -103,9 +103,8 @@ export function PlannedHarvestTooltipText({
   missingReason?: string | null;
   readOnlyReason?: string | null;
 }) {
-  const { t, i18n } = useTranslation('plantingPlans');
-  const locale = resolveSeasonDateLocale(i18n);
-  const formatDate = (value: string) => formatSeasonDate(value, locale);
+  const { t } = useTranslation('plantingPlans');
+  const formatDate = (value: string) => formatCalendarDate(value);
   const hasMultiplePlanned = (dates.plannedDates?.length ?? 0) > 1;
   const expectedLine = dates.estimate
     ? dates.estimateBasis
@@ -143,7 +142,6 @@ export const RecordedPlanDateCell = memo(function RecordedPlanDateCell({ dates, 
   hasFocus: boolean;
   readOnlyReason?: string | null;
 }) {
-  const { i18n } = useTranslation('plantingPlans');
   const deviation = planDateDeviation(dates);
   const informative = hasInformativeDateComparison(dates, 'actual');
   const title = informative || readOnlyReason
@@ -154,7 +152,7 @@ export const RecordedPlanDateCell = memo(function RecordedPlanDateCell({ dates, 
   return <FullCellTooltip title={title} cellHasFocus={hasFocus} describeChild touchPreview={Boolean(title)}>
       <Typography component="span" variant="body2" data-testid={marked ? 'cell-hint' : undefined}
         sx={[{ fontWeight: deviation ? 700 : undefined }, marked && cellHintUnderlineSx]}>
-        {dates.actual ? formatSeasonDate(dates.actual, resolveSeasonDateLocale(i18n)) : '—'}
+        {dates.actual ? formatCalendarDate(dates.actual) : '—'}
       </Typography>
   </FullCellTooltip>;
 });
@@ -180,15 +178,6 @@ export const ActualOnlyPlanDateCell = memo(function ActualOnlyPlanDateCell({ dat
     </CellHint>
   </FullCellTooltip>;
 });
-
-/** `notice` is the refusal shown in the grid's error alert, `offersPlanned` whether it has the button. */
-interface ActualPlanDateDraft {
-  text?: string;
-  notice?: string;
-  offersPlanned?: boolean;
-}
-
-export type ActualPlanDateDrafts = Map<string, ActualPlanDateDraft>;
 
 /** The grid's error alert, which refuses a date in the future and offers the planned one (#3205). */
 export interface FutureActualDateAlert {

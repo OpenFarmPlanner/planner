@@ -19,12 +19,15 @@ from crops.models import CropSpecies
 from farm.common.serializer_fields import (
     AuditUserSerializer,
     KeepStoredValuesMixin,
+    MeasurementField,
+    MeasurementSerializerMixin,
     _resolve_active_project_from_serializer,
     keep_stored_values,
     repeats_stored_value,
     text_length_kwargs,
 )
 from farm.common.validation_codes import coded
+from farm.measurements import AREA_PLACES, LENGTH_PLACES
 from farm.models import (
     Bed,
     Crop,
@@ -102,13 +105,13 @@ from farm.services.growing_methods import (
     method_offered_by,
     plan_growing_method,
     resolve_plan_crop_field,
-    resolve_plan_plants_per_m2,
 )
 from farm.services.harvests import HarvestTotals, expected_harvest_payload, plan_harvest_totals
 from farm.services.operational_dates import recorded_field_start
 from farm.services.planning_type import PERENNIAL, resolve_crop_planning_type
 from farm.services.plant_count import (
     area_estimate_plant_count,
+    area_for_plant_count,
     effective_in_row_spacing_m,
     effective_row_spacing_m,
     planned_row_metres,
@@ -292,17 +295,12 @@ def _recorded_start_changed(before: PlantingPlan | None, after: PlantingPlan) ->
     )
 
 
-class StripMetresField(serializers.DecimalField):
+class StripMetresField(MeasurementField):
     """Preserve sub-centimetre strip boundaries and the existing two-place wire format."""
 
     def __init__(self, *, min_value):
-        super().__init__(max_digits=14, decimal_places=9, min_value=min_value,
+        super().__init__(max_digits=14, decimal_places=9, metric_places=2, min_value=min_value,
                          max_value=Decimal('99999.99'))
-
-    def to_representation(self, value):
-        text = super().to_representation(value)
-        whole, _, fraction = str(text).partition('.')
-        return f"{whole}.{fraction.rstrip('0').ljust(2, '0')}"
 
 
 class PlantLayoutPartSerializer(serializers.Serializer):
@@ -434,7 +432,7 @@ class PlantLayoutSerializer(PlantLayoutPartSerializer):
         return attrs
 
 
-class PreviousRowSettingsSerializer(serializers.ModelSerializer):
+class PreviousRowSettingsSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
     direction = serializers.ChoiceField(
         choices=('along_length', 'across_width'), allow_null=True, read_only=True,
     )
@@ -448,20 +446,26 @@ class PreviousRowSettingsSerializer(serializers.ModelSerializer):
 
 
 class CropLayoutAllocationSerializer(serializers.Serializer):
-    area_sqm = serializers.DecimalField(max_digits=10, decimal_places=2, allow_null=True)
+    area_sqm = MeasurementField(
+        max_digits=18, decimal_places=AREA_PLACES, metric_places=2, allow_null=True,
+    )
     row_count = serializers.IntegerField(allow_null=True)
-    row_metres = serializers.DecimalField(max_digits=14, decimal_places=3, allow_null=True)
+    row_metres = MeasurementField(
+        max_digits=17, decimal_places=LENGTH_PLACES, metric_places=3, allow_null=True,
+    )
     plants = serializers.IntegerField(allow_null=True)
 
 
 class CropLayoutPlacementSerializer(serializers.Serializer):
     layout = PlantLayoutSerializer(allow_null=True)
     graphic_scene = GraphicSceneSerializer(required=False)
-    in_row_spacing_m = serializers.DecimalField(
-        max_digits=6, decimal_places=3, min_value=Decimal('0.001'), required=False, allow_null=True,
+    in_row_spacing_m = MeasurementField(
+        max_digits=9, decimal_places=LENGTH_PLACES, metric_places=3,
+        min_value=Decimal('0.001'), required=False, allow_null=True,
     )
-    row_spacing_m = serializers.DecimalField(
-        max_digits=6, decimal_places=3, min_value=Decimal('0.001'), required=False, allow_null=True,
+    row_spacing_m = MeasurementField(
+        max_digits=9, decimal_places=LENGTH_PLACES, metric_places=3,
+        min_value=Decimal('0.001'), required=False, allow_null=True,
     )
     expected_updated_at = serializers.DateTimeField()
     confirmed_allocation = CropLayoutAllocationSerializer(required=False)
@@ -496,7 +500,7 @@ class ProjectGrowingMethodField(serializers.PrimaryKeyRelatedField):
         return queryset.filter(crop__project=project) if project else queryset.none()
 
 
-class PlantingPlanSerializer(serializers.ModelSerializer):
+class PlantingPlanSerializer(MeasurementSerializerMixin, serializers.ModelSerializer):
     # allow_null=True lets DRF's dotted-source lookup gracefully return None
     # instead of raising when `crop` itself is null (draft plans without
     # a crop chosen yet) — see get_attribute in rest_framework/fields.py.
@@ -1999,9 +2003,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             method = attrs['growing_method'] if 'growing_method' in attrs else (
                 self.instance.growing_method if self.instance else None
             )
-            attrs['area_usage_sqm'] = self._plants_to_area(area_input_value, crop, method).quantize(
-                Decimal('0.01')
-            )
+            attrs['area_usage_sqm'] = self._plants_to_area(area_input_value, crop, method)
             attrs['quantity'] = (
                 int(area_input_value) if area_input_value == area_input_value.to_integral_value()
                 else None
@@ -2019,10 +2021,11 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             })
 
         # Validate crop has valid spacing
-        plants_per_m2 = resolve_plan_plants_per_m2(
+        area = area_for_plant_count(
             PlantingPlan(crop=crop, project_id=crop.project_id, growing_method=growing_method),
+            plant_count,
         )
-        if plants_per_m2 is None or plants_per_m2 <= 0:
+        if area is None:
             raise serializers.ValidationError({
                 'area_input_unit': coded(
                     'Crop spacing data is missing or invalid. '
@@ -2031,8 +2034,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
                 ),
             })
 
-        # Calculate area in m²: plants / (plants_per_m2)
-        return plant_count / plants_per_m2
+        return area
 
     def _run_model_clean(self, attrs):
         """Run PlantingPlan.clean on a throwaway instance without mutating the real one."""

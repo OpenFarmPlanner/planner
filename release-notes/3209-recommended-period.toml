@@ -1,0 +1,28 @@
+id = "3209-recommended-period"
+category = "new"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Beim Eingeben geplanter Aussaat- und Pflanztermine steht der empfohlene Zeitraum am Feld. Bei eigener Anzucht prüft die Warnung jetzt beide Termine."
+
+[text.en]
+summary = "The recommended period shows as you enter planned sowing and planting dates. For your own transplants, the warning now checks both dates."
+
+[text.fr]
+summary = "La période recommandée s’affiche à la saisie des dates prévues. Pour les plants autoproduits, l’avertissement vérifie désormais les deux dates."
+
+[text.es]
+summary = "El periodo recomendado aparece al introducir las fechas previstas. Con plantel propio, la advertencia comprueba ahora ambas fechas."
+
+[text.it]
+summary = "Il periodo consigliato compare quando inserisci le date pianificate. Con piantine autoprodotte, l’avviso controlla ora entrambe le date."
+
+[text.pt]
+summary = "O período recomendado aparece ao introduzir as datas planeadas. No viveiro próprio, o aviso verifica agora ambas as datas."
+
+[text.nl]
+summary = "De aanbevolen periode staat bij het veld als je geplande datums invoert. Bij eigen opkweek controleert de waarschuwing nu beide datums."
+
+[text.sv]
+summary = "Den rekommenderade perioden visas när du anger planerade datum. När du själv drar upp plantor kontrollerar varningen nu båda datumen."

@@ -131,6 +131,12 @@ its positions alongside the existing beds.
 
 ### Dated growing-area geometry
 
+Every demo area is recorded from the start of the earliest demo season, three
+seasons before the current one (`DEMO_PAST_SEASONS`), so each demo plan on a
+bed finds that bed's width on its planting date
+([#3228](https://github.com/OpenFarmPlanner/planner/issues/3228)). Demo projects
+created before that keep the dates they were seeded with.
+
 Pachtacker Lindenhof → Schlag Nord (North Plot) holds two beds that show dated
 geometry ([#1634](https://github.com/OpenFarmPlanner/planner/issues/1634)).
 **Erweitertes Beet** (Widened bed) was 10 × 1 m in the previous season and is
@@ -181,6 +187,19 @@ season. The following season starts with no copied plans.
   the bush beans' firm stage (harvest overlap, see
   [bed-occupancy.md](./bed-occupancy.md)); with "Folgekultur während der
   Erntephase erlauben" off, "Bohnen" is the bed without enough room.
+
+### Recorded history never lies ahead
+
+Actual dates, harvest records and crop losses are seeded only up to the day the
+demo is created (server date, without the time-zone tolerance that
+`farm/services/actual_dates.py` grants to user input). A crop that is sown but
+not yet harvested keeps its past dates and has no later ones. A demo created
+early in the year therefore has few or no records for the current season
+([#3250](https://github.com/OpenFarmPlanner/planner/issues/3250)); the earlier
+seasons still show recorded sowing, planting, harvests and losses. Task statuses
+stay as described here; they are teaching examples, not recorded history.
+Existing demo projects are not changed. A time-pinned `current_year` follows the
+same cut-off, so its data is stable only once that year's records are past.
 
 ### Bought-in young plants
 

@@ -22,6 +22,7 @@ from typing import Any, Literal
 from django.db.models import Case, F, Model, Q, When, Window
 from django.db.models.functions import RowNumber
 
+from farm.measurements import area_from_sides, is_area_notation, trim_measurement
 from farm.models import (
     Bed,
     Field,
@@ -30,6 +31,7 @@ from farm.models import (
     Project,
     Season,
 )
+from farm.models.structure import AREA_METRIC_PLACES
 
 AreaKind = Literal['location', 'field', 'bed']
 AREA_KINDS: tuple[AreaKind, ...] = ('location', 'field', 'bed')
@@ -44,8 +46,9 @@ _VERSION_PARENT_ATTNAME: dict[AreaKind, str | None] = {
     'location': None, 'field': 'parent_location_id', 'bed': 'parent_field_id',
 }
 # Locations derive their area at two decimals; parcels and beds store one.
-_AREA_QUANTUM: dict[AreaKind, Decimal] = {
-    'location': Decimal('0.01'), 'field': Decimal('0.1'), 'bed': Decimal('0.1'),
+# Finer areas come from feet and stay exact (docs/units.md).
+_AREA_METRIC_PLACES: dict[AreaKind, int] = {
+    'location': 2, 'field': AREA_METRIC_PLACES, 'bed': AREA_METRIC_PLACES,
 }
 
 STATUS_ACTIVE = 'active'
@@ -97,8 +100,14 @@ class GeometryFacts:
         declared = _positive_decimal(stored_area)
         if length is not None and width is not None:
             derived = derive_area(kind, length, width)
-            if declared is not None and declared.quantize(_AREA_QUANTUM[kind]) != derived:
-                return cls(None, None, None, Version.BASIS_UNKNOWN, parent_id)
+            if declared is not None:
+                quantum = Decimal(1).scaleb(-_AREA_METRIC_PLACES[kind])
+                rounded = derived.quantize(quantum)
+                if declared.quantize(quantum) != rounded:
+                    return cls(None, None, None, Version.BASIS_UNKNOWN, parent_id)
+                # An area recorded before exact ones were stored keeps its rounding.
+                if derived != rounded:
+                    derived = declared
             return cls(length, width, derived, Version.BASIS_DIMENSIONS, parent_id)
         if declared is not None:
             return cls(length, width, declared, Version.BASIS_DECLARED_AREA, parent_id)
@@ -152,7 +161,15 @@ def merge_facts(kind: AreaKind, base: GeometryFacts, values: dict[str, Any]) -> 
 
 def derive_area(kind: AreaKind, length_m: float, width_m: float) -> Decimal:
     """Area from two sides with the same rounding as the present model saves."""
-    return Decimal(str(length_m * width_m)).quantize(_AREA_QUANTUM[kind])
+    return area_from_sides(length_m, width_m, _AREA_METRIC_PLACES[kind])
+
+
+def area_in_notation(kind: AreaKind, area_sqm: Decimal) -> Decimal:
+    """A recorded area rounded to the notation of its kind; exact when measured in feet."""
+    places = _AREA_METRIC_PLACES[kind]
+    if is_area_notation(area_sqm, places):
+        return trim_measurement(area_sqm, places)
+    return area_sqm.quantize(Decimal(1).scaleb(-places))
 
 
 def _positive_float(value: Any) -> float | None:
@@ -194,6 +211,8 @@ class ResolvedGeometry:
     revision: int | None
     assignable: bool
     timeline_revision: str
+    # Beds only: the recorded width from each observation on (see ``width_history``).
+    width_history: tuple[tuple[date, float | None], ...] = ()
 
     @property
     def capacity_known(self) -> bool:
@@ -269,11 +288,13 @@ def _resolve_one(
             break
     next_from = upcoming.effective_from if upcoming else None
     timeline_revision = geometry_timeline_revision(versions)
+    widths = width_history(versions) if kind == 'bed' else ()
     if current is None:
         status = _status_before_first(versions[0]) if versions else STATUS_UNKNOWN
         return ResolvedGeometry(
             kind, area_id, status, None, None, next_from, current_parent_id,
             None, None, None, Version.BASIS_UNKNOWN, None, None, False, timeline_revision,
+            widths,
         )
     status = STATUS_ACTIVE if current.state == Version.STATE_ACTIVE else STATUS_RETIRED
     evidence = (
@@ -297,6 +318,7 @@ def _resolve_one(
         current.revision,
         False,
         timeline_revision,
+        widths,
     )
 
 
@@ -382,19 +404,43 @@ class BedWidthIndex:
 
     def width(self, bed_id: int, day: date) -> float | None:
         """The bed's recorded positive width in metres on ``day``, or None when unknown."""
-        version = _physical_at(self._timelines.get(bed_id, []), day)
-        width = version.width_m if version else None
-        return float(width) if width and width > 0 else None
+        return _recorded_width(_physical_at(self._timelines.get(bed_id, []), day))
+
+
+def width_history(versions: list[Version]) -> tuple[tuple[date, float | None], ...]:
+    """``BedWidthIndex.width`` for every day: each entry holds from its date to the next.
+
+    ``versions`` are one bed's, ordered by ``(effective_from, pk)``. Before the
+    first entry the width is unknown; of two entries on one day the later wins.
+    """
+    return tuple(
+        (version.effective_from, _recorded_width(version))
+        for version in _physical_versions(versions)
+    )
+
+
+def _recorded_width(version: Version | None) -> float | None:
+    if version is None or version.state != Version.STATE_ACTIVE:
+        return None
+    width = version.width_m
+    return float(width) if width and width > 0 else None
+
+
+def _physical_versions(versions: list[Version]) -> list[Version]:
+    """The versions that count as observations of the area itself."""
+    removals = [v for v in versions if v.origin == Version.ORIGIN_PLANNING_REMOVAL]
+    return [
+        v for v in versions
+        if v.origin != Version.ORIGIN_PLANNING_REMOVAL and (
+            not v.superseded or any(r.effective_from <= v.effective_from for r in removals)
+        )
+    ]
 
 
 def _physical_at(versions: list[Version], day: date) -> Version | None:
-    removals = [v for v in versions if v.origin == Version.ORIGIN_PLANNING_REMOVAL]
-    physical = next((
-        v for v in reversed(versions)
-        if v.effective_from <= day and v.origin != Version.ORIGIN_PLANNING_REMOVAL and (
-            not v.superseded or any(r.effective_from <= v.effective_from for r in removals)
-        )
-    ), None)
+    physical = next(
+        (v for v in reversed(_physical_versions(versions)) if v.effective_from <= day), None,
+    )
     return physical if physical and physical.state == Version.STATE_ACTIVE else None
 
 
@@ -899,7 +945,7 @@ def align_area_rows_to_timeline(
         area['length_m'], area['width_m'] = facts.length_m, facts.width_m
         if kind != 'location':
             area['area_sqm'] = (
-                str(facts.area_sqm.quantize(Decimal('0.1'))) if facts.area_sqm is not None
+                str(area_in_notation(kind, facts.area_sqm)) if facts.area_sqm is not None
                 else None
             )
             area[parent_attname] = facts.parent_id
@@ -988,7 +1034,7 @@ def write_present_facts(area: Model, facts: GeometryFacts) -> list[str]:
     values: dict[str, Any] = {'length_m': facts.length_m, 'width_m': facts.width_m}
     if kind != 'location':
         values['area_sqm'] = (
-            facts.area_sqm.quantize(Decimal('0.1')) if facts.area_sqm is not None else None
+            area_in_notation(kind, facts.area_sqm) if facts.area_sqm is not None else None
         )
         values['location_id' if kind == 'field' else 'field_id'] = facts.parent_id
     changed = [name for name, value in values.items() if getattr(area, name) != value]

@@ -2,6 +2,7 @@
 
 import json
 from collections import defaultdict
+from collections.abc import Iterable
 from copy import copy
 from dataclasses import dataclass
 from datetime import date
@@ -9,6 +10,7 @@ from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 from hashlib import sha256
 
+from farm.measurements import AREA_PLACES
 from farm.models import Bed, PlantingPlan, Season
 from farm.planning.individual_planting import positions_fit_parent
 from farm.services.bed_capacity import (
@@ -36,7 +38,10 @@ from farm.services.seed_demand import preview_plan_seed_demand
 from farm.services.tasks import plan_event_dates
 
 PlanPair = tuple[PlantingPlan, PlantingPlan]
+# Copied areas are rounded to hundredths of a square metre. Exact areas entered in feet
+# (docs/units.md) keep their precision, or a covered bed would seem over capacity.
 AREA_UNITS = 100
+EXACT_AREA_UNITS = 10 ** AREA_PLACES
 
 
 @dataclass
@@ -50,6 +55,12 @@ class AreaAllocation:
     end: date
     units: int
     fixed: bool = False
+
+
+def _area_units(areas: Iterable[Decimal | None]) -> int:
+    """Units per square metre in which all given areas are divided without loss."""
+    exact = any(area is not None and (area * AREA_UNITS) % 1 for area in areas)
+    return EXACT_AREA_UNITS if exact else AREA_UNITS
 
 
 @dataclass
@@ -105,8 +116,9 @@ def _allocate_area(
     allocations: list[AreaAllocation],
     existing: tuple[BedOccupancy, ...],
     capacity: Decimal,
+    area_units: int,
 ) -> bool:
-    """Distribute hundredths deterministically without rounding a covered bed over capacity."""
+    """Distribute area units deterministically without rounding a covered bed over capacity."""
     starts = {item.start for item in allocations}
     first, last = min(starts), max(item.end for item in allocations)
     days = sorted(starts | {item.start for item in existing if first <= item.start <= last})
@@ -117,7 +129,7 @@ def _allocate_area(
                 capacity
                 - sum((item.area_sqm for item in existing if item.firmly_covers(day)), Decimal(0))
             )
-            * AREA_UNITS
+            * area_units
         )
         for day in days
     ]
@@ -148,8 +160,9 @@ def _move_area(
     units: int,
     original_area: Decimal,
     original_bed_area: Decimal,
+    area_units: int,
 ) -> None:
-    plan.area_usage_sqm = Decimal(units) / AREA_UNITS
+    plan.area_usage_sqm = Decimal(units) / area_units
     plan.parcel_rotation_basis = {
         'bed_id': bed.pk,
         'area_sqm': str(original_area),
@@ -344,6 +357,7 @@ def _queue_scaled_allocation(
     crops: GeneralCropIndex,
     allocations: dict[int, list[AreaAllocation]],
     issues: list[dict],
+    area_units: int,
 ) -> None:
     if not source_bed.area_sqm or not target_bed.area_sqm:
         issues.append(
@@ -354,14 +368,16 @@ def _queue_scaled_allocation(
         return
     original_area, original_bed = _reference_area(source, source_bed)
     ideal = Fraction(original_area) * Fraction(target_bed.area_sqm)
-    units = ideal * AREA_UNITS / Fraction(original_bed)
+    units = ideal * area_units / Fraction(original_bed)
     if rotated_plan.planting_date is None:
         # Undated drafts do not reserve time on a bed.
-        if units > target_bed.area_sqm * AREA_UNITS:
+        if units > target_bed.area_sqm * area_units:
             issues.append(_bed_capacity_issue(target_bed))
         else:
             rounded = max(int(units > 0), round(units))
-            _move_area(rotated_plan, target_bed, rounded, original_area, original_bed)
+            _move_area(
+                rotated_plan, target_bed, rounded, original_area, original_bed, area_units,
+            )
         return
     occupancy = _occupancy(rotated_plan, index, crops)
     allocations[target_bed.pk].append(
@@ -387,6 +403,7 @@ def _queue_kept_layout_allocation(
     crops: GeneralCropIndex,
     allocations: dict[int, list[AreaAllocation]],
     issues: list[dict],
+    area_units: int,
 ) -> None:
     """Keep the layout's unscaled area and check bed capacity against it."""
     rotated_plan.layout = dict(source.layout)
@@ -397,7 +414,7 @@ def _queue_kept_layout_allocation(
         if source.area_usage_sqm > target_bed.area_sqm:
             issues.append(_bed_capacity_issue(target_bed))
         return
-    raw_units = Fraction(source.area_usage_sqm) * AREA_UNITS
+    raw_units = Fraction(source.area_usage_sqm) * area_units
     occupancy = _occupancy(rotated_plan, index, crops)
     allocations[target_bed.pk].append(
         AreaAllocation(
@@ -426,6 +443,7 @@ def _place_on_matched_bed(
     crops: GeneralCropIndex,
     allocations: dict[int, list[AreaAllocation]],
     issues: list[dict],
+    area_units: int,
 ) -> None:
     """Apply the individual check, layout retention, or a scaled allocation."""
     if source.individual_bed:
@@ -446,12 +464,13 @@ def _place_on_matched_bed(
                 bed_layouts[target_bed.pk].append((*period, source.layout))
             _queue_kept_layout_allocation(
                 source, rotated_plan, source_bed, target_bed,
-                index, crops, allocations, issues,
+                index, crops, allocations, issues, area_units,
             )
             return
         rotated_plan.layout = {}
     _queue_scaled_allocation(
         source, rotated_plan, source_bed, target_bed, index, crops, allocations, issues,
+        area_units,
     )
 
 
@@ -469,6 +488,9 @@ def _build_rotated_pairs(pairs, mapping, index, issues, crops, excluded=frozense
     allocations: dict[int, list[AreaAllocation]] = defaultdict(list)
     beds = {bed.pk: bed for pair in mapping.values() for bed in pair if bed is not None}
     sizes = bed_area_timelines(beds.values())
+    area_units = _area_units([
+        *(source.area_usage_sqm for source, _ in pairs), *(bed.area_sqm for bed in beds.values()),
+    ])
     project = next(iter(beds.values())).project if beds else None
     availability = AvailabilityIndex(project, beds=beds) if beds else None
     has_placed_rotated = any(
@@ -516,10 +538,10 @@ def _build_rotated_pairs(pairs, mapping, index, issues, crops, excluded=frozense
             rotated_plan.bed = target_bed
             _place_on_matched_bed(
                 source, rotated_plan, source_bed, target_bed, proposed,
-                availability, bed_layouts, index, crops, allocations, issues,
+                availability, bed_layouts, index, crops, allocations, issues, area_units,
             )
         rotated.append((source, rotated_plan))
-    _apply_allocations(allocations, index, issues)
+    _apply_allocations(allocations, index, issues, area_units)
     return rotated, without_bed, skipped_individuals
 
 
@@ -552,17 +574,22 @@ def _bed_capacity_issue(bed: Bed) -> dict:
     return {'code': 'bed_capacity', 'bed': bed.name, 'parcel': bed.field.name}
 
 
-def _apply_allocations(allocations, index, issues):
+def _apply_allocations(
+    allocations: dict[int, list[AreaAllocation]], index: HarvestOverlapIndex,
+    issues: list[dict], area_units: int,
+) -> None:
     for bed_id, rows in allocations.items():
         # Copies on one bed may fall into differently sized intervals.
         bed = min((row.plan.bed for row in rows), key=lambda item: item.area_sqm)
-        if not _allocate_area(rows, index.occupancies_for_bed(bed_id), bed.area_sqm):
+        if not _allocate_area(rows, index.occupancies_for_bed(bed_id), bed.area_sqm, area_units):
             issues.append(_bed_capacity_issue(bed))
             continue
         for row in rows:
             if row.fixed:
                 continue
-            _move_area(row.plan, bed, row.units, row.original_area, row.original_bed_area)
+            _move_area(
+                row.plan, bed, row.units, row.original_area, row.original_bed_area, area_units,
+            )
 
 
 def preview_parcel_rotation(

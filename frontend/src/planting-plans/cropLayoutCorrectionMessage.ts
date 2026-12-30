@@ -1,6 +1,6 @@
 import type { CropLayoutRecordedConflict } from '../api/types';
 import i18n, { type useTranslation } from '../i18n';
-import { formatSeasonDate } from '../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../utils/dateFormat';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import { formatCropLossExtent } from './cropLossDisplay';
 
@@ -13,6 +13,6 @@ export function cropLayoutCorrectionMessage(record: CropLayoutRecordedConflict, 
     extent_unit: record.unit, extent_value: String(value),
   }, locale, i18n.getFixedT(null, 'plantingPlans'));
   return t(`${prefix}.corrections.${record.kind === 'loss' ? 'lossConflict' : 'harvestConflict'}`, {
-    date: formatSeasonDate(record.date, locale), recorded: amount(record.recorded), proposed: amount(record.proposed),
+    date: formatCalendarDate(record.date), recorded: amount(record.recorded), proposed: amount(record.proposed),
   });
 }

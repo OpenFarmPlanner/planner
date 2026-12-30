@@ -14,7 +14,7 @@ import { CropForm } from '../crops/CropForm';
 import type { PublicCrop } from '../api/types';
 
 vi.mock('../i18n', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: 'de' } }),
 }));
 
 const { cropDuplicateCheckMock, publicCropListMock, supplierListMock } = vi.hoisted(() => ({

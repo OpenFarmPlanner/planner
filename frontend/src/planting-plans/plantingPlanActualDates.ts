@@ -1,14 +1,28 @@
 import type { TFunction } from 'i18next';
 import type { Crop, HarvestActualOccurrence, PlantingPlan, PlantingPlanActualDates, Season } from '../api/types';
-import { toIsoDateString } from '../components/data-grid/dateEditCellUtils';
+import type { GridRowId } from '@mui/x-data-grid';
+import { parseEditableDateText, toIsoDateString } from '../components/data-grid/dateEditCellUtils';
+import { buildDialogEditCellKey } from '../components/data-grid/DialogEditCellContext';
+import { effectiveCropPlanningType, isPerennialPlan } from '../crops/planningType';
+import { isPlanningType } from '../crops/siteHealth';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
 import { planCropDuration } from './planGrowingMethod';
 import {
-  getExplicitPropagationStart, getPlanPropagationInfo, getPlanSowingSchedule, getPlantingDateFromSowingDate,
+  getExplicitPropagationStart, getHarvestDatesFromPlantingDate, getPlanPropagationInfo, getPlantingDateFromHarvestStart,
+  isDirectSowingPlan, getPlanSowingSchedule, getPlantingDateFromSowingDate,
 } from '../pages/planSowingDate';
-import { parseIsoDate } from '../utils/isoDate';
+import { formatDateToAPI, parseIsoDate } from '../utils/isoDate';
 
 export type PlantingPlanDateMode = 'planned' | 'actual' | 'combined';
+
+/** `notice` is the refusal shown in the grid's error alert, `offersPlanned` whether it has the button. */
+export interface ActualPlanDateDraft {
+  text?: string;
+  notice?: string;
+  offersPlanned?: boolean;
+}
+
+export type ActualPlanDateDrafts = Map<string, ActualPlanDateDraft>;
 
 export const ACTUAL_DATE_FIELDS = {
   propagation: 'actual_propagation_start_date',
@@ -48,7 +62,70 @@ type ActivityDatePlan = PlantingPlanActualDates & Pick<PlantingPlan,
   | 'operational_harvest_start_date' | 'operational_harvest_end_date'>;
 
 export type DateReadOnlyReason = 'originSeason' | 'calculated' | 'noPlannedHarvest' | 'noHarvestOccurrence'
-  | 'noOwnPropagation' | 'missingPropagationDuration' | 'afterSaving';
+  | 'noOwnPropagation' | 'missingPropagationDuration' | 'afterSaving' | 'directSowingUnderSowing'
+  | HarvestStartLock;
+
+/** Why a planned harvest start cannot move the planting date (#3212). */
+export type HarvestStartLock = 'noCrop' | 'missingGrowthDuration' | 'fixedHarvestDate' | 'recordedFieldStart';
+
+type HarvestStartPlan = Partial<PlantingPlanActualDates> & Pick<PlantingPlan,
+  'growing_method' | 'harvest_date_is_explicit' | 'harvest_end_date_is_explicit' | 'planning_type' | 'crop_planning_type'> & {
+    crop?: PlantingPlan['crop'] | string;
+    isNew?: boolean;
+    actual_field_start_draft?: string | null;
+  };
+
+export const isPerennialRow = (plan: HarvestStartPlan, crop?: Crop): boolean => (
+  // A draft without its own type gets the one of its crop on save.
+  !isPlanningType(plan.planning_type) && crop
+    ? effectiveCropPlanningType(crop) === 'perennial' : isPerennialPlan(plan)
+);
+
+/**
+ * The start of the harvest can be entered as long as it still decides the
+ * planting date (#3212); null when it can. The table and the plan form ask
+ * this for plans that are not perennial.
+ */
+export function getHarvestStartLock(plan: HarvestStartPlan, crop?: Crop): HarvestStartLock | null {
+  if (!plan.crop) return 'noCrop';
+  // A copy that is not saved yet does not keep the fixed date of its source.
+  if (plan.harvest_date_is_explicit && !plan.isNew) return 'fixedHarvestDate';
+  if (plan.actual_propagation_start_date || plan.actual_sowing_date || plan.actual_transplanting_date
+    || plan.actual_field_start_draft) {
+    return 'recordedFieldStart';
+  }
+  return typeof planCropDuration(crop, plan.growing_method, 'growth_duration_days') === 'number'
+    ? null : 'missingGrowthDuration';
+}
+
+function getPlannedHarvestReadOnlyReason(
+  plan: ActivityDatePlan & HarvestStartPlan, field: 'harvest_date' | 'harvest_end_date', crop?: Crop,
+): DateReadOnlyReason | null {
+  const dates = recordedHarvestComparison(plan, field === 'harvest_date' ? 'harvestStart' : 'harvestEnd');
+  const calculated = dates.planned ? 'calculated' : 'noPlannedHarvest';
+  if (field === 'harvest_end_date' || plan.carried_over || plan.seasonal_harvest || isPerennialRow(plan, crop)) {
+    return calculated;
+  }
+  const lock = getHarvestStartLock(plan, crop);
+  // A history row has only actual dates; its reason points to them (#2659).
+  const isHistory = !dates.planned && !plan.planting_date && (dates.actual || lock === 'recordedFieldStart');
+  return isHistory || (lock === 'missingGrowthDuration' && dates.planned) ? calculated : lock;
+}
+
+/** Whether the row's planned harvest start and planting date move together (#3212). */
+export const isHarvestStartLinked = (plan: ActivityDatePlan & HarvestStartPlan, crop?: Crop): boolean => (
+  getPlannedHarvestReadOnlyReason(plan, 'harvest_date', crop) === null
+);
+
+/** The row with the harvest its planting date leads to, for an edit that is not saved yet (#3212). */
+export function withLinkedHarvestDates<T extends ActivityDatePlan & HarvestStartPlan>(plan: T, crop?: Crop): T {
+  const planting = toIsoDateString(plan.planting_date);
+  if (!planting || !parseIsoDate(planting) || !isHarvestStartLinked(plan, crop)) return plan;
+  const { harvest_date, harvest_end_date } = getHarvestDatesFromPlantingDate(planting, plan, crop);
+  return {
+    ...plan, harvest_date, ...(plan.harvest_end_date_is_explicit && !plan.isNew ? {} : { harvest_end_date }),
+  };
+}
 
 export type MissingPlannedHarvestReason =
   | 'noPlannedPlantingDate'
@@ -75,24 +152,29 @@ export function getMissingPlannedHarvestReason(
 }
 
 export function getPlanDateReadOnlyReason(
-  plan: ActivityDatePlan & { isNew?: boolean },
+  plan: ActivityDatePlan & HarvestStartPlan,
   field: PlantingPlanDateColumn,
   mode: PlantingPlanDateMode,
   hasActiveSeason: boolean,
   crop?: Crop,
+  sowingColumnVisible = false,
 ): DateReadOnlyReason | null {
+  const isDirect = isDirectSowingPlan(plan);
+  // A direct sowing's date is shown once: under Sowing while that column is visible (#3208).
+  // A carried-over plan keeps naming its originating season, which offers to go there.
+  if (field === 'planting_date' && isDirect && sowingColumnVisible && (plan.isNew || !plan.carried_over)) {
+    return 'directSowingUnderSowing';
+  }
   const isHarvest = field === 'harvest_date' || field === 'harvest_end_date';
   if (plan.isNew && mode !== 'planned') {
     // A new row records its actual field start; its other actual dates follow once it exists (#2371).
-    if (field === 'planting_date') return null;
+    // A direct sowing's field start is its sowing, so either visible column takes it.
+    if (field === 'planting_date' || (field === 'sowing_date' && isDirect)) return null;
     return field === 'sowing_date' && getPlanPropagationInfo(plan, crop).isPurchasedTransplant
       ? 'noOwnPropagation' : 'afterSaving';
   }
   if (mode === 'planned' || plan.isNew) {
-    if (isHarvest) {
-      const activity = field === 'harvest_date' ? 'harvestStart' : 'harvestEnd';
-      return recordedHarvestComparison(plan, activity).planned ? 'calculated' : 'noPlannedHarvest';
-    }
+    if (field === 'harvest_date' || field === 'harvest_end_date') return getPlannedHarvestReadOnlyReason(plan, field, crop);
     if (plan.carried_over) return 'originSeason';
     if (field === 'sowing_date') {
       const propagation = getPlanPropagationInfo(plan, crop);
@@ -371,14 +453,34 @@ export function isFutureActualDate(iso: string | null | undefined, todayIso: str
   return Boolean(iso && iso > todayIso);
 }
 
+interface LinkedPlannedDates {
+  planting_date?: string;
+  sowing_date?: string;
+  harvest_date?: string;
+  planned_propagation_start_date?: string;
+}
+
 /**
- * The planned dates a date typed as an actual one moves to with "Use as planned
- * date" (#3205), with the linked sowing or planting date. An explicit propagation
- * start is planned on its own. The column must be editable in the Planned view.
+ * The planned dates an entered one leads to: the linked sowing, planting and
+ * harvest start (#3212). An explicit propagation start is planned on its own.
+ * The column must be editable in the Planned view.
  */
 export function plannedDatesFromColumn(
+  plan: PlantingPlan & HarvestStartPlan, field: 'sowing_date' | 'planting_date' | 'harvest_date', value: string, crop?: Crop,
+): LinkedPlannedDates {
+  if (field === 'harvest_date') {
+    const planting = getPlantingDateFromHarvestStart(value, plan, crop);
+    return { ...(planting ? linkedFieldStartDates(plan, 'planting_date', planting, crop) : {}), harvest_date: value };
+  }
+  const dates = linkedFieldStartDates(plan, field, value, crop);
+  const harvest = dates.planting_date && isHarvestStartLinked(plan, crop)
+    ? getHarvestDatesFromPlantingDate(dates.planting_date, plan, crop).harvest_date : null;
+  return harvest ? { ...dates, harvest_date: harvest } : dates;
+}
+
+function linkedFieldStartDates(
   plan: PlantingPlan, field: 'sowing_date' | 'planting_date', value: string, crop?: Crop,
-): { planting_date?: string; sowing_date?: string; planned_propagation_start_date?: string } {
+): LinkedPlannedDates {
   if (getExplicitPropagationStart(plan, crop)) {
     // The sowing cell reads the stored start, so that moves along with the typed value.
     return field === 'sowing_date'
@@ -455,4 +557,30 @@ export function planDateDeviationLabel(dates: PlantingPlanDateComparison, t: TFu
   return deviation < 0
     ? t('plantingPlans:actualDates.early', { count: -deviation })
     : t('plantingPlans:actualDates.late', { count: deviation });
+}
+
+/** An actual field start typed into a new plan's editor and not yet confirmed there. */
+export interface PendingActualStart {
+  field: 'sowing_date' | 'planting_date';
+  /** Null for an emptied editor. */
+  value: string | null;
+  refusal?: 'invalid' | 'future';
+}
+
+/**
+ * The editor only hands a date to the row on Enter, Tab or leaving it for another cell.
+ * Focus that left through the date-view menu never does, so the row save reads it here (#3252).
+ */
+export function readPendingActualStart(
+  drafts: ActualPlanDateDrafts, rowId: GridRowId, language: string,
+): PendingActualStart | null {
+  for (const field of ['sowing_date', 'planting_date'] as const) {
+    const text = drafts.get(buildDialogEditCellKey(rowId, field))?.text;
+    if (text === undefined) continue;
+    const value = toIsoDateString(parseEditableDateText(text, language));
+    if (text.trim() && !value) return { field, value: null, refusal: 'invalid' };
+    return isFutureActualDate(value, formatDateToAPI(new Date()))
+      ? { field, value, refusal: 'future' } : { field, value };
+  }
+  return null;
 }

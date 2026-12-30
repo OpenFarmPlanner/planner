@@ -1,6 +1,8 @@
 import { getLocalizedEnumExport } from '../crops/spreadsheetColumns';
+import type { MeasurementKind } from '../utils/measurementConversion';
+import { metricUnit } from '../utils/measurements';
 
-type Translate = (key: string) => string;
+type Translate = (key: string, options?: Record<string, unknown>) => string;
 /** Stored code → i18n key of its UI label. */
 type ValueKeys = Readonly<Record<string, string>>;
 
@@ -31,7 +33,7 @@ const VALUE_KEYS: Readonly<Record<string, ValueKeys>> = {
   'crop.creation_origin': keys('crops:bulkDelete.origin', ['manual', 'file_import', 'library_import']),
   'crop_supplier_data.seed_status': keys('crops:form.seedStatusOptions', ['organic', 'in_conversion', 'conventional', 'unknown']),
   'crop_supplier_data.seed_exemption_status': keys('crops:form.seedExemptionStatusOptions', ['approved', 'not_approved', 'not_required', 'unknown']),
-  'seed_package.size_unit': keys('crops:library.page.packageUnits', ['g', 'seeds']),
+  'seed_package.size_unit': { g: 'common:units.grams', seeds: 'crops:library.page.packageUnits.seeds' },
   'crop_task_template.reference_event': keys('dashboard:events', ['propagation_start', 'sowing', 'planting', 'harvest_start', 'harvest_end', 'calendar_date']),
   'crop_task_template.repeat_until': {
     count: 'crops:taskTemplates.count', harvest_start: 'dashboard:events.harvest_start', harvest_end: 'dashboard:events.harvest_end',
@@ -84,6 +86,9 @@ const CROP_EXCHANGE_COLUMNS: Readonly<Record<string, string>> = {
   seeding_requirement_type: 'harvest_method',
 };
 
+/** What the unit in the label of a stored code measures; an area for the others. */
+const VALUE_UNIT_KINDS: Readonly<Record<string, MeasurementKind>> = { kg: 'weight', g: 'smallWeight' };
+
 /** A label shared by two codes would hide the stored value, so it is qualified by its code. */
 function distinct(labels: Record<string, string>): Record<string, string> {
   const counts = new Map<string, number>();
@@ -99,8 +104,8 @@ function distinct(labels: Record<string, string>): Record<string, string> {
  */
 export function projectValueLabels(domain: string, field: string, t: Translate): Record<string, string> | undefined {
   const valueKeys = VALUE_KEYS[`${domain}.${field}`];
-  if (valueKeys) return distinct(Object.fromEntries(Object.entries(valueKeys).map(([code, key]) => [code, t(key)])));
+  if (valueKeys) return distinct(Object.fromEntries(Object.entries(valueKeys).map(([code, key]) => [code, t(key, { unit: metricUnit(VALUE_UNIT_KINDS[code] ?? 'area', t) })])));
   const cropColumn = domain === 'crop' ? CROP_EXCHANGE_COLUMNS[field] : undefined;
-  const labels = cropColumn ? getLocalizedEnumExport(cropColumn, key => t(`crops:${key}`)) : undefined;
+  const labels = cropColumn ? getLocalizedEnumExport(cropColumn, (key, options) => t(key.includes(':') ? key : `crops:${key}`, options)) : undefined;
   return labels && distinct(labels);
 }

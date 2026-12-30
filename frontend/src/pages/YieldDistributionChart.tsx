@@ -20,6 +20,7 @@ import {
 } from "../utils/contextMenu";
 import { useFocusRegion } from "../focus/useFocusManager";
 import { useCompactMobileLayout } from "../hooks/useCompactMobileLayout";
+import { useMeasurements } from "../hooks/useMeasurements";
 import { useTranslation } from "../i18n";
 import { YieldChartSegment } from "./YieldChartSegment";
 import { useYieldChartData, type YieldChartCrop } from "./useYieldChartData";
@@ -30,8 +31,8 @@ import {
   formatCompactYield,
   formatForecastTableYield,
   formatSegmentYield,
-  formatYieldAxisTick,
   getYieldAxisLabelStep,
+  yieldAxis,
   type ChartPeriod,
 } from "./yieldOverviewUtils";
 
@@ -68,7 +69,8 @@ export function YieldDistributionChart({
   const mobileLegendId = useId();
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const formattingLocale = resolveLocaleFromLanguage(locale);
-  const yieldUnitLabel = t('common:units.kilograms');
+  const measurements = useMeasurements();
+  const yieldUnitLabel = measurements.unit('weight');
   const [isBreakdownOpen, setBreakdownOpen] = useState(false);
   const navigate = useNavigate();
   const { chartData, chartCrops, maxTotalYield, yearBoundary } = useYieldChartData(
@@ -144,9 +146,9 @@ export function YieldDistributionChart({
   }, [navigate]);
 
   const copySegmentSummary = useCallback((payload: YieldContextMenuPayload) => {
-    const summary = `${payload.cropName} · ${payload.periodLabel} · ${formatSegmentYield(payload.yieldValue, formattingLocale)} ${yieldUnitLabel}`;
+    const summary = `${payload.cropName} · ${payload.periodLabel} · ${formatSegmentYield(payload.yieldValue, formattingLocale, measurements)} ${yieldUnitLabel}`;
     copyTextToClipboardSilently(summary);
-  }, [formattingLocale, yieldUnitLabel]);
+  }, [formattingLocale, measurements, yieldUnitLabel]);
 
   // Keyboard navigation between bars — the chart-region reference
   // implementation described in docs/keyboard-architecture.md. Only one
@@ -263,16 +265,9 @@ export function YieldDistributionChart({
     chartData.length,
     period,
   );
-  const yAxisTicks = useMemo(() => {
-    const tickCount = 5;
-    if (maxTotalYield <= 0) {
-      return [0];
-    }
-    const tickPrecision = maxTotalYield < 0.4 ? 3 : 1;
-    return Array.from({ length: tickCount }, (_, index) =>
-      Number(((maxTotalYield / (tickCount - 1)) * index).toFixed(tickPrecision)),
-    );
-  }, [maxTotalYield]);
+  const { top: axisTop, ticks: yAxisTicks } = useMemo(
+    () => yieldAxis(maxTotalYield, measurements), [maxTotalYield, measurements],
+  );
 
   useEffect(() => {
     const axisElement = axisRef.current;
@@ -350,7 +345,7 @@ export function YieldDistributionChart({
       {crops.map((crop) => {
         const isHighlighted = activeHighlightedCropId === crop.id;
         const isDimmed = activeHighlightedCropId !== null && !isHighlighted;
-        const formattedYield = formatCompactYield(crop.totalYield, formattingLocale);
+        const formattedYield = formatCompactYield(crop.totalYield, formattingLocale, measurements);
         return (
           <Box
             key={crop.id}
@@ -475,7 +470,7 @@ export function YieldDistributionChart({
                   variant="caption"
                   sx={{ textAlign: "right", color: "text.secondary" }}
                 >
-                  {formatYieldAxisTick(tick, formattingLocale)} {yieldUnitLabel}
+                  {tick} {yieldUnitLabel}
                 </Typography>
               ))}
             </Box>
@@ -534,7 +529,7 @@ export function YieldDistributionChart({
                           color={crop.color}
                           yieldValue={crop.yield}
                           periodLabel={periodLabel}
-                          heightPercent={maxTotalYield > 0 ? (crop.yield / maxTotalYield) * 100 : 0}
+                          heightPercent={axisTop > 0 ? (crop.yield / axisTop) * 100 : 0}
                           isTabbable={segmentKey === activeSegmentKey}
                           isHovered={hoveredSegmentKey === segmentKey}
                           isKeyboardTooltipOpen={keyboardTooltipKey === segmentKey}
@@ -543,7 +538,7 @@ export function YieldDistributionChart({
                           tooltipPeriodLabel={tooltipPeriodLabel}
                           tooltipYieldLabel={tooltipYieldLabel}
                           actionsLabel={actionsLabel}
-                          yieldUnitLabel={yieldUnitLabel}
+                          measurements={measurements}
                           formattingLocale={formattingLocale}
                           onFocusSegment={setFocusedSegmentKey}
                           onHoverStart={setHoveredSegmentKey}
@@ -678,7 +673,7 @@ export function YieldDistributionChart({
                       <TableRow key={`${column.id}:${crop.crop_id}`}>
                         <TableCell>{column.primaryLabel} {column.secondaryLabel}</TableCell>
                         <TableCell component="th" scope="row">{getCropDisplayName(crop)}</TableCell>
-                        <TableCell align="right">{formatForecastTableYield(crop.yield, formattingLocale)}</TableCell>
+                        <TableCell align="right">{formatForecastTableYield(crop.yield, formattingLocale, measurements)}</TableCell>
                       </TableRow>
                     )))}
                   </TableBody>

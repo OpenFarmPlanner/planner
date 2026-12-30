@@ -21,7 +21,7 @@ test('a language picked in the account settings survives a reload', async ({ pag
 
   await page.getByRole('combobox', { name: 'Sprache' }).click();
   const saved = page.waitForResponse((response) => response.url().includes('/auth/account/language/'));
-  await page.getByRole('option', { name: 'English' }).click();
+  await page.getByRole('option', { name: 'English (UK)' }).click();
   expect((await saved).ok()).toBe(true);
   await expect(documentLanguage(page)).toHaveAttribute('lang', 'en');
 

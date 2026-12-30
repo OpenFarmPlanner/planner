@@ -8,6 +8,7 @@ import type { GridRenderEditCellParams } from '@mui/x-data-grid';
 import {
   memo,
   useCallback,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -17,19 +18,20 @@ import {
   type MouseEvent,
 } from 'react';
 import { useTranslation } from '../../i18n';
-import { formatEditableDate, parseEditableDateText, toGridDateValue, toIsoDateString } from './dateEditCellUtils';
+import { DateEditHint } from './DateEditHint';
+import {
+  formatEditableDate,
+  getDatePlaceholder,
+  getDateTextSegments,
+  parseEditableDateText,
+  toGridDateValue,
+  toIsoDateString,
+  type DateTextSegment,
+} from './dateEditCellUtils';
+import { getDateNotation, type DatePart } from '../../utils/dateFormat';
 import { useEditCellNavigation } from './EditCellNavigationContext';
 import { useEditCellTabNavigation } from './useEditCellTabNavigation';
 import { useGridEditCellError } from './GridEditErrorContext';
-
-type DateSegment = 'day' | 'month' | 'year';
-
-const DATE_SEGMENTS: DateSegment[] = ['day', 'month', 'year'];
-const SEGMENT_RANGES: Record<DateSegment, [number, number]> = {
-  day: [0, 2],
-  month: [3, 5],
-  year: [6, 10],
-};
 
 const getDaysInMonth = (year: number, monthIndex: number): number =>
   new Date(year, monthIndex + 1, 0).getDate();
@@ -39,7 +41,7 @@ const createValidDate = (year: number, monthIndex: number, day: number): Date =>
   return new Date(year, monthIndex, clampedDay);
 };
 
-const adjustDateSegment = (date: Date, segment: DateSegment, delta: number): Date => {
+const adjustDateSegment = (date: Date, segment: DatePart, delta: number): Date => {
   if (segment === 'day') {
     const nextDate = new Date(date);
     nextDate.setDate(nextDate.getDate() + delta);
@@ -56,16 +58,10 @@ const adjustDateSegment = (date: Date, segment: DateSegment, delta: number): Dat
   return createValidDate(date.getFullYear() + delta, date.getMonth(), date.getDate());
 };
 
-const getSegmentFromSelection = (selectionStart: number | null): DateSegment => {
-  const cursor = selectionStart ?? 0;
-  if (cursor >= SEGMENT_RANGES.year[0]) {
-    return 'year';
-  }
-  if (cursor >= SEGMENT_RANGES.month[0]) {
-    return 'month';
-  }
-  return 'day';
-};
+/** The segment the cursor is in: the last one starting at or before it. */
+const getSegmentAt = (segments: readonly DateTextSegment[], cursor: number | null): DatePart => (
+  segments.filter((segment) => segment.start <= (cursor ?? 0)).at(-1) ?? segments[0]
+).part;
 
 /**
  * Optional inclusive bounds. When set, the native date picker is constrained
@@ -83,6 +79,8 @@ export interface DateEditCellBoundsProps {
    */
   onCommitted?: (value: Date | null) => void;
   ariaLabel?: string;
+  /** A short note about the date being edited, shown below the field and announced with it. */
+  hint?: string;
   standalone?: {
     initialText?: string;
     onChange: (text: string) => void;
@@ -99,6 +97,8 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
   const language = i18n.resolvedLanguage ?? i18n.language;
   const editCellNavigation = useEditCellNavigation();
   const cellError = useGridEditCellError(params.id, params.field);
+  const hintId = useId();
+  const [fieldElement, setFieldElement] = useState<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const pickerInputRef = useRef<HTMLInputElement | null>(null);
   const isProgrammaticFocusRef = useRef(false);
@@ -112,8 +112,8 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
     setSyncedPropValue(rawPropText);
     setText(rawPropText);
   }
-  const [activeSegment, setActiveSegment] = useState<DateSegment | null>(
-    () => params.standalone?.initialText === undefined ? 'day' : null,
+  const [activeSegment, setActiveSegment] = useState<DatePart | null>(
+    () => params.standalone?.initialText === undefined ? getDateNotation(language).order[0] : null,
   );
   const displayedText = params.hasFocus || params.standalone
     ? text
@@ -122,14 +122,25 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
   const navigateEditCell = params.standalone ? null : editCellNavigation;
   useEditCellTabNavigation(inputRef, navigateEditCell, params.id, params.field);
 
-  const focusSegment = useCallback((segment: DateSegment): void => {
-    inputRef.current?.setSelectionRange(...SEGMENT_RANGES[segment]);
-  }, []);
+  const focusSegment = useCallback((part: DatePart): void => {
+    const input = inputRef.current;
+    if (!input) return;
+    const segments = getDateTextSegments(input.value, language);
+    const index = segments.findIndex((item) => item.part === part);
+    if (index < 0) return;
+    input.setSelectionRange(segments[index].start, segments[index].end);
+    // A narrow cell cuts the text off, and a programmatic selection does not scroll into view by itself.
+    input.scrollLeft = (input.scrollWidth - input.clientWidth) * (index / (segments.length - 1));
+  }, [language]);
 
-  const selectSegment = useCallback((segment: DateSegment): void => {
+  const selectSegment = useCallback((segment: DatePart): void => {
     setActiveSegment(segment);
     focusSegment(segment);
   }, [focusSegment]);
+
+  const selectSegmentAtCursor = (input: HTMLInputElement): void => {
+    selectSegment(getSegmentAt(getDateTextSegments(input.value, language), input.selectionStart));
+  };
 
   useLayoutEffect(() => {
     if (!params.hasFocus) {
@@ -228,14 +239,15 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
     event.preventDefault();
     event.stopPropagation();
 
-    const currentSegment = getSegmentFromSelection(event.currentTarget.selectionStart);
+    const segments = getDateTextSegments(event.currentTarget.value, language);
+    const currentSegment = getSegmentAt(segments, event.currentTarget.selectionStart);
 
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-      const currentIndex = DATE_SEGMENTS.indexOf(currentSegment);
+      const currentIndex = segments.findIndex((segment) => segment.part === currentSegment);
       const nextIndex = event.key === 'ArrowLeft'
         ? Math.max(0, currentIndex - 1)
-        : Math.min(DATE_SEGMENTS.length - 1, currentIndex + 1);
-      selectSegment(DATE_SEGMENTS[nextIndex]);
+        : Math.min(segments.length - 1, currentIndex + 1);
+      selectSegment(segments[nextIndex].part);
       return;
     }
 
@@ -263,32 +275,38 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
   const pickerMin = params.minDate != null ? toIsoDateString(params.minDate) ?? undefined : undefined;
   const pickerMax = params.maxDate != null ? toIsoDateString(params.maxDate) ?? undefined : undefined;
 
+  const describedBy = [
+    params.standalone?.errorId ?? cellError.alertId,
+    params.hint ? hintId : undefined,
+  ].filter(Boolean).join(' ') || undefined;
+
   return (
     <>
       <TextField
+        ref={setFieldElement}
         type="text"
         fullWidth
         size="small"
         inputRef={inputRef}
         error={Boolean(params.standalone?.errorId || cellError.errorMessage)}
         value={displayedText}
-        placeholder={t('common:dateFormatPlaceholder')}
+        placeholder={getDatePlaceholder(t('common:dateFormatPlaceholder'), language)}
         sx={{
-          ...(standalone && {
-            '& .MuiOutlinedInput-root': { height: 28, paddingInlineEnd: 0.5 },
-            '& .MuiInputAdornment-root': { marginInlineStart: 0 },
-          }),
+          // Compact so that a whole date fits a table column, see DATE_EDITOR_CHROME_WIDTH.
+          '& .MuiOutlinedInput-root': { paddingInlineEnd: 0.5, ...(standalone && { height: 28 }) },
+          '& .MuiInputAdornment-root': { marginInlineStart: 0 },
           '& .MuiInputBase-input': {
             paddingInline: 1,
             paddingInlineEnd: 0,
-            ...(standalone && { paddingBlock: 0, fontSize: '0.875rem' }),
+            fontSize: '0.875rem',
+            ...(standalone && { paddingBlock: 0 }),
           },
         }}
         slotProps={{
           htmlInput: {
             'aria-label': params.ariaLabel,
             'aria-invalid': Boolean(params.standalone?.errorId || cellError.errorMessage) || undefined,
-            'aria-describedby': params.standalone?.errorId ?? cellError.alertId,
+            'aria-describedby': describedBy,
             tabIndex: params.hasFocus ? 0 : -1,
             inputMode: 'numeric',
             enterKeyHint: params.standalone ? 'done' : undefined,
@@ -297,9 +315,9 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
               if (isProgrammaticFocusRef.current || activeSegment === null) {
                 return;
               }
-              selectSegment(getSegmentFromSelection(event.currentTarget.selectionStart));
+              selectSegmentAtCursor(event.currentTarget);
             },
-            onClick: (event: MouseEvent<HTMLInputElement>) => selectSegment(getSegmentFromSelection(event.currentTarget.selectionStart)),
+            onClick: (event: MouseEvent<HTMLInputElement>) => selectSegmentAtCursor(event.currentTarget),
             onBlur: (event: FocusEvent<HTMLInputElement>) => params.standalone?.onBlur(event, displayedText),
             onKeyDown: handleKeyDown,
           },
@@ -308,12 +326,11 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
               <InputAdornment position="end">
                 <IconButton
                   aria-label={t('dateEditor.openCalendar')}
-                  edge={standalone ? false : 'end'}
                   size="small"
                   tabIndex={-1}
                   disabled={params.standalone?.readOnly}
                   onClick={handleCalendarButtonClick}
-                  sx={standalone && { p: 0.5 }}
+                  sx={{ p: 0.5 }}
                 >
                   <CalendarTodayIcon fontSize="small" />
                 </IconButton>
@@ -347,6 +364,7 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
           pointerEvents: 'none',
         }}
       />
+      {params.hint && <DateEditHint id={hintId} anchor={fieldElement} text={params.hint} />}
     </>
   );
 }
@@ -359,5 +377,6 @@ export const DateEditCell = memo(DateEditCellComponent, (previous, next) => (
   && previous.minDate === next.minDate
   && previous.maxDate === next.maxDate
   && previous.ariaLabel === next.ariaLabel
+  && previous.hint === next.hint
   && previous.standalone === next.standalone
 ));

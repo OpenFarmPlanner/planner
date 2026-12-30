@@ -24,6 +24,7 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import { locationAPI, type Location } from '../api/api';
 import PageContainer from '../components/layout/PageContainer';
 import { useTranslation } from '../i18n';
+import { metricUnit } from '../utils/measurements';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import { useProjectRequirement } from '../hooks/useProjectRequirement';
 import ProjectRequiredState from '../components/project/ProjectRequiredState';
@@ -348,7 +349,8 @@ function SeasonLocations({ projectId, season, seasonPending, projectRequired, mi
             [t('common:fields.name'), t('columns.address'), t('columns.latitude'), t('columns.longitude'),
               t('columns.description'), t('columns.exposure'), ...INHERITED_SITE_CONDITION_FIELDS.map(field => getSiteConditionFieldLabel(t, field)),
               ...['soil_description', 'wind_exposure', 'water_supply'].map(field => getSiteConditionFieldLabel(t, field)),
-              t('hierarchy:columns.length'), t('hierarchy:columns.width'), t('hierarchy:columns.area'), t('common:fields.notes')],
+              t('hierarchy:columns.length', { unit: metricUnit('length', t) }), t('hierarchy:columns.width', { unit: metricUnit('length', t) }),
+              t('hierarchy:columns.area', { unit: metricUnit('area', t) }), t('common:fields.notes')],
             ...(await list<Location>('/locations/')).filter(isAvailableLocation).map(row => [row.name, row.address ?? null, row.latitude ?? null,
               row.longitude ?? null, row.description ?? null, row.exposure ? t(`exposure.${row.exposure}`) : null,
               ...INHERITED_SITE_CONDITION_FIELDS.map(field => row[field] ? getSiteConditionValueLabel(t, field, row[field]) : null),

@@ -42,7 +42,7 @@ import { seasonCopyDialogActionsSx, seasonCopyDialogContentSx, seasonCopyDialogS
 import { SeasonCopyUnplacedLayouts } from './SeasonCopyUnplacedLayouts';
 import { SeasonPatternHintButton } from './SeasonPatternHintButton';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
-import { computeSeasonLabel, formatSeasonPeriod, resolveSeasonDateLocale } from './formatSeasonDate';
+import { computeSeasonLabel, formatSeasonPeriod } from './formatSeasonDate';
 import { addDaysIso, analyzePeriodTransition, computeManualSeasonEnd } from './seasonPeriodMath';
 import { defaultManualSeasonStart, manualSeasonStartDate, type ManualSeasonStart } from './seasonManualStart';
 import { SeasonManualStartField } from './SeasonManualStartField';
@@ -141,8 +141,7 @@ function SuggestedSeasonDialog({
   onClose,
   onEditSeasonPattern,
 }: SeasonCreateSuggestionDialogProps) {
-  const { t, i18n } = useTranslation(['navigation', 'common', 'hierarchy']);
-  const locale = resolveSeasonDateLocale(i18n);
+  const { t } = useTranslation(['navigation', 'common', 'hierarchy']);
   const {
     dueSuggestion, seasonCreationOptions,
     switchSeason, createSeason, createTransitionSeasons, reload,
@@ -178,7 +177,7 @@ function SuggestedSeasonDialog({
   const showSuggestion = Boolean(dueSuggestion?.start_date && dueSuggestion?.end_date);
   const suggestedLabel = showSuggestion ? computeSeasonLabel(dueSuggestion!.start_date!, dueSuggestion!.end_date!) : '';
   const suggestedPeriod = showSuggestion
-    ? formatSeasonPeriod(dueSuggestion!.start_date!, dueSuggestion!.end_date!, locale)
+    ? formatSeasonPeriod(dueSuggestion!.start_date!, dueSuggestion!.end_date!)
     : '';
 
   // A gap or overlap between the latest existing season and the season the
@@ -504,7 +503,7 @@ function SuggestedSeasonDialog({
                 <Alert severity="warning" icon={<WarningAmberIcon fontSize="small" />}>
                   {t(`navigation:seasonSwitcher.suggestion.gap.intro.${transition.kind}`, {
                     label: lastSeason.label,
-                    period: formatSeasonPeriod(transition.start_date, transition.end_date, locale),
+                    period: formatSeasonPeriod(transition.start_date, transition.end_date),
                   })}
                 </Alert>
                 <FormControl ref={gapFieldRef} error={gapChoiceError} disabled={creatingSuggested}>
@@ -536,7 +535,7 @@ function SuggestedSeasonDialog({
                             {t(`navigation:seasonSwitcher.suggestion.gap.adopt.${transition.kind}`)}
                           </Typography>
                           <Typography variant="caption" color="text.secondary">
-                            {formatSeasonPeriod(dueSuggestion!.start_date!, dueSuggestion!.end_date!, locale)}
+                            {formatSeasonPeriod(dueSuggestion!.start_date!, dueSuggestion!.end_date!)}
                           </Typography>
                         </Stack>
                       )}
@@ -553,13 +552,9 @@ function SuggestedSeasonDialog({
                           {seamlessPeriod && duePeriod ? (
                             <Typography variant="caption" color="text.secondary">
                               {t('navigation:seasonSwitcher.suggestion.gap.transitionTwoSeasons', {
-                                transitionPeriod: formatSeasonPeriod(
-                                  seamlessPeriod.start_date, seamlessPeriod.end_date, locale,
-                                ),
+                                transitionPeriod: formatSeasonPeriod(seamlessPeriod.start_date, seamlessPeriod.end_date),
                                 followupLabel,
-                                followupPeriod: formatSeasonPeriod(
-                                  duePeriod.start_date, duePeriod.end_date, locale,
-                                ),
+                                followupPeriod: formatSeasonPeriod(duePeriod.start_date, duePeriod.end_date),
                               })}
                             </Typography>
                           ) : null}
@@ -592,14 +587,14 @@ function SuggestedSeasonDialog({
                   <Stack spacing={1} sx={{ pl: 4 }}>
                     <SeasonManualStartField value={manualStart} onChange={updateManualStart}
                       disabled={creatingSuggested} lastSeasonEnd={lastSeason.end_date}
-                      seamlessDate={seamlessStartDate} locale={locale}
+                      seamlessDate={seamlessStartDate}
                       showExactDateError={manualStartRequiredError}
                       fieldRef={manualStartFieldRef} inputRef={manualStartInputRef} />
                     {manualValid ? (
                       <>
                         <Typography variant="body2" color="text.secondary">
                           {t('navigation:seasonSwitcher.suggestion.gap.manualPeriod', {
-                            period: formatSeasonPeriod(manualStartDate, manualEndDate, locale),
+                            period: formatSeasonPeriod(manualStartDate, manualEndDate),
                           })}
                         </Typography>
                         {manualResidual === null ? (
@@ -614,11 +609,7 @@ function SuggestedSeasonDialog({
                             <WarningAmberIcon fontSize="small" sx={{ mt: 0.25 }} />
                             <Typography variant="body2">
                               {t(`navigation:seasonSwitcher.suggestion.gap.residualRemains.${manualResidual.kind}`, {
-                                period: formatSeasonPeriod(
-                                  manualResidual.start_date,
-                                  manualResidual.end_date,
-                                  locale,
-                                ),
+                                period: formatSeasonPeriod(manualResidual.start_date, manualResidual.end_date),
                               })}
                             </Typography>
                           </Stack>
@@ -814,8 +805,7 @@ export function SeasonSwitcher({
   isPhone = false,
   buttonPx,
 }: SeasonSwitcherProps) {
-  const { t, i18n } = useTranslation(['navigation', 'common']);
-  const locale = resolveSeasonDateLocale(i18n);
+  const { t } = useTranslation(['navigation', 'common']);
   const {
     seasons, activeSeason, dueSuggestion, seasonCreationOptions, pendingDeletions,
     switchSeason, renameSeason, updateSeasonPeriod, deleteSeason,
@@ -831,7 +821,7 @@ export function SeasonSwitcher({
   const showSuggestion = Boolean(dueSuggestion?.due && dueSuggestion?.start_date && dueSuggestion?.end_date);
   const suggestedLabel = showSuggestion ? computeSeasonLabel(dueSuggestion!.start_date!, dueSuggestion!.end_date!) : '';
   const suggestedPeriod = showSuggestion
-    ? formatSeasonPeriod(dueSuggestion!.start_date!, dueSuggestion!.end_date!, locale)
+    ? formatSeasonPeriod(dueSuggestion!.start_date!, dueSuggestion!.end_date!)
     : '';
 
   const closeMenu = () => setMenuAnchor(null);
@@ -887,7 +877,7 @@ export function SeasonSwitcher({
                   {isActive ? <CheckIcon fontSize="small" color="primary" /> : null}
                 </Stack>
                 <Typography variant="caption" color="text.secondary" noWrap>
-                  {formatSeasonPeriod(season.start_date, season.end_date, locale)}
+                  {formatSeasonPeriod(season.start_date, season.end_date)}
                   {' · '}
                   {t('navigation:seasonSwitcher.planCount', { count: season.planting_plan_count })}
                 </Typography>

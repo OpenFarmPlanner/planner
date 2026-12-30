@@ -7,6 +7,8 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from farm.measurements import round_area
+
 from .limits import (
     AREA_USAGE_COLUMN_MAX,
     CULTIVATION_TYPES,
@@ -169,7 +171,7 @@ def _parse_area(raw: Any, errors: list[ImportIssue]) -> Decimal | None:
         ))
         return None
     # There is no fixed upper size (#2593); only what the column stores is refused here.
-    area = val.quantize(MIN_AREA_USAGE_SQM) if val <= AREA_USAGE_COLUMN_MAX else None
+    area = round_area(val, 2) if val <= AREA_USAGE_COLUMN_MAX else None
     if area is None or area > AREA_USAGE_COLUMN_MAX:
         errors.append(ImportIssue(
             code='area_too_large', severity='error', field='area_usage_sqm',

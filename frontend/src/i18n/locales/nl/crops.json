@@ -19,8 +19,8 @@
     "nutrientDemand": "Voedingsbehoefte",
     "growthDaysMin": "Groeiduur min.",
     "growthDaysMax": "Groeiduur max.",
-    "yieldMin": "Opbrengst/m² min.",
-    "yieldMax": "Opbrengst/m² max.",
+    "yieldMin": "Opbrengst/{{area}} min.",
+    "yieldMax": "Opbrengst/{{area}} max.",
     "toggle": "Filters",
     "reset": "Filters herstellen",
     "openAdvanced": "Geavanceerde filters openen",
@@ -97,11 +97,7 @@
     "units": {
       "days": "dagen",
       "years": "jaar",
-      "centimeters": "cm",
-      "grams": "g",
-      "kilograms": "kg",
-      "kgPerSqm": "kg/m²",
-      "kgPerPlant": "kg per plant",
+      "kgPerPlant": "{{unit}} per plant",
       "percent": "%"
     },
     "boolean": {
@@ -109,18 +105,18 @@
       "no": "Nee"
     },
     "seedUnits": {
-      "gPerSqm": "g / m²",
-      "gPerRunningMeter": "g / strekkende m",
-      "seedsPerSqm": "zaden / m²",
+      "gPerSqm": "{{weight}} / {{area}}",
+      "gPerRunningMeter": "{{weight}} / strekkende m",
+      "seedsPerSqm": "zaden / {{area}}",
       "seedsPerRunningMeter": "zaden / strekkende m",
+      "seedsPerRunningFoot": "zaden / {{length}}",
       "seedsPerPlant": "zaden / plant"
     },
     "packageUnits": {
-      "grams": "g",
       "seeds": "zaden"
     },
     "seedingRequirementTypes": {
-      "perSqm": "/ m²",
+      "perSqm": "/ {{area}}",
       "perPlant": "/ plant"
     }
   },
@@ -283,33 +279,37 @@
     "propagationDurationDaysError": "De opkweekduur moet ≥ 0 zijn",
     "yieldUnit": "Opbrengsteenheid",
     "defaultHarvestUnit": "Standaard oogsteenheid",
-    "averageHarvestPieceWeight": "Gemiddeld gewicht (g per stuk)",
-    "averageHarvestBunchWeight": "Gemiddeld gewicht (g per bos)",
+    "averageHarvestPieceWeight": "Gemiddeld gewicht ({{unit}} per stuk)",
+    "averageHarvestBunchWeight": "Gemiddeld gewicht ({{unit}} per bos)",
     "harvestWeightError": "Voer een positief gewicht met maximaal drie decimalen in of laat het veld leeg.",
     "harvestUnits": {
-      "kg": "Kilogram (kg)",
-      "g": "Gram (g)",
+      "kg": "Kilogram ({{unit}})",
+      "lb": "Pond ({{unit}})",
+      "g": "Gram ({{unit}})",
+      "oz": "Ons ({{unit}})",
       "piece": "Stuks",
       "bunch": "Bossen"
     },
     "yieldUnitPerPlant": "Per plant",
-    "yieldUnitPerSqm": "Per m²",
+    "yieldUnitPerSqm": "Per {{area}}",
     "expectedYield": "Verwachte opbrengst",
-    "expectedYieldPerSqm": "Verwachte opbrengst (kg/m²)",
-    "expectedYieldPerPlant": "Verwachte opbrengst (kg per plant)",
+    "expectedYieldPerSqm": "Verwachte opbrengst ({{unit}})",
+    "expectedYieldPerPlant": "Verwachte opbrengst ({{unit}} per plant)",
     "expectedYieldChooseUnit": "Kies eerst de opbrengsteenheid.",
-    "expectedYieldPlaceholder": "bijv. 3,5",
+    "expectedYieldPlaceholder": "bijv. {{value}}",
     "expectedYieldError": "De verwachte opbrengst moet ≥ 0 zijn",
-    "distanceWithinRowCm": "Plantafstand in de rij (cm)",
-    "distanceWithinRowCmPlaceholder": "bijv. 40",
+    "distanceWithinRowCm": "Plantafstand in de rij ({{unit}})",
+    "distanceWithinRowCmPlaceholder": "bijv. {{value}}",
     "distanceWithinRowCmError": "De afstand moet ≥ 0 zijn",
-    "rowSpacingCm": "Rijafstand (cm)",
-    "rowSpacingCmPlaceholder": "bijv. 60",
+    "rowSpacingCm": "Rijafstand ({{unit}})",
+    "rowSpacingCmPlaceholder": "bijv. {{value}}",
     "rowSpacingCmError": "De rijafstand moet ≥ 0 zijn",
-    "sowingDepthCm": "Zaaidiepte (cm)",
+    "sowingDepthCm": "Zaaidiepte ({{unit}})",
     "sowingDepthCmError": "De zaaidiepte moet ≥ 0 zijn",
-    "sowingDepthMinCm": "Zaaidiepte vanaf (cm)",
-    "sowingDepthMaxCm": "Zaaidiepte tot (cm)",
+    "sowingDepthMinCm": "Zaaidiepte vanaf ({{unit}})",
+    "sowingDepthMaxCm": "Zaaidiepte tot ({{unit}})",
+    "canopyDiameter": "Plantdiameter ({{unit}})",
+    "canopyDiameterError": "Vul ten minste {{limit}} in of laat het veld leeg.",
     "sowingDepthRangeError": "Het maximum moet minstens gelijk zijn aan het minimum.",
     "displayColor": "Weergavekleur",
     "displayColorError": "Ongeldig kleurformaat (gebruik #RRGGBB).",
@@ -338,7 +338,6 @@
     "thousandKernelWeightInvalidNumber": "Voer een geldig getal in, bijvoorbeeld 3,9",
     "packageSizeLabel": "Verpakkingsgrootte",
     "addSeedPackage": "Verpakkingsgrootte toevoegen",
-    "packageSizeHelp": "Verpakkingsgrootte in gram.",
     "packageSizeError": "De verpakkingsgrootte moet ≥ 0 zijn",
     "sowingCalculationSafetyPercentLabel": "Veiligheidstoeslag voor zaad (%)",
     "sowingCalculationSafetyPercentPlaceholder": "bijv. 10",
@@ -354,7 +353,6 @@
     "seedRatePreCultivationValue": "Uitplanten: hoeveelheid",
     "seedRatePreCultivationUnit": "Uitplanten: eenheid",
     "packageUnitLabel": "Verpakkingseenheid",
-    "packageUnitGram": "g",
     "packageUnitSeeds": "zaden",
     "displayColorAria": "Gewaskleur",
     "botanicalName": "Latijnse naam",
@@ -517,7 +515,6 @@
       "noMatchingPackageSizes": "Er is geen passende verpakkingsgrootte beschikbaar voor de berekende totale behoefte. Controleer de voor de leverancier vastgelegde verpakkingsgroottes."
     },
     "unitSeeds": "zaden",
-    "unitGrams": "g",
     "columns": {
       "crop": "Gewas",
       "supplier": "Leverancier",
@@ -569,7 +566,7 @@
     "detailColumns": {
       "area": "Teeltoppervlak",
       "plantingDate": "Plantdatum",
-      "areaM2": "Oppervlakte (m²)",
+      "areaM2": "Oppervlakte ({{unit}})",
       "plantCount": "Hoeveelheid"
     },
     "contextMenu": {
@@ -1132,24 +1129,12 @@
         "yes": "Ja",
         "no": "Nee"
       },
-      "seedUnits": {
-        "g_per_m2": "g / m²",
-        "g_per_lfm": "g / strekkende m",
-        "seeds_per_m2": "zaden / m²",
-        "seeds_per_lfm": "zaden / strekkende m",
-        "seeds_per_plant": "zaden / plant"
-      },
       "packageUnits": {
-        "g": "g",
         "seeds": "zaden"
       },
       "harvestMethods": {
         "perPlant": "Per plant",
-        "perSqm": "Per m²"
-      },
-      "seedingRequirementTypes": {
-        "perSqm": "/ m²",
-        "perPlant": "/ plant"
+        "perSqm": "Per {{area}}"
       },
       "statusValues": {
         "draft": "Concept",
@@ -1388,6 +1373,9 @@
       "republishTooltip": "Publiceer het ingetrokken item opnieuw in de gewassenbibliotheek.",
       "updateProposal": "Voorstel bijwerken",
       "updateProposalTooltip": "Je hebt nieuwere lokale wijzigingen. Dien ze in om je openstaande voorstel bij te werken.",
+      "valuesNotAccepted_one": "{{count}} waarde niet overgenomen",
+      "valuesNotAccepted_other": "{{count}} waarden niet overgenomen",
+      "valuesNotAcceptedTooltip": "De moderatie heeft voorgestelde waarden niet overgenomen. Bewaar ze uitsluitend lokaal, neem de waarden uit de bibliotheek of stel ze opnieuw voor.",
       "speciesReview": "Gewassoort controleren",
       "speciesReviewTooltip": "De gewassenbibliotheek heeft de gewassoort van dit gewas gewijzigd. Beslis of je de wijziging toepast."
     },
@@ -2285,14 +2273,14 @@
           "propagation_duration_days": "Opkweekduur (dagen)",
           "harvest_method": "Opbrengsteenheid",
           "expected_yield": "Verwachte opbrengst",
-          "distance_within_row_m": "Plantafstand in de rij (m)",
-          "row_spacing_m": "Rijafstand (m)",
-          "sowing_depth_m": "Zaaidiepte (m)",
-          "distance_within_row_cm": "Plantafstand in de rij (cm)",
-          "row_spacing_cm": "Rijafstand (cm)",
-          "sowing_depth_cm": "Zaaidiepte (cm)",
-          "sowing_depth_max_m": "Zaaidiepte tot (m)",
-          "sowing_depth_max_cm": "Zaaidiepte tot (cm)",
+          "distance_within_row_m": "Plantafstand in de rij ({{unit}})",
+          "row_spacing_m": "Rijafstand ({{unit}})",
+          "sowing_depth_m": "Zaaidiepte ({{unit}})",
+          "distance_within_row_cm": "Plantafstand in de rij ({{unit}})",
+          "row_spacing_cm": "Rijafstand ({{unit}})",
+          "sowing_depth_cm": "Zaaidiepte ({{unit}})",
+          "sowing_depth_max_m": "Zaaidiepte tot ({{unit}})",
+          "sowing_depth_max_cm": "Zaaidiepte tot ({{unit}})",
           "seed_rate_value": "Zaaihoeveelheid",
           "seed_rate_unit": "Eenheid voor de zaaihoeveelheid",
           "seed_rate_by_cultivation": "Zaaihoeveelheid per teeltwijze",
@@ -2320,9 +2308,9 @@
           "direct_sowing": "Directe zaai",
           "per_plant": "Per plant",
           "per_sqm": "Per vierkante meter",
-          "g_per_m2": "g/m²",
-          "g_per_lfm": "g/strekkende m",
-          "seeds_per_m2": "Zaden/m²",
+          "g_per_m2": "{{weight}}/{{area}}",
+          "g_per_lfm": "{{weight}}/strekkende m",
+          "seeds_per_m2": "Zaden/{{area}}",
           "seeds_per_lfm": "Zaden/strekkende m",
           "seeds_per_plant": "Zaden/plant"
         },
@@ -2572,6 +2560,9 @@
       "proposalWithdrawn": "Je openstaande voorstel is ingetrokken omdat de waarden weer overeenkomen met het bibliotheekitem.",
       "proposalNoOp": "Geen wijzigingen om in te dienen — de waarden komen al overeen met het bibliotheekitem.",
       "goesToReview": "gaat ter beoordeling",
+      "notAccepted": "voorstel niet overgenomen",
+      "moderatorNote": "Feedback van moderatie: {{note}}",
+      "proposeAgain": "Opnieuw voorstellen",
       "ownUnusedEntryHint": "direct (eigen ongebruikte vermelding)",
       "summaryPushMixed_one": "{{count}} waarde wordt gedeeld, waarvan {{review}} ter beoordeling",
       "summaryPushMixed_other": "{{count}} waarden worden gedeeld, waarvan {{review}} ter beoordeling",
@@ -2893,11 +2884,11 @@
       },
       "groups": {
         "cultivation": "Teeltwijze",
-        "germination_temperature_optimal": "Optimale kiemtemperatuur (°C)",
+        "germination_temperature_optimal": "Optimale kiemtemperatuur ({{unit}})",
         "germination_days": "Kiemtijd (dagen)",
         "stratification_days": "Stratificatieduur (dagen)",
-        "stratification_temperature": "Stratificatietemperatuur (°C)",
-        "sowing_depth": "Zaaidiepte (cm)",
+        "stratification_temperature": "Stratificatietemperatuur ({{unit}})",
+        "sowing_depth": "Zaaidiepte ({{unit}})",
         "seed_rate": "Zaadhoeveelheid",
         "seeding_requirement": "Zaadbehoefte"
       },
@@ -3497,14 +3488,14 @@
       "stratificationTemperature": "Stratificatietemperatuur"
     },
     "title": "Kieming",
-    "optimalTemperature": "Optimale kiemtemperatuur (°C)",
+    "optimalTemperature": "Optimale kiemtemperatuur ({{unit}})",
     "days": "Kiemtijd (dagen)",
     "from": "Van",
     "to": "Tot",
     "fields": {
-      "germination_temperature_optimal_min_c": "Optimale kiemtemperatuur vanaf (°C)",
-      "germination_temperature_optimal_max_c": "Optimale kiemtemperatuur tot (°C)",
-      "germination_temperature_min_c": "Minimale kiemtemperatuur (°C)",
+      "germination_temperature_optimal_min_c": "Optimale kiemtemperatuur vanaf ({{unit}})",
+      "germination_temperature_optimal_max_c": "Optimale kiemtemperatuur tot ({{unit}})",
+      "germination_temperature_min_c": "Minimale kiemtemperatuur ({{unit}})",
       "germination_days_min": "Kiemtijd vanaf (dagen)",
       "germination_days_max": "Kiemtijd tot (dagen)",
       "germination_types": "Kiemgedrag",
@@ -3513,8 +3504,8 @@
       "germination_light_requirement": "Lichtbehoefte bij kieming",
       "stratification_days_min": "Stratificatieduur vanaf (dagen)",
       "stratification_days_max": "Stratificatieduur tot (dagen)",
-      "stratification_temperature_min_c": "Stratificatietemperatuur vanaf (°C)",
-      "stratification_temperature_max_c": "Stratificatietemperatuur tot (°C)",
+      "stratification_temperature_min_c": "Stratificatietemperatuur vanaf ({{unit}})",
+      "stratification_temperature_max_c": "Stratificatietemperatuur tot ({{unit}})",
       "propagation_duration_days": "Opkweekduur (dagen)"
     },
     "types": {
@@ -3528,7 +3519,7 @@
     "invalidRange": "Het maximum moet minstens gelijk zijn aan het minimum.",
     "unknown": "Onbekend",
     "stratificationDays": "Stratificatieduur (dagen)",
-    "stratificationTemperature": "Stratificatietemperatuur (°C)",
+    "stratificationTemperature": "Stratificatietemperatuur ({{unit}})",
     "legacyConflict": "Eerdere kiemvereisten zijn tegenstrijdig. Kies de passende temperatuurvoorbehandeling en lichtbehoefte. De oorspronkelijke waarden blijven behouden totdat dit is opgelost.",
     "values": {
       "germination_temperature_requirement": {
@@ -3621,8 +3612,8 @@
     "add": "Sjabloon toevoegen",
     "edit": "Sjabloon bewerken",
     "delete": "Sjabloon verwijderen",
-    "empty": "Nog geen taaksjablonen.",
-    "hint": "Sjablonen maken afzonderlijke taken voor de teelten van dit gewas.",
+    "empty": "Nog geen taaksjablonen. Taken voor opkweek, zaaien, uitplanten en oogsten ontstaan automatisch uit de teelten. Sjablonen zijn voor extra werk.",
+    "hint": "Sjablonen maken extra taken voor de teelten van dit gewas. Taken voor opkweek, zaaien, uitplanten en oogsten ontstaan automatisch.",
     "loadError": "De sjablonen konden niet worden geladen.",
     "saveError": "Het sjabloon kon niet worden opgeslagen.",
     "reference": "Referentiegebeurtenis",

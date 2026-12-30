@@ -1,9 +1,11 @@
 import { Box, Link, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
-import type { GeometryChangePreview } from '../../../api/types';
+import type { GeometryChangePreview, HarvestUnit } from '../../../api/types';
+import { harvestUnitKind, harvestUnitLabel } from '../../../harvests/harvestDisplay';
 import { useTranslation } from '../../../i18n';
 import { plantingPlanDependencyPath } from '../../../planting-plans/plantingPlanDetailRoutes';
-import { formatSeasonDate } from '../../../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../../../utils/dateFormat';
+import { useMeasurements } from '../../../hooks/useMeasurements';
 import { formatLocalizedNumber } from '../../../utils/numberLocalization';
 
 export function AffectedPlanList({ plans, linked, locale, removal = false, deleting = false, onFollow }: {
@@ -15,11 +17,17 @@ export function AffectedPlanList({ plans, linked, locale, removal = false, delet
   onFollow?: () => void;
 }) {
   const { t } = useTranslation(['hierarchy', 'plantingPlans', 'fields', 'harvests']);
+  const measurements = useMeasurements();
+  const harvestAmount = (quantity: number, unit: HarvestUnit) => {
+    const kind = harvestUnitKind(unit);
+    return kind && measurements.system !== 'metric' ? measurements.text(quantity, kind)
+      : `${formatLocalizedNumber(quantity, locale)} ${harvestUnitLabel(unit, t)}`;
+  };
   const visible = plans.results.slice(0, 5);
   const remaining = (removal ? plans.results.length : plans.count) - visible.length;
   if (!visible.length) return null;
   const renderPlan = (plan: typeof visible[number]) => {
-    const started = removal && plan.show_planting_date && plan.start ? formatSeasonDate(plan.start, locale) : null;
+    const started = removal && plan.show_planting_date && plan.start ? formatCalendarDate(plan.start) : null;
     const id = removal && plan.show_plan_id ? `#${plan.id}` : null;
     const label = [plan.label, removal ? plan.season?.label : null, started, id].filter(Boolean).join(' · ');
     return (
@@ -31,7 +39,7 @@ export function AffectedPlanList({ plans, linked, locale, removal = false, delet
         {plan.requires_move && !deleting && <span>{` · ${t('removal.moveFirst')}`}</span>}
         {deleting && Boolean(plan.facts?.length) && <Box component="ul" sx={{ pl: 2 }}>
           {plan.facts?.map((fact, index) => {
-            const when = fact.date ? formatSeasonDate(fact.date, locale) : '';
+            const when = fact.date ? formatCalendarDate(fact.date) : '';
             const names = {
               loss: 'plantingPlans:cropLosses.historyType', attachment: 'fields:individualPlants.reassignment.attachment',
               propagation: 'plantingPlans:actualDates.activities.propagation', sowing: 'plantingPlans:actualDates.activities.sowing',
@@ -39,7 +47,7 @@ export function AffectedPlanList({ plans, linked, locale, removal = false, delet
               harvest_start: 'plantingPlans:actualDates.activities.harvestStart', harvest_end: 'plantingPlans:actualDates.activities.harvestEnd',
             };
             const text = fact.kind === 'harvest' ? t('fields:graphical.cropLayout.corrections.harvest', {
-              date: when, quantity: `${formatLocalizedNumber(Number(fact.quantity), locale)} ${t(`harvests:units.${fact.unit}`)}`,
+              date: when, quantity: harvestAmount(Number(fact.quantity), fact.unit as HarvestUnit),
             }) : [t(names[fact.kind]), when, fact.name].filter(Boolean).join(' · ');
             return <li key={index}>{text}{fact.id ? ` (#${fact.id})` : ''}</li>;
           })}

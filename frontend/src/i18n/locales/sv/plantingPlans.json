@@ -12,9 +12,10 @@
     "harvestDate": "Skördedatum",
     "harvestStartDate": "Skördestart",
     "harvestEndDate": "Skördeslut",
-    "areaM2": "Yta (m²)",
+    "areaM2": "Yta ({{unit}})",
     "plantsCount": "Plantor (≈)",
     "bedMetres": "Bäddmeter",
+    "bedFeet": "Bäddfot",
     "notes": "Anteckningar",
     "cultivationType": "Odlingsmetod",
     "growingMethod": "Odlingssätt",
@@ -75,14 +76,17 @@
     "areaAutoMax": "Lämna tomt eller ange ”max” för att använda hela den återstående lediga ytan.",
     "estimatedPlantCount": "≈ anger ett uppskattat antal plantor.",
     "bedMetres": "Ytan delad med bäddens bredd ger längden på en helt utnyttjad bädd med denna yta. Måttet anger varken den upptagna längden i en delvis utnyttjad bädd eller den sammanlagda radlängden. Om du anger ett värde ändras ytan.",
-    "calculatedHarvestStartDate": "Beräknas automatiskt utifrån planteringsdatumet och grödans tillväxttid. För fleråriga grödor med årlig skördeperiod visas datumen för den valda säsongen.",
+    "calculatedHarvestStartDate": "Beräknas automatiskt utifrån planteringsdatumet och grödans tillväxttid. Om du anger skördestarten följer planteringsdatumet med. För fleråriga grödor med årlig skördeperiod visas datumen för den valda säsongen.",
     "calculatedHarvestEndDate": "Beräknas automatiskt utifrån skördestarten och skördens längd för grödan. För fleråriga grödor med årlig skördeperiod visas datumen för den valda säsongen.",
     "noPlannedPlantingDate": "Det finns inget planerat planteringsdatum och därför inget planerat skördedatum.",
     "missingGrowthDuration": "Kan inte beräknas eftersom grödans tillväxttid saknas.",
+    "fixedHarvestDate": "Skördedatumet är fast. Du kan ta bort det i Uppgifter om odlingsplanen under ”{{action}}”.",
+    "recordedFieldStart": "Skördestarten kan inte längre flyttas eftersom förkultivering, sådd eller plantering redan har registrerats.",
     "missingHarvestDuration": "Kan inte beräknas eftersom skördens längd saknas för grödan.",
     "missingGrowthAndHarvestDuration": "Kan inte beräknas eftersom både tillväxttid och skördens längd saknas för grödan.",
     "missingPropagationDuration": "Kan inte beräknas eftersom ingen förkultiveringstid har angetts för grödan.",
-    "noOwnPropagation": "Ingen egen förkultivering, plantorna köps in."
+    "noOwnPropagation": "Ingen egen förkultivering, plantorna köps in.",
+    "directSowingUnderSowing": "Direktsådd: datumet visas under ”Sådd”."
   },
   "hints": {
     "plantingDateSeasonRange": "Inom säsongen: {{start}} – {{end}}"
@@ -106,6 +110,7 @@
     "bedRequired": "Välj en bädd",
     "cultivationTypeRequired": "Välj en odlingsmetod",
     "plantingDateOutsideSeason": "Planteringsdatumet måste ligga inom säsongen ({{start}} – {{end}}).",
+    "sowingDateOutsideSeason": "Sådatumet måste ligga inom säsongen ({{start}} – {{end}}).",
     "plannedStartBeforeSeason": {
       "sowing": "Det planerade sådatumet ligger före säsongen {{season}}. Finns grödan redan i bädden? Ange i så fall datumet som faktiskt sådatum.",
       "transplanting": "Det planerade planteringsdatumet ligger före säsongen {{season}}. Finns grödan redan i bädden? Ange i så fall datumet som faktiskt planteringsdatum."
@@ -166,7 +171,7 @@
     "keyboardKeep": "Retur Behåll aktuell bädd",
     "keyboardCancel": "Esc Avbryt",
     "keyboardRemoveScope": "Backsteg Ta bort avgränsning",
-    "insufficientArea": "{{free}} m² ledigt · {{needed}} m² behövs",
+    "insufficientArea": "{{free}} {{unit}} ledigt · {{needed}} {{unit}} behövs",
     "occupiedUntil": "{{culture}} till {{date}}",
     "conflictReason": "{{family}}, tidigast {{year}}",
     "showOccupancy": "Visa beläggning för {{bed}}",
@@ -429,9 +434,9 @@
       }
     },
     "capacity": {
-      "partial": "{{free}} av {{total}} m² ledigt under perioden",
-      "insufficient": "Bara {{free}} m² ledigt under perioden ({{blockingCulture}} till {{date}}), {{needed}} m² behövs",
-      "insufficientWithoutBlocker": "Bara {{free}} m² ledigt under perioden, {{needed}} m² behövs",
+      "partial": "{{free}} av {{total}} {{unit}} ledigt under perioden",
+      "insufficient": "Bara {{free}} {{unit}} ledigt under perioden ({{blockingCulture}} till {{date}}), {{needed}} {{unit}} behövs",
+      "insufficientWithoutBlocker": "Bara {{free}} {{unit}} ledigt under perioden, {{needed}} {{unit}} behövs",
       "unknownIndividual": "Okänd ledig yta (enskilda plantor i bädden)"
     }
   },
@@ -444,7 +449,8 @@
     "direct_sowing": "Sådatumet ligger utanför perioderna för direktsådd ({{windows}}).",
     "pre_cultivation": "Sådatumet ligger utanför perioderna för förkultivering ({{windows}}).",
     "planting": "Planteringsdatumet ligger utanför perioderna för utplantering ({{windows}}).",
-    "iconAria": "Datum utanför perioderna"
+    "iconAria": "Datum utanför perioderna",
+    "recommended": "Rekommenderat: {{windows}}"
   },
   "germination": {
     "cold_period_required": "Fröet behöver en köldperiod.",
@@ -482,7 +488,7 @@
     "tasks": "Uppgifter",
     "tasksLoadFailed": "Det gick inte att läsa in uppgifterna.",
     "taskCancelled": "Avbruten",
-    "bedArea": "Bäddens totala yta (m²)",
+    "bedArea": "Bäddens totala yta ({{unit}})",
     "originReadOnly": "Odlingsplan från {{season}} · Uppgifterna kan bara läsas",
     "originReadOnlyWithDocs": "Odlingsplan från {{season}} · Planeringsuppgifter kan bara läsas (anteckningar och foton kan redigeras)",
     "plantingDates": "Sådd och plantering",
@@ -531,13 +537,13 @@
     "units": {
       "percent": "Procent (%)",
       "plants": "Plantor",
-      "sqm": "Yta (m²)"
+      "sqm": "Yta ({{unit}})"
     },
     "incidentCount_one": "{{count}} händelse",
     "incidentCount_other": "{{count}} händelser",
     "extentPlants_one": "{{value}} planta",
     "extentPlants_other": "{{value}} plantor",
-    "extentArea": "{{value}} m²",
+    "extentArea": "{{value}} {{unit}}",
     "errors": {
       "load": "Det gick inte att läsa in bortfallen.",
       "save": "Det gick inte att spara bortfallet.",
@@ -713,10 +719,10 @@
       "rows": "Rader"
     },
     "layout": "Rader",
-    "layoutValue": "{{rows}} × {{length}} m",
+    "layoutValue": "{{rows}} × {{length}} {{unit}}",
     "rowMetres": "Sammanlagd radlängd",
-    "metres": "{{value}} m",
-    "centimetres": "{{value}} cm",
+    "metres": "{{value}} {{unit}}",
+    "centimetres": "{{value}} {{unit}}",
     "inRowSpacing": "Plantavstånd",
     "rowSpacing": "Radavstånd",
     "autoMarker": "auto",
@@ -740,22 +746,23 @@
     "remove": "Ta bort rader",
     "fields": {
       "rowCount": "Antal rader",
-      "rowLength": "Radlängd (m)",
-      "inRowSpacing": "Plantavstånd (cm)",
-      "rowSpacing": "Radavstånd (cm)",
-      "areaSqm": "Upptagen yta (m²)"
+      "rowLength": "Radlängd ({{unit}})",
+      "inRowSpacing": "Plantavstånd ({{unit}})",
+      "rowSpacing": "Radavstånd ({{unit}})",
+      "areaSqm": "Upptagen yta ({{unit}})"
     },
     "required": "Behövs för att beräkna antalet plantor",
     "rowSpacingForArea": "Behövs för den upptagna ytan",
-    "areaChange": "{{from}} → {{to}} m²",
+    "areaChange": "{{from}} → {{to}} {{unit}}",
     "areaMismatch": "Den upptagna ytan stämmer inte med raderna.",
-    "adjustArea": "Anpassa ytan efter raderna ({{from}} → {{to}} m²)",
+    "adjustArea": "Anpassa ytan efter raderna ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Inte tillräckligt med ledig bäddyta ({{requested}} behövs, {{available}} ledigt). Inget sparades.",
     "invalid": {
       "rowCount": "Heltal från 1",
       "positive": "Värde över 0"
     },
     "previewMetres": "{{value}} radmeter",
+    "previewFeet": "{{value}} {{unit}} rader",
     "previewPlants_one": "{{formatted}} planta",
     "previewPlants_other": "{{formatted}} plantor",
     "previewPrevious": "tidigare {{value}}",
@@ -778,18 +785,19 @@
       "alongLength": "På längden",
       "acrossWidth": "På tvären"
     },
-    "rowsPreview_one": "{{rows}} rad à {{length}} m · {{plants}} plantor",
-    "rowsPreview_other": "{{rows}} rader à {{length}} m · {{plants}} plantor",
+    "rowsPreview_one": "{{rows}} rad à {{length}} {{unit}} · {{plants}} plantor",
+    "rowsPreview_other": "{{rows}} rader à {{length}} {{unit}} · {{plants}} plantor",
     "needsSpacing": "För rader krävs uppgifter om grödans rad- och plantavstånd.",
     "noFit": "Med dessa avstånd ryms ingen rad i bädden."
   },
   "bedMetres": {
     "width": {
-      "assumed": "Ingen bädd: standardbredden för bäddar i projektinställningarna används ({{width}} m)"
+      "assumed": "Ingen bädd: standardbredden för bäddar i projektinställningarna används ({{width}} {{unit}})"
     },
     "unavailable": {
       "bedWithoutWidth": "Bäddens bredd har inte angetts.",
-      "noWidth": "Tilldela en bädd eller ange en standardbredd för bäddar i projektinställningarna."
+      "noWidth": "Tilldela en bädd eller ange en standardbredd för bäddar i projektinställningarna.",
+      "widthRecordedLater": "Bäddens bredd är registrerad först från {{date}}."
     }
   },
   "seasonChoice": {
@@ -930,7 +938,7 @@
       "invalid_id": "Ogiltigt ID i ”{{field}}”.",
       "invalid_date": "Ogiltigt datum i ”{{field}}”.",
       "invalid_area": "Ytan måste vara större än 0.",
-      "min_value": "Ytan måste vara minst 0,01 m².",
+      "min_value": "Ytan måste vara minst {{minimum}} {{unit}}.",
       "area_too_large": "Ytan är för stor.",
       "invalid_bed_share": "Andelen av bädden måste vara mellan 0 och 1 (eller 0 % till 100 %).",
       "invalid_cultivation_type": "Okänd odlingsmetod ”{{value}}”.",
@@ -960,7 +968,7 @@
       "duplicate_in_file": "Dubblettrad i filen (hoppas över).",
       "rotation_conflict": "Växtföljd: {{family}} kan odlas igen tidigast {{earliest_year}}.",
       "rotation_hint": "Växtföljd: två näringskrävande grödor i följd.",
-      "bed_capacity_exceeded": "Bäddens yta överskrids ({{requested_area}} m² begärd yta, {{used_area}} av {{bed_area}} m² upptaget).",
+      "bed_capacity_exceeded": "Bäddens yta överskrids ({{requested_area}} {{unit}} begärd yta, {{used_area}} av {{bed_area}} {{unit}} upptaget).",
       "assigned_first_season": "Det faktiska datumet {{date}} ligger före den första säsongen. Planen har tilldelats den första säsongen, {{season}}.",
       "standing_time_expired": "Den normala produktiva livslängden löpte ut den {{date}}. Ange röjningsdatum efter importen om grödan står kvar.",
       "fallback": "Ogiltigt värde."
@@ -969,8 +977,14 @@
   "lockedCellReasons": {
     "individualArea": "Enskilda plantor har ingen odlingsyta. Ange antalet under ”Plantor”.",
     "individualBedMetres": "Enskilda plantor har inga bäddmeter. Ange antalet under ”Plantor”.",
+    "individualBedFeet": "Enskilda plantor har inga bäddfot. Ange antalet under ”Plantor”.",
+    "individualRows": "Enskilda plantor har inga rader.",
+    "noRows": "Inga rader är angivna för den här odlingsplanen.",
+    "rowsInDetails": "Rader anges i odlingsplanens uppgifter.",
+    "rowsInGraphic": "Den här odlingsplanen är placerad i den grafiska vyn. Ändra raderna där.",
     "directAreaInGraphic": "Den här odlingsplanen är placerad i den grafiska vyn. Ändra odlingsytan där.",
     "directAreaValuesInGraphic": "Den här odlingsplanen är placerad i den grafiska vyn. Ändra yta, plantor och bäddmeter där.",
+    "directAreaValuesInGraphicFeet": "Den här odlingsplanen är placerad i den grafiska vyn. Ändra yta, plantor och bäddfot där.",
     "plantingPattern": "Bestäms av hur odlingsplanen är placerad (yta, rader, rektangel eller enskild planta).",
     "seasonStatus": "Beräknas automatiskt från planterings- och skördedatum för den valda säsongen.",
     "expectedHarvest": "Beräknas automatiskt utifrån grödans avkastningsuppgifter och ytan eller antalet plantor.",

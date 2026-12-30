@@ -3,6 +3,7 @@
 
 import type { KeyboardEvent, MouseEvent, PointerEvent, TouchEvent } from 'react';
 import type { GraphicalRotation } from '../../pages/graphicalLayoutUtils';
+import type { Measurements } from '../../utils/measurements';
 import type { HierarchyRow } from './utils/types';
 import type { HierarchyLevelButtonsProps } from './HierarchyLevelToggle';
 
@@ -33,6 +34,8 @@ export interface NameCellCallbacks {
 }
 
 export interface HierarchyColumnOptions {
+  /** Units of the project; metric without it. */
+  measurements?: Measurements;
   graphicalRotation?: GraphicalRotation;
   disableInlineHoverActions?: boolean;
   onOpenContextMenuFromButton?: (row: HierarchyRow, origin: HTMLElement) => void;

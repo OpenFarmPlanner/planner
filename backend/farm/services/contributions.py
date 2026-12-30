@@ -20,7 +20,7 @@ from typing import Any
 from django.db.models import Count, Q, QuerySet
 
 from accounts.public_identity import get_public_user_label
-from farm.models import Project, PublicCropChangeProposal
+from farm.models import Project, ProjectMembership, PublicCropChangeProposal
 from farm.services import moderation_queue
 from farm.services.crop_display import format_public_crop_label
 
@@ -44,6 +44,13 @@ CONTRIBUTION_STATUS_FILTER_CHOICES: tuple[str, ...] = (
     CONTRIBUTION_STATUS_ALL,
     *CONTRIBUTION_STATUS_ORDER,
 )
+
+
+def can_read_project_contributions(user: Any, project_id: int) -> bool:
+    """Whether ``user`` reads "Contributions from this project" with its moderator notes."""
+    return ProjectMembership.objects.filter(
+        user=user, project_id=project_id, role=ProjectMembership.ROLE_ADMIN,
+    ).exists()
 
 
 def contributions_base_queryset() -> QuerySet[PublicCropChangeProposal]:
@@ -131,6 +138,22 @@ def status_counts_for_queryset(queryset: QuerySet[PublicCropChangeProposal]) -> 
         if status_key in counts:
             counts[status_key] = row_count
     return {CONTRIBUTION_STATUS_ALL: total, **counts}
+
+
+def decision_group_outcomes(proposal: PublicCropChangeProposal) -> list[dict[str, Any]]:
+    """Which proposed values a field-group review took over, with the contributor-visible notes.
+
+    Shared by the decision notification and the conversation, so both list the
+    same result (#3233). Empty when the proposal was not decided group by group.
+    """
+    return [
+        {
+            'fields': record['fields'],
+            'decision': record['decision'],
+            **({'note': record['note']} if record.get('note') else {}),
+        }
+        for record in proposal.group_decisions or []
+    ]
 
 
 def serialize_contribution_contributor(

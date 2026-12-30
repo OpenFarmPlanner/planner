@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { PublicCrop, PublicCropDiscussionTopic } from '../api/types';
-import { applySavedCrops, withCreatedTopic } from '../crop-library/publicCropListMerge';
+import type { Crop, PublicCrop, PublicCropDiscussionTopic } from '../api/types';
+import { applySavedCrops, withCreatedTopic, withProjectImportStatus } from '../crop-library/publicCropListMerge';
 
 const crop = (id: number, version: number, growthDurationDays: number): PublicCrop => ({
   id,
@@ -72,5 +72,19 @@ describe('withCreatedTopic', () => {
     const reloaded = [topic(2, 'Neue Frage'), topic(1, 'Ältere Frage')];
 
     expect(withCreatedTopic(reloaded, topic(2, 'Veralteter Titel'))).toBe(reloaded);
+  });
+});
+
+describe('withProjectImportStatus', () => {
+  const linked = (over: Partial<Crop>): Crop => ({ id: 7, name: 'Tomate', variety: '', source_public_crop: 1, ...over });
+
+  it.each([
+    ['a copy without changes', { is_modified_from_source: false }, true],
+    ['a changed copy', { is_modified_from_source: true, public_publish_blocked_reason: null }, false],
+    ['a changed copy that matches the entry', { is_modified_from_source: true, public_publish_blocked_reason: 'no_local_changes' }, true],
+    ['values a moderator did not accept', { is_modified_from_source: true, public_publish_blocked_reason: 'values_not_accepted' }, true],
+    ['an open library update', { is_modified_from_source: true, public_update_available: true, public_publish_blocked_reason: 'no_local_changes' }, false],
+  ] as const)('%s', (_state, over, upToDate) => {
+    expect(withProjectImportStatus(crop(1, 1, 70), linked(over)).project_import_status?.is_up_to_date).toBe(upToDate);
   });
 });

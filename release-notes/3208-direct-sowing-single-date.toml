@@ -1,0 +1,28 @@
+id = "3208-direct-sowing-single-date"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Bei einer Direktsaat steht das Datum nur noch einmal, unter „Aussaat“. Im Formular gibt es dafür ein Feld."
+
+[text.en]
+summary = "A direct sowing now shows its date only once, under “Sowing”. The plan form has one field for it."
+
+[text.fr]
+summary = "Un semis direct n’affiche sa date qu’une fois, sous « Semis ». Le formulaire n’a qu’un champ pour cette date."
+
+[text.es]
+summary = "Una siembra directa muestra su fecha una sola vez, en «Siembra». El formulario tiene un único campo para ella."
+
+[text.it]
+summary = "Una semina diretta mostra la data una sola volta, in «Semina». Il modulo ha un solo campo per questa data."
+
+[text.pt]
+summary = "Uma sementeira direta mostra a data uma só vez, em «Sementeira». O formulário tem um único campo para essa data."
+
+[text.nl]
+summary = "Directe zaai toont de datum nog maar één keer, onder “Zaaien”. Het formulier heeft er één veld voor."
+
+[text.sv]
+summary = "En direktsådd visar datumet bara en gång, under ”Sådd”. Formuläret har ett enda fält för det."

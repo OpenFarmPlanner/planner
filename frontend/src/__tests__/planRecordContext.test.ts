@@ -155,7 +155,6 @@ describe('planRecordContext', () => {
 
     expect(buildCropLossPlanContext(basePlan({ origin_season_label: '2025' }), {
       fallbackCropLabel: 'Anbauplan 10',
-      locale: 'de-DE',
     })).toEqual({
       cropLabel: 'Karotte (Nantes)',
       details: 'Feld Nord | Beet 1 · 2025 · 10.4.2026',
@@ -164,7 +163,6 @@ describe('planRecordContext', () => {
     expect(buildCropLossPlanContext(basePlan({ crop: null, crop_name: '', crop_variety: '' }), {
       fallbackCropLabel: 'Anbauplan 10',
       seasonLabel: '2026',
-      locale: 'de-DE',
     })).toEqual({
       cropLabel: 'Anbauplan 10',
       details: 'Feld Nord | Beet 1 · 2026 · 10.4.2026',

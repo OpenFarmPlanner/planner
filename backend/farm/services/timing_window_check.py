@@ -6,10 +6,10 @@ windows of the matching kind; without them there is no hint:
 - direct sowing: the planting date (which is the sowing date) against the
   Direktsaat windows;
 - transplanting from own propagation: the planting date against the
-  Pflanzung windows. Only when the crop has no effective Pflanzung windows is
-  the sowing date checked against the Anzucht windows instead. This uses
-  the planned nursery sowing date, the planned propagation start, or the
-  planting date minus the effective propagation duration;
+  Pflanzung windows and the sowing date against the Anzucht windows, one hint
+  per wrong date. The sowing date is the planned nursery sowing date, the
+  planned propagation start, or the planting date minus the effective
+  propagation duration;
 - transplanting bought-in plants: the planting date against the Pflanzung windows.
 
 The windows are those that apply in the plan's growing environment, the
@@ -31,7 +31,6 @@ Details: ``docs/timing-windows.md``.
 
 from __future__ import annotations
 
-from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
@@ -121,35 +120,36 @@ def plan_uses_own_propagation(
 def dates_to_check(
     plan: PlantingPlan,
     crop: Crop,
-    kinds_with_windows: Collection[str],
     index: GeneralCropIndex | None = None,
 ) -> list[tuple[str, date]]:
-    """The (window kind, date) pairs the plan is checked with.
+    """The (window kind, date) pairs the plan is checked with, in date order.
 
-    ``kinds_with_windows`` are the kinds the crop has effective windows of; it
-    decides whether own propagation is checked by planting or by sowing date.
+    Own propagation has two dates, each with its own kind.
     """
     planting_date = plan.planting_date
-    nursery_sowing = plan.planned_sowing_date or plan.planned_propagation_start_date
-    if nursery_sowing and plan_uses_own_propagation(plan, crop, index) and (
-        planting_date is None or KIND_PLANTING not in kinds_with_windows
-    ):
-        return [(KIND_PRE_CULTIVATION, nursery_sowing)]
+    if plan_uses_own_propagation(plan, crop, index):
+        sowing_date = _nursery_sowing_date(plan, index)
+        checks = [(KIND_PRE_CULTIVATION, sowing_date), (KIND_PLANTING, planting_date)]
+        return [(kind, checked_date) for kind, checked_date in checks if checked_date]
     if planting_date is None:
         return []
     if plan.cultivation_type == PlantingPlan.CULTIVATION_TYPE_PURCHASED_TRANSPLANT:
         return [(KIND_PLANTING, planting_date)]
-    if not plan_uses_own_propagation(plan, crop, index):
-        return [(KIND_DIRECT_SOWING, planting_date)]
-    if KIND_PLANTING in kinds_with_windows:
-        return [(KIND_PLANTING, planting_date)]
+    return [(KIND_DIRECT_SOWING, planting_date)]
+
+
+def _nursery_sowing_date(plan: PlantingPlan, index: GeneralCropIndex | None) -> date | None:
+    """The planned nursery sowing, else the one derived from the propagation duration."""
+    planned = plan.planned_sowing_date or plan.planned_propagation_start_date
+    if planned or plan.planting_date is None:
+        return planned
     propagation_days = resolve_plan_crop_field(plan, 'propagation_duration_days', index)
     if not propagation_days:
-        return []
+        return None
     try:
-        return [(KIND_PRE_CULTIVATION, planting_date - timedelta(days=propagation_days))]
+        return plan.planting_date - timedelta(days=propagation_days)
     except OverflowError:
-        return []
+        return None
 
 
 class TimingWindowChecker:
@@ -211,7 +211,7 @@ class TimingWindowChecker:
         if crop is None or not effective:
             return []
         findings: list[TimingWindowFinding] = []
-        checks = dates_to_check(plan, crop, effective.keys(), self.general_crop_index)
+        checks = dates_to_check(plan, crop, self.general_crop_index)
         for kind, checked_date in checks:
             windows = effective.get(kind)
             if windows and not any_window_contains(windows, checked_date):

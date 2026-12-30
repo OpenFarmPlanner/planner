@@ -9,12 +9,12 @@
  * @returns Autocomplete-based edit cell.
  */
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useContext, useMemo, useState } from 'react';
 import { useGridApiContext } from '@mui/x-data-grid';
 import type { GridRenderEditCellParams } from '@mui/x-data-grid';
 import { SearchableSelect } from '../inputs/SearchableSelect';
 import type { SearchableSelectOption } from '../inputs/SearchableSelect';
-import { useSelectEditCellOpenRequest } from './SelectEditCellContext';
+import { SelectEditCellContext, useSelectEditCellOpenRequest } from './SelectEditCellContext';
 import { useGridEditCellError } from './GridEditErrorContext';
 
 export interface SearchableSelectEditCellProps extends GridRenderEditCellParams {
@@ -39,6 +39,7 @@ export function SearchableSelectEditCell({
   const handleOpen = useCallback((): void => {
     setOpen(true);
   }, []);
+  const restoringFocusRef = useContext(SelectEditCellContext)?.restoringFocusRef;
   const notifyMenuClose = useSelectEditCellOpenRequest(id, field, handleOpen);
   const handleClose = useCallback((event: unknown): void => {
     setOpen(false);
@@ -94,7 +95,7 @@ export function SearchableSelectEditCell({
         },
       }}
       open={open}
-      onOpen={handleOpen}
+      onOpen={() => { if (!restoringFocusRef?.current) handleOpen(); }}
       onClose={handleClose}
     />
   );

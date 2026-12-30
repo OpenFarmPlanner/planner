@@ -1,0 +1,28 @@
+id = "2597-planned-start-ghost"
+category = "improved"
+highlight = false
+link = "/app/gantt-chart"
+
+[text.de]
+summary = "Der Kalender zeigt einen späteren Ist-Beginn als gestrichelten Rahmen samt Abweichung in Tagen. Ernten bleiben in der Zeile ihres Anbauplans."
+
+[text.en]
+summary = "The calendar shows a later actual start as a dashed outline, with the difference in days. Harvests stay in their planting plan's lane."
+
+[text.fr]
+summary = "Le calendrier montre un début réel plus tardif en pointillés, avec l’écart en jours. La récolte reste sur la ligne de sa série."
+
+[text.es]
+summary = "El calendario muestra un inicio real posterior con contorno discontinuo y los días de diferencia. Cada cosecha sigue en la línea de su serie."
+
+[text.it]
+summary = "Il calendario mostra un inizio effettivo successivo con un contorno tratteggiato e i giorni di scarto. La raccolta resta sulla riga della sua serie."
+
+[text.pt]
+summary = "O calendário mostra um início real posterior com um contorno tracejado e os dias de diferença. A colheita fica na linha da sua série."
+
+[text.nl]
+summary = "De kalender toont een latere werkelijke start als stippelomtrek, met het verschil in dagen. De oogst blijft op de regel van zijn teelt."
+
+[text.sv]
+summary = "Kalendern visar en senare faktisk start som streckad kontur, med avvikelsen i dagar. Skörden ligger kvar på sin odlingsplans rad."

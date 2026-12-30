@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { getComparisonCellValue, getVaryingComparisonFields } from '../crops/varietyComparisonFields';
 import type { Crop } from '../api/types';
+import { testMeasurements } from './helpers/measurements';
 
 const t = (key: string): string => key;
 const cropCrop: Crop = { id: 99, name: 'Carrot', variety: '' };
@@ -8,8 +9,8 @@ const cropCrop: Crop = { id: 99, name: 'Carrot', variety: '' };
 describe('getVaryingComparisonFields', () => {
   it('returns no columns for fewer than two varieties', () => {
     const single: Crop = { id: 1, name: 'Carrot', variety: 'Nantes', row_spacing_cm: 30 };
-    expect(getVaryingComparisonFields([single], cropCrop)).toEqual([]);
-    expect(getVaryingComparisonFields([], cropCrop)).toEqual([]);
+    expect(getVaryingComparisonFields([single], cropCrop, testMeasurements())).toEqual([]);
+    expect(getVaryingComparisonFields([], cropCrop, testMeasurements())).toEqual([]);
   });
 
   it('excludes a field when every variety agrees, including when all are empty', () => {
@@ -17,9 +18,9 @@ describe('getVaryingComparisonFields', () => {
     const bolero: Crop = { id: 2, name: 'Carrot', variety: 'Bolero', row_spacing_cm: 30 };
     const rodelika: Crop = { id: 3, name: 'Carrot', variety: 'Rodelika' };
 
-    const fieldIds = getVaryingComparisonFields([nantes, bolero], cropCrop).map((field) => field.id);
+    const fieldIds = getVaryingComparisonFields([nantes, bolero], cropCrop, testMeasurements()).map((field) => field.id);
     expect(fieldIds).not.toContain('rowSpacing');
-    expect(getVaryingComparisonFields([nantes, rodelika], cropCrop).map((field) => field.id)).not.toContain('growthDurationDays');
+    expect(getVaryingComparisonFields([nantes, rodelika], cropCrop, testMeasurements()).map((field) => field.id)).not.toContain('growthDurationDays');
   });
 
   it('excludes a field when varieties disagree on their own value but resolve to the same inherited crop value', () => {
@@ -30,7 +31,7 @@ describe('getVaryingComparisonFields', () => {
     const costata: Crop = { id: 1, name: 'Zucchini', variety: 'Costata Romanesco', row_spacing_cm: 30 };
     const test: Crop = { id: 2, name: 'Zucchini', variety: 'test' };
 
-    const fieldIds = getVaryingComparisonFields([costata, test], cropWithSpacing).map((field) => field.id);
+    const fieldIds = getVaryingComparisonFields([costata, test], cropWithSpacing, testMeasurements()).map((field) => field.id);
     expect(fieldIds).not.toContain('rowSpacing');
   });
 
@@ -39,7 +40,7 @@ describe('getVaryingComparisonFields', () => {
     const bolero: Crop = { id: 2, name: 'Carrot', variety: 'Bolero', row_spacing_cm: 40 };
     const rodelika: Crop = { id: 3, name: 'Carrot', variety: 'Rodelika' };
 
-    const fieldIds = getVaryingComparisonFields([nantes, bolero, rodelika], cropCrop).map((field) => field.id);
+    const fieldIds = getVaryingComparisonFields([nantes, bolero, rodelika], cropCrop, testMeasurements()).map((field) => field.id);
     expect(fieldIds).toContain('rowSpacing');
   });
 
@@ -48,7 +49,7 @@ describe('getVaryingComparisonFields', () => {
     const costata: Crop = { id: 1, name: 'Zucchini', variety: 'Costata Romanesco', row_spacing_cm: 30 };
     const test: Crop = { id: 2, name: 'Zucchini', variety: 'test', row_spacing_cm: 40 };
 
-    const fieldIds = getVaryingComparisonFields([costata, test], cropWithSpacing).map((field) => field.id);
+    const fieldIds = getVaryingComparisonFields([costata, test], cropWithSpacing, testMeasurements()).map((field) => field.id);
     expect(fieldIds).toContain('rowSpacing');
   });
 
@@ -56,7 +57,7 @@ describe('getVaryingComparisonFields', () => {
     const nantes: Crop = { id: 1, name: 'Carrot', variety: 'Nantes', cultivation_types: ['pre_cultivation'] };
     const bolero: Crop = { id: 2, name: 'Carrot', variety: 'Bolero', cultivation_types: ['direct_sowing'] };
 
-    expect(getVaryingComparisonFields([nantes, bolero], cropCrop).map((field) => field.id)).toContain('cultivationType');
+    expect(getVaryingComparisonFields([nantes, bolero], cropCrop, testMeasurements()).map((field) => field.id)).toContain('cultivationType');
   });
 
 });
@@ -82,20 +83,20 @@ describe('seedSafetyMargin (cultivation-type-dependent field)', () => {
   const testVariety: Crop = { id: 2, name: 'Zucchini', variety: 'test' };
 
   it('does not show a column when both varieties resolve to the same cultivation-type-specific value', () => {
-    const fieldIds = getVaryingComparisonFields([costata, testVariety], cropWithPreCultivationSafety).map((field) => field.id);
+    const fieldIds = getVaryingComparisonFields([costata, testVariety], cropWithPreCultivationSafety, testMeasurements()).map((field) => field.id);
     expect(fieldIds).not.toContain('seedSafetyMargin');
   });
 
   it('renders the cultivation-type-specific value for a variety with its own override', () => {
     const varyingCrop: Crop = { ...cropWithPreCultivationSafety, sowing_calculation_safety_percent_pre_cultivation: 15 };
-    const [field] = getVaryingComparisonFields([costata, testVariety], varyingCrop);
-    expect(getComparisonCellValue(costata, varyingCrop, field, t, 'de-DE')).toBe('20 detail.units.percent');
+    const [field] = getVaryingComparisonFields([costata, testVariety], varyingCrop, testMeasurements());
+    expect(getComparisonCellValue(costata, varyingCrop, field, t, testMeasurements('metric', 'de-DE'))).toBe('20 detail.units.percent');
   });
 
   it('falls back to the crop\'s cultivation-type-specific value, not the unrelated general field, for a variety with no own value', () => {
     const varyingCrop: Crop = { ...cropWithPreCultivationSafety, sowing_calculation_safety_percent_pre_cultivation: 15 };
-    const [field] = getVaryingComparisonFields([costata, testVariety], varyingCrop);
-    expect(getComparisonCellValue(testVariety, varyingCrop, field, t, 'de-DE')).toBe('15 detail.units.percent');
+    const [field] = getVaryingComparisonFields([costata, testVariety], varyingCrop, testMeasurements());
+    expect(getComparisonCellValue(testVariety, varyingCrop, field, t, testMeasurements('metric', 'de-DE'))).toBe('15 detail.units.percent');
   });
 
   it('uses the direct-sowing-specific value when that is the effective cultivation type', () => {
@@ -107,9 +108,9 @@ describe('seedSafetyMargin (cultivation-type-dependent field)', () => {
     const direct: Crop = { id: 3, name: 'Karotte', variety: 'Nantaise', cultivation_types: ['direct_sowing'], sowing_calculation_safety_percent_direct: 8 };
     const inheriting: Crop = { id: 4, name: 'Karotte', variety: 'Rodelika' };
 
-    const [field] = getVaryingComparisonFields([direct, inheriting], directCrop);
-    expect(getComparisonCellValue(direct, directCrop, field, t, 'de-DE')).toBe('8 detail.units.percent');
-    expect(getComparisonCellValue(inheriting, directCrop, field, t, 'de-DE')).toBe('12 detail.units.percent');
+    const [field] = getVaryingComparisonFields([direct, inheriting], directCrop, testMeasurements());
+    expect(getComparisonCellValue(direct, directCrop, field, t, testMeasurements('metric', 'de-DE'))).toBe('8 detail.units.percent');
+    expect(getComparisonCellValue(inheriting, directCrop, field, t, testMeasurements('metric', 'de-DE'))).toBe('12 detail.units.percent');
   });
 });
 
@@ -117,38 +118,38 @@ describe('getComparisonCellValue', () => {
   const [rowSpacingField] = getVaryingComparisonFields([
     { id: 1, name: 'Carrot', variety: 'Nantes', row_spacing_cm: 30 },
     { id: 2, name: 'Carrot', variety: 'Bolero', row_spacing_cm: 40 },
-  ], cropCrop);
+  ], cropCrop, testMeasurements());
 
   it('formats a stored expected yield with up to three decimals without trailing zeros', () => {
     const parent: Crop = { ...cropCrop, harvest_method: 'per_sqm', expected_yield: 11.369 };
     const inherited: Crop = { id: 1, name: 'Carrot', variety: 'Nantes' };
     const small: Crop = { id: 2, name: 'Carrot', variety: 'Bolero', expected_yield: 0.004 };
-    const [yieldField] = getVaryingComparisonFields([inherited, small], parent);
+    const [yieldField] = getVaryingComparisonFields([inherited, small], parent, testMeasurements());
     expect(yieldField.id).toBe('expectedYield');
-    expect(getComparisonCellValue(inherited, parent, yieldField, t, 'de-DE')).toBe('11,369 detail.units.kgPerSqm');
-    expect(getComparisonCellValue(small, parent, yieldField, t, 'en-US')).toBe('0.004 detail.units.kgPerSqm');
+    expect(getComparisonCellValue(inherited, parent, yieldField, t, testMeasurements('metric', 'de-DE'))).toBe('11,369 kg/m²');
+    expect(getComparisonCellValue(small, parent, yieldField, t, testMeasurements('metric', 'en-US'))).toBe('0.004 kg/m²');
 
     const herbParent: Crop = { ...cropCrop, harvest_method: 'per_plant', expected_yield: 0.012 };
     const herbInherited: Crop = { id: 3, name: 'Thyme', variety: 'Silver' };
     const herbSmall: Crop = { id: 4, name: 'Thyme', variety: 'German Winter', expected_yield: 0.004 };
-    const [herbYieldField] = getVaryingComparisonFields([herbInherited, herbSmall], herbParent);
-    expect(getComparisonCellValue(herbInherited, herbParent, herbYieldField, t, 'de-DE')).toBe('0,012 detail.units.kilograms');
-    expect(getComparisonCellValue(herbSmall, herbParent, herbYieldField, t, 'de-DE')).toBe('0,004 detail.units.kilograms');
+    const [herbYieldField] = getVaryingComparisonFields([herbInherited, herbSmall], herbParent, testMeasurements());
+    expect(getComparisonCellValue(herbInherited, herbParent, herbYieldField, t, testMeasurements('metric', 'de-DE'))).toBe('0,012 kg');
+    expect(getComparisonCellValue(herbSmall, herbParent, herbYieldField, t, testMeasurements('metric', 'de-DE'))).toBe('0,004 kg');
   });
 
   it('renders an em-dash when the field is empty for that variety and the crop has no value either', () => {
     const variety: Crop = { id: 3, name: 'Carrot', variety: 'Rodelika' };
-    expect(getComparisonCellValue(variety, cropCrop, rowSpacingField, t, 'de-DE')).toBe('—');
+    expect(getComparisonCellValue(variety, cropCrop, rowSpacingField, t, testMeasurements('metric', 'de-DE'))).toBe('—');
   });
 
   it('renders the formatted value when the field is set on the variety itself', () => {
     const variety: Crop = { id: 1, name: 'Carrot', variety: 'Nantes', row_spacing_cm: 30 };
-    expect(getComparisonCellValue(variety, cropCrop, rowSpacingField, t, 'de-DE')).toBe('30 detail.units.centimeters');
+    expect(getComparisonCellValue(variety, cropCrop, rowSpacingField, t, testMeasurements('metric', 'de-DE'))).toBe('30 cm');
   });
 
   it('falls back to the inherited crop value when the variety has no own value', () => {
     const variety: Crop = { id: 3, name: 'Carrot', variety: 'Rodelika' };
     const cropWithSpacing: Crop = { ...cropCrop, row_spacing_cm: 25 };
-    expect(getComparisonCellValue(variety, cropWithSpacing, rowSpacingField, t, 'de-DE')).toBe('25 detail.units.centimeters');
+    expect(getComparisonCellValue(variety, cropWithSpacing, rowSpacingField, t, testMeasurements('metric', 'de-DE'))).toBe('25 cm');
   });
 });

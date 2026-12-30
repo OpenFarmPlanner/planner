@@ -20,6 +20,7 @@ import { useGridColumnSizing } from '../components/data-grid/useGridColumnSizing
 import type { ColumnMeasurement } from '../components/data-grid/gridContentWidths';
 import { CROP_COMPARISON_FIELDS, getComparisonCellValue, getVaryingComparisonFields } from './varietyComparisonFields';
 import { usePlantFamilies } from './plantFamilies';
+import { useMeasurements } from '../hooks/useMeasurements';
 
 interface VarietyRow {
   crop: Crop;
@@ -62,6 +63,7 @@ export function VarietiesComparisonTable({
 }: VarietiesComparisonTableProps) {
   const { t, i18n } = useTranslation('crops');
   const auth = useContext(AuthContext);
+  const units = useMeasurements();
   const plantFamilies = usePlantFamilies();
   const comparisonFormatContext = useMemo(
     () => ({ getPlantFamilyName: plantFamilies.getName }),
@@ -80,7 +82,7 @@ export function VarietiesComparisonTable({
   const comparisonCrops = isSoleVarietyMode
     ? [varieties[0].crop, cropCrop]
     : varieties.map((variety) => variety.crop);
-  const varyingFields = getVaryingComparisonFields(comparisonCrops, cropCrop);
+  const varyingFields = getVaryingComparisonFields(comparisonCrops, cropCrop, units);
   const showNoDifferencesNotice = isSoleVarietyMode && varyingFields.length === 0;
   const { definitions, measurements } = useMemo(() => {
     const makeColumn = (field: string, label: string): GridColDef<VarietyRow> =>
@@ -96,15 +98,15 @@ export function VarietiesComparisonTable({
       definitions.push(makeColumn(field.id, label));
       measurements[field.id] = {
         header: header(label),
-        cell: row => ({ text: getComparisonCellValue(row.crop, cropCrop, field, t, locale, comparisonFormatContext) }),
+        cell: row => ({ text: getComparisonCellValue(row.crop, cropCrop, field, t, units, comparisonFormatContext) }),
       };
     }
     return { definitions, measurements };
-  }, [comparisonFormatContext, cropCrop, locale, t]);
+  }, [comparisonFormatContext, cropCrop, t, units]);
   const sizing = useGridColumnSizing(
     definitions, publicLibrary ? 'publicCropVarieties' : 'cropVarieties',
     auth?.user?.id, publicLibrary ? null : auth?.activeProjectId,
-    { rows: varieties, ready: true, scope: `${locale}:${cropCrop.id ?? ''}:${plantFamilies.loaded}`, measurements },
+    { rows: varieties, ready: true, scope: `${locale}:${units.system}:${cropCrop.id ?? ''}:${plantFamilies.loaded}`, measurements },
   );
   const visibleFields = new Set(['variety', ...varyingFields.map(field => field.id)]);
   const visibleColumns = sizing.columns.filter(column => visibleFields.has(column.field));
@@ -191,7 +193,7 @@ export function VarietiesComparisonTable({
                 ) : (
                   varyingFields.map((field) => (
                     <TableCell key={field.id}>
-                      <TruncatedTextWithTooltip text={getComparisonCellValue(crop, cropCrop, field, t, locale, comparisonFormatContext)} />
+                      <TruncatedTextWithTooltip text={getComparisonCellValue(crop, cropCrop, field, t, units, comparisonFormatContext)} />
                     </TableCell>
                   ))
                 )}

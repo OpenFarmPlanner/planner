@@ -4,6 +4,7 @@ import type { Crop, CropSpeciesChangePointer } from '../api/types';
 import {
   canUnlinkPublicCrop,
   resolveCropLibraryAction,
+  resolveCropLibraryLabel,
   resolveCropLibraryStatusVisual,
   resolveCropLibraryTooltip,
 } from '../crops/cropLibraryAction';
@@ -500,6 +501,44 @@ describe('pending proposal with newer local edits (#2416)', () => {
       kind: 'updateProposal',
       variant: 'button',
       trigger: 'publish',
+    });
+  });
+
+  describe('state 4b: values a moderator did not accept (#3232)', () => {
+    const notAccepted = crop({
+      source_public_crop: 9,
+      is_modified_from_source: true,
+      public_publish_blocked_reason: 'values_not_accepted',
+      public_not_accepted_count: 2,
+    });
+
+    it('shows a neutral chip with the count that opens the sync dialog', async () => {
+      const action = resolveCropLibraryAction(notAccepted);
+
+      expect(action).toMatchObject({
+        kind: 'valuesNotAccepted', variant: 'chip', color: 'default', disabled: false, trigger: 'publish',
+      });
+      expect(resolveCropLibraryStatusVisual(action)).toBe('notAccepted');
+      await i18n.changeLanguage('de');
+      const t = i18n.getFixedT('de', 'crops') as unknown as TFunction<'crops'>;
+      expect(resolveCropLibraryLabel(action, t)).toBe('2 Werte nicht übernommen');
+      const single = resolveCropLibraryAction({ ...notAccepted, public_not_accepted_count: 1 });
+      expect(resolveCropLibraryLabel(single, t)).toBe('1 Wert nicht übernommen');
+    });
+
+    it.each([
+      ['a library update', { public_update_available: true }, 'pullUpdate'],
+      ['a declined library update', { public_update_rejected: true }, 'updateRejected'],
+      ['a proposal under review', { public_change_proposal_pending: true }, 'proposalPending'],
+      ['new local changes', { public_publish_blocked_reason: null }, 'pushUpdate'],
+    ] as const)('ranks after %s', (_state, over, kind) => {
+      expect(resolveCropLibraryAction({ ...notAccepted, ...over }).kind).toBe(kind);
+    });
+
+    it('is frozen while the crop species is under review', () => {
+      expect(resolveCropLibraryAction({ ...notAccepted, public_crop_species_pending: true })).toMatchObject({
+        kind: 'valuesNotAccepted', disabled: true, trigger: null, tooltipKey: 'badges.speciesPendingTooltip',
+      });
     });
   });
 });

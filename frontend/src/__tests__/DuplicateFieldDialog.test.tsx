@@ -13,6 +13,7 @@ vi.mock('../i18n', () => ({
       if ('name' in options) return `${key}:${String(options.name)}`;
       return key;
     },
+    i18n: { language: 'de' },
   }),
 }));
 

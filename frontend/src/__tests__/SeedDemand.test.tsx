@@ -5,6 +5,7 @@ import type { Crop, CropSupplierData } from '../api/types';
 import SeedDemandPage from '../pages/SeedDemand';
 import { CommandProvider } from '../commands/CommandProvider';
 import { FocusManagerProvider } from '../focus/FocusManager';
+import { UsCustomaryProject } from './helpers/unitSystem';
 
 const { listMock, saveSelectionMock, cropListMock, cropGetMock, planListMock, locationListMock, fieldListMock, bedListMock, supplierListMock } = vi.hoisted(() => ({
   supplierListMock: vi.fn(),
@@ -323,9 +324,51 @@ describe('SeedDemandPage', () => {
       '/app/crops?cropId=1'
     );
 
-    expect(screen.getByText('25 seedDemand.unitGrams × 8')).toBeInTheDocument();
+    expect(screen.getByText('25 common:units.grams × 8')).toBeInTheDocument();
     expect(screen.queryByText(/Vorschlag:/)).not.toBeInTheDocument();
     expect(screen.queryByText(/over:/i)).not.toBeInTheDocument();
+  });
+
+  it('shows amounts and packages in ounces in a project with US customary units (#3231)', async () => {
+    listMock.mockResolvedValue({
+      data: {
+        count: 1,
+        next: null,
+        previous: null,
+        results: [
+          {
+            crop_id: 1,
+            crop_name: 'Bohne',
+            variety: 'Canadian Wonder',
+            supplier: 'Reinsaat',
+            supplier_options: [{ supplier_id: 10, supplier_name: 'Reinsaat' }],
+            selected_supplier_id: 10,
+            required_amount_value: 184.2,
+            required_amount_unit: 'g',
+            total_grams: 184.2,
+            package_suggestion: {
+              selection: [{ size_value: 25, size_unit: 'g', count: 8 }],
+              total_amount: 200,
+              overage: 15.8,
+              pack_count: 8,
+            },
+            warning: null,
+          },
+        ],
+      },
+    });
+
+    render(
+      <UsCustomaryProject><MemoryRouter>
+        <FocusManagerProvider><CommandProvider>
+          <SeedDemandPage />
+        </CommandProvider></FocusManagerProvider>
+      </MemoryRouter></UsCustomaryProject>
+    );
+
+    expect(await screen.findByText('6,5 common:units.ounces')).toBeInTheDocument();
+    expect(screen.getByText('0,88 common:units.ounces × 8')).toBeInTheDocument();
+    expect(screen.queryByText(/common:units\.grams/)).not.toBeInTheDocument();
   });
 
   it('uses the localized crop display name when the API provides one', async () => {
@@ -423,7 +466,7 @@ describe('SeedDemandPage', () => {
 
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith(
-        'Bohne (Canadian Wonder)\t184,20 seedDemand.unitGrams\tReinsaat\t25 seedDemand.unitGrams × 8',
+        'Bohne (Canadian Wonder)\t184,20 common:units.grams\tReinsaat\t25 common:units.grams × 8',
       );
     });
   });
@@ -749,7 +792,7 @@ describe('SeedDemandPage', () => {
       expect(writeText).toHaveBeenCalledWith(
         [
           'seedDemand.columns.crop\tseedDemand.columns.requiredAmount\tseedDemand.columns.supplier\tseedDemand.columns.packages',
-          'Salat\t0,25 seedDemand.unitGrams\tReinsaat\tseedDemand.noPackagesAvailable',
+          'Salat\t0,25 common:units.grams\tReinsaat\tseedDemand.noPackagesAvailable',
         ].join('\n'),
       );
     });
@@ -1413,7 +1456,7 @@ describe('SeedDemandPage', () => {
       'seedDemand.columns.packages',
     ]);
     const cells = Array.from(cropLink.closest('tr')?.querySelectorAll('td') ?? []);
-    expect(cells[1]).toHaveTextContent('4,00 seedDemand.unitGrams');
+    expect(cells[1]).toHaveTextContent('4,00 common:units.grams');
     expect(cells[1]).toHaveClass('MuiTableCell-alignRight');
     expect(cells[2]).toHaveTextContent('Reinsaat');
   });
@@ -1486,10 +1529,10 @@ describe('SeedDemandPage', () => {
       expect(within(carrot).queryByText('seedDemand.columns.crop')).not.toBeInTheDocument();
 
       const cress = screen.getByRole('link', { name: 'Kresse' }).closest('li') as HTMLElement;
-      expect(within(cress).getByText('4,00 seedDemand.unitGrams')).toBeInTheDocument();
+      expect(within(cress).getByText('4,00 common:units.grams')).toBeInTheDocument();
       expect(within(cress).getByRole('combobox', { name: 'seedDemand.columns.supplier' })).toHaveTextContent('Süd');
       expect(within(cress).getByText('seedDemand.columns.packages')).toBeInTheDocument();
-      expect(within(cress).getByText('5 seedDemand.unitGrams')).toBeInTheDocument();
+      expect(within(cress).getByText('5 common:units.grams')).toBeInTheDocument();
 
       fireEvent.contextMenu(cress);
       expect(screen.getByRole('menuitem', { name: 'seedDemand.contextMenu.openCrop' })).toBeInTheDocument();

@@ -306,7 +306,7 @@
     },
     "privacy": {
       "title": "Datenschutzerklärung",
-      "version": "Stand: 27. Dezember 2026",
+      "version": "Stand: 29. Dezember 2026",
       "sections": {
         "controller": {
           "title": "Verantwortlicher",
@@ -368,8 +368,8 @@
         },
         "serviceUsage": {
           "title": "Interne Nutzungsstatistik",
-          "content": "Um OpenFarmPlanner zu verbessern, zählen wir abgeschlossene Änderungen in angemeldeten Projekten nach Tag und Arbeitsbereich. Für die Zahl der aktiven Nutzer speichern wir nur die interne Konto-ID, die Projekt-ID und den UTC-Tag, jeweils einmal pro Tag und Projekt. Die Nutzungsübersicht ist nur für Superuser zugänglich und zeigt zusammengefasste Zahlen. Die Statistik erfasst keine Klicks, Seitenaufrufe, Navigationsverläufe oder Inhalte der geänderten Objekte. Die Tagesdaten werden nach 90 Tagen gelöscht. Bei der endgültigen Löschung eines Kontos entfernen wir die zugehörigen Konto-IDs aus dieser Statistik. Außerdem zählen wir, wie viele Konten welche Sprache eingestellt haben. Angezeigt werden nur Summen pro Sprache.",
-          "legalBasis": "Rechtsgrundlage ist Art. 6(1)(f) DSGVO. Unser berechtigtes Interesse liegt darin, die Nutzung der Planungsfunktionen und Sprachversionen zu verstehen und die Anwendung gezielt zu verbessern."
+          "content": "Um OpenFarmPlanner zu verbessern, zählen wir abgeschlossene Änderungen in angemeldeten Projekten nach Tag und Arbeitsbereich. Für die Zahl der aktiven Nutzer speichern wir nur die interne Konto-ID, die Projekt-ID und den UTC-Tag, jeweils einmal pro Tag und Projekt. Die Nutzungsübersicht ist nur für Superuser zugänglich und zeigt zusammengefasste Zahlen. Die Statistik erfasst keine Klicks, Seitenaufrufe, Navigationsverläufe oder Inhalte der geänderten Objekte. Die Tagesdaten werden nach 90 Tagen gelöscht. Bei der endgültigen Löschung eines Kontos entfernen wir die zugehörigen Konto-IDs aus dieser Statistik. Außerdem zählen wir, wie viele Konten welche Sprache eingestellt haben. Ebenso zählen wir, wie viele Konten mit einem externen Anmeldedienst (Google oder Microsoft) verknüpft sind. Angezeigt werden nur Summen pro Sprache und Anmeldedienst.",
+          "legalBasis": "Rechtsgrundlage ist Art. 6(1)(f) DSGVO. Unser berechtigtes Interesse liegt darin, die Nutzung der Planungsfunktionen, Sprachversionen und Anmeldemethoden zu verstehen und die Anwendung gezielt zu verbessern."
         },
         "publicLibrary": {
           "title": "Öffentliche Kulturbibliothek",

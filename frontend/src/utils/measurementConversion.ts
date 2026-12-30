@@ -1,3 +1,9 @@
+import {
+  formatLocalizedNumber,
+  formatLocalizedNumberForInput,
+  parseLocalizedNumber,
+} from './numberLocalization';
+
 export const metersToRoundedCentimeters = (
   value: number | null | undefined,
 ): number | undefined => (
@@ -17,3 +23,277 @@ export const centimetersToMeters = (
 ): number | null => (
   typeof value === 'number' ? value / 100 : null
 );
+
+/** The unit system of a project (docs/units.md). Stored values are always metric. */
+export type UnitSystem = 'metric' | 'us_customary';
+
+/**
+ * What a number measures. Each kind has one metric unit, in which every value
+ * is passed to and returned by these helpers, and one US customary unit.
+ */
+export type MeasurementKind =
+  | 'length'
+  | 'smallLength'
+  | 'area'
+  | 'weight'
+  | 'smallWeight'
+  | 'smallHarvestWeight'
+  | 'yieldPerArea'
+  | 'seedWeightPerArea'
+  | 'seedWeightPerRow'
+  | 'countPerArea'
+  | 'countPerRow'
+  | 'temperature';
+
+interface UsUnit {
+  /** Metric units in one US unit. */
+  factor: number;
+  offset?: number;
+  /** Shown decimals; `eighths` additionally keeps 1/8, 3/8, 5/8 and 7/8 at three. */
+  decimals: number;
+  eighths?: boolean;
+  /** Shows a third decimal below 0.1, where seed packets would read 0. */
+  tenths?: boolean;
+  /** Decimals of the metric value that is stored. */
+  metricDecimals: number;
+}
+
+const METERS_PER_FOOT = 0.3048;
+const SQUARE_METERS_PER_SQUARE_FOOT = 0.09290304;
+const KILOGRAMS_PER_POUND = 0.45359237;
+const GRAMS_PER_OUNCE = 28.349523125;
+
+const US_UNITS: Record<MeasurementKind, UsUnit> = {
+  length: { factor: METERS_PER_FOOT, decimals: 2, metricDecimals: 6 },
+  smallLength: { factor: 2.54, decimals: 2, eighths: true, metricDecimals: 4 },
+  area: { factor: SQUARE_METERS_PER_SQUARE_FOOT, decimals: 2, metricDecimals: 10 },
+  weight: { factor: KILOGRAMS_PER_POUND, decimals: 2, metricDecimals: 12 },
+  smallWeight: { factor: GRAMS_PER_OUNCE, decimals: 2, eighths: true, tenths: true, metricDecimals: 3 },
+  // Recorded harvests are stored finer than weights per piece, so that shares of 1 oz add up.
+  smallHarvestWeight: { factor: GRAMS_PER_OUNCE, decimals: 2, eighths: true, metricDecimals: 12 },
+  yieldPerArea: {
+    factor: KILOGRAMS_PER_POUND / SQUARE_METERS_PER_SQUARE_FOOT, decimals: 2, metricDecimals: 3,
+  },
+  seedWeightPerArea: {
+    factor: GRAMS_PER_OUNCE / (100 * SQUARE_METERS_PER_SQUARE_FOOT),
+    decimals: 2, eighths: true, tenths: true, metricDecimals: 6,
+  },
+  seedWeightPerRow: {
+    factor: GRAMS_PER_OUNCE / (100 * METERS_PER_FOOT),
+    decimals: 2, eighths: true, tenths: true, metricDecimals: 6,
+  },
+  countPerArea: { factor: 1 / SQUARE_METERS_PER_SQUARE_FOOT, decimals: 2, metricDecimals: 6 },
+  countPerRow: { factor: 1 / METERS_PER_FOOT, decimals: 2, metricDecimals: 6 },
+  temperature: { factor: 5 / 9, offset: 32, decimals: 0, metricDecimals: 4 },
+};
+
+// Hides the rounding of the stored metric value, but no digit that is shown.
+const EIGHTH_TOLERANCE = 0.0001;
+
+function roundTo(value: number, decimals: number): number {
+  return Number(value.toFixed(decimals));
+}
+
+function displayDecimals(value: number, unit: UsUnit): number {
+  if (unit.tenths && Math.abs(value) < 0.1) return 3;
+  const nearestEighth = Math.round(value * 8) / 8;
+  return unit.eighths && Math.abs(value - nearestEighth) < EIGHTH_TOLERANCE ? 3 : unit.decimals;
+}
+
+function toUsUnit(value: number, unit: UsUnit): number {
+  return value / unit.factor + (unit.offset ?? 0);
+}
+
+function fromUsUnit(value: number, unit: UsUnit): number {
+  return roundTo((value - (unit.offset ?? 0)) * unit.factor, unit.metricDecimals);
+}
+
+/** The number a user sees for a metric value; the value itself in a metric project. */
+export function toDisplayMeasurement(
+  metricValue: number,
+  kind: MeasurementKind,
+  system: UnitSystem,
+): number {
+  if (system === 'metric') return metricValue;
+  const unit = US_UNITS[kind];
+  const value = toUsUnit(metricValue, unit);
+  return roundTo(value, displayDecimals(value, unit));
+}
+
+/** The metric value to store for a number the user entered. */
+export function toMetricMeasurement(
+  displayValue: number,
+  kind: MeasurementKind,
+  system: UnitSystem,
+): number {
+  return system === 'metric' ? displayValue : fromUsUnit(displayValue, US_UNITS[kind]);
+}
+
+/**
+ * A metric value as localized text without its unit. `metricOptions` are the
+ * number options the screen uses in a metric project; a US value has its own.
+ */
+export function formatMeasurement(
+  metricValue: number,
+  kind: MeasurementKind,
+  system: UnitSystem,
+  locale: string,
+  metricOptions?: Intl.NumberFormatOptions,
+): string {
+  return formatLocalizedNumber(
+    toDisplayMeasurement(metricValue, kind, system),
+    locale,
+    system === 'metric' ? metricOptions : undefined,
+  );
+}
+
+/** Like `formatMeasurement`, for the text of an input field (no grouping). */
+export function formatMeasurementForInput(
+  metricValue: number,
+  kind: MeasurementKind,
+  system: UnitSystem,
+  locale: string,
+  metricOptions?: Intl.NumberFormatOptions,
+): string {
+  return formatLocalizedNumberForInput(
+    toDisplayMeasurement(metricValue, kind, system),
+    locale,
+    system === 'metric' ? metricOptions : undefined,
+  );
+}
+
+/** The metric value of a typed text, or null when it is empty or not a number. */
+export function parseMeasurement(
+  rawInput: string,
+  kind: MeasurementKind,
+  system: UnitSystem,
+  locale: string,
+): number | null {
+  const parsed = parseLocalizedNumber(rawInput, locale);
+  return parsed === null ? null : toMetricMeasurement(parsed, kind, system);
+}
+
+/**
+ * A metric validation limit as the number to name in a message or input
+ * attribute, rounded inward so that entering the named number is valid.
+ */
+export function toDisplayLimit(
+  metricLimit: number,
+  bound: 'min' | 'max',
+  kind: MeasurementKind,
+  system: UnitSystem,
+): number {
+  if (system === 'metric') return metricLimit;
+  const unit = US_UNITS[kind];
+  const value = toUsUnit(metricLimit, unit);
+  const step = 10 ** -unit.decimals;
+  const nearest = roundTo(value, unit.decimals);
+  const nearestMetric = fromUsUnit(nearest, unit);
+  if (bound === 'min') {
+    return nearestMetric < metricLimit ? roundTo(nearest + step, unit.decimals) : nearest;
+  }
+  return nearestMetric > metricLimit ? roundTo(nearest - step, unit.decimals) : nearest;
+}
+
+/**
+ * Whether two metric values read the same to the user. A difference that only
+ * comes from rounding a converted value is not a change; keep the stored value.
+ */
+export function isSameMeasurement(
+  first: number | null | undefined,
+  second: number | null | undefined,
+  kind: MeasurementKind,
+  system: UnitSystem,
+): boolean {
+  if (first == null || second == null) return first == null && second == null;
+  return toDisplayMeasurement(first, kind, system) === toDisplayMeasurement(second, kind, system);
+}
+
+/**
+ * The metric value to store after an edit: the stored one as long as the
+ * entered number still reads the same, otherwise the converted entry.
+ */
+export function editedMeasurement(
+  displayValue: number,
+  storedValue: number | null | undefined,
+  kind: MeasurementKind,
+  system: UnitSystem,
+): number {
+  const metricValue = toMetricMeasurement(displayValue, kind, system);
+  return storedValue != null && isSameMeasurement(metricValue, storedValue, kind, system)
+    ? storedValue : metricValue;
+}
+
+const HUNDREDTH_FOOT_M = 0.003048;
+const NANOMETERS = 1e9;
+
+const isOnFootGrid = (sideM: number): boolean => (
+  Math.round(sideM * NANOMETERS) % Math.round(HUNDREDTH_FOOT_M * NANOMETERS) === 0
+);
+
+/**
+ * The exact area in m² of two sides measured in feet (whole 0.01 ft), else null.
+ * Decided by the sides alone; twin of `foot_grid_area` in `farm/measurements.py`.
+ */
+export function footGridArea(lengthM: number, widthM: number): number | null {
+  if (!isOnFootGrid(lengthM) || !isOnFootGrid(widthM)) return null;
+  const steps = Math.round(lengthM / HUNDREDTH_FOOT_M) * Math.round(widthM / HUNDREDTH_FOOT_M);
+  return roundTo(steps * HUNDREDTH_FOOT_M ** 2, US_UNITS.area.metricDecimals);
+}
+
+/**
+ * Whether an area in m² was measured in feet: a whole number of (0.01 ft)²,
+ * which holds every 0.01 ft². Twin of `is_area_notation` in `farm/measurements.py`.
+ */
+export function isFootArea(areaSqm: number): boolean {
+  const step = HUNDREDTH_FOOT_M ** 2;
+  const decimals = US_UNITS.area.metricDecimals;
+  return roundTo(Math.round(areaSqm / step) * step, decimals) === roundTo(areaSqm, decimals);
+}
+
+// Sums of exact areas in floating point; far below anything that is shown.
+const AREA_SUM_NOISE_SQM = 1e-6;
+
+/** Whether summed areas are larger than a limit, ignoring floating-point noise. */
+export function exceedsArea(sumSqm: number, limitSqm: number): boolean {
+  return sumSqm - limitSqm > AREA_SUM_NOISE_SQM;
+}
+
+const UNIT_KEYS = {
+  metric: {
+    length: 'common:units.meters',
+    smallLength: 'common:units.centimeters',
+    area: 'common:units.squareMeters',
+    weight: 'common:units.kilograms',
+    smallWeight: 'common:units.grams',
+    smallHarvestWeight: 'common:units.grams',
+    yieldPerArea: 'common:units.kilogramsPerSquareMeter',
+    seedWeightPerArea: 'common:units.gramsPerSquareMeter',
+    seedWeightPerRow: 'common:units.gramsPerMeter',
+    countPerArea: 'common:units.perSquareMeter',
+    countPerRow: 'common:units.perMeter',
+    temperature: 'common:units.celsius',
+  },
+  us_customary: {
+    length: 'common:units.feet',
+    smallLength: 'common:units.inches',
+    area: 'common:units.squareFeet',
+    weight: 'common:units.pounds',
+    smallWeight: 'common:units.ounces',
+    smallHarvestWeight: 'common:units.ounces',
+    yieldPerArea: 'common:units.poundsPerSquareFoot',
+    seedWeightPerArea: 'common:units.ouncesPer100SquareFeet',
+    seedWeightPerRow: 'common:units.ouncesPer100Feet',
+    countPerArea: 'common:units.perSquareFoot',
+    countPerRow: 'common:units.perFoot',
+    temperature: 'common:units.fahrenheit',
+  },
+} as const satisfies Record<UnitSystem, Record<MeasurementKind, string>>;
+
+/** The translation key of a kind's unit symbol. */
+export function measurementUnitKey(
+  kind: MeasurementKind,
+  system: UnitSystem,
+): (typeof UNIT_KEYS)[UnitSystem][MeasurementKind] {
+  return UNIT_KEYS[system][kind];
+}

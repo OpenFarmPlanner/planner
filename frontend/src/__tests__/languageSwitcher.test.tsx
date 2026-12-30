@@ -68,10 +68,10 @@ describe('PublicLanguageSwitcher', () => {
     expect(trigger).toHaveTextContent('Deutsch');
 
     await user.click(trigger);
-    await user.click(within(screen.getByRole('menu')).getByRole('menuitemradio', { name: 'English' }));
+    await user.click(within(screen.getByRole('menu')).getByRole('menuitemradio', { name: 'English (UK)' }));
 
     await waitFor(() => expect(i18n.resolvedLanguage).toBe('en'));
-    expect(screen.getByRole('button')).toHaveTextContent('English');
+    expect(screen.getByRole('button')).toHaveTextContent('English (UK)');
   });
 
   it('persists a guest choice so it survives a reload', async () => {
@@ -79,7 +79,7 @@ describe('PublicLanguageSwitcher', () => {
     renderWithAuth(<PublicLanguageSwitcher />, null);
 
     await user.click(screen.getByRole('button'));
-    await user.click(screen.getByRole('menuitemradio', { name: 'English' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'English (UK)' }));
 
     await waitFor(() => expect(readStoredLanguagePreference()).toBe('en'));
     // Guests are not asked to sign in just to keep a language.
@@ -92,7 +92,7 @@ describe('PublicLanguageSwitcher', () => {
     renderWithAuth(<PublicLanguageSwitcher />, null);
 
     await waitFor(() => expect(i18n.resolvedLanguage).toBe('en'));
-    expect(screen.getByRole('button')).toHaveTextContent('English');
+    expect(screen.getByRole('button')).toHaveTextContent('English (UK)');
   });
 
   it('marks the active language for assistive technology, not by colour alone', async () => {
@@ -102,7 +102,7 @@ describe('PublicLanguageSwitcher', () => {
     await user.click(screen.getByRole('button'));
 
     expect(screen.getByRole('menuitemradio', { name: 'Deutsch' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('menuitemradio', { name: 'English' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('menuitemradio', { name: 'English (UK)' })).toHaveAttribute('aria-checked', 'false');
   });
 
   it('is reachable and operable by keyboard', async () => {
@@ -128,7 +128,7 @@ describe('AccountLanguageSelect', () => {
   it("loads the signed-in user's stored preference", () => {
     renderWithAuth(<AccountLanguageSelect />, buildUser({ ui_language: 'en' }));
 
-    expect(screen.getByRole('combobox')).toHaveTextContent('English');
+    expect(screen.getByRole('combobox')).toHaveTextContent('English (UK)');
   });
 
   it('saves a change to the account and applies it right away', async () => {
@@ -137,7 +137,7 @@ describe('AccountLanguageSelect', () => {
     renderWithAuth(<AccountLanguageSelect />, buildUser({ ui_language: AUTO_LANGUAGE }), refreshUser);
 
     await user.click(screen.getByRole('combobox'));
-    await user.click(screen.getByRole('option', { name: 'English' }));
+    await user.click(screen.getByRole('option', { name: 'English (UK)' }));
 
     await waitFor(() => expect(updateUiLanguage).toHaveBeenCalledWith('en'));
     await waitFor(() => expect(i18n.resolvedLanguage).toBe('en'));
@@ -151,7 +151,7 @@ describe('AccountLanguageSelect', () => {
 
     await user.click(screen.getByRole('combobox'));
     expect(screen.getByRole('option', { name: 'Deutsch' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'English' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'English (UK)' })).toBeInTheDocument();
   });
 
   it("lets the account preference win over a stale local value", async () => {
@@ -177,5 +177,31 @@ describe('AccountLanguageSelect', () => {
 
     await waitFor(() => expect(i18n.resolvedLanguage).toBe('en'));
     expect(updateUiLanguage).not.toHaveBeenCalled();
+  });
+});
+
+describe('English (US) in the switchers', () => {
+  it('lists it below English (UK), stores it on the account and marks it selected', async () => {
+    const user = userEvent.setup();
+    const account = buildUser({ ui_language: 'en' });
+    renderWithAuth(<AccountLanguageSelect />, account);
+
+    await user.click(screen.getByRole('combobox'));
+    const labels = screen.getAllByRole('option').map((option) => option.textContent);
+    expect(labels.indexOf('English (US)')).toBe(labels.indexOf('English (UK)') + 1);
+    await user.click(screen.getByRole('option', { name: 'English (US)' }));
+
+    expect(updateUiLanguage).toHaveBeenCalledWith('en-US');
+    expect(readStoredLanguagePreference()).toBe('en-US');
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('English (US)'));
+    expect(i18n.resolvedLanguage).toBe('en');
+  });
+
+  it('shows the stored US choice on the public switcher', () => {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en-US');
+    renderWithAuth(<PublicLanguageSwitcher />, null);
+
+    expect(screen.getByRole('button')).toHaveTextContent('English (US)');
+    expect(document.documentElement.lang).toBe('en');
   });
 });

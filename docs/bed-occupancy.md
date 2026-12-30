@@ -107,6 +107,14 @@ are still checked with the same rules. The Crop Calendar draws one bar from
 the operational dates, marks a different planned start with a dashed line,
 and locks the bar against shifting when a recorded start anchors it.
 
+When the actual start is later than planned, a ghost segment (a dashed,
+unfilled outline in the bar's colour) reaches from the planned start to the
+bar (#2597). An earlier actual start keeps only the line inside the bar. Ghost
+and line belong to the bar: pointing at, tapping, double-clicking or
+right-clicking them does what the bar does. The bar's tooltip gives the planned
+start with the deviation in days; the line has an accessible name but no
+tooltip of its own. A deviation too small to draw shows the line alone.
+
 A plan recorded before its first season (#2700) keeps its historical start;
 its growing area is checked from the first day of its season, and views clip
 it to the selected season
@@ -239,7 +247,8 @@ Only project admins can change it, like the other general project settings.
 
 In the plan details row editor (`PlantingPlanRows.tsx`), changing row count,
 row length or row spacing updates the occupied area to
-`rows × row length × row spacing` (rounded to 0.01 m²), capped at the measured
+`rows × row length × row spacing` (rounded to 0.01 m², exact for
+[sides in inches](units.md#calculated-areas-and-comparisons)), capped at the measured
 bed area. If the strip left beside the rows is narrower than one row spacing,
 the rows count as filling that side of the bed. In-row spacing does not affect
 the area; without a known row spacing the area stays unchanged. A manually

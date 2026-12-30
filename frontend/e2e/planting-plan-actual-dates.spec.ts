@@ -276,14 +276,17 @@ test('the grid sorts, filters and edits the displayed dates without writing plan
   expect(await apiRequest(page, 'GET', `/planting-plans/${second.id}/`)).toMatchObject({
     cultivation_type: 'pre_cultivation',
   });
-  const draftInput = draftDate.getByRole('textbox', { name: 'Ist-Aussaattermin' });
+  // The direct sowing's one date is under Sowing now, and the typed value went with it (#3208).
+  const movedDraft = secondRow.locator('[data-field="sowing_date"]');
+  const draftInput = movedDraft.getByRole('textbox', { name: 'Ist-Aussaattermin' });
   await expect(draftInput).toHaveValue('17.04.2026');
+  await expect(draftDate).toHaveText('—');
   await draftInput.press('Enter');
   await expect(draftInput).toHaveCount(0);
   expect(await apiRequest(page, 'GET', `/planting-plans/${second.id}/`)).toMatchObject({
     cultivation_type: 'pre_cultivation', actual_sowing_date: '2026-04-17', actual_transplanting_date: '2026-03-20',
   });
-  await draftDate.press('ControlOrMeta+s');
+  await movedDraft.press('ControlOrMeta+s');
   await expect(secondRow).not.toHaveClass(/MuiDataGrid-row--editing/);
   expect(await apiRequest(page, 'GET', `/planting-plans/${second.id}/`)).toMatchObject({
     cultivation_type: 'direct_sowing', actual_sowing_date: '2026-04-17', actual_transplanting_date: '2026-03-20',

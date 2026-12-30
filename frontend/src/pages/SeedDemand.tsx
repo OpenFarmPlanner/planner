@@ -66,7 +66,10 @@ import {
 } from './SeedDemandCells';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { CropSupplierOfferEditor } from '../crops/CropSupplierOfferEditor';
-import { getActiveFormattingLocale } from '../utils/numberLocalization';
+import { formatCalendarDate } from '../utils/dateFormat';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { createMeasurements, type Measurements } from '../utils/measurements';
+import type { TFunction } from 'i18next';
 
 // Stable identity so the memos downstream do not see a new array on every
 // render while no project is selected.
@@ -85,10 +88,6 @@ interface OfferEditorState {
 }
 
 type OfferNotice = 'unavailable' | 'loadError';
-
-const formatPlanDate = (isoDate: string): string => (
-  new Date(`${isoDate}T00:00:00`).toLocaleDateString(getActiveFormattingLocale())
-);
 
 const columnDivider = (theme: Theme): string => `1px solid ${theme.palette.divider}`;
 
@@ -162,6 +161,7 @@ const NO_PROJECT_SETUP: ProjectSetupCounts = {
 export default function SeedDemandPage() {
   useCommandContextTag('seedDemand');
   const { t } = useTranslation(['crops', 'common', 'plantingPlans']);
+  const measurements = useMeasurements();
   const navigate = useNavigate();
   const { activeProjectId, shouldShowProjectRequiredState, missingProjectReason } = useProjectRequirement();
   const [loadedRows, setRows] = useState<SeedDemand[]>([]);
@@ -177,7 +177,7 @@ export default function SeedDemandPage() {
   const theme = useTheme();
   const isCompactLayout = useMediaQuery(compactLayoutQuery(theme));
   const inputLabelContext = useMemo<SeedDemandInputLabelContext>(
-    () => ({ cropLabels, formatDate: formatPlanDate }),
+    () => ({ cropLabels, formatDate: formatCalendarDate }),
     [cropLabels],
   );
   // Without a project nothing is fetched, so the page reports an empty,
@@ -367,20 +367,20 @@ export default function SeedDemandPage() {
     return supplierOptions[0]?.supplier_name ?? row.supplier ?? '';
   }, [t]);
 
-  const getRequiredAmountLabel = useCallback((row: SeedDemand): string => {
+  const getRequiredAmountLabel = useCallback((row: SeedDemand, units: Measurements): string => {
     const diagnostic = getRequiredAmountDiagnostic(row, t);
     if (diagnostic) {
       return diagnostic.displayText;
     }
-    return formatSeedDemandAmount(row, t) ?? t('seedDemand.requiredAmountUnavailable', {
+    return formatSeedDemandAmount(row, t, units) ?? t('seedDemand.requiredAmountUnavailable', {
       reason: t('seedDemand.calculationBlockers.missingData'),
     });
   }, [t]);
 
-  const getPackageLabel = useCallback((row: SeedDemand): string => {
+  const getPackageLabel = useCallback((row: SeedDemand, units: Measurements): string => {
     switch (getDisplayedPackageCellState(row)) {
       case 'computed':
-        return formatPackageSelection(row, t);
+        return formatPackageSelection(row, t, units);
       case 'chooseSupplier':
       case 'unavailableRequirement':
         return '—';
@@ -393,22 +393,22 @@ export default function SeedDemandPage() {
   }, [t]);
 
   // Same order as the visible columns.
-  const getRowClipboardValues = useCallback((row: SeedDemand): string[] => [
+  const getRowClipboardValues = useCallback((row: SeedDemand, units = measurements): string[] => [
     getCropLabel(row),
-    getRequiredAmountLabel(row),
+    getRequiredAmountLabel(row, units),
     getSupplierLabel(row),
-    getPackageLabel(row),
-  ], [getCropLabel, getPackageLabel, getRequiredAmountLabel, getSupplierLabel]);
+    getPackageLabel(row, units),
+  ], [getCropLabel, getPackageLabel, getRequiredAmountLabel, getSupplierLabel, measurements]);
 
-  const getTableClipboardRows = useCallback((records = rows): string[][] => [
+  const getTableClipboardRows = useCallback((records = rows, units = measurements): string[][] => [
     [
       t('seedDemand.columns.crop'),
       t('seedDemand.columns.requiredAmount'),
       t('seedDemand.columns.supplier'),
       t('seedDemand.columns.packages'),
     ],
-    ...records.map(getRowClipboardValues),
-  ], [getRowClipboardValues, rows, t]);
+    ...records.map((row) => getRowClipboardValues(row, units)),
+  ], [getRowClipboardValues, measurements, rows, t]);
 
   const isSeedDemandContextMenuTarget = useCallback((target: EventTarget | null): boolean => (
     shouldOpenCustomContextMenu(target) &&
@@ -562,7 +562,10 @@ export default function SeedDemandPage() {
 
         {!isLoading && !error && <Box sx={{ width: '100%', textAlign: 'right' }}>
           <TableExportAction projectId={activeProjectId} title={t('seedDemand.title')}
-            load={async ({ list }) => getTableClipboardRows(await list<SeedDemand>('/seed-demand/'))} />
+            load={async ({ list }) => getTableClipboardRows(
+              await list<SeedDemand>('/seed-demand/'),
+              createMeasurements('metric', measurements.locale, t as TFunction),
+            )} />
         </Box>}
         {offerNotice && (
           <Alert severity={offerNotice === 'loadError' ? 'error' : 'info'} onClose={() => setOfferNotice(null)} sx={{ mb: 1.25 }}>
@@ -602,7 +605,7 @@ export default function SeedDemandPage() {
           rows.length === 0 ? noResults : (
             <Stack component="ul" spacing={1} sx={{ listStyle: 'none', m: 0, p: 0 }}>
               {rows.map((row) => {
-                const amount = formatSeedDemandAmount(row, t);
+                const amount = formatSeedDemandAmount(row, t, measurements);
                 return (
                   <Card
                     key={row.crop_id}
@@ -662,7 +665,7 @@ export default function SeedDemandPage() {
             </TableHead>
             <TableBody>
               {rows.map((row) => {
-                const hasAmount = formatSeedDemandAmount(row, t) !== null;
+                const hasAmount = formatSeedDemandAmount(row, t, measurements) !== null;
                 return (
                   <TableRow
                     key={row.crop_id}

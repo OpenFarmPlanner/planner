@@ -50,7 +50,7 @@
   "chart": {
     "forecastTable": "Tabella delle previsioni",
     "title": "Distribuzione delle rese",
-    "tooltip": "{{period}} · {{crop}}: {{yield}} kg",
+    "tooltip": "{{period}} · {{crop}}: {{yield}} {{unit}}",
     "tooltipPeriod": "Periodo",
     "tooltipYield": "Resa prevista",
     "yearBoundary": "Cambio d'anno: {{year1}} → {{year2}}"
@@ -96,7 +96,7 @@
     }
   },
   "cropYields": {
-    "title": "Resa per m² e per coltura",
+    "title": "Resa per {{unit}} e per coltura",
     "trend": "Andamento",
     "noTrend": "Nessun andamento comparabile",
     "unassigned": "Senza assegnazione"
@@ -139,19 +139,19 @@
     "estimated": "{{value}} stimati",
     "unassigned": "{{value}} senza assegnazione",
     "assignedPlans": "Serie con raccolta assegnata ({{count}})",
-    "noAreaYield": "Resa per m² non disponibile",
+    "noAreaYield": "Resa per {{unit}} non disponibile",
     "noMass": "Peso non disponibile",
     "details": "Date e osservazioni",
     "activityDates": "Date delle attività nella stagione di coltivazione",
     "openPlan": "Apri la serie",
-    "harvestedAreaYield": "Resa per m² di superficie raccolta",
+    "harvestedAreaYield": "Resa per {{unit}} di superficie raccolta",
     "chartTitle": "Quantità raccolte per stagione",
     "chartEmpty": "Nessuna quantità raccolta o previsione disponibile per questa selezione.",
     "chartValues": "Resa per {{season}} ({{period}})",
     "partialValue": "Valore parziale",
     "missingMark": "– Valore non disponibile",
-    "forecastMassOnly": "Previsione solo in kg",
+    "forecastMassOnly": "Previsione solo in {{unit}}",
     "axis": "Quantità raccolta ({{unit}})",
-    "tableScope": "Le quantità raccolte sono attribuite alla stagione della data di raccolta. La resa registrata per m² usa la superficie totale delle serie con raccolta assegnata."
+    "tableScope": "Le quantità raccolte sono attribuite alla stagione della data di raccolta. La resa registrata per {{unit}} usa la superficie totale delle serie con raccolta assegnata."
   }
 }

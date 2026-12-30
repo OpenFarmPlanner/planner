@@ -11,12 +11,12 @@ import { buildCropSavePayload, buildGeneralCropDraftForFirstVariety } from '../p
 
 describe('crop form draft calculations', () => {
   it('keeps creation defaults and overlays only the supplied initial fields', () => {
-    const empty = buildInitialFormData();
+    const empty = buildInitialFormData(undefined, undefined, 'metric');
     expect(empty).toMatchObject({
       name: '', variety: '', cultivation_types: ['pre_cultivation'],
       crop_family: null, seed_rate_value: null, timing_windows: [],
     });
-    expect(buildInitialFormData(undefined, { name: 'Carrot', notes: 'Private' })).toMatchObject({
+    expect(buildInitialFormData(undefined, { name: 'Carrot', notes: 'Private' }, 'metric')).toMatchObject({
       name: 'Carrot', notes: 'Private', cultivation_types: ['pre_cultivation'],
     });
     expect(empty.name).toBe('');
@@ -28,7 +28,7 @@ describe('crop form draft calculations', () => {
       distance_within_row_cm: 12.6, row_spacing_cm: 30.3,
       sowing_depth_cm: 1.25, notes: 'Private note 【123†source】',
     };
-    expect(buildInitialFormData(crop)).toMatchObject({
+    expect(buildInitialFormData(crop, undefined, 'metric')).toMatchObject({
       name: 'Current name', distance_within_row_cm: 13, row_spacing_cm: 30,
       sowing_depth_cm: 1.25, notes: 'Private note',
     });
@@ -38,9 +38,9 @@ describe('crop form draft calculations', () => {
 
   it('adapts legacy supplier text only when there is no supplier object', () => {
     const crop: Crop = { name: 'Carrot', variety: '', seed_supplier: 'Legacy seed shop' };
-    expect(buildInitialFormData(crop).supplier).toEqual({ name: 'Legacy seed shop', allowed_domains: [] });
+    expect(buildInitialFormData(crop, undefined, 'metric').supplier).toEqual({ name: 'Legacy seed shop', allowed_domains: [] });
     const supplier = { id: 5, name: 'Selected shop', allowed_domains: [] };
-    expect(buildInitialFormData({ ...crop, supplier }).supplier).toBe(supplier);
+    expect(buildInitialFormData({ ...crop, supplier }, undefined, 'metric').supplier).toBe(supplier);
     expect(crop.supplier).toBeUndefined();
   });
 
@@ -51,7 +51,7 @@ describe('crop form draft calculations', () => {
       effective_values: { growth_duration_days: 80, row_spacing_cm: 30.6 },
       growth_duration_days: null, row_spacing_cm: undefined,
     };
-    expect(buildInitialFormData(crop)).toMatchObject({
+    expect(buildInitialFormData(crop, undefined, 'metric')).toMatchObject({
       growth_duration_days: 80, row_spacing_cm: 31,
     });
     expect(crop.growth_duration_days).toBeNull();
@@ -65,7 +65,7 @@ describe('crop form draft calculations', () => {
       effective_values: { rotation_break_years: 4 },
       cultivation_type: 'pre_cultivation',
     };
-    const formData = buildInitialFormData(crop);
+    const formData = buildInitialFormData(crop, undefined, 'metric');
     expect(formData.rotation_break_years).toBe(4);
     const baseline = buildInheritedValueBaseline(crop);
     const draft = stripValuesMatchingBaseline(
@@ -85,7 +85,7 @@ describe('crop form draft calculations', () => {
       name: 'Synthetic cabbage', variety: '', notes: 'Original',
       rotation_break_years: rotation, sowing_depth_cm: 1.25,
     };
-    const draft = buildInitialFormData(crop);
+    const draft = buildInitialFormData(crop, undefined, 'metric');
     for (const notes of [crop.notes, 'Revised']) {
       const payload = buildCropSavePayload({ ...crop, ...draft, notes });
       expect(payload).toMatchObject({ notes, rotation_break_years: rotation, sowing_depth_cm: 1.25 });
@@ -97,7 +97,7 @@ describe('crop form draft calculations', () => {
       name: 'Carrot', variety: '', seed_rate_unit: 'g/m²', seed_rate_direct_unit: '-',
       seed_rate_pre_cultivation_unit: 'seeds per plant',
     } as unknown as Crop;
-    expect(buildInitialFormData(crop)).toMatchObject({
+    expect(buildInitialFormData(crop, undefined, 'metric')).toMatchObject({
       seed_rate_unit: 'g_per_m2', seed_rate_direct_unit: null,
       seed_rate_pre_cultivation_unit: 'seeds_per_plant',
     });
@@ -108,8 +108,8 @@ describe('crop form draft calculations', () => {
     const crop: Crop = { name: 'Synthetic', variety: 'Inherited', general_crop: 3,
       plant_health: null, inherited_fields: ['plant_health'],
       effective_values: { plant_health: { entries: [{ name: 'Parent entry' }] } } };
-    expect(buildInitialFormData(crop).plant_health).toBeNull();
-    expect(buildInitialFormData({ ...crop, plant_health: { entries: [] }, inherited_fields: [] }).plant_health).toEqual({ entries: [] });
+    expect(buildInitialFormData(crop, undefined, 'metric').plant_health).toBeNull();
+    expect(buildInitialFormData({ ...crop, plant_health: { entries: [] }, inherited_fields: [] }, undefined, 'metric').plant_health).toEqual({ entries: [] });
   });
 
   it('uses the served library name with the established fallback order', () => {
@@ -126,7 +126,7 @@ describe('crop form draft calculations', () => {
       sowing_depth_m: 0.0125, sowing_depth_max_m: 0.025,
       specific_properties: { synthetic: 1 }, cultivation_types: ['direct_sowing'],
     } as PublicCrop;
-    const draft = buildDraftFromPublicCrop(entry);
+    const draft = buildDraftFromPublicCrop(entry, 'metric');
     expect(draft).toMatchObject({
       source_public_crop: 15, source_public_version: 7, origin_type: 'imported',
       is_modified_from_source: false, notes: 'Library note',
@@ -144,7 +144,7 @@ describe('crop form draft calculations', () => {
       notes: 'Deutsche Beschreibung', description: 'Nederlandse beschrijving',
       description_language_code: 'nl', original_language_code: 'de',
     } as PublicCrop;
-    expect(buildDraftFromPublicCrop(entry).notes).toBe('Nederlandse beschrijving');
+    expect(buildDraftFromPublicCrop(entry, 'metric').notes).toBe('Nederlandse beschrijving');
   });
 
   it('preserves list-valued inheritance resets instead of sending empty strings', () => {
@@ -161,7 +161,7 @@ describe('crop form draft calculations', () => {
   });
 
   it('keeps the new-crop defaults for a crop without an inheritance baseline', () => {
-    expect(buildInitialFormData()).toMatchObject({
+    expect(buildInitialFormData(undefined, undefined, 'metric')).toMatchObject({
       cultivation_type: 'pre_cultivation',
       cultivation_types: ['pre_cultivation'],
       sowing_calculation_safety_percent: 0,

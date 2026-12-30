@@ -6,6 +6,7 @@
  */
 import { normalizeSearchText } from '../search/searchText';
 import type { PlantingPattern } from '../planting-plans/plantingPattern';
+import { formatCalendarDate } from '../utils/dateFormat';
 
 export const PLANTING_PLAN_SORT_KEYS = [
   'plantingDateAsc',
@@ -136,6 +137,8 @@ export interface PlantingPlanSearchRecordInput {
   carriedOver?: boolean;
   /** Whether a plan date lies outside the crop's timing windows. */
   hasTimingWindowFinding?: boolean;
+  /** Date language the dates are shown in (`useDateLanguage`); the active one by default. */
+  dateLanguage?: string;
 }
 
 export interface PlantingPlanSearchRecord extends PlantingPlanSearchRecordInput {
@@ -153,21 +156,23 @@ export interface PlantingPlanMatch {
 }
 
 /**
- * The forms a date can be searched in: the displayed `d.M.yyyy`, the
- * zero-padded `dd.MM.yyyy` and ISO `yyyy-MM-dd`, so "18.2.", "18.02." and
- * "2026-02" all find 18 February 2026.
+ * The forms a date can be searched in: as the table and the date editor show it
+ * in the UI language, plus `d.M.yyyy`, `dd.MM.yyyy` and ISO `yyyy-MM-dd` in
+ * every language, so "18.2.", "18.02." and "2026-02" find 18 February 2026.
  */
-export function buildDateSearchTexts(isoDate: string | null): string[] {
+export function buildDateSearchTexts(isoDate: string | null, language?: string): string[] {
   const match = isoDate ? /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate) : null;
   if (!match) {
     return [];
   }
-  const [, year, month, day] = match;
-  return [
+  const [date, year, month, day] = match;
+  return [...new Set([
+    formatCalendarDate(date, { language }),
+    formatCalendarDate(date, { language, padded: true }),
     `${Number(day)}.${Number(month)}.${year}`,
     `${day}.${month}.${year}`,
-    `${year}-${month}-${day}`,
-  ];
+    date,
+  ])];
 }
 
 const NO_MATCH: PlantingPlanMatch = { matches: false, synonym: null, notesMatched: false };
@@ -197,10 +202,10 @@ export function createPlantingPlanSearchRecord(input: PlantingPlanSearchRecordIn
       input.locationName,
       input.fieldName,
       input.bedName,
-      ...buildDateSearchTexts(input.plantingDate),
-      ...buildDateSearchTexts(input.sowingDate),
-      ...buildDateSearchTexts(input.harvestDate),
-      ...buildDateSearchTexts(input.harvestEndDate),
+      ...buildDateSearchTexts(input.plantingDate, input.dateLanguage),
+      ...buildDateSearchTexts(input.sowingDate, input.dateLanguage),
+      ...buildDateSearchTexts(input.harvestDate, input.dateLanguage),
+      ...buildDateSearchTexts(input.harvestEndDate, input.dateLanguage),
     ]
       .filter((text) => text.length > 0)
       .map(normalizeSearchText),

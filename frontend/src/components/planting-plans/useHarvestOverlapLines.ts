@@ -1,8 +1,6 @@
-import { useCallback } from 'react';
-
 import type { HarvestOverlap } from '../../api/types';
 import { useTranslation } from '../../i18n';
-import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
+import { formatCalendarDate } from '../../utils/dateFormat';
 
 /**
  * One line per affected plan: "… folgt ab … auf diesem Beet" on the previous
@@ -11,14 +9,9 @@ import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
  * infos, never warnings.
  */
 export function useHarvestOverlapLines(overlaps: readonly HarvestOverlap[] | null | undefined): string[] {
-  const { t, i18n } = useTranslation('plantingPlans');
-  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
-  const formatDate = useCallback(
-    (iso: string): string => new Date(`${iso}T00:00:00`).toLocaleDateString(locale),
-    [locale],
-  );
+  const { t } = useTranslation('plantingPlans');
   return (overlaps ?? []).map((overlap) => t(`plantingPlans:harvestOverlap.${overlap.role}`, {
-    date: formatDate(overlap.date),
+    date: formatCalendarDate(overlap.date),
     crop: overlap.other_crop_label,
   }));
 }

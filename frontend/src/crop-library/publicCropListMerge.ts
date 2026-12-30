@@ -1,5 +1,10 @@
 import type { Crop, PublicCrop, PublicCropDiscussionTopic } from '../api/types';
 
+/** The states of a locally changed copy the library has nothing new for. */
+const NOTHING_TO_SYNC_REASONS: ReadonlySet<Crop['public_publish_blocked_reason']> = new Set([
+  'no_local_changes', 'values_not_accepted',
+] as const);
+
 /** Reflect a completed import immediately while its authoritative list reloads. */
 export function withProjectImportStatus(entry: PublicCrop, crop: Crop): PublicCrop {
   return {
@@ -9,7 +14,8 @@ export function withProjectImportStatus(entry: PublicCrop, crop: Crop): PublicCr
       crop_id: crop.id as number,
       crop_name: crop.crop_display_name || crop.name,
       is_modified_from_source: Boolean(crop.is_modified_from_source),
-      is_up_to_date: !crop.is_modified_from_source && !crop.public_update_available,
+      is_up_to_date: !crop.public_update_available
+        && (!crop.is_modified_from_source || NOTHING_TO_SYNC_REASONS.has(crop.public_publish_blocked_reason)),
     } : null,
   };
 }

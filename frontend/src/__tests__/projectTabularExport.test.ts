@@ -132,6 +132,13 @@ describe('whole-project spreadsheets', () => {
     }
   });
 
+  it('names harvest units with their metric symbols', async () => {
+    await loadLanguages(['en']);
+    expect(projectValueLabels('harvest_record', 'unit', i18n.getFixedT('en'))).toMatchObject({
+      kg: 'Kilograms (kg)', g: 'Grams (g)',
+    });
+  });
+
   it('translates statuses, keeps codes in the manifest and joins sheets by text IDs', async () => {
     await loadLanguages(['de']);
     const t = i18n.getFixedT('de');

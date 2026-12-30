@@ -8,13 +8,14 @@ import {
   Typography,
 } from "@mui/material";
 
+import { useMeasurements } from "../../hooks/useMeasurements";
 import { useTranslation } from "../../i18n";
-import { formatAreaM2 } from "../../pages/plantingPlansUtils";
+import { formatPlanArea } from "../../pages/plantingPlansUtils";
 import { areaValidationAcceptedArea, type AreaValidationDialogState } from "../../pages/useAreaValidationDialog";
+import { formatCalendarDate } from '../../utils/dateFormat';
 
 interface AreaValidationDialogProps {
   dialog: AreaValidationDialogState;
-  numberLocale: string;
   onClose: () => void;
   onCommit: (dialog: AreaValidationDialogState) => Promise<void> | void;
 }
@@ -27,11 +28,11 @@ interface AreaValidationDialogProps {
  */
 export function AreaValidationDialog({
   dialog,
-  numberLocale,
   onClose,
   onCommit,
 }: AreaValidationDialogProps) {
   const { t } = useTranslation(["plantingPlans", "common"]);
+  const measurements = useMeasurements();
   const showRemainingArea = dialog.mode !== "bedLimit" && dialog.areaCapacityKnown !== false;
   const canApply = !dialog.reductionBlocker
     && (dialog.mode === "bedLimit" || (showRemainingArea && dialog.mode !== "noRemainingArea"));
@@ -65,27 +66,27 @@ export function AreaValidationDialog({
               {t("plantingPlans:areaValidation.successionLimit", {
                 count: dialog.successionLimit.min_days_after_harvest_start,
                 crop: dialog.successionLimit.crop_label,
-                date: new Date(`${dialog.successionLimit.harvest_start_date}T00:00:00`).toLocaleDateString(numberLocale),
+                date: formatCalendarDate(dialog.successionLimit.harvest_start_date),
               })}
             </Typography>
           ) : null}
           {showRemainingArea && (
-            <Typography sx={{ whiteSpace: "nowrap" }}>{t("plantingPlans:areaValidation.availableArea", { area: formatAreaM2(dialog.availableArea, numberLocale) })}</Typography>
+            <Typography sx={{ whiteSpace: "nowrap" }}>{t("plantingPlans:areaValidation.availableArea", { area: formatPlanArea(dialog.availableArea, measurements) })}</Typography>
           )}
           {dialog.areaCapacityKnown === false && (
             <Typography>{t("plantingPlans:rotation.capacity.unknownIndividual")}</Typography>
           )}
-          <Typography sx={{ whiteSpace: "nowrap" }}>{t("plantingPlans:areaValidation.bedArea", { area: formatAreaM2(dialog.bedArea, numberLocale) })}</Typography>
+          <Typography sx={{ whiteSpace: "nowrap" }}>{t("plantingPlans:areaValidation.bedArea", { area: formatPlanArea(dialog.bedArea, measurements) })}</Typography>
           {dialog.mode !== "bedLimit" && (
-            <Typography sx={{ whiteSpace: "nowrap" }}>{t("plantingPlans:areaValidation.occupiedArea", { area: formatAreaM2(dialog.occupiedArea, numberLocale) })}</Typography>
+            <Typography sx={{ whiteSpace: "nowrap" }}>{t("plantingPlans:areaValidation.occupiedArea", { area: formatPlanArea(dialog.occupiedArea, measurements) })}</Typography>
           )}
           {dialog.mode !== "noRemainingArea" && (
-            <Typography sx={{ whiteSpace: "nowrap" }}>{t("plantingPlans:areaValidation.requestedArea", { area: formatAreaM2(dialog.requestedArea, numberLocale) })}</Typography>
+            <Typography sx={{ whiteSpace: "nowrap" }}>{t("plantingPlans:areaValidation.requestedArea", { area: formatPlanArea(dialog.requestedArea, measurements) })}</Typography>
           )}
           {canApply && (
             <Typography sx={{ whiteSpace: "nowrap", fontWeight: 700 }}>
               {t("plantingPlans:areaValidation.acceptedArea", {
-                area: formatAreaM2(areaValidationAcceptedArea(dialog), numberLocale),
+                area: formatPlanArea(areaValidationAcceptedArea(dialog), measurements),
               })}
             </Typography>
           )}

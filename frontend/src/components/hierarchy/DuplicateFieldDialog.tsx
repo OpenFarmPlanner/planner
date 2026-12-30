@@ -21,7 +21,7 @@ import { useTranslation } from '../../i18n';
 import { formRowSx, mediumFieldSx, smallFieldSx } from '../forms/formLayout';
 import { DisabledActionTooltip } from '../DisabledActionTooltip';
 import { focusFirstInvalidField } from '../../utils/formValidation';
-import { formatLocalizedNumber, getActiveFormattingLocale } from '../../utils/numberLocalization';
+import { useMeasurements } from '../../hooks/useMeasurements';
 import { abbreviateNameList } from './utils/bedNaming';
 import {
   evaluateFieldDuplicate,
@@ -69,7 +69,7 @@ export function DuplicateFieldDialog({
   const { t } = useTranslation(['hierarchy', 'common', 'fields']);
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
-  const locale = getActiveFormattingLocale();
+  const measurements = useMeasurements();
   const titleId = useId();
   const bedNamesConflictId = useId();
   const invalidBedNamesId = useId();
@@ -124,7 +124,7 @@ export function DuplicateFieldDialog({
     ? t('dialogs.duplicateField.nameRequired')
     : nameTaken ? t('dialogs.duplicateField.nameTaken') : undefined;
 
-  const formatNumber = (value: number): string => formatLocalizedNumber(value, locale, { maximumFractionDigits: 2 });
+  const formatLength = (value: number): string => measurements.number(value, 'length', { maximumFractionDigits: 2 });
 
   const updateValues = (patch: Partial<FieldDuplicateFormValues>): void => {
     setValues((previous) => ({ ...previous, ...patch }));
@@ -194,8 +194,9 @@ export function DuplicateFieldDialog({
     t('dialogs.duplicateField.previewField', { name: plan.name || '…' }),
     ...(hasDimensions
       ? [t('dialogs.duplicateField.previewDimensions', {
-        length: formatNumber(source.length_m!),
-        width: formatNumber(source.width_m!),
+        length: formatLength(source.length_m!),
+        width: formatLength(source.width_m!),
+        unit: measurements.unit('length'),
       })]
       : []),
     ...(plan.bedNames.length > 0

@@ -1,0 +1,28 @@
+id = "3227-planting-plan-updates-on-method-change"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Bei anderer Kultur oder anderem Anbauverfahren zeigt der Anbauplan sofort neue Termine und Pflanzenanzahl oder Fläche, schon vor dem Speichern."
+
+[text.en]
+summary = "Choosing another crop or growing method now updates dates and plant count or area in the planting plan at once, before saving."
+
+[text.fr]
+summary = "Changer de culture ou de méthode met aussitôt à jour les dates et le nombre de plants ou la surface de la série, avant l’enregistrement."
+
+[text.es]
+summary = "Al cambiar de cultivo o de método, la serie actualiza al momento las fechas y el número de plantas o la superficie, antes de guardar."
+
+[text.it]
+summary = "Cambiando coltura o metodo, la serie aggiorna subito date e numero di piante o superficie, già prima di salvare."
+
+[text.pt]
+summary = "Ao mudar de cultura ou método, a série atualiza de imediato as datas e o número de plantas ou a área, antes de guardar."
+
+[text.nl]
+summary = "Kies je een ander gewas of een andere methode, dan past de teelt datums en aantal planten of oppervlakte meteen aan, al vóór het opslaan."
+
+[text.sv]
+summary = "Byter du gröda eller odlingssätt uppdateras datum och antal plantor eller yta i odlingsplanen direkt, redan innan du sparar."

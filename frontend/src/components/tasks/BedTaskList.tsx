@@ -9,7 +9,7 @@ import { taskAPI } from '../../api/api';
 import { explainGraphicSaveError } from '../../api/errors';
 import type { Task, TaskStatus } from '../../api/types';
 import { useTranslation } from '../../i18n';
-import { formatSeasonDate, resolveSeasonDateLocale } from '../../seasons/formatSeasonDate';
+import { formatCalendarDate } from '../../utils/dateFormat';
 import LoadRetryButton from '../LoadRetryButton';
 import { isOpenTask } from './taskBoard';
 import { useBedTaskDateBounds } from './useBedTaskDateBounds';
@@ -64,8 +64,7 @@ interface BedTaskListProps {
 export function BedTaskList({
   tasks, loading, failed, refresh, canComplete = true, compact = false, noOpenTasksLabel, loadErrorMessage, renderContext,
 }: BedTaskListProps) {
-  const { t, i18n } = useTranslation(['fields', 'dashboard', 'common']);
-  const locale = resolveSeasonDateLocale(i18n);
+  const { t } = useTranslation(['fields', 'dashboard', 'common']);
   const [failedAction, setFailedAction] = useState<FailedTaskAction | null>(null);
   const [savingTask, setSavingTask] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -240,7 +239,7 @@ export function BedTaskList({
             {title}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {task.due_date ? formatSeasonDate(task.due_date, locale) : t('dashboard:board.noDate')}
+            {task.due_date ? formatCalendarDate(task.due_date) : t('dashboard:board.noDate')}
             {' · '}{t(task.status === 'cancelled' ? 'graphical.display.cancelledStatus' : `dashboard:board.status.${task.status}`)}
           </Typography>
           {renderContext?.(task)}

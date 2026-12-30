@@ -14,6 +14,7 @@ import type {
   PublicCropProposalReview,
 } from '../api/types';
 import { getCropFieldLabel } from '../pages/cropsHistoryUtils';
+import type { Measurements } from '../utils/measurements';
 
 export interface GroupDecisionDraft {
   decision: PublicCropProposalGroupDecisionValue;
@@ -159,8 +160,9 @@ export function approvalBlocker(
 export function groupLabel(
   fields: readonly string[],
   t: TFunction<'crops'>,
+  measurements: Measurements,
 ): string {
-  return [...new Set(fields.map((field) => getCropFieldLabel(field, t)))].join(' / ');
+  return [...new Set(fields.map((field) => getCropFieldLabel(field, t, measurements)))].join(' / ');
 }
 
 export function proposedGroupFields(group: PublicCropProposalGroupReview): string[] {

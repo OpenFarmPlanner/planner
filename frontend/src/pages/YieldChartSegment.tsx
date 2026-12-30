@@ -9,6 +9,7 @@ import { ContextMenuIndicator } from "../components/contextMenu/ContextMenuIndic
 import { contextMenuIndicatorHostSx } from "../components/contextMenu/contextMenuIndicatorStyles";
 import { AppTooltip } from '../components/AppTooltip';
 import { alpha } from '@mui/material/styles';
+import type { Measurements } from '../utils/measurements';
 import { formatSegmentYield } from './yieldOverviewUtils';
 
 export interface YieldSegmentPayload {
@@ -36,7 +37,8 @@ interface YieldChartSegmentProps {
   tooltipPeriodLabel: string;
   tooltipYieldLabel: string;
   actionsLabel: string;
-  yieldUnitLabel: string;
+  /** Units of the project; `useMeasurements` keeps the reference, so memo stays effective. */
+  measurements: Measurements;
   /** Formatting locale of the active UI language (a primitive, so memo stays effective). */
   formattingLocale: string;
   onFocusSegment: (segmentKey: string) => void;
@@ -83,7 +85,7 @@ export const YieldChartSegment = memo(function YieldChartSegment({
   tooltipPeriodLabel,
   tooltipYieldLabel,
   actionsLabel,
-  yieldUnitLabel,
+  measurements,
   formattingLocale,
   onFocusSegment,
   onHoverStart,
@@ -96,7 +98,7 @@ export const YieldChartSegment = memo(function YieldChartSegment({
   registerElement,
 }: YieldChartSegmentProps) {
   const payload: YieldSegmentPayload = { cropId, cropName, periodLabel, yieldValue };
-  const formattedYield = formatSegmentYield(yieldValue, formattingLocale);
+  const formattedYield = `${formatSegmentYield(yieldValue, formattingLocale, measurements)} ${measurements.unit('weight')}`;
 
   return (
     <AppTooltip
@@ -134,7 +136,7 @@ export const YieldChartSegment = memo(function YieldChartSegment({
             <Typography variant="caption" data-yield-tooltip-label="true" sx={{ fontWeight: 600 }}>
               {tooltipYieldLabel}:
             </Typography>
-            <Typography variant="caption">{formattedYield} {yieldUnitLabel}</Typography>
+            <Typography variant="caption">{formattedYield}</Typography>
           </Box>
         </Box>
       }
@@ -145,7 +147,7 @@ export const YieldChartSegment = memo(function YieldChartSegment({
         data-rmg-component="yield-segment"
         role="button"
         tabIndex={isTabbable ? 0 : -1}
-        aria-label={`${cropName}, ${periodLabel}, ${formattedYield} ${yieldUnitLabel}`}
+        aria-label={`${cropName}, ${periodLabel}, ${formattedYield}`}
         onFocus={() => onFocusSegment(segmentKey)}
         onKeyDown={(event) => onKeyDownSegment(event, columnIndex, cropIndex, payload)}
         onMouseEnter={() => onHoverStart(segmentKey)}

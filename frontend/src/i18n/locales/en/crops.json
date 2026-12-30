@@ -19,8 +19,8 @@
     "nutrientDemand": "Nutrient demand",
     "growthDaysMin": "Growth duration min",
     "growthDaysMax": "Growth duration max",
-    "yieldMin": "Yield/m² min",
-    "yieldMax": "Yield/m² max",
+    "yieldMin": "Yield/{{area}} min",
+    "yieldMax": "Yield/{{area}} max",
     "toggle": "Filters",
     "reset": "Reset filters",
     "openAdvanced": "Open advanced filters",
@@ -97,11 +97,7 @@
     "units": {
       "days": "days",
       "years": "years",
-      "centimeters": "cm",
-      "grams": "g",
-      "kilograms": "kg",
-      "kgPerSqm": "kg/m²",
-      "kgPerPlant": "kg per plant",
+      "kgPerPlant": "{{unit}} per plant",
       "percent": "%"
     },
     "boolean": {
@@ -109,18 +105,18 @@
       "no": "No"
     },
     "seedUnits": {
-      "gPerSqm": "g / m²",
-      "gPerRunningMeter": "g / running m",
-      "seedsPerSqm": "seeds / m²",
+      "gPerSqm": "{{weight}} / {{area}}",
+      "gPerRunningMeter": "{{weight}} / running m",
+      "seedsPerSqm": "seeds / {{area}}",
       "seedsPerRunningMeter": "seeds / running m",
+      "seedsPerRunningFoot": "seeds / {{length}}",
       "seedsPerPlant": "seeds / plant"
     },
     "packageUnits": {
-      "grams": "g",
       "seeds": "seeds"
     },
     "seedingRequirementTypes": {
-      "perSqm": "/ m²",
+      "perSqm": "/ {{area}}",
       "perPlant": "/ plant"
     }
   },
@@ -283,33 +279,37 @@
     "propagationDurationDaysError": "Propagation duration must be ≥ 0",
     "yieldUnit": "Yield unit",
     "defaultHarvestUnit": "Default harvest unit",
-    "averageHarvestPieceWeight": "Average weight (g per piece)",
-    "averageHarvestBunchWeight": "Average weight (g per bunch)",
+    "averageHarvestPieceWeight": "Average weight ({{unit}} per piece)",
+    "averageHarvestBunchWeight": "Average weight ({{unit}} per bunch)",
     "harvestWeightError": "Enter a positive weight with up to three decimal places, or clear the field.",
     "harvestUnits": {
-      "kg": "Kilograms (kg)",
-      "g": "Grams (g)",
+      "kg": "Kilograms ({{unit}})",
+      "lb": "Pounds ({{unit}})",
+      "g": "Grams ({{unit}})",
+      "oz": "Ounces ({{unit}})",
       "piece": "Pieces",
       "bunch": "Bunches"
     },
     "yieldUnitPerPlant": "Per plant",
-    "yieldUnitPerSqm": "Per m²",
+    "yieldUnitPerSqm": "Per {{area}}",
     "expectedYield": "Expected yield",
-    "expectedYieldPerSqm": "Expected yield (kg/m²)",
-    "expectedYieldPerPlant": "Expected yield (kg per plant)",
+    "expectedYieldPerSqm": "Expected yield ({{unit}})",
+    "expectedYieldPerPlant": "Expected yield ({{unit}} per plant)",
     "expectedYieldChooseUnit": "Choose the yield unit first.",
-    "expectedYieldPlaceholder": "e.g. 3.5",
+    "expectedYieldPlaceholder": "e.g. {{value}}",
     "expectedYieldError": "Expected yield must be ≥ 0",
-    "distanceWithinRowCm": "Distance within row (cm)",
-    "distanceWithinRowCmPlaceholder": "e.g. 40",
+    "distanceWithinRowCm": "Distance within row ({{unit}})",
+    "distanceWithinRowCmPlaceholder": "e.g. {{value}}",
     "distanceWithinRowCmError": "Distance must be ≥ 0",
-    "rowSpacingCm": "Row spacing (cm)",
-    "rowSpacingCmPlaceholder": "e.g. 60",
+    "rowSpacingCm": "Row spacing ({{unit}})",
+    "rowSpacingCmPlaceholder": "e.g. {{value}}",
     "rowSpacingCmError": "Row spacing must be ≥ 0",
-    "sowingDepthCm": "Sowing depth (cm)",
+    "sowingDepthCm": "Sowing depth ({{unit}})",
     "sowingDepthCmError": "Sowing depth must be ≥ 0",
-    "sowingDepthMinCm": "Sowing depth from (cm)",
-    "sowingDepthMaxCm": "Sowing depth to (cm)",
+    "sowingDepthMinCm": "Sowing depth from ({{unit}})",
+    "sowingDepthMaxCm": "Sowing depth to ({{unit}})",
+    "canopyDiameter": "Plant diameter ({{unit}})",
+    "canopyDiameterError": "Enter at least {{limit}} or leave the field empty.",
     "sowingDepthRangeError": "The maximum must be at least the minimum.",
     "displayColor": "Display color",
     "displayColorError": "Invalid color format (use #RRGGBB).",
@@ -338,7 +338,6 @@
     "thousandKernelWeightInvalidNumber": "Please enter a valid number, e.g. 3.9",
     "packageSizeLabel": "Package size",
     "addSeedPackage": "Add package size",
-    "packageSizeHelp": "Package size in grams.",
     "packageSizeError": "Package size must be ≥ 0",
     "sowingCalculationSafetyPercentLabel": "Seed safety surcharge (%)",
     "sowingCalculationSafetyPercentPlaceholder": "e.g. 10",
@@ -354,7 +353,6 @@
     "seedRatePreCultivationValue": "Transplanting: Quantity",
     "seedRatePreCultivationUnit": "Transplanting: Unit",
     "packageUnitLabel": "Package unit",
-    "packageUnitGram": "g",
     "packageUnitSeeds": "seeds",
     "displayColorAria": "Crop colour",
     "botanicalName": "Latin name",
@@ -517,7 +515,6 @@
       "noMatchingPackageSizes": "No matching package size is available for the calculated total demand. Check the package sizes recorded for the supplier."
     },
     "unitSeeds": "seeds",
-    "unitGrams": "g",
     "columns": {
       "crop": "Crop",
       "supplier": "Supplier",
@@ -569,7 +566,7 @@
     "detailColumns": {
       "area": "Growing area",
       "plantingDate": "Planting date",
-      "areaM2": "Area (m²)",
+      "areaM2": "Area ({{unit}})",
       "plantCount": "Quantity"
     },
     "contextMenu": {
@@ -1132,24 +1129,12 @@
         "yes": "Yes",
         "no": "No"
       },
-      "seedUnits": {
-        "g_per_m2": "g / m²",
-        "g_per_lfm": "g / running m",
-        "seeds_per_m2": "seeds / m²",
-        "seeds_per_lfm": "seeds / running m",
-        "seeds_per_plant": "seeds / plant"
-      },
       "packageUnits": {
-        "g": "g",
         "seeds": "seeds"
       },
       "harvestMethods": {
         "perPlant": "Per plant",
-        "perSqm": "Per m²"
-      },
-      "seedingRequirementTypes": {
-        "perSqm": "/ m²",
-        "perPlant": "/ plant"
+        "perSqm": "Per {{area}}"
       },
       "statusValues": {
         "draft": "Draft",
@@ -1388,6 +1373,9 @@
       "republishTooltip": "Publish the withdrawn entry in the crop library again.",
       "updateProposal": "Update proposal",
       "updateProposalTooltip": "You have newer local changes. Submit them to update your pending proposal.",
+      "valuesNotAccepted_one": "{{count}} value not accepted",
+      "valuesNotAccepted_other": "{{count}} values not accepted",
+      "valuesNotAcceptedTooltip": "The moderators did not accept proposed values. Keep them locally only, take the library values or propose them again.",
       "speciesReview": "Review crop species",
       "speciesReviewTooltip": "The crop library changed the crop species of this crop. Decide whether to apply the change."
     },
@@ -2285,14 +2273,14 @@
           "propagation_duration_days": "Propagation duration (days)",
           "harvest_method": "Yield unit",
           "expected_yield": "Expected yield",
-          "distance_within_row_m": "In-row spacing (m)",
-          "row_spacing_m": "Row spacing (m)",
-          "sowing_depth_m": "Sowing depth (m)",
-          "distance_within_row_cm": "In-row spacing (cm)",
-          "row_spacing_cm": "Row spacing (cm)",
-          "sowing_depth_cm": "Sowing depth (cm)",
-          "sowing_depth_max_m": "Sowing depth to (m)",
-          "sowing_depth_max_cm": "Sowing depth to (cm)",
+          "distance_within_row_m": "In-row spacing ({{unit}})",
+          "row_spacing_m": "Row spacing ({{unit}})",
+          "sowing_depth_m": "Sowing depth ({{unit}})",
+          "distance_within_row_cm": "In-row spacing ({{unit}})",
+          "row_spacing_cm": "Row spacing ({{unit}})",
+          "sowing_depth_cm": "Sowing depth ({{unit}})",
+          "sowing_depth_max_m": "Sowing depth to ({{unit}})",
+          "sowing_depth_max_cm": "Sowing depth to ({{unit}})",
           "seed_rate_value": "Seed rate",
           "seed_rate_unit": "Seed rate unit",
           "seed_rate_by_cultivation": "Seed rate by cultivation type",
@@ -2320,9 +2308,9 @@
           "direct_sowing": "Direct sowing",
           "per_plant": "Per plant",
           "per_sqm": "Per square metre",
-          "g_per_m2": "g/m²",
-          "g_per_lfm": "g/linear m",
-          "seeds_per_m2": "Seeds/m²",
+          "g_per_m2": "{{weight}}/{{area}}",
+          "g_per_lfm": "{{weight}}/linear m",
+          "seeds_per_m2": "Seeds/{{area}}",
           "seeds_per_lfm": "Seeds/linear m",
           "seeds_per_plant": "Seeds/plant"
         },
@@ -2572,6 +2560,9 @@
       "proposalWithdrawn": "Your pending proposal was withdrawn because all proposed values now match the library entry.",
       "proposalNoOp": "Nothing to submit — the values already match the library entry.",
       "goesToReview": "goes to review",
+      "notAccepted": "proposal not accepted",
+      "moderatorNote": "Moderator feedback: {{note}}",
+      "proposeAgain": "Propose again",
       "ownUnusedEntryHint": "direct (own unused entry)",
       "summaryPushMixed_one": "{{count}} value will be shared, {{review}} of them for review",
       "summaryPushMixed_other": "{{count}} values will be shared, {{review}} of them for review",
@@ -2893,11 +2884,11 @@
       },
       "groups": {
         "cultivation": "Cultivation type",
-        "germination_temperature_optimal": "Optimal germination temperature (°C)",
+        "germination_temperature_optimal": "Optimal germination temperature ({{unit}})",
         "germination_days": "Germination time (days)",
         "stratification_days": "Stratification duration (days)",
-        "stratification_temperature": "Stratification temperature (°C)",
-        "sowing_depth": "Sowing depth (cm)",
+        "stratification_temperature": "Stratification temperature ({{unit}})",
+        "sowing_depth": "Sowing depth ({{unit}})",
         "seed_rate": "Seed quantity",
         "seeding_requirement": "Seed requirement"
       },
@@ -3497,14 +3488,14 @@
       "stratificationTemperature": "Stratification temperature"
     },
     "title": "Germination",
-    "optimalTemperature": "Optimal germination temperature (°C)",
+    "optimalTemperature": "Optimal germination temperature ({{unit}})",
     "days": "Germination time (days)",
     "from": "From",
     "to": "To",
     "fields": {
-      "germination_temperature_optimal_min_c": "Optimal germination temperature from (°C)",
-      "germination_temperature_optimal_max_c": "Optimal germination temperature to (°C)",
-      "germination_temperature_min_c": "Minimum germination temperature (°C)",
+      "germination_temperature_optimal_min_c": "Optimal germination temperature from ({{unit}})",
+      "germination_temperature_optimal_max_c": "Optimal germination temperature to ({{unit}})",
+      "germination_temperature_min_c": "Minimum germination temperature ({{unit}})",
       "germination_days_min": "Germination time from (days)",
       "germination_days_max": "Germination time to (days)",
       "germination_types": "Germination type",
@@ -3513,8 +3504,8 @@
       "germination_light_requirement": "Light for germination",
       "stratification_days_min": "Stratification duration from (days)",
       "stratification_days_max": "Stratification duration to (days)",
-      "stratification_temperature_min_c": "Stratification temperature from (°C)",
-      "stratification_temperature_max_c": "Stratification temperature to (°C)",
+      "stratification_temperature_min_c": "Stratification temperature from ({{unit}})",
+      "stratification_temperature_max_c": "Stratification temperature to ({{unit}})",
       "propagation_duration_days": "Propagation duration (days)"
     },
     "types": {
@@ -3528,7 +3519,7 @@
     "invalidRange": "The maximum must be at least the minimum.",
     "unknown": "Unknown",
     "stratificationDays": "Stratification duration (days)",
-    "stratificationTemperature": "Stratification temperature (°C)",
+    "stratificationTemperature": "Stratification temperature ({{unit}})",
     "legacyConflict": "Previous germination requirements conflict. Choose the appropriate temperature pretreatment and light requirement. The original values are retained until resolved.",
     "values": {
       "germination_temperature_requirement": {
@@ -3621,8 +3612,8 @@
     "add": "Add template",
     "edit": "Edit template",
     "delete": "Delete template",
-    "empty": "No task templates yet.",
-    "hint": "Templates create individual tasks for this crop’s planting plans.",
+    "empty": "No task templates yet. Tasks for propagation, sowing, planting and harvest are created automatically from planting plans. Templates are for additional work.",
+    "hint": "Templates create additional tasks for this crop’s planting plans. Tasks for propagation, sowing, planting and harvest are created automatically.",
     "loadError": "Could not load templates.",
     "saveError": "Could not save the template.",
     "reference": "Reference event",

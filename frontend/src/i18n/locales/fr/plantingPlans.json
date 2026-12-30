@@ -12,9 +12,10 @@
     "harvestDate": "Date de récolte",
     "harvestStartDate": "Début de récolte",
     "harvestEndDate": "Fin de récolte",
-    "areaM2": "Surface (m²)",
+    "areaM2": "Surface ({{unit}})",
     "plantsCount": "Plants (≈)",
     "bedMetres": "Mètres de planche",
+    "bedFeet": "Pieds de planche",
     "notes": "Notes",
     "cultivationType": "Mode de culture",
     "growingMethod": "Méthode de culture",
@@ -76,14 +77,17 @@
     "areaAutoMax": "Laissez le champ vide ou saisissez « max » pour utiliser toute la surface disponible restante.",
     "estimatedPlantCount": "≈ indique un nombre estimé de plants.",
     "bedMetres": "Surface ÷ largeur de planche : longueur d’une planche entièrement utilisée avec cette surface. Ni la longueur occupée d’une planche partiellement utilisée, ni la longueur totale des rangs. Une saisie modifie la surface.",
-    "calculatedHarvestStartDate": "Calculé automatiquement à partir de la date de plantation et de la durée de culture. Pour les cultures vivaces avec une période annuelle de récolte, les dates correspondent à la saison sélectionnée.",
+    "calculatedHarvestStartDate": "Calculé automatiquement à partir de la date de plantation et de la durée de culture. Si vous saisissez le début de récolte, la date de plantation suit. Pour les cultures vivaces avec une période annuelle de récolte, les dates correspondent à la saison sélectionnée.",
     "calculatedHarvestEndDate": "Calculé automatiquement à partir du début de récolte et de la durée de récolte de la culture. Pour les cultures vivaces avec une période annuelle de récolte, les dates correspondent à la saison sélectionnée.",
     "noPlannedPlantingDate": "Pas de date de plantation prévue, donc pas de date de récolte prévue.",
     "missingGrowthDuration": "Calcul impossible, car aucune durée de culture n'est indiquée pour cette culture.",
+    "fixedHarvestDate": "La date de récolte est fixe. Vous pouvez la supprimer dans Détails de la série, sous « {{action}} ».",
+    "recordedFieldStart": "Le début de récolte ne peut plus être déplacé, car la pépinière, le semis ou la plantation est déjà enregistré.",
     "missingHarvestDuration": "Calcul impossible, car aucune durée de récolte n'est indiquée pour cette culture.",
     "missingGrowthAndHarvestDuration": "Calcul impossible, car ni la durée de culture ni la durée de récolte ne sont indiquées pour cette culture.",
     "missingPropagationDuration": "Calcul impossible, car aucune durée en pépinière n'est indiquée pour cette culture.",
-    "noOwnPropagation": "Pas de pépinière, les plants sont achetés."
+    "noOwnPropagation": "Pas de pépinière, les plants sont achetés.",
+    "directSowingUnderSowing": "Semis direct : la date figure sous « Semis »."
   },
   "hints": {
     "plantingDateSeasonRange": "Dans la saison : {{start}} – {{end}}"
@@ -107,6 +111,7 @@
     "bedRequired": "La planche est obligatoire",
     "cultivationTypeRequired": "Le mode de culture est obligatoire",
     "plantingDateOutsideSeason": "La date de plantation doit se situer dans la saison ({{start}} – {{end}}).",
+    "sowingDateOutsideSeason": "La date de semis doit se situer dans la saison ({{start}} – {{end}}).",
     "plannedStartBeforeSeason": {
       "sowing": "La date de semis prévue est antérieure à la saison {{season}}. La culture est-elle déjà en place ? Alors enregistrez-la comme date réelle.",
       "transplanting": "La date de plantation prévue est antérieure à la saison {{season}}. La culture est-elle déjà en place ? Alors enregistrez-la comme date réelle."
@@ -168,7 +173,7 @@
     "keyboardKeep": "Entrée Conserver la planche actuelle",
     "keyboardCancel": "Échap Annuler",
     "keyboardRemoveScope": "Retour arrière Retirer le filtre",
-    "insufficientArea": "{{free}} m² libres · {{needed}} m² nécessaires",
+    "insufficientArea": "{{free}} {{unit}} libres · {{needed}} {{unit}} nécessaires",
     "occupiedUntil": "{{culture}} jusqu’au {{date}}",
     "conflictReason": "{{family}}, au plus tôt en {{year}}",
     "showOccupancy": "Afficher l’occupation de {{bed}}",
@@ -438,9 +443,9 @@
       }
     },
     "capacity": {
-      "partial": "{{free}} m² libres sur {{total}} m² pendant cette période",
-      "insufficient": "Seulement {{free}} m² libres pendant cette période ({{blockingCulture}} jusqu'au {{date}}), {{needed}} m² nécessaires",
-      "insufficientWithoutBlocker": "Seulement {{free}} m² libres pendant cette période, {{needed}} m² nécessaires",
+      "partial": "{{free}} {{unit}} libres sur {{total}} {{unit}} pendant cette période",
+      "insufficient": "Seulement {{free}} {{unit}} libres pendant cette période ({{blockingCulture}} jusqu'au {{date}}), {{needed}} {{unit}} nécessaires",
+      "insufficientWithoutBlocker": "Seulement {{free}} {{unit}} libres pendant cette période, {{needed}} {{unit}} nécessaires",
       "unknownIndividual": "Surface libre inconnue (plants individuels dans la planche)"
     }
   },
@@ -453,7 +458,8 @@
     "direct_sowing": "La date de semis est en dehors des périodes de semis direct ({{windows}}).",
     "pre_cultivation": "La date de semis est en dehors des périodes de pépinière ({{windows}}).",
     "planting": "La date de plantation est en dehors des périodes de plantation ({{windows}}).",
-    "iconAria": "Date en dehors des périodes"
+    "iconAria": "Date en dehors des périodes",
+    "recommended": "Recommandé : {{windows}}"
   },
   "germination": {
     "cold_period_required": "Les semences ont besoin d’une période de froid.",
@@ -492,7 +498,7 @@
     "tasks": "Tâches",
     "tasksLoadFailed": "Impossible de charger les tâches.",
     "taskCancelled": "Annulée",
-    "bedArea": "Surface totale de la planche (m²)",
+    "bedArea": "Surface totale de la planche ({{unit}})",
     "originReadOnly": "Série de {{season}} · Données de la série en lecture seule",
     "originReadOnlyWithDocs": "Série de {{season}} · Données de planification en lecture seule (notes et photos modifiables)",
     "plantingDates": "Semis et plantation",
@@ -541,7 +547,7 @@
     "units": {
       "percent": "Pourcentage (%)",
       "plants": "Plants",
-      "sqm": "Surface (m²)"
+      "sqm": "Surface ({{unit}})"
     },
     "incidentCount_one": "{{count}} incident",
     "incidentCount_many": "{{count}} incidents",
@@ -549,7 +555,7 @@
     "extentPlants_one": "{{value}} plant",
     "extentPlants_many": "{{value}} plants",
     "extentPlants_other": "{{value}} plants",
-    "extentArea": "{{value}} m²",
+    "extentArea": "{{value}} {{unit}}",
     "errors": {
       "load": "Impossible de charger les pertes de culture.",
       "save": "Impossible d’enregistrer la perte.",
@@ -730,10 +736,10 @@
       "rows": "Rangs"
     },
     "layout": "Rangs",
-    "layoutValue": "{{rows}} × {{length}} m",
+    "layoutValue": "{{rows}} × {{length}} {{unit}}",
     "rowMetres": "Longueur totale des rangs",
-    "metres": "{{value}} m",
-    "centimetres": "{{value}} cm",
+    "metres": "{{value}} {{unit}}",
+    "centimetres": "{{value}} {{unit}}",
     "inRowSpacing": "Espacement sur le rang",
     "rowSpacing": "Espacement entre les rangs",
     "autoMarker": "auto",
@@ -757,22 +763,23 @@
     "remove": "Supprimer les rangs",
     "fields": {
       "rowCount": "Nombre de rangs",
-      "rowLength": "Longueur de rang (m)",
-      "inRowSpacing": "Espacement sur le rang (cm)",
-      "rowSpacing": "Espacement entre les rangs (cm)",
-      "areaSqm": "Surface occupée (m²)"
+      "rowLength": "Longueur de rang ({{unit}})",
+      "inRowSpacing": "Espacement sur le rang ({{unit}})",
+      "rowSpacing": "Espacement entre les rangs ({{unit}})",
+      "areaSqm": "Surface occupée ({{unit}})"
     },
     "required": "Nécessaire pour le nombre de plants",
     "rowSpacingForArea": "Nécessaire pour la surface occupée",
-    "areaChange": "{{from}} → {{to}} m²",
+    "areaChange": "{{from}} → {{to}} {{unit}}",
     "areaMismatch": "La surface occupée ne correspond pas aux rangs.",
-    "adjustArea": "Ajuster la surface aux rangs ({{from}} → {{to}} m²)",
+    "adjustArea": "Ajuster la surface aux rangs ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Surface libre insuffisante sur la planche ({{requested}} nécessaires, {{available}} libres). Rien n’a été enregistré.",
     "invalid": {
       "rowCount": "Nombre entier à partir de 1",
       "positive": "Valeur supérieure à 0"
     },
     "previewMetres": "{{value}} m de rangs",
+    "previewFeet": "{{value}} {{unit}} de rangs",
     "previewPlants_one": "{{formatted}} plant",
     "previewPlants_many": "{{formatted}} plants",
     "previewPlants_other": "{{formatted}} plants",
@@ -796,19 +803,20 @@
       "alongLength": "En longueur",
       "acrossWidth": "En largeur"
     },
-    "rowsPreview_one": "{{rows}} rang de {{length}} m · {{plants}} plantes",
-    "rowsPreview_many": "{{rows}} rangs de {{length}} m · {{plants}} plantes",
-    "rowsPreview_other": "{{rows}} rangs de {{length}} m · {{plants}} plantes",
+    "rowsPreview_one": "{{rows}} rang de {{length}} {{unit}} · {{plants}} plantes",
+    "rowsPreview_many": "{{rows}} rangs de {{length}} {{unit}} · {{plants}} plantes",
+    "rowsPreview_other": "{{rows}} rangs de {{length}} {{unit}} · {{plants}} plantes",
     "needsSpacing": "Les rangs nécessitent l’espacement entre les rangs et sur le rang de la culture.",
     "noFit": "Aucun rang ne tient dans la planche avec ces espacements."
   },
   "bedMetres": {
     "width": {
-      "assumed": "Sans planche : largeur de planche par défaut des paramètres du projet supposée ({{width}} m)"
+      "assumed": "Sans planche : largeur de planche par défaut des paramètres du projet supposée ({{width}} {{unit}})"
     },
     "unavailable": {
       "bedWithoutWidth": "Aucune largeur n’est enregistrée pour cette planche.",
-      "noWidth": "Attribuez une planche ou définissez une largeur de planche par défaut dans les paramètres du projet."
+      "noWidth": "Attribuez une planche ou définissez une largeur de planche par défaut dans les paramètres du projet.",
+      "widthRecordedLater": "La largeur de la planche n’est enregistrée qu’à partir du {{date}}."
     }
   },
   "seasonChoice": {
@@ -965,7 +973,7 @@
       "invalid_id": "Identifiant invalide dans « {{field}} ».",
       "invalid_date": "Date invalide dans « {{field}} ».",
       "invalid_area": "La surface doit être supérieure à 0.",
-      "min_value": "La surface doit être d’au moins 0,01 m².",
+      "min_value": "La surface doit être d’au moins {{minimum}} {{unit}}.",
       "area_too_large": "La surface est trop grande.",
       "invalid_bed_share": "La part de planche doit être comprise entre 0 et 1 (ou 0 % et 100 %).",
       "invalid_cultivation_type": "Mode de culture inconnu « {{value}} ».",
@@ -995,7 +1003,7 @@
       "duplicate_in_file": "Ligne en double dans le fichier (ignorée).",
       "rotation_conflict": "Rotation : {{family}} au plus tôt en {{earliest_year}}.",
       "rotation_hint": "Rotation : culture exigeante après une culture exigeante.",
-      "bed_capacity_exceeded": "Surface de planche dépassée ({{requested_area}} m² demandés, {{used_area}} / {{bed_area}} m² occupés).",
+      "bed_capacity_exceeded": "Surface de planche dépassée ({{requested_area}} {{unit}} demandés, {{used_area}} / {{bed_area}} {{unit}} occupés).",
       "assigned_first_season": "La date réelle {{date}} précède la première saison ; rattachée à la première saison, {{season}}.",
       "standing_time_expired": "Durée productive habituelle terminée le {{date}} ; si la culture est toujours en place, saisissez la date de fin de culture après l’import.",
       "fallback": "Valeur invalide."
@@ -1004,8 +1012,14 @@
   "lockedCellReasons": {
     "individualArea": "Les plantes individuelles n’ont pas de surface de culture. Saisissez le nombre sous « Plants ».",
     "individualBedMetres": "Les plantes individuelles n’ont pas de mètres de planche. Saisissez le nombre sous « Plants ».",
+    "individualBedFeet": "Les plantes individuelles n’ont pas de pieds de planche. Saisissez le nombre sous « Plants ».",
+    "individualRows": "Les plantes individuelles n’ont pas de rangs.",
+    "noRows": "Aucun rang n’est défini pour cette série.",
+    "rowsInDetails": "Les rangs se définissent dans les détails du plan de culture.",
+    "rowsInGraphic": "Cette série est placée dans la vue graphique. Modifiez-y les rangs.",
     "directAreaInGraphic": "Cette série est placée dans la vue graphique. Modifiez-y la surface de culture.",
     "directAreaValuesInGraphic": "Cette série est placée dans la vue graphique. Modifiez-y la surface, les plants et les mètres de planche.",
+    "directAreaValuesInGraphicFeet": "Cette série est placée dans la vue graphique. Modifiez-y la surface, les plants et les pieds de planche.",
     "plantingPattern": "Déterminé par le placement de la série (surface, rangs, rectangle ou plante individuelle).",
     "seasonStatus": "Calculé automatiquement à partir des dates de plantation et de récolte pour la saison sélectionnée.",
     "expectedHarvest": "Calculé automatiquement à partir des données de rendement de la culture et de la surface ou du nombre de plants.",

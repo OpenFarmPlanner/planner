@@ -12,9 +12,10 @@
     "harvestDate": "Oogstdatum",
     "harvestStartDate": "Begin oogst",
     "harvestEndDate": "Einde oogst",
-    "areaM2": "Oppervlakte (m²)",
+    "areaM2": "Oppervlakte ({{unit}})",
     "plantsCount": "Planten (≈)",
     "bedMetres": "Bedmeters",
+    "bedFeet": "Bedvoeten",
     "notes": "Notities",
     "cultivationType": "Teeltwijze",
     "growingMethod": "Teeltmethode",
@@ -75,14 +76,17 @@
     "areaAutoMax": "Laat het veld leeg of vul ‘max’ in om alle beschikbare resterende oppervlakte te gebruiken.",
     "estimatedPlantCount": "≈ geeft een geschat aantal planten aan.",
     "bedMetres": "Oppervlakte ÷ bedbreedte: de lengte van een volledig gebruikt bed met deze oppervlakte. Niet de bezette lengte van een gedeeltelijk gebruikt bed en niet de totale rijlengte. Een invoer wijzigt de oppervlakte.",
-    "calculatedHarvestStartDate": "Automatisch berekend uit de plantdatum en de groeiduur van het gewas. Bij meerjarige gewassen met een jaarlijkse oogstperiode staan hier de datums voor het gekozen seizoen.",
+    "calculatedHarvestStartDate": "Automatisch berekend uit de plantdatum en de groeiduur van het gewas. Voer je het begin van de oogst in, dan volgt de plantdatum. Bij meerjarige gewassen met een jaarlijkse oogstperiode staan hier de datums voor het gekozen seizoen.",
     "calculatedHarvestEndDate": "Automatisch berekend uit het begin van de oogst en de oogstduur van het gewas. Bij meerjarige gewassen met een jaarlijkse oogstperiode staan hier de datums voor het gekozen seizoen.",
     "noPlannedPlantingDate": "Geen geplande plantdatum, dus geen geplande oogstdatum.",
     "missingGrowthDuration": "Kan niet worden berekend omdat dit gewas geen groeiduur heeft.",
+    "fixedHarvestDate": "De oogstdatum staat vast. Je kunt hem verwijderen in Teeltdetails onder ‘{{action}}’.",
+    "recordedFieldStart": "Het begin van de oogst kan niet meer worden verschoven, omdat opkweek, zaaien of planten al is vastgelegd.",
     "missingHarvestDuration": "Kan niet worden berekend omdat dit gewas geen oogstduur heeft.",
     "missingGrowthAndHarvestDuration": "Kan niet worden berekend omdat dit gewas geen groei- of oogstduur heeft.",
     "missingPropagationDuration": "Kan niet worden berekend omdat voor dit gewas geen opkweekduur is ingesteld.",
-    "noOwnPropagation": "Geen eigen opkweek, de planten worden ingekocht."
+    "noOwnPropagation": "Geen eigen opkweek, de planten worden ingekocht.",
+    "directSowingUnderSowing": "Direct zaaien: de datum staat onder “Zaaien”."
   },
   "hints": {
     "plantingDateSeasonRange": "Binnen het seizoen: {{start}} – {{end}}"
@@ -106,6 +110,7 @@
     "bedRequired": "Bed is verplicht",
     "cultivationTypeRequired": "Teeltwijze is verplicht",
     "plantingDateOutsideSeason": "De plantdatum moet binnen het seizoen vallen ({{start}} – {{end}}).",
+    "sowingDateOutsideSeason": "De zaaidatum moet binnen het seizoen vallen ({{start}} – {{end}}).",
     "plannedStartBeforeSeason": {
       "sowing": "De geplande zaaidatum ligt vóór seizoen {{season}}. Staat het gewas al in het bed? Leg de datum dan vast als werkelijke datum.",
       "transplanting": "De geplande plantdatum ligt vóór seizoen {{season}}. Staat het gewas al in het bed? Leg de datum dan vast als werkelijke datum."
@@ -166,7 +171,7 @@
     "keyboardKeep": "Enter Huidig bed behouden",
     "keyboardCancel": "Esc Annuleren",
     "keyboardRemoveScope": "Backspace Filter verwijderen",
-    "insufficientArea": "{{free}} m² vrij · {{needed}} m² nodig",
+    "insufficientArea": "{{free}} {{unit}} vrij · {{needed}} {{unit}} nodig",
     "occupiedUntil": "{{culture}} tot {{date}}",
     "conflictReason": "{{family}}, op zijn vroegst {{year}}",
     "showOccupancy": "Bezetting van {{bed}} tonen",
@@ -429,9 +434,9 @@
       }
     },
     "capacity": {
-      "partial": "{{free}} van {{total}} m² vrij in deze periode",
-      "insufficient": "Slechts {{free}} m² vrij in deze periode ({{blockingCulture}} tot {{date}}), {{needed}} m² nodig",
-      "insufficientWithoutBlocker": "Slechts {{free}} m² vrij in deze periode, {{needed}} m² nodig",
+      "partial": "{{free}} van {{total}} {{unit}} vrij in deze periode",
+      "insufficient": "Slechts {{free}} {{unit}} vrij in deze periode ({{blockingCulture}} tot {{date}}), {{needed}} {{unit}} nodig",
+      "insufficientWithoutBlocker": "Slechts {{free}} {{unit}} vrij in deze periode, {{needed}} {{unit}} nodig",
       "unknownIndividual": "Vrije oppervlakte onbekend (individuele planten in het bed)"
     }
   },
@@ -444,7 +449,8 @@
     "direct_sowing": "De zaaidatum valt buiten de periodes voor directe zaai ({{windows}}).",
     "pre_cultivation": "De zaaidatum valt buiten de opkweekperiodes ({{windows}}).",
     "planting": "De plantdatum valt buiten de periodes voor uitplanten ({{windows}}).",
-    "iconAria": "Datum buiten de periodes"
+    "iconAria": "Datum buiten de periodes",
+    "recommended": "Aanbevolen: {{windows}}"
   },
   "germination": {
     "cold_period_required": "Het zaad heeft een koudeperiode nodig.",
@@ -482,7 +488,7 @@
     "tasks": "Taken",
     "tasksLoadFailed": "De taken konden niet worden geladen.",
     "taskCancelled": "Geannuleerd",
-    "bedArea": "Totale bedoppervlakte (m²)",
+    "bedArea": "Totale bedoppervlakte ({{unit}})",
     "originReadOnly": "Teeltplan uit {{season}} · Plangegevens zijn alleen-lezen",
     "originReadOnlyWithDocs": "Teeltplan uit {{season}} · Plangegevens zijn alleen-lezen (notities en foto’s bewerkbaar)",
     "plantingDates": "Zaaien en planten",
@@ -531,13 +537,13 @@
     "units": {
       "percent": "Percentage (%)",
       "plants": "Planten",
-      "sqm": "Oppervlakte (m²)"
+      "sqm": "Oppervlakte ({{unit}})"
     },
     "incidentCount_one": "{{count}} geval",
     "incidentCount_other": "{{count}} gevallen",
     "extentPlants_one": "{{value}} plant",
     "extentPlants_other": "{{value}} planten",
-    "extentArea": "{{value}} m²",
+    "extentArea": "{{value}} {{unit}}",
     "errors": {
       "load": "Kon de teeltuitval niet laden.",
       "save": "Kon de uitval niet opslaan.",
@@ -713,10 +719,10 @@
       "rows": "Rijen"
     },
     "layout": "Rijen",
-    "layoutValue": "{{rows}} × {{length}} m",
+    "layoutValue": "{{rows}} × {{length}} {{unit}}",
     "rowMetres": "Totale rijlengte",
-    "metres": "{{value}} m",
-    "centimetres": "{{value}} cm",
+    "metres": "{{value}} {{unit}}",
+    "centimetres": "{{value}} {{unit}}",
     "inRowSpacing": "Plantafstand in de rij",
     "rowSpacing": "Rijafstand",
     "autoMarker": "auto",
@@ -740,22 +746,23 @@
     "remove": "Rijen verwijderen",
     "fields": {
       "rowCount": "Aantal rijen",
-      "rowLength": "Rijlengte (m)",
-      "inRowSpacing": "Plantafstand in de rij (cm)",
-      "rowSpacing": "Rijafstand (cm)",
-      "areaSqm": "Bezet oppervlak (m²)"
+      "rowLength": "Rijlengte ({{unit}})",
+      "inRowSpacing": "Plantafstand in de rij ({{unit}})",
+      "rowSpacing": "Rijafstand ({{unit}})",
+      "areaSqm": "Bezet oppervlak ({{unit}})"
     },
     "required": "Nodig voor het aantal planten",
     "rowSpacingForArea": "Nodig voor het bezette oppervlak",
-    "areaChange": "{{from}} → {{to}} m²",
+    "areaChange": "{{from}} → {{to}} {{unit}}",
     "areaMismatch": "Het bezette oppervlak komt niet overeen met de rijen.",
-    "adjustArea": "Oppervlak aan de rijen aanpassen ({{from}} → {{to}} m²)",
+    "adjustArea": "Oppervlak aan de rijen aanpassen ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Te weinig vrije oppervlakte op het bed ({{requested}} nodig, {{available}} vrij). Er is niets opgeslagen.",
     "invalid": {
       "rowCount": "Geheel getal vanaf 1",
       "positive": "Waarde boven 0"
     },
     "previewMetres": "{{value}} m rijen",
+    "previewFeet": "{{value}} {{unit}} rijen",
     "previewPlants_one": "{{formatted}} plant",
     "previewPlants_other": "{{formatted}} planten",
     "previewPrevious": "eerder {{value}}",
@@ -778,18 +785,19 @@
       "alongLength": "In de lengte",
       "acrossWidth": "In de breedte"
     },
-    "rowsPreview_one": "{{rows}} rij van {{length}} m · {{plants}} planten",
-    "rowsPreview_other": "{{rows}} rijen van {{length}} m · {{plants}} planten",
+    "rowsPreview_one": "{{rows}} rij van {{length}} {{unit}} · {{plants}} planten",
+    "rowsPreview_other": "{{rows}} rijen van {{length}} {{unit}} · {{plants}} planten",
     "needsSpacing": "Voor rijen heeft het gewas een rij- en plantafstand nodig.",
     "noFit": "Bij deze afstanden past er geen rij in het bed."
   },
   "bedMetres": {
     "width": {
-      "assumed": "Zonder bed: de standaardbedbreedte uit de projectinstellingen wordt aangenomen ({{width}} m)"
+      "assumed": "Zonder bed: de standaardbedbreedte uit de projectinstellingen wordt aangenomen ({{width}} {{unit}})"
     },
     "unavailable": {
       "bedWithoutWidth": "Voor dit bed is geen breedte vastgelegd.",
-      "noWidth": "Wijs een bed toe of stel in de projectinstellingen een standaardbedbreedte in."
+      "noWidth": "Wijs een bed toe of stel in de projectinstellingen een standaardbedbreedte in.",
+      "widthRecordedLater": "De bedbreedte is pas vanaf {{date}} vastgelegd."
     }
   },
   "seasonChoice": {
@@ -930,7 +938,7 @@
       "invalid_id": "Ongeldige ID in ‘{{field}}’.",
       "invalid_date": "Ongeldige datum in ‘{{field}}’.",
       "invalid_area": "Oppervlakte moet groter dan 0 zijn.",
-      "min_value": "Oppervlakte moet minstens 0,01 m² zijn.",
+      "min_value": "Oppervlakte moet minstens {{minimum}} {{unit}} zijn.",
       "area_too_large": "Oppervlakte is te groot.",
       "invalid_bed_share": "Bedaandeel moet tussen 0 en 1 (of 0% en 100%) liggen.",
       "invalid_cultivation_type": "Onbekende teeltwijze ‘{{value}}’.",
@@ -960,7 +968,7 @@
       "duplicate_in_file": "Dubbele rij in het bestand (overgeslagen).",
       "rotation_conflict": "Vruchtwisseling: {{family}} op zijn vroegst weer in {{earliest_year}}.",
       "rotation_hint": "Vruchtwisseling: grootverbruiker na grootverbruiker.",
-      "bed_capacity_exceeded": "Bedoppervlakte overschreden ({{requested_area}} m² gevraagd, {{used_area}} / {{bed_area}} m² bezet).",
+      "bed_capacity_exceeded": "Bedoppervlakte overschreden ({{requested_area}} {{unit}} gevraagd, {{used_area}} / {{bed_area}} {{unit}} bezet).",
       "assigned_first_season": "Werkelijke datum {{date}} ligt vóór het eerste seizoen; toegewezen aan het eerste seizoen, {{season}}.",
       "standing_time_expired": "Gebruikelijke productieve levensduur geëindigd op {{date}}; staat de teelt er nog, vul dan na het importeren de einddatum van de teelt in.",
       "fallback": "Ongeldige waarde."
@@ -969,8 +977,14 @@
   "lockedCellReasons": {
     "individualArea": "Individuele planten hebben geen teeltoppervlak. Vul het aantal in onder “Planten”.",
     "individualBedMetres": "Individuele planten hebben geen bedmeters. Vul het aantal in onder “Planten”.",
+    "individualBedFeet": "Individuele planten hebben geen bedvoeten. Vul het aantal in onder “Planten”.",
+    "individualRows": "Individuele planten hebben geen rijen.",
+    "noRows": "Voor deze teelt zijn geen rijen ingesteld.",
+    "rowsInDetails": "Rijen stel je in bij de details van het teeltplan.",
+    "rowsInGraphic": "Deze teelt is in de grafische weergave geplaatst. Wijzig daar de rijen.",
     "directAreaInGraphic": "Deze teelt is in de grafische weergave geplaatst. Wijzig daar het teeltoppervlak.",
     "directAreaValuesInGraphic": "Deze teelt is in de grafische weergave geplaatst. Wijzig daar oppervlak, planten en bedmeters.",
+    "directAreaValuesInGraphicFeet": "Deze teelt is in de grafische weergave geplaatst. Wijzig daar oppervlak, planten en bedvoeten.",
     "plantingPattern": "Volgt uit de plaatsing van de teelt (oppervlak, rijen, rechthoek of individuele plant).",
     "seasonStatus": "Wordt automatisch berekend op basis van plant- en oogstdatums voor het geselecteerde seizoen.",
     "expectedHarvest": "Wordt automatisch berekend op basis van de opbrengstgegevens van het gewas en het oppervlak of aantal planten.",

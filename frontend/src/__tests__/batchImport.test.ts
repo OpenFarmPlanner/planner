@@ -6,6 +6,7 @@ import {
   withoutValueSelection, withReview, withRowAction, withValueSelection,
   type BatchImportChoice,
 } from '../crop-library/batchImport';
+import { testMeasurements } from './helpers/measurements';
 
 vi.mock('../api/api', () => ({
   cropAPI: { publicSyncPreview: vi.fn() },
@@ -53,7 +54,7 @@ beforeEach(() => {
 describe('public library batch defaults', () => {
   it('links fresh and unique safe matches, protects pinned fields, and excludes unresolved parents and their varieties', async () => {
     const progress = vi.fn();
-    const preview = await loadBatchImportPreview([fresh, matched, linked, ambiguous, unsafe], true, vi.fn(), progress);
+    const preview = await loadBatchImportPreview([fresh, matched, linked, ambiguous, unsafe], true, vi.fn(), progress, testMeasurements());
     const plan = buildBatchImportPlan(preview, new Map(), 'link');
     expect(plan.groups).toEqual([
       { parent_id: fresh.id, decisions: [defaultLink(fresh), defaultLink(variety)] },
@@ -72,7 +73,7 @@ describe('public library batch defaults', () => {
   });
 
   it('honors individual copy and skip decisions when the batch default changes', async () => {
-    const preview = await loadBatchImportPreview([fresh, matched, ambiguous], true, vi.fn(), vi.fn());
+    const preview = await loadBatchImportPreview([fresh, matched, ambiguous], true, vi.fn(), vi.fn(), testMeasurements());
     const copy = { ...defaultLink(fresh), link_to_library: false };
     const [freshEntry] = preview.groups[0];
     const [ambiguousEntry] = preview.groups[2];
@@ -87,25 +88,25 @@ describe('public library batch defaults', () => {
   });
 
   it('rechecks a retained choice against the refreshed local target, even when the public version stays the same', async () => {
-    const preview = await loadBatchImportPreview([matched], true, vi.fn(), vi.fn());
+    const preview = await loadBatchImportPreview([matched], true, vi.fn(), vi.fn(), testMeasurements());
     const decision = { ...preview.groups[0][0].defaultDecision!, link_to_library: false, pin_fields: [] };
     const choices = new Map<number, BatchImportChoice>([
       [matched.id, withRowAction(undefined, preview.groups[0][0], 'copy', preview.id)],
     ]);
-    const unchanged = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn());
+    const unchanged = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn(), testMeasurements());
     expect(buildBatchImportPlan(unchanged, choices, 'link').groups[0].decisions).toEqual([decision]);
 
     const updated = syncResponse(matched, []);
     updated.data.crop_updated_at = '2026-11-21T10:00:00+00:00';
     vi.mocked(cropAPI.publicSyncPreview).mockResolvedValueOnce(updated);
-    const refreshed = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn());
+    const refreshed = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn(), testMeasurements());
     const plan = buildBatchImportPlan(refreshed, choices, 'link');
     expect(plan).toMatchObject({ groups: [], ready: 0, needsReview: 1 });
     expect(plan.rows[0][0]).toMatchObject({ decision: null, reviewDecision: { link_to_library: false, target_id: candidate.id } });
   });
 
   it('does not reapply a stale explicit decision or write a linked-only group', async () => {
-    const preview = await loadBatchImportPreview([fresh, linked], false, vi.fn(), vi.fn());
+    const preview = await loadBatchImportPreview([fresh, linked], false, vi.fn(), vi.fn(), testMeasurements());
     const choices = new Map<number, BatchImportChoice>([
       [fresh.id, { action: { value: 'copy', basis: { previewId: Symbol(), baseVersion: 1, target: null } } }],
     ]);
@@ -116,7 +117,7 @@ describe('public library batch defaults', () => {
   });
 
   it('describes what happens to the values of a matched entry and follows the batch default', async () => {
-    const preview = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn());
+    const preview = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn(), testMeasurements());
     const [entry] = preview.groups[0];
     expect(entry.comparedFields).toEqual([
       { field: 'growth_duration_days', localEmpty: false, pinnable: true, canonicalName: false },
@@ -137,7 +138,7 @@ describe('public library batch defaults', () => {
   });
 
   it('counts a library value chosen for a filled field as replaced', async () => {
-    const preview = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn());
+    const preview = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn(), testMeasurements());
     const decision = {
       ...preview.groups[0][0].defaultDecision!, pull_fields: ['growth_duration_days', 'harvest_duration_days'],
       pin_fields: ['notes'],
@@ -148,7 +149,7 @@ describe('public library batch defaults', () => {
   });
 
   it('keeps entries that need review in review for every batch default', async () => {
-    const preview = await loadBatchImportPreview([ambiguous, unsafe], false, vi.fn(), vi.fn());
+    const preview = await loadBatchImportPreview([ambiguous, unsafe], false, vi.fn(), vi.fn(), testMeasurements());
     for (const action of ['link', 'copy'] as const) {
       const plan = buildBatchImportPlan(preview, new Map(), action);
       expect(plan).toMatchObject({ groups: [], ready: 0, needsReview: 2 });
@@ -157,7 +158,7 @@ describe('public library batch defaults', () => {
   });
 
   it('plans new entries from the batch default and from individual row selections', async () => {
-    const preview = await loadBatchImportPreview([fresh], true, vi.fn(), vi.fn());
+    const preview = await loadBatchImportPreview([fresh], true, vi.fn(), vi.fn(), testMeasurements());
     const [parentEntry, varietyEntry] = preview.groups[0];
     expect(parentEntry.candidates).toEqual([]);
     expect(buildBatchImportPlan(preview, new Map(), 'copy').groups).toEqual([{
@@ -176,7 +177,7 @@ describe('public library batch defaults', () => {
   });
 
   it('blocks varieties when the new parent is skipped and frees them when an import action is selected again', async () => {
-    const preview = await loadBatchImportPreview([fresh], true, vi.fn(), vi.fn());
+    const preview = await loadBatchImportPreview([fresh], true, vi.fn(), vi.fn(), testMeasurements());
     const [parentEntry] = preview.groups[0];
     const skipParent = new Map<number, BatchImportChoice>([[fresh.id, withRowAction(undefined, parentEntry, 'skip', preview.id)]]);
     const blocked = buildBatchImportPlan(preview, skipParent, 'link');
@@ -190,7 +191,7 @@ describe('public library batch defaults', () => {
   });
 
   it('computes the value result of a row resolved through Prüfen in copy, link and replace flows (#2725)', async () => {
-    const preview = await loadBatchImportPreview([ambiguous], false, vi.fn(), vi.fn());
+    const preview = await loadBatchImportPreview([ambiguous], false, vi.fn(), vi.fn(), testMeasurements());
     const [entry] = preview.groups[0];
     expect(entry.comparedFields).toEqual([]);
     const fields = toBatchImportComparedFields([
@@ -227,7 +228,7 @@ describe('public library batch defaults', () => {
   });
 
   it('follows the target chosen in Prüfen and has no value result for identical targets or new crops (#2725)', async () => {
-    const preview = await loadBatchImportPreview([ambiguous], false, vi.fn(), vi.fn());
+    const preview = await loadBatchImportPreview([ambiguous], false, vi.fn(), vi.fn(), testMeasurements());
     const decision = {
       public_crop_id: ambiguous.id, base_version: ambiguous.version, link_to_library: true, target_id: 22,
       expected_updated_at: '2026-11-21T09:00:00+00:00', pull_fields: ['propagation_duration_days'], pin_fields: [],
@@ -246,7 +247,7 @@ describe('public library batch defaults', () => {
   });
 
   it('stores the row action and the value selection independently (#2922)', async () => {
-    const preview = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn());
+    const preview = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn(), testMeasurements());
     const [entry] = preview.groups[0];
     const values = {
       target: entry.targetSnapshot!, publicVersion: matched.version, fields: entry.comparedFields,
@@ -277,17 +278,17 @@ describe('public library batch defaults', () => {
     expect(rowFor(reset)).toMatchObject({ action: 'copy', ownValues: false, valueResult: { filled: 1, kept: 2, replaced: 0 } });
     expect(withoutValueSelection(own)).toBeNull();
 
-    const refreshed = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn());
+    const refreshed = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn(), testMeasurements());
     expect(rowFor(own, 'link', refreshed)).toMatchObject({ status: 'ready', ownValues: true });
     const changed = syncResponse(matched, []);
     changed.data.crop_updated_at = '2026-11-21T10:00:00+00:00';
     vi.mocked(cropAPI.publicSyncPreview).mockResolvedValueOnce(changed);
-    const stale = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn());
+    const stale = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn(), testMeasurements());
     expect(rowFor(own, 'link', stale)).toMatchObject({ status: 'needsReview', decision: null });
   });
 
   it('never carries the aligned canonical name from a linked into a one-time import (#2922)', async () => {
-    const preview = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn());
+    const preview = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn(), testMeasurements());
     const [entry] = preview.groups[0];
     const fields = toBatchImportComparedFields(
       [
@@ -308,7 +309,7 @@ describe('public library batch defaults', () => {
   });
 
   it('returns a linked row that would keep a value which cannot be pinned to review (#2922)', async () => {
-    const preview = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn());
+    const preview = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn(), testMeasurements());
     const [entry] = preview.groups[0];
     const fields = toBatchImportComparedFields([
       { field: 'name', local_value: 'Chard', pinnable: false, pin_blocked_reason: 'identity' },
@@ -337,7 +338,7 @@ describe('public library batch defaults', () => {
   });
 
   it('blocks every not yet linked variety of a skipped or unresolved parent and groups the crops (#2922)', async () => {
-    const preview = await loadBatchImportPreview([fresh, linked, ambiguous], true, vi.fn(), vi.fn());
+    const preview = await loadBatchImportPreview([fresh, linked, ambiguous], true, vi.fn(), vi.fn(), testMeasurements());
     const [, varietyEntry] = preview.groups[0];
     const skipBoth = new Map<number, BatchImportChoice>([
       [fresh.id, withRowAction(undefined, preview.groups[0][0], 'skip', preview.id)],
@@ -354,7 +355,7 @@ describe('public library batch defaults', () => {
     expect(plan.rows[2].map(needsOwnReview)).toEqual([true, false]);
     expect(buildBatchImportPlan(preview, new Map(), 'skip').rows.map(batchImportSection))
       .toEqual(['ready', 'ready', 'needsDecision']);
-    const onlyLinked = await loadBatchImportPreview([linked], false, vi.fn(), vi.fn());
+    const onlyLinked = await loadBatchImportPreview([linked], false, vi.fn(), vi.fn(), testMeasurements());
     expect(batchImportSection(buildBatchImportPlan(onlyLinked, new Map(), 'link').rows[0])).toBe('alreadyLinked');
   });
 
@@ -400,6 +401,7 @@ describe('public library batch defaults', () => {
       true,
       vi.fn(),
       vi.fn(),
+      testMeasurements(),
     );
     const [, , , , identicalGroup] = preview.groups;
     const [identicalEntry] = identicalGroup;
@@ -432,7 +434,7 @@ describe('public library batch defaults', () => {
     // Individual choice via the row selection overrides defaultAction and survives a refreshed preview with the same snapshot.
     const choices = new Map<number, BatchImportChoice>([[identical.id, withRowAction(undefined, identicalEntry, 'copy', preview.id)]]);
     expect(buildBatchImportPlan(preview, choices, 'skip').rows[4][0]).toMatchObject({ status: 'ready', action: 'copy' });
-    const refreshed = await loadBatchImportPreview([identical], false, vi.fn(), vi.fn());
+    const refreshed = await loadBatchImportPreview([identical], false, vi.fn(), vi.fn(), testMeasurements());
     expect(buildBatchImportPlan(refreshed, choices, 'link').rows[0][0]).toMatchObject({ status: 'ready', action: 'copy' });
 
     // Skipping the identical matched general parent blocks its variety and selecting link/copy frees it again.
@@ -523,7 +525,10 @@ describe('public library batch defaults', () => {
         broccoli, identicalOfficial, synonymCrop, ambiguousNameCrop, multiMatchCrop,
         conflictSpecies, linkedElsewhere, crossLangBroccoli, crossLangIdentical,
       ],
-      true, vi.fn(), vi.fn(),
+      true,
+      vi.fn(),
+      vi.fn(),
+      testMeasurements(),
     );
     // Only unambiguous species/official-name matches trigger publicSyncPreview.
     expect(cropAPI.publicSyncPreview).toHaveBeenCalledTimes(5);

@@ -204,4 +204,14 @@ describe('buildKeepOwnValuesSelection (#2707)', () => {
       change({ field: 'cultivation_type', local_value: null, public_value: 'direct_sowing' }),
     ]).pullFields).toEqual(['cultivation_types', 'cultivation_type']);
   });
+
+});
+
+describe('a value a moderator did not accept (#3232)', () => {
+  it('stays local by default, unless the field cannot be kept locally', () => {
+    const notAccepted = change({ not_accepted: true, pinnable: true });
+    expect(getDefaultSyncChoice(notAccepted, { allowLocal: true })).toBe('local');
+    expect(getDefaultSyncChoice({ ...notAccepted, pinnable: false }, { allowLocal: true })).toBe('library');
+    expect(getDefaultSyncChoice(notAccepted)).toBe('library');
+  });
 });

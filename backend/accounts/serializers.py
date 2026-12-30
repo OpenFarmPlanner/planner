@@ -14,7 +14,11 @@ from rest_framework import serializers
 
 from accounts.demo_access import is_active_guest_demo_user
 from accounts.public_identity import get_public_user_label
-from config.languages import UI_LANGUAGE_AUTO, UI_LANGUAGE_VALUES
+from config.languages import (
+    UI_LANGUAGE_AUTO,
+    UI_LANGUAGE_VALUES,
+    normalize_ui_language_preference,
+)
 from crops.permissions import is_public_library_moderator
 from farm.models import ProjectMembership
 from farm.project_context import resolve_project_for_user
@@ -172,6 +176,7 @@ class UserSerializer(serializers.ModelSerializer):
                 'project_name': row.project.name,
                 'project_region': row.project.region,
                 'project_default_currency': row.project.default_currency,
+                'project_unit_system': row.project.unit_system,
                 'project_default_bed_length_m': row.project.default_bed_length_m,
                 'project_default_bed_width_m': row.project.default_bed_width_m,
                 'role': row.role,
@@ -348,11 +353,13 @@ class AccountLanguageSerializer(serializers.Serializer):
     ui_language = serializers.CharField(max_length=10)
 
     def validate_ui_language(self, value: str) -> str:
-        normalized = (value or '').strip().lower()
-        if normalized not in UI_LANGUAGE_VALUES:
+        try:
+            return normalize_ui_language_preference(value)
+        except ValueError:
             allowed = ', '.join(sorted(UI_LANGUAGE_VALUES))
-            raise serializers.ValidationError(f'Unsupported language. Allowed values: {allowed}.')
-        return normalized or UI_LANGUAGE_AUTO
+            raise serializers.ValidationError(
+                f'Unsupported language. Allowed values: {allowed}.'
+            ) from None
 
 
 # The crop library renders authors without a public name as "Anonym N" /

@@ -46,7 +46,8 @@ async function openDesktopDraft(page: Page, bedName: string, choice: RegExp) {
   await cell('bed').dblclick();
   await page.getByRole('combobox', { name: 'Standort, Parzelle, Beet suchen' }).fill(bedName);
   await page.getByRole('option', { name: choice }).click();
-  await cell('planting_date').getByRole('textbox').fill('15.05.2026');
+  // A direct sowing's one date stands under Sowing (#3208).
+  await cell('sowing_date').getByRole('textbox').fill('15.05.2026');
   return { draft, cell };
 }
 

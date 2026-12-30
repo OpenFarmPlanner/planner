@@ -1,0 +1,28 @@
+id = "3229-numeric-dates"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Alle Daten stehen jetzt als Zahlen in der Schreibweise deiner Sprache, ohne Monatsnamen, zum Beispiel 1.4.2026."
+
+[text.en]
+summary = "Dates are now numbers, day first (01/04/2026 is 1 April), without month names. Date fields accept slashes in English too."
+
+[text.fr]
+summary = "Toutes les dates s’écrivent désormais en chiffres selon votre langue, sans noms de mois, par exemple 01/04/2026."
+
+[text.es]
+summary = "Todas las fechas aparecen ahora en cifras según tu idioma, sin nombres de meses, por ejemplo 1/4/2026."
+
+[text.it]
+summary = "Tutte le date sono ora in cifre secondo la tua lingua, senza nomi dei mesi, per esempio 01/04/2026."
+
+[text.pt]
+summary = "Todas as datas aparecem agora em números segundo o idioma, sem nomes de meses, por exemplo 01/04/2026."
+
+[text.nl]
+summary = "Alle datums staan nu in cijfers in de notatie van je taal, zonder maandnamen, bijvoorbeeld 1-4-2026."
+
+[text.sv]
+summary = "Alla datum skrivs nu med siffror, år–månad–dag, utan månadsnamn, till exempel 2026-04-01. Fälten tar emot samma ordning."

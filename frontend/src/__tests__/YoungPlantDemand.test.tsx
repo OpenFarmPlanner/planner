@@ -7,6 +7,7 @@ import { CommandProvider } from '../commands/CommandProvider';
 import { FocusManagerProvider } from '../focus/FocusManager';
 import i18n from '../i18n';
 import type { YoungPlantDemand } from '../api/types';
+import { UsCustomaryProject } from './helpers/unitSystem';
 import { DEFAULT_RESERVE_PERCENT, clampReservePercent, readStoredReservePercent } from '../pages/youngPlantDemandReserve';
 
 const { listMock } = vi.hoisted(() => ({ listMock: vi.fn() }));
@@ -65,7 +66,7 @@ const kohlrabiRow: YoungPlantDemand = {
   plans: [{ ...lettuceRow.plans[0], plan_id: 13, plant_count: null, calculation_blockers: ['missing_plant_spacing'] }],
 };
 
-const renderPage = () => render(
+const renderPage = (wrapper?: typeof UsCustomaryProject) => render(
   <MemoryRouter>
     <FocusManagerProvider>
       <CommandProvider>
@@ -73,17 +74,24 @@ const renderPage = () => render(
       </CommandProvider>
     </FocusManagerProvider>
   </MemoryRouter>,
+  { wrapper },
 );
 
 describe('Swedish planting weeks', () => {
-  it('uses a single date format within a week', () => {
-    expect(formatPlantingWeekRange(lettuceRow.planting_week, 'sv-SE', i18n.t)).toBe('6–12 april 2026');
-    expect(formatPlantingWeekRange(null, 'sv-SE', i18n.t)).toBe('');
+  it('uses a single date format within a week', async () => {
+    await i18n.changeLanguage('sv');
+    expect(formatPlantingWeekRange(lettuceRow.planting_week, i18n.t)).toBe(
+      i18n.t('youngPlantDemand.weekRange', { start: '2026-04-06', end: '2026-04-12' }),
+    );
+    expect(formatPlantingWeekRange(null, i18n.t)).toBe('');
   });
 
-  it('shows both years for weeks spanning New Year', () => {
+  it('shows both years for weeks spanning New Year', async () => {
+    await i18n.changeLanguage('sv');
     const week = { iso_year: 2026, iso_week: 1, start_date: '2025-12-29', end_date: '2026-01-04' };
-    expect(formatPlantingWeekRange(week, 'sv-SE', i18n.t)).toBe('29 december 2025–4 januari 2026');
+    expect(formatPlantingWeekRange(week, i18n.t)).toBe(
+      i18n.t('youngPlantDemand.weekRange', { start: '2025-12-29', end: '2026-01-04' }),
+    );
   });
 });
 
@@ -115,7 +123,7 @@ describe('YoungPlantDemandPage', () => {
     renderPage();
 
     expect(await screen.findByText('KW 15')).toBeInTheDocument();
-    expect(screen.getByText('06.04. – 12.04.2026')).toBeInTheDocument();
+    expect(screen.getByText('6.4. – 12.4.2026')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Salat' })).toBeInTheDocument();
     expect(screen.getAllByText('Batavia').length).toBeGreaterThan(0);
     expect(screen.getByText('132')).toBeInTheDocument();
@@ -131,6 +139,18 @@ describe('YoungPlantDemandPage', () => {
 
     expect(await screen.findByText('Feld | Beet 2')).toBeInTheDocument();
     expect(screen.getByText('80')).toBeInTheDocument();
+    expect(screen.getByText('Fläche (m²)')).toBeInTheDocument();
+  });
+
+  it('shows the plan areas in ft² in a project with US customary units (#3231)', async () => {
+    listMock.mockResolvedValue({ data: { count: 1, next: null, previous: null, results: [lettuceRow] } });
+    renderPage(UsCustomaryProject);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Anbaupläne anzeigen' }));
+
+    expect(await screen.findByText('Fläche (ft²)')).toBeInTheDocument();
+    expect(screen.getByText('32,29')).toBeInTheDocument();
+    expect(screen.queryByText(/m²/)).not.toBeInTheDocument();
   });
 
   it('shows a hint instead of a silent zero when the plant count cannot be calculated', async () => {

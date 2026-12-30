@@ -69,14 +69,16 @@
     "dragCancelled": "Movimiento cancelado.",
     "resetFilters": "Restablecer filtros",
     "invalidRange": "La fecha de fin debe ser posterior a la de inicio.",
+    "invalidRangeState": "Periodo no válido: la fecha de fin es anterior a la de inicio. Corrige las fechas en los filtros.",
     "noMatches": "Ninguna tarea coincide con los filtros. Restablécelos para ver todas las tareas.",
     "empty": "Aún no hay tareas en esta temporada. Aquí puedes consultar los próximos trabajos.",
     "emptyColumn": "Sin tareas",
     "showMore": "Mostrar más tareas",
     "saveError": "No se pudo guardar el estado. Se ha deshecho el cambio. Inténtalo de nuevo.",
     "dragHint": {
-      "desktop": "Arrastra las tarjetas a otra columna; en pantallas táctiles, mantén pulsada la tarjeta primero. También puedes cambiar el estado desde el menú.",
-      "mobile": "Cambia el estado desde el menú de la tarea. En pantallas grandes también puedes arrastrarlas.",
+      "desktop": "Arrastra las tareas entre columnas para cambiar su estado.",
+      "touch": "Mantén pulsada una tarea y arrástrala a otra columna.",
+      "mobile": "Cambia el estado de una tarea desde su menú.",
       "saveError": "No se pudo ocultar este consejo permanentemente. Inténtalo de nuevo."
     }
   },

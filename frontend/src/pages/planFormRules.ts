@@ -1,16 +1,26 @@
 import type { TFunction } from 'i18next';
 import type { Crop, PlantingPlan } from '../api/types';
 import { formatEditableDate, parseEditableDateText, toIsoDateString } from '../components/data-grid/dateEditCellUtils';
-import { parseLocalizedNumber } from '../utils/numberLocalization';
+import { formatLocalizedNumberForInput, parseLocalizedNumber } from '../utils/numberLocalization';
 import {
   getExplicitPropagationStart,
   getPlanPropagationInfo,
   getPlanSowingSchedule,
+  getHarvestDatesFromPlantingDate,
+  getPlantingDateFromHarvestStart,
   getPlantingDateFromSowingDate,
+  isDirectSowingPlan,
 } from './planSowingDate';
-import { actualFieldStartFields, isFutureActualDate, plantingDateActivity } from '../planting-plans/plantingPlanActualDates';
+import {
+  actualFieldStartFields, getHarvestStartLock, isFutureActualDate, isPerennialRow, plantingDateActivity, type HarvestStartLock,
+} from '../planting-plans/plantingPlanActualDates';
+import { toGrowingMethodId } from '../planting-plans/planGrowingMethod';
+import {
+  getLinkedAreaOrPlants, PLAN_AREA_INPUT_FORMAT, planAreaInput, readPlanArea, type AreaPlantsField,
+} from '../planting-plans/planAreaPlants';
 import { formatDateToAPI } from '../utils/isoDate';
-import { isAutoAreaRequest, toAreaNumericValue, type MobileCreateFormState } from './plantingPlansUtils';
+import type { Measurements } from '../utils/measurements';
+import { isAutoAreaRequest, toAreaNumericValue, toNumericValue, type MobileCreateFormState } from './plantingPlansUtils';
 
 /**
  * Rules of the planting-plan form dialog, shared by the planting plans page and
@@ -25,6 +35,7 @@ export type PlanFormField =
   | 'cultivation_type'
   | 'sowing_date'
   | 'planting_date'
+  | 'harvest_date'
   | 'area_m2'
   | 'plants_count';
 
@@ -96,6 +107,83 @@ export function plantingDateFromSowingDate(
   return formatEditableDate(getPlantingDateFromSowingDate(sowingDate, form, crop), language);
 }
 
+/** Back on the saved plan's crop, its stored planning type returns, as the server keeps it (#3227). */
+export function planFormSavedPlanningType(
+  form: MobileCreateFormState, plan: PlantingPlan | undefined,
+): Partial<Pick<MobileCreateFormState, 'planning_type'>> {
+  return !form.planning_type && plan?.planning_type && String(plan.crop) === form.crop
+    ? { planning_type: plan.planning_type } : {};
+}
+
+/**
+ * The form's area or plant count after another crop or growing method (#3227): the one
+ * entered last stays. `plan` is the saved plan being edited, as a table row.
+ */
+export function planFormAreaAndPlants(
+  form: MobileCreateFormState, crop: Crop | undefined, plan: (PlantingPlan & { area_m2?: number }) | undefined,
+  lastEdited: LinkedPlanField | null, measurements: Measurements,
+): Partial<Pick<MobileCreateFormState, 'area_m2' | 'plants_count'>> {
+  const enteredLast: AreaPlantsField = lastEdited
+    ?? (!form.area_m2.trim() && form.plants_count.trim() ? 'plants_count' : 'area_m2');
+  const { locale } = measurements;
+  const stored = toNumericValue(plan?.area_m2);
+  const area = readPlanArea(form.area_m2, stored === null ? [] : [stored], measurements) ?? form.area_m2;
+  // The server keeps the stored count only while the area stays as saved.
+  const quantity = plan && area === toNumericValue(plan.area_m2) ? plan.quantity : undefined;
+  const linked = getLinkedAreaOrPlants({
+    growing_method: form.growing_method, area_m2: area,
+    plants_count: parseLocalizedNumber(form.plants_count, locale) ?? form.plants_count, quantity,
+  }, crop, enteredLast, locale);
+  return {
+    ...(linked.area_m2 !== undefined ? {
+      area_m2: linked.area_m2 === null ? '' : measurements.input(linked.area_m2, 'area', PLAN_AREA_INPUT_FORMAT),
+    } : {}),
+    ...(linked.plants_count !== undefined ? {
+      plants_count: linked.plants_count === null ? ''
+        : formatLocalizedNumberForInput(linked.plants_count, locale, { maximumFractionDigits: 0 }),
+    } : {}),
+  };
+}
+
+export interface PlanFormHarvestStart {
+  value: string;
+  lock: HarvestStartLock | null;
+}
+
+/**
+ * The form's start of harvest (#3212): the entered one, else the one that follows
+ * from the planting date. Null for a perennial, whose harvest has its own months.
+ * `plan` is the saved plan being edited.
+ */
+export function planFormHarvestStart(
+  form: MobileCreateFormState, crop: Crop | undefined, plan: PlantingPlan | undefined, language?: string,
+): PlanFormHarvestStart | null {
+  const edited = {
+    ...plan, crop: form.crop, planning_type: form.planning_type || undefined,
+    growing_method: toGrowingMethodId(form.growing_method),
+  };
+  if (plan?.seasonal_harvest || isPerennialRow(edited, crop)) return null;
+  const lock = getHarvestStartLock(edited, crop) ?? (form.records_actual_start ? 'recordedFieldStart' : null);
+  if (lock) {
+    // Without a growth duration, the saved harvest belongs to the saved crop and method only.
+    const stale = lock === 'missingGrowthDuration' && plan
+      && (String(plan.crop) !== form.crop || (plan.growing_method ?? null) !== edited.growing_method);
+    return { value: formatEditableDate(stale ? null : plan?.harvest_date ?? null, language), lock };
+  }
+  const planting = toIsoDateString(parseEditableDateText(form.planting_date, language));
+  const calculated = planting ? getHarvestDatesFromPlantingDate(planting, edited, crop).harvest_date : null;
+  return { value: form.harvest_date ?? formatEditableDate(calculated, language), lock };
+}
+
+/** The planting date text that follows from the form's harvest start. */
+export function plantingDateFromHarvestStart(
+  form: MobileCreateFormState, crop: Crop | undefined, language?: string,
+): string {
+  const harvestStart = toIsoDateString(parseEditableDateText(form.harvest_date ?? '', language));
+  const planting = harvestStart && getPlantingDateFromHarvestStart(harvestStart, form, crop);
+  return planting ? formatEditableDate(planting, language) : form.planting_date;
+}
+
 export function propagationChange(
   form: MobileCreateFormState,
   crop: Crop | undefined,
@@ -149,9 +237,12 @@ export function validatePlanForm(
     fieldErrors.sowing_date = t('plantingPlans:validation.sowingDateRequired');
   }
 
+  // A direct sowing's one date field is its sowing date (#3208).
+  const direct = isDirectSowingPlan(form);
   const plantingDate = toIsoDateString(parseEditableDateText(form.planting_date, language));
   if (!form.planting_date.trim() || !plantingDate) {
-    fieldErrors.planting_date = t('plantingPlans:validation.plantingDateRequired');
+    fieldErrors.planting_date = t(direct
+      ? 'plantingPlans:validation.sowingDateRequired' : 'plantingPlans:validation.plantingDateRequired');
   } else if (form.records_actual_start && isFutureActualDate(plantingDate, formatDateToAPI(new Date()))) {
     futureActualMessage = t('plantingPlans:actualDates.futureDate');
     fieldErrors.planting_date = futureActualMessage;
@@ -163,11 +254,16 @@ export function validatePlanForm(
       fieldErrors.planting_date = message;
       recordableStartMessage = message;
     } else {
-      fieldErrors.planting_date = t('plantingPlans:validation.plantingDateOutsideSeason', {
+      fieldErrors.planting_date = t(direct
+        ? 'plantingPlans:validation.sowingDateOutsideSeason' : 'plantingPlans:validation.plantingDateOutsideSeason', {
         start: season.bounds.startLabel,
         end: season.bounds.endLabel,
       });
     }
+  }
+
+  if (form.harvest_date?.trim() && !parseEditableDateText(form.harvest_date, language)) {
+    fieldErrors.harvest_date = t('plantingPlans:actualDates.invalidDate');
   }
 
   if (!hideAreaAndPlants) {
@@ -252,19 +348,26 @@ export function planFormStartDates(
     : { planting_date: text };
 }
 
-/** The area input of an area plan: the field edited last wins, as in the table. */
+/**
+ * The area input of an area plan: the field edited last wins, as in the table.
+ * `knownAreasSqm`: see `readPlanArea`.
+ */
 export function areaPlanInput(
-  form: MobileCreateFormState, lastEdited: LinkedPlanField | null, numberLocale: string, t: TFunction,
+  form: MobileCreateFormState, lastEdited: LinkedPlanField | null, measurements: Measurements, t: TFunction,
+  knownAreasSqm: readonly number[] = [],
 ): Partial<PlantingPlan> {
   const maxArea = isMaxKeyword(form.area_m2, t);
   const hasArea = form.area_m2.trim() !== '' && !maxArea;
   const hasPlants = form.plants_count.trim() !== '';
   if (!hasArea && !hasPlants) return {};
   const usePlants = lastEdited === 'plants_count' || (!lastEdited && !hasArea && hasPlants);
-  const area = maxArea ? null : parseLocalizedNumber(form.area_m2, numberLocale);
-  const plants = parseLocalizedNumber(form.plants_count, numberLocale);
-  return {
-    area_input_value: (usePlants ? plants : area) ?? undefined,
-    area_input_unit: usePlants ? 'PLANTS' : 'M2',
-  };
+  if (usePlants) {
+    return {
+      area_input_value: parseLocalizedNumber(form.plants_count, measurements.locale) ?? undefined,
+      area_input_unit: 'PLANTS',
+    };
+  }
+  const area = maxArea ? null : readPlanArea(form.area_m2, knownAreasSqm, measurements);
+  return area === null
+    ? { area_input_value: undefined, area_input_unit: 'M2' } : planAreaInput(area, measurements.system !== 'metric' || knownAreasSqm.includes(area));
 }

@@ -8,6 +8,7 @@ import type {
   PlantingPlanImportPreviewResponse,
 } from '../api/types';
 import { createPlantingPlanTemplateFile } from '../planting-plans/plantingPlanExchange';
+import { UsCustomaryProject } from './helpers/unitSystem';
 import i18n, { loadLanguages } from '../i18n/config';
 
 vi.mock('../api/api', async () => {
@@ -1072,6 +1073,53 @@ describe('PlantingPlanImportDialog', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       /„[^“]+“: 2099-07-01 liegt in der Zukunft und kann kein Ist-Termin sein\./,
     );
+  });
+
+  it.each([
+    ['metric', 'Beetfläche überschritten (4 m² angefragt, 8.5 / 10 m² belegt).'],
+    ['us_customary', 'Beetfläche überschritten (43,06 ft² angefragt, 91,49 / 107,64 ft² belegt).'],
+  ])('names a full bed in the units of a %s project and the file limit in m² (#3231)', async (system, message) => {
+    await i18n.changeLanguage('de');
+    const user = userEvent.setup();
+    vi.mocked(plantingPlanImportAPI.preview).mockResolvedValueOnce({
+      data: {
+        project: { id: 5, name: 'Pilotbetrieb' },
+        active_season: null,
+        can_apply: false,
+        summary: {
+          total: 1, create: 0, duplicate: 0, skipped: 0, error: 1, open_assignment_rows: 0,
+          warning_rows: 0, history_rows: 0, missing_seasons: 0,
+        },
+        seasons: [],
+        missing_seasons: [],
+        unresolved_references: { crops: [], beds: [] },
+        items: [{
+          assignment_open: false, source_sheet: null, source_row: 2, index: 0, status: 'error' as const,
+          season: '2027', season_key: '2027-01-01..2027-12-31', crop_id: 1, crop: 'Tomate', variety: null,
+          bed_id: 2, bed: 'Beet 1', cultivation_type: null, area_usage_sqm: 4, planting_date: null, is_history: false,
+          warnings: [],
+          errors: [
+            {
+              code: 'bed_capacity_exceeded', severity: 'error' as const, detail: '', field: 'area_usage_sqm',
+              params: { requested_area: 4, used_area: 8.5, bed_area: 10 },
+            },
+            {
+              code: 'min_value', severity: 'error' as const, detail: '', field: 'area_usage_sqm',
+              params: { limit: '0.01' },
+            },
+          ],
+        }],
+      } satisfies PlantingPlanImportPreviewResponse,
+    } as never);
+
+    const dialog = <PlantingPlanImportDialog open projectId={5} season={null} onClose={vi.fn()} onImported={vi.fn()} />;
+    const { container } = render(
+      system === 'metric' ? dialog : <UsCustomaryProject>{dialog}</UsCustomaryProject>,
+    );
+    await uploadTemplateAndOpenPreview(user, container, 'de');
+    await user.click(await screen.findByRole('button', { name: '1 Fehler anzeigen' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByRole('alert')).toHaveTextContent('Fläche muss mindestens 0,01 m² betragen.');
   });
 
   it('names open rows next to faulty ones in the partial import notice (#2939)', async () => {

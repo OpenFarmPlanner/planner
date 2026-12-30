@@ -38,7 +38,6 @@ import { useTranslation } from '../i18n';
 import { getDataGridLocaleText } from '../components/data-grid/localeText';
 import { mediumStackedFieldSx, wideSingleColumnFieldSx } from '../components/forms/formLayout';
 import { actionButtonSx } from './accountSettingsForm';
-import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import MomentCell from './AccountSettingsMomentCell';
 import { settingsAccessTableSx, useWideSettingsTable } from './accountSettingsTable';
 import { InlineEditor, SectionAlerts } from './accountSettingsCards';
@@ -53,16 +52,13 @@ import {
   expiryRangeError,
   tokenCreateError,
 } from './accountSettingsTokenExpiry';
+import { formatCalendarDate } from '../utils/dateFormat';
 
 const SCOPES: ApiTokenScope[] = ['read', 'write', 'delete'];
 // Mirrors LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS in backend/farm/models/agent_api.py (#2761).
 const LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS = 7;
 // Preselected lifetime when switching on prepare-only library changes (#3161).
 const LIBRARY_PREPARE_CHANGES_DEFAULT_LIFETIME_DAYS = 90;
-
-function formatDateInput(value: string): string {
-  return new Date(`${value}T00:00:00`).toLocaleDateString(getActiveFormattingLocale());
-}
 
 function isInactiveToken(token: ApiToken): boolean {
   if (token.status === 'revoked' || token.status === 'expired' || token.revoked_at) {
@@ -360,7 +356,7 @@ export default function AccountSettingsApiTokensCard() {
       return null;
     }
     const maxExpiry = editsLibraryDirectly ? latestDirectEditExpiry : latestPrepareExpiry;
-    const date = formatDateInput(maxExpiry);
+    const date = formatCalendarDate(maxExpiry);
     if (!expiresAt) {
       return editsLibraryDirectly
         ? t('apiTokens.form.expiresAtDirectEditRequired', { date })
@@ -653,9 +649,9 @@ export default function AccountSettingsApiTokensCard() {
             sx={mediumStackedFieldSx}
             error={Boolean(expiryError)}
             helperText={expiryError ?? (editsLibraryDirectly
-              ? t('apiTokens.form.expiresAtDirectEditHelper', { date: formatDateInput(latestDirectEditExpiry) })
+              ? t('apiTokens.form.expiresAtDirectEditHelper', { date: formatCalendarDate(latestDirectEditExpiry) })
               : preparesLibraryChanges
-                ? t('apiTokens.form.expiresAtPrepareHelper', { date: formatDateInput(latestPrepareExpiry) })
+                ? t('apiTokens.form.expiresAtPrepareHelper', { date: formatCalendarDate(latestPrepareExpiry) })
                 : t('apiTokens.form.expiresAtHelper'))}
             inputRef={expiresAtInputRef}
             slotProps={{ inputLabel: { shrink: true }, htmlInput: expiryLimits }}

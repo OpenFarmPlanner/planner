@@ -19,8 +19,8 @@
     "nutrientDemand": "Nährstoffbedarf",
     "growthDaysMin": "Wachstumsdauer min",
     "growthDaysMax": "Wachstumsdauer max",
-    "yieldMin": "Ertrag/m² min",
-    "yieldMax": "Ertrag/m² max",
+    "yieldMin": "Ertrag/{{area}} min",
+    "yieldMax": "Ertrag/{{area}} max",
     "toggle": "Filter",
     "reset": "Filter zurücksetzen",
     "openAdvanced": "Erweiterte Filter öffnen",
@@ -97,11 +97,7 @@
     "units": {
       "days": "Tage",
       "years": "Jahre",
-      "centimeters": "cm",
-      "grams": "g",
-      "kilograms": "kg",
-      "kgPerSqm": "kg/m²",
-      "kgPerPlant": "kg pro Pflanze",
+      "kgPerPlant": "{{unit}} pro Pflanze",
       "percent": "%"
     },
     "boolean": {
@@ -109,18 +105,18 @@
       "no": "Nein"
     },
     "seedUnits": {
-      "gPerSqm": "g / m²",
-      "gPerRunningMeter": "g / lfm",
-      "seedsPerSqm": "Korn / m²",
+      "gPerSqm": "{{weight}} / {{area}}",
+      "gPerRunningMeter": "{{weight}} / lfm",
+      "seedsPerSqm": "Korn / {{area}}",
       "seedsPerRunningMeter": "Korn / lfm",
+      "seedsPerRunningFoot": "Korn / {{length}}",
       "seedsPerPlant": "Korn / Pflanze"
     },
     "packageUnits": {
-      "grams": "g",
       "seeds": "Korn"
     },
     "seedingRequirementTypes": {
-      "perSqm": "/ m²",
+      "perSqm": "/ {{area}}",
       "perPlant": "/ Pflanze"
     }
   },
@@ -283,33 +279,37 @@
     "propagationDurationDaysError": "Anzuchtdauer muss ≥ 0 sein",
     "yieldUnit": "Ertragseinheit",
     "defaultHarvestUnit": "Standard-Ernteeinheit",
-    "averageHarvestPieceWeight": "Durchschnittsgewicht (g je Stück)",
-    "averageHarvestBunchWeight": "Durchschnittsgewicht (g je Bund)",
+    "averageHarvestPieceWeight": "Durchschnittsgewicht ({{unit}} je Stück)",
+    "averageHarvestBunchWeight": "Durchschnittsgewicht ({{unit}} je Bund)",
     "harvestWeightError": "Gib ein positives Gewicht mit bis zu drei Nachkommastellen ein oder leere das Feld.",
     "harvestUnits": {
-      "kg": "Kilogramm (kg)",
-      "g": "Gramm (g)",
+      "kg": "Kilogramm ({{unit}})",
+      "lb": "Pfund ({{unit}})",
+      "g": "Gramm ({{unit}})",
+      "oz": "Unzen ({{unit}})",
       "piece": "Stück",
       "bunch": "Bund"
     },
     "yieldUnitPerPlant": "Pro Pflanze",
-    "yieldUnitPerSqm": "Pro m²",
+    "yieldUnitPerSqm": "Pro {{area}}",
     "expectedYield": "Erwarteter Ertrag",
-    "expectedYieldPerSqm": "Erwarteter Ertrag (kg/m²)",
-    "expectedYieldPerPlant": "Erwarteter Ertrag (kg pro Pflanze)",
+    "expectedYieldPerSqm": "Erwarteter Ertrag ({{unit}})",
+    "expectedYieldPerPlant": "Erwarteter Ertrag ({{unit}} pro Pflanze)",
     "expectedYieldChooseUnit": "Wähle zuerst die Ertragseinheit.",
-    "expectedYieldPlaceholder": "z. B. 3,5",
+    "expectedYieldPlaceholder": "z. B. {{value}}",
     "expectedYieldError": "Erwarteter Ertrag muss ≥ 0 sein",
-    "distanceWithinRowCm": "Abstand in der Reihe (cm)",
-    "distanceWithinRowCmPlaceholder": "z.B. 40",
+    "distanceWithinRowCm": "Abstand in der Reihe ({{unit}})",
+    "distanceWithinRowCmPlaceholder": "z.B. {{value}}",
     "distanceWithinRowCmError": "Abstand muss ≥ 0 sein",
-    "rowSpacingCm": "Reihenabstand (cm)",
-    "rowSpacingCmPlaceholder": "z.B. 60",
+    "rowSpacingCm": "Reihenabstand ({{unit}})",
+    "rowSpacingCmPlaceholder": "z.B. {{value}}",
     "rowSpacingCmError": "Reihenabstand muss ≥ 0 sein",
-    "sowingDepthCm": "Saattiefe (cm)",
+    "sowingDepthCm": "Saattiefe ({{unit}})",
     "sowingDepthCmError": "Saattiefe muss ≥ 0 sein",
-    "sowingDepthMinCm": "Saattiefe von (cm)",
-    "sowingDepthMaxCm": "Saattiefe bis (cm)",
+    "sowingDepthMinCm": "Saattiefe von ({{unit}})",
+    "sowingDepthMaxCm": "Saattiefe bis ({{unit}})",
+    "canopyDiameter": "Pflanzendurchmesser ({{unit}})",
+    "canopyDiameterError": "Gib einen Wert ab {{limit}} ein oder lass das Feld leer.",
     "sowingDepthRangeError": "Der Höchstwert muss mindestens dem Mindestwert entsprechen.",
     "displayColor": "Anzeigefarbe",
     "displayColorError": "Ungültiges Farbformat. Verwende #RRGGBB.",
@@ -338,7 +338,6 @@
     "thousandKernelWeightInvalidNumber": "Bitte gib einen gültigen Zahlenwert ein, z. B. 3,9",
     "packageSizeLabel": "Packungsgröße",
     "addSeedPackage": "Packungsgröße hinzufügen",
-    "packageSizeHelp": "Packungsgröße in Gramm.",
     "packageSizeError": "Packungsgröße muss ≥ 0 sein",
     "sowingCalculationSafetyPercentLabel": "Sicherheitszuschlag für Saatgut (%)",
     "sowingCalculationSafetyPercentPlaceholder": "z.B. 10",
@@ -354,7 +353,6 @@
     "seedRatePreCultivationValue": "Pflanzung: Menge",
     "seedRatePreCultivationUnit": "Pflanzung: Einheit",
     "packageUnitLabel": "Packungseinheit",
-    "packageUnitGram": "g",
     "packageUnitSeeds": "Korn",
     "displayColorAria": "Kulturfarbe",
     "botanicalName": "Lateinischer Name",
@@ -517,7 +515,6 @@
       "noMatchingPackageSizes": "Für den berechneten Gesamtbedarf ist keine passende Packungsgröße verfügbar. Prüfe die beim Lieferanten hinterlegten Packungsgrößen."
     },
     "unitSeeds": "Korn",
-    "unitGrams": "g",
     "columns": {
       "crop": "Kultur",
       "supplier": "Lieferant",
@@ -569,7 +566,7 @@
     "detailColumns": {
       "area": "Anbaufläche",
       "plantingDate": "Pflanztermin",
-      "areaM2": "Fläche (m²)",
+      "areaM2": "Fläche ({{unit}})",
       "plantCount": "Stückzahl"
     },
     "contextMenu": {
@@ -1132,24 +1129,12 @@
         "yes": "Ja",
         "no": "Nein"
       },
-      "seedUnits": {
-        "g_per_m2": "g / m²",
-        "g_per_lfm": "g / lfm",
-        "seeds_per_m2": "Korn / m²",
-        "seeds_per_lfm": "Korn / lfm",
-        "seeds_per_plant": "Korn / Pflanze"
-      },
       "packageUnits": {
-        "g": "g",
         "seeds": "Korn"
       },
       "harvestMethods": {
         "perPlant": "Pro Pflanze",
-        "perSqm": "Pro m²"
-      },
-      "seedingRequirementTypes": {
-        "perSqm": "/ m²",
-        "perPlant": "/ Pflanze"
+        "perSqm": "Pro {{area}}"
       },
       "statusValues": {
         "draft": "Entwurf",
@@ -1388,6 +1373,9 @@
       "republishTooltip": "Den zurückgezogenen Eintrag wieder in der Kulturbibliothek veröffentlichen.",
       "updateProposal": "Vorschlag aktualisieren",
       "updateProposalTooltip": "Du hast weitere lokale Änderungen. Übertrage sie in deinen offenen Vorschlag.",
+      "valuesNotAccepted_one": "{{count}} Wert nicht übernommen",
+      "valuesNotAccepted_other": "{{count}} Werte nicht übernommen",
+      "valuesNotAcceptedTooltip": "Die Moderation hat vorgeschlagene Werte nicht übernommen. Behalte sie nur lokal, nimm die Werte der Bibliothek oder schlage sie erneut vor.",
       "speciesReview": "Kulturart prüfen",
       "speciesReviewTooltip": "Die Kulturbibliothek hat die Kulturart dieser Kultur geändert. Entscheide, ob du die Änderung übernimmst."
     },
@@ -2285,14 +2273,14 @@
           "propagation_duration_days": "Anzuchtdauer (Tage)",
           "harvest_method": "Ertragseinheit",
           "expected_yield": "Erwarteter Ertrag",
-          "distance_within_row_m": "Pflanzabstand (m)",
-          "row_spacing_m": "Reihenabstand (m)",
-          "sowing_depth_m": "Saattiefe (m)",
-          "distance_within_row_cm": "Pflanzabstand (cm)",
-          "row_spacing_cm": "Reihenabstand (cm)",
-          "sowing_depth_cm": "Saattiefe (cm)",
-          "sowing_depth_max_m": "Saattiefe bis (m)",
-          "sowing_depth_max_cm": "Saattiefe bis (cm)",
+          "distance_within_row_m": "Pflanzabstand ({{unit}})",
+          "row_spacing_m": "Reihenabstand ({{unit}})",
+          "sowing_depth_m": "Saattiefe ({{unit}})",
+          "distance_within_row_cm": "Pflanzabstand ({{unit}})",
+          "row_spacing_cm": "Reihenabstand ({{unit}})",
+          "sowing_depth_cm": "Saattiefe ({{unit}})",
+          "sowing_depth_max_m": "Saattiefe bis ({{unit}})",
+          "sowing_depth_max_cm": "Saattiefe bis ({{unit}})",
           "seed_rate_value": "Saatgutbedarf",
           "seed_rate_unit": "Einheit Saatgutbedarf",
           "seed_rate_by_cultivation": "Saatgutbedarf nach Anbauart",
@@ -2320,9 +2308,9 @@
           "direct_sowing": "Direktsaat",
           "per_plant": "Pro Pflanze",
           "per_sqm": "Pro Quadratmeter",
-          "g_per_m2": "g/m²",
-          "g_per_lfm": "g/lfm",
-          "seeds_per_m2": "Körner/m²",
+          "g_per_m2": "{{weight}}/{{area}}",
+          "g_per_lfm": "{{weight}}/lfm",
+          "seeds_per_m2": "Körner/{{area}}",
           "seeds_per_lfm": "Körner/lfm",
           "seeds_per_plant": "Körner/Pflanze"
         },
@@ -2572,6 +2560,9 @@
       "proposalWithdrawn": "Dein offener Vorschlag wurde zurückgezogen, da die Werte wieder dem Bibliothekseintrag entsprechen.",
       "proposalNoOp": "Keine Änderungen einzureichen – die Werte entsprechen bereits dem Bibliothekseintrag.",
       "goesToReview": "wird zur Prüfung eingereicht",
+      "notAccepted": "Vorschlag nicht übernommen",
+      "moderatorNote": "Rückmeldung der Moderation: {{note}}",
+      "proposeAgain": "Erneut vorschlagen",
       "ownUnusedEntryHint": "direkt (eigener ungenutzter Eintrag)",
       "summaryPushMixed_one": "{{count}} Wert wird geteilt, davon {{review}} zur Prüfung",
       "summaryPushMixed_other": "{{count}} Werte werden geteilt, davon {{review}} zur Prüfung",
@@ -2893,11 +2884,11 @@
       },
       "groups": {
         "cultivation": "Anbauart",
-        "germination_temperature_optimal": "Keimtemperatur optimal (°C)",
+        "germination_temperature_optimal": "Keimtemperatur optimal ({{unit}})",
         "germination_days": "Keimdauer (Tage)",
         "stratification_days": "Stratifikationsdauer (Tage)",
-        "stratification_temperature": "Stratifikationstemperatur (°C)",
-        "sowing_depth": "Saattiefe (cm)",
+        "stratification_temperature": "Stratifikationstemperatur ({{unit}})",
+        "sowing_depth": "Saattiefe ({{unit}})",
         "seed_rate": "Saatgutmenge",
         "seeding_requirement": "Saatgutbedarf"
       },
@@ -3497,14 +3488,14 @@
       "stratificationTemperature": "Stratifikationstemperatur"
     },
     "title": "Keimung",
-    "optimalTemperature": "Keimtemperatur optimal (°C)",
+    "optimalTemperature": "Keimtemperatur optimal ({{unit}})",
     "days": "Keimdauer (Tage)",
     "from": "Von",
     "to": "Bis",
     "fields": {
-      "germination_temperature_optimal_min_c": "Optimale Keimtemperatur von (°C)",
-      "germination_temperature_optimal_max_c": "Optimale Keimtemperatur bis (°C)",
-      "germination_temperature_min_c": "Mindestkeimtemperatur (°C)",
+      "germination_temperature_optimal_min_c": "Optimale Keimtemperatur von ({{unit}})",
+      "germination_temperature_optimal_max_c": "Optimale Keimtemperatur bis ({{unit}})",
+      "germination_temperature_min_c": "Mindestkeimtemperatur ({{unit}})",
       "germination_days_min": "Keimdauer von (Tage)",
       "germination_days_max": "Keimdauer bis (Tage)",
       "germination_types": "Keimverhalten",
@@ -3513,8 +3504,8 @@
       "germination_light_requirement": "Lichtbedarf bei der Keimung",
       "stratification_days_min": "Stratifikationsdauer von (Tage)",
       "stratification_days_max": "Stratifikationsdauer bis (Tage)",
-      "stratification_temperature_min_c": "Stratifikationstemperatur von (°C)",
-      "stratification_temperature_max_c": "Stratifikationstemperatur bis (°C)",
+      "stratification_temperature_min_c": "Stratifikationstemperatur von ({{unit}})",
+      "stratification_temperature_max_c": "Stratifikationstemperatur bis ({{unit}})",
       "propagation_duration_days": "Anzuchtdauer (Tage)"
     },
     "types": {
@@ -3528,7 +3519,7 @@
     "invalidRange": "Der Höchstwert muss mindestens dem Mindestwert entsprechen.",
     "unknown": "Unbekannt",
     "stratificationDays": "Stratifikationsdauer (Tage)",
-    "stratificationTemperature": "Stratifikationstemperatur (°C)",
+    "stratificationTemperature": "Stratifikationstemperatur ({{unit}})",
     "legacyConflict": "Bisherige Keimanforderungen widersprechen sich. Wähle die passende Temperaturvorbehandlung und den Lichtbedarf. Die ursprünglichen Angaben bleiben bis zur Klärung erhalten.",
     "values": {
       "germination_temperature_requirement": {
@@ -3621,8 +3612,8 @@
     "add": "Vorlage hinzufügen",
     "edit": "Vorlage bearbeiten",
     "delete": "Vorlage löschen",
-    "empty": "Noch keine Aufgabenvorlagen.",
-    "hint": "Vorlagen erzeugen eigene Aufgaben für Anbaupläne dieser Kultur.",
+    "empty": "Noch keine Aufgabenvorlagen. Aufgaben für Anzucht, Aussaat, Pflanzung und Ernte entstehen automatisch aus den Anbauplänen. Vorlagen sind für zusätzliche Arbeiten.",
+    "hint": "Vorlagen erzeugen zusätzliche Aufgaben für Anbaupläne dieser Kultur. Aufgaben für Anzucht, Aussaat, Pflanzung und Ernte entstehen automatisch.",
     "loadError": "Vorlagen konnten nicht geladen werden.",
     "saveError": "Die Vorlage konnte nicht gespeichert werden.",
     "reference": "Referenzereignis",
