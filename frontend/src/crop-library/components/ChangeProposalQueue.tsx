@@ -53,6 +53,7 @@ import type {
 } from '../../api/types';
 import { AuthContext } from '../../auth/authContextShared';
 import { AppTooltip } from '../../components/AppTooltip';
+import { ConfirmationDialog } from '../../components/feedback/ConfirmationDialog';
 import { PublicCropNameHintList } from './PublicCropNameHintList';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { useTranslation } from '../../i18n';
@@ -318,6 +319,9 @@ function ChangeProposalQueue({
   const [suggestionCheckError, setSuggestionCheckError] = useState(false);
   const [pendingOppositeDecision, setPendingOppositeDecision] = useState<'approve' | 'reject' | null>(null);
   const [returnFocusToNote, setReturnFocusToNote] = useState(false);
+  const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
+  const [messageDraftDirty, setMessageDraftDirty] = useState(false);
+  const [internalNoteDraftDirty, setInternalNoteDraftDirty] = useState(false);
   const reviewNoteInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [filters, setFilters] = useState<QueueFilters>(EMPTY_QUEUE_FILTERS);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
@@ -396,7 +400,7 @@ function ChangeProposalQueue({
     if (!nextStatus || nextStatus === statusView || busyAction !== null) return;
     setSelectedIds(new Set());
     setFilters(EMPTY_QUEUE_FILTERS);
-    setReviewing(null);
+    finishCloseReview();
     onStatusViewChange?.(nextStatus);
   };
 
@@ -462,6 +466,9 @@ function ChangeProposalQueue({
     setSuggestionCheckError(false);
     setPendingOppositeDecision(null);
     setReturnFocusToNote(false);
+    setDiscardConfirmOpen(false);
+    setMessageDraftDirty(false);
+    setInternalNoteDraftDirty(false);
   };
 
   const [openedRequest, setOpenedRequest] = useState<PublicCropChangeProposal | null>(null);
@@ -470,11 +477,44 @@ function ChangeProposalQueue({
     openReview(requestedReview);
   }
 
-  const closeReview = (): void => {
-    if (busyAction !== null) return;
+  const initialDecisions = useMemo(
+    () => (groupReview ? initialGroupDecisions(groupReview) : null),
+    [groupReview],
+  );
+  const hasChangedGroupDecisions = !isReviewingDecided && initialDecisions !== null
+    && Object.entries(initialDecisions).some(([key, initial]) => {
+      const current = decisions[key];
+      if (!current) return false;
+      if (current.decision !== initial.decision) return true;
+      return current.decision === 'reject' && current.note.trim() !== '';
+    });
+  const hasProvenanceDraft = !isReviewingDecided
+    && Object.values(provenanceDrafts).some((draft) => draft?.enabled);
+  const hasUnsavedReviewInput = (!isReviewingDecided && reviewNote.trim() !== '')
+    || hasChangedGroupDecisions
+    || hasProvenanceDraft
+    || messageDraftDirty
+    || internalNoteDraftDirty;
+
+  const finishCloseReview = (): void => {
     setPendingOppositeDecision(null);
     setReturnFocusToNote(false);
+    setDiscardConfirmOpen(false);
+    setMessageDraftDirty(false);
+    setInternalNoteDraftDirty(false);
+    setReviewNote('');
+    setDecisions({});
+    setProvenanceDrafts({});
     setReviewing(null);
+  };
+
+  const closeReview = (): void => {
+    if (busyAction !== null) return;
+    if (hasUnsavedReviewInput) {
+      setDiscardConfirmOpen(true);
+      return;
+    }
+    finishCloseReview();
   };
 
   useEffect(() => {
@@ -523,7 +563,7 @@ function ChangeProposalQueue({
       setReviewReloadToken((value) => value + 1);
       return;
     }
-    setReviewing(null);
+    finishCloseReview();
   };
 
   /**
@@ -628,7 +668,7 @@ function ChangeProposalQueue({
     if (!reviewing || !onReopen) return;
     const reopened = await onReopen(reviewing);
     if (reopened !== false) {
-      setReviewing(null);
+      finishCloseReview();
     }
   };
 
@@ -949,7 +989,14 @@ function ChangeProposalQueue({
         />
       ) : null}
 
-      <Dialog open={reviewing !== null} onClose={closeReview} fullWidth maxWidth="sm">
+      <Dialog
+        open={reviewing !== null}
+        onClose={(_event, reason) => {
+          if (reason !== 'backdropClick') closeReview();
+        }}
+        fullWidth
+        maxWidth="sm"
+      >
         <DialogTitle>{t('library.moderation.contributions.dialogTitle')}</DialogTitle>
         <DialogContent>
           {reviewing ? (
@@ -1195,12 +1242,14 @@ function ChangeProposalQueue({
                 disabled={busyAction !== null}
                 showDecision={false}
                 onChanged={onMessagesChanged}
+                onDirtyChange={setMessageDraftDirty}
               />
               <ContributionInternalNotes
                 key={`notes-${reviewing.id}`}
                 contributionId={reviewing.id}
                 disabled={busyAction !== null}
                 onCountChange={onInternalNotesChanged}
+                onDirtyChange={setInternalNoteDraftDirty}
               />
               {isReviewingDecided ? (
                 <Alert severity="info">
@@ -1331,6 +1380,19 @@ function ChangeProposalQueue({
           )}
         </DialogActions>
       </Dialog>
+
+      <ConfirmationDialog
+        open={discardConfirmOpen}
+        title={t('form.discardChangesTitle')}
+        message={t('form.discardChangesMessage')}
+        cancelLabel={t('form.discardCancel')}
+        confirmLabel={t('form.discardConfirm')}
+        fullWidth
+        actionsSx={{ flexWrap: 'wrap', gap: 1, '& > :not(style) ~ :not(style)': { ml: 0 } }}
+        confirmButtonProps={{ color: 'error', variant: 'contained' }}
+        onCancel={() => setDiscardConfirmOpen(false)}
+        onConfirm={finishCloseReview}
+      />
 
       <Dialog
         open={pendingOppositeDecision !== null}

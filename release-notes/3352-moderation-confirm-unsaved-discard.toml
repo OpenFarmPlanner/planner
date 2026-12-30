@@ -1,0 +1,28 @@
+id = "3352-moderation-confirm-unsaved-discard"
+category = "fixed"
+highlight = false
+audience = "moderators"
+
+[text.de]
+summary = "Der Prüfdialog fragt jetzt vor dem Verwerfen ungespeicherter Rückmeldungen, Feldauswahl, Rückfragen oder Notizen nach; Klicks daneben schließen ihn nicht."
+
+[text.en]
+summary = "The review dialog now asks before discarding unsaved feedback, field decisions, questions, or internal notes, and ignores clicks outside it."
+
+[text.fr]
+summary = "La fenêtre d’examen demande désormais confirmation avant d’abandonner les saisies non enregistrées et ne se ferme plus lors d’un clic à côté."
+
+[text.es]
+summary = "El diálogo de revisión pide ahora confirmación antes de descartar comentarios, decisiones, preguntas o notas sin guardar y no se cierra al pulsar fuera."
+
+[text.it]
+summary = "La finestra di revisione chiede ora conferma prima di scartare commenti, decisioni, domande o note non salvati e non si chiude facendo clic fuori."
+
+[text.pt]
+summary = "O diálogo de revisão pede agora confirmação antes de descartar comentários, decisões, perguntas ou notas não guardados e não fecha ao clicar fora."
+
+[text.nl]
+summary = "Het beoordelingsvenster vraagt nu bevestiging voordat niet-opgeslagen feedback, keuzes, vragen of notities verdwijnen en sluit niet bij klikken ernaast."
+
+[text.sv]
+summary = "Granskningsdialogen frågar nu innan osparad återkoppling, fältbeslut, frågor eller anteckningar förkastas och stängs inte vid klick utanför."
