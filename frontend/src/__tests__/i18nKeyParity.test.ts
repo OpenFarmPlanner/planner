@@ -144,11 +144,13 @@ describe('translation bundle parity', () => {
     const reference = readBundle(REFERENCE_LANGUAGE, file);
     // `count` is always passed to a plural key, so a form may use it or spell
     // the number out ("1 Sorte" in German, while French `_one` also covers 0
-    // and must interpolate it).
+    // and must interpolate it). How often a sentence repeats the symbol in
+    // `unit` is grammar ("5 m² libres sur 10 m²", "5 of 10 m² free").
     const placeholders = (key: string, value: JsonValue): string[] =>
       typeof value === 'string'
         ? [...value.matchAll(/\{\{(\w+)/g)]
           .map((m) => m[1])
+          .filter((name, index, names) => name !== 'unit' || names.indexOf(name) === index)
           .filter((name) => !(isPluralKey(key) && name === 'count'))
           .sort()
         : [];
