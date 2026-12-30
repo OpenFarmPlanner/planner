@@ -272,4 +272,54 @@ test.describe('fields-beds mobile list', () => {
     expect(created.length_m).toBe(2);
     expect(created.width_m).toBe(3);
   });
+
+  test('new empty project shows phone setup hints and reveals the first parcel and bed after saving (#3314)', async ({ page, request }) => {
+    await loginWithDeterministicProject(page, request, 'fields-mobile-first-setup', { loginAsAdmin: true });
+    await page.goto('/app/fields-beds');
+
+    await expect(page.getByText('Tippe auf den gewünschten Standort und wähle im Dreipunktmenü „Parzelle hinzufügen“.')).toBeVisible();
+
+    const locationRow = page.locator('[data-hierarchy-mobile-row-type="location"]').first();
+    await expect(locationRow).toBeVisible();
+    await locationRow.locator('button').last().click();
+
+    const locationSheet = page.getByRole('dialog');
+    await expect(locationSheet.getByRole('heading', { name: 'Standort bearbeiten' })).toBeVisible();
+    await locationSheet.getByRole('button', { name: 'Weitere Aktionen' }).click();
+    await page.getByRole('menuitem', { name: /^Parzelle hinzufügen/ }).click();
+
+    const createFieldSheet = page.getByRole('dialog');
+    await expect(createFieldSheet.getByRole('heading', { name: 'Parzelle hinzufügen' })).toBeVisible();
+    await createFieldSheet.getByLabel('Name', { exact: true }).fill('Erste Parzelle');
+    const createFieldResponse = page.waitForResponse((response) => (
+      response.url().includes('/api/fields/') && response.request().method() === 'POST' && response.status() === 201
+    ));
+    await createFieldSheet.getByRole('button', { name: 'Speichern', exact: true }).click();
+    const createdField = await (await createFieldResponse).json() as { id: number };
+
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const fieldRow = page.locator(`[data-hierarchy-mobile-row-id="field-${createdField.id}"]`);
+    await expect(fieldRow).toBeVisible();
+    await expect(page.getByText('Tippe auf die jeweilige Parzelle und wähle im Dreipunktmenü „Beet hinzufügen“.')).toBeVisible();
+
+    await fieldRow.getByRole('button', { name: /^Erste Parzelle/ }).click();
+    const fieldSheet = page.getByRole('dialog');
+    await expect(fieldSheet.getByRole('heading', { name: 'Parzelle bearbeiten' })).toBeVisible();
+    await fieldSheet.getByRole('button', { name: 'Weitere Aktionen' }).click();
+    await page.getByRole('menuitem', { name: /^Beet hinzufügen/ }).click();
+
+    const createBedSheet = page.getByRole('dialog');
+    await expect(createBedSheet.getByRole('heading', { name: 'Beet hinzufügen' })).toBeVisible();
+    await createBedSheet.getByLabel('Name', { exact: true }).fill('Erstes Beet');
+    const createBedResponse = page.waitForResponse((response) => (
+      response.url().includes('/api/beds/') && response.request().method() === 'POST' && response.status() === 201
+    ));
+    await createBedSheet.getByRole('button', { name: 'Speichern', exact: true }).click();
+    const createdBed = await (await createBedResponse).json() as { id: number };
+
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const bedRow = page.locator(`[data-hierarchy-mobile-row-id="${createdBed.id}"]`);
+    await expect(bedRow).toBeVisible();
+    await expect(page.getByText('Es sind noch keine Beete vorhanden.')).toHaveCount(0);
+  });
 });

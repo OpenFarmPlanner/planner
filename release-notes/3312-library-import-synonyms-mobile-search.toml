@@ -1,0 +1,28 @@
+id = "3312-library-import-synonyms-mobile-search"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Die Suche beim Import aus der Kulturbibliothek findet jetzt auch Synonyme und zeigt am Smartphone bei neuer Suche sofort wieder die Trefferliste."
+
+[text.en]
+summary = "Searching in the crop library import dialog now also finds synonyms and returns straight to the result list on phones when you enter a new search."
+
+[text.fr]
+summary = "La recherche lors de l'import depuis la bibliothèque de cultures trouve désormais aussi les synonymes et réaffiche aussitôt la liste sur smartphone."
+
+[text.es]
+summary = "La búsqueda al importar desde la biblioteca de cultivos ahora también encuentra sinónimos y vuelve de inmediato a la lista de resultados en el móvil."
+
+[text.it]
+summary = "La ricerca durante l'importazione dalla biblioteca delle colture ora trova anche i sinonimi e su smartphone torna subito all'elenco dei risultati."
+
+[text.pt]
+summary = "A pesquisa ao importar da biblioteca de culturas passa a encontrar também sinónimos e volta de imediato à lista de resultados no telemóvel."
+
+[text.nl]
+summary = "Zoeken bij het importeren uit de gewassenbibliotheek vindt nu ook synoniemen en keert op smartphones bij een nieuwe zoekopdracht meteen terug naar de lijst."
+
+[text.sv]
+summary = "Sökningen vid import från grödbiblioteket hittar nu även synonymer och återgår direkt till träfflistan i mobilen när du skriver en ny sökning."

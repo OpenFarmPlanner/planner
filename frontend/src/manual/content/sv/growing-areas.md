@@ -9,7 +9,7 @@ Du hittar allt under **Odlingsytor** i menyn. Listvyn visar strukturen som ett t
 ## Lägga till skiften och bäddar
 
 1. Öppna **Odlingsytor**.
-2. Håll pekaren över en odlingsplats eller ett skifte och välj plustecknet för att lägga till ett skifte eller en bädd där.
+2. Håll pekaren över en odlingsplats eller ett skifte och välj plustecknet för att lägga till ett skifte eller en bädd där. På mobilen trycker du på odlingsplatsen eller skiftet och väljer **Lägg till skifte** eller **Lägg till bädd** i menyn med tre punkter.
 3. Ange namn, längd och bredd direkt i tabellen.
 
 ### Flera bäddar samtidigt

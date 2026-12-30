@@ -9,7 +9,7 @@ Todo está en **Superficies de cultivo**. La vista de lista muestra la estructur
 ## Crear parcelas y bancales
 
 1. Abre **Superficies de cultivo**.
-2. Pasa el ratón sobre una ubicación o una parcela y elige el icono más para crear debajo una parcela o un bancal.
+2. Pasa el ratón sobre una ubicación o una parcela y elige el icono más para crear debajo una parcela o un bancal. En móvil, toca la ubicación o la parcela y selecciona **Añadir parcela** o **Añadir bancal** en el menú de tres puntos.
 3. Introduce el nombre, el largo y el ancho directamente en la tabla.
 
 ### Varios bancales a la vez

@@ -118,7 +118,8 @@
     "noBedsHintTitle": "Ainda não existem canteiros.",
     "noBedsHintBeforeIcon": "Adicione canteiros através do ícone",
     "noBedsHintAfterIcon": "na respetiva parcela. O ícone aparece ao passar o rato.",
-    "noBedsHintMobile": "Mantenha premida a respetiva parcela e selecione «Adicionar canteiro».",
+    "noBedsHintMobile": "Toque na respetiva parcela e selecione «Adicionar canteiro» no menu de três pontos.",
+    "noBedsHintTableTouch": "Toque no menu de três pontos na respetiva parcela e selecione «Adicionar canteiro».",
     "missingDimensionsHint": "O comprimento e a largura são importantes para calcular áreas, necessidades de sementes e o planeamento das culturas.",
     "missingDimensionsHintOptional": "É possível adicionar os valores mais tarde.",
     "missingDimensionsCellTooltip": "Este valor é necessário para calcular a área e para todo o planeamento nela baseado.",
@@ -291,6 +292,8 @@
     "missingFieldTitle": "Parcela em falta",
     "missingFieldMultipleLocationsBeforeIcon": "Adicione uma parcela à exploração pretendida através do",
     "missingFieldMultipleLocationsAfterIcon": "ícone ou do menu de contexto.",
+    "missingFieldMobile": "Toque na exploração pretendida e selecione «Adicionar parcela» no menu de três pontos.",
+    "missingFieldTableTouch": "Toque no menu de três pontos na exploração pretendida e selecione «Adicionar parcela».",
     "actions": {
       "createLocation": "Adicionar exploração",
       "createField": "Adicionar parcela",

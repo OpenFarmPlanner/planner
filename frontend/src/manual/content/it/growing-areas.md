@@ -9,7 +9,7 @@ Trovi tutto in **Superfici coltivate**. La vista elenco mostra la struttura ad a
 ## Creare appezzamenti e aiuole
 
 1. Apri **Superfici coltivate**.
-2. Passa con il mouse su un sito o un appezzamento e scegli l’icona più per creare sotto un appezzamento o un’aiuola.
+2. Passa con il mouse su un sito o un appezzamento e scegli l’icona più per creare sotto un appezzamento o un’aiuola. Su mobile, tocca il sito o l’appezzamento e seleziona **Aggiungi appezzamento** o **Aggiungi aiuola** nel menu a tre punti.
 3. Inserisci nome, lunghezza e larghezza direttamente nella tabella.
 
 ### Più aiuole in una volta

@@ -118,7 +118,8 @@
     "noBedsHintTitle": "Non ci sono ancora aiuole.",
     "noBedsHintBeforeIcon": "Aggiungi aiuole usando l'icona",
     "noBedsHintAfterIcon": "sul rispettivo appezzamento. Compare al passaggio del puntatore.",
-    "noBedsHintMobile": "Tieni premuto l'appezzamento e seleziona «Aggiungi aiuola».",
+    "noBedsHintMobile": "Tocca il rispettivo appezzamento e seleziona «Aggiungi aiuola» nel menu a tre punti.",
+    "noBedsHintTableTouch": "Tocca il menu a tre punti sul rispettivo appezzamento e seleziona «Aggiungi aiuola».",
     "missingDimensionsHint": "Lunghezza e larghezza sono importanti per il calcolo delle superfici, il fabbisogno di sementi e la pianificazione colturale.",
     "missingDimensionsHintOptional": "Puoi aggiungere i valori in seguito.",
     "missingDimensionsCellTooltip": "Questo valore è necessario per calcolare la superficie e per tutta la pianificazione basata su di essa.",
@@ -291,6 +292,8 @@
     "missingFieldTitle": "Appezzamento mancante",
     "missingFieldMultipleLocationsBeforeIcon": "Aggiungi un appezzamento al sito desiderato usando l'icona",
     "missingFieldMultipleLocationsAfterIcon": "o il menu contestuale.",
+    "missingFieldMobile": "Tocca il sito desiderato e seleziona «Aggiungi appezzamento» nel menu a tre punti.",
+    "missingFieldTableTouch": "Tocca il menu a tre punti sul sito desiderato e seleziona «Aggiungi appezzamento».",
     "actions": {
       "createLocation": "Aggiungi sito",
       "createField": "Aggiungi appezzamento",

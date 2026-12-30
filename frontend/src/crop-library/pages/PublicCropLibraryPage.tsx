@@ -667,14 +667,20 @@ export default function PublicCropLibraryPage() {
     () => crops.filter((crop) => matchesPublicCropFilters(crop, libraryFilters, measurements, libraryFilterOptions.plantHealthValues)),
     [crops, libraryFilters, measurements, libraryFilterOptions.plantHealthValues],
   );
+  const matchesLibrarySearchQuery = useCallback(
+    (crop: PublicCrop, searchQuery: string) => publicCropMatchesSearchQuery(crop, searchQuery, {
+      getPlantFamilyName: plantFamilies.getName,
+    }),
+    [plantFamilies.getName],
+  );
   const filteredLibraryCrops = useMemo(
     () => filterCropGroupsForSearch({
       crops,
       filterMatchingCrops: filterMatchingLibraryCrops,
       normalizedSearchQuery,
-      matchesSearchQuery: publicCropMatchesSearchQuery,
+      matchesSearchQuery: matchesLibrarySearchQuery,
     }).filteredCrops,
-    [crops, filterMatchingLibraryCrops, normalizedSearchQuery],
+    [crops, filterMatchingLibraryCrops, matchesLibrarySearchQuery, normalizedSearchQuery],
   );
   const batch = usePublicCropBatchSelection(activeProjectId, filteredLibraryCrops);
   const selectedCropSpeciesKey = selectedCrop ? getCropSpeciesKey(selectedCrop) : null;

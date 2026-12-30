@@ -111,7 +111,8 @@
     "noBedsHintTitle": "There are no beds yet.",
     "noBedsHintBeforeIcon": "Add beds using the",
     "noBedsHintAfterIcon": "icon on the respective field. It appears on hover.",
-    "noBedsHintMobile": "Long-press the respective field and select \"Add bed\".",
+    "noBedsHintMobile": "Tap the respective field and select \"Add bed\" in the three-dot menu.",
+    "noBedsHintTableTouch": "Tap the three-dot menu on the respective field and select \"Add bed\".",
     "missingDimensionsHint": "Length and width are important for area calculations, seed demand, and crop planning.",
     "missingDimensionsHintOptional": "You can add the values later.",
     "missingDimensionsCellTooltip": "This value is required for the area calculation and any planning based on it.",
@@ -269,6 +270,8 @@
     "missingFieldTitle": "Field missing",
     "missingFieldMultipleLocationsBeforeIcon": "Add a field at the desired location using the",
     "missingFieldMultipleLocationsAfterIcon": "icon or the context menu.",
+    "missingFieldMobile": "Tap the desired location and select \"Add field\" in the three-dot menu.",
+    "missingFieldTableTouch": "Tap the three-dot menu on the desired location and select \"Add field\".",
     "actions": {
       "createLocation": "Add location",
       "createField": "Add field",

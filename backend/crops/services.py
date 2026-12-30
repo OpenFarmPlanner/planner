@@ -122,7 +122,11 @@ def build_public_crop_search_query(value: str, *, include_variety: bool = True) 
     query = Q()
     stripped_value = value.strip()
     if stripped_value and include_variety:
-        query |= variety_search_query(stripped_value)
+        query |= (
+            variety_search_query(stripped_value)
+            | Q(crop_family__botanical_name__icontains=stripped_value)
+            | Q(crop_family__translations__name__icontains=stripped_value)
+        )
     folded_query = normalize_search_text(value)
     if folded_query:
         query |= Q(crop_species__eppo_code__icontains=folded_query)

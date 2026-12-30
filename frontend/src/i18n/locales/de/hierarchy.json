@@ -111,7 +111,8 @@
     "noBedsHintTitle": "Es sind noch keine Beete vorhanden.",
     "noBedsHintBeforeIcon": "Füge Beete über das",
     "noBedsHintAfterIcon": "Symbol bei der jeweiligen Parzelle hinzu. Es erscheint beim Darüberfahren.",
-    "noBedsHintMobile": "Drücke lange auf die jeweilige Parzelle und wähle „Beet hinzufügen“.",
+    "noBedsHintMobile": "Tippe auf die jeweilige Parzelle und wähle im Dreipunktmenü „Beet hinzufügen“.",
+    "noBedsHintTableTouch": "Tippe bei der jeweiligen Parzelle auf das Dreipunktmenü und wähle „Beet hinzufügen“.",
     "missingDimensionsHint": "Länge und Breite sind wichtig für Flächenberechnungen, Saatgutbedarf und Anbauplanung.",
     "missingDimensionsHintOptional": "Du kannst die Werte später ergänzen.",
     "missingDimensionsCellTooltip": "Dieser Wert wird für die Flächenberechnung und darauf basierende Planungen benötigt.",
@@ -269,6 +270,8 @@
     "missingFieldTitle": "Parzelle fehlt",
     "missingFieldMultipleLocationsBeforeIcon": "Füge beim gewünschten Standort über das",
     "missingFieldMultipleLocationsAfterIcon": "Symbol oder das Kontextmenü eine Parzelle hinzu.",
+    "missingFieldMobile": "Tippe auf den gewünschten Standort und wähle im Dreipunktmenü „Parzelle hinzufügen“.",
+    "missingFieldTableTouch": "Tippe beim gewünschten Standort auf das Dreipunktmenü und wähle „Parzelle hinzufügen“.",
     "actions": {
       "createLocation": "Standort hinzufügen",
       "createField": "Parzelle hinzufügen",
