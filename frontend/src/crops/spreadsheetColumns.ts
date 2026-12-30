@@ -1,6 +1,7 @@
 import { SPECIFIC_PROPERTY_PREFIX, SPECIFIC_PROPERTY_REGISTRY } from './specificProperties';
 import { TEMPERATURE_REQUIREMENTS, GERMINATION_LIGHT_REQUIREMENTS } from './germination';
 import { PLANNING_TYPES, SITE_HEALTH_CHOICES, type SiteHealthChoiceField } from './siteHealth';
+import { cropFileLabel } from './cropFileLabels';
 
 export type SpreadsheetColumnDef = {
   headerKey: string;
@@ -52,7 +53,7 @@ export const PLANT_HEALTH_STATE_LABELS: Record<PlantHealthState, string> = {
 export const LIST_CELL_SEPARATOR = '; ';
 
 type LocalizedSpreadsheetColumnDef = SpreadsheetColumnDef & { header: string };
-type SpreadsheetT = (key: string) => string;
+type SpreadsheetT = (key: string, options?: Record<string, unknown>) => string;
 
 export const NUTRIENT_DEMAND_EXPORT: Record<string, string> = {
   low: 'Low',
@@ -538,13 +539,13 @@ const buildCultivationTypeExport = (t: SpreadsheetT): Record<string, string> => 
 
 const buildYieldUnitExport = (t: SpreadsheetT): Record<string, string> => ({
   per_plant: t('form.yieldUnitPerPlant'),
-  per_sqm: t('form.yieldUnitPerSqm'),
+  per_sqm: cropFileLabel(t, 'form.yieldUnitPerSqm'),
 });
 
 const buildSeedRateUnitExport = (t: SpreadsheetT): Record<string, string> => ({
-  g_per_m2: t('detail.seedUnits.gPerSqm'),
-  g_per_lfm: t('detail.seedUnits.gPerRunningMeter'),
-  seeds_per_m2: t('detail.seedUnits.seedsPerSqm'),
+  g_per_m2: cropFileLabel(t, 'detail.seedUnits.gPerSqm'),
+  g_per_lfm: cropFileLabel(t, 'detail.seedUnits.gPerRunningMeter'),
+  seeds_per_m2: cropFileLabel(t, 'detail.seedUnits.seedsPerSqm'),
   seeds_per_lfm: t('detail.seedUnits.seedsPerRunningMeter'),
   seeds_per_plant: t('detail.seedUnits.seedsPerPlant'),
 });
@@ -563,7 +564,7 @@ export const getLocalizedEnumExport = (columnKey: string, t: SpreadsheetT): Reco
   if (columnKey === 'cultivation_types') return buildCultivationTypeExport(t);
   if (columnKey === 'harvest_method') return buildYieldUnitExport(t);
   if (columnKey === 'default_harvest_unit') {
-    return Object.fromEntries(['kg', 'g', 'piece', 'bunch'].map(value => [value, t(`form.harvestUnits.${value}`)]));
+    return Object.fromEntries(['kg', 'g', 'piece', 'bunch'].map(value => [value, cropFileLabel(t, `form.harvestUnits.${value}`)]));
   }
   if (columnKey === 'planning_type') {
     return Object.fromEntries(PLANNING_TYPES.map((value) => [value, t(`siteHealth.values.planning_type.${value}`)]));
@@ -587,7 +588,7 @@ export const EXPORTED_CROP_COLUMNS = CROP_COLUMNS.filter((column) => !column.imp
 export const getLocalizedCropColumns = (t: SpreadsheetT): LocalizedSpreadsheetColumnDef[] =>
   CROP_COLUMNS.map((column) => ({
     ...column,
-    header: t(column.headerKey),
+    header: cropFileLabel(t, column.headerKey),
     enumExport: getLocalizedEnumExport(column.key, t) ?? column.enumExport,
   }));
 

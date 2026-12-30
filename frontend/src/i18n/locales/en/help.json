@@ -242,7 +242,9 @@
     },
     "seedDemand": {
       "title": "Help: Seed demand",
-      "intro": "Here you can see how much seed the active season's planting plans need: for direct sowing and for transplants you raise yourself. Depending on the seed rate unit, the calculation uses planned area (e.g. g/m²), planned row length or row spacing (e.g. seeds/running m), or target plant count (e.g. seeds/plant).\n\nTransplants from bought-in young plants are not included here; you will find them under young plant demand. Direct-sowing dates appear on the planting plan itself in the crop calendar; the propagation view shows only home-raised transplants.",
+      "intro": "Here you can see how much seed the active season's planting plans need: for direct sowing and for transplants you raise yourself. Depending on the seed rate unit, the calculation uses planned area (e.g. {{weightPerArea}}), planned row length or row spacing (e.g. {{seedsPerRow}}), or target plant count (e.g. seeds/plant).\n\nTransplants from bought-in young plants are not included here; you will find them under young plant demand. Direct-sowing dates appear on the planting plan itself in the crop calendar; the propagation view shows only home-raised transplants.",
+      "seedsPerRunningMeter": "seeds/running m",
+      "seedsPerRunningFoot": "seeds/{{length}}",
       "symbolsTitle": "Icons and controls",
       "symbols": {
         "supplierSelect": "Set supplier per crop",
@@ -315,13 +317,13 @@
     },
     "yieldOverview": {
       "title": "Help: Yield overview",
-      "intro": "For each planting plan in the active season, the forecast multiplies the expected yield per m² by the planned area, or the expected yield per plant by the calculated plant count. It spreads the resulting quantity across the days in the harvest period. The warning lists plans with missing or invalid inputs.\n\nFilter by crops, varieties, tags, a growing area or a harvest period, or switch between weeks and months under “Display”. A harvest period counts only its own harvest days without rescaling a plan’s yield. Hover over a bar or press Space when it has focus to see the period, crop and expected harvest quantity. Find recorded harvests under “Compare seasons”.",
+      "intro": "For each planting plan in the active season, the forecast multiplies the expected yield per {{areaUnit}} by the planned area, or the expected yield per plant by the calculated plant count. It spreads the resulting quantity across the days in the harvest period. The warning lists plans with missing or invalid inputs.\n\nFilter by crops, varieties, tags, a growing area or a harvest period, or switch between weeks and months under “Display”. A harvest period counts only its own harvest days without rescaling a plan’s yield. Hover over a bar or press Space when it has focus to see the period, crop and expected harvest quantity. Find recorded harvests under “Compare seasons”.",
       "points": [
         "Planned growing area adds the areas of the filtered planting plans across the selected seasons. A continuing plan counts once. When several plans use the same bed, each plan contributes its own area.",
         "Recorded harvest totals follow the harvest date. Weighed quantities, pieces and bunches stay separate. A location, field or bed filter includes only assigned quantities and indicates missing assignments.",
         "Harvest coverage counts crops with at least one harvest record. The total includes crops with a planting plan or a recorded harvest within the filters. Other harvests may still be missing.",
-        "The bars show forecasts in kg and recorded quantities by unit. Hatching marks a partial value. A dash indicates a missing value, and a recorded zero appears as 0. Estimated weights appear separately in the details and are excluded from measured weights.",
-        "Yield per m² by crop uses assigned harvests and the growing areas of the same plans. Change compares the first and last seasons with comparable measured weights. Partial values and estimates are excluded from that comparison."
+        "The bars show forecasts in {{weightUnit}} and recorded quantities by unit. Hatching marks a partial value. A dash indicates a missing value, and a recorded zero appears as 0. Estimated weights appear separately in the details and are excluded from measured weights.",
+        "Yield per {{areaUnit}} by crop uses assigned harvests and the growing areas of the same plans. Change compares the first and last seasons with comparable measured weights. Partial values and estimates are excluded from that comparison."
       ]
     }
   },

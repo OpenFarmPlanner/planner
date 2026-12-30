@@ -1,20 +1,25 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cropAPI } from '../api/api';
 import type { CropPublicSyncPreview, StagedPlantHealthMapping } from '../api/types';
 import { useTranslation } from '../i18n';
 import {
   buildDefaultSyncChoices,
+  isPullBlocked,
   splitSyncChoices,
   type PublicCropSyncChoices,
   type PublicCropSyncSelection,
 } from './publicCropSync';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { splitRoundingDifferences } from './cropMeasurements';
 
 export interface PublicCropSyncPreviewState {
-  /** Null while loading (or when disabled). */
+  /** Null while loading (or when disabled); without differences that only come from rounding. */
   preview: CropPublicSyncPreview | null;
   choices: PublicCropSyncChoices;
   setChoices: (choices: PublicCropSyncChoices) => void;
   selection: PublicCropSyncSelection;
+  /** Fields that read the same on both sides; they silently take the library's exact value. */
+  roundingFields: readonly string[];
   loadError: string;
   reload: () => void;
 }
@@ -36,7 +41,8 @@ export function usePublicCropSyncPreview(
   retainUnchangedChoices = false,
 ): PublicCropSyncPreviewState {
   const { t } = useTranslation('crops');
-  const [preview, setPreview] = useState<CropPublicSyncPreview | null>(null);
+  const measurements = useMeasurements();
+  const [loadedPreview, setPreview] = useState<CropPublicSyncPreview | null>(null);
   const [choices, setChoices] = useState<PublicCropSyncChoices>({});
   const [loadError, setLoadError] = useState('');
   const [reloadToken, setReloadToken] = useState(0);
@@ -90,6 +96,16 @@ export function usePublicCropSyncPreview(
   }, [allowLocal, keepPrivateValuesLocally, cropId, enabled, publicCropId, reloadToken, requestKey, mappingKey,
     expectedUpdatedAt, retainUnchangedChoices, t, target]);
 
+  const { preview, roundingFields } = useMemo(() => {
+    if (!loadedPreview) return { preview: null, roundingFields: [] };
+    const { visible, rounding } = splitRoundingDifferences(loadedPreview.changes, measurements);
+    return {
+      preview: rounding.length > 0 ? { ...loadedPreview, changes: visible } : loadedPreview,
+      roundingFields: rounding.filter((change) => !change.pinned && !isPullBlocked(change)).map((change) => change.field),
+    };
+  }, [loadedPreview, measurements]);
+  const selection = splitSyncChoices(preview?.changes ?? [], choices, { allowLocal });
+
   const reload = useCallback(() => setReloadToken((token) => token + 1), []);
 
   return {
@@ -99,7 +115,8 @@ export function usePublicCropSyncPreview(
       if (retainUnchangedChoices && preview) retained.current = { target, changes: preview.changes, choices: next };
       setChoices(next);
     },
-    selection: splitSyncChoices(preview?.changes ?? [], choices, { allowLocal }),
+    selection: { ...selection, pullFields: [...selection.pullFields, ...roundingFields] },
+    roundingFields,
     loadError,
     reload,
   };

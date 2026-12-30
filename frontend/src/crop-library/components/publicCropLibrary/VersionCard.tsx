@@ -3,14 +3,15 @@ import ForumOutlinedIcon from '@mui/icons-material/ForumOutlined';
 import RestoreOutlinedIcon from '@mui/icons-material/RestoreOutlined';
 import type { TFunction } from 'i18next';
 import type { PublicCropRevision } from '../../../api/types';
-import { getActiveFormattingLocale } from '../../../utils/numberLocalization';
 import {
   formatPublicCropValueInFormUnits,
   getPublicAuthorLabel,
   getPublicCropFormUnitFieldLabel,
+  type PublicCropValues,
 } from './formatters';
 import { DisabledActionTooltip } from '../../../components/DisabledActionTooltip';
 import { AppTooltip } from '../../../components/AppTooltip';
+import type { Measurements } from '../../../utils/measurements';
 
 export interface VersionCardProps {
   revision: PublicCropRevision;
@@ -20,7 +21,10 @@ export interface VersionCardProps {
   onRevert: (version: number) => Promise<void>;
   revertingVersion: number | null;
   t: (key: string, options?: Record<string, unknown>) => string;
-  locale?: string;
+  measurements: Measurements;
+  /** The entry's values after and before this version, which can name the unit of a change. */
+  valuesAfter?: PublicCropValues;
+  valuesBefore?: PublicCropValues;
   onDiscuss: (revision: PublicCropRevision) => void;
   /** Why reverting and discussing are unavailable (e.g. the guest demo); enables both when absent. */
   writeDisabledReason?: string;
@@ -34,14 +38,15 @@ export function VersionCard({
   onRevert,
   revertingVersion,
   t,
-  locale,
+  measurements,
+  valuesAfter,
+  valuesBefore,
   onDiscuss,
   writeDisabledReason,
 }: VersionCardProps) {
   const isCurrentVersion = revision.version === currentVersion;
   const changedFields = revision.changed_fields ?? [];
   const formatT = t as TFunction;
-  const activeLocale = locale ?? getActiveFormattingLocale();
 
   return (
     <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
@@ -97,12 +102,12 @@ export function VersionCard({
           {changedFields.map((change) => (
             <Box key={change.field}>
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                {getPublicCropFormUnitFieldLabel(change.field, formatT)}
+                {getPublicCropFormUnitFieldLabel(change.field, formatT, measurements)}
               </Typography>
               <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-                {formatPublicCropValueInFormUnits(change.field, change.old_value, formatT, activeLocale)}
+                {formatPublicCropValueInFormUnits(change.field, change.old_value, formatT, measurements, valuesBefore)}
                 {' → '}
-                {formatPublicCropValueInFormUnits(change.field, change.new_value, formatT, activeLocale)}
+                {formatPublicCropValueInFormUnits(change.field, change.new_value, formatT, measurements, valuesAfter)}
               </Typography>
             </Box>
           ))}

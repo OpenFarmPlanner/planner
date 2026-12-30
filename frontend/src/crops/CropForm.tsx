@@ -118,6 +118,13 @@ import { buildDefaultSyncChoices, type PublicCropSyncChoices } from './publicCro
 import { pickLibraryChoices, pickLibraryLinkValues, planLibraryLink } from './libraryLink';
 import type { PublicCropSyncFieldChange } from '../api/types';
 import { findFirstInvalidControl, focusFirstInvalidField } from '../utils/formValidation';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { keepStoredMeasurements } from './cropMeasurements';
+import { withStoredMeasurements } from './storedMeasurements';
+import { formatLocalizedNumber } from '../utils/numberLocalization';
+import { toDisplayLimit } from '../utils/measurementConversion';
+
+const CANOPY_MIN_M = 0.01;
 
 /**
  * The optional first variety created alongside a brand-new crop. `draft`
@@ -440,6 +447,8 @@ export function CropForm({
   saveErrorOverride,
 }: CropFormProps) {
   const { t, i18n } = useTranslation(['crops', 'fields', 'common']);
+  const measurements = useMeasurements();
+  const unitSystem = measurements.system;
   const isEdit = Boolean(crop);
   const isProjectForm = variant === 'project';
   // Groups are the project's own labels; the library form has none.
@@ -514,7 +523,7 @@ export function CropForm({
     }
     const trimmedFirstVarietyName = firstVarietyName.trim();
     const firstVarietyDraft = firstVarietyPublicCrop && normalizeIdentityValue(firstVarietyPublicCrop.variety) === normalizeIdentityValue(trimmedFirstVarietyName)
-      ? { ...buildDraftFromPublicCrop(firstVarietyPublicCrop), specific_properties: { ...(draft.specific_properties ?? {}) } }
+      ? { ...buildDraftFromPublicCrop(firstVarietyPublicCrop, unitSystem), specific_properties: { ...(draft.specific_properties ?? {}) } }
       : undefined;
     const firstVariety: FirstVarietyDraft | undefined = showFirstVarietyField && trimmedFirstVarietyName
       ? {
@@ -522,7 +531,7 @@ export function CropForm({
         draft: firstVarietyDraft,
         ...(copyValuesToCrop ? { copyValuesToCrop: true } : {}),
         ...(canLinkOnCreate && pendingLibraryLink
-          ? { libraryLinkValues: pickLibraryLinkValues(buildDraftFromPublicCrop(pendingLibraryLink)) }
+          ? { libraryLinkValues: pickLibraryLinkValues(buildDraftFromPublicCrop(pendingLibraryLink, unitSystem)) }
           : {}),
       }
       : undefined;
@@ -535,7 +544,7 @@ export function CropForm({
   };
 
   // Local form state (no autosave)
-  const [formData, setFormData] = useState<Partial<Crop>>(buildInitialFormData(crop, initialDraft));
+  const [formData, setFormData] = useState<Partial<Crop>>(buildInitialFormData(crop, initialDraft, unitSystem));
   const cropIdentityLabel = formData.name ?? '';
   const hasDirectVarietyName = Boolean((formData.variety ?? '').trim());
   const hasCopyValuesToCropTarget = formKind === 'variety' ? hasDirectVarietyName : hasFirstVarietyName;
@@ -559,8 +568,8 @@ export function CropForm({
   // The scientific name belongs to the species the crop was loaded with; once the
   // form links another species or none, it no longer applies.
   const loadedSpeciesId = useMemo(
-    () => buildInitialFormData(crop, initialDraft).crop_species ?? null,
-    [crop, initialDraft],
+    () => buildInitialFormData(crop, initialDraft, unitSystem).crop_species ?? null,
+    [crop, initialDraft, unitSystem],
   );
   const loadedSpeciesScientificName = formData.crop_species != null
     && formData.crop_species === loadedSpeciesId
@@ -605,9 +614,9 @@ export function CropForm({
       return undefined;
     }
     const fieldList = Array.isArray(fields) ? fields : [fields];
-    const active = fieldList.some((field) => getVarietyOwnValueSource(formData, selectedSpeciesCrop, field) === 'ownValue');
+    const active = fieldList.some((field) => getVarietyOwnValueSource(formData, selectedSpeciesCrop, field, measurements) === 'ownValue');
     return active ? varietySpecificFieldHighlightSx : undefined;
-  }, [selectedSpeciesCrop, formData]);
+  }, [selectedSpeciesCrop, formData, measurements]);
   const getTimingWindowKindHighlightSx = useCallback((kind: TimingWindowKind) => {
     if (!selectedSpeciesCrop || !formData.variety) {
       return undefined;
@@ -752,7 +761,7 @@ export function CropForm({
 
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    const nextInitial = buildInitialFormData(crop, initialDraft);
+    const nextInitial = buildInitialFormData(crop, initialDraft, unitSystem);
     setFormData(nextInitial);
     const nextParent = !isProjectForm || (isProjectForm && formKind === 'variety' && Boolean(nextInitial.crop_species))
       ? (cropsRef.current ? findSpeciesCrop(nextInitial as Crop, cropsRef.current as Crop[]) : null)
@@ -786,7 +795,7 @@ export function CropForm({
     resetSupplierEntries(nextInitial.supplier_data?.length ?? 0);
     isSavingRef.current = false;
     setUserInteracted(false);
-  }, [crop, formKind, initialDraft, isProjectForm, resetSupplierEntries]);
+  }, [crop, formKind, initialDraft, isProjectForm, resetSupplierEntries, unitSystem]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
@@ -845,8 +854,13 @@ export function CropForm({
     const planningType = (isPlanningType(draft.planning_type) ? draft.planning_type : inheritedPlanningType) ?? '';
     const result = validateCrop({ ...draft, planning_type: planningType }, t, mode, requireVariety, seedRateUnitConstraints);
     const canopy = draft.estimated_canopy_diameter_m;
-    if (canopy != null && !(Number(canopy) >= 0.01 && Number(canopy) <= 99999.99)) {
-      result.errors.estimated_canopy_diameter_m = t('fields:individualPlants.canopyInvalid');
+    if (canopy != null && !(Number(canopy) >= CANOPY_MIN_M && Number(canopy) <= 99999.99)) {
+      const limit = formatLocalizedNumber(
+        toDisplayLimit(CANOPY_MIN_M, 'min', 'length', unitSystem), measurements.locale,
+      );
+      result.errors.estimated_canopy_diameter_m = t('form.canopyDiameterError', {
+        limit: `${limit} ${measurements.unit('length')}`,
+      });
       result.isValid = false;
     }
     const ownStandingTime = draft.standing_time_years;
@@ -867,7 +881,7 @@ export function CropForm({
     setErrors(result.errors);
     setIsValid(result.isValid);
     return result;
-  }, [crop, hasSubmitted, inheritedPlanningType, inheritedStandingTime, otherSupplierOffers, requireVariety, seedRateUnitConstraints, showSupplierDataSection, t]);
+  }, [crop, hasSubmitted, measurements, unitSystem, inheritedPlanningType, inheritedStandingTime, otherSupplierOffers, requireVariety, seedRateUnitConstraints, showSupplierDataSection, t]);
 
   useEffect(() => {
     if (!isProjectForm) {
@@ -1024,6 +1038,7 @@ export function CropForm({
       pinnedLibraryValues: crop?.library_pinned_values ?? {},
       onPinnedFieldsChange: (pinned) => handleChange('library_pinned_fields', pinned),
       t,
+      measurements,
     });
   };
 
@@ -1056,7 +1071,7 @@ export function CropForm({
   ) => {
     setPublicCropSearchTerm(getPublicCropDraftName(publicCrop));
     setLibraryEntryPickedInDialog(true);
-    const draft = buildDraftFromPublicCrop(publicCrop);
+    const draft = buildDraftFromPublicCrop(publicCrop, unitSystem);
     if (!tabTouchedByUserRef.current && isPlanningType(draft.planning_type)) {
       setActivePlanningTab(draft.planning_type);
     }
@@ -1076,7 +1091,7 @@ export function CropForm({
       validateAndSet(updated);
       return updated;
     });
-  }, [validateAndSet]);
+  }, [unitSystem, validateAndSet]);
 
   const handlePublicCropSelect = useCallback((publicCrop: PublicCrop | null) => {
     if (!publicCrop) {
@@ -1129,13 +1144,13 @@ export function CropForm({
    * The link itself is created with the crop (`link_public_crop`).
    */
   const linkLibraryEntry = useCallback((entry: PublicCrop) => {
-    const { fills, conflicts } = planLibraryLink(formData, buildDraftFromPublicCrop(entry));
+    const { fills, conflicts } = planLibraryLink(formData, buildDraftFromPublicCrop(entry, unitSystem), measurements);
     if (conflicts.length > 0) {
       setLibraryLinkConflict({ entry, fills, changes: conflicts, choices: buildDefaultSyncChoices(conflicts) });
       return;
     }
     finishLibraryLink(entry, fills);
-  }, [finishLibraryLink, formData]);
+  }, [finishLibraryLink, formData, measurements, unitSystem]);
 
   const handleConfirmLibraryLinkConflict = useCallback(() => {
     if (!libraryLinkConflict) return;
@@ -1402,7 +1417,7 @@ export function CropForm({
       && !hasExternalChanges
       && !companionRows.dirty
       && !hasInvalidRotationBreak
-      && !hasEffectiveCropFormChanges(buildInitialFormData(crop, initialDraft), formData)
+      && !hasEffectiveCropFormChanges(buildInitialFormData(crop, initialDraft, unitSystem), formData, measurements)
     ) {
       onCancel();
       return;
@@ -1484,13 +1499,20 @@ export function CropForm({
       // crop (including future crop edits) instead of freezing a duplicate copy
       // of today's crop values.
       const inheritanceBaseline = isEdit ? buildInheritedValueBaseline(crop) : initialDraft;
+      const storedData = keepStoredMeasurements(
+        await withStoredMeasurements(
+          formData, buildInitialFormData(crop, initialDraft, unitSystem), pendingLibraryLink, measurements,
+        ),
+        inheritanceBaseline,
+        measurements,
+      );
       const strippedData = inheritanceBaseline
         ? stripValuesMatchingBaseline(
-          formData,
+          storedData,
           inheritanceBaseline,
           (field) => emptyInheritableValue(field, inheritanceBaseline[field]),
         )
-        : formData;
+        : storedData;
       // Per kind, the same for timing windows: a kind still equal to the
       // inherited (or prefilled) windows stays inherited. Both tabs stay in
       // sync, so harvest windows edited in the single-cycle tab are always kept.
@@ -2093,6 +2115,7 @@ export function CropForm({
                 onChoicesChange={(choices) => setLibraryLinkConflict((prev) => (prev ? { ...prev, choices } : prev))}
                 requiresModeration={false}
                 keepMineLocally
+                cropValues={{ ...formData }}
               />
             </Box>
           ) : null}

@@ -12,6 +12,7 @@ import {
   setLibraryPinGroup,
   type LibraryPinFormField,
 } from './libraryFieldPin';
+import type { Measurements } from '../utils/measurements';
 
 /** What a section needs to render one pinned field; `null` when the field is not pinned. */
 export interface LibraryFieldPinProps {
@@ -36,6 +37,7 @@ interface BuildLibraryFieldPinPropsOptions {
   pinnedLibraryValues: Readonly<Record<string, unknown>>;
   onPinnedFieldsChange: (pinned: string[]) => void;
   t: TFunction;
+  measurements: Measurements;
 }
 
 /**
@@ -51,6 +53,7 @@ export function buildLibraryFieldPinProps({
   pinnedLibraryValues,
   onPinnedFieldsChange,
   t,
+  measurements,
 }: BuildLibraryFieldPinPropsOptions): LibraryFieldPinProps | null {
   const modelFields = getLibraryPinModelFields(field);
   if (!modelFields.every((modelField) => pinnableFields.includes(modelField))) {
@@ -63,7 +66,9 @@ export function buildLibraryFieldPinProps({
     return null;
   }
   const pinnedFields = formData.library_pinned_fields ?? [];
-  const libraryValue = getLibraryPinnedValueLabel(pinnedLibraryValues, field, t);
+  const libraryValue = getLibraryPinnedValueLabel(
+    pinnedLibraryValues, field, t, measurements, formData as Record<string, unknown>,
+  );
   const button = (
     <LibraryPinButton
       libraryValue={libraryValue}

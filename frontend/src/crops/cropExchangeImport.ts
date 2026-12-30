@@ -12,6 +12,7 @@ import { CROP_EXPORT_SCHEMA_VERSION } from './exportUtils';
 import { normalizeEnumValueForLookup, normalizeHeaderForLookup } from './spreadsheetColumns';
 import { cropIdentityKey, cropIdentityLabel, normalizeSupplierIdentity } from './exchangeIdentity';
 import type { PortableOffer, PortablePackage } from './supplierOffers';
+import { cropFileLabel } from './cropFileLabels';
 
 /**
  * Reads the supplier data and package sizes of a portable crop export and
@@ -97,7 +98,7 @@ const labelLookup = (columns: readonly ExchangeColumn[], translators: T[], legac
   const lookup = new Map<string, string>();
   for (const t of translators) {
     for (const column of columns) {
-      lookup.set(normalizeHeaderForLookup(t(column.headerKey)), column.key);
+      lookup.set(normalizeHeaderForLookup(cropFileLabel(t, column.headerKey)), column.key);
       if (legacy && LEGACY_HEADER_KEYS[column.key]) lookup.set(normalizeHeaderForLookup(t(LEGACY_HEADER_KEYS[column.key])), column.key);
     }
     for (const [key, headerKey] of Object.entries(NAVIGATION_HEADER_KEYS)) {
@@ -777,7 +778,7 @@ export const formatExchangeIssue = (issue: ExchangeIssue, t: T): string => {
   };
   const table = issue.table in tableKeys ? t(tableKeys[issue.table]) : issue.table;
   const fieldLabelKey = issue.field ? (issue.fieldLabelKey ?? FIELD_LABEL_KEYS.get(issue.field)) : undefined;
-  const field = issue.heading ?? (fieldLabelKey ? t(fieldLabelKey) : (issue.field ?? ''));
+  const field = issue.heading ?? (fieldLabelKey ? cropFileLabel(t, fieldLabelKey) : (issue.field ?? ''));
   // The edited-entries message names the source, which the issue holds as a state code.
   const value = issue.code === 'plant_health_edited' && issue.value && issue.value in PLANT_HEALTH_STATE_LABELS
     ? t(PLANT_HEALTH_STATE_LABELS[issue.value as keyof typeof PLANT_HEALTH_STATE_LABELS]) : issue.value;

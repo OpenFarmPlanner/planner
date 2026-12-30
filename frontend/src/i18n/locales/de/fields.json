@@ -670,7 +670,6 @@
     "canopy": "Pflanzendurchmesser (m)",
     "canopyDiameter": "Pflanzendurchmesser ({{unit}})",
     "resetCanopy": "Auf Standardwert zurücksetzen ({{distance}} {{unit}})",
-    "canopyInvalid": "Gib einen Wert ab 0,01 m ein oder lass das Feld leer.",
     "canopyMinimum": "Gib einen Wert ab {{min}} ein oder lass das Feld leer.",
     "spacing": "Empfohlener Pflanzabstand: {{distance}} {{unit}}",
     "rowSpacingReference": "Empfohlener Reihenabstand: {{distance}} {{unit}}",

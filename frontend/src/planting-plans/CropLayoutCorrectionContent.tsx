@@ -80,7 +80,7 @@ export function CropLayoutCorrectionContent({ preview, planId }: {
         </Typography>)}
         {work.harvests.items.map(harvest => <Typography component="li" key={`harvest-${harvest.id}`} variant="body2">
           {t(`${prefix}.corrections.harvest`, {
-            date: date(harvest.date), quantity: formatHarvestQuantity(harvest.quantity, harvest.unit, locale, tHarvests),
+            date: date(harvest.date), quantity: formatHarvestQuantity(harvest.quantity, harvest.unit, locale, tHarvests, measurements),
           })}
         </Typography>)}
         {work.losses.items.map(loss => <Typography component="li" key={`loss-${loss.id}`} variant="body2">

@@ -7,6 +7,7 @@ import { buildProjectDownloadFilename } from '../utils/downloadFilename';
 import { domainFieldLabels, domainLabels, fieldLabels } from './projectExportLabels';
 import { projectValueLabels } from './projectExportValues';
 import { metricUnit } from '../utils/measurements';
+import type { MeasurementKind } from '../utils/measurementConversion';
 
 interface Column {
   key: string;
@@ -94,6 +95,13 @@ interface OutputColumn {
   reference: boolean;
 }
 
+/** The measurement of a stored column, by the unit its name ends with. */
+const columnKind = (key: string): MeasurementKind => {
+  if (key.endsWith('_sqm')) return 'area';
+  if (key.endsWith('_c')) return 'temperature';
+  return key.endsWith('_g') ? 'smallWeight' : 'length';
+};
+
 export function projectSheets(dataset: ProjectDataset, format: TabularFormat, t: Translate): TabularSheet[] {
   const names = recordNames(dataset.domains);
   const domainName = (key: string) => t(domainLabels[key] ?? `projectInvitations:tabular.domain.${key}`);
@@ -103,7 +111,7 @@ export function projectSheets(dataset: ProjectDataset, format: TabularFormat, t:
     const cropKey = HISTORY_FIELD_LABEL_KEYS[key];
     const resolvedCropKey = cropKey ? (cropKey.includes(':') ? cropKey : `crops:${cropKey}`) : null;
     return t(fieldLabels[key] ?? resolvedCropKey ?? `projectInvitations:tabular.field.${key}`, {
-      unit: metricUnit(key.endsWith('_sqm') ? 'area' : 'length', t),
+      unit: metricUnit(columnKind(key), t),
     });
   };
   const local = (key: string) => t(`projectInvitations:tabular.${key}`);

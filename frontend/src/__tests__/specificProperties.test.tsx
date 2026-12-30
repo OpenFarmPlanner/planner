@@ -12,6 +12,7 @@ import { buildSpreadsheetFile } from '../crops/spreadsheetFile';
 import { buildSpecificPropertyPreviewErrors, mapImportErrors } from '../pages/cropsPageUtils';
 import { formatImportFailure } from '../pages/cropsImportUtils';
 import { parseSpreadsheetFile } from '../crops/spreadsheetImport';
+import { testMeasurements } from './helpers/measurements';
 
 const t = (key: string) => key;
 const profile = 'solanum_tuberosum';
@@ -58,12 +59,12 @@ describe('crop-specific properties', () => {
     const values = { cooking_type: 'waxy', maturity_group: 'early' };
     expect(hasEffectiveCropFormChanges({ specific_properties: values }, {
       specific_properties: { maturity_group: 'early', cooking_type: 'waxy' },
-    })).toBe(false);
-    expect(hasEffectiveCropFormChanges({}, { specific_properties: values })).toBe(true);
+    }, testMeasurements())).toBe(false);
+    expect(hasEffectiveCropFormChanges({}, { specific_properties: values }, testMeasurements())).toBe(true);
     const crop = { name: 'Potato', specific_property_profile: profile, specific_properties: values } as Crop;
     expect(validateCrop(crop, t).errors['specific_properties.cooking_type']).toBeUndefined();
     expect(validateCrop({ ...crop, specific_property_profile: '' }, t).errors['specific_properties.cooking_type']).toBeDefined();
-    const draft = publicCropToCropFormData({ id: 1, ...crop, growth_duration_days: 120 } as PublicCrop);
+    const draft = publicCropToCropFormData({ id: 1, ...crop, growth_duration_days: 120 } as PublicCrop, 'metric');
     const payload = buildPublicCropUpdatePayload(draft, 1);
     expect(payload.specific_properties).toEqual(values);
     expect(payload.growth_duration_days).toBe(120);

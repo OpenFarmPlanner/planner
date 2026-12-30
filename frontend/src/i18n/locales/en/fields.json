@@ -670,7 +670,6 @@
     "canopy": "Plant diameter (m)",
     "canopyDiameter": "Plant diameter ({{unit}})",
     "resetCanopy": "Reset to default ({{distance}} {{unit}})",
-    "canopyInvalid": "Enter at least 0.01 m or leave the field empty.",
     "canopyMinimum": "Enter at least {{min}} or leave the field empty.",
     "spacing": "Recommended plant spacing: {{distance}} {{unit}}",
     "rowSpacingReference": "Recommended row spacing: {{distance}} {{unit}}",

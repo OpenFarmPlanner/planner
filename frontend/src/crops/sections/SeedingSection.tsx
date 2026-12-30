@@ -10,6 +10,10 @@ import { getSeedRateValueInputProps } from '../seedRateConstraints';
 import { FieldInfoButton } from '../FieldInfoButton';
 import { buildFieldEndAdornment } from '../fieldEndAdornment';
 import { CROP_DECIMAL_INPUT_FORMAT_OPTIONS } from '../validation';
+import { useMeasurements } from '../../hooks/useMeasurements';
+import { MeasurementField } from '../../components/inputs/MeasurementField';
+import { seedRateKind, withSwitchedUnit } from '../cropMeasurements';
+import { formatSeedUnitLabel } from '../cropDetailFormatters';
 
 interface SeedingSectionProps {
   formData: Partial<Crop>;
@@ -26,12 +30,8 @@ interface SeedingSectionProps {
   showSeedSafetyMargin?: boolean;
 }
 
-const seedRateUnitOptions: Array<{ value: SeedRateUnit; labelKey: string }> = [
-  { value: 'g_per_m2', labelKey: 'detail.seedUnits.gPerSqm' },
-  { value: 'g_per_lfm', labelKey: 'detail.seedUnits.gPerRunningMeter' },
-  { value: 'seeds_per_m2', labelKey: 'detail.seedUnits.seedsPerSqm' },
-  { value: 'seeds_per_lfm', labelKey: 'detail.seedUnits.seedsPerRunningMeter' },
-  { value: 'seeds_per_plant', labelKey: 'detail.seedUnits.seedsPerPlant' },
+const SEED_RATE_UNITS: readonly SeedRateUnit[] = [
+  'g_per_m2', 'g_per_lfm', 'seeds_per_m2', 'seeds_per_lfm', 'seeds_per_plant',
 ];
 
 const toSeedRateUnitSelectValue = (value: unknown): SeedRateUnit | '' => {
@@ -69,21 +69,33 @@ function SeedRateBlock({
   const rateHighlightSx = getFieldHighlightSx?.([valueField, unitField]);
   const selectedUnit = toSeedRateUnitSelectValue(formData[unitField]);
   const valueInputProps = getSeedRateValueInputProps(selectedUnit || null, seedRateUnitConstraints);
+  const measurements = useMeasurements();
+  // A metric project shows every rate as stored, so one field serves all units.
+  const kind = measurements.system === 'metric' ? null : seedRateKind(selectedUnit);
+  const value = formData[valueField];
+  const changeUnit = (unit: SeedRateUnit | null) => {
+    if (typeof value === 'number') {
+      const switched = withSwitchedUnit(value, kind, seedRateKind(unit), measurements);
+      if (switched !== value) onChange(valueField, switched);
+    }
+    onChange(unitField, unit as Crop[typeof unitField]);
+  };
+  const valueFieldProps = {
+    sx: mergeVarietyFieldSx(formGridFieldSx, rateHighlightSx),
+    'data-demand-field': valueField,
+    label: t('form.seedAmountLabel'),
+    value,
+    onValueChange: (entered: number | null) => onChange(valueField, entered),
+    error: Boolean(errors[valueField]),
+    helperText: errors[valueField],
+    slotProps: { htmlInput: valueInputProps },
+  };
 
   return (
     <>
       <Typography variant="subtitle1">{title}</Typography>
       <Box sx={formGridSx}>
-        <LocalizedDecimalField
-          sx={mergeVarietyFieldSx(formGridFieldSx, rateHighlightSx)}
-          data-demand-field={valueField}
-          label={t('form.seedAmountLabel')}
-          value={formData[valueField]}
-          onValueChange={(value) => onChange(valueField, value)}
-          error={Boolean(errors[valueField])}
-          helperText={errors[valueField]}
-          slotProps={{ htmlInput: valueInputProps }}
-        />
+        {kind ? <MeasurementField key={kind} kind={kind} {...valueFieldProps} /> : <LocalizedDecimalField {...valueFieldProps} />}
 
         <FormControl data-demand-field={unitField} sx={mergeVarietyFieldSx(formGridFieldSx, rateHighlightSx)} error={Boolean(errors[unitField])}>
           <InputLabel id={`crop-${unitField}-label`} shrink>{t('form.seedUnitLabel')}</InputLabel>
@@ -93,7 +105,7 @@ function SeedRateBlock({
             value={toSeedRateUnitSelectValue(formData[unitField])}
             label={t('form.seedUnitLabel')}
             aria-describedby={errors[unitField] ? `crop-${unitField}-error` : undefined}
-            onChange={(e) => onChange(unitField, (e.target.value || null) as Crop[typeof unitField])}
+            onChange={(e) => changeUnit((e.target.value || null) as SeedRateUnit | null)}
             renderValue={(selected) => {
               if (!selected) {
                 return (
@@ -102,13 +114,12 @@ function SeedRateBlock({
                   </Typography>
                 );
               }
-              const selectedOption = seedRateUnitOptions.find((option) => option.value === selected);
-              return selectedOption ? t(selectedOption.labelKey) : '';
+              return SEED_RATE_UNITS.includes(selected) ? formatSeedUnitLabel(selected, t, measurements) : '';
             }}
             displayEmpty
           >
-            {seedRateUnitOptions.map((option) => (
-              <MenuItem key={option.value} value={option.value}>{t(option.labelKey)}</MenuItem>
+            {SEED_RATE_UNITS.map((unit) => (
+              <MenuItem key={unit} value={unit}>{formatSeedUnitLabel(unit, t, measurements)}</MenuItem>
             ))}
           </Select>
           {errors[unitField] ? (

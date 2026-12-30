@@ -17,6 +17,7 @@ import {
   type CropLibraryActionKind,
 } from './cropLibraryAction';
 import { getPinnedFieldLabels } from './libraryFieldPin';
+import { useMeasurements } from '../hooks/useMeasurements';
 
 function chipIcon(kind: CropLibraryActionKind) {
   if (kind === 'updateRejected') return <SyncDisabledOutlinedIcon fontSize="small" />;
@@ -58,10 +59,11 @@ export function CropLibraryActionButton({
   isPublishing,
 }: CropLibraryActionButtonProps) {
   const { t } = useTranslation('crops');
+  const measurements = useMeasurements();
   const action = resolveCropLibraryAction(crop, controller);
   const label = resolveCropLibraryLabel(action, t);
   const baseTooltip = resolveCropLibraryTooltip(action, crop, t);
-  const pinnedLabels = getPinnedFieldLabels(crop, t);
+  const pinnedLabels = getPinnedFieldLabels(crop, t, measurements);
   // "Aktuell" with pins: the pinned differences are deliberate, so say which.
   const tooltip = action.kind === 'upToDate' && pinnedLabels.length > 0
     ? `${baseTooltip} ${t('library.pin.statusTooltip', { fields: pinnedLabels.join(', ') })}`

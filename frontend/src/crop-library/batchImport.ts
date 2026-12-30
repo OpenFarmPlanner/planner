@@ -7,9 +7,11 @@ import {
   type CropLinkCandidate,
 } from '../crops/importTargetPreselection';
 import { isCropSpeciesPending } from '../crops/cropSpeciesPending';
-import { buildSafeImportSyncChoices, splitSyncChoices } from '../crops/publicCropSync';
+import { buildSafeImportSyncChoices, isPullBlocked, splitSyncChoices } from '../crops/publicCropSync';
 import { isEmptyPublicValue } from './components/publicCropLibrary/formatters';
 import { loadImportEntryPreviews } from './importVarietyPreviews';
+import type { Measurements } from '../utils/measurements';
+import { splitRoundingDifferences } from '../crops/cropMeasurements';
 
 export { BATCH_IMPORT_REVIEW_REASON_KEYS, isOfficialNameCanonicalization, type BatchImportReviewReason };
 
@@ -83,7 +85,9 @@ function isUnambiguousBatchCandidate(
   );
 }
 
-async function previewEntry(crop: PublicCrop, checkProject: () => void): Promise<BatchImportEntry> {
+async function previewEntry(
+  crop: PublicCrop, checkProject: () => void, measurements: Measurements,
+): Promise<BatchImportEntry> {
   const entry: BatchImportEntry = {
     crop, candidates: [], defaultDecision: null, copyDecision: null, differences: null, comparedFields: [],
   };
@@ -99,7 +103,10 @@ async function previewEntry(crop: PublicCrop, checkProject: () => void): Promise
   if (candidates.length !== 1 || !isUnambiguousBatchCandidate(candidate)) return entry;
 
   checkProject();
-  const { data: preview } = await cropAPI.publicSyncPreview(candidate.id, crop.id);
+  const { data } = await cropAPI.publicSyncPreview(candidate.id, crop.id);
+  const { visible, rounding } = splitRoundingDifferences(data.changes, measurements);
+  const preview = { ...data, changes: visible };
+  const roundingFields = rounding.filter(change => !change.pinned && !isPullBlocked(change)).map(change => change.field);
   const choices = buildSafeImportSyncChoices(preview.changes, 'link');
   for (const change of preview.changes) {
     if (isOfficialNameCanonicalization(candidate, change)) {
@@ -115,7 +122,7 @@ async function previewEntry(crop: PublicCrop, checkProject: () => void): Promise
   const { pullFields, pinFields } = splitSyncChoices(preview.changes, choices, { allowLocal: true });
   const defaultDecision: PublicCropImportDecision = {
     ...automaticLink(crop), target_id: candidate.id, expected_updated_at: preview.crop_updated_at,
-    pull_fields: pullFields, pin_fields: pinFields,
+    pull_fields: [...pullFields, ...roundingFields], pin_fields: pinFields,
   };
   const copyChoices = buildSafeImportSyncChoices(preview.changes, 'copy');
   // The one-time copy never writes a project value into the library, so "mine" fields are not pulled either.
@@ -128,6 +135,7 @@ async function previewEntry(crop: PublicCrop, checkProject: () => void): Promise
 
 export async function loadBatchImportPreview(
   parents: PublicCrop[], includeVarieties: boolean, checkProject: () => void, onProgress: (count: number) => void,
+  measurements: Measurements,
 ): Promise<BatchImportPreview> {
   checkProject();
   const { results } = await publicCropAPI.listAll();
@@ -156,7 +164,7 @@ export async function loadBatchImportPreview(
   if (groups.some(group => group.length > MAX_GROUP_ENTRIES) || entries.length > MAX_BATCH_ENTRIES) {
     throw new BatchImportLimitError();
   }
-  const previews = await loadImportEntryPreviews(entries, crop => previewEntry(crop, checkProject), checkProject, onProgress);
+  const previews = await loadImportEntryPreviews(entries, crop => previewEntry(crop, checkProject, measurements), checkProject, onProgress);
   return { id: Symbol(), groups: groups.map(group => group.map(crop => previews.get(crop.id)!)), unavailable };
 }
 

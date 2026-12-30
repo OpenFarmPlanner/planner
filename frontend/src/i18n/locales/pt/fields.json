@@ -690,7 +690,6 @@
     "canopy": "Diâmetro da planta (m)",
     "canopyDiameter": "Diâmetro da planta ({{unit}})",
     "resetCanopy": "Repor o valor predefinido ({{distance}} {{unit}})",
-    "canopyInvalid": "Introduza pelo menos 0,01 m ou deixe o campo em branco.",
     "canopyMinimum": "Introduza pelo menos {{min}} ou deixe o campo em branco.",
     "spacing": "Distância de plantação recomendada: {{distance}} {{unit}}",
     "rowSpacingReference": "Espaçamento recomendado entre linhas: {{distance}} {{unit}}",

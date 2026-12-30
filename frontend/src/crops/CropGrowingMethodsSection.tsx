@@ -37,6 +37,7 @@ import {
   windowsOfKind,
 } from './timingWindows';
 import { getEffectiveCropValue } from './varietyValueSource';
+import { useMeasurements } from '../hooks/useMeasurements';
 
 const VALUE_FIELDS = [
   ['growth_duration_days', 'crops:growingMethods.values.growth', 'days'],
@@ -71,6 +72,7 @@ function methodKinds(crop: Crop, method: CropGrowingMethod): KindWindows[] {
 
 function MethodSummary({ crop, method }: { crop: Crop; method: CropGrowingMethod }) {
   const { t } = useTranslation(['crops', 'common', 'hierarchy']);
+  const measurements = useMeasurements();
   const kinds = methodKinds(crop, method);
   const year = new Date().getFullYear();
   const annualHarvest = perennialAnnualHarvestYearSegments(crop, year);
@@ -91,7 +93,9 @@ function MethodSummary({ crop, method }: { crop: Crop; method: CropGrowingMethod
         <Box sx={factsSx}>
           {values.map(([field, labelKey, unit]) => (
             <Fact key={field} label={t(labelKey)}
-              value={`${unit === 'days' ? formatNumber(method[field], t) : formatDistance(method[field], t)} ${t(`crops:detail.units.${unit}`)}`} />
+              value={unit === 'days'
+                ? `${formatNumber(method[field], t)} ${t('crops:detail.units.days')}`
+                : `${formatDistance(method[field], t, measurements)} ${measurements.unit('smallLength')}`} />
           ))}
         </Box>
       ) : null}

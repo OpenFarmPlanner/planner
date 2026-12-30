@@ -3,8 +3,10 @@ import { Box, Button, Paper, Table, TableBody, TableCell, TableContainer, TableH
 import { visuallyHidden } from '@mui/utils';
 import type { YieldComparisonCropRate, YieldComparisonCropYield, YieldComparisonSeason } from '../api/types';
 import { formatYieldPerAreaValue } from '../harvests/harvestDisplay';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
 import { formatSeasonPeriod } from '../seasons/formatSeasonDate';
+import type { Measurements } from '../utils/measurements';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 import { projectViewStateKey, readStoredViewState, writeStoredViewState } from '../utils/viewStateStorage';
 import type { YieldComparisonCropGroup } from './yieldComparisonFilters';
@@ -53,7 +55,7 @@ function sortedCrops(rows: CropRow[], key: SortKey, order: SortOrder, locale: st
   });
 }
 
-function RateCell({ rate, locale }: { rate: YieldComparisonCropRate; locale: string }) {
+function RateCell({ rate, locale, measurements }: { rate: YieldComparisonCropRate; locale: string; measurements: Measurements }) {
   const { t } = useTranslation('yieldOverview');
   if (rate.value === null) {
     const label = rate.status === 'unassigned' ? t('cropYields.unassigned')
@@ -62,7 +64,7 @@ function RateCell({ rate, locale }: { rate: YieldComparisonCropRate; locale: str
       <Typography component="span" variant="caption" color="text.secondary"
         sx={rate.status === 'missing' ? visuallyHidden : { display: 'block' }}>{label}</Typography></>;
   }
-  const text = `${formatYieldPerAreaValue(rate.value, locale, rate.below_resolution)} kg/m²`;
+  const text = `${formatYieldPerAreaValue(rate.value, locale, rate.below_resolution, measurements)} ${measurements.unit('yieldPerArea')}`;
   return <>
     {rate.status === 'estimated' ? t('comparison.estimated', { value: text }) : text}
     {rate.partial && <Typography component="div" variant="caption" color="text.secondary">
@@ -80,6 +82,7 @@ export function YieldCropMatrix({ projectId, crops, seasons, groups, locale, onO
   onOpen: (crop: CropRow) => void;
 }) {
   const { t } = useTranslation('yieldOverview');
+  const measurements = useMeasurements();
   const titleId = useId();
   const sortKey = projectViewStateKey(SORT_STORAGE_PREFIX, projectId);
   const [sortState, setSortState] = useState<{ key: string | undefined; value: CropSort }>(() => ({
@@ -119,7 +122,7 @@ export function YieldCropMatrix({ projectId, crops, seasons, groups, locale, onO
   return <Paper variant="outlined" sx={{ minWidth: 0 }}>
     <Box sx={{ px: 1.5, pt: 1.25, pb: 0.5 }}>
       <Typography id={titleId} component="h2" variant="subtitle1" sx={{ fontWeight: 600 }}>
-        {t('cropYields.title')}
+        {t('cropYields.title', { unit: measurements.unit('area') })}
       </Typography>
     </Box>
     <TableContainer tabIndex={0} role="region" aria-labelledby={titleId}>
@@ -144,7 +147,7 @@ export function YieldCropMatrix({ projectId, crops, seasons, groups, locale, onO
               {row.label}
             </Button>
           </TableCell>
-          {row.rates.map(rate => <TableCell key={rate.season_id}><RateCell rate={rate} locale={locale} /></TableCell>)}
+          {row.rates.map(rate => <TableCell key={rate.season_id}><RateCell rate={rate} locale={locale} measurements={measurements} /></TableCell>)}
           <TableCell>{row.trend === null ? <><Box component="span" aria-hidden>–</Box>
             <Box component="span" sx={visuallyHidden}>{t('cropYields.noTrend')}</Box></> : <>
             {formatLocalizedNumber(Number(row.trend.change), locale, {

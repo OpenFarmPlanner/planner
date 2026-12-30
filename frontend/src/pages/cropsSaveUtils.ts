@@ -15,6 +15,8 @@ import {
 } from '../crops/enumNormalization';
 import { VARIETY_INHERITABLE_FIELDS } from '../crops/varietyValueSource';
 import { arePublicValuesEqual } from '../crop-library/components/publicCropLibrary/formatters';
+import type { Measurements } from '../utils/measurements';
+import { keepStoredMeasurements } from '../crops/cropMeasurements';
 
 export type CropSavePayload = Crop & {
   supplier_id?: number | null;
@@ -79,8 +81,13 @@ const NON_INHERITED_LIBRARY_FIELDS = new Set<string>(['cultivation_type', 'culti
  * inheriting them instead of freezing a copy. Values the user chose to keep
  * as their own stay on the Sorte.
  */
-export function omitInheritedLibraryValues(crop: Crop, libraryValues: Partial<Crop> | undefined): Crop {
-  if (!libraryValues) return crop;
+export function omitInheritedLibraryValues(
+  enteredCrop: Crop,
+  libraryValues: Partial<Crop> | undefined,
+  measurements: Measurements,
+): Crop {
+  if (!libraryValues) return enteredCrop;
+  const crop = keepStoredMeasurements(enteredCrop, libraryValues, measurements);
   const result: Crop = { ...crop };
   Object.entries(libraryValues).forEach(([field, value]) => {
     if (!NON_INHERITED_LIBRARY_FIELDS.has(field) && arePublicValuesEqual(crop[field as keyof Crop], value)) {

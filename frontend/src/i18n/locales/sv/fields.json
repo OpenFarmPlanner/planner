@@ -670,7 +670,6 @@
     "canopy": "Plantans diameter (m)",
     "canopyDiameter": "Plantans diameter ({{unit}})",
     "resetCanopy": "Återställ till standardvärdet ({{distance}} {{unit}})",
-    "canopyInvalid": "Ange minst 0,01 m eller lämna fältet tomt.",
     "canopyMinimum": "Ange minst {{min}} eller lämna fältet tomt.",
     "spacing": "Rekommenderat plantavstånd: {{distance}} {{unit}}",
     "rowSpacingReference": "Rekommenderat radavstånd: {{distance}} {{unit}}",

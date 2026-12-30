@@ -300,7 +300,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
     { label: t('columns.planningType'), value: t(`planningTypes.${planPlanningType(loadedPlan)}`) },
   ].filter(row => row.value) : [];
   const expectedHarvestText = loadedPlan
-    ? formatExpectedHarvest(loadedPlan.expected_harvest, locale, tHarvest)
+    ? formatExpectedHarvest(loadedPlan.expected_harvest, locale, tHarvest, measurements)
     : null;
   const expectedHarvestBlockers = loadedPlan
     ? formatExpectedHarvestBlockers(loadedPlan.expected_harvest, tYieldOverview)

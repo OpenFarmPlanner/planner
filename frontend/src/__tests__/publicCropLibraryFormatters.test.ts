@@ -21,8 +21,8 @@ import {
   formatDays,
   formatDiscussionPreview,
   formatLocalizedNumber,
-  formatMetersAsCentimeters,
-  formatMetersRangeAsCentimeters,
+  formatSpacingInMeters,
+  formatDepthRangeInMeters,
   formatPublicCropValue,
   formatPublicCropValueInFormUnits,
   getCommentTimestamp,
@@ -41,6 +41,7 @@ import {
   parsePublicCropId,
   storePublicCropLibraryViewState,
 } from '../crop-library/components/publicCropLibrary/formatters';
+import { testMeasurements } from './helpers/measurements';
 
 const t = i18n.getFixedT('de', 'crops') as TFunction;
 
@@ -364,30 +365,30 @@ describe('formatDays', () => {
 
 describe('formatMetersRangeAsCentimeters', () => {
   it('shows one depth once and a range as from–to', () => {
-    expect(formatMetersRangeAsCentimeters(0.02, 0.02, 'de', t)).toBe('2 cm');
-    expect(formatMetersRangeAsCentimeters(0.005, 0.01, 'de', t)).toBe('0,5–1 cm');
-    expect(formatMetersRangeAsCentimeters(null, 0.03, 'de', t)).toBe('bis 3 cm');
-    expect(formatMetersRangeAsCentimeters(null, null, 'de', t)).toBe('—');
+    expect(formatDepthRangeInMeters(0.02, 0.02, t, testMeasurements('metric', 'de'))).toBe('2 cm');
+    expect(formatDepthRangeInMeters(0.005, 0.01, t, testMeasurements('metric', 'de'))).toBe('0,5–1 cm');
+    expect(formatDepthRangeInMeters(null, 0.03, t, testMeasurements('metric', 'de'))).toBe('bis 3 cm');
+    expect(formatDepthRangeInMeters(null, null, t, testMeasurements('metric', 'de'))).toBe('—');
   });
 });
 
 describe('formatMetersAsCentimeters', () => {
   it('converts from the stored metres to the centimetres users think in', () => {
-    expect(formatMetersAsCentimeters(0.25, 'de', '—')).toBe('25 cm');
+    expect(formatSpacingInMeters(0.25, '—', testMeasurements('metric', 'de'))).toBe('25 cm');
   });
 
   it('rounds to a single decimal rather than showing float noise', () => {
     // 0.3334 m is 33.34 cm; anything beyond one decimal is spurious precision
     // for a bed measurement.
-    expect(formatMetersAsCentimeters(0.3334, 'de', '—')).toBe('33,3 cm');
+    expect(formatSpacingInMeters(0.3334, '—', testMeasurements('metric', 'de'))).toBe('33,3 cm');
   });
 
   it('falls back without a unit for a missing value', () => {
-    expect(formatMetersAsCentimeters(null, 'de', '—')).toBe('—');
+    expect(formatSpacingInMeters(null, '—', testMeasurements('metric', 'de'))).toBe('—');
   });
 
   it('converts zero rather than treating it as missing', () => {
-    expect(formatMetersAsCentimeters(0, 'de', '—')).toBe('0 cm');
+    expect(formatSpacingInMeters(0, '—', testMeasurements('metric', 'de'))).toBe('0 cm');
   });
 });
 
@@ -414,12 +415,12 @@ describe('enum labels', () => {
   });
 
   it('localizes each harvest method', () => {
-    expect(getHarvestMethodLabel('per_plant', t, '—')).toBe('Pro Pflanze');
-    expect(getHarvestMethodLabel('per_sqm', t, '—')).toBe('Pro m²');
+    expect(getHarvestMethodLabel('per_plant', t, '—', testMeasurements())).toBe('Pro Pflanze');
+    expect(getHarvestMethodLabel('per_sqm', t, '—', testMeasurements())).toBe('Pro m²');
   });
 
   it('never renders an unknown harvest method raw', () => {
-    expect(getHarvestMethodLabel('per_hectare' as never, t, '—')).toBe('—');
+    expect(getHarvestMethodLabel('per_hectare' as never, t, '—', testMeasurements())).toBe('—');
   });
 });
 
@@ -507,8 +508,8 @@ describe('getPublicCropFieldLabel', () => {
     for (const field of ['germination_temperature_requirement', 'germination_light_requirement', 'germination_types', 'stratification_days_min']) {
       const expected = translate(`germination.fields.${field}`);
       expect(expected).not.toContain('germination.fields.');
-      expect(getPublicCropComparisonFieldLabel(field, translate)).toBe(expected);
-      expect(getPublicCropFormUnitFieldLabel(field, translate)).toBe(expected);
+      expect(getPublicCropComparisonFieldLabel(field, translate, testMeasurements())).toBe(expected);
+      expect(getPublicCropFormUnitFieldLabel(field, translate, testMeasurements())).toBe(expected);
     }
   });
 
@@ -538,7 +539,7 @@ describe('formatPublicCropValue', () => {
     ['an empty string', ''],
     ['an empty array', []],
   ])('renders %s as the localized empty label', (_label, value) => {
-    expect(formatPublicCropValue('notes', value, t)).toBe('Nicht angegeben');
+    expect(formatPublicCropValue('notes', value, t, testMeasurements())).toBe('Nicht angegeben');
   });
 
   it('names the neighbours of a companion list by kind instead of printing JSON', () => {
@@ -548,28 +549,28 @@ describe('formatPublicCropValue', () => {
       { species: 5, species_name: 'Basilikum', family: null, kind: 'good', reason: 'pest_control', note: '' },
     ];
 
-    expect(formatPublicCropValue('companions', companions, t)).toBe(
+    expect(formatPublicCropValue('companions', companions, t, testMeasurements())).toBe(
       'Gute Nachbarn: Brassicaceae, Basilikum; Schlechte Nachbarn: Kartoffel',
     );
   });
 
   it('renders booleans as Ja and Nein, never as true/false', () => {
-    expect(formatPublicCropValue('needs_support', true, t)).toBe('Ja');
-    expect(formatPublicCropValue('needs_support', false, t)).toBe('Nein');
+    expect(formatPublicCropValue('needs_support', true, t, testMeasurements())).toBe('Ja');
+    expect(formatPublicCropValue('needs_support', false, t, testMeasurements())).toBe('Nein');
   });
 
   it('localizes an enum value for the fields that carry one', () => {
-    expect(formatPublicCropValue('nutrient_demand', 'low', t)).toBe('Schwachzehrer');
-    expect(formatPublicCropValue('nutrient_demand', 'medium', t)).toBe('Mittelzehrer');
-    expect(formatPublicCropValue('nutrient_demand', 'high', t)).toBe('Starkzehrer');
-    expect(formatPublicCropValue('harvest_method', 'per_sqm', t)).toBe('Pro Quadratmeter');
+    expect(formatPublicCropValue('nutrient_demand', 'low', t, testMeasurements())).toBe('Schwachzehrer');
+    expect(formatPublicCropValue('nutrient_demand', 'medium', t, testMeasurements())).toBe('Mittelzehrer');
+    expect(formatPublicCropValue('nutrient_demand', 'high', t, testMeasurements())).toBe('Starkzehrer');
+    expect(formatPublicCropValue('harvest_method', 'per_sqm', t, testMeasurements())).toBe('Pro Quadratmeter');
   });
 
   it('renders the per-cultivation seed rate as readable text, never as JSON', () => {
     const rendered = formatPublicCropValue('seed_rate_by_cultivation', {
       direct_sowing: { unit: 'seeds_per_plant', value: 2 },
       pre_cultivation: { unit: 'seeds_per_plant', value: 1.2 },
-    }, t);
+    }, t, testMeasurements());
     expect(rendered).not.toContain('{');
     expect(rendered).toContain('Direktsaat');
     expect(rendered).toContain('Pflanzung');
@@ -578,35 +579,35 @@ describe('formatPublicCropValue', () => {
   it('leaves a plain text field unlocalized', () => {
     // 'high' is a real enum value elsewhere; on a text field it must be shown
     // verbatim rather than translated as if it were one.
-    expect(formatPublicCropValue('variety', 'high', t)).toBe('high');
+    expect(formatPublicCropValue('variety', 'high', t, testMeasurements())).toBe('high');
   });
 
   it('falls back to the raw value for an enum member with no translation', () => {
-    expect(formatPublicCropValue('nutrient_demand', 'enormous', t)).toBe('enormous');
+    expect(formatPublicCropValue('nutrient_demand', 'enormous', t, testMeasurements())).toBe('enormous');
   });
 
   it('sorts an array before joining, so reordering alone is not a change', () => {
-    expect(formatPublicCropValue('cultivation_types', ['pre_cultivation', 'direct_sowing'], t))
-      .toBe(formatPublicCropValue('cultivation_types', ['direct_sowing', 'pre_cultivation'], t));
+    expect(formatPublicCropValue('cultivation_types', ['pre_cultivation', 'direct_sowing'], t, testMeasurements()))
+      .toBe(formatPublicCropValue('cultivation_types', ['direct_sowing', 'pre_cultivation'], t, testMeasurements()));
   });
 
   it('renders an object as JSON rather than as [object Object]', () => {
-    expect(formatPublicCropValue('seed_packages', { size: 100 }, t)).toBe('{"size":100}');
+    expect(formatPublicCropValue('seed_packages', { size: 100 }, t, testMeasurements())).toBe('{"size":100}');
   });
 
   it('renders false as Nein, not as the empty label', () => {
     // `false` is a real answer; treating it as unset would be wrong.
-    expect(formatPublicCropValue('needs_support', false, t)).not.toBe('Nicht angegeben');
+    expect(formatPublicCropValue('needs_support', false, t, testMeasurements())).not.toBe('Nicht angegeben');
   });
 
   it('renders the backend empty-unit placeholder as the localized empty label', () => {
-    expect(formatPublicCropValue('seed_rate_unit', '-', t)).toBe('Nicht angegeben');
-    expect(formatPublicCropValue('seeding_requirement_type', '-', t)).toBe('Nicht angegeben');
+    expect(formatPublicCropValue('seed_rate_unit', '-', t, testMeasurements())).toBe('Nicht angegeben');
+    expect(formatPublicCropValue('seeding_requirement_type', '-', t, testMeasurements())).toBe('Nicht angegeben');
   });
 
   it('localizes original_language_code and annual_harvest_window in form units', () => {
-    expect(formatPublicCropValueInFormUnits('original_language_code', 'fr', t, 'de-DE')).toBe('Französisch');
-    expect(formatPublicCropValueInFormUnits('annual_harvest_window', '09-01/10-15', t, 'de-DE')).toBe('1.9. – 15.10.');
+    expect(formatPublicCropValueInFormUnits('original_language_code', 'fr', t, testMeasurements('metric', 'de-DE'))).toBe('Französisch');
+    expect(formatPublicCropValueInFormUnits('annual_harvest_window', '09-01/10-15', t, testMeasurements('metric', 'de-DE'))).toBe('1.9. – 15.10.');
   });
 });
 
@@ -699,10 +700,10 @@ describe('plant-health comparison labels and portable identities', () => {
     await loadLanguages([language]);
     const translate = i18n.getFixedT(language, 'crops') as TFunction;
     const id = '00000000-0000-4000-8000-000000000001';
-    expect(getPublicCropComparisonFieldLabel('plant_health', translate)).toBe(translate('plantHealth.label'));
-    expect(getPublicCropFormUnitFieldLabel('plant_health', translate)).toBe(translate('plantHealth.label'));
-    expect(getPublicCropComparisonFieldLabel('pests_diseases', translate)).toBe(translate('plantHealth.notes'));
-    const value = formatPublicCropValue('plant_health', { entries: [{ name: 'Synthetic snapshot', catalogue_identity: id }] }, translate);
+    expect(getPublicCropComparisonFieldLabel('plant_health', translate, testMeasurements())).toBe(translate('plantHealth.label'));
+    expect(getPublicCropFormUnitFieldLabel('plant_health', translate, testMeasurements())).toBe(translate('plantHealth.label'));
+    expect(getPublicCropComparisonFieldLabel('pests_diseases', translate, testMeasurements())).toBe(translate('plantHealth.notes'));
+    const value = formatPublicCropValue('plant_health', { entries: [{ name: 'Synthetic snapshot', catalogue_identity: id }] }, translate, testMeasurements());
     expect(value).toContain('Synthetic snapshot');
     expect(value).toContain(id);
     expect(value).not.toContain('[object Object]');
@@ -762,7 +763,7 @@ describe('getPublicCropComparisonFieldLabel completeness and fallbacks', () => {
             return fixedT(key, options);
           }) as TFunction;
 
-          const label = resolver(field, trackedT);
+          const label = resolver(field, trackedT, testMeasurements());
           expect(calledKeys, `field "${field}" in ${language} must resolve via an explicit i18n key`).toHaveLength(1);
           expect(
             i18n.exists(calledKeys[0], { ns: 'crops', lng: language, fallbackLng: false }),
@@ -800,8 +801,8 @@ describe('getPublicCropComparisonFieldLabel completeness and fallbacks', () => {
     const translate = i18n.getFixedT(language, 'crops') as TFunction;
 
     for (const [field, label] of Object.entries(expected)) {
-      expect(getPublicCropComparisonFieldLabel(field, translate)).toBe(label);
-      expect(getPublicCropFormUnitFieldLabel(field, translate)).toBe(label);
+      expect(getPublicCropComparisonFieldLabel(field, translate, testMeasurements())).toBe(label);
+      expect(getPublicCropFormUnitFieldLabel(field, translate, testMeasurements())).toBe(label);
     }
   });
 
@@ -828,20 +829,43 @@ describe('getPublicCropComparisonFieldLabel completeness and fallbacks', () => {
       };
 
       for (const [field, key] of Object.entries(expectedKeys)) {
-        const expected = translate(key);
-        expect(getPublicCropComparisonFieldLabel(field, translate)).toBe(expected);
-        expect(getPublicCropFormUnitFieldLabel(field, translate)).toBe(expected);
-        expect(getPublicCropFieldLabel(field, translate)).toBe(expected);
+        const expected = translate(key, { unit: 'g' });
+        expect(getPublicCropComparisonFieldLabel(field, translate, testMeasurements())).toBe(expected);
+        expect(getPublicCropFormUnitFieldLabel(field, translate, testMeasurements())).toBe(expected);
+        expect(getPublicCropFieldLabel(field, translate)).toBe(translate(key));
       }
     },
   );
 
   it('never renders a raw i18n key for an unknown field', () => {
-    const label = getPublicCropComparisonFieldLabel('future_unmapped_trait', t);
+    const label = getPublicCropComparisonFieldLabel('future_unmapped_trait', t, testMeasurements());
     expect(label).not.toContain('library.publishWizard.comparison.fields.');
     expect(label).not.toContain('_');
     expect(label).toBe('Future unmapped trait');
 
-    expect(getPublicCropComparisonFieldLabel('toString', t)).toBe('ToString');
+    expect(getPublicCropComparisonFieldLabel('toString', t, testMeasurements())).toBe('ToString');
+  });
+});
+
+describe('project units (#3231)', () => {
+  const metric = testMeasurements('metric', 'de-DE');
+  const us = testMeasurements('us_customary', 'en-US');
+
+  it('names and shows spacings, depths and temperatures in the project units', () => {
+    expect(getPublicCropComparisonFieldLabel('row_spacing_m', t, metric)).toBe('Reihenabstand (m)');
+    expect(getPublicCropFormUnitFieldLabel('row_spacing_m', t, metric)).toBe('Reihenabstand (cm)');
+    expect(getPublicCropComparisonFieldLabel('row_spacing_m', t, us)).toBe('Reihenabstand (in)');
+    expect(getPublicCropFormUnitFieldLabel('row_spacing_m', t, us)).toBe('Reihenabstand (in)');
+    expect(formatPublicCropValue('row_spacing_m', 0.0635, t, us)).toBe('2.5');
+    expect(formatPublicCropValueInFormUnits('row_spacing_m', 0.0635, t, us)).toBe('2.5');
+    expect(formatPublicCropValueInFormUnits('row_spacing_m', 0.25, t, metric)).toBe('25');
+    expect(formatDepthRangeInMeters(0.003175, 0.00635, t, us)).toBe('0.125–0.25 in');
+    expect(formatPublicCropValue('germination_temperature_min_c', 10, t, us)).toContain('50');
+  });
+
+  it('shows a yield in the unit of its harvest method', () => {
+    const value = us.toMetric(1.5, 'yieldPerArea');
+    expect(formatPublicCropValue('expected_yield', value, t, us, { harvest_method: 'per_sqm' })).toBe('1.5 lb/ft²');
+    expect(getHarvestMethodLabel('per_sqm', t, '—', us)).toBe('Pro ft²');
   });
 });

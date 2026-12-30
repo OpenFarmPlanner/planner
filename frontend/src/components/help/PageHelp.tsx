@@ -42,6 +42,7 @@ import {
 } from '@mui/material';
 import { alpha, useTheme, type Theme } from '@mui/material/styles';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement } from 'react';
+import { useMeasurements } from '../../hooks/useMeasurements';
 import { useTranslation } from '../../i18n';
 import HelpIconRow from './HelpIconRow';
 import { HierarchyAddIcon } from '../hierarchy/HierarchyAddIcon';
@@ -210,6 +211,10 @@ const PAGE_SYMBOL_DEFINITIONS: Partial<Record<HelpPageKey, SymbolDefinition[]>> 
  */
 export default function PageHelp({ pageKey, ariaLabel, tooltip }: PageHelpProps): ReactElement | null {
   const { t, i18n } = useTranslation('help');
+  const measurements = useMeasurements();
+  const units = useMemo(() => ({
+    areaUnit: measurements.unit('area'), weightUnit: measurements.unit('weight'),
+  }), [measurements]);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
@@ -224,14 +229,21 @@ export default function PageHelp({ pageKey, ariaLabel, tooltip }: PageHelpProps)
     if (!hasI18nKey(`help:pages.${pageKey}.points`)) {
       return [];
     }
-    const translated = t(`pages.${pageKey}.points`, { returnObjects: true });
+    const translated = t(`pages.${pageKey}.points`, { returnObjects: true, ...units });
     if (!Array.isArray(translated)) {
       return [];
     }
     return translated.map((point) => String(point));
-  }, [hasI18nKey, pageKey, t]);
+  }, [hasI18nKey, pageKey, t, units]);
 
-  const intro = t(`pages.${pageKey}.intro`, { defaultValue: '' });
+  // The seed demand page explains itself with example seed rates.
+  const seedRateExamples = pageKey === 'seedDemand' ? {
+    weightPerArea: measurements.unit('seedWeightPerArea'),
+    seedsPerRow: measurements.system === 'metric'
+      ? t('pages.seedDemand.seedsPerRunningMeter')
+      : t('pages.seedDemand.seedsPerRunningFoot', { length: measurements.unit('length') }),
+  } : {};
+  const intro = t(`pages.${pageKey}.intro`, { defaultValue: '', ...units, ...seedRateExamples });
 
   const sections = useMemo(() => {
     if (!hasI18nKey(`help:pages.${pageKey}.sections`)) {

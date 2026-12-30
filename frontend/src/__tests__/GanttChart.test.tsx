@@ -1806,6 +1806,24 @@ describe('GanttChartPage', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     });
 
+    it.each([
+      // 50 ft², which `area_input_value` would refuse, and a metric area finer than 0.01 m².
+      [4.645152, { area_usage_sqm: 4.645152 }],
+      [3.336, { area_input_value: 3.33, area_input_unit: 'M2' }],
+    ])('accepts a remaining area of %s m²', async (remaining, sent) => {
+      mocks.planList.mockResolvedValue({ data: { results: [{ ...initialPlan, area_usage_sqm: 20 }] } });
+      mocks.cropList.mockResolvedValue({ data: { results: [{ id: 5, name: 'Salat' }] } });
+      mocks.planUpdate
+        .mockRejectedValueOnce(capacityConflict(remaining))
+        .mockResolvedValueOnce({ data: { ...initialPlan, planting_date: '2026-04-05' } });
+
+      await renderAndDropGrowthBar();
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Restfläche übernehmen' }));
+
+      await waitFor(() => expect(mocks.planUpdate).toHaveBeenCalledTimes(2));
+      expect(mocks.planUpdate).toHaveBeenLastCalledWith(10, expect.objectContaining(sent), { checkBedArea: true });
+    });
+
     it('restores the stored dates when the pending move is cancelled', async () => {
       mocks.planList.mockResolvedValue({ data: { results: [initialPlan] } });
       mocks.cropList.mockResolvedValue({ data: { results: [{ id: 5, name: 'Salat' }] } });

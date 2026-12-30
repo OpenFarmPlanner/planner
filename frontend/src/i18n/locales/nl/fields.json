@@ -670,7 +670,6 @@
     "canopy": "Plantdiameter (m)",
     "canopyDiameter": "Plantdiameter ({{unit}})",
     "resetCanopy": "Standaardwaarde herstellen ({{distance}} {{unit}})",
-    "canopyInvalid": "Vul ten minste 0,01 m in of laat het veld leeg.",
     "canopyMinimum": "Vul ten minste {{min}} in of laat het veld leeg.",
     "spacing": "Aanbevolen plantafstand: {{distance}} {{unit}}",
     "rowSpacingReference": "Aanbevolen rijafstand: {{distance}} {{unit}}",

@@ -20,6 +20,7 @@ import {
   type SpeciesReviewRowError,
   type SpeciesReviewRowState,
 } from './speciesReviewModel';
+import { useMeasurements } from '../../hooks/useMeasurements';
 
 const PREFIX = 'speciesReview';
 
@@ -43,6 +44,7 @@ function LeftBehindWarning({ item, option, error }: {
   error: boolean;
 }) {
   const { t } = useTranslation(['crops', 'common']);
+  const measurements = useMeasurements();
   if (option.left_behind_varieties.length === 0) return null;
   return (
     <Alert severity={error ? 'error' : 'warning'} data-testid={`species-review-left-behind-${item.crop_id}`}>
@@ -58,7 +60,7 @@ function LeftBehindWarning({ item, option, error }: {
           <Typography key={variety.crop_id} variant="body2" sx={{ overflowWrap: 'anywhere' }}>
             {t(`${PREFIX}.leftBehindValues`, {
               name: variety.display_name,
-              changes: formatPublicCropFieldChanges(variety.changed_values, t),
+              changes: formatPublicCropFieldChanges(variety.changed_values, t, measurements),
             })}
           </Typography>
         ))}
@@ -71,6 +73,7 @@ function LeftBehindWarning({ item, option, error }: {
 
 function OptionDetails({ item, option }: { item: CropSpeciesReviewItem; option: CropSpeciesReviewOption }) {
   const { t } = useTranslation(['crops', 'common']);
+  const measurements = useMeasurements();
   if (option.blocked_reason) {
     return (
       <Alert severity="warning" data-testid={`species-review-blocked-${item.crop_id}`}>
@@ -83,8 +86,9 @@ function OptionDetails({ item, option }: { item: CropSpeciesReviewItem; option: 
     lines.push(option.general_crop
       ? t(`${PREFIX}.generalCrop.${option.general_crop.source}`, { name: option.general_crop.name })
       : t(`${PREFIX}.generalCrop.none`));
-    lines.push(option.changed_values.length > 0
-      ? t(`${PREFIX}.changedValues`, { changes: formatPublicCropFieldChanges(option.changed_values, t) })
+    const changes = formatPublicCropFieldChanges(option.changed_values, t, measurements);
+    lines.push(changes
+      ? t(`${PREFIX}.changedValues`, { changes })
       : t(`${PREFIX}.noChangedValues`));
   }
   return (

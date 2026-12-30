@@ -7,6 +7,7 @@ import i18n from '../i18n';
 import { loadLanguages } from '../i18n/config';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
+import { testMeasurements } from './helpers/measurements';
 import { tooltipOf } from './helpers/disabledActionTooltip';
 
 const t = i18n.getFixedT('de', ['crops', 'common']) as unknown as (
@@ -54,7 +55,7 @@ const renderCard = ({
       onRevert={onRevert}
       revertingVersion={revertingVersion}
       t={translate}
-      locale={locale}
+      measurements={testMeasurements('metric', locale)}
       onDiscuss={onDiscuss}
     />,
   );

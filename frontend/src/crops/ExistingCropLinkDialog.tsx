@@ -235,7 +235,7 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
             pull_fields: mode === 'copy'
               ? (changes ?? []).filter(change => choices[change.field] !== 'mine'
                 && choices[change.field] !== 'local').map(change => change.field)
-              : selection.pullFields,
+              : [...selection.pullFields, ...preview.roundingFields],
             pin_fields: mode === 'link' ? selection.pinFields : [],
             push_fields: mode === 'link' ? selection.pushFields : [],
           }),
@@ -253,7 +253,7 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
           : undefined;
         const response = mode === 'copy'
           ? await cropAPI.copyPublicCrop(targetId, publicCrop.id, fields, preview.preview.public_version, preview.preview.crop_updated_at)
-          : await cropAPI.linkPublicCrop(targetId, publicCrop.id, selection.pullFields, preview.preview.public_version, preview.preview.crop_updated_at, selection.pinFields,
+          : await cropAPI.linkPublicCrop(targetId, publicCrop.id, [...selection.pullFields, ...preview.roundingFields], preview.preview.public_version, preview.preview.crop_updated_at, selection.pinFields,
             {
               pushFields: selection.pushFields,
               acceptedPublicLibraryTerms: needsConsent && acceptedLicense,
@@ -342,7 +342,7 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
             {targetId ? <PublicCropSyncPanel changes={changes}
               choices={choices} unresolvedFields={unresolvedFields} showUnresolvedErrors={showUnresolvedErrors} onChoicesChange={updateChoices} requiresModeration={false}
               keepMineLocally={mode === 'copy'} allowLocal={mode === 'link'} libraryOrOwn={!allowSharing && mode === 'link'}
-              disabled={submitting} loadError={preview.loadError} /> : null}
+              disabled={submitting} loadError={preview.loadError} cropValues={{ ...publicCrop }} /> : null}
             {showSourceSection ? (
               <ContributorSourceSection
                 value={sourceState}

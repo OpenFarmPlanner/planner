@@ -67,7 +67,7 @@ import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import SpaOutlinedIcon from '@mui/icons-material/SpaOutlined';
 import SyncOutlinedIcon from '@mui/icons-material/SyncOutlined';
 import { cropSpeciesAPI, publicCropAPI, publicLibraryModeratorRequestAPI } from '../../api/api';
-import { formatExpectedYield } from '../../crops/cropDetailFormatters';
+import { expectedYieldUnitLabel, formatExpectedYield } from '../../crops/cropDetailFormatters';
 import type {
   CropSpeciesChangePointer,
   CropSpeciesChangeSuccessor,
@@ -169,9 +169,8 @@ import {
   clearStoredPublicCropSelection,
   formatDiscussionPreview,
   getPublicAuthorLabel,
-  formatLocalizedNumber,
-  formatMetersAsCentimeters,
-  formatMetersRangeAsCentimeters,
+  formatSpacingInMeters,
+  formatDepthRangeInMeters,
   getCropTitle,
   getHarvestMethodLabel,
   getLanguageLabel,
@@ -185,6 +184,8 @@ import {
   type PublicCropLibraryViewState,
 } from '../components/publicCropLibrary/formatters';
 import { formatCalendarDate } from '../../utils/dateFormat';
+import { useMeasurements } from '../../hooks/useMeasurements';
+import { readsTheSame, valuesBeforeRevisions } from '../../crops/cropMeasurements';
 
 type PublicCropLoadStatus = 'loading' | 'success' | 'error';
 
@@ -241,6 +242,8 @@ export default function PublicCropLibraryPage() {
   const { user, refreshUser, activeProjectId } = useAuth();
   const { isGuestDemo, restrictionMessage, blockInGuestDemo } = useGuestDemoGuard();
   const { t, i18n } = useTranslation('crops');
+  const measurements = useMeasurements();
+  const unitSystem = measurements.system;
   const plantFamilies = usePlantFamilies();
   const language = i18n.resolvedLanguage ?? i18n.language;
   const outletContext = useOutletContext<RootLayoutOutletContext | null>();
@@ -661,8 +664,8 @@ export default function PublicCropLibraryPage() {
   const libraryFilterOptions = useMemo(() => getPublicCropFilterOptions(crops), [crops]);
   const normalizedSearchQuery = normalizePublicCropSearchQuery(query);
   const filterMatchingLibraryCrops = useMemo(
-    () => crops.filter((crop) => matchesPublicCropFilters(crop, libraryFilters, libraryFilterOptions.plantHealthValues)),
-    [crops, libraryFilters, libraryFilterOptions.plantHealthValues],
+    () => crops.filter((crop) => matchesPublicCropFilters(crop, libraryFilters, measurements, libraryFilterOptions.plantHealthValues)),
+    [crops, libraryFilters, measurements, libraryFilterOptions.plantHealthValues],
   );
   const filteredLibraryCrops = useMemo(
     () => filterCropGroupsForSearch({
@@ -686,8 +689,8 @@ export default function PublicCropLibraryPage() {
   // Converted to the project `Crop` shape (matching units/field names) so the edit
   // form can reuse the same crop/variety inheritance highlighting as the project side.
   const editFormCrops = useMemo(
-    () => crops.map(publicCropToCropFormData),
-    [crops],
+    () => crops.map((crop) => publicCropToCropFormData(crop, unitSystem)),
+    [crops, unitSystem],
   );
   // Memoized so this stays referentially stable across re-renders that don't
   // actually change the selected crop (e.g. the notes-draft state update
@@ -696,8 +699,8 @@ export default function PublicCropLibraryPage() {
   // would silently discard in-progress edits (e.g. a variety rename) the
   // moment any unrelated state in this component updates.
   const editFormCrop = useMemo(
-    () => (selectedCrop ? publicCropToCropFormData(selectedCrop) : undefined),
-    [selectedCrop],
+    () => (selectedCrop ? publicCropToCropFormData(selectedCrop, unitSystem) : undefined),
+    [selectedCrop, unitSystem],
   );
   const publicCropHierarchyItems = useMemo(
     () => buildCropHierarchy(crops),
@@ -719,10 +722,10 @@ export default function PublicCropLibraryPage() {
     () => publicVarietySiblings
       .filter((variety): variety is typeof variety & { crop: PublicCrop } => Boolean(variety.crop))
       .map((variety) => ({
-        crop: publicCropToCropFormData(variety.crop),
+        crop: publicCropToCropFormData(variety.crop, unitSystem),
         label: variety.label,
       })),
-    [publicVarietySiblings],
+    [publicVarietySiblings, unitSystem],
   );
   const selectedSpeciesCrop = useMemo(
     () => findSpeciesCrop(selectedCrop, crops),
@@ -748,6 +751,10 @@ export default function PublicCropLibraryPage() {
     getPublicFieldValue('botanical_name', selectedCrop?.botanical_name),
     selectedCrop?.crop_species_scientific_name,
   );
+  // Newest first: the entry's values after each version, and before the oldest one.
+  const versionValues = useMemo(() => versions.reduce<Readonly<Record<string, unknown>>[]>((values, revision) => (
+    [...values, valuesBeforeRevisions(values[values.length - 1], [revision.changed_fields ?? []])]
+  ), [{ ...selectedCrop }]), [selectedCrop, versions]);
   const publicPlanningType = getPublicFieldValue(
     'recommended_planning_type', selectedCrop?.recommended_planning_type,
   );
@@ -758,8 +765,7 @@ export default function PublicCropLibraryPage() {
   const sowingDepthMax = getPublicFieldValue('sowing_depth_max_m', selectedCrop?.sowing_depth_max_m);
   const harvestMethod = getPublicFieldValue('harvest_method', selectedCrop?.harvest_method);
   const expectedYield = getPublicFieldValue('expected_yield', selectedCrop?.expected_yield);
-  const expectedYieldUnit = harvestMethod === 'per_plant' ? t('detail.units.kgPerPlant')
-    : harvestMethod === 'per_sqm' ? t('detail.units.kgPerSqm') : t('detail.units.kilograms');
+  const expectedYieldUnit = expectedYieldUnitLabel(harvestMethod, t, measurements);
   const showSowingDepth = showEmptyRanges || hasAnyDetailValue(sowingDepth, sowingDepthMax);
   const germinationRows = selectedCrop ? getGerminationDetailRows(
     field => getPublicFieldValue(field, selectedCrop[field]), showEmptyRanges,
@@ -792,8 +798,10 @@ export default function PublicCropLibraryPage() {
       return 'ownValue';
     }
     const cropValue = selectedSpeciesCrop[field];
-    return arePublicValuesEqual(ownValue, cropValue) ? null : 'ownValue';
-  }, [isSpeciesView, selectedCrop, selectedSpeciesCrop]);
+    return arePublicValuesEqual(ownValue, cropValue)
+      || readsTheSame(field, ownValue, cropValue, measurements, { ...selectedCrop }, { ...selectedSpeciesCrop })
+      ? null : 'ownValue';
+  }, [isSpeciesView, measurements, selectedCrop, selectedSpeciesCrop]);
   const renderFieldProvenance = useCallback((field: keyof PublicCrop, fieldLabel: string) => {
     const provenance = resolveEffectiveFieldProvenance(
       selectedCrop,
@@ -1683,6 +1691,7 @@ export default function PublicCropLibraryPage() {
         { ...editFormCrop, notes: initialDrafts[selectedCropOriginalLanguageCode] ?? '' },
         { ...draft, notes: descriptionDrafts[selectedCropOriginalLanguageCode] ?? '' },
         selectedCrop.version,
+        measurements,
       );
       if (companions) changes.companions = formRowsToLibraryItems(companions);
 
@@ -2552,7 +2561,7 @@ export default function PublicCropLibraryPage() {
                                 {hasDetailValue(getPublicFieldValue('distance_within_row_m', selectedCrop.distance_within_row_m)) ? (
                                   <DetailRow
                                     label={t('library.page.fields.distanceWithinRow')}
-                                    value={formatMetersAsCentimeters(getPublicFieldValue('distance_within_row_m', selectedCrop.distance_within_row_m), locale, t('library.page.notSpecified'))}
+                                    value={formatSpacingInMeters(getPublicFieldValue('distance_within_row_m', selectedCrop.distance_within_row_m), t('library.page.notSpecified'), measurements)}
                                     source={getPublicFieldSource('distance_within_row_m')}
                                     valueEndAdornment={renderFieldProvenance('distance_within_row_m', t('library.page.fields.distanceWithinRow'))}
                                   />
@@ -2560,7 +2569,7 @@ export default function PublicCropLibraryPage() {
                                 {hasDetailValue(getPublicFieldValue('row_spacing_m', selectedCrop.row_spacing_m)) ? (
                                   <DetailRow
                                     label={t('library.page.fields.rowSpacing')}
-                                    value={formatMetersAsCentimeters(getPublicFieldValue('row_spacing_m', selectedCrop.row_spacing_m), locale, t('library.page.notSpecified'))}
+                                    value={formatSpacingInMeters(getPublicFieldValue('row_spacing_m', selectedCrop.row_spacing_m), t('library.page.notSpecified'), measurements)}
                                     source={getPublicFieldSource('row_spacing_m')}
                                     valueEndAdornment={renderFieldProvenance('row_spacing_m', t('library.page.fields.rowSpacing'))}
                                   />
@@ -2568,7 +2577,7 @@ export default function PublicCropLibraryPage() {
                                 {showSowingDepth ? (
                                   <DetailRow
                                     label={t('library.page.fields.sowingDepth')}
-                                    value={formatMetersRangeAsCentimeters(sowingDepth, sowingDepthMax, locale, t)}
+                                    value={formatDepthRangeInMeters(sowingDepth, sowingDepthMax, t, measurements)}
                                     source={getPublicFieldSource('sowing_depth_m') ?? getPublicFieldSource('sowing_depth_max_m')}
                                     valueEndAdornment={renderFieldProvenance('sowing_depth_m', t('library.page.fields.sowingDepth'))}
                                   />
@@ -2587,7 +2596,7 @@ export default function PublicCropLibraryPage() {
                                 {hasDetailValue(harvestMethod) ? (
                                   <DetailRow
                                     label={t('library.page.fields.harvestMethod')}
-                                    value={getHarvestMethodLabel(harvestMethod, t, t('library.page.notSpecified'))}
+                                    value={getHarvestMethodLabel(harvestMethod, t, t('library.page.notSpecified'), measurements)}
                                     source={getPublicFieldSource('harvest_method')}
                                     valueEndAdornment={expectedYield == null || !hasDetailValue(expectedYield)
                                       ? renderFieldProvenance('expected_yield', t('library.page.fields.harvestMethod'))
@@ -2597,7 +2606,7 @@ export default function PublicCropLibraryPage() {
                                 {expectedYield != null && hasDetailValue(expectedYield) ? (
                                   <DetailRow
                                     label={t('library.page.fields.expectedYield')}
-                                    value={`${formatExpectedYield(expectedYield, t('library.page.notSpecified'), locale)} ${expectedYieldUnit}`}
+                                    value={`${formatExpectedYield(expectedYield, harvestMethod, t('library.page.notSpecified'), measurements)} ${expectedYieldUnit}`}
                                     source={getPublicFieldSource('expected_yield')}
                                     valueEndAdornment={renderFieldProvenance('expected_yield', t('library.page.fields.expectedYield'))}
                                   />
@@ -2610,10 +2619,10 @@ export default function PublicCropLibraryPage() {
                                   return hasDetailValue(value) ? (
                                     <DetailRow
                                       key={field}
-                                      label={t(label)}
-                                      value={formatLocalizedNumber(value, locale, t('library.page.notSpecified'), { maximumFractionDigits: 3 })}
+                                      label={t(label, { unit: measurements.unit('smallWeight') })}
+                                      value={measurements.number(Number(value), 'smallWeight', { maximumFractionDigits: 3 })}
                                       source={getPublicFieldSource(field)}
-                                      valueEndAdornment={renderFieldProvenance(field, t(label))}
+                                      valueEndAdornment={renderFieldProvenance(field, t(label, { unit: measurements.unit('smallWeight') }))}
                                     />
                                   ) : null;
                                 })}
@@ -2768,7 +2777,7 @@ export default function PublicCropLibraryPage() {
                         </Typography>
                       ) : (
                         <Stack spacing={1.25}>
-                          {versions.map((revision) => (
+                          {versions.map((revision, index) => (
                             <VersionCard
                               key={revision.id}
                               revision={revision}
@@ -2778,7 +2787,9 @@ export default function PublicCropLibraryPage() {
                               onRevert={handleRevertVersion}
                               revertingVersion={revertingVersion}
                               t={t}
-                              locale={locale}
+                              measurements={measurements}
+                              valuesAfter={versionValues[index]}
+                              valuesBefore={versionValues[index + 1]}
                               onDiscuss={startDiscussionForVersion}
                               writeDisabledReason={guestDemoEditReason}
                             />

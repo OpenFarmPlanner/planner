@@ -38,6 +38,7 @@ import {
   speciesChangeSpeciesLabel,
   type SpeciesChangeChoice,
 } from './cropSpeciesChangeDisplay';
+import { useMeasurements } from '../../hooks/useMeasurements';
 
 const PREFIX = `${SPECIES_CHANGES_PREFIX}.dialog`;
 type PendingAction = 'commit' | 'cancel' | 'revert';
@@ -112,6 +113,7 @@ function choiceLabel(
 
 function EntryCard({ entry, choice, editable, busy, outputs, speciesById, canKeep, onChoose }: EntryCardProps) {
   const { t } = useTranslation(['crops', 'common']);
+  const measurements = useMeasurements();
   const choices: SpeciesChangeChoice[] = [
     ...(choice === '' ? ['' as const] : []),
     ...outputs.map((output) => `move:${output.id}` as const),
@@ -136,11 +138,8 @@ function EntryCard({ entry, choice, editable, busy, outputs, speciesById, canKee
       project: entry.source_crop.project_name,
       crop: entry.source_crop.display_name,
     }));
-    if (entry.source_crop.changed_fields.length > 0) {
-      details.push(t(`${PREFIX}.sourceCropChanges`, {
-        changes: formatPublicCropFieldChanges(entry.source_crop.changed_fields, t),
-      }));
-    }
+    const changes = formatPublicCropFieldChanges(entry.source_crop.changed_fields, t, measurements);
+    if (changes) details.push(t(`${PREFIX}.sourceCropChanges`, { changes }));
   }
   if (entry.pending_proposal_count > 0) {
     details.push(t(`${PREFIX}.pendingProposals`, { count: entry.pending_proposal_count }));

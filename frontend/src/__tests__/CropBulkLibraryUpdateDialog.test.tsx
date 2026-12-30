@@ -7,6 +7,7 @@ import { CropBulkSelectionActions } from '../crops/CropBulkSelectionControls';
 import { useProjectCropSelection } from '../crops/useProjectCropSelection';
 import { getBatchSummary } from '../pages/cropsHistoryUtils';
 import i18n from '../i18n';
+import { UsCustomaryProject } from './helpers/unitSystem';
 
 const api = vi.hoisted(() => ({
   bulkLibraryUpdatePreview: vi.fn(),
@@ -347,6 +348,56 @@ describe('CropBulkLibraryUpdateDialog', () => {
       preview_token: 'tok-safe',
       conflict_strategy: 'keep_local',
     }));
+  });
+
+  it('takes a conflict that is only rounding from the library without asking (#3231)', async () => {
+    const preview = makeConflictPreview();
+    const conflict = preview.items[0].groups.find((group) => group.group === 'expected_yield')!;
+    // 6.5 and 6.4994 kg/m² both read 1.33 lb/ft².
+    conflict.changes[0].public_value = 6.4994;
+    api.bulkLibraryUpdatePreview.mockResolvedValue({ data: preview });
+    api.bulkLibraryUpdate.mockResolvedValue({ data: makeResult() });
+    const crops = [{ id: 10, name: 'Tomate', harvest_method: 'per_sqm' }] as Crop[];
+    render(
+      <UsCustomaryProject>
+        <CropBulkLibraryUpdateDialog target={{ expected_project_id: 7, crop_ids: [10, 11, 12] }} crops={crops}
+          onClose={vi.fn()} onComplete={vi.fn()} />
+      </UsCustomaryProject>,
+    );
+
+    await screen.findByTestId('bulk-library-conflict-strategy');
+    fireEvent.click(screen.getByRole('radio', { name: /Einzeln entscheiden/i }));
+    expect(await screen.findByTestId('bulk-library-decision-10-notes-library')).toBeInTheDocument();
+    expect(screen.queryByTestId('bulk-library-decision-10-expected_yield-library')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('bulk-library-confirm-button'));
+    await waitFor(() => expect(api.bulkLibraryUpdate).toHaveBeenCalledWith(expect.objectContaining({
+      conflict_strategy: 'individual',
+      decisions: [{ crop_id: 10, groups: { expected_yield: 'take_library', notes: 'keep_local' } }],
+    })));
+  });
+
+  it('cannot be started when only a pinned value differs by rounding (#3231)', async () => {
+    const preview = makeConflictPreview();
+    const [crop] = preview.items;
+    const group = crop.groups.find((item) => item.group === 'expected_yield')!;
+    group.classification = 'protected_pin';
+    group.changes[0].public_value = 6.4994;
+    api.bulkLibraryUpdatePreview.mockResolvedValue({
+      data: {
+        ...preview,
+        summary: { ...preview.summary, safe_update_count: 0, safe_fill_count: 0, protected_pin_count: 1, conflict_count: 0, crops_with_conflicts_count: 0 },
+        items: [{ ...crop, groups: [group], safe_update_count: 0, safe_fill_count: 0, protected_pin_count: 1, conflict_count: 0 }],
+      },
+    });
+    const crops = [{ id: 10, name: 'Tomate', harvest_method: 'per_sqm' }] as Crop[];
+    render(
+      <UsCustomaryProject>
+        <CropBulkLibraryUpdateDialog target={{ expected_project_id: 7, crop_ids: [10] }} crops={crops}
+          onClose={vi.fn()} onComplete={vi.fn()} />
+      </UsCustomaryProject>,
+    );
+    await screen.findByTestId('bulk-library-summary');
+    expect(screen.getByTestId('bulk-library-confirm-button')).toBeDisabled();
   });
 
   it('defaults to keep_local for conflicts, preserves individual decisions across strategy switches, and submits mixed decisions', async () => {

@@ -11,11 +11,14 @@ import {
   formatCropDetailRange,
   formatExpectedYield,
   formatNumber,
+  formatThousandKernelWeight,
 } from './cropDetailFormatters';
 import { getSeedTypeLabel } from './seedType';
+import type { Measurements } from '../utils/measurements';
+import { expectedYieldKind, readsTheSame } from './cropMeasurements';
 import { areCropValuesEqual, isEmptyCropValue } from './varietyValueSource';
 
-type TranslateFn = (key: string) => string;
+type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
 
 /** Lookups a cell formatter may need beyond translations. */
 export interface ComparisonFormatContext {
@@ -27,7 +30,9 @@ export interface CropComparisonField {
   id: string;
   keys: (keyof Crop)[];
   labelKey: string;
-  format: (crop: Crop, t: TranslateFn, locale: string, context: ComparisonFormatContext, speciesCrop: Crop) => string;
+  format: (
+    crop: Crop, t: TranslateFn, measurements: Measurements, context: ComparisonFormatContext, speciesCrop: Crop,
+  ) => string;
   /**
    * Overrides the default "effective value per key" resolution (variety's
    * own value for each of `keys`, falling back to the crop's) for fields
@@ -63,7 +68,7 @@ export const CROP_COMPARISON_FIELDS: CropComparisonField[] = [
     id: 'cropFamily',
     keys: ['crop_family'],
     labelKey: 'form.cropFamily',
-    format: (crop, _t, _locale, context) => (
+    format: (crop, _t, _measurements, context) => (
       context.getPlantFamilyName?.(crop.crop_family) ?? crop.crop_family ?? ''
     ),
   },
@@ -105,37 +110,37 @@ export const CROP_COMPARISON_FIELDS: CropComparisonField[] = [
     id: 'propagationDurationDays',
     keys: ['propagation_duration_days'],
     labelKey: 'form.propagationDurationDays',
-    format: (crop, t, locale) => `${formatNumber(crop.propagation_duration_days ?? null, t, locale)} ${t('detail.units.days')}`,
+    format: (crop, t, measurements) => `${formatNumber(crop.propagation_duration_days ?? null, t, measurements.locale)} ${t('detail.units.days')}`,
   },
   {
     id: 'growthDurationDays',
     keys: ['growth_duration_days'],
     labelKey: 'form.growthDurationDays',
-    format: (crop, t, locale) => `${formatNumber(crop.growth_duration_days ?? null, t, locale)} ${t('detail.units.days')}`,
+    format: (crop, t, measurements) => `${formatNumber(crop.growth_duration_days ?? null, t, measurements.locale)} ${t('detail.units.days')}`,
   },
   {
     id: 'harvestDurationDays',
     keys: ['harvest_duration_days'],
     labelKey: 'form.harvestDurationDays',
-    format: (crop, t, locale) => `${formatNumber(crop.harvest_duration_days ?? null, t, locale)} ${t('detail.units.days')}`,
+    format: (crop, t, measurements) => `${formatNumber(crop.harvest_duration_days ?? null, t, measurements.locale)} ${t('detail.units.days')}`,
   },
   {
     id: 'distanceWithinRow',
     keys: ['distance_within_row_cm'],
     labelKey: 'detail.fields.distanceWithinRow',
-    format: (crop, t, locale) => `${formatDistance(crop.distance_within_row_cm ?? null, t, locale)} ${t('detail.units.centimeters')}`,
+    format: (crop, t, measurements) => `${formatDistance(crop.distance_within_row_cm ?? null, t, measurements)} ${measurements.unit('smallLength')}`,
   },
   {
     id: 'rowSpacing',
     keys: ['row_spacing_cm'],
     labelKey: 'detail.fields.rowSpacing',
-    format: (crop, t, locale) => `${formatDistance(crop.row_spacing_cm ?? null, t, locale)} ${t('detail.units.centimeters')}`,
+    format: (crop, t, measurements) => `${formatDistance(crop.row_spacing_cm ?? null, t, measurements)} ${measurements.unit('smallLength')}`,
   },
   {
     id: 'sowingDepth',
     keys: ['sowing_depth_cm', 'sowing_depth_max_cm'],
     labelKey: 'detail.fields.sowingDepth',
-    format: (crop, t, locale) => formatCropDetailRange(crop.sowing_depth_cm, crop.sowing_depth_max_cm, 'centimeters', t, locale),
+    format: (crop, t, measurements) => formatCropDetailRange(crop.sowing_depth_cm, crop.sowing_depth_max_cm, 'centimeters', t, measurements),
   },
   {
     id: 'seedSafetyMargin',
@@ -149,7 +154,7 @@ export const CROP_COMPARISON_FIELDS: CropComparisonField[] = [
       'sowing_calculation_safety_percent_pre_cultivation',
     ],
     labelKey: 'detail.fields.seedSafetyMargin',
-    format: (crop, t, locale) => `${formatNumber(crop.sowing_calculation_safety_percent ?? null, t, locale)} ${t('detail.units.percent')}`,
+    format: (crop, t, measurements) => `${formatNumber(crop.sowing_calculation_safety_percent ?? null, t, measurements.locale)} ${t('detail.units.percent')}`,
     resolveEffectiveValues: (variety, cropCrop) => {
       const effectiveTypes = getEffectiveCultivationTypes(variety, cropCrop);
       const key = effectiveTypes.length === 1
@@ -163,10 +168,13 @@ export const CROP_COMPARISON_FIELDS: CropComparisonField[] = [
     id: 'seedingRequirement',
     keys: ['seeding_requirement', 'seeding_requirement_type'],
     labelKey: 'detail.fields.seedingRequirement',
-    format: (crop, t, locale) => {
-      const amount = formatNumber(crop.seeding_requirement ?? null, t, locale);
+    format: (crop, t, measurements) => {
+      const requirement = crop.seeding_requirement;
+      const amount = crop.seeding_requirement_type === 'per_sqm' && typeof requirement === 'number'
+        ? measurements.number(requirement, 'countPerArea', { maximumFractionDigits: 2 })
+        : formatNumber(requirement ?? null, t, measurements.locale);
       const suffix = crop.seeding_requirement_type === 'per_sqm'
-        ? ` ${t('detail.seedingRequirementTypes.perSqm')}`
+        ? ` ${t('detail.seedingRequirementTypes.perSqm', { area: measurements.unit('area') })}`
         : crop.seeding_requirement_type === 'per_plant'
           ? ` ${t('detail.seedingRequirementTypes.perPlant')}`
           : '';
@@ -177,17 +185,17 @@ export const CROP_COMPARISON_FIELDS: CropComparisonField[] = [
     id: 'thousandKernelWeight',
     keys: ['thousand_kernel_weight_g'],
     labelKey: 'form.thousandKernelWeightLabel',
-    format: (crop, t, locale) => `${formatNumber(crop.thousand_kernel_weight_g ?? null, t, locale)} ${t('detail.units.grams')}`,
+    format: (crop, t, measurements) => formatThousandKernelWeight(crop.thousand_kernel_weight_g, t, measurements.locale),
   },
   {
     id: 'yieldUnit',
     keys: ['harvest_method'],
     labelKey: 'form.yieldUnit',
-    format: (crop, t) => (
+    format: (crop, t, measurements) => (
       crop.harvest_method === 'per_plant'
         ? t('form.yieldUnitPerPlant')
         : crop.harvest_method === 'per_sqm'
-          ? t('form.yieldUnitPerSqm')
+          ? t('form.yieldUnitPerSqm', { area: measurements.unit('area') })
           : ''
     ),
   },
@@ -195,12 +203,10 @@ export const CROP_COMPARISON_FIELDS: CropComparisonField[] = [
     id: 'expectedYield',
     keys: ['expected_yield'],
     labelKey: 'form.expectedYield',
-    format: (crop, t, locale, _context, speciesCrop) => {
+    format: (crop, t, measurements, _context, speciesCrop) => {
       const harvestMethod = crop.harvest_method || speciesCrop.harvest_method;
-      const unit = harvestMethod === 'per_sqm'
-        ? t('detail.units.kgPerSqm')
-        : t('detail.units.kilograms');
-      return `${formatExpectedYield(crop.expected_yield, t('noData'), locale)} ${unit}`;
+      const unit = measurements.unit(expectedYieldKind(harvestMethod));
+      return `${formatExpectedYield(crop.expected_yield, harvestMethod, t('noData'), measurements)} ${unit}`;
     },
   },
 ];
@@ -234,10 +240,10 @@ function resolveFieldValues(field: CropComparisonField, variety: Crop, cropCrop:
   return values as Partial<Crop>;
 }
 
-function fieldValuesDiffer(a: Partial<Crop>, b: Partial<Crop>): boolean {
+function fieldValuesDiffer(a: Partial<Crop>, b: Partial<Crop>, measurements: Measurements): boolean {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof Crop>;
   for (const key of keys) {
-    if (!areCropValuesEqual(a[key], b[key])) {
+    if (!areCropValuesEqual(a[key], b[key]) && !readsTheSame(key, a[key], b[key], measurements, a, b)) {
       return true;
     }
   }
@@ -253,7 +259,11 @@ function fieldValuesDiffer(a: Partial<Crop>, b: Partial<Crop>): boolean {
  * being empty on both variety and crop), is left out entirely rather than
  * shown with identical values in every row.
  */
-export function getVaryingComparisonFields(varieties: Crop[], cropCrop: Crop): CropComparisonField[] {
+export function getVaryingComparisonFields(
+  varieties: Crop[],
+  cropCrop: Crop,
+  measurements: Measurements,
+): CropComparisonField[] {
   if (varieties.length < 2) {
     return [];
   }
@@ -261,7 +271,7 @@ export function getVaryingComparisonFields(varieties: Crop[], cropCrop: Crop): C
   const [reference, ...rest] = varieties;
   return CROP_COMPARISON_FIELDS.filter((field) => {
     const referenceValues = resolveFieldValues(field, reference, cropCrop);
-    return rest.some((variety) => fieldValuesDiffer(referenceValues, resolveFieldValues(field, variety, cropCrop)));
+    return rest.some((variety) => fieldValuesDiffer(referenceValues, resolveFieldValues(field, variety, cropCrop), measurements));
   });
 }
 
@@ -278,7 +288,7 @@ export function getComparisonCellValue(
   cropCrop: Crop,
   field: CropComparisonField,
   t: TranslateFn,
-  locale: string,
+  measurements: Measurements,
   context: ComparisonFormatContext = {},
 ): string {
   const effective = resolveFieldValues(field, variety, cropCrop);
@@ -288,5 +298,5 @@ export function getComparisonCellValue(
     return EMPTY_CELL_VALUE;
   }
 
-  return field.format({ ...variety, ...effective } as Crop, t, locale, context, cropCrop);
+  return field.format({ ...variety, ...effective } as Crop, t, measurements, context, cropCrop);
 }

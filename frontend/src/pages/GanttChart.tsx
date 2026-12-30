@@ -15,6 +15,7 @@ import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
+import { useMeasurements } from '../hooks/useMeasurements';
 import { useTranslation } from '../i18n';
 import {
   Alert,
@@ -178,6 +179,7 @@ class GanttRenderBoundary extends React.Component<
 
 function GanttChartPage() {
   const { t, i18n } = useTranslation(['ganttChart', 'common', 'plantingPlans', 'fields']);
+  const measurements = useMeasurements();
   const theme = useTheme();
   const useMobileFilterLayout = useMediaQuery(theme.breakpoints.down('md'));
   // Narrower than useMobileFilterLayout on purpose: the level-toggle buttons
@@ -344,7 +346,7 @@ function GanttChartPage() {
     beds,
     plantingPlans,
     setPlantingPlans,
-    numberLocale: resolvedLocale,
+    measurements,
     t,
     onSaved: handlePlanMoveSaved,
     onFailed: (err) => { void handlePlanMoveFailed(err); },
@@ -1839,7 +1841,7 @@ function GanttChartPage() {
           {dragConflict.label}
         </Typography>
       )}
-      {buildOccupancyTooltipDetails(task).map((detail) => (
+      {buildOccupancyTooltipDetails(task, measurements).map((detail) => (
         <Typography key={`${task.id}-${detail.labelKey}`} variant="body2" sx={{ display: 'block', lineHeight: 1.4 }}>
           {t(`ganttChart:tooltip.${detail.labelKey}`)}: {detail.value}
           {detail.deviationDays
@@ -1849,7 +1851,7 @@ function GanttChartPage() {
         </Typography>
       ))}
     </Box>
-  ), [conflictTaskIds, dragConflict, editMode, hasCompleteProjection, t]);
+  ), [conflictTaskIds, dragConflict, editMode, hasCompleteProjection, measurements, t]);
 
   const renderSeedlingTooltip = useCallback(({ task }: { task: GanttTask }) => (
     <Box sx={{ p: 0.5 }}>
