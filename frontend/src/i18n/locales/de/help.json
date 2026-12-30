@@ -228,9 +228,9 @@
         {
           "title": "Zusammenarbeit",
           "points": [
-            "Angemeldete Nutzer können öffentliche Kulturen gemeinsam bearbeiten.",
+            "Einträge direkt in der Bibliothek bearbeiten können nur Moderatoren. Alle anderen tragen über ihre eigenen Kulturen bei.",
             "Jede Änderung wird als Version gespeichert und bleibt mit Zeitpunkt und Autor nachvollziehbar.",
-            "Ältere Versionen können wiederhergestellt werden, ohne den Versionsverlauf zu löschen.",
+            "Ältere Versionen können wiederhergestellt werden, ohne den Versionsverlauf zu löschen. Stellt jemand anderes als ein Moderator eine Version wieder her, wartet das auf Prüfung durch die Moderation.",
             "Unter „Diskussionen“ tauschst du dich mit anderen über einen Eintrag aus."
           ]
         },

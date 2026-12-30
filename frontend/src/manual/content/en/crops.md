@@ -72,7 +72,7 @@ The crop library contains community-maintained crops that every project can use.
 
 Only moderators can edit library entries directly. Everyone else contributes through their own crops; the **Edit** button stays disabled for them.
 
-Every change in the library is saved as a version. Under **Discussions** you can talk with others about an entry.
+Every change in the library is saved as a version. A restore by anyone other than a moderator waits for review by the moderators. Under **Discussions** you can talk with others about an entry.
 
 > The icon next to a crop shows its state: not shared yet, up to date, newer version in the library, different from the library, values not accepted or awaiting approval.
 
