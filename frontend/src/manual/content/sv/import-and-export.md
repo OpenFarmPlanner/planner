@@ -34,7 +34,7 @@ På sidan **Odlingsplaner** kan du exportera den aktuella vyn, den aktiva säson
 
 ### Vad filen måste innehålla
 
-- **Varje rad** behöver en bädd (eller **Bädd-ID**), en gröda (eller **Gröd-ID**) och minst ett datum för sådd eller plantering, antingen **Planerat så- eller planteringsdatum** eller **Faktiskt så- eller planteringsdatum**. Odlingsplats, skifte, sort, odlingsmetod, odlingssätt, yta, andel av bädden, skördedatum och anteckningar är valfria.
+- **Varje rad** behöver en bädd (eller **Bädd-ID**), en gröda (eller **Gröd-ID**) och minst ett datum för sådd eller plantering, antingen **Planerat så- eller planteringsdatum** eller **Faktiskt så- eller planteringsdatum**. Odlingsplats, skifte, sort, odlingsmetod, odlingssätt, yta, andel av bädden, skördedatum och anteckningar är valfria. Om **Yta** och **Andel av bädden** lämnas tomma använder importen bäddens hela yta; om bädden saknar angiven yta visar förhandsgranskningen ett meddelande.
 - **Flera säsonger, alternativ 1**. Använd kolumnen **Säsong** och ange säsong på varje rad.
 - **Flera säsonger, alternativ 2**. Använd ett blad per säsong i en ODS- eller XLSX-arbetsbok. Ge bladet samma namn som säsongen, till exempel `2025` eller `2025/26`. Bladnamnet används bara när filen saknar säsongskolumn. Blad med andra namn förs till den aktiva säsongen.
 - **Säsongen** kan anges som årtal (`2025`), namnet på en befintlig säsong eller, för säsonger som sträcker sig över årsskiftet, `2025/26`, `2025-2026` eller `25/26`.

@@ -22,6 +22,7 @@ from farm.models import (
     Crop,
     CropTimingWindow,
     Field,
+    GrowingAreaGeometryVersion,
     Location,
     PlantingPlan,
     Project,
@@ -843,6 +844,338 @@ class PlantingPlanImportTests(APITestCase):
             Season.objects.filter(project=self.project, start_date__year=2006).exists(),
         )
 
+    def test_omitted_area_and_bed_share_defaults_to_full_bed_area_and_feeds_seed_demand(
+        self,
+    ) -> None:
+        """#3319: omitting area and bed share uses the bed's full area on the plan's date."""
+        s2027 = Season.objects.create(
+            project=self.project, start_date=date(2027, 1, 1), end_date=date(2027, 12, 31),
+        )
+        bed = Bed.objects.create(
+            project=self.project, field=self.field_a, name='Bed 9m',
+            length_m=12.0, width_m=0.75, area_sqm=Decimal('9.0'),
+        )
+        headers = self._headers(season=s2027)
+        plans = [
+            {
+                'parcel': 'Parcel A', 'bed': 'Bed 9m',
+                'crop': 'Karotte', 'variety': 'Nantaise',
+                'cultivation_type': 'direct_sowing',
+                'planned_planting_date': '2027-04-10',
+            },
+            {
+                'parcel': 'Parcel A', 'bed': 'Bed 9m',
+                'crop': 'Karotte', 'variety': 'Nantaise',
+                'cultivation_type': 'direct_sowing',
+                'planned_planting_date': '2027-08-10',
+                'bed_share': '50%',
+            },
+        ]
+
+        preview = self.client.post(PREVIEW_URL, {'plans': plans}, format='json', **headers)
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        self.assertEqual(preview.data['summary']['create'], 2)
+        self.assertEqual(preview.data['summary']['warning_rows'], 0)
+        self.assertEqual(preview.data['items'][0]['area_usage_sqm'], 9.0)
+        self.assertEqual(preview.data['items'][0]['warnings'], [])
+        self.assertEqual(preview.data['items'][1]['area_usage_sqm'], 4.5)
+
+        applied = self.client.post(APPLY_URL, {'plans': plans}, format='json', **headers)
+        self.assertEqual(applied.status_code, status.HTTP_200_OK, applied.data)
+        self.assertEqual(applied.data['created_count'], 2)
+        stored = list(
+            PlantingPlan.objects.filter(project=self.project, bed=bed)
+            .order_by('planting_date')
+            .values_list('area_usage_sqm', flat=True),
+        )
+        self.assertEqual(stored, [Decimal('9.00'), Decimal('4.50')])
+
+        seed_resp = self.client.get('/api/seed-demand/', **headers)
+        self.assertEqual(seed_resp.status_code, status.HTTP_200_OK, seed_resp.data)
+        self.assertEqual(len(seed_resp.data['results']), 1)
+        row = seed_resp.data['results'][0]
+        self.assertEqual(row['calculation_blockers'], [])
+        self.assertEqual(row['required_amount_value'], 20.25)
+        self.assertEqual(row['required_amount_unit'], 'g')
+
+    def test_omitted_area_and_bed_share_enforces_bed_capacity_conflicts(self) -> None:
+        """#3319: two overlapping rows without area/share conflict like explicit full-bed areas."""
+        s2027 = Season.objects.create(
+            project=self.project, start_date=date(2027, 1, 1), end_date=date(2027, 12, 31),
+        )
+        bed = Bed.objects.create(
+            project=self.project, field=self.field_a, name='Bed 9m',
+            length_m=12.0, width_m=0.75, area_sqm=Decimal('9.0'),
+        )
+        headers = self._headers(season=s2027)
+        plans = [
+            {
+                'parcel': 'Parcel A', 'bed': 'Bed 9m',
+                'crop': 'Tomate', 'cultivation_type': 'pre_cultivation',
+                'planned_planting_date': '2027-05-01',
+            },
+            {
+                'parcel': 'Parcel A', 'bed': 'Bed 9m',
+                'crop': 'Karotte', 'variety': 'Nantaise',
+                'cultivation_type': 'direct_sowing',
+                'planned_planting_date': '2027-05-15',
+            },
+        ]
+
+        preview = self.client.post(PREVIEW_URL, {'plans': plans}, format='json', **headers)
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        self.assertEqual(preview.data['summary']['create'], 1)
+        self.assertEqual(preview.data['summary']['error'], 1)
+        self.assertEqual(preview.data['items'][0]['status'], 'create')
+        self.assertEqual(preview.data['items'][0]['area_usage_sqm'], 9.0)
+        conflict = preview.data['items'][1]
+        self.assertEqual(conflict['status'], 'error')
+        self.assertEqual(conflict['area_usage_sqm'], 9.0)
+        self.assertEqual([e['code'] for e in conflict['errors']], ['bed_capacity_exceeded'])
+        self.assertEqual(
+            conflict['errors'][0]['params'],
+            {'bed_area': 9.0, 'used_area': 9.0, 'requested_area': 9.0},
+        )
+
+        # Also conflicts against an existing saved partial plan in the same period.
+        PlantingPlan.objects.create(
+            project=self.project, season=s2027, crop=self.carrot, bed=bed,
+            cultivation_type='direct_sowing', planting_date=date(2027, 4, 15),
+            area_usage_sqm=Decimal('4.50'),
+        )
+        against_existing = self.client.post(
+            PREVIEW_URL, {'plans': [plans[0]]}, format='json', **headers,
+        )
+        self.assertEqual(against_existing.data['items'][0]['status'], 'error')
+        self.assertEqual(
+            [e['code'] for e in against_existing.data['items'][0]['errors']],
+            ['bed_capacity_exceeded'],
+        )
+
+    def test_omitted_area_on_bed_without_dimensions_shows_notice_instead_of_staying_silent(
+        self,
+    ) -> None:
+        """#3319: a bed without area stays importable without an area and surfaces a notice."""
+        s2027 = Season.objects.create(
+            project=self.project, start_date=date(2027, 1, 1), end_date=date(2027, 12, 31),
+        )
+        unmeasured = Bed.objects.create(
+            project=self.project, field=self.field_a, name='Unmeasured Bed',
+        )
+        headers = self._headers(season=s2027)
+        plans = [
+            {
+                'parcel': 'Parcel A', 'bed': 'Unmeasured Bed',
+                'crop': 'Karotte', 'variety': 'Nantaise',
+                'cultivation_type': 'direct_sowing',
+                'planned_planting_date': '2027-04-10',
+            },
+            {
+                # Explicit area on an unmeasured bed needs no notice.
+                'parcel': 'Parcel A', 'bed': 'Unmeasured Bed',
+                'crop': 'Tomate', 'cultivation_type': 'pre_cultivation',
+                'planned_planting_date': '2027-05-10',
+                'area_usage_sqm': 5.0,
+            },
+        ]
+
+        preview = self.client.post(PREVIEW_URL, {'plans': plans}, format='json', **headers)
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        self.assertEqual(preview.data['summary']['create'], 2)
+        self.assertEqual(preview.data['summary']['warning_rows'], 1)
+        omitted, explicit = preview.data['items']
+        self.assertIsNone(omitted['area_usage_sqm'])
+        self.assertEqual(
+            [(w['code'], w['severity'], w['field']) for w in omitted['warnings']],
+            [('bed_area_unknown', 'warning', 'area_usage_sqm')],
+        )
+        self.assertEqual(explicit['area_usage_sqm'], 5.0)
+        self.assertEqual(explicit['warnings'], [])
+
+        applied = self.client.post(APPLY_URL, {'plans': plans}, format='json', **headers)
+        self.assertEqual(applied.status_code, status.HTTP_200_OK, applied.data)
+        stored = list(
+            PlantingPlan.objects.filter(project=self.project, bed=unmeasured)
+            .order_by('planting_date')
+            .values_list('area_usage_sqm', flat=True),
+        )
+        self.assertEqual(stored, [None, Decimal('5.00')])
+
+    def test_omitted_area_keeps_rules_for_no_bed_and_invalid_area_input(self) -> None:
+        """#3319: rows without a bed and rows with invalid area input do not default or warn."""
+        s2027 = Season.objects.create(
+            project=self.project, start_date=date(2027, 1, 1), end_date=date(2027, 12, 31),
+        )
+        Bed.objects.create(project=self.project, field=self.field_a, name='Unmeasured Bed')
+        headers = self._headers(season=s2027)
+        plans = [
+            {
+                'crop': 'Karotte', 'variety': 'Nantaise',
+                'cultivation_type': 'direct_sowing',
+                'planned_planting_date': '2027-04-10',
+            },
+            {
+                'parcel': 'Parcel A', 'bed': 'Bed 1',
+                'crop': 'Karotte', 'variety': 'Nantaise',
+                'planned_planting_date': '2027-04-10',
+                'area_usage_sqm': -5,
+            },
+            {
+                'parcel': 'Parcel A', 'bed': 'Unmeasured Bed',
+                'crop': 'Karotte', 'variety': 'Nantaise',
+                'planned_planting_date': '2027-04-10',
+                'area_usage_sqm': -5,
+            },
+        ]
+
+        preview = self.client.post(PREVIEW_URL, {'plans': plans}, format='json', **headers)
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        no_bed, bad_measured, bad_unmeasured = preview.data['items']
+        self.assertEqual(no_bed['status'], 'create')
+        self.assertIsNone(no_bed['area_usage_sqm'])
+        self.assertEqual(no_bed['warnings'], [])
+        for bad in (bad_measured, bad_unmeasured):
+            self.assertEqual(bad['status'], 'error')
+            self.assertIsNone(bad['area_usage_sqm'])
+            self.assertEqual([e['code'] for e in bad['errors']], ['invalid_area'])
+            self.assertEqual(bad['warnings'], [])
+
+    def test_omitted_area_on_historical_rows_defaults_to_full_bed_without_blocking_overlaps(
+        self,
+    ) -> None:
+        """#3319: overlapping historical rows without area never fail (past, actual, all-past)."""
+        Bed.objects.create(project=self.project, field=self.field_a, name='Unmeasured Bed')
+        headers = self._headers(season=self.season_2026)
+        plans = [
+            # Past season (2025): two overlapping rows without area.
+            {
+                'season': '2025', 'parcel': 'Parcel A', 'bed': 'Bed 1',
+                'crop': 'Tomate', 'cultivation_type': 'pre_cultivation',
+                'planned_planting_date': '2025-05-01',
+            },
+            {
+                'season': '2025', 'parcel': 'Parcel A', 'bed': 'Bed 1',
+                'crop': 'Karotte', 'variety': 'Nantaise',
+                'cultivation_type': 'direct_sowing',
+                'planned_planting_date': '2025-05-10',
+            },
+            # Current season (2026), actual-only: two overlapping rows without area.
+            {
+                'season': '2026', 'parcel': 'Parcel B', 'bed': 'Bed 1',
+                'crop': 'Tomate', 'cultivation_type': 'pre_cultivation',
+                'actual_planting_date': '2026-04-01',
+            },
+            {
+                'season': '2026', 'parcel': 'Parcel B', 'bed': 'Bed 1',
+                'crop': 'Karotte', 'variety': 'Nantaise',
+                'cultivation_type': 'direct_sowing',
+                'actual_planting_date': '2026-04-10',
+            },
+            # Current season (2026), planned dates completely in the past (all_past history).
+            {
+                'season': '2026', 'parcel': 'Parcel A', 'bed': 'Bed 1',
+                'crop': 'Tomate', 'cultivation_type': 'pre_cultivation',
+                'planned_planting_date': '2026-02-01',
+                'planned_harvest_start': '2026-04-15',
+                'planned_harvest_end': '2026-05-15',
+            },
+            {
+                'season': '2026', 'parcel': 'Parcel A', 'bed': 'Bed 1',
+                'crop': 'Karotte', 'variety': 'Nantaise',
+                'cultivation_type': 'direct_sowing',
+                'planned_planting_date': '2026-02-15',
+                'planned_harvest_start': '2026-05-01',
+                'planned_harvest_end': '2026-05-20',
+            },
+            # Past season on bed without dimensions -> info notice, still importable.
+            {
+                'season': '2025', 'parcel': 'Parcel A', 'bed': 'Unmeasured Bed',
+                'crop': 'Karotte', 'variety': 'Nantaise',
+                'cultivation_type': 'direct_sowing',
+                'planned_planting_date': '2025-04-01',
+            },
+        ]
+
+        preview = self.client.post(PREVIEW_URL, {'plans': plans}, format='json', **headers)
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        self.assertEqual(preview.data['summary']['create'], 7)
+        self.assertEqual(preview.data['summary']['error'], 0)
+        self.assertEqual(preview.data['summary']['history_rows'], 7)
+
+        items = preview.data['items']
+        for idx in range(6):
+            self.assertEqual(items[idx]['area_usage_sqm'], 12.0)
+        for overlap_idx in (1, 3, 5):
+            self.assertTrue(
+                any(
+                    w['code'] == 'bed_capacity_exceeded' and w['severity'] == 'info'
+                    for w in items[overlap_idx]['warnings']
+                ),
+                f'Expected non-blocking info capacity notice on row {overlap_idx}: '
+                f'{items[overlap_idx]["warnings"]}',
+            )
+        self.assertIsNone(items[6]['area_usage_sqm'])
+        self.assertEqual(
+            [(w['code'], w['severity']) for w in items[6]['warnings']],
+            [('bed_area_unknown', 'info')],
+        )
+
+    def test_omitted_area_uses_dated_bed_geometry_and_exact_us_customary_area(self) -> None:
+        """#3319: default area follows dated bed geometry and preserves exact US customary ft²."""
+        dated_bed = Bed.objects.create(
+            project=self.project, field=self.field_a, name='Resized Bed',
+            length_m=15.0, width_m=1.0, area_sqm=Decimal('15.0'),
+        )
+        initial = GrowingAreaGeometryVersion.objects.get(bed=dated_bed)
+        initial.effective_from = date(2025, 1, 1)
+        initial.length_m = 10.0
+        initial.width_m = 1.0
+        initial.confirmed_area_sqm = Decimal('10.0')
+        initial.measurement_basis = GrowingAreaGeometryVersion.BASIS_DIMENSIONS
+        initial.save(update_fields=[
+            'effective_from', 'length_m', 'width_m', 'confirmed_area_sqm', 'measurement_basis',
+        ])
+        GrowingAreaGeometryVersion.objects.create(
+            project=self.project, bed=dated_bed, parent_field=self.field_a,
+            effective_from=date(2026, 1, 1),
+            length_m=15.0, width_m=1.0, confirmed_area_sqm=Decimal('15.0'),
+            measurement_basis=GrowingAreaGeometryVersion.BASIS_DIMENSIONS,
+            state=GrowingAreaGeometryVersion.STATE_ACTIVE,
+            origin=GrowingAreaGeometryVersion.ORIGIN_PHYSICAL_CHANGE,
+        )
+        Bed.objects.create(
+            project=self.project, field=self.field_a, name='US Bed',
+            length_m=30.48, width_m=0.762,
+        )
+        headers = self._headers(season=self.season_2026)
+        plans = [
+            {
+                'season': '2025', 'parcel': 'Parcel A', 'bed': 'Resized Bed',
+                'crop': 'Karotte', 'variety': 'Nantaise',
+                'cultivation_type': 'direct_sowing',
+                'planned_planting_date': '2025-05-01',
+            },
+            {
+                'season': '2026', 'parcel': 'Parcel A', 'bed': 'Resized Bed',
+                'crop': 'Karotte', 'variety': 'Nantaise',
+                'cultivation_type': 'direct_sowing',
+                'planned_planting_date': '2026-12-15',
+            },
+            {
+                'season': '2026', 'parcel': 'Parcel A', 'bed': 'US Bed',
+                'crop': 'Karotte', 'variety': 'Nantaise',
+                'cultivation_type': 'direct_sowing',
+                'planned_planting_date': '2026-12-15',
+            },
+        ]
+
+        preview = self.client.post(PREVIEW_URL, {'plans': plans}, format='json', **headers)
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        self.assertEqual(preview.data['summary']['create'], 3)
+        self.assertEqual(preview.data['items'][0]['area_usage_sqm'], 10.0)
+        self.assertEqual(preview.data['items'][1]['area_usage_sqm'], 15.0)
+        self.assertEqual(preview.data['items'][2]['area_usage_sqm'], 23.22576)
+
 
 class PlantingPlanTokenTestBase(APITestCase):
     """A project with seasons, beds and crops, and a write token named after a script (#2695).
@@ -1348,6 +1681,21 @@ class PlantingPlanImportTokenTests(PlantingPlanTokenTestBase):
         self.assertEqual(second.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
         self.assertEqual(self._plans().count(), 1)
 
+    def test_token_omitted_area_never_defaults_or_warns_about_missing_bed_area(self) -> None:
+        """#3319: tokens still require an explicit area or bed share, even on measured beds."""
+        Bed.objects.create(project=self.project, field=self.field_a, name='Unmeasured')
+        preview = self._preview([
+            self._row(area_usage_sqm=None),
+            self._row(bed='Unmeasured', area_usage_sqm=None),
+        ])
+
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        for item in preview.data['items']:
+            self.assertEqual(item['status'], 'error')
+            self.assertIsNone(item['area_usage_sqm'])
+            self.assertEqual(self._error_codes(item), ['area_required'])
+            self.assertEqual(item['warnings'], [])
+
 
 class PlantingPlanImportOpenAssignmentTests(APITestCase):
     """Rows that only lack a crop or bed are open, not faulty (#2939)."""
@@ -1472,3 +1820,28 @@ class PlantingPlanImportOpenAssignmentTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(response.data['created_count'], 1)
         self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 1)
+
+    def test_omitted_area_waits_for_bed_resolution_before_defaulting_or_warning(self) -> None:
+        """#3319: resolving an unknown bed applies full bed area or surfaces bed_area_unknown."""
+        row = self._row(crop='Tomato')
+        source_key = 'bed:|parcel a|nowhere'
+
+        unresolved = self._preview(row)['items'][0]
+        self.assertTrue(unresolved['assignment_open'])
+        self.assertIsNone(unresolved['area_usage_sqm'])
+        self.assertEqual(unresolved['warnings'], [])
+
+        measured = self._preview(row, resolutions={'beds': {source_key: self.bed.pk}})['items'][0]
+        self.assertEqual(measured['status'], 'create')
+        self.assertEqual(measured['area_usage_sqm'], 12.0)
+        self.assertEqual(measured['warnings'], [])
+
+        unmeasured = self._preview(
+            row, resolutions={'beds': {source_key: self.bed_without_area.pk}},
+        )['items'][0]
+        self.assertEqual(unmeasured['status'], 'create')
+        self.assertIsNone(unmeasured['area_usage_sqm'])
+        self.assertEqual(
+            [(w['code'], w['severity']) for w in unmeasured['warnings']],
+            [('bed_area_unknown', 'warning')],
+        )
