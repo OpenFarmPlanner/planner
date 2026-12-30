@@ -228,9 +228,9 @@
         {
           "title": "Samarbete",
           "points": [
-            "Inloggade användare kan hjälpas åt att redigera offentliga grödor.",
+            "Bara moderatorer kan redigera biblioteksposter direkt. Övriga användare bidrar via sina egna grödor.",
             "Varje ändring sparas som en version med tidpunkt och uppgift om vem som gjorde ändringen.",
-            "Du kan återställa äldre versioner utan att ta bort versionshistoriken.",
+            "Du kan återställa äldre versioner utan att ta bort versionshistoriken. Om någon annan än en moderator återställer en version väntar återställningen på moderatorernas granskning.",
             "Under ”Diskussioner” kan du prata med andra om en post."
           ]
         },
