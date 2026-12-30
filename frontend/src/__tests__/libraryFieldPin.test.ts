@@ -58,6 +58,36 @@ describe('library field pins in the crop form', () => {
       library_pinned_fields: ['light_requirement', 'water_requirement', 'winter_hardiness'],
     }, translate, testMeasurements())).toEqual(expected);
   });
+
+  it('uses the form units for pinned spacing and physical fields in metric and US customary projects (#3345)', async () => {
+    await loadLanguages(['de', 'en']);
+    const de = i18n.getFixedT('de', 'crops') as TFunction;
+    const en = i18n.getFixedT('en', 'crops') as TFunction;
+    const crop = {
+      library_pinned_fields: [
+        'distance_within_row_m',
+        'row_spacing_m',
+        'sowing_depth_m',
+        'germination_temperature_min_c',
+        'average_harvest_piece_weight_g',
+      ],
+    };
+
+    expect(getPinnedFieldLabels(crop, de, testMeasurements('metric', 'de-DE'))).toEqual([
+      'Pflanzabstand (cm)',
+      'Reihenabstand (cm)',
+      'Saattiefe (cm)',
+      'Mindestkeimtemperatur (°C)',
+      'Durchschnittsgewicht (g je Stück)',
+    ]);
+    expect(getPinnedFieldLabels(crop, en, testMeasurements('us_customary', 'en-US'))).toEqual([
+      'In-row spacing (in)',
+      'Row spacing (in)',
+      'Sowing depth (in)',
+      'Minimum germination temperature (°F)',
+      'Average weight (oz per piece)',
+    ]);
+  });
 });
 
 

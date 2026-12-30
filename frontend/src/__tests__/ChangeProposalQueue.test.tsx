@@ -2846,6 +2846,12 @@ describe('ChangeProposalQueue sorting (#3223)', () => {
     expect(shownIds()).toEqual([1, 2]);
     await sortBy(user, label);
     expect(shownIds()).toEqual([2, 1]);
+    if (statusView === 'rejected') {
+      await sortBy(user, 'Eintrag');
+      expect(screen.getByText('Versehentlich abgelehnte Beiträge lassen sich hier wieder als offen einreihen.'))
+        .toBeInTheDocument();
+      expect(screen.queryByText(/zuletzt abgelehnte zuerst/i)).not.toBeInTheDocument();
+    }
   });
 
   it('offers "Sortieren nach" below md, sharing the state with the headers', async () => {

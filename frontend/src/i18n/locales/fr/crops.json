@@ -1792,7 +1792,7 @@
           "rejected": "Refusées",
           "new_replies": "Nouvelles réponses"
         },
-        "rejectedIntro": "Contributions refusées, les plus récentes en premier. Les contributions refusées par erreur peuvent être remises en attente ici.",
+        "rejectedIntro": "Les contributions refusées par erreur peuvent être remises en attente ici.",
         "rejectedEmpty": "Aucune contribution refusée.",
         "viewDetails": "Détails",
         "reopen": "Rouvrir",
@@ -2942,9 +2942,9 @@
         "conflicts": "Valeurs locales en conflit",
         "blockedFields": "Champs non repris"
       },
-      "conflictStrategyTitle_one": "Gestion de {{count}} valeur locale en conflit ({{crops}} culture)",
-      "conflictStrategyTitle_many": "Gestion de {{count}} valeurs locales en conflit ({{crops}} cultures)",
-      "conflictStrategyTitle_other": "Gestion de {{count}} valeurs locales en conflit ({{crops}} cultures)",
+      "conflictStrategyTitle_one": "Gestion de {{count}} valeur locale en conflit ({{crops}})",
+      "conflictStrategyTitle_many": "Gestion de {{count}} valeurs locales en conflit ({{crops}})",
+      "conflictStrategyTitle_other": "Gestion de {{count}} valeurs locales en conflit ({{crops}})",
       "conflictStrategyScope": "Les mises à jour sûres et les compléments s'appliquent automatiquement ; les valeurs épinglées localement restent toujours protégées. Ce choix ne s'applique qu'aux conflits non épinglés.",
       "strategyKeepLocal": "Conserver les valeurs locales",
       "strategyKeepLocalHint": "Conserve vos valeurs différentes sans les épingler ni les publier automatiquement.",

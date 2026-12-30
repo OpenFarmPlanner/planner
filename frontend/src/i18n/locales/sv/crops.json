@@ -1738,7 +1738,7 @@
           "rejected": "Avvisat",
           "new_replies": "Nya svar"
         },
-        "rejectedIntro": "Avvisade bidrag, med de senast avvisade först. Här kan du lägga tillbaka bidrag som avvisats av misstag i granskningskön.",
+        "rejectedIntro": "Här kan du lägga tillbaka bidrag som avvisats av misstag i granskningskön.",
         "rejectedEmpty": "Inga avvisade bidrag.",
         "viewDetails": "Detaljer",
         "reopen": "Öppna igen",
@@ -2838,8 +2838,8 @@
         "conflicts": "Lokala värden i konflikt",
         "blockedFields": "Fält som inte överfördes"
       },
-      "conflictStrategyTitle_one": "Hantering av {{count}} lokalt värde i konflikt ({{crops}} gröda)",
-      "conflictStrategyTitle_other": "Hantering av {{count}} lokala värden i konflikt ({{crops}} grödor)",
+      "conflictStrategyTitle_one": "Hantering av {{count}} lokalt värde i konflikt ({{crops}})",
+      "conflictStrategyTitle_other": "Hantering av {{count}} lokala värden i konflikt ({{crops}})",
       "conflictStrategyScope": "Säkra uppdateringar och nyifyllda värden används automatiskt. Lokalt låsta värden är alltid skyddade. Valet gäller bara konflikter med olåsta värden.",
       "strategyKeepLocal": "Behåll lokala värden",
       "strategyKeepLocalHint": "Behåller dina avvikande värden utan att automatiskt låsa eller publicera dem.",

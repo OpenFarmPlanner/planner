@@ -1738,7 +1738,7 @@
           "rejected": "Afgewezen",
           "new_replies": "Nieuwe antwoorden"
         },
-        "rejectedIntro": "Afgewezen bijdragen, meest recent afgewezen eerst. Per ongeluk afgewezen bijdragen kunnen hier weer als openstaand worden teruggezet.",
+        "rejectedIntro": "Per ongeluk afgewezen bijdragen kunnen hier weer als openstaand worden teruggezet.",
         "rejectedEmpty": "Geen afgewezen bijdragen.",
         "viewDetails": "Details",
         "reopen": "Heropenen",
@@ -2838,8 +2838,8 @@
         "conflicts": "Afwijkende lokale waarden (conflicten)",
         "blockedFields": "Niet toegepaste velden"
       },
-      "conflictStrategyTitle_one": "Omgaan met {{count}} afwijkende lokale waarde ({{crops}} gewas)",
-      "conflictStrategyTitle_other": "Omgaan met {{count}} afwijkende lokale waarden ({{crops}} gewassen)",
+      "conflictStrategyTitle_one": "Omgaan met {{count}} afwijkende lokale waarde ({{crops}})",
+      "conflictStrategyTitle_other": "Omgaan met {{count}} afwijkende lokale waarden ({{crops}})",
       "conflictStrategyScope": "Veilige updates en aanvullingen worden automatisch toegepast; lokaal vastgezette waarden blijven altijd beschermd. Deze keuze geldt alleen voor niet-vastgezette conflicten.",
       "strategyKeepLocal": "Lokale waarden behouden",
       "strategyKeepLocalHint": "Behoudt je afwijkende waarden zonder ze automatisch vast te zetten of te publiceren.",
