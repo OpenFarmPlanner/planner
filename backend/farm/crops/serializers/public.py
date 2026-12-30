@@ -76,6 +76,7 @@ from farm.services.public_crops import (
     is_public_crop_contributor,
     public_crop_proposed_restore_version,
 )
+from farm.services.public_discussions import deletion_kind
 from farm.services.public_pseudonyms import has_public_name, number_topic_authors
 from farm.sowing_depth import SOWING_DEPTH_FIELDS, complete_single_depth_write, sowing_depth_errors
 
@@ -1157,13 +1158,7 @@ class PublicCropDiscussionCommentSerializer(serializers.ModelSerializer):
         return obj.created_by_id is not None and obj.created_by_id == obj.topic.created_by_id
 
     def get_deletion_kind(self, obj: PublicCropDiscussionComment) -> str | None:
-        if not obj.deleted_at:
-            return None
-        if obj.deleted_by_id is not None and obj.deleted_by_id == obj.created_by_id:
-            return 'author'
-        if obj.deleted_by_id is not None:
-            return 'moderator'
-        return 'unknown'
+        return deletion_kind(obj)
 
     def get_delete_blocked_reason(self, obj: PublicCropDiscussionComment) -> str | None:
         if obj.deleted_at:
