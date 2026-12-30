@@ -83,7 +83,11 @@ export function useSelectedCropSync(): UseSelectedCropSyncResult {
 
     const baseParams = new URLSearchParams(location.search);
     if (typeof window !== 'undefined' && browserPathname === location.pathname) {
-      for (const [key, value] of new URLSearchParams(window.location.search)) {
+      const browserParams = new URLSearchParams(window.location.search);
+      if (baseParams.has('library') && !browserParams.has('library')) {
+        baseParams.delete('library');
+      }
+      for (const [key, value] of browserParams) {
         if (!baseParams.has(key)) {
           baseParams.set(key, value);
         }

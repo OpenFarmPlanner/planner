@@ -504,14 +504,21 @@ export function usePublicCropLibrary({
     }
   };
 
+  const handledLibraryLocationKeyRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (shouldShowProjectRequiredState || publicLibraryOpen) {
-      return;
-    }
     const searchParams = new URLSearchParams(location.search);
     if (searchParams.get('library') !== 'true') {
+      handledLibraryLocationKeyRef.current = null;
       return;
     }
+    // React Router's replace navigation commits via startTransition, so closing
+    // the dialog right away (Back, Cancel, Escape) can re-run this effect while
+    // location.search still contains library=true for the same location entry (#3315).
+    if (shouldShowProjectRequiredState || handledLibraryLocationKeyRef.current === location.key) {
+      return;
+    }
+    handledLibraryLocationKeyRef.current = location.key;
     if (typeof window !== 'undefined' && window.location.pathname === location.pathname) {
       for (const [key, value] of new URLSearchParams(window.location.search)) {
         if (key !== 'library' && !searchParams.has(key)) {
@@ -520,7 +527,9 @@ export function usePublicCropLibrary({
       }
     }
 
-    void handleOpenPublicLibrary();
+    if (!publicLibraryOpen) {
+      void handleOpenPublicLibrary();
+    }
     searchParams.delete('library');
     const nextSearch = searchParams.toString();
     navigate(
@@ -530,7 +539,7 @@ export function usePublicCropLibrary({
       },
       { replace: true },
     );
-  }, [handleOpenPublicLibrary, location.pathname, location.search, navigate, publicLibraryOpen, shouldShowProjectRequiredState]);
+  }, [handleOpenPublicLibrary, location.key, location.pathname, location.search, navigate, publicLibraryOpen, shouldShowProjectRequiredState]);
 
   return {
     varietyImport,
