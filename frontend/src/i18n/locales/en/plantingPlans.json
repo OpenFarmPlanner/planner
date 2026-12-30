@@ -12,9 +12,10 @@
     "harvestDate": "Harvest date",
     "harvestStartDate": "Harvest start",
     "harvestEndDate": "Harvest end",
-    "areaM2": "Area (m²)",
+    "areaM2": "Area ({{unit}})",
     "plantsCount": "Plants (≈)",
     "bedMetres": "Bed metres",
+    "bedFeet": "Bed feet",
     "notes": "Notes",
     "cultivationType": "Cultivation type",
     "growingMethod": "Growing method",
@@ -170,7 +171,7 @@
     "keyboardKeep": "Enter Keep current bed",
     "keyboardCancel": "Esc Cancel",
     "keyboardRemoveScope": "Backspace Remove scope",
-    "insufficientArea": "{{free}} m² free · {{needed}} m² needed",
+    "insufficientArea": "{{free}} {{unit}} free · {{needed}} {{unit}} needed",
     "occupiedUntil": "{{culture}} until {{date}}",
     "conflictReason": "{{family}}, earliest {{year}}",
     "showOccupancy": "Show occupancy of {{bed}}",
@@ -433,9 +434,9 @@
       }
     },
     "capacity": {
-      "partial": "{{free}} of {{total}} m² free in this period",
-      "insufficient": "Only {{free}} m² free in this period ({{blockingCulture}} until {{date}}), {{needed}} m² needed",
-      "insufficientWithoutBlocker": "Only {{free}} m² free in this period, {{needed}} m² needed",
+      "partial": "{{free}} of {{total}} {{unit}} free in this period",
+      "insufficient": "Only {{free}} {{unit}} free in this period ({{blockingCulture}} until {{date}}), {{needed}} {{unit}} needed",
+      "insufficientWithoutBlocker": "Only {{free}} {{unit}} free in this period, {{needed}} {{unit}} needed",
       "unknownIndividual": "Free area unknown (individual plants in this bed)"
     }
   },
@@ -487,7 +488,7 @@
     "tasks": "Tasks",
     "tasksLoadFailed": "Could not load tasks.",
     "taskCancelled": "Cancelled",
-    "bedArea": "Total bed area (m²)",
+    "bedArea": "Total bed area ({{unit}})",
     "originReadOnly": "Plan from {{season}} · Plan information is read-only",
     "originReadOnlyWithDocs": "Plan from {{season}} · Planning fields are read-only (notes and photos can be edited)",
     "plantingDates": "Sowing and planting",
@@ -536,13 +537,13 @@
     "units": {
       "percent": "Percentage (%)",
       "plants": "Plants",
-      "sqm": "Area (m²)"
+      "sqm": "Area ({{unit}})"
     },
     "incidentCount_one": "{{count}} incident",
     "incidentCount_other": "{{count}} incidents",
     "extentPlants_one": "{{value}} plant",
     "extentPlants_other": "{{value}} plants",
-    "extentArea": "{{value}} m²",
+    "extentArea": "{{value}} {{unit}}",
     "errors": {
       "load": "Could not load crop losses.",
       "save": "Could not save the loss.",
@@ -718,10 +719,10 @@
       "rows": "Rows"
     },
     "layout": "Rows",
-    "layoutValue": "{{rows}} × {{length}} m",
+    "layoutValue": "{{rows}} × {{length}} {{unit}}",
     "rowMetres": "Total row length",
-    "metres": "{{value}} m",
-    "centimetres": "{{value}} cm",
+    "metres": "{{value}} {{unit}}",
+    "centimetres": "{{value}} {{unit}}",
     "inRowSpacing": "In-row spacing",
     "rowSpacing": "Row spacing",
     "autoMarker": "auto",
@@ -745,22 +746,23 @@
     "remove": "Remove rows",
     "fields": {
       "rowCount": "Number of rows",
-      "rowLength": "Row length (m)",
-      "inRowSpacing": "In-row spacing (cm)",
-      "rowSpacing": "Row spacing (cm)",
-      "areaSqm": "Occupied area (m²)"
+      "rowLength": "Row length ({{unit}})",
+      "inRowSpacing": "In-row spacing ({{unit}})",
+      "rowSpacing": "Row spacing ({{unit}})",
+      "areaSqm": "Occupied area ({{unit}})"
     },
     "required": "Needed for the plant count",
     "rowSpacingForArea": "Needed for the occupied area",
-    "areaChange": "{{from}} → {{to}} m²",
+    "areaChange": "{{from}} → {{to}} {{unit}}",
     "areaMismatch": "The occupied area does not match the rows.",
-    "adjustArea": "Adjust area to the rows ({{from}} → {{to}} m²)",
+    "adjustArea": "Adjust area to the rows ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "Not enough free bed area ({{requested}} needed, {{available}} free). Nothing was saved.",
     "invalid": {
       "rowCount": "Whole number from 1",
       "positive": "Value above 0"
     },
     "previewMetres": "{{value}} m of rows",
+    "previewFeet": "{{value}} {{unit}} of rows",
     "previewPlants_one": "{{formatted}} plant",
     "previewPlants_other": "{{formatted}} plants",
     "previewPrevious": "previously {{value}}",
@@ -783,14 +785,14 @@
       "alongLength": "Along length",
       "acrossWidth": "Across width"
     },
-    "rowsPreview_one": "{{rows}} row of {{length}} m · {{plants}} plants",
-    "rowsPreview_other": "{{rows}} rows of {{length}} m · {{plants}} plants",
+    "rowsPreview_one": "{{rows}} row of {{length}} {{unit}} · {{plants}} plants",
+    "rowsPreview_other": "{{rows}} rows of {{length}} {{unit}} · {{plants}} plants",
     "needsSpacing": "Rows need the crop’s row and in-row spacing.",
     "noFit": "No row fits into the bed at these spacings."
   },
   "bedMetres": {
     "width": {
-      "assumed": "No bed: assumes the default bed width from the project settings ({{width}} m)"
+      "assumed": "No bed: assumes the default bed width from the project settings ({{width}} {{unit}})"
     },
     "unavailable": {
       "bedWithoutWidth": "This bed has no recorded width.",
@@ -936,7 +938,7 @@
       "invalid_id": "Invalid ID in “{{field}}”.",
       "invalid_date": "Invalid date in “{{field}}”.",
       "invalid_area": "Area must be greater than 0.",
-      "min_value": "Area must be at least 0.01 m².",
+      "min_value": "Area must be at least {{minimum}} {{unit}}.",
       "area_too_large": "Area is too large.",
       "invalid_bed_share": "Bed share must be between 0 and 1 (or 0% to 100%).",
       "invalid_cultivation_type": "Unknown cultivation type “{{value}}”.",
@@ -966,7 +968,7 @@
       "duplicate_in_file": "Duplicate row in the file (skipped).",
       "rotation_conflict": "Crop rotation notice: {{family}} earliest again in {{earliest_year}}.",
       "rotation_hint": "Crop rotation notice: heavy feeder following heavy feeder.",
-      "bed_capacity_exceeded": "Bed area exceeded ({{requested_area}} m² requested, {{used_area}} / {{bed_area}} m² used).",
+      "bed_capacity_exceeded": "Bed area exceeded ({{requested_area}} {{unit}} requested, {{used_area}} / {{bed_area}} {{unit}} used).",
       "assigned_first_season": "Actual date {{date}} lies before the first season; assigned to the first season, {{season}}.",
       "standing_time_expired": "Usual productive lifespan ended on {{date}}; if the crop is still standing, enter the crop removal date after importing.",
       "fallback": "Invalid value."
@@ -975,12 +977,14 @@
   "lockedCellReasons": {
     "individualArea": "Individual plants have no growing area. Enter the count under “Plants”.",
     "individualBedMetres": "Individual plants have no bed metres. Enter the count under “Plants”.",
+    "individualBedFeet": "Individual plants have no bed feet. Enter the count under “Plants”.",
     "individualRows": "Individual plants have no rows.",
     "noRows": "No rows are set for this planting plan.",
     "rowsInDetails": "Rows are set in the planting plan details.",
     "rowsInGraphic": "This planting plan is placed in the Graphic view. Change the rows there.",
     "directAreaInGraphic": "This planting plan is placed in the Graphic view. Change the growing area there.",
     "directAreaValuesInGraphic": "This planting plan is placed in the Graphic view. Change area, plants and bed metres there.",
+    "directAreaValuesInGraphicFeet": "This planting plan is placed in the Graphic view. Change area, plants and bed feet there.",
     "plantingPattern": "Comes from how the planting plan is placed (area allocation, rows, rectangle or individual plant).",
     "seasonStatus": "Calculated automatically from the planting and harvest dates for the selected season.",
     "expectedHarvest": "Calculated automatically from the crop's yield data and the area or plant count.",

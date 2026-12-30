@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { PlantingPlanDetail } from '../api/types';
 import { PlantingPlanRows } from '../planting-plans/PlantingPlanRows';
+import { UsCustomaryProject } from './helpers/unitSystem';
 
 const api = vi.hoisted(() => ({ patch: vi.fn(), previousRowSettings: vi.fn() }));
 vi.mock('../api/api', () => ({ plantingPlanAPI: api }));
@@ -463,4 +464,29 @@ it('checks capacity when the one-click mismatch notice enlarges the area (#3177)
   expect(alert).toBeInTheDocument();
   expect(onSaved).not.toHaveBeenCalled();
   expect(api.patch).toHaveBeenCalledWith(7, { area_usage_sqm: 24 }, undefined, { checkBedArea: true });
+});
+
+it('shows, accepts and saves rows in feet and inches in a project with US customary units (#3231)', async () => {
+  const onSaved = vi.fn();
+  render(<UsCustomaryProject><PlantingPlanRows locale="de-DE" editable onSaved={onSaved} onDirtyChange={vi.fn()} plan={{
+    ...areaPlan, area_usage_sqm: 4.645152, crop_row_spacing_m: 0.254, crop_in_row_spacing_m: 0.0635,
+    bed_dimensions: { length_m: 30.48, width_m: 0.762 }, bed_area_sqm: 23.22576,
+  }} /></UsCustomaryProject>);
+
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Reihen festlegen' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen festlegen' }));
+  expect(form.getByRole('textbox', { name: 'Reihenlänge (ft)' })).toHaveValue('20');
+  expect(form.getByRole('textbox', { name: 'Abstand in der Reihe (in)' })).toHaveValue('2,5');
+  expect(form.getByRole('textbox', { name: 'Reihenabstand (in)' })).toHaveValue('10');
+  expect(form.getByRole('textbox', { name: 'Belegte Fläche (ft²)' })).toHaveValue('50');
+  expect(form.getByRole('status')).toHaveTextContent('60 ft Reihen');
+
+  fireEvent.change(form.getByRole('textbox', { name: 'Reihenlänge (ft)' }), { target: { value: '100' } });
+  expect(form.getByRole('textbox', { name: 'Belegte Fläche (ft²)' })).toHaveValue('250');
+  expect(form.queryByText(/m²/)).not.toBeInTheDocument();
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(api.patch.mock.lastCall?.[1]).toEqual({
+    row_count: 3, row_length_m: 30.48, in_row_spacing_m: null, row_spacing_m: null, area_usage_sqm: 23.22576,
+  });
 });

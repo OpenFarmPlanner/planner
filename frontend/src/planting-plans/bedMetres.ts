@@ -5,6 +5,7 @@
  * becomes an area edit.
  */
 import type { BedWidthRecord } from '../api/types';
+import { footGridArea } from '../utils/measurementConversion';
 
 export type BedMetresWidth =
   | { kind: 'bed' | 'assumed'; widthM: number }
@@ -85,7 +86,7 @@ export function bedMetresFromArea(areaSqm: number | null | undefined, widthM: nu
   return typeof areaSqm === 'number' && Number.isFinite(areaSqm) && areaSqm >= 0 ? areaSqm / widthM : null;
 }
 
-/** Length × width, rounded like a stored plan area (two decimals). */
+/** Length × width, rounded like a stored plan area (two decimals); exact for sides measured in feet. */
 export function areaFromBedMetres(metres: number, widthM: number): number {
-  return Math.round(metres * widthM * 100) / 100;
+  return footGridArea(metres, widthM) ?? Math.round(metres * widthM * 100) / 100;
 }

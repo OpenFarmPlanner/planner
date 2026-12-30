@@ -6,6 +6,7 @@ import { distinctHeadings, tabularSheetNames, type TabularCell, type TabularShee
 import { buildProjectDownloadFilename } from '../utils/downloadFilename';
 import { domainFieldLabels, domainLabels, fieldLabels } from './projectExportLabels';
 import { projectValueLabels } from './projectExportValues';
+import { metricUnit } from '../utils/measurements';
 
 interface Column {
   key: string;
@@ -26,7 +27,7 @@ export interface ProjectDataset {
   domains: Record<string, Domain>;
 }
 
-type Translate = (key: string) => string;
+type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 function datasetProjectName(dataset: ProjectDataset): string | undefined {
   const project = dataset.domains.project;
@@ -101,7 +102,9 @@ export function projectSheets(dataset: ProjectDataset, format: TabularFormat, t:
     if (domainKey) return t(domainKey);
     const cropKey = HISTORY_FIELD_LABEL_KEYS[key];
     const resolvedCropKey = cropKey ? (cropKey.includes(':') ? cropKey : `crops:${cropKey}`) : null;
-    return t(fieldLabels[key] ?? resolvedCropKey ?? `projectInvitations:tabular.field.${key}`);
+    return t(fieldLabels[key] ?? resolvedCropKey ?? `projectInvitations:tabular.field.${key}`, {
+      unit: metricUnit(key.endsWith('_sqm') ? 'area' : 'length', t),
+    });
   };
   const local = (key: string) => t(`projectInvitations:tabular.${key}`);
   const qualified = (label: string, part: string) => `${label} · ${fieldLabel(part)}`;

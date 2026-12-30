@@ -203,6 +203,56 @@ export function isSameMeasurement(
   return toDisplayMeasurement(first, kind, system) === toDisplayMeasurement(second, kind, system);
 }
 
+/**
+ * The metric value to store after an edit: the stored one as long as the
+ * entered number still reads the same, otherwise the converted entry.
+ */
+export function editedMeasurement(
+  displayValue: number,
+  storedValue: number | null | undefined,
+  kind: MeasurementKind,
+  system: UnitSystem,
+): number {
+  const metricValue = toMetricMeasurement(displayValue, kind, system);
+  return storedValue != null && isSameMeasurement(metricValue, storedValue, kind, system)
+    ? storedValue : metricValue;
+}
+
+const HUNDREDTH_FOOT_M = 0.003048;
+const NANOMETERS = 1e9;
+
+const isOnFootGrid = (sideM: number): boolean => (
+  Math.round(sideM * NANOMETERS) % Math.round(HUNDREDTH_FOOT_M * NANOMETERS) === 0
+);
+
+/**
+ * The exact area in m² of two sides measured in feet (whole 0.01 ft), else null.
+ * Decided by the sides alone; twin of `foot_grid_area` in `farm/measurements.py`.
+ */
+export function footGridArea(lengthM: number, widthM: number): number | null {
+  if (!isOnFootGrid(lengthM) || !isOnFootGrid(widthM)) return null;
+  const steps = Math.round(lengthM / HUNDREDTH_FOOT_M) * Math.round(widthM / HUNDREDTH_FOOT_M);
+  return roundTo(steps * HUNDREDTH_FOOT_M ** 2, US_UNITS.area.metricDecimals);
+}
+
+/**
+ * Whether an area in m² was measured in feet: a whole number of (0.01 ft)²,
+ * which holds every 0.01 ft². Twin of `is_area_notation` in `farm/measurements.py`.
+ */
+export function isFootArea(areaSqm: number): boolean {
+  const step = HUNDREDTH_FOOT_M ** 2;
+  const decimals = US_UNITS.area.metricDecimals;
+  return roundTo(Math.round(areaSqm / step) * step, decimals) === roundTo(areaSqm, decimals);
+}
+
+// Sums of exact areas in floating point; far below anything that is shown.
+const AREA_SUM_NOISE_SQM = 1e-6;
+
+/** Whether summed areas are larger than a limit, ignoring floating-point noise. */
+export function exceedsArea(sumSqm: number, limitSqm: number): boolean {
+  return sumSqm - limitSqm > AREA_SUM_NOISE_SQM;
+}
+
 const UNIT_KEYS = {
   metric: {
     length: 'common:units.meters',

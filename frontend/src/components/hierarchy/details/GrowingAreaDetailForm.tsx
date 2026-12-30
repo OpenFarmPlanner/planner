@@ -1,6 +1,7 @@
 import { Box, Button, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 
+import { useMeasurements } from '../../../hooks/useMeasurements';
 import { useTranslation } from '../../../i18n';
 import type { EffectiveSiteConditions } from '../../../api/types';
 import {
@@ -19,7 +20,7 @@ import type { HierarchyEntityType } from './hierarchyDetailRoutes';
 
 const EXPOSURE_OPTIONS = ['north', 'south', 'east', 'west', 'flat'] as const;
 
-/** Editable values of a location, field or bed detail page; strings as typed. */
+/** Editable values of a location, field or bed detail page; strings as typed, measurements in project units. */
 export interface GrowingAreaDetailDraft {
   name: string;
   length_m: string;
@@ -64,6 +65,7 @@ const gridSx = {
  */
 export function GrowingAreaDetailForm({ type, draft, onChange, inherited, nameError, dimensionsOnly, declaredArea }: GrowingAreaDetailFormProps) {
   const { t } = useTranslation(['hierarchy', 'locations', 'common']);
+  const { unit } = useMeasurements();
   const set = (key: keyof GrowingAreaDetailDraft) => (value: string): void => onChange({ ...draft, [key]: value });
 
   const conditionField = (field: InheritedSiteConditionField) => {
@@ -125,13 +127,13 @@ export function GrowingAreaDetailForm({ type, draft, onChange, inherited, nameEr
       <Typography variant="h6" component="h2" sx={sectionTitleSx}>{t(dimensionsOnly ? 'hierarchy:geometryChange.correction' : 'hierarchy:details.sections.geometry')}</Typography>
       <Box sx={gridSx}>
         {declaredArea ? (
-          <TextField size="small" autoFocus label={t('hierarchy:columns.area')}
+          <TextField size="small" autoFocus label={t('hierarchy:columns.area', { unit: unit('area') })}
             value={draft.area_sqm ?? ''} onChange={(event) => set('area_sqm')(event.target.value)}
             slotProps={{ htmlInput: { inputMode: 'decimal' } }} />
         ) : <>
           <TextField
             size="small"
-            label={t('hierarchy:columns.length')}
+            label={t('hierarchy:columns.length', { unit: unit('length') })}
             autoFocus={dimensionsOnly}
             value={draft.length_m}
             onChange={(event) => set('length_m')(event.target.value)}
@@ -139,7 +141,7 @@ export function GrowingAreaDetailForm({ type, draft, onChange, inherited, nameEr
           />
           <TextField
             size="small"
-            label={t('hierarchy:columns.width')}
+            label={t('hierarchy:columns.width', { unit: unit('length') })}
             value={draft.width_m}
             onChange={(event) => set('width_m')(event.target.value)}
             slotProps={{ htmlInput: { inputMode: 'decimal' } }}

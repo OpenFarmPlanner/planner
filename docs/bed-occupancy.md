@@ -247,7 +247,8 @@ Only project admins can change it, like the other general project settings.
 
 In the plan details row editor (`PlantingPlanRows.tsx`), changing row count,
 row length or row spacing updates the occupied area to
-`rows × row length × row spacing` (rounded to 0.01 m²), capped at the measured
+`rows × row length × row spacing` (rounded to 0.01 m², exact for
+[sides in inches](units.md#calculated-areas-and-comparisons)), capped at the measured
 bed area. If the strip left beside the rows is narrower than one row spacing,
 the rows count as filling that side of the bed. In-row spacing does not affect
 the area; without a known row spacing the area stays unchanged. A manually

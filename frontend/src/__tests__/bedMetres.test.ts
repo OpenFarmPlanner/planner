@@ -87,6 +87,8 @@ describe('bed metres (#2362)', () => {
     // 4 m² at 0.8 m plus 6 m² at 1.2 m are 10 equivalent metres in total.
     expect(bedMetresFromArea(4, 0.8)! + bedMetresFromArea(6, 1.2)!).toBe(10);
     expect(areaFromBedMetres(10.5, 1.2)).toBe(12.6);
+    // 20 bed feet at 2.5 ft are exactly 50 ft².
+    expect(areaFromBedMetres(6.096, 0.762)).toBe(4.645152);
     expect(bedMetresFromArea(0, 0.8)).toBe(0);
     expect(bedMetresFromArea(null, 0.8)).toBeNull();
     expect(bedMetresFromArea(-1, 0.8)).toBeNull();

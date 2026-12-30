@@ -5,12 +5,13 @@ import userEvent from '@testing-library/user-event';
 import { createHierarchyColumns } from '../components/hierarchy/HierarchyColumns';
 import { buildHierarchyRows } from '../components/hierarchy/utils/hierarchyUtils';
 import { createBed, createField, createLocation } from './helpers/factories';
-import { mockT } from './helpers/testI18n';
+import { mockT, mockUseTranslationReturn } from './helpers/testI18n';
+import { testMeasurements } from './helpers/measurements';
 import { TruncatedTextWithTooltip } from '../components/TruncatedTextWithTooltip';
 import i18next from 'i18next';
 
 vi.mock('../i18n', () => ({
-  useTranslation: () => ({ t: mockT }),
+  useTranslation: () => mockUseTranslationReturn,
 }));
 
 type ElementWithSx = ReactElement<{
@@ -816,6 +817,29 @@ describe('hierarchy components and behaviors', () => {
 
     expect(renderedCell?.props.disableInteractive).toBe(true);
     expect(renderedCell?.props.slotProps?.popper?.style?.pointerEvents).toBe('none');
+  });
+
+  it('shows and accepts feet while the rows stay metric (#3231)', () => {
+    const columns = createHierarchyColumns(
+      vi.fn(), vi.fn(), vi.fn(), vi.fn(), vi.fn(), vi.fn(), vi.fn(), vi.fn(), vi.fn(), mockT as never,
+      undefined, { measurements: testMeasurements('us_customary', 'en-US') },
+    );
+    const column = (field: string) => columns.find((item) => item.field === field)!;
+    const row = { id: 100, type: 'bed', level: 2, length_m: 30.48, width_m: 10, area_sqm: 304.8 };
+    const shown = (field: string, of: object = row) => (
+      column(field).valueGetter?.(undefined as never, of as never, column(field), {} as never)
+    );
+    const typed = (field: string, value: unknown) => (
+      column(field).valueSetter?.(value as never, row as never, column(field), {} as never)
+    );
+
+    expect([shown('length_m'), shown('width_m'), shown('area_sqm')]).toEqual([100, 32.81, 3280.84]);
+    expect(shown('area_sqm', { ...row, width_m: 0.762 })).toBe(250);
+    expect(shown('length_m', { ...row, length_m: null })).toBeNull();
+    expect(typed('width_m', '2.5')).toMatchObject({ width_m: 0.762, length_m: 30.48 });
+    // The stored 10 m are finer than their text.
+    expect(typed('width_m', 32.81)).toMatchObject({ width_m: 10 });
+    expect(typed('width_m', 'wide')).toMatchObject({ width_m: 'wide' });
   });
 
   it('marks area as a calculated non-editable column', () => {

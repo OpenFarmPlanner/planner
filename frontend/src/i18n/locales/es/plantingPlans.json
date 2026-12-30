@@ -12,9 +12,10 @@
     "harvestDate": "Fecha de cosecha",
     "harvestStartDate": "Inicio de cosecha",
     "harvestEndDate": "Fin de cosecha",
-    "areaM2": "Superficie (m²)",
+    "areaM2": "Superficie ({{unit}})",
     "plantsCount": "Plantas (≈)",
     "bedMetres": "Metros de bancal",
+    "bedFeet": "Pies de bancal",
     "notes": "Notas",
     "cultivationType": "Tipo de cultivo",
     "growingMethod": "Método de cultivo",
@@ -172,7 +173,7 @@
     "keyboardKeep": "Intro Mantener el bancal actual",
     "keyboardCancel": "Esc Cancelar",
     "keyboardRemoveScope": "Retroceso Quitar filtro",
-    "insufficientArea": "{{free}} m² libres · {{needed}} m² necesarios",
+    "insufficientArea": "{{free}} {{unit}} libres · {{needed}} {{unit}} necesarios",
     "occupiedUntil": "{{culture}} hasta el {{date}}",
     "conflictReason": "{{family}}, a partir de {{year}}",
     "showOccupancy": "Mostrar la ocupación de {{bed}}",
@@ -442,9 +443,9 @@
       }
     },
     "capacity": {
-      "partial": "{{free}} de {{total}} m² libres en este periodo",
-      "insufficient": "Solo {{free}} m² libres en este periodo ({{blockingCulture}} hasta el {{date}}), se necesitan {{needed}} m²",
-      "insufficientWithoutBlocker": "Solo {{free}} m² libres en este periodo, se necesitan {{needed}} m²",
+      "partial": "{{free}} de {{total}} {{unit}} libres en este periodo",
+      "insufficient": "Solo {{free}} {{unit}} libres en este periodo ({{blockingCulture}} hasta el {{date}}), se necesitan {{needed}} {{unit}}",
+      "insufficientWithoutBlocker": "Solo {{free}} {{unit}} libres en este periodo, se necesitan {{needed}} {{unit}}",
       "unknownIndividual": "Superficie libre desconocida (plantas individuales en el bancal)"
     }
   },
@@ -497,7 +498,7 @@
     "tasks": "Tareas",
     "tasksLoadFailed": "No se pudieron cargar las tareas.",
     "taskCancelled": "Cancelada",
-    "bedArea": "Superficie total del bancal (m²)",
+    "bedArea": "Superficie total del bancal ({{unit}})",
     "originReadOnly": "Serie de {{season}} · Datos de la serie en modo de solo lectura",
     "originReadOnlyWithDocs": "Serie de {{season}} · Datos de planificación de solo lectura (notas y fotos editables)",
     "plantingDates": "Siembra y plantación",
@@ -546,7 +547,7 @@
     "units": {
       "percent": "Porcentaje (%)",
       "plants": "Plantas",
-      "sqm": "Superficie (m²)"
+      "sqm": "Superficie ({{unit}})"
     },
     "incidentCount_one": "{{count}} incidente",
     "incidentCount_many": "{{count}} incidentes",
@@ -554,7 +555,7 @@
     "extentPlants_one": "{{value}} planta",
     "extentPlants_many": "{{value}} plantas",
     "extentPlants_other": "{{value}} plantas",
-    "extentArea": "{{value}} m²",
+    "extentArea": "{{value}} {{unit}}",
     "errors": {
       "load": "No se pudieron cargar las pérdidas del cultivo.",
       "save": "No se pudo guardar la pérdida.",
@@ -735,10 +736,10 @@
       "rows": "Filas"
     },
     "layout": "Filas",
-    "layoutValue": "{{rows}} × {{length}} m",
+    "layoutValue": "{{rows}} × {{length}} {{unit}}",
     "rowMetres": "Longitud total de filas",
-    "metres": "{{value}} m",
-    "centimetres": "{{value}} cm",
+    "metres": "{{value}} {{unit}}",
+    "centimetres": "{{value}} {{unit}}",
     "inRowSpacing": "Distancia entre plantas",
     "rowSpacing": "Distancia entre filas",
     "autoMarker": "auto",
@@ -762,22 +763,23 @@
     "remove": "Quitar filas",
     "fields": {
       "rowCount": "Número de filas",
-      "rowLength": "Longitud de fila (m)",
-      "inRowSpacing": "Distancia entre plantas (cm)",
-      "rowSpacing": "Distancia entre filas (cm)",
-      "areaSqm": "Superficie ocupada (m²)"
+      "rowLength": "Longitud de fila ({{unit}})",
+      "inRowSpacing": "Distancia entre plantas ({{unit}})",
+      "rowSpacing": "Distancia entre filas ({{unit}})",
+      "areaSqm": "Superficie ocupada ({{unit}})"
     },
     "required": "Necesario para el número de plantas",
     "rowSpacingForArea": "Necesario para la superficie ocupada",
-    "areaChange": "{{from}} → {{to}} m²",
+    "areaChange": "{{from}} → {{to}} {{unit}}",
     "areaMismatch": "La superficie ocupada no coincide con las filas.",
-    "adjustArea": "Ajustar la superficie a las filas ({{from}} → {{to}} m²)",
+    "adjustArea": "Ajustar la superficie a las filas ({{from}} → {{to}} {{unit}})",
     "areaExceedsCapacity": "No hay suficiente superficie libre en el bancal ({{requested}} necesarios, {{available}} libres). No se ha guardado nada.",
     "invalid": {
       "rowCount": "Número entero desde 1",
       "positive": "Valor mayor que 0"
     },
     "previewMetres": "{{value}} m de filas",
+    "previewFeet": "{{value}} {{unit}} de filas",
     "previewPlants_one": "{{formatted}} planta",
     "previewPlants_many": "{{formatted}} plantas",
     "previewPlants_other": "{{formatted}} plantas",
@@ -801,15 +803,15 @@
       "alongLength": "A lo largo",
       "acrossWidth": "A lo ancho"
     },
-    "rowsPreview_one": "{{rows}} hilera de {{length}} m · {{plants}} plantas",
-    "rowsPreview_many": "{{rows}} hileras de {{length}} m · {{plants}} plantas",
-    "rowsPreview_other": "{{rows}} hileras de {{length}} m · {{plants}} plantas",
+    "rowsPreview_one": "{{rows}} hilera de {{length}} {{unit}} · {{plants}} plantas",
+    "rowsPreview_many": "{{rows}} hileras de {{length}} {{unit}} · {{plants}} plantas",
+    "rowsPreview_other": "{{rows}} hileras de {{length}} {{unit}} · {{plants}} plantas",
     "needsSpacing": "Las hileras necesitan la distancia entre hileras y entre plantas del cultivo.",
     "noFit": "Con estas distancias no cabe ninguna hilera en el bancal."
   },
   "bedMetres": {
     "width": {
-      "assumed": "Sin bancal: se supone la anchura predeterminada del bancal de los ajustes del proyecto ({{width}} m)"
+      "assumed": "Sin bancal: se supone la anchura predeterminada del bancal de los ajustes del proyecto ({{width}} {{unit}})"
     },
     "unavailable": {
       "bedWithoutWidth": "Este bancal no tiene anchura registrada.",
@@ -971,7 +973,7 @@
       "invalid_id": "ID no válido en «{{field}}».",
       "invalid_date": "Fecha no válida en «{{field}}».",
       "invalid_area": "La superficie debe ser mayor que 0.",
-      "min_value": "La superficie debe ser de al menos 0,01 m².",
+      "min_value": "La superficie debe ser de al menos {{minimum}} {{unit}}.",
       "area_too_large": "La superficie es demasiado grande.",
       "invalid_bed_share": "La parte del bancal debe estar entre 0 y 1 (o 0 % y 100 %).",
       "invalid_cultivation_type": "Tipo de cultivo desconocido «{{value}}».",
@@ -1001,7 +1003,7 @@
       "duplicate_in_file": "Fila duplicada en el archivo (omitida).",
       "rotation_conflict": "Aviso de rotación: {{family}} como pronto en {{earliest_year}}.",
       "rotation_hint": "Aviso de rotación: cultivo exigente tras cultivo exigente.",
-      "bed_capacity_exceeded": "Superficie del bancal superada ({{requested_area}} m² solicitados, {{used_area}} / {{bed_area}} m² ocupados).",
+      "bed_capacity_exceeded": "Superficie del bancal superada ({{requested_area}} {{unit}} solicitados, {{used_area}} / {{bed_area}} {{unit}} ocupados).",
       "assigned_first_season": "La fecha real {{date}} es anterior a la primera temporada; asignada a la primera temporada, {{season}}.",
       "standing_time_expired": "La vida útil habitual del cultivo terminó el {{date}}; si el cultivo sigue en pie, introduce la fecha de fin del cultivo después de importar.",
       "fallback": "Valor no válido."
@@ -1010,12 +1012,14 @@
   "lockedCellReasons": {
     "individualArea": "Las plantas individuales no tienen superficie de cultivo. Introduce la cantidad en «Plantas».",
     "individualBedMetres": "Las plantas individuales no tienen metros de bancal. Introduce la cantidad en «Plantas».",
+    "individualBedFeet": "Las plantas individuales no tienen pies de bancal. Introduce la cantidad en «Plantas».",
     "individualRows": "Las plantas individuales no tienen filas.",
     "noRows": "Esta serie no tiene filas definidas.",
     "rowsInDetails": "Las filas se definen en los detalles del plan de cultivo.",
     "rowsInGraphic": "Esta serie está colocada en la vista gráfica. Cambia allí las filas.",
     "directAreaInGraphic": "Esta serie está colocada en la vista gráfica. Cambia allí la superficie de cultivo.",
     "directAreaValuesInGraphic": "Esta serie está colocada en la vista gráfica. Cambia allí la superficie, las plantas y los metros de bancal.",
+    "directAreaValuesInGraphicFeet": "Esta serie está colocada en la vista gráfica. Cambia allí la superficie, las plantas y los pies de bancal.",
     "plantingPattern": "Proviene de cómo está colocada la serie (superficie, filas, rectángulo o planta individual).",
     "seasonStatus": "Se calcula automáticamente a partir de las fechas de plantación y cosecha para la temporada seleccionada.",
     "expectedHarvest": "Se calcula automáticamente a partir de los datos de rendimiento del cultivo y de la superficie o el número de plantas.",

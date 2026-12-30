@@ -6,6 +6,7 @@ import { cellHintUnderlineSx } from '../components/data-grid/styles';
 import { AppTooltip } from '../components/AppTooltip';
 import { isIndividualPlacement } from '../pages/individualPlantGeometry';
 import type { PlantingPlanRow } from '../pages/plantingPlansUtils';
+import type { UnitSystem } from '../utils/measurementConversion';
 import type { BedMetresWidth } from './bedMetres';
 
 /** A bed-metres value whose width needs explaining: assumed, or not known. */
@@ -25,14 +26,15 @@ interface BedMetresEditCellProps extends GridRenderEditCellParams<PlantingPlanRo
   getMetres: (row: PlantingPlanRow) => number | null;
   getHint: (width: BedMetresWidth) => string;
   locale: string;
-  onTyped: (value: string) => void;
+  system: UnitSystem;
+  onTyped: (value: string | number) => void;
 }
 
 /**
  * The bed-metres editor of an open plan row. Other cells decide its width (bed,
  * planting date) and its value (area), so it follows the edited row itself.
  */
-export function BedMetresEditCell({ getWidth, getMetres, getHint, locale, onTyped, ...params }: BedMetresEditCellProps) {
+export function BedMetresEditCell({ getWidth, getMetres, getHint, locale, system, onTyped, ...params }: BedMetresEditCellProps) {
   const api = useGridApiContext();
   useGridSelector(api, selectEditingRow, params.id);
   const row = api.current.getRowWithUpdatedValues(params.id, params.field) as PlantingPlanRow;
@@ -52,6 +54,8 @@ export function BedMetresEditCell({ getWidth, getMetres, getHint, locale, onType
       value={params.hasFocus ? params.value : getMetres(row)}
       fallbackValue={null}
       locale={locale}
+      kind="length"
+      system={system}
       maxKeyword=""
       maxPlaceholder=""
       onLastEditedFieldChange={(_field, value) => onTyped(value)}

@@ -15,6 +15,7 @@ import { useFocusAfterMenu } from './useFocusAfterMenu';
 import {
   formatLocalizedNumber, formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber,
 } from '../utils/numberLocalization';
+import { metricUnit } from '../utils/measurements';
 
 const NUDGE_M = 1;
 const FINE_NUDGE_M = 0.1;
@@ -107,7 +108,7 @@ export function MeasurementFields({
       <Stack direction="row" spacing={1} sx={{ maxWidth: '100%' }}>
         <TextField id={lengthFieldId} ref={lengthFieldRef} size="small" required={!allowPartial} disabled={disabled}
           autoFocus={autoFocus} inputRef={lengthInputRef}
-          label={t('hierarchy:columns.length')} value={length}
+          label={t('hierarchy:columns.length', { unit: metricUnit('length', t) })} value={length}
           error={lengthError} helperText={lengthHelperText}
           slotProps={{
             htmlInput: {
@@ -119,7 +120,7 @@ export function MeasurementFields({
           sx={fieldSx}
           onChange={event => updateMeasurements(event.target.value, width)} />
         <TextField ref={widthFieldRef} size="small" required={!allowPartial} disabled={disabled}
-          inputRef={widthInputRef} label={t('hierarchy:columns.width')} value={width}
+          inputRef={widthInputRef} label={t('hierarchy:columns.width', { unit: metricUnit('length', t) })} value={width}
           error={widthError} helperText={widthHelperText}
           slotProps={{
             htmlInput: {
@@ -564,7 +565,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
           onSave();
         }}>
         {onDeclaredAreaChange ? <TextField ref={lengthFieldRef} size="small" inputRef={lengthInput} disabled={saving}
-          label={t('hierarchy:columns.area')} value={values.declaredArea}
+          label={t('hierarchy:columns.area', { unit: metricUnit('area', t) })} value={values.declaredArea}
           error={Boolean(declaredAreaErrorText)} helperText={declaredAreaErrorText}
           slotProps={{ htmlInput: { inputMode: 'decimal' } }}
           sx={{ width: 112, '& .MuiFormHelperText-root': { mx: 0 } }}

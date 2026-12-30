@@ -24,6 +24,7 @@ import {
 import type { Crop, PlanCultivationType } from "../../api/types";
 import type { PlanningType } from "../../crops/siteHealth";
 import type { PlantDensity } from "../../planting-plans/plantDensity";
+import { useMeasurements } from "../../hooks/useMeasurements";
 import { useTranslation } from "../../i18n";
 import {
   formatLocalizedNumberForInput,
@@ -37,7 +38,8 @@ import { DisabledActionTooltip } from "../DisabledActionTooltip";
 import type { PlanFormFieldErrors } from "../../pages/planFormRules";
 import { isDirectSowingPlan } from "../../pages/planSowingDate";
 import type { MobileCreateFormState } from "../../pages/plantingPlansUtils";
-import { clearSupplementalPlannedDates, toAreaNumericValue } from "../../pages/plantingPlansUtils";
+import { clearSupplementalPlannedDates } from "../../pages/plantingPlansUtils";
+import { PLAN_AREA_INPUT_FORMAT, readPlanArea } from "../../planting-plans/planAreaPlants";
 import type { CultivationTypeSelectOption } from "../../pages/usePlantingPlanHierarchy";
 import { TypeaheadSelect as Select } from "../inputs/TypeaheadSelect";
 import {
@@ -143,6 +145,8 @@ interface MobilePlanFormDialogProps {
    * and count: their inputs are left out and this area feeds the capacity check.
    */
   placementAreaSqm?: number | null;
+  /** Areas in m² that can be finer than their text: the one the form was opened with, the bed's. */
+  knownAreasSqm?: readonly number[];
   /** The parcel of a plan placed on a parcel without a bed; its environment selects the windows. */
   placementParcelId?: number | null;
   /** The recommended period per planned date for the form as entered (#3209). */
@@ -214,6 +218,7 @@ export function MobilePlanFormDialog({
   cultivationForCrop,
   onCultivationChange,
   placementAreaSqm = null,
+  knownAreasSqm = [],
   placementParcelId = null,
   getRecommendedPeriodHints,
   rotation,
@@ -235,6 +240,7 @@ export function MobilePlanFormDialog({
   const areaErrorId = useId();
   const areaHintId = useId();
   const { t, i18n } = useTranslation(["plantingPlans", "common", "fields"]);
+  const measurements = useMeasurements();
   const language = i18n.resolvedLanguage ?? i18n.language;
   const plantingDatePickerRef = useRef<HTMLInputElement | null>(null);
   const plantingDateInputRef = useRef<HTMLInputElement | null>(null);
@@ -302,7 +308,7 @@ export function MobilePlanFormDialog({
     plantingDate: toIsoDateString(parseEditableDateText(form.planting_date, language)),
     planId: rotation?.planId ?? null,
     cultivationType: form.cultivation_type,
-    areaSqm: placementAreaSqm ?? toAreaNumericValue(form.area_m2, numberLocale),
+    areaSqm: placementAreaSqm ?? readPlanArea(form.area_m2, knownAreasSqm, measurements),
   };
   const individualChoice = readIndividualPlacementChoice(form.bed);
   const individual = Boolean(individualChoice);
@@ -759,7 +765,7 @@ export function MobilePlanFormDialog({
                 type="text"
                 inputMode="decimal"
                 autoFocus={focusField === 'area_m2'}
-                label={t("plantingPlans:columns.areaM2")}
+                label={t("plantingPlans:columns.areaM2", { unit: measurements.unit("area") })}
                 disabled={individual}
                 value={form.area_m2}
                 error={Boolean(fieldErrors.area_m2)}
@@ -768,7 +774,7 @@ export function MobilePlanFormDialog({
                   const density = getPlantDensity(form.crop, form.growing_method);
                   const normalizedArea = nextArea.trim().toLowerCase();
                   const maxKeyword = t("plantingPlans:placeholders.maxKeyword").toLowerCase();
-                  const parsedArea = normalizedArea === maxKeyword ? null : parseLocalizedNumber(nextArea, numberLocale);
+                  const parsedArea = normalizedArea === maxKeyword ? null : readPlanArea(nextArea, knownAreasSqm, measurements);
                   setForm((previous) => ({
                     ...previous,
                     area_m2: nextArea,
@@ -819,9 +825,7 @@ export function MobilePlanFormDialog({
                   plants_count: nextPlants,
                   area_m2:
                     !individual && density && parsedPlants !== null
-                      ? formatLocalizedNumberForInput(density.areaFor(parsedPlants), numberLocale, {
-                          maximumFractionDigits: 2,
-                        })
+                      ? measurements.input(density.areaFor(parsedPlants), "area", PLAN_AREA_INPUT_FORMAT)
                       : previous.area_m2,
                 }));
                 onLinkedFieldEdited("plants_count");

@@ -16,6 +16,7 @@ import type { HierarchyRow } from './utils/types';
 import {
   calculateAreaValue,
   formatDimensionDisplayValue,
+  parseNumericValue,
   getDimensionRowState,
   isDimensionCellIncomplete,
   type DimensionCellType,
@@ -37,7 +38,9 @@ import { widthForHeaderTitles } from '../data-grid/columnHeaderWidth';
 import { PLANNED_PLANT_COUNT_FIELD } from './utils/plantingPlanHierarchyRows';
 import { describePlannedPlantCount, formatPlannedPlantQuantity } from './utils/plannedPlantCount';
 import { AppTooltip } from '../AppTooltip';
+import { createMeasurements, type Measurements } from '../../utils/measurements';
 import { getActiveFormattingLocale } from '../../utils/numberLocalization';
+import { parseDimensionValue } from './utils/hierarchyAreaParsing';
 import { DecimalEditInputCell, NameEditInputCell } from './HierarchyEditCells';
 import { DEFAULT_GRAPHICAL_ROTATION, isGraphicalLengthHorizontal } from '../../pages/graphicalLayoutUtils';
 
@@ -101,6 +104,38 @@ const getNotesCellClassName = (): string => '';
 const formatDimensionCellValue = (value: unknown): string => (
   formatDimensionDisplayValue(value, getActiveFormattingLocale())
 );
+
+/**
+ * Cells hold and accept the shown number, rows stay metric: the setter converts
+ * an entry and keeps the stored value while the cell still reads the same. Text
+ * that is no number stays as typed, so saving reports it.
+ */
+const dimensionValueProps = (
+  field: 'length_m' | 'width_m', { system, toDisplay, toMetric }: Measurements,
+): Pick<GridColDef<HierarchyRow>, 'valueGetter' | 'valueSetter'> => {
+  if (system === 'metric') return { valueGetter: (_value, row: HierarchyRow) => row[field] };
+  return {
+    valueGetter: (_value, row: HierarchyRow) => {
+      const stored = parseNumericValue(row[field]);
+      return stored === undefined ? row[field] : toDisplay(stored, 'length');
+    },
+    valueSetter: (value: HierarchyRow[typeof field], row: HierarchyRow) => {
+      const entered = parseDimensionValue(value);
+      return {
+        ...row,
+        [field]: typeof entered === 'number'
+          ? toMetric(entered, 'length', parseNumericValue(row[field])) : value,
+      };
+    },
+  };
+};
+
+const getDisplayArea = (row: HierarchyRow, { system, toDisplay }: Measurements): number | string | undefined => {
+  const area = calculateAreaValue(row, system);
+  if (system === 'metric') return area;
+  const areaSqm = parseNumericValue(area);
+  return areaSqm === undefined ? area : toDisplay(areaSqm, 'area');
+};
 
 const renderDimensionCell = (
   params: GridRenderCellParams<HierarchyRow>,
@@ -211,16 +246,20 @@ export function createHierarchyColumns(
     ...DEFAULT_HIERARCHY_COLUMN_WIDTHS,
     ...resolvedColumnWidths,
   };
+  const measurements = options.measurements ?? createMeasurements('metric', getActiveFormattingLocale(), t);
+  const lengthTitle = t('columns.length', { unit: measurements.unit('length') });
+  const widthTitle = t('columns.width', { unit: measurements.unit('length') });
+  const areaTitle = t('hierarchy:columns.area', { unit: measurements.unit('area') });
   // Longer French and Spanish titles widen these columns; German and English
   // titles fit the configured widths, which therefore stay unchanged.
   const widths: HierarchyColumnWidths = {
     ...configuredWidths,
-    dimensions: widthForHeaderTitles([t('columns.length'), t('columns.width')], {
+    dimensions: widthForHeaderTitles([lengthTitle, widthTitle], {
       baseWidth: configuredWidths.dimensions,
       allowance: DIMENSION_HEADER_ALLOWANCE,
       maxWidth: configuredWidths.dimensions + 40,
     }),
-    area: widthForHeaderTitles([t('hierarchy:columns.area')], {
+    area: widthForHeaderTitles([areaTitle], {
       baseWidth: configuredWidths.area,
       allowance: AREA_HEADER_ALLOWANCE,
       maxWidth: configuredWidths.area + 40,
@@ -281,18 +320,18 @@ export function createHierarchyColumns(
     },
     {
       field: 'length_m',
-      headerName: t('columns.length'),
+      headerName: lengthTitle,
       renderHeader: () => (
         <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
           <LengthIcon fontSize="small" aria-hidden="true" />
-          <Box component="span" sx={dataGridHeaderLabelSx}>{t('columns.length')}</Box>
+          <Box component="span" sx={dataGridHeaderLabelSx}>{lengthTitle}</Box>
         </Box>
       ),
       width: widths.dimensions,
       type: 'string',
       editable: true,
       renderEditCell: renderDecimalEditInputCell,
-      valueGetter: (_value, row: HierarchyRow) => row.length_m,
+      ...dimensionValueProps('length_m', measurements),
       valueFormatter: formatDimensionCellValue,
       cellClassName: (params) => getDimensionCellClassName(params.row, 'length'),
       renderCell: (params) => renderDimensionCell(params, 'length', t),
@@ -303,18 +342,18 @@ export function createHierarchyColumns(
     },
     {
       field: 'width_m',
-      headerName: t('columns.width'),
+      headerName: widthTitle,
       renderHeader: () => (
         <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
           <WidthIcon fontSize="small" aria-hidden="true" />
-          <Box component="span" sx={dataGridHeaderLabelSx}>{t('columns.width')}</Box>
+          <Box component="span" sx={dataGridHeaderLabelSx}>{widthTitle}</Box>
         </Box>
       ),
       width: widths.dimensions,
       type: 'string',
       editable: true,
       renderEditCell: renderDecimalEditInputCell,
-      valueGetter: (_value, row: HierarchyRow) => row.width_m,
+      ...dimensionValueProps('width_m', measurements),
       valueFormatter: formatDimensionCellValue,
       cellClassName: (params) => getDimensionCellClassName(params.row, 'width'),
       renderCell: (params) => renderDimensionCell(params, 'width', t),
@@ -325,14 +364,14 @@ export function createHierarchyColumns(
     },
     {
       field: 'area_sqm',
-      headerName: t('hierarchy:columns.area'),
+      headerName: areaTitle,
       width: widths.area,
       type: 'string',
       ...getCalculatedColumnProps<HierarchyRow>({
-        headerName: t('hierarchy:columns.area'),
+        headerName: areaTitle,
         tooltip: t('hierarchy:tooltips.calculatedArea'),
       }),
-      valueGetter: (_value, row: HierarchyRow) => calculateAreaValue(row),
+      valueGetter: (_value, row: HierarchyRow) => getDisplayArea(row, measurements),
       valueFormatter: formatDimensionCellValue,
       renderCell: (params: GridRenderCellParams<HierarchyRow>) => renderCalculatedValueCell(params, t),
     },

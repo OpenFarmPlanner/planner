@@ -54,6 +54,7 @@ import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../utils/nu
 import { alpha } from '@mui/material/styles';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { formatCalendarDate } from '../../utils/dateFormat';
+import { metricUnit } from '../../utils/measurements';
 
 // Hero panel text sits on an opaque-leaning white background (see
 // HERO_CARD_SX), so unlike a dark-glass version it no longer needs a shadow
@@ -555,7 +556,7 @@ export default function HomePage() {
                     fieldBed: t('plantingPlans:columns.fieldBed', { separator: AREA_LABEL_SEPARATOR }),
                     sowingDate: t('plantingPlans:columns.sowingDate'),
                     plantingDate: t('plantingPlans:columns.plantingDate'),
-                    areaM2: t('plantingPlans:columns.areaM2'),
+                    areaM2: t('plantingPlans:columns.areaM2', { unit: metricUnit('area', t) }),
                   }}
                   rows={illustrationRows}
                   linkedCaption={t('features.illustration.linkedCaption')}

@@ -41,7 +41,7 @@ async function createLocalizedDateFixture(
   page: Page,
   request: APIRequestContext,
   scenario: string,
-  language: 'nl' | 'fr' | 'en' | 'sv' | 'auto',
+  language: 'de' | 'nl' | 'fr' | 'en' | 'sv' | 'auto',
 ): Promise<LocalizedDateFixture> {
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
   await chooseLanguage(page, language);

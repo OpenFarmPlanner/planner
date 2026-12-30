@@ -9,15 +9,18 @@ wherever they are read. Design and precision table: docs/units.md.
 
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal
 
 LENGTH_PLACES = 6
 AREA_PLACES = 10
 QUANTITY_PLACES = 12
 
 _HUNDREDTH_FOOT_M = Decimal('0.003048')
+# 0.005 in: the coarsest step that holds every 1/8 in and every 0.01 in.
+_INCH_STEP_M = Decimal('0.000127')
 # Far beyond any growing area, but small enough for exact decimal arithmetic.
 _MAX_GRID_SIDE_M = 1e9
+_MAX_SPACING_M = 1e3
 
 
 def trim_measurement(value: Decimal, metric_places: int) -> Decimal:
@@ -28,10 +31,8 @@ def trim_measurement(value: Decimal, metric_places: int) -> Decimal:
     return value.normalize()
 
 
-def _on_foot_grid(side_m: float) -> bool:
-    return abs(side_m) < _MAX_GRID_SIDE_M and (
-        Decimal(str(round(side_m, 9))) % _HUNDREDTH_FOOT_M == 0
-    )
+def _on_grid(side_m: float, step_m: Decimal) -> bool:
+    return abs(side_m) < _MAX_GRID_SIDE_M and Decimal(str(round(side_m, 9))) % step_m == 0
 
 
 def foot_grid_area(length_m: float, width_m: float) -> Decimal | None:
@@ -40,10 +41,29 @@ def foot_grid_area(length_m: float, width_m: float) -> Decimal | None:
     Decided by the sides alone, never by the project's unit system. Sides in
     whole centimetres only qualify when both are multiples of 3.81 m.
     """
-    if not (_on_foot_grid(length_m) and _on_foot_grid(width_m)):
+    if not (_on_grid(length_m, _HUNDREDTH_FOOT_M) and _on_grid(width_m, _HUNDREDTH_FOOT_M)):
         return None
     product = Decimal(str(round(length_m, 9))) * Decimal(str(round(width_m, 9)))
     return product.quantize(Decimal(1).scaleb(-AREA_PLACES))
+
+
+def inch_spacing_area(
+    plant_count: Decimal, row_spacing_m: float, plant_spacing_m: float,
+) -> Decimal | None:
+    """The exact area of plants whose two spacings are measured in inches, else None.
+
+    Decided by the spacings alone. Spacings in whole centimetres only qualify
+    when both are multiples of 127 cm. Rounds down, so that a bed the plants
+    fill exactly still holds them.
+    """
+    if max(row_spacing_m, plant_spacing_m) > _MAX_SPACING_M or not (
+        _on_grid(row_spacing_m, _INCH_STEP_M) and _on_grid(plant_spacing_m, _INCH_STEP_M)
+    ):
+        return None
+    per_plant = Decimal(str(round(row_spacing_m, 9))) * Decimal(str(round(plant_spacing_m, 9)))
+    return (plant_count * per_plant).quantize(
+        Decimal(1).scaleb(-AREA_PLACES), rounding=ROUND_DOWN,
+    )
 
 
 def is_area_notation(area_sqm: Decimal, metric_places: int) -> bool:
@@ -53,6 +73,13 @@ def is_area_notation(area_sqm: Decimal, metric_places: int) -> bool:
     grid_steps = (area_sqm / _HUNDREDTH_FOOT_M ** 2).to_integral_value()
     rounding = Decimal(5).scaleb(-AREA_PLACES - 1)
     return abs(grid_steps * _HUNDREDTH_FOOT_M ** 2 - area_sqm) <= rounding
+
+
+def round_area(area_sqm: Decimal, metric_places: int) -> Decimal:
+    """An area rounded to ``metric_places``; kept exact when it was measured in feet."""
+    if is_area_notation(area_sqm, metric_places):
+        return trim_measurement(area_sqm, metric_places)
+    return area_sqm.quantize(Decimal(1).scaleb(-metric_places))
 
 
 def area_from_sides(length_m: float, width_m: float, metric_places: int) -> Decimal:

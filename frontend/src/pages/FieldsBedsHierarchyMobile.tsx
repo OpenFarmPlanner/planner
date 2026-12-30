@@ -14,6 +14,7 @@ import FileUploadOutlinedIcon from '@mui/icons-material/FileUploadOutlined';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Box, CircularProgress, ListItemIcon, Menu, MenuItem } from "@mui/material";
+import { useMeasurements } from "../hooks/useMeasurements";
 import { useTranslation } from "../i18n";
 import { ParcelRotationContext } from "../components/hierarchy/rotation/parcelRotationContext";
 import AutorenewIcon from '@mui/icons-material/Autorenew';
@@ -90,6 +91,7 @@ function FieldsBedsHierarchyMobile({
 }: FieldsBedsHierarchyMobileProps) {
   const { manage: manageRotationGroups } = useContext(ParcelRotationContext);
   const { t } = useTranslation(["hierarchy", "common"]);
+  const measurements = useMeasurements();
   const navigate = useNavigate();
   const location = useLocation();
   const handledCreateFieldRequestRef = useRef(0);
@@ -442,6 +444,7 @@ function FieldsBedsHierarchyMobile({
           setFields,
           setLocations,
           fetchData,
+          measurements,
           t,
         }}
       />

@@ -1,8 +1,8 @@
 import type { Bed, PlantingPlan } from '../api/types';
 import { formatIsoDate, parseIsoDate } from '../utils/isoDate';
+import { AREA_UNIT_NOISE, AREA_UNITS_PER_SQM, toAreaUnits, toCapacityUnits } from './areaUnits';
 
 const DAY_MS = 86_400_000;
-const AREA_SCALE = 100;
 
 /** Inclusive ISO calendar dates. */
 export interface DateWindow {
@@ -71,7 +71,7 @@ function allocations(plans: readonly PlantingPlan[], stage: 'firm' | 'occupied')
     if (plan.id != null) seen.add(plan.id);
     const start = toDay(period.start);
     const end = toDay(stage === 'firm' ? period.end : period.occupied_end ?? period.end);
-    return start === null || end === null || end < start ? [] : [{ start, end, units: Math.round(area * AREA_SCALE) }];
+    return start === null || end === null || end < start ? [] : [{ start, end, units: toAreaUnits(area) }];
   });
 }
 
@@ -87,7 +87,7 @@ function excessIntervals(items: readonly Allocation[], capacity: number): Excess
   let open: { start: number; peak: number } | null = null;
   for (const day of [...changes.keys()].sort((a, b) => a - b)) {
     used += changes.get(day)!;
-    if (used > capacity) {
+    if (used - capacity > AREA_UNIT_NOISE) {
       if (open) open.peak = Math.max(open.peak, used);
       else open = { start: day, peak: used };
     } else if (open) {
@@ -102,7 +102,7 @@ function excessIntervals(items: readonly Allocation[], capacity: number): Excess
 export function firmAreaExceeded(plans: readonly PlantingPlan[], capacitySqm: number, window: DateWindow): boolean {
   const start = toDay(window.start);
   const end = toDay(window.end);
-  return start !== null && end !== null && excessIntervals(allocations(plans, 'firm'), Math.round(capacitySqm * AREA_SCALE))
+  return start !== null && end !== null && excessIntervals(allocations(plans, 'firm'), toCapacityUnits(capacitySqm))
     .some(interval => interval.start <= end && interval.end >= start);
 }
 
@@ -126,7 +126,7 @@ export function bedCapacitySummary(plans: readonly PlantingPlan[], bed: Bed, win
   const capacity = bedCapacityArea(bed);
   const range = geometryWindow(bed, window);
   if (capacity === null || !range) return null;
-  const capacityUnits = Math.round(capacity * AREA_SCALE);
+  const capacityUnits = toCapacityUnits(capacity);
   const own = plans.filter(plan => plan.bed === bed.id);
   for (const stage of ['firm', 'occupied'] as const) {
     const hit = excessIntervals(allocations(own, stage), capacityUnits)
@@ -136,8 +136,8 @@ export function bedCapacitySummary(plans: readonly PlantingPlan[], bed: Bed, win
         kind: stage === 'firm' ? 'overAllocated' : 'succession',
         excess: {
           start: toIso(hit.start), end: toIso(hit.end),
-          requiredSqm: hit.peak / AREA_SCALE, availableSqm: capacityUnits / AREA_SCALE,
-          excessSqm: (hit.peak - capacityUnits) / AREA_SCALE,
+          requiredSqm: hit.peak / AREA_UNITS_PER_SQM, availableSqm: capacityUnits / AREA_UNITS_PER_SQM,
+          excessSqm: (hit.peak - capacityUnits) / AREA_UNITS_PER_SQM,
         },
       };
     }
@@ -174,6 +174,6 @@ export function firmAreaShortage(plans: readonly PlantingPlan[], bed: Bed, planI
   const peak = Math.max(...days.map(day => others
     .filter(item => item.start <= day && day <= item.end)
     .reduce((total, item) => total + item.units, 0)));
-  const shortage = own.units + peak - Math.round(capacity * AREA_SCALE);
-  return shortage > 0 ? shortage / AREA_SCALE : null;
+  const shortage = own.units + peak - toCapacityUnits(capacity);
+  return shortage > AREA_UNIT_NOISE ? shortage / AREA_UNITS_PER_SQM : null;
 }

@@ -1,7 +1,8 @@
 import { Box, Typography } from '@mui/material';
 import type { UnplacedLayoutPlan } from '../api/types';
 import { useTranslation } from '../i18n';
-import { formatSeasonCopyNumber } from './formatSeasonCopyNumber';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { formatSeasonCopyMeasurement, formatSeasonCopyNumber } from './formatSeasonCopyNumber';
 import { SeasonCopyDetails } from './SeasonCopyPreviewSection';
 
 interface SeasonCopyUnplacedLayoutsProps {
@@ -12,16 +13,19 @@ interface SeasonCopyUnplacedLayoutsProps {
 /** The plans copied without their crop layout, with any change of area or plant count. */
 export function SeasonCopyUnplacedLayouts({ plans, testId }: SeasonCopyUnplacedLayoutsProps) {
   const { t } = useTranslation(['navigation', 'hierarchy']);
+  const measurements = useMeasurements();
   if (plans.length === 0) return null;
-  const change = (key: 'areaChange' | 'countChange', old: number | null, next: number | null) => (
-    old === next ? null : (
+  const change = (key: 'areaChange' | 'countChange', old: number | null, next: number | null) => {
+    const shown = (value: number | null) => (key === 'areaChange'
+      ? formatSeasonCopyMeasurement(value, 'area', measurements) : formatSeasonCopyNumber(value));
+    return old === next ? null : (
       <Typography variant="body2">
         {t(`hierarchy:parcelRotation.${key}`, {
-          old: formatSeasonCopyNumber(old), next: formatSeasonCopyNumber(next),
+          old: shown(old), next: shown(next), unit: measurements.unit('area'),
         })}
       </Typography>
-    )
-  );
+    );
+  };
 
   return (
     <Box data-testid={testId} sx={{ overflowWrap: 'anywhere' }}>

@@ -15,7 +15,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import FieldsBedsHierarchy from '../pages/FieldsBedsHierarchy';
-import { mockT } from './helpers/testI18n';
+import { mockUseTranslationReturn } from './helpers/testI18n';
 
 const { bedListMock, fieldListMock, locationListMock } = vi.hoisted(() => ({
   bedListMock: vi.fn(),
@@ -23,7 +23,7 @@ const { bedListMock, fieldListMock, locationListMock } = vi.hoisted(() => ({
   locationListMock: vi.fn(),
 }));
 
-vi.mock('../i18n', () => ({ useTranslation: () => ({ t: mockT }) }));
+vi.mock('../i18n', () => ({ useTranslation: () => mockUseTranslationReturn }));
 vi.mock('../commands/useCommandContext', () => ({
   useCommandContextTag: vi.fn(),
   useRegisterCommands: vi.fn(),

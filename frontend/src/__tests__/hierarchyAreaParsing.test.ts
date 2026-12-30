@@ -1,4 +1,5 @@
 import {
+  areaFromSides,
   normalizeAreaValue,
   parseAreaExpression,
   parseAreaValue,
@@ -83,6 +84,14 @@ describe('normalizeAreaValue', () => {
 
   it('rounds a negative value away from zero at the half', () => {
     expect(normalizeAreaValue(-3.15)).toBe(-3.1);
+  });
+
+  it('keeps an area measured in feet exact and rounds others as before (#3231)', () => {
+    expect(areaFromSides(30.48, 0.762)).toBe(23.22576);
+    expect(areaFromSides(28.8, 0.75)).toBe(21.6);
+    expect(areaFromSides(10.33, 1.27)).toBe(13.1);
+    expect(normalizeAreaValue(23.22576)).toBe(23.22576);
+    expect(normalizeAreaValue(23.22)).toBe(23.2);
   });
 
   it('passes undefined and non-finite values through as undefined', () => {

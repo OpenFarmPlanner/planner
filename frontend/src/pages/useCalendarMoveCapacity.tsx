@@ -199,7 +199,7 @@ export function useCalendarMoveCapacity({
   }, [save]);
 
   const dialog = dialogState ? (
-    <AreaValidationDialog dialog={dialogState} numberLocale={numberLocale} onClose={cancel} onCommit={applyAcceptedArea} />
+    <AreaValidationDialog dialog={dialogState} onClose={cancel} onCommit={applyAcceptedArea} />
   ) : null;
 
   return { handleTaskDragPreview, dragPreview, dragConflict, commitMove, dialog };

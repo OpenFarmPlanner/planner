@@ -2,7 +2,7 @@ import { Box, IconButton, Stack, Typography, useTheme } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import NotesIcon from "@mui/icons-material/Notes";
 import { useTranslation } from "../../../i18n";
-import { resolveLocaleFromLanguage } from "../../../utils/numberLocalization";
+import { useMeasurements } from "../../../hooks/useMeasurements";
 import { buildHierarchySecondaryLine } from "./hierarchyMobileFormatting";
 import type { MobileHierarchyRow } from "../hooks/useMobileHierarchyRows";
 import { ParcelRotationBadge } from "../rotation/ParcelRotationGroupsDialog";
@@ -28,9 +28,9 @@ export function HierarchyMobileList({
   onOpenRow,
   openRowId,
 }: HierarchyMobileListProps) {
-  const { t, i18n } = useTranslation(["hierarchy", "common"]);
+  const { t } = useTranslation(["hierarchy", "common"]);
   const theme = useTheme();
-  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
+  const measurements = useMeasurements();
 
   return (
     <Stack spacing={1}>
@@ -129,7 +129,7 @@ export function HierarchyMobileList({
                   ) : null}
                 </Box>
                 <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: "normal" }}>
-                  {buildHierarchySecondaryLine(row, t, locale)}
+                  {buildHierarchySecondaryLine(row, t, measurements)}
                 </Typography>
               </Box>
             </Stack>

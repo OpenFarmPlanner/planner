@@ -3,7 +3,7 @@
   "columns": {
     "name": "Nombre",
     "field": "Parcela",
-    "area": "Superficie (m²)",
+    "area": "Superficie ({{unit}})",
     "notes": "Notas"
   },
   "errors": {

@@ -3,7 +3,7 @@
   "columns": {
     "name": "Namn",
     "field": "Skifte",
-    "area": "Yta (m²)",
+    "area": "Yta ({{unit}})",
     "notes": "Anteckningar"
   },
   "errors": {

@@ -4,6 +4,7 @@ import type { GeometryChangePreview } from '../../../api/types';
 import { useTranslation } from '../../../i18n';
 import { plantingPlanDependencyPath } from '../../../planting-plans/plantingPlanDetailRoutes';
 import { formatCalendarDate } from '../../../utils/dateFormat';
+import { useMeasurements } from '../../../hooks/useMeasurements';
 import { formatLocalizedNumber } from '../../../utils/numberLocalization';
 
 export function AffectedPlanList({ plans, linked, locale, removal = false, deleting = false, onFollow }: {
@@ -15,6 +16,12 @@ export function AffectedPlanList({ plans, linked, locale, removal = false, delet
   onFollow?: () => void;
 }) {
   const { t } = useTranslation(['hierarchy', 'plantingPlans', 'fields', 'harvests']);
+  const measurements = useMeasurements();
+  const harvestAmount = (quantity: number, unit: string) => {
+    const kind = unit === 'kg' ? 'weight' : unit === 'g' ? 'smallWeight' : null;
+    return kind && measurements.system !== 'metric' ? measurements.text(quantity, kind)
+      : `${formatLocalizedNumber(quantity, locale)} ${t(`harvests:units.${unit}`)}`;
+  };
   const visible = plans.results.slice(0, 5);
   const remaining = (removal ? plans.results.length : plans.count) - visible.length;
   if (!visible.length) return null;
@@ -39,7 +46,7 @@ export function AffectedPlanList({ plans, linked, locale, removal = false, delet
               harvest_start: 'plantingPlans:actualDates.activities.harvestStart', harvest_end: 'plantingPlans:actualDates.activities.harvestEnd',
             };
             const text = fact.kind === 'harvest' ? t('fields:graphical.cropLayout.corrections.harvest', {
-              date: when, quantity: `${formatLocalizedNumber(Number(fact.quantity), locale)} ${t(`harvests:units.${fact.unit}`)}`,
+              date: when, quantity: harvestAmount(Number(fact.quantity), String(fact.unit)),
             }) : [t(names[fact.kind]), when, fact.name].filter(Boolean).join(' · ');
             return <li key={index}>{text}{fact.id ? ` (#${fact.id})` : ''}</li>;
           })}

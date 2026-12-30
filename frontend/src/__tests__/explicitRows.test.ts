@@ -101,6 +101,15 @@ describe('occupied area from explicit rows (#3177)', () => {
     expect(rowsAreaSqm(4, 1.2, 0.3, { bedLengthM: 10, bedWidthM: 1.2 })).toBe(1.44);
   });
 
+  it('keeps rows measured in inches and feet exact (#3231)', () => {
+    // 3 rows of 100 ft at 10 in fill a bed of 100 x 2.5 ft.
+    const bedSides = { bedLengthM: 30.48, bedWidthM: 0.762, bedAreaSqm: 23.22576 };
+    expect(rowsAreaSqm(3, 30.48, 0.254, bedSides)).toBe(23.22576);
+    expect(rowsAreaSqm(2, 6.096, 0.254)).toBe(3.096768);
+    expect(roundAreaSqm(23.22576)).toBe(23.22576);
+    expect(suggestNumericRows(30.48, 0.762, 'along_length', 4.645152, 0.254)).toEqual({ length: 6.096, count: 3 });
+  });
+
   it('never exceeds the measured bed area and returns null without positive inputs', () => {
     expect(rowsAreaSqm(5, 20, 0.3, { bedLengthM: 20, bedWidthM: 1.2 })).toBe(24);
     expect(rowsAreaSqm(4, 20, 0.3, { bedLengthM: 20, bedWidthM: 1.2, bedAreaSqm: 22.5 })).toBe(22.5);

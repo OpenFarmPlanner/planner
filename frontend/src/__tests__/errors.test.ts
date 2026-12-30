@@ -19,6 +19,7 @@ import { createMissingKeyHandler, parseMissingKey } from '../i18n/missingTransla
 import deCommon from '../i18n/locales/de/common.json';
 import deHierarchy from '../i18n/locales/de/hierarchy.json';
 import dePlantingPlans from '../i18n/locales/de/plantingPlans.json';
+import { setActiveUnitSystem } from '../utils/activeUnitSystem';
 import { formatCalendarDate } from '../utils/dateFormat';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import type { SaveOperation } from '../api/operatorAlerts';
@@ -427,7 +428,7 @@ describe('extractApiErrorMessage', () => {
           area_sqm: ['raw backend text'],
         });
         const message = extractApiErrorMessage(error, t, fallbackMessage, 'area_save');
-        expect(message).toBe(t(key, { limit: formatted }));
+        expect(message).toBe(t(key, { limit: formatted, unit: 'm²' }));
         expect(message).toContain(formatted);
         expect(message).not.toContain('{{');
         expect(isAreaContainmentError(error)).toBe(true);
@@ -439,6 +440,25 @@ describe('extractApiErrorMessage', () => {
       expect(isAreaContainmentError(overflow)).toBe(false);
     },
   );
+
+  it('names limits in the units of the active project (#3231)', async () => {
+    await loadLanguages(['en']);
+    const t = i18n.getFixedT('en', ['hierarchy', 'common']);
+    const message = (field: string, code: string, limit: string) => extractApiErrorMessage(
+      createAxiosError(400, { code: 'validation_error', field_errors: { [field]: [{ code, limit }] }, [field]: ['raw'] }),
+      t, fallbackMessage, 'area_save',
+    );
+    expect(message('area_sqm', 'bed_larger_than_parcel', '23.2257600000')).toMatch(/23\.226 m²/);
+    setActiveUnitSystem('us_customary');
+    try {
+      expect(message('area_sqm', 'bed_larger_than_parcel', '23.2257600000')).toMatch(/250 ft²/);
+      // Rounded inward: 0.1 ft² would be less than the minimum.
+      expect(message('area_usage_sqm', 'min_value', '0.01')).toMatch(/ft².*0\.11/);
+      expect(message('area_usage_sqm', 'min_value', '0.01')).not.toMatch(/m²|\{\{/);
+    } finally {
+      setActiveUnitSystem('metric');
+    }
+  });
 
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
     'localizes a taken parcel or bed name without reporting an incident in %s', async language => {

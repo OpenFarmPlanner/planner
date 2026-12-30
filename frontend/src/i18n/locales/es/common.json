@@ -273,8 +273,8 @@
   "errorFieldLabels": {
     "area_input_value": "Superficie",
     "area_input_unit": "Introducción de la superficie",
-    "area_usage_sqm": "Superficie (m²)",
-    "area_sqm": "Superficie (m²)",
+    "area_usage_sqm": "Superficie ({{unit}})",
+    "area_sqm": "Superficie ({{unit}})",
     "planting_date": "Fecha de plantación",
     "expires_at": "Fecha de caducidad",
     "harvest_date": "Inicio de cosecha",

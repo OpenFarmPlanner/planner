@@ -5,6 +5,7 @@ The cases are shared with ``frontend/src/__tests__/planAreaPlants.test.ts``.
 
 import json
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 from farm.models import Crop, CropGrowingMethod, PlantingPlan, Season
@@ -67,17 +68,19 @@ class PlanMethodChangeTest(ProjectApiTestCase):
                 self.assertEqual(created.status_code, 201, created.data)
 
                 # What the table sends: the value entered last and the stored plant count.
+                # An area finer than `area_input_value` goes to its own field.
                 by_plants = case['entered'] == 'plants_count'
+                area = created.data['area_usage_sqm']
+                exact_area = not by_plants and Decimal(area) != round(Decimal(area), 2)
                 response = self.client.put(f"{PLANS_URL}{created.data['id']}/", {
                     **base,
                     'cultivation_type': case['to']['cultivation_type'],
                     'growing_method': methods[case['to']['method']],
                     'quantity': created.data['quantity'],
-                    'area_input_value': (
-                        created.data['plants_count'] if by_plants
-                        else created.data['area_usage_sqm']
-                    ),
-                    'area_input_unit': 'PLANTS' if by_plants else 'M2',
+                    **({'area_usage_sqm': area} if exact_area else {
+                        'area_input_value': created.data['plants_count'] if by_plants else area,
+                        'area_input_unit': 'PLANTS' if by_plants else 'M2',
+                    }),
                 }, format='json')
                 self.assertEqual(response.status_code, 200, response.data)
 

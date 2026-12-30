@@ -33,6 +33,7 @@ import {
 import { GraphicalCropLayoutParts } from './GraphicalCropLayoutParts';
 import { GraphicalCropLayoutValues } from './GraphicalCropLayoutValues';
 import { cropLayoutPlantingValues, savedPlantingValues } from './cropLayoutPlantingValues';
+import { metricUnit } from '../utils/measurements';
 
 const toInput = (value: number | null, locale: string) =>
   value === null ? '' : formatLocalizedNumberForInput(value, locale, { maximumFractionDigits: 9 });
@@ -230,7 +231,8 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
     })}
   </span> : undefined : rows && rows.rowCount > 0 ? <span data-testid="crop-layout-rows">
     {t('plantingPlans:placement.rowsPreview', {
-      count: rows.rowCount, rows: number(rows.rowCount, 0), length: number(rows.rowLengthM), plants: number(rows.plantCount, 0),
+      count: rows.rowCount, rows: number(rows.rowCount, 0), length: number(rows.rowLengthM), unit: metricUnit('length', t),
+      plants: number(rows.plantCount, 0),
     })}
   </span> : plantCount == null ? undefined
     : t('plantingPlans:rows.previewPlants', { count: plantCount, formatted: t('plantingPlans:rows.estimate', { value: number(plantCount, 0) }) });
@@ -244,8 +246,8 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   }}>
     <MetreField label={t('fields:individualPlants.x')} {...metric('xM')} min={0} errorText={fromZero} />
     <MetreField label={t('fields:individualPlants.y')} {...metric('yM')} min={0} precision={9} errorText={fromZero} />
-    <MetreField label={t('hierarchy:columns.length')} {...metric('lengthM')} min={1e-9} precision={9} inputRef={lengthInput} errorText={aboveZero} />
-    <MetreField label={t('hierarchy:columns.width')} {...metric('widthM')} disabled={inputsDisabled || isSingleRow}
+    <MetreField label={t('hierarchy:columns.length', { unit: metricUnit('length', t) })} {...metric('lengthM')} min={1e-9} precision={9} inputRef={lengthInput} errorText={aboveZero} />
+    <MetreField label={t('hierarchy:columns.width', { unit: metricUnit('length', t) })} {...metric('widthM')} disabled={inputsDisabled || isSingleRow}
       errorText={aboveZero} />
   </Box>;
   const summaryNode = <GraphicalCropLayoutValues current={plantingValues} saved={savedValues}

@@ -6,6 +6,7 @@ import { resolveGrowingAreaEntity } from '../components/hierarchy/details/growin
 import { registerAreaRemovalHandler } from '../components/hierarchy/geometryChange/geometryChangeBridge';
 import { GrowingAreaCoverageRows } from '../pages/GrowingAreaCoverageRows';
 import GrowingAreaDetailPage from '../pages/GrowingAreaDetailPage';
+import { UsCustomaryProject } from './helpers/unitSystem';
 import { hasPendingFieldLayout, saveTrackedBedLayout, saveTrackedFieldLayout } from '../pages/graphicalLayoutRequests';
 
 const apiMocks = vi.hoisted(() => ({
@@ -284,6 +285,22 @@ describe('GrowingAreaDetailPage', () => {
       name: 'Tomate 1',
     })));
     expect(await screen.findByTestId('detail-light_condition')).toHaveTextContent('Übernommen vom Standort „Hofgarten“');
+  });
+
+  it('shows and accepts feet and keeps an unchanged metric side (#3231)', async () => {
+    apiMocks.bedUpdate.mockImplementation(async (_id: number, data: Record<string, unknown>) => ({ data: { ...data, id: 100 } }));
+    render(<UsCustomaryProject>{detailRoute('/app/fields-beds/beds/100')}</UsCustomaryProject>);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+    expect(screen.getByRole('textbox', { name: 'Länge (ft)' })).toHaveValue('32.81');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Breite (ft)' }), { target: { value: '2,5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(apiMocks.bedUpdate).toHaveBeenCalledWith(100, expect.objectContaining({
+      length_m: 10, width_m: 0.762,
+    })));
+    expect(await screen.findByTestId('detail-width_m')).toHaveTextContent('Breite (ft)2,5');
+    expect(screen.getByTestId('detail-length_m')).toHaveTextContent('Länge (ft)32,81');
   });
 
   it('explains a name the server finds taken at the name field until it changes (#3011)', async () => {

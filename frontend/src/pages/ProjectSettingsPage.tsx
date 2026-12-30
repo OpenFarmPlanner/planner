@@ -28,7 +28,8 @@ import { showGlobalSnackbar } from '../utils/globalSnackbar';
 import { currencyForRegion } from '../utils/currency';
 import { bedDimensionInputFormat } from '../components/hierarchy/utils/bedDimensions';
 import { focusFirstInvalidField } from '../utils/formValidation';
-import { formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber } from '../utils/numberLocalization';
+import { useMeasurements } from '../hooks/useMeasurements';
+import { formatMeasurementForInput, type UnitSystem } from '../utils/measurementConversion';
 import { ProjectExportSection } from './ProjectExportSection';
 import { ProjectSettingsMembersSection } from './projectSettingsMembersSection';
 import { ProjectSettingsSchedulingSection } from './projectSettingsSchedulingSection';
@@ -36,9 +37,9 @@ import type { MembersFeedback, ProjectRole } from './projectSettingsMembers';
 
 const showSuccess = (message: string): void => showGlobalSnackbar({ message, severity: 'success' });
 
-const bedDimensionsDraft = (length: number | null, width: number | null, locale: string) => ({
-  length: length === null ? '' : formatLocalizedNumberForInput(length, locale, bedDimensionInputFormat),
-  width: width === null ? '' : formatLocalizedNumberForInput(width, locale, bedDimensionInputFormat),
+const bedDimensionsDraft = (length: number | null, width: number | null, system: UnitSystem, locale: string) => ({
+  length: length === null ? '' : formatMeasurementForInput(length, 'length', system, locale, bedDimensionInputFormat),
+  width: width === null ? '' : formatMeasurementForInput(width, 'length', system, locale, bedDimensionInputFormat),
 });
 
 const isInvalidDimension = (draft: string, value: number | null): boolean =>
@@ -47,7 +48,8 @@ const isInvalidDimension = (draft: string, value: number | null): boolean =>
 export default function ProjectSettingsPage() {
   const { t, i18n } = useTranslation('projectInvitations');
   const showRegionalCropNames = supportsRegionalCropNames(i18n.resolvedLanguage ?? i18n.language);
-  const numberLocale = getActiveFormattingLocale();
+  const measurements = useMeasurements();
+  const { system, locale: numberLocale } = measurements;
   const navigate = useNavigate();
   const outletContext = useOutletContext<RootLayoutOutletContext | null>();
   const { user, refreshUser, activeProjectId } = useAuth();
@@ -95,8 +97,8 @@ export default function ProjectSettingsPage() {
   const activeDefaultCurrency = activeMembership?.project_default_currency ?? '';
   const activeDefaultBedLength = activeMembership?.project_default_bed_length_m ?? null;
   const activeDefaultBedWidth = activeMembership?.project_default_bed_width_m ?? null;
-  const defaultBedLength = parseLocalizedNumber(defaultBedDraft.length, numberLocale);
-  const defaultBedWidth = parseLocalizedNumber(defaultBedDraft.width, numberLocale);
+  const defaultBedLength = measurements.parse(defaultBedDraft.length, 'length', activeDefaultBedLength);
+  const defaultBedWidth = measurements.parse(defaultBedDraft.width, 'length', activeDefaultBedWidth);
   const lengthInvalid = isInvalidDimension(defaultBedDraft.length, defaultBedLength);
   const widthInvalid = isInvalidDimension(defaultBedDraft.width, defaultBedWidth);
   const hasProjectNameChanges = normalizedProjectName !== (activeMembership?.project_name ?? '');
@@ -183,10 +185,10 @@ export default function ProjectSettingsPage() {
     setProjectNameDraft(activeMembership?.project_name ?? '');
     setProjectRegionDraft(activeProjectRegion);
     setDefaultCurrencyDraft(activeDefaultCurrency);
-    setDefaultBedDraft(bedDimensionsDraft(activeDefaultBedLength, activeDefaultBedWidth, numberLocale));
+    setDefaultBedDraft(bedDimensionsDraft(activeDefaultBedLength, activeDefaultBedWidth, system, numberLocale));
     setProjectNameError(null);
   }, [activeMembership?.project_name, activeProjectRegion, activeDefaultCurrency,
-    activeDefaultBedLength, activeDefaultBedWidth, numberLocale, resolvedActiveProjectId]);
+    activeDefaultBedLength, activeDefaultBedWidth, system, numberLocale, resolvedActiveProjectId]);
 
   if (!activeMembership) {
     return (
@@ -230,7 +232,7 @@ export default function ProjectSettingsPage() {
     setProjectNameDraft(activeMembership.project_name);
     setProjectRegionDraft(activeProjectRegion);
     setDefaultCurrencyDraft(activeDefaultCurrency);
-    setDefaultBedDraft(bedDimensionsDraft(activeDefaultBedLength, activeDefaultBedWidth, numberLocale));
+    setDefaultBedDraft(bedDimensionsDraft(activeDefaultBedLength, activeDefaultBedWidth, system, numberLocale));
     setProjectNameError(null);
     setGeneralError(null);
   };
@@ -469,14 +471,14 @@ export default function ProjectSettingsPage() {
                 {([
                   {
                     key: 'length',
-                    label: t('hierarchy:columns.length'),
+                    label: t('hierarchy:columns.length', { unit: measurements.unit('length') }),
                     invalid: lengthInvalid,
                     fieldRef: bedLengthFieldRef,
                     inputRef: bedLengthInputRef,
                   },
                   {
                     key: 'width',
-                    label: t('hierarchy:columns.width'),
+                    label: t('hierarchy:columns.width', { unit: measurements.unit('length') }),
                     invalid: widthInvalid,
                     fieldRef: bedWidthFieldRef,
                     inputRef: bedWidthInputRef,
