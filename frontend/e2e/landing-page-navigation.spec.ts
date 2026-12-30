@@ -88,14 +88,103 @@ test.describe('landing page closing call-to-action', () => {
 });
 
 test.describe('topbar sign-in for a visitor who is already signed in', () => {
-  test('goes straight into the app instead of showing the login form', async ({ page, request }) => {
+  test('shows Go to app and account menu, hides demos, and opens the app directly', async ({ page, request }) => {
     await loginWithDeterministicProject(page, request, 'landing-signed-in-login', { loginAsAdmin: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
 
-    await page.getByRole('banner').getByRole('link', { name: 'Anmelden' }).click();
+    const header = page.getByRole('banner');
+    const goToApp = header.getByRole('link', { name: 'Zur App' });
+    await expect(goToApp).toBeVisible();
+    await expect(header.getByRole('link', { name: 'Anmelden' })).toHaveCount(0);
+    await expect(header.getByRole('button', { name: 'Account' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Demo starten' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Demo ohne Registrierung testen' })).toBeHidden();
+    await expect(page.getByRole('link', { name: 'Zur App' })).toHaveCount(3);
+
+    await goToApp.click();
 
     await expect(page).toHaveURL(/\/app(\/|$)/);
     await expect(page.getByLabel('E-Mail *')).toHaveCount(0);
+  });
+
+  test('signs out from the public page, stays on it, and moves focus to Sign in', async ({ page, request }) => {
+    await loginWithDeterministicProject(page, request, 'landing-signed-in-signout', { loginAsAdmin: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+
+    const header = page.getByRole('banner');
+    await header.getByRole('button', { name: 'Account' }).click();
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem', { name: 'Kontoeinstellungen' })).toBeVisible();
+    await menu.getByRole('menuitem', { name: 'Abmelden' }).click();
+
+    await expect(page).toHaveURL(/\/$/);
+    const signIn = header.getByRole('link', { name: 'Anmelden' });
+    await expect(signIn).toBeVisible();
+    await expect(signIn).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Demo starten' })).toBeVisible();
+  });
+
+  test('puts account entries into the main menu on narrow phones while keeping Go to app visible', async ({ page, request }) => {
+    await loginWithDeterministicProject(page, request, 'landing-signed-in-phone', { loginAsAdmin: true });
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/');
+
+    const header = page.getByRole('banner');
+    await expect(header.getByRole('link', { name: 'Zur App' })).toBeVisible();
+    await expect(header.getByRole('button', { name: 'Account' })).toHaveCount(0);
+
+    await header.getByRole('button', { name: 'Menü öffnen' }).click();
+    const menu = page.getByRole('menu', { name: 'Hauptnavigation' });
+    await expect(menu.getByRole('menuitem', { name: 'Kontoeinstellungen' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Abmelden' })).toBeVisible();
+  });
+
+  test('opening the home page in a second tab neither reloads the app tab nor changes activeProjectId', async ({ context, page, request }) => {
+    await loginWithDeterministicProject(page, request, 'landing-signed-in-two-tabs', { loginAsAdmin: true });
+    await page.goto('/app/fields-beds');
+    await expect(page.getByRole('heading', { name: 'Anbauflächen' })).toBeVisible();
+    const initialProjectId = await page.evaluate(() => {
+      (window as unknown as { __tab1Alive?: boolean }).__tab1Alive = true;
+      return window.localStorage.getItem('activeProjectId');
+    });
+
+    const publicTab = await context.newPage();
+    await publicTab.goto('/');
+    await expect(publicTab.getByRole('banner').getByRole('link', { name: 'Zur App' })).toBeVisible();
+    await publicTab.waitForTimeout(300);
+
+    const state = await page.evaluate(() => ({
+      alive: (window as unknown as { __tab1Alive?: boolean }).__tab1Alive === true,
+      projectId: window.localStorage.getItem('activeProjectId'),
+    }));
+    expect(state.alive).toBe(true);
+    expect(state.projectId).toBe(initialProjectId);
+    await publicTab.close();
+  });
+
+  test('keeps the URL language on /en for a German account and does not open Whats New', async ({ page, request }) => {
+    await loginWithDeterministicProject(page, request, 'landing-signed-in-en', { loginAsAdmin: true });
+    // Bypass the pre-paint browser-locale redirect from the suite's de-DE Chrome
+    // while keeping the backend account's preferred_language as German.
+    await page.evaluate(() => window.localStorage.setItem('ui.language', 'en'));
+    await page.goto('/en');
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Go to app' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('keeps signed-out actions on / during a guest demo session', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Demo starten' }).click();
+    await expect(page).toHaveURL(/\/app\/fields-beds/);
+
+    await page.goto('/');
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Anmelden' })).toBeVisible();
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Zur App' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Demo starten' })).toBeVisible();
   });
 
   test('a direct visit to /login redirects into the app too', async ({ page, request }) => {

@@ -60,6 +60,7 @@
     "navAriaLabel": "Hoofdnavigatie",
     "menuAriaLabel": "Menu openen",
     "signIn": "Aanmelden",
+    "goToApp": "App openen",
     "nav": {
       "features": "Functies",
       "cropLibrary": "Gewassenbibliotheek",

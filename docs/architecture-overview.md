@@ -1073,6 +1073,17 @@ a new one.
   loading state, never the form, until it knows: a signed-in visitor who
   clicks "Anmelden" goes straight to `/app` (or to an explicit `next`), and a
   direct visit to `/login` no longer flashes the form while the probe runs.
+- **The marketing pages show who is signed in without signing the app in**
+  (#2929). `usePublicSession` reads `/auth/me/` after the home, about or manual
+  page is shown and keeps the answer to itself. It must not put the user into
+  `AuthContext`: that writes the shared `activeProjectId` (other tabs reload),
+  lets `LanguageSynchronizer` cache or save a language preference and starts
+  the account hint and What's New stores. A guest demo, a failed or an
+  unanswered check count as signed out, and the prerendered HTML is the
+  signed-out page. "Zur App" links to `/login`, which checks the session and
+  forwards as above; "Sign out" is the regular `AuthContext.logout`. The
+  switch must not move page content: the demo button stays in the hero as an
+  invisible placeholder.
 - **A stale request must not end a newer login.** Logging in rotates the
   session key and deletes the old session. Django's `SessionMiddleware`
   deletes the cookie on any response whose request's session came back

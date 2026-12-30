@@ -38,6 +38,7 @@ import HeroImage from '../../components/HeroImage';
 import MarketingTopbar from '../../components/layout/MarketingTopbar';
 import PublicFooter from '../../components/layout/PublicFooter';
 import { useGuestDemoStart } from './useGuestDemoStart';
+import { usePublicSession } from '../../auth/usePublicSession';
 import {
   HERO_ACTION_FONT_SIZE,
   HERO_DEMO_PILL_STATUS_SX,
@@ -98,6 +99,22 @@ const SECTION_ANCHOR_SX: SxProps<Theme> = {
   // (invalid) CSS and silently dropped - spell it out via theme.spacing().
   scrollMarginTop: (theme) => theme.spacing(10),
 };
+
+const HERO_PRIMARY_ACTION_SX: SxProps<Theme> = {
+  minHeight: 46,
+  borderRadius: 2,
+  px: { xs: 2, sm: 3.2 },
+  fontSize: HERO_ACTION_FONT_SIZE,
+  whiteSpace: 'nowrap',
+  boxShadow: (theme) => theme.shadows[3],
+  transition: 'transform 160ms ease, box-shadow 160ms ease',
+  '&:hover': {
+    transform: 'translateY(-1px)',
+    boxShadow: (theme) => theme.shadows[5],
+  },
+};
+
+const CLOSING_ACTION_SX: SxProps<Theme> = { minHeight: 48, px: 4 };
 
 interface FeaturePoint {
   text: string;
@@ -212,6 +229,8 @@ export default function HomePage() {
   const { t, i18n } = useTranslation('home');
   const aboutPath = usePublicPagePath('about');
   const location = useLocation();
+  const session = usePublicSession();
+  const isSignedIn = session.user !== null;
   const {
     isStartingDemo,
     demoStartError,
@@ -341,7 +360,7 @@ export default function HomePage() {
 
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
-      <MarketingTopbar />
+      <MarketingTopbar session={session} />
 
       <Box component="main" sx={{ flex: 1 }}>
         <Box
@@ -394,54 +413,57 @@ export default function HomePage() {
                   spacing={{ xs: 1, sm: 1.2 }}
                   sx={{ width: '100%', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Button
-                    component={RouterLink}
-                    to="/register"
-                    variant="contained"
-                    size="large"
-                    sx={{
-                      minHeight: 46,
-                      borderRadius: 2,
-                      px: { xs: 2, sm: 3.2 },
-                      fontSize: HERO_ACTION_FONT_SIZE,
-                      whiteSpace: 'nowrap',
-                      boxShadow: (theme) => theme.shadows[3],
-                      transition: 'transform 160ms ease, box-shadow 160ms ease',
-                      '&:hover': {
-                        transform: 'translateY(-1px)',
-                        boxShadow: (theme) => theme.shadows[5],
-                      },
-                    }}
-                  >
-                    {t('landing.actions.register')}
-                  </Button>
-                  <Button
-                    component={RouterLink}
-                    to="/login"
-                    variant="outlined"
-                    size="large"
-                    sx={{
-                      minHeight: 46,
-                      borderRadius: 2,
-                      px: { xs: 2, sm: 3.2 },
-                      color: 'primary.main',
-                      borderColor: 'surface.surfaceBackground',
-                      bgcolor: 'surface.surfaceBackground',
-                      fontSize: HERO_ACTION_FONT_SIZE,
-                      whiteSpace: 'nowrap',
-                      boxShadow: (theme) => theme.shadows[2],
-                      transition: 'transform 160ms ease, color 160ms ease, box-shadow 160ms ease, background-color 160ms ease',
-                      '&:hover': {
-                        transform: 'translateY(-1px)',
-                        color: 'primary.dark',
-                        borderColor: 'surface.surfaceBackground',
-                        bgcolor: (theme) => alpha(theme.palette.common.white, 0.92),
-                        boxShadow: (theme) => theme.shadows[4],
-                      },
-                    }}
-                  >
-                    {t('landing.actions.openApp')}
-                  </Button>
+                  {isSignedIn ? (
+                    <Button
+                      component={RouterLink}
+                      to="/login"
+                      onClick={session.enterApp}
+                      variant="contained"
+                      size="large"
+                      sx={HERO_PRIMARY_ACTION_SX}
+                    >
+                      {t('topbar.goToApp')}
+                    </Button>
+                  ) : (
+                    <>
+                      <Button
+                        component={RouterLink}
+                        to="/register"
+                        variant="contained"
+                        size="large"
+                        sx={HERO_PRIMARY_ACTION_SX}
+                      >
+                        {t('landing.actions.register')}
+                      </Button>
+                      <Button
+                        component={RouterLink}
+                        to="/login"
+                        variant="outlined"
+                        size="large"
+                        sx={{
+                          minHeight: 46,
+                          borderRadius: 2,
+                          px: { xs: 2, sm: 3.2 },
+                          color: 'primary.main',
+                          borderColor: 'surface.surfaceBackground',
+                          bgcolor: 'surface.surfaceBackground',
+                          fontSize: HERO_ACTION_FONT_SIZE,
+                          whiteSpace: 'nowrap',
+                          boxShadow: (theme) => theme.shadows[2],
+                          transition: 'transform 160ms ease, color 160ms ease, box-shadow 160ms ease, background-color 160ms ease',
+                          '&:hover': {
+                            transform: 'translateY(-1px)',
+                            color: 'primary.dark',
+                            borderColor: 'surface.surfaceBackground',
+                            bgcolor: (theme) => alpha(theme.palette.common.white, 0.92),
+                            boxShadow: (theme) => theme.shadows[4],
+                          },
+                        }}
+                      >
+                        {t('landing.actions.openApp')}
+                      </Button>
+                    </>
+                  )}
                 </Stack>
                 <InstallAppButton
                   sx={{
@@ -471,7 +493,13 @@ export default function HomePage() {
                   // The short visible label relies on context; screen readers get the
                   // full meaning. Loading/retry states announce their visible text.
                   aria-label={isDemoStatusShown ? undefined : t('landing.actions.demoWithoutRegistration')}
-                  sx={[HERO_DEMO_PILL_SX, isDemoStatusShown && HERO_DEMO_PILL_STATUS_SX]}
+                  // Hidden, not removed: the hero keeps its height when the
+                  // session check turns out signed in.
+                  sx={[
+                    HERO_DEMO_PILL_SX,
+                    isDemoStatusShown && HERO_DEMO_PILL_STATUS_SX,
+                    isSignedIn && { visibility: 'hidden' },
+                  ]}
                 >
                   {isStartingDemo ? (
                     <Stack component="span" direction="row" spacing={0.8} sx={{ alignItems: 'center' }}>
@@ -488,7 +516,7 @@ export default function HomePage() {
                   )}
                 </Button>
               </Stack>
-              {demoStartError ? (
+              {demoStartError && !isSignedIn ? (
                 <Alert
                   severity="error"
                   sx={{
@@ -768,28 +796,41 @@ export default function HomePage() {
             <Typography variant="h4" component="h2" sx={{ fontWeight: 600 }}>
               {t('closing.title')}
             </Typography>
-            <Button
-              variant="contained"
-              size="large"
-              disabled={isDemoButtonDisabled}
-              onClick={() => {
-                void startDemo();
-              }}
-              sx={{ minHeight: 48, px: 4 }}
-            >
-              {isStartingDemo ? (
-                <Stack component="span" direction="row" spacing={0.8} sx={{ alignItems: 'center' }}>
-                  <CircularProgress color="inherit" size={16} />
-                  <span>{t('landing.actions.startingDemo')}</span>
-                </Stack>
-              ) : (
-                <span>
-                  {isDemoRetryBlocked
-                    ? t('landing.actions.demoAvailableIn', { time: compactRetryTime })
-                    : t('closing.startDemo')}
-                </span>
-              )}
-            </Button>
+            {isSignedIn ? (
+              <Button
+                component={RouterLink}
+                to="/login"
+                onClick={session.enterApp}
+                variant="contained"
+                size="large"
+                sx={CLOSING_ACTION_SX}
+              >
+                {t('topbar.goToApp')}
+              </Button>
+            ) : (
+              <Button
+                variant="contained"
+                size="large"
+                disabled={isDemoButtonDisabled}
+                onClick={() => {
+                  void startDemo();
+                }}
+                sx={CLOSING_ACTION_SX}
+              >
+                {isStartingDemo ? (
+                  <Stack component="span" direction="row" spacing={0.8} sx={{ alignItems: 'center' }}>
+                    <CircularProgress color="inherit" size={16} />
+                    <span>{t('landing.actions.startingDemo')}</span>
+                  </Stack>
+                ) : (
+                  <span>
+                    {isDemoRetryBlocked
+                      ? t('landing.actions.demoAvailableIn', { time: compactRetryTime })
+                      : t('closing.startDemo')}
+                  </span>
+                )}
+              </Button>
+            )}
             <Link component={RouterLink} to={aboutPath} underline="hover" color="text.secondary">
               {t('closing.aboutLink')}
             </Link>
