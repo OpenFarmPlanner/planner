@@ -43,7 +43,7 @@ const MIGRATION_TEST_PATTERNS = [
 ];
 // Project modules that migrations and migration tests import (read from the
 // base, see importedModules()): a change to one can break them, so it counts.
-const PROJECT_IMPORT = /^\s*(?:from|import)\s+((?:farm|crops|accounts|notifications|config)(?:\.\w+)*)(?:\s+import\s+([^#\n]+))?/gm;
+const PROJECT_IMPORT = /^\s*(?:from|import)\s+((?:farm|crops|accounts|notifications|community|config)(?:\.\w+)*)(?:\s+import\s+([^#\n]+))?/gm;
 const IMPORT_SCOPE = [
   'backend/*/migrations/*.py', 'backend/*test_migrations_*.py', 'backend/farm/tests/migration_base.py',
 ];
@@ -123,7 +123,7 @@ function changedLinesOf(base, head, file) {
 
 function importedModulesOf(base) {
   try {
-    return importedModules(git('grep', '-h', '-E', '^\\s*(from|import)\\s+(farm|crops|accounts|notifications|config)\\b',
+    return importedModules(git('grep', '-h', '-E', '^\\s*(from|import)\\s+(farm|crops|accounts|notifications|community|config)\\b',
       base, '--', ...IMPORT_SCOPE));
   } catch (error) {
     if (error.status === 1) return []; // git grep: no match

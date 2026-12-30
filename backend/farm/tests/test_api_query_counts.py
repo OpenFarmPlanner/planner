@@ -13,17 +13,20 @@ constant query (a new prefetch) is normally fine; a count that grows with
 `ROW_COUNT` is an N+1 and needs a queryset fix, not a bigger number here.
 """
 
+from collections.abc import Callable
 from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.db import connection
-from django.test import override_settings
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.test import APIClient
 
 from accounts.models import AccountTrustProfile, PublicProfile, UserProjectSettings
+from community.models import CommunityReply, CommunityTopic, CommunityVote
 from crops.models import (
     CropSpecies,
     CropSpeciesTranslation,
@@ -3528,3 +3531,76 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         )
         self.assertEqual(len(many_run), len(first_run))
 
+
+class CommunityBoardQueryCountTest(TestCase):
+    """The public board (#2930): constant for visitors, accounts and moderators."""
+
+    def setUp(self) -> None:
+        self.topic = self._add_topic(0)
+        self._add_reply(0)
+        moderator = User.objects.create_user(username='board-moderator')
+        moderator.user_permissions.add(Permission.objects.get(codename='moderate_community'))
+        self.readers = {
+            'visitor': None, 'author': self.topic.created_by, 'moderator': moderator,
+        }
+
+    @staticmethod
+    def _add_topic(index: int) -> CommunityTopic:
+        author = User.objects.create_user(username=f'topic-author-{index}')
+        if index % 2:
+            PublicProfile.objects.create(user=author, public_display_name=f'Author {index}')
+        topic = CommunityTopic.objects.create(
+            title=f'Topic {index}', body='Text', search_title=f'topic {index}', category='bug',
+            status='closed', status_reason='Duplicate', created_by=author,
+            status_related_topic=CommunityTopic.objects.first(),
+        )
+        CommunityReply.objects.create(topic=topic, body='Reply', created_by=author)
+        CommunityVote.objects.create(topic=topic, user=author)
+        return topic
+
+    def _add_reply(self, index: int) -> None:
+        author = User.objects.create_user(username=f'reply-author-{index}')
+        if index % 2:
+            PublicProfile.objects.create(user=author, public_display_name=f'Replier {index}')
+        CommunityReply.objects.create(
+            topic=self.topic, body='Reply', created_by=author,
+            parent=self.topic.replies.order_by('pk').last(),
+        )
+
+    def _assert_constant(self, url: str, add_row: Callable[[int], object], rows: int) -> None:
+        expected = {}
+        for name, user in self.readers.items():
+            with CaptureQueriesContext(connection) as baseline:
+                self.assertEqual(self._get(url, user).status_code, 200)
+            expected[name] = len(baseline)
+        for index in range(1, ROW_COUNT + 1):
+            add_row(index)
+        for name, user in self.readers.items():
+            with self.subTest(reader=name), self.assertNumQueries(expected[name]):
+                response = self._get(url, user)
+            self.assertEqual(len(response.data['results']), rows)
+
+    @staticmethod
+    def _get(url: str, user: User | None) -> Response:
+        client = APIClient()
+        # A fresh instance: permissions are cached on the user object.
+        client.force_authenticate(User.objects.get(pk=user.pk) if user else None)
+        return client.get(url)
+
+    def test_topic_list(self) -> None:
+        self._assert_constant(
+            '/openfarmplanner/api/community/topics/?q=topic&sort=votes', self._add_topic,
+            ROW_COUNT + 1,
+        )
+
+    def test_similar_topics(self) -> None:
+        self._assert_constant(
+            '/openfarmplanner/api/community/topics/similar/?title=topic', self._add_topic,
+            ROW_COUNT + 1,
+        )
+
+    def test_reply_list(self) -> None:
+        self._assert_constant(
+            f'/openfarmplanner/api/community/topics/{self.topic.pk}/replies/', self._add_reply,
+            ROW_COUNT + 2,
+        )

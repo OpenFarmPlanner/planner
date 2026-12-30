@@ -18,6 +18,7 @@ from accounts.models import (
     PublicProfile,
     UserProjectSettings,
 )
+from community.models import CommunityReply, CommunityTopic, CommunityVote
 from crops.models import (
     CropSpecies,
     PlantHealthEntry,
@@ -129,6 +130,7 @@ def build_personal_data_export(user: User) -> dict[str, Any]:
             # A moderator may have deleted the comment; their account is not exported.
             exclude=('created_by_id', 'deleted_by_id'),
         ),
+        **_build_community_export(user),
         'crop_species_proposals': _serialize_queryset(
             CropSpecies.objects.filter(proposed_by=user).order_by('id'),
             exclude=('proposed_by_id', 'reviewed_by_id', 'name_normalized'),
@@ -169,6 +171,24 @@ def build_personal_data_export(user: User) -> dict[str, Any]:
         'public_library_reports': _serialize_queryset(
             PublicCropReport.objects.filter(reported_by=user).order_by('created_at', 'id'),
             exclude=('resolved_by_id',),
+        ),
+    }
+
+
+def _build_community_export(user: User) -> dict[str, list[dict[str, Any]]]:
+    """Own topics, replies and votes, removed ones included; never a moderator's account."""
+    return {
+        'community_topics': _serialize_queryset(
+            CommunityTopic.objects.filter(created_by=user).order_by('created_at', 'id'),
+            exclude=('created_by_id', 'deleted_by_id', 'search_title', 'search_body'),
+        ),
+        'community_replies': _serialize_queryset(
+            CommunityReply.objects.filter(created_by=user).order_by('created_at', 'id'),
+            exclude=('created_by_id', 'deleted_by_id'),
+        ),
+        'community_votes': _serialize_queryset(
+            CommunityVote.objects.filter(user=user).order_by('created_at', 'id'),
+            exclude=('user_id',),
         ),
     }
 
