@@ -43,6 +43,7 @@ vi.mock('../api/api', async (importOriginal) => {
     cropSpeciesAPI: {
       ...actual.cropSpeciesAPI,
       list: moderationMocks.cropSpeciesList,
+      listAll: async (params?: unknown) => (await moderationMocks.cropSpeciesList(params)).data,
       approve: moderationMocks.cropSpeciesApprove,
       reject: moderationMocks.cropSpeciesReject,
       get: moderationMocks.cropSpeciesGet,
@@ -56,6 +57,7 @@ vi.mock('../api/api', async (importOriginal) => {
       versions: moderationMocks.publicCropVersions,
       discussionTopics: moderationMocks.publicCropDiscussionTopics,
       pendingChangeProposals: moderationMocks.publicCropPendingChangeProposals,
+      allPendingChangeProposals: async (params?: unknown) => (await moderationMocks.publicCropPendingChangeProposals(params)).data,
     },
     publicLibraryModeratorRequestAPI: {
       ...actual.publicLibraryModeratorRequestAPI,

@@ -162,6 +162,7 @@ vi.mock('../crop-library/plant-health/api', async (importOriginal) => {
 vi.mock('../api/api', () => ({
   cropSpeciesAPI: {
     list: apiMocks.cropSpeciesList,
+    listAll: async (params?: unknown) => (await apiMocks.cropSpeciesList(params)).data,
     approve: apiMocks.cropSpeciesApprove,
     reject: apiMocks.cropSpeciesReject,
     get: apiMocks.cropSpeciesGet,
@@ -186,6 +187,7 @@ vi.mock('../api/api', () => ({
     listAll: async (params?: unknown) => (await apiMocks.publicCropList(params)).data,
     restore: apiMocks.publicCropRestore,
     pendingChangeProposals: apiMocks.pendingChangeProposals,
+    allPendingChangeProposals: async (params?: unknown) => (await apiMocks.pendingChangeProposals(params)).data,
     changePackages: apiMocks.changePackages,
     discardChangePackage: apiMocks.discardChangePackage,
     bulkChangeProposalReview: apiMocks.bulkChangeProposalReview,
@@ -2758,5 +2760,136 @@ describe('PublicLibraryModerationPage', () => {
       expect(apiMocks.moderatorOverview).not.toHaveBeenCalled();
       expect(apiMocks.moderatorTeam).toHaveBeenCalled();
     });
+  });
+});
+
+describe('PublicLibraryModerationPage sorting (#3223)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    authUser.is_public_library_moderator = true;
+    authUser.is_staff = true;
+    apiMocks.moderatorOverview.mockResolvedValue({ data: { moderators: [], invitations: [] } });
+    apiMocks.moderatorTeam.mockResolvedValue({ data: { members: [] } });
+    apiMocks.moderatorRoleEvents.mockResolvedValue({ data: { results: [], next: null } });
+    apiMocks.plantHealthList.mockResolvedValue({ data: { count: 0, results: [] } });
+    apiMocks.cropSpeciesList.mockResolvedValue({ data: { count: 0, results: [] } });
+    apiMocks.moderatorRequestList.mockResolvedValue({ data: { count: 0, results: [] } });
+    apiMocks.publicCropList.mockResolvedValue({ data: { results: [] } });
+    apiMocks.changePackages.mockResolvedValue({ data: { results: [] } });
+    apiMocks.pendingChangeProposals.mockResolvedValue({ data: { count: 0, results: [] } });
+    apiMocks.moderationSuggestionEvaluation.mockResolvedValue({
+      data: { window_days: 90, matched: 0, changed: 0, opposite: 0, unclear: 0, total: 0 },
+    });
+  });
+
+  const rowNames = (tableName: string): (string | null)[] => (
+    within(screen.getByRole('table', { name: tableName })).getAllByRole('row').slice(1)
+      .map((row) => row.getAttribute('aria-label'))
+  );
+  const sortBy = async (user: ReturnType<typeof userEvent.setup>, table: string, column: string): Promise<void> => {
+    await user.click(within(screen.getByRole('table', { name: table })).getByRole('button', { name: column }));
+  };
+
+  it('lists and sorts more than 100 rejected contributions, each once', async () => {
+    const user = userEvent.setup();
+    const results = Array.from({ length: 120 }, (_, index) => ({
+      id: index + 1,
+      public_crop: index + 1,
+      public_crop_label: `Kultur ${120 - index}`,
+      kind: 'edit',
+      status: 'rejected',
+      proposed_by_label: 'Mara',
+      reviewed_at: '2026-12-14T11:00:00Z',
+      proposed_data: {},
+    }));
+    apiMocks.pendingChangeProposals.mockImplementation((params?: { status?: string }) => Promise.resolve({
+      // Pages that shifted while loading repeat a row.
+      data: { count: 120, results: params?.status === 'rejected' ? [...results, results[99]] : [] },
+    }));
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Abgelehnt' }));
+    expect(await screen.findByText('Kultur 1')).toBeInTheDocument();
+    await sortBy(user, 'Beiträge zur Kulturbibliothek', 'Eintrag');
+
+    const names = rowNames('Beiträge zur Kulturbibliothek');
+    expect(names).toHaveLength(120);
+    expect(names.slice(0, 3)).toEqual(['Kultur 1', 'Kultur 2', 'Kultur 3']);
+  }, 30000);
+
+  it('sorts species proposals and lists the bulk approval in the visible order', async () => {
+    const user = userEvent.setup();
+    const species = (id: number, name: string, by: string) => ({
+      id,
+      name,
+      status: 'proposed',
+      proposed_by_label: by,
+      translations: SUPPORTED_LANGUAGES.map(({ code }) => ({ language_code: code, common_name: name })),
+    });
+    apiMocks.cropSpeciesList.mockImplementation((params?: { status?: string }) => Promise.resolve({
+      data: {
+        results: params?.status === 'proposed' ? [species(1, 'Amarant', 'Zoe'), species(2, 'Borretsch', 'Ada')] : [],
+      },
+    }));
+    renderPage(tabPath('species'));
+
+    await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
+    expect(rowNames('Kulturart-Vorschläge')).toEqual(['Amarant', 'Borretsch']);
+    await sortBy(user, 'Kulturart-Vorschläge', 'Vorgeschlagen von');
+    expect(rowNames('Kulturart-Vorschläge')).toEqual(['Borretsch', 'Amarant']);
+    expect(apiMocks.cropSpeciesList).toHaveBeenCalledWith({ status: 'proposed', include_proposed: true });
+
+    await user.click(screen.getByRole('checkbox', { name: /Alle vollständigen/ }));
+    await user.click(screen.getByRole('button', { name: '2 ausgewählte annehmen' }));
+    const listed = within(await screen.findByRole('dialog')).getAllByRole('listitem').map((item) => item.textContent);
+    expect(listed).toEqual(['Borretsch', 'Amarant']);
+  });
+
+  it('sorts removed crops by name, reason and date', async () => {
+    const user = userEvent.setup();
+    const crop = (id: number, name: string, reason: string, updatedAt: string) => ({
+      id, name, variety: '', status: 'removed', removal_reason: reason, updated_at: updatedAt,
+    });
+    apiMocks.publicCropList.mockResolvedValue({
+      data: {
+        results: [
+          crop(1, 'Zwiebel', '', '2026-01-01T00:00:00Z'),
+          crop(2, 'Apfel', 'spam', '2026-03-01T00:00:00Z'),
+          crop(3, 'Mais', 'duplicate', '2026-02-01T00:00:00Z'),
+        ],
+      },
+    });
+    renderPage(tabPath('published'));
+
+    await screen.findByRole('table', { name: 'Entfernte Kulturen' });
+    expect(rowNames('Entfernte Kulturen')).toEqual(['Apfel', 'Mais', 'Zwiebel']);
+    await sortBy(user, 'Entfernte Kulturen', 'Datum');
+    expect(rowNames('Entfernte Kulturen')).toEqual(['Zwiebel', 'Mais', 'Apfel']);
+    // A row without a reason stays last in both directions.
+    for (let click = 0; click < 2; click += 1) {
+      await sortBy(user, 'Entfernte Kulturen', 'Grund');
+      expect(rowNames('Entfernte Kulturen').at(-1)).toBe('Zwiebel');
+    }
+  });
+
+  it('sorts moderator requests by user and date', async () => {
+    const user = userEvent.setup();
+    const request = (id: number, label: string, createdAt: string) => ({
+      id, user: id, user_label: label, motivation: 'Hilfe', status: 'pending', created_at: createdAt,
+    });
+    apiMocks.moderatorRequestList.mockResolvedValue({
+      data: {
+        results: [request(1, 'Cem', '2026-03-01T00:00:00Z'), request(2, 'Ada', '2026-02-01T00:00:00Z')],
+      },
+    });
+    renderPage(tabPath('contributors'));
+
+    await screen.findByRole('table', { name: 'Moderator-Anfragen' });
+    expect(rowNames('Moderator-Anfragen')).toEqual(['Cem', 'Ada']);
+    await sortBy(user, 'Moderator-Anfragen', 'Nutzer');
+    expect(rowNames('Moderator-Anfragen')).toEqual(['Ada', 'Cem']);
+    await sortBy(user, 'Moderator-Anfragen', 'Datum');
+    expect(rowNames('Moderator-Anfragen')).toEqual(['Ada', 'Cem']);
   });
 });

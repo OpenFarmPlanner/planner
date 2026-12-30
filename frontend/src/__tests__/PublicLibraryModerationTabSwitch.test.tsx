@@ -174,6 +174,7 @@ vi.mock('../api/api', async () => {
     cropSpeciesAPI: {
       ...actual.cropSpeciesAPI,
       list: apiMocks.cropSpeciesList,
+      listAll: async (params?: unknown) => (await apiMocks.cropSpeciesList(params)).data,
       reject: apiMocks.cropSpeciesReject,
     },
     publicLibraryModeratorRequestAPI: {
@@ -184,6 +185,7 @@ vi.mock('../api/api', async () => {
       ...actual.publicCropAPI,
       listAll: apiMocks.publicCropList,
       pendingChangeProposals: apiMocks.pendingChangeProposals,
+      allPendingChangeProposals: async (params?: unknown) => (await apiMocks.pendingChangeProposals(params)).data,
       changePackages: apiMocks.changePackages,
       moderationSuggestionEvaluation: apiMocks.moderationSuggestionEvaluation,
       liveContributions: apiMocks.liveContributions,

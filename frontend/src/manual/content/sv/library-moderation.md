@@ -164,6 +164,8 @@ Markera öppna bidrag (högst 50) och välj **Godkänn … markerade bidrag**. S
 
 Filtren begränsar listan efter person, typ, gröda, inskickningsdatum och AI-förslag.
 
+Ett klick på en kolumnrubrik sorterar listan, ett till klick vänder på ordningen: bidragen efter **Post**, **Typ**, **Föreslagen av** eller **Datum** (i vyn **Avvisade**: **Avvisat**). På smala skärmar väljer du ordningen under **Sortera efter** vid filtren. Även förslagen på växtarter, de borttagna grödorna och moderatoransökningarna kan sorteras. Din webbläsare kommer ihåg ordningen; filtren sparas inte.
+
 ### Ändringspaket
 
 Ett verktyg med en API-token kan förbereda ändringar. De visas som ett paket överst i listan och väntar på **Granska alla** och **Bekräfta alla** (se [Förbered ändringar i grödbiblioteket](manual:ai-assistants#forbered-andringar-i-grodbiblioteket-api-token)).

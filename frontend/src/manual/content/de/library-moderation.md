@@ -164,6 +164,8 @@ Wähle offene Beiträge per Kontrollkästchen aus (höchstens 50) und wähle **a
 
 Über die Filter schränkst du die Liste nach Person, Art, Kultur, Einreichungsdatum und KI-Vorschlag ein.
 
+Ein Klick auf eine Spaltenüberschrift sortiert die Liste, ein weiterer Klick kehrt die Reihenfolge um: bei den Beiträgen nach **Eintrag**, **Art**, **Vorgeschlagen von** oder **Datum** (in der Ansicht **Abgelehnt**: **Abgelehnt am**). Auf schmalen Bildschirmen wählst du die Reihenfolge bei den Filtern unter **Sortieren nach**. Ebenso sortierbar sind die Kulturart-Vorschläge, die entfernten Kulturen und die Moderator-Anfragen. Die Reihenfolge merkt sich dein Browser; Filter werden nicht gespeichert.
+
 ### Änderungspakete
 
 Ein Werkzeug mit API-Token kann Änderungen vorbereiten. Sie erscheinen als Paket oben in der Liste und warten auf **Alle prüfen** und **Alle bestätigen** (siehe [Änderungen an der Kulturbibliothek vorbereiten](manual:ai-assistants#anderungen-an-der-kulturbibliothek-vorbereiten-api-token)).

@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthContextValue } from '../auth/authContextShared';
 import ChangeProposalQueue, { type ChangeProposalQueueStatusView } from '../crop-library/components/ChangeProposalQueue';
 import type {
@@ -2653,5 +2653,222 @@ describe('ChangeProposalQueue contributor language setting and sender name (#316
     expect(within(dialog).getByTestId('contribution-message-sender-name')).toHaveTextContent(
       'Erscheint als: Moderation',
     );
+  });
+});
+
+describe('ChangeProposalQueue sorting (#3223)', () => {
+  const rows = [
+    proposal({ id: 1, public_crop: 1, public_crop_label: 'Tomate', proposed_by_label: 'Zoe', created_at: '2026-01-01T00:00:00Z' }),
+    proposal({ id: 2, public_crop: 2, public_crop_label: 'Apfel', kind: 'new_publish', proposed_by_label: 'Ben', created_at: '2026-02-01T00:00:00Z' }),
+    proposal({ id: 3, public_crop: 3, public_crop_label: 'Tomate', proposed_by_label: '', contributor_id: 12, created_at: '2026-03-01T00:00:00Z' }),
+    proposal({ id: 4, public_crop: 4, public_crop_label: 'Mais', proposed_by_label: 'Ada', created_at: '2026-04-01T00:00:00Z' }),
+  ];
+  const formatDate = (value?: string | null) => value?.slice(0, 10) ?? '';
+  const bulkProps = () => ({
+    loadBulkPreview: vi.fn((ids: number[]) => Promise.resolve({
+      limit: 50,
+      results: ids.map((id) => ({
+        proposal: id, eligible: true, blocker: null, depends_on: null, review: groupReview(proposal({ id })),
+      })),
+    })),
+    onBulkApprove: vi.fn().mockResolvedValue({ results: [], approved: 0, skipped: 0, failed: 0 }),
+  });
+
+  type QueueProps = Partial<Parameters<typeof ChangeProposalQueue>[0]>;
+  const element = (props: QueueProps) => (
+    <ChangeProposalQueue
+      proposals={rows}
+      loading={false}
+      busyAction={null}
+      formatDate={formatDate}
+      loadReview={emptyReviewLoader}
+      onReview={vi.fn()}
+      {...props}
+    />
+  );
+
+  /** The ids of the shown rows, in order. */
+  const shownIds = (): number[] => Array.from(
+    document.querySelectorAll<HTMLElement>('tbody [data-decision-row^="proposal:"]'),
+    (row) => Number(row.dataset.decisionRow!.split(':')[1]),
+  );
+  const header = (name: string) => screen.getByRole('columnheader', { name });
+  const sortBy = (user: ReturnType<typeof userEvent.setup>, name: string) => (
+    user.click(within(header(name)).getByRole('button', { name }))
+  );
+  const setViewportWidth = (width: number): void => {
+    vi.stubGlobal('matchMedia', (query: string) => {
+      const max = /max-width:\s*([\d.]+)px/.exec(query);
+      const min = /min-width:\s*([\d.]+)px/.exec(query);
+      return {
+        matches: (!max || width <= Number(max[1])) && (!min || width >= Number(min[1])),
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+      };
+    });
+  };
+
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('sorts by every column, keeping the oldest first among equal names', async () => {
+    const user = userEvent.setup();
+    render(element(bulkProps()));
+
+    expect(header('Datum')).toHaveAttribute('aria-sort', 'ascending');
+    expect(header('Eintrag')).not.toHaveAttribute('aria-sort');
+    expect(shownIds()).toEqual([1, 2, 3, 4]);
+
+    await sortBy(user, 'Eintrag');
+    expect(header('Eintrag')).toHaveAttribute('aria-sort', 'ascending');
+    expect(header('Datum')).not.toHaveAttribute('aria-sort');
+    expect(shownIds()).toEqual([2, 4, 1, 3]);
+
+    await sortBy(user, 'Eintrag');
+    expect(header('Eintrag')).toHaveAttribute('aria-sort', 'descending');
+    expect(shownIds()).toEqual([1, 3, 4, 2]);
+
+    // Ada, "Anonym #12", Ben, Zoe.
+    await sortBy(user, 'Vorgeschlagen von');
+    expect(shownIds()).toEqual([4, 3, 2, 1]);
+
+    // "Änderung" before "Neuer Eintrag".
+    await sortBy(user, 'Art');
+    expect(shownIds()).toEqual([1, 3, 4, 2]);
+
+    await sortBy(user, 'Datum');
+    await sortBy(user, 'Datum');
+    expect(shownIds()).toEqual([4, 3, 2, 1]);
+  });
+
+  it('works with the keyboard', async () => {
+    const user = userEvent.setup();
+    render(element(bulkProps()));
+
+    within(header('Eintrag')).getByRole('button').focus();
+    await user.keyboard('{Enter}');
+    expect(header('Eintrag')).toHaveAttribute('aria-sort', 'ascending');
+    await user.keyboard(' ');
+    expect(header('Eintrag')).toHaveAttribute('aria-sort', 'descending');
+  });
+
+  it('keeps the filter and the selected rows, and lists them in the visible order', async () => {
+    const user = userEvent.setup();
+    const props = bulkProps();
+    render(element(props));
+
+    await user.click(screen.getByRole('combobox', { name: 'Art' }));
+    await user.click(screen.getByRole('option', { name: 'Änderung' }));
+    await user.click(screen.getAllByRole('checkbox', { name: '„Tomate“ auswählen' })[0]);
+    await user.click(screen.getByRole('checkbox', { name: '„Mais“ auswählen' }));
+
+    await sortBy(user, 'Eintrag');
+
+    expect(shownIds()).toEqual([4, 1, 3]);
+    expect(screen.getByRole('combobox', { name: 'Art' })).toHaveTextContent('Änderung');
+    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: /2 ausgewählte Beiträge annehmen/ }));
+    await waitFor(() => expect(props.loadBulkPreview).toHaveBeenCalledWith([4, 1]));
+  });
+
+  it('approves changes of one entry in the queue order, however they are sorted', async () => {
+    const user = userEvent.setup();
+    const props = bulkProps();
+    const sameEntry = [
+      proposal({ id: 1, public_crop_label: 'Older', created_at: '2026-01-01T00:00:00Z' }),
+      proposal({ id: 2, public_crop_label: 'Newer', created_at: '2026-02-01T00:00:00Z' }),
+    ];
+    render(element({ ...props, proposals: sameEntry }));
+
+    await sortBy(user, 'Datum');
+    expect(shownIds()).toEqual([2, 1]);
+    await user.click(screen.getByRole('checkbox', { name: 'Alle angezeigten Beiträge auswählen' }));
+    await user.click(screen.getByRole('button', { name: /2 ausgewählte Beiträge annehmen/ }));
+    const dialog = await screen.findByTestId('bulk-approval-dialog');
+    await user.click(await within(dialog).findByRole('button', { name: '2 annehmen' }));
+
+    await waitFor(() => expect(props.onBulkApprove).toHaveBeenCalled());
+    expect(props.onBulkApprove.mock.calls[0][0].map((item: PublicCropBulkApprovalItem) => item.proposal))
+      .toEqual([1, 2]);
+  });
+
+  it('keeps the sort order after a decided row is gone', async () => {
+    const user = userEvent.setup();
+    const view = render(element(bulkProps()));
+
+    await sortBy(user, 'Eintrag');
+    view.rerender(element({ ...bulkProps(), proposals: rows.filter((row) => row.id !== 4) }));
+
+    expect(header('Eintrag')).toHaveAttribute('aria-sort', 'ascending');
+    expect(shownIds()).toEqual([2, 1, 3]);
+  });
+
+  it('restores the order on the next visit, without a filter, separately per view', async () => {
+    const user = userEvent.setup();
+    const first = render(element({ ...bulkProps(), onStatusViewChange: vi.fn() }));
+    await sortBy(user, 'Eintrag');
+    await user.click(screen.getByRole('combobox', { name: 'Art' }));
+    await user.click(screen.getByRole('option', { name: 'Änderung' }));
+    first.unmount();
+
+    const second = render(element(bulkProps()));
+    expect(shownIds()).toEqual([2, 4, 1, 3]);
+    expect(screen.getByRole('combobox', { name: 'Art' })).not.toHaveTextContent('Änderung');
+
+    second.rerender(element({ ...bulkProps(), statusView: 'new_replies' }));
+    expect(header('Datum')).toHaveAttribute('aria-sort', 'ascending');
+    expect(shownIds()).toEqual([1, 2, 3, 4]);
+  });
+
+  it.each([
+    ['rejected', 'Abgelehnt am', 'reviewed_at', 'descending'],
+    ['new_replies', 'Datum', 'reply_waiting_since', 'ascending'],
+  ] as const)('sorts the %s view by the date it shows', async (statusView, label, field, direction) => {
+    const user = userEvent.setup();
+    // Delivered in the view's default order; the submission dates run the other way.
+    const dates = direction === 'ascending'
+      ? ['2026-05-01T00:00:00Z', '2026-06-01T00:00:00Z']
+      : ['2026-06-01T00:00:00Z', '2026-05-01T00:00:00Z'];
+    const delivered = dates.map((date, index) => proposal({
+      id: index + 1,
+      status: statusView === 'rejected' ? 'rejected' : 'pending',
+      created_at: `2026-0${4 - index}-01T00:00:00Z`,
+      [field]: date,
+    }));
+    render(element({ proposals: delivered, statusView, onReopen: vi.fn() }));
+
+    expect(header(label)).toHaveAttribute('aria-sort', direction);
+    expect(shownIds()).toEqual([1, 2]);
+    await sortBy(user, label);
+    expect(shownIds()).toEqual([2, 1]);
+  });
+
+  it('offers "Sortieren nach" below md, sharing the state with the headers', async () => {
+    setViewportWidth(375);
+    const user = userEvent.setup();
+    render(element(bulkProps()));
+
+    const select = screen.getByRole('combobox', { name: 'Sortieren nach' });
+    expect(select).toHaveTextContent('Datum (aufsteigend)');
+    await user.click(select);
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Eintrag (aufsteigend)', 'Eintrag (absteigend)',
+      'Art (aufsteigend)', 'Art (absteigend)',
+      'Vorgeschlagen von (aufsteigend)', 'Vorgeschlagen von (absteigend)',
+      'Datum (aufsteigend)', 'Datum (absteigend)',
+    ]);
+    await user.click(screen.getByRole('option', { name: 'Eintrag (absteigend)' }));
+
+    expect(shownIds()).toEqual([1, 3, 4, 2]);
+  });
+
+  it('shows no "Sortieren nach" field from md upwards', () => {
+    setViewportWidth(900);
+    render(element(bulkProps()));
+
+    expect(screen.queryByRole('combobox', { name: 'Sortieren nach' })).not.toBeInTheDocument();
   });
 });

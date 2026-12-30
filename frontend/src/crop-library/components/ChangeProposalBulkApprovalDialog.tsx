@@ -40,14 +40,20 @@ import {
   hasInternalNotes,
   inBulkBatches,
   mergeBulkResults,
+  orderWithinEntries,
 } from '../changeProposalBulk';
 import ChangeProposalGroupReview from './ChangeProposalGroupReview';
 import SpeciesCorrectionSummary from './SpeciesCorrectionSummary';
 import { formatModeratedContributorLabel } from '../moderatedContributorLabel';
 
 export interface ChangeProposalBulkApprovalDialogProps {
-  /** The selected proposals, in queue order. */
+  /** The selected proposals, in the order they are listed. */
   proposals: PublicCropChangeProposal[];
+  /**
+   * Proposal ids in the queue's default order, if the list is sorted
+   * differently: changes of one entry are still approved in that order (#3223).
+   */
+  approvalOrder?: number[];
   formatDate: (value?: string | null) => string;
   /** Called with at most `BULK_APPROVAL_LIMIT` ids; more are loaded in batches (#2931). */
   loadPreview: (proposalIds: number[]) => Promise<PublicCropBulkApprovalPreview>;
@@ -160,6 +166,7 @@ function ProposalHeader({
  */
 export default function ChangeProposalBulkApprovalDialog({
   proposals,
+  approvalOrder,
   formatDate,
   loadPreview,
   onApprove,
@@ -279,8 +286,12 @@ export default function ChangeProposalBulkApprovalDialog({
     setPhase('approving');
     setApproveError(false);
     try {
+      const entryOf = (item: PublicCropBulkApprovalItem): number => (
+        byId.get(item.proposal)?.public_crop ?? -item.proposal
+      );
       const batches = bulkApprovalBatches(
-        items, (item) => byId.get(item.proposal)?.public_crop ?? -item.proposal,
+        approvalOrder ? orderWithinEntries(items, entryOf, (item) => approvalOrder.indexOf(item.proposal)) : items,
+        entryOf,
       );
       const results: PublicCropBulkApprovalResult[] = [];
       for (const [index, batch] of batches.entries()) {
