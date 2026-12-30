@@ -37,6 +37,8 @@ In den **Kontoeinstellungen** wählst du **Moderatorrolle abgeben** und bestäti
 
 Zum Annehmen muss mindestens eine Gruppe übernommen werden. Bei einem neuen Eintrag werden Name und Zuordnung immer mit übernommen; stimmen sie nicht, lehne den ganzen Beitrag ab.
 
+Wurde genau dieser Wert derselben Person für diesen Eintrag schon einmal nicht übernommen, markiert der Dialog das Feld mit **Schon einmal nicht übernommen**, dem Datum, der früheren Rückmeldung und dem Link **Früheren Beitrag öffnen** (mit dessen Entscheidung und Nachrichten). Bei einem geänderten Wert, nach einer rückgängig gemachten Freigabe oder einer wieder geöffneten Ablehnung erscheint der Hinweis nicht.
+
 ### Wenn sich Werte inzwischen geändert haben
 
 Wurde ein Wert seit dem Vorschlag in der Bibliothek geändert, siehst du **Bei Einreichung**, **Aktuell** und **Vorschlag**. Vorausgewählt ist **Aktuellen Wert behalten**; mit **Vorschlag übernehmen** ersetzt du den neueren Wert. Ändert sich der Eintrag während deiner Prüfung, wird nichts gespeichert und du prüfst den neuen Stand. Wurden Kulturart oder Status des Eintrags geändert, oder soll eine alte Version wiederhergestellt werden, kannst du einen Konflikt nur ablehnen.

@@ -279,6 +279,65 @@ class BedOccupancyApiTest(ProjectApiTestCase):
         self.assertTrue(unchanged.has_room_for(Decimal('10')))
         self.assertFalse(moved.has_room_for(Decimal('1')))
 
+    def test_rounded_down_bed_fits_exact_side_area_and_rejects_excess(self):
+        """A bed whose 0.1 m² area rounds down still holds length x width at 0.01 m² (#3303)."""
+        square = Bed.objects.create(
+            name='Beet 1.2x1.2', field=self.field, length_m=1.2, width_m=1.2, project=self.project,
+        )
+        self.assertEqual(square.area_sqm, Decimal('1.4'))
+        capacity = calculate_bed_capacity(square, start=date(2026, 4, 1), end=date(2026, 6, 1))
+        self.assertEqual(capacity.bed_area_sqm, Decimal('1.44'))
+        self.assertTrue(capacity.has_room_for(Decimal('1.44')))
+        self.assertFalse(capacity.has_room_for(Decimal('1.45')))
+
+        remaining = self.client.get('/openfarmplanner/api/planting-plans/remaining-area/', {
+            'bed_id': square.id, 'start_date': '2026-04-01', 'end_date': '2026-06-01',
+        })
+        self.assertEqual(remaining.status_code, status.HTTP_200_OK, remaining.data)
+        self.assertEqual(remaining.data['bed_area_sqm'], 1.44)
+        self.assertEqual(remaining.data['remaining_area_sqm'], 1.44)
+
+        # Two half-bed plans fit side by side without a false harvest overlap in the soft stage.
+        first = PlantingPlan.objects.create(
+            crop=self.salad, bed=square, planting_date=date(2026, 3, 1), season=self.season,
+            project=self.project, area_usage_sqm=Decimal('0.72'),
+        )
+        PlantingPlan.objects.filter(pk=first.pk).update(
+            harvest_date=date(2026, 5, 1), harvest_end_date=date(2026, 7, 1),
+        )
+        overlap_check = self.client.get('/openfarmplanner/api/planting-plans/remaining-area/', {
+            'bed_id': square.id, 'start_date': '2026-05-20', 'end_date': '2026-08-01',
+            'harvest_start_date': '2026-07-01', 'area_sqm': '0.72',
+        })
+        self.assertEqual(overlap_check.status_code, status.HTTP_200_OK, overlap_check.data)
+        self.assertEqual(overlap_check.data['harvest_overlaps'], [])
+
+        # An area-only bed (no length/width) keeps its declared area with no extra slack.
+        area_only = Bed.objects.create(
+            name='Fläche 1.4', field=self.field, area_sqm=Decimal('1.4'), project=self.project,
+        )
+        declared = calculate_bed_capacity(area_only, start=date(2026, 4, 1), end=date(2026, 6, 1))
+        self.assertEqual(declared.bed_area_sqm, Decimal('1.4'))
+        self.assertTrue(declared.has_room_for(Decimal('1.40')))
+        self.assertFalse(declared.has_room_for(Decimal('1.41')))
+
+        # Checked writes (?check_bed_area=true) also accept exact side area and reject +0.01 m².
+        narrow = Bed.objects.create(
+            name='Beet 18.3x0.75', field=self.field, length_m=18.3, width_m=0.75,
+            project=self.project,
+        )
+        self.assertEqual(narrow.area_sqm, Decimal('13.7'))
+        plan = PlantingPlan.objects.create(
+            crop=self.salad, bed=narrow, planting_date=date(2026, 4, 1), season=self.season,
+            project=self.project, area_usage_sqm=Decimal('10.00'),
+        )
+        url = f'/openfarmplanner/api/planting-plans/{plan.pk}/?check_bed_area=true'
+        exact = self.client.patch(url, {'area_usage_sqm': '13.73'}, format='json')
+        self.assertEqual(exact.status_code, status.HTTP_200_OK, exact.data)
+        too_large = self.client.patch(url, {'area_usage_sqm': '13.74'}, format='json')
+        self.assertEqual(too_large.status_code, status.HTTP_409_CONFLICT, too_large.data)
+        self.assertEqual(too_large.data['code'], 'bed_capacity_exceeded')
+
     def test_remaining_area_reports_the_overlap_and_the_succession_limit(self):
         self.plan(date(2026, 3, 1), date(2026, 5, 1), date(2026, 7, 1))
 

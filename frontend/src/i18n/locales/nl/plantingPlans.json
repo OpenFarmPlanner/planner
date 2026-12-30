@@ -964,6 +964,7 @@
       "actual_date_in_future": "‘{{field}}’: {{date}} ligt in de toekomst en kan geen werkelijke datum zijn.",
       "future_harvest_date_not_recorded": "‘{{field}}’: {{date}} ligt in de toekomst, daarom wordt geen werkelijke oogstdatum vastgelegd.",
       "bed_share_requires_bed_area": "Voor bedaandeel moet het bed een oppervlakte hebben.",
+      "bed_area_unknown": "Het bed heeft geen opgegeven oppervlakte; het teeltplan wordt zonder oppervlakte geïmporteerd.",
       "conflicting_area_and_bed_share": "Oppervlakte en bedaandeel komen niet overeen.",
       "duplicate_existing": "Bestaand teeltplan in dit seizoen (overgeslagen).",
       "duplicate_in_file": "Dubbele rij in het bestand (overgeslagen).",

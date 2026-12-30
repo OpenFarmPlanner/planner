@@ -1195,6 +1195,13 @@ export interface PublicCropEntryReference {
   label: string;
 }
 
+/** Earlier declined decision of the same contributor for the same proposed value (#3360). */
+export interface PublicCropEarlierDeclinedDecision {
+  proposal_id: number;
+  reviewed_at: string | null;
+  note: string;
+}
+
 /** The moderator-only field-group review of a proposal (#2414, #2415, #2416). */
 export interface PublicCropProposalReview {
   proposal: number;
@@ -1224,6 +1231,8 @@ export interface PublicCropProposalReview {
   contributor_note?: string;
   /** An AI client's suggested decision, in a moderator's own session only (#2751). */
   ai_suggestion?: PublicCropModerationSuggestion | null;
+  /** Earlier declined decisions by field name, in a moderator's own session only (#3360). */
+  earlier_declined_values?: Record<string, PublicCropEarlierDeclinedDecision>;
   /** The change package of a change a moderator's token prepared (#2931). */
   package?: number | null;
   /** A prepared crop species correction, before and after (#2931). */

@@ -2186,6 +2186,87 @@ def test_crop_layouts_respect_space_and_time_alongside_unlocated_plans():
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    ('length_m', 'width_m', 'expected_bed_area', 'expected_plan_area'),
+    [
+        (1.2, 1.2, Decimal('1.4'), '1.44'),
+        (1.25, 0.75, Decimal('0.9'), '0.94'),
+        (1.2, 2.4, Decimal('2.9'), '2.88'),
+        (1.2, 10.0, Decimal('12.0'), '12.00'),
+    ],
+)
+def test_full_bed_layout_is_allowed_when_stored_bed_area_rounds_down(
+    length_m, width_m, expected_bed_area, expected_plan_area,
+):
+    """A Graphic layout covering a whole bed fits even when Bed.area_sqm rounds down (#3303)."""
+    client, project, crop, bed = _inheritance_fixture(f'full-bed-{length_m}-{width_m}')
+    crop.growth_duration_days = 10
+    crop.save(update_fields=['growth_duration_days'])
+    bed.length_m = length_m
+    bed.width_m = width_m
+    bed.save()
+    bed.refresh_from_db()
+    assert bed.area_sqm == expected_bed_area
+    _with_season(client, project)
+
+    url = '/openfarmplanner/api/planting-plans/'
+    full = client.post(url, {
+        'bed': bed.pk,
+        'crop': crop.pk,
+        'planting_date': '2026-04-01',
+        'layout': {
+            'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': width_m, 'length_m': length_m,
+        },
+    }, format='json')
+    assert full.status_code == 201, full.content
+    assert full.json()['area_usage_sqm'] == expected_plan_area
+
+    # A genuinely over-capacity concurrent plan is still rejected.
+    extra = client.post(url, {
+        'bed': bed.pk,
+        'crop': crop.pk,
+        'planting_date': '2026-04-01',
+        'area_usage_sqm': '0.05',
+    }, format='json')
+    assert extra.status_code == 400, extra.content
+    assert extra.json()['code'] == 'layout_bed_capacity'
+
+
+@pytest.mark.django_db
+def test_two_concurrent_layouts_fill_rounded_down_bed_and_reject_excess():
+    """Two concurrent layouts filling 1.2 x 1.2 m (1.44 m²) fit; 1.45 m² is rejected (#3303)."""
+    client, project, crop, bed = _inheritance_fixture('two-layouts-rounded-down')
+    crop.growth_duration_days = 10
+    crop.save(update_fields=['growth_duration_days'])
+    bed.length_m = 1.2
+    bed.width_m = 1.2
+    bed.save()
+    assert bed.area_sqm == Decimal('1.4')
+    _with_season(client, project)
+
+    url = '/openfarmplanner/api/planting-plans/'
+    first = client.post(url, {
+        'bed': bed.pk, 'crop': crop.pk, 'planting_date': '2026-04-01',
+        'layout': {'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 0.6, 'length_m': 1.2},
+    }, format='json')
+    second = client.post(url, {
+        'bed': bed.pk, 'crop': crop.pk, 'planting_date': '2026-04-01',
+        'layout': {'kind': 'area', 'x_m': 0.6, 'y_m': 0, 'width_m': 0.6, 'length_m': 1.2},
+    }, format='json')
+    assert first.status_code == 201, first.content
+    assert second.status_code == 201, second.content
+    assert first.json()['area_usage_sqm'] == '0.72'
+    assert second.json()['area_usage_sqm'] == '0.72'
+
+    over = client.post(url, {
+        'bed': bed.pk, 'crop': crop.pk, 'planting_date': '2026-04-01',
+        'area_usage_sqm': '0.01',
+    }, format='json')
+    assert over.status_code == 400, over.content
+    assert over.json()['code'] == 'layout_bed_capacity'
+
+
+@pytest.mark.django_db
 def test_crop_timing_update_cannot_extend_a_layout_into_a_successor():
     client, project, successor, bed = _inheritance_fixture('layout-crop-timing')
     first_crop = Crop.objects.create(name='First crop', project=project, growth_duration_days=9)

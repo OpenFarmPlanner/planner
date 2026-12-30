@@ -435,17 +435,61 @@ def _resolve_dates_and_history(
     )
 
 
+def _has_area_input_error(errors: list[ImportIssue]) -> bool:
+    return any(issue.field in ('area_usage_sqm', 'bed_share') for issue in errors)
+
+
+def _default_full_bed_area(
+    bed: Bed | None,
+    day: date,
+    target: TargetIndex,
+    errors: list[ImportIssue],
+    warnings: list[ImportIssue],
+    *,
+    is_history: bool,
+    credential_rules: bool,
+) -> Decimal | None:
+    """Default an omitted area/share to the bed's full area on ``day`` (#3319)."""
+    if bed is None or credential_rules or _has_area_input_error(errors):
+        return None
+    bed_area = bed_area_on_date(bed, day, target)
+    if bed_area is None or bed_area <= 0:
+        warnings.append(ImportIssue(
+            code='bed_area_unknown',
+            severity='info' if is_history else 'warning',
+            field='area_usage_sqm',
+            detail=(
+                'The selected bed has no area configured; the plan will be imported '
+                'without an area.'
+            ),
+        ))
+        return None
+    default_area = round_area(bed_area, 2)
+    if default_area < MIN_AREA_USAGE_SQM:
+        errors.append(ImportIssue.area_below_minimum('area_usage_sqm'))
+        return None
+    return default_area
+
+
 def _resolve_area(
     parsed: ParsedPlanRow,
     bed: Bed | None,
     day: date,
     target: TargetIndex,
     errors: list[ImportIssue],
+    warnings: list[ImportIssue],
     *,
     bed_pending: bool,
+    is_history: bool,
+    credential_rules: bool,
 ) -> Decimal | None:
     if parsed.bed_share is None:
-        return parsed.area_usage_sqm
+        if parsed.area_usage_sqm is not None:
+            return parsed.area_usage_sqm
+        return _default_full_bed_area(
+            bed, day, target, errors, warnings,
+            is_history=is_history, credential_rules=credential_rules,
+        )
     if bed is None:
         # A bed reference that did not resolve (open, or an invalid choice) is reported
         # on its own; the share is checked once a bed is chosen.
@@ -516,7 +560,7 @@ def _check_rotation_and_capacity(
 ) -> None:
     if bed is None or item.effective_start_date is None or item.season_info is None:
         return
-    is_non_blocking = item.season_info.is_past or is_actual_only
+    is_non_blocking = item.is_history or item.season_info.is_past or is_actual_only
     rot_occ = None
     if crop is not None:
         end_date = (
@@ -532,7 +576,7 @@ def _check_rotation_and_capacity(
         )
         rot_result = target.rotation_service.check(rot_occ)
         if rot_result.status in (STATUS_CONFLICT, STATUS_HINT):
-            sev = 'info' if (is_non_blocking or item.is_history) else 'warning'
+            sev = 'info' if is_non_blocking else 'warning'
             first = rot_result.findings[0] if rot_result.findings else None
             item.warnings.append(ImportIssue(
                 code=f'rotation_{rot_result.status}',
@@ -555,7 +599,7 @@ def _check_rotation_and_capacity(
         crop_id=crop.pk if crop else None,
         crop_label=item.crop_label,
     )
-    bed_area = bed_area_on_date(bed, item.effective_start_date, target)
+    bed_area = bed_area_on_date(bed, item.effective_start_date, target, for_capacity=True)
     if bed_area is not None and item.resolved_area_sqm is not None:
         used = _peak_area(
             occupancies_by_bed.get(bed.pk, ()),
@@ -606,8 +650,11 @@ def _build_initial_resolved_row(
     bed_resolutions: dict[str, Any],
     unresolved_crops: dict[str, UnresolvedReference],
     unresolved_beds: dict[str, UnresolvedReference],
+    *,
+    credential_rules: bool = False,
 ) -> tuple[ResolvedPlanRow, Crop | None, Bed | None, bool]:
     errors = list(parsed.errors)
+    warnings: list[ImportIssue] = []
     season_info, season_err = resolve_season(parsed, target)
     if season_err is not None:
         errors.append(season_err)
@@ -653,7 +700,10 @@ def _build_initial_resolved_row(
     )
     day_for_area = eff_start or (season_info.start_date if season_info else target.today)
     resolved_area = _resolve_area(
-        parsed, bed, day_for_area, target, errors, bed_pending=bed_err is not None,
+        parsed, bed, day_for_area, target, errors, warnings,
+        bed_pending=bed_err is not None,
+        is_history=is_history,
+        credential_rules=credential_rules,
     )
 
     item = ResolvedPlanRow(
@@ -677,6 +727,7 @@ def _build_initial_resolved_row(
         effective_harvest_end=eff_h_end,
         starts_before_season=starts_before_season,
         errors=errors,
+        warnings=warnings,
     )
     if is_history:
         item.warnings.extend(_unrecorded_harvest_date_warnings(parsed))
@@ -832,6 +883,7 @@ def build_preview_plan(
         parsed = parse_plan_row(idx, raw)
         record = _build_initial_resolved_row(
             parsed, target, crop_resolutions, bed_resolutions, unresolved_crops, unresolved_beds,
+            credential_rules=credential_rules,
         )
         if credential_rules:
             apply_credential_row_rules(raw, record[0])

@@ -37,6 +37,8 @@ Välj **Avsäg dig moderatorrollen** i **Kontoinställningar** och bekräfta. Di
 
 För att godkänna måste minst en grupp tillämpas. I en ny post tas namn och växtart alltid med; stämmer de inte, avvisa hela bidraget.
 
+Om exakt samma värde från samma person tidigare inte har godkänts för den här posten markerar dialogrutan fältet med **Tidigare inte godkänt**, datumet, den tidigare återkopplingen och länken **Öppna tidigare bidrag** (med beslutet och meddelandena). Hänvisningen visas inte för ett ändrat värde och inte heller efter ett ångrat godkännande eller ett återöppnat avslag.
+
 ### När värden har ändrats under tiden
 
 Har ett värde ändrats i biblioteket efter förslaget ser du **Vid inskickandet**, **Nuvarande** och **Föreslaget**. **Behåll nuvarande värde** är förvalt; med **Använd föreslaget värde** ersätter du det nyare värdet. Ändras posten medan du granskar sparas ingenting, och du granskar det nya läget. Har postens växtart eller status ändrats, eller ska en äldre version återställas, kan en konflikt bara avvisas.

@@ -52,6 +52,8 @@ export type ContributionMessageThreadProps = {
   disabled?: boolean;
   /** Whether the decision is part of the list; off where the dialog already shows it. */
   showDecision?: boolean;
+  /** Reports whether an unsent message draft is present (#3352). */
+  onDirtyChange?: (dirty: boolean) => void;
 } & (
   | { role: 'contributor'; onChanged?: (thread: ContributorMessageThread) => void }
   | { role: 'moderator'; onChanged?: (thread: ModeratorMessageThread) => void }
@@ -68,7 +70,7 @@ function isModeratorThread(thread: Thread): thread is ModeratorMessageThread {
  * Render it with `key={contributionId}` so another contribution starts fresh.
  */
 export default function ContributionMessageThread(props: ContributionMessageThreadProps) {
-  const { contributionId, role, disabled = false, showDecision = true } = props;
+  const { contributionId, role, disabled = false, showDecision = true, onDirtyChange } = props;
   const { t } = useTranslation('crops');
   const auth = useContext(AuthContext);
   const moderatorSenderName = auth?.user?.public_display_name?.trim() || t('library.contributionMessages.moderators');
@@ -80,6 +82,19 @@ export default function ContributionMessageThread(props: ContributionMessageThre
   const [draft, setDraft] = useState('');
   const [fieldError, setFieldError] = useState('');
   const [sending, setSending] = useState(false);
+
+  const canWriteThread = thread
+    ? (isModeratorThread(thread) ? thread.can_send : thread.can_reply)
+    : false;
+  const hasUnsavedDraft = canWriteThread && draft.trim() !== '';
+
+  useEffect(() => {
+    onDirtyChange?.(hasUnsavedDraft);
+  }, [hasUnsavedDraft, onDirtyChange]);
+
+  useEffect(() => () => {
+    onDirtyChange?.(false);
+  }, [onDirtyChange]);
 
   const notifyChanged = useCallback((next: Thread): void => {
     if (props.role === 'moderator' && isModeratorThread(next)) props.onChanged?.(next);
@@ -143,7 +158,7 @@ export default function ContributionMessageThread(props: ContributionMessageThre
   }
 
   const isModerator = isModeratorThread(thread);
-  const canWrite = isModerator ? thread.can_send : thread.can_reply;
+  const canWrite = canWriteThread;
   const limitReached = !isModerator && thread.reply_unavailable_reason === 'limit_reached';
   const canMarkDone = isModerator && thread.has_unhandled_reply;
   const maxLength = thread.max_length || DEFAULT_MAX_LENGTH;

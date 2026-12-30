@@ -22,7 +22,7 @@ from typing import Any, Literal
 from django.db.models import Case, F, Model, Q, When, Window
 from django.db.models.functions import RowNumber
 
-from farm.measurements import area_from_sides, is_area_notation, trim_measurement
+from farm.measurements import area_from_sides, capacity_area, is_area_notation, trim_measurement
 from farm.models import (
     Bed,
     Field,
@@ -131,6 +131,11 @@ class GeometryFacts:
             version.length_m, version.width_m, version.confirmed_area_sqm,
             version.measurement_basis, version.parent_id,
         )
+
+    @property
+    def capacity_area_sqm(self) -> Decimal | None:
+        """Upper bound for plan-area capacity checks on these recorded facts."""
+        return capacity_area(self.area_sqm, self.length_m, self.width_m)
 
     def apply_to(self, version: GrowingAreaGeometryVersion, kind: AreaKind) -> None:
         """Write these facts onto an unsaved or locked version."""
@@ -558,6 +563,11 @@ class AreaSlice:
     start: date | None
     end: date | None
     area_sqm: Decimal | None
+    capacity_area_sqm: Decimal | None = None
+
+    def __post_init__(self) -> None:
+        if self.capacity_area_sqm is None and self.area_sqm is not None:
+            object.__setattr__(self, 'capacity_area_sqm', self.area_sqm)
 
 
 class AreaTimeline:
@@ -567,21 +577,37 @@ class AreaTimeline:
         self.slices = slices
 
     @classmethod
-    def constant(cls, area_sqm: Decimal | None) -> AreaTimeline:
+    def constant(
+        cls, area_sqm: Decimal | None, capacity_area_sqm: Decimal | None = None,
+    ) -> AreaTimeline:
         """A timeline without versions keeps the present area everywhere."""
-        return cls([AreaSlice(None, None, area_sqm)])
+        return cls([AreaSlice(None, None, area_sqm, capacity_area_sqm)])
+
+    def _slice_at(self, day: date) -> AreaSlice | None:
+        for item in self.slices:
+            if (item.start is None or item.start <= day) and (item.end is None or day <= item.end):
+                return item
+        return None
 
     def at(self, day: date) -> Decimal | None:
         """The recorded area on ``day``, or None when it is unknown or unavailable."""
-        for item in self.slices:
-            if (item.start is None or item.start <= day) and (item.end is None or day <= item.end):
-                return item.area_sqm
-        return None
+        item = self._slice_at(day)
+        return item.area_sqm if item is not None else None
+
+    def capacity_at(self, day: date) -> Decimal | None:
+        """The capacity limit on ``day``, or None when it is unknown or unavailable."""
+        item = self._slice_at(day)
+        return item.capacity_area_sqm if item is not None else None
 
     def between(self, start: date, end: date) -> list[AreaSlice]:
         """The slices overlapping ``[start, end]``, clipped to it."""
         return [
-            AreaSlice(max(item.start or start, start), min(item.end or end, end), item.area_sqm)
+            AreaSlice(
+                max(item.start or start, start),
+                min(item.end or end, end),
+                item.area_sqm,
+                item.capacity_area_sqm,
+            )
             for item in self.slices
             if (item.start is None or item.start <= end) and (item.end is None or start <= item.end)
         ]
@@ -604,12 +630,18 @@ def _timeline_slices(versions: list[GrowingAreaGeometryVersion]) -> list[AreaSli
         None,
     )
     before = observation.confirmed_area_sqm if observation else None
-    slices = [AreaSlice(None, first.effective_from - timedelta(days=1), before)]
+    before_capacity = (
+        capacity_area(before, observation.length_m, observation.width_m)
+        if observation else None
+    )
+    slices = [AreaSlice(None, first.effective_from - timedelta(days=1), before, before_capacity)]
     for index, version in enumerate(applicable):
         following = applicable[index + 1] if index + 1 < len(applicable) else None
-        area = version.confirmed_area_sqm if version.state == Version.STATE_ACTIVE else None
+        active = version.state == Version.STATE_ACTIVE
+        area = version.confirmed_area_sqm if active else None
+        limit = capacity_area(area, version.length_m, version.width_m) if active else None
         end = following.effective_from - timedelta(days=1) if following else None
-        slices.append(AreaSlice(version.effective_from, end, area))
+        slices.append(AreaSlice(version.effective_from, end, area, limit))
     return slices
 
 
@@ -622,7 +654,9 @@ def bed_area_timelines(beds: Iterable[Bed]) -> dict[int, AreaTimeline]:
             grouped[version.bed_id].append(version)
     return {
         bed.pk: AreaTimeline(_timeline_slices(grouped[bed.pk])) if grouped[bed.pk]
-        else AreaTimeline.constant(bed.area_sqm)
+        else AreaTimeline.constant(
+            bed.area_sqm, capacity_area(bed.area_sqm, bed.length_m, bed.width_m),
+        )
         for bed in beds
     }
 

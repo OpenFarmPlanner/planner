@@ -587,7 +587,8 @@ def _area_capacity_conflict(
     area_plans = [plan for plan in _own_area_plans(preview) if plan.area_usage_sqm is not None]
     if not area_plans:
         return
-    if facts.area_sqm is None:
+    limit = facts.capacity_area_sqm
+    if limit is None:
         preview.warnings.append({'code': 'geometry_capacity_unknown'})
         return
     rule = SuccessionRule.for_project(project)
@@ -602,7 +603,7 @@ def _area_capacity_conflict(
     end = preview.interval_end or max(item.firm_end for item in occupancies)
     start = preview.check_from or min(item.start for item in occupancies)
     peak = _peak_area(occupancies, start, end, BedOccupancy.firmly_covers)
-    if peak > facts.area_sqm:
+    if peak > limit:
         preview.conflicts.append({
             'code': 'geometry_capacity_exceeded',
             'used_area_sqm': float(peak),

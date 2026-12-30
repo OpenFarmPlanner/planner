@@ -6,6 +6,7 @@ import {
   FormControl,
   FormControlLabel,
   InputLabel,
+  Link,
   MenuItem,
   Paper,
   Select,
@@ -20,6 +21,7 @@ import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import type { TFunction } from 'i18next';
 import type {
   PublicCropChangeProposalStatus,
+  PublicCropEarlierDeclinedDecision,
   PublicCropFieldProvenanceStatus,
   PublicCropProposalFieldState,
   PublicCropProposalGroupDecision,
@@ -51,8 +53,10 @@ import {
   type GroupProvenanceDrafts,
 } from '../provenanceGroups';
 import { FieldProvenanceIndicator } from './FieldProvenanceIndicator';
+import { MODERATION_PAGE_PATH } from '../moderationTabs';
 import { useMeasurements } from '../../hooks/useMeasurements';
 import type { Measurements } from '../../utils/measurements';
+import { formatCalendarDate } from '../../utils/dateFormat';
 
 /** The backend's bound for a note to the contributor (#2422). */
 const GROUP_NOTE_MAX_LENGTH = 2000;
@@ -115,12 +119,72 @@ function ChangeChip({ change, t }: { change: string | undefined; t: Translate })
   return <Chip size="small" variant="outlined" label={t(`library.moderation.contributions.groups.changes.${change}`)} />;
 }
 
+function EarlierDeclinedNotice({
+  field,
+  decision,
+  t,
+}: {
+  field: string;
+  decision: PublicCropEarlierDeclinedDecision;
+  t: Translate;
+}) {
+  const date = formatCalendarDate(decision.reviewed_at);
+  const note = decision.note.trim();
+  return (
+    <Stack
+      spacing={0.5}
+      data-testid={`proposal-field-earlier-declined-${field}`}
+      sx={{
+        mt: 0.75,
+        px: 1.25,
+        py: 0.75,
+        borderRadius: 1,
+        borderLeft: 3,
+        borderColor: 'warning.main',
+        bgcolor: 'action.hover',
+        minWidth: 0,
+      }}
+    >
+      <Typography
+        variant="caption"
+        color="text.primary"
+        sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}
+      >
+        {date
+          ? t('library.moderation.contributions.groups.earlierDeclined.labelWithDate', { date })
+          : t('library.moderation.contributions.groups.earlierDeclined.label')}
+      </Typography>
+      {note ? (
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+        >
+          {note}
+        </Typography>
+      ) : null}
+      <Box>
+        <Link
+          href={`${MODERATION_PAGE_PATH}?contributionId=${decision.proposal_id}`}
+          target="_blank"
+          rel="noopener"
+          variant="body2"
+          sx={{ overflowWrap: 'anywhere' }}
+        >
+          {t('library.moderation.contributions.groups.earlierDeclined.openContribution')}
+        </Link>
+      </Box>
+    </Stack>
+  );
+}
+
 function GroupFieldValues({
   group,
   field,
   isNewEntry,
   showLabel,
   readOnly = false,
+  earlierDeclined,
   t,
 }: {
   group: PublicCropProposalGroupReview;
@@ -128,6 +192,7 @@ function GroupFieldValues({
   isNewEntry: boolean;
   showLabel: boolean;
   readOnly?: boolean;
+  earlierDeclined?: PublicCropEarlierDeclinedDecision;
   t: Translate;
 }) {
   const measurements = useMeasurements();
@@ -136,7 +201,7 @@ function GroupFieldValues({
   const showBase = (readOnly || group.status === 'conflict') && base !== undefined;
   const fallback = isNewEntry && current?.inherited_from !== null ? current : undefined;
   return (
-    <Box>
+    <Box sx={{ minWidth: 0 }}>
       {showLabel ? (
         <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
           <Typography variant="body2" sx={{ fontWeight: 500 }}>{getCropFieldLabel(field, t, measurements)}</Typography>
@@ -167,6 +232,9 @@ function GroupFieldValues({
           </>
         ) : null}
       </Box>
+      {!readOnly && earlierDeclined ? (
+        <EarlierDeclinedNotice field={field} decision={earlierDeclined} t={t} />
+      ) : null}
     </Box>
   );
 }
@@ -186,6 +254,7 @@ function GroupDecisionCard({
   decision,
   provenanceDraft,
   recordedDecision,
+  earlierDeclinedByField,
   proposalStatus,
   readOnly = false,
   isNewEntry,
@@ -197,6 +266,7 @@ function GroupDecisionCard({
   decision?: GroupDecisionDraft;
   provenanceDraft?: GroupProvenanceDraft;
   recordedDecision?: PublicCropProposalGroupDecision;
+  earlierDeclinedByField?: Readonly<Record<string, PublicCropEarlierDeclinedDecision>>;
   proposalStatus?: PublicCropChangeProposalStatus;
   readOnly?: boolean;
   isNewEntry: boolean;
@@ -342,6 +412,7 @@ function GroupDecisionCard({
             isNewEntry={isNewEntry}
             showLabel={singleField === null}
             readOnly={readOnly}
+            earlierDeclined={earlierDeclinedByField?.[field]}
             t={t}
           />
         ))}
@@ -602,6 +673,7 @@ export default function ChangeProposalGroupReview({
           decision={decisions[group.key]}
           provenanceDraft={provenanceDrafts[group.key]}
           recordedDecision={recordedByGroup.get(group.key)}
+          earlierDeclinedByField={review.earlier_declined_values}
           proposalStatus={proposalStatus}
           readOnly={readOnly}
           isNewEntry={isNewEntry}

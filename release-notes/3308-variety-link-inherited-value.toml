@@ -1,0 +1,28 @@
+id = "3308-variety-link-inherited-value"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Beim Verknüpfen einer bestehenden Sorte mit einer Kulturart werden Pflanzenfamilie, Nährstoffbedarf und Anbaupause von der Kultur übernommen."
+
+[text.en]
+summary = "Linking an existing variety to a crop species now adopts crop family, nutrient demand and rotation break from the general crop so saving succeeds."
+
+[text.fr]
+summary = "Associer une variété à une espèce cultivée reprend désormais famille botanique, besoins nutritifs et délai de retour de la culture générale."
+
+[text.es]
+summary = "Al vincular una variedad a una especie de cultivo, ahora se toman familia botánica, necesidades de nutrientes y pausa de rotación del cultivo general."
+
+[text.it]
+summary = "Collegando una varietà a una specie coltivata, famiglia botanica, fabbisogno nutritivo e intervallo di rotazione ora provengono dalla coltura generale."
+
+[text.pt]
+summary = "Ao associar uma variedade a uma espécie cultivada, família botânica, necessidades de nutrientes e intervalo de rotação vêm agora da cultura geral."
+
+[text.nl]
+summary = "Bij het koppelen van een ras aan een gewassoort worden plantenfamilie, voedingsbehoefte en rotatiepauze nu van het algemene gewas overgenomen."
+
+[text.sv]
+summary = "När en befintlig sort kopplas till en växtart hämtas växtfamilj, näringsbehov och odlingsuppehåll nu från den övergripande grödan så att den går att spara."

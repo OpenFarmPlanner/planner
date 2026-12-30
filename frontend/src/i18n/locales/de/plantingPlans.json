@@ -964,6 +964,7 @@
       "actual_date_in_future": "„{{field}}“: {{date}} liegt in der Zukunft und kann kein Ist-Termin sein.",
       "future_harvest_date_not_recorded": "„{{field}}“: {{date}} liegt in der Zukunft, daher wird kein Ist-Erntetermin gespeichert.",
       "bed_share_requires_bed_area": "Für den Beetanteil braucht das Beet eine hinterlegte Fläche.",
+      "bed_area_unknown": "Für das Beet ist keine Fläche hinterlegt; der Anbauplan wird ohne Fläche importiert.",
       "conflicting_area_and_bed_share": "Fläche und Beetanteil widersprechen sich.",
       "duplicate_existing": "Bereits vorhandener Anbauplan in dieser Saison (übersprungen).",
       "duplicate_in_file": "Doppelte Zeile innerhalb der Datei (übersprungen).",

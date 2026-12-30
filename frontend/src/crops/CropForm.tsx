@@ -103,10 +103,13 @@ import { usePublicCropSuggestions } from './usePublicCropSuggestions';
 import {
   buildInheritedTimingWindows,
   buildInheritedValueBaseline,
+  findGeneralCropForSpecies,
   getVarietyOwnTimingWindowSource,
   getVarietyOwnValueSource,
   stripTimingWindowsMatchingBaseline,
   stripValuesMatchingBaseline,
+  syncSpeciesInvariantFieldsForLinkedVariety,
+  withGeneralCropSpeciesInvariantBaseline,
 } from './varietyValueSource';
 import { mergeVarietyFieldSx, varietySpecificFieldHighlightSx, type GetVarietyFieldHighlightSx } from './varietyValueAccent';
 import { VarietyValueLegend } from './VarietyValueLegend';
@@ -1076,13 +1079,24 @@ export function CropForm({
       setActivePlanningTab(draft.planning_type);
     }
     setFormData((prev) => {
-      const updated = {
+      const merged: Partial<Crop> = {
         ...prev,
         ...draft,
         plant_health: mergeOfficialPlantHealth(prev.plant_health, draft.plant_health),
         ...(preserveVariety ? { variety: prev.variety } : {}),
         ...(preserveSpecificProperties ? { specific_properties: prev.specific_properties } : {}),
       };
+      const isLinkedVarietyDraft = isProjectForm && formKind === 'variety' && merged.crop_species != null;
+      const updated = isLinkedVarietyDraft
+        ? syncSpeciesInvariantFieldsForLinkedVariety(
+          prev,
+          merged,
+          findGeneralCropForSpecies(merged.crop_species, cropsRef.current, crop?.id),
+        )
+        : merged;
+      if (isLinkedVarietyDraft) {
+        setInvalidRotationBreakText(null);
+      }
       setIsDirty(true);
       setUserInteracted(true);
       setSaveError('');
@@ -1091,7 +1105,7 @@ export function CropForm({
       validateAndSet(updated);
       return updated;
     });
-  }, [unitSystem, validateAndSet]);
+  }, [crop?.id, formKind, isProjectForm, unitSystem, validateAndSet]);
 
   const handlePublicCropSelect = useCallback((publicCrop: PublicCrop | null) => {
     if (!publicCrop) {
@@ -1208,7 +1222,18 @@ export function CropForm({
     }
     pendingSpeciesPrefillRef.current = cropSpeciesId;
     setFormData((prev) => {
-      const updated = { ...prev, crop_species: cropSpeciesId };
+      const merged: Partial<Crop> = { ...prev, crop_species: cropSpeciesId };
+      const isLinkedVarietyDraft = isProjectForm && formKind === 'variety';
+      const updated = isLinkedVarietyDraft
+        ? syncSpeciesInvariantFieldsForLinkedVariety(
+          prev,
+          merged,
+          findGeneralCropForSpecies(cropSpeciesId, cropsRef.current, crop?.id),
+        )
+        : merged;
+      if (isLinkedVarietyDraft) {
+        setInvalidRotationBreakText(null);
+      }
       setIsDirty(true);
       setUserInteracted(true);
       setSaveError('');
@@ -1218,7 +1243,10 @@ export function CropForm({
   }, [
     applyLibraryEntry,
     canLinkOnCreate,
+    crop?.id,
     formData.crop_species,
+    formKind,
+    isProjectForm,
     loadedVarietySpeciesId,
     pendingLibraryLink,
     validateAndSet,
@@ -1498,7 +1526,13 @@ export function CropForm({
       // stripped back to empty here so the variety keeps inheriting from the
       // crop (including future crop edits) instead of freezing a duplicate copy
       // of today's crop values.
-      const inheritanceBaseline = isEdit ? buildInheritedValueBaseline(crop) : initialDraft;
+      const linkedGeneralCrop = isSpeciesLinkedVariety
+        ? findGeneralCropForSpecies(formData.crop_species, crops, crop?.id)
+        : null;
+      const inheritanceBaseline = withGeneralCropSpeciesInvariantBaseline(
+        isEdit ? buildInheritedValueBaseline(crop) : initialDraft,
+        linkedGeneralCrop,
+      );
       const storedData = keepStoredMeasurements(
         await withStoredMeasurements(
           formData, buildInitialFormData(crop, initialDraft, unitSystem), pendingLibraryLink, measurements,

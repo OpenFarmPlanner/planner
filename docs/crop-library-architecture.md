@@ -1862,8 +1862,9 @@ planning calculations and the UI resolve it identically:
   `CropSerializer._validate_species_invariant_fields` routes a value sent for a
   linked Sorte to the general Kultur instead of storing it on the Sorte: it is
   accepted while it fills a gap on that Kultur (or repeats what the Kultur
-  already says) and **rejected with a field error** when it would contradict
-  the stored value, so the API neither drops the value silently nor overwrites
+  already says) and **rejected with a field error** (`species_invariant_conflict`)
+  when it would contradict the stored value, so the API neither drops the value
+  silently nor overwrites
   the Kultur behind the other Sorten's back. `promote_species_invariant_values`
   (create routes through `ensure_general_crop_for_variety`, which may still have
   to create the Kultur) then moves the accepted value across and clears it from

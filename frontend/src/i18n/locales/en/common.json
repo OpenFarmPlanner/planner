@@ -214,7 +214,8 @@
     "numberTooLarge": "This number is too large.",
     "maxDecimalPlaces": "Enter at most {{limit}} decimal places.",
     "relatedMissing": "The selection no longer exists. Reload the page and choose again.",
-    "notInProject": "The selection does not belong to the active project. Reload the page and choose again."
+    "notInProject": "The selection does not belong to the active project. Reload the page and choose again.",
+    "speciesInvariantConflict": "This field belongs to the general crop, which already has a different value. Change it on the general crop instead."
   },
   "projectRequired": {
     "noProjectsTitle": "You do not have a project yet.",
