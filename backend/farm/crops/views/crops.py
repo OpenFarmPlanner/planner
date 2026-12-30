@@ -1774,7 +1774,7 @@ class CropViewSet(
             return target
         policy = resolve_contribution_policy(request)
         moderated = policy.reviews_everything
-        changes = build_public_crop_sync_preview(
+        preview = build_public_crop_sync_preview(
             crop=crop, public_crop=target, user=request.user, require_moderation=moderated,
             contribution_policy=policy,
         )
@@ -1786,6 +1786,10 @@ class CropViewSet(
             'contribution_policy': policy.as_payload(),
             'notes_language_code': crop.notes_language_code,
             'public_original_language_code': target.original_language_code,
+            'moderator_notes': [
+                {'note': item.note, 'fields': list(item.fields)}
+                for item in preview.moderator_notes
+            ],
             'changes': [
                 {
                     'field': change.field,
@@ -1807,7 +1811,7 @@ class CropViewSet(
                     'not_accepted': change.not_accepted,
                     'moderator_note': change.moderator_note,
                 }
-                for change in changes
+                for change in preview.changes
             ],
         })
 
@@ -1994,6 +1998,10 @@ class CropViewSet(
             'local_version': update_status.local_version,
             'has_local_changes': update_status.has_local_changes,
             'is_rejected': update_status.is_rejected,
+            'moderator_notes': [
+                {'note': item.note, 'fields': list(item.fields)}
+                for item in update_status.moderator_notes
+            ],
             'changes': [
                 {
                     'field': change.field,

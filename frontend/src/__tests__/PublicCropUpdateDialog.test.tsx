@@ -680,4 +680,48 @@ describe('PublicCropUpdateDialog', () => {
       { unpinFields: [], pinFields: ['growth_duration_days'], baseVersion: 2, targetCropId: 7 },
     ));
   });
+
+  it('shows the general moderator note once above the list and keeps field notes on their own fields (#3361)', async () => {
+    await openDialog({
+      ...varietyRenameUpdate,
+      moderator_notes: [
+        { note: 'Danke, die Wachstumsdauer passt gut.', fields: ['distance_within_row_m', 'row_spacing_m'] },
+      ],
+      changes: [
+        {
+          field: 'distance_within_row_m', local_value: 0.35, public_value: 0.3, locally_changed: true, pinnable: true,
+          not_accepted: true, moderator_note: 'Welche Quelle?',
+        },
+        {
+          field: 'row_spacing_m', local_value: 0.4, public_value: 0.3, locally_changed: true, pinnable: true,
+          not_accepted: true, moderator_note: '',
+        },
+        { field: 'harvest_duration_days', local_value: 20, public_value: 30, pinnable: true },
+      ],
+    });
+
+    const generalBox = screen.getByTestId('public-crop-sync-general-notes');
+    expect(generalBox).toHaveTextContent('Rückmeldung der Moderation');
+    expect(generalBox).toHaveTextContent('Danke, die Wachstumsdauer passt gut.');
+    expect(screen.getAllByText('Danke, die Wachstumsdauer passt gut.')).toHaveLength(1);
+    expect(screen.getByTestId('public-crop-sync-moderator-note-distance_within_row_m'))
+      .toHaveTextContent('Rückmeldung der Moderation: Welche Quelle?');
+    expect(screen.queryByTestId('public-crop-sync-moderator-note-row_spacing_m')).not.toBeInTheDocument();
+  });
+
+  it('renders nothing above the list when there is no general moderator note (#3361)', async () => {
+    await openDialog({
+      ...varietyRenameUpdate,
+      moderator_notes: [],
+      changes: [
+        {
+          field: 'growth_duration_days', local_value: 70, public_value: 80, locally_changed: true, pinnable: true,
+          not_accepted: true, moderator_note: '',
+        },
+      ],
+    });
+
+    expect(screen.queryByTestId('public-crop-sync-general-notes')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('public-crop-sync-moderator-note-growth_duration_days')).not.toBeInTheDocument();
+  });
 });

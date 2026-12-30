@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expectNoTooltip, tooltipOf } from './helpers/disabledActionTooltip';
-import type { PublicCropSyncFieldChange } from '../api/types';
+import type { PublicCropModeratorNote, PublicCropSyncFieldChange } from '../api/types';
 import { PublicCropSyncPanel } from '../crops/PublicCropSyncPanel';
 import { buildDefaultSyncChoices } from '../crops/publicCropSync';
 import { ThemeProvider, getContrastRatio } from '@mui/material/styles';
@@ -80,13 +80,20 @@ const MIXED_REVIEW_CHANGES: PublicCropSyncFieldChange[] = [
 
 function Harness({
   changes = CHANGES,
+  moderatorNotes,
   requiresModeration = false,
   allowLocal = false,
-}: { changes?: PublicCropSyncFieldChange[] | null; requiresModeration?: boolean; allowLocal?: boolean }) {
+}: {
+  changes?: PublicCropSyncFieldChange[] | null;
+  moderatorNotes?: PublicCropModeratorNote[];
+  requiresModeration?: boolean;
+  allowLocal?: boolean;
+}) {
   const [choices, setChoices] = useState(() => buildDefaultSyncChoices(changes ?? [], { allowLocal }));
   return (
     <PublicCropSyncPanel
       changes={changes}
+      moderatorNotes={moderatorNotes}
       choices={choices}
       onChoicesChange={setChoices}
       requiresModeration={requiresModeration}
@@ -847,6 +854,89 @@ describe('PublicCropSyncPanel', () => {
 
       expect(within(row('growth_duration_days')).getByText('Erneut vorschlagen')).toBeInTheDocument();
       expect(summary()).toHaveTextContent('1 Wert wird zur Prüfung eingereicht, 1 Wert bleibt nur lokal.');
+    });
+
+    it('shows a single general note once above the list without repeating it on fields (#3361)', () => {
+      render(
+        <Harness
+          changes={NOT_ACCEPTED}
+          moderatorNotes={[
+            {
+              note: 'Danke, die anderen Werte passen gut.',
+              fields: ['growth_duration_days', 'harvest_duration_days'],
+            },
+          ]}
+          allowLocal
+        />,
+      );
+
+      const generalBox = screen.getByTestId('public-crop-sync-general-notes');
+      const valueList = screen.getByLabelText('Abweichende Werte');
+      expect(generalBox.compareDocumentPosition(valueList) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(generalBox).toHaveTextContent('Rückmeldung der Moderation');
+      expect(generalBox).toHaveTextContent('Danke, die anderen Werte passen gut.');
+      expect(screen.getAllByText('Danke, die anderen Werte passen gut.')).toHaveLength(1);
+      expect(screen.queryByTestId('public-crop-sync-general-note-fields-0')).not.toBeInTheDocument();
+      expect(screen.getByTestId('public-crop-sync-moderator-note-growth_duration_days'))
+        .toHaveTextContent('Rückmeldung der Moderation: Bitte eine Quelle angeben.');
+      expect(screen.queryByTestId('public-crop-sync-moderator-note-harvest_duration_days')).not.toBeInTheDocument();
+    });
+
+    it('shows nothing above the list when there is no general note (#3361)', () => {
+      render(<Harness changes={NOT_ACCEPTED} moderatorNotes={[]} allowLocal />);
+
+      expect(screen.queryByTestId('public-crop-sync-general-notes')).not.toBeInTheDocument();
+    });
+
+    it('lists the fields each general note applies to when contributions have different notes (#3361)', () => {
+      render(
+        <Harness
+          changes={[
+            {
+              field: 'distance_within_row_m', local_value: 0.35, public_value: 0.3, pushable: true, pinnable: true,
+              not_accepted: true, moderator_note: '',
+            },
+            {
+              field: 'row_spacing_m', local_value: 0.4, public_value: 0.3, pushable: true, pinnable: true,
+              not_accepted: true, moderator_note: '',
+            },
+            {
+              field: 'growth_duration_days', local_value: 60, public_value: 50, pushable: true, pinnable: true,
+              not_accepted: true, moderator_note: '',
+            },
+          ]}
+          moderatorNotes={[
+            { note: 'Bitte Quelle für Abstände nennen.', fields: ['distance_within_row_m', 'row_spacing_m'] },
+            { note: 'Wachstumsdauer bitte nochmal prüfen.', fields: ['growth_duration_days'] },
+          ]}
+          allowLocal
+        />,
+      );
+
+      expect(screen.getByTestId('public-crop-sync-general-note-fields-0'))
+        .toHaveTextContent('Pflanzabstand (cm), Reihenabstand (cm)');
+      expect(screen.getByTestId('public-crop-sync-general-note-0'))
+        .toHaveTextContent('Bitte Quelle für Abstände nennen.');
+      expect(screen.getByTestId('public-crop-sync-general-note-fields-1'))
+        .toHaveTextContent('Wachstumsdauer (Tage)');
+      expect(screen.getByTestId('public-crop-sync-general-note-1'))
+        .toHaveTextContent('Wachstumsdauer bitte nochmal prüfen.');
+      expect(screen.queryByTestId('public-crop-sync-moderator-note-distance_within_row_m')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('public-crop-sync-moderator-note-row_spacing_m')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('public-crop-sync-moderator-note-growth_duration_days')).not.toBeInTheDocument();
+    });
+
+    it('wraps long unbroken general notes with overflow-wrap anywhere (#3361)', () => {
+      const longNote = `https://example.org/${'sehrlangerpfad'.repeat(12)}`;
+      render(
+        <Harness
+          changes={NOT_ACCEPTED.slice(0, 2)}
+          moderatorNotes={[{ note: longNote, fields: ['growth_duration_days', 'harvest_duration_days'] }]}
+          allowLocal
+        />,
+      );
+
+      expect(screen.getByText(longNote)).toHaveStyle({ overflowWrap: 'anywhere' });
     });
   });
 });

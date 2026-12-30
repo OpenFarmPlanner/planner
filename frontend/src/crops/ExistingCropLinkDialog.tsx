@@ -340,6 +340,7 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
             {targetId && mode === 'link' && allowSharing && !directSharingAllowed ? <Alert severity="info">{t('library.importDecision.shareUnavailable')}</Alert> : null}
             {Boolean(unresolvedFields?.size) && <Alert severity="info">{t('library.batchImport.chooseConflicts')}</Alert>}
             {targetId ? <PublicCropSyncPanel changes={changes}
+              moderatorNotes={preview.preview?.moderator_notes}
               choices={choices} unresolvedFields={unresolvedFields} showUnresolvedErrors={showUnresolvedErrors} onChoicesChange={updateChoices} requiresModeration={false}
               keepMineLocally={mode === 'copy'} allowLocal={mode === 'link'} libraryOrOwn={!allowSharing && mode === 'link'}
               disabled={submitting} loadError={preview.loadError} cropValues={{ ...publicCrop }} /> : null}
