@@ -33,6 +33,14 @@ export const parseEditableDateText = (text: string, language?: string): Date | n
   return yearFirst ? toExistingDate(Number(yearFirst[1]), Number(yearFirst[3]), Number(yearFirst[4])) : null;
 };
 
+/**
+ * What the table's date editor takes of its column besides the text: cell
+ * border, input start padding, calendar button and end padding. The editor of a
+ * recorded date also stands inside the cell's own side padding.
+ */
+export const DATE_EDITOR_CHROME_WIDTH = 44;
+export const ACTUAL_DATE_EDITOR_CHROME_WIDTH = DATE_EDITOR_CHROME_WIDTH + 18;
+
 /** Placeholder of a date editor; `translated` is `common:dateFormatPlaceholder`. */
 export const getDatePlaceholder = (translated: string, language?: string): string => (
   getDateNotation(language).placeholder ?? translated

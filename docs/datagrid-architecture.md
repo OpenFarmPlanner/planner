@@ -1630,6 +1630,11 @@ resizable grid column's header menu. In the varieties comparison, focus the
 divider and press Enter to auto-fit or an arrow key to resize. The variety
 name stays pinned while there is enough room to reach the other columns.
 
+Planting-plan date columns are never fitted narrower than their editor needs
+for the date placeholder of the UI language (`ColumnMeasurement.editor`; more
+in the views that record actual dates). A width the user set wins, even when it
+is narrower.
+
 Widths are stored by stable field ID under
 `tableColumnWidths.<user>.<project>.<table>`, independently of column
 visibility. The key is shared across seasons in the same project. **Reset
