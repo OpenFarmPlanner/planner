@@ -152,7 +152,7 @@ Justo después de aprobar una sola contribución, el mensaje ofrece **Deshacer**
 - Pestaña **Versiones**, **Restaurar**: volver a un estado anterior.
 - Menú **Moderación**: **Fuentes y protección**, **Asignar otra especie de cultivo** o **Retirar de la biblioteca** (con motivo).
 
-Una ficha retirada se recupera en la pestaña **Publicado y eliminado**, en **Cultivos eliminados**, con **Restaurar**. Mientras su especie de cultivo esté rechazada o ya no se pueda seleccionar, la ficha no se puede restaurar — en el caso de una especie de cultivo rechazada, solo cuando vuelva a proponerse o se apruebe.
+Una ficha retirada se recupera en la pestaña **Publicado y eliminado**, en **Cultivos eliminados**, con **Restaurar**. Mientras su especie de cultivo esté rechazada o ya no se pueda seleccionar, la ficha no se puede restaurar — en el caso de una especie de cultivo rechazada, solo cuando vuelva a proponerse o se apruebe. En la lista, una ficha así indica **Especie de cultivo aún rechazada**. Si abres una ficha retirada en la biblioteca de cultivos, el aviso nombra el cultivo, la variedad y el motivo.
 
 ### Deshacer o reabrir un rechazo
 

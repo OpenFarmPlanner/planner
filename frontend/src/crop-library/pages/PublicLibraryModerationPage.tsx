@@ -697,6 +697,10 @@ const RemovedCropsPanel = memo(function RemovedCropsPanel({
                       >
                         {formatSpeciesChangePointer(crop.replaced_by, t)}
                       </Typography>
+                    ) : crop.crop_species_status === 'rejected' ? (
+                      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                        {t('library.moderation.removed.speciesRejected')}
+                      </Typography>
                     ) : null}
                   </TableCell>
                   <TableCell>{formatDate(crop.updated_at)}</TableCell>

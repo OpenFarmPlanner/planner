@@ -152,7 +152,7 @@ Juste après l’approbation d’une seule contribution, le message propose **An
 - Onglet **Versions**, **Restaurer** : revenir à un état antérieur.
 - Menu **Modération** : **Sources et protection**, **Associer une autre espèce cultivée** ou **Retirer de la bibliothèque** (avec un motif).
 
-Une fiche retirée se récupère dans l’onglet **Publiées et supprimées**, sous **Cultures supprimées**, avec **Restaurer**. Tant que son espèce cultivée est refusée ou n’est plus sélectionnable, la fiche ne peut pas être restaurée — pour une espèce cultivée refusée, seulement une fois qu’elle a de nouveau été proposée ou approuvée.
+Une fiche retirée se récupère dans l’onglet **Publiées et supprimées**, sous **Cultures supprimées**, avec **Restaurer**. Tant que son espèce cultivée est refusée ou n’est plus sélectionnable, la fiche ne peut pas être restaurée — pour une espèce cultivée refusée, seulement une fois qu’elle a de nouveau été proposée ou approuvée. Dans la liste, une telle fiche indique **Espèce cultivée toujours refusée**. Quand vous ouvrez une fiche retirée dans la bibliothèque de cultures, l’avis indique la culture, la variété et le motif.
 
 ### Annuler ou rouvrir un refus
 

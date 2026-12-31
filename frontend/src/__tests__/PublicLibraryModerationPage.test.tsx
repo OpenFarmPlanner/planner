@@ -1745,13 +1745,46 @@ describe('PublicLibraryModerationPage', () => {
       await waitFor(() => expect(apiMocks.publicCropRestore).toHaveBeenCalledWith(11));
       await waitFor(() => expect(snackbars).toHaveLength(1));
       expect(snackbars[0]).toEqual({
-        message: 'Die Kulturart wurde abgelehnt. Der Eintrag kann unter dieser Kulturart nicht veröffentlicht werden.',
+        message: 'Die Kulturart wurde abgelehnt. Der Eintrag kann unter dieser Kulturart nicht veröffentlicht werden. Das geht wieder, sobald die Kulturart erneut vorgeschlagen wurde.',
         severity: 'error',
       });
       expect(screen.getByText('Scheinkultur · Früh')).toBeInTheDocument();
     } finally {
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
     }
+  });
+
+  it('says in the row which removed entries are blocked by a rejected crop species (#3474)', async () => {
+    const removed = (id: number, variety: string, rest: Record<string, unknown>) => ({
+      id, name: 'Scheinkultur', variety, status: 'removed', removal_reason: 'species_rejected',
+      updated_at: '2026-12-30T08:00:00Z', ...rest,
+    });
+    apiMocks.publicCropList.mockResolvedValue({
+      data: {
+        results: [
+          removed(11, 'Abgelehnt', { crop_species_status: 'rejected' }),
+          removed(12, 'Erneut', { crop_species_status: 'proposed' }),
+          removed(13, 'Angenommen', { crop_species_status: 'published' }),
+          removed(14, 'Duplikat', { crop_species_status: 'rejected', removal_reason: 'duplicate' }),
+          removed(15, 'Ersetzt', {
+            crop_species_status: 'rejected',
+            removal_reason: 'species_change',
+            replaced_by: {
+              change_id: 4, change_type: 'merge', committed_at: '2026-12-21T10:00:00Z',
+              successors: [{ crop_species_id: 7, display_name: 'Gartensalat', public_crop_id: 12 }],
+            },
+          }),
+        ],
+      },
+    });
+    renderPage(tabPath('published'));
+
+    await screen.findByText('Scheinkultur · Abgelehnt');
+    const rowsWithNote = screen
+      .getAllByRole('row')
+      .filter((row) => row.textContent?.includes('Kulturart noch abgelehnt'))
+      .map((row) => row.getAttribute('aria-label'));
+    expect(rowsWithNote).toEqual(['Scheinkultur · Abgelehnt', 'Scheinkultur · Duplikat']);
   });
 
   it('renders a localized removal reason for withdrawn new-publish proposals', async () => {

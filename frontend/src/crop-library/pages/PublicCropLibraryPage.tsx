@@ -111,6 +111,7 @@ import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import {
   getPublicCropDescription,
   getPublicCropName,
+  getPublicCropTitle,
 } from '../publicCropDisplay';
 import { applySavedCrops, withProjectImportStatus } from '../publicCropListMerge';
 import { MultilingualTextFieldSection } from '../components/MultilingualTextFieldSection';
@@ -196,6 +197,9 @@ interface UnavailablePublicCropNotice {
   canRestore: boolean;
   /** Where a crop species change sent the entry (#2762). */
   replacedBy: CropSpeciesChangePointer | null;
+  /** Sent only to those who may know which entry it was (#3474). */
+  identity: { name: string; variety: string } | null;
+  removalReason: PublicCropRemovalReason | null;
 }
 
 function isEntryUnavailableError(error: unknown): boolean {
@@ -226,6 +230,10 @@ function parseUnavailablePublicCropNotice(
     replacedBy: data?.replaced_by && Array.isArray(data.replaced_by.successors)
       ? data.replaced_by
       : null,
+    identity: data?.display_name
+      ? { name: data.display_name, variety: data.variety ?? '' }
+      : null,
+    removalReason: data?.removal_reason ?? null,
   };
 }
 
@@ -2055,15 +2063,29 @@ export default function PublicCropLibraryPage() {
               onClose={() => setUnavailableEntry(null)}
             >
               <Stack spacing={1}>
-                <Typography variant="body2">
-                  {unavailableEntry.replacedBy
-                    ? formatSpeciesChangePointer(unavailableEntry.replacedBy, t)
-                    : unavailableEntry.entryStatus === 'withdrawn'
-                      ? t('library.page.entryUnavailable.withdrawn')
-                      : unavailableEntry.entryStatus === 'removed'
-                        ? t('library.page.entryUnavailable.removed')
-                        : t('library.page.entryUnavailable.generic')}
-                </Typography>
+                <Box sx={{ overflowWrap: 'anywhere' }}>
+                  {unavailableEntry.identity ? (
+                    <Typography variant="subtitle2" data-testid="unavailable-entry-name">
+                      {getPublicCropTitle(unavailableEntry.identity, language, t('library.translation.missingName'))}
+                    </Typography>
+                  ) : null}
+                  <Typography variant="body2">
+                    {unavailableEntry.replacedBy
+                      ? formatSpeciesChangePointer(unavailableEntry.replacedBy, t)
+                      : unavailableEntry.entryStatus === 'withdrawn'
+                        ? t('library.page.entryUnavailable.withdrawn')
+                        : unavailableEntry.entryStatus === 'removed'
+                          ? t('library.page.entryUnavailable.removed')
+                          : t('library.page.entryUnavailable.generic')}
+                  </Typography>
+                  {unavailableEntry.removalReason ? (
+                    <Typography variant="body2">
+                      {t('library.page.entryUnavailable.reason', {
+                        reason: t(`library.removeReasons.${unavailableEntry.removalReason}`),
+                      })}
+                    </Typography>
+                  ) : null}
+                </Box>
                 {unavailableEntry.sourceCropId !== null || unavailableEntry.canRestore || successorEntries.length > 0 ? (
                   <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
                     {successorEntries.map((successor) => (
