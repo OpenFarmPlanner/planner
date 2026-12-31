@@ -42,6 +42,8 @@ Teelten horen altijd bij een seizoen. Gewone seizoenen duren twaalf maanden en b
 
 Sluit het patroon niet naadloos aan op het laatste seizoen, kies dan of je de tussenruimte of overlap houdt, een overgangsseizoen maakt of het begin zelf kiest.
 
+Is er eerder een seizoen voor deze periode verwijderd, dan herstelt **Maken** het met zijn teelten. Het dialoogvenster noemt het aantal en **Teeltplannen kopiëren** staat dan uit. Zet je het aan, dan komen de gekopieerde teelten erbij.
+
 ### Gegevens uit een eerder seizoen kopiëren
 
 **Gegevens kopiëren** in het menu van een seizoen kopieert teelten uit een eerder seizoen:

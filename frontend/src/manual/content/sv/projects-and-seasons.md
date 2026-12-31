@@ -42,6 +42,8 @@ En odlingsplan hör alltid till en säsong. Vanliga säsonger varar i tolv måna
 
 Om säsongen enligt mönstret inte tar vid direkt efter den senaste säsongen kan du behålla luckan eller överlappningen, skapa en övergångssäsong eller välja startdatum själv.
 
+Om en säsong för den här perioden har tagits bort tidigare återställer **Skapa** den med dess odlingsplaner. Dialogrutan anger antalet och **Kopiera odlingsplaner** är då avmarkerat. Markerar du det läggs de kopierade planerna till.
+
 ### Kopiera uppgifter från en tidigare säsong
 
 Med **Kopiera säsongsdata** i säsongens meny kopierar du odlingsplaner från en tidigare säsong.
