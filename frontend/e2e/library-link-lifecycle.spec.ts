@@ -200,6 +200,41 @@ test('a value the variety only takes from its crop is marked and not shared by d
   expect(failures).toEqual([]);
 });
 
+test('typing the own name again after picking a suggestion leaves the edited crop unlinked (#3502)', async ({ page, request }, testInfo) => {
+  const failures = trackFailedApiCalls(page);
+  await loginWithDeterministicProject(page, request, `library-own-name-${Date.now()}`, { loginAsAdmin: true });
+  const entry = await prepareCarrotEntry(page);
+  const ownName = `E2E Eigene Kultur ${Date.now()}`;
+  const crop = await apiRequest<CropRow>(page, 'POST', '/crops/', { name: ownName, variety: '', growth_duration_days: 30 });
+
+  await page.goto(`/app/crops?cropId=${crop.id}`);
+  await page.getByRole('button', { name: germanCrops.buttons.edit, exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const name = dialog.getByRole('combobox', { name: germanCrops.form.name });
+  await name.fill(entry.name);
+  await page.getByRole('option', { name: entry.name, exact: true }).click();
+  const note = dialog.getByTestId('crop-library-source-hint');
+  await expect(note).toBeVisible();
+  await name.fill(ownName);
+  await expect(note).toBeHidden();
+  await name.blur();
+  await expect(page.getByRole('listbox')).toBeHidden();
+
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 800 }]) {
+    await page.setViewportSize(viewport);
+    await expectNoHorizontalPageOverflow(page);
+    await page.screenshot({ path: testInfo.outputPath(`own-name-${viewport.width}.png`), animations: 'disabled' });
+  }
+  await dialog.getByRole('button', { name: germanCrops.form.save, exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  const saved = await apiRequest<{ name: string; source_public_crop: number | null; origin_type: string }>(
+    page, 'GET', `/crops/${crop.id}/`,
+  );
+  expect(saved).toMatchObject({ name: ownName, source_public_crop: null, origin_type: 'manual' });
+  expect(failures).toEqual([]);
+});
+
 test('correcting the crop species to one that already has the variety shows the conflict inline', async ({ page, request }) => {
   await loginWithDeterministicProject(page, request, `library-relink-${Date.now()}`, {
     loginAsAdmin: true, libraryModerator: true,

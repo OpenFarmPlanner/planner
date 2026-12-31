@@ -19,6 +19,7 @@ import {
   getHarvestCutShort,
 } from '../pages/ganttChartUtils';
 import theme from '../theme';
+import type { PlantingPlan } from '../api/types';
 import { getGanttPhaseColors } from '../utils/colorContrast';
 import { parseIsoDate } from '../utils/isoDate';
 import { toOperationalPlan } from '../planting-plans/operationalDates';
@@ -250,6 +251,41 @@ describe('getOccupancyCalendarRange', () => {
 
     expect(range?.start.toISOString()).toContain('2026-04-10');
     expect(range?.end.toISOString()).toContain('2026-09-30');
+  });
+
+  describe('planned starts of late plans (#3349)', () => {
+    const sown = (id: number, planned: string, actual: string, extra: Partial<PlantingPlan> = {}) => toOperationalPlan({
+      id, bed: 100, planting_date: planned, operational_start_date: actual,
+      operational_harvest_start_date: '2027-06-09', operational_harvest_end_date: '2027-06-29', ...extra,
+    } as PlantingPlan);
+    const startOf = (...plans: PlantingPlan[]) => getOccupancyCalendarRange(plans, '2027-01-01', '2027-12-31')?.start;
+
+    it('starts at the planned start of a late first plan, where its outline begins', () => {
+      expect(startOf(sown(1, '2027-04-01', '2027-05-10'))).toEqual(parseIsoDate('2027-04-01'));
+    });
+
+    it('keeps the outline whole next to a plan that starts earlier', () => {
+      expect(startOf(sown(1, '2027-03-20', '2027-05-10'), sown(2, '2027-04-01', '2027-04-01')))
+        .toEqual(parseIsoDate('2027-03-20'));
+    });
+
+    it('ignores the planned start of an early plan, which has no outline', () => {
+      expect(startOf(sown(1, '2027-07-01', '2027-05-10'))).toEqual(parseIsoDate('2027-05-10'));
+    });
+
+    it('starts no earlier than the season for a bar that is clipped to it', () => {
+      expect(startOf(sown(1, '2026-12-20', '2027-01-10', { carried_over: true })))
+        .toEqual(parseIsoDate('2027-01-01'));
+    });
+
+    it('ignores the planned start of a plan that has no bar', () => {
+      const unplaced = sown(1, '2027-02-01', '2027-03-01', { bed: undefined });
+      const gone = sown(2, '2026-02-01', '2026-03-01', {
+        carried_over: true, operational_harvest_start_date: '2026-06-01', operational_harvest_end_date: '2026-06-30',
+      });
+
+      expect(startOf(unplaced, gone, sown(3, '2027-05-10', '2027-05-10'))).toEqual(parseIsoDate('2027-05-10'));
+    });
   });
 
   it('limits the visible perennial occupancy to the selected season', () => {

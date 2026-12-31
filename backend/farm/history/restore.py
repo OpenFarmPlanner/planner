@@ -471,6 +471,37 @@ def _latest_revision_per_object(project: Project, entity_type: str, since) -> li
     return latest
 
 
+def _revisions_to_recreate(
+    project: Project,
+    model: type,
+    entity_type: str,
+    deleted_since,
+    *,
+    belongs_to_restore: Callable[[dict], bool],
+    deletion_batch_id: int | None = None,
+) -> list[EntityRevision]:
+    """The deletion revisions of the rows a restore brings back. Read-only.
+
+    Only the newest revision per object is considered, so a row deleted and
+    later recreated by other means is left alone; `belongs_to_restore` narrows
+    the candidates to the ones that went away with the entity being restored.
+    """
+    candidates = [
+        revision
+        for revision in _latest_revision_per_object(project, entity_type, deleted_since)
+        if revision.action == EntityRevision.ACTION_DELETED
+        and (deletion_batch_id is None or revision.batch_operation_id == deletion_batch_id)
+        and isinstance(revision.snapshot, dict)
+        and belongs_to_restore(revision.snapshot)
+    ]
+    if not candidates:
+        return []
+    existing = set(model.objects.filter(
+        pk__in=[revision.object_id for revision in candidates],
+    ).values_list('pk', flat=True))
+    return [revision for revision in candidates if revision.object_id not in existing]
+
+
 def _recreate_rows_deleted_since(
     project: Project,
     model: type,
@@ -487,24 +518,15 @@ def _recreate_rows_deleted_since(
     """Recreate rows this project's history records as deleted since
     `deleted_since`, and record an `ACTION_RESTORED` revision for each.
 
-    Only the newest revision per object is considered, so a row deleted and
-    later recreated by other means is left alone; `belongs_to_restore` narrows
-    the candidates to the ones that went away with the entity being restored.
-    Returns the ids that were recreated.
+    `_revisions_to_recreate` picks the rows. Returns the ids that were recreated.
     """
     allowed_fields = {field.attname for field in model._meta.concrete_fields}
     recreated = []
-    for revision in _latest_revision_per_object(project, entity_type, deleted_since):
-        snapshot = revision.snapshot
-        if (
-            revision.action != EntityRevision.ACTION_DELETED
-            or (deletion_batch_id is not None and revision.batch_operation_id != deletion_batch_id)
-            or not isinstance(snapshot, dict)
-            or not belongs_to_restore(snapshot)
-            or model.objects.filter(pk=revision.object_id).exists()
-        ):
-            continue
-        snapshot = _with_legacy_snapshot_fields(model, snapshot)
+    for revision in _revisions_to_recreate(
+        project, model, entity_type, deleted_since,
+        belongs_to_restore=belongs_to_restore, deletion_batch_id=deletion_batch_id,
+    ):
+        snapshot = _with_legacy_snapshot_fields(model, revision.snapshot)
         row_data = {key: value for key, value in snapshot.items() if key in allowed_fields}
         recreated.append(model(**build_row_data(row_data)))
 
@@ -633,6 +655,42 @@ def _restore_generated_season_tasks(
         )
 
 
+def _season_deleted_since(deletion: EntityRevision):
+    if deletion.batch_operation_id:
+        return deletion.batch_operation.created_at
+    return deletion.created_at
+
+
+def _belongs_to_season(season) -> Callable[[dict], bool]:
+    return lambda snapshot: snapshot.get('season_id') == season.pk
+
+
+def _latest_season_deletion(project: Project, season) -> EntityRevision | None:
+    return (
+        EntityRevision.objects
+        .filter(
+            project=project,
+            entity_type='season',
+            object_id=season.pk,
+            action=EntityRevision.ACTION_DELETED,
+        )
+        .select_related('batch_operation')
+        .order_by('-created_at')
+        .first()
+    )
+
+
+def count_season_planting_plans_to_restore(project: Project, season) -> int:
+    """How many plans `restore_season_planting_plans` would bring back. Read-only."""
+    deletion = _latest_season_deletion(project, season)
+    if deletion is None:
+        return 0
+    return len(_revisions_to_recreate(
+        project, PlantingPlan, 'planting_plan', _season_deleted_since(deletion),
+        belongs_to_restore=_belongs_to_season(season),
+    ))
+
+
 def _restore_rows_deleted_with_season(
     project: Project,
     season,
@@ -646,9 +704,7 @@ def _restore_rows_deleted_with_season(
     Planting plans have no soft delete, so undeleting a season has to recreate
     them from the revisions recorded when it was deleted.
     """
-    deleted_since = (
-        deletion.batch_operation.created_at if deletion.batch_operation_id else deletion.created_at
-    )
+    deleted_since = _season_deleted_since(deletion)
 
     def build_plan_row(row_data: dict) -> dict:
         row_data['project_id'] = season.project_id
@@ -660,7 +716,7 @@ def _restore_rows_deleted_with_season(
     plan_ids = set(_recreate_rows_deleted_since(
         project, PlantingPlan, 'planting_plan', deleted_since, batch,
         user_name=user_name,
-        belongs_to_restore=lambda snapshot: snapshot.get('season_id') == season.pk,
+        belongs_to_restore=_belongs_to_season(season),
         build_row_data=build_plan_row,
         select_related=('crop', 'bed'),
     ))
@@ -706,17 +762,7 @@ def restore_season_planting_plans(project: Project, season, batch, *, user_name:
     deletion's timestamp and hands it to
     `_restore_rows_deleted_with_season`.
     """
-    deleted_revision = (
-        EntityRevision.objects
-        .filter(
-            project=project,
-            entity_type='season',
-            object_id=season.pk,
-            action=EntityRevision.ACTION_DELETED,
-        )
-        .order_by('-created_at')
-        .first()
-    )
+    deleted_revision = _latest_season_deletion(project, season)
     if deleted_revision is None:
         return
     _restore_rows_deleted_with_season(

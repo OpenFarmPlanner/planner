@@ -45,6 +45,7 @@ const enumFields = [
 
 const numberFields = [
   'crop_species',
+  'source_public_crop',
   'growth_duration_days',
   'harvest_duration_days',
   'first_harvest_delay_years',

@@ -803,6 +803,49 @@ class ParcelRotationUnequalAndLayoutsTest(ProjectApiTestCase):
                 self.assertEqual(actual_beds, expected_beds)
                 target.planting_plans.all().delete()
 
+    def test_recreating_a_deleted_season_keeps_the_confirmed_rotation_valid(self):
+        # The restored copies occupy the rotated bed; the preview cannot see them (#3350).
+        layout = {
+            'kind': 'rows', 'x_m': 0.0, 'y_m': 0.0, 'width_m': 1.0, 'length_m': 2.0,
+            'direction': 'along_length', 'margin_m': None,
+        }
+        p1, b1 = self._parcel('A', 1, width=1.0, length=4.0)
+        p2, b2 = self._parcel('B', 1, width=1.0, length=4.0)
+        self._group('Restore', [(p1, b1), (p2, b2)])
+        source = self._season(2026)
+        for placed in ({}, layout):
+            with self.subTest(layout=bool(placed)):
+                PlantingPlan.objects.filter(season=source).delete()
+                self._plan(source, b1[0], area='2.00', layout=placed)
+                record_project_checkpoint(self.project, capture_project_state(self.project))
+                params = {
+                    'copy_target': 'adopt', 'source_season_id': source.pk, 'rotate_parcels': True,
+                }
+
+                def create(params=params):
+                    options = self.client.get(f'{SEASONS_URL}creation-options/', params)
+                    return self.client.post(f'{SEASONS_URL}create-and-copy/', {
+                        **options.data['due_period'], 'source_season_id': source.pk,
+                        'rotate_parcels': True,
+                        'parcel_rotation_fingerprint':
+                            options.data['parcel_rotation']['adopt']['fingerprint'],
+                    }, format='json')
+
+                first = create()
+                self.assertEqual(first.status_code, 201, first.data)
+                self.client.delete(f"{SEASONS_URL}{first.data['id']}/")
+
+                again = create()
+
+                if placed:
+                    self.assertEqual(again.status_code, 409, again.data)
+                    self.assertEqual(again.data['code'], 'layout_overlapping_footprint')
+                    self.assertFalse(Season.objects.filter(pk=first.data['id']).exists())
+                else:
+                    self.assertEqual(again.status_code, 201, again.data)
+                    self.assertEqual(again.data['planting_plan_count'], 2)
+                Season.all_objects.filter(pk=first.data['id']).delete()
+
     def test_adding_bed_to_one_group_does_not_affect_other_group(self):
         g1a, g1ab = self._parcel('G1A', 1, area='10.0')
         g1b, g1bb = self._parcel('G1B', 2, area='10.0')

@@ -1,6 +1,7 @@
 """API endpoints for the seasons domain: seasons, the season pattern, and
 the first-run setup that migrates a project's unassigned planting plans."""
 
+from collections.abc import Callable
 from datetime import date, timedelta
 
 from django.db import transaction
@@ -478,9 +479,19 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
             return source_season
 
         ensure_project_checkpoint(request.active_project, user_name=_current_actor_label(request))
-        self.perform_create(serializer)
+
+        def save_target() -> Season:
+            self.perform_create(serializer)
+            return serializer.instance
+
         result = self._copy_plans(
-            source_season, serializer.instance,
+            source_season,
+            Season(
+                project=request.active_project,
+                start_date=serializer.validated_data['start_date'],
+                end_date=serializer.validated_data['end_date'],
+            ),
+            save_target=save_target,
             use_actual_dates=serializer.validated_data['use_actual_dates'],
             parcel_rotation_fingerprint=_confirmed_rotation(serializer.validated_data),
         )
@@ -492,8 +503,15 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
         rotation_conflicts: str = COPY_CONFLICTS_KEEP,
         *, use_actual_dates: bool = False,
         parcel_rotation_fingerprint: str | None = None,
+        save_target: Callable[[], Season] | None = None,
     ) -> dict[str, int]:
         unavailable: list[PlantingPlan] = []
+
+        def save_new_target() -> Season:
+            nonlocal target_season
+            target_season = save_target()
+            return target_season
+
         try:
             result = copy_planting_plans(
                 source_season=source_season, target_season=target_season,
@@ -502,6 +520,7 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
                 use_actual_dates=use_actual_dates,
                 parcel_rotation_fingerprint=parcel_rotation_fingerprint,
                 unavailable=unavailable,
+                save_target=save_new_target if save_target else None,
             )
         except ParcelRotationConflict as exc:
             raise ParcelRotationConfirmationRequired() from exc
@@ -628,7 +647,6 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
             )
             if isinstance(source, Response):
                 return source
-        user = request.user if request.user.is_authenticated else None
         ensure_project_checkpoint(project, user_name=_current_actor_label(request))
 
         transition_label = Season(start_date=seamless_start, end_date=seamless_end).computed_label
@@ -637,18 +655,11 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
             context={'season_label': transition_label},
             user_name=_current_actor_label(request=request),
         )
-        actor_label = _current_actor_label(request=request)
-        transition_season = create_or_resurrect_season(
-            project, seamless_start, seamless_end, user, batch, user_name=actor_label,
+        transition_season, followup_season, distribution = self._create_transition_seasons(
+            project, ((seamless_start, seamless_end), (due_start, due_end)), source,
+            options.validated_data, batch,
         )
-        followup_season = create_or_resurrect_season(
-            project, due_start, due_end, user, batch, user_name=actor_label,
-        )
-        distribution = {'transition': [], 'followup': [], 'skipped': 0}
         if source is not None:
-            distribution = self._copy_transition_plans(
-                source, transition_season, followup_season, options.validated_data,
-            )
             created_ids = [
                 plan.pk
                 for plan in (*distribution['transition'], *distribution['followup'])
@@ -676,16 +687,40 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
             'unconfigured_perennial_count': distribution.get('unconfigured_perennial_count', 0),
         }, status=status.HTTP_201_CREATED)
 
-    def _copy_transition_plans(self, source, transition, followup, validated_data):
+    def _create_transition_seasons(
+        self, project: Project, periods: tuple[tuple[date, date], ...], source: Season | None,
+        validated_data: dict, batch: BatchOperation,
+    ) -> tuple[Season, Season, dict]:
+        """Save the transition and follow-up season and copy `source` into them."""
+        user = self.request.user if self.request.user.is_authenticated else None
+        actor_label = _current_actor_label(request=self.request)
+        saved: list[Season] = []
+
+        def save_targets() -> tuple[Season, Season]:
+            saved.extend(
+                create_or_resurrect_season(project, start, end, user, batch, user_name=actor_label)
+                for start, end in periods
+            )
+            return saved[0], saved[1]
+
+        if source is None:
+            save_targets()
+            return saved[0], saved[1], {'transition': [], 'followup': [], 'skipped': 0}
+        # Unsaved until the copies are built, as in the creation preview.
+        transition, followup = (
+            Season(project=project, start_date=start, end_date=end) for start, end in periods
+        )
         try:
-            return distribute_planting_plans(
+            distribution = distribute_planting_plans(
                 source_season=source, transition_season=transition, followup_season=followup,
                 use_actual_dates=validated_data['use_actual_dates'],
                 parcel_rotation_fingerprint=_confirmed_rotation(validated_data),
                 language_code=resolve_request_language(self.request),
+                save_targets=save_targets,
             )
         except ParcelRotationConflict as exc:
             raise ParcelRotationConfirmationRequired() from exc
+        return saved[0], saved[1], distribution
 
     @action(detail=False, methods=['get'], url_path='due-suggestion')
     def due_suggestion(self, request):

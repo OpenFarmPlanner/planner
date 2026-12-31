@@ -118,7 +118,7 @@ import { getCropDisplayName } from './cropDisplay';
 import { buildLibraryFieldPinProps, type GetLibraryFieldPinProps } from './libraryFieldPinProps';
 import { PublicCropSyncPanel } from './PublicCropSyncPanel';
 import { buildDefaultSyncChoices, type PublicCropSyncChoices } from './publicCropSync';
-import { pickLibraryChoices, pickLibraryLinkValues, planLibraryLink } from './libraryLink';
+import { libraryLinkMarkers, pickLibraryChoices, pickLibraryLinkValues, planLibraryLink } from './libraryLink';
 import { buildLibraryValuesFromPublicCrop } from './libraryValueFill';
 import { useLibraryValueFill } from './useLibraryValueFill';
 import type { PublicCropSyncFieldChange } from '../api/types';
@@ -489,9 +489,10 @@ export function CropForm({
   const [pendingLibraryLink, setPendingLibraryLink] = useState<PublicCrop | null>(null);
   const [libraryLinkFilledCount, setLibraryLinkFilledCount] = useState(0);
   const [libraryLinkConflict, setLibraryLinkConflict] = useState<LibraryLinkConflict | null>(null);
-  // Whether a library entry was picked in this dialog (not merely a crop that
-  // is already linked): only then is the source hint news to the user.
-  const [libraryEntryPickedInDialog, setLibraryEntryPickedInDialog] = useState(false);
+  // The library entry last copied into the draft in this dialog (not merely the
+  // link of an already linked crop): only then is the source hint news to the
+  // user, and only that link is dropped again when an own name is typed.
+  const [pickedLibraryEntry, setPickedLibraryEntry] = useState<PublicCrop | null>(null);
 
   // --- Validation now imported from ../crops/validation ---
 
@@ -565,12 +566,13 @@ export function CropForm({
     [crops, formData.variety, formData.crop_species, formData.general_crop, formData.crop_display_name, formData.name],
   );
   const showVarietyValueLegend = Boolean(formData.variety && selectedSpeciesCrop);
-  // The scientific name belongs to the species the crop was loaded with; once the
-  // form links another species or none, it no longer applies.
-  const loadedSpeciesId = useMemo(
-    () => buildInitialFormData(crop, initialDraft, unitSystem).crop_species ?? null,
+  const openedFormData = useMemo(
+    () => buildInitialFormData(crop, initialDraft, unitSystem),
     [crop, initialDraft, unitSystem],
   );
+  // The scientific name belongs to the species the crop was loaded with; once the
+  // form links another species or none, it no longer applies.
+  const loadedSpeciesId = openedFormData.crop_species ?? null;
   const loadedSpeciesScientificName = formData.crop_species != null
     && formData.crop_species === loadedSpeciesId
     ? formData.crop_species_scientific_name
@@ -778,6 +780,7 @@ export function CropForm({
     tabTouchedByUserRef.current = false;
     setFirstVarietyName('');
     setFirstVarietyPublicCrop(null);
+    setPickedLibraryEntry(null);
     pendingSpeciesPrefillRef.current = null;
     resetLibraryFill();
     setErrors({});
@@ -991,8 +994,15 @@ export function CropForm({
   // Handle field changes
   // Strongly typed change handler
   const handleChange = <K extends keyof Crop>(name: K, value: Crop[K]) => {
+    // A picked Sorte's link does not survive typing another Sorte name.
+    const dropsPickedVariety = name === 'variety'
+      && Boolean(pickedLibraryEntry?.variety)
+      && normalizeIdentityValue(String(value)) !== normalizeIdentityValue(pickedLibraryEntry?.variety);
+    if (dropsPickedVariety) {
+      setPickedLibraryEntry(null);
+    }
     setFormData((prev) => {
-      const updated = { ...prev, [name]: value };
+      const updated = { ...prev, [name]: value, ...(dropsPickedVariety ? libraryLinkMarkers(openedFormData) : {}) };
       setIsDirty(true);
       setUserInteracted(true);
       setSaveError('');
@@ -1070,7 +1080,7 @@ export function CropForm({
     { preserveVariety = false, preserveSpecificProperties = false }: { preserveVariety?: boolean; preserveSpecificProperties?: boolean } = {},
   ) => {
     setPublicCropSearchTerm(getPublicCropDraftName(publicCrop));
-    setLibraryEntryPickedInDialog(true);
+    setPickedLibraryEntry(publicCrop);
     const draft = buildLibraryValuesFromPublicCrop(publicCrop, unitSystem);
     if (preserveVariety) delete draft.variety;
     if (preserveSpecificProperties) delete draft.specific_properties;
@@ -1098,32 +1108,6 @@ export function CropForm({
       return updated;
     });
   }, [applyLibraryFill, crop?.id, formKind, isProjectForm, unitSystem, validateAndSet]);
-
-  const handlePublicCropSelect = useCallback((publicCrop: PublicCrop | null) => {
-    if (!publicCrop) {
-      setLibraryEntryPickedInDialog(false);
-      setFormData((prev) => {
-        const updated = {
-          ...prev,
-          crop_species: null,
-          specific_property_profile: '',
-          source_public_crop: null,
-          source_public_version: null,
-          origin_type: 'manual' as const,
-          is_modified_from_source: false,
-        };
-        setIsDirty(true);
-        setUserInteracted(true);
-        setSaveError('');
-        setServerFieldErrors({});
-        validateAndSet(updated);
-        return updated;
-      });
-      return;
-    }
-
-    applyPublicCropDraft(publicCrop);
-  }, [applyPublicCropDraft, validateAndSet]);
 
   const finishLibraryLink = useCallback((entry: PublicCrop, values: Partial<Crop>) => {
     setPendingLibraryLink(entry);
@@ -1251,8 +1235,15 @@ export function CropForm({
     if (option?.cropSpeciesId == null) {
       pendingSpeciesPrefillRef.current = null;
       clearLibraryLink();
+      setPickedLibraryEntry(null);
       setFormData((prev) => {
-        const updated = { ...prev, crop_species: null, specific_property_profile: '' };
+        // An own name takes back the link of a pick, never one the crop already had.
+        const updated = {
+          ...prev,
+          ...libraryLinkMarkers(openedFormData),
+          crop_species: null,
+          specific_property_profile: '',
+        };
         setIsDirty(true);
         setUserInteracted(true);
         setSaveError('');
@@ -1262,7 +1253,7 @@ export function CropForm({
       return;
     }
     applySpeciesGeneralPrefill(option.cropSpeciesId, option.specific_property_profile);
-  }, [applySpeciesGeneralPrefill, clearLibraryLink, validateAndSet]);
+  }, [applySpeciesGeneralPrefill, clearLibraryLink, openedFormData, validateAndSet]);
 
   // Explicit apply action for free text that matches a Name suggestion
   // exactly without having been picked from the dropdown — reuses the exact
@@ -1361,7 +1352,7 @@ export function CropForm({
       ? varietyPublicCrops.find((item) => normalizeIdentityValue(item.variety || '') === normalizeIdentityValue(variety))
       : undefined;
     if (matchedCrop) {
-      handlePublicCropSelect(matchedCrop);
+      applyPublicCropDraft(matchedCrop);
       return;
     }
     setFormData((prev) => {
@@ -1373,13 +1364,13 @@ export function CropForm({
       validateAndSet(updated);
       return updated;
     });
-  }, [handlePublicCropSelect, validateAndSet, varietyPublicCrops]);
+  }, [applyPublicCropDraft, validateAndSet, varietyPublicCrops]);
 
   const handleApplyVarietySuggestion = useCallback(() => {
     if (matchedVarietyOption) {
-      handlePublicCropSelect(matchedVarietyOption);
+      applyPublicCropDraft(matchedVarietyOption);
     }
-  }, [handlePublicCropSelect, matchedVarietyOption]);
+  }, [applyPublicCropDraft, matchedVarietyOption]);
 
   // "Matched, but not linked yet" flags for the explicit apply hints below —
   // formData.crop_species/source_public_crop and firstVarietyPublicCrop
@@ -1985,7 +1976,7 @@ export function CropForm({
                   </Box>
                 </AppTooltip>
               ) : null}
-              identityHint={isProjectForm && libraryEntryPickedInDialog && formData.source_public_crop && !hasFirstVarietyName ? (
+              identityHint={isProjectForm && pickedLibraryEntry && formData.source_public_crop && !hasFirstVarietyName ? (
                 <PublicCropSourceHint
                   text={t(formKind === 'variety' ? 'form.publicCropSourceHintVariety' : 'form.publicCropSourceHint')}
                 />
