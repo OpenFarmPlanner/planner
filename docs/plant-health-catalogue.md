@@ -355,7 +355,8 @@ they stay intact in the project.
 
 **Own names alone are nothing to share** (#3490, `holds_only_own_names` in
 `crops/plant_health_values.py`). For such a crop the comparison shows no local
-value, so the field can be neither shared nor pinned, a sync push is refused
+value, so the field can be neither shared nor pinned (blocked reason
+`own_names`), a sync push is refused
 like any empty field (`public_crop_sync_field_empty`), and publication leaves the
 field out: an existing entry keeps its value, a new general entry stays unset and
 a new variety entry inherits the general entry. Against an entry without

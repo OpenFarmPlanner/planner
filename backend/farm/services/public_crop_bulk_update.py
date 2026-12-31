@@ -1168,7 +1168,7 @@ def _validate_individual_decisions(
             if choice == DECISION_KEEP_LOCAL_AND_PIN and not group.pinnable:
                 code = (
                     'library_pin_field_empty'
-                    if group.pin_blocked_reason == 'empty'
+                    if group.pin_blocked_reason in {'empty', 'own_names'}
                     else 'library_pin_field_not_allowed'
                 )
                 raise BulkLibraryUpdateConflict(

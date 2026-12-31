@@ -728,6 +728,7 @@ def library_pinnable_fields(crop: Crop) -> list[str]:
 PIN_BLOCKED_IDENTITY = 'identity'
 PIN_BLOCKED_SPECIES_INVARIANT = 'species_invariant'
 PIN_BLOCKED_EMPTY = 'empty'
+PIN_BLOCKED_OWN_NAMES = 'own_names'
 # Why a library value is not pulled into a project crop (#1252): the entry
 # holds a number the crop ranges refuse, so the project keeps its own value.
 PULL_BLOCKED_OUT_OF_RANGE = 'library_value_out_of_range'
@@ -745,7 +746,8 @@ def library_pin_blocked_reason(crop: Crop, field: str, local_value: Any) -> str 
     if forces_species_invariant_inheritance(crop, field):
         return PIN_BLOCKED_SPECIES_INVARIANT
     if field == 'plant_health' and not plant_health_identities(local_value):
-        return PIN_BLOCKED_EMPTY
+        only_own_names = holds_only_own_names(get_crop_field_value(crop, field))
+        return PIN_BLOCKED_OWN_NAMES if only_own_names else PIN_BLOCKED_EMPTY
     if is_unset_crop_value(local_value):
         return PIN_BLOCKED_EMPTY
     return None
@@ -2999,6 +3001,7 @@ def _public_crop_sync_changes(
 # Why a compared field cannot be shared, as the sync preview reports it.
 PUSH_BLOCKED_IDENTITY = 'identity'
 PUSH_BLOCKED_EMPTY = 'empty'
+PUSH_BLOCKED_OWN_NAMES = 'own_names'
 
 
 def _sync_local_values(crop: Crop, public_crop: PublicCrop) -> dict[str, Any]:
@@ -3131,8 +3134,10 @@ def build_public_crop_sync_preview(
         )
         push_blocked_reason = (
             PUSH_BLOCKED_IDENTITY if field not in pushable
-            else PUSH_BLOCKED_EMPTY if is_unset_crop_value(local_value)
-            else None
+            else None if not is_unset_crop_value(local_value)
+            else PUSH_BLOCKED_OWN_NAMES
+            if field == 'plant_health' and holds_only_own_names(get_crop_field_value(crop, field))
+            else PUSH_BLOCKED_EMPTY
         )
         group_key = field_group_key(field)
         is_protected, protected_inherited = is_group_effectively_protected(

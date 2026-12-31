@@ -193,9 +193,9 @@ describe('pest names that are only the own ones (#3490)', () => {
     local_value: null,
     public_value: { entries: [{ name: 'Aphid', catalogue_identity: 'aphid' }] },
     pushable: false,
-    push_blocked_reason: 'empty',
+    push_blocked_reason: 'own_names',
     pinnable: false,
-    pin_blocked_reason: 'empty',
+    pin_blocked_reason: 'own_names',
   });
 
   it('never preselects sharing, also when contributing', () => {
@@ -206,9 +206,12 @@ describe('pest names that are only the own ones (#3490)', () => {
     expect(countReplacedOwnSyncValues([ownNamesOnly], ['plant_health'])).toBe(0);
   });
 
-  it('does not claim the crop has no value', () => {
+  it('says that own names are not shared, and only that a crop without entries has no value', () => {
     expect(getSyncPushBlockedReasonKey(ownNamesOnly)).toBe('plantHealth.officialHelper');
     expect(getSyncPinBlockedReasonKey(ownNamesOnly)).toBe('plantHealth.officialHelper');
+    const unset = { ...ownNamesOnly, push_blocked_reason: 'empty', pin_blocked_reason: 'empty' } as const;
+    expect(getSyncPushBlockedReasonKey(unset)).toBe('library.sync.emptyLocalValue');
+    expect(getSyncPinBlockedReasonKey(unset)).toBe('library.sync.emptyLocalValue');
   });
 });
 

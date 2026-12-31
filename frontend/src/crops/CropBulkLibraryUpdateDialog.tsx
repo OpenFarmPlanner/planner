@@ -38,6 +38,7 @@ import type {
   BulkLibraryPreviewItem,
   CropBulkLibraryUpdatePreview,
   CropBulkLibraryUpdateResult,
+  PublicCropSyncPinBlockedReason,
 } from '../api/types';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { useTranslation } from '../i18n';
@@ -45,7 +46,7 @@ import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numbe
 import { getPublicCropFormUnitFieldLabel } from '../crop-library/components/publicCropLibrary/formatters';
 import { formatBulkLibraryGroupValue, getBulkLibraryGroupLabel } from './bulkLibraryUpdateFormatters';
 import { MAX_BULK_LIBRARY_UPDATE_CROPS } from './CropBulkSelectionControls';
-import { getPinBlockedReasonKey, getSyncPullBlockedReasonKey, isGroupPullBlocked, isPullBlocked, type PublicCropSyncChoice } from './publicCropSync';
+import { getSyncPullBlockedReasonKey, isGroupPullBlocked, isPullBlocked, type PublicCropSyncChoice } from './publicCropSync';
 import { syncColumnAccent, syncColumnTextColor, syncColumnTint } from './publicCropSyncStyles';
 import type { CropLibraryUpdateTarget } from './useProjectCropSelection';
 import { useMeasurements } from '../hooks/useMeasurements';
@@ -81,6 +82,13 @@ function formatItemDisplayName(item: Pick<BulkLibraryPreviewItem, 'crop_name' | 
   const variety = item.variety?.trim();
   return variety ? `${base} (${variety})` : base;
 }
+
+const PIN_BLOCKED_KEYS: Record<PublicCropSyncPinBlockedReason, string> = {
+  identity: 'library.sync.notPinnableIdentity',
+  species_invariant: 'library.sync.notPinnableSpeciesInvariant',
+  empty: 'library.sync.emptyLocalValue',
+  own_names: 'plantHealth.officialHelper',
+};
 
 const DECISION_TO_PALETTE_CHOICE: Record<BulkLibraryGroupDecision, PublicCropSyncChoice> = {
   take_library: 'library',
@@ -220,7 +228,7 @@ function ConflictGroupReviewRow({
   const libraryText = formatBulkLibraryGroupValue(group, 'public', t, measurements, cropValues);
   const localText = formatBulkLibraryGroupValue(group, 'local', t, measurements, cropValues);
   const pinBlockedKey = !group.pinnable && group.pin_blocked_reason
-    ? getPinBlockedReasonKey(group.fields[0], group.pin_blocked_reason) ?? 'library.sync.notPinnableIdentity'
+    ? PIN_BLOCKED_KEYS[group.pin_blocked_reason] ?? 'library.sync.notPinnableIdentity'
     : null;
   const blockedChanges = group.changes.filter((change) => isPullBlocked(change));
   const allPullBlocked = isGroupPullBlocked(group);

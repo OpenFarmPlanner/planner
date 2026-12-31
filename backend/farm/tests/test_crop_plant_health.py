@@ -1233,8 +1233,17 @@ class PublicPlantHealthTests(ProjectApiTestCase):
         row = self.preview_row()
         self.assertIsNone(row["local_value"])
         self.assertFalse(row["pushable"])
-        self.assertEqual(row["push_blocked_reason"], "empty")
+        self.assertEqual(row["push_blocked_reason"], "own_names")
         self.assertFalse(row["pinnable"])
+        self.assertEqual(row["pin_blocked_reason"], "own_names")
+
+    def test_a_crop_without_any_selection_is_reported_as_empty(self):
+        self.crop.plant_health = None
+        self.crop.save()
+        self.crop.refresh_from_db()
+        row = self.preview_row()
+        self.assertIsNone(row["local_value"])
+        self.assertEqual(row["push_blocked_reason"], "empty")
         self.assertEqual(row["pin_blocked_reason"], "empty")
 
     def test_direct_push_of_only_own_names_keeps_the_entry(self):
