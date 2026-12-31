@@ -152,7 +152,7 @@ Direct nadat je één bijdrage hebt goedgekeurd, biedt de melding ongeveer 12 se
 - Tabblad **Versies**, **Herstellen**: terug naar een eerdere stand.
 - Menu **Moderatie**: **Bronnen & bescherming**, **Een andere gewassoort toewijzen** of **Uit bibliotheek verwijderen** (met reden).
 
-Een verwijderd item haal je op het tabblad **Gepubliceerd en verwijderd** bij **Verwijderde gewassen** terug met **Herstellen**. Zolang de bijbehorende gewassoort is afgewezen of niet meer kan worden gekozen, kan het item niet worden hersteld — bij een afgewezen gewassoort pas weer nadat die opnieuw is voorgesteld of goedgekeurd.
+Een verwijderd item haal je op het tabblad **Gepubliceerd en verwijderd** bij **Verwijderde gewassen** terug met **Herstellen**. Zolang de bijbehorende gewassoort is afgewezen of niet meer kan worden gekozen, kan het item niet worden hersteld — bij een afgewezen gewassoort pas weer nadat die opnieuw is voorgesteld of goedgekeurd. In de lijst staat bij zo’n item **Gewassoort nog steeds afgewezen**. Open je een verwijderd item in de gewassenbibliotheek, dan noemt de melding het gewas, het ras en de reden.
 
 ### Een afwijzing ongedaan maken of heropenen
 

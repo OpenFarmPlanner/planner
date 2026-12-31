@@ -52,6 +52,11 @@ export function buildLocalizedText(
   };
 }
 
+type PublicCropNameFields = Pick<
+  PublicCrop,
+  'name' | 'variety' | 'display_name' | 'crop_species_name' | 'display_language_code'
+>;
+
 /**
  * Species name of a public entry in the current UI language.
  *
@@ -59,7 +64,7 @@ export function buildLocalizedText(
  *   UI renders a readable placeholder rather than an empty cell.
  */
 export function getPublicCropName(
-  crop: PublicCrop,
+  crop: PublicCropNameFields,
   currentLanguage: string,
   fallbackText: string,
 ): LocalizedText {
@@ -91,7 +96,7 @@ export function getPublicCropDescription(
  * English — same variety, same crop, one record.
  */
 export function getPublicCropTitle(
-  crop: PublicCrop,
+  crop: PublicCropNameFields,
   currentLanguage: string,
   fallbackText: string,
 ): string {

@@ -1,0 +1,28 @@
+id = "3474-removed-entry-details"
+category = "improved"
+highlight = false
+audience = "moderators"
+
+[text.de]
+summary = "Der Hinweis zu einem entfernten Bibliothekseintrag nennt nun Name und Grund. Die Liste zeigt, wenn eine abgelehnte Kulturart das Wiederherstellen verhindert."
+
+[text.en]
+summary = "The notice for a removed library entry now shows its name and reason. The list says when a rejected crop species still prevents restoring it."
+
+[text.fr]
+summary = "L’avis d’une fiche retirée indique désormais son nom et le motif. La liste signale quand une espèce refusée empêche encore de la restaurer."
+
+[text.es]
+summary = "El aviso de una ficha retirada muestra ahora su nombre y el motivo. La lista indica cuándo una especie rechazada aún impide restaurarla."
+
+[text.it]
+summary = "L’avviso di una voce rimossa mostra ora nome e motivo. L’elenco segnala quando una specie coltivata rifiutata ne impedisce ancora il ripristino."
+
+[text.pt]
+summary = "O aviso de um registo removido mostra agora o nome e o motivo. A lista indica quando uma espécie rejeitada ainda impede o restauro."
+
+[text.nl]
+summary = "De melding bij een verwijderd bibliotheekitem noemt nu naam en reden. De lijst toont wanneer een afgewezen gewassoort herstellen nog verhindert."
+
+[text.sv]
+summary = "Meddelandet för en borttagen post visar nu namn och orsak. Listan visar när en avvisad växtart fortfarande hindrar att posten återställs."

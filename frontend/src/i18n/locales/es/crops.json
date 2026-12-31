@@ -1155,7 +1155,8 @@
         "withdrawn": "Esta ficha fue retirada y ya no está en la biblioteca de cultivos.",
         "removed": "Esta ficha fue eliminada y ya no está en la biblioteca de cultivos.",
         "openCropToRepublish": "Abrir cultivo para volver a publicar",
-        "openSuccessor": "Abrir {{name}}"
+        "openSuccessor": "Abrir {{name}}",
+        "reason": "Motivo: {{reason}}"
       },
       "sections": {
         "general": "Información general",
@@ -1914,7 +1915,8 @@
         "restore": "Restaurar",
         "restoreSuccess": "«{{name}}» se ha restaurado y vuelve a estar publicado.",
         "restoreError": "No se ha podido restaurar el cultivo.",
-        "restoreSpeciesRejected": "La especie de cultivo fue rechazada. La ficha no se puede publicar bajo esta especie.",
+        "restoreSpeciesRejected": "La especie de cultivo fue rechazada. La ficha no se puede publicar bajo esta especie. Será posible cuando se vuelva a proponer la especie de cultivo.",
+        "speciesRejected": "Especie de cultivo aún rechazada",
         "restoreSpeciesRetired": "El cultivo pertenece a una especie de cultivo fusionada o sustituida y no se puede restaurar.",
         "loadError": "No se han podido cargar los cultivos eliminados.",
         "reason": "Motivo",
