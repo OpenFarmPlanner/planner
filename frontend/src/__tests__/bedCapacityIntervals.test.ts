@@ -174,4 +174,37 @@ describe('bed capacity intervals', () => {
     expect(of(4.645152)).toMatchObject([{ freeArea: 0, status: 'occupied' }]);
     expect(of(4.73805504)).toMatchObject([{ freeArea: null, status: 'overallocated' }]);
   });
+
+  it('uses side precision when a metric bed area rounded down, matching the server (#3405)', () => {
+    const start = '2026-03-25';
+    const end = '2026-04-30';
+    const cases: Array<[number, number | null, number | null, number]> = [
+      [1.4, 1.2, 1.2, 1.44],
+      [0.9, 1.25, 0.75, 0.94],
+      [13.7, 18.3, 0.75, 13.73],
+      [14.0, 18.7, 0.75, 14.03],
+      [14.3, 19.1, 0.75, 14.33],
+      [1.4, 2.9, 0.5, 1.45],
+      [2.9, 1.2, 2.4, 2.9],
+      [13.9, 18.5, 0.75, 13.9],
+      [12.0, 1.2, 10.0, 12.0],
+      [10.0, null, null, 10.0],
+      [23.22576, 30.48, 0.762, 23.22576],
+      [5.0, 10.0, 1.0, 5.0],
+    ];
+    for (const [stored, length_m, width_m, expected] of cases) {
+      const targetBed: Bed = { ...bed(1, stored), length_m, width_m };
+      expect(intervals([plan(1, start, end, expected)], [targetBed]).get(1)?.intervals).toMatchObject([
+        { totalArea: expected, knownUsedArea: expected, freeArea: 0, status: 'occupied' },
+      ]);
+      const over = Number((expected + 0.01).toFixed(10));
+      expect(intervals([plan(1, start, end, over)], [targetBed]).get(1)?.intervals).toMatchObject([
+        { totalArea: expected, knownUsedArea: over, freeArea: null, status: 'overallocated' },
+      ]);
+    }
+    const noAreaBed: Bed = { ...bed(1), length_m: 1.2, width_m: 1.2 };
+    expect(intervals([plan(1, start, end, 1.44)], [noAreaBed]).get(1)?.intervals).toMatchObject([
+      { totalArea: null, knownUsedArea: 1.44, freeArea: null, status: 'unknown' },
+    ]);
+  });
 });

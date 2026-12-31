@@ -1,0 +1,27 @@
+id = "3405-bed-capacity-exact-fill-warning"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Genau gefüllte Beete werden in Grafik und Anbaukalender nicht mehr fälschlich als überbelegt gemeldet, wenn die gespeicherte Beetfläche abgerundet wurde."
+
+[text.en]
+summary = "Beds filled to their exact size are no longer falsely reported as overbooked in Graphic or the Crop Calendar when their stored area rounded down."
+
+[text.fr]
+summary = "Une planche remplie exactement n’est plus signalée comme surréservée dans le graphique ou le calendrier de culture lorsque sa surface a été arrondie."
+
+[text.es]
+summary = "Un bancal lleno exactamente ya no aparece como sobreasignado en el gráfico ni en el calendario de cultivos cuando su superficie se redondeó hacia abajo."
+
+[text.it]
+summary = "Un’aiuola occupata esattamente non viene più segnalata come sovraoccupata nella grafica o nel calendario colturale quando la superficie è arrotondata."
+
+[text.pt]
+summary = "Um canteiro preenchido exatamente já não é assinalado como sobreocupado no gráfico nem no calendário de cultivo quando a área foi arredondada por defeito."
+
+[text.nl]
+summary = "Een precies gevuld bed wordt in de grafiek en teeltkalender niet meer ten onrechte als overbezet gemeld wanneer het opgeslagen oppervlak is afgerond."
+
+[text.sv]
+summary = "En bädd som är exakt fylld visas inte längre felaktigt som överbokad i grafiken eller odlingskalendern när bäddens sparade yta rundats nedåt."
