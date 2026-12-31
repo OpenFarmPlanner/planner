@@ -267,6 +267,103 @@ describe('useHierarchyGridFocus', () => {
     expect(setCellFocus).not.toHaveBeenCalledWith('2', 'name');
     expect(selectRow).toHaveBeenCalledWith(2);
   });
+
+  it('suppresses post-edit focus restoration and clears grid focus when a new row is discarded', () => {
+    const rowEl = document.createElement('div');
+    rowEl.setAttribute('role', 'row');
+    rowEl.dataset.id = 'field--1';
+    const input = document.createElement('input');
+    rowEl.appendChild(input);
+    document.body.appendChild(rowEl);
+    input.focus();
+
+    let gridState = {
+      focus: {
+        cell: { id: 'field--1', field: 'name' } as { id: string | number; field: string } | null,
+        columnHeader: null,
+        columnHeaderFilter: null,
+        columnGroupHeader: null,
+      },
+    };
+    const setCellFocus = vi.fn();
+    const selectRow = vi.fn();
+    const setState = vi.fn((updater) => {
+      gridState = typeof updater === 'function' ? updater(gridState as never) : updater;
+      return true;
+    });
+    const gridApiRef = { current: { setCellFocus, setState } };
+    const rowsWithDraft: HierarchyRow[] = [
+      makeRow('location-1', 'location'),
+      { ...makeRow('field--1', 'field'), isNew: true },
+    ];
+
+    const { result, rerender } = renderHook(
+      ({ rowModesModel, rows, selectedRowId, treeActive }: HookProps & { rows: HierarchyRow[] }) =>
+        useHierarchyGridFocus({
+          gridApiRef,
+          rowModesModel,
+          rows,
+          selectRow,
+          selectedRowId,
+          treeActive,
+        }),
+      {
+        initialProps: {
+          rowModesModel: { 'field--1': { mode: GridRowModes.Edit } },
+          rows: rowsWithDraft,
+          selectedRowId: 'location-1' as string | number | null,
+          treeActive: true,
+        },
+      },
+    );
+
+    setCellFocus.mockClear();
+    selectRow.mockClear();
+
+    act(() => {
+      result.current.clearPostEditFocus('field--1');
+    });
+
+    expect(gridState.focus.cell).toBeNull();
+    expect(document.activeElement).not.toBe(input);
+
+    act(() => {
+      rerender({
+        rowModesModel: { 'field--1': { mode: GridRowModes.View, ignoreModifications: true } },
+        rows: [makeRow('location-1', 'location')],
+        selectedRowId: null,
+        treeActive: false,
+      });
+    });
+
+    expect(setCellFocus).not.toHaveBeenCalled();
+    expect(selectRow).not.toHaveBeenCalled();
+
+    // A later Edit->View transition on an existing row still restores focus normally.
+    act(() => {
+      rerender({
+        rowModesModel: { 'location-1': { mode: GridRowModes.Edit } },
+        rows: [makeRow('location-1', 'location')],
+        selectedRowId: 'location-1',
+        treeActive: true,
+      });
+    });
+    setCellFocus.mockClear();
+    selectRow.mockClear();
+
+    act(() => {
+      rerender({
+        rowModesModel: {},
+        rows: [makeRow('location-1', 'location')],
+        selectedRowId: 'location-1',
+        treeActive: true,
+      });
+    });
+
+    expect(setCellFocus).toHaveBeenCalledWith('location-1', 'name');
+    expect(selectRow).toHaveBeenCalledWith('location-1');
+    document.body.innerHTML = '';
+  });
 });
 
 describe('isFocusOnOtherRowCell', () => {
