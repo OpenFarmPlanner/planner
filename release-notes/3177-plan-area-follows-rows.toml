@@ -2,6 +2,7 @@ id = "3177-plan-area-follows-rows"
 category = "improved"
 highlight = false
 link = "/app/planting-plans"
+replaces = ["3546-row-editor-saved-direction"]
 
 [text.de]
 summary = "In den Anbauplan-Details folgt die belegte Fläche beim Ändern der Reihen automatisch; bestehende Abweichungen lassen sich per Klick anpassen."

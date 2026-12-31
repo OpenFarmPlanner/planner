@@ -2,27 +2,28 @@ id = "3406-growing-areas-measurement-dialog-cancel"
 category = "fixed"
 highlight = false
 link = "/app/fields-beds"
+replaces = ["3459-cancel-measurement-dialog"]
 
 [text.de]
-summary = "Ein Klick oder Tippen auf Abbrechen schließt den Maßänderungsdialog in den Anbauflächen dauerhaft, statt ihn sofort erneut zu öffnen."
+summary = "Abbrechen im Maße-Dialog der Anbauflächen schließt ihn jetzt dauerhaft und gilt nicht mehr als Speicherfehler."
 
 [text.en]
-summary = "Clicking or tapping Cancel in the Growing areas measurement dialog now closes it permanently instead of immediately reopening it."
+summary = "Cancelling the measurements dialog in Growing areas now closes it for good and no longer counts as a failed save."
 
 [text.fr]
-summary = "Cliquer ou appuyer sur Annuler dans la fenêtre de modification des dimensions la ferme désormais définitivement au lieu de la rouvrir aussitôt."
+summary = "Annuler le dialogue des dimensions dans les surfaces de culture le ferme définitivement et n’est plus signalé comme une erreur."
 
 [text.es]
-summary = "Hacer clic o tocar en Cancelar en el diálogo de cambio de medidas ahora lo cierra de forma definitiva en lugar de volver a abrirlo al instante."
+summary = "Cancelar el diálogo de medidas en las superficies de cultivo ahora lo cierra de forma definitiva y ya no se trata como un error al guardar."
 
 [text.it]
-summary = "Un clic o un tocco su Annulla nella finestra di modifica delle misure ora la chiude definitivamente invece di riaprirla subito."
+summary = "Annullare la finestra delle misure nelle superfici coltivate ora la chiude definitivamente e non è più un errore di salvataggio."
 
 [text.pt]
-summary = "Clicar ou tocar em Cancelar na janela de alteração de medidas agora fecha-a definitivamente em vez de a voltar a abrir de imediato."
+summary = "Cancelar a janela das medidas nas áreas de cultivo agora fecha-a definitivamente e já não conta como erro ao guardar."
 
 [text.nl]
-summary = "Klikken of tikken op Annuleren in het dialoogvenster voor het wijzigen van maten sluit het nu definitief in plaats van het direct opnieuw te openen."
+summary = "Het afmetingenvenster bij de teeltoppervlakken annuleren sluit het nu definitief en geldt niet meer als opslagfout."
 
 [text.sv]
-summary = "Ett klick eller tryck på Avbryt i dialogrutan för att ändra mått stänger den nu permanent i stället för att genast öppna den igen."
+summary = "Att avbryta måttdialogen i Odlingsytor stänger den nu permanent och räknas inte längre som ett sparfel."

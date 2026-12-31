@@ -2,6 +2,7 @@ id = "3360-earlier-declined-decision"
 category = "improved"
 highlight = false
 audience = "moderators"
+replaces = ["3432-moderation-general-note-once"]
 
 [text.de]
 summary = "Wird ein nicht übernommener Wert unverändert erneut vorgeschlagen, zeigt der Prüfdialog Datum, frühere Rückmeldung und einen Link zum früheren Beitrag."

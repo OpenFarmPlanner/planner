@@ -1,7 +1,7 @@
 id = "2180-graphic-undo-empty-click"
 category = "fixed"
 highlight = false
-link = "/app/fields-beds"
+link = "/app/graphic-planning"
 
 [text.de]
 summary = "In der Grafik hebt ein Klick ins Leere die Auswahl jetzt auch nach Rückgängig oder nach dem Duplizieren mehrerer Anbauflächen auf."

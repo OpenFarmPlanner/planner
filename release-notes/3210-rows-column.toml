@@ -10,19 +10,19 @@ summary = "Neue Spalte „Reihen“ in der Anbauplan-Tabelle: Blende sie über �
 summary = "New “Rows” column in the planting-plan table: show it through “Columns” to compare the number of rows across plans."
 
 [text.fr]
-summary = "Nouvelle colonne « Rangs » dans le tableau des plans : affichez-la via « Colonnes » pour comparer le nombre de rangs."
+summary = "Nouvelle colonne « Rangs » dans le tableau des séries : affichez-la via « Colonnes » pour comparer le nombre de rangs."
 
 [text.es]
-summary = "Nueva columna «Filas» en la tabla de planes de cultivo: muéstrala desde «Columnas» para comparar el número de filas."
+summary = "Nueva columna «Filas» en la tabla de series: muéstrala desde «Columnas» para comparar el número de filas."
 
 [text.it]
-summary = "Nuova colonna «File» nella tabella dei piani di coltivazione: mostrala da «Colonne» per confrontare il numero di file."
+summary = "Nuova colonna «File» nella tabella delle serie: mostrala da «Colonne» per confrontare il numero di file."
 
 [text.pt]
-summary = "Nova coluna «Linhas» na tabela de planos de cultivo: apresente-a através de «Colunas» para comparar o número de linhas."
+summary = "Nova coluna «Linhas» na tabela de séries: apresente-a através de «Colunas» para comparar o número de linhas."
 
 [text.nl]
-summary = "Nieuwe kolom ‘Rijen’ in de tabel met teeltplannen: toon die via ‘Kolommen’ om het aantal rijen te vergelijken."
+summary = "Nieuwe kolom ‘Rijen’ in de tabel met teelten: toon die via ‘Kolommen’ om het aantal rijen te vergelijken."
 
 [text.sv]
 summary = "Ny kolumn ”Rader” i tabellen med odlingsplaner: visa den via ”Kolumner” och jämför antalet rader."

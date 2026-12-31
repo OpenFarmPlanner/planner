@@ -1,7 +1,7 @@
 id = "2391-graphic-layout-link-zoom"
 category = "fixed"
 highlight = false
-link = "/app/fields-beds"
+link = "/app/graphic-planning"
 
 [text.de]
 summary = "Ein Link zu einer platzierten Pflanzanordnung zeigt in der Grafik jetzt zuverlässig das ganze Beet samt Anordnung und Griffen."
