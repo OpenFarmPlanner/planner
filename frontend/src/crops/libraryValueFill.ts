@@ -199,7 +199,7 @@ export function applyLibraryValues(
     if (Object.keys(rates).length) {
       const types = filled.cultivation_types ?? (filled.cultivation_type ? [filled.cultivation_type] : []);
       for (const { method, valueField, unitField } of SEED_RATE_METHODS) {
-        const rate = filled[valueField] == null ? rates[method] ?? ownSeedRate(restored, method, types) : undefined;
+        const rate = rates[method] ?? (filled[valueField] == null ? ownSeedRate(restored, method, types) : undefined);
         if (!rate) continue;
         Object.assign(filled, { [valueField]: rate.value, [unitField]: rate.unit });
         const fields = [valueField, unitField] as const;

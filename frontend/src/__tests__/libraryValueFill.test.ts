@@ -186,6 +186,18 @@ describe('applying a crop library entry to the crop form', () => {
       .toMatchObject({ [min]: 1, [max]: 4 });
   });
 
+  it('replaces the own flat rate by an entry rate that is stored only per method', () => {
+    const { filled } = pickEntry(OWN, {
+      ...IDENTITY, seed_rate_by_cultivation: { direct_sowing: { value: 4, unit: 'g_per_m2' } },
+    } as unknown as PublicCrop);
+
+    expect(filled).toMatchObject({ seed_rate_direct_value: 4, seed_rate_direct_unit: 'g_per_m2' });
+    expect(buildCropSavePayload({ ...filled, name: 'Rucola' }).seed_rate_by_cultivation).toEqual({
+      direct_sowing: { value: 4, unit: 'g_per_m2' },
+      pre_cultivation: { value: 9, unit: 'seeds_per_m2' },
+    });
+  });
+
   it('gives a crop without own values the entry values', () => {
     const { filled } = pickEntry({ name: '', crop_family: null, notes: '' }, FULL_ENTRY);
 
