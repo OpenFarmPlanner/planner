@@ -140,6 +140,8 @@ Mesmo nas notas internas convém ser factual: podem ser divulgadas se alguém pe
 
 Com **Fazer uma pergunta** esclarece-se algo antes de decidir. A linha mostra **Pergunta pendente** e, depois da resposta, **Resposta recebida**. A vista **Novas respostas** reúne essas contribuições. Pode responder-se de novo ou assinalar a resposta com **Marcar como tratado**. Uma resposta não altera o estado nem os valores. As mensagens têm no máximo 2000 caracteres e não podem ser editadas nem apagadas.
 
+**Cancelar** por baixo de um campo de texto descarta a nota ou a mensagem; se tiver texto, a aplicação pergunta primeiro. **Aprovar**, **Aprovar em parte**, **Rejeitar** e **Reabrir** também perguntam enquanto houver uma nota não guardada ou uma mensagem não enviada.
+
 ## Corrigir uma decisão
 
 ### Anular uma aprovação

@@ -1824,7 +1824,13 @@
         "contributorLanguage": "Language setting: {{language}}",
         "contributorLanguageUnknown": "unknown",
         "reviewNoteLanguageKnownHint": "Write in this language if you speak it, otherwise in English.",
-        "reviewNoteLanguageUnknownHint": "English is the best choice."
+        "reviewNoteLanguageUnknownHint": "English is the best choice.",
+        "unsentText": {
+          "title": "Discard unsaved text?",
+          "note": "The unsaved internal note will be lost.",
+          "message": "The unsent message will be lost.",
+          "both": "The unsaved internal note and the unsent message will be lost."
+        }
       },
       "speciesList": {
         "title": "Crop species",
@@ -2642,7 +2648,7 @@
       "localTarget": "Existing project crop",
       "publicTarget": "Crop library entry",
       "confirm": "Link and apply selected values",
-      "inheritance": "General values are inherited by varieties. Local values and varieties are not published; individual overrides remain. Later library changes are offered for review.",
+      "inheritance": "General values are inherited by varieties. Local values and varieties are not published. Later library changes are offered for review.",
       "alreadyLinked": "Already linked",
       "failed": "The link could not be saved. Review the target and values again.",
       "success": "Crop linked.",

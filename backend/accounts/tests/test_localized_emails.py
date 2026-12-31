@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.cache import cache
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -21,8 +22,9 @@ from accounts.email_templates import (
     render_project_role_label,
 )
 from accounts.models import UserProjectSettings
+from accounts.public_identity import get_account_identity_label
 from config.languages import SUPPORTED_LANGUAGE_CODES, resolve_email_language
-from farm.models import ProjectInvitation
+from farm.models import Project, ProjectInvitation, ProjectMembership
 
 User = get_user_model()
 
@@ -314,3 +316,66 @@ class LocalizedAccountEmailTests(APITestCase):
         self._change_email(_create_user('change-plain@example.com'))
 
         self.assertEqual(mail.outbox[-1].subject, EMAIL_CHANGE_SUBJECTS['en'])
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend')
+class ProjectInvitationInviterNameTests(APITestCase):
+    """The invitation names the inviter by display name or email, never by username."""
+
+    USERNAME = 'mariagruber_35e2c0d2'
+    EMAIL = 'maria.gruber@example.com'
+
+    def setUp(self) -> None:
+        cache.clear()
+        self.inviter = User.objects.create_user(
+            username=self.USERNAME, email=self.EMAIL, password=PASSWORD,
+        )
+        self.project = Project.objects.create(name='Garden', slug='garden')
+        ProjectMembership.objects.create(user=self.inviter, project=self.project, role='admin')
+        self.client.force_authenticate(self.inviter)
+
+    def _invitation_body(self, language: str, address: str) -> str:
+        with patch('farm.projects.emails.send_mail', return_value=1) as send:
+            response = self.client.post(
+                f'/openfarmplanner/api/projects/{self.project.id}/invitations/?language={language}',
+                {'email': address, 'role': 'member'},
+                format='json',
+            )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        subject, body = send.call_args.args[:2]
+        self.assertNotIn('\n', subject)
+        self.assertNotIn(self.USERNAME, subject + body)
+        return body
+
+    def _assert_names_inviter(self, expected: str) -> None:
+        for language in SUPPORTED_LANGUAGE_CODES:
+            with self.subTest(language=language):
+                body = self._invitation_body(language, f'{language}-invitee@example.com')
+                self.assertIn(f'\n{expected} ', body)
+
+    def test_invitation_shows_the_display_name(self) -> None:
+        self.inviter.first_name = 'Maria Gruber'
+        self.inviter.save(update_fields=['first_name'])
+
+        self._assert_names_inviter('Maria Gruber')
+
+    def test_invitation_shows_the_email_address_without_a_display_name(self) -> None:
+        self._assert_names_inviter(self.EMAIL)
+
+    def test_line_breaks_in_a_display_name_stay_on_one_line(self) -> None:
+        self.inviter.first_name = 'Maria\r\n\r\nGruber'
+        self.inviter.save(update_fields=['first_name'])
+
+        self._assert_names_inviter('Maria Gruber')
+
+    def test_inviter_without_name_and_email_is_not_named(self) -> None:
+        # Only reachable for accounts created outside registration, e.g. by an operator.
+        User.objects.filter(pk=self.inviter.pk).update(email='')
+        self.inviter.refresh_from_db()
+
+        body = self._invitation_body('en', 'invitee@example.com')
+
+        self.assertIn('\nYou have been invited to OpenFarmPlanner.\n', body)
+
+    def test_missing_account_has_no_label(self) -> None:
+        self.assertEqual(get_account_identity_label(None), '')

@@ -24,9 +24,16 @@ vi.mock('../i18n', async () => {
     'crops:form.nutrientDemand': deCrops.form.nutrientDemand,
     'crops:form.rotationBreakYears': deCrops.form.rotationBreakYears,
   };
+  // The sync summary nests translated parts; echo them so a test can read which were used.
+  const nestedParams: Record<string, string> = {
+    'library.sync.summarySingle': 'part',
+    'library.publicUpdate.summaryApplyWithOwn': 'own',
+  };
   return {
     useTranslation: () => ({
-      t: (key: string) => namespaced[key] ?? key,
+      t: (key: string, params?: Record<string, unknown>) => (key in nestedParams
+        ? `${key}(${String(params?.[nestedParams[key]])})`
+        : namespaced[key] ?? key),
       i18n: { resolvedLanguage: 'de' },
     }),
   };
@@ -376,8 +383,11 @@ describe('CropForm library autocomplete (real BasicInfoSection)', () => {
       expect(screen.getByLabelText('form.growthDurationDays')).toHaveValue(60);
       expect(screen.queryByText('form.publicCropLinkedHint')).not.toBeInTheDocument();
 
-      // The link flow's preselection takes the library value; keep our own.
+      // The link flow's preselection takes the library value and says it replaces the own one; keep our own.
+      const summary = within(dialog).getByTestId('public-crop-sync-summary');
+      expect(summary).toHaveTextContent('library.publicUpdate.summaryReplacesOwn');
       fireEvent.click(within(dialog).getByRole('radio', { name: 'library.linkExisting.keepLocal' }));
+      expect(summary).not.toHaveTextContent('library.publicUpdate.summaryReplacesOwn');
       fireEvent.click(within(dialog).getByRole('button', { name: 'form.publicCropLinkConfirm' }));
 
       await screen.findByText('form.publicCropLinkedHint');

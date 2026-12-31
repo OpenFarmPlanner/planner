@@ -1882,7 +1882,13 @@
         "contributorLanguage": "Idioma configurado: {{language}}",
         "contributorLanguageUnknown": "desconocido",
         "reviewNoteLanguageKnownHint": "Escribe en este idioma si lo dominas; si no, en inglés.",
-        "reviewNoteLanguageUnknownHint": "Lo mejor es escribir en inglés."
+        "reviewNoteLanguageUnknownHint": "Lo mejor es escribir en inglés.",
+        "unsentText": {
+          "title": "¿Descartar el texto sin guardar?",
+          "note": "Se perderá la nota interna sin guardar.",
+          "message": "Se perderá el mensaje sin enviar.",
+          "both": "Se perderán la nota interna sin guardar y el mensaje sin enviar."
+        }
       },
       "speciesList": {
         "title": "Especies de cultivo",
@@ -2717,7 +2723,7 @@
       "localTarget": "Cultivo existente del proyecto",
       "publicTarget": "Entrada de la biblioteca de cultivos",
       "confirm": "Vincular y aplicar los valores elegidos",
-      "inheritance": "Las variedades heredan los valores generales. Los valores locales y las variedades no se publican; se conservan sus valores propios. Los cambios posteriores de la biblioteca se ofrecen para su revisión.",
+      "inheritance": "Las variedades heredan los valores generales. Los valores locales y las variedades no se publican. Los cambios posteriores de la biblioteca se ofrecen para su revisión.",
       "alreadyLinked": "Ya vinculado",
       "failed": "No se ha podido guardar el vínculo. Revisa el destino y los valores de nuevo.",
       "success": "Cultivo vinculado.",

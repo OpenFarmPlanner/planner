@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { ThemeProvider } from '@mui/material/styles';
 import type {
   ContributionMessageEntry,
@@ -203,11 +203,17 @@ const messageThread = (overrides: Partial<ContributorMessageThread> = {}): Contr
   ...overrides,
 });
 
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="location">{`${location.pathname}${location.search}`}</output>;
+}
+
 function renderView(props: Partial<ComponentProps<typeof MyContributionsView>> = {}) {
   return render(
     <ThemeProvider theme={theme}>
       <MemoryRouter>
         <MyContributionsView {...props} />
+        <LocationProbe />
       </MemoryRouter>
     </ThemeProvider>,
   );
@@ -600,6 +606,168 @@ describe('MyContributionsView', () => {
       expect(await within(dialog).findByTestId('contribution-moderator-comment')).toHaveTextContent('Danke für die Beschreibung.');
       expect(within(dialog).queryByTestId('contribution-messages')).not.toBeInTheDocument();
       expect(apiMocks.myContributionMessages).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('an unsent reply (#3390)', () => {
+    const writeReply = async (text = 'Mein Entwurf') => {
+      const user = userEvent.setup();
+      renderView();
+      await user.click(await screen.findByTestId('contribution-open-102'));
+      const dialog = await screen.findByTestId('contribution-detail-dialog');
+      await user.click(await within(dialog).findByRole('button', { name: 'Antworten' }));
+      const field = within(dialog).getByRole('textbox', { name: 'Antwort an die Moderation' });
+      await user.type(field, text);
+      return { user, dialog, field };
+    };
+    const question = () => screen.findByRole('dialog', { name: 'Änderungen verwerfen?' });
+    const questionGone = () => waitFor(() => expect(
+      screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' }),
+    ).not.toBeInTheDocument());
+    const dialogGone = () => waitFor(() => expect(
+      screen.queryByTestId('contribution-detail-dialog'),
+    ).not.toBeInTheDocument());
+    const below = (dialog: HTMLElement) => within(dialog).getByRole('button', { name: 'Abbrechen' });
+    const closeButtons = (dialog: HTMLElement) => within(dialog).getAllByRole('button', { name: 'Schließen' });
+
+    it('asks before "Abbrechen" below the field discards it, and returns to the field', async () => {
+      const { user, dialog, field } = await writeReply();
+
+      await user.click(below(dialog));
+      await user.click(within(await question()).getByRole('button', { name: 'Weiter bearbeiten' }));
+      await questionGone();
+      expect(field).toBeInTheDocument();
+      expect(field).toHaveValue('Mein Entwurf');
+      await waitFor(() => expect(field).toHaveFocus());
+
+      await user.click(below(dialog));
+      await user.click(within(await question()).getByRole('button', { name: 'Verwerfen' }));
+      await questionGone();
+      expect(field).not.toBeInTheDocument();
+
+      await user.click(within(dialog).getByRole('button', { name: 'Antworten' }));
+      expect(within(dialog).getByRole('textbox', { name: 'Antwort an die Moderation' })).toHaveValue('');
+      await user.click(below(dialog));
+      await user.click(closeButtons(dialog)[1]);
+      await dialogGone();
+    });
+
+    it.each(['', '   '])('closes a field holding "%s" at once', async (text) => {
+      const { user, dialog, field } = await writeReply(text || ' {Backspace}');
+
+      await user.click(below(dialog));
+
+      expect(field).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' })).not.toBeInTheDocument();
+    });
+
+    it.each(['Escape', 'the close icon', '"Schließen"'])('asks before %s closes the dialog', async (way) => {
+      const { user, dialog, field } = await writeReply();
+      const leave = async (): Promise<void> => {
+        if (way === 'Escape') await user.keyboard('{Escape}');
+        else await user.click(closeButtons(dialog)[way === 'the close icon' ? 0 : 1]);
+      };
+
+      await leave();
+      await question();
+      // Escape inside the question closes only the question.
+      await user.keyboard('{Escape}');
+      await questionGone();
+      expect(dialog).toBeInTheDocument();
+      expect(field).toBeInTheDocument();
+      expect(field).toHaveValue('Mein Entwurf');
+      await waitFor(() => expect(field).toHaveFocus());
+
+      await leave();
+      await user.click(within(await question()).getByRole('button', { name: 'Verwerfen' }));
+      await dialogGone();
+    });
+
+    it('keeps dialog and text on a click beside the dialog', async () => {
+      const { user, field } = await writeReply();
+
+      await user.click(document.querySelector('.MuiDialog-container') as HTMLElement);
+
+      expect(screen.queryByRole('dialog', { name: 'Änderungen verwerfen?' })).not.toBeInTheDocument();
+      expect(field).toBeInTheDocument();
+      expect(field).toHaveValue('Mein Entwurf');
+    });
+
+    it('closes on a click beside the dialog without text', async () => {
+      const { user } = await writeReply('  ');
+
+      await user.click(document.querySelector('.MuiDialog-container') as HTMLElement);
+
+      await dialogGone();
+    });
+
+    it('asks before the library link leaves the dialog', async () => {
+      const { user, dialog } = await writeReply();
+      const link = within(dialog).getByTestId('contribution-open-library-entry');
+
+      await user.click(link);
+      await user.click(within(await question()).getByRole('button', { name: 'Weiter bearbeiten' }));
+      await questionGone();
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/);
+
+      await user.click(link);
+      await user.click(within(await question()).getByRole('button', { name: 'Verwerfen' }));
+      await dialogGone();
+      expect(screen.getByTestId('location')).toHaveTextContent('/app/crop-library?cropId=7');
+    });
+
+    it('asks before another contribution replaces the shown one', async () => {
+      apiMocks.myContribution.mockResolvedValue({
+        data: { ...PARTIAL_DETAIL, status: 'merged', merged_into: { id: 55, public_crop_label: 'Tomate (Roma)' } },
+      });
+      const { user, dialog, field } = await writeReply();
+
+      await user.click(within(dialog).getByRole('button', { name: 'Zielvorschlag öffnen' }));
+
+      await question();
+      expect(apiMocks.myContribution).not.toHaveBeenCalledWith(55);
+      expect(field).toBeInTheDocument();
+      expect(field).toHaveValue('Mein Entwurf');
+    });
+
+    it('does not ask once the reply was sent', async () => {
+      apiMocks.sendContributionReply.mockResolvedValue({ data: messageThread() });
+      const { user, dialog, field } = await writeReply();
+
+      await user.click(within(dialog).getByRole('button', { name: 'Antwort senden' }));
+      await waitFor(() => expect(field).not.toBeInTheDocument());
+      await user.click(closeButtons(dialog)[1]);
+
+      await dialogGone();
+    });
+
+    it('keeps the text visible when sending fails because the contribution changed', async () => {
+      apiMocks.sendContributionReply.mockRejectedValue(Object.assign(new Error('refused'), {
+        isAxiosError: true,
+        response: { status: 409, data: { code: 'contribution_reply_not_available' } },
+      }));
+      const { user, dialog, field } = await writeReply();
+
+      await user.click(within(dialog).getByRole('button', { name: 'Antwort senden' }));
+
+      await waitFor(() => expect(apiMocks.myContributionMessages).toHaveBeenCalledTimes(2));
+      expect(field).toBeInTheDocument();
+      expect(field).toHaveValue('Mein Entwurf');
+    });
+
+    it('keeps the text visible when reloading the conversation fails', async () => {
+      apiMocks.sendContributionReply.mockRejectedValue(Object.assign(new Error('refused'), {
+        isAxiosError: true,
+        response: { status: 409, data: { code: 'contribution_reply_not_available' } },
+      }));
+      const { user, dialog, field } = await writeReply();
+      apiMocks.myContributionMessages.mockRejectedValue(new Error('offline'));
+
+      await user.click(within(dialog).getByRole('button', { name: 'Antwort senden' }));
+
+      expect(await within(dialog).findByText('Die Nachrichten konnten nicht geladen werden.')).toBeInTheDocument();
+      expect(field).toBeInTheDocument();
+      expect(field).toHaveValue('Mein Entwurf');
     });
   });
 

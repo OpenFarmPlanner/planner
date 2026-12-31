@@ -140,6 +140,8 @@ Resta comunque concreto nelle note interne: possono essere comunicate se qualcun
 
 Con **Fai una domanda** chiedi prima di decidere. La riga mostra **Domanda aperta** e, dopo la risposta, **Risposta ricevuta**. La vista **Nuove risposte** raccoglie questi contributi. Puoi rispondere di nuovo o spuntare la risposta con **Segna come gestito**. Una risposta non cambia né lo stato né i valori. I messaggi hanno al massimo 2000 caratteri e non si possono modificare né eliminare.
 
+**Annulla** sotto un campo di testo scarta la nota o il messaggio; se contiene testo, l’app chiede prima conferma. Anche **Approva**, **Approva in parte**, **Rifiuta** e **Riapri** la chiedono finché una nota non è salvata o un messaggio non è inviato.
+
 ## Correggere una decisione
 
 ### Annullare un’approvazione

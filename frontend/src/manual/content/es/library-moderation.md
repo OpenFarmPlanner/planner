@@ -140,6 +140,8 @@ Aun así, en las notas internas atente a los hechos: se pueden entregar si algui
 
 Con **Hacer una pregunta** consultas antes de decidir. La fila muestra **Pregunta pendiente** y, tras la respuesta, **Respuesta recibida**. La vista **Respuestas nuevas** reúne esas contribuciones. Puedes volver a responder o marcar la respuesta con **Marcar como resuelto**. Una respuesta no cambia el estado ni los valores. Los mensajes tienen como máximo 2000 caracteres y no se pueden editar ni borrar.
 
+**Cancelar** debajo de un campo de texto descarta la nota o el mensaje; si hay texto, la aplicación pregunta antes. **Aprobar**, **Aprobar en parte**, **Rechazar** y **Reabrir** también preguntan mientras haya una nota sin guardar o un mensaje sin enviar.
+
 ## Corregir una decisión
 
 ### Deshacer una aprobación

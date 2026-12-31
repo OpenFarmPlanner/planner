@@ -140,6 +140,8 @@ Trotzdem gilt für interne Notizen: sachlich bleiben, sie können bei einer Date
 
 Mit **Rückfrage stellen** fragst du nach, bevor du entscheidest. Die Zeile zeigt **Rückfrage offen**, nach der Antwort **Antwort erhalten**. Die Ansicht **Neue Antworten** sammelt diese Beiträge. Du kannst weiter antworten oder die Antwort mit **Als erledigt markieren** abhaken. Eine Antwort ändert weder Status noch Werte. Nachrichten haben höchstens 2000 Zeichen und lassen sich nicht bearbeiten oder löschen.
 
+**Abbrechen** unter einem Textfeld verwirft die Notiz oder Nachricht; steht Text darin, fragt die App vorher. Auch **Annehmen**, **Teilweise annehmen**, **Ablehnen** und **Wieder öffnen** fragen nach, solange eine Notiz nicht gespeichert oder eine Nachricht nicht gesendet ist.
+
 ## Eine Entscheidung korrigieren
 
 ### Freigabe rückgängig machen

@@ -1882,7 +1882,13 @@
         "contributorLanguage": "Langue choisie : {{language}}",
         "contributorLanguageUnknown": "inconnue",
         "reviewNoteLanguageKnownHint": "Écrivez dans cette langue si vous la maîtrisez, sinon en anglais.",
-        "reviewNoteLanguageUnknownHint": "L’anglais est préférable."
+        "reviewNoteLanguageUnknownHint": "L’anglais est préférable.",
+        "unsentText": {
+          "title": "Abandonner le texte non enregistré ?",
+          "note": "La note interne non enregistrée sera perdue.",
+          "message": "Le message non envoyé sera perdu.",
+          "both": "La note interne non enregistrée et le message non envoyé seront perdus."
+        }
       },
       "speciesList": {
         "title": "Espèces cultivées",
@@ -2717,7 +2723,7 @@
       "localTarget": "Culture existante du projet",
       "publicTarget": "Fiche du catalogue des cultures",
       "confirm": "Associer et appliquer les valeurs choisies",
-      "inheritance": "Les variétés héritent des valeurs générales. Les valeurs locales et les variétés ne sont pas publiées ; leurs valeurs propres sont conservées. Les changements ultérieurs du catalogue sont proposés pour vérification.",
+      "inheritance": "Les variétés héritent des valeurs générales. Les valeurs locales et les variétés ne sont pas publiées. Les changements ultérieurs du catalogue sont proposés pour vérification.",
       "alreadyLinked": "Déjà associée",
       "failed": "Impossible d’enregistrer l’association. Vérifiez à nouveau la cible et les valeurs.",
       "success": "Culture associée.",
