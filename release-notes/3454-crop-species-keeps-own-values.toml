@@ -1,0 +1,28 @@
+id = "3454-crop-species-keeps-own-values"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Beim Wählen einer Kulturart bleiben deine Werte erhalten, wenn der Eintrag der Kulturbibliothek dafür keinen Wert hat."
+
+[text.en]
+summary = "Choosing a crop species now keeps your values where the crop library entry has none."
+
+[text.fr]
+summary = "Le choix d’une espèce cultivée conserve vos valeurs lorsque la fiche de la bibliothèque de cultures n’en a pas."
+
+[text.es]
+summary = "Al elegir una especie de cultivo se conservan tus valores cuando la ficha de la biblioteca de cultivos no tiene ninguno."
+
+[text.it]
+summary = "Scegliendo una specie coltivata, i tuoi valori restano se la voce della biblioteca delle colture non ne ha."
+
+[text.pt]
+summary = "Ao escolher uma espécie cultivada, os seus valores mantêm-se quando a entrada da biblioteca de culturas não tem nenhum."
+
+[text.nl]
+summary = "Bij het kiezen van een gewassoort blijven je waarden behouden als het item in de gewassenbibliotheek er geen heeft."
+
+[text.sv]
+summary = "När du väljer en växtart behålls dina värden om posten i grödbiblioteket saknar värde för dem."

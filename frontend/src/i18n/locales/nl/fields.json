@@ -385,6 +385,13 @@
       "overlap": "Een ander gewas neemt in dezelfde periode een deel van deze ruimte in.",
       "capacity": "Het bed biedt in deze periode te weinig ruimte voor deze indeling en de andere teeltplannen.",
       "areaFollowsLayout": "Bewerk de begrenzing om de oppervlakte te wijzigen of verwijder de grafische plaatsing.",
+      "needsBed": "Een plantpatroon kan alleen in het bed van een oppervlakteteelt worden geplaatst.",
+      "needsMeasuredBed": "Vul eerst de lengte en breedte van het bed in voordat je een plantpatroon plaatst.",
+      "needsSpacing": "Gegenereerde rijen hebben een plantafstand en een rijafstand nodig.",
+      "doesNotFit": "Met de gekozen afstand en randafstand past er geen hele rij op deze oppervlakte.",
+      "areaNeedsAreaPlan": "Een teelt met vaste rijen wordt als rijen geplaatst. Verwijder de rijen om deze als oppervlakte te plaatsen.",
+      "bedChanged": "Verwijder eerst de plaatsing in de grafische weergave voordat je de teelt naar een ander bed verplaatst.",
+      "rowsFollowLayout": "De rijen van een geplaatst plantpatroon volgen de oppervlakte. Bewerk het plantpatroon of verwijder de grafische plaatsing.",
       "unavailable": "Dit plan kan niet in de grafische weergave worden geplaatst.",
       "corrections": {
         "title": "Dit teeltplan corrigeren?",

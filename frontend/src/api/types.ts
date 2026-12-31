@@ -3661,6 +3661,8 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   row_spacing_m?: string | number | null;
   in_row_spacing_m?: string | number | null;
   row_plant_count?: number | null;
+  /** True when the occupied area of an explicit row plan was entered on purpose (#3355). */
+  row_area_is_explicit?: boolean | null;
   /** Read-only: row count × row length for a plan with explicit rows. */
   planned_row_metres?: number | null;
   /** Optional graphical placement in the bed (#1582); null when unplaced or to remove it. */

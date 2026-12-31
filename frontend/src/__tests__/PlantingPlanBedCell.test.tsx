@@ -41,6 +41,7 @@ const selectedBed: BedPickerOption = bedOptions[2] as BedPickerOption;
 function BedCellHarness({
   editing = false,
   readOnly = false,
+  rotationReadOnly,
   assigned = true,
   rotationStatus = null,
   onSelect = vi.fn().mockResolvedValue(true),
@@ -49,6 +50,7 @@ function BedCellHarness({
 }: {
   editing?: boolean;
   readOnly?: boolean;
+  rotationReadOnly?: boolean;
   assigned?: boolean;
   rotationStatus?: 'conflict' | 'accepted' | 'info' | null;
   onSelect?: (bedId: number, freeAreaSqm: number | null) => Promise<boolean>;
@@ -76,6 +78,7 @@ function BedCellHarness({
           field="bed"
           hasFocus
           readOnly={readOnly}
+          rotationReadOnly={rotationReadOnly}
           editing={editing}
           path={assigned
             ? { locationName: 'Hofgarten', fieldName: 'Frühbeete Nord', name: 'Salat 1' }
@@ -138,6 +141,16 @@ describe('PlantingPlanBedCell', () => {
     render(<BedCellHarness editing readOnly />);
     expect(screen.getByText('Salat 1')).toBeInTheDocument();
     expect(screen.queryByTestId('bed-cell-dropdown-arrow')).not.toBeInTheDocument();
+  });
+
+  it('keeps rotation conflict details reachable when only the bed choice is locked (#3309)', async () => {
+    const user = userEvent.setup();
+    render(<BedCellHarness editing readOnly rotationReadOnly={false} openOnCellClick rotationStatus="conflict" />);
+
+    expect(screen.queryByTestId('bed-cell-dropdown-arrow')).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('rotation-status-button'));
+    expect(screen.getByTestId('rotation-check-panel')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Standort, Parzelle, Beet suchen' })).not.toBeInTheDocument();
   });
 
   it('opens the picker with focus in the search field on single click and keeps it open on a trailing double click without removing scope or selecting a bed', async () => {

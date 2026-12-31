@@ -401,6 +401,13 @@
       "overlap": "Une autre culture occupe une partie de cet espace sur la même période.",
       "capacity": "La surface de la planche est insuffisante pour ce tracé et les autres plans sur cette période.",
       "areaFollowsLayout": "Modifiez l’emprise pour changer la surface ou retirez le placement graphique.",
+      "needsBed": "Un motif de plantation ne peut être placé que dans la planche d’une série en surface.",
+      "needsMeasuredBed": "Indiquez la longueur et la largeur de la planche avant de placer un motif de plantation.",
+      "needsSpacing": "Les rangs générés nécessitent un espacement sur le rang et un espacement entre les rangs.",
+      "doesNotFit": "Aucun rang complet ne tient sur cette surface avec l’espacement et la marge choisis.",
+      "areaNeedsAreaPlan": "Une série avec des rangs définis se place en rangs. Supprimez les rangs pour la placer en surface.",
+      "bedChanged": "Retirez d’abord le placement dans la vue graphique avant de déplacer la série vers une autre planche.",
+      "rowsFollowLayout": "Les rangs d’un motif placé dépendent de sa surface. Modifiez le motif ou retirez le placement graphique.",
       "unavailable": "Ce plan ne peut pas être placé dans le plan graphique.",
       "corrections": {
         "title": "Corriger ce plan de culture ?",

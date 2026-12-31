@@ -205,3 +205,47 @@ test('mobile plan form fills free bed area for blank/max and blocks double-booki
   expect(Number((await (await maxUpdated).json()).area_usage_sqm)).toBe(10);
   await expect(editDialog).toBeHidden();
 });
+
+test('mobile plan form saves a note on an overbooked bed (#3452)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await loginWithDeterministicProject(page, request, 'planting-plans-mobile-overbooked-note', {
+    loginAsAdmin: true,
+  });
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: '2026-01-01', end_date: '2026-12-31',
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Hofgarten' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', { name: 'Nordfeld', location: location.id });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', { name: 'Beet 1', field: field.id, area_sqm: 10 });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Salat',
+    cultivation_type: 'pre_cultivation',
+    cultivation_types: ['pre_cultivation'],
+    row_spacing_m: 0.4,
+    distance_within_row_m: 0.25,
+    propagation_duration_days: 21,
+    growth_duration_days: 40,
+    harvest_duration_days: 20,
+  });
+  // The API accepts the double booking, as the phone form of v1.366.0 did.
+  const createPlan = () => apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+    crop: crop.id, bed: bed.id, season: season.id, planting_date: '2026-05-10', cultivation_type: 'pre_cultivation',
+    area_input_value: 10, area_input_unit: 'M2',
+  });
+  const plan = await createPlan();
+  await createPlan();
+
+  await page.goto('/app/planting-plans');
+  await page.locator(`[data-mobile-card-id="${plan.id}"]`).getByRole('button', { name: /^Aktionen/ }).click();
+  await page.getByRole('menuitem', { name: /Bearbeiten/ }).click();
+  const editDialog = page.getByRole('dialog', { name: 'Anbauplan bearbeiten' });
+  await editDialog.getByRole('textbox', { name: 'Notizen' }).fill('Mulch ausbringen');
+  const updated = page.waitForResponse(
+    (res) => res.url().includes(`/api/planting-plans/${plan.id}/`) && ['PUT', 'PATCH'].includes(res.request().method()),
+  );
+  await editDialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  const saved = await (await updated).json();
+  expect(saved.notes).toBe('Mulch ausbringen');
+  expect(Number(saved.area_usage_sqm)).toBe(10);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});

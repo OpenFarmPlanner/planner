@@ -385,6 +385,31 @@ export function planFormAreaIntent(
 }
 
 /**
+ * Whether the edit form differs from the form as opened in a value the bed's capacity
+ * depends on; an edit of anything else is neither checked nor filled in (#3452).
+ * Of area and plant count only the one entered last counts, as the other follows it.
+ */
+export function planFormAllocationChanged(
+  opened: MobileCreateFormState,
+  form: MobileCreateFormState,
+  lastEdited: LinkedPlanField | null,
+  measurements: Measurements,
+  knownAreasSqm: readonly number[],
+  language?: string,
+): boolean {
+  const date = (text: string) => toIsoDateString(parseEditableDateText(text, language)) ?? text.trim();
+  const values = (state: MobileCreateFormState) => [
+    state.crop, state.bed, state.cultivation_type, state.growing_method, state.planning_type,
+    Boolean(state.records_actual_start), date(state.sowing_date), date(state.planting_date),
+    lastEdited === 'plants_count'
+      ? parseLocalizedNumber(state.plants_count, measurements.locale) ?? state.plants_count.trim()
+      : readPlanArea(state.area_m2, knownAreasSqm, measurements) ?? state.area_m2.trim().toLowerCase(),
+  ];
+  const before = values(opened);
+  return values(form).some((value, index) => value !== before[index]);
+}
+
+/**
  * The area input of an area plan: the field edited last wins, as in the table.
  * `knownAreasSqm`: see `readPlanArea`.
  * `resolvedAutoAreaSqm`: the bed's free area to send when the field is blank or `max`.

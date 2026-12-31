@@ -416,7 +416,7 @@ it('shows a neutral one-click notice for saved mismatched row plans and hides it
   expect(notice).toHaveTextContent('Die belegte Fläche passt nicht zu den Reihen.');
   fireEvent.click(within(notice).getByRole('button', { name: 'Fläche an die Reihen anpassen (24 → 12 m²)' }));
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
-  expect(api.patch).toHaveBeenCalledWith(7, { area_usage_sqm: 12 }, undefined);
+  expect(api.patch).toHaveBeenCalledWith(7, { area_usage_sqm: 12, row_area_is_explicit: false }, undefined);
 });
 
 it('hides the mismatch notice when area matches, spacing is missing, placed in Graphic, or read-only (#3177)', () => {
@@ -463,7 +463,12 @@ it('checks capacity when the one-click mismatch notice enlarges the area (#3177)
   expect(await screen.findByText(/18,00.*m²/)).toBeInTheDocument();
   expect(alert).toBeInTheDocument();
   expect(onSaved).not.toHaveBeenCalled();
-  expect(api.patch).toHaveBeenCalledWith(7, { area_usage_sqm: 24 }, undefined, { checkBedArea: true });
+  expect(api.patch).toHaveBeenCalledWith(
+    7,
+    { area_usage_sqm: 24, row_area_is_explicit: false },
+    undefined,
+    { checkBedArea: true },
+  );
 });
 
 it('shows, accepts and saves rows in feet and inches in a project with US customary units (#3231)', async () => {
@@ -745,3 +750,100 @@ it('formats too-many-plants error in inches and adapts in-row spacing to 0.01 in
   expect(api.patch).not.toHaveBeenCalled();
   expect(plants).toHaveAccessibleDescription('In 3 Reihen mit 6 in Abstand passen höchstens 600 Pflanzen.');
 });
+
+it('remembers a deliberately entered occupied area and suppresses the mismatch notice (#3355)', async () => {
+  const twoRowPlan: PlantingPlanDetail = {
+    ...rowPlan,
+    area_usage_sqm: 12,
+    row_count: 2,
+    row_length_m: '20.00',
+    in_row_spacing_m: '0.300',
+    row_spacing_m: '0.300',
+    crop_row_spacing_m: null,
+    bed_dimensions: { length_m: 20, width_m: 1.2 },
+    bed_area_sqm: 24,
+    row_area_is_explicit: false,
+  };
+  const { onSaved } = renderRows(twoRowPlan);
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  const area = form.getByRole('textbox', { name: 'Belegte Fläche (m²)' });
+  fireEvent.change(area, { target: { value: '15' } });
+  fireEvent.blur(area);
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(api.patch).toHaveBeenLastCalledWith(7, {
+    row_count: 2, row_length_m: 20, in_row_spacing_m: 0.3, row_spacing_m: 0.3,
+    area_usage_sqm: 15, row_area_is_explicit: true,
+  }, undefined, { checkBedArea: true });
+
+  // After reloading with the saved deliberate mark, no mismatch notice appears.
+  const { unmount } = render(
+    <PlantingPlanRows
+      plan={{ ...twoRowPlan, area_usage_sqm: 15, row_area_is_explicit: true }}
+      editable
+      locale="de-DE"
+      onSaved={vi.fn()}
+      onDirtyChange={vi.fn()}
+    />,
+  );
+  expect(screen.queryByTestId('rows-area-mismatch-notice')).not.toBeInTheDocument();
+  unmount();
+});
+
+it('resets the deliberate mark when row count, length or spacing changes, unless re-typed, and keeps it on in-row-only edits (#3355)', async () => {
+  const deliberatePlan: PlantingPlanDetail = {
+    ...rowPlan,
+    area_usage_sqm: 15,
+    row_count: 2,
+    row_length_m: '20.00',
+    in_row_spacing_m: '0.300',
+    row_spacing_m: '0.300',
+    crop_row_spacing_m: null,
+    bed_dimensions: { length_m: 20, width_m: 1.2 },
+    bed_area_sqm: 24,
+    row_area_is_explicit: true,
+  };
+
+  // 1. In-row-only change keeps area and omits row_area_is_explicit so the mark stays true.
+  const first = renderRows(deliberatePlan);
+  expect(screen.queryByTestId('rows-area-mismatch-notice')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  let form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  fireEvent.change(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' }), { target: { value: '25' } });
+  fireEvent.blur(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' }));
+  expect(form.getByRole('textbox', { name: 'Belegte Fläche (m²)' })).toHaveValue('15');
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(first.onSaved).toHaveBeenCalled());
+  expect(api.patch).toHaveBeenLastCalledWith(7, {
+    row_count: 2, row_length_m: 20, in_row_spacing_m: 0.25, row_spacing_m: 0.3,
+  }, undefined);
+
+  // 2. Changing row count recalculates area and clears row_area_is_explicit.
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  fireEvent.change(form.getByRole('textbox', { name: 'Reihenanzahl' }), { target: { value: '3' } });
+  expect(form.getByRole('textbox', { name: 'Belegte Fläche (m²)' })).toHaveValue('18');
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(first.onSaved).toHaveBeenCalledTimes(2));
+  expect(api.patch).toHaveBeenLastCalledWith(7, {
+    row_count: 3, row_length_m: 20, in_row_spacing_m: 0.3, row_spacing_m: 0.3,
+    area_usage_sqm: 18, row_area_is_explicit: false,
+  }, undefined, { checkBedArea: true });
+
+  // 3. Changing row count and typing a new custom area in the same save marks it deliberate again.
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  fireEvent.change(form.getByRole('textbox', { name: 'Reihenanzahl' }), { target: { value: '3' } });
+  const area = form.getByRole('textbox', { name: 'Belegte Fläche (m²)' });
+  fireEvent.change(area, { target: { value: '20' } });
+  fireEvent.blur(area);
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(first.onSaved).toHaveBeenCalledTimes(3));
+  expect(api.patch).toHaveBeenLastCalledWith(7, {
+    row_count: 3, row_length_m: 20, in_row_spacing_m: 0.3, row_spacing_m: 0.3,
+    area_usage_sqm: 20, row_area_is_explicit: true,
+  }, undefined, { checkBedArea: true });
+});
+

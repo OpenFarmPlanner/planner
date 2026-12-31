@@ -568,17 +568,28 @@ erDiagram
   beside the rows is narrower than one row spacing, the rows count as filling
   that side of the bed, and the result never exceeds the measured bed area.
   Without a known row spacing the area stays unchanged. A manually entered area
-  wins until row count, row length or row spacing changes again. Opening the
+  wins until row count, row length or row spacing changes again, and is stored
+  with `row_area_is_explicit = True` (#3355; nullable boolean column, default
+  `False`) so the plan details do not question it with a mismatch notice after
+  saving or reloading. Typing an occupied area for an explicit row plan in the
+  planting-plan table, mobile form or API without changing row count, row
+  length or row spacing sets the same mark. Changing only in-row spacing,
+  `row_plant_count` (without changing row length) or unrelated fields preserves
+  both the area and the mark; changing row count, row length or row spacing
+  clears the mark unless a new custom area is entered in the same save;
+  removing rows or placing the plan in Graphic clears it as well. Opening the
   editor, cancelling, saving only a new in-row spacing, or accepting an
   unchanged suggestion leaves the area alone. Rows and area are saved together
   in one request; an enlargement runs the bed capacity check
-  (`check_bed_area=true`). For saved plans whose stored area differs from the
-  rows rule, the plan details show a neutral suggestion with a one-click button
-  to save only the calculated area (leaving rows, spacings and plant count
+  (`check_bed_area=true`). For saved plans without the mark whose stored area
+  differs from the rows rule (legacy plans from before #3177/#3355), the plan
+  details keep the neutral suggestion with a one-click button to save the
+  calculated area and clear the mark (leaving rows, spacings and plant count
   unchanged). Existing plans are never recalculated automatically.
   The table shows a row plan's count exactly and read-only (`≈` marks only the
-  area estimate) and still lets the grower edit the area directly; a duplicate
-  keeps its source's rows. Removing the rows (`row_count: null`) first previews
+  area estimate) and still lets the grower edit the area directly; duplicated
+  plans and copied seasons keep `row_area_is_explicit` together with the rows
+  and area. Removing the rows (`row_count: null`) first previews
   the area estimate (`area_estimate_plants_count`).
   An explicit row plan may additionally store a fixed total plant count in the
   optional `row_plant_count` column (#3407; null calculates from

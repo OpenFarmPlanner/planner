@@ -79,4 +79,43 @@ describe('save diagnostics registry', () => {
       expect(send).not.toHaveBeenCalled();
     },
   );
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'localizes every crop-layout rejection code without sending an incident in %s (#3309)',
+    async language => {
+      const layoutCodes = [
+        'layout_needs_bed',
+        'layout_needs_measured_bed',
+        'layout_outside_bed',
+        'layout_needs_spacing',
+        'layout_does_not_fit',
+        'layout_area_needs_area_plan',
+        'layout_bed_changed',
+        'layout_rows_follow_layout',
+      ] as const;
+      await loadLanguages([language]);
+      const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+      const tGrid = i18n.getFixedT(language, 'common');
+      const tPlan = i18n.getFixedT(language, ['plantingPlans', 'common', 'fields']);
+      const unresolvedSave = tGrid('common:errors.unresolvedSave');
+
+      for (const code of layoutCodes) {
+        const error = {
+          isAxiosError: true,
+          response: {
+            status: 400,
+            data: { code, detail: 'Raw backend English layout detail.' },
+          },
+        };
+        for (const [operation, t] of [['grid_save', tGrid], ['plan_save', tPlan]] as const) {
+          const shown = extractApiErrorMessage(error, t, 'fallback', operation);
+          expect(shown, `${language} ${operation} ${code}`).toBeTruthy();
+          expect(shown, `${language} ${operation} ${code}`).not.toBe('fallback');
+          expect(shown, `${language} ${operation} ${code}`).not.toBe(unresolvedSave);
+          expect(shown, `${language} ${operation} ${code}`).not.toContain('Raw backend English');
+        }
+      }
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
 });
