@@ -1,0 +1,28 @@
+id = "3406-growing-areas-measurement-dialog-cancel"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Ein Klick oder Tippen auf Abbrechen schließt den Maßänderungsdialog in den Anbauflächen dauerhaft, statt ihn sofort erneut zu öffnen."
+
+[text.en]
+summary = "Clicking or tapping Cancel in the Growing areas measurement dialog now closes it permanently instead of immediately reopening it."
+
+[text.fr]
+summary = "Cliquer ou appuyer sur Annuler dans la fenêtre de modification des dimensions la ferme désormais définitivement au lieu de la rouvrir aussitôt."
+
+[text.es]
+summary = "Hacer clic o tocar en Cancelar en el diálogo de cambio de medidas ahora lo cierra de forma definitiva en lugar de volver a abrirlo al instante."
+
+[text.it]
+summary = "Un clic o un tocco su Annulla nella finestra di modifica delle misure ora la chiude definitivamente invece di riaprirla subito."
+
+[text.pt]
+summary = "Clicar ou tocar em Cancelar na janela de alteração de medidas agora fecha-a definitivamente em vez de a voltar a abrir de imediato."
+
+[text.nl]
+summary = "Klikken of tikken op Annuleren in het dialoogvenster voor het wijzigen van maten sluit het nu definitief in plaats van het direct opnieuw te openen."
+
+[text.sv]
+summary = "Ett klick eller tryck på Avbryt i dialogrutan för att ändra mått stänger den nu permanent i stället för att genast öppna den igen."

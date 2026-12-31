@@ -3,6 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRef, useCallback, useLayoutEffect } from 'react';
 import type { HierarchyRow } from '../utils/types';
 import { useHierarchyKeyboard } from '../hooks/useHierarchyKeyboard';
+import {
+  registerGeometryChangeHandler,
+  requestGeometryChange,
+} from '../geometryChange/geometryChangeBridge';
+import type { GeometryPreviewRequired } from '../../../api/types';
 
 const ROWS: HierarchyRow[] = [
   { id: 'loc-1', type: 'location', level: 0, name: 'Hofacker', hasChildren: true },
@@ -742,6 +747,35 @@ describe('pointer outside the table', () => {
     pointerDown(control, 'touchstart', 400, 120);
 
     expect(discardActiveRowEdit).not.toHaveBeenCalled();
+  });
+
+  it('ignores pointer down inside ARIA dialogs and while a geometry change decision is open (#3406)', async () => {
+    const { discardActiveRowEdit } = setup();
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    const cancelButton = document.createElement('button');
+    dialog.append(cancelButton);
+    document.body.append(dialog);
+
+    pointerDown(cancelButton, 'mousedown', 400, 120);
+    pointerDown(cancelButton, 'touchstart', 400, 120);
+    expect(discardActiveRowEdit).not.toHaveBeenCalled();
+
+    let finishDecision!: (result: boolean) => void;
+    const unregister = registerGeometryChangeHandler(() => new Promise<boolean>((resolve) => {
+      finishDecision = resolve;
+    }));
+    const pendingDecision = requestGeometryChange({} as GeometryPreviewRequired);
+    try {
+      const outside = document.createElement('div');
+      document.body.append(outside);
+      pointerDown(outside, 'mousedown', 400, 120);
+      expect(discardActiveRowEdit).not.toHaveBeenCalled();
+    } finally {
+      finishDecision(false);
+      await pendingDecision;
+      unregister();
+    }
   });
 
   it('treats a pointer down with no mounted wrapper as outside', () => {

@@ -24,6 +24,25 @@ export const GRID_VIEW_CONTROL_AND_PORTAL_SELECTOR = [
   '.MuiDataGrid-menu',
 ].join(', ');
 
+export const DIALOG_INTERACTION_SELECTOR = '.MuiDialog-root, [role="dialog"], [role="alertdialog"]';
+
+export const isGridViewControlTarget = (target: unknown): boolean => (
+  target instanceof Element && target.closest('[data-grid-view-control]') !== null
+);
+
+export const isDialogInteractionTarget = (target: unknown): boolean => (
+  target instanceof Element && target.closest(DIALOG_INTERACTION_SELECTOR) !== null
+);
+
+/**
+ * A pointer/click event answering a dialog opened by a row's own save (a
+ * choice, geometry preview, or validation) lands outside the row; like the
+ * pointer guard, it is not a row exit.
+ */
+export const isDialogInteraction = (event: unknown): boolean => (
+  isDialogInteractionTarget((event as { target?: unknown } | null)?.target)
+);
+
 const BLOCKING_ESCAPE_OVERLAY_SELECTOR = [
   '[role="dialog"]',
   '[role="alertdialog"]',
