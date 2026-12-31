@@ -2954,11 +2954,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     setMobileFieldErrors({});
     setMobileInvalidFocusSeq(0);
     setMobileEditId(null);
-    setMobileCreateForm(buildMobileCreateForm(prefill));
+    setMobileCreateForm(buildMobileCreateForm(prefill, findPlanCrop(crops, String(prefill?.cropId))));
     setMobileLastEditedField(null);
     resetRotationAcceptance(null, "");
     setIsMobileCreateOpen(true);
-  }, [resetRotationAcceptance]);
+  }, [crops, resetRotationAcceptance]);
 
   const closeMobileCreateDialog = (): void => {
     setIsMobileCreateOpen(false);
@@ -2983,7 +2983,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (initialSelection.cropId === null && initialSelection.bedId === null) {
       return;
     }
-    if (initialSelection.bedId !== null && beds.length === 0) {
+    if ((initialSelection.bedId !== null && beds.length === 0)
+      || (initialSelection.cropId !== null && crops.length === 0)) {
       return;
     }
     openMobileCreateDialog({
@@ -2991,7 +2992,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       bedId: initialSelection.bedId,
     });
     mobilePrefillHandledRef.current = true;
-  }, [isMobile, initialSelection.cropId, initialSelection.bedId, beds.length, openMobileCreateDialog]);
+  }, [isMobile, initialSelection.cropId, initialSelection.bedId, beds.length, crops.length, openMobileCreateDialog]);
 
   const openMobileActionMenu = (
     event: ReactMouseEvent<HTMLElement>,
@@ -3738,6 +3739,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       crop: String(row.crop ?? ""),
       bed: getHistoricalAreaKind(row) ? "" : String(row.bed ?? ""),
       cultivation_type: (row.cultivation_type as PlanCultivationType) || "",
+      picked_cultivation_type: normalizeCultivationType(row.cultivation_type),
       growing_method: String(toGrowingMethodId(row.growing_method) ?? ""),
       planning_type: isPlanningType(row.planning_type) ? row.planning_type : "",
       sowing_date: formatEditableDate(getRowSowingSchedule(row)?.sowingDate ?? null, uiLanguage),

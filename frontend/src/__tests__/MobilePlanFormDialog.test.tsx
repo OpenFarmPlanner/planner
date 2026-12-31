@@ -6,7 +6,7 @@ import type { TFunction } from "i18next";
 
 import { MobilePlanFormDialog } from "../components/planting-plans/MobilePlanFormDialog";
 import { planFormHarvestStart, plantingDateFromHarvestStart, validatePlanForm, type PlanFormField, type PlanFormFieldErrors } from "../pages/planFormRules";
-import type { MobileCreateFormState } from "../pages/plantingPlansUtils";
+import { buildMobileCreateForm, type MobileCreateFormState } from "../pages/plantingPlansUtils";
 import type { Crop, PlantingPlan } from "../api/types";
 import { planPlantDensity } from "../planting-plans/plantDensity";
 import { harvestStartLockText } from "../planting-plans/plantingPlanLockedCells";
@@ -45,7 +45,11 @@ const onionCrop: Crop = {
     { ...methodFields, id: 42, name: "Pflanzzwiebel", cultivation_type: "pre_cultivation", propagation_duration_days: 50 },
   ],
 };
-const crops: Crop[] = [anzuchtCrop, anzuchtCropWithoutDuration, directCrop, onionCrop];
+const inheritingVariety: Crop = {
+  id: 5, name: "Karotte", variety: "Nantaise", cultivation_type: "", cultivation_types: [],
+  effective_values: { cultivation_type: "direct_sowing", cultivation_types: ["direct_sowing"] },
+};
+const crops: Crop[] = [anzuchtCrop, anzuchtCropWithoutDuration, directCrop, onionCrop, inheritingVariety];
 
 const findCrop = (form: MobileCreateFormState): Crop | undefined =>
   crops.find((item) => item.id === Number(form.crop));
@@ -111,6 +115,7 @@ function renderDialog(
     plan?: PlantingPlan;
     placementParcelId?: number;
     getRecommendedPeriodHints?: ComponentProps<typeof MobilePlanFormDialog>["getRecommendedPeriodHints"];
+    isEdit?: boolean;
   } = {},
 ) {
   const onSubmitSpy = options.onSubmit ?? vi.fn();
@@ -159,7 +164,7 @@ function renderDialog(
     return (
       <MobilePlanFormDialog
         open
-        isEdit={false}
+        isEdit={options.isEdit ?? false}
         form={currentForm}
         setForm={setForm}
         error={options.error ?? ""}
@@ -171,6 +176,7 @@ function renderDialog(
           { value: "2", label: "Mystery" },
           { value: "3", label: "Karotte" },
           { value: "4", label: "Zwiebel" },
+          { value: "5", label: "Möhre (Nantaise)" },
         ]}
         findCrop={(cropId) => crops.find((item) => item.id === Number(cropId))}
         cropHelperText={options.cropHelperText}
@@ -463,7 +469,9 @@ describe("MobilePlanFormDialog", () => {
       fireEvent.change(field("Erntebeginn"), { target: { value: "10.08.2026" } });
       await choose("Zwiebel", "Tomate (Moneymaker)");
       expect(field("Erntebeginn")).toHaveValue("10.08.2026");
-      expect(field("Aussaattermin")).toHaveValue("11.06.2026");
+      // Tomate is raised on the farm, so it takes that type and its own sowing date (#3311).
+      expect(field("Pflanztermin")).toHaveValue("11.06.2026");
+      expect(field("Aussaattermin")).toHaveValue("22.05.2026");
 
       await choose("Tomate (Moneymaker)", "Karotte");
       expect(field("Aussaattermin")).toHaveValue("11.06.2026");
@@ -731,5 +739,89 @@ describe("MobilePlanFormDialog", () => {
 
     await user.click(screen.getByRole("button", { name: "Hinzufügen" }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  describe("preselected cultivation type (#3311)", () => {
+    const emptyForm: MobileCreateFormState = { ...buildMobileCreateForm(), bed: "101" };
+    const typeField = () => screen.getByRole("combobox", { name: "Anbauart" });
+    const choose = async (user: ReturnType<typeof userEvent.setup>, field: string, option: string) => {
+      await user.click(screen.getByRole("combobox", { name: field }));
+      await user.click(screen.getByRole("option", { name: option }));
+    };
+
+    it("opens empty, without a type or a message about a propagation duration", () => {
+      renderDialog(emptyForm);
+      expect(typeField()).not.toHaveTextContent(/Vorkultur|Direktsaat/);
+      expect(screen.queryByText(/keine Anzuchtdauer/)).not.toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Aussaattermin" })).toBeDisabled();
+    });
+
+    it("shows no propagation message for a type picked before the crop", async () => {
+      const user = userEvent.setup();
+      renderDialog(emptyForm);
+      await choose(user, "Anbauart", "Vorkultur");
+      expect(screen.queryByText(/keine Anzuchtdauer/)).not.toBeInTheDocument();
+    });
+
+    it("does not mirror a planting date into the sowing date before the crop is chosen", async () => {
+      const user = userEvent.setup();
+      renderDialog(emptyForm);
+      await user.type(screen.getByRole("textbox", { name: "Pflanztermin" }), "01.05.2026");
+      expect(screen.getByRole("textbox", { name: "Aussaattermin" })).toHaveValue("");
+    });
+
+    it("keeps the typed date as the sowing date of a crop that is only sown directly", async () => {
+      const user = userEvent.setup();
+      renderDialog(emptyForm);
+      await user.type(screen.getByRole("textbox", { name: "Pflanztermin" }), "01.05.2026");
+      await choose(user, "Kultur (Sorte)", "Karotte");
+      expect(typeField()).toHaveTextContent("Direktsaat");
+      expect(screen.getByRole("textbox", { name: "Aussaattermin" })).toBeEnabled();
+      expect(screen.getByRole("textbox", { name: "Aussaattermin" })).toHaveValue("01.05.2026");
+    });
+
+    it("selects the default a variety inherits", async () => {
+      const user = userEvent.setup();
+      renderDialog(emptyForm);
+      await choose(user, "Kultur (Sorte)", "Möhre (Nantaise)");
+      expect(typeField()).toHaveTextContent("Direktsaat");
+    });
+
+    it("replaces a preselected type with the next crop's default", async () => {
+      const user = userEvent.setup();
+      renderDialog(emptyForm);
+      await choose(user, "Kultur (Sorte)", "Karotte");
+      expect(typeField()).toHaveTextContent("Direktsaat");
+      await choose(user, "Kultur (Sorte)", "Zwiebel");
+      expect(typeField()).toHaveTextContent("Vorkultur");
+    });
+
+    it("keeps a picked type the next crop offers, and else selects its default", async () => {
+      const user = userEvent.setup();
+      renderDialog(emptyForm);
+      await choose(user, "Kultur (Sorte)", "Zwiebel");
+      await choose(user, "Anbauart", "Direktsaat · ohne Verfahren");
+      await choose(user, "Kultur (Sorte)", "Karotte");
+      expect(typeField()).toHaveTextContent("Direktsaat");
+      await choose(user, "Kultur (Sorte)", "Zwiebel");
+      expect(typeField()).toHaveTextContent("Direktsaat");
+      await choose(user, "Kultur (Sorte)", "Tomate (Moneymaker)");
+      expect(typeField()).toHaveTextContent("Vorkultur");
+    });
+
+    it("keeps picked bought-in plants with a crop that is only sown directly", async () => {
+      const user = userEvent.setup();
+      renderDialog(emptyForm);
+      await choose(user, "Anbauart", "Pflanzung mit gekauften Pflanzen");
+      await choose(user, "Kultur (Sorte)", "Karotte");
+      expect(typeField()).toHaveTextContent("Pflanzung mit gekauften Pflanzen");
+    });
+
+    it("leaves the stored type of a plan being edited when its crop changes", async () => {
+      const user = userEvent.setup();
+      renderDialog(initialForm, { isEdit: true });
+      await choose(user, "Kultur (Sorte)", "Karotte");
+      expect(typeField()).toHaveTextContent("Vorkultur");
+    });
   });
 });

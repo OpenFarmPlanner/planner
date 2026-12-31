@@ -10,6 +10,8 @@ A planting plan sets which crop grows in which bed and when. You plan in three v
 
 Right-click to duplicate a planting plan, for example for a succession sowing. The search field and **Filter** find individual entries again.
 
+On a phone, the form for a new planting plan preselects the **cultivation type** along with the crop. A type you pick yourself stays when you change the crop, if the new crop offers it.
+
 Each planting plan has its own **Planning type**, initially that of its crop. Show the **Planning type** column through **Columns** to change it or filter by it; on a phone you choose it in the plan form. You can change it only in the season the plan was created in and as long as no harvest is recorded. When you choose a crop, the row shows its planning type; a type you pick yourself stays until you change the crop.
 
 If the crop offers [growing methods](manual:crops), choose one under **Cultivation type**, in the table or in the plan form, for example “Direct sowing · Seed onion”. The plan then uses the method's cultivation type, durations, spacings and seasonal time windows; calculated dates are recalculated, harvest dates you entered stay. An entry with “no method” uses the crop's values. Switching to a crop that does not have the method removes it.
