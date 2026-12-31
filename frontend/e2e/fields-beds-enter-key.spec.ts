@@ -216,4 +216,116 @@ test.describe('fields-beds Enter key behavior', () => {
       await expect(reloadedRow.locator('[data-field="light_condition"]')).toContainText(/\S/);
     });
   }
+
+  test('Enter without a name on a new parcel keeps the row open with an error and preserves the location (#3316)', async ({ page }) => {
+    const locationRow = page.locator('[role="row"][data-id^="location-"]').first();
+    const originalLocationName = (await locationRow.locator('[data-testid="hierarchy-name-text"]').innerText()).trim();
+    expect(originalLocationName).not.toBe('');
+    const writes = collectGrowingAreaWrites(page);
+
+    await startNewFieldFromLocationRow(page);
+    const editingRow = page.locator('.MuiDataGrid-row--editing');
+    const nameCell = editingRow.locator('[data-field="name"]');
+    const nameInput = nameCell.locator('input');
+    await expect(nameInput).toBeFocused({ timeout: 5000 });
+
+    await page.keyboard.press('Enter');
+
+    await expect(editingRow).toHaveCount(1);
+    await expect(nameCell).toHaveClass(/ofp-cell-save-error/);
+    await expect(nameCell).toHaveAttribute('aria-invalid', 'true');
+    await expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByRole('alert').filter({ hasText: 'Name ist ein Pflichtfeld' })).toBeVisible();
+    await expect(nameInput).toBeFocused();
+
+    await page.keyboard.type('Nordfeld');
+    await page.keyboard.press('Enter');
+
+    await expect(editingRow).toHaveCount(0, { timeout: 5000 });
+    await expect(page.getByRole('alert').filter({ hasText: 'Name ist ein Pflichtfeld' })).toHaveCount(0);
+    await expect(page.locator('[role="row"][data-id^="field-"]').filter({ hasText: 'Nordfeld' })).toHaveCount(1, { timeout: 5000 });
+    await expect(locationRow.locator('[data-testid="hierarchy-name-text"]')).toHaveText(originalLocationName);
+    expect(writes.bodies).toEqual([]);
+  });
+
+  test('Enter without a name on a new bed keeps the row open with an error and preserves the parcel (#3316)', async ({ page }) => {
+    await createFieldWithoutDimensions(page, 'ParzelleOhneBeet');
+    const fieldRow = page.locator('[role="row"][data-id^="field-"]').filter({ hasText: 'ParzelleOhneBeet' }).first();
+    const writes = collectGrowingAreaWrites(page);
+
+    await fieldRow.hover();
+    await fieldRow.getByRole('button', { name: 'Beet für diese Parzelle hinzufügen' }).click();
+    const editingRow = page.locator('.MuiDataGrid-row--editing');
+    const nameCell = editingRow.locator('[data-field="name"]');
+    const nameInput = nameCell.locator('input');
+    await expect(nameInput).toBeFocused({ timeout: 5000 });
+
+    await page.keyboard.press('Enter');
+
+    await expect(editingRow).toHaveCount(1);
+    await expect(nameCell).toHaveClass(/ofp-cell-save-error/);
+    await expect(nameCell).toHaveAttribute('aria-invalid', 'true');
+    await expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByRole('alert').filter({ hasText: 'Name ist ein Pflichtfeld' })).toBeVisible();
+    await expect(nameInput).toBeFocused();
+
+    await page.keyboard.type('Beet-Neu-1');
+    await page.keyboard.press('Enter');
+
+    await expect(editingRow).toHaveCount(0, { timeout: 5000 });
+    await expect(page.getByRole('alert').filter({ hasText: 'Name ist ein Pflichtfeld' })).toHaveCount(0);
+    await expect(page.locator('[role="row"][data-id]').filter({ hasText: 'Beet-Neu-1' })).toHaveCount(1, { timeout: 5000 });
+    await expect(fieldRow.locator('[data-testid="hierarchy-name-text"]')).toHaveText('ParzelleOhneBeet');
+    expect(writes.bodies).toEqual([]);
+  });
+
+  test('Escape discards a new parcel row and typing afterwards does not edit the location (#3316)', async ({ page }) => {
+    const locationRow = page.locator('[role="row"][data-id^="location-"]').first();
+    const originalLocationName = (await locationRow.locator('[data-testid="hierarchy-name-text"]').innerText()).trim();
+    const rowCountBefore = await page.locator('[role="row"][data-id]').count();
+    const writes = collectGrowingAreaWrites(page);
+
+    await startNewFieldFromLocationRow(page);
+    await expect(page.locator('.MuiDataGrid-row--editing input[type="text"]').first()).toBeFocused({ timeout: 5000 });
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0, { timeout: 5000 });
+    await expect(page.locator('[role="row"][data-id]')).toHaveCount(rowCountBefore);
+
+    // Wait a tick for MUI's debounced rowsSet focus cleanup, then type as if naming the parcel.
+    await page.waitForTimeout(100);
+    await page.keyboard.type('Nordfeld');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
+    await expect(locationRow.locator('[data-testid="hierarchy-name-text"]')).toHaveText(originalLocationName);
+    await expect(page.locator('[role="row"][data-id]')).toHaveCount(rowCountBefore);
+    expect(writes.bodies).toEqual([]);
+  });
+
+  test('Escape discards a new bed row and typing afterwards does not edit the parcel (#3316)', async ({ page }) => {
+    await createFieldWithoutDimensions(page, 'ParzelleBleibt');
+    const fieldRow = page.locator('[role="row"][data-id^="field-"]').filter({ hasText: 'ParzelleBleibt' }).first();
+    const rowCountBefore = await page.locator('[role="row"][data-id]').count();
+    const writes = collectGrowingAreaWrites(page);
+
+    await fieldRow.hover();
+    await fieldRow.getByRole('button', { name: 'Beet für diese Parzelle hinzufügen' }).click();
+    await expect(page.locator('.MuiDataGrid-row--editing input[type="text"]').first()).toBeFocused({ timeout: 5000 });
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0, { timeout: 5000 });
+    await expect(page.locator('[role="row"][data-id]')).toHaveCount(rowCountBefore);
+
+    await page.waitForTimeout(100);
+    await page.keyboard.type('Beet-Verworfen');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
+    await expect(fieldRow.locator('[data-testid="hierarchy-name-text"]')).toHaveText('ParzelleBleibt');
+    await expect(page.locator('[role="row"][data-id]')).toHaveCount(rowCountBefore);
+    expect(writes.bodies).toEqual([]);
+  });
 });

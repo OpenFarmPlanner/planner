@@ -102,6 +102,7 @@ type Harness = {
   setDraftValidationWarning: Mock;
   saveBed: Mock;
   onUnsavedMissingName: Mock;
+  onNewRowDiscarded: Mock;
 };
 
 // The hook takes React state setters, so the harness applies each updater to a
@@ -127,6 +128,7 @@ const setup = (overrides: Partial<Harness> = {}) => {
     setDraftValidationWarning: vi.fn(),
     saveBed: vi.fn(),
     onUnsavedMissingName: vi.fn(),
+    onNewRowDiscarded: vi.fn(),
     ...overrides,
   };
 
@@ -163,6 +165,7 @@ const setup = (overrides: Partial<Harness> = {}) => {
     setDraftValidationWarning: harness.setDraftValidationWarning,
     saveBed: harness.saveBed,
     onUnsavedMissingName: harness.onUnsavedMissingName,
+    onNewRowDiscarded: harness.onNewRowDiscarded,
     t,
   }));
 
@@ -671,6 +674,7 @@ describe('discardRowEdit', () => {
 
     expect(harness.fields).toHaveLength(0);
     expect(harness.setDraftValidationWarning).toHaveBeenCalledWith('');
+    expect(harness.onNewRowDiscarded).toHaveBeenCalledWith('field--1');
   });
 
   it('keeps a partially filled new bed and warns about the missing name', () => {
@@ -684,6 +688,7 @@ describe('discardRowEdit', () => {
     expect(harness.setDraftValidationWarning).toHaveBeenCalledWith(
       'Zeile wurde nicht gespeichert, da der Name fehlt.',
     );
+    expect(harness.onNewRowDiscarded).not.toHaveBeenCalled();
   });
 
   it('drops a partially filled new bed anyway when forced', () => {
@@ -693,6 +698,7 @@ describe('discardRowEdit', () => {
     act(() => result.current.discardRowEdit(-1, { force: true }));
 
     expect(harness.beds).toHaveLength(0);
+    expect(harness.onNewRowDiscarded).toHaveBeenCalledWith(-1);
   });
 
   it('leaves a saved row in place, only exiting edit mode', () => {
@@ -702,6 +708,7 @@ describe('discardRowEdit', () => {
     act(() => result.current.discardRowEdit(1));
 
     expect(harness.beds).toHaveLength(1);
+    expect(harness.onNewRowDiscarded).not.toHaveBeenCalled();
     expect(harness.rowModesModel[1]).toEqual({
       mode: GridRowModes.View,
       ignoreModifications: true,

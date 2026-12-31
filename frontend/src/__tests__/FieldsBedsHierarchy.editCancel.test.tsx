@@ -30,6 +30,7 @@ const {
   locationUpdateMock,
   mockUseNavigationBlocker,
   mockDrafts,
+  mockSetCellFocus,
 } = vi.hoisted(() => ({
   bedBulkCreateMock: vi.fn(),
   bedCreateMock: vi.fn(),
@@ -47,6 +48,7 @@ const {
   locationUpdateMock: vi.fn(),
   mockUseNavigationBlocker: vi.fn(),
   mockDrafts: new Map<string, Record<string, unknown>>(),
+  mockSetCellFocus: vi.fn(),
 }));
 
 vi.mock('../i18n', () => ({
@@ -121,6 +123,7 @@ vi.mock('@mui/x-data-grid', async () => {
   const useGridApiRef = vi.fn(() => ({
     current: {
       getRowWithUpdatedValues: (id: string | number) => mockDrafts.get(String(id)) ?? null,
+      setCellFocus: mockSetCellFocus,
     },
   }));
 
@@ -128,6 +131,7 @@ vi.mock('@mui/x-data-grid', async () => {
     apiRef,
     columns,
     columnVisibilityModel,
+    getCellClassName,
     onColumnVisibilityModelChange,
     isCellEditable,
     onCellClick,
@@ -144,11 +148,13 @@ vi.mock('@mui/x-data-grid', async () => {
         getCellParams?: (id: string | number, field: string) => unknown;
         getRowWithUpdatedValues?: (id: string | number, field: string) => unknown;
         isCellEditable?: (params: unknown) => boolean;
+        setCellFocus?: (id: string | number, field: string) => void;
         stopRowEditMode?: (params: { id: string | number }) => void;
       };
     };
     columns: GridColDef[];
     columnVisibilityModel?: Record<string, boolean>;
+    getCellClassName?: (params: { id: string | number; field: string; isEditable: boolean; row: Record<string, unknown> }) => string;
     onColumnVisibilityModelChange?: (model: Record<string, boolean>) => void;
     isCellEditable?: (params: { row: Record<string, unknown>; field: string }) => boolean;
     onCellClick?: (params: { id: string | number; field: string; isEditable: boolean; row: Record<string, unknown> }) => void;
@@ -179,6 +185,7 @@ vi.mock('@mui/x-data-grid', async () => {
       }
 
       apiRef.current.getRowWithUpdatedValues = (id: string | number) => mockDrafts.get(String(id)) ?? null;
+      apiRef.current.setCellFocus = mockSetCellFocus;
       apiRef.current.getCellParams = (id: string | number, field: string) => {
         const row = rows.find((candidate) => String(candidate.id) === String(id));
         return row ? { id: row.id, field, row } : null;
@@ -214,10 +221,12 @@ vi.mock('@mui/x-data-grid', async () => {
         {rows.map((row) => {
           const rowMode = rowModesModel[row.id] ?? rowModesModel[String(row.id)];
           const mode = rowMode?.mode ?? GridRowModes.View;
+          const nameCellClass = getCellClassName?.({ id: row.id, field: 'name', isEditable: true, row }) ?? '';
           return (
             <div data-id={String(row.id)} data-testid={`row-${row.id}`} key={String(row.id)} role="row">
               <span data-testid={`mode-${row.id}`}>{mode}</span>
               <span data-testid={`focus-field-${row.id}`}>{rowMode?.fieldToFocus ?? ''}</span>
+              <span data-testid={`name-cell-class-${row.id}`}>{nameCellClass}</span>
               {columns.map((column) => {
                 const editable = Boolean(column.editable) && (isCellEditable?.({ row, field: column.field }) ?? true);
                 if (typeof column.renderCell === 'function') {
@@ -326,6 +335,31 @@ vi.mock('@mui/x-data-grid', async () => {
               </button>
               <button type="button" onClick={() => void commitBlur(row)}>
                 {`Enter ${row.id}`}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const keyEvent = {
+                    key: 'Enter',
+                    target: document.createElement('input'),
+                    preventDefault: vi.fn(),
+                    stopPropagation: vi.fn(),
+                    defaultMuiPrevented: false,
+                    altKey: false,
+                    ctrlKey: false,
+                    metaKey: false,
+                    shiftKey: false,
+                  };
+                  onCellKeyDown?.(
+                    { id: row.id, field: 'name', isEditable: true, row },
+                    keyEvent as unknown as React.KeyboardEvent,
+                  );
+                  if (!keyEvent.defaultMuiPrevented) {
+                    void commitBlur(row);
+                  }
+                }}
+              >
+                {`Enter key ${row.id}`}
               </button>
               <button
                 type="button"
@@ -1583,5 +1617,72 @@ describe('FieldsBedsHierarchy edit cancellation', () => {
     await screen.findByTestId('row-field-10');
     await user.click(screen.getByRole('button', { name: 'Edit env field-10' }));
     expect(screen.getByTestId('mode-field-10')).toHaveTextContent('view');
+  });
+
+  it('keeps an unnamed new parcel row open with the name-required cell error on Enter and creates it once named (#3316)', async () => {
+    const user = userEvent.setup();
+    fieldListMock.mockResolvedValue({ data: { results: [] } });
+    renderHierarchyWithCreateFieldRequest(1);
+
+    await waitFor(() => expect(screen.getByTestId('mode-field--1700000000000')).toHaveTextContent('edit'));
+
+    await user.click(screen.getByRole('button', { name: 'Enter key field--1700000000000' }));
+
+    expect(await screen.findByText('Name ist ein Pflichtfeld')).toBeInTheDocument();
+    expect(screen.getByTestId('row-field--1700000000000')).toBeInTheDocument();
+    expect(screen.getByTestId('mode-field--1700000000000')).toHaveTextContent('edit');
+    expect(screen.getByTestId('name-cell-class-field--1700000000000')).toHaveTextContent('ofp-cell-save-error');
+    expect(fieldCreateMock).not.toHaveBeenCalled();
+    expect(locationUpdateMock).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Partial name field--1700000000000' }));
+    await user.click(screen.getByRole('button', { name: 'Enter key field--1700000000000' }));
+
+    await waitFor(() => expect(fieldCreateMock).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Teilweise gefuellt',
+      location: 1,
+    })));
+    expect(locationUpdateMock).not.toHaveBeenCalled();
+    expect(screen.queryByText('Name ist ein Pflichtfeld')).not.toBeInTheDocument();
+  });
+
+  it('keeps an unnamed new bed row open with the name-required cell error on Enter and creates it once named (#3316)', async () => {
+    const user = userEvent.setup();
+    renderHierarchy();
+    await addNewBed();
+
+    await user.click(screen.getByRole('button', { name: 'Enter key -1700000000000' }));
+
+    expect(await screen.findByText('Name ist ein Pflichtfeld')).toBeInTheDocument();
+    expect(screen.getByTestId('row--1700000000000')).toBeInTheDocument();
+    expect(screen.getByTestId('mode--1700000000000')).toHaveTextContent('edit');
+    expect(screen.getByTestId('name-cell-class--1700000000000')).toHaveTextContent('ofp-cell-save-error');
+    expect(bedCreateMock).not.toHaveBeenCalled();
+    expect(fieldUpdateMock).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Partial name -1700000000000' }));
+    await user.click(screen.getByRole('button', { name: 'Enter key -1700000000000' }));
+
+    await waitFor(() => expect(bedCreateMock).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Teilweise gefuellt',
+      field: 10,
+    })));
+    expect(fieldUpdateMock).not.toHaveBeenCalled();
+    expect(screen.queryByText('Name ist ein Pflichtfeld')).not.toBeInTheDocument();
+  });
+
+  it('does not move focus onto the parent location or parcel row when discarding a new row with Escape (#3316)', async () => {
+    const user = userEvent.setup();
+    fieldListMock.mockResolvedValue({ data: { results: [] } });
+    renderHierarchyWithCreateFieldRequest(1);
+
+    await waitFor(() => expect(screen.getByTestId('mode-field--1700000000000')).toHaveTextContent('edit'));
+    mockSetCellFocus.mockClear();
+
+    await user.click(screen.getByRole('button', { name: 'Escape field--1700000000000' }));
+
+    await waitFor(() => expect(screen.queryByTestId('row-field--1700000000000')).not.toBeInTheDocument());
+    expect(mockSetCellFocus).not.toHaveBeenCalled();
+    expect(locationUpdateMock).not.toHaveBeenCalled();
   });
 });

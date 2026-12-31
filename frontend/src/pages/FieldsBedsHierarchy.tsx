@@ -105,6 +105,7 @@ import {
 import { areRowDraftValuesEqual } from "../components/data-grid/draftRowReaders";
 import {
   cancelPendingCellFocus,
+  focusKeyboardNavigableCell,
   getViewportRowPageSize,
   isInteractiveCellTarget,
   preventReadOnlyCellMouseFocus,
@@ -689,6 +690,17 @@ function FieldsBedsHierarchy({
     return next;
   }, [rowModesModel, saveErrorFields]);
 
+  const clearPostEditFocusRef = useRef<((rowId: GridRowId) => void) | null>(null);
+  const handleNewRowDiscarded = useCallback((rowId: GridRowId): void => {
+    clearPostEditFocusRef.current?.(rowId);
+    if (!isFocusOnOtherRowCell(rowId)) {
+      selectedRowIdRef.current = null;
+      treeActiveRef.current = false;
+      setSelectedRowId(null);
+      setTreeActive(false);
+    }
+  }, [selectedRowIdRef, setSelectedRowId, setTreeActive, treeActiveRef]);
+
   const {
     discardRowEdit,
     discardActiveRowEdit,
@@ -709,6 +721,7 @@ function FieldsBedsHierarchy({
     rowSnapshotRef,
     setRowModesModel,
     onUnsavedMissingName: openUnsavedRowDialog,
+    onNewRowDiscarded: handleNewRowDiscarded,
     setError,
     setDraftValidationWarning,
     setRowSaveErrorFields,
@@ -1171,6 +1184,7 @@ function FieldsBedsHierarchy({
 
   const {
     applyOrReapplyPostEditFocus,
+    clearPostEditFocus,
     focusRow,
     preFocusEditCell,
     queuePostEditFocus,
@@ -1185,6 +1199,9 @@ function FieldsBedsHierarchy({
     treeActive,
     ensureRowVisible: ensureRowVisibleOnPage,
   });
+  useLayoutEffect(() => {
+    clearPostEditFocusRef.current = clearPostEditFocus;
+  }, [clearPostEditFocus]);
 
   const getPostEnterSaveFocusTarget = useCallback((rowId: GridRowId): GridRowId => {
     const currentIndex = rows.findIndex((row) => String(row.id) === String(rowId));
@@ -1882,6 +1899,39 @@ function FieldsBedsHierarchy({
     return focusFirstGridEditErrorAction(errorAlertRef.current);
   }, [columns, error, getDraftRow, gridApiRef]);
 
+  const reportMissingNameOnSubmit = useCallback((rowId: GridRowId, draftRow: HierarchyRow): void => {
+    const message = t("validation.nameRequired");
+    setRowSaveErrorFields(rowId, { name: message });
+    setError(message);
+    rejectedSaveRowRef.current = { rowKey: String(rowId), row: draftRow };
+    const nameCellElement = gridApiRef.current?.getCellElement?.(rowId, "name");
+    const activeElement = document.activeElement;
+    const isNameInputFocused =
+      activeElement instanceof HTMLInputElement
+      && Boolean(nameCellElement?.contains(activeElement));
+    if (!isNameInputFocused) {
+      rememberFocusedField("name");
+      setRowModesModel((previousModel) => ({
+        ...previousModel,
+        [rowId]: { mode: GridRowModes.Edit, fieldToFocus: "name" },
+      }));
+      focusKeyboardNavigableCell<HierarchyRow>({
+        api: gridApiRef.current,
+        cell: { id: rowId, field: "name" },
+        focusEditInput: true,
+      });
+    }
+  }, [gridApiRef, rememberFocusedField, setError, setRowSaveErrorFields, t]);
+
+  const handleMissingNameSubmit = useCallback((rowId: GridRowId): boolean => {
+    const draftRow = getDraftRow(rowId);
+    if (!draftRow || (draftRow.name ?? "").trim() !== "") {
+      return false;
+    }
+    reportMissingNameOnSubmit(rowId, draftRow);
+    return true;
+  }, [getDraftRow, reportMissingNameOnSubmit]);
+
   const {
     handleCellClick: handleHierarchyCellClick,
     handleCellKeyDown: handleHierarchyCellKeyDown,
@@ -1913,6 +1963,7 @@ function FieldsBedsHierarchy({
     setTreeActive,
     spreadsheetMode: !isMobileViewport && !isTouchLikePointer,
     onRejectedRowEdgeTab: handleRejectedRowEdgeTab,
+    onMissingNameSubmit: handleMissingNameSubmit,
     stopEditingRow: stopRowEditModeSafely,
     tableWrapperRef,
     toggleExpand,
