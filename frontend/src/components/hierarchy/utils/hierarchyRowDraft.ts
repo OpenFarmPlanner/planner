@@ -1,3 +1,4 @@
+import { parseDimensionValue } from './hierarchyAreaParsing';
 import type { HierarchyRow } from './types';
 
 const isEmptyHierarchyDraftValue = (value: unknown): boolean => {
@@ -25,16 +26,18 @@ export const isCompletelyEmptyNewHierarchyRow = (row: HierarchyRow): boolean => 
 };
 
 const normalizeDraftValue = (value: unknown): string => (
-  value === null || value === undefined ? '' : String(value).trim().replace(',', '.')
+  value === null || value === undefined ? '' : String(value).trim()
 );
 
 const sameDraftNumber = (value: unknown, expected: number | null | undefined): boolean => {
-  const normalized = normalizeDraftValue(value);
-  const expectedNormalized = normalizeDraftValue(expected);
-  if (normalized === '' || expectedNormalized === '') {
-    return normalized === expectedNormalized;
+  if (isEmptyHierarchyDraftValue(value) || isEmptyHierarchyDraftValue(expected)) {
+    return isEmptyHierarchyDraftValue(value) && isEmptyHierarchyDraftValue(expected);
   }
-  return Number(normalized) === Number(expectedNormalized);
+  const parsedValue = typeof value === 'number' || typeof value === 'string'
+    ? parseDimensionValue(value)
+    : undefined;
+  const parsedExpected = parseDimensionValue(expected);
+  return parsedValue !== undefined && parsedExpected !== undefined && parsedValue === parsedExpected;
 };
 
 /**

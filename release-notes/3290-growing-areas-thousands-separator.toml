@@ -1,0 +1,28 @@
+id = "3290-growing-areas-thousands-separator"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Längen und Breiten in den Anbauflächen erkennen Tausendertrennzeichen wie 1.000 in Tabelle, Mobilformular und Detailansicht und melden ungültige Zusätze."
+
+[text.en]
+summary = "Lengths and widths in Growing areas now parse thousands separators such as 1,000 consistently across table, phone form and details, and flag trailing text."
+
+[text.fr]
+summary = "Les longueurs et largeurs des surfaces de culture gèrent les séparateurs de milliers dans le tableau, sur mobile et les détails, et signalent tout texte."
+
+[text.es]
+summary = "Largos y anchos en Zonas de cultivo interpretan igual los separadores de miles en tabla, móvil y detalles, y marcan como error el texto tras un número."
+
+[text.it]
+summary = "Lunghezze e larghezze nelle Aree di coltivazione leggono i separatori delle migliaia in modo coerente in tabella, mobile e dettagli, e segnalano testi extra."
+
+[text.pt]
+summary = "Comprimentos e larguras em Áreas de cultivo leem os separadores de milhares de forma igual na tabela, no telemóvel e nos detalhes, e assinalam texto extra."
+
+[text.nl]
+summary = "Lengtes en breedtes in Teeltgebieden lezen duizendtallen gelijk in tabel, mobiel formulier en details, en melden tekst achter een getal als ongeldig."
+
+[text.sv]
+summary = "Längder och bredder i Odlingsytor tolkar tusentalsavgränsare lika i tabell, mobilformulär och detaljvy, och visar fel vid text efter ett tal."

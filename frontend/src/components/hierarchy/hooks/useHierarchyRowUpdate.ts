@@ -77,13 +77,17 @@ interface UseHierarchyRowUpdateParams {
   t: TFunction;
 }
 
-function sameDimension(value: HierarchyRow["length_m"], stored: HierarchyRow["length_m"]): boolean {
+function sameDimension(
+  value: HierarchyRow["length_m"],
+  stored: HierarchyRow["length_m"],
+  locale: string,
+): boolean {
   if (value === stored) return true;
-  const parsed = parseDimensionValue(value);
-  return parsed !== undefined && parsed === parseDimensionValue(stored);
+  const parsed = parseDimensionValue(value, locale);
+  return parsed !== undefined && parsed === parseDimensionValue(stored, locale);
 }
 
-function isUnchangedRow(next: HierarchyRow, original: HierarchyRow): boolean {
+function isUnchangedRow(next: HierarchyRow, original: HierarchyRow, locale: string): boolean {
   const nextConditions = pickInlineSiteConditions(next);
   const savedConditions = pickInlineSiteConditions(original);
   const nextEnv = next.type === "field" ? pickFieldCultivationEnvironment(next).cultivation_environment : undefined;
@@ -96,8 +100,8 @@ function isUnchangedRow(next: HierarchyRow, original: HierarchyRow): boolean {
     && next.locationId === original.locationId
     && (next.notes ?? "") === (original.notes ?? "")
     && parseAreaValue(next.area_sqm) === parseAreaValue(original.area_sqm)
-    && sameDimension(next.length_m, original.length_m)
-    && sameDimension(next.width_m, original.width_m)
+    && sameDimension(next.length_m, original.length_m, locale)
+    && sameDimension(next.width_m, original.width_m, locale)
     && (nextEnv === undefined || nextEnv === (savedEnv ?? null))
     && INLINE_SITE_CONDITION_FIELDS.every(field => (
       nextConditions[field] === undefined || nextConditions[field] === (savedConditions[field] ?? null)
@@ -185,8 +189,8 @@ export function useHierarchyRowUpdate({
                   ...bed,
                   name: draftRow.name ?? "",
                   area_sqm: parseAreaValue(draftRow.area_sqm),
-                  length_m: parseDimensionValue(draftRow.length_m),
-                  width_m: parseDimensionValue(draftRow.width_m),
+                  length_m: parseDimensionValue(draftRow.length_m, measurements.locale),
+                  width_m: parseDimensionValue(draftRow.width_m, measurements.locale),
                   notes: draftRow.notes ?? "",
                 }
               : bed,
@@ -202,8 +206,8 @@ export function useHierarchyRowUpdate({
                   ...field,
                   name: draftRow.name ?? "",
                   area_sqm: parseAreaValue(draftRow.area_sqm),
-                  length_m: parseDimensionValue(draftRow.length_m),
-                  width_m: parseDimensionValue(draftRow.width_m),
+                  length_m: parseDimensionValue(draftRow.length_m, measurements.locale),
+                  width_m: parseDimensionValue(draftRow.width_m, measurements.locale),
                   notes: draftRow.notes ?? "",
                 }
               : field,
@@ -211,7 +215,7 @@ export function useHierarchyRowUpdate({
         );
       }
     },
-    [setBeds, setFields],
+    [measurements.locale, setBeds, setFields],
   );
 
   // Exits edit mode through the normal controlled rowModesModel transition
@@ -254,15 +258,15 @@ export function useHierarchyRowUpdate({
                 ...bed,
                 name: draftRow.name ?? "",
                 area_sqm: parseAreaValue(draftRow.area_sqm),
-                length_m: parseDimensionValue(draftRow.length_m),
-                width_m: parseDimensionValue(draftRow.width_m),
+                length_m: parseDimensionValue(draftRow.length_m, measurements.locale),
+                width_m: parseDimensionValue(draftRow.width_m, measurements.locale),
                 notes: draftRow.notes ?? "",
               }
             : bed,
         ),
       );
     },
-    [setBeds, setDraftValidationWarning, setError, t],
+    [measurements.locale, setBeds, setDraftValidationWarning, setError, t],
   );
 
   const discardRowEdit = useCallback(
@@ -359,7 +363,7 @@ export function useHierarchyRowUpdate({
       }
 
       setDraftValidationWarning("");
-      if (originalRow && isUnchangedRow(newRow, originalRow)) {
+      if (originalRow && isUnchangedRow(newRow, originalRow, measurements.locale)) {
         setError("");
         return originalRow;
       }
@@ -369,7 +373,7 @@ export function useHierarchyRowUpdate({
           throw createFieldError("name", t("validation.duplicateBedName"));
         }
 
-        const parsedRow = parseRowMeasurements(newRow);
+        const parsedRow = parseRowMeasurements(newRow, measurements.locale);
         if (parsedRow.error) {
           throw createFieldError(parsedRow.field, t(parsedRow.error));
         }
@@ -426,7 +430,7 @@ export function useHierarchyRowUpdate({
         }
 
         const isNewField = typeof newRow.fieldId === "number" && newRow.fieldId < 0;
-        const parsedRow = parseRowMeasurements(newRow);
+        const parsedRow = parseRowMeasurements(newRow, measurements.locale);
         if (parsedRow.error) {
           throw createFieldError(parsedRow.field, t(parsedRow.error));
         }
@@ -563,10 +567,10 @@ export function useHierarchyRowUpdate({
         // A row without a dimension value keeps the stored one.
         const lengthM = newRow.length_m === undefined
           ? existingLocation?.length_m ?? null
-          : parseDimensionValue(newRow.length_m);
+          : parseDimensionValue(newRow.length_m, measurements.locale);
         const widthM = newRow.width_m === undefined
           ? existingLocation?.width_m ?? null
-          : parseDimensionValue(newRow.width_m);
+          : parseDimensionValue(newRow.width_m, measurements.locale);
         const lengthInvalid = lengthM === undefined || (lengthM !== null && lengthM <= 0);
         const widthInvalid = widthM === undefined || (widthM !== null && widthM <= 0);
         if (lengthInvalid || widthInvalid) {
@@ -629,6 +633,7 @@ export function useHierarchyRowUpdate({
       hasDuplicateBedName,
       hasDuplicateFieldName,
       locations,
+      measurements,
       onUnsavedMissingName,
       rowsById,
       saveBed,

@@ -3,8 +3,8 @@
 
 import type { UnitSystem } from '../../../utils/measurementConversion';
 import type { Measurements } from '../../../utils/measurements';
-import { formatLocalizedNumber } from '../../../utils/numberLocalization';
-import { areaFromSides } from './hierarchyAreaParsing';
+import { formatLocalizedNumber, getActiveFormattingLocale } from '../../../utils/numberLocalization';
+import { areaFromSides, parseDimensionValue } from './hierarchyAreaParsing';
 import type { HierarchyRow } from './types';
 
 export type DimensionCellType = 'length' | 'width' | 'area';
@@ -31,25 +31,21 @@ export const calculateAreaValue = (
   return row.type === 'location' ? undefined : row.area_sqm;
 };
 
-export const parseNumericValue = (value: unknown): number | undefined => {
-  if (typeof value === 'number') {
-    return Number.isFinite(value) ? value : undefined;
+export const parseNumericValue = (
+  value: unknown,
+  locale: string = getActiveFormattingLocale(),
+): number | undefined => {
+  if (typeof value !== 'number' && typeof value !== 'string') {
+    return undefined;
   }
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    if (!trimmed) {
-      return undefined;
-    }
-    const parsed = Number.parseFloat(trimmed.replace(',', '.'));
-    return Number.isFinite(parsed) ? parsed : undefined;
-  }
-  return undefined;
+  const parsed = parseDimensionValue(value, locale);
+  return typeof parsed === 'number' ? parsed : undefined;
 };
 
 /** Display text of a dimension or area cell in the given formatting locale;
  * empty for a missing value. Display only: the row keeps the numeric value. */
 export const formatDimensionDisplayValue = (value: unknown, locale: string): string => {
-  const numericValue = parseNumericValue(value);
+  const numericValue = parseNumericValue(value, locale);
   if (numericValue === undefined) {
     return value === null || value === undefined ? '' : String(value);
   }
