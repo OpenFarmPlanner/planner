@@ -283,3 +283,65 @@ test('previews optional beetroot rows and reuses a fitting previous plan without
   await expect.poll(async () => (await read()).layout).toEqual(original.layout);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 800 }]) {
+  test(`returns to the earlier row length when the plant count is cleared at ${viewport.width}px (#3467)`, async ({ page, request }, info) => {
+    await page.setViewportSize(viewport);
+    await loginWithDeterministicProject(page, request, `plan-rows-clear-count-${viewport.width}`, { loginAsAdmin: true });
+    const year = new Date().getFullYear();
+    const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+      start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+    });
+    const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Zählhof' });
+    const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', { name: 'Zählfeld', location: location.id });
+    await page.route('**/api/beds/', route => route.continue({
+      headers: { ...route.request().headers(), 'x-season-id': String(season.id) },
+    }), { times: 1 });
+    const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      name: 'Zählbeet', field: field.id, length_m: 30, width_m: 0.75,
+    });
+    const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+      name: 'Zählsalat', cultivation_type: 'direct_sowing', growth_duration_days: 70,
+      row_spacing_m: 0.3, distance_within_row_m: 0.15,
+    });
+    const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+      season: season.id, bed: bed.id, crop: crop.id, planting_date: `${year}-04-01`,
+      cultivation_type: 'direct_sowing', area_usage_sqm: 22.5,
+    });
+    await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, { row_count: 3, row_length_m: 30 });
+
+    await page.goto(`/app/planting-plans/${plan.id}`);
+    await page.getByRole('button', { name: 'Reihen bearbeiten' }).click();
+    const form = page.getByRole('form', { name: 'Reihen bearbeiten' });
+    const length = form.getByRole('textbox', { name: 'Reihenlänge (m)' });
+    const plants = form.getByRole('textbox', { name: 'Pflanzen' });
+    const area = form.getByRole('textbox', { name: 'Belegte Fläche (m²)' });
+    const save = form.getByRole('button', { name: 'Speichern' });
+    await plants.fill('700');
+    await expect(length).toHaveValue('35,1');
+    await plants.fill('');
+    await plants.blur();
+    await expect(length).toHaveValue('30');
+    await expect(plants).toHaveValue('600');
+    await expect(area).toHaveValue('22,5');
+    await expect(save).toBeDisabled();
+
+    await length.fill('28');
+    await plants.fill('700');
+    await expect(length).toHaveValue('35,1');
+    await plants.fill('');
+    await plants.blur();
+    await expect(length).toHaveValue('28');
+    await expect(plants).toHaveValue('558');
+    await expect(area).toHaveValue('21');
+    await page.screenshot({
+      path: info.outputPath(`cleared-count-${viewport.width}.png`), animations: 'disabled', fullPage: true,
+    });
+    await save.click();
+    await expect(form).toHaveCount(0);
+    await expect(page.getByTestId('plan-plants-count')).toHaveText('Pflanzen558');
+    expect(await apiRequest(page, 'GET', `/planting-plans/${plan.id}/`)).toMatchObject({
+      row_length_m: '28.000', row_plant_count: null, in_row_spacing_m: null, plants_count: 558,
+    });
+  });
+}
