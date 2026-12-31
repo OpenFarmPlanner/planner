@@ -5,6 +5,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import theme from '../../theme';
 import translations from '../../test-utils/translations';
 import { InstallAppButton } from '../InstallAppButton';
+import { startInstallPromptCapture } from '../installPromptStore';
 
 function setMatchMedia({ standalone, mobile }: { standalone: boolean; mobile: boolean }): void {
   Object.defineProperty(window, 'matchMedia', {
@@ -29,7 +30,9 @@ function setUserAgent(value: string): void {
 }
 
 function setIosUserAgent(isIos: boolean): void {
-  setUserAgent(isIos ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' : 'Mozilla/5.0 (Macintosh)');
+  setUserAgent(isIos
+    ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'
+    : 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/130.0.0.0 Mobile Safari/537.36');
 }
 
 function createBeforeInstallPromptEvent(outcome: 'accepted' | 'dismissed' = 'accepted') {
@@ -50,12 +53,16 @@ function renderButton() {
   );
 }
 
+let stopCapture = (): void => {};
+
 beforeEach(() => {
   setStandalone(false);
   setIosUserAgent(false);
+  stopCapture = startInstallPromptCapture();
 });
 
 afterEach(() => {
+  stopCapture();
   vi.restoreAllMocks();
 });
 
@@ -77,8 +84,8 @@ describe('InstallAppButton', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('renders nothing on desktop, even with a captured prompt', () => {
-    setMatchMedia({ standalone: false, mobile: false });
+  it('renders nothing on desktop, however narrow the window', () => {
+    setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0 Safari/537.36');
     renderButton();
 
     act(() => {
@@ -101,6 +108,18 @@ describe('InstallAppButton', () => {
     await user.click(button);
 
     expect(event.prompt).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the button on an Android tablet wider than the mobile breakpoint', () => {
+    setMatchMedia({ standalone: false, mobile: false });
+    setUserAgent('Mozilla/5.0 (Linux; Android 14; SM-X710) Chrome/130.0.0.0 Safari/537.36');
+    renderButton();
+
+    act(() => {
+      window.dispatchEvent(createBeforeInstallPromptEvent());
+    });
+
+    expect(screen.getByRole('button', { name: translations.home.landing.actions.installApp })).toBeInTheDocument();
   });
 
   it('shows the "Add to Home Screen" instructions on iOS instead of a native prompt', async () => {
