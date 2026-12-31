@@ -401,6 +401,13 @@
       "overlap": "Otro cultivo ocupa parte de este espacio durante el mismo periodo.",
       "capacity": "La superficie del bancal no basta para esta distribución y los otros planes durante este periodo.",
       "areaFollowsLayout": "Edita la zona para cambiar la superficie o elimina su colocación gráfica.",
+      "needsBed": "Un patrón de plantación solo puede colocarse en el bancal de una serie por superficie.",
+      "needsMeasuredBed": "Introduce el largo y el ancho del bancal antes de colocar un patrón de plantación.",
+      "needsSpacing": "Las filas generadas necesitan una distancia entre plantas y una distancia entre filas.",
+      "doesNotFit": "No cabe ninguna fila completa en esta superficie con las distancias y el margen elegidos.",
+      "areaNeedsAreaPlan": "Una serie con filas definidas se coloca como filas. Elimina las filas para colocarla como superficie.",
+      "bedChanged": "Quita primero la colocación en la vista gráfica antes de mover la serie a otro bancal.",
+      "rowsFollowLayout": "Las filas de un patrón colocado dependen de su superficie. Edita el patrón o quita la colocación gráfica.",
       "unavailable": "Este plan no se puede colocar en el gráfico.",
       "corrections": {
         "title": "¿Corregir este plan de cultivo?",

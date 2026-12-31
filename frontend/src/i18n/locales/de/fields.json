@@ -385,6 +385,13 @@
       "overlap": "Eine andere Kultur belegt einen Teil dieser Fläche im selben Zeitraum.",
       "capacity": "Die Beetfläche reicht in diesem Zeitraum nicht für dieses Pflanzmuster und die anderen Anbaupläne aus.",
       "areaFollowsLayout": "Ändere das Pflanzmuster, um die Fläche zu ändern, oder entferne die grafische Platzierung.",
+      "needsBed": "Ein Pflanzmuster lässt sich nur im Beet eines Flächen-Anbauplans platzieren.",
+      "needsMeasuredBed": "Trage zuerst Länge und Breite des Beets ein, bevor du ein Pflanzmuster platzierst.",
+      "needsSpacing": "Für erzeugte Reihen werden Pflanzabstand und Reihenabstand benötigt.",
+      "doesNotFit": "Mit dem gewählten Abstand und Randabstand passt keine ganze Reihe auf diese Fläche.",
+      "areaNeedsAreaPlan": "Ein Anbauplan mit festgelegten Reihen wird als Reihen platziert. Entferne die Reihen, um ihn als Fläche zu platzieren.",
+      "bedChanged": "Entferne zuerst die Platzierung in der Grafik, bevor du den Anbauplan in ein anderes Beet verschiebst.",
+      "rowsFollowLayout": "Die Reihen eines platzierten Pflanzmusters ergeben sich aus seiner Fläche. Ändere das Pflanzmuster oder entferne die grafische Platzierung.",
       "unavailable": "Dieser Plan kann nicht grafisch platziert werden.",
       "corrections": {
         "title": "Anbauplan nachträglich ändern?",

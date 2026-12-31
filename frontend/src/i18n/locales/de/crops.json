@@ -1639,7 +1639,8 @@
           "earlierDeclined": {
             "labelWithDate": "Schon einmal nicht übernommen · {{date}}",
             "label": "Schon einmal nicht übernommen",
-            "openContribution": "Früheren Beitrag öffnen"
+            "openContribution": "Früheren Beitrag öffnen",
+            "generalNoteLabel": "Frühere Rückmeldung der Moderation"
           }
         },
         "revisionChip": "Rev. {{revision}}",

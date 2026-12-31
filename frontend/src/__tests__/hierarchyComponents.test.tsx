@@ -837,9 +837,22 @@ describe('hierarchy components and behaviors', () => {
     expect(shown('area_sqm', { ...row, width_m: 0.762 })).toBe(250);
     expect(shown('length_m', { ...row, length_m: null })).toBeNull();
     expect(typed('width_m', '2.5')).toMatchObject({ width_m: 0.762, length_m: 30.48 });
+    expect(typed('length_m', '1,000')).toMatchObject({ length_m: 304.8 });
+    expect(typed('width_m', '1,5')).toMatchObject({ width_m: 0.4572 });
     // The stored 10 m are finer than their text.
     expect(typed('width_m', 32.81)).toMatchObject({ width_m: 10 });
     expect(typed('width_m', 'wide')).toMatchObject({ width_m: 'wide' });
+    expect(typed('length_m', '12abc')).toMatchObject({ length_m: '12abc' });
+
+    const preProcess = (field: string, value: unknown) => (
+      column(field).preProcessEditCellProps?.({ props: { value }, row } as never)
+    );
+    expect(preProcess('length_m', '1,000')?.error).toBe(false);
+    expect(preProcess('length_m', '1,5')?.error).toBe(false);
+    expect(preProcess('length_m', '12abc')?.error).toBe(true);
+    expect(preProcess('length_m', '10m')?.error).toBe(true);
+    expect(preProcess('length_m', '1.5.2')?.error).toBe(true);
+    expect(preProcess('length_m', '1,2,3')?.error).toBe(true);
   });
 
   it('marks area as a calculated non-editable column', () => {

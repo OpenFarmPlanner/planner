@@ -91,7 +91,7 @@ async function saveBedRow(
     throw new Error(t("validation.duplicateBedName"));
   }
 
-  const measurements = parseRowMeasurements(row);
+  const measurements = parseRowMeasurements(row, deps.measurements?.locale);
   if (measurements.error) {
     throw new Error(t(measurements.error));
   }
@@ -153,7 +153,7 @@ async function saveFieldRow(
     throw new Error(t("validation.duplicateFieldName"));
   }
 
-  const measurements = parseRowMeasurements(row);
+  const measurements = parseRowMeasurements(row, deps.measurements?.locale);
   if (measurements.error) {
     throw new Error(t(measurements.error));
   }
@@ -258,10 +258,10 @@ async function saveLocationRow(
   const existingDimensions = locations.find((locationItem) => locationItem.id === row.locationId);
   const lengthM = row.length_m === undefined
     ? existingDimensions?.length_m ?? null
-    : parseDimensionValue(row.length_m);
+    : parseDimensionValue(row.length_m, deps.measurements?.locale);
   const widthM = row.width_m === undefined
     ? existingDimensions?.width_m ?? null
-    : parseDimensionValue(row.width_m);
+    : parseDimensionValue(row.width_m, deps.measurements?.locale);
   if (
     lengthM === undefined || widthM === undefined
     || (lengthM !== null && lengthM <= 0) || (widthM !== null && widthM <= 0)

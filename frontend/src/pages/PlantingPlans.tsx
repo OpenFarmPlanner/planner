@@ -1859,7 +1859,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 onSelect: parent => applyIndividualSelection(params.id, parent),
               } : undefined}
               hasFocus={params.hasFocus}
-              readOnly={Boolean(row.carried_over || (parent && !row.isNew))}
+              readOnly={Boolean(row.carried_over || (!row.isNew && (parent || row.layout)))}
+              rotationReadOnly={Boolean(row.carried_over || (!row.isNew && parent))}
               editing={isEditing}
               rowId={params.id}
               field={params.field}
@@ -4784,6 +4785,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         findCrop={(cropId) => findPlanCrop(crops, cropId)}
         bedOptions={mobileEditId ? mobileEditBedOptions : mobileCreateForm.crop ? mobilePlacementOptions : bedOptions}
         hideBed={Boolean(mobileDirectArea)}
+        bedDisabledReason={mobileEditRow?.layout ? t("fields:graphical.cropLayout.bedChanged") : undefined}
         placement={mobileDirectArea && <Typography variant="body2">
           {markHistoricalArea(getGridBedLabel(mobileDirectArea), mobileDirectArea)}
         </Typography>}

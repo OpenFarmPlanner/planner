@@ -37,7 +37,7 @@ In the **Account settings** choose **Give up moderator role** and confirm. Your 
 
 To approve, at least one group must be applied. For a new entry, its name and crop species are always taken over; if they are wrong, reject the whole contribution.
 
-If the exact same value from the same contributor was previously not accepted for this entry, the dialog marks the field with **Previously not accepted**, the date, the earlier feedback and the link **Open earlier contribution** (with its decision and messages). The hint does not appear for a changed value, or after an undone approval or reopened rejection.
+If the exact same value from the same contributor was previously not accepted for this entry, the dialog marks the field with **Previously not accepted**, the date, any feedback written for that field and the link **Open earlier contribution** (with its decision and messages). Any general note from an earlier decision appears once above the list of values (naming the affected fields when there are several different notes or a note applies to only some marked values). The hint does not appear for a changed value, or after an undone approval or reopened rejection.
 
 When a contribution adds notes in a language the entry does not have yet, the group also shows the entry's **Original notes** with their language as a reference alongside **Current** (**Not set**); the decision applies only to the proposed language version.
 
