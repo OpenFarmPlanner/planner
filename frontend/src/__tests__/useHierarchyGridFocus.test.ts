@@ -366,6 +366,56 @@ describe('useHierarchyGridFocus', () => {
   });
 });
 
+describe('followSavedRow', () => {
+  const focusCellOfRow = (rowId: string): void => {
+    const row = document.createElement('div');
+    row.setAttribute('role', 'row');
+    row.dataset.id = rowId;
+    const cell = document.createElement('div');
+    cell.setAttribute('role', 'gridcell');
+    cell.tabIndex = -1;
+    row.appendChild(cell);
+    document.body.appendChild(row);
+    cell.focus();
+  };
+
+  const follow = (focusedRowId: string | null, selectedRowId: string) => {
+    if (focusedRowId) {
+      focusCellOfRow(focusedRowId);
+    }
+    const { result, selectRow } = renderFocusHook({ rowModesModel: {}, selectedRowId, treeActive: false });
+    let focusSavedRow: boolean | undefined;
+    act(() => {
+      focusSavedRow = result.current.followSavedRow('field--1', 'field-4');
+    });
+    const focusReleased = !document.activeElement?.closest('[data-id="field--1"]');
+    document.body.innerHTML = '';
+    return { focusSavedRow, focusReleased, selectRow };
+  };
+
+  it('moves selection and focus from the draft row to the saved row', () => {
+    const { focusSavedRow, focusReleased, selectRow } = follow('field--1', 'field--1');
+
+    expect(focusSavedRow).toBe(true);
+    expect(focusReleased).toBe(true);
+    expect(selectRow).toHaveBeenCalledWith('field-4');
+  });
+
+  it('leaves selection and focus on a row the user moved to while saving', () => {
+    const { focusSavedRow, selectRow } = follow('field-2', 'field--1');
+
+    expect(focusSavedRow).toBe(false);
+    expect(selectRow).not.toHaveBeenCalled();
+  });
+
+  it('keeps the saved row selected without taking focus from outside the table', () => {
+    const { focusSavedRow, selectRow } = follow(null, 'field--1');
+
+    expect(focusSavedRow).toBe(false);
+    expect(selectRow).toHaveBeenCalledWith('field-4');
+  });
+});
+
 describe('isFocusOnOtherRowCell', () => {
   const renderRowWithCell = (rowId: string): HTMLElement => {
     const row = document.createElement('div');

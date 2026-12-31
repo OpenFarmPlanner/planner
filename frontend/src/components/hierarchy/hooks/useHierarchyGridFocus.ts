@@ -38,6 +38,12 @@ interface UseHierarchyGridFocusResult {
   /** Suppresses post-edit focus restoration and clears grid focus when a new row is discarded. */
   clearPostEditFocus: (discardedRowId?: GridRowId) => void;
   focusRow: (rowId: GridRowId, preferredField?: string) => void;
+  /**
+   * Call when a new row's save replaces its temporary id, before the grid
+   * re-renders. Keeps the selection on the saved row and returns true when the
+   * caller has to focus it, because DOM focus was still on the draft row.
+   */
+  followSavedRow: (draftRowId: GridRowId, savedRowId: GridRowId) => boolean;
   /** Call immediately before setRowModesModel(View) to prevent a browser focus-fixup flash. */
   preFocusEditCell: (rowId: GridRowId) => void;
   queuePostEditFocus: (rowId: GridRowId, preferredField?: string, sourceRowId?: GridRowId) => void;
@@ -62,6 +68,9 @@ export const isFocusOnOtherRowCell = (rowId: GridRowId, allowedRowId?: GridRowId
     && focusedRowId !== String(rowId)
     && (allowedRowId === undefined || focusedRowId !== String(allowedRowId));
 };
+
+const isFocusOnRow = (rowId: GridRowId): boolean =>
+  document.activeElement?.closest<HTMLElement>('[role="row"][data-id]')?.dataset.id === String(rowId);
 
 const hasEditingRow = (rowModesModel: GridRowModesModel): boolean =>
   Object.values(rowModesModel).some((mode) => mode.mode === GridRowModes.Edit);
@@ -189,6 +198,21 @@ export function useHierarchyGridFocus({
     }
   }, [gridApiRef]);
 
+  const followSavedRow = useCallback((draftRowId: GridRowId, savedRowId: GridRowId): boolean => {
+    const hadFocus = isFocusOnRow(draftRowId);
+    const keepSelection = hadFocus
+      || (String(selectedRowId) === String(draftRowId) && !isFocusOnOtherRowCell(draftRowId));
+    // The draft row is about to vanish; MUI and the hidden-row fallback would
+    // otherwise move focus to a neighbouring row, where typing would rename it.
+    if (hadFocus) {
+      clearPostEditFocus(draftRowId);
+    }
+    if (keepSelection) {
+      selectRow(savedRowId);
+    }
+    return hadFocus;
+  }, [clearPostEditFocus, selectRow, selectedRowId]);
+
   const focusSelectedCell = useCallback((): void => {
     if (selectedRowId != null) {
       focusRow(selectedRowId);
@@ -312,6 +336,7 @@ export function useHierarchyGridFocus({
     applyOrReapplyPostEditFocus,
     clearPostEditFocus,
     focusRow,
+    followSavedRow,
     preFocusEditCell,
     queuePostEditFocus,
     rememberFocusedField,
