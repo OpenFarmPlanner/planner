@@ -1,0 +1,27 @@
+id = "3498-delete-names-planting-plans"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Beim Löschen einer Kultur nennt die Rückfrage jetzt die betroffenen Anbaupläne statt „Planungsdaten“."
+
+[text.en]
+summary = "When you delete a crop, the confirmation now names the affected planting plans instead of “planning records”."
+
+[text.fr]
+summary = "À la suppression d’une culture, la confirmation indique désormais les séries concernées, et non des « données de planification »."
+
+[text.es]
+summary = "Al eliminar un cultivo, la confirmación indica ahora las series afectadas en lugar de «registros de planificación»."
+
+[text.it]
+summary = "Quando elimini una coltura, la conferma indica ora le serie interessate invece di «voci di pianificazione»."
+
+[text.pt]
+summary = "Ao eliminar uma cultura, a confirmação indica agora as séries afetadas em vez de «registos de planeamento»."
+
+[text.nl]
+summary = "Bij het verwijderen van een gewas noemt de bevestiging nu de betrokken teelten in plaats van „planningsrecords”."
+
+[text.sv]
+summary = "När du tar bort en gröda nämner bekräftelsen nu berörda odlingsplaner i stället för ”planeringsposter”."
