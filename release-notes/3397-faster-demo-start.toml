@@ -1,0 +1,27 @@
+id = "3397-faster-demo-start"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Die Demo und das Beispielprojekt sind jetzt deutlich schneller angelegt und öffnen sich früher."
+
+[text.en]
+summary = "The demo and the example project are now created much faster and open sooner."
+
+[text.fr]
+summary = "La démo et le projet d'exemple sont désormais créés bien plus vite et s'ouvrent plus tôt."
+
+[text.es]
+summary = "La demo y el proyecto de ejemplo se crean ahora mucho más rápido y se abren antes."
+
+[text.it]
+summary = "La demo e il progetto di esempio vengono ora creati molto più velocemente e si aprono prima."
+
+[text.pt]
+summary = "A demonstração e o projeto de exemplo são agora criados muito mais depressa e abrem mais cedo."
+
+[text.nl]
+summary = "De demo en het voorbeeldproject worden nu veel sneller aangemaakt en gaan eerder open."
+
+[text.sv]
+summary = "Demon och exempelprojektet skapas nu mycket snabbare och öppnas tidigare."

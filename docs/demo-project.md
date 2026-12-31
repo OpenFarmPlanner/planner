@@ -271,7 +271,7 @@ and supplier seed statuses lacked examples. The template now includes:
 | Feature | Demo examples |
 | --- | --- |
 | Task dashboard and manual work | Seven manual tasks: all four statuses, overdue/today/upcoming dates, an undated unassigned task, crop work and field-only fence maintenance. Dated tasks are assigned to the owner. |
-| Automatic plan events | The ordinary `generate_tasks_for_plans` service runs for all 65 plans, sharing the normal inheritance index. Past generated dates start completed; future dates stay pending. One completed current-season event has a manually adjusted date to demonstrate override preservation. |
+| Automatic plan events | The task service generates them for every plan through `generate_tasks_in_bulk`, sharing the normal inheritance index. Past generated dates start completed; future dates stay pending. One completed current-season event has a manually adjusted date to demonstrate override preservation. |
 | Independent task templates | A carrot fleece task two days before sowing; three weekly tomato-tying occurrences; monthly strawberry mulch checks through harvest end. Each occurrence has its own ID and completion state. |
 | Explicit rows (#961) | The current-season carrot plan on "Karotten 2" records 4 rows of 10 m: 40 planned row metres and 1,000 plants from the inherited 4 cm in-row spacing. Every other plan without a placement keeps the area estimate. |
 | Placed crop layouts (#1582) | In Graphic → Crops or Crops & tasks, "Karotten 1" carries generated rows over 20 m of the bed (3 rows at the inherited 25 cm row and 4 cm in-row spacing, 1,500 plants), and "Rote Bete" a placed 20 m area block after the first 5 m that keeps its area estimate. Select either layout to resize it at its handles or edit its exact values in the inspector. |
@@ -433,6 +433,28 @@ from the project switcher remains a separate action.
 The onboarding screen itself stays focused on starting a project. Deleted
 projects are restored or permanently deleted through the project switcher's
 trash entry, which opens the existing project trash view.
+
+## Speed of a demo start
+
+A visitor waits for `populate_demo_project`
+([#3397](https://github.com/OpenFarmPlanner/planner/issues/3397)), so it writes
+through the ordinary models and services but avoids repeated work:
+
+- Seasons and crop species are looked up once each.
+- Planting plans, layouts, seed packages and supplier data are inserted
+  together. For plans, the demo first derives what `PlantingPlan.save()` would.
+- Growing areas record their first geometry versions in one batch
+  (`batched_initial_versions`).
+- `generate_tasks_in_bulk` inserts the tasks and their history of new plans
+  together. Plans that already have a task, and recurring harvests, take the
+  per-plan path.
+- While the crops are seeded, the project has no planting plans.
+  `seeding_before_plans` states that, so `Crop.save()` skips looking for plan
+  dates and harvest tasks to adjust. It still records its history entry.
+
+`GuestDemoStartQueryTests` in `backend/accounts/tests/test_guest_demo.py` caps
+the queries of a demo start. Insert new demo content in bulk rather than raising
+the cap.
 
 `populate_demo_project` sets `Project.demo_seeded_at` when it has finished.
 Seeding records a "created" revision per crop through `Crop.save()`; the
