@@ -15,7 +15,7 @@ summary = "Le Graphique indique que la longueur et la largeur du site manquent, 
 summary = "El Gráfico avisa de que faltan la longitud y la anchura de la ubicación, en lugar de no guardar una planta sin decir nada."
 
 [text.it]
-summary = "Il Grafico segnala che al sito mancano lunghezza e larghezza, invece di non salvare una pianta senza avvisare."
+summary = "La grafica segnala che al sito mancano lunghezza e larghezza, invece di non salvare una pianta senza avvisare."
 
 [text.pt]
 summary = "O Gráfico avisa que faltam o comprimento e a largura da exploração, em vez de não guardar uma planta sem dizer nada."
