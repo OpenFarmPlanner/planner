@@ -3,6 +3,8 @@
 import json
 from collections.abc import Iterable
 from contextlib import suppress
+from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from datetime import date, timedelta
 from typing import Any
 
@@ -115,6 +117,21 @@ def plan_event_dates(
     return events
 
 
+@dataclass
+class _NewPlanTasks:
+    """Rows collected for plans without any task yet, so they can be inserted together."""
+
+    seasons: list[tuple[int, date, date]]
+    templates_by_crop: dict[int, list[Any]]
+    creates: list[Task] = dataclass_field(default_factory=list)
+    revisions: list[tuple[Task, Project]] = dataclass_field(default_factory=list)
+
+    def flush(self) -> None:
+        _flush_bulk_task_creates(self.creates, self.revisions)
+        self.creates.clear()
+        self.revisions.clear()
+
+
 @transaction.atomic
 def generate_plan_tasks(
     plan: PlantingPlan,
@@ -125,11 +142,7 @@ def generate_plan_tasks(
     preserve_past_templates: bool = False,
 ) -> list[Task]:
     """Create missing event tasks without rewriting existing dates or user work."""
-    if not plan.season_id or plan.season.deleted_at is not None:
-        return []
-    if plan.season.project_id != plan.project_id:
-        return []
-    if plan.crop_id and plan.crop.project_id != plan.project_id:
+    if not _can_generate_tasks(plan):
         return []
     unassigned = list(Task.objects.select_for_update().filter(
         project_id=plan.project_id, planting_plan=plan, season__isnull=True,
@@ -144,18 +157,14 @@ def generate_plan_tasks(
                 task, plan.project, action=EntityRevision.ACTION_UPDATED,
                 changed_fields=['season_id'],
             )
-    created = []
     events = plan_event_dates(plan, crop_index)
     schedule = recurring_harvest_schedule(plan, crop_index)
     generate_template_tasks(
         plan, events, crop_index=crop_index, schedule=schedule,
         preserve_before=timezone.localdate() if preserve_past_templates else None,
     )
-    for event, due_date in events.items():
-        if (event == 'harvest_end' and not include_harvest_end) or (
-            event == 'harvest_start' and schedule is not None
-        ):
-            continue
+    created = []
+    for event, due_date in _automatic_task_events(events, schedule, include_harvest_end):
         task = _create_automatic_task(
             plan, event, due_date, plan.season_id, 0, crop_index,
         )
@@ -166,6 +175,39 @@ def generate_plan_tasks(
             plan, schedule, preserve_before=timezone.localdate() if synchronize_harvest else None,
         ))
     return created
+
+
+def _can_generate_tasks(plan: PlantingPlan) -> bool:
+    if not plan.season_id or plan.season.deleted_at is not None:
+        return False
+    if plan.season.project_id != plan.project_id:
+        return False
+    return not plan.crop_id or plan.crop.project_id == plan.project_id
+
+
+def _automatic_task_events(
+    events: dict[str, date], schedule: RecurringHarvestSchedule | None,
+    include_harvest_end: bool = False,
+) -> list[tuple[str, date]]:
+    """The events that get a one-time task; a recurring schedule owns its harvest starts."""
+    return [
+        (event, due_date) for event, due_date in events.items()
+        if not (event == 'harvest_end' and not include_harvest_end)
+        and not (event == 'harvest_start' and schedule is not None)
+    ]
+
+
+def _new_automatic_task(
+    plan: PlantingPlan, event: str, due_date: date, season_id: int,
+    occurrence_index: int, crop_index: dict[int, Any] | None,
+) -> Task:
+    """An unsaved automatic task for an event that has no stored task."""
+    return Task(
+        project_id=plan.project_id, source_key=f'plan:{plan.pk}:event:{event}',
+        occurrence_index=occurrence_index, planting_plan=plan, season_id=season_id,
+        crop_id=plan.crop_id, title=_automatic_event_title(plan, event, crop_index),
+        origin='automatic', due_date=due_date, calculated_due_date=due_date,
+    )
 
 
 def _create_automatic_task(
@@ -435,6 +477,62 @@ def generate_tasks_for_plans(plans: Iterable[PlantingPlan]) -> int:
             indexes[plan.project_id] = build_general_crop_index(plan.project_id)
         count += len(generate_plan_tasks(plan, crop_index=indexes[plan.project_id]))
     return count
+
+
+@transaction.atomic
+def generate_tasks_in_bulk(plans: Iterable[PlantingPlan]) -> None:
+    """``generate_tasks_for_plans`` for many mostly new plans of one project.
+
+    For seeding, where nothing else writes to the project. Templates and seasons
+    are read once, and the tasks and revisions of plans without any task are
+    inserted together, in the order the per-plan path would create them. Plans
+    that already have a task take the per-plan path.
+    """
+    from farm.models import CropTaskTemplate
+
+    plan_list = [plan for plan in plans if _can_generate_tasks(plan)]
+    if not plan_list:
+        return
+    project_id = plan_list[0].project_id
+    if any(plan.project_id != project_id for plan in plan_list):
+        raise ValueError('Bulk task generation covers one project.')
+    crop_index = build_general_crop_index(project_id)
+    planned_ids = set(
+        Task.objects.filter(project_id=project_id, planting_plan__in=plan_list)
+        .values_list('planting_plan_id', flat=True)
+    )
+    batch = _NewPlanTasks(seasons=_project_seasons(project_id), templates_by_crop={})
+    for template in CropTaskTemplate.objects.filter(
+        project_id=project_id, deleted_at__isnull=True,
+    ):
+        batch.templates_by_crop.setdefault(template.crop_id, []).append(template)
+    for plan in plan_list:
+        if plan.pk in planned_ids:
+            batch.flush()
+            generate_plan_tasks(plan, crop_index=crop_index)
+        else:
+            _collect_new_plan_tasks(plan, crop_index, batch)
+    batch.flush()
+
+
+def _collect_new_plan_tasks(
+    plan: PlantingPlan, crop_index: dict[int, Any], batch: _NewPlanTasks,
+) -> None:
+    events = plan_event_dates(plan, crop_index)
+    schedule = recurring_harvest_schedule(plan, crop_index)
+    _reconcile_plan_templates(
+        plan, events, schedule, crop_index=crop_index,
+        seasons=batch.seasons, templates=batch.templates_by_crop.get(plan.crop_id, []),
+        stored_tasks=[], pending_creates=batch.creates, pending_revisions=batch.revisions,
+    )
+    for event, due_date in _automatic_task_events(events, schedule):
+        task = _new_automatic_task(plan, event, due_date, plan.season_id, 0, crop_index)
+        batch.creates.append(task)
+        batch.revisions.append((task, plan.project))
+    if schedule is not None:
+        # Keeps the insertion order: earlier rows first, then this plan's harvests.
+        batch.flush()
+        _reconcile_harvest_tasks(plan, schedule, preserve_before=None)
 
 
 def _save_synchronized_task(task: Task, changes: dict[str, Any]) -> None:

@@ -4,8 +4,13 @@ from datetime import date
 from unittest.mock import patch
 
 from crops.models import CropSpecies
-from farm.models import Crop, PlantingPlan, Season, Task
-from farm.services.tasks import generate_plan_tasks, generate_tasks_for_plans, plan_event_dates
+from farm.models import Crop, CropTaskTemplate, EntityRevision, PlantingPlan, Season, Task
+from farm.services.tasks import (
+    generate_plan_tasks,
+    generate_tasks_for_plans,
+    generate_tasks_in_bulk,
+    plan_event_dates,
+)
 from farm.tests.api_base import ProjectApiTestCase
 
 
@@ -536,3 +541,71 @@ class TaskSynchronizationTest(TaskTimingFixture):
         self.assertEqual(response.status_code, 400)
         task.refresh_from_db()
         self.assertEqual(task.planting_plan_id, plan.pk)
+
+
+class BulkTaskGenerationTest(TaskTimingFixture):
+    """The seeding path writes exactly what generating plan by plan writes (#3397)."""
+
+    def written(self, generate: object) -> tuple[list[tuple], list[tuple]]:
+        plans = PlantingPlan.objects.filter(project=self.project).select_related(
+            'crop', 'season',
+        ).order_by('pk')
+        last_task = Task.objects.order_by('-pk').values_list('pk', flat=True).first() or 0
+        revisions = EntityRevision.objects.filter(project=self.project, entity_type='task')
+        last_revision = revisions.order_by('-pk').values_list('pk', flat=True).first() or 0
+        generate(plans)
+        tasks = list(Task.objects.filter(pk__gt=last_task).order_by('pk'))
+        rows = [
+            (
+                task.source_key, task.occurrence_index, task.title, task.description,
+                task.origin, task.template_id, task.season_id, task.crop_id,
+                task.planting_plan_id, task.due_date, task.calculated_due_date,
+            )
+            for task in tasks
+        ]
+        position = {task.pk: index for index, task in enumerate(tasks)}
+        history = [
+            (
+                position[revision.object_id], revision.action, revision.display_name,
+                revision.changed_fields,
+                {
+                    key: value for key, value in revision.snapshot.items()
+                    if key not in {'id', 'created_at', 'updated_at'}
+                },
+            )
+            for revision in revisions.filter(pk__gt=last_revision).order_by('pk')
+        ]
+        return rows, history
+
+    def test_bulk_generation_matches_the_per_plan_path(self) -> None:
+        CropTaskTemplate.objects.create(
+            project=self.project, crop=self.crop, title='Weed', reference_event='planting',
+            day_offset=7, repeat_interval_days=7, repeat_until='count', repeat_count=2,
+        )
+        perennial = Crop.objects.create(
+            project=self.project, name='Rhubarb', planning_type='perennial',
+            annual_harvest_window='05-01/06-01', first_harvest_delay_years=0,
+        )
+        Season.objects.create(
+            project=self.project, start_date=date(2027, 1, 1), end_date=date(2027, 12, 31),
+        )
+        self.plan(cultivation_type='pre_cultivation')
+        self.plan(crop=perennial, clearing_date=date(2028, 1, 1))
+        started = self.plan(cultivation_type='direct_sowing')
+        self.plan(cultivation_type='purchased_transplant')
+        Task.objects.create(
+            project=self.project, season=self.season, planting_plan=started,
+            title='Already there', source_key=f'plan:{started.pk}:event:sowing', origin='automatic',
+        )
+
+        per_plan = self.written(generate_tasks_for_plans)
+        Task.objects.filter(project=self.project).exclude(title='Already there').delete()
+        in_bulk = self.written(generate_tasks_in_bulk)
+
+        self.assertEqual(in_bulk, per_plan)
+        self.assertGreater(len(per_plan[0]), 8)
+        # The perennial plan took the recurring path: one harvest start per season year.
+        self.assertEqual(
+            sorted(row[1] for row in per_plan[0] if row[7] == perennial.pk and row[1]),
+            [2026, 2027],
+        )
