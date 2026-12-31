@@ -1968,10 +1968,15 @@ grid then refuses to let the user edit (and Tab skips the cell).
 
 Stored harvest dates remain a **write-time snapshot**, but reads can derive a
 missing date from the current effective timing without writing it back. The
-snapshot is recomputed when a plan is saved, when its own crop timing
-changes, and when a general Kultur timing change affects Sorten that inherit
-that exact field. Existing plans are not bulk-recalculated during deployment or
-from GET endpoints just because a value became resolvable through inheritance.
+snapshot (including the stored operational dates used for bed occupancy, the
+crop calendar and Graphic) is recomputed when a plan is saved, when its own
+crop or growing-method timing changes, when a general Kultur timing change
+affects Sorten that inherit that field, and when a crop save (creating,
+linking, unlinking, moving, soft-deleting or restoring a Kultur or Sorte, or
+changing a variety name between general and variety, including a group species
+sync) changes which general Kultur a Sorte inherits from. Existing plans that
+were already stale before a save are not bulk-recalculated during deployment or
+from GET endpoints.
 
 **The edit dialog.** `CropForm` merges the resolved values into the form
 (`buildInheritedValueBaseline`), so a field the Sorte does not override shows

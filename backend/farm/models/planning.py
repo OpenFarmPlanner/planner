@@ -625,19 +625,22 @@ class PlantingPlan(TimestampedModel):
                 'rotation_conflict_accepted_by',
             }
 
-    def recalculate_harvest_dates(self) -> None:
+    def recalculate_harvest_dates(
+        self, general_crop_index: dict[int, Crop] | None = None,
+    ) -> None:
         """Calculate stored harvest dates from the crop's effective timing.
 
         "Effective" means a Sorte without its own duration uses the one from its
-        general Kultur (see farm/services/crop_inheritance.py). The dates
-        stay a snapshot taken at save time: already-stored plans are not
-        recalculated just because a value became resolvable.
+        general Kultur (see farm/services/crop_inheritance.py). The dates stay a
+        write-time snapshot: they are recomputed when the plan is saved, when
+        effective crop or growing-method timing changes, or when a crop save
+        changes which general Kultur a Sorte inherits from.
         """
-        start, end = self.calculate_effective_harvest_dates()
+        start, end = self.calculate_effective_harvest_dates(general_crop_index)
         if not self.harvest_date_is_explicit:
             self.harvest_date = start
         elif not self.is_perennial_planting:
-            end = self.harvest_end_from(self.harvest_date)
+            end = self.harvest_end_from(self.harvest_date, general_crop_index)
         if not self.harvest_end_date_is_explicit:
             self.harvest_end_date = end
 

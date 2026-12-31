@@ -3066,6 +3066,135 @@ class CropInheritanceApiTest(ProjectApiTestCase):
         for item in inherited_rows:
             self.assertEqual(item['effective_values']['harvest_duration_days'], 21)
 
+    def test_crop_api_species_link_create_and_delete_update_variety_plan_dates(self):
+        from farm.models import Bed, Field, Location
+
+        location = Location.objects.create(name='Farm', project=self.project)
+        field = Field.objects.create(name='North', location=location, project=self.project)
+        bed = Bed.objects.create(name='Bed 1', field=field, project=self.project)
+        season = Season.objects.create(
+            project=self.project,
+            start_date=date(2024, 1, 1),
+            end_date=date(2024, 12, 31),
+        )
+        planting_date = date(2024, 4, 1)
+
+        # 1. Link an already-planned unlinked variety to self.species via PATCH.
+        unlinked_variety = Crop.objects.create(
+            name='Karotte',
+            variety='Rote Riesen',
+            project=self.project,
+        )
+        plan = PlantingPlan.objects.create(
+            project=self.project,
+            season=season,
+            bed=bed,
+            crop=unlinked_variety,
+            planting_date=planting_date,
+            quantity=100,
+        )
+        self.assertIsNone(plan.harvest_date)
+        self.assertIsNone(plan.operational_harvest_start_date)
+        self.assertEqual(plan.occupancy_end_date, planting_date)
+
+        patch_response = self.client.patch(
+            f'/openfarmplanner/api/crops/{unlinked_variety.id}/',
+            {'crop_species': self.species.id},
+            format='json',
+        )
+        self.assertEqual(patch_response.status_code, status.HTTP_200_OK, patch_response.data)
+
+        expected_start = planting_date + timedelta(days=70)
+        expected_end = expected_start + timedelta(days=21)
+        plan.refresh_from_db()
+        self.assertEqual(plan.harvest_date, expected_start)
+        self.assertEqual(plan.harvest_end_date, expected_end)
+        self.assertEqual(plan.operational_harvest_start_date, expected_start)
+        self.assertEqual(plan.operational_harvest_end_date, expected_end)
+        self.assertEqual(plan.occupancy_end_date, expected_end)
+
+        plan_response = self.client.get(f'/openfarmplanner/api/planting-plans/{plan.id}/')
+        self.assertEqual(plan_response.status_code, status.HTTP_200_OK)
+        plan_payload = plan_response.json()
+        self.assertEqual(plan_payload['harvest_date'], expected_start.isoformat())
+        self.assertEqual(plan_payload['harvest_end_date'], expected_end.isoformat())
+        self.assertEqual(
+            plan_payload['operational_harvest_start_date'], expected_start.isoformat(),
+        )
+        self.assertEqual(
+            plan_payload['operational_harvest_end_date'], expected_end.isoformat(),
+        )
+        self.assertEqual(plan_payload['occupancy_end_date'], expected_end.isoformat())
+
+        # Unlinking via PATCH clears stored dates and returns occupancy to the planting date.
+        unlink_response = self.client.patch(
+            f'/openfarmplanner/api/crops/{unlinked_variety.id}/',
+            {'crop_species': None},
+            format='json',
+        )
+        self.assertEqual(unlink_response.status_code, status.HTTP_200_OK, unlink_response.data)
+        plan.refresh_from_db()
+        self.assertIsNone(plan.harvest_date)
+        self.assertIsNone(plan.harvest_end_date)
+        self.assertIsNone(plan.operational_harvest_start_date)
+        self.assertIsNone(plan.operational_harvest_end_date)
+        self.assertEqual(plan.occupancy_end_date, planting_date)
+
+        # 2. Creating a general crop via POST updates plans of an existing linked variety.
+        other_species = CropSpecies.objects.create(name='Brassica rapa')
+        planned_variety = Crop.objects.create(
+            name='Turnip',
+            variety='Milan',
+            crop_species=other_species,
+            project=self.project,
+        )
+        turnip_plan = PlantingPlan.objects.create(
+            project=self.project,
+            season=season,
+            bed=bed,
+            crop=planned_variety,
+            planting_date=planting_date,
+            quantity=100,
+        )
+        self.assertEqual(turnip_plan.occupancy_end_date, planting_date)
+
+        create_response = self.client.post(
+            '/openfarmplanner/api/crops/',
+            {
+                'name': 'Turnip',
+                'variety': '',
+                'crop_species': other_species.id,
+                'growth_duration_days': 45,
+                'harvest_duration_days': 15,
+            },
+            format='json',
+        )
+        self.assertEqual(create_response.status_code, status.HTTP_201_CREATED, create_response.data)
+        general_id = create_response.data['id']
+        turnip_plan.refresh_from_db()
+        self.assertEqual(turnip_plan.harvest_date, planting_date + timedelta(days=45))
+        self.assertEqual(turnip_plan.harvest_end_date, planting_date + timedelta(days=60))
+        self.assertEqual(turnip_plan.operational_harvest_start_date, turnip_plan.harvest_date)
+        self.assertEqual(turnip_plan.operational_harvest_end_date, turnip_plan.harvest_end_date)
+        self.assertEqual(turnip_plan.occupancy_end_date, turnip_plan.harvest_end_date)
+
+        # 3. Soft-deleting and undeleting the general crop clears and restores the variety's plan.
+        delete_response = self.client.delete(f'/openfarmplanner/api/crops/{general_id}/')
+        self.assertEqual(delete_response.status_code, status.HTTP_204_NO_CONTENT)
+        turnip_plan.refresh_from_db()
+        self.assertIsNone(turnip_plan.harvest_date)
+        self.assertIsNone(turnip_plan.harvest_end_date)
+        self.assertIsNone(turnip_plan.operational_harvest_start_date)
+        self.assertEqual(turnip_plan.occupancy_end_date, planting_date)
+
+        undelete_response = self.client.post(f'/openfarmplanner/api/crops/{general_id}/undelete/')
+        self.assertEqual(undelete_response.status_code, status.HTTP_200_OK, undelete_response.data)
+        turnip_plan.refresh_from_db()
+        self.assertEqual(turnip_plan.harvest_date, planting_date + timedelta(days=45))
+        self.assertEqual(turnip_plan.harvest_end_date, planting_date + timedelta(days=60))
+        self.assertEqual(turnip_plan.operational_harvest_start_date, turnip_plan.harvest_date)
+        self.assertEqual(turnip_plan.operational_harvest_end_date, turnip_plan.harvest_end_date)
+
 
 class LegacyCultureEndpointAliasTest(ProjectApiTestCase):
     """The pre-"Crop" paths must keep working after the rename.
