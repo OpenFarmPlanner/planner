@@ -104,12 +104,18 @@ import {
 } from "../components/data-grid";
 import { areRowDraftValuesEqual } from "../components/data-grid/draftRowReaders";
 import {
+  isDialogInteraction,
+  isDialogInteractionTarget,
+  isGridViewControlTarget,
+} from "../components/data-grid/domEventTargets";
+import {
   cancelPendingCellFocus,
   focusKeyboardNavigableCell,
   getViewportRowPageSize,
   isInteractiveCellTarget,
   preventReadOnlyCellMouseFocus,
 } from "../components/data-grid/keyboardNavigation";
+import { isGeometryChangeOpen } from "../components/hierarchy/geometryChange/geometryChangeBridge";
 import { useNavigationBlocker } from "../hooks/autosave";
 import { useHierarchyData, type HierarchyDataState } from "../components/hierarchy/hooks/useHierarchyData";
 import { useExpandedState } from "../components/hierarchy/hooks/useExpandedState";
@@ -1219,13 +1225,56 @@ function FieldsBedsHierarchy({
     return rowId;
   }, [getHierarchyFocusableField, rows]);
 
+  // MUI's useGridFocus publishes `cellFocusOut` synchronously on document
+  // `mouseup`, while `useGridRowEditing` schedules `rowEditStop` (`rowFocusOut`)
+  // in a 0 ms timeout. Clicking Cancel on a save-triggered dialog such as
+  // GeometryChangeDialog fires `mouseup` while the dialog is still open, then
+  // `click` closes and unmounts the dialog and rejects the save (keeping the
+  // row in Edit mode), and only then does the timeout fire `rowFocusOut`.
+  // Recording ignored events synchronously at `cellFocusOut` time ensures the
+  // delayed `rowFocusOut` is still ignored even after the dialog has unmounted.
+  const ignoredRowFocusOutEventsRef = useRef(new WeakSet<object>());
+
+  useEffect(() => {
+    if (!shouldShowHierarchyTable) {
+      return undefined;
+    }
+    const api = gridApiRef.current;
+    if (!api || typeof api.subscribeEvent !== "function") {
+      return undefined;
+    }
+    return api.subscribeEvent("cellFocusOut", (_params, event) => {
+      const eventTarget = (event as { target?: unknown } | null)?.target;
+      if (
+        event
+        && typeof event === "object"
+        && (
+          isGeometryChangeOpen()
+          || isDialogInteraction(event)
+          || isDialogInteractionTarget(document.activeElement)
+          || isGridViewControlTarget(eventTarget)
+          || isGridViewControlTarget(document.activeElement)
+        )
+      ) {
+        ignoredRowFocusOutEventsRef.current.add(event);
+      }
+    });
+  }, [gridApiRef, shouldShowHierarchyTable]);
+
   const handleHierarchyRowEditStop = useCallback<GridEventListener<"rowEditStop">>((params, event): void => {
-    if (
-      params.reason === GridRowEditStopReasons.rowFocusOut
-      && document.activeElement?.closest('[data-grid-view-control]')
-    ) {
-      event.defaultMuiPrevented = true;
-      return;
+    if (params.reason === GridRowEditStopReasons.rowFocusOut) {
+      const eventTarget = (event as { target?: unknown } | null)?.target;
+      if (
+        isGridViewControlTarget(document.activeElement)
+        || isGridViewControlTarget(eventTarget)
+        || isGeometryChangeOpen()
+        || isDialogInteraction(event)
+        || isDialogInteractionTarget(document.activeElement)
+        || (event && typeof event === "object" && ignoredRowFocusOutEventsRef.current.has(event))
+      ) {
+        event.defaultMuiPrevented = true;
+        return;
+      }
     }
 
     if (params.reason === GridRowEditStopReasons.escapeKeyDown) {
