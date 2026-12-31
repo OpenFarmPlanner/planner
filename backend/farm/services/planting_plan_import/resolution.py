@@ -274,6 +274,21 @@ def _method_or_crop_days(
     )
 
 
+def _estimate_harvest_end(
+    crop: Crop | None, harvest_start: date | None, target: TargetIndex,
+    method: CropGrowingMethod | None = None,
+) -> date | None:
+    if crop is None or harvest_start is None:
+        return None
+    h_dur = _method_or_crop_days(crop, method, 'harvest_duration_days', target)
+    if h_dur is None:
+        return None
+    try:
+        return harvest_start + timedelta(days=int(h_dur))
+    except OverflowError:
+        return None
+
+
 def _estimate_harvest_dates(
     crop: Crop | None, start: date | None, target: TargetIndex,
     method: CropGrowingMethod | None = None,
@@ -289,13 +304,7 @@ def _estimate_harvest_dates(
         h_start = start + timedelta(days=int(growth))
     except OverflowError:
         return None, None
-    h_dur = _method_or_crop_days(crop, method, 'harvest_duration_days', target)
-    if h_dur is None:
-        return h_start, None
-    try:
-        return h_start, h_start + timedelta(days=int(h_dur))
-    except OverflowError:
-        return h_start, None
+    return h_start, _estimate_harvest_end(crop, h_start, target, method)
 
 
 def _resolve_actual_start(parsed: ParsedPlanRow, cultivation: str) -> date | None:
@@ -397,6 +406,8 @@ def _resolve_dates_and_history(
     target: TargetIndex,
     errors: list[ImportIssue],
     method: CropGrowingMethod | None = None,
+    *,
+    is_perennial: bool = False,
 ) -> ResolvedDates:
     """The row's effective schedule; planned starts must lie in their season."""
     actual_start = _resolve_actual_start(parsed, cultivation)
@@ -424,7 +435,16 @@ def _resolve_dates_and_history(
 
     est_h_start, est_h_end = _estimate_harvest_dates(crop, effective_start, target, method)
     eff_h_start = parsed.actual_harvest_start or parsed.planned_harvest_start or est_h_start
-    eff_h_end = parsed.actual_harvest_end or parsed.planned_harvest_end or est_h_end
+    if parsed.actual_harvest_end or parsed.planned_harvest_end:
+        eff_h_end = parsed.actual_harvest_end or parsed.planned_harvest_end
+    elif (
+        not is_perennial
+        and parsed.actual_harvest_start is None
+        and parsed.planned_harvest_start is not None
+    ):
+        eff_h_end = _estimate_harvest_end(crop, parsed.planned_harvest_start, target, method)
+    else:
+        eff_h_end = est_h_end
     eff_end_bound = eff_h_end or eff_h_start or effective_start
     all_past = effective_start is not None and effective_start < target.today and (
         eff_end_bound is not None and eff_end_bound < target.today
@@ -693,10 +713,15 @@ def _build_initial_resolved_row(
     cultivation = _cultivation_type_for_method(
         parsed, method, _resolve_cultivation_type(parsed, crop, target, errors), errors,
     )
+    effective_planning_type = (
+        parsed.planning_type
+        or resolve_crop_planning_type(crop, target.general_crop_index)
+    )
     (
         eff_start, eff_h_start, eff_h_end, is_history, is_actual_only, starts_before_season,
     ) = _resolve_dates_and_history(
         parsed, crop, cultivation, season_info, target, errors, method,
+        is_perennial=effective_planning_type == PERENNIAL,
     )
     day_for_area = eff_start or (season_info.start_date if season_info else target.today)
     resolved_area = _resolve_area(
@@ -716,10 +741,7 @@ def _build_initial_resolved_row(
         bed_label=format_bed_path(bed) if bed else '',
         effective_cultivation_type=cultivation,
         growing_method=method,
-        effective_planning_type=(
-            parsed.planning_type
-            or resolve_crop_planning_type(crop, target.general_crop_index)
-        ),
+        effective_planning_type=effective_planning_type,
         resolved_area_sqm=resolved_area,
         is_history=is_history,
         effective_start_date=eff_start,

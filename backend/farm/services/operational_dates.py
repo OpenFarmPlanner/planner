@@ -120,10 +120,14 @@ def _estimated_harvest(
         shift = start - planned
         return _shifted(plan.harvest_date, shift), _shifted(plan.harvest_end_date, shift)
     estimate_start, estimate_end = plan.harvest_dates_from(start, crop_index)
-    return (
-        plan.harvest_date if plan.harvest_date_is_explicit else estimate_start,
-        plan.harvest_end_date if plan.harvest_end_date_is_explicit else estimate_end,
-    )
+    harvest_start = plan.harvest_date if plan.harvest_date_is_explicit else estimate_start
+    if plan.harvest_end_date_is_explicit:
+        harvest_end = plan.harvest_end_date
+    elif plan.harvest_date_is_explicit and not plan.is_perennial_planting:
+        harvest_end = plan.harvest_end_from(harvest_start, crop_index)
+    else:
+        harvest_end = estimate_end
+    return harvest_start, harvest_end
 
 
 def operational_dates(

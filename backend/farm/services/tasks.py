@@ -72,6 +72,16 @@ def generated_task_untouched(task: Task) -> bool:
     return False
 
 
+def _harvest_event_dates(
+    plan: PlantingPlan, crop_index: dict[int, Any] | None = None,
+) -> tuple[date | None, date | None]:
+    computed_start, computed_end = plan.calculate_effective_harvest_dates(crop_index)
+    start = plan.harvest_date or computed_start
+    if plan.harvest_date_is_explicit and not plan.is_perennial_planting:
+        computed_end = plan.harvest_end_from(start, crop_index)
+    return start, plan.harvest_end_date or computed_end
+
+
 def plan_event_dates(
     plan: PlantingPlan, crop_index: dict[int, Any] | None = None,
 ) -> dict[str, date]:
@@ -97,9 +107,7 @@ def plan_event_dates(
             # PlantingPlan.harvest_dates_from: never a server error (#1252).
             with suppress(OverflowError):
                 events['propagation_start'] = plan.planting_date - timedelta(days=propagation)
-    computed_start, computed_end = plan.calculate_effective_harvest_dates(crop_index)
-    start = plan.harvest_date or computed_start
-    end = plan.harvest_end_date or computed_end
+    start, end = _harvest_event_dates(plan, crop_index)
     if start:
         events['harvest_start'] = start
     if end:
