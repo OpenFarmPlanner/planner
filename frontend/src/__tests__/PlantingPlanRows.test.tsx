@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { PlantingPlanDetail } from '../api/types';
 import { PlantingPlanRows } from '../planting-plans/PlantingPlanRows';
 import { UsCustomaryProject } from './helpers/unitSystem';
 
-const api = vi.hoisted(() => ({ patch: vi.fn(), previousRowSettings: vi.fn() }));
+const api = vi.hoisted(() => ({ patch: vi.fn(), previousRowSettings: vi.fn(), remainingArea: vi.fn() }));
 vi.mock('../api/api', () => ({ plantingPlanAPI: api }));
 
 const areaPlan: PlantingPlanDetail = {
@@ -18,6 +18,10 @@ const rowPlan: PlantingPlanDetail = {
   in_row_spacing_m: '0.300', row_spacing_m: null, planned_row_metres: 15,
 };
 
+const freeAreaAnswer = (remaining: number | null, overrides: object = {}) => ({
+  has_bed_area: true, area_capacity_known: true, remaining_area_sqm: remaining, ...overrides,
+});
+
 const renderRows = (plan: PlantingPlanDetail, editable = true) => {
   const onSaved = vi.fn();
   const onDirtyChange = vi.fn();
@@ -28,6 +32,7 @@ const renderRows = (plan: PlantingPlanDetail, editable = true) => {
 beforeEach(() => {
   vi.resetAllMocks();
   api.patch.mockResolvedValue({ data: {} });
+  api.remainingArea.mockResolvedValue({ data: freeAreaAnswer(null, { has_bed_area: false }) });
 });
 
 it('shows an area plan as an estimate and sets rows with a live result', async () => {
@@ -1042,4 +1047,173 @@ it('returns to the opened values in feet and inches (#3467)', () => {
   expect(length).toHaveValue('100');
   expect(inRow).toHaveValue('6');
   expect(plants).toHaveValue('600');
+});
+
+const sharedBedPlan: PlantingPlanDetail = {
+  ...rowPlan, area_usage_sqm: 12, row_count: 2, row_length_m: '20.00',
+  in_row_spacing_m: '0.300', row_spacing_m: '0.300', crop_row_spacing_m: null,
+  bed_dimensions: { length_m: 20, width_m: 1.2 }, bed_area_sqm: 24,
+};
+
+const openRows = (plan: PlantingPlanDetail) => {
+  renderRows(plan);
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  return within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+};
+
+/** Waits until the free area was asked for and the answer has been rendered. */
+const answered = async () => {
+  await waitFor(() => expect(api.remainingArea).toHaveBeenCalled());
+  await act(async () => {});
+};
+
+const textbox = (form: ReturnType<typeof within>, name: string) => form.getByRole('textbox', { name });
+const setValue = (field: HTMLElement, value: string) => {
+  fireEvent.change(field, { target: { value } });
+  fireEvent.blur(field);
+};
+
+it('names the free area while the rows need more, without blocking Save (#3354)', async () => {
+  api.remainingArea.mockResolvedValue({ data: freeAreaAnswer(12) });
+  const form = openRows(sharedBedPlan);
+  await answered();
+  const area = textbox(form, 'Belegte Fläche (m²)');
+  expect(area).not.toHaveAccessibleDescription();
+  const rowCount = textbox(form, 'Reihenanzahl');
+
+  setValue(rowCount, '4');
+  expect(area).toHaveAccessibleDescription('12 → 24 m² · 12\u00a0m² frei');
+  expect(form.getByRole('button', { name: 'Speichern' })).toBeEnabled();
+
+  setValue(rowCount, '2');
+  expect(area).not.toHaveAccessibleDescription();
+  // Asked once, with the plan itself left out, however much is typed.
+  expect(api.remainingArea).toHaveBeenCalledTimes(1);
+  expect(api.remainingArea).toHaveBeenCalledWith(
+    { bed_id: 5, start_date: '2026-04-01', exclude_plan_id: 7, crop_id: 2 }, undefined,
+  );
+});
+
+it.each([
+  ['individual plants of unknown area', freeAreaAnswer(null, { area_capacity_known: false })],
+  ['a bed without dimensions', freeAreaAnswer(0, { has_bed_area: false })],
+  ['enough free area', freeAreaAnswer(24)],
+])('shows no free-area hint for %s (#3354)', async (_, answer) => {
+  api.remainingArea.mockResolvedValue({ data: answer });
+  const form = openRows(sharedBedPlan);
+  await answered();
+  setValue(textbox(form, 'Reihenanzahl'), '4');
+  expect(textbox(form, 'Belegte Fläche (m²)')).toHaveAccessibleDescription('12 → 24 m²');
+});
+
+it('shows neither hint nor error when the free area cannot be loaded (#3354)', async () => {
+  api.remainingArea.mockRejectedValue(new Error('offline'));
+  const form = openRows(sharedBedPlan);
+  await answered();
+  setValue(textbox(form, 'Reihenanzahl'), '4');
+  expect(textbox(form, 'Belegte Fläche (m²)')).toHaveAccessibleDescription('12 → 24 m²');
+  expect(form.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('asks for no free area for a plan without a period (#3354)', async () => {
+  openRows({ ...sharedBedPlan, planting_date: null });
+  await new Promise(resolve => setTimeout(resolve, 300));
+  expect(api.remainingArea).not.toHaveBeenCalled();
+});
+
+it('names needed and free area only after a rejected save (#3354)', async () => {
+  api.patch.mockRejectedValueOnce({
+    isAxiosError: true,
+    response: {
+      status: 409,
+      data: {
+        code: 'bed_capacity_exceeded',
+        capacity: {
+          remaining_area_sqm: 12, requested_area_sqm: 24,
+          succession_limit: {
+            crop_label: 'Buschbohne', harvest_start_date: '2026-07-09',
+            min_days_after_harvest_start: 14, earliest_date: '2026-07-23',
+          },
+        },
+      },
+    },
+  });
+  const form = openRows(sharedBedPlan);
+  setValue(textbox(form, 'Reihenanzahl'), '4');
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  const alert = await form.findByRole('alert');
+  expect(alert.textContent?.replace(/\s+/g, ' ')).toBe(
+    'Zu wenig freie Beetfläche (24,00 m² nötig, 12,00 m² frei). Es wurde nichts gespeichert.',
+  );
+});
+
+const longBedPlan: PlantingPlanDetail = {
+  ...rowPlan, area_usage_sqm: 22.5, bed_area_sqm: 22.5, bed_dimensions: { length_m: 30, width_m: 0.75 },
+  crop_row_spacing_m: 0.25, crop_in_row_spacing_m: 0.15, row_count: 3, row_length_m: '30.000',
+  in_row_spacing_m: null, row_spacing_m: null, row_plant_count: null, plants_count: 600,
+};
+
+it('names the bed length when a plant count makes the rows longer than the bed (#3354)', () => {
+  const form = openRows(longBedPlan);
+  const length = textbox(form, 'Reihenlänge (m)');
+  expect(length).not.toHaveAccessibleDescription();
+  const plants = textbox(form, 'Pflanzen');
+  setValue(plants, '700');
+  expect(length).toHaveAccessibleDescription(/^30 → 35,1 m · Beet 30\u00a0m/);
+  expect(form.getByRole('button', { name: 'Speichern' })).toBeEnabled();
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  expect(api.patch).not.toHaveBeenCalled();
+  expect(plants).toHaveAccessibleDescription('In 3 Reihen mit 15 cm Abstand passen höchstens 600 Pflanzen.');
+  setValue(plants, '600');
+  expect(length).not.toHaveAccessibleDescription(/Beet/);
+});
+
+it('names the bed length for a longer row typed by hand and saves it (#3354)', async () => {
+  const form = openRows(longBedPlan);
+  const length = textbox(form, 'Reihenlänge (m)');
+  setValue(length, '32');
+  expect(length).toHaveAccessibleDescription('Beet 30\u00a0m');
+  setValue(length, '30');
+  expect(length).not.toHaveAccessibleDescription();
+  setValue(length, '32');
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(api.patch).toHaveBeenCalled());
+  expect(api.patch.mock.lastCall?.[1]).toMatchObject({ row_length_m: 32 });
+});
+
+it('compares with the bed side the rows run along (#3354)', () => {
+  const form = openRows({ ...longBedPlan, bed_dimensions: { length_m: 1.2, width_m: 3 }, row_length_m: '3.000' });
+  const length = textbox(form, 'Reihenlänge (m)');
+  expect(length).not.toHaveAccessibleDescription();
+  setValue(length, '3.5');
+  expect(length).toHaveAccessibleDescription('Beet 3\u00a0m');
+  fireEvent.click(form.getByRole('button', { name: 'Reihenrichtung wechseln' }));
+  setValue(length, '1.3');
+  expect(length).toHaveAccessibleDescription('Beet 1,2\u00a0m');
+});
+
+it('shows no bed length for a bed without dimensions (#3354)', () => {
+  const form = openRows({ ...longBedPlan, bed_dimensions: null });
+  const length = textbox(form, 'Reihenlänge (m)');
+  setValue(length, '32');
+  expect(length).not.toHaveAccessibleDescription();
+});
+
+it('names bed length and free area in feet, and nothing for an exact fit (#3354)', async () => {
+  api.remainingArea.mockResolvedValue({ data: freeAreaAnswer(9.290304) });
+  render(<UsCustomaryProject><PlantingPlanRows locale="de-DE" editable onSaved={vi.fn()} onDirtyChange={vi.fn()} plan={{
+    ...longBedPlan, area_usage_sqm: 9.290304, bed_area_sqm: 23.22576,
+    bed_dimensions: { length_m: 30.48, width_m: 0.762 }, crop_row_spacing_m: 0.3048,
+    row_count: 1, row_length_m: '30.48',
+  }} /></UsCustomaryProject>);
+  fireEvent.click(screen.getByRole('button', { name: 'Reihen bearbeiten' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen bearbeiten' }));
+  await answered();
+  const length = textbox(form, 'Reihenlänge (ft)');
+  const area = textbox(form, 'Belegte Fläche (ft²)');
+  expect(length).not.toHaveAccessibleDescription();
+  expect(area).not.toHaveAccessibleDescription();
+  setValue(length, '101');
+  expect(length).toHaveAccessibleDescription('Beet 100\u00a0ft');
+  expect(area).toHaveAccessibleDescription('100 → 101 ft² · 100\u00a0ft² frei');
 });

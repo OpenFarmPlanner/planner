@@ -263,6 +263,18 @@ plans are never recalculated automatically; when a saved row plan's stored area
 differs from this rule, the plan details offer a neutral one-click suggestion
 that saves only the calculated area.
 
+The open editor also gives two neutral hints that never disable saving (#3354):
+
+- **Free area:** when the occupied area exceeds the free area, the helper text
+  of the area field names it. The editor asks `remaining-area` once when it
+  opens (the plan itself excluded). There is no hint if the free area is unknown
+  (no bed, no period, bed without dimensions, individual plants of unknown area)
+  or the request fails.
+- **Bed length:** when the row length exceeds the bed side the rows run along
+  in the editor, the helper text of the row length names that side. In a US
+  customary project a length reading the same as the side counts as fitting.
+  Without that measured side there is no hint.
+
 ## UI
 
 - **Planting-plan table:** only previous crops are marked, because only their
@@ -280,9 +292,10 @@ that saves only the calculated area.
   bed-filtered plan list, including visible carried-over plans, and discards
   responses superseded by another write or a project or season change.
 - **Save check error:** the area dialog ("Die angegebene Fläche überschreitet
-  die verfügbare Restfläche …") adds "Beetfläche überschritten. Auf {Kultur}
-  kann frühestens {n} Tage nach Erntebeginn ({Datum}) eine Folgekultur folgen."
-  when the project allows a follow-up during the harvest phase.
+  die verfügbare Restfläche …") adds "Auf {Kultur} kann frühestens {n} Tage
+  nach Erntebeginn ({Datum}) eine Folgekultur folgen." when the project allows
+  a follow-up during the harvest phase. The row editor of the plan details does
+  not: it has no dates, so its error names needed and free area only (#3354).
 - **Save check of the planting-plan dialog:** creating a plan always runs it.
   Editing runs it (and fills a blank or `max` area with the free area) only when
   the form differs from the opened one in crop, bed, cultivation type, growing
