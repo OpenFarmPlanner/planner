@@ -887,8 +887,8 @@ describe('Crops action area', () => {
   });
 
   it.each([
-    [1, 'Davon ist 1 Anbauplan betroffen.'],
-    [2, 'Davon sind 2 Anbaupläne betroffen.'],
+    [1, '1 Anbauplan ist betroffen.'],
+    [2, '2 Anbaupläne sind betroffen.'],
   ])('warns about %i affected planting plan(s) and removes sibling varieties when deleting a general crop', async (planCount, warning) => {
     listMock.mockResolvedValue({
       data: {
