@@ -159,6 +159,12 @@
         "copyPreviewSome_other": "{{copied}} of {{count}} planting plans from {{label}} will be copied.",
         "copyPreviewFollowup_one": "The follow-up season “{{label}}” receives {{copied}} of {{count}} planting plan.",
         "copyPreviewFollowup_other": "Follow-up season {{label}}: {{copied}} of {{count}} planting plans will be copied."
+      },
+      "restored": {
+        "withPlans_one": "The deleted season {{label}} will be restored with {{count}} planting plan.",
+        "withPlans_other": "The deleted season {{label}} will be restored with {{count}} planting plans.",
+        "empty": "The deleted season {{label}} will be restored.",
+        "copyConflict": "The copied planting plans do not fit next to the restored ones, so nothing was created. Turn off “Copy planting plans”."
       }
     },
     "renameDialog": {
