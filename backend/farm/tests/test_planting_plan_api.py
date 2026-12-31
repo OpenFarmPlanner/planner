@@ -2615,7 +2615,6 @@ def test_every_layout_error_code_is_registered_for_localization():
         )
 
 
-
 @pytest.mark.django_db
 def test_individual_plants_take_no_explicit_rows():
     client, project, sorte, bed = _inheritance_fixture('explicit-rows-individual')
