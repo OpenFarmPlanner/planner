@@ -108,6 +108,7 @@ interface RenderOptions {
   showRoutingDetails?: boolean;
   aiSuggestionEvaluation?: PublicCropModerationSuggestionEvaluation | null;
   statusView?: ChangeProposalQueueStatusView;
+  formatDate?: (value?: string | null) => string;
 }
 
 const renderQueue = ({
@@ -122,9 +123,9 @@ const renderQueue = ({
   showRoutingDetails,
   aiSuggestionEvaluation,
   statusView,
+  formatDate = (value) => (value ? '23.03.2026' : ''),
 }: RenderOptions = {}) => {
   const onReview = vi.fn().mockResolvedValue(undefined);
-  const formatDate = (value?: string | null) => (value ? '23.03.2026' : '');
   const view = render(
     <ChangeProposalQueue
       proposals={proposals}
@@ -2454,6 +2455,42 @@ describe('ChangeProposalQueue packages of prepared changes (#2931)', () => {
     await user.click(screen.getByRole('button', { name: 'Verwerfen' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Verwerfen' }));
     expect(onDiscardPackage).toHaveBeenCalledWith(expect.objectContaining({ id: 5 }));
+  });
+});
+
+describe('ChangeProposalQueue notice about another open proposal of the same person (#3431)', () => {
+  it('names the submission date even when the other contribution changed later', async () => {
+    const user = userEvent.setup();
+    const reviewed = proposal({ id: 11 });
+    const loadReview = vi.fn().mockResolvedValue(groupReview(reviewed, {
+      merge_candidates: [
+        {
+          proposal_id: 12,
+          public_crop_id: 10,
+          public_crop_label: 'Tomate (Matina)',
+          kind: 'edit',
+          revision: 2,
+          contributor: { id: 5, display_name: 'Hof Sonnental', trust_level: 'new' },
+          fields: ['notes'],
+          created_at: '2026-12-30T10:00:00Z',
+          updated_at: '2026-12-31T10:00:00Z',
+          match_reason: 'same_contributor_duplicate',
+          can_merge: true,
+        },
+      ],
+    }));
+
+    renderQueue({
+      proposals: [reviewed],
+      loadReview,
+      onMerge: vi.fn(),
+      formatDate: (value) => value?.slice(0, 10) ?? '',
+    });
+    const panel = await openReview(user);
+
+    expect(within(panel).getByText(/^Weiterer offener Vorschlag \(#12, 2026-12-30\) derselben Person/)).toBeVisible();
+    expect(within(panel).queryByText(/2026-12-31/)).not.toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Zusammenführen' })).toBeEnabled();
   });
 });
 
