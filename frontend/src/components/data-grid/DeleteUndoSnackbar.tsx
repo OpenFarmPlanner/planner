@@ -1,5 +1,7 @@
+import { useEffect, useRef } from 'react';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
 import { Box, Button, Portal, Snackbar, Typography, type SnackbarOrigin } from '@mui/material';
+import { useEventCallback } from '@mui/material/utils';
 
 export const DELETE_UNDO_DURATION_MS = 10000;
 const DEFAULT_ANCHOR_ORIGIN: SnackbarOrigin = { vertical: 'bottom', horizontal: 'center' };
@@ -12,8 +14,15 @@ interface DeleteUndoSnackbarProps {
   testId?: string;
   anchorOrigin?: SnackbarOrigin;
   autoHideDuration?: number;
+  /**
+   * Time (epoch ms) at which the offer ends. Replaces `autoHideDuration`; hover,
+   * focus or a background window do not extend it.
+   */
+  expiresAt?: number;
   disabled?: boolean;
   onClose: (reason?: string) => void;
+  /** Called after `onClose` when focus was inside the message, so it can be moved. */
+  onCloseWhileFocused?: () => void;
   onUndo: () => void;
 }
 
@@ -25,25 +34,55 @@ export function DeleteUndoSnackbar({
   testId = 'delete-undo-snackbar',
   anchorOrigin = DEFAULT_ANCHOR_ORIGIN,
   autoHideDuration = DELETE_UNDO_DURATION_MS,
+  expiresAt,
   disabled = false,
   onClose,
+  onCloseWhileFocused,
   onUndo,
 }: DeleteUndoSnackbarProps) {
+  const contentRef = useRef<HTMLDivElement>(null);
+  const close = useEventCallback((reason?: string) => {
+    const hadFocus = contentRef.current?.contains(document.activeElement);
+    onClose(reason);
+    if (hadFocus) onCloseWhileFocused?.();
+  });
+
+  useEffect(() => {
+    if (!open || expiresAt === undefined) return undefined;
+    let timer: number | undefined;
+    const closeWhenDue = (): void => {
+      window.clearTimeout(timer);
+      const remainingMs = expiresAt - Date.now();
+      if (remainingMs > 0) timer = window.setTimeout(closeWhenDue, remainingMs);
+      else close('timeout');
+    };
+    closeWhenDue();
+    // A hidden or sleeping page delays timers, so the deadline is checked on return.
+    window.addEventListener('focus', closeWhenDue);
+    document.addEventListener('visibilitychange', closeWhenDue);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', closeWhenDue);
+      document.removeEventListener('visibilitychange', closeWhenDue);
+    };
+  }, [open, expiresAt, close]);
+
   return (
     <Portal>
       <Snackbar
         open={open}
-        autoHideDuration={autoHideDuration}
+        autoHideDuration={expiresAt === undefined ? autoHideDuration : null}
         onClose={(_event, reason) => {
           if (reason === 'clickaway') {
             return;
           }
-          onClose(reason);
+          close(reason);
         }}
         anchorOrigin={anchorOrigin}
         sx={anchorOrigin.vertical === 'top' ? { mt: offsetIndex * 7 } : { mb: offsetIndex * 7 }}
       >
         <Box
+          ref={contentRef}
           role="status"
           aria-live="polite"
           data-testid={testId}
