@@ -252,6 +252,38 @@ test('previews with the keyboard, retries a failed save and draws the saved orie
   }, newLayouts.map(layout => layout.bed))).toBe(3);
 });
 
+test('suggests only the beds that fit around an existing bed (#3317)', async ({ page, request }) => {
+  await setViewportPreset(page, VIEWPORTS.find(preset => preset.key === 'desktop')!);
+  await loginWithDeterministicProject(page, request, 'bed-dialogs-fitting-count', { loginAsAdmin: true });
+  const location = await apiRequest<IdResponse>(page, 'POST', '/locations/', { name: 'Fitting Standort' });
+  const field = await apiRequest<IdResponse>(page, 'POST', '/fields/', {
+    name: 'Fitting Parzelle', location: location.id, length_m: 40, width_m: 12.5,
+  });
+  await apiRequest(page, 'POST', '/beds/', { name: 'Beet 1', field: field.id, length_m: 12, width_m: 0.75 });
+  await page.goto('/app/fields-beds');
+  await openFieldMenu(page, field.id);
+  await page.getByRole('menuitem', { name: 'Mehrere Beete anlegen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Mehrere Beete anlegen in Fitting Parzelle' });
+  const count = dialog.getByRole('spinbutton', { name: 'Anzahl Beete' });
+  const width = dialog.getByRole('textbox', { name: 'Breite (m)', exact: true });
+  const outside = dialog.getByRole('alert').filter({ hasText: /außerhalb/ });
+
+  await expect(count).toHaveValue('9');
+  await expect(dialog.getByRole('img', { name: 'Parzellenlayout mit 9 vorgeschlagenen Beeten' })).toBeVisible();
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await width.fill('1,5');
+  await expect(count).toHaveValue('5');
+  await count.fill('9');
+  await expect(outside).toBeVisible();
+  await width.fill('0,75');
+  await expect(count).toHaveValue('9');
+  await expect(outside).toHaveCount(0);
+  await dialog.getByRole('button', { name: '9 Beete anlegen' }).click();
+  await expect(dialog).not.toBeVisible();
+  const { results } = await apiRequest<{ results: { field: number }[] }>(page, 'GET', `/beds/?field=${field.id}`);
+  expect(results.filter(bed => bed.field === field.id)).toHaveLength(10);
+});
+
 test('creating several beds survives a page translated by the browser (#2921)', async ({ page, request }) => {
   await loginWithDeterministicProject(page, request, 'bed-dialogs-translated', { loginAsAdmin: true });
   const { fieldId } = await seedField(page, 'Translated');
@@ -326,10 +358,13 @@ for (const viewport of VIEWPORTS.filter((preset) => preset.key !== 'mobile')) {
       await expect(dialog.getByText('Beetfläche 144 m² · Freie Bodenfläche 56 m²')).toBeVisible();
       await expect(dialog.getByRole('textbox', { name: 'Name des ersten Beets' })).toHaveValue('E 1 3');
 
+      const outside = dialog.getByText(/Beet außerhalb der Parzellengrenze \(1\)/);
       await gap.fill('0,75');
       await expect(dialog.getByText('Passende Beete in dieser Anordnung (3)')).toBeVisible();
-      await expect(dialog.getByText(/Beet außerhalb der Parzellengrenze \(1\)/)).toBeVisible();
-      await expect(count).toHaveValue('4');
+      await expect(count).toHaveValue('3');
+      await expect(outside).toHaveCount(0);
+      await count.fill('4');
+      await expect(outside).toBeVisible();
       await dialog.getByRole('button', { name: '3 übernehmen' }).click();
       await expect(count).toHaveValue('3');
       await expect(dialog.getByRole('button', { name: '3 übernehmen' })).toHaveCount(0);
