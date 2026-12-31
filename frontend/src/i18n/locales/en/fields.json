@@ -385,6 +385,13 @@
       "overlap": "Another crop occupies part of this space during the same period.",
       "capacity": "There is not enough bed area for this layout and the other plans in this period.",
       "areaFollowsLayout": "Edit the footprint to change the area, or remove its graphical placement.",
+      "needsBed": "A planting layout can only be placed in a bed of an area planting plan.",
+      "needsMeasuredBed": "Enter the bed length and width before placing a planting layout.",
+      "needsSpacing": "Generated rows require both an in-row spacing and a row spacing.",
+      "doesNotFit": "No whole row fits this area with the chosen spacing and margin.",
+      "areaNeedsAreaPlan": "A planting plan with explicit rows is placed as rows. Remove the rows to place it as an area.",
+      "bedChanged": "Remove the placement in Graphic before moving the planting plan to another bed.",
+      "rowsFollowLayout": "The rows of a placed layout follow its area. Edit the layout or remove its graphical placement.",
       "unavailable": "This plan cannot be placed in Graphic.",
       "corrections": {
         "title": "Correct this planting plan?",

@@ -197,6 +197,31 @@ describe("PlantingPlans mobile edit after a save", () => {
 
     expect(plantingDateOf(screen.getByRole("dialog", { name: "Anbauplan bearbeiten" }))).toHaveValue("20.06.2026");
   });
+
+  it("locks the bed picker with the reason when editing a plan placed in Graphic on phone (#3309)", async () => {
+    const placedPlan = {
+      ...PLAN_BEFORE,
+      layout: { kind: "rows", x_m: 0, y_m: 0, width_m: 1, length_m: 2 },
+    };
+    apiMocks.planList.mockResolvedValue({ data: { results: [placedPlan] } });
+    apiMocks.planUpdate.mockResolvedValue({ data: { ...placedPlan, notes: "Geprüft" } });
+    const user = await renderMobile();
+
+    await user.click(await actionsButton());
+    const dialog = await chooseEdit(user);
+
+    const bedSelect = within(dialog).getByRole("combobox", { name: "Beet" });
+    expect(bedSelect).toHaveAttribute("aria-disabled", "true");
+    expect(bedSelect).toHaveAccessibleDescription(
+      "Entferne zuerst die Platzierung in der Grafik, bevor du den Anbauplan in ein anderes Beet verschiebst.",
+    );
+    expect(within(dialog).queryByRole("button", { name: /Passende Beete anzeigen/i })).not.toBeInTheDocument();
+
+    await user.type(within(dialog).getByRole("textbox", { name: /Notizen/ }), "Geprüft");
+    await user.click(within(dialog).getByRole("button", { name: "Speichern", exact: true }));
+    await waitFor(() => expect(apiMocks.planUpdate).toHaveBeenCalledTimes(1));
+    expect(apiMocks.planUpdate.mock.calls[0][1]).toMatchObject({ bed: 101, notes: "Geprüft" });
+  });
 });
 
 describe("PlantingPlans phone form in a US customary project (#3231)", () => {

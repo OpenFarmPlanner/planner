@@ -401,6 +401,13 @@
       "overlap": "Outra cultura ocupa parte deste espaço no mesmo período.",
       "capacity": "A área do canteiro é insuficiente para esta disposição e os outros planos neste período.",
       "areaFollowsLayout": "Edite o contorno para alterar a área ou remova a colocação gráfica.",
+      "needsBed": "Um padrão de plantação só pode ser posicionado no canteiro de uma série por área.",
+      "needsMeasuredBed": "Indique o comprimento e a largura do canteiro antes de posicionar um padrão de plantação.",
+      "needsSpacing": "As linhas geradas requerem uma distância entre plantas e uma distância entre linhas.",
+      "doesNotFit": "Não cabe nenhuma linha completa nesta área com as distâncias e a margem escolhidas.",
+      "areaNeedsAreaPlan": "Uma série com linhas definidas é posicionada em linhas. Remova as linhas para a posicionar como área.",
+      "bedChanged": "Remova primeiro o posicionamento na vista gráfica antes de mover a série para outro canteiro.",
+      "rowsFollowLayout": "As linhas de um padrão posicionado seguem a sua área. Edite o padrão ou remova o posicionamento gráfico.",
       "unavailable": "Este plano não pode ser posicionado na vista gráfica.",
       "corrections": {
         "title": "Corrigir este plano de cultivo?",
