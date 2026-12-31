@@ -273,6 +273,25 @@ describe('renderNameCell', () => {
     });
   });
 
+  describe('the space for the persistent actions button', () => {
+    const textWrapper = () => nameText().parentElement as HTMLElement;
+    const overlay = () => screen.getByTestId('hierarchy-name-actions-overlay');
+
+    it.each(['location', 'field', 'bed', 'plantingPlan'] as const)('ends the name of a %s row before the button', (type) => {
+      renderCell({ row: row({ type }), options: { showPersistentContextMenuButton: true } });
+
+      expect(textWrapper()).toHaveStyle({ marginRight: '40px' });
+      expect(overlay()).toHaveStyle({ paddingLeft: '0px', paddingRight: '0px' });
+    });
+
+    it('leaves the name the whole cell under the hover actions', () => {
+      renderCell({ row: row({ type: 'bed' }) });
+
+      expect(textWrapper()).not.toHaveStyle({ marginRight: '40px' });
+      expect(overlay()).toHaveStyle({ paddingLeft: '2px', paddingRight: '2px' });
+    });
+  });
+
   describe('the inline actions overlay', () => {
     it('is revealed on hover inside the grid', () => {
       renderCell({ row: row({ type: 'location' }), insideGrid: true });

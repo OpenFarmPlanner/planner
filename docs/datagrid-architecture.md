@@ -1641,8 +1641,12 @@ Planting Plans, Growing Areas List, and the varieties comparison in Cultures
 and the public Crop Library share `useGridColumnSizing`. Defaults fit localized
 headings, controls and formatted cell text up to each column's automatic limit.
 The table leaves extra space to the right. Growing Areas measures each full
-name with its own indentation and icons. Row actions overlay the trailing end of
-the name without contributing to column width.
+name with its own indentation and icons. Hover and focus actions overlay the
+trailing end of the name without contributing to column width (#1712). Where the
+⋮ button is permanent instead (coarse pointer, or a viewport up to 900px), the
+default and auto-fit widths include its 40px (`HIERARCHY_TOUCH_ACTION_PX`) and
+the name ends before it with an ellipsis (#3472). A width the user set stays
+as it is.
 
 Drag a divider to set a width or double-click it to fit that column to its full
 loaded content and heading. Manual widths and explicit auto-fit may exceed
