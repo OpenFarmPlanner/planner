@@ -62,7 +62,8 @@ for (const { width, height } of [{ width: 375, height: 800 }, { width: 800, heig
       await region.evaluate((element) => { element.scrollLeft = 0; });
       if (width === 1440) {
         await rows.filter({ hasText: `${prefix} 01` }).locator('td .MuiCheckbox-root').hover({ force: true });
-        await expect(page.getByRole('tooltip')).toBeVisible();
+        // Named, because the tooltip the pointer came from may still be closing.
+        await expect(page.getByRole('tooltip').filter({ hasText: 'Für das gesammelte Annehmen' })).toBeVisible();
       }
       const decided = rows.filter({ hasText: `${prefix} 07` });
       const next = rows.filter({ hasText: `${prefix} 08` });

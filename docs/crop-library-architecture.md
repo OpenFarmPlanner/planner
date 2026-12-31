@@ -1679,9 +1679,11 @@ The rules live in `farm/services/moderation_suggestions.py`:
   API-token/MCP calls), the snackbar offers *Rückgängig* for 12 seconds
   (`APPROVAL_UNDO_WINDOW_SECONDS = 12`, `POST .../undo-approve/`,
   `approval_undo_token` / `approval_undo_expires_at` /
-  `approval_notification_id` / `approval_undo_snapshot`) and holds the
-  contributor's review notification via `visible_at` until the window expires.
-  Undoing within the window deletes the held notification, removes the AI
+  `approval_notification_id` / `approval_undo_snapshot`). The server accepts
+  the undo for `APPROVAL_UNDO_ACCEPTED_SECONDS = 17` and holds the
+  contributor's review notification via `visible_at` until then (see
+  [offered and accepted undo time](#offered-and-accepted-undo-time)).
+  Undoing within that time deletes the held notification, removes the AI
   suggestion outcome via `forget_decision_outcome()` while keeping the
   suggestion and contribution messages intact, clears the review fields and
   restores the proposal to `pending` with its `active_dedupe_key`. For an edit
@@ -1694,7 +1696,7 @@ The rules live in `farm/services/moderation_suggestions.py`:
   approving moderator in a browser session can undo; concurrent calls serialize
   on the entry and proposal row locks, and undo is refused with `409`
   (`approval_undo_conflict` / `approval_undo_expired`) or `403`
-  (`session_required`) if the window expired, another moderator or credential
+  (`session_required`) if the accepted time is over, another moderator or credential
   tried, or the entry, contribution, created general entry or any linked
   project crop changed or was imported in the meantime. The bulk approval lists
   each contribution's suggestion; the backend eligibility rules are unchanged,
@@ -2819,11 +2821,13 @@ three affected actions are blocked on both sides:
   (`GET /public-crops/?crop_species=<id>&page_size=1`, the same set the removal
   takes) and asks for confirmation when there are any. Without entries,
   **Reject** applies at once, like the other rejections on that page.
-  In both cases, `reject()` issues a short-lived `rejection_undo` token for
-  `REJECTION_UNDO_WINDOW_SECONDS` (12 s, shared with contribution rejection
-  undo) and holds the proposer, removed-entry contributor, and cancelled-relink
-  notifications until that deadline (`visible_at`). Calling
-  `POST /api/crop-species/<id>/undo-reject/` with that token within the window
+  In both cases, `reject()` issues a short-lived `rejection_undo` token that the
+  page offers for `REJECTION_UNDO_WINDOW_SECONDS` (12 s, shared with
+  contribution rejection undo) and the server accepts for
+  `REJECTION_UNDO_ACCEPTED_SECONDS` (17 s). It holds the proposer,
+  removed-entry contributor, and cancelled-relink notifications until the
+  accepted time is over (`visible_at`). Calling
+  `POST /api/crop-species/<id>/undo-reject/` with that token within that time
   (same rejecting moderator, session-only) atomically restores the species
   proposal to `proposed` with cleared review metadata, republishes only the
   entries removed by that rejection, restores only the species relink requests
@@ -2831,6 +2835,19 @@ three affected actions are blocked on both sides:
   expired (`409 rejection_undo_expired`) or the species or any affected
   entry/relink changed in the meantime (`409 rejection_undo_conflict`), nothing
   is modified.
+
+<a id="offered-and-accepted-undo-time"></a>
+
+- **Offered and accepted undo time (#3475).** Both times are defined in
+  `crops/services.py` and apply to species rejections, contribution rejections
+  and approvals. Responses send the offered time as `window_seconds`; the stored
+  `*_undo_expires_at`, the response's `expires_at` and the notifications'
+  `visible_at` use the accepted one. The 5 s in between cover the response's way
+  to the page, which starts counting only then, and a last-moment click's way
+  back. The message closes at its own deadline (`DeleteUndoSnackbar`
+  `expiresAt`): hover, focus and a background window do not extend it, and it
+  checks the deadline again on returning to the page. If focus was inside it,
+  focus returns to the decision list (`useDecisionFocus`).
 
 Either decision also notifies the proposer through
 `crops.services.notify_species_proposal_reviewed()` — see

@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { GLOBAL_SNACKBAR_EVENT, type GlobalSnackbarDetail } from '../utils/globalSnackbar';
 import i18n, { loadLanguages } from '../i18n/config';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
@@ -3019,6 +3019,165 @@ describe('PublicLibraryModerationPage', () => {
       expect(screen.queryByText('Moderator-Anfragen')).not.toBeInTheDocument();
       expect(apiMocks.moderatorOverview).not.toHaveBeenCalled();
       expect(apiMocks.moderatorTeam).toHaveBeenCalled();
+    });
+  });
+
+  describe('how long a decision offers undo (#3475)', () => {
+    const decisions = [
+      { name: 'a species rejection', testId: 'species-reject-undo-snackbar' },
+      { name: 'a contribution rejection', testId: 'contribution-reject-undo-snackbar' },
+      { name: 'a contribution approval', testId: 'contribution-approve-undo-snackbar' },
+    ] as const;
+    const [speciesRejection, contributionRejection] = decisions;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      apiMocks.approveChangeProposal.mockResolvedValue({
+        data: {
+          id: 11,
+          status: 'approved',
+          approval_undo: {
+            token: 'approve-undo-token-11',
+            expires_at: '2026-07-27T09:00:17Z',
+            window_seconds: 12,
+          },
+        },
+      });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const setupUser = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+    const decide = async (
+      user: ReturnType<typeof setupUser>,
+      { testId }: (typeof decisions)[number],
+    ): Promise<HTMLElement> => {
+      if (testId === 'species-reject-undo-snackbar') {
+        renderPage(tabPath('species'));
+        const row = await screen.findByRole('row', { name: 'Baumspinat' });
+        await user.click(within(row).getByRole('button', { name: 'Ablehnen' }));
+      } else {
+        renderPage();
+        await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+        const action = testId === 'contribution-approve-undo-snackbar' ? 'Annehmen' : 'Ablehnen';
+        await user.click(within(dialog).getByRole('button', { name: action }));
+      }
+      return screen.findByTestId(testId);
+    };
+    const undoButtonIn = (snackbar: HTMLElement) => within(snackbar).getByRole('button', { name: /Rückgängig/ });
+
+    it.each(decisions)('offers undo of $name for 12 seconds', async (decision) => {
+      await decide(setupUser(), decision);
+
+      await advance(10_500);
+      expect(screen.getByTestId(decision.testId)).toBeInTheDocument();
+      await advance(1_500);
+      expect(screen.queryByTestId(decision.testId)).not.toBeInTheDocument();
+    });
+
+    it('closes the message under the pointer', async () => {
+      const user = setupUser();
+      await user.hover(await decide(user, speciesRejection));
+
+      await advance(12_000);
+
+      expect(screen.queryByTestId(speciesRejection.testId)).not.toBeInTheDocument();
+    });
+
+    it('closes a focused message and keeps focus in the list', async () => {
+      const snackbar = await decide(setupUser(), speciesRejection);
+      await advance(500);
+      act(() => { undoButtonIn(snackbar).focus(); });
+
+      // In steps, so React renders the removal before focus is moved.
+      for (let step = 0; step < 125; step += 1) await advance(100);
+
+      expect(screen.queryByTestId(speciesRejection.testId)).not.toBeInTheDocument();
+      expect(document.activeElement?.closest('[data-decision-list="species"]')).not.toBeNull();
+    });
+
+    it.each([
+      ['the tab is shown again', () => document.dispatchEvent(new Event('visibilitychange'))],
+      ['the window gets focus again', () => window.dispatchEvent(new Event('focus'))],
+    ])('no longer offers undo when %s after the 12 seconds', async (_case, comeBack) => {
+      await decide(setupUser(), contributionRejection);
+      act(() => { window.dispatchEvent(new Event('blur')); });
+      // Moves the clock without running timers, as a throttled background tab does.
+      vi.setSystemTime(Date.now() + 30_000);
+
+      act(() => { comeBack(); });
+
+      expect(screen.queryByTestId(contributionRejection.testId)).not.toBeInTheDocument();
+    });
+
+    it('does not extend the offer when a failed undo is retried', async () => {
+      const user = setupUser();
+      apiMocks.undoRejectChangeProposal.mockRejectedValue(new Error('Network error'));
+      await decide(user, contributionRejection);
+      await advance(5_000);
+
+      await user.click(undoButtonIn(screen.getByTestId(contributionRejection.testId)));
+      await waitFor(() => expect(undoButtonIn(screen.getByTestId(contributionRejection.testId))).toBeEnabled());
+      await user.click(undoButtonIn(screen.getByTestId(contributionRejection.testId)));
+      expect(apiMocks.undoRejectChangeProposal).toHaveBeenCalledTimes(2);
+      // The pointer stays where the retry was clicked.
+      await user.hover(screen.getByTestId(contributionRejection.testId));
+
+      await advance(5_500);
+      expect(screen.getByTestId(contributionRejection.testId)).toBeInTheDocument();
+      await advance(1_500);
+      expect(screen.queryByTestId(contributionRejection.testId)).not.toBeInTheDocument();
+    });
+
+    it('closes on time while an undo chosen just before is still running', async () => {
+      const user = setupUser();
+      let answer: (value: unknown) => void = () => undefined;
+      apiMocks.undoRejectChangeProposal.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+      const succeeded = vi.fn();
+      window.addEventListener(GLOBAL_SNACKBAR_EVENT, succeeded);
+      try {
+        await decide(user, contributionRejection);
+        await advance(10_500);
+        await user.click(undoButtonIn(screen.getByTestId(contributionRejection.testId)));
+        await advance(1_500);
+        expect(screen.queryByTestId(contributionRejection.testId)).not.toBeInTheDocument();
+        expect(succeeded).not.toHaveBeenCalled();
+
+        await act(async () => { answer({ data: { id: 11, status: 'pending' } }); });
+
+        await waitFor(() => expect(succeeded).toHaveBeenCalled());
+      } finally {
+        window.removeEventListener(GLOBAL_SNACKBAR_EVENT, succeeded);
+      }
+    });
+
+    it('closes each of several messages at its own time', async () => {
+      const user = setupUser();
+      await decide(user, contributionRejection);
+      await advance(5_000);
+      apiMocks.rejectChangeProposal.mockResolvedValue({
+        data: {
+          id: 11,
+          status: 'rejected',
+          rejection_undo: { token: 'undo-token-later', expires_at: '2026-07-27T09:00:22Z', window_seconds: 12 },
+        },
+      });
+      await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+      await user.click(within(dialog).getByRole('button', { name: 'Ablehnen' }));
+      await waitFor(() => expect(screen.getAllByTestId(contributionRejection.testId)).toHaveLength(2));
+
+      await advance(5_500);
+      expect(screen.getAllByTestId(contributionRejection.testId)).toHaveLength(2);
+      await advance(1_500);
+      expect(screen.getAllByTestId(contributionRejection.testId)).toHaveLength(1);
+      await advance(5_000);
+      expect(screen.queryByTestId(contributionRejection.testId)).not.toBeInTheDocument();
     });
   });
 });
