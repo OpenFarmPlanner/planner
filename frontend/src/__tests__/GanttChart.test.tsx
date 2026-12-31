@@ -2199,6 +2199,54 @@ describe('GanttChartPage', () => {
       expect(expandButton()).toBeDisabled();
     });
 
+    it('keeps level-toggle buttons working after one location is collapsed manually (#3333)', async () => {
+      setUpMultiLocationFixture();
+      renderWithAuth();
+
+      await screen.findByText('Karottenbeet');
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Leere Beete ausblenden' }));
+      await screen.findByText('Leerbeet');
+
+      const expandButton = () => screen.getByRole('button', { name: 'Eine Hierarchieebene mehr anzeigen' });
+      const collapseButton = () => screen.getByRole('button', { name: 'Eine Hierarchieebene ausblenden' });
+
+      // Collapse one location while the other stays open down to its beds.
+      fireEvent.click(screen.getByRole('button', { name: 'toggle-Hof' }));
+      await waitFor(() => {
+        expect(screen.queryByText('Nordfeld')).not.toBeInTheDocument();
+      });
+      expect(screen.getByText('Tomatenbeet')).toBeInTheDocument();
+      expect(collapseButton()).toBeEnabled();
+      expect(expandButton()).toBeEnabled();
+
+      // Pressing "+" opens the closed location by one level without closing open rows in Pacht.
+      fireEvent.click(expandButton());
+      await waitFor(() => {
+        expect(screen.getByText('Nordfeld')).toBeInTheDocument();
+      });
+      expect(screen.queryByText('Karottenbeet')).not.toBeInTheDocument();
+      expect(screen.getByText('Tomatenbeet')).toBeInTheDocument();
+
+      // Collapse Hof again and press "−": deepest open level (Pacht's beds) closes, Südfeld stays open.
+      fireEvent.click(screen.getByRole('button', { name: 'toggle-Hof' }));
+      await waitFor(() => {
+        expect(screen.queryByText('Nordfeld')).not.toBeInTheDocument();
+      });
+      fireEvent.click(collapseButton());
+      await waitFor(() => {
+        expect(screen.queryByText('Tomatenbeet')).not.toBeInTheDocument();
+      });
+      expect(screen.getByText('Südfeld')).toBeInTheDocument();
+      expect(collapseButton()).toBeEnabled();
+
+      // Pressing "−" once more collapses the remaining open location and disables "−".
+      fireEvent.click(collapseButton());
+      await waitFor(() => {
+        expect(screen.queryByText('Südfeld')).not.toBeInTheDocument();
+      });
+      expect(collapseButton()).toBeDisabled();
+    });
+
     it('keeps the level-toggle buttons on tablet-ish viewports', async () => {
       // withMobileCalendarViewport simulates a tablet-ish width (under the
       // 'md' breakpoint only) — the buttons should still show there.
